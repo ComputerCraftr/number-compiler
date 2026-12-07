@@ -83,12 +83,6 @@ session Comma_Fast_Sector in "arithmetic/comma_fast_sector" = Comma_Closed_Near 
   theories
     Comma_Fast_Sector
     Comma_Sector_Alphabet
-session Comma_Fast_Control in "arithmetic/comma_fast_control" = Comma_Fast_Sector +
-  options [document = false, quick_and_dirty = false]
-  theories
-    Comma_Fast_Control
-    Comma_Fast_Kernel
-    Comma_Fast_Kernel_Smoke
 session Comma_Decade_Helix in "path_laws/comma_decade_helix" = Comma_Decade_Totality +
   options [document = false, quick_and_dirty = false]
   theories
@@ -125,6 +119,7 @@ session Comma_Decisive_Endpoint_Quotient in "arithmetic/comma_decisive_endpoint_
     Comma_Source_Continuation_DAG
 session Comma_Phase_Action_Source in "proof_checks/comma_phase_action_source" = Comma_Decade_Residual_Core +
   options [document = false, quick_and_dirty = false]
+  sessions Comma_Entry_Arithmetic
   theories
     Comma_Phase_Action_Source
 session Comma_Symbolic_Near_Source in "proof_checks/comma_symbolic_near_source" = Comma_Decisive_Endpoint_Quotient +

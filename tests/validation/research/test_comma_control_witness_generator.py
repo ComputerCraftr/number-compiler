@@ -158,9 +158,6 @@ def test_witness_only_never_builds_rank_candidate(
 ) -> None:
     calls: list[tuple[Path, bool]] = []
 
-    def poison_rank() -> list[int]:
-        raise AssertionError("rank construction was requested")
-
     def capture_slices(
         directory: Path,
         *,
@@ -171,7 +168,6 @@ def test_witness_only_never_builds_rank_candidate(
         assert kind == "Z" and a == 7
         calls.append((directory, check))
 
-    monkeypatch.setattr(generator, "_candidate_ranks", poison_rank)
     monkeypatch.setattr(generator, "_write_witness_slices", capture_slices)
     monkeypatch.setattr(
         sys,

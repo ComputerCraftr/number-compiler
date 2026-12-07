@@ -649,7 +649,6 @@ def test_isabelle_profile_readers_use_shared_name_and_family_labels() -> None:
     readers = {
         "comma/shared/arithmetic/comma_entry_arithmetic/proof_profile.ML": "family=comma",
         "comma/shared/path_laws/comma_decade_orbit/Comma_Decade_Orbit_Arithmetic.thy": "family=comma",
-        "comma/shared/arithmetic/comma_fast_control/Comma_Fast_Kernel.thy": "family=comma",
         "five_reverse/five_reverse/Five_Reverse_Prefix_Bridge.thy": "family=5rev10",
     }
     for name, family in readers.items():
@@ -777,13 +776,20 @@ def test_release_proof_roots_preserve_comma_artifact_dependencies() -> None:
         if session.directory.parts[:2] != ("families", "comma")
     )
     for optional in (
-        "Comma_Decade_Summary_Checked",
-        "Comma_Structural_Legacy_Bridge",
+        "Comma_CRT_B32_Source_Provider",
         "Comma_Bounded_Decade_Regression",
         "Comma_Bounded_Decade_Regression_Level2",
     ):
         assert optional not in closure
         assert optional in session_dependency_closure(sessions, (optional,))
+    source_summary = set(
+        session_dependency_closure(sessions, ("Comma_CRT_B32_Source_Provider",))
+    )
+    assert {
+        "Comma_CRT_Compact_Summary",
+        "Comma_CRT_All_Representatives",
+    } <= source_summary
+    assert "Comma_Decade_Summary_Checked" not in source_summary
 
 
 def test_proof_selection_keeps_required_diagnostics_and_allows_explicit_audits(

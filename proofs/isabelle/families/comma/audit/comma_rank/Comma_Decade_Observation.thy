@@ -33,24 +33,9 @@ lemma comma_decade_observed_from_round:
   by (simp only: comma_decade_observed_control_def comma_decade_state.case
     assms prod.case)
 
-definition comma_decade_observed_rank_step ::
-  "(comma_decade_state \<Rightarrow> nat) \<Rightarrow> comma_decade_state \<Rightarrow> bool" where
-  "comma_decade_observed_rank_step rank s =
-    (case comma_decade_observed_control s of
-      Comma_Decade_Continue q \<Rightarrow> comma_decade_admitted q \<and> rank q < rank s
-    | Comma_Decade_Invalid \<Rightarrow> False
-    | _ \<Rightarrow> True)"
-
-lemma comma_decade_observed_rank_check:
-  "comma_decade_rank_check rank =
-    (\<forall>s. comma_decade_admitted s \<longrightarrow> comma_decade_observed_rank_step rank s)"
-  unfolding comma_decade_rank_check_def comma_decade_observed_rank_step_def
-  by (simp add: comma_decade_observed_control_eq)
-
 ML \<open>
   val _ = if null (Thm_Deps.all_oracles
-    @{thms comma_decade_observed_control_eq comma_decade_observed_from_round
-      comma_decade_observed_rank_check}) then ()
+    @{thms comma_decade_observed_control_eq comma_decade_observed_from_round}) then ()
     else error "Decade observation bridge depends on an oracle";
 \<close>
 end

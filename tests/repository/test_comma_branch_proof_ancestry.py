@@ -11,10 +11,6 @@ from tests.support.isabelle_proof_graph import RepositoryProofGraph, session_anc
     [
         ("Comma_Semantic_Branch_Induction", {"Comma_Semantic_Literal_Bridge"}),
         (
-            "Comma_Return_Induction",
-            {"Comma_Semantic_Literal_Bridge", "Comma_Decade_Helix"},
-        ),
-        (
             "Comma_Branch_Instance",
             {"Comma_Semantic_Branch_Z2"},
         ),
@@ -66,7 +62,7 @@ def test_entry_arithmetic_uses_fuel_free_sector(
     assert "Comma_Fast_Control" not in ancestors
     imports = repository_proof_graph.theory_imports["Comma_Frobenius_Entry"]
     assert "Comma_Fast_Sector.Comma_Sector_Alphabet" in imports
-    assert sessions["Comma_Fast_Control"].parent == "Comma_Fast_Sector"
+    assert "Comma_Fast_Control" not in sessions
 
 
 @pytest.mark.validation
@@ -103,17 +99,29 @@ def test_canonical_decade_owners_exclude_fuel_and_legacy_rectangle(
 
 
 @pytest.mark.validation
-def test_legacy_summary_remains_isolated_from_retired_structure(
+def test_retired_fuel_sessions_have_source_owned_replacements(
     repository_proof_graph: RepositoryProofGraph,
 ) -> None:
     sessions = repository_proof_graph.sessions
-    for target in ("Comma_Decade_Summary_Kernel", "Comma_Decade_Summary_Semantic"):
+    assert {
+        "Comma_Return_Induction",
+        "Comma_Return_Engine",
+        "Comma_Decade_Legacy_Summary",
+        "Comma_Decade_Summary_Semantic",
+        "Comma_Fast_Control",
+        "Comma_Decade_Rank_Data",
+        "Comma_Decade_Terminal_Data",
+        "Comma_Future_Rank_Data",
+        "Comma_Decade_Summary_Kernel",
+        "Comma_Structural_Legacy_Bridge",
+    }.isdisjoint(sessions)
+    for target in ("Comma_CRT_Boundary_Action", "Comma_Selected_Return_Blocks"):
         ancestors = session_ancestors(sessions, target)
-        assert {"Comma_Decade_Legacy_Summary", "Comma_Fast_Control"} <= ancestors
-    assert (
-        sessions["Comma_Decade_Summary_Checked"].parent == "Comma_Decade_Summary_Part11"
+        assert "Comma_Semantic_Total_Macro" in ancestors
+        assert "Comma_Fast_Control" not in ancestors
+    assert "Comma_Source_Boundary_Receipt" in session_ancestors(
+        sessions, "Comma_Selected_Return_Blocks"
     )
-    assert "Comma_Future_Structural_Instance" not in sessions
 
 
 @pytest.mark.validation

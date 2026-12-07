@@ -1,9 +1,6 @@
-"""Generate an *untrusted* Isabelle rank candidate for the comma quotient.
+"""Generate untrusted comma control and decimal-round research witnesses.
 
-The output is data only.  Isabelle must independently evaluate its own
-finite transition, prove every boundary macro is complete, and check the
-candidate against every actual quotient child.  This script is deliberately
-absent from the installed package and is never an admission oracle.
+These research outputs do not provide proof or runtime admission authority.
 """
 
 from __future__ import annotations
@@ -17,7 +14,6 @@ from pathlib import Path
 from typing import Literal, TypedDict
 
 from devtools.experiments.comma.comma_semantic_quotients import bounded_chart_walk
-from devtools.paths import isabelle_root
 from number_compiler.sequences.comma.arithmetic import (
     cycle_power_residue,
     cycle_transfer,
@@ -31,11 +27,6 @@ from number_compiler.sequences.comma.boundary_chart import (
     initial_chart,
 )
 
-STATE_COUNT = 16 * PERIOD
-PADDED_COUNT = 16_384
-DEFAULT_OUTPUT = (
-    isabelle_root() / "families/comma/audit/comma_future_rank_data/Comma_Rank_Data.thy"
-)
 CONTROL_WITNESS_SCHEMA = 1
 DECADE_RANK_SCHEMA = 1
 DECADE_OFFSETS = 91
@@ -478,116 +469,20 @@ def _write_witness_slices(
         print(path)
 
 
-def _macro_children(index: int) -> tuple[int, ...]:
-    if not 0 <= index < STATE_COUNT:
-        raise ValueError("boundary quotient index outside finite type")
-    side, remainder = divmod(index, 8 * PERIOD)
-    ordinal, source_residue = divmod(remainder, PERIOD)
-    for chart, move in chart_moves(
-        "N" if side == 0 else "Z", ordinal + 2, source_residue
-    ):
-        if move.next_chart is None:
-            if move.fork_a is None:
-                return ()
-            child_residue = (source_residue + chart.delta) % PERIOD
-            near = (move.fork_a - 2) * PERIOD + child_residue
-            return near, near + 8 * PERIOD
-    raise AssertionError("comma chart returned without an outcome")
-
-
-def _candidate_ranks() -> list[int]:
-    graph = [_macro_children(index) for index in range(STATE_COUNT)]
-    rank = {index: 0 for index, children in enumerate(graph) if not children}
-    while True:
-        found = {
-            index: 1 + max(rank[child] for child in children)
-            for index, children in enumerate(graph)
-            if index not in rank
-            and children
-            and all(child in rank for child in children)
-        }
-        if not found:
-            break
-        rank.update(found)
-    codes = [rank[index] + 1 if index in rank else 0 for index in range(STATE_COUNT)]
-    codes.extend([0] * (PADDED_COUNT - STATE_COUNT))
-    return codes
-
-
-def _render_rank_side(kind: Literal["N", "Z"], codes: list[int]) -> str:
-    """Render one semantic boundary side, using the canonical radix-16 tree."""
-    if len(codes) != PADDED_COUNT:
-        raise ValueError("invalid candidate length")
-    start = 0 if kind == "N" else 8 * PERIOD
-    values = codes[start : start + 8 * PERIOD]
-    values.extend([0] * (PADDED_COUNT // 2 - len(values)))
-    name = f"comma_rank_codes_{kind}"
-    parts = [
-        f"theory Comma_Rank_Data_{kind}\n",
-        "  imports Comma_Arithmetic.Comma_Boundary_Primitives\nbegin\n\n",
-        f"text \\<open>Untrusted rank codes for all {kind} boundary states, ordered\n",
-        "by leading coefficient then phase. Zero denotes an unranked candidate;\n",
-        "positive codes encode rank plus one. Padding is outside the catalog.\n",
-        "These definitions confer no branch authority.\\<close>\n\n",
-        f'definition {name} :: "nat list list list list" where\n',
-        f'  "{name} = [\n',
-    ]
-    for top in range(2):
-        parts.append("    [\n")
-        for second in range(16):
-            parts.append("      [\n")
-            for third in range(16):
-                offset = ((top * 16 + second) * 16 + third) * 16
-                leaf = values[offset : offset + 16]
-                parts.append(
-                    "        ["
-                    + ", ".join(map(str, leaf))
-                    + "]"
-                    + ("," if third < 15 else "")
-                    + "\n"
-                )
-            parts.append("      ]" + ("," if second < 15 else "") + "\n")
-        parts.append("    ]" + ("," if top < 1 else "") + "\n")
-    parts.extend(
-        [
-            '  ]"\n\n',
-            "ML \\<open>\n",
-            f"  val _ = if null (Thm_Deps.all_oracles @{{thms {name}_def}})\n",
-            f'    then () else error "Comma {kind} rank data depends on an oracle";\n',
-            "\\<close>\n\nend\n",
-        ]
-    )
-    return "".join(parts)
-
-
-def _rank_candidate_files(output: Path, codes: list[int]) -> dict[Path, str]:
-    # Lookup and admission are authored proofs, never regenerated from data.
-    return {
-        output.with_name("Comma_Rank_Data_N.thy"): _render_rank_side("N", codes),
-        output.with_name("Comma_Rank_Data_Z.thy"): _render_rank_side("Z", codes),
-    }
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--output",
-        type=Path,
-        default=DEFAULT_OUTPUT,
-        help="lookup owner path; generate only sibling N/Z candidate data theories",
-    )
     parser.add_argument("--check", action="store_true")
     parser.add_argument(
         "--witness-dir",
         type=Path,
-        help="also write untrusted control-position JSONL, one file per kind/a slice",
+        help="write untrusted control-position JSONL, one file per kind/a slice",
     )
     parser.add_argument("--witness-kind", choices=("N", "Z"))
     parser.add_argument("--witness-a", type=int)
     parser.add_argument(
         "--witness-only",
         action="store_true",
-        help="generate selected control witnesses without building rank data",
+        help="generate selected control witnesses",
     )
     parser.add_argument(
         "--decade-rank-output",
@@ -597,14 +492,14 @@ def main() -> None:
     parser.add_argument(
         "--decade-rank-only",
         action="store_true",
-        help="generate decimal-round ranks without boundary rank data",
+        help="generate decimal-round ranks",
     )
     parser.add_argument("--round-phase-output", type=Path)
     parser.add_argument("--round-phase", type=int, default=5)
     parser.add_argument(
         "--round-phase-only",
         action="store_true",
-        help="generate one untrusted 91-offset round slice without rank data",
+        help="generate one untrusted 91-offset round slice",
     )
     args = parser.parse_args()
     if args.round_phase_only and args.round_phase_output is None:
@@ -621,17 +516,8 @@ def main() -> None:
         parser.error("--witness-a must lie in 2..9")
     if args.decade_rank_only and args.decade_rank_output is None:
         parser.error("--decade-rank-only requires --decade-rank-output")
-    if not (args.witness_only or args.decade_rank_only or args.round_phase_only):
-        files = _rank_candidate_files(args.output, _candidate_ranks())
-        for path, content in files.items():
-            if args.check:
-                if path.read_text() != content:
-                    raise SystemExit(f"comma rank candidate differs: {path}")
-            else:
-                path.write_text(content)
-                print(path)
-        if args.check:
-            print("comma rank candidate matches deterministic generator")
+    if not (args.witness_dir or args.decade_rank_output or args.round_phase_output):
+        parser.error("select a witness, decade-rank or round-phase output")
     if args.witness_dir is not None:
         _write_witness_slices(
             args.witness_dir,

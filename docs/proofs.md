@@ -10,7 +10,7 @@ optionally selecting registered sessions with `--session SESSION`. The default
 and the aggregate release select all registered proof roots except the optional
 Comma `audit/` and `bounded_decade/` roots. Dependencies of required proofs
 remain required regardless of directory. Run an optional audit by selecting its
-session explicitly, for example `--session Comma_Decade_Summary_Checked`.
+session explicitly, for example `--session Comma_Selected_Return_Blocks`.
 Each session has a native 300-second timeout, with four prover threads and one
 session building at a time under an aggregate 6-GiB process-tree guard; see [the validation policy](development.md#reproducible-release-commands).
 Dated build results and historical validation limits are recorded in the

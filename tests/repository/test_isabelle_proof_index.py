@@ -714,20 +714,16 @@ def test_structural_future_proof_remains_independent_of_retired_instances(
     repository_proof_graph: _RepositoryProofGraph,
 ) -> None:
     sessions = repository_proof_graph.sessions
-    assert "Comma_Fast_Kernel_Smoke" in sessions["Comma_Fast_Control"].theories
-    legacy_summary = sessions["Comma_Decade_Legacy_Summary"]
-    assert legacy_summary.parent == "Comma_Decade_Orbit"
-    assert "Comma_Fast_Control" in legacy_summary.dependencies
-    assert sessions["Comma_Decade_Summary_Kernel"].parent == legacy_summary.name
-    semantic = sessions["Comma_Future_Structural_Check"]
+    assert "Comma_Fast_Control" not in sessions
+    assert "Comma_Decade_Legacy_Summary" not in sessions
+    semantic = sessions["Comma_Ordered_Future"]
     assert semantic.parent == "Comma_Semantic_Total_Macro"
-    assert {"Comma_Future_Graph", "Comma_Semantic_Literal_Bridge"} <= set(
-        semantic.dependencies
-    )
+    assert "Comma_Future_Graph" in semantic.dependencies
     ancestors = session_ancestors(sessions, semantic.name)
     assert {
         "Comma_Future_Check",
         "Comma_Future_Structural_Instance",
+        "Comma_Future_Structural_Check",
         "Comma_Future_Rank_Data",
         "Comma_Decade_Summary_Checked",
     }.isdisjoint(ancestors)
@@ -735,11 +731,8 @@ def test_structural_future_proof_remains_independent_of_retired_instances(
         "Comma_Frontier_M204_Direct_Trial",
         "Comma_Future_Checked_Instance",
         "Comma_Future_Structural_Instance",
+        "Comma_Future_Structural_Check",
     }.isdisjoint(sessions)
-    assert (
-        "Comma_Structural_Legacy_Checker_Smoke"
-        in sessions["Comma_Structural_Legacy_Bridge"].theories
-    )
 
 
 @pytest.mark.validation
@@ -825,21 +818,19 @@ def test_direct_summary_semantics_does_not_depend_on_fuel_or_concrete_tables(
     repository_proof_graph: _RepositoryProofGraph,
 ) -> None:
     sessions = repository_proof_graph.sessions
-    ancestors = session_ancestors(sessions, "Comma_Decade_Summary_Semantic")
+    ancestors = session_ancestors(sessions, "Comma_CRT_Boundary_Action")
     assert "Comma_Decade_Residual_Core" in ancestors
     assert ancestors.isdisjoint(
         {
             "Comma_Total_Macro",
+            "Comma_Fast_Control",
+            "Comma_Decade_Legacy_Summary",
             "Comma_Decade_Summary_Checked",
             "Comma_Decade_Rank_Data",
             "Comma_Future_Rank_Data",
         }
     )
     assert "Comma_Decade_Summary_Transport" not in sessions
-    kernel = session_ancestors(sessions, "Comma_Decade_Summary_Kernel")
-    assert "Comma_Semantic_Boundary" in kernel
-    assert "Comma_Decade_Summary_Semantic" not in kernel
-    assert "Comma_Total_Macro" not in kernel
     # Native19 consumes the family-independent decimal split laws directly,
     # without acquiring comma trajectory or future-certificate dependencies.
     assert sessions["Comma_Native19_Carry"].parent == "Shared_Carry_Dynamics"
@@ -904,6 +895,8 @@ def test_compact_proof_layers_reuse_owners_without_fuel_tables(
     assert ancestors.isdisjoint(
         {
             "Comma_Total_Macro",
+            "Comma_Fast_Control",
+            "Comma_Decade_Legacy_Summary",
             "Comma_Decade_Summary_Checked",
             "Comma_Decade_Terminal_Data",
             "Comma_Decade_Rank_Data",
