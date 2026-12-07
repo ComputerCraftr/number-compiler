@@ -39,15 +39,19 @@ struct Budget {
         s.peak = held;
     }
     void tick(U n = 1) {
-        if (n > work_limit - s.work)
+        if (n > work_limit - s.work) {
             throw Refusal{WORK};
+        }
         s.work += n;
     }
     void reserve(U n) {
-        if ((live > state_limit || n > state_limit - live) && reclaim)
+        if ((live > state_limit || n > state_limit - live) &&
+            (reclaim != nullptr)) {
             reclaim(optional_owner, *this);
-        if (live > state_limit || n > state_limit - live)
+        }
+        if (live > state_limit || n > state_limit - live) {
             throw Refusal{STATES};
+        }
         live += n;
         s.peak = std::max(s.peak, live);
     }
@@ -55,33 +59,39 @@ struct Budget {
 };
 U root2(U n) {
     U r = static_cast<U>(std::sqrt(static_cast<long double>(n)));
-    while (r + 1 <= n / (r + 1))
+    while (r + 1 <= n / (r + 1)) {
         ++r;
-    while (r && r > n / r)
+    }
+    while ((r != 0U) && r > n / r) {
         --r;
+    }
     return r;
 }
 bool power_le(U a, int k, U n) {
     U p = 1;
     for (int j = 0; j < k; ++j) {
-        if (a && p > n / a)
+        if ((a != 0U) && p > n / a) {
             return false;
+        }
         p *= a;
     }
     return p <= n;
 }
 U root(U n, int k) {
-    if (k == 1 || n <= 1)
+    if (k == 1 || n <= 1) {
         return n;
-    if (k == 2)
+    }
+    if (k == 2) {
         return root2(n);
+    }
     U lo = 1, hi = root2(n) + 1;
     while (lo + 1 < hi) {
         U m = (lo + hi) / 2;
-        if (power_le(m, k, n))
+        if (power_le(m, k, n)) {
             lo = m;
-        else
+        } else {
             hi = m;
+        }
     }
     return lo;
 }
@@ -108,9 +118,12 @@ struct Wheel {
     }
     U base(U x) const {
         U k = rank(x);
-        return k ? k - 1 : 0;
+        return (k != 0U) ? k - 1 : 0;
     }
-    static U fixed(U x) { return (x >= 2) + (x >= 3) + (x >= 5) + (x >= 7); }
+    static U fixed(U x) {
+        return static_cast<U>(x >= 2) + static_cast<U>(x >= 3) +
+               static_cast<U>(x >= 5) + static_cast<U>(x >= 7);
+    }
 };
 const Wheel wheel;
 } // namespace
