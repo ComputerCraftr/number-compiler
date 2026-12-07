@@ -293,6 +293,12 @@ def _bounded_native_group_ring_block(
     normalized, carry, visits = state.normalize_with_carry()
     work.run_records_visited += visits + len(normalized)
     work.half_tape_tick_transitions += 1
+    if (
+        not normalized
+        or sum(count for _, count in normalized) != carry.target_width
+        or (carry.target_width > 1 and normalized[-1][0] == 0)
+    ):
+        raise AssertionError("group-ring normalization lost its exact decimal seam")
     pair_visits = 0
     source_pairs = 0
 

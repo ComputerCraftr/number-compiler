@@ -222,6 +222,30 @@ def test_punctured_numeric_refusal_keeps_exact_decimal_fallback() -> None:
     assert work.native_decimal_ticks == steps - 1
 
 
+def test_punctured_numeric_rejects_a_noncanonical_source_before_dispatch(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    original = SymmetricCoefficientPort.normalize_with_carry
+
+    def damaged(self: SymmetricCoefficientPort) -> object:
+        _runs_value, carry, visits = original(self)
+        return ((0, carry.target_width),), carry, visits
+
+    def forbidden(*_args: object, **_kwargs: object) -> Never:
+        pytest.fail("noncanonical group-ring source reached native dispatch")
+
+    state = _port_for_seed(196)
+    monkeypatch.setattr(SymmetricCoefficientPort, "normalize_with_carry", damaged)
+    with pytest.raises(AssertionError, match="lost its exact decimal seam"):
+        punctured_pair_runs(
+            state.half_runs,
+            odd=bool(state.width & 1),
+            steps=16,
+            work=PuncturedTemporalWork(),
+            native_action=forbidden,
+        )
+
+
 @pytest.mark.parametrize("steps", (17, 33, 65, 129, 258, 513, 516, 1023))
 def test_non_dyadic_finite_q19_blocks_match_literal_pair_successors(steps: int) -> None:
     work = _check_pair_block(196, steps)
