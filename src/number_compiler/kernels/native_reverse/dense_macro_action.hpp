@@ -362,6 +362,10 @@ template <int M> class Bank {
         return id;
     }
     Id periodic_word(BandRegion &region, std::size_t width, std::size_t phase) {
+        phase %= region.pointed.size();
+        if (const auto found = region.words.find({width, phase});
+            found != region.words.end() && found->second)
+            return found->second;
         std::array<std::pair<std::size_t, std::size_t>, 256> inserted{};
         std::size_t count = 0;
         try {
@@ -464,6 +468,7 @@ inline bool promising_macro_source(std::string_view seed, std::size_t ticks) {
 // rectangle. All attempted native work, including rejected work, counts.
 #ifdef NUMBER_COMPILER_TEST_MACRO_REFUSAL
 inline std::optional<std::size_t> macro_refuse_after_bands;
+inline bool macro_test_invalid_width = false;
 #endif
 template <int M>
 void resume_raw_rectangle(std::string &out, std::size_t completed,
@@ -536,8 +541,16 @@ macro_rectangle(std::string_view source, std::size_t blocks,
         out.reserve(width);
         bank->append(root, out);
         work.bytes += out.capacity() + 1;
-        if (out.size() != width)
-            return std::nullopt;
+#ifdef NUMBER_COMPILER_TEST_MACRO_REFUSAL
+        if (macro_test_invalid_width && completed && !out.empty())
+            out.pop_back();
+#endif
+        if (out.size() != width) {
+            if (!completed)
+                return std::nullopt;
+            throw std::logic_error(
+                "completed macro rectangle has invalid width");
+        }
         return out;
     } catch (const macro_detail::Refused &) {
         if (!completed)
@@ -550,7 +563,8 @@ macro_rectangle(std::string_view source, std::size_t blocks,
         bank->append(root, out);
         work.bytes += out.capacity() + 1;
         if (out.size() != width)
-            return std::nullopt;
+            throw std::logic_error(
+                "completed macro rectangle has invalid width");
         bank.reset();
         resume_raw_rectangle<M>(out, completed, blocks, pmull, updates, work);
         return out;
@@ -814,9 +828,16 @@ try_cartier_wave(const std::string &seed, std::size_t ticks,
         }
         auto out = cartier_detail::assemble(plan, ticks, *bank, roots, width);
         work.bytes += out.capacity() + 1;
+#ifdef NUMBER_COMPILER_TEST_MACRO_REFUSAL
+        if (macro_test_invalid_width && completed && !out.empty())
+            out.pop_back();
+#endif
         if (out.size() != width) {
             work.bytes += overhead;
-            return std::nullopt;
+            if (!completed)
+                return std::nullopt;
+            throw std::logic_error(
+                "completed cartier rectangle has invalid width");
         }
         work.cartier_regions = plan.regions.size();
         work.cartier_digits = covered;
@@ -831,7 +852,8 @@ try_cartier_wave(const std::string &seed, std::size_t ticks,
             cartier_detail::assemble(plan, 4 * completed, *bank, roots, width);
         work.bytes += out.capacity() + 1;
         if (out.size() != width)
-            return std::nullopt;
+            throw std::logic_error(
+                "completed cartier rectangle has invalid width");
         bank.reset();
         resume_raw_rectangle<M>(out, completed, ticks / 4, pmull, updates,
                                 work);

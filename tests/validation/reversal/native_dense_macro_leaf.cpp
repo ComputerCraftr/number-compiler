@@ -116,6 +116,17 @@ template <int M> void continuation_controls() {
         assert(!macro_rectangle<M>(source, blocks, early_updates, early));
         assert(!early.continuation_bands);
         macro_refuse_after_bands.reset();
+        macro_test_invalid_width = true;
+        bool invalid_width = false;
+        try {
+            MacroWork invalid;
+            std::uint64_t invalid_updates = 0;
+            (void)macro_rectangle<M>(source, blocks, invalid_updates, invalid);
+        } catch (const std::logic_error &) {
+            invalid_width = true;
+        }
+        macro_test_invalid_width = false;
+        assert(invalid_width);
     }
 }
 void periodic_transaction_controls() {
@@ -170,6 +181,17 @@ template <int M> void cartier_continuation_controls() {
     const auto expected =
         try_cartier_wave<M>(seed, ticks, expected_updates, expected_work);
     assert(expected && expected_work.cartier_regions > 0);
+    macro_test_invalid_width = true;
+    bool invalid_width = false;
+    try {
+        MacroWork invalid;
+        std::uint64_t invalid_updates = 0;
+        (void)try_cartier_wave<M>(seed, ticks, invalid_updates, invalid);
+    } catch (const std::logic_error &) {
+        invalid_width = true;
+    }
+    macro_test_invalid_width = false;
+    assert(invalid_width);
     std::uint64_t u = 0, a = 0, b = 0, c = 0, d = 0, e = 0, f = 0;
     double setup = 0;
     const auto baseline =
