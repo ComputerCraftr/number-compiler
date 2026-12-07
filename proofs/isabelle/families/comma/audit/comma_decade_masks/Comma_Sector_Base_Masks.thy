@@ -98,7 +98,7 @@ later all-stop cover or winning-cycle certificate.\<close>
 
 ML \<open>
   val _ = if null (Thm_Deps.all_oracles
-    @{thms comma_sector_rows_exact_output comma_sector_base_project_refines
+    @{thms comma_sector_rows_exact_output comma_sector_base_project_refines_close
       comma_sector_base_rows_refine comma_sector_base_masks_correct})
     then () else error "Sector base masks depend on an oracle";
 \<close>
