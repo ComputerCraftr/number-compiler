@@ -34,20 +34,21 @@ struct Edge {
 struct GuardKey {
     int h;
     Edge e[2];
-    bool operator==(const GuardKey &b) const {
-        return h == b.h && e[0].child == b.e[0].child && e[0].a == b.e[0].a &&
-               e[0].v == b.e[0].v && e[1].child == b.e[1].child &&
-               e[1].a == b.e[1].a && e[1].v == b.e[1].v;
+    bool operator==(const GuardKey &other) const {
+        return h == other.h && e[0].child == other.e[0].child &&
+               e[0].a == other.e[0].a && e[0].v == other.e[0].v &&
+               e[1].child == other.e[1].child && e[1].a == other.e[1].a &&
+               e[1].v == other.e[1].v;
     }
 };
 struct GuardHash {
-    std::size_t operator()(const GuardKey &k) const {
-        U v = U(k.h);
-        for (const auto &e : k.e) {
-            v = (v * 0x9e3779b97f4a7c15ULL) ^
-                ((U(e.child) << 8U) | (U(e.a) << 4U) | e.v);
+    std::size_t operator()(const GuardKey &key) const {
+        U hash = U(key.h);
+        for (const auto &edge : key.e) {
+            hash = (hash * 0x9e3779b97f4a7c15ULL) ^
+                   ((U(edge.child) << 8U) | (U(edge.a) << 4U) | edge.v);
         }
-        return std::size_t(v ^ (v >> 32U));
+        return std::size_t(hash ^ (hash >> 32U));
     }
 };
 class Guard {
@@ -92,15 +93,15 @@ class Guard {
         // allocating any guard nodes. Each child has strictly lower height.
         std::vector<I> needed(atom.size());
         needed.back() = symbol_bit(source);
-        for (int d = height; d > 0; --d) {
-            const bool birth = d % 2 == 0;
-            for (I bits = needed[std::size_t(d)]; bits != 0;
+        for (int depth = height; depth > 0; --depth) {
+            const bool birth = depth % 2 == 0;
+            for (I bits = needed[std::size_t(depth)]; bits != 0;
                  bits &= bits - 1U) {
                 const int sum = std::countr_zero(bits);
                 for (int branch = 0; branch < 2; ++branch) {
                     const int target = atom_edge(sum, branch, birth).target;
                     if (target >= 0) {
-                        needed[std::size_t(d - 1)] |= symbol_bit(target);
+                        needed[std::size_t(depth - 1)] |= symbol_bit(target);
                     }
                 }
             }
@@ -110,57 +111,58 @@ class Guard {
             atom[0][std::size_t(sum)] =
                 leaf(symbol_bit(endpoint ? sum + 1 : 1));
         }
-        for (int d = 1; d <= height; ++d) {
-            const bool birth = d % 2 == 0;
-            for (I bits = needed[std::size_t(d)]; bits != 0;
+        for (int depth = 1; depth <= height; ++depth) {
+            const bool birth = depth % 2 == 0;
+            for (I bits = needed[std::size_t(depth)]; bits != 0;
                  bits &= bits - 1U) {
                 const int sum = std::countr_zero(bits);
-                GuardKey key{d, {}};
+                GuardKey key{depth, {}};
                 for (int branch = 0; branch < 2; ++branch) {
                     const AtomEdge edge = atom_edge(sum, branch, birth);
                     if (edge.target < 0) {
                         key.e[branch] = {leaf(1), 0, 0};
                     } else {
                         key.e[branch] = {
-                            atom[std::size_t(d - 1)][std::size_t(edge.target)],
+                            atom[std::size_t(depth - 1)]
+                                [std::size_t(edge.target)],
                             edge.carry,
                             edge.digit,
                         };
                     }
                 }
-                atom[std::size_t(d)][std::size_t(sum)] = intern(key);
+                atom[std::size_t(depth)][std::size_t(sum)] = intern(key);
             }
         }
         return atom.back()[source];
     }
     I mask(I id) const { return terminal(id) ? (id & ~TERMINAL) : masks[id]; }
-    I intern(GuardKey k) {
-        if (k.e[0].child == k.e[1].child && terminal(k.e[0].child)) {
-            return k.e[0].child;
+    I intern(GuardKey key) {
+        if (key.e[0].child == key.e[1].child && terminal(key.e[0].child)) {
+            return key.e[0].child;
         }
-        for (auto &e : k.e) {
-            if (terminal(e.child)) {
-                e.a = 0;
-                e.v = 0;
+        for (auto &edge : key.e) {
+            if (terminal(edge.child)) {
+                edge.a = 0;
+                edge.v = 0;
             }
         }
-        auto it = interned.find(k);
+        auto it = interned.find(key);
         if (it != interned.end()) {
             return it->second;
         }
         require(nodes.size() + memo.size() + pending.size() < cap,
                 "conditional guard quotient budget exceeded");
         I id = I(nodes.size());
-        nodes.push_back(k);
-        masks.push_back(mask(k.e[0].child) | mask(k.e[1].child));
-        interned.emplace(k, id);
+        nodes.push_back(key);
+        masks.push_back(mask(key.e[0].child) | mask(key.e[1].child));
+        interned.emplace(key, id);
         return id;
     }
-    I append(I id, int s) {
+    I append(I id, int input_symbol) {
         if (terminal(id)) {
             return id;
         }
-        const U initial_key = (U(id) * 19) + U(s);
+        const U initial_key = (U(id) * 19) + U(input_symbol);
         if (auto found = memo.find(initial_key); found != memo.end()) {
             return found->second;
         }
@@ -171,7 +173,7 @@ class Guard {
             pending.push_back(
                 {key, child, symbol, 0, GuardKey{nodes[child].h, {}}});
         };
-        push(initial_key, id, s);
+        push(initial_key, id, input_symbol);
         for (;;) {
             AppendFrame &frame = pending.back();
             if (frame.next_edge == 2) {
@@ -212,14 +214,15 @@ class Guard {
     }
 
   public:
-    Guard(int h, bool want, U limit)
-        : endpoint(want), cap(limit), atom(std::size_t(h + 1)) {
+    Guard(int height, bool want, U limit)
+        : endpoint(want), cap(limit), atom(std::size_t(height + 1)) {
         require(cap > 0 && cap < TERMINAL, "invalid guard quotient cap");
     }
-    GuardResult query(const Word &source, int h) {
-        I id = prepare_atom(h, source.front());
-        for (std::size_t i = 1; i < source.size() && !terminal(id); ++i) {
-            id = append(id, source[i]);
+    GuardResult query(const Word &source, int height) {
+        I id = prepare_atom(height, source.front());
+        for (std::size_t index = 1; index < source.size() && !terminal(id);
+             ++index) {
+            id = append(id, source[index]);
         }
         return {mask(id), nodes.size(), memo.size()};
     }
