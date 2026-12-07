@@ -146,33 +146,37 @@ struct BandRegion {
     std::map<std::pair<std::size_t, std::size_t>, Id> words;
 
     template <int M> Port outlet(std::size_t cut, int lanes, MacroWork &work) {
-        constexpr int Q = 10 / M;
-        const auto p = pointed.size();
-        const auto x = (cut - origin) % p;
-        if (ports[x] && ports[x]->lanes == lanes)
-            return ports[x]->value;
+        constexpr int base = 10 / M;
+        const auto source_period = pointed.size();
+        const auto cut_phase = (cut - origin) % source_period;
+        if (ports[cut_phase] && ports[cut_phase]->lanes == lanes)
+            return ports[cut_phase]->value;
         State state{};
         const auto order = cycle->order();
         const auto period = order / std::gcd(order, std::size_t{2});
         const auto primitive =
             std::min<std::size_t>(period, static_cast<std::size_t>(lanes));
-        for (std::size_t k = 0; k < primitive; ++k) {
-            const auto t = pairs + 2 * k;
-            const auto a = phase + (x + p - 1) % p;
-            const auto b = phase + (x + 2 * p - 2) % p;
+        for (std::size_t lane_index = 0; lane_index < primitive; ++lane_index) {
+            const auto pair_index = pairs + 2 * lane_index;
+            const auto near_phase =
+                phase + (cut_phase + source_period - 1) % source_period;
+            const auto far_phase =
+                phase + (cut_phase + 2 * source_period - 2) % source_period;
             // A single two-tick carry pair has r=d[-1] mod Q and
             // c=H_m(m*(d[-2] mod Q)+H_m(d[-1])). The second pair
             // reads the closed successor section, not a new lane row.
-            const int d = cycle->digit(t, a), prev = cycle->digit(t, b);
-            const int y = cycle->digit(t + 1, a),
-                      before = cycle->digit(t + 1, b);
-            const Word bit = Word{1} << k;
-            state.r[static_cast<std::size_t>(d % Q)] |= bit;
-            state.c[static_cast<std::size_t>((M * (prev % Q) + d / Q) / Q)] |=
-                bit;
-            state.s[static_cast<std::size_t>(y % Q)] |= bit;
-            state.t[static_cast<std::size_t>((M * (before % Q) + y / Q) / Q)] |=
-                bit;
+            const int near_digit = cycle->digit(pair_index, near_phase),
+                      prev = cycle->digit(pair_index, far_phase);
+            const int next_near_digit =
+                          cycle->digit(pair_index + 1, near_phase),
+                      before = cycle->digit(pair_index + 1, far_phase);
+            const Word bit = Word{1} << lane_index;
+            state.r[static_cast<std::size_t>(near_digit % base)] |= bit;
+            state.c[static_cast<std::size_t>(
+                (M * (prev % base) + near_digit / base) / base)] |= bit;
+            state.s[static_cast<std::size_t>(next_near_digit % base)] |= bit;
+            state.t[static_cast<std::size_t>(
+                (M * (before % base) + next_near_digit / base) / base)] |= bit;
         }
         // Lift the finite two-pair phase word to the machine's live lanes.
         // Only a bounded packed port is constructed, never a temporal row
@@ -185,7 +189,7 @@ struct BandRegion {
         }
         ++work.cartier_port_builds;
         const auto value = encode<M>(state, lanes);
-        ports[x] = CachedPort{lanes, value};
+        ports[cut_phase] = CachedPort{lanes, value};
         return value;
     }
 };
