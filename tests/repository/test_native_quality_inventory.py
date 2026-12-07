@@ -17,7 +17,7 @@ def test_inventory_discovers_tracked_sources_outside_the_old_directories(
     records = b"new/family/action.cpp\0new/family/action.hpp\0new/family/ordinary.c\0"
     monkeypatch.setattr(subprocess, "check_output", lambda *args, **kwargs: records)
     units, headers = quality._tracked_sources()
-    assert units == [Path("new/family/action.cpp")]
+    assert units == [Path("new/family/action.cpp"), Path("new/family/ordinary.c")]
     assert headers == [Path("new/family/action.hpp")]
 
 
@@ -146,14 +146,14 @@ def test_include_cleaner_rejects_unused_include_in_both_input_kinds(
     def run(command: tuple[str, ...], **kwargs: object) -> CompletedProcess[str]:
         source = Path(command[3])
         checked.append(source)
-        assert "#include <string>" in source.read_text()
+        assert "#include" in source.read_text()
         return CompletedProcess(
-            command, 1, "", "string not used directly [misc-include-cleaner]"
+            command, 1, "", "string unused.h not used directly [misc-include-cleaner]"
         )
 
     monkeypatch.setattr(subprocess, "run", run)
     quality._verify_include_cleaner("clang-tidy", ["-std=c++20"], tmp_path)
-    assert {path.suffix for path in checked} == {".cpp", ".hpp"}
+    assert {path.suffix for path in checked} == {".cpp", ".hpp", ".c", ".h"}
 
 
 def test_unformatted_tracked_inputs_fail_quality_on_linux(
@@ -399,3 +399,31 @@ def test_deterministic_shards_preserve_complete_disjoint_plan(
     assert receipts[0]["jobs"] == ["compile-0", "compile-2"]
     assert receipts[1]["jobs"] == ["compile-1", "compile-3"]
     assert receipts[0]["tool_sha256"] == receipts[1]["tool_sha256"]
+
+
+def test_c_unit_and_shared_header_keep_real_language_contexts(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    c = Path("new/bridge.c")
+    cpp = Path("new/consumer.cpp")
+    header = Path("new/bridge.h")
+    contexts = quality._contexts([c, cpp], [quality.CXX_STANDARD])
+    assert dict(contexts)[c] == ("-std=c17", "-x", "c")
+    assert dict(contexts)[cpp] == (quality.CXX_STANDARD,)
+    monkeypatch.setattr(quality, "_header_owners", lambda *args: {header: contexts})
+    commands = quality._quality_commands(
+        "clang++",
+        "clang-tidy",
+        contexts,
+        [header],
+        ["clang++"],
+        {"clang++": [], "clang++\0c": []},
+        tmp_path,
+    )
+    header_commands = [
+        command for name, command in commands if name.startswith("header-")
+    ]
+    assert len(header_commands) == 2
+    assert {command[-1] for command in header_commands} == {"c-header", "c++-header"}
+    c_compile = next(command for name, command in commands if name == "compile-0000-0")
+    assert "-std=c17" in c_compile and "-std=c++20" not in c_compile

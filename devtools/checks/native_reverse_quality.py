@@ -16,7 +16,7 @@ from pathlib import Path
 from devtools.runs import report_run, run_reported
 from number_compiler.kernels._native_build import CXX_STANDARD
 
-_SOURCE_SUFFIXES = {".cc", ".cpp", ".cxx"}
+_SOURCE_SUFFIXES = {".c", ".cc", ".cpp", ".cxx"}
 _HEADER_SUFFIXES = {".h", ".hh", ".hpp", ".hxx"}
 _FORMAT_OFF = re.compile(r"(?:/\*|//)\s*clang-format\s+off\b")
 _REVERSE_HEADERS = Path("src/number_compiler/kernels/native_reverse")
@@ -106,10 +106,10 @@ def _compile_options() -> list[str]:
     return options
 
 
-def _portable_warnings(compiler: str) -> list[str]:
+def _portable_warnings(compiler: str, language: str = "c++") -> list[str]:
     supported: list[str] = []
     macros = subprocess.check_output(
-        (compiler, "-dM", "-E", "-x", "c++", "-"), input=b""
+        (compiler, "-dM", "-E", "-x", language, "-"), input=b""
     ).splitlines()
     defined = {line.split()[1] for line in macros if line.startswith(b"#define ")}
     specific: tuple[str, ...]
@@ -120,7 +120,7 @@ def _portable_warnings(compiler: str) -> list[str]:
     else:
         raise ValueError(f"unsupported native quality compiler: {compiler}")
     requested = (*_COMMON_WARNINGS, *specific)
-    check = (compiler, "-Werror", "-x", "c++", "-fsyntax-only", "-")
+    check = (compiler, "-Werror", "-x", language, "-fsyntax-only", "-")
     if (
         subprocess.run((*check, *requested), input=b"", capture_output=True).returncode
         == 0
@@ -137,7 +137,7 @@ def _portable_warnings(compiler: str) -> list[str]:
         if probe.returncode == 0:
             supported.append(warning)
         else:
-            print(f"{compiler}: unavailable in C++ mode: {warning}", flush=True)
+            print(f"{compiler}: unavailable in {language} mode: {warning}", flush=True)
     return supported
 
 
@@ -153,6 +153,9 @@ def _tracked_sources() -> tuple[list[Path], list[Path]]:
 
 def _unit_options(unit: Path, common: list[str]) -> list[str]:
     options = list(common)
+    if unit.suffix == ".c":
+        options = ["-std=c17" if flag == CXX_STANDARD else flag for flag in options]
+        options.extend(("-x", "c"))
     if unit.parts[0] == "src":
         options.append("-DNDEBUG")
     if unit.parts[0] == "tests":
@@ -269,34 +272,47 @@ def _write_compile_commands(
 def _verify_include_cleaner(tidy: str, common: list[str], directory: Path) -> None:
     # A header filter alone does not make include-cleaner inspect headers.
     # Exercise the installed check on both kinds of main input.
-    body = (
-        "#include <vector>\n#include <string>\n"
-        "int count(const std::vector<int>& values) { return int(values.size()); }\n"
+    (directory / "unused.h").write_text(
+        "#ifndef NC_UNUSED_CONTROL_H\n#define NC_UNUSED_CONTROL_H\n"
+        "int unused_control(void);\n#endif\n"
     )
-    for suffix in (".cpp", ".hpp"):
+    c_common = ["-std=c17" if flag == CXX_STANDARD else flag for flag in common]
+    for suffix, language, flags in (
+        (".cpp", "c++", common),
+        (".hpp", "c++-header", common),
+        (".c", "c", c_common),
+        (".h", "c-header", c_common),
+    ):
+        is_c = language in {"c", "c-header"}
+        body = (
+            '#include "unused.h"\nint count(const char *s) { return s != 0; }\n'
+            if is_c
+            else "#include <vector>\n#include <string>\n"
+            "int count(const std::vector<int>& values) { return int(values.size()); }\n"
+        )
         source = directory / ("include_cleaner_control" + suffix)
         source.write_text(body)
-        arguments = [
-            tidy,
-            f"--config-file={Path('.clang-tidy').resolve()}",
-            "--warnings-as-errors=*",
-        ]
-        extra: tuple[str, ...]
-        if suffix == ".hpp":
-            extra = ("-x", "c++-header")
-        else:
-            extra = ()
         result = subprocess.run(
-            (*arguments, str(source), "--", *common, *extra),
+            (
+                tidy,
+                f"--config-file={Path('.clang-tidy').resolve()}",
+                "--warnings-as-errors=*",
+                str(source),
+                "--",
+                *flags,
+                "-x",
+                language,
+            ),
             capture_output=True,
             text=True,
             check=False,
         )
         diagnostics = result.stdout + result.stderr
+        unused = "unused.h" if is_c else "string"
         if (
             result.returncode == 0
             or "misc-include-cleaner" not in diagnostics
-            or "string" not in diagnostics
+            or unused not in diagnostics
             or "not used directly" not in diagnostics
         ):
             raise ValueError(
@@ -323,7 +339,9 @@ def _quality_commands(
                     (
                         compiler,
                         *options,
-                        *warnings[compiler],
+                        *warnings[
+                            compiler + "\0c" if unit.suffix == ".c" else compiler
+                        ],
                         "-Werror",
                         "-O2",
                         "-c",
@@ -337,7 +355,7 @@ def _quality_commands(
     number = 0
     for header, sources in owners.items():
         checked: set[tuple[str, ...]] = set()
-        for _owner, options in sources:
+        for owner, options in sources:
             if options in checked:
                 continue
             checked.add(options)
@@ -351,7 +369,7 @@ def _quality_commands(
                         "--",
                         *options,
                         "-x",
-                        "c++-header",
+                        "c-header" if owner.suffix == ".c" else "c++-header",
                     ),
                 )
             )
@@ -508,6 +526,13 @@ def main() -> int:
         if options.linux_compiler and options.linux_compiler != clang:
             compilers.append(options.linux_compiler)
         warnings = {compiler: _portable_warnings(compiler) for compiler in compilers}
+        if any(unit.suffix == ".c" for unit in units):
+            warnings.update(
+                {
+                    compiler + "\0c": _portable_warnings(compiler, "c")
+                    for compiler in compilers
+                }
+            )
         subprocess.run((clang_tidy, "--verify-config"), check=True)
         passed = formatting.returncode == 0
         from devtools.checks.release_workers import worker_scratch
