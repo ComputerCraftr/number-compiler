@@ -716,11 +716,14 @@ session Comma_CRT_Grouped_Batch_3_13 in "audit/comma_crt_grouped_batch_3_13" = C
     Comma_CRT_Grouped_Rep13_Slice
     Comma_CRT_Grouped_Batch_3_13_End
 
-session Comma_CRT_Grouped_Batch_2 in "audit/comma_crt_grouped_batch_2" = Comma_CRT_Grouped_Batch_3_13 +
+session Comma_CRT_Grouped_Rep2_Recurrence in "audit/comma_crt_grouped_rep2_recurrence" = Comma_CRT_Grouped_Batch_3_13 +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Grouped_Rep2_Recurrence
+
+session Comma_CRT_Grouped_Batch_2 in "audit/comma_crt_grouped_batch_2" = Comma_CRT_Grouped_Rep2_Recurrence +
   options [document = false, quick_and_dirty = false]
   theories
     Comma_CRT_Grouped_Rep2_Source
-    Comma_CRT_Grouped_Rep2_Recurrence
     Comma_CRT_Grouped_Rep2_Slice
     Comma_CRT_Grouped_Batch_2_End
 
