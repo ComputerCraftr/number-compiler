@@ -12,6 +12,7 @@ from number_compiler.sequences.prime import ordered_hex_carry
 from number_compiler.sequences.prime.ordered_hex_carry import (
     PrimeHexCarry,
     _lift_powers,  # pyright: ignore[reportPrivateUsage]
+    _literal_row,  # pyright: ignore[reportPrivateUsage]
     _paired_row,  # pyright: ignore[reportPrivateUsage]
     _repeat_pair,  # pyright: ignore[reportPrivateUsage]
     carry_run_pair,
@@ -70,6 +71,46 @@ def test_long_run_composes_before_opening_each_nibble() -> None:
     for carry, symbol, side in ((left, "1", 0), (right, "b", 1)):
         body = "".join(format(f[side], "x") * f[2] for f in reversed(fragments))
         assert int(format(carry, "x") + body, 16) == 61 * int(symbol * width, 16)
+
+
+def test_numeric_literal_source_keeps_ordered_words_and_matrices() -> None:
+    value = 2
+    multipliers = [
+        p for p in range(7, 62) if all(p % d for d in range(2, isqrt(p) + 1))
+    ]
+    for prime in multipliers:
+        original = format(value, "x")
+        counts = Counter(original)
+        histogram = tuple(counts[format(digit, "x")] for digit in range(16))
+        word = "".join(digit * counts[digit] for digit in "123456789abcdef")
+        swapped = word.translate(str.maketrans("1b", "b1"))
+        expected = (
+            format(prime * int(word, 16), "x"),
+            format(prime * int(swapped, 16), "x"),
+        )
+        row = _literal_row(prime, histogram)
+        assert (row.unswapped, row.swapped) == expected
+        assert row.matrices_mod25 == tuple(
+            literal_hex_matrix(digits, 25) for digits in expected
+        )
+        value = int(expected[1], 16)
+    assert expected == ("452a896ed20122c3", "2a72a896eabe122c3")
+
+    # Odd nibble widths and a high terminal carry retain their exact order.
+    for prime, histogram in (
+        (241, (0, 3, 0, 1, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0)),
+        (61, (0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)),
+    ):
+        word = "".join(format(i, "x") * histogram[i] for i in range(1, 16))
+        swapped = word.translate(str.maketrans("1b", "b1"))
+        expected = tuple(format(prime * int(item, 16), "x") for item in (word, swapped))
+        row = _literal_row(prime, histogram)
+        assert (row.unswapped, row.swapped) == expected
+        assert row.matrices_mod25 == tuple(
+            literal_hex_matrix(item, 25) for item in expected
+        )
+    with pytest.raises(ValueError, match="no nonzero digits"):
+        _literal_row(61, (0,) * 16)
 
 
 def test_sparse_requests_publish_only_requested_physical_rows() -> None:

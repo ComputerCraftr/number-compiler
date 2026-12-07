@@ -13,6 +13,7 @@ from number_compiler.arithmetic.fields.ordered_matrix import (
     MatrixEntries,
     multiply_entries,
 )
+from number_compiler.arithmetic.fields.radix import digits_lsd
 from number_compiler.sequences.prime.coprime_rank import CoprimeRankDAG
 
 MAX_ROWS = 512
@@ -190,10 +191,18 @@ def _swap(digit: int) -> int:
 
 
 def _literal_row(prime: int, counts: tuple[int, ...]) -> HexCarryRow:
-    source = "".join(_HEX[digit] * counts[digit] for digit in range(1, 16))
-    swapped = source.translate(str.maketrans("1b", "b1"))
-    left = tuple(_HEX.index(digit) for digit in format(prime * int(source, 16), "x"))
-    right = tuple(_HEX.index(digit) for digit in format(prime * int(swapped, 16), "x"))
+    source = swapped = 0
+    for digit in range(1, 16):
+        count = counts[digit]
+        if count:
+            shift = 4 * count
+            repunit = ((1 << shift) - 1) // 15
+            source = (source << shift) + digit * repunit
+            swapped = (swapped << shift) + _swap(digit) * repunit
+    if not source:
+        raise ValueError("hexadecimal carry source has no nonzero digits")
+    left = tuple(reversed(digits_lsd(prime * source, 16)))
+    right = tuple(reversed(digits_lsd(prime * swapped, 16)))
     right_counts = [0] * 16
     for digit in right:
         right_counts[digit] += 1
