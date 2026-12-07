@@ -17,9 +17,8 @@ WarningsAsErrors: '*'
 CheckOptions:
   # Python.h is the public umbrella for the CPython C API.
   misc-include-cleaner.IgnoreHeaders: '(^|/)(pyport|pyerrors|pytypedefs|object|longobject|modsupport|ceval|methodobject|moduleobject|exports)\.h$'
-  # Keep conventional coordinates and ranks in the diagonal equations.
   readability-identifier-length.MinimumParameterNameLength: '2'
   readability-identifier-length.MinimumVariableNameLength: '2'
-  readability-identifier-length.IgnoredLoopCounterNames: '^[bdhijkpqrstuvxy_]$'
-  readability-identifier-length.IgnoredParameterNames: '^[abcdehijkmnpqrstuvwxyz]$'
-  readability-identifier-length.IgnoredVariableNames: '^[abcdefhijklmnpqrstuvwxyz]$'
+  readability-identifier-length.IgnoredLoopCounterNames: '^$'
+  readability-identifier-length.IgnoredParameterNames: '^$'
+  readability-identifier-length.IgnoredVariableNames: '^$'

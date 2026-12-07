@@ -110,6 +110,7 @@ def test_linux_quality_checks_tracked_inputs_and_format_status(
     monkeypatch.setattr(quality, "_verify_format_coverage", lambda *args: None)
     monkeypatch.setattr(quality, "_portable_warnings", lambda compiler: [])
     monkeypatch.setattr(quality, "_verify_include_cleaner", lambda *args: None)
+    monkeypatch.setattr(quality, "_verify_identifier_length", lambda *args: None)
     monkeypatch.setattr(
         quality,
         "_header_owners",

@@ -325,6 +325,51 @@ def _verify_include_cleaner(tidy: str, common: list[str], directory: Path) -> No
             )
 
 
+def _verify_identifier_length(tidy: str, common: list[str], directory: Path) -> None:
+    """Check all three identifier categories with the active configuration."""
+    cases = {
+        "negative": (
+            "int calculate(int x) { int y = 0; "
+            "for (int i = 0; i < x; ++i) { y += i; } return y; }\n"
+        ),
+        "positive": (
+            "int calculate(int limit) { int total = 0; "
+            "for (int index = 0; index < limit; ++index) "
+            "{ total += index; } return total; }\n"
+        ),
+    }
+    for name, body in cases.items():
+        source = directory / ("identifier_control_" + name + ".cpp")
+        source.write_text(body)
+        result = subprocess.run(
+            (
+                tidy,
+                f"--config-file={Path('.clang-tidy').resolve()}",
+                "--checks=-*,readability-identifier-length",
+                "--warnings-as-errors=*",
+                str(source),
+                "--",
+                *common,
+            ),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        diagnostics = result.stdout + result.stderr
+        if name == "positive":
+            if result.returncode != 0:
+                raise ValueError("identifier-length positive control failed")
+        elif result.returncode == 0 or not all(
+            expected in diagnostics
+            for expected in (
+                "parameter name 'x'",
+                "variable name 'y'",
+                "loop variable name 'i'",
+            )
+        ):
+            raise ValueError("identifier-length mutation controls were not rejected")
+
+
 def _quality_commands(
     clang: str,
     tidy: str,
@@ -545,6 +590,7 @@ def main() -> int:
         with worker_scratch(Path.cwd()) as scratch:
             directory = Path(scratch)
             _verify_include_cleaner(clang_tidy, compile_options, directory)
+            _verify_identifier_length(clang_tidy, compile_options, directory)
             commands = _quality_commands(
                 clang, clang_tidy, contexts, headers, compilers, warnings, directory
             )
