@@ -203,8 +203,10 @@ def main() -> int:
         assert_owned_module(owned, reflected)
         work: list[tuple[int, ...]] = []
         diagonal, diagonal_front = native.multiply, native.multiply_front_profiled
+        diagonal_macro = native.multiply_macro_profiled
         reflected_step = reflected.multiply_profiled
         reflected_front = reflected.multiply_front_profiled
+        reflected_macro = reflected.multiply_macro_profiled
 
         def diag(*values: object) -> object:
             result = diagonal(*values)
@@ -226,11 +228,23 @@ def main() -> int:
             work.append(tuple(result[1:]))
             return result
 
+        def diag_macro(*values: object) -> object:
+            result = diagonal_macro(*values)
+            work.append((result[1][3], 0, 0, 0, 0, 0))
+            return result
+
+        def refl_macro(*values: object) -> object:
+            result = reflected_macro(*values)
+            work.append((result[1], 0, 0, 0, 0, 0))
+            return result
+
         native.multiply, native.multiply_front_profiled = diag, diag_front
+        native.multiply_macro_profiled = diag_macro
         reflected.multiply_profiled, reflected.multiply_front_profiled = (
             refl,
             refl_front,
         )
+        reflected.multiply_macro_profiled = refl_macro
         try:
             return int(run(args))
         finally:

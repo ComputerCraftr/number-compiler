@@ -27,6 +27,13 @@ using u32 = uint32_t;
 using u64 = uint64_t;
 using I = int64_t;
 using Clock = chrono::steady_clock;
+#ifdef NUMBER_COMPILER_REV10_DISPATCH_TEST
+// Linked only by the focused dispatch test; no installed API or metric.
+void dispatch_test_event(int event);
+#define REV10_DISPATCH_EVENT(event) dispatch_test_event(event)
+#else
+#define REV10_DISPATCH_EVENT(event) ((void)0)
+#endif
 constexpr int MAX_SIDE = 7;
 constexpr u32 RANK_MASK = 0xFFFF;
 
@@ -627,9 +634,12 @@ static string dense_wave(const string &seed, int multiplier, I ticks,
         // Both optional receivers use the same source hint. Probe it once at
         // the scheduling boundary; each receiver still checks its own exact
         // source, port and resource guards before publishing an action.
-        const bool promising = dense::promising_macro_source(seed, physical_ticks);
+        REV10_DISPATCH_EVENT(1);
+        const bool promising =
+            dense::promising_macro_source(seed, physical_ticks);
         if (promising && cartier_option != nullptr &&
             string_view(cartier_option) == "1") {
+            REV10_DISPATCH_EVENT(2);
             powered = multiplier == 2
                           ? dense::try_cartier_wave<2>(seed, physical_ticks,
                                                        st.word_updates, macro,
@@ -639,6 +649,7 @@ static string dense_wave(const string &seed, int multiplier, I ticks,
                                                        promising);
         }
         if (promising && !powered) {
+            REV10_DISPATCH_EVENT(3);
             powered = multiplier == 2
                           ? dense::try_macro_wave<2>(seed, physical_ticks,
                                                      st.word_updates, macro,

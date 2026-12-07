@@ -19,8 +19,9 @@ template <int M> void check_action() {
     auto expected_state = decode<M>(inlet);
     std::string expected = source;
     for (char &digit : expected)
-        digit = static_cast<char>('0' + digitplanes<M>(
-            expected_state, digit - '0', lanes, true, false));
+        digit =
+            static_cast<char>('0' + digitplanes<M>(expected_state, digit - '0',
+                                                   lanes, true, false));
     std::string result;
     bank.append(first.output, result);
     if (result != expected || first.outlet != encode<M>(expected_state, lanes))
@@ -37,11 +38,13 @@ template <int M> void check_action() {
     auto alternate_state = decode<M>(changed);
     expected = source;
     for (char &digit : expected)
-        digit = static_cast<char>('0' + digitplanes<M>(
-            alternate_state, digit - '0', lanes, true, false));
+        digit =
+            static_cast<char>('0' + digitplanes<M>(alternate_state, digit - '0',
+                                                   lanes, true, false));
     result.clear();
     bank.append(alternate.output, result);
-    if (result != expected || alternate.outlet != encode<M>(alternate_state, lanes) ||
+    if (result != expected ||
+        alternate.outlet != encode<M>(alternate_state, lanes) ||
         work.joins == joins || work.leaves == leaves)
         throw std::runtime_error("changed inlet did not issue its own action");
 }

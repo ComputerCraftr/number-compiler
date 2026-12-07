@@ -30,6 +30,7 @@ def _installed_cli(
     dense: bool,
     portable: bool,
     front: bool = False,
+    macro: bool = False,
 ) -> tuple[dict[str, object], list[tuple[int, int, int, int, int, int]]]:
     env = dict(
         installed_environment(),
@@ -37,6 +38,8 @@ def _installed_cli(
         NUMBER_COMPILER_ENABLE_REFLECTED_MULTIPLY="1",
         NUMBER_COMPILER_ENABLE_REV10_DENSE=str(int(dense)),
         NUMBER_COMPILER_ENABLE_REV10_FRONT=str(int(front)),
+        NUMBER_COMPILER_REV10_MACRO=str(int(macro)),
+        NUMBER_COMPILER_REV10_CARTIER=str(int(macro)),
     )
     if portable:
         env["NUMBER_COMPILER_DENSE_PORTABLE"] = "1"
@@ -73,6 +76,32 @@ def _installed_cli(
     packet: dict[str, object] = json.loads(result.stdout)
     work = json.loads(result.stderr.split("DENSE_WORK ", 1)[1])
     return packet, [tuple(item) for item in work]
+
+
+@pytest.mark.parametrize("family,multiplier", (("2rev10", 2), ("5rev10", 5)))
+@pytest.mark.parametrize("seed", (73, 83))
+def test_installed_macro_route_matches_physical_and_portable(
+    family: str, multiplier: int, seed: int
+) -> None:
+    python = os.environ.get("NUMBER_COMPILER_INSTALLED_PYTHON")
+    if python is None:
+        pytest.skip("requires installed native reverse wheel")
+    ticks = 1024
+    expected = _literal(seed, multiplier, ticks)
+    baseline, baseline_work = _installed_cli(
+        python, family, seed, ticks, dense=True, portable=False
+    )
+    assert baseline["value"] == expected
+    assert baseline_work
+    for portable in (False, True):
+        packet, work = _installed_cli(
+            python, family, seed, ticks, dense=True, portable=portable, macro=True
+        )
+        assert packet["value"] == expected
+        assert {k: v for k, v in packet.items() if k != "info"} == {
+            k: v for k, v in baseline.items() if k != "info"
+        }
+        assert work
 
 
 @pytest.mark.parametrize(
@@ -261,6 +290,39 @@ def test_complete_action_hit_preserves_ordered_ports(tmp_path: Path) -> None:
         [str(executable)], check=True, capture_output=True, text=True, timeout=60
     )
     assert result.stdout.strip() == "complete actions preserve ports and skip descendants"
+
+
+def test_macro_receivers_share_source_probe(tmp_path: Path) -> None:
+    import shutil
+
+    compiler = shutil.which(os.environ.get("CXX", "c++"))
+    if compiler is None:
+        pytest.skip("requires a C++20 compiler")
+    root = Path(__file__).resolve().parents[3]
+    native = root / "src/number_compiler/kernels/native_reverse"
+    executable = tmp_path / "rev10_dispatch"
+    subprocess.run(
+        [
+            compiler,
+            "-std=c++20",
+            "-O2",
+            "-DNUMBER_COMPILER_REV10_DISPATCH_TEST",
+            "-I",
+            str(native),
+            str(Path(__file__).with_name("native_rev10_dispatch.cpp")),
+            str(native / "rev10.cpp"),
+            "-o",
+            str(executable),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    result = subprocess.run(
+        [str(executable)], check=True, capture_output=True, text=True, timeout=60
+    )
+    assert result.stdout.strip() == "one source probe and exact packed fallback"
 
 
 def _literal_text(value: str, multiplier: int, ticks: int) -> str:
