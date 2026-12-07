@@ -518,7 +518,8 @@ std::vector<std::uint8_t> four_tick_wave_numeric(
                             ++i;
                             phase = (phase + 1) % 5;
                             if (blocks >= ready && cap % 64 && i < width) {
-                                const Word mask = (Word{1} << (cap % 64)) - 1;
+                                const Word mask = bitplane_word::ones(
+                                    static_cast<unsigned>(cap % 64));
                                 fill_unreached(
                                     states.back(),
                                     PeriodicFront<Multiplier>::phase_word(
@@ -550,7 +551,8 @@ std::vector<std::uint8_t> four_tick_wave_numeric(
         if (blocks >= i + 1 && i + 1 < width) {
             advance_uniform<Multiplier>(uniform, value);
             if ((covered % 64) != 0) {
-                const Word reached = (Word{1} << (covered % 64)) - 1;
+                const Word reached =
+                    bitplane_word::ones(static_cast<unsigned>(covered % 64));
                 fill_unreached(states.back(), uniform_planes(uniform), reached);
             }
         }

@@ -1,4 +1,5 @@
 #include "causal_add.hpp"
+#include "../native_common/bitplane_word.hpp"
 #include "joint_slab.hpp"
 #include "pair_half_kick.hpp"
 #include "q19_four_tile.hpp"
@@ -66,7 +67,7 @@ std::vector<Level> compile_levels(int h, Budget &budget, Work &work) {
         Level current;
         current.shift = unsigned(5 + std::bit_width(U(prev.nodes.size() - 1)));
         require(current.shift <= 32, "causal response key overflow");
-        current.mask = (U(1) << current.shift) - 1;
+        current.mask = bitplane_word::ones(current.shift);
         std::unordered_map<U, I> interner;
         // 160 bytes per provisional node covers the row/key vectors,
         // amortized vector capacity, interner node and hash buckets.
@@ -269,8 +270,8 @@ struct BlockTable {
         U count = checked_product(pairs, ports);
         sum_bits = unsigned(std::bit_width(radix - 1));
         growth_bits = unsigned(std::bit_width(U(h)));
-        sum_mask = (U(1) << sum_bits) - 1;
-        growth_mask = (U(1) << growth_bits) - 1;
+        sum_mask = bitplane_word::ones(sum_bits);
+        growth_mask = bitplane_word::ones(growth_bits);
         low_shift = unsigned(h) + growth_bits + sum_bits;
         compact = low_shift + unsigned(std::bit_width(decimal - 1)) <= 32;
         budget.take(checked_product(pairs, sizeof(I)) +
