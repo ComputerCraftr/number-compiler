@@ -145,6 +145,7 @@ class IndexedSourceCycle:
         self._weighted_seal: tuple[object, ...] | None = None
         self._weighted_reservation: LedgerReservation | None = None
         self._weighted_revision: FileRevision | None = None
+        self._initial_round_revision: FileRevision | None = None
 
     def _admit_index(
         self, path: Traversable, charge: authority.WorkCharger
@@ -194,6 +195,29 @@ class IndexedSourceCycle:
 
     def clock_round(self, key: SectorKey, charge_work: authority.WorkCharger) -> Recipe:
         return self._round(key, charge_work)
+
+    def initial_source_round(
+        self, key: SectorKey, charge_work: authority.WorkCharger
+    ) -> Recipe:
+        """Read the initial action under one stable, source-owned revision."""
+        self.require_active()
+        revision = self.export_revision()
+        if revision is None:
+            raise PermissionError("initial action requires a stable source revision")
+        if self._initial_round_revision is not None:
+            if revision != self._initial_round_revision:
+                raise PermissionError("initial action source revision changed")
+        elif self._rounds.get(key) is not None:
+            # A prior consumer may have populated the action before this receipt.
+            self._block(self._index.locate_round(key), charge_work)
+        recipe = self._round(key, charge_work)
+        self.require_active()
+        if self.export_revision() != revision:
+            raise PermissionError("initial action source changed during issuance")
+        if self._initial_round_revision is None:
+            self._retained.reserve(entries=1, nodes=5)
+            self._initial_round_revision = revision
+        return recipe
 
     def clock_cycle(self, charge_work: authority.WorkCharger) -> SourceCycleCandidate:
         return self._load_cycle(charge_work)
@@ -609,6 +633,20 @@ class IndexedSourceCycle:
     ) -> DecimalSourceCut:
         require_integer(index, "source20 literal index", 0)
         if (
+            environ.get("NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX") is None
+            and visit is None
+            and observe_stop is None
+        ):
+            from number_compiler.sequences.comma.source_initial_action import (
+                initial_source_cut,
+            )
+
+            initial = initial_source_cut(
+                self, index + 1, charge_work, charge_bits, spatial=spatial
+            )
+            if initial is not None:
+                return initial[0]
+        if (
             environ.get("NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX") == "1"
             and visit is None
             and observe_stop is None
@@ -739,6 +777,7 @@ class IndexedSourceCycle:
         self._cycle = None
         self._weighted_clock = None
         self._weighted_seal = None
+        self._initial_round_revision = None
         if self._weighted_reservation is not None:
             self._weighted_reservation.close()
             self._weighted_reservation = None

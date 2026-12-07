@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import subprocess
 import sys
 from dataclasses import replace
@@ -48,16 +49,22 @@ FIRST_STOPS = (
 )
 
 
-def cli(*args: str) -> subprocess.CompletedProcess[str]:
+def cli(*args: str, legacy: bool = False) -> subprocess.CompletedProcess[str]:
+    environment = dict(os.environ)
+    environment.pop("NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX", None)
+    if legacy:
+        environment["NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX"] = "0"
     return subprocess.run(
         [sys.executable, "-I", "-m", "number_compiler", "a367620", *args],
         capture_output=True,
         text=True,
         check=False,
+        env=environment,
     )
 
 
 def main() -> None:
+    os.environ.pop("NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX", None)
     if len(sys.argv) not in (1, 2):
         raise ValueError("expected at most one native source-cycle export directory")
     asset = files("number_compiler").joinpath("kernels", ASSET)
@@ -136,7 +143,15 @@ def main() -> None:
     initial = json.loads(admission_only.stdout)["info"]["metrics"]
     assert initial["schema_version"] == 9
     assert "comma" not in initial["execution_metrics"]
-    for index, decoded_rounds in ((1, 0), (20000, 2), (412987860, 6)):
+    origin_metrics = cli(
+        "--nth", "412987860", "--no-value", "--info", "metrics", "--format", "json"
+    )
+    assert origin_metrics.returncode == 0, origin_metrics.stderr
+    assert (
+        "comma"
+        not in json.loads(origin_metrics.stdout)["info"]["metrics"]["execution_metrics"]
+    )
+    for index, decoded_rounds in ((1, 0), (20000, 2), (412987860, 1)):
         rendered = cli("--nth", str(index), "--info", "metrics")
         assert rendered.returncode == 0, rendered.stderr
         assert rendered.stdout.strip() == dict(CASES)[index]
@@ -145,6 +160,15 @@ def main() -> None:
         assert work["index_round_decodes"] == decoded_rounds
         assert work["index_cycle_decodes"] == work["index_shared_block_hits"] == 0
         assert work["writer_completions"] == 1
+
+    legacy = cli("--nth", "412987860", "--info", "metrics", legacy=True)
+    assert legacy.returncode == 0, legacy.stderr
+    assert legacy.stdout.strip() == dict(CASES)[412987860]
+    legacy_work = json.loads(legacy.stderr)["metrics"]["execution_metrics"]["comma"]
+    assert legacy_work["index_round_decodes"] == 6
+    assert legacy_work["index_cycle_decodes"] == 0
+    assert legacy_work["index_shared_block_hits"] == 0
+    assert legacy_work["writer_completions"] == 1
 
     from number_compiler.resources.metric_keys import comma as keys
     from number_compiler.sequences.comma import indexed_source_cycle
@@ -270,7 +294,7 @@ def main() -> None:
         assert packet["index"] == index
         assert packet["value"] == expected
 
-    for index, rounds in ((1, 0), (20000, 2), (412987860, 6)):
+    for index, rounds in ((1, 0), (20000, 2), (412987860, 1)):
         term = RankFreeCommaTerm(index, shared_cache=False)
         try:
             assert term.materialize() == int(dict(CASES)[index])
