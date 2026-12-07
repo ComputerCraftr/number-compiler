@@ -312,6 +312,30 @@ class OctalSpatialAction:
                     lower = self._memo.get(node.left)
                     upper = self._memo.get(node.right)
                     if isinstance(lower, tuple) and isinstance(upper, tuple):
+                        if (
+                            self.ledger.max_nodes is not None
+                            or self.ledger.max_cache_entries is not None
+                        ):
+                            empty = self.arena.empty()
+                            pending_pairs = {
+                                (left.root, upper[self._state(left.carry)].root)
+                                for left in lower
+                                if left.root != empty
+                                and upper[self._state(left.carry)].root != empty
+                                and self.arena.find_concat(
+                                    left.root, upper[self._state(left.carry)].root
+                                )
+                                is None
+                            }
+                            # Reserve the complete set before entering any
+                            # interner insertion. A half-admitted concat can
+                            # invalidate existing arena node IDs on rollback.
+                            with self.ledger.reservation(
+                                self._scratch_owner,
+                                entries=2 * len(pending_pairs) + 1,
+                                nodes=len(pending_pairs) + 3 * self._state_count,
+                            ):
+                                pass
                         summary = self._join(lower, upper)
                         self._memo[node_id] = summary
                         self.ledger.bump(_SUMMARY_BUILDS)

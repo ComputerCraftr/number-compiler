@@ -99,17 +99,93 @@ def test_retained_child_join_retries_after_refused_parent_publication(
         action.apply(lower)
         action.apply(upper)
         before = ledger.counters["xor_rev8_spatial_leaf_actions"]
+        generation = arena.node_id_generation
+        before_nodes = len(arena.nodes)
+        before_entries = ledger.entries
+        before_usage = ledger.account_usage(action._memo.owner)
         with monkeypatch.context() as fault:
             fault.setattr(OwnedMemo, "__setitem__", refuse_parent)
             with pytest.raises(BlockContextBudgetExceeded, match="publication"):
                 action.apply(root)
         assert root not in action._memo
+        assert arena.node_id_generation == generation
+        assert ledger.account_usage(action._memo.owner) == before_usage
+        # The concat interner may retain complete, independently usable nodes.
+        # Each has one arena entry and one interner entry.
+        assert ledger.entries - before_entries == 2 * (len(arena.nodes) - before_nodes)
+        assert action.apply(lower).root != action.apply(upper).root
+        retained_nodes = len(arena.nodes)
         result = action.apply(root)
+        assert len(arena.nodes) == retained_nodes
         digits, carry, extent = literal(pairs, 3, (0,))
         assert list(arena.materialize(result.root)) == digits
         assert (result.carry, result.extent) == (carry, extent)
         assert ledger.counters["xor_rev8_spatial_leaf_actions"] == before
         assert ledger.counters["xor_rev8_spatial_retained_child_joins"] == 1
+    finally:
+        action.dispose()
+        arena.dispose()
+    assert ledger.nodes == ledger.entries == 0
+
+
+@pytest.mark.parametrize("limit", ("entries", "nodes"))
+@pytest.mark.parametrize("available", (0, 1, 3, 6))
+def test_retained_child_join_refuses_before_partial_interning(
+    limit: str,
+    available: int,
+) -> None:
+    ledger = ResourceLedger()
+    arena = LedgerSLPArena(ledger, "oct-join-cap", "oct-join-cap")
+    action = OctalSpatialAction(arena, 3)
+    lower = arena.word((11, 29, 53))
+    upper = arena.word((4, 7, 35, 2))
+    root = arena.concat(lower, upper)
+    try:
+        first = action.apply(lower)
+        second = action.apply(upper)
+        before = (ledger.entries, ledger.nodes, len(arena.nodes))
+        generation = arena.node_id_generation
+        if limit == "entries":
+            ledger.max_cache_entries = ledger.entries + available
+        else:
+            ledger.max_nodes = ledger.nodes + 5 * 3 + available
+        with pytest.raises(BlockContextBudgetExceeded):
+            action.apply(root)
+        assert (ledger.entries, ledger.nodes, len(arena.nodes)) == before
+        assert arena.node_id_generation == generation
+        assert root not in action._memo
+        assert action.apply(lower) == first
+        assert action.apply(upper) == second
+        ledger.max_cache_entries = None
+        ledger.max_nodes = None
+        result = action.apply(root)
+        digits, carry, extent = literal((11, 29, 53, 4, 7, 35, 2), 3, (0,))
+        assert list(arena.materialize(result.root)) == digits
+        assert (result.carry, result.extent) == (carry, extent)
+    finally:
+        action.dispose()
+        arena.dispose()
+    assert ledger.nodes == ledger.entries == 0
+
+
+def test_retained_child_join_accepts_the_exact_publication_capacity() -> None:
+    ledger = ResourceLedger()
+    arena = LedgerSLPArena(ledger, "oct-join-exact-cap", "oct-join-exact-cap")
+    action = OctalSpatialAction(arena, 3)
+    lower = arena.word((11, 29, 53))
+    upper = arena.word((4, 7, 35, 2))
+    root = arena.concat(lower, upper)
+    try:
+        action.apply(lower)
+        action.apply(upper)
+        # Three new interned concat nodes and the complete three-inlet memo.
+        ledger.max_cache_entries = ledger.entries + 7
+        ledger.max_nodes = ledger.nodes + 5 * 3 + 3 + 9
+        result = action.apply(root)
+        digits, carry, extent = literal((11, 29, 53, 4, 7, 35, 2), 3, (0,))
+        assert list(arena.materialize(result.root)) == digits
+        assert (result.carry, result.extent) == (carry, extent)
+        assert ledger.entries == ledger.max_cache_entries
     finally:
         action.dispose()
         arena.dispose()
