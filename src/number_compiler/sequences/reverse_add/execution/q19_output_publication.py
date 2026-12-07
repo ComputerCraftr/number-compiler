@@ -202,6 +202,14 @@ class Q19OutputPublicationMixin:
         if type(temporal_steps) is not int or temporal_steps < 1:
             raise ValueError("physical Q19 endpoint requires positive duration")
 
+        exact = self._frontiers.get(temporal_steps)
+        if exact is not None and (not carry_window or exact[1]):
+            issued = self.issued_occurrence((exact[0], temporal_steps))
+            if issued is not None:
+                self.ledger.check_capacity()
+                self.ledger.bump(_reverse_add_keys.REVERSE_Q19_COMPLETE_ACTION_HITS)
+                return issued
+
         from number_compiler.sequences.reverse_add.carry_boundary.q19_carry_window import (
             completed_continuation,
         )

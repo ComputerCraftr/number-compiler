@@ -6,7 +6,11 @@ from random import Random
 
 import pytest
 
+from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.resources.ledger import ResourceLedger
+from number_compiler.sequences.reverse_add.admission.q19_occurrence import (
+    ReversePairOutputOccurrence,
+)
 from number_compiler.sequences.reverse_add.execution.q19_broadword_publisher import (
     PackedQ19,
     _prefix_carries,  # pyright: ignore[reportPrivateUsage]
@@ -269,13 +273,51 @@ def test_broadword_owner_hit_precedes_source_pair_reconstruction(
     )
     try:
         first = owner.publish_broadword_source(64)
+        ledger = owner.ledger
+        ledger.max_nodes = ledger.nodes
+        ledger.max_cache_entries = ledger.entries
+        before = (ledger.nodes, ledger.entries, ledger.peak_nodes, ledger.peak_entries)
+        validate = owner.validate_issued_occurrence
+        checks: list[ReversePairOutputOccurrence] = []
+
+        def counted(occurrence: ReversePairOutputOccurrence) -> None:
+            checks.append(occurrence)
+            validate(occurrence)
 
         def forbidden(*_args: object, **_kwargs: object) -> object:
             raise AssertionError("warm Q19 lookup rebuilt its pair state")
 
         monkeypatch.setattr(PackedQ19, "from_digits", forbidden)
         monkeypatch.setattr(owner, "_full_summary", forbidden)
+        monkeypatch.setattr(owner, "validate_issued_occurrence", counted)
         assert owner.publish_broadword_source(64) is first
+        assert checks == [first]
+        assert ledger.counters["reverse_q19_complete_action_hits"] == 1
+        assert (
+            ledger.nodes,
+            ledger.entries,
+            ledger.peak_nodes,
+            ledger.peak_entries,
+        ) == before
+        ledger.max_nodes = ledger.nodes - 1
+        with pytest.raises(BlockContextBudgetExceeded):
+            owner.publish_broadword_source(64)
+        ledger.max_nodes = ledger.nodes
+        ledger.max_cache_entries = ledger.entries - 1
+        with pytest.raises(BlockContextBudgetExceeded):
+            owner.publish_broadword_source(64)
+        ledger.max_cache_entries = ledger.entries
+        with monkeypatch.context() as mutation:
+            mutation.setattr(owner, "_digits", (6, 9, 2))
+            with pytest.raises(ValueError, match="binding changed"):
+                owner.publish_broadword_source(64)
+        width = first.output_width
+        try:
+            object.__setattr__(first, "output_width", width + 1)
+            with pytest.raises(ValueError, match="metadata was altered"):
+                owner.publish_broadword_source(64)
+        finally:
+            object.__setattr__(first, "output_width", width)
     finally:
         owner.dispose()
 

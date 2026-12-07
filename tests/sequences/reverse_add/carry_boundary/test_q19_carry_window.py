@@ -114,15 +114,24 @@ def test_owner_publishes_carry_continuation_and_reuses_completed_root(
     ledger = ResourceLedger()
     owner = ReversePairQ19OutputOwner(ledger, (6, 9, 1), base=10)
     try:
-        actual = owner.publish_carry_window_continuation(48)
-        assert tuple(owner.iter_digits(actual)) == literal_reverse_add_digits(196, 48)
+        unguarded = owner.publish_broadword_source(48)
 
-        def forbid(*_args: object) -> None:
-            pytest.fail("completed Q19 occurrence refolded its carry rows")
+        def forbid(*_args: object, **_kwargs: object) -> None:
+            pytest.fail("Q19 carry-window guard was skipped")
+
+        with monkeypatch.context() as mutation:
+            mutation.setattr(q19_carry_window, "physical_carry_image", forbid)
+            with pytest.raises(pytest.fail.Exception, match="guard was skipped"):
+                owner.publish_carry_window_continuation(48)
+        assert owner.publish_broadword_source(48) is unguarded
+        actual = owner.publish_carry_window_continuation(48)
+        assert actual is unguarded
+        assert tuple(owner.iter_digits(actual)) == literal_reverse_add_digits(196, 48)
 
         monkeypatch.setattr(q19_carry_window, "physical_carry_image", forbid)
         assert owner.publish_carry_window_continuation(48) is actual
         assert owner.publish_broadword_source(48) is actual
+        assert ledger.counters["reverse_q19_complete_action_hits"] == 3
     finally:
         owner.dispose()
     assert ledger.nodes == ledger.entries == 0

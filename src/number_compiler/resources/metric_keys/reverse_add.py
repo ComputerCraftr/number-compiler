@@ -21,6 +21,7 @@ REVERSE_Q19_EDGE_SOURCE_READS: Final = "reverse_quotient_q19_edge_source_reads"
 
 REVERSE_Q19_BROADWORD_SEMANTIC_STEPS: Final = "reverse_q19_broadword_semantic_steps"
 REVERSE_Q19_REUSED_CONTINUATION_STEPS: Final = "reverse_q19_reused_continuation_steps"
+REVERSE_Q19_COMPLETE_ACTION_HITS: Final = "reverse_q19_complete_action_hits"
 REVERSE_Q19_BIRTH_GUARD_CONTRACTED_ROWS: Final = (
     "reverse_quotient_q19_birth_guard_contracted_rows"
 )
