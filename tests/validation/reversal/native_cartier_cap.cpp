@@ -27,8 +27,16 @@ template <int M> void controls(const std::string &seed) {
     constexpr std::size_t ticks = 1027;
     MacroWork work;
     std::uint64_t updates = 0;
-    const auto output = try_cartier_wave<M>(seed, ticks, updates, work);
-    assert(output && work.cartier_regions == 2 && work.refusals == 1);
+    const auto numeric =
+        try_cartier_wave_numeric<M>(seed, ticks, updates, work);
+    assert(numeric && work.numeric_materializations == 1 &&
+           work.text_publications == 0);
+    std::string rendered;
+    rendered.reserve(numeric->size());
+    for (const auto digit : *numeric)
+        rendered += static_cast<char>('0' + digit);
+    const auto *output = &rendered;
+    assert(work.cartier_regions == 2 && work.refusals == 1);
     assert(work.committed_blocks == 64 && work.resumed_blocks == 192);
     assert(work.bands == 4 && completed_raw_blocks(work, ticks));
     auto wrong = work;

@@ -88,6 +88,19 @@ template <int M> void continuation_controls() {
         const auto actual =
             macro_rectangle<M>(source, blocks, forced_updates, forced);
         assert(actual && *actual == *expected);
+        assert(forced.numeric_materializations == 1 &&
+               forced.text_publications == 1);
+        MacroWork numeric_work;
+        std::uint64_t numeric_updates = 0;
+        const auto numeric = macro_rectangle_numeric<M>(
+            source, blocks, numeric_updates, numeric_work);
+        assert(numeric && numeric->size() == expected->size());
+        for (std::size_t i = 0; i < numeric->size(); ++i)
+            assert((*numeric)[i] ==
+                   static_cast<std::uint8_t>((*expected)[i] - '0'));
+        assert(numeric_work.numeric_materializations == 1 &&
+               numeric_work.text_publications == 0);
+        assert(numeric_work.continuation_bands == 2);
         assert(forced.continuation_bands == 2 && forced.bands == 3);
         assert(forced.refusals == 1);
         assert(forced_updates >= 2 * source.size());
@@ -217,6 +230,19 @@ template <int M> void cartier_continuation_controls() {
         std::uint64_t updates = 0;
         const auto actual = try_cartier_wave<M>(seed, ticks, updates, work);
         assert(actual && *actual == baseline);
+        assert(work.numeric_materializations == 1 &&
+               work.text_publications == 1);
+        MacroWork numeric_work;
+        std::uint64_t numeric_updates = 0;
+        const auto numeric = try_cartier_wave_numeric<M>(
+            seed, ticks, numeric_updates, numeric_work);
+        assert(numeric && numeric->size() == baseline.size());
+        for (std::size_t i = 0; i < numeric->size(); ++i)
+            assert((*numeric)[i] ==
+                   static_cast<std::uint8_t>(baseline[i] - '0'));
+        assert(numeric_work.numeric_materializations == 1 &&
+               numeric_work.text_publications == 0);
+        assert(numeric_work.continuation_bands == 3);
         assert(work.refusals == 1 && work.continuation_bands == 3);
         assert(work.cartier_regions > 0 && work.cartier_digits > 0);
         assert(work.bands == 4 && updates >= 3 * actual->size());

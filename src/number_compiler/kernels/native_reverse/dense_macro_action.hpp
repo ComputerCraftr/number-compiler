@@ -13,11 +13,13 @@
 #include <utility>
 
 namespace rev10::dense {
+using RawDigits = std::vector<std::uint8_t>;
 struct MacroWork {
     std::uint64_t hits = 0, joins = 0, leaves = 0, skipped = 0, nodes = 0,
                   actions = 0, bands = 0, refusals = 0, bytes = 0, reclaims = 0,
                   hit_words = 0, continuation_bands = 0, committed_blocks = 0,
-                  resumed_blocks = 0;
+                  resumed_blocks = 0, numeric_materializations = 0,
+                  text_publications = 0;
     std::uint64_t cartier_states = 0, cartier_cells = 0, cartier_regions = 0,
                   cartier_digits = 0, cartier_port_builds = 0,
                   cartier_band_words = 0;
@@ -423,6 +425,21 @@ template <int M> class Bank {
         return join(left, right);
     }
     std::size_t width(Id root) const { return nodes_[root].width; }
+    void append_numeric(Id root, RawDigits &out) const {
+        const auto &n = nodes_[root];
+        if (n.key.a == 0) {
+            const auto begin = out.size();
+            out.resize(begin + n.width);
+            auto code = n.key.b;
+            for (std::size_t i = n.width; i > 0; --i) {
+                out[begin + i - 1] = static_cast<std::uint8_t>(code % 10);
+                code /= 10;
+            }
+        } else {
+            append_numeric(static_cast<Id>(n.key.a), out);
+            append_numeric(static_cast<Id>(n.key.b), out);
+        }
+    }
     void append(Id root, std::string &out) const {
         const auto &n = nodes_[root];
         if (n.key.a == 0)
@@ -481,7 +498,7 @@ inline std::optional<std::size_t> macro_refuse_after_bands;
 inline bool macro_test_invalid_width = false;
 #endif
 template <int M>
-void resume_raw_rectangle(std::string &out, std::size_t completed,
+void resume_raw_rectangle(RawDigits &out, std::size_t completed,
                           std::size_t blocks, bool pmull,
                           std::uint64_t &updates, MacroWork &work) {
     for (auto b = completed; b < blocks; b += 64) {
@@ -489,8 +506,8 @@ void resume_raw_rectangle(std::string &out, std::size_t completed,
             static_cast<int>(std::min<std::size_t>(64, blocks - b));
         auto state = macro_detail::decode<M>(macro_detail::Port{});
         for (auto &digit : out) {
-            digit = static_cast<char>(
-                '0' + digitplanes<M>(state, digit - '0', lanes, true, pmull));
+            digit = static_cast<std::uint8_t>(
+                digitplanes<M>(state, digit, lanes, true, pmull));
             ++updates;
         }
         ++work.bands;
@@ -500,9 +517,9 @@ void resume_raw_rectangle(std::string &out, std::size_t completed,
 }
 
 template <int M>
-std::optional<std::string>
-macro_rectangle(std::string_view source, std::size_t blocks,
-                std::uint64_t &updates, MacroWork &work) {
+std::optional<RawDigits>
+macro_rectangle_numeric(std::string_view source, std::size_t blocks,
+                        std::uint64_t &updates, MacroWork &work) {
     work.committed_blocks = 0;
     work.resumed_blocks = 0;
     const auto width = source.size();
@@ -551,10 +568,11 @@ macro_rectangle(std::string_view source, std::size_t blocks,
             work.committed_blocks = completed;
             ++work.bands;
         }
-        std::string out;
+        RawDigits out;
         out.reserve(width);
-        bank->append(root, out);
-        work.bytes += out.capacity() + 1;
+        bank->append_numeric(root, out);
+        ++work.numeric_materializations;
+        work.bytes += out.capacity();
 #ifdef NUMBER_COMPILER_TEST_MACRO_REFUSAL
         if (macro_test_invalid_width && completed && !out.empty())
             out.pop_back();
@@ -572,10 +590,11 @@ macro_rectangle(std::string_view source, std::size_t blocks,
         // One bounded bank refusal was handled by the exact continuation.
         ++work.refusals;
         // The bank and materialized word coexist during publication.
-        std::string out;
+        RawDigits out;
         out.reserve(width);
-        bank->append(root, out);
-        work.bytes += out.capacity() + 1;
+        bank->append_numeric(root, out);
+        ++work.numeric_materializations;
+        work.bytes += out.capacity();
         if (out.size() != width)
             throw std::logic_error(
                 "completed macro rectangle has invalid width");
@@ -585,11 +604,31 @@ macro_rectangle(std::string_view source, std::size_t blocks,
     }
 }
 
+inline std::string publish_text(const RawDigits &digits, MacroWork &work) {
+    std::string out;
+    out.reserve(digits.size());
+    for (const auto digit : digits)
+        out.push_back(static_cast<char>('0' + digit));
+    work.bytes += out.capacity() + 1;
+    ++work.text_publications;
+    return out;
+}
+
 template <int M>
 std::optional<std::string>
-try_macro_wave(const std::string &seed, std::size_t ticks,
-               std::uint64_t &updates, MacroWork &work,
-               std::optional<bool> source_promising = std::nullopt) {
+macro_rectangle(std::string_view source, std::size_t blocks,
+                std::uint64_t &updates, MacroWork &work) {
+    auto out = macro_rectangle_numeric<M>(source, blocks, updates, work);
+    if (!out)
+        return std::nullopt;
+    return publish_text(*out, work);
+}
+
+template <int M>
+std::optional<RawDigits>
+try_macro_wave_numeric(const std::string &seed, std::size_t ticks,
+                       std::uint64_t &updates, MacroWork &work,
+                       std::optional<bool> source_promising = std::nullopt) {
     const auto blocks = ticks / 4;
     const auto width = seed.size() + 4 * blocks;
     if (!blocks || !(source_promising ? *source_promising
@@ -597,10 +636,22 @@ try_macro_wave(const std::string &seed, std::size_t ticks,
         return std::nullopt;
     std::string s(seed.rbegin(), seed.rend());
     s.resize(width, '0');
-    auto out = macro_rectangle<M>(s, blocks, updates, work);
+    auto out = macro_rectangle_numeric<M>(s, blocks, updates, work);
     if (!out)
         ++work.refusals;
     return out;
+}
+
+template <int M>
+std::optional<std::string>
+try_macro_wave(const std::string &seed, std::size_t ticks,
+               std::uint64_t &updates, MacroWork &work,
+               std::optional<bool> source_promising = std::nullopt) {
+    auto out =
+        try_macro_wave_numeric<M>(seed, ticks, updates, work, source_promising);
+    if (!out)
+        return std::nullopt;
+    return publish_text(*out, work);
 }
 
 namespace cartier_detail {
@@ -693,23 +744,22 @@ band(const Plan &plan, std::size_t before, std::size_t after) {
     return out;
 }
 template <int M>
-std::string
+RawDigits
 assemble(const Plan &plan, std::size_t clock, const macro_detail::Bank<M> &bank,
          const std::vector<macro_detail::Id> &roots, std::size_t width) {
-    std::string out;
+    RawDigits out;
     out.reserve(width);
     const auto final = band(plan, clock, clock);
     for (std::size_t i = 0; i < roots.size(); ++i) {
         if (roots[i])
-            bank.append(roots[i], out);
+            bank.append_numeric(roots[i], out);
         if (i < final.size()) {
             const auto &r = final[i];
             const auto length = r.end - r.begin;
-            auto word = cartier::rotate(r.pointed, (r.begin - r.origin) %
-                                                       r.pointed.size());
-            for (std::size_t k = 0; k < length / word.size(); ++k)
-                out += word;
-            out.append(word, 0, length % word.size());
+            const auto phase = (r.begin - r.origin) % r.pointed.size();
+            for (std::size_t j = 0; j < length; ++j)
+                out.push_back(static_cast<std::uint8_t>(
+                    r.pointed[(phase + j) % r.pointed.size()] - '0'));
         }
     }
     return out;
@@ -721,10 +771,10 @@ assemble(const Plan &plan, std::size_t clock, const macro_detail::Bank<M> &bank,
 // Their moving input cuts and outgoing live ports are derived directly
 // from graph powers. No intermediate protected interior is constructed.
 template <int M>
-std::optional<std::string>
-try_cartier_wave(const std::string &seed, std::size_t ticks,
-                 std::uint64_t &updates, MacroWork &work,
-                 std::optional<bool> source_promising = std::nullopt) {
+std::optional<RawDigits>
+try_cartier_wave_numeric(const std::string &seed, std::size_t ticks,
+                         std::uint64_t &updates, MacroWork &work,
+                         std::optional<bool> source_promising = std::nullopt) {
     work.committed_blocks = 0;
     work.resumed_blocks = 0;
     ticks = (ticks / 4) * 4;
@@ -844,7 +894,8 @@ try_cartier_wave(const std::string &seed, std::size_t ticks,
                 work.cartier_band_words += r.end - r.begin - after;
         }
         auto out = cartier_detail::assemble(plan, ticks, *bank, roots, width);
-        work.bytes += out.capacity() + 1;
+        ++work.numeric_materializations;
+        work.bytes += out.capacity();
 #ifdef NUMBER_COMPILER_TEST_MACRO_REFUSAL
         if (macro_test_invalid_width && completed && !out.empty())
             out.pop_back();
@@ -867,7 +918,8 @@ try_cartier_wave(const std::string &seed, std::size_t ticks,
         ++work.refusals;
         auto out =
             cartier_detail::assemble(plan, 4 * completed, *bank, roots, width);
-        work.bytes += out.capacity() + 1;
+        ++work.numeric_materializations;
+        work.bytes += out.capacity();
         if (out.size() != width)
             throw std::logic_error(
                 "completed cartier rectangle has invalid width");
@@ -878,6 +930,17 @@ try_cartier_wave(const std::string &seed, std::size_t ticks,
         work.cartier_digits = covered;
         return out;
     }
+}
+template <int M>
+std::optional<std::string>
+try_cartier_wave(const std::string &seed, std::size_t ticks,
+                 std::uint64_t &updates, MacroWork &work,
+                 std::optional<bool> source_promising = std::nullopt) {
+    auto out = try_cartier_wave_numeric<M>(seed, ticks, updates, work,
+                                           source_promising);
+    if (!out)
+        return std::nullopt;
+    return publish_text(*out, work);
 }
 } // namespace rev10::dense
 #endif
