@@ -60,6 +60,9 @@ if TYPE_CHECKING:
     from number_compiler.sequences.antihydra.mahler_cf_reciprocal_tile import (
         ReciprocalTile,
     )
+    from number_compiler.sequences.antihydra.mahler_cf_temporal_weight import (
+        Pow5TemporalWeightedAction,
+    )
 
 _MAX_BLOCK_ROWS = 64
 _MAX_SPATIAL_WIDTH = 32
@@ -121,6 +124,14 @@ class Pow5OrderedBlock:
         )
 
         return issue_context_action(self, slices, context)
+
+    def temporal_weighted_action(self) -> Pow5TemporalWeightedAction:
+        """Issue the bounded temporal prefix action of this single source row."""
+        from number_compiler.sequences.antihydra.mahler_cf_temporal_weight import (
+            issue_temporal_weighted_action,
+        )
+
+        return issue_temporal_weighted_action(self)
 
 
 class Pow5OrderedBlockSource(Pow5DigitReceiver):

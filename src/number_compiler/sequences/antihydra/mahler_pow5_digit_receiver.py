@@ -148,6 +148,24 @@ class Pow5DigitReceiver:
     def authenticate_block(self, block: Pow5OrderedBlock, epoch: int) -> None:
         raise NotImplementedError
 
+    def checked_temporal_start(self, block: Pow5OrderedBlock, epoch: int) -> int:
+        """Bind a settled temporal inlet to one complete reciprocal source row."""
+        self.authenticate_block(block, epoch)
+        tile = self._tile
+        if (
+            not self._reciprocal
+            or tile is None
+            or tile.first_exponent != self._exponent
+            or self._exponent < 5
+            or self._offset != 0
+            or tile.start != 0
+            or tile.widths != (self._width,)
+            or tile.length != self._width
+            or tile.quotient != self._value
+        ):
+            raise ValueError("temporal prefix requires one settled physical source row")
+        return self._exponent
+
     def _reserve_candidate(
         self, node_bound: int, *, entry_bound: int = 0
     ) -> AbstractContextManager[LedgerReservation]:

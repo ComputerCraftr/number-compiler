@@ -87,12 +87,44 @@ def _check_source_context_action() -> None:
     assert ledger.nodes == ledger.entries == 0
 
 
+def _check_source_temporal_weighted_action() -> None:
+    from number_compiler.sequences.antihydra.mahler_pow5_ordered_blocks import (
+        Pow5OrderedBlockSource,
+    )
+
+    ledger = ResourceLedger()
+    with Pow5OrderedBlockSource(ledger, reciprocal=True) as source:
+        source.row_digits(4, max_bits=100)
+        block = source.next_block(1, 100, prefix_limit=1)
+        with block.temporal_weighted_action() as action:
+            with patch(
+                "number_compiler.sequences.antihydra.mahler_cf_temporal_weight."
+                "settled_interval",
+                side_effect=AssertionError("weighted prefix reopened source rows"),
+            ):
+                assert action.prefix(8).endpoint == (15, 9, 6, 12)
+                assert action.prefix(1200).coefficients[3] == (0, 20, 0, 5)
+                assert action.prefix(6000).coefficients == ((0, 0, 0, 0),) * 4
+                result = action.prefix(6000 * 10**90 - 3)
+                assert result.coefficients[3] == (5, 15, 11, 20)
+                assert result.joins < 32
+            source.next_block(1, 100, prefix_limit=1)
+            try:
+                action.prefix(8)
+            except ValueError as error:
+                assert "stale or foreign" in str(error)
+            else:
+                raise AssertionError("weighted prefix accepted a stale source")
+    assert ledger.nodes == ledger.entries == 0
+
+
 def main() -> None:
     (entry,) = distribution("number-compiler").entry_points.select(
         group="console_scripts", name="number-compiler"
     )
     run = entry.load()
     _check_source_context_action()
+    _check_source_temporal_weighted_action()
 
     def demand_band(
         band: tuple[int, int, int, int],
