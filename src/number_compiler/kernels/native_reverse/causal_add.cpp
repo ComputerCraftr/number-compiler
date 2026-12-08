@@ -655,6 +655,31 @@ FoldedResult advance_folded(const Word &half, int center, U steps, U cap,
         }
         result.work.input_width_sum += visits;
     };
+    const auto run_packed_tiles = [&](q19_tile::Field &packed,
+                                      int issued_clock) {
+        bool admitted = false;
+        while (steps - done >= 4U) {
+            q19_tile::Field next(0);
+            int clock = 0;
+            const bool valid =
+                q19_tile::four(packed, next, tile_work, issued_clock,
+                               track_width ? &clock : nullptr);
+            issued_clock = -1;
+            const U bytes = U(packed.words.capacity() + next.words.capacity()) *
+                            sizeof(q19_tile::Planes);
+            tile_work.peak_bytes = std::max(tile_work.peak_bytes, bytes);
+            if (!valid) {
+                break;
+            }
+            charge_width(packed.width, unsigned(clock), 4);
+            admitted = true;
+            result.work.births += next.width - packed.width;
+            ++result.work.bands;
+            done += 4U;
+            packed = std::move(next);
+        }
+        return admitted;
+    };
     // The opt-in joint source enters one packed scheduler only when the
     // protected slab could be admitted. Its source-bound hit is evaluated
     // before opening the independent tile action on the same field.
@@ -700,26 +725,8 @@ FoldedResult advance_folded(const Word &half, int center, U steps, U cap,
             // The first joint refusal ends this source's joint run. The exact
             // tile receiver can continue from its retained complete packed
             // field.
-            while (steps - done >= 4U) {
-                q19_tile::Field next(0);
-                int clock = 0;
-                const bool valid =
-                    q19_tile::four(packed, next, tile_work, -1,
-                                   track_width ? &clock : nullptr);
-                const U bytes =
-                    U(packed.words.capacity() + next.words.capacity()) *
-                    sizeof(q19_tile::Planes);
-                tile_work.peak_bytes = std::max(tile_work.peak_bytes, bytes);
-                if (!valid) {
-                    skip_packed_once = true;
-                    break;
-                }
-                charge_width(packed.width, unsigned(clock), 4);
-                result.work.births += next.width - packed.width;
-                ++result.work.bands;
-                done += 4U;
-                packed = std::move(next);
-            }
+            run_packed_tiles(packed, -1);
+            skip_packed_once = steps - done >= 4U;
             width = packed.width;
             count = width / 2U;
             state.resize(count);
@@ -760,7 +767,7 @@ FoldedResult advance_folded(const Word &half, int center, U steps, U cap,
             const bool enough =
                 !skip_packed_once && width >= 64U && steps - done >= 4U;
             skip_packed_once = false;
-            int issued_clock =
+            const int issued_clock =
                 enough
                     ? q19_tile::issue_clock(
                           [&state](std::size_t index) { return state[index]; },
@@ -772,29 +779,7 @@ FoldedResult advance_folded(const Word &half, int center, U steps, U cap,
             }
             if (issued_clock >= 0) {
                 auto packed = q19_tile::pack(width, state, center, tile_work);
-                bool admitted = false;
-                while (steps - done >= 4U) {
-                    q19_tile::Field next(0);
-                    int clock = 0;
-                    const bool valid =
-                        q19_tile::four(packed, next, tile_work, issued_clock,
-                                       track_width ? &clock : nullptr);
-                    issued_clock = -1;
-                    const U bytes =
-                        U(packed.words.capacity() + next.words.capacity()) *
-                        sizeof(q19_tile::Planes);
-                    tile_work.peak_bytes =
-                        std::max(tile_work.peak_bytes, bytes);
-                    if (!valid) {
-                        break;
-                    }
-                    charge_width(packed.width, unsigned(clock), 4);
-                    admitted = true;
-                    result.work.births += next.width - packed.width;
-                    ++result.work.bands;
-                    done += 4U;
-                    packed = std::move(next);
-                }
+                const bool admitted = run_packed_tiles(packed, issued_clock);
                 if (admitted) {
                     width = packed.width;
                     count = width / 2U;
