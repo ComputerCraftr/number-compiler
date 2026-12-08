@@ -7,17 +7,19 @@ from fractions import Fraction
 from math import gcd
 from typing import TYPE_CHECKING, NamedTuple
 
+from number_compiler.resources.metric_keys import comma as keys
 from number_compiler.sequences.comma.arithmetic import sector_child_increments
+from number_compiler.sequences.comma.crt_selection import (
+    CRTSelection,
+    locate_crt_selection,
+)
 from number_compiler.sequences.comma.crt_source_geometry import Chart, SectorArc
 from number_compiler.sequences.comma.crt_weighted_clock import (
     Charge,
     CRTContraction,
-    CRTSelection,
     CRTWeightedClock,
-    GroupingAction,
     GuardedCycle,
     chart_order,
-    locate_crt_selection,
     phase_arcs,
 )
 from number_compiler.sequences.comma.source_descriptor_candidate import (
@@ -79,34 +81,14 @@ def _prefix_before_chart(
     chart: Chart,
     contraction: CRTContraction,
     work: Charge,
-) -> tuple[ClockAction, GroupingAction]:
+) -> ClockAction:
     scale, constant = contraction.prefix(phase)
-    group = contraction.group_prefix(phase)
     factor = contraction.power(phase)
-    ca, cb, partial, seams = (
-        group.cycles_scale,
-        group.cycles_constant,
-        group.prefix,
-        group.seams,
-    )
     for arc in phase_arcs(data, phase, work):
         if arc.chart == chart:
-            return (
-                ClockAction(scale, constant, phase),
-                GroupingAction(
-                    (ca.numerator, ca.denominator),
-                    (cb.numerator, cb.denominator),
-                    partial,
-                    seams,
-                    phase,
-                ),
-            )
+            return ClockAction(scale, constant, phase)
         scale += arc.scale * factor
         constant += arc.constant
-        ca += arc.cycles_scale * factor
-        cb += arc.cycles_constant
-        partial += arc.prefix
-        seams += 1
     raise PermissionError("CRT chart is outside its guarded ordered phase")
 
 
@@ -120,14 +102,22 @@ def clock_at(
     if type(index) is not int or index < ORIGIN_INDEX:
         raise ValueError("CRT clock index is before the authenticated origin")
     clock.require_binding(source)
-    selected = locate_crt_selection(
-        clock, source, LiteralIndexQuery(index, work, bits), work, bits
-    )
     with source.clock_workspace(nodes=24_576):
         contraction = CRTContraction(clock.data, work, bits)
-        return _clock_at_selected(
-            clock, source, index, work, bits, selected, contraction
+        selected = locate_crt_selection(
+            clock,
+            source,
+            LiteralIndexQuery(index, work, bits),
+            work,
+            bits,
+            contraction=contraction,
         )
+        try:
+            return _clock_at_selected(
+                clock, source, index, work, bits, selected, contraction
+            )
+        finally:
+            source.ledger.bump(keys.COMMA_CRT_WEIGHT_CONTRACTIONS, contraction.calls)
 
 
 def _clock_at_selected(
@@ -139,6 +129,7 @@ def _clock_at_selected(
     selected: CRTSelection,
     contraction: CRTContraction,
 ) -> CRTClockObservation:
+    selected.require_binding(clock, source)
     data = clock.data
     base_exponent = ORIGIN_EXPONENT + PERIOD * selected.wraps
     bits(4 * (base_exponent + PERIOD) + index.bit_length() + 64)
@@ -155,11 +146,12 @@ def _clock_at_selected(
     )
     prefix = group.prefix * selected.wraps + clock.origin_group[1]
     seams = group.seams * selected.wraps + clock.origin_group[2]
-    current, phase_group = _prefix_before_chart(
-        data, selected.phase, selected.arc.chart, contraction, work
-    )
-    if (current.scale, current.constant) != (selected.scale, selected.constant):
-        raise PermissionError("CRT selected prefix changed between demands")
+    current = ClockAction(selected.scale, selected.constant, selected.phase)
+    phase_group = selected.grouping
+    if phase_group is None:
+        raise PermissionError("CRT selection omitted its demanded grouping action")
+    if phase_group.advance != selected.phase:
+        raise PermissionError("CRT selected grouping lost its phase binding")
     cycles += _natural_fraction(
         phase_group.cycles_scale * base + phase_group.cycles_constant, "prefix grouping"
     )
@@ -234,11 +226,17 @@ def _clock_at_selected(
         raise PermissionError(
             "CRT terminal collar does not issue selected physical child"
         )
-    root_action, _ = _prefix_before_chart(
-        data, root_phase, root_chart, contraction, work
+    root_action = (
+        current
+        if root_phase == selected.phase and root_chart == selected.arc.chart
+        else _prefix_before_chart(data, root_phase, root_chart, contraction, work)
     )
-    stop_action, _ = _prefix_before_chart(
-        data, stop_phase, terminal_arc.chart, contraction, work
+    stop_action = (
+        current
+        if stop_phase == selected.phase and terminal_arc.chart == selected.arc.chart
+        else _prefix_before_chart(
+            data, stop_phase, terminal_arc.chart, contraction, work
+        )
     )
     root_index = _literal_origin(
         clock.origin(selected.wraps, root_action.scale, root_action.constant), bits

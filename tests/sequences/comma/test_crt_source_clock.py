@@ -1,5 +1,6 @@
 """Guarded CRT clock uses issued source geometry and bounded source receipts."""
 
+from dataclasses import replace
 from fractions import Fraction
 from os import environ
 from unittest.mock import patch
@@ -8,7 +9,9 @@ import pytest
 
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.resources.ledger import LedgerReservation
+from number_compiler.sequences.comma import crt_clock_observation, crt_selection
 from number_compiler.sequences.comma.crt_weighted_clock import (
+    CRTContraction,
     CRTWeightedClock,
     build_crt_weighted_clock,
 )
@@ -67,7 +70,20 @@ def test_guarded_clock_issues_one_source_and_reuses_projected_entry() -> None:
                     == expected_origin
                 )
                 assert source.ledger.counters["comma_index_round_decodes"] == 1
-                observation = clock.clock_at(source, ORIGIN_INDEX, _ignore, _ignore)
+                with (
+                    patch.object(
+                        crt_clock_observation,
+                        "CRTContraction",
+                        wraps=CRTContraction,
+                    ) as contraction_factory,
+                    patch.object(
+                        crt_selection,
+                        "CRTContraction",
+                        side_effect=AssertionError("duplicate CRT contraction"),
+                    ),
+                ):
+                    observation = clock.clock_at(source, ORIGIN_INDEX, _ignore, _ignore)
+                assert contraction_factory.call_count == 1
                 assert (
                     observation.value,
                     observation.cycles,
@@ -78,6 +94,17 @@ def test_guarded_clock_issues_one_source_and_reuses_projected_entry() -> None:
                 assert (
                     source.ledger.counters.get("comma_crt_clock_observations", 0) == 0
                 )
+                selection = crt_selection.locate_crt_selection(
+                    clock,
+                    source,
+                    LiteralIndexQuery(ORIGIN_INDEX, _ignore, _ignore),
+                    _ignore,
+                    _ignore,
+                )
+                selection.require_binding(clock, source)
+                forged = replace(selection, scale=selection.scale + 1)
+                with pytest.raises(PermissionError, match="source-bound action"):
+                    forged.require_binding(clock, source)
                 with pytest.raises(ValueError, match="before the authenticated origin"):
                     clock.clock_at(source, ORIGIN_INDEX - 1, _ignore, _ignore)
                 with pytest.raises(PermissionError, match="different source owner"):

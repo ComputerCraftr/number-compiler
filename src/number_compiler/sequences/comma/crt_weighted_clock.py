@@ -45,15 +45,12 @@ from number_compiler.sequences.comma.source_descriptor_candidate import (
 from number_compiler.sequences.comma.source_sector_candidate import (
     EntrySector,
     Sector,
-    SignedSourceCut,
 )
 from number_compiler.sequences.comma.weighted_index_locator import (
     ORIGIN_EXPONENT,
     ORIGIN_INDEX,
     PERIOD,
     ClockAction,
-    IndexQuery,
-    LocatedEntry,
     RationalOrigin,
     clock_words,
     native_sector_clock,
@@ -594,7 +591,7 @@ class CRTWeightedClock:
             factor = contraction.power(phase)
             for arc in phase_arcs(self.data, phase, work):
                 if arc.chart == chart:
-                    sector = _read_admitted_arc(
+                    sector = read_admitted_arc(
                         self.data,
                         arc,
                         phase,
@@ -717,7 +714,7 @@ def phase_arcs(data: GuardedCycle, phase: int, work: Charge) -> list[SectorArc]:
     return result
 
 
-def _read_admitted_arc(
+def read_admitted_arc(
     data: GuardedCycle,
     arc: SectorArc,
     phase: int,
@@ -806,127 +803,3 @@ def _read_admitted_arc(
                 )
         return sector
     raise PermissionError("CRT selected chart not found in admitted recipe")
-
-
-class CRTSelection(NamedTuple):
-    cut: LocatedEntry | SignedSourceCut
-    wraps: int
-    phase: int
-    physical: int
-    arc: SectorArc
-    sector: Sector
-    scale: Fraction
-    constant: Fraction
-
-
-def locate_crt_selection(
-    clock: CRTWeightedClock,
-    source: IndexedSourceCycle,
-    query: IndexQuery,
-    work: Charge,
-    bits: Charge,
-) -> CRTSelection:
-    """Bind the demanded chart and retain the exact selected prefix."""
-    clock.require_binding(source)
-    data = clock.data
-
-    def reached(h: int, a: Fraction = Fraction(0), b: Fraction = Fraction(0)) -> bool:
-        source.ledger.bump(keys.COMMA_WEIGHTED_LOCATOR_COMPARISONS, 1)
-        return query.ge(clock.origin(h, a, b))
-
-    lo = max(0, (query.length - 1 - clock.upper_digits) // PERIOD)
-    hi = max(0, 1 + (query.length - 1 - clock.lower_digits) // PERIOD)
-    while lo < hi:
-        mid = (lo + hi + 1) // 2
-        if reached(mid):
-            lo = mid
-        else:
-            hi = mid - 1
-    h = lo
-    if not reached(h) or reached(h + 1):
-        raise ArithmeticError("CRT inverse cycle missed its exact guard")
-    exponent = ORIGIN_EXPONENT + PERIOD * h
-    # Each literal increment is in [1,99]. Since I(h)<10**exponent,
-    # the high index band bounds the physical exponent within a few digits.
-    count = max(0, query.length - exponent)
-    if count > PERIOD + 2:
-        raise ArithmeticError("CRT high index band outside one cycle")
-    high = query.band(exponent, count) if count else 0
-    lower = max(0, len(str(high + 1)) - 1)
-    upper = min(PERIOD, len(str(2 + 99 * (high + 1))) - 1)
-    if lower > upper:
-        raise ArithmeticError("CRT physical phase bracket is empty")
-    with source.clock_workspace(nodes=24_576):
-        # The bracket has at most three exponent positions, independent
-        # of the CRT circle size. Contract its lower endpoint once, then
-        # transport adjacent weight differences on those demanded positions.
-        contraction = CRTContraction(data, work, bits)
-        a, b = contraction.prefix(lower)
-        source.ledger.bump(keys.COMMA_CRT_WEIGHT_CONTRACTIONS, contraction.calls)
-        if not reached(h, a, b):
-            raise ArithmeticError("CRT phase lower bound escaped the guard")
-        for phase in range(lower, upper + 1):
-            arcs = phase_arcs(data, phase, work)
-            end_a = a + sum(
-                (arc.scale for arc in arcs), Fraction(0)
-            ) * contraction.power(phase)
-            end_b = b + sum((arc.constant for arc in arcs), Fraction(0))
-            if not reached(h, end_a, end_b):
-                break
-            a, b = end_a, end_b
-        else:
-            raise ArithmeticError("CRT phase upper bound escaped the guard")
-    source.ledger.bump(keys.COMMA_WEIGHTED_LOCATOR_QUERIES, 1)
-    source.ledger.bump(keys.COMMA_CRT_SELECTED_PHASES, 1)
-    physical = exponent + phase
-    factor = 10**phase
-    # Bind the chosen sector and its canonical graph action before recipe I/O.
-    for arc in arcs:
-        end_a = a + arc.scale * factor
-        end_b = b + arc.constant
-        if reached(h, end_a, end_b):
-            a, b = end_a, end_b
-            continue
-        sector = _read_admitted_arc(data, arc, phase, physical, source, work, bits)
-        origin = clock.origin(h, a, b)
-        if not query.ge(origin):
-            raise ArithmeticError("CRT selected source starts after the index")
-        if isinstance(sector, EntrySector):
-            germ_constant = end_b - sector.germ_duration - 1
-            if not query.ge(clock.origin(h, end_a, germ_constant + 1)):
-                multiplier, remainder = divmod(sector.period, sector.cycle_length)
-                if remainder:
-                    raise PermissionError("CRT Entry multiplier is fractional")
-                digit_phase = (
-                    query.band(0, 1) - origin.residue(10)
-                ) % sector.cycle_length
-                beta = (
-                    sector.offset
-                    + sector.entry_displacement[digit_phase]
-                    - multiplier * digit_phase
-                )
-                cut = LocatedEntry(sector, physical, origin, multiplier, beta)
-                return CRTSelection(cut, h, phase, physical, arc, sector, a, b)
-            origin = clock.origin(h, end_a, germ_constant)
-        width = len(str(sector.germ_duration + 1))
-        radix: int = 10**width
-        offset: int = (query.band(0, width) - origin.residue(radix)) % radix
-        if not 0 <= offset <= sector.germ_duration:
-            raise ArithmeticError("CRT germ offset escaped its guard")
-        displacements: tuple[int, ...] = sector.germ_displacement
-        headroom: int = sector.headroom
-        correction: int = displacements[offset] - headroom
-        signed_cut = SignedSourceCut(sector.leading + 1, physical, correction)
-        return CRTSelection(signed_cut, h, phase, physical, arc, sector, a, b)
-    raise ArithmeticError("CRT clock failed to select the requested sector")
-
-
-def locate_crt_source(
-    clock: CRTWeightedClock,
-    source: IndexedSourceCycle,
-    query: IndexQuery,
-    work: Charge,
-    bits: Charge,
-) -> LocatedEntry | SignedSourceCut:
-    """Return the existing source cut from one authenticated CRT selection."""
-    return locate_crt_selection(clock, source, query, work, bits).cut

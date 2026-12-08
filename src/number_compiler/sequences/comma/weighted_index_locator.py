@@ -494,10 +494,8 @@ def locate_source(
 ) -> LocatedEntry | SignedSourceCut:
     """Select a guarded sector; the Entry result retains an absolute origin."""
     if not isinstance(clock, WeightedClock):
-        from number_compiler.sequences.comma.crt_weighted_clock import (
-            CRTWeightedClock,
-            locate_crt_source,
-        )
+        from number_compiler.sequences.comma.crt_selection import locate_crt_source
+        from number_compiler.sequences.comma.crt_weighted_clock import CRTWeightedClock
 
         if type(clock) is not CRTWeightedClock:
             raise PermissionError("weighted clock has a foreign receipt type")
