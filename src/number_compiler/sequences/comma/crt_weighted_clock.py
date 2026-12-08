@@ -79,7 +79,7 @@ def _before_origin(chart: Chart) -> bool:
     return chart_order(chart) < chart_order(("Near", 1, 1))
 
 
-def _contains(nodes: Sequence[RadixNode | None], guard: int, phase: int) -> bool:
+def guard_contains(nodes: Sequence[RadixNode | None], guard: int, phase: int) -> bool:
     while guard > 1:
         branch = nodes[guard]
         if branch is None:
@@ -240,7 +240,7 @@ def _solve(
             old[4] + group[2],
             old[5] + group[3],
         )
-        if _before_origin(arc.chart) and _contains(m.nodes, guard, 0):
+        if _before_origin(arc.chart) and guard_contains(m.nodes, guard, 0):
             wrap_a += a
             wrap_b += b
             group_wrap = (
@@ -698,7 +698,7 @@ def phase_arcs(data: GuardedCycle, phase: int, work: Charge) -> list[SectorArc]:
         work(1)
         if phase % PERIOD == 0 and _before_origin(arc.chart) != (phase == PERIOD):
             continue
-        if _contains(data.nodes, guard, phase):
+        if guard_contains(data.nodes, guard, phase):
             result.append(arc)
     result.sort(key=lambda arc: chart_order(arc.chart))
     if not result:
@@ -731,7 +731,7 @@ def read_admitted_arc(
     for pos, guard in data.starts:
         work(1)
         if (
-            _contains(data.nodes, guard, phase)
+            guard_contains(data.nodes, guard, phase)
             and (phase % PERIOD != 0 or _before_origin(pos) == (phase == PERIOD))
             and chart_order(pos) <= chart_order(arc.chart)
         ):

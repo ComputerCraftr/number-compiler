@@ -14,8 +14,8 @@ from number_compiler.sequences.comma.crt_guard_arena import CRTGuardArena
 from number_compiler.sequences.comma.crt_weighted_clock import (
     CRTContraction,
     CRTWeightedClock,
-    _contains,
     build_crt_weighted_clock,
+    guard_contains,
 )
 from number_compiler.sequences.comma.indexed_source_cycle import IndexedSourceCycle
 from number_compiler.sequences.comma.rankfree_query_owner import RankFreeCommaTerm
@@ -39,9 +39,9 @@ def test_checked_guard_union_preserves_correlated_residues() -> None:
     first = arena.scope(lane_period, 0)
     second = arena.scope(lane_period, 64)
     guarded = arena.union(first, second, overlap_error="overlapping guard")
-    assert _contains(arena.nodes, guarded, 0)
-    assert _contains(arena.nodes, guarded, 64)
-    assert not _contains(arena.nodes, guarded, 28)
+    assert guard_contains(arena.nodes, guarded, 0)
+    assert guard_contains(arena.nodes, guarded, 64)
+    assert not guard_contains(arena.nodes, guarded, 28)
 
     broad = arena.scope(4, 0)
     assert arena.union(guarded, broad) == broad
