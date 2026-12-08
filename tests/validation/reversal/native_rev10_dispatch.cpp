@@ -1,11 +1,13 @@
 #include "dense_macro_action.hpp"
+#include "dense_macro_bank.hpp"
 #include "rev10.hpp"
 
 #include <algorithm>
 #include <array>
-#include <cstdlib>
+#include <cstdint>
 #include <iostream>
 #include <stdexcept>
+#include <stdlib.h>
 #include <string>
 
 namespace rev10 {
@@ -25,12 +27,12 @@ static std::string literal(std::string value, int multiplier, int ticks) {
         std::string out;
         int carry = 0;
         for (const char digit : value) {
-            const int product = multiplier * (digit - '0') + carry;
-            out += static_cast<char>('0' + product % 10);
+            const int product = (multiplier * (digit - '0')) + carry;
+            out += static_cast<char>('0' + (product % 10));
             carry = product / 10;
         }
         while (carry != 0) {
-            out += static_cast<char>('0' + carry % 10);
+            out += static_cast<char>('0' + (carry % 10));
             carry /= 10;
         }
         std::reverse(out.begin(), out.end());
@@ -42,24 +44,41 @@ static std::string literal(std::string value, int multiplier, int ticks) {
 
 template <int Multiplier> static void check_wave_receivers() {
     for (std::size_t ticks : std::array<std::size_t, 4>{0, 1, 128, 131}) {
-        std::uint64_t u = 0, a = 0, b = 0, c = 0, d = 0, e = 0, f = 0;
+        std::uint64_t updates = 0, front_columns = 0, front_probes = 0,
+                      train_columns = 0, train_words_skipped = 0,
+                      train_ready_lookups = 0, front_table_bytes = 0;
         double setup = 0;
         const auto numeric = rev10::dense::four_tick_wave_numeric<Multiplier>(
-            "1001", ticks, u, a, b, c, d, e, f, setup, false);
-        const std::array<std::uint64_t, 7> counts{u, a, b, c, d, e, f};
-        u = a = b = c = d = e = f = 0;
+            "1001", ticks, updates, front_columns, front_probes, train_columns,
+            train_words_skipped, train_ready_lookups, front_table_bytes, setup,
+            false);
+        const std::array<std::uint64_t, 7> counts{
+            updates,          front_columns,       front_probes,
+            train_columns,    train_words_skipped, train_ready_lookups,
+            front_table_bytes};
+        updates = front_columns = front_probes = train_columns = 0;
+        train_words_skipped = train_ready_lookups = front_table_bytes = 0;
         const auto text = rev10::dense::four_tick_wave<Multiplier>(
-            "1001", ticks, u, a, b, c, d, e, f, setup, false);
-        if (counts != std::array<std::uint64_t, 7>{u, a, b, c, d, e, f} ||
-            text.size() != numeric.size())
+            "1001", ticks, updates, front_columns, front_probes, train_columns,
+            train_words_skipped, train_ready_lookups, front_table_bytes, setup,
+            false);
+        if (counts != std::array<std::uint64_t, 7>{updates, front_columns,
+                                                   front_probes, train_columns,
+                                                   train_words_skipped,
+                                                   train_ready_lookups,
+                                                   front_table_bytes} ||
+            text.size() != numeric.size()) {
             throw std::runtime_error("packed wave receiver changed work");
-        for (std::size_t i = 0; i < numeric.size(); ++i)
-            if (text[i] != static_cast<char>('0' + numeric[i]))
+        }
+        for (std::size_t index = 0; index < numeric.size(); ++index) {
+            if (text[index] != static_cast<char>('0' + numeric[index])) {
                 throw std::runtime_error("packed wave receivers differ");
+            }
+        }
     }
 }
 
-int main() {
+int main() try {
     check_wave_receivers<2>();
     check_wave_receivers<5>();
     setenv("NUMBER_COMPILER_ENABLE_REV10_DENSE", "1", 1);
@@ -68,22 +87,25 @@ int main() {
     unsetenv("NUMBER_COMPILER_ENABLE_REV10_FRONT");
     // Long enough to try Cartier, but the periodic graph does not close.
     std::string source;
-    for (int i = 0; i < 512; ++i)
+    for (int copy = 0; copy < 512; ++copy) {
         source += "1234567890";
+    }
     source += '1';
     for (int multiplier : {2, 5}) {
         rev10::events = {};
         const auto attempted =
             rev10::nth(source, multiplier, 1024, "diagonal", 3);
         if (rev10::events[1] != 1 || rev10::events[2] != 1 ||
-            rev10::events[3] != 1)
+            rev10::events[3] != 1) {
             throw std::runtime_error(
                 "shared admission or fallback was not exercised");
+        }
         setenv("NUMBER_COMPILER_REV10_MACRO", "0", 1);
         const auto packed = rev10::nth(source, multiplier, 1024, "diagonal", 3);
-        if (attempted.digits != packed.digits)
+        if (attempted.digits != packed.digits) {
             throw std::runtime_error(
                 "dispatch fallback changed the physical result");
+        }
         setenv("NUMBER_COMPILER_REV10_MACRO", "1", 1);
     }
     // This is deliberately a test-injected failure, not evidence that the
@@ -114,19 +136,23 @@ int main() {
                         (remainder == 0 ? 0 : 1) ||
                     rev10::dispatch_test_final_encodes != 1 ||
                     resumed.stats.fringe_gates !=
-                        static_cast<std::uint64_t>((4 + ticks) * remainder))
+                        static_cast<std::uint64_t>(4 + ticks) *
+                            static_cast<std::uint64_t>(remainder)) {
                     throw std::runtime_error(
                         "numeric fringe continuation failed");
+                }
             }
         }
     }
     setenv("NUMBER_COMPILER_REV10_CARTIER", "1", 1);
     std::string cartier_seed = "9";
-    while (cartier_seed.size() < 2400)
+    while (cartier_seed.size() < 2400) {
         cartier_seed += '1';
+    }
     cartier_seed += "807231";
-    while (cartier_seed.size() < 5000)
+    while (cartier_seed.size() < 5000) {
         cartier_seed += '1';
+    }
     cartier_seed += '3';
     for (int multiplier : {2, 5}) {
         const auto expected = literal(cartier_seed, multiplier, 1024);
@@ -139,8 +165,10 @@ int main() {
             if (resumed.digits != expected ||
                 resumed.stats.macro_refusals != 1 ||
                 resumed.stats.macro_bands != 4 ||
-                resumed.stats.cartier_regions == 0 || resumed.stats.tiles != 0)
+                resumed.stats.cartier_regions == 0 ||
+                resumed.stats.tiles != 0) {
                 throw std::runtime_error("forced Cartier continuation failed");
+            }
         }
     }
     setenv("NUMBER_COMPILER_REV10_CARTIER", "0", 1);
@@ -153,7 +181,11 @@ int main() {
             std::string(error.what()) == "incomplete native macro coverage";
     }
     rev10::dispatch_test_bad_coverage = false;
-    if (!rejected)
+    if (!rejected) {
         throw std::runtime_error("wrong complete-action coverage was accepted");
+    }
     std::cout << "one source probe and exact packed fallback\n";
+} catch (const std::exception &error) {
+    std::cerr << error.what() << '\n';
+    return 1;
 }
