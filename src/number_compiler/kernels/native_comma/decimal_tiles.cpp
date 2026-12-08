@@ -1,3 +1,4 @@
+#include "../native_common/module_init.h"
 #include <Python.h>
 
 #include <algorithm>
@@ -391,6 +392,6 @@ PyModuleDef module = {
 };
 } // namespace
 
-PyMODINIT_FUNC PyInit__comma_decimal();
-
-PyMODINIT_FUNC PyInit__comma_decimal() { return PyModule_Create(&module); }
+extern "C" PyObject *number_compiler_comma_decimal_module_create() {
+    return PyModule_Create(&module);
+}

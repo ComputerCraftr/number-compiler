@@ -1,9 +1,9 @@
 #include "dense_digitplanes.hpp"
-#include "dense_macro_action.hpp"
 #include "dense_macro_bank.hpp"
 
 #include <algorithm>
 #include <cstdint>
+#include <exception>
 #include <iostream>
 #include <stdexcept>
 #include <string>

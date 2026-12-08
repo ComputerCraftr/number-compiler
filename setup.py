@@ -3,15 +3,34 @@
 from runpy import run_path
 
 from setuptools import Extension, setup
+from setuptools.command.build_ext import build_ext
 
 source = "src/number_compiler/kernels/native_reverse/"
 shared_hash = "src/number_compiler/kernels/native_common/hash_mix.hpp"
 shared_word = "src/number_compiler/kernels/native_common/bitplane_word.hpp"
-cxx_standard = "-std=c++20"
+shared_init = "src/number_compiler/kernels/native_common/module_init.h"
+native_config = run_path("src/number_compiler/kernels/_native_build.py")
+cxx_standard = native_config["CXX_STANDARD"]
+
+
+class NativeBuildExt(build_ext):
+    """Set C++ language flags on the C++ driver, leaving C sources in C mode."""
+
+    def build_extensions(self) -> None:
+        compiler = self.compiler
+        if compiler.compiler_type != "unix" or not hasattr(compiler, "compiler_so_cxx"):
+            raise RuntimeError(
+                "native extensions require a separate C++ compiler driver"
+            )
+        compiler.set_executable("compiler_so", [*compiler.compiler_so, "-std=c17"])
+        compiler.set_executable(
+            "compiler_so_cxx", [*compiler.compiler_so_cxx, cxx_standard]
+        )
+        super().build_extensions()
+
+
 extensions: list[Extension] = []
-requested = run_path("src/number_compiler/kernels/_native_build.py")[
-    "requested_extensions"
-]()
+requested = native_config["requested_extensions"]()
 
 if "_reflected_multiply" in requested:
     extensions.append(
@@ -19,9 +38,10 @@ if "_reflected_multiply" in requested:
             "number_compiler.kernels._reflected_multiply",
             sources=[
                 source + "reflected_multiply_bindings.cpp",
+                source + "reflected_multiply_init.c",
                 source + "rev10.cpp",
             ],
-            depends=[shared_hash, shared_word]
+            depends=[shared_hash, shared_word, shared_init]
             + [
                 source + name
                 for name in (
@@ -37,7 +57,6 @@ if "_reflected_multiply" in requested:
                 )
             ],
             define_macros=[("PY_SSIZE_T_CLEAN", None)],
-            extra_compile_args=[cxx_standard],
             language="c++",
         )
     )
@@ -50,12 +69,13 @@ if "_reverse_quotients" in requested:
                 source + name
                 for name in (
                     "bindings.cpp",
+                    "reverse_quotients_init.c",
                     "causal_add.cpp",
                     "laurent_projection.cpp",
                     "rev10.cpp",
                 )
             ],
-            depends=[shared_hash, shared_word]
+            depends=[shared_hash, shared_word, shared_init]
             + [
                 source + name
                 for name in (
@@ -78,7 +98,6 @@ if "_reverse_quotients" in requested:
                 )
             ],
             define_macros=[("PY_SSIZE_T_CLEAN", None)],
-            extra_compile_args=[cxx_standard],
             language="c++",
         )
     )
@@ -89,7 +108,11 @@ if "_cf_continuant" in requested:
             "number_compiler.kernels._cf_continuant",
             sources=[
                 "src/number_compiler/kernels/native_cf/" + name
-                for name in ("continuant.cpp", "antihydra_leaf.cpp")
+                for name in (
+                    "continuant.cpp",
+                    "antihydra_leaf.cpp",
+                    "cf_continuant_init.c",
+                )
             ],
             depends=[
                 "src/number_compiler/kernels/native_cf/antihydra_leaf.hpp",
@@ -97,9 +120,9 @@ if "_cf_continuant" in requested:
                 "src/number_compiler/kernels/native_cf/fractional_section.hpp",
                 "src/number_compiler/kernels/native_common/unsigned_limbs.hpp",
                 "src/number_compiler/kernels/native_common/python_unsigned_limbs.hpp",
+                shared_init,
             ],
             define_macros=[("PY_SSIZE_T_CLEAN", None)],
-            extra_compile_args=[cxx_standard],
             language="c++",
         )
     )
@@ -108,9 +131,12 @@ if "_collatz_carry" in requested:
     extensions.append(
         Extension(
             "number_compiler.kernels._collatz_carry",
-            sources=["src/number_compiler/kernels/native_collatz/sparse_carry.cpp"],
+            sources=[
+                "src/number_compiler/kernels/native_collatz/sparse_carry.cpp",
+                "src/number_compiler/kernels/native_collatz/collatz_carry_init.c",
+            ],
+            depends=[shared_init],
             define_macros=[("PY_SSIZE_T_CLEAN", None)],
-            extra_compile_args=[cxx_standard],
             language="c++",
         )
     )
@@ -119,15 +145,18 @@ if "_prime_count" in requested:
     extensions.append(
         Extension(
             "number_compiler.kernels._prime_count",
-            sources=["src/number_compiler/kernels/native_prime/balanced_count.cpp"],
+            sources=[
+                "src/number_compiler/kernels/native_prime/balanced_count.cpp",
+                "src/number_compiler/kernels/native_prime/prime_init.c",
+            ],
             depends=[
                 "src/number_compiler/kernels/native_prime/wordram_band.hpp",
+                shared_init,
                 "src/number_compiler/kernels/native_prime/prime_context.hpp",
                 "src/number_compiler/kernels/native_prime/hex_window.hpp",
                 shared_hash,
             ],
             define_macros=[("PY_SSIZE_T_CLEAN", None)],
-            extra_compile_args=[cxx_standard],
             language="c++",
         )
     )
@@ -136,9 +165,12 @@ if "_comma_decimal" in requested:
     extensions.append(
         Extension(
             "number_compiler.kernels._comma_decimal",
-            sources=["src/number_compiler/kernels/native_comma/decimal_tiles.cpp"],
+            sources=[
+                "src/number_compiler/kernels/native_comma/decimal_tiles.cpp",
+                "src/number_compiler/kernels/native_comma/comma_decimal_init.c",
+            ],
+            depends=[shared_init],
             define_macros=[("PY_SSIZE_T_CLEAN", None)],
-            extra_compile_args=[cxx_standard],
             language="c++",
         )
     )
@@ -148,13 +180,13 @@ if "_power_quotient_tile" in requested:
         Extension(
             "number_compiler.kernels._power_quotient_tile",
             sources=[
-                "src/number_compiler/kernels/native_power_quotient/periodic_tile.cpp"
+                "src/number_compiler/kernels/native_power_quotient/periodic_tile.cpp",
+                "src/number_compiler/kernels/native_power_quotient/power_quotient_tile_init.c",
             ],
-            depends=[shared_word],
+            depends=[shared_word, shared_init],
             define_macros=[("PY_SSIZE_T_CLEAN", None)],
-            extra_compile_args=[cxx_standard],
             language="c++",
         )
     )
 
-setup(ext_modules=extensions)
+setup(ext_modules=extensions, cmdclass={"build_ext": NativeBuildExt})

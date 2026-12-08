@@ -7,7 +7,7 @@ import selectors
 import subprocess
 import tempfile
 import time
-from collections.abc import Sequence, Sized
+from collections.abc import Callable, Sequence, Sized
 from contextlib import ExitStack
 from dataclasses import dataclass
 from pathlib import Path
@@ -128,7 +128,13 @@ class WorkerPool:
         self.scratch = scratch
         self.output_bytes = 0
 
-    def run(self, jobs: Sequence[Job], limit: int) -> tuple[JobResult, ...]:
+    def run(
+        self,
+        jobs: Sequence[Job],
+        limit: int,
+        *,
+        on_result: Callable[[JobResult], None] | None = None,
+    ) -> tuple[JobResult, ...]:
         if limit < 1 or len({job.directory.name for job in jobs}) != len(jobs):
             raise ValueError("worker group requires unique names and a positive limit")
         pending = iter(jobs)
@@ -196,6 +202,8 @@ class WorkerPool:
                         name = child.job.directory.name
                         result = JobResult(name, code, time.monotonic() - child.started)
                         results[name] = result
+                        if on_result is not None:
+                            on_result(result)
                         print(
                             f"{name}: exit {code} ({result.wall_seconds:.2f}s)",
                             flush=True,

@@ -258,6 +258,8 @@ def execute(
 def quality(
     run: EvidenceRun, *, acceptance: bool = False, workers: int | None = None
 ) -> bool:
+    from devtools.checks.native_quality_stages import native_quality_stages
+
     violations = python_toolchain_violations(run.root)
     run.record(
         {
@@ -336,6 +338,7 @@ def quality(
                     run_pyright_quality(run, execute=execute, acceptance=acceptance)
                     and passed
                 )
+    passed = native_quality_stages(run, execute, acceptance=acceptance) and passed
     package = (
         sys.executable,
         "-m",
@@ -767,6 +770,12 @@ def _run(
             if full_python and workers is None:
                 workers = MAX_WORKERS
             passed = quality(run, acceptance=acceptance, workers=workers) and passed
+        if lane == "native-quality":
+            from devtools.checks.native_quality_stages import native_quality_stages
+
+            passed = (
+                native_quality_stages(run, execute, acceptance=acceptance) and passed
+            )
         if full_python or lane in ("unit", "p0", "exhaustive", "serial-baseline"):
             with acceptance_native(
                 run,
@@ -837,6 +846,7 @@ def main() -> int:
         "--suite",
         choices=(
             "quality",
+            "native-quality",
             "unit",
             "proofs",
             "proof-release",

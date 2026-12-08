@@ -226,3 +226,6 @@ __marimo__/
 .env.*
 !.env.example
 devtools/typing/node_modules/
+
+# Generated local C++ editor compile commands.
+/compile_commands.json

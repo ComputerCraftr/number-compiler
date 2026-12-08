@@ -59,3 +59,36 @@ def test_installed_literal_hex_carry_matches_physical_source(
         list(literal_hex_matrix(digits, 25)) for digits in expected
     ]
     assert packet["mode"] == "literal"
+
+
+def test_installed_native_prime_exports_initializer(tmp_path: Path) -> None:
+    """The mixed-language bridge preserves the extension's CPython ABI."""
+    interpreter = installed_interpreter("native")
+    resolved = subprocess.run(
+        [
+            interpreter,
+            "-I",
+            "-c",
+            "import number_compiler.kernels._prime_count as m; print(m.__file__)",
+        ],
+        env=installed_environment(),
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=True,
+    )
+    symbols = subprocess.run(
+        ["nm", "-g", resolved.stdout.strip()],
+        env=installed_environment(),
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=True,
+    )
+    assert any(
+        line.split()
+        and line.split()[-1] in {"PyInit__prime_count", "_PyInit__prime_count"}
+        for line in symbols.stdout.splitlines()
+    )

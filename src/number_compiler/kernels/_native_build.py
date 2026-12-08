@@ -5,6 +5,10 @@ import sys
 import sysconfig
 from typing import Final
 
+CXX_STANDARD: Final = "-std=c++20"
+NATIVE_SOURCE_SUFFIXES: Final = frozenset({".c", ".C", ".cc", ".cpp", ".cxx"})
+NATIVE_HEADER_SUFFIXES: Final = frozenset({".h", ".hh", ".hpp", ".hxx"})
+
 EXTENSION_FLAGS: Final = {
     "_reverse_quotients": "NUMBER_COMPILER_BUILD_NATIVE_REVERSE",
     "_reflected_multiply": "NUMBER_COMPILER_BUILD_REFLECTED_MULTIPLY",

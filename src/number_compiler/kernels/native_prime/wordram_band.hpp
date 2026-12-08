@@ -2,12 +2,7 @@
 #define NUMBER_COMPILER_NATIVE_PRIME_WORDRAM_BAND_HPP
 
 #include "prime_context.hpp"
-#include <Python.h> // IWYU pragma: keep
-#include <patchlevel.h>
-#include <tupleobject.h>
-#if PY_VERSION_HEX >= 0x030e0000
-#include <refcount.h>
-#endif
+#include <Python.h>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -279,8 +274,12 @@ BinStep bin_step(unsigned jd, unsigned jp, unsigned br, unsigned qp,
     if (first && sigma == -1 && ((difference & 1U) != 0U)) {
         weight = (8 - weight) & 7U;
     }
-    return {uint8_t(br), uint8_t(digit >> 2U), uint8_t(difference >> 2U),
-            uint16_t(weight)};
+    return {
+        uint8_t(br),
+        uint8_t(digit >> 2U),
+        uint8_t(difference >> 2U),
+        uint16_t(weight),
+    };
 }
 unsigned bin_flush(unsigned qp, unsigned jp, unsigned up) {
     return (static_cast<unsigned>(odd_unit[qp]) * odd_unit[jp] * odd_unit[up] *

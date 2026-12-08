@@ -201,15 +201,21 @@ formatting, C++20 compiler warnings, and clang-tidy under the command guard.
 python -m devtools.checks.native_reverse_quality --llvm-bin "$(brew --prefix llvm)/bin"
 ```
 
-Pass `--format-only` for an independent check of formatting and tracked C++
-input coverage. The full check also runs the compiler and lint checks.
+On Linux, use `--linux-compiler g++` with Clang, clang-format and clang-tidy
+also installed. The checker discovers tracked C++ translation units and
+headers, compiles with each compiler's supported diagnostics, and runs
+clang-tidy on each translation unit and each header in an owning compile
+context. Missing tools and headers without an owner fail the check.
+For a separate formatting and tracked-input coverage check, pass `--format-only`;
+the full check still requires the compiler and clang-tidy passes.
+Release quality runs the native compiler and lint plan in bounded stages and
+requires complete, matching clean-source and tool evidence from every stage.
+To run those stages independently, use `python -m devtools.checks.release --suite native-quality`.
 
-On Linux, replace `--llvm-bin ...` with `--linux-compiler g++` to check the
-common GNU warnings and supported GCC diagnostics. The optimized compile
-checks declarations, shadows, duplicated branches, format bounds, and
-string operations. The checker detects the compiler from its predefined
-macros and reports unavailable options. After installing the native wheel,
-run the guarded
+Generate the editor compilation database for the active Python environment
+with `python -m devtools.checks.native_reverse_quality --write-compilation-database`.
+Regenerate it when the interpreter, checkout path or native sources change.
+After installing the native wheel, run the guarded
 [native reversal validation](../tests/validation/reversal/test_native_reverse.py) selection against it.
 Native endpoint selection follows the proof and timing gates recorded in
 the sprint.

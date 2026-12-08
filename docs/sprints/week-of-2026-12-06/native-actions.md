@@ -65,7 +65,7 @@ the native and forced-portable variants.
 
 The formatting gate uses the Git-discovered C++ inventory and rejects an
 ignored tracked input (`8377f560`).
-[Native quality commands](../../development.md) · [Formatting coverage tests](../../../tests/repository/test_native_format_inventory.py)
+[Native quality commands](../../development.md) · [Native inventory coverage tests](../../../tests/repository/test_native_quality_inventory.py)
 
 Native Rev10 traverses the completed numeric bank with explicit bounded
 stacks (`84cd96d6`, `af370ced`). Fresh ARM64 native and pure wheels matched

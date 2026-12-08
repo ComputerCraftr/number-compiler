@@ -1,3 +1,4 @@
+#include "../native_common/module_init.h"
 #include "../native_common/unsigned_limbs.hpp"
 #include "antihydra_leaf.hpp"
 #include "fractional_batch.hpp"
@@ -724,8 +725,6 @@ PyModuleDef module = {
     nullptr,
 };
 } // namespace
-// The CPython extension ABI requires this exact entry point spelling.
-// NOLINTBEGIN(bugprone-reserved-identifier)
-PyMODINIT_FUNC PyInit__cf_continuant();
-PyMODINIT_FUNC PyInit__cf_continuant() { return PyModule_Create(&module); }
-// NOLINTEND(bugprone-reserved-identifier)
+extern "C" PyObject *number_compiler_cf_continuant_module_create() {
+    return PyModule_Create(&module);
+}

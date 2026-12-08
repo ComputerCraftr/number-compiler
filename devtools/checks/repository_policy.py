@@ -17,11 +17,19 @@ from pathlib import Path
 from time import perf_counter
 
 from devtools.checks import source_discovery
+from number_compiler.kernels._native_build import (
+    NATIVE_HEADER_SUFFIXES,
+    NATIVE_SOURCE_SUFFIXES,
+)
 
 MAX_SOURCE_LINES = 1000
 # Isabelle theories are authored source and share the physical line cap.  The
 # Python call-graph checker remains intentionally limited to Python modules.
-SOURCE_SUFFIXES = frozenset({".py", ".pyi", ".thy", ".ML", ".sml", ".cpp", ".hpp"})
+SOURCE_SUFFIXES = (
+    frozenset({".py", ".pyi", ".thy", ".ML", ".sml"})
+    | NATIVE_SOURCE_SUFFIXES
+    | NATIVE_HEADER_SUFFIXES
+)
 SOURCE_FILENAMES = frozenset({"ROOT", "ROOTS"})
 _PROFILE_ENV = "NUMBER_COMPILER_POLICY_PROFILE"
 

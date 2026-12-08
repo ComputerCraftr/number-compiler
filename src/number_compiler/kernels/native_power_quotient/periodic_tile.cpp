@@ -1,4 +1,5 @@
 #include "../native_common/bitplane_word.hpp"
+#include "../native_common/module_init.h"
 #include <Python.h>
 
 #include <cstdint>
@@ -104,8 +105,6 @@ PyModuleDef module = {
 };
 } // namespace
 
-PyMODINIT_FUNC PyInit__power_quotient_tile();
-
-PyMODINIT_FUNC PyInit__power_quotient_tile() {
+extern "C" PyObject *number_compiler_power_quotient_tile_module_create() {
     return PyModule_Create(&module);
 }

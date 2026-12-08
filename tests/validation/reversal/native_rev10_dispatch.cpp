@@ -4,7 +4,9 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <iostream>
 #include <stdexcept>
 #include <stdlib.h>
@@ -53,20 +55,26 @@ template <int Multiplier> static void check_wave_receivers() {
             train_words_skipped, train_ready_lookups, front_table_bytes, setup,
             false);
         const std::array<std::uint64_t, 7> counts{
-            updates,          front_columns,       front_probes,
-            train_columns,    train_words_skipped, train_ready_lookups,
-            front_table_bytes};
+            updates,           front_columns,       front_probes,
+            train_columns,     train_words_skipped, train_ready_lookups,
+            front_table_bytes,
+        };
         updates = front_columns = front_probes = train_columns = 0;
         train_words_skipped = train_ready_lookups = front_table_bytes = 0;
         const auto text = rev10::dense::four_tick_wave<Multiplier>(
             "1001", ticks, updates, front_columns, front_probes, train_columns,
             train_words_skipped, train_ready_lookups, front_table_bytes, setup,
             false);
-        if (counts != std::array<std::uint64_t, 7>{updates, front_columns,
-                                                   front_probes, train_columns,
-                                                   train_words_skipped,
-                                                   train_ready_lookups,
-                                                   front_table_bytes} ||
+        if (counts !=
+                std::array<std::uint64_t, 7>{
+                    updates,
+                    front_columns,
+                    front_probes,
+                    train_columns,
+                    train_words_skipped,
+                    train_ready_lookups,
+                    front_table_bytes,
+                } ||
             text.size() != numeric.size()) {
             throw std::runtime_error("packed wave receiver changed work");
         }
