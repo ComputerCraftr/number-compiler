@@ -168,8 +168,21 @@ def test_report_handoff_is_absent_without_a_runner_token(
     assert policy_report_handoff.load_policy_report(tmp_path) is None
 
 
-def test_producer_binds_owned_cwd_and_only_hands_off_for_all_suite(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    ("arguments", "full_python"),
+    (
+        (("--suite", "all"), True),
+        (("--suite=all",), True),
+        (("--suite", "python"), True),
+        (("--suite=python",), True),
+        (("--suite", "quality"), False),
+    ),
+)
+def test_producer_binds_owned_cwd_and_hands_off_full_python_runs(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    arguments: tuple[str, ...],
+    full_python: bool,
 ) -> None:
     source = GitSource("commit-id", "tree-id", "sha1", False).as_dict()
     monkeypatch.setattr("devtools.git_source.git_source", _fixed_git_source)
@@ -179,7 +192,7 @@ def test_producer_binds_owned_cwd_and_only_hands_off_for_all_suite(
     run = EvidenceRun(
         root=root,
         output_dir=tmp_path / "run-unique-1",
-        command=(sys.executable, "-m", "devtools.checks.release", "--suite", "all"),
+        command=(sys.executable, "-m", "devtools.checks.release", *arguments),
     )
     try:
         report_bytes = json.dumps(_policy_report(), sort_keys=True).encode("utf-8")
@@ -199,6 +212,10 @@ def test_producer_binds_owned_cwd_and_only_hands_off_for_all_suite(
 
         policy_report_handoff.bind_report(run, record)
 
+        if not full_python:
+            assert "cwd" not in record
+            assert "repository_policy_sha256" not in record
+            return
         assert record["cwd"] == str(root.resolve())
         assert "repository_policy_sha256" in record
         run.manifest["steps"] = [record]

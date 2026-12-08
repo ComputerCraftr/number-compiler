@@ -94,7 +94,8 @@ def bind_report(run: EvidenceRun, record: dict[str, object]) -> None:
         return
     command = run.manifest.get("command")
     if not is_object_list(command) or not any(
-        token == "--suite=all" or command[index : index + 2] == ["--suite", "all"]
+        token in ("--suite=all", "--suite=python")
+        or command[index : index + 2] in (["--suite", "all"], ["--suite", "python"])
         for index, token in enumerate(command)
     ):
         return
