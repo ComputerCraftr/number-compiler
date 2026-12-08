@@ -96,7 +96,9 @@ def test_long_search_can_finish_before_prefix_budget(
     assert capsys.readouterr().out.strip() == "1"
 
 
-def test_complementary_runs_keep_bounded_no_hit_and_literal_endpoint() -> None:
+def test_complementary_runs_keep_bounded_no_hit_and_literal_endpoint(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     run = 81
     source = "9" * run + "1" * (2 * run) + "7" * run
     value = int(source)
@@ -109,6 +111,8 @@ def test_complementary_runs_keep_bounded_no_hit_and_literal_endpoint() -> None:
     assert len(str(value)) == 342
     assert value % 1_000_000_007 == 872_962_775
     assert value % 998_244_353 == 386_152_749
+    assert main(["reverse-add", "--seed", source, "--nth", "41"]) == 0
+    assert capsys.readouterr().out.strip() == str(value)
 
 
 def test_complementary_run_phases_survive_bounded_physical_steps() -> None:
