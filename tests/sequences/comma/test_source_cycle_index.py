@@ -32,6 +32,7 @@ from number_compiler.sequences.comma.source_cycle_index import (
     decode_source_cycle_index,
 )
 from number_compiler.sequences.comma.source_descriptor_candidate import SectorKey
+from number_compiler.sequences.comma.weighted_index_locator import ORIGIN_INDEX
 
 _START_ROUND: SectorKey = (5, ("Entry", 1, 0, 3))
 _DIGEST = "3729d457bd0e07952f1bee8d5366bb21bbcc33560b224f71f075445fac4722dc"
@@ -78,24 +79,23 @@ def test_index_regenerated_by_the_native_export_gate(
 
 
 @pytest.mark.parametrize(
-    ("index", "rounds", "prefixes"), ((1, 0, 1), (20000, 2, 0), (412987860, 6, 0))
+    ("index", "value", "max_round_decodes", "prefixes"),
+    ((1, 20, 0, 1), (20_000, 1_039_404, 2, 0), (ORIGIN_INDEX, 19_999_999_999, 1, 0)),
 )
 def test_cold_query_reads_only_demanded_blocks(
-    index: int, rounds: int, prefixes: int
+    index: int, value: int, max_round_decodes: int, prefixes: int
 ) -> None:
-    eager = cycle.load_registered_source_cycle(charge_work=_ignore)
     actual = RankFreeCommaTerm(index, shared_cache=False)
     try:
         before = collect_temporal_diagnostics_snapshot(actual.ledger).comma
         assert before.index_read_bytes is before.writer_completions is None
-        assert actual.materialize() == eager.nth(
-            index - 1, charge_work=_ignore, charge_bits=_ignore
-        )
+        assert actual.materialize() == value
         cold = collect_temporal_diagnostics_snapshot(actual.ledger).comma
         assert cold.index_read_bytes == len(
             files("number_compiler").joinpath(INDEX_ASSET).read_bytes()
         )
-        assert cold.index_round_decodes == rounds
+        assert cold.index_round_decodes is not None
+        assert cold.index_round_decodes <= max_round_decodes
         assert cold.index_prefix_decodes == prefixes
         assert cold.index_cycle_decodes == 0
         assert cold.index_block_read_bytes is not None

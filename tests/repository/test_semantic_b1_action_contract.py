@@ -46,6 +46,9 @@ def test_residual_summary_recurrence_uses_canonical_control() -> None:
     }
     classifier = core["comma_decade_residual_classifier_ok"].body
     assert "comma_decade_summary_step" in classifier
+    regional = core["comma_decade_summary_recurrence_sound_on_region"].body
+    assert 'cases "comma_decade_control s"' in regional
+    assert "source_closed[OF in_region Comma_Decade_Continue]" in regional
     canonical = core["comma_decade_summary_recurrence_sound"].body
-    assert "comma_decade_control s" in canonical
+    assert "comma_decade_summary_recurrence_sound_on_region" in canonical
     assert "comma_decade_summary_step_for" in core["comma_decade_summary_step"].body
