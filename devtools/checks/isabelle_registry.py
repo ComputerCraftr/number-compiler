@@ -98,3 +98,21 @@ def release_proof_roots(sessions: tuple[Session, ...]) -> tuple[str, ...]:
         for session in sessions
         if session.directory.parts[:3] not in _OPT_IN_COMMA_SESSION_DIRECTORIES
     )
+
+
+def select_proof_sessions(
+    root: Path, sessions: tuple[str, ...]
+) -> tuple[tuple[Session, ...], tuple[str, ...], tuple[str, ...]]:
+    """Resolve registered roots and their corresponding Isabelle arguments."""
+    declared = discover_sessions(root)
+    explicit = tuple(dict.fromkeys(sessions))
+    requested = explicit or release_proof_roots(declared)
+    if not requested:
+        raise ValueError("no release proof roots selected")
+    local_names = {session.name for session in declared}
+    selection = (
+        ("-D", str(root))
+        if not explicit and set(requested) == local_names
+        else ("-d", str(root), *requested)
+    )
+    return declared, requested, selection

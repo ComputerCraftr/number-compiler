@@ -432,7 +432,7 @@ def proofs(
     *,
     acceptance: bool = False,
 ) -> bool:
-    from devtools.checks.isabelle_registry import discover_sessions, release_proof_roots
+    from devtools.checks.isabelle_registry import select_proof_sessions
 
     if not execute(
         run,
@@ -473,24 +473,15 @@ def proofs(
         }
     )
 
-    theory_root = isabelle_root(run.root)
     try:
-        declared = discover_sessions(theory_root)
-        explicit = tuple(dict.fromkeys(sessions))
-        requested = explicit or release_proof_roots(declared)
-        if not requested:
-            raise ValueError("no release proof roots selected")
+        declared, requested, selection = select_proof_sessions(
+            isabelle_root(run.root), sessions
+        )
     except (OSError, ValueError) as error:
         run.record(
             {"name": "proof-registration", "outcome": "rejected", "detail": str(error)}
         )
         return False
-    local_names = {session.name for session in declared}
-    selection = (
-        ("-D", str(theory_root))
-        if not explicit and set(requested) == local_names
-        else ("-d", str(theory_root), *requested)
-    )
     inventories = check_proof_session_inventories(
         run,
         executable,
@@ -502,6 +493,7 @@ def proofs(
     )
     if inventories is None:
         return False
+    local_names = {session.name for session in declared}
     build_inventory = inventories.built
     # Preserve the active theory in the log even if the external guard must
     # terminate Poly/ML before Isabelle can write its session database.
