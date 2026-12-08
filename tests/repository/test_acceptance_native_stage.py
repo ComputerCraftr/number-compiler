@@ -19,7 +19,10 @@ from devtools.checks import acceptance_native as native_stage
 from devtools.checks import package_release
 from devtools.checks.acceptance_native import staged_native_wheel
 from devtools.runs import EvidenceRun
-from number_compiler.arithmetic.contracts.input_validation import is_object_list
+from number_compiler.arithmetic.contracts.input_validation import (
+    is_object_dictionary,
+    is_object_list,
+)
 from number_compiler.kernels._native_build import EXTENSION_FLAGS
 from tests.support.git_repositories import commit_fixture
 
@@ -333,7 +336,7 @@ def test_paired_acceptance_owns_test_interpreters_and_rejects_replaced_wheels(
         pairs = [
             row
             for row in steps
-            if isinstance(row, dict) and row.get("name") == "installed-wheel-pair"
+            if is_object_dictionary(row) and row.get("name") == "installed-wheel-pair"
         ]
         if replacement is None:
             assert len(pairs) == 1

@@ -82,7 +82,7 @@ def _numeric_hex_digits(value: int) -> tuple[int, ...]:
     return tuple(digits)
 
 
-def _render(runs: tuple[tuple[int, int], ...]) -> str:
+def render_hex_runs(runs: tuple[tuple[int, int], ...]) -> str:
     return "".join(_HEX[digit] * count for digit, count in reversed(runs))
 
 
@@ -187,11 +187,25 @@ class HexCarryRow:
 
     @property
     def unswapped(self) -> str:
-        return _render(self._left_runs)
+        return render_hex_runs(self._left_runs)
 
     @property
     def swapped(self) -> str:
-        return _render(self._right_runs)
+        return render_hex_runs(self._right_runs)
+
+    @property
+    def retained_nodes(self) -> int:
+        """Return the output storage charge for both ordered runs."""
+        return (
+            16
+            + sum(count for _, count in self._left_runs)
+            + 2 * sum(count for _, count in self._right_runs)
+        )
+
+    @property
+    def successor_histogram(self) -> tuple[int, ...]:
+        """Return the physical histogram issued for the next source row."""
+        return self._right_histogram
 
     def packet(self) -> dict[str, object]:
         return {
@@ -551,18 +565,14 @@ class PrimeHexCarry:
         with self._rank.ledger.reservation(self._scratch, nodes=256 + 8 * width):
             counts = self._histogram if histogram is None else histogram
             row = evaluate(prime, counts)
-            retained = (
-                16
-                + sum(count for _, count in row._left_runs)
-                + 2 * sum(count for _, count in row._right_runs)
-            )
+            retained = row.retained_nodes
             if retained > self._retained_nodes:
                 self._rank.ledger.reserve(
                     self._retained, nodes=retained - self._retained_nodes
                 )
                 self._retained_nodes = retained
         self._index = index
-        self._row, self._histogram = row, row._right_histogram
+        self._row, self._histogram = row, row.successor_histogram
         self.rows_computed += 1
         self.input_digits += row.input_digits
         self.carry_updates += row.carry_updates

@@ -216,7 +216,9 @@ def test_bounded_source_refuses_unissued_ranks_and_foreign_geometry(
 def test_source_advances_numeric_histograms_without_rendering_rows() -> None:
     with closing(_source()) as source:
         with patch.object(
-            ordered_hex_carry, "_render", side_effect=AssertionError("opened text")
+            ordered_hex_carry,
+            "render_hex_runs",
+            side_effect=AssertionError("opened text"),
         ):
             row = source.read(7)
             assert source.rows_computed == 8
@@ -230,7 +232,7 @@ def test_cli_renders_only_the_requested_pair(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     with patch.object(
-        ordered_hex_carry, "_render", wraps=ordered_hex_carry._render
+        ordered_hex_carry, "render_hex_runs", wraps=ordered_hex_carry.render_hex_runs
     ) as render:
         assert (
             main(

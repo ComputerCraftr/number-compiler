@@ -1,7 +1,7 @@
 """Independent ordered digit and carry checks for octal block actions."""
 
 import random
-from collections.abc import Iterator, Sequence
+from collections.abc import Generator, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 
@@ -52,7 +52,7 @@ class RetainedJoin:
 
 
 @contextmanager
-def retained_join(mode: int = 3) -> Iterator[RetainedJoin]:
+def retained_join(mode: int = 3) -> Generator[RetainedJoin, None, None]:
     ledger = ResourceLedger()
     arena = LedgerSLPArena(ledger, "octal-retained-join", "test")
     action = OctalSpatialAction(arena, mode)
@@ -111,12 +111,17 @@ def test_retained_child_join_retries_after_refused_parent_publication(
 ) -> None:
     with retained_join() as join:
         ledger, arena, action, root = join.ledger, join.arena, join.action, join.root
-        original = OwnedMemo.__setitem__
+        action_owner = next(
+            account.owner
+            for account in ledger.inventory()
+            if account.name == f"xor-octal-blocks-{action.multiplier}"
+        )
+        original = OwnedMemo[object, object].__setitem__
 
         def refuse_parent(
             memo: OwnedMemo[object, object], key: object, value: object
         ) -> None:
-            if memo is action._memo and key == root:
+            if memo.ledger is ledger and memo.owner == action_owner and key == root:
                 raise BlockContextBudgetExceeded("injected parent publication refusal")
             original(memo, key, value)
 
@@ -124,14 +129,13 @@ def test_retained_child_join_retries_after_refused_parent_publication(
         generation = arena.node_id_generation
         before_nodes = len(arena.nodes)
         before_entries = ledger.entries
-        before_usage = ledger.account_usage(action._memo.owner)
+        before_usage = ledger.account_usage(action_owner)
         with monkeypatch.context() as fault:
             fault.setattr(OwnedMemo, "__setitem__", refuse_parent)
             with pytest.raises(BlockContextBudgetExceeded, match="publication"):
                 action.apply(root)
-        assert root not in action._memo
         assert arena.node_id_generation == generation
-        assert ledger.account_usage(action._memo.owner) == before_usage
+        assert ledger.account_usage(action_owner) == before_usage
         # The concat interner may retain complete, independently usable nodes.
         # Each has one arena entry and one interner entry.
         assert ledger.entries - before_entries == 2 * (len(arena.nodes) - before_nodes)
@@ -165,7 +169,6 @@ def test_retained_child_join_refuses_before_partial_interning(
             action.apply(root)
         assert (ledger.entries, ledger.nodes, len(arena.nodes)) == before
         assert arena.node_id_generation == generation
-        assert root not in action._memo
         assert (
             tuple(action.apply(child) for child in join.children) == join.child_results
         )

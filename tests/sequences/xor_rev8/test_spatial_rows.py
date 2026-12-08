@@ -9,6 +9,7 @@ import pytest
 from number_compiler import NumberCompiler, Xor2Rev8TermQuery, Xor3Rev8TermQuery
 from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
 from number_compiler.arithmetic.carry.octal_spatial_action import OctalSpatialAction
+from number_compiler.arithmetic.contracts.input_validation import is_object_tuple
 from number_compiler.resources.ledger import OwnedMemo, ResourceLedger
 from number_compiler.sequences.xor_rev8.spatial_rows import (
     SpatialOctalWord,
@@ -276,7 +277,7 @@ def test_physical_action_eviction_recovers_after_store_failure(
     roots = [
         arena.word(tuple(map(int, text[::-1]))) for text in ("1060", "1270", "1370")
     ]
-    original = OwnedMemo.__delitem__
+    original = OwnedMemo[object, object].__delitem__
 
     def broken_delete(self: OwnedMemo[object, object], key: object) -> None:
         if after_deletion:
@@ -310,12 +311,12 @@ def test_physical_action_publication_recovers_after_store_failure(
     arena = LedgerSLPArena(ledger, "octal-physical-publish", "test")
     action = OctalSpatialAction(arena, 3)
     root = arena.word(tuple(map(int, "1060"[::-1])))
-    original = OwnedMemo.__setitem__
+    original = OwnedMemo[object, object].__setitem__
 
     def broken_publication(
         self: OwnedMemo[object, object], key: object, value: object
     ) -> None:
-        if not isinstance(key, tuple) or len(key) != 1:
+        if not is_object_tuple(key) or len(key) != 1:
             original(self, key, value)
             return
         if after_publication:

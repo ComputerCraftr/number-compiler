@@ -86,7 +86,7 @@ class FermatSourceKind(Enum):
     ALGEBRAIC_ROOT = "algebraic-root"
 
 
-def _leading_family(value: int, places: int) -> tuple[int, ...] | None:
+def leading_radial_family(value: int, places: int) -> tuple[int, ...] | None:
     """Classify the canonical decimal prefix of an issued nonnegative word."""
     if value < 0:
         raise ValueError("a radial prefix must be nonnegative")
@@ -377,7 +377,7 @@ class FermatBorderMacro:
             if not left:
                 return FermatRadialPort(offset, width, None, 0, None)
             value = left
-        family = _leading_family(value, places)
+        family = leading_radial_family(value, places)
         word = str(value)
         return FermatRadialPort(offset, width, word, len(word), family)
 
@@ -550,7 +550,10 @@ def issue_fermat_border_macro(
         root_prefix = high[0]
         root_places = high[1]
         radial_mode = FermatRadialMode.EXACT_SMALL_ROOT
-    elif signed_source is not None and _leading_family(high[0], high[1]) is not None:
+    elif (
+        signed_source is not None
+        and leading_radial_family(high[0], high[1]) is not None
+    ):
         root_prefix = high[0]
         root_places = high[1]
         radial_mode = FermatRadialMode.LEADING_PREFIX

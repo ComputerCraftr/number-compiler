@@ -522,7 +522,7 @@ def test_birth_quiet_birth_keeps_the_ordered_physical_core() -> None:
         frame = PackedQ19.from_digits(tuple(map(int, reversed(source))))
         assert tuple((frame.pairs >> (6 * i)) & 63 for i in range(1, 9)) == core
         assert earliest_palindrome(frame, 3, shared_cache=False) == 2
-        growth = []
+        growth: list[int] = []
         for _ in range(3):
             successor = value + int(str(value)[::-1])
             growth.append(len(str(successor)) - len(str(value)))

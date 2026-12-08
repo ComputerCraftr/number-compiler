@@ -229,7 +229,7 @@ def test_numeric_radial_family_matches_literal_prefix(value: int, places: int) -
         (prefix for prefix in families if word.startswith("".join(map(str, prefix)))),
         None,
     )
-    assert fermat_boundary_macros._leading_family(value, places) == expected
+    assert fermat_boundary_macros.leading_radial_family(value, places) == expected
 
 
 def test_signed_border_admission_uses_numeric_prefix(
