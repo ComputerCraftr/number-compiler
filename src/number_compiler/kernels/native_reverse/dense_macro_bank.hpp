@@ -44,8 +44,9 @@ inline int cartier_fault = 0;
 inline std::size_t cartier_completed = 0;
 inline std::size_t cartier_fault_start = 64;
 inline void cartier_test_fault(int kind) {
-    if (cartier_fault == kind && cartier_completed >= cartier_fault_start)
+    if (cartier_fault == kind && cartier_completed >= cartier_fault_start) {
         throw Refused{};
+    }
 }
 #endif
 // Only nonzero symbols in each live one-hot plane are necessary. The zero

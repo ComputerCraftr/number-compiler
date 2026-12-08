@@ -39,15 +39,16 @@ inline bool reflected_step(const State &source, State &target, int multiplier,
     if (prefix != 0) {
         target.high[0] = static_cast<char>(birth);
     }
-    for (std::size_t i = prefix; i < length; ++i) {
-        const std::size_t j = zeros + i - prefix;
-        target.high[i] = static_cast<char>((multiplier * source.low[j] % 10) +
-                                           (source.low[j + 1] / divisor));
+    for (std::size_t offset = prefix; offset < length; ++offset) {
+        const std::size_t source_offset = zeros + offset - prefix;
+        target.high[offset] =
+            static_cast<char>((multiplier * source.low[source_offset] % 10) +
+                              (source.low[source_offset + 1] / divisor));
     }
     int carry = 0;
-    for (std::size_t i = 0; i < length; ++i) {
-        const int digit = (multiplier * high[i]) + carry;
-        target.low[i] = static_cast<char>(digit % 10);
+    for (std::size_t offset = 0; offset < length; ++offset) {
+        const int digit = (multiplier * high[offset]) + carry;
+        target.low[offset] = static_cast<char>(digit % 10);
         carry = digit / 10;
     }
     target.width = width;
@@ -70,12 +71,13 @@ inline bool add_step(const State &source, State &target,
     target.low.resize(reset);
     int inward = high[reset] + source.low[reset] > 9 ? 1 : 0;
     int outward = 0;
-    for (std::size_t i = 0; i < reset; ++i) {
-        const std::size_t j = reset - i - 1;
-        const int left = high[j] + source.low[j] + inward;
-        const int right = high[i] + source.low[i] + outward;
-        target.high[j + 1] = static_cast<char>(left % 10);
-        target.low[i] = static_cast<char>(right % 10);
+    for (std::size_t offset = 0; offset < reset; ++offset) {
+        const std::size_t source_offset = reset - offset - 1;
+        const int left =
+            high[source_offset] + source.low[source_offset] + inward;
+        const int right = high[offset] + source.low[offset] + outward;
+        target.high[source_offset + 1] = static_cast<char>(left % 10);
+        target.low[offset] = static_cast<char>(right % 10);
         inward = left / 10;
         outward = right / 10;
     }

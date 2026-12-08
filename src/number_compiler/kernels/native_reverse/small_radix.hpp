@@ -21,7 +21,7 @@ inline Carry invert(U generate, U propagate, bool inlet, unsigned count) {
       sum = partial + U(inlet);
     return {
         (sum ^ low ^ generate) & bitplane_word::ones(count),
-        count == 64 ? (partial < low || sum < partial)
+        count >= 64 ? (partial < low || sum < partial)
                     : ((sum >> count) & 1U) != 0U,
     };
 }
@@ -49,13 +49,13 @@ Result advance(const std::vector<std::uint8_t> &source, U steps) {
     std::size_t width = source.size(), cap = (width + steps + 63) / 64;
     std::vector<U> lo(cap), hi(Radix == 3 ? cap : 0), nl(cap),
         nh(Radix == 3 ? cap : 0);
-    for (std::size_t i = 0; i < width; ++i) {
-        if (source[i] >= Radix) {
+    for (std::size_t index = 0; index < width; ++index) {
+        if (source[index] >= Radix) {
             throw std::invalid_argument("invalid digit");
         }
-        lo[i / 64] |= U(source[i] & 1U) << (i % 64);
+        lo[index / 64] |= U(source[index] & 1U) << (index % 64);
         if constexpr (Radix == 3) {
-            hi[i / 64] |= U(source[i] >> 1U) << (i % 64);
+            hi[index / 64] |= U(source[index] >> 1U) << (index % 64);
         }
     }
     Result result;
@@ -107,11 +107,12 @@ Result advance(const std::vector<std::uint8_t> &source, U steps) {
         }
     }
     result.digits.resize(width);
-    for (std::size_t i = 0; i < width; ++i) {
-        result.digits[i] = std::uint8_t((lo[i / 64] >> (i % 64)) & 1U);
+    for (std::size_t index = 0; index < width; ++index) {
+        result.digits[index] =
+            std::uint8_t((lo[index / 64] >> (index % 64)) & 1U);
         if constexpr (Radix == 3) {
-            result.digits[i] |=
-                std::uint8_t(((hi[i / 64] >> (i % 64)) & 1U) << 1U);
+            result.digits[index] |=
+                std::uint8_t(((hi[index / 64] >> (index % 64)) & 1U) << 1U);
         }
     }
     return result;
