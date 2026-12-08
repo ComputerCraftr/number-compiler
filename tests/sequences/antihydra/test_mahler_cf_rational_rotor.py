@@ -155,9 +155,10 @@ def test_cut4_wrap_rejects_a_foreign_drive_before_return_dispatch(
         raise AssertionError("foreign drive reached the ordered return")
 
     monkeypatch.setattr(cut4, "cut4_action", forbidden)
-    assert guarded_rotor_prefix(
-        4, 4, 4, 240, 5, (2, 13, 3, 1, 240), use_return=True
-    ) is None
+    assert (
+        guarded_rotor_prefix(4, 4, 4, 240, 5, (2, 13, 3, 1, 240), use_return=True)
+        is None
+    )
 
 
 @pytest.mark.parametrize("width", (6, 8))
