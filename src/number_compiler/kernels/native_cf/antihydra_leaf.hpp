@@ -1,7 +1,7 @@
 #ifndef NUMBER_COMPILER_ANTIHYDRA_LEAF_HPP
 #define NUMBER_COMPILER_ANTIHYDRA_LEAF_HPP
 
-#include <Python.h> // IWYU pragma: keep
+#include <Python.h>
 
 #if PY_VERSION_HEX >= 0x030D0000
 namespace number_compiler {

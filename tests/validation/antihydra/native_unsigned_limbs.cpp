@@ -1,6 +1,4 @@
-#include <array>
 #include <cstddef>
-#include <cstdint>
 #include <iostream>
 #include <limits>
 
@@ -11,13 +9,15 @@
 
 int main() {
     using namespace number_compiler::native;
-    constexpr Limb values[] = {0,
-                               1,
-                               2,
-                               0xffffffffULL,
-                               0x100000000ULL,
-                               0xfffffffffffffffeULL,
-                               std::numeric_limits<Limb>::max()};
+    constexpr Limb values[] = {
+        0,
+        1,
+        2,
+        0xffffffffULL,
+        0x100000000ULL,
+        0xfffffffffffffffeULL,
+        std::numeric_limits<Limb>::max(),
+    };
     for (const Limb left : values) {
         for (const Limb right : values) {
             for (const Limb input :

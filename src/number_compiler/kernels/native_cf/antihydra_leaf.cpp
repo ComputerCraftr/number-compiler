@@ -1,11 +1,8 @@
 #include "antihydra_leaf.hpp"
 #include "../native_common/python_unsigned_limbs.hpp"
-#include <patchlevel.h>
+#include "../native_common/unsigned_limbs.hpp"
+#include <Python.h>
 #if PY_VERSION_HEX >= 0x030D0000
-#include <Python.h> // IWYU pragma: keep
-#if __has_include(<refcount.h>)
-#include <refcount.h>
-#endif
 #include <algorithm>
 #include <array>
 #include <bit>
