@@ -11,6 +11,7 @@ from devtools.checks import release
 from devtools.checks.isabelle_cache import isabelle_cache
 from devtools.git_source import AcceptanceCheckoutError, acceptance_checkout, git_source
 from devtools.runs import EvidenceRun
+from number_compiler.arithmetic.contracts.input_validation import is_object_list
 from tests.support.git_repositories import commit_fixture
 
 
@@ -214,10 +215,12 @@ def test_rejected_registration_retires_proof_cache(
     assert release.main() == 1
     assert len(observed) == 1
     assert observed[0].manifest["outcome"] == "failed"
+    steps = observed[0].manifest["steps"]
+    assert is_object_list(steps)
     assert {
         "name": "proof-registration",
         "outcome": "rejected",
         "detail": "duplicate Isabelle session directory",
-    } in observed[0].manifest["steps"]
+    } in steps
     assert not (cache_path / "active.json").exists()
     assert not (cache_path / "worktree").exists()

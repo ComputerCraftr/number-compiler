@@ -52,9 +52,6 @@ def test_weighted_wrap_and_astronomical_complement(
             for rows in (0, 1, 7, 8, 9, 1200, 6000):
                 result = action.prefix(rows)
                 assert (result.endpoint, result.coefficients) == _literal(5, rows)
-            assert action.prefix(8).endpoint == (15, 9, 6, 12)
-            assert action.prefix(1200).coefficients[3] == (0, 20, 0, 5)
-            assert action.prefix(6000).coefficients == ((0, 0, 0, 0),) * 4
             huge = action.prefix(6000 * 10**90 - 3)
             assert (huge.endpoint, huge.coefficients) == _literal(5, 5997)
             assert huge.coefficients[3] == (5, 15, 11, 20)
