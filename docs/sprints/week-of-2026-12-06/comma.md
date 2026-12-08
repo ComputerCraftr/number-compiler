@@ -18,6 +18,11 @@ weighted-arc receiver keeps the ordered threshold and elapsed weight bound
 to that source, with exact portable arithmetic available.
 [Installed powered-index checks](../../../tests/validation/runtime/test_installed_comma_powered_index.py)
 
+The opt-in clock carries the selected chart's exact elapsed and grouping
+actions from the locator through the readout in one bounded workspace
+(`008d038b`). Plain value selection still acquires only the elapsed action.
+[Source-bound selection](../../../src/number_compiler/sequences/comma/crt_selection.py)
+
 ## Established results
 
 Isabelle checked the join of all 46 source-authenticated offset
@@ -41,6 +46,12 @@ duration distinct.
 [Exact Entry summary](../../../proofs/isabelle/families/comma/audit/comma_crt_z8_entry_summary/Comma_CRT_Z8_Entry_Summary.thy)
 · [Weighted fork continuation](../../../proofs/isabelle/families/comma/audit/comma_crt_source20_weighted_fork/Comma_CRT_Source20_Weighted_Fork.thy)
 
+The source proof binds the four-crossing elapsed action from the Z8 boundary
+at `925 + 924*k` to that Entry and verifies the selected northern child at
+the later fork (`b525dcdf`). The registered Entry release uses the shared
+prefix theorem and reproduces the packaged receipt byte for byte.
+[Source Entry prefix and selected port](../../../proofs/isabelle/families/comma/source_cycle/source/comma_entry_crossing_prefix/Comma_Entry_Crossing_Prefix.thy)
+
 ## December 7 default first-round values
 
 Since `88d685f1`, default plain-value queries in the authenticated first-round
@@ -60,16 +71,27 @@ at `34837b73`. Installed ARM64 native and pure first-round checks matched exact
 values and exercised source and budget limits. The weighted continuation
 passed the registered Isabelle build and its theorem dependency audit.
 
+The guarded head issuer, four lanes, join and authority bridge now publish
+their executed oracle and dependency audits (`0a9679e`). The registered
+Isabelle targets and repository-wide proof index passed.
+
 Seed 20 at exponents 12 and 78 gives a shared normalized Entry-to-fork prefix
-and ordered children with opposite selected ports. Both installed opt-in
-backends returned the correct values in either query order. Reuse of the
-source-clock action across these fixtures remains open.
+and ordered children with opposite selected ports. The opt-in clock reuses
+the guarded relative elapsed prefix under the checked source revision
+(`eb0e6483`). Both installed backends reused the prefix across exponents in
+either query order and selected each port from its own source row. Warm
+latency stayed close to the preceding clock path on this fixture.
+
+For the matched seed-20 fork queries, installed ARM64 native clock latency
+fell from 459 to 401 ms in fresh processes and from 278 to 241 ms in a shared
+process. The portable wheel showed a similar reduction. Both backends matched
+the independently derived second-wrap Entry and selected-child boundaries.
 
 ## Remaining work
 
-The writer still needs the source-bound ordered prefix from the seed-20
-origin to the fourth-crossing `Entry(1,0,3)`, with its exact elapsed weight
-and selected continuation. The existing v4 writer remains the release
-authority. The broad default value, clock and relative Entry cutover needs
-that prefix and installed parity before the source-round visitor can retire.
+The existing v4 writer remains the release authority. The broad default
+value, clock and relative Entry cutover needs an exported numerical locator
+bound to the checked source path, with exact selection and installed parity
+before the source-round visitor can retire. Cold measurements still favor
+the ordinary CLI on the workloads compared.
 [Current release gates](../../release-status.md)
