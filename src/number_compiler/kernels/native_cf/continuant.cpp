@@ -203,14 +203,17 @@ PyObject *spatial_ordered_tile(PyObject * /*unused*/, PyObject *args) {
         }
         std::array<char, 48> packed{};
         for (int index = 0; index < width; ++index) {
-            packed[static_cast<std::size_t>(3 * index)] = static_cast<char>(
-                digits[static_cast<std::size_t>(below + index)]);
+            packed[3U * static_cast<std::size_t>(index)] =
+                static_cast<char>(digits[static_cast<std::size_t>(below) +
+                                         static_cast<std::size_t>(index)]);
         }
         std::uint64_t matrix_00 = 1, matrix_01 = 0, matrix_10 = 0,
                       matrix_11 = 1;
         int index = width - 1;
-        if ((width & 1) != 0) {
-            matrix_00 = digits[static_cast<std::size_t>(below + index)] + 1;
+        if ((width % 2) != 0) {
+            matrix_00 = digits[static_cast<std::size_t>(below) +
+                               static_cast<std::size_t>(index)] +
+                        1;
             matrix_01 = matrix_10 = 1;
             matrix_11 = 0;
             --index;
@@ -218,12 +221,13 @@ PyObject *spatial_ordered_tile(PyObject * /*unused*/, PyObject *args) {
         for (; index >= 1; index -= 2) {
             append_word(
                 matrix_00, matrix_01, matrix_10, matrix_11,
-                alphabet[(10 *
-                          digits[static_cast<std::size_t>(below + index)]) +
-                         digits[static_cast<std::size_t>(below + index - 1)]]);
+                alphabet[(10 * digits[static_cast<std::size_t>(below) +
+                                      static_cast<std::size_t>(index)]) +
+                         digits[static_cast<std::size_t>(below) +
+                                static_cast<std::size_t>(index - 1)]]);
         }
         PyObject *row = Py_BuildValue(
-            "(y#(KKKK))", packed.data(), static_cast<Py_ssize_t>(3 * width),
+            "(y#(KKKK))", packed.data(), 3 * static_cast<Py_ssize_t>(width),
             static_cast<unsigned long long>(matrix_00),
             static_cast<unsigned long long>(matrix_01),
             static_cast<unsigned long long>(matrix_10),
@@ -617,14 +621,14 @@ PyObject *settled_mod25_period(PyObject * /*unused*/, PyObject *args) {
         };
         auto value = residue / local_places[cut - width];
         auto remaining = width;
-        if ((remaining % 2) != 0u) {
+        if ((remaining % 2) != 0U) {
             const auto digit =
                 static_cast<unsigned>(value / local_places[remaining - 1]);
             value %= local_places[remaining - 1];
             full = temporal_join(full, {digit + 1, 1, 1, 0});
             --remaining;
         }
-        while (remaining != 0u) {
+        while (remaining != 0U) {
             remaining -= 2;
             const auto word = alphabet[value / local_places[remaining]];
             value %= local_places[remaining];

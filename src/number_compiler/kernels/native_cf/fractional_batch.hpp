@@ -1,7 +1,9 @@
-#pragma once
+#ifndef NUMBER_COMPILER_FRACTIONAL_BATCH_HPP
+#define NUMBER_COMPILER_FRACTIONAL_BATCH_HPP
 // Bounded checkpoint-scale native guard. Only actual affine coefficients,
 // directed endpoint enclosures, and exact domain bounds are retained.
 #include "../native_common/python_unsigned_limbs.hpp"
+#include "../native_common/unsigned_limbs.hpp"
 #include "fractional_section.hpp"
 #include <Python.h>
 #include <algorithm>
@@ -49,8 +51,8 @@ static_assert(section_bounds(2, 9, 3, 3, 9));
 // Endpoint intermediates need fewer than B+20 bits because 3^12 < 2^20.
 // These checks are independent of the external input-size checks in read().
 static_assert(limit_max % 5 == 0 && (8 * (limit_max / 5)) + 1 < words * 64);
-static_assert(fractional_section_detail::pow3(5) < (U{1} << 8));
-static_assert(fractional_section_detail::pow3(12) < (U{1} << 20));
+static_assert(fractional_section_detail::pow3(5) < (U{1} << 8U));
+static_assert(fractional_section_detail::pow3(12) < (U{1} << 20U));
 static_assert(grid_bits + 20 < words * 64 && grid_bits > 62 &&
               limit_max < grid_bits);
 struct Big {
@@ -59,7 +61,7 @@ struct Big {
         Big result;
         const unsigned word_index = shift / 64, bit_offset = shift % 64;
         result.a[word_index] = value << bit_offset;
-        if ((bit_offset != 0u) && word_index + 1 < words) {
+        if ((bit_offset != 0U) && word_index + 1 < words) {
             result.a[word_index + 1] = value >> (64 - bit_offset);
         }
         return result;
@@ -200,7 +202,8 @@ inline R eval(Big lo, Big hi, unsigned horizon, bool atlas) {
     return result;
 }
 } // namespace fractional_batch_detail
-inline PyObject *fractional_batch(PyObject *, PyObject *args) {
+inline PyObject *fractional_batch([[maybe_unused]] PyObject *module,
+                                  PyObject *args) {
     using namespace fractional_batch_detail;
     if constexpr (std::endian::native != std::endian::little) {
         PyErr_SetString(PyExc_NotImplementedError,
@@ -262,4 +265,5 @@ inline PyObject *fractional_batch(PyObject *, PyObject *args) {
     return result;
 }
 } // namespace number_compiler
+#endif
 #endif
