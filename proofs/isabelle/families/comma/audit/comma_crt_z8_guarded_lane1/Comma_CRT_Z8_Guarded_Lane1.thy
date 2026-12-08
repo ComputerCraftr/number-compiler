@@ -36,13 +36,19 @@ local_setup \<open>fn lthy =>
     val physical_receipt = Goal.prove ctxt ["crt_phase"] (Thm.prems_of joined)
       (Thm.concl_of joined) (fn {context,prems,...} =>
         SOLVED' (resolve_tac context [joined OF prems]) 1)
-    val checked = physical_receipt :: dispatch :: source :: negatives
-    val _ = Comma_Proof_Dependency_Audit.require_native_clean ctxt "Z8 guarded lane" checked
-    val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
-      then () else error "Z8 guarded lane uses an oracle or skipped proof"
     val (_,with_controls) = Local_Theory.note
       ((Binding.name "comma_crt_z8_lane1_changed_receipts_refused",[]),negatives) lthy
   in #2 (Local_Theory.note ((Binding.name "comma_crt_z8_lane1_guarded_receipt",[]),[physical_receipt]) with_controls) end
+\<close>
+
+ML \<open>
+  val checked = @{thms comma_crt_z8_lane1_guarded_receipt comma_crt_z8_lane0_dispatch
+    comma_crt_z8_lane1_changed_receipts_refused comma_crt_z8_source_outcome};
+  val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
+    "Z8 lane one physical receipt, dispatch, and refusal controls" checked;
+  val _ = if null (Thm_Deps.all_oracles checked) andalso
+      not (Thm_Deps.has_skip_proof checked) then ()
+    else error "Z8 lane one depends on an oracle or skip";
 \<close>
 
 end

@@ -55,11 +55,18 @@ local_setup \<open>fn lthy =>
     val property = lambda clock first
     val joined = Comma_CRT_Guarded_Cofactor.join_on ctxt ["crt_phase"] clock
       [15,7,127,2047] 0 ([1,2,4,8] ~~ lanes) property
-    val _ = Comma_Proof_Dependency_Audit.require_native_clean ctxt "Z8 guarded join" (joined :: lanes)
-    val _ = if null (Thm_Deps.all_oracles (joined :: lanes)) andalso
-        not (Thm_Deps.has_skip_proof (joined :: lanes)) then ()
-      else error "Z8 guarded join uses an oracle or skipped proof"
   in #2 (Local_Theory.note ((Binding.name "comma_crt_z8_guarded_physical_join",[]),[joined]) lthy) end
+\<close>
+
+ML \<open>
+  val checked = @{thms comma_crt_z8_guarded_physical_join
+    comma_crt_z8_lane0_guarded_receipt comma_crt_z8_lane1_guarded_receipt
+    comma_crt_z8_lane2_guarded_receipt comma_crt_z8_lane3_guarded_receipt};
+  val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
+    "Z8 guarded physical join and ordered lane receipts" checked;
+  val _ = if null (Thm_Deps.all_oracles checked) andalso
+      not (Thm_Deps.has_skip_proof checked) then ()
+    else error "Z8 guarded join depends on an oracle or skip";
 \<close>
 
 end

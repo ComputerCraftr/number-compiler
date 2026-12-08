@@ -90,12 +90,26 @@ local_setup \<open>fn lthy =>
     val projected = Goal.prove ctxt ["crt_phase"] (Thm.prems_of projection)
       (Thm.concl_of projection)
       (fn {context,prems,...} => SOLVED' (resolve_tac context [projection OF prems]) 1)
-    val _ = Comma_Proof_Dependency_Audit.require_native_clean ctxt "Z8 complete authority bridge"
-      [exact,projected,equivalent]
-    val (_,published) = Local_Theory.note ((Binding.name "comma_crt_z8_complete_ordered_physical",[]),
-      [exact]) lthy
+    val checked_equivalent = Goal.prove ctxt ["crt_phase"]
+      (Thm.prems_of equivalent) (Thm.concl_of equivalent)
+      (fn {context,prems,...} =>
+        SOLVED' (resolve_tac context [equivalent OF prems]) 1)
+    val (_,with_equivalent) = Local_Theory.note
+      ((Binding.name "comma_crt_z8_complete_dispatch_equivalent",[]),[checked_equivalent]) lthy
+    val (_,with_physical) = Local_Theory.note
+      ((Binding.name "comma_crt_z8_complete_ordered_physical",[]),[exact]) with_equivalent
   in #2 (Local_Theory.note ((Binding.name "comma_crt_z8_complete_source_projection",[]),
-    [projected]) published) end
+    [projected]) with_physical) end
+\<close>
+
+ML \<open>
+  val checked = @{thms comma_crt_z8_complete_dispatch_equivalent
+    comma_crt_z8_complete_ordered_physical comma_crt_z8_complete_source_projection};
+  val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
+    "Z8 complete authority bridge" checked;
+  val _ = if null (Thm_Deps.all_oracles checked) andalso
+      not (Thm_Deps.has_skip_proof checked) then ()
+    else error "Z8 complete authority bridge depends on an oracle or skip";
 \<close>
 
 end
