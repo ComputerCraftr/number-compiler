@@ -106,6 +106,40 @@ def test_context_joins_compose_retained_lower_intervals(
     assert ledger.nodes == ledger.entries == 0
 
 
+def test_equal_source_products_keep_distinct_receiving_lifts(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # These reversed words occur in one physical power-of-five row. Their
+    # baseline products agree, but adding five to the same receiving shear
+    # distinguishes their ordered responses.
+    digits = str(5**871)
+    words = ("24220", "02242")
+    starts = tuple(digits.index(word) for word in words)
+    slices = tuple(tuple((start + index, 1) for index in range(5)) for start in starts)
+    baseline = (1, 4, 0, 1)
+    lifted = (1, 9, 0, 1)
+    expected = tuple(_literal(lifted, tuple(word)) for word in words)
+    assert _literal(baseline, tuple(words[0])) == _literal(baseline, tuple(words[1]))
+    assert expected == ((5, 24, 14, 17), (5, 14, 24, 17))
+
+    ledger = ResourceLedger()
+    with Pow5OrderedBlockSource(ledger, reciprocal=True) as source:
+        source.row_digits(870, max_bits=3000)
+        block = source.next_block(1, 100000)
+        with (
+            block.context_action(slices[0], baseline) as first,
+            block.context_action(slices[1], baseline) as second,
+        ):
+            assert first.project(baseline) == second.project(baseline)
+
+            def forbidden(*_args: object, **_kwargs: object) -> Never:
+                raise AssertionError("receiving lift reopened its source intervals")
+
+            monkeypatch.setattr(Pow5OrderedBlock, "segment", forbidden)
+            assert (first.project(lifted), second.project(lifted)) == expected
+    assert ledger.nodes == ledger.entries == 0
+
+
 def test_context_order_source_revocation_and_budget() -> None:
     ledger = ResourceLedger()
     with Pow5OrderedBlockSource(ledger) as source:
