@@ -23,6 +23,13 @@ actions from the locator through the readout in one bounded workspace
 (`008d038b`). Plain value selection still acquires only the elapsed action.
 [Source-bound selection](../../../src/number_compiler/sequences/comma/crt_selection.py)
 
+The locator merges disjoint guards in one checked traversal and contracts
+elapsed and grouping coefficients over the same CRT support (`85791939`).
+On matched ARM64 native clock queries, median latency fell from 459 to
+392 ms in fresh processes and from 267 to 225 ms in a shared process. Both
+wheel variants preserved the clock packet and the exact selected port.
+[Guarded clock contraction](../../../src/number_compiler/sequences/comma/crt_weighted_clock.py)
+
 ## Established results
 
 Isabelle checked the join of all 46 source-authenticated offset
@@ -93,5 +100,5 @@ The existing v4 writer remains the release authority. The broad default
 value, clock and relative Entry cutover needs an exported numerical locator
 bound to the checked source path, with exact selection and installed parity
 before the source-round visitor can retire. Cold measurements still favor
-the ordinary CLI on the workloads compared.
+the ordinary CLI at the measured early forks.
 [Current release gates](../../release-status.md)
