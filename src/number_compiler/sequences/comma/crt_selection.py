@@ -233,6 +233,7 @@ def locate_crt_selection(
         origin = clock.origin(h, a, b)
         if not query.ge(origin):
             raise ArithmeticError("CRT selected source starts after the index")
+        cut: LocatedEntry | SignedSourceCut | None = None
         if isinstance(sector, EntrySector):
             germ_constant = end_b - sector.germ_duration - 1
             if not query.ge(clock.origin(h, end_a, germ_constant + 1)):
@@ -248,39 +249,20 @@ def locate_crt_selection(
                     - multiplier * digit_phase
                 )
                 cut = LocatedEntry(sector, physical, origin, multiplier, beta)
-                selection = _issue_crt_selection(
-                    clock,
-                    source,
-                    cut,
-                    h,
-                    phase,
-                    physical,
-                    arc,
-                    sector,
-                    a,
-                    b,
-                    group,
-                )
-                if contraction is None:
-                    source.ledger.bump(
-                        keys.COMMA_CRT_WEIGHT_CONTRACTIONS,
-                        active_contraction.calls,
-                    )
-                return selection
-            origin = clock.origin(h, end_a, germ_constant)
-        width = len(str(sector.germ_duration + 1))
-        radix: int = 10**width
-        offset: int = (query.band(0, width) - origin.residue(radix)) % radix
-        if not 0 <= offset <= sector.germ_duration:
-            raise ArithmeticError("CRT germ offset escaped its guard")
-        displacements: tuple[int, ...] = sector.germ_displacement
-        headroom: int = sector.headroom
-        correction: int = displacements[offset] - headroom
-        signed_cut = SignedSourceCut(sector.leading + 1, physical, correction)
+            else:
+                origin = clock.origin(h, end_a, germ_constant)
+        if cut is None:
+            width = len(str(sector.germ_duration + 1))
+            radix: int = 10**width
+            offset: int = (query.band(0, width) - origin.residue(radix)) % radix
+            if not 0 <= offset <= sector.germ_duration:
+                raise ArithmeticError("CRT germ offset escaped its guard")
+            correction = sector.germ_displacement[offset] - sector.headroom
+            cut = SignedSourceCut(sector.leading + 1, physical, correction)
         selection = _issue_crt_selection(
             clock,
             source,
-            signed_cut,
+            cut,
             h,
             phase,
             physical,

@@ -379,6 +379,7 @@ def _run_seed20_port_order_checks(*, native: bool) -> dict[str, object]:
 
     checked = 0
     bank_summaries: list[dict[str, object]] = []
+    all_orders_reused = True
     for insertion_order in ((12, 78), (78, 12)):
         bank = ProcessCache()
         cross_exponent_prefix_hit = False
@@ -467,10 +468,17 @@ def _run_seed20_port_order_checks(*, native: bool) -> dict[str, object]:
                             }
                         )
                         checked += 1
+            process_cache_hits = bank.stats().hits
+            all_orders_reused &= (
+                process_cache_hits > 0
+                and cross_exponent_prefix_hit
+                and cross_exponent_prefix_avoided > 0
+                and (not native or native_arcs_seen)
+            )
             bank_summaries.append(
                 {
                     "insertion_order": insertion_order,
-                    "process_cache_hits": bank.stats().hits,
+                    "process_cache_hits": process_cache_hits,
                     "cross_exponent_prefix_hit": cross_exponent_prefix_hit,
                     "cross_exponent_prefix_arc_compositions_avoided": (
                         cross_exponent_prefix_avoided
@@ -481,14 +489,7 @@ def _run_seed20_port_order_checks(*, native: bool) -> dict[str, object]:
             )
         finally:
             bank.reset()
-    failed = any(
-        summary["process_cache_hits"] < 1
-        or not summary["cross_exponent_prefix_hit"]
-        or summary["cross_exponent_prefix_arc_compositions_avoided"] < 1
-        or (native and not summary["native_arcs_seen"])
-        for summary in bank_summaries
-    )
-    if failed:
+    if not all_orders_reused:
         raise AssertionError(
             "Seed-20 cache-order reuse gate failed after both exact orders: "
             + json.dumps(bank_summaries, sort_keys=True)
