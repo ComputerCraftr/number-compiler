@@ -1,6 +1,7 @@
 """Bounded palindrome events through the public parser and execution owners."""
 
 import json
+from itertools import groupby
 
 import pytest
 
@@ -93,6 +94,46 @@ def test_long_search_can_finish_before_prefix_budget(
         == 0
     )
     assert capsys.readouterr().out.strip() == "1"
+
+
+def test_complementary_runs_keep_bounded_no_hit_and_literal_endpoint(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    run = 81
+    source = "9" * run + "1" * (2 * run) + "7" * run
+    value = int(source)
+    query = FirstPalindromeQuery(ReverseAddTermQuery(0, seed=value), run // 2)
+    assert NumberCompiler().first_palindrome(query) is None
+    for tick in range(1, 42):
+        value += int(str(value)[::-1])
+        if tick <= run // 2:
+            assert str(value) != str(value)[::-1]
+    assert len(str(value)) == 342
+    assert value % 1_000_000_007 == 872_962_775
+    assert value % 998_244_353 == 386_152_749
+    assert main(["reverse-add", "--seed", source, "--nth", "41"]) == 0
+    assert capsys.readouterr().out.strip() == str(value)
+
+
+def test_complementary_run_phases_survive_bounded_physical_steps() -> None:
+    for run in range(3, 13):
+        value = int("9" * run + "1" * (2 * run) + "7" * run)
+        for tick in range(run // 2):
+            digits = str(value)
+            pairs = (int(a) + int(b) for a, b in zip(digits, digits[::-1], strict=True))
+            phase = (2 * pow(2, tick, 18)) % 18
+            longest: dict[int, int] = {}
+            for symbol, group in groupby(pairs):
+                longest[symbol] = max(longest.get(symbol, 0), sum(1 for _ in group))
+            assert min(longest.get(phase, 0), longest.get(18 - phase, 0)) >= (
+                run - 2 * tick
+            )
+            # This is the predecessor of positive tick `tick + 1`. Its
+            # high complementary pair violates both palindrome preimages.
+            high = max(phase, 18 - phase)
+            assert high in (10, 14, 16) and longest[high] > 0
+            value += int(digits[::-1])
+            assert str(value) != str(value)[::-1]
 
 
 def test_partial_interval_stays_unresolved(

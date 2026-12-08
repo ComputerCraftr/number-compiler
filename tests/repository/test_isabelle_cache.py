@@ -185,3 +185,38 @@ def test_release_refuses_source_moved_after_cache_admission(
     monkeypatch.setattr(release, "_run", unexpected_run)
     assert release.main() == 1
     assert (cache_path / "active.json").exists()
+
+
+def test_rejected_registration_retires_proof_cache(
+    cached_proof_cli: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repository, cache_path = cached_proof_cli
+    root_file = repository / "proofs" / "isabelle" / "ROOT"
+    root_file.parent.mkdir(parents=True)
+    root_file.write_text(
+        'session First in "shared" = HOL + theories Example\n'
+        'session Second in "shared" = HOL + theories Example\n'
+    )
+    commit_fixture(repository, "duplicate session directories")
+    observed: list[release.EvidenceRun] = []
+
+    def tool_version(
+        run: release.EvidenceRun, stage: str, *_args: object, **_kwargs: object
+    ) -> bool:
+        assert stage == "isabelle-version"
+        observed.append(run)
+        (run.path / "isabelle-version.log").write_text("Isabelle2026\n")
+        run.record({"name": stage, "outcome": "completed", "cleanup_confirmed": True})
+        return True
+
+    monkeypatch.setattr(release, "execute", tool_version)
+    assert release.main() == 1
+    assert len(observed) == 1
+    assert observed[0].manifest["outcome"] == "failed"
+    assert {
+        "name": "proof-registration",
+        "outcome": "rejected",
+        "detail": "duplicate Isabelle session directory",
+    } in observed[0].manifest["steps"]
+    assert not (cache_path / "active.json").exists()
+    assert not (cache_path / "worktree").exists()
