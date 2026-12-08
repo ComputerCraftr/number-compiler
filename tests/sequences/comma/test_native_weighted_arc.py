@@ -97,7 +97,7 @@ def test_weighted_arc_matches_literal_sector(
 @pytest.mark.parametrize("f", range(1, 10))
 def test_arc_threshold_matches_division_at_each_prefix_boundary(f: int) -> None:
     period = 10 // gcd(f, 10)
-    prefix = []
+    prefix: list[int] = []
     displacement = 0
     for index in range(period):
         prefix.append(displacement)

@@ -5,7 +5,7 @@ from unittest.mock import patch
 import pytest
 
 from number_compiler.sequences.comma.rankfree_query_owner import RankFreeCommaTerm
-from number_compiler.sequences.comma.source_initial_action import _INITIAL_SAFE_OFFSET
+from number_compiler.sequences.comma.source_initial_action import INITIAL_SAFE_OFFSET
 from number_compiler.sequences.comma.weighted_index_locator import ORIGIN_INDEX
 
 _FLAG = "NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX"
@@ -37,8 +37,8 @@ def test_initial_cut_boundary_and_resource_comparability(
     indices = (
         ORIGIN_INDEX - 1,
         ORIGIN_INDEX,
-        ORIGIN_INDEX + _INITIAL_SAFE_OFFSET,
-        ORIGIN_INDEX + _INITIAL_SAFE_OFFSET + 1,
+        ORIGIN_INDEX + INITIAL_SAFE_OFFSET,
+        ORIGIN_INDEX + INITIAL_SAFE_OFFSET + 1,
     )
     monkeypatch.setenv(_FLAG, "0")
     expected = [_value(index) for index in indices]

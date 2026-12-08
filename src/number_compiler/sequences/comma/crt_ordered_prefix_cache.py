@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from fractions import Fraction
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING, Final, Protocol
 
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.contracts.input_validation import (
@@ -22,14 +22,33 @@ from number_compiler.sequences.comma.source_cycle_file_revision import FileRevis
 from number_compiler.sequences.comma.source_cycle_index import INDEX_SHA256
 
 if TYPE_CHECKING:
-    from number_compiler.sequences.comma.crt_weighted_clock import CRTWeightedClock
-    from number_compiler.sequences.comma.indexed_source_cycle import IndexedSourceCycle
+    from number_compiler.resources.process_cache import ProcessCache
+
+
+class OrderedPrefixSource(Protocol):
+    """Minimal source authority consumed by the relative-prefix cache."""
+
+    artifact_sha256: str
+
+    @property
+    def clock_cache(self) -> ProcessCache | None: ...
+
+    def require_active(self) -> None: ...
+
+    def export_revision(self) -> FileRevision | None: ...
+
+
+class OrderedPrefixClock(Protocol):
+    """Clock revision used to partition one source's checked action rows."""
+
+    @property
+    def revision(self) -> FileRevision: ...
 
 
 _CACHE_NAMESPACE: Final[str] = "comma-crt-relative-entry-fork-prefix"
 _CACHE_VERSION: Final[str] = "ordered-guarded-span-v3"
 _CACHE_KEY: Final[str] = "ordered-entry-fork-span"
-_CACHE_WIRE: Final[str] = "ordered-entry-fork-prefix-v4"
+ORDERED_PREFIX_WIRE_KIND: Final[str] = "ordered-entry-fork-prefix-v4"
 _CACHE_ISSUER = object()
 _MAX_SPAN_ARCS: Final[int] = 9
 _MIN_SPAN_ARCS: Final[int] = 3
@@ -86,7 +105,7 @@ def _normalized_entry(chart: Chart) -> bool:
     return kind == "Entry" and canonical_entry_coordinate(sector, coordinate)
 
 
-def _entry_fork_span(
+def entry_fork_span(
     arcs: Sequence[SectorArc], work: _Charge = lambda _amount: None
 ) -> tuple[tuple[SectorArc, ...], int] | None:
     """Find a contiguous, guarded, no-growth Entry chain ending at a fork."""
@@ -167,7 +186,7 @@ def _prefix_table(
 
 def _encode_table(table: Sequence[RelativePrefix]) -> tuple[ImmutableValue, ...]:
     return (
-        _CACHE_WIRE,
+        ORDERED_PREFIX_WIRE_KIND,
         tuple(
             (
                 row.elapsed_scale_parts[0],
@@ -180,7 +199,7 @@ def _encode_table(table: Sequence[RelativePrefix]) -> tuple[ImmutableValue, ...]
     )
 
 
-def _decode_table(
+def decode_ordered_prefix_table(
     value: object,
     expected_rows: int,
     *,
@@ -190,7 +209,7 @@ def _decode_table(
     if (
         not is_exact_object_tuple(value)
         or len(value) != 2
-        or value[0] != _CACHE_WIRE
+        or value[0] != ORDERED_PREFIX_WIRE_KIND
         or not is_exact_object_tuple(value[1])
         or len(value[1]) != expected_rows
     ):
@@ -230,14 +249,14 @@ def _source_key(
 
 
 def ordered_prefix_use(
-    source: IndexedSourceCycle,
-    clock: CRTWeightedClock,
+    source: OrderedPrefixSource,
+    clock: OrderedPrefixClock,
     arcs: Sequence[SectorArc],
     work: _Charge,
     bits: _Charge,
 ) -> OrderedPrefixUse | None:
     """Reuse an exact current-phase action span, without caching occurrence ports."""
-    found = _entry_fork_span(arcs, work)
+    found = entry_fork_span(arcs, work)
     if found is None:
         return None
     path, start = found
@@ -269,7 +288,7 @@ def ordered_prefix_use(
             except BlockContextBudgetExceeded:
                 pass
             return OrderedPrefixUse(path, start, table, False)
-        table = _decode_table(stored, len(path) + 1, work=work, bits=bits)
+        table = decode_ordered_prefix_table(stored, len(path) + 1, work=work, bits=bits)
         source.require_active()
         if source.export_revision() != clock.revision:
             raise PermissionError("source changed during ordered-prefix reuse")
