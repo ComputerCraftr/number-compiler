@@ -1,4 +1,6 @@
 #include "dense_macro_action.hpp"
+#include "dense_macro_bank.hpp"
+#include <algorithm>
 #include <cassert>
 #include <random>
 
@@ -9,46 +11,54 @@ template <int M> void controls() {
     for (std::size_t width = 1; width <= 16; ++width) {
         for (int trial = 0; trial < 80; ++trial) {
             std::string source(width, '0');
-            for (auto &digit : source)
-                digit = static_cast<char>('0' + rng() % 10);
-            if (trial % 3 == 0)
+            for (auto &digit : source) {
+                digit = static_cast<char>('0' + (rng() % 10));
+            }
+            if (trial % 3 == 0) {
                 source[0] = '0';
+            }
             const int lanes = 1 + static_cast<int>(rng() % 64);
             auto state = uniform_planes({0, 0, 0, 0});
             const auto inlet = macro_detail::encode<M>(state, lanes);
             auto expected = source;
-            for (auto &digit : expected)
+            for (auto &digit : expected) {
                 digit =
                     static_cast<char>('0' + digitplanes<M>(state, digit - '0',
                                                            lanes, true, false));
+            }
             MacroWork work;
             std::uint64_t updates = 0;
             macro_detail::Bank<M> bank(128, false, work, updates);
             auto root = bank.source(source);
             auto result = bank.apply(root, inlet, lanes);
-            std::string actual;
-            bank.append(result.output, actual);
-            assert(actual == expected);
+            RawDigits actual;
+            bank.append_numeric(result.output, actual);
+            const auto matches_digit = [](std::uint8_t numeric, char literal) {
+                return numeric == literal - '0';
+            };
+            assert(std::ranges::equal(actual, expected, matches_digit));
             assert(result.outlet == macro_detail::encode<M>(state, lanes));
             const auto previous = updates;
             assert(bank.apply(root, inlet, lanes).output == result.output);
             assert(updates == previous);
-            macro_detail::BandRegion region{0,       0,       0,  0, 0,
-                                            nullptr, "00190", {}, {}};
+            macro_detail::BandRegion region{
+                0, 0, 0, 0, 0, nullptr, "00190", {}, {},
+            };
             for (std::size_t phase = 0; phase < 10; ++phase) {
                 std::string periodic;
-                for (std::size_t i = 0; i < width; ++i)
+                for (std::size_t i = 0; i < width; ++i) {
                     periodic += region.pointed[(phase + i) % 5];
+                }
                 auto word = bank.periodic_word(region, width, phase);
-                std::string read;
-                bank.append(word, read);
-                assert(read == periodic);
+                RawDigits read;
+                bank.append_numeric(word, read);
+                assert(std::ranges::equal(read, periodic, matches_digit));
                 const auto old = width / 2;
                 auto prefix = bank.source(periodic.substr(0, old));
                 auto extended = bank.extend(prefix, width, region, phase + old);
                 read.clear();
-                bank.append(extended, read);
-                assert(read == periodic);
+                bank.append_numeric(extended, read);
+                assert(std::ranges::equal(read, periodic, matches_digit));
             }
         }
     }
@@ -60,16 +70,17 @@ static std::string literal_step(std::string value, int multiplier) {
     int carry = 0;
     std::string result;
     for (auto it = value.rbegin(); it != value.rend(); ++it) {
-        const int p = multiplier * (*it - '0') + carry;
-        result.push_back(static_cast<char>('0' + p % 10));
+        const int p = (multiplier * (*it - '0')) + carry;
+        result.push_back(static_cast<char>('0' + (p % 10)));
         carry = p / 10;
     }
-    while (carry) {
-        result.push_back(static_cast<char>('0' + carry % 10));
+    while (carry != 0) {
+        result.push_back(static_cast<char>('0' + (carry % 10)));
         carry /= 10;
     }
-    while (result.size() > 1 && result.back() == '0')
+    while (result.size() > 1 && result.back() == '0') {
         result.pop_back();
+    }
     std::reverse(result.begin(), result.end());
     return result;
 }
@@ -77,7 +88,7 @@ template <int M> void continuation_controls() {
     for (const std::string seed : {"123456789123", "5000012000003"}) {
         constexpr std::size_t blocks = 130;
         std::string source(seed.rbegin(), seed.rend());
-        source.resize(seed.size() + 4 * blocks, '0');
+        source.resize(seed.size() + (4 * blocks), '0');
         std::uint64_t baseline_updates = 0, forced_updates = 0;
         MacroWork baseline, forced;
         macro_refuse_after_bands.reset();
@@ -95,9 +106,10 @@ template <int M> void continuation_controls() {
         const auto numeric = macro_rectangle_numeric<M>(
             source, blocks, numeric_updates, numeric_work);
         assert(numeric && numeric->size() == expected->size());
-        for (std::size_t i = 0; i < numeric->size(); ++i)
+        for (std::size_t i = 0; i < numeric->size(); ++i) {
             assert((*numeric)[i] ==
                    static_cast<std::uint8_t>((*expected)[i] - '0'));
+        }
         assert(numeric_work.numeric_materializations == 1 &&
                numeric_work.text_publications == 0);
         assert(numeric_work.continuation_bands == 2);
@@ -111,8 +123,9 @@ template <int M> void continuation_controls() {
             seed, blocks * 4, literal_updates, a, b, c, d, e, f, setup, false);
         assert(*actual == literal);
         auto physical = seed;
-        for (std::size_t i = 0; i < 4 * blocks; ++i)
+        for (std::size_t i = 0; i < 4 * blocks; ++i) {
             physical = literal_step(physical, M);
+        }
         auto materialized = *actual;
         std::reverse(materialized.begin(), materialized.end());
         const auto first = materialized.find_first_not_of('0');
@@ -120,8 +133,9 @@ template <int M> void continuation_controls() {
         materialized = first == std::string::npos
                            ? "0"
                            : materialized.substr(first, last - first + 1);
-        if ((materialized.back() - '0') % M != 0)
+        if ((materialized.back() - '0') % M != 0) {
             materialized.push_back('0');
+        }
         assert(materialized == physical);
         macro_refuse_after_bands = 0;
         MacroWork early;
@@ -147,8 +161,9 @@ static void periodic_transaction_controls() {
     std::uint64_t updates = 0;
     macro_detail::Bank<2> bank(128, false, work, updates);
     macro_detail::BandRegion region{0, 0, 0, 0, 0, nullptr, "7", {}, {}};
-    for (std::size_t i = 0; i < 255; ++i)
+    for (std::size_t i = 0; i < 255; ++i) {
         region.words.emplace(1000 + i, 0, 1);
+    }
     bool refused = false;
     try {
         bank.periodic_word(region, 32, 0);
@@ -157,8 +172,9 @@ static void periodic_transaction_controls() {
     }
     assert(refused && region.words.size() == 255);
     assert(!region.words.find(16, 0) && !region.words.find(32, 0));
-    for (std::size_t i = 0; i < 255; ++i)
+    for (std::size_t i = 0; i < 255; ++i) {
         assert(*region.words.find(1000 + i, 0) == 1);
+    }
     const auto hit = bank.periodic_word(region, 16, 0);
     assert(region.words.size() == 256);
     assert(bank.periodic_word(region, 16, 42) == hit);
@@ -167,8 +183,9 @@ static void periodic_transaction_controls() {
     const auto bucket = [](std::size_t width) {
         return macro_detail::mix(macro_detail::mix(0, width), 0) % 512;
     };
-    while (bucket(collision) != bucket(32))
+    while (bucket(collision) != bucket(32)) {
         ++collision;
+    }
     interrupted.words.emplace(collision, 0, 1);
     macro_detail::cartier_fault = 3;
     macro_detail::cartier_fault_start = 0;
@@ -191,8 +208,9 @@ static void periodic_collision_controls() {
     const auto bucket = [](std::size_t width) {
         return macro_detail::mix(macro_detail::mix(0, width), 7) % 512;
     };
-    while (bucket(first) != bucket(second))
+    while (bucket(first) != bucket(second)) {
         ++second;
+    }
     memo.emplace(first, 7, 11);
     memo.emplace(second, 7, 12);
     memo.erase(first, 7);
@@ -212,11 +230,13 @@ static void periodic_collision_controls() {
 
 template <int M> void cartier_continuation_controls() {
     std::string seed = "9";
-    while (seed.size() < 2400)
+    while (seed.size() < 2400) {
         seed += "1";
+    }
     seed += "807231";
-    while (seed.size() < 5000)
+    while (seed.size() < 5000) {
         seed += "1";
+    }
     seed += "3";
     constexpr std::size_t ticks = 1024;
     MacroWork expected_work;
@@ -242,8 +262,9 @@ template <int M> void cartier_continuation_controls() {
         four_tick_wave<M>(seed, ticks, u, a, b, c, d, e, f, setup, false);
     assert(*expected == baseline);
     auto physical = seed;
-    for (std::size_t i = 0; i < ticks; ++i)
+    for (std::size_t i = 0; i < ticks; ++i) {
         physical = literal_step(physical, M);
+    }
     auto materialized = baseline;
     std::reverse(materialized.begin(), materialized.end());
     const auto first = materialized.find_first_not_of('0');
@@ -251,8 +272,9 @@ template <int M> void cartier_continuation_controls() {
     materialized = first == std::string::npos
                        ? "0"
                        : materialized.substr(first, last - first + 1);
-    if ((materialized.back() - '0') % M != 0)
+    if ((materialized.back() - '0') % M != 0) {
         materialized.push_back('0');
+    }
     assert(materialized == physical);
     for (int kind : {1, 2, 3}) {
         macro_detail::cartier_fault = kind;
@@ -268,9 +290,10 @@ template <int M> void cartier_continuation_controls() {
         const auto numeric = try_cartier_wave_numeric<M>(
             seed, ticks, numeric_updates, numeric_work);
         assert(numeric && numeric->size() == baseline.size());
-        for (std::size_t i = 0; i < numeric->size(); ++i)
+        for (std::size_t i = 0; i < numeric->size(); ++i) {
             assert((*numeric)[i] ==
                    static_cast<std::uint8_t>(baseline[i] - '0'));
+        }
         assert(numeric_work.numeric_materializations == 1 &&
                numeric_work.text_publications == 0);
         assert(numeric_work.continuation_bands == 3);
