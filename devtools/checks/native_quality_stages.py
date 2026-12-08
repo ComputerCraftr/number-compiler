@@ -9,6 +9,10 @@ from pathlib import Path
 
 from devtools.git_source import git_source
 from devtools.runs import EvidenceRun
+from number_compiler.arithmetic.contracts.input_validation import (
+    is_object_list_instance,
+    string_keyed_mapping,
+)
 
 SHARDS = 8
 
@@ -22,17 +26,19 @@ def verify_native_quality_shards(root: Path, directories: list[Path]) -> None:
         or len(set(directories)) != SHARDS
     ):
         raise ValueError("native quality requires distinct clean-source shard receipts")
-    reference_plan: object = None
-    reference_tools: object = None
-    reference_formatter: object = None
+    reference_plan: list[object] | None = None
+    reference_tools: dict[str, object] | None = None
+    reference_formatter: str | None = None
     seen: set[str] = set()
     for index, directory in enumerate(directories):
-        manifest = json.loads((directory / "manifest.json").read_text())
+        manifest = string_keyed_mapping(
+            json.loads((directory / "manifest.json").read_text())
+        )
         worker = directory / "native-quality-workers"
-        shard = json.loads((worker / "shard.json").read_text())
-        plan = json.loads((worker / "plan.json").read_text())
-        outcomes = json.loads((worker / "outcomes.json").read_text())
-        if not isinstance(shard, dict) or not isinstance(manifest, dict):
+        shard = string_keyed_mapping(json.loads((worker / "shard.json").read_text()))
+        plan: object = json.loads((worker / "plan.json").read_text())
+        outcomes: object = json.loads((worker / "outcomes.json").read_text())
+        if shard is None or manifest is None:
             raise ValueError("native quality shard metadata malformed")
         if (
             manifest.get("outcome") != "completed"
@@ -42,7 +48,7 @@ def verify_native_quality_shards(root: Path, directories: list[Path]) -> None:
         ):
             raise ValueError("native quality shard source or outcome mismatch")
         command = manifest.get("command")
-        if not isinstance(command, list) or not all(
+        if not is_object_list_instance(command) or not all(
             isinstance(arg, str) for arg in command
         ):
             raise ValueError("native quality shard command is malformed")
@@ -57,7 +63,11 @@ def verify_native_quality_shards(root: Path, directories: list[Path]) -> None:
             for flag, value in required
         ):
             raise ValueError("native quality shard command does not match its receipt")
-        if not isinstance(plan, list) or not plan or not isinstance(outcomes, list):
+        if (
+            not is_object_list_instance(plan)
+            or not plan
+            or not is_object_list_instance(outcomes)
+        ):
             raise ValueError("native quality shard plan or outcomes malformed")
         digest = hashlib.sha256(json.dumps(plan).encode()).hexdigest()
         if (
@@ -68,30 +78,37 @@ def verify_native_quality_shards(root: Path, directories: list[Path]) -> None:
             or shard.get("plan_sha256") != digest
         ):
             raise ValueError("native quality shard identity mismatch")
+        tools = string_keyed_mapping(shard.get("tool_sha256"))
+        formatter = shard.get("formatter")
+        if tools is None or not tools or not isinstance(formatter, str):
+            raise ValueError("native quality shard plan or tools differ")
         if reference_plan is None:
-            reference_plan, reference_tools = plan, shard.get("tool_sha256")
-            reference_formatter = shard.get("formatter")
+            reference_plan, reference_tools = plan, dict(tools)
+            reference_formatter = formatter
         if (
             plan != reference_plan
             or not reference_tools
-            or shard.get("tool_sha256") != reference_tools
-            or shard.get("formatter") != reference_formatter
+            or tools != reference_tools
+            or formatter != reference_formatter
         ):
             raise ValueError("native quality shard plan or tools differ")
-        names = [
-            entry[0] for entry in plan if isinstance(entry, list) and len(entry) == 2
-        ]
-        if (
-            len(names) != len(plan)
-            or not all(isinstance(name, str) for name in names)
-            or len(set(names)) != len(names)
-        ):
+        names: list[str] = []
+        for entry in plan:
+            if (
+                not is_object_list_instance(entry)
+                or len(entry) != 2
+                or not isinstance(entry[0], str)
+            ):
+                raise ValueError("native quality plan contains invalid jobs")
+            names.append(entry[0])
+        if len(set(names)) != len(names):
             raise ValueError("native quality plan contains invalid jobs")
         expected = names[index::SHARDS]
         actual: list[str] = []
-        for entry in outcomes:
+        for raw_entry in outcomes:
+            entry = string_keyed_mapping(raw_entry)
             if (
-                not isinstance(entry, dict)
+                entry is None
                 or type(entry.get("returncode")) is not int
                 or entry.get("returncode") != 0
             ):
@@ -110,25 +127,36 @@ def verify_native_quality_shards(root: Path, directories: list[Path]) -> None:
         if any(not (worker / name / "stdout.log").is_file() for name in actual):
             raise ValueError("native quality worker log is missing")
         seen.update(actual)
-    assert isinstance(reference_plan, list)
-    if seen != {entry[0] for entry in reference_plan}:
+    if reference_plan is None or reference_tools is None:
+        raise ValueError("native quality plan or tools are missing")
+    all_names: set[str] = set()
+    command_tools: set[str] = set()
+    for entry in reference_plan:
+        if (
+            not is_object_list_instance(entry)
+            or len(entry) != 2
+            or not isinstance(entry[0], str)
+            or not is_object_list_instance(entry[1])
+            or not entry[1]
+            or not isinstance(entry[1][0], str)
+        ):
+            raise ValueError("native quality tool plan is malformed")
+        all_names.add(entry[0])
+        command_tools.add(entry[1][0])
+    if seen != all_names:
         raise ValueError("native quality coverage is incomplete")
-    assert isinstance(reference_tools, dict)
-    if not isinstance(reference_formatter, str) or not all(
-        isinstance(entry[1], list) and entry[1] and isinstance(entry[1][0], str)
-        for entry in reference_plan
-    ):
+    if reference_formatter is None:
         raise ValueError("native quality tool plan is malformed")
-    if set(reference_tools) != {entry[1][0] for entry in reference_plan} | {
-        reference_formatter
-    }:
+    if set(reference_tools) != command_tools | {reference_formatter}:
         raise ValueError("native quality tool coverage is incomplete")
-    for tool, digest in reference_tools.items():
+    for tool, tool_digest in reference_tools.items():
+        if not isinstance(tool_digest, str):
+            raise ValueError("native quality tool digest is malformed")
         resolved = shutil.which(tool)
         if resolved is None:
             raise ValueError("native quality tool disappeared")
         with Path(resolved).open("rb") as stream:
-            if hashlib.file_digest(stream, "sha256").hexdigest() != digest:
+            if hashlib.file_digest(stream, "sha256").hexdigest() != tool_digest:
                 raise ValueError("native quality tool changed")
 
 

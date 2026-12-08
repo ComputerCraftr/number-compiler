@@ -105,14 +105,20 @@ _GCC_WARNINGS = (
 )
 
 
+def _python_header_path(value: object) -> str:
+    if not isinstance(value, str):
+        raise ValueError("Python header location is unavailable")
+    return value
+
+
 def _compile_options() -> list[str]:
     options = [CXX_STANDARD, "-fPIC", "-DPY_SSIZE_T_CLEAN"]
-    python_headers = dict.fromkeys(
-        sysconfig.get_path(layout) for layout in ("include", "platinclude")
-    )
-    for header in python_headers:
-        if header is None:
-            raise ValueError("Python header location is unavailable")
+    python_headers: list[str] = []
+    for layout in ("include", "platinclude"):
+        header = _python_header_path(sysconfig.get_path(layout))
+        if header in python_headers:
+            continue
+        python_headers.append(header)
         options.extend(("-isystem", header))
     if sys.platform == "darwin":
         sdk = subprocess.check_output(("xcrun", "--show-sdk-path"), text=True).strip()
@@ -356,9 +362,7 @@ def _python_header_overlay(
         )
 
     for layout in ("include", "platinclude"):
-        include = sysconfig.get_path(layout)
-        if include is None:
-            raise ValueError("Python header location is unavailable")
+        include = _python_header_path(sysconfig.get_path(layout))
         sdk = Path(include)
         if not (sdk / "Python.h").is_file():
             continue
@@ -638,7 +642,7 @@ def _execute_quality_commands(
     all_names = [name for name, _ in commands]
     if not all_names or len(set(all_names)) != len(all_names):
         raise ValueError("native quality commands must have unique names")
-    normalized = []
+    normalized: list[tuple[str, list[str]]] = []
     for name, command in commands:
         parts = [
             f"--vfsoverlay=<{Path(part.partition('=')[2]).name}>"
@@ -789,7 +793,7 @@ def main() -> int:
             _verify_identifier_length(clang_tidy, compile_options, directory)
             darwin_sdk = (
                 Path(compile_options[compile_options.index("-isysroot") + 1])
-                if sys.platform == "darwin"
+                if sys.platform.startswith("darwin")
                 else None
             )
             wrapper = (
