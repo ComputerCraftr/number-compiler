@@ -5,7 +5,7 @@
 #include <cstring>
 #include <numeric>
 
-#if defined(__SSE2__)
+#ifdef __SSE2__
 #include <emmintrin.h>
 #elif defined(__ARM_NEON)
 #include <arm_neon.h>
@@ -13,7 +13,7 @@
 
 namespace {
 std::uint64_t pack_digits(const std::uint8_t *digits) {
-#if defined(__SSE2__)
+#ifdef __SSE2__
     // Each 16-bit lane holds two decimal bytes. Pack the second nibble into
     // the first byte, then compact the eight 16-bit lanes to one 64-bit word.
     const __m128i input =
@@ -34,14 +34,14 @@ std::uint64_t pack_digits(const std::uint8_t *digits) {
     return vget_lane_u64(vreinterpret_u64_u8(compact), 0);
 #else
     std::uint64_t packed = 0;
-    for (unsigned i = 0; i < 16; ++i) {
-        packed |= std::uint64_t(digits[i]) << (4 * i);
+    for (unsigned index = 0; index < 16; ++index) {
+        packed |= std::uint64_t(digits[index]) << (4 * index);
     }
     return packed;
 #endif
 }
 
-PyObject *pack_collar(PyObject *, PyObject *args) {
+PyObject *pack_collar([[maybe_unused]] PyObject *module, PyObject *args) {
     const char *low = nullptr, *high = nullptr;
     Py_ssize_t low_size = 0, high_size = 0;
     Py_ssize_t run = 0, width = 0, start = 0;
@@ -54,18 +54,18 @@ PyObject *pack_collar(PyObject *, PyObject *args) {
         low_size > PY_SSIZE_T_MAX - run ||
         high_size > PY_SSIZE_T_MAX - low_size - run ||
         (width > low_size + run + high_size &&
-         !(width == 1 && low_size == 0 && run == 0 && high_size == 0))) {
+         (width != 1 || low_size != 0 || run != 0 || high_size != 0))) {
         PyErr_SetString(PyExc_ValueError, "invalid decimal collar");
         return nullptr;
     }
-    for (Py_ssize_t i = 0; i < low_size; ++i) {
-        if (static_cast<unsigned char>(low[i]) > 9) {
+    for (Py_ssize_t index = 0; index < low_size; ++index) {
+        if (static_cast<unsigned char>(low[index]) > 9) {
             PyErr_SetString(PyExc_ValueError, "invalid low decimal digit");
             return nullptr;
         }
     }
-    for (Py_ssize_t i = 0; i < high_size; ++i) {
-        if (static_cast<unsigned char>(high[i]) > 9) {
+    for (Py_ssize_t index = 0; index < high_size; ++index) {
+        if (static_cast<unsigned char>(high[index]) > 9) {
             PyErr_SetString(PyExc_ValueError, "invalid high decimal digit");
             return nullptr;
         }
@@ -102,7 +102,7 @@ PyObject *pack_collar(PyObject *, PyObject *args) {
     return PyLong_FromUnsignedLongLong(pack_digits(digits));
 }
 
-PyObject *pack_value(PyObject *, PyObject *args) {
+PyObject *pack_value([[maybe_unused]] PyObject *module, PyObject *args) {
     PyObject *number = nullptr;
     int count = 0;
     if (PyArg_ParseTuple(args, "Oi:pack_value", &number, &count) == 0) {
@@ -122,8 +122,8 @@ PyObject *pack_value(PyObject *, PyObject *args) {
         return nullptr;
     }
     alignas(16) std::uint8_t digits[16] = {};
-    for (int i = 0; i < count; ++i) {
-        digits[i] = static_cast<std::uint8_t>(value % 10);
+    for (int index = 0; index < count; ++index) {
+        digits[index] = static_cast<std::uint8_t>(value % 10);
         value /= 10;
     }
     if (value != 0) {
@@ -134,7 +134,7 @@ PyObject *pack_value(PyObject *, PyObject *args) {
     return PyLong_FromUnsignedLongLong(pack_digits(digits));
 }
 
-PyObject *unpack_word(PyObject *, PyObject *args) {
+PyObject *unpack_word([[maybe_unused]] PyObject *module, PyObject *args) {
     PyObject *number = nullptr;
     if (PyArg_ParseTuple(args, "O:unpack_word", &number) == 0) {
         return nullptr;
@@ -152,8 +152,8 @@ PyObject *unpack_word(PyObject *, PyObject *args) {
     if (result == nullptr) {
         return nullptr;
     }
-    for (int i = 0; i < 16; ++i) {
-        const unsigned digit = value & 15;
+    for (int index = 0; index < 16; ++index) {
+        const unsigned digit = value & 15U;
         if (digit > 9) {
             Py_DECREF(result);
             PyErr_SetString(PyExc_ValueError, "invalid packed decimal digit");
@@ -164,13 +164,13 @@ PyObject *unpack_word(PyObject *, PyObject *args) {
             Py_DECREF(result);
             return nullptr;
         }
-        PyTuple_SET_ITEM(result, i, item);
-        value >>= 4;
+        PyTuple_SET_ITEM(result, index, item);
+        value >>= 4U;
     }
     return result;
 }
 
-PyObject *render_word(PyObject *, PyObject *args) {
+PyObject *render_word([[maybe_unused]] PyObject *module, PyObject *args) {
     PyObject *number = nullptr;
     int count = 0;
     if (PyArg_ParseTuple(args, "Oi:render_word", &number, &count) == 0) {
@@ -190,14 +190,14 @@ PyObject *render_word(PyObject *, PyObject *args) {
         return nullptr;
     }
     char output[16];
-    for (int i = 0; i < count; ++i) {
-        const unsigned digit = value & 15;
+    for (int index = 0; index < count; ++index) {
+        const unsigned digit = value & 15U;
         if (digit > 9) {
             PyErr_SetString(PyExc_ValueError, "invalid packed decimal digit");
             return nullptr;
         }
-        output[count - i - 1] = static_cast<char>('0' + digit);
-        value >>= 4;
+        output[count - index - 1] = static_cast<char>('0' + digit);
+        value >>= 4U;
     }
     return PyBytes_FromStringAndSize(output, count);
 }
@@ -214,7 +214,7 @@ int floor_div(int value, int divisor) {
     return value < 0 && value % divisor != 0 ? quotient - 1 : quotient;
 }
 
-PyObject *weighted_arc(PyObject *, PyObject *args) {
+PyObject *weighted_arc([[maybe_unused]] PyObject *module, PyObject *args) {
     PyObject *raw_f = nullptr, *raw_x = nullptr, *raw_r = nullptr,
              *raw_entry = nullptr;
     if (PyArg_ParseTuple(args, "OOOO:weighted_arc", &raw_f, &raw_x, &raw_r,
@@ -241,55 +241,61 @@ PyObject *weighted_arc(PyObject *, PyObject *args) {
                         "weighted arc chart is outside its admitted envelope");
         return nullptr;
     }
-    const int f = static_cast<int>(f_long), x = static_cast<int>(x_long);
-    const int r = static_cast<int>(r_long),
+    const int leading_digit = static_cast<int>(f_long),
+              magnitude = static_cast<int>(x_long);
+    const int residue = static_cast<int>(r_long),
               entry = static_cast<int>(entry_long);
-    const int z = (entry != 0) ? x : -x;
-    const int divisor = std::gcd(f, 10), anchor = positive_mod(z, divisor);
+    const int signed_offset = (entry != 0) ? magnitude : -magnitude;
+    const int divisor = std::gcd(leading_digit, 10),
+              anchor = positive_mod(signed_offset, divisor);
     const int period = 10 / divisor;
     int prefix[10] = {}, digits[10] = {}, entering = -1, displacement = 0;
-    for (int i = 0; i < period; ++i) {
-        digits[i] = (anchor + (i * f)) % 10;
-        if (digits[i] == positive_mod(z, 10)) {
-            entering = i;
+    for (int index = 0; index < period; ++index) {
+        digits[index] = (anchor + (index * leading_digit)) % 10;
+        if (digits[index] == positive_mod(signed_offset, 10)) {
+            entering = index;
         }
-        prefix[i] = displacement;
-        displacement += (10 * digits[i]) + f;
+        prefix[index] = displacement;
+        displacement += (10 * digits[index]) + leading_digit;
     }
-    if (entering < 0 || displacement % period != 0 || r < 0 ||
-        r >= displacement || ((entry == 0) && r != 0)) {
+    if (entering < 0 || displacement % period != 0 || residue < 0 ||
+        residue >= displacement || ((entry == 0) && residue != 0)) {
         PyErr_SetString(PyExc_ValueError,
                         "weighted arc residue does not match its orbit");
         return nullptr;
     }
     const int multiplier = displacement / period;
-    int seam = 0, tick = 0, headroom = x, constant_numerator = multiplier;
-    const int immediate =
-        static_cast<const int>((entry == 0) && x <= (f < 9 ? 1 : 0));
+    int seam = 0, tick = 0, headroom = magnitude,
+        constant_numerator = multiplier;
+    const int immediate = static_cast<const int>(
+        (entry == 0) && magnitude <= (leading_digit < 9 ? 1 : 0));
     if (immediate == 0) {
-        seam = positive_mod(z - r - prefix[entering], displacement);
+        seam = positive_mod(signed_offset - residue - prefix[entering],
+                            displacement);
         // Prefixes increase strictly and stay below displacement. Since the
         // seam is also below displacement, the old quotient is only zero or
         // one. The earliest crossing, if any, wins over every zero quotient.
         int first = 0;
-        const int threshold = displacement - seam - (f < 9 ? 1 : 0);
-        for (int i = 0; i < period; ++i) {
-            if (prefix[i] >= threshold) {
-                first = i - period;
+        const int threshold = displacement - seam - (leading_digit < 9 ? 1 : 0);
+        for (int index = 0; index < period; ++index) {
+            if (prefix[index] >= threshold) {
+                first = index - period;
                 break;
             }
         }
         tick = first - 1;
-        const int q = floor_div(tick, period), i = tick - (q * period);
-        headroom = -(seam + (q * displacement) + prefix[i]);
-        const int difference = z - r - seam - prefix[entering];
+        const int period_quotient = floor_div(tick, period),
+                  index = tick - (period_quotient * period);
+        headroom = -(seam + (period_quotient * displacement) + prefix[index]);
+        const int difference =
+            signed_offset - residue - seam - prefix[entering];
         if (difference % displacement != 0) {
             PyErr_SetString(PyExc_ArithmeticError,
                             "weighted arc transport does not close");
             return nullptr;
         }
         const int start = ((difference / displacement) * period) + entering;
-        constant_numerator = ((tick - start + 1) * multiplier) - r;
+        constant_numerator = ((tick - start + 1) * multiplier) - residue;
         if ((entry == 0) && constant_numerator <= 0) {
             PyErr_SetString(PyExc_ArithmeticError,
                             "weighted arc has nonpositive Near duration");
@@ -302,13 +308,13 @@ PyObject *weighted_arc(PyObject *, PyObject *args) {
         return nullptr;
     }
     const int digit = positive_mod(-headroom, 10);
-    const int low = (10 * digit) + f;
+    const int low = (10 * digit) + leading_digit;
     int increment = 0, fork = -1;
-    if (f < 9) {
+    if (leading_digit < 9) {
         if (headroom > low + 1) {
             increment = low;
         } else if (headroom == low + 1) {
-            fork = f + 1;
+            fork = leading_digit + 1;
         } else {
             increment = low + 1;
         }
@@ -321,9 +327,9 @@ PyObject *weighted_arc(PyObject *, PyObject *args) {
     }
     int next_f = 0, next_x = 0, advance = 0;
     if (fork < 0) {
-        next_f = (f % 9) + 1;
+        next_f = (leading_digit % 9) + 1;
         next_x = increment - headroom;
-        advance = static_cast<int>(f == 9);
+        advance = static_cast<int>(leading_digit == 9);
         if (next_x < 0 || next_x > 89 + next_f) {
             PyErr_SetString(PyExc_ArithmeticError,
                             "weighted arc has invalid receiving chart");
@@ -339,8 +345,9 @@ PyObject *weighted_arc(PyObject *, PyObject *args) {
                          constant_numerator, multiplier, immediate);
 }
 
-PyObject *backend(PyObject *, PyObject *) {
-#if defined(__SSE2__)
+PyObject *backend([[maybe_unused]] PyObject *module,
+                  [[maybe_unused]] PyObject *args) {
+#ifdef __SSE2__
     return PyUnicode_FromString("sse2");
 #elif defined(__ARM_NEON)
     return PyUnicode_FromString("neon");
