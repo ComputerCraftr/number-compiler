@@ -1,3 +1,4 @@
+#include "../native_common/module_init.h"
 #include <Python.h>
 
 #include "causal_add.hpp"
@@ -442,8 +443,6 @@ PyModuleDef module = {
 
 } // namespace
 
-// The CPython loader requires this exact module initialization symbol.
-PyMODINIT_FUNC
-PyInit__reverse_quotients(); // NOLINT(bugprone-reserved-identifier)
-
-PyMODINIT_FUNC PyInit__reverse_quotients() { return PyModule_Create(&module); }
+extern "C" PyObject *number_compiler_reverse_quotients_module_create() {
+    return PyModule_Create(&module);
+}

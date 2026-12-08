@@ -4,7 +4,7 @@
 #define PY_SSIZE_T_CLEAN
 #endif
 #include "../native_common/hash_mix.hpp"
-#include "prime_init_bridge.h"
+#include "../native_common/module_init.h"
 #include <Python.h>
 #include <algorithm>
 #include <array>

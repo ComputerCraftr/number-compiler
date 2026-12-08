@@ -173,7 +173,8 @@ def test_mac_arm64_default_wheel_and_pure_override(
         ("native_cf", "continuant.cpp"),
         ("native_common", "hash_mix.hpp"),
         ("native_prime", "prime_init.c"),
-        ("native_prime", "prime_init_bridge.h"),
+        ("native_common", "module_init.h"),
+        ("native_comma", "comma_decimal_init.c"),
     ],
 )
 def test_native_build_sources_are_excluded_from_wheel(

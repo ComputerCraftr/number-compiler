@@ -1,8 +1,8 @@
 include src/number_compiler/kernels/_native_build.py
-recursive-include src/number_compiler/kernels/native_reverse *.cpp *.hpp
-recursive-include src/number_compiler/kernels/native_cf *.cpp *.hpp
-recursive-include src/number_compiler/kernels/native_collatz *.cpp
-recursive-include src/number_compiler/kernels/native_comma *.cpp
+recursive-include src/number_compiler/kernels/native_reverse *.c *.cpp *.hpp
+recursive-include src/number_compiler/kernels/native_cf *.c *.cpp *.hpp
+recursive-include src/number_compiler/kernels/native_collatz *.c *.cpp
+recursive-include src/number_compiler/kernels/native_comma *.c *.cpp
 recursive-include src/number_compiler/kernels/native_prime *.c *.h *.cpp *.hpp
-recursive-include src/number_compiler/kernels/native_common *.hpp
-recursive-include src/number_compiler/kernels/native_power_quotient *.cpp
+recursive-include src/number_compiler/kernels/native_common *.h *.hpp
+recursive-include src/number_compiler/kernels/native_power_quotient *.c *.cpp

@@ -1,11 +1,8 @@
+#include "../native_common/module_init.h"
 #include <Python.h>
 
 #include <cstdint>
 #include <limits>
-
-// CPython derives this symbol from the extension module name.
-// NOLINTNEXTLINE(bugprone-reserved-identifier)
-PyMODINIT_FUNC PyInit__collatz_carry();
 
 namespace {
 constexpr unsigned long long max_word =
@@ -91,4 +88,6 @@ PyModuleDef module = {
 };
 } // namespace
 
-PyMODINIT_FUNC PyInit__collatz_carry() { return PyModule_Create(&module); }
+extern "C" PyObject *number_compiler_collatz_carry_module_create() {
+    return PyModule_Create(&module);
+}

@@ -1,3 +1,4 @@
+#include "../native_common/module_init.h"
 #include "c0_pointed_aperture.hpp"
 #include "decimal_edges.hpp"
 #include "rev10.hpp"
@@ -9,10 +10,6 @@
 #include <new>
 #include <string>
 #include <string_view>
-
-// CPython derives this symbol from the extension module name.
-// NOLINTNEXTLINE(bugprone-reserved-identifier)
-PyMODINIT_FUNC PyInit__reflected_multiply();
 
 namespace {
 PyObject *multiply_impl(PyObject *args, int report_work) {
@@ -330,4 +327,6 @@ PyModuleDef module = {
     nullptr,
 };
 } // namespace
-PyMODINIT_FUNC PyInit__reflected_multiply() { return PyModule_Create(&module); }
+extern "C" PyObject *number_compiler_reflected_multiply_module_create() {
+    return PyModule_Create(&module);
+}
