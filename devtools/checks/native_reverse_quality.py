@@ -126,7 +126,7 @@ def _compile_options() -> list[str]:
     return options
 
 
-def _portable_warnings(compiler: str, language: str = "c++") -> list[str]:
+def portable_warnings(compiler: str, language: str = "c++") -> list[str]:
     supported: list[str] = []
     macros = subprocess.check_output(
         (compiler, "-dM", "-E", "-x", language, "-"), input=b""
@@ -164,7 +164,7 @@ def _portable_warnings(compiler: str, language: str = "c++") -> list[str]:
     return supported
 
 
-def _tracked_sources() -> tuple[list[Path], list[Path]]:
+def tracked_sources() -> tuple[list[Path], list[Path]]:
     output = subprocess.check_output(("git", "ls-files", "-z", "--cached"))
     paths = [Path(name.decode()) for name in output.split(b"\0") if name]
     units = sorted(path for path in paths if path.suffix in NATIVE_SOURCE_SUFFIXES)
@@ -174,7 +174,7 @@ def _tracked_sources() -> tuple[list[Path], list[Path]]:
     return units, headers
 
 
-def _unit_options(unit: Path, common: list[str]) -> list[str]:
+def unit_options(unit: Path, common: list[str]) -> list[str]:
     options = list(common)
     if unit.suffix == ".c":
         options = ["-std=c17" if flag == CXX_STANDARD else flag for flag in options]
@@ -193,7 +193,7 @@ def _unit_options(unit: Path, common: list[str]) -> list[str]:
     return options
 
 
-def _verify_format_coverage(formatter: str, sources: list[Path]) -> None:
+def verify_format_coverage(formatter: str, sources: list[Path]) -> None:
     ignored = subprocess.run(
         (formatter, "--list-ignored", *map(str, sources)),
         capture_output=True,
@@ -219,20 +219,20 @@ def _verify_format_coverage(formatter: str, sources: list[Path]) -> None:
             )
 
 
-def _contexts(
+def compilation_contexts(
     units: list[Path], common: list[str]
 ) -> list[tuple[Path, tuple[str, ...]]]:
-    contexts = [(unit, tuple(_unit_options(unit, common))) for unit in units]
+    contexts = [(unit, tuple(unit_options(unit, common))) for unit in units]
     rev10 = _REVERSE_HEADERS / "rev10.cpp"
     if rev10 in units:
         for probe in ("native_rev10_dispatch.cpp", "native_rev10_lowered_cap.cpp"):
             path = Path("tests/validation/reversal") / probe
             if path in units:
-                contexts.append((rev10, tuple(_unit_options(path, common))))
+                contexts.append((rev10, tuple(unit_options(path, common))))
     return contexts
 
 
-def _header_owners(
+def header_owners(
     compiler: str,
     contexts: list[tuple[Path, tuple[str, ...]]],
     headers: list[Path],
@@ -292,7 +292,7 @@ def _write_compile_commands(
     print(f"Wrote {len(commands)} C++ compile commands to {destination}", flush=True)
 
 
-def _verify_include_cleaner(tidy: str, common: list[str], directory: Path) -> None:
+def verify_include_cleaner(tidy: str, common: list[str], directory: Path) -> None:
     # A header filter alone does not make include-cleaner inspect headers.
     # Exercise the installed check on both kinds of main input.
     (directory / "unused.h").write_text(
@@ -343,7 +343,7 @@ def _verify_include_cleaner(tidy: str, common: list[str], directory: Path) -> No
             )
 
 
-def _python_header_overlay(
+def python_header_overlay(
     directory: Path,
     *,
     darwin_sdk: Path | None = None,
@@ -561,7 +561,7 @@ def _verify_identifier_length(tidy: str, common: list[str], directory: Path) -> 
             raise ValueError("identifier-length mutation controls were not rejected")
 
 
-def _quality_commands(
+def quality_commands(
     clang: str,
     tidy: str,
     contexts: list[tuple[Path, tuple[str, ...]]],
@@ -571,7 +571,7 @@ def _quality_commands(
     directory: Path,
     overlay: Path,
 ) -> list[tuple[str, tuple[str, ...]]]:
-    owners = _header_owners(clang, contexts, headers)
+    owners = header_owners(clang, contexts, headers)
     tidy_command = (tidy, f"--vfsoverlay={overlay}")
     commands: list[tuple[str, tuple[str, ...]]] = []
     for number, (unit, options) in enumerate(contexts):
@@ -626,7 +626,7 @@ def _quality_commands(
     return [item for row in zip_longest(*groups) for item in row if item is not None]
 
 
-def _execute_quality_commands(
+def execute_quality_commands(
     commands: list[tuple[str, tuple[str, ...]]],
     scratch: Path,
     shard_index: int = 0,
@@ -749,11 +749,11 @@ def main() -> int:
     )
     clang_tidy = str(tools / "clang-tidy") if tools else shutil.which("clang-tidy")
     try:
-        units, headers = _tracked_sources()
+        units, headers = tracked_sources()
         if options.format_only:
             if not clang_format:
                 raise ValueError("clang-format is required")
-            _verify_format_coverage(clang_format, units + headers)
+            verify_format_coverage(clang_format, units + headers)
             return subprocess.run(
                 (clang_format, "--dry-run", "--Werror", *map(str, units + headers)),
                 check=False,
@@ -761,13 +761,13 @@ def main() -> int:
         if not clang:
             raise ValueError("clang++ is required for C++ and clang-tidy checks")
         compile_options = _compile_options()
-        contexts = _contexts(units, compile_options)
+        contexts = compilation_contexts(units, compile_options)
         if options.write_compilation_database:
             _write_compile_commands(contexts, clang)
             return 0
         if not clang_format or not clang_tidy:
             raise ValueError("clang-format and clang-tidy are required")
-        _verify_format_coverage(clang_format, units + headers)
+        verify_format_coverage(clang_format, units + headers)
         formatting = subprocess.run(
             (clang_format, "--dry-run", "--Werror", *map(str, units + headers)),
             check=False,
@@ -775,11 +775,11 @@ def main() -> int:
         compilers = [clang]
         if options.linux_compiler and options.linux_compiler != clang:
             compilers.append(options.linux_compiler)
-        warnings = {compiler: _portable_warnings(compiler) for compiler in compilers}
+        warnings = {compiler: portable_warnings(compiler) for compiler in compilers}
         if any(unit.suffix == ".c" for unit in units):
             warnings.update(
                 {
-                    compiler + "\0c": _portable_warnings(compiler, "c")
+                    compiler + "\0c": portable_warnings(compiler, "c")
                     for compiler in compilers
                 }
             )
@@ -789,7 +789,7 @@ def main() -> int:
 
         with worker_scratch(Path.cwd()) as scratch:
             directory = Path(scratch)
-            _verify_include_cleaner(clang_tidy, compile_options, directory)
+            verify_include_cleaner(clang_tidy, compile_options, directory)
             _verify_identifier_length(clang_tidy, compile_options, directory)
             darwin_sdk = (
                 Path(compile_options[compile_options.index("-isysroot") + 1])
@@ -801,7 +801,7 @@ def main() -> int:
                 if darwin_sdk is not None
                 else None
             )
-            overlay = _python_header_overlay(
+            overlay = python_header_overlay(
                 directory, darwin_sdk=darwin_sdk, darwin_wrapper=wrapper
             )
             _verify_python_header_exports(
@@ -811,7 +811,7 @@ def main() -> int:
                 _verify_darwin_stdlib_exports(
                     clang_tidy, compile_options, directory, overlay
                 )
-            commands = _quality_commands(
+            commands = quality_commands(
                 clang,
                 clang_tidy,
                 contexts,
@@ -822,7 +822,7 @@ def main() -> int:
                 overlay,
             )
             passed = (
-                _execute_quality_commands(
+                execute_quality_commands(
                     commands, directory, shard_index, shard_count, clang_format
                 )
                 and passed

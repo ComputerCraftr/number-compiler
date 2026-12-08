@@ -16,12 +16,52 @@ from devtools.checks import release_workers
 from number_compiler.kernels._native_build import CXX_STANDARD
 
 
+def no_op(*args: object, **kwargs: object) -> None:
+    pass
+
+
+def identity_tool(name: str) -> str:
+    return name
+
+
+def missing_tool(name: str) -> None:
+    return None
+
+
+def missing_format(name: str) -> str | None:
+    return None if name == "clang-format" else name
+
+
+def only_format(name: str) -> str | None:
+    return name if name == "clang-format" else None
+
+
+def empty_warnings(compiler: str) -> list[str]:
+    return []
+
+
+def overlay_path(root: Path, **kwargs: object) -> Path:
+    return root / "sdk.json"
+
+
+def single_source() -> tuple[list[Path], list[Path]]:
+    return [Path("a.cpp")], []
+
+
+def one_worker(requested: object) -> int:
+    return 1
+
+
 def test_inventory_discovers_tracked_sources_outside_the_old_directories(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     records = b"new/family/action.cpp\0new/family/action.hpp\0new/family/ordinary.c\0"
-    monkeypatch.setattr(subprocess, "check_output", lambda *args, **kwargs: records)
-    units, headers = quality._tracked_sources()
+
+    def check_output(*args: object, **kwargs: object) -> bytes:
+        return records
+
+    monkeypatch.setattr(subprocess, "check_output", check_output)
+    units, headers = quality.tracked_sources()
     assert units == [Path("new/family/action.cpp"), Path("new/family/ordinary.c")]
     assert headers == [Path("new/family/action.hpp")]
 
@@ -40,7 +80,7 @@ def test_header_main_checks_keep_owner_context_and_reject_missing_owner(
         return "quality: new/family/action.cpp new/family/action.hpp\n"
 
     monkeypatch.setattr(subprocess, "check_output", dependencies)
-    commands = quality._quality_commands(
+    commands = quality.quality_commands(
         "clang++",
         "clang-tidy",
         context,
@@ -57,14 +97,14 @@ def test_header_main_checks_keep_owner_context_and_reject_missing_owner(
     assert f"--vfsoverlay={tmp_path / 'sdk.json'}" in header_command
     assert header_command[-4:] == (*options, "-x", "c++-header")
     with pytest.raises(ValueError, match="missing.hpp"):
-        quality._header_owners("clang++", context, [header, missing])
+        quality.header_owners("clang++", context, [header, missing])
 
 
 def test_probe_contexts_keep_distinct_rev10_definitions() -> None:
     root = Path("src/number_compiler/kernels/native_reverse/rev10.cpp")
     dispatch = Path("tests/validation/reversal/native_rev10_dispatch.cpp")
     lowered = Path("tests/validation/reversal/native_rev10_lowered_cap.cpp")
-    contexts = quality._contexts([root, dispatch, lowered], ["-std=c++20"])
+    contexts = quality.compilation_contexts([root, dispatch, lowered], ["-std=c++20"])
     variants = [flags for unit, flags in contexts if unit == root]
     assert len(variants) == 3
     assert all("-std=c++20" in flags for flags in variants)
@@ -75,7 +115,7 @@ def test_probe_contexts_keep_distinct_rev10_definitions() -> None:
 
 def test_shared_swar_probe_uses_its_real_include_search_order() -> None:
     unit = Path("tests/validation/reversal/native_shared_swar.cpp")
-    options = quality._unit_options(unit, ["-std=c++20"])
+    options = quality.unit_options(unit, ["-std=c++20"])
     first = options.index("-I")
     assert Path(options[first + 1]).name == "native_common"
     assert options[first + 2] == "-I"
@@ -84,7 +124,7 @@ def test_shared_swar_probe_uses_its_real_include_search_order() -> None:
 
 def test_unsigned_limb_probe_uses_its_real_include_context() -> None:
     unit = Path("tests/validation/antihydra/native_unsigned_limbs.cpp")
-    options = quality._unit_options(unit, ["-std=c++20"])
+    options = quality.unit_options(unit, ["-std=c++20"])
     assert options.count("-I") == 1
     assert Path(options[options.index("-I") + 1]).name == "native_common"
 
@@ -109,22 +149,22 @@ def test_linux_quality_checks_tracked_inputs_and_format_status(
     monkeypatch.setattr(
         sys, "argv", ["native_reverse_quality", "--linux-compiler", "g++"]
     )
-    monkeypatch.setattr(shutil, "which", lambda name: name)
-    monkeypatch.setattr(quality, "_tracked_sources", lambda: ([unit], [header]))
+    monkeypatch.setattr(shutil, "which", identity_tool)
+    monkeypatch.setattr(quality, "tracked_sources", lambda: ([unit], [header]))
     monkeypatch.setattr(quality, "_compile_options", lambda: list(options))
-    monkeypatch.setattr(quality, "_verify_format_coverage", lambda *args: None)
-    monkeypatch.setattr(quality, "_portable_warnings", lambda compiler: [])
-    monkeypatch.setattr(quality, "_verify_include_cleaner", lambda *args: None)
-    monkeypatch.setattr(quality, "_verify_identifier_length", lambda *args: None)
-    monkeypatch.setattr(
-        quality, "_python_header_overlay", lambda root, **kwargs: root / "sdk.json"
-    )
-    monkeypatch.setattr(quality, "_verify_python_header_exports", lambda *args: None)
-    monkeypatch.setattr(
-        quality,
-        "_header_owners",
-        lambda compiler, contexts, headers: {header: [(unit, options)]},
-    )
+    monkeypatch.setattr(quality, "verify_format_coverage", no_op)
+    monkeypatch.setattr(quality, "portable_warnings", empty_warnings)
+    monkeypatch.setattr(quality, "verify_include_cleaner", no_op)
+    monkeypatch.setattr(quality, "_verify_identifier_length", no_op)
+    monkeypatch.setattr(quality, "python_header_overlay", overlay_path)
+    monkeypatch.setattr(quality, "_verify_python_header_exports", no_op)
+
+    def header_owners(
+        compiler: str, contexts: object, headers: object
+    ) -> dict[Path, list[tuple[Path, tuple[str, ...]]]]:
+        return {header: [(unit, options)]}
+
+    monkeypatch.setattr(quality, "header_owners", header_owners)
     monkeypatch.setattr(subprocess, "run", run)
 
     def execute(
@@ -133,7 +173,7 @@ def test_linux_quality_checks_tracked_inputs_and_format_status(
         commands.extend(command for _, command in plan)
         return True
 
-    monkeypatch.setattr(quality, "_execute_quality_commands", execute)
+    monkeypatch.setattr(quality, "execute_quality_commands", execute)
     assert quality.main() == format_status
     assert ("clang-format", "--dry-run", "--Werror", str(unit), str(header)) in commands
     assert any(command[0] == "g++" and str(unit) in command for command in commands)
@@ -151,7 +191,7 @@ def test_missing_clang_fails_closed(monkeypatch: pytest.MonkeyPatch) -> None:
         sys, "argv", ["native_reverse_quality", "--linux-compiler", "g++"]
     )
     monkeypatch.setattr(sys, "platform", "linux")
-    monkeypatch.setattr(shutil, "which", lambda name: None)
+    monkeypatch.setattr(shutil, "which", missing_tool)
     assert quality.main() == 1
 
 
@@ -169,7 +209,7 @@ def test_include_cleaner_rejects_unused_include_in_both_input_kinds(
         )
 
     monkeypatch.setattr(subprocess, "run", run)
-    quality._verify_include_cleaner("clang-tidy", ["-std=c++20"], tmp_path)
+    quality.verify_include_cleaner("clang-tidy", ["-std=c++20"], tmp_path)
     assert {path.suffix for path in checked} == {".cpp", ".hpp", ".c", ".h"}
 
 
@@ -180,8 +220,12 @@ def test_python_umbrella_annotations_preserve_system_include_ownership(
     sdk.mkdir()
     original = sdk / "Python.h"
     original.write_text('#include <stdio.h>\n#include "object.h"\n')
-    monkeypatch.setattr(sysconfig, "get_path", lambda layout: str(sdk))
-    path = quality._python_header_overlay(tmp_path)
+
+    def sdk_path(layout: str) -> str:
+        return str(sdk)
+
+    monkeypatch.setattr(sysconfig, "get_path", sdk_path)
+    path = quality.python_header_overlay(tmp_path)
     files = json.loads(path.read_text())["roots"]
     assert [entry["name"] for entry in files] == [str(original)]
     patched = Path(files[0]["external-contents"]).read_text().splitlines()
@@ -194,7 +238,7 @@ def test_python_umbrella_annotations_preserve_system_include_ownership(
         '#include "object.h"',
     ]
     original.write_text('#include <stdio.h>\n#include "another.h"\n')
-    assert quality._python_header_overlay(tmp_path).name != path.name
+    assert quality.python_header_overlay(tmp_path).name != path.name
 
 
 def test_darwin_public_stdlib_overlay_is_narrow_and_source_bound(
@@ -210,8 +254,12 @@ def test_darwin_public_stdlib_overlay_is_narrow_and_source_bound(
     wrapper = tmp_path / "libcxx/stdlib.h"
     wrapper.parent.mkdir()
     wrapper.write_text("#include_next <stdlib.h>\n#include <vector>\n")
-    monkeypatch.setattr(sysconfig, "get_path", lambda layout: str(python_sdk))
-    overlay = quality._python_header_overlay(
+
+    def python_sdk_path(layout: str) -> str:
+        return str(python_sdk)
+
+    monkeypatch.setattr(sysconfig, "get_path", python_sdk_path)
+    overlay = quality.python_header_overlay(
         tmp_path, darwin_sdk=sdk, darwin_wrapper=wrapper
     )
     roots = json.loads(overlay.read_text())["roots"]
@@ -236,18 +284,16 @@ def test_darwin_public_stdlib_overlay_is_narrow_and_source_bound(
     assert not any(entry["name"].endswith("/_stdlib.h") for entry in roots)
     wrapper.write_text("#include <stdlib.h>\n")
     with pytest.raises(ValueError, match="cannot identify C\\+\\+ stdlib export"):
-        quality._python_header_overlay(tmp_path, darwin_sdk=sdk, darwin_wrapper=wrapper)
+        quality.python_header_overlay(tmp_path, darwin_sdk=sdk, darwin_wrapper=wrapper)
     public.write_text("#include <another.h>\n")
     with pytest.raises(ValueError, match="cannot identify Darwin stdlib export"):
-        quality._python_header_overlay(tmp_path, darwin_sdk=sdk)
+        quality.python_header_overlay(tmp_path, darwin_sdk=sdk)
 
 
 def test_missing_clang_format_fails_closed(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(sys, "argv", ["quality"])
-    monkeypatch.setattr(
-        shutil, "which", lambda name: None if name == "clang-format" else name
-    )
-    monkeypatch.setattr(quality, "_tracked_sources", lambda: ([Path("a.cpp")], []))
+    monkeypatch.setattr(shutil, "which", missing_format)
+    monkeypatch.setattr(quality, "tracked_sources", single_source)
     monkeypatch.setattr(quality, "_compile_options", lambda: ["-std=c++20"])
     assert quality.main() == 1
 
@@ -269,17 +315,17 @@ def test_format_coverage_refuses_ignored_and_disabled_inputs(
 
     monkeypatch.setattr(subprocess, "run", run)
     with pytest.raises(ValueError, match="ignored tracked inputs"):
-        quality._verify_format_coverage("clang-format", [source])
+        quality.verify_format_coverage("clang-format", [source])
     ignored = False
     disabled = True
     with pytest.raises(ValueError, match="disables or omits"):
-        quality._verify_format_coverage("clang-format", [source])
+        quality.verify_format_coverage("clang-format", [source])
     disabled = False
     source.write_text("// clang-format off: no formatting\nint value;\n")
     with pytest.raises(ValueError, match="disabled in"):
-        quality._verify_format_coverage("clang-format", [source])
+        quality.verify_format_coverage("clang-format", [source])
     source.write_text("int value;\n")
-    quality._verify_format_coverage("clang-format", [source])
+    quality.verify_format_coverage("clang-format", [source])
 
 
 def test_format_only_runs_without_compilers_or_tidy(
@@ -294,11 +340,9 @@ def test_format_only_runs_without_compilers_or_tidy(
         return CompletedProcess(command, 0)
 
     monkeypatch.setattr(sys, "argv", ["quality", "--format-only"])
-    monkeypatch.setattr(
-        shutil, "which", lambda name: name if name == "clang-format" else None
-    )
-    monkeypatch.setattr(quality, "_tracked_sources", lambda: ([unit], [header]))
-    monkeypatch.setattr(quality, "_verify_format_coverage", lambda *args: None)
+    monkeypatch.setattr(shutil, "which", only_format)
+    monkeypatch.setattr(quality, "tracked_sources", lambda: ([unit], [header]))
+    monkeypatch.setattr(quality, "verify_format_coverage", no_op)
     monkeypatch.setattr(subprocess, "run", run)
     assert quality.main() == 0
     assert calls == [("clang-format", "--dry-run", "--Werror", str(unit), str(header))]
@@ -311,12 +355,16 @@ def test_plan_checks_each_distinct_header_context_once(
     first = ("-std=c++20", "-DFIRST")
     second = ("-std=c++20", "-DSECOND")
     contexts: list[tuple[Path, tuple[str, ...]]] = [(unit, first), (other, second)]
+
+    def owners(*args: object) -> dict[Path, list[tuple[Path, tuple[str, ...]]]]:
+        return {header: [(unit, first), (other, second), (other, first)]}
+
     monkeypatch.setattr(
         quality,
-        "_header_owners",
-        lambda *args: {header: [(unit, first), (other, second), (other, first)]},
+        "header_owners",
+        owners,
     )
-    commands = quality._quality_commands(
+    commands = quality.quality_commands(
         "clang++",
         "clang-tidy",
         contexts,
@@ -346,7 +394,7 @@ def _stub_quality_worker(
 ) -> None:
     monkeypatch.setattr(quality, "report_run", lambda: SimpleNamespace(path=path))
     monkeypatch.setattr(release_workers, "WorkerPool", pool)
-    monkeypatch.setattr(release_workers, "worker_limit", lambda requested: 1)
+    monkeypatch.setattr(release_workers, "worker_limit", one_worker)
 
 
 def test_quality_receipt_rejects_missing_worker_result(
@@ -361,7 +409,7 @@ def test_quality_receipt_rejects_missing_worker_result(
 
     _stub_quality_worker(monkeypatch, tmp_path, IncompletePool)
     with pytest.raises(ValueError, match="coverage is incomplete"):
-        quality._execute_quality_commands(
+        quality.execute_quality_commands(
             [("unit-0000", ("clang-tidy", "a.cpp"))], tmp_path
         )
 
@@ -380,7 +428,7 @@ def test_quality_receipt_retains_completed_jobs_after_interruption(
 
     _stub_quality_worker(monkeypatch, tmp_path, InterruptedPool)
     with pytest.raises(RuntimeError, match="interrupted"):
-        quality._execute_quality_commands(
+        quality.execute_quality_commands(
             [("unit-0000", ("clang-tidy", "a.cpp"))], tmp_path
         )
     records = json.loads(
@@ -397,9 +445,9 @@ def test_deterministic_shards_preserve_complete_disjoint_plan(
             pass
 
         def run(
-            self, jobs: object, limit: int, *, on_result: object
+            self, jobs: list[release_workers.Job], limit: int, *, on_result: object
         ) -> tuple[object, ...]:
-            assert isinstance(jobs, list) and callable(on_result)
+            assert callable(on_result)
             results = tuple(
                 release_workers.JobResult(job.directory.name, 0, 0.1) for job in jobs
             )
@@ -408,8 +456,8 @@ def test_deterministic_shards_preserve_complete_disjoint_plan(
             return results
 
     monkeypatch.setattr(release_workers, "WorkerPool", CompletePool)
-    monkeypatch.setattr(release_workers, "worker_limit", lambda requested: 1)
-    receipts = []
+    monkeypatch.setattr(release_workers, "worker_limit", one_worker)
+    receipts: list[dict[str, object]] = []
     for index in range(2):
         run = tmp_path / str(index)
         run.mkdir()
@@ -421,12 +469,13 @@ def test_deterministic_shards_preserve_complete_disjoint_plan(
             (f"compile-{n}", ("/usr/bin/true", "-o", str(scratch / f"{n}.o")))
             for n in range(4)
         ]
-        assert quality._execute_quality_commands(
+        assert quality.execute_quality_commands(
             commands, scratch, index, 2, "/usr/bin/true"
         )
-        receipts.append(
-            json.loads((run / "native-quality-workers" / "shard.json").read_text())
+        receipt: dict[str, object] = json.loads(
+            (run / "native-quality-workers" / "shard.json").read_text()
         )
+        receipts.append(receipt)
     assert receipts[0]["plan_sha256"] == receipts[1]["plan_sha256"]
     assert receipts[0]["jobs"] == ["compile-0", "compile-2"]
     assert receipts[1]["jobs"] == ["compile-1", "compile-3"]
@@ -439,11 +488,15 @@ def test_c_unit_and_shared_header_keep_real_language_contexts(
     c = Path("new/bridge.c")
     cpp = Path("new/consumer.cpp")
     header = Path("new/bridge.h")
-    contexts = quality._contexts([c, cpp], [CXX_STANDARD])
+    contexts = quality.compilation_contexts([c, cpp], [CXX_STANDARD])
     assert dict(contexts)[c] == ("-std=c17", "-x", "c")
     assert dict(contexts)[cpp] == (CXX_STANDARD,)
-    monkeypatch.setattr(quality, "_header_owners", lambda *args: {header: contexts})
-    commands = quality._quality_commands(
+
+    def owners(*args: object) -> dict[Path, list[tuple[Path, tuple[str, ...]]]]:
+        return {header: contexts}
+
+    monkeypatch.setattr(quality, "header_owners", owners)
+    commands = quality.quality_commands(
         "clang++",
         "clang-tidy",
         contexts,
@@ -470,7 +523,7 @@ def test_c_context_compiles_as_c_and_rejects_cpp_mode(tmp_path: Path) -> None:
         '#ifdef __cplusplus\n#error "C source compiled as C++"\n#endif\n'
         "int c_language_control(void) { return 0; }\n"
     )
-    flags = quality._unit_options(source, [CXX_STANDARD])
+    flags = quality.unit_options(source, [CXX_STANDARD])
     # Use the same per-unit options issued by the quality plan.
     actual = subprocess.run(
         (compiler, *flags, "-fsyntax-only", str(source)), capture_output=True
@@ -487,4 +540,4 @@ def test_c_context_compiles_as_c_and_rejects_cpp_mode(tmp_path: Path) -> None:
 def test_c_warning_probe_keeps_supported_pedantic() -> None:
     compiler = shutil.which("clang++")
     assert compiler is not None, "clang++ is required by the native quality gate"
-    assert "-Wpedantic" in quality._portable_warnings(compiler, "c")
+    assert "-Wpedantic" in quality.portable_warnings(compiler, "c")

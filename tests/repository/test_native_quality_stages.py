@@ -17,9 +17,11 @@ def _receipts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[Path]:
         "git_object_format": "sha1",
         "git_dirty": False,
     }
-    monkeypatch.setattr(
-        stages, "git_source", lambda root: SimpleNamespace(as_dict=lambda: source)
-    )
+
+    def source_for_root(root: Path) -> SimpleNamespace:
+        return SimpleNamespace(as_dict=lambda: source)
+
+    monkeypatch.setattr(stages, "git_source", source_for_root)
     tool = tmp_path / "clang"
     tool.write_bytes(b"tool")
     tool.chmod(0o755)
@@ -28,7 +30,7 @@ def _receipts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[Path]:
         (f"job-{index}", [str(tool), str(index)]) for index in range(16)
     ]
     plan_hash = hashlib.sha256(json.dumps(plan).encode()).hexdigest()
-    directories = []
+    directories: list[Path] = []
     for index in range(stages.SHARDS):
         directory = tmp_path / str(index)
         worker = directory / "native-quality-workers"
