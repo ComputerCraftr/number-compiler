@@ -94,6 +94,12 @@ fell from 459 to 401 ms in fresh processes and from 278 to 241 ms in a shared
 process. The portable wheel showed a similar reduction. Both backends matched
 the independently derived second-wrap Entry and selected-child boundaries.
 
+On December 8, the complete candidate reconstruction, graph comparison and
+codec round-trip moved to the explicit exhaustive suite (`c35fb072`). All
+three passed there. The registered source and writer proofs remain the
+release authority.
+[Candidate regressions](../../../tests/repository/test_comma_semantic_future_candidate.py)
+
 ## Remaining work
 
 The existing v4 writer remains the release authority. The broad default

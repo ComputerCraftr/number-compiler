@@ -125,6 +125,18 @@ receipt to its workers as the aggregate release (`db1cefc4`). Independent
 policy tests still scan their inputs when no valid receipt is available.
 [Policy receipt checks](../../../tests/repository/test_policy_report_handoff.py)
 
+On December 8, the P5 release selector stopped scheduling duplicate
+standalone proof roots already covered by the combined release session
+(`e14682c5`). The checked dependency closure stayed the same, and the warm
+Isabelle run reused its heaps and reproduced all packaged exports byte for
+byte. [Proof root selection checks](../../../tests/repository/test_p5_release_root_dedup.py)
+
+Hashlife read-only port validation now batches visit accounting while
+preserving the count on refusal (`1c39db22`). The isolated native and pure
+C0 installed checks can run on separate workers (`fb47a67b`).
+Focused checks passed for the accounting, partitioning and source policy.
+[Port validation checks](../../../tests/hashlife/tiles/test_tile_results.py) · [Worker partition checks](../../../tests/repository/test_parallel_release.py)
+
 ## Remaining work
 
 General Q19 first-hit and successor transport and the general lifted CF
