@@ -1,4 +1,5 @@
 #include "dense_macro_action.hpp"
+#include "dense_macro_bank.hpp"
 #include <algorithm>
 #include <cassert>
 #include <cstddef>

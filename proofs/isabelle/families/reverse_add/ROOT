@@ -100,3 +100,19 @@ session Reverse_Growth_Admission in reverse_growth = Reverse_Residuals +
     Reverse_Native_Slab_Joint
     Reverse_Native_Hinge_Physical_Clock
     Weighted_Partial_Growth_Action
+
+
+session Reverse_Q19_Uniform_Erosion in reverse_uniform_erosion = Reverse_Residuals +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Reverse_Q19_Uniform_Erosion
+
+session Reverse_Q19_Uniform_Erosion_Induction in reverse_uniform_erosion_induction = Reverse_Q19_Uniform_Erosion +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Reverse_Q19_Uniform_Erosion_Induction
+
+session Reverse_Q19_Complementary_Witness in reverse_complementary_witness = Reverse_Q19_Uniform_Erosion_Induction +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Reverse_Q19_Complementary_Witness

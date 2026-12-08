@@ -2,15 +2,15 @@
 
 #include <algorithm>
 #include <cstdint>
-#include <cstdlib>
 #include <iostream>
 #include <stdexcept>
+#include <stdlib.h>
 #include <string>
 
 namespace rev10 {
 extern std::uint64_t dispatch_test_committed, dispatch_test_resumed;
-void dispatch_test_event(int);
-void dispatch_test_event(int) {}
+void dispatch_test_event(int event);
+void dispatch_test_event([[maybe_unused]] int event) {}
 } // namespace rev10
 
 static std::string literal(std::string value, int multiplier, int ticks) {
@@ -33,7 +33,7 @@ static std::string literal(std::string value, int multiplier, int ticks) {
     return value;
 }
 
-int main() {
+int main() try {
     setenv("NUMBER_COMPILER_ENABLE_REV10_DENSE", "1", 1);
     setenv("NUMBER_COMPILER_REV10_MACRO", "1", 1);
     setenv("NUMBER_COMPILER_REV10_CARTIER", "1", 1);
@@ -57,4 +57,7 @@ int main() {
         }
         std::cout << multiplier << ' ' << result.digits << '\n';
     }
+} catch (const std::exception &error) {
+    std::cerr << error.what() << '\n';
+    return 1;
 }

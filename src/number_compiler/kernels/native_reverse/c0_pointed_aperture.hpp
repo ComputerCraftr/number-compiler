@@ -66,9 +66,9 @@ c0_pointed_aperture(std::string_view source, std::size_t offset,
         }
         next.resize(row.size());
         int carry = 0;
-        for (std::size_t i = 0; i < row.size(); ++i) {
-            const int merged = (2 * row[row.size() - 1 - i]) + carry;
-            next[i] = static_cast<std::uint8_t>(merged % 10);
+        for (std::size_t index = 0; index < row.size(); ++index) {
+            const int merged = (2 * row[row.size() - 1 - index]) + carry;
+            next[index] = static_cast<std::uint8_t>(merged % 10);
             carry = merged / 10;
         }
         if (carry != 0) {
@@ -96,11 +96,11 @@ c0_pointed_aperture(std::string_view source, std::size_t offset,
             next[0] = 2;
         }
         std::uint8_t left = 0;
-        for (std::size_t j = 0; j + 1 < row.size(); ++j) {
-            const auto middle = row[j];
+        for (std::size_t index = 0; index + 1 < row.size(); ++index) {
+            const auto middle = row[index];
             const auto key = static_cast<std::size_t>(
-                (100 * left) + (10 * middle) + row[j + 1]);
-            next[j + static_cast<std::size_t>(birth)] = table[key];
+                (100 * left) + (10 * middle) + row[index + 1]);
+            next[index + static_cast<std::size_t>(birth)] = table[key];
             left = middle;
         }
         row.swap(next);
@@ -110,8 +110,8 @@ c0_pointed_aperture(std::string_view source, std::size_t offset,
     }
     const auto begin = retain_source ? std::size_t{0} : row.size() - 4;
     result.cells.reserve(row.size() - begin);
-    for (std::size_t i = begin; i < row.size(); ++i) {
-        result.cells.push_back(static_cast<char>(row[i]));
+    for (std::size_t index = begin; index < row.size(); ++index) {
+        result.cells.push_back(static_cast<char>(row[index]));
     }
     return result;
 }

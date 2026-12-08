@@ -1,3 +1,4 @@
+#include "dense_digitplanes.hpp"
 #include "dense_macro_action.hpp"
 #include "dense_macro_bank.hpp"
 
@@ -60,8 +61,11 @@ template <int M> void check_action() {
     }
 }
 
-int main() {
+int main() try {
     check_action<2>();
     check_action<5>();
     std::cout << "complete actions preserve ports and skip descendants\n";
+} catch (const std::exception &error) {
+    std::cerr << error.what() << '\n';
+    return 1;
 }

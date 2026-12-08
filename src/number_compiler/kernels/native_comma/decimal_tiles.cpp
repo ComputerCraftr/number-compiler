@@ -267,7 +267,7 @@ PyObject *weighted_arc([[maybe_unused]] PyObject *module, PyObject *args) {
     const int multiplier = displacement / period;
     int seam = 0, tick = 0, headroom = magnitude,
         constant_numerator = multiplier;
-    const int immediate = static_cast<const int>(
+    const int immediate = static_cast<int>(
         (entry == 0) && magnitude <= (leading_digit < 9 ? 1 : 0));
     if (immediate == 0) {
         seam = positive_mod(signed_offset - residue - prefix[entering],

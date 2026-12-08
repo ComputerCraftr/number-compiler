@@ -1,6 +1,7 @@
 #include "cartier_lie_ring.hpp"
 #include "dense_digitplanes.hpp"
 #include "dense_macro_action.hpp"
+#include "dense_macro_bank.hpp"
 #include <algorithm>
 #include <cassert>
 #include <cstddef>
@@ -134,8 +135,8 @@ template <int M> void port_controls(unsigned seed) {
               << ", full live-port comparisons: " << checks << "\n";
 }
 
-template <int M> void seam_controls(unsigned seed) {
-    std::mt19937 rng(seed + static_cast<unsigned>(M));
+template <int M> void seam_controls(unsigned rng_seed) {
+    std::mt19937 rng(rng_seed + static_cast<unsigned>(M));
     unsigned admitted = 0;
     for (int trial = 0; trial < 80; ++trial) {
         std::string first_word(1 + (rng() % 6), '0'),

@@ -123,8 +123,9 @@ macro_rectangle_numeric(std::string_view source, std::size_t blocks,
                     bank->apply(root, macro_detail::Port{}, lanes);
 #ifdef NUMBER_COMPILER_TEST_MACRO_REFUSAL
                 if (macro_refuse_after_bands &&
-                    completed >= *macro_refuse_after_bands)
+                    completed >= *macro_refuse_after_bands) {
                     throw macro_detail::Refused{};
+                }
 #endif
                 root = next.output;
             } catch (const macro_detail::Refused &) {
@@ -133,8 +134,9 @@ macro_rectangle_numeric(std::string_view source, std::size_t blocks,
                     bank->apply(root, macro_detail::Port{}, lanes);
 #ifdef NUMBER_COMPILER_TEST_MACRO_REFUSAL
                 if (macro_refuse_after_bands &&
-                    completed >= *macro_refuse_after_bands)
+                    completed >= *macro_refuse_after_bands) {
                     throw macro_detail::Refused{};
+                }
 #endif
                 root = next.output;
             }
@@ -148,8 +150,9 @@ macro_rectangle_numeric(std::string_view source, std::size_t blocks,
         ++work.numeric_materializations;
         work.bytes += out.capacity();
 #ifdef NUMBER_COMPILER_TEST_MACRO_REFUSAL
-        if (macro_test_invalid_width && completed && !out.empty())
+        if (macro_test_invalid_width && completed && !out.empty()) {
             out.pop_back();
+        }
 #endif
         if (out.size() != width) {
             if (!completed) {
@@ -496,8 +499,9 @@ try_cartier_wave_numeric(const std::string &seed, std::size_t ticks,
                 }
 #ifdef NUMBER_COMPILER_TEST_MACRO_REFUSAL
                 // Enter the reclaim path to test failure midway through import.
-                if (macro_detail::cartier_fault == 1)
+                if (macro_detail::cartier_fault == 1) {
                     macro_detail::cartier_test_fault(1);
+                }
 #endif
                 roots = std::move(next);
             };
@@ -524,8 +528,9 @@ try_cartier_wave_numeric(const std::string &seed, std::size_t ticks,
         ++work.numeric_materializations;
         work.bytes += out.capacity();
 #ifdef NUMBER_COMPILER_TEST_MACRO_REFUSAL
-        if (macro_test_invalid_width && completed && !out.empty())
+        if (macro_test_invalid_width && completed && !out.empty()) {
             out.pop_back();
+        }
 #endif
         if (out.size() != width) {
             work.bytes += overhead;

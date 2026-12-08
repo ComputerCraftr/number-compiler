@@ -167,8 +167,8 @@ PyObject *advance_decimal_edges(PyObject * /*unused*/, PyObject *args) {
         std::string_view(high_data, static_cast<std::size_t>(high_size));
     const auto low =
         std::string_view(low_data, static_cast<std::size_t>(low_size));
-    const auto digit = [](char x) {
-        return static_cast<unsigned char>(x) <= 9;
+    const auto digit = [](char cell) {
+        return static_cast<unsigned char>(cell) <= 9;
     };
     if (high.front() == 0 || !std::ranges::all_of(high, digit) ||
         !std::ranges::all_of(low, digit)) {
@@ -204,11 +204,11 @@ void advance_cone(Cone &digits, std::size_t size, std::size_t ticks) {
     for (std::size_t tick = 0; tick < ticks; ++tick) {
         const bool even = tick % 2 == 0;
         for (std::size_t end = size; end > 0; --end) {
-            const std::size_t i = end - 1;
-            const int west = i == 0 ? 0 : digits[i - 1];
-            const int cell = digits[i];
-            digits[i] = even ? (2 * (cell % 5)) + (west / 5)
-                             : (2 * (west % 5)) + (cell / 5);
+            const std::size_t index = end - 1;
+            const int west = index == 0 ? 0 : digits[index - 1];
+            const int cell = digits[index];
+            digits[index] = even ? (2 * (cell % 5)) + (west / 5)
+                                 : (2 * (west % 5)) + (cell / 5);
         }
     }
 }
@@ -239,9 +239,9 @@ PyObject *c0_terminal_border(PyObject * /*unused*/, PyObject *args) {
     }
     Cone lead{}, trail{};
     const std::size_t start = width - size;
-    for (std::size_t i = 0; i < size; ++i) {
-        lead[i] = word[i] - '0';
-        trail[i] = word[start + i] - '0';
+    for (std::size_t index = 0; index < size; ++index) {
+        lead[index] = word[index] - '0';
+        trail[index] = word[start + index] - '0';
     }
     advance_cone(lead, size, ticks);
     advance_cone(trail, size + ticks, ticks);
