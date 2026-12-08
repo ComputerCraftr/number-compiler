@@ -54,6 +54,9 @@ PyObject *multiply_impl(PyObject *args, int report_front) {
             return nullptr;
         }
         const auto &work = result.stats;
+        const auto table_storage =
+            static_cast<unsigned long long>(work.table_bytes) +
+            static_cast<unsigned long long>(work.table_aux_bytes);
         if (report_front == 2) {
             return Py_BuildValue(
                 "s#(KKKKKKdd)(KKKKKKKKKKKKKKKKK)", result.digits.data(),
@@ -63,9 +66,7 @@ PyObject *multiply_impl(PyObject *args, int report_front) {
                 static_cast<unsigned long long>(work.rows),
                 static_cast<unsigned long long>(work.word_updates),
                 static_cast<unsigned long long>(work.table_entries),
-                static_cast<unsigned long long>(work.table_bytes +
-                                                work.table_aux_bytes),
-                work.setup_ms, work.eval_ms,
+                table_storage, work.setup_ms, work.eval_ms,
                 static_cast<unsigned long long>(work.macro_hits),
                 static_cast<unsigned long long>(work.macro_joins),
                 static_cast<unsigned long long>(work.macro_leaves),
@@ -91,9 +92,7 @@ PyObject *multiply_impl(PyObject *args, int report_front) {
             static_cast<unsigned long long>(work.fringe_gates),
             static_cast<unsigned long long>(work.rows),
             static_cast<unsigned long long>(work.word_updates),
-            static_cast<unsigned long long>(work.table_entries),
-            static_cast<unsigned long long>(work.table_bytes +
-                                            work.table_aux_bytes),
+            static_cast<unsigned long long>(work.table_entries), table_storage,
             work.setup_ms, work.eval_ms,
             static_cast<unsigned long long>(work.front_columns),
             static_cast<unsigned long long>(work.front_probes),
