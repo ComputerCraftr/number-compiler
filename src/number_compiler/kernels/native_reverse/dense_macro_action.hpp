@@ -398,8 +398,8 @@ template <int M> class Bank {
             return periodic_word_impl(region, width, phase, inserted, count);
         } catch (...) {
             while (count) {
-                const auto [width, phase] = inserted[--count];
-                region.words.erase(width, phase);
+                const auto [inserted_width, inserted_phase] = inserted[--count];
+                region.words.erase(inserted_width, inserted_phase);
             }
             throw;
         }
