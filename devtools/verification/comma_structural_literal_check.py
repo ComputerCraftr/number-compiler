@@ -125,10 +125,10 @@ def physical_boundary(
     """Independently execute literal integer children to the next stop/fork."""
     exponent = phase if phase >= 5 else phase + 924
     start_exponent = exponent
-    value = digit * 10**exponent - (kind == "N")
-    first = None
+    value: int = digit * 10**exponent - int(kind == "N")
+    first: tuple[str, int] | None = None
     while True:
-        scale = 10**exponent
+        scale: int = 10**exponent
         leading = value // scale
         upper = (leading + 1) * scale
         # All numbers at least 100 below the edge have precisely one child,
@@ -144,7 +144,7 @@ def physical_boundary(
             if jumps:
                 value += jumps * displacement
                 continue
-        children = []
+        children: list[int] = []
         for candidate in range(1, 10):
             child = value + 10 * (value % 10) + candidate
             child_scale = scale * 10 if child >= 10 * scale else scale

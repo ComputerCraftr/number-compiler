@@ -13,19 +13,25 @@ import xml.etree.ElementTree as ET
 from contextlib import ExitStack
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TextIO
 
 from devtools.experiments.comma.decision_operations import ArenaRoot
 from devtools.experiments.comma.source_first_summary import (
     CrossBinding,
+    CrossControl,
     DecadeSummary,
     EntryBinding,
     NearBinding,
     SourceFirstSummaryDAG,
-    _Cross,
-    _Stop,
+    StopControl,
     build_source_first_summary_dag,
 )
 from devtools.runs import run_reported
+from number_compiler.arithmetic.contracts.input_validation import (
+    is_object_dictionary,
+    is_object_list_instance,
+    is_object_tuple,
+)
 from number_compiler.arithmetic.functions.decision import MultiTerminalDecisionArena
 from number_compiler.sequences.comma.boundary_chart import BoundaryChart
 from number_compiler.sequences.comma.domain import canonical_offset_orbit
@@ -46,16 +52,16 @@ class DecisionDAG:
 def _terminal(value: object) -> tuple[object, ...]:
     if type(value) is int and value >= 0:
         return ("residue", value)
-    if type(value) is _Stop:
+    if type(value) is StopControl:
         return ("stop", value.terminal)
-    if type(value) is _Cross:
+    if type(value) is CrossControl:
         return ("cross", value.offset)
     if type(value) is DecadeSummary:
         return ("summary", value.height, value.terminal)
     raise ValueError("unresolved or unrecognized source DAG leaf")
 
 
-def _decision_dag(
+def decision_dag(
     arena: MultiTerminalDecisionArena, roots: tuple[ArenaRoot, ...]
 ) -> DecisionDAG:
     if arena.domains != DOMAINS or arena.order != (0, 1, 2, 3):
@@ -78,7 +84,7 @@ def _decision_dag(
                 pending.append((node, True))
                 pending.extend((child, False) for child, _ in reversed(edges))
                 continue
-            output_edges = []
+            output_edges: list[tuple[int, int]] = []
             for child, mask in edges:
                 next_record = arena.decision_record(child)
                 if next_record[0] == "N" and next_record[1] <= level:
@@ -90,7 +96,7 @@ def _decision_dag(
     return DecisionDAG(tuple(emitted), indices)
 
 
-def _chart(chart: BoundaryChart) -> tuple[str, int, int, int]:
+def chart_record(chart: BoundaryChart) -> tuple[str, int, int, int]:
     return (chart.kind, chart.leading, chart.delta, chart.coordinate)
 
 
@@ -113,10 +119,10 @@ def source_control_document(dag: SourceFirstSummaryDAG) -> dict[str, object]:
         binding.selector for binding in bindings if type(binding) is EntryBinding
     )
     arena = roots[0][1].arena
-    graph = _decision_dag(arena, tuple(demanded))
+    graph = decision_dag(arena, tuple(demanded))
     records: list[object] = []
     for binding in bindings:
-        source = _chart(binding.source)
+        source = chart_record(binding.source)
         output = graph.index[binding.control.node]
         if type(binding) is EntryBinding:
             records.append(
@@ -126,7 +132,9 @@ def source_control_document(dag: SourceFirstSummaryDAG) -> dict[str, object]:
                     output,
                     binding.displacement,
                     graph.index[binding.selector.node],
-                    tuple((power, _chart(target)) for power, target in binding.cases),
+                    tuple(
+                        (power, chart_record(target)) for power, target in binding.cases
+                    ),
                 )
             )
         elif type(binding) is NearBinding:
@@ -134,7 +142,7 @@ def source_control_document(dag: SourceFirstSummaryDAG) -> dict[str, object]:
             if target.next_chart is None:
                 successor: tuple[object, ...] = ("stop", target.fork_a or 0)
             else:
-                successor = ("next", _chart(target.next_chart))
+                successor = ("next", chart_record(target.next_chart))
             records.append(
                 ("near", source, output, target.literal_increment, successor)
             )
@@ -157,7 +165,7 @@ def summary_recurrence_document(dag: SourceFirstSummaryDAG) -> dict[str, object]
     """Emit output-bearing summary roots for later recurrence certification."""
     roots = _roots(dag)
     arena = roots[0][2].arena
-    graph = _decision_dag(arena, tuple(summary for _, _, summary in roots))
+    graph = decision_dag(arena, tuple(summary for _, _, summary in roots))
     return {
         "schema": SUMMARY_SCHEMA,
         "domains": DOMAINS,
@@ -174,15 +182,18 @@ def xml_document(document: object) -> str:
     pending: list[tuple[ET.Element, object]] = [(root, document)]
     while pending:
         element, value = pending.pop()
-        if type(value) is dict:
+        if is_object_dictionary(value) and type(value) is dict:
             element.tag = "object"
-            for key, item in sorted(value.items()):
+            fields: list[tuple[str, object]] = []
+            for key, item in value.items():
                 if type(key) is not str:
                     raise TypeError("XML object keys must be strings")
+                fields.append((key, item))
+            for key, item in sorted(fields, key=lambda field: field[0]):
                 field = ET.SubElement(element, "field", {"name": key})
                 child = ET.SubElement(field, "pending")
                 pending.append((child, item))
-        elif isinstance(value, (list, tuple)):
+        elif is_object_list_instance(value) or is_object_tuple(value):
             element.tag = "array"
             for item in value:
                 child = ET.SubElement(element, "pending")
@@ -209,12 +220,12 @@ def write_receipts(
     created: list[tuple[Path, int, int]] = []
     try:
         with ExitStack() as stack:
-            streams = []
+            streams: list[TextIO] = []
             for path, _ in receipts:
-                stream = stack.enter_context(path.open("x", encoding="utf-8"))
+                opened = stack.enter_context(path.open("x", encoding="utf-8"))
                 identity = path.stat()
                 created.append((path, identity.st_dev, identity.st_ino))
-                streams.append(stream)
+                streams.append(opened)
             for stream, (_, document) in zip(streams, receipts, strict=True):
                 if encoding_format == "json":
                     json.dump(document, stream, separators=(",", ":"), sort_keys=True)

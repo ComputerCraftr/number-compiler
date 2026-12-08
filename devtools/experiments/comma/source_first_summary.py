@@ -48,7 +48,7 @@ _OFFSET_COORDINATES: Final = tuple(range(91))
 
 
 @dataclass(frozen=True, slots=True)
-class _Stop:
+class StopControl:
     terminal: int
 
     def __post_init__(self) -> None:
@@ -57,7 +57,7 @@ class _Stop:
 
 
 @dataclass(frozen=True, slots=True)
-class _Cross:
+class CrossControl:
     offset: int
 
     def __post_init__(self) -> None:
@@ -370,13 +370,13 @@ def build_source_first_summary_dag(
                 offset = representatives.get(canonical_offset_orbit(chart.coordinate))
                 if offset is None:
                     raise ValueError("comma cross target has no canonical offset")
-                result = arena_root(arena, arena.terminal(_Cross(offset)))
+                result = arena_root(arena, arena.terminal(CrossControl(offset)))
             elif chart.kind == "near":
                 target = prepared_near[chart]
                 next_chart = target.next_chart
                 if next_chart is None:
                     result = arena_root(
-                        arena, arena.terminal(_Stop(target.fork_a or 0))
+                        arena, arena.terminal(StopControl(target.fork_a or 0))
                     )
                 else:
                     result = compiled[next_chart]
@@ -450,11 +450,11 @@ def build_source_first_summary_dag(
             for action, _box in arena.iter_labeled_boxes(
                 control_root.node, include_default=False
             ):
-                if type(action) is _Stop:
+                if type(action) is StopControl:
                     cases[action] = arena_root(
                         arena, arena.terminal(DecadeSummary(0, action.terminal))
                     )
-                elif type(action) is _Cross:
+                elif type(action) is CrossControl:
                     cases[action] = lifted[action.offset]
                 else:
                     raise ArithmeticError("comma control DAG has an unknown action")

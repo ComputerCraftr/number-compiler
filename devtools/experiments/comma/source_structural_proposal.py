@@ -20,13 +20,14 @@ from devtools.experiments.comma.decision_operations import (
     decision_translate_coordinates,
 )
 from devtools.experiments.comma.source_first_summary import (
+    CrossControl,
     DecadeSummary,
     EntryBinding,
     SourceFirstSummaryDAG,
-    _Cross,
-    _Stop,
+    StopControl,
     build_source_first_summary_dag,
 )
+from number_compiler.arithmetic.contracts.input_validation import is_object_tuple
 from number_compiler.sequences.comma.boundary_chart import BoundaryChart, initial_chart
 
 BoundaryKind = Literal["N", "Z"]
@@ -76,7 +77,10 @@ def _compact_proposal_state(
     dict[tuple[BoundaryKind, int], ArenaRoot],
 ]:
     bindings = dag.source_bindings()
-    roots = [root for _, control, summary in dag.roots() for root in (control, summary)]
+    summary_roots = dag.roots()
+    roots = [
+        root for _, control, summary in summary_roots for root in (control, summary)
+    ]
     roots.extend(binding.control for binding in bindings)
     roots.extend(
         binding.selector for binding in bindings if type(binding) is EntryBinding
@@ -100,8 +104,8 @@ def _compact_proposal_state(
     new_dag = replace(
         dag,
         _arena=compacted[0].arena,
-        _roots=tuple(remap(root) for root in dag._roots),
-        _control_roots=tuple(remap(root) for root in dag._control_roots),
+        _roots=tuple(remap(summary) for _, _, summary in summary_roots),
+        _control_roots=tuple(remap(control) for _, control, _ in summary_roots),
         _source_bindings=new_bindings,
     )
     return (
@@ -141,16 +145,18 @@ def build_source_structural_proposal(
         return DecadeSummary(value.height + 1, value.terminal)
 
     outcomes: dict[tuple[BoundaryKind, int], ArenaRoot] = {}
+    control: ArenaRoot | None = None
+    cases: dict[object, ArenaRoot] = {}
     for head in _BOUNDARIES:
         chart = initial_chart(*head)
         control = controls.get(chart)
         if control is None:
             raise ValueError("comma structural proposal is missing an initial source")
-        cases: dict[object, ArenaRoot] = {}
+        cases.clear()
         for action in leaves(control):
-            if type(action) is _Stop:
+            if type(action) is StopControl:
                 cases[action] = constant(DecadeSummary(0, action.terminal))
-            elif type(action) is _Cross:
+            elif type(action) is CrossControl:
                 cases[action] = decision_apply(
                     arena, (shifted(summaries[action.offset], 1),), extend
                 )
@@ -159,6 +165,7 @@ def build_source_structural_proposal(
         outcomes[head] = decision_choose(arena, control, cases)
     del summaries, controls, control, cases
     labels: set[DecadeSummary] = set()
+    root: ArenaRoot | None = None
     for root in outcomes.values():
         for label in leaves(root):
             if type(label) is not DecadeSummary:
@@ -174,6 +181,7 @@ def build_source_structural_proposal(
     previous_count = len(ids)
     refinements = 0
     while True:
+        root = None
         candidates: dict[object, ArenaRoot] = {}
         north: ArenaRoot | None = None
         zero: ArenaRoot | None = None
@@ -200,7 +208,7 @@ def build_source_structural_proposal(
         for root in roots.values():
             for item in leaves(root):
                 if (
-                    not isinstance(item, tuple)
+                    not is_object_tuple(item)
                     or len(item) != 3
                     or type(item[0]) is not DecadeSummary
                     or type(item[1]) is not int
@@ -226,19 +234,19 @@ def build_source_structural_proposal(
             for head, root in roots.items()
         }
         parents: dict[int, int] = {}
+        pairs: ArenaRoot | None = None
         for head in _BOUNDARIES:
             pairs = decision_apply(arena, (next_roots[head], current[head]), tuple)
             for pair in leaves(pairs):
-                if (
-                    not isinstance(pair, tuple)
-                    or len(pair) != 2
-                    or type(pair[0]) is not int
-                    or type(pair[1]) is not int
-                ):
+                if not is_object_tuple(pair) or len(pair) != 2:
                     raise ValueError(
                         "comma structural refinement has malformed classes"
                     )
                 new, old = pair
+                if type(new) is not int or type(old) is not int:
+                    raise ValueError(
+                        "comma structural refinement has malformed classes"
+                    )
                 if new in parents and parents[new] != old:
                     raise ValueError("comma structural refinement merged prior classes")
                 parents[new] = old

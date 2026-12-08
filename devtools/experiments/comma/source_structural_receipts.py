@@ -9,8 +9,8 @@ from pathlib import Path
 from devtools.experiments.comma.decision_operations import ArenaRoot
 from devtools.experiments.comma.source_first_dag_receipts import (
     DOMAINS,
-    _chart,
-    _decision_dag,
+    chart_record,
+    decision_dag,
     source_control_document,
     write_receipts,
     xml_document,
@@ -114,7 +114,7 @@ def structural_proposal_document(proposal: StructuralProposal) -> dict[str, obje
     for row in proposal.readers:
         validate_leaves(row.outcome, class_read=False)
         validate_leaves(row.future_class, class_read=True)
-    graph = _decision_dag(roots[0].arena, tuple(roots))
+    graph = decision_dag(roots[0].arena, tuple(roots))
     return {
         "schema": STRUCTURAL_SCHEMA,
         "domains": DOMAINS,
@@ -124,7 +124,7 @@ def structural_proposal_document(proposal: StructuralProposal) -> dict[str, obje
             (
                 row.kind,
                 row.digit,
-                _chart(row.source),
+                chart_record(row.source),
                 graph.index[row.outcome.node],
                 graph.index[row.future_class.node],
             )
