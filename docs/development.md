@@ -517,6 +517,11 @@ path and a dedicated Isabelle home there, while Isabelle checks heap freshness
 against the current sources and dependencies. A run whose checkout or process
 cleanup cannot be confirmed leaves the cache unavailable for reuse until its
 state has been inspected. The cache does not change the acceptance requirements.
+To inspect freshness without building proofs, use `python -m devtools.checks.release
+--suite proof-preflight --acceptance --isabelle-cache PATH --session SESSION`.
+Omit `--session` to inspect the registered release selection. `needs_build` groups
+missing and stale results; it does not establish which condition applies. This
+diagnostic never certifies proofs or exports and cannot replace release evidence.
 No recursive source fingerprint, inode snapshot or filesystem watcher substitutes
 for Git. Artifact integrity checksums and Isabelle dependency checking remain valid.
 Developer code locates proofs through `devtools.paths.isabelle_root()`.

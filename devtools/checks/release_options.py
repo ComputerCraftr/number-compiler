@@ -53,11 +53,14 @@ def validate_release_options(parser: ArgumentParser, options: Namespace) -> None
             parser.error(
                 "pytest environment overrides are disabled: " + ", ".join(forbidden)
             )
-    if options.session and options.suite not in ("proofs", "all"):
-        parser.error("--session is only valid with --suite proofs or all")
+    if options.session and options.suite not in ("proofs", "proof-preflight", "all"):
+        parser.error(
+            "--session is only valid with --suite proofs, proof-preflight or all"
+        )
     if options.select and options.suite in (
         "proofs",
         "proof-release",
+        "proof-preflight",
         "python",
         "quality",
         "native-quality",
@@ -67,8 +70,13 @@ def validate_release_options(parser: ArgumentParser, options: Namespace) -> None
         parser.error("--select applies only to unit, exhaustive, or P0 pytest suites")
     if options.session and options.suite == "all":
         parser.error("--session cannot narrow the aggregate --suite all proof build")
-    if options.suite in ("python", "proof-release", "join") and not options.acceptance:
+    if (
+        options.suite in ("python", "proof-release", "proof-preflight", "join")
+        and not options.acceptance
+    ):
         parser.error("full release lanes require --acceptance")
+    if options.suite == "proof-preflight" and options.isabelle_cache is None:
+        parser.error("--suite proof-preflight requires --isabelle-cache")
     if options.suite in ("python", "join") and options.isabelle_cache is not None:
         parser.error("--isabelle-cache only applies to Isabelle validation")
     if options.suite == "join":

@@ -27,7 +27,6 @@ from devtools.checks.isabelle_proof_progress import (
 from devtools.checks.isabelle_session_inventory import (
     ISABELLE_TOOL_ENVIRONMENT,
     check_proof_session_inventories,
-    isabelle_environment_command,
 )
 from devtools.checks.isabelle_session_watchdog import (
     IsabelleSessionWatchdog,
@@ -67,9 +66,6 @@ from devtools.checks.test_run_evidence import (
 )
 from devtools.checks.toolchain_policy import python_toolchain_violations
 from devtools.checks.validation_policy import (
-    ISABELLE_JOBS,
-    ISABELLE_MEMORY_BYTES,
-    ISABELLE_OPTIONS,
     ISABELLE_SESSION_SECONDS,
     POLICY_VERSION,
     PYTEST_RUNNER_ENV,
@@ -435,46 +431,11 @@ def proofs(
     *,
     acceptance: bool = False,
 ) -> bool:
+    from devtools.checks.isabelle_preflight import observe_isabelle_version
     from devtools.checks.isabelle_registry import select_proof_sessions
 
-    if not execute(
-        run,
-        "isabelle-version",
-        (executable, "version"),
-        ExecutionPolicy(ISABELLE_SESSION_SECONDS, ISABELLE_MEMORY_BYTES),
-        acceptance=acceptance,
-        record_fields={"tool": "isabelle"},
-    ):
+    if not observe_isabelle_version(run, executable, execute, acceptance=acceptance):
         return False
-    try:
-        version_text = (
-            (run.path / "isabelle-version.log").read_text(encoding="utf-8").strip()
-        )
-    except OSError as error:
-        run.record(
-            {
-                "name": "isabelle-version-observation",
-                "outcome": "unavailable",
-                "detail": str(error),
-            }
-        )
-        return False
-    if not version_text:
-        run.record(
-            {
-                "name": "isabelle-version-observation",
-                "outcome": "unavailable",
-                "detail": "selected executable returned no version text",
-            }
-        )
-        return False
-    run.record(
-        {
-            "name": "isabelle-version-observation",
-            "outcome": "observed",
-            "tool_versions": {"isabelle": version_text},
-        }
-    )
 
     try:
         declared, requested, selection = select_proof_sessions(
@@ -543,10 +504,8 @@ def proofs(
             "error": progress_error,
         }
     )
-    build = [executable, "build", "-v", "-b", "-j", str(ISABELLE_JOBS)]
-    for option in ISABELLE_OPTIONS:
-        build.extend(("-o", option))
-    build.extend(selection)
+    from devtools.checks.isabelle_preflight import proof_build_command
+
     build_environment: tuple[str, ...] = ISABELLE_TOOL_ENVIRONMENT
     if profile_path is not None:
         build_environment = (
@@ -560,9 +519,7 @@ def proofs(
             f"NUMBER_COMPILER_PROOF_PROGRESS_RUN={progress.progress.run_id}",
             f"NUMBER_COMPILER_PROOF_PROGRESS_PATH={progress.path}",
         )
-    command = isabelle_environment_command(
-        executable, build_environment, tuple(build[1:])
-    )
+    command = proof_build_command(executable, selection, build_environment)
     session_watchdog = IsabelleSessionWatchdog(
         build_inventory, ISABELLE_SESSION_SECONDS, proof_progress=progress
     )
@@ -770,6 +727,12 @@ def _run(
             if full_python and workers is None:
                 workers = MAX_WORKERS
             passed = quality(run, acceptance=acceptance, workers=workers) and passed
+        if lane == "proof-preflight":
+            from devtools.checks.isabelle_preflight import proof_cache_preflight
+
+            passed = proof_cache_preflight(
+                run, options.isabelle, tuple(options.session), execute
+            )
         if lane == "native-quality":
             from devtools.checks.native_quality_stages import native_quality_stages
 
@@ -850,6 +813,7 @@ def main() -> int:
             "unit",
             "proofs",
             "proof-release",
+            "proof-preflight",
             "python",
             "join",
             "p0",
@@ -972,7 +936,11 @@ def main() -> int:
                         raise ValueError("Isabelle cache cleanup was not confirmed")
                     cache.retire()
             assert acceptance_run is not None
-            if status == 0 and options.comma_stage is None:
+            if (
+                status == 0
+                and options.comma_stage is None
+                and options.suite != "proof-preflight"
+            ):
                 acceptance_run.mark_acceptance_complete()
                 if options.suite == "python":
                     issue_lane_origin(repository, acceptance_run.path, "python")
