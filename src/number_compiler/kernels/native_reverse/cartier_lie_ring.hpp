@@ -149,9 +149,11 @@ struct Cycle {
         const auto period = states.front().word.size();
         const auto cycle_size = states.size();
         const auto &point = states[pairs % cycle_size];
-        return {point.word, (phase + point.phase +
-                             (((pairs / cycle_size) % period) * delta)) %
-                                period};
+        return {
+            point.word,
+            (phase + point.phase + (((pairs / cycle_size) % period) * delta)) %
+                period,
+        };
     }
     int digit(std::size_t pairs, std::size_t phase) const {
         const auto period = states.front().word.size(),

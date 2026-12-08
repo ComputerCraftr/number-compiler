@@ -273,8 +273,12 @@ PyObject *c0_terminal_border(PyObject * /*unused*/, PyObject *args) {
 }
 
 PyMethodDef methods[] = {
-    {"multiply_macro_profiled", multiply_macro_profiled, METH_VARARGS,
-     "Bounded reflected multiply with spatial action accounting."},
+    {
+        "multiply_macro_profiled",
+        multiply_macro_profiled,
+        METH_VARARGS,
+        "Bounded reflected multiply with spatial action accounting.",
+    },
     {
         "advance_decimal_edges",
         advance_decimal_edges,

@@ -85,7 +85,7 @@ PyObject *multiply_impl(PyObject *args, int report_front) {
                 static_cast<unsigned long long>(work.cartier_band_words));
         }
         return Py_BuildValue(
-            report_front ? "s#(KKKKKKdd)KKKKK" : "s#(KKKKKKdd)",
+            (report_front != 0) ? "s#(KKKKKKdd)KKKKK" : "s#(KKKKKKdd)",
             result.digits.data(), static_cast<Py_ssize_t>(result.digits.size()),
             static_cast<unsigned long long>(work.tiles),
             static_cast<unsigned long long>(work.fringe_gates),
@@ -107,7 +107,7 @@ PyObject *multiply_impl(PyObject *args, int report_front) {
 }
 
 PyObject *multiply(PyObject * /*unused*/, PyObject *args) {
-    return multiply_impl(args, false);
+    return multiply_impl(args, 0);
 }
 PyObject *multiply_front_profiled(PyObject * /*unused*/, PyObject *args) {
     return multiply_impl(args, 1);
@@ -364,8 +364,12 @@ PyObject *add_small_radix(PyObject * /*unused*/, PyObject *args) {
 }
 
 PyMethodDef methods[] = {
-    {"multiply_macro_profiled", multiply_macro_profiled, METH_VARARGS,
-     "Bounded reflected multiply with spatial action accounting."},
+    {
+        "multiply_macro_profiled",
+        multiply_macro_profiled,
+        METH_VARARGS,
+        "Bounded reflected multiply with spatial action accounting.",
+    },
     {
         "add_laurent",
         add_laurent,

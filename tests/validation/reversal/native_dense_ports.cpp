@@ -47,10 +47,11 @@ int direct_port(State &state, int value, int count, bool emit) {
     const auto low = direct_gate<M, 0>(state);
     const auto high = direct_gate<M, 1>(state);
     auto port = [](const Digits &ports) {
-        if constexpr (M == 2)
+        if constexpr (M == 2) {
             return ports[5] | ports[6] | ports[7] | ports[8] | ports[9];
-        else
+        } else {
             return ports[2] | ports[3] | ports[6] | ports[7];
+        }
     };
     Word bias = port(low);
     Word linear = bias ^ port(high);
@@ -66,18 +67,21 @@ int direct_port(State &state, int value, int count, bool emit) {
     for (int digit_index = 0; digit_index < 10; ++digit_index) {
         const auto slot = static_cast<std::size_t>(digit_index);
         const Word digit = (low[slot] & ~choice) | (high[slot] & choice);
-        if (((digit >> (count - 1)) & 1) != 0)
+        if (((digit >> (count - 1)) & 1) != 0) {
             output = digit_index;
+        }
         source[slot] = (digit << 1) | static_cast<Word>(digit_index == value);
     }
-    if (!emit)
+    if (!emit) {
         return output;
+    }
 
     std::array<Word, 5> q0{}, first_split{}, q1{}, second_split{}, q2{}, q3{};
     Digits middle{};
-    for (int digit_index = 0; digit_index < 10; ++digit_index)
+    for (int digit_index = 0; digit_index < 10; ++digit_index) {
         q0[static_cast<std::size_t>(digit_index / radix)] |=
             source[static_cast<std::size_t>(digit_index)];
+    }
     for (int digit_index = 0; digit_index < 10; ++digit_index) {
         const auto slot = static_cast<std::size_t>(digit_index);
         const Word selected = state.r[slot / M] & q0[slot % M];
@@ -116,9 +120,10 @@ template <int M> void check(State input, int digit, int count) {
             const int reference = direct_port<M>(expected, digit, count, emit);
             const int result = rev10::dense::digitplanes<M>(
                 actual, digit, count, emit, hardware);
-            if (reference != result)
+            if (reference != result) {
                 throw std::runtime_error("wrong selected digit");
-            for (std::size_t index = 0; index < 5; ++index)
+            }
+            for (std::size_t index = 0; index < 5; ++index) {
                 if (((expected.r[index] ^ actual.r[index]) & mask) != 0 ||
                     ((expected.c[index] ^ actual.c[index]) & mask) != 0 ||
                     ((expected.s[index] ^ actual.s[index]) & mask) != 0 ||
@@ -136,6 +141,7 @@ template <int M> void check(State input, int digit, int count) {
                         << (actual.t[index] & mask) << "\n";
                     throw std::runtime_error("wrong ordered carry port");
                 }
+            }
         }
     }
 }
@@ -144,11 +150,11 @@ template <int M> void validate() {
     constexpr int radix = 10 / M;
     std::set<std::array<int, 10>> one_digit_responses;
     std::set<std::array<int, 200>> two_digit_responses;
-    for (int first_row = 0; first_row < radix; ++first_row)
-        for (int first_carry = 0; first_carry < M; ++first_carry)
-            for (int second_row = 0; second_row < radix; ++second_row)
-                for (int second_carry = 0; second_carry < M; ++second_carry)
-                    for (int digit = 0; digit < 10; ++digit)
+    for (int first_row = 0; first_row < radix; ++first_row) {
+        for (int first_carry = 0; first_carry < M; ++first_carry) {
+            for (int second_row = 0; second_row < radix; ++second_row) {
+                for (int second_carry = 0; second_carry < M; ++second_carry) {
+                    for (int digit = 0; digit < 10; ++digit) {
                         for (const int count : {1, 7, 63, 64}) {
                             State input;
                             input.r[static_cast<std::size_t>(first_row)] =
@@ -161,11 +167,16 @@ template <int M> void validate() {
                                 ~Word{0};
                             check<M>(input, digit, count);
                         }
+                    }
+                }
+            }
+        }
+    }
     // A projected first digit has fewer responses than the physical port.
     // Continue each full state through every next digit before quotienting.
-    for (int first_row = 0; first_row < radix; ++first_row)
-        for (int first_carry = 0; first_carry < M; ++first_carry)
-            for (int second_row = 0; second_row < radix; ++second_row)
+    for (int first_row = 0; first_row < radix; ++first_row) {
+        for (int first_carry = 0; first_carry < M; ++first_carry) {
+            for (int second_row = 0; second_row < radix; ++second_row) {
                 for (int second_carry = 0; second_carry < M; ++second_carry) {
                     State input;
                     input.r[static_cast<std::size_t>(first_row)] = ~Word{0};
@@ -183,7 +194,7 @@ template <int M> void validate() {
                              ++second_digit) {
                             State later = next;
                             const auto index = static_cast<std::size_t>(
-                                20 * first_digit + 2 * second_digit);
+                                (20 * first_digit) + (2 * second_digit));
                             pair[index] =
                                 first[static_cast<std::size_t>(first_digit)];
                             pair[index + 1] = rev10::dense::digitplanes<M>(
@@ -193,10 +204,14 @@ template <int M> void validate() {
                     one_digit_responses.insert(first);
                     two_digit_responses.insert(pair);
                 }
+            }
+        }
+    }
     constexpr std::size_t expected_first = M == 2 ? 30 : 20;
     if (one_digit_responses.size() != expected_first ||
-        two_digit_responses.size() != 100)
+        two_digit_responses.size() != 100) {
         throw std::runtime_error("invalid selected-digit response quotient");
+    }
     std::mt19937_64 random(2026 + M);
     for (int trial = 0; trial < 3000; ++trial) {
         const int count = 1 + static_cast<int>(random() % 64);

@@ -45,10 +45,10 @@ constexpr auto alphabet = make_alphabet();
 void append_word(std::uint64_t &matrix_00, std::uint64_t &matrix_01,
                  std::uint64_t &matrix_10, std::uint64_t &matrix_11,
                  SmallMatrix word) {
-    const auto next_a = matrix_00 * word.a + matrix_01 * word.c;
-    const auto next_b = matrix_00 * word.b + matrix_01 * word.d;
-    const auto next_c = matrix_10 * word.a + matrix_11 * word.c;
-    const auto next_d = matrix_10 * word.b + matrix_11 * word.d;
+    const auto next_a = (matrix_00 * word.a) + (matrix_01 * word.c);
+    const auto next_b = (matrix_00 * word.b) + (matrix_01 * word.d);
+    const auto next_c = (matrix_10 * word.a) + (matrix_11 * word.c);
+    const auto next_d = (matrix_10 * word.b) + (matrix_11 * word.d);
     matrix_00 = next_a;
     matrix_01 = next_b;
     matrix_10 = next_c;
@@ -170,8 +170,8 @@ PyObject *spatial_ordered_tile(PyObject * /*unused*/, PyObject *args) {
     const char *source = nullptr;
     Py_ssize_t length = 0;
     int width = 0, below = 0, span = 0;
-    if (!PyArg_ParseTuple(args, "y#iii", &source, &length, &width, &below,
-                          &span)) {
+    if (PyArg_ParseTuple(args, "y#iii", &source, &length, &width, &below,
+                         &span) == 0) {
         return nullptr;
     }
     if (width < 1 || width > 16 || below < 0 || below > 4 || span < 1 ||
@@ -197,7 +197,7 @@ PyObject *spatial_ordered_tile(PyObject * /*unused*/, PyObject *args) {
         unsigned carry = 0;
         for (int index = 0; index < length; ++index) {
             const unsigned product =
-                5 * digits[static_cast<std::size_t>(index)] + carry;
+                (5 * digits[static_cast<std::size_t>(index)]) + carry;
             digits[static_cast<std::size_t>(index)] = product % 10;
             carry = product / 10;
         }
@@ -209,7 +209,7 @@ PyObject *spatial_ordered_tile(PyObject * /*unused*/, PyObject *args) {
         std::uint64_t matrix_00 = 1, matrix_01 = 0, matrix_10 = 0,
                       matrix_11 = 1;
         int index = width - 1;
-        if (width & 1) {
+        if ((width & 1) != 0) {
             matrix_00 = digits[static_cast<std::size_t>(below + index)] + 1;
             matrix_01 = matrix_10 = 1;
             matrix_11 = 0;
@@ -218,7 +218,8 @@ PyObject *spatial_ordered_tile(PyObject * /*unused*/, PyObject *args) {
         for (; index >= 1; index -= 2) {
             append_word(
                 matrix_00, matrix_01, matrix_10, matrix_11,
-                alphabet[10 * digits[static_cast<std::size_t>(below + index)] +
+                alphabet[(10 *
+                          digits[static_cast<std::size_t>(below + index)]) +
                          digits[static_cast<std::size_t>(below + index - 1)]]);
         }
         PyObject *row = Py_BuildValue(
@@ -534,20 +535,25 @@ using TemporalMatrix = std::array<unsigned, 4>;
 using TemporalJet = std::array<int, 3>;
 
 TemporalMatrix temporal_join(TemporalMatrix left, TemporalMatrix right) {
-    return {(left[0] * right[0] + left[1] * right[2]) % 25,
-            (left[0] * right[1] + left[1] * right[3]) % 25,
-            (left[2] * right[0] + left[3] * right[2]) % 25,
-            (left[2] * right[1] + left[3] * right[3]) % 25};
+    return {
+        ((left[0] * right[0]) + (left[1] * right[2])) % 25,
+        ((left[0] * right[1]) + (left[1] * right[3])) % 25,
+        ((left[2] * right[0]) + (left[3] * right[2])) % 25,
+        ((left[2] * right[1]) + (left[3] * right[3])) % 25,
+    };
 }
 
 int residue5(int value) { return ((value % 5) + 5) % 5; }
 
 TemporalMatrix temporal_change(TemporalMatrix matrix, TemporalJet jet) {
-    return temporal_join({static_cast<unsigned>((26 + 5 * jet[0]) % 25),
-                          static_cast<unsigned>(5 * jet[1]),
-                          static_cast<unsigned>(5 * jet[2]),
-                          static_cast<unsigned>((26 - 5 * jet[0]) % 25)},
-                         matrix);
+    return temporal_join(
+        {
+            static_cast<unsigned>((26 + (5 * jet[0])) % 25),
+            static_cast<unsigned>(5 * jet[1]),
+            static_cast<unsigned>(5 * jet[2]),
+            static_cast<unsigned>((26 - (5 * jet[0])) % 25),
+        },
+        matrix);
 }
 
 PyObject *settled_mod25_period(PyObject * /*unused*/, PyObject *args) {
@@ -604,19 +610,21 @@ PyObject *settled_mod25_period(PyObject * /*unused*/, PyObject *args) {
         const int entry_00 = static_cast<int>(full[0]),
                   entry_10 = static_cast<int>(full[2]);
         const int weight = sign * determinant;
-        jet = {residue5(jet[0] - weight * entry_00 * entry_10),
-               residue5(jet[1] + weight * entry_00 * entry_00),
-               residue5(jet[2] - weight * entry_10 * entry_10)};
+        jet = {
+            residue5(jet[0] - (weight * entry_00 * entry_10)),
+            residue5(jet[1] + (weight * entry_00 * entry_00)),
+            residue5(jet[2] - (weight * entry_10 * entry_10)),
+        };
         auto value = residue / local_places[cut - width];
         auto remaining = width;
-        if (remaining % 2) {
+        if ((remaining % 2) != 0u) {
             const auto digit =
                 static_cast<unsigned>(value / local_places[remaining - 1]);
             value %= local_places[remaining - 1];
             full = temporal_join(full, {digit + 1, 1, 1, 0});
             --remaining;
         }
-        while (remaining) {
+        while (remaining != 0u) {
             remaining -= 2;
             const auto word = alphabet[value / local_places[remaining]];
             value %= local_places[remaining];
@@ -643,12 +651,20 @@ PyObject *settled_mod25_period(PyObject * /*unused*/, PyObject *args) {
 }
 
 PyMethodDef methods[] = {
-    {"settled_mod25_period", settled_mod25_period, METH_VARARGS,
-     "Contract an admitted settled half-sheet into a modular period and "
-     "prefix."},
+    {
+        "settled_mod25_period",
+        settled_mod25_period,
+        METH_VARARGS,
+        "Contract an admitted settled half-sheet into a modular period and "
+        "prefix.",
+    },
 #if defined(__SIZEOF_INT128__) && PY_VERSION_HEX >= 0x030D0000
-    {"fractional_batch", number_compiler::fractional_batch, METH_VARARGS,
-     "Compose a bounded checkpoint-scale exact fractional guard."},
+    {
+        "fractional_batch",
+        number_compiler::fractional_batch,
+        METH_VARARGS,
+        "Compose a bounded checkpoint-scale exact fractional guard.",
+    },
 #endif
 #if PY_VERSION_HEX >= 0x030D0000
     {
