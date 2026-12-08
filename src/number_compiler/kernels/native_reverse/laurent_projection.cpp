@@ -36,14 +36,20 @@ static std::optional<ResetInterior> resetting_interior(const Word &half,
         }
         const auto length = end - start;
         if (length >= 4 * collar && length > best) {
-            const int x = half[start], y = half[start + 1];
-            const int digit = wide::d(x, y > 9);
-            if (x != 9 && y != 9 && digit == wide::d(y, x > 9)) {
+            const int first_sum = half[start], second_sum = half[start + 1];
+            const int digit =
+                wide::emit_digit(first_sum, static_cast<int>(second_sum > 9));
+            if (first_sum != 9 && second_sum != 9 &&
+                digit == wide::emit_digit(second_sum,
+                                          static_cast<int>(first_sum > 9))) {
                 // The collars retain a reset on either side of the cut at
                 // every tick. A growing step can move the cut one cell.
-                const auto interior = length - 2 * collar;
-                result = ResetInterior{start + collar, interior - interior % 6,
-                                       digit};
+                const auto interior = length - (2 * collar);
+                result = ResetInterior{
+                    start + collar,
+                    interior - (interior % 6),
+                    digit,
+                };
                 best = length;
             }
         }
@@ -56,12 +62,13 @@ static void restore_reset_weights(const ResetInterior &interior, U steps,
                                   LaurentProjection &out) {
     constexpr int powers[] = {1, 2, 4, 8, 7, 5};
     const auto emitted = [&](U tick) -> int {
-        const int d = interior.digit;
-        return d == 0 || d == 9 ? d : (d * powers[(tick - 1) % 6]) % 9;
+        const int digit = interior.digit;
+        return digit == 0 || digit == 9 ? digit
+                                        : (digit * powers[(tick - 1) % 6]) % 9;
     };
     std::int64_t odd = 0, even = 0;
     for (U tick = 1; tick <= 6 && tick <= steps; ++tick) {
-        const auto copies = static_cast<std::int64_t>(1 + (steps - tick) / 6);
+        const auto copies = static_cast<std::int64_t>(1 + ((steps - tick) / 6));
         ((tick % 2 != 0) ? odd : even) += copies * emitted(tick);
     }
     // All inserted positions are positive because the exterior collar is
@@ -70,7 +77,8 @@ static void restore_reset_weights(const ResetInterior &interior, U steps,
     const int factor =
         wide::mod(2 * static_cast<std::int64_t>(interior.removed / 6) * 2310);
     const int delta = wide::mod((even - odd) * factor);
-    const int last = wide::mod(emitted(steps) * factor);
+    const int last =
+        wide::mod(static_cast<std::int64_t>(emitted(steps)) * factor);
     const bool last_odd = steps % 2 != 0;
     out.first = wide::mod(out.first + delta + (last_odd ? last : 0));
     out.second = wide::mod(out.second - delta + (last_odd ? 0 : last));
@@ -88,23 +96,23 @@ static std::optional<int> inverse_eq_midpoint(const Word &half, int center) {
     }
     constexpr int forward[] = {1, 0, 0, 1};
     constexpr int reverse[] = {0, 0, 1, 1};
-    int phase = 1;
+    unsigned phase = 1;
     U midpoint = 0;
-    for (std::size_t i = 0; i < half.size(); ++i) {
-        int sum = half[i];
-        int next = phase;
+    for (std::size_t position = 0; position < half.size(); ++position) {
+        int sum = half[position];
+        unsigned next = phase;
         if ((sum == 4 && phase < 2) || (sum == 14 && phase >= 2)) {
             next = (phase + 1) % 4;
-        } else if (sum != 9 || (phase & 1) != 0) {
+        } else if (sum != 9 || (phase & 1U) != 0U) {
             return std::nullopt;
         }
-        midpoint +=
-            static_cast<U>(wide::d(sum, reverse[next])) * wide::power10(i);
-        midpoint += static_cast<U>(wide::d(sum, forward[phase])) *
-                    wide::power10(2 * half.size() - 1 - i);
+        midpoint += static_cast<U>(wide::emit_digit(sum, reverse[next])) *
+                    wide::power10(position);
+        midpoint += static_cast<U>(wide::emit_digit(sum, forward[phase])) *
+                    wide::power10((2 * half.size()) - 1 - position);
         phase = next;
     }
-    if ((phase & 1) == 0) {
+    if ((phase & 1U) == 0U) {
         return std::nullopt;
     }
     return static_cast<int>(midpoint % wide::modulus);
@@ -117,14 +125,15 @@ LaurentProjection project_laurent(const std::string &source, U steps) {
             "noncanonical Laurent source");
     LaurentProjection out;
     Word half(source.size() / 2);
-    for (std::size_t i = 0; i < source.size(); ++i) {
-        int a = source[i] - '0', b = source[source.size() - 1 - i] - '0';
-        require(a >= 0 && a <= 9 && b >= 0 && b <= 9,
+    for (std::size_t position = 0; position < source.size(); ++position) {
+        const int forward = source[position] - '0';
+        const int reverse = source[source.size() - 1 - position] - '0';
+        require(forward >= 0 && forward <= 9 && reverse >= 0 && reverse <= 9,
                 "invalid Laurent source digit");
-        out.source = wide::mod((10 * out.source) + a);
-        out.source_reverse = wide::mod((10 * out.source_reverse) + b);
-        if (i < half.size()) {
-            half[i] = static_cast<std::uint8_t>(a + b);
+        out.source = wide::mod((10 * out.source) + forward);
+        out.source_reverse = wide::mod((10 * out.source_reverse) + reverse);
+        if (position < half.size()) {
+            half[position] = static_cast<std::uint8_t>(forward + reverse);
         }
     }
     out.forward = out.first = out.source;
