@@ -21,8 +21,10 @@
 #ifdef __APPLE__
 #include <sys/sysctl.h>
 #elif defined(__linux__)
-#include <asm/hwcap.h>
 #include <sys/auxv.h>
+#ifndef HWCAP_PMULL
+#include <asm/hwcap.h>
+#endif
 #endif
 #endif
 
