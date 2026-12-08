@@ -160,9 +160,29 @@ def test_retained_child_join_retries_after_refused_parent_publication(
 def test_retained_child_join_refuses_before_partial_interning(
     limit: str,
     available: int,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     with retained_join() as join:
         ledger, arena, action, root = join.ledger, join.arena, join.action, join.root
+        action_owner = next(
+            account.owner
+            for account in ledger.inventory()
+            if account.name == f"xor-octal-blocks-{action.multiplier}"
+        )
+        original = OwnedMemo[object, object].__getitem__
+        observed_memos: list[OwnedMemo[object, object]] = []
+
+        def observe(memo: OwnedMemo[object, object], key: object) -> object:
+            if memo.ledger is ledger and memo.owner == action_owner:
+                observed_memos.append(memo)
+            return original(memo, key)
+
+        with monkeypatch.context() as probe:
+            probe.setattr(OwnedMemo, "__getitem__", observe)
+            assert action.apply(join.children[0]) == join.child_results[0]
+        assert observed_memos
+        action_memo = observed_memos[0]
+        assert root not in action_memo
         before = (ledger.entries, ledger.nodes, len(arena.nodes))
         generation = arena.node_id_generation
         if limit == "entries":
@@ -173,6 +193,7 @@ def test_retained_child_join_refuses_before_partial_interning(
             action.apply(root)
         assert (ledger.entries, ledger.nodes, len(arena.nodes)) == before
         assert arena.node_id_generation == generation
+        assert root not in action_memo
         assert (
             tuple(action.apply(child) for child in join.children) == join.child_results
         )
