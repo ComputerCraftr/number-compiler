@@ -234,7 +234,8 @@ def _safe_relative_file(root: Path, relative: object) -> Path:
     return candidate
 
 
-def _artifact_record(run: Path, path: Path) -> dict[str, object]:
+def artifact_record(run: Path, path: Path) -> dict[str, object]:
+    """Bind a run-owned artifact to its file identity and contents."""
     if not path.is_relative_to(run):
         raise ValueError("release artifact escaped its run directory")
     relative = path.relative_to(run).as_posix()
@@ -250,7 +251,7 @@ def _unique_artifacts(run: Path, paths: list[Path]) -> list[dict[str, object]]:
     seen: set[str] = set()
     artifacts: list[dict[str, object]] = []
     for path in paths:
-        item = _artifact_record(run, path)
+        item = artifact_record(run, path)
         relative = item["path"]
         assert isinstance(relative, str)
         if relative not in seen:
@@ -319,11 +320,12 @@ def _wheel_pair(
     return wheels, paths
 
 
-def _validate_python_worker_plan(
+def validate_python_worker_plan(
     requested_workers: int,
     request: Mapping[str, object] | None,
     report: Mapping[str, object],
 ) -> None:
+    """Require the complete release selection and an honest effective worker cap."""
     from devtools.checks.pytest_commands import RELEASE_MARK
 
     effective = report.get("workers")
@@ -448,7 +450,7 @@ def _validate_python(
     )
     request_path = directory / "all-request.json"
     all_request = string_keyed_mapping(json.loads(request_path.read_text()))
-    _validate_python_worker_plan(configured_workers, all_request, report)
+    validate_python_worker_plan(configured_workers, all_request, report)
     pyright_path = directory / "pyright-diagnostics.json"
     pyright_report = string_keyed_mapping(json.loads(pyright_path.read_bytes()))
     coverage = _one_step(steps, "pyright-coverage")
@@ -694,7 +696,8 @@ def issue_lane_origin(repository: Path, run_directory: Path, lane: str) -> None:
     _write_origin(repo, directory, origin)
 
 
-def _load_receipt(directory: Path, repository: Path, lane: str) -> _Receipt:
+def load_lane_receipt(directory: Path, repository: Path, lane: str) -> _Receipt:
+    """Read a receipt only after checking its origin, inputs and artifacts."""
     repo = repository.resolve(strict=True)
     run = _trusted_run_directory(directory, repo)
     store = _origin_store(repo, create=False)
@@ -810,8 +813,8 @@ def join_release_lanes(
     from devtools.checks.validation_policy import evidence_limits
 
     repo = repository.resolve(strict=True)
-    python = _load_receipt(python_directory, repo, "python")
-    proofs = _load_receipt(proof_directory, repo, "proofs")
+    python = load_lane_receipt(python_directory, repo, "python")
+    proofs = load_lane_receipt(proof_directory, repo, "proofs")
     left = python.manifest
     right = proofs.manifest
     source_left = string_keyed_mapping(left.get("git_source_before"))

@@ -22,6 +22,7 @@ from devtools.checks.validation_policy import evidence_limits
 from devtools.git_source import git_source
 from devtools.runs import EvidenceRun
 from number_compiler.arithmetic.contracts.input_validation import (
+    is_object_dictionary,
     is_object_list,
     string_keyed_mapping,
 )
@@ -40,13 +41,13 @@ def test_full_python_worker_receipt_binds_request_and_allows_host_cap() -> None:
         "mark": RELEASE_MARK,
         "workers": 12,
     }
-    lanes._validate_python_worker_plan(12, request, {"workers": 8})
+    lanes.validate_python_worker_plan(12, request, {"workers": 8})
     with pytest.raises(ValueError, match="worker request"):
-        lanes._validate_python_worker_plan(
+        lanes.validate_python_worker_plan(
             12, {**request, "selectors": ["tests/partial"]}, {"workers": 8}
         )
     with pytest.raises(ValueError, match="worker request"):
-        lanes._validate_python_worker_plan(12, request, {"workers": 13})
+        lanes.validate_python_worker_plan(12, request, {"workers": 13})
 
 
 def _committed_repository(root: Path) -> None:
@@ -84,7 +85,7 @@ def _fake_validation(directory: Path, repository: Path, lane: str) -> dict[str, 
     source = git_source(repository).as_dict()
     marker = directory / f"{lane}-marker.json"
     marker.write_text(json.dumps({"lane": lane}))
-    artifacts = [lanes._artifact_record(directory, marker)]
+    artifacts = [lanes.artifact_record(directory, marker)]
     result: dict[str, object] = {
         "scope": "full",
         "source": source,
@@ -96,11 +97,11 @@ def _fake_validation(directory: Path, repository: Path, lane: str) -> dict[str, 
         wheels = {"native": native, "pure": pure}
         for value in (native, pure):
             artifacts.append(
-                lanes._artifact_record(directory, directory / str(value["path"]))
+                lanes.artifact_record(directory, directory / str(value["path"]))
             )
             artifact_path = directory / str(value["path"])
             artifacts.append(
-                lanes._artifact_record(
+                lanes.artifact_record(
                     directory, artifact_path.parent / "verification.json"
                 )
             )
@@ -111,7 +112,7 @@ def _fake_validation(directory: Path, repository: Path, lane: str) -> dict[str, 
             export_path = directory / f"{name}-native-export" / f"export-{index}.json"
             export_path.parent.mkdir()
             export_path.write_bytes(payload)
-            artifacts.append(lanes._artifact_record(directory, export_path))
+            artifacts.append(lanes.artifact_record(directory, export_path))
             rows.append(
                 {
                     "name": name,
@@ -147,34 +148,32 @@ def _receipt(
                 stale_wheel: _wheel(wheel_path, stale=True),
             }
             artifact_rows = result["artifacts"]
-            assert isinstance(artifact_rows, list)
-            artifact_rows[:] = [
-                row
-                for row in artifact_rows
-                if not (
-                    isinstance(row, dict)
-                    and type(row.get("path")) is str
-                    and row["path"].startswith(f"package-{stale_wheel}/")
-                )
-            ]
+            assert is_object_list(artifact_rows)
+            retained: list[object] = []
+            for row in artifact_rows:
+                record = string_keyed_mapping(row)
+                path = record.get("path") if record is not None else None
+                if type(path) is str and path.startswith(f"package-{stale_wheel}/"):
+                    continue
+                retained.append(row)
+            artifact_rows[:] = retained
             artifact_rows.extend(
                 (
-                    lanes._artifact_record(directory, wheel_path),
-                    lanes._artifact_record(
+                    lanes.artifact_record(directory, wheel_path),
+                    lanes.artifact_record(
                         directory, wheel_path.parent / "verification.json"
                     ),
                 )
             )
         return result
 
+    def proof_validation(
+        directory: Path, repository: Path, _manifest: object
+    ) -> dict[str, object]:
+        return _fake_validation(directory, repository, "proofs")
+
     monkeypatch.setattr(lanes, "_validate_python", python_validation)
-    monkeypatch.setattr(
-        lanes,
-        "_validate_proofs",
-        lambda directory, repository, _manifest: _fake_validation(
-            directory, repository, "proofs"
-        ),
-    )
+    monkeypatch.setattr(lanes, "_validate_proofs", proof_validation)
     directory = root / "results" / "runs" / f"receipt-{lane}"
     with EvidenceRun(
         root=root,
@@ -184,7 +183,7 @@ def _receipt(
     ) as run:
         if python_version is not None:
             versions = run.manifest["tool_versions"]
-            assert isinstance(versions, dict)
+            assert is_object_dictionary(versions)
             versions["python"] = python_version
             run.record({"name": "fixture-toolchain-adjustment"})
         lanes.record_lane_contract(
@@ -205,7 +204,7 @@ def test_receipt_requires_runner_issued_origin_and_exact_manifest(
 ) -> None:
     _committed_repository(tmp_path)
     receipt = _receipt(tmp_path, "python", monkeypatch)
-    admitted = lanes._load_receipt(receipt, tmp_path, "python")
+    admitted = lanes.load_lane_receipt(receipt, tmp_path, "python")
     assert admitted.directory == receipt
 
     copied = tmp_path / "results" / "runs" / "copied-receipt"
@@ -215,7 +214,7 @@ def test_receipt_requires_runner_issued_origin_and_exact_manifest(
         origin_store / f"{receipt.name}.json", origin_store / f"{copied.name}.json"
     )
     with pytest.raises(ValueError, match="origin"):
-        lanes._load_receipt(copied, tmp_path, "python")
+        lanes.load_lane_receipt(copied, tmp_path, "python")
     (origin_store / f"{copied.name}.json").unlink()
 
     manifest_path = receipt / "manifest.json"
@@ -223,7 +222,7 @@ def test_receipt_requires_runner_issued_origin_and_exact_manifest(
     manifest["command"] = ["synthesized"]
     manifest_path.write_text(json.dumps(manifest))
     with pytest.raises(ValueError, match="origin"):
-        lanes._load_receipt(receipt, tmp_path, "python")
+        lanes.load_lane_receipt(receipt, tmp_path, "python")
 
 
 @pytest.mark.parametrize("lane_order", (("python", "proofs"), ("proofs", "python")))
@@ -325,7 +324,7 @@ def test_join_cli_records_malformed_receipts_as_failed_acceptance(
     rejected = [
         step
         for step in steps
-        if isinstance(step, dict) and step.get("name") == "release-lane-join"
+        if is_object_dictionary(step) and step.get("name") == "release-lane-join"
     ]
     assert len(rejected) == 1
     assert rejected[0].get("outcome") == "rejected"
@@ -375,7 +374,7 @@ def test_escaped_guard_interrupt_records_unconfirmed_cleanup_and_preserves_check
         refusal = [
             row
             for row in records
-            if isinstance(row, dict) and row.get("name") == "cleanup-interrupted"
+            if is_object_dictionary(row) and row.get("name") == "cleanup-interrupted"
         ]
         assert len(refusal) == 1
         assert refusal[0].get("cleanup_confirmed") is False
@@ -395,11 +394,11 @@ def test_receipt_paths_cannot_escape_or_follow_symlinks(
     receipt = _receipt(tmp_path, "python", monkeypatch)
     outside = tmp_path.parent / f"{tmp_path.name}-outside"
     with pytest.raises(ValueError, match="inside this repository"):
-        lanes._trusted_run_directory(outside, tmp_path)
+        lanes.load_lane_receipt(outside, tmp_path, "python")
     alias = tmp_path / "results" / "runs" / "receipt-alias"
     alias.symlink_to(receipt, target_is_directory=True)
     with pytest.raises(ValueError, match="symlink"):
-        lanes._trusted_run_directory(alias, tmp_path)
+        lanes.load_lane_receipt(alias, tmp_path, "python")
 
 
 def test_lane_receipt_becomes_stale_when_current_source_changes(
@@ -411,7 +410,7 @@ def test_lane_receipt_becomes_stale_when_current_source_changes(
         "changed = True\n"
     )
     with pytest.raises(ValueError, match="stale"):
-        lanes._load_receipt(receipt, tmp_path, "python")
+        lanes.load_lane_receipt(receipt, tmp_path, "python")
 
 
 def test_lane_output_must_be_a_fresh_run_store_child(tmp_path: Path) -> None:

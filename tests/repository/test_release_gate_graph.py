@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import sys
-from collections.abc import Generator, Mapping
+from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -19,6 +19,10 @@ from devtools.git_source import (
     acceptance_checkout,
 )
 from devtools.runs import EvidenceRun
+from number_compiler.arithmetic.contracts.input_validation import (
+    is_object_list,
+    object_mapping,
+)
 from tests.support.git_repositories import commit_fixture, git
 
 
@@ -264,14 +268,14 @@ def test_acceptance_gate_aborts_after_cleanup_or_source_integrity_failure(
             )
 
     steps = run.manifest["steps"]
-    assert isinstance(steps, list)
+    assert is_object_list(steps)
     assert any(
-        isinstance(step, Mapping)
-        and step.get("name") == "integrity-probe"
+        (record := object_mapping(step)) is not None
+        and record.get("name") == "integrity-probe"
         and (
-            step.get("cleanup_confirmed") is False
+            record.get("cleanup_confirmed") is False
             if unsafe_state == "cleanup"
-            else step.get("git_state_stable_for_mode") is False
+            else record.get("git_state_stable_for_mode") is False
         )
         for step in steps
     )
@@ -302,7 +306,11 @@ def test_confirmed_timeout_is_a_failed_stage_that_can_retire_checkout(
             detail="stage timed out; descendants exited",
             cleanup_confirmed=True,
         )
-        monkeypatch.setattr(release, "run_guarded", lambda *_args, **_kwargs: result)
+
+        def guard_timeout(*_args: object, **_kwargs: object) -> GuardResult:
+            return result
+
+        monkeypatch.setattr(release, "run_guarded", guard_timeout)
         with EvidenceRun(root=active, evidence_mode="acceptance") as run:
             assert not release.execute(
                 run,
