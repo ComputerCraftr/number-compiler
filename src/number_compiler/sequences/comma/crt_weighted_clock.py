@@ -96,12 +96,9 @@ class GuardedCycle:
     arcs: tuple[tuple[SectorArc, int], ...]
     starts: tuple[tuple[Chart, int], ...]
     graph: tuple[tuple[int, Chart], ...]
-    terms: tuple[tuple[int, int, int], ...]
     denominator: int
-    wrap_scale: int
-    wrap_constant: int
-    group_terms: tuple[tuple[int, int, int, int, int], ...]
-    group_wrap: tuple[int, int, int, int]
+    terms: tuple[tuple[int, tuple[int, int, int, int, int, int]], ...]
+    wrap: tuple[int, int, int, int, int, int]
 
 
 def _solve(
@@ -123,27 +120,24 @@ def _solve(
     visits = partitions = 0
     scratch.hold(32)
 
-    def union(old: int, new: int) -> int:
-        return m.combine(True, old, new)
-
     def add(chart: Chart, guard: int) -> None:
         old = known.get(chart, 0)
-        if m.combine(False, old, guard):
-            raise PermissionError("CRT closure revisits a physical chart")
+        new = m.union(old, guard, overlap_error="CRT closure revisits a physical chart")
         if chart not in known:
             scratch.hold(2)
-        known[chart] = union(old, guard)
-        if chart not in pending:
+        known[chart] = new
+        staged = pending.get(chart)
+        if staged is None:
             queues[chart[1]].append(chart)
             scratch.hold(2)
             pending[chart] = guard
         else:
-            pending[chart] = union(pending[chart], guard)
+            pending[chart] = new if staged == old else m.union(staged, guard)
 
     def root(chart: Chart, guard: int) -> None:
         if chart not in starts:
             scratch.hold(2)
-        starts[chart] = union(starts.get(chart, 0), guard)
+        starts[chart] = m.union(starts.get(chart, 0), guard)
 
     # Only the canonical fork section is seeded. No use of row.crossings
     # as a loop bound, rank, or input to a first-hit proof.
@@ -185,15 +179,17 @@ def _solve(
                     arc = geometry.arc(chart, slot)
                     if arc not in arcs:
                         scratch.hold(1)
-                    arcs[arc] = union(arcs.get(arc, 0), selected)
+                    arcs[arc] = m.union(arcs.get(arc, 0), selected)
                     if arc.target is None:
                         if not arc.fork:
                             raise PermissionError(
                                 "admitted CRT live section reaches a landmine"
                             )
-                        if m.combine(False, stops.get(arc.fork, 0), selected):
-                            raise PermissionError("CRT closure repeats a fork")
-                        stops[arc.fork] = union(stops.get(arc.fork, 0), selected)
+                        stops[arc.fork] = m.union(
+                            stops.get(arc.fork, 0),
+                            selected,
+                            overlap_error="CRT closure repeats a fork",
+                        )
                     else:
                         if arc.advance:
                             selected = m.shift(selected)
@@ -204,7 +200,7 @@ def _solve(
             queues[f].clear()
     expected: dict[int, int] = {}
     for row in cycle.rows:
-        expected[row.digit] = union(
+        expected[row.digit] = m.union(
             expected.get(row.digit, 0), m.scope(PERIOD, row.phase - ORIGIN_EXPONENT)
         )
     if expected != stops:
@@ -293,8 +289,7 @@ def _solve(
         + 7 * len(arcs)
         + 2 * len(starts)
         + 2 * len(graph)
-        + 3 * len(terms)
-        + 5 * len(terms)
+        + 8 * len(terms)
     )
     retain(cost)
     for u in sorted(live):
@@ -306,12 +301,9 @@ def _solve(
         tuple((a, remap[g]) for a, g in arcs.items()),
         tuple((c, remap[g]) for c, g in starts.items()),
         tuple(graph),
-        tuple((remap[g], values[0], values[1]) for g, values in terms.items()),
         den,
-        wrap_a,
-        wrap_b,
-        tuple((remap[g], *values[2:]) for g, values in terms.items()),
-        group_wrap,
+        tuple((remap[guard], weights) for guard, weights in terms.items()),
+        (wrap_a, wrap_b, *group_wrap),
     )
     report("comma_crt_seam_geometries", len(geometry.seams))
     report("comma_crt_projected_bindings", len(geometry.bindings))
@@ -460,44 +452,41 @@ class CRTContraction:
         frame.radix = self.radix(u)
         return None
 
-    def _sum_channels(
-        self,
-        phase: int,
-        terms: Sequence[tuple[int, ...]],
-        wrap: tuple[int, ...],
-    ) -> list[int]:
+    def _sum_channels(self, phase: int, channels: int) -> list[int]:
         # Contract the shared guard and transport the wrap in physical order.
         if not 0 <= phase <= PERIOD + 1:
             raise ValueError("CRT prefix outside its circle")
-        totals = [0] * len(wrap)
+        totals = [0] * channels
         if phase == 0:
             return totals
-        for guard, *weights in terms:
+        length = min(phase, PERIOD)
+        for guard, weights in self.data.terms:
             self.work(1)
-            weight, count = self.moment(guard, 1, 0, min(phase, PERIOD))
+            weight, count = self.moment(guard, 1, 0, length)
             totals[0] += weights[0] * weight
-            for channel, coefficient in enumerate(weights[1:], start=1):
-                totals[channel] += coefficient * count
+            if channels > 2:
+                totals[2] += weights[2] * weight
+                totals[3] += weights[3] * count
+                totals[4] += weights[4] * count
+                totals[5] += weights[5] * count
+            totals[1] += weights[1] * count
         # The phase-zero sources below the physical origin belong to the
         # next revolution. Move their exact affine cocycle.
-        for channel, coefficient in enumerate(wrap):
-            totals[channel] -= coefficient
+        wrap = self.data.wrap
+        for channel in range(channels):
+            totals[channel] -= wrap[channel]
         if phase > PERIOD:
-            totals[0] += wrap[0] * self.power(PERIOD)
-            for channel, coefficient in enumerate(wrap[1:], start=1):
-                totals[channel] += coefficient
+            factor = self.power(PERIOD)
+            for channel in range(channels):
+                totals[channel] += wrap[channel] * (factor if channel in (0, 2) else 1)
         return totals
 
     def prefix(self, phase: int) -> tuple[Fraction, Fraction]:
-        a, b = self._sum_channels(
-            phase, self.data.terms, (self.data.wrap_scale, self.data.wrap_constant)
-        )
+        a, b = self._sum_channels(phase, 2)
         return Fraction(a, self.data.denominator), Fraction(b, self.data.denominator)
 
-    def group_prefix(self, phase: int) -> GroupingAction:
-        cycle_a, cycle_b, prefix, seams = self._sum_channels(
-            phase, self.data.group_terms, self.data.group_wrap
-        )
+    def grouped_prefix(self, phase: int) -> tuple[Fraction, Fraction, GroupingAction]:
+        a, b, cycle_a, cycle_b, prefix, seams = self._sum_channels(phase, 6)
         den = self.data.denominator
         prefix_value, prefix_rem = divmod(prefix, den)
         seam_value, seam_rem = divmod(seams, den)
@@ -505,12 +494,16 @@ class CRTContraction:
             raise ArithmeticError("CRT grouping channels did not close")
         cycles_scale = Fraction(cycle_a, den)
         cycles_constant = Fraction(cycle_b, den)
-        return GroupingAction(
-            (cycles_scale.numerator, cycles_scale.denominator),
-            (cycles_constant.numerator, cycles_constant.denominator),
-            prefix_value,
-            seam_value,
-            phase,
+        return (
+            Fraction(a, den),
+            Fraction(b, den),
+            GroupingAction(
+                (cycles_scale.numerator, cycles_scale.denominator),
+                (cycles_constant.numerator, cycles_constant.denominator),
+                prefix_value,
+                seam_value,
+                phase,
+            ),
         )
 
 
@@ -650,8 +643,7 @@ def build_crt_weighted_clock(
     # finite-circle powers. No workspace survives index selection.
     with source.clock_workspace(nodes=24_576):
         contraction = CRTContraction(data, work, bits)
-        a, b = contraction.prefix(PERIOD + 1)
-        cycle_group = contraction.group_prefix(PERIOD + 1)
+        a, b, cycle_group = contraction.grouped_prefix(PERIOD + 1)
         source.ledger.bump(keys.COMMA_CRT_WEIGHT_CONTRACTIONS, contraction.calls)
     from number_compiler.sequences.comma.crt_origin_group import origin_group
 

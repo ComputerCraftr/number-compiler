@@ -195,10 +195,11 @@ def locate_crt_selection(
         )
         if active_contraction.data is not data:
             raise PermissionError("CRT contraction belongs to a different graph")
-        a, b = active_contraction.prefix(lower)
-        group = (
-            active_contraction.group_prefix(lower) if contraction is not None else None
-        )
+        if contraction is None:
+            a, b = active_contraction.prefix(lower)
+            group = None
+        else:
+            a, b, group = active_contraction.grouped_prefix(lower)
         if not reached(h, a, b):
             raise ArithmeticError("CRT phase lower bound escaped the guard")
         for phase in range(lower, upper + 1):

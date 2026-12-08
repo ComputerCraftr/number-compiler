@@ -10,9 +10,11 @@ import pytest
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.resources.ledger import LedgerReservation
 from number_compiler.sequences.comma import crt_clock_observation, crt_selection
+from number_compiler.sequences.comma.crt_guard_arena import CRTGuardArena
 from number_compiler.sequences.comma.crt_weighted_clock import (
     CRTContraction,
     CRTWeightedClock,
+    _contains,
     build_crt_weighted_clock,
 )
 from number_compiler.sequences.comma.indexed_source_cycle import IndexedSourceCycle
@@ -29,6 +31,22 @@ from tests.sequences.comma.support.powered_index_cases import issued_clock_origi
 
 def _ignore(_: int) -> None:
     pass
+
+
+def test_checked_guard_union_preserves_correlated_residues() -> None:
+    arena = CRTGuardArena(_ignore, _ignore, _ignore)
+    lane_period = 4 * 3 * 7
+    first = arena.scope(lane_period, 0)
+    second = arena.scope(lane_period, 64)
+    guarded = arena.union(first, second, overlap_error="overlapping guard")
+    assert _contains(arena.nodes, guarded, 0)
+    assert _contains(arena.nodes, guarded, 64)
+    assert not _contains(arena.nodes, guarded, 28)
+
+    broad = arena.scope(4, 0)
+    assert arena.union(guarded, broad) == broad
+    with pytest.raises(PermissionError, match="overlapping guard"):
+        arena.union(guarded, broad, overlap_error="overlapping guard")
 
 
 def test_guarded_clock_issues_one_source_and_reuses_projected_entry() -> None:

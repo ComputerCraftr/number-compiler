@@ -97,16 +97,16 @@ class CRTGuardArena:
         self.scopes[key] = result
         return result
 
-    def combine(self, union: bool, u: int, v: int) -> int:
-        # Postorder tasks retain the same ordered child visitation as the
-        # recursive algebra, with depth bounded by the four CRT axes.
+    def union(self, u: int, v: int, *, overlap_error: str | None = None) -> int:
+        """Form an exact union and optionally check disjointness in the same pass."""
+        checked = overlap_error is not None
         tasks: list[tuple[bool, int, int, int]] = [(False, u, v, 0)]
         values: list[int] = []
         while tasks:
             finish, u, v, axis = tasks.pop()
             if u > v:
                 u, v = v, u
-            key = (union, u, v)
+            key = (checked, u, v)
             if finish:
                 size = AXES[axis]
                 children = tuple(values[-size:])
@@ -119,12 +119,12 @@ class CRTGuardArena:
                 self.binary[key] = result
                 values.append(result)
                 continue
-            if u == v:
+            if u == 0:
+                values.append(v)
+            elif u == v or u == 1:
+                if overlap_error is not None:
+                    raise PermissionError(overlap_error)
                 values.append(u)
-            elif u == 0:
-                values.append(v if union else 0)
-            elif u == 1:
-                values.append(1 if union else v)
             elif key in self.binary:
                 values.append(self.binary[key])
             else:
