@@ -41,7 +41,10 @@ bounded the native storage and arithmetic used by those actions.
   The opt-in joint receiver evaluates its first four-tick action directly
   from the folded source (`58d62b44`). An admitted four-tick request
   avoids packed conversion and tile expansion. A refused guard leaves the
-  exact receiver available.
+  exact receiver available. The joint and ordinary tile routes now share
+  one packed continuation loop (`f5bbd4cc`). Installed checks covered a
+  tile refusal after completed joint and packed actions, with exact
+  continuation from the retained field.
   [Installed joint receiver checks](../../../tests/validation/reversal/test_native_q19_joint4.py)
   [Integer source proof](../../../proofs/isabelle/families/reverse_add/reverse_q19_integer_source_binding/Reverse_Q19_Integer_Source_Binding.thy) · [Guard checks](../../../tests/api/test_q19_complementary_guard.py)
 - **Power-of-five CF.** The ordered band path skips a redundant cache probe
@@ -93,6 +96,12 @@ their own required release session (`e939663d`). Q19 inherits the common
 carry theories without loading the reflected-front proof. Isabelle rebuilt
 both paths after the split and reused their checked heaps on the repeat run.
 [Shared proof sessions](../../../proofs/isabelle/shared/ROOT)
+
+The release runner gained a cache preflight that uses Isabelle's own freshness
+check with the selected sessions, build options, and stable checkout
+(`11df1a26`). Warm and empty-cache controls distinguished reusable heaps
+from required builds without running a proof or issuing release evidence.
+[Cache preflight command](../../development.md#reproducible-release-commands)
 
 ## Rejected approaches
 
