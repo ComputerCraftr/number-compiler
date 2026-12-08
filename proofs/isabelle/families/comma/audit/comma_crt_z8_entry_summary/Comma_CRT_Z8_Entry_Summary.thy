@@ -103,25 +103,28 @@ local_setup \<open>fn lthy =>
     val _ = if Thm.prop_of fixed aconv expected andalso null (Thm.hyps_of fixed) andalso
         Thm.nprems_of fixed = 0 then ()
       else error "CRT Entry(1,0,3) reader did not yield its exact summary"
-    val checked = [height_eq,terminal_eq,fixed]
-    val _ = Comma_Proof_Dependency_Audit.require_native_clean ctxt
-      "source-first CRT Entry(1,0,3) exact summary" checked
-    val _ = if null (Thm_Deps.all_oracles checked) andalso
-        not (Thm_Deps.has_skip_proof checked)
-      then () else error "CRT Entry summary used an oracle or skipped proof"
-    val _ = Comma_Proof_Dependency_Audit.require_paths ctxt
-      "source-first CRT Entry(1,0,3) exact summary"
-      (Comma_Proof_Dependency_Audit.native_paths @
-        Comma_Proof_Dependency_Audit.symbolic_release_paths) checked
-  in #2 (Local_Theory.note
-    ((Binding.name "comma_crt_entry_1_0_3_exact_summary",[]),[fixed]) lthy) end
+    val (_,lthy1) = Local_Theory.note
+      ((Binding.name "comma_crt_entry_1_0_3_height_readout",[]),[height_eq]) lthy
+    val (_,lthy2) = Local_Theory.note
+      ((Binding.name "comma_crt_entry_1_0_3_terminal_readout",[]),[terminal_eq]) lthy1
+    val (_,lthy3) = Local_Theory.note
+      ((Binding.name "comma_crt_entry_1_0_3_exact_summary",[]),[fixed]) lthy2
+  in lthy3 end
 \<close>
 
 ML \<open>
-  val checked = @{thms comma_crt_entry_1_0_3_exact_summary};
+  val checked = @{thms comma_crt_entry_1_0_3_height_readout
+    comma_crt_entry_1_0_3_terminal_readout
+    comma_crt_entry_1_0_3_exact_summary};
+  val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
+    "source-first CRT Entry(1,0,3) exact summary" checked;
   val _ = if null (Thm_Deps.all_oracles checked) andalso
       not (Thm_Deps.has_skip_proof checked)
     then () else error "CRT Entry summary used an oracle or skipped proof";
+  val _ = Comma_Proof_Dependency_Audit.require_paths @{context}
+    "source-first CRT Entry(1,0,3) exact summary"
+    (Comma_Proof_Dependency_Audit.native_paths @
+      Comma_Proof_Dependency_Audit.symbolic_release_paths) checked;
 \<close>
 
 end

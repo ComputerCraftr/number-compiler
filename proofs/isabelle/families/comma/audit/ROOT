@@ -325,3 +325,8 @@ session Comma_CRT_Source_Point_Trace_Bridge in "comma_crt_source_point_trace_bri
 session Comma_CRT_Z8_Entry_Summary in "comma_crt_z8_entry_summary" = Comma_CRT_All_Representatives +
   options [document = false, quick_and_dirty = false]
   theories Comma_CRT_Z8_Entry_Summary
+
+session Comma_CRT_Source20_Weighted_Fork in "comma_crt_source20_weighted_fork" = Comma_CRT_Z8_Entry_Summary +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Source_Point_Trace_From_Summary Comma_Semantic_Literal_Bridge
+  theories Comma_CRT_Source20_Weighted_Fork
