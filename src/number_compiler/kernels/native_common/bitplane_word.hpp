@@ -3,13 +3,13 @@
 #include <cstdint>
 namespace bitplane_word {
 using Word = std::uint64_t;
+// A mask contains only lanes present in the storage word.
 constexpr Word ones(unsigned width) {
-    return width == 64U ? ~Word{0} : (Word{1} << width) - 1U;
+    return width >= 64U ? ~Word{0} : (Word{1} << width) - 1U;
 }
 
-// All width arguments are bounded by the physical word size.
 constexpr Word byte_lane_ones(unsigned count) {
-    return 0x0101010101010101ULL & ones(count * 8U);
+    return 0x0101010101010101ULL & ones(count < 8U ? count * 8U : 64U);
 }
 
 constexpr Word byte_swap(Word word) {
@@ -22,9 +22,10 @@ constexpr Word byte_swap(Word word) {
 
 // Reverse the active low bytes while preserving each byte's bit order.
 constexpr Word reflect_bytes(Word word, unsigned count) {
-    return count == 0U
+    const unsigned active = count < 8U ? count : 8U;
+    return active == 0U
                ? 0U
-               : byte_swap(word & ones(count * 8U)) >> (8U * (8U - count));
+               : byte_swap(word & ones(active * 8U)) >> (8U * (8U - active));
 }
 
 constexpr Word reverse_bits(Word word) {
