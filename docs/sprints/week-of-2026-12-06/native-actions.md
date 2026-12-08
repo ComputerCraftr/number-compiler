@@ -89,6 +89,12 @@ short and Cartier results, including the packed continuation after a
 refused extension. Matched latency stayed close to baseline.
 [Completed bank traversal](../../../src/number_compiler/kernels/native_reverse/dense_macro_bank.hpp)
 
+The optional Rev10 macro routes share one reflected source preparation if
+Cartier declines before committing a band (`42fb070c`). The checked
+continuation still takes over after a complete band. Installed native and
+portable results matched the literal endpoints for both multipliers.
+[Dispatch and continuation checks](../../../tests/validation/reversal/test_native_dense_reflected.py)
+
 ## Shared carry proof dependencies
 
 The reflected-front readiness and physical continuation theories now have
@@ -113,6 +119,11 @@ portable arithmetic preserves the bounded Antihydra leaf’s opt-in dispatch.
 Focused installed ARM64 native and pure checks passed for the periodic memo
 change. Scoped Q19 identifier and Include Cleaner checks passed on macOS,
 with a Colima ARM64 GCC compile of the owning unit.
+
+The standalone Python release lane now passes the same source-bound policy
+receipt to its workers as the aggregate release (`db1cefc4`). Independent
+policy tests still scan their inputs when no valid receipt is available.
+[Policy receipt checks](../../../tests/repository/test_policy_report_handoff.py)
 
 ## Remaining work
 
