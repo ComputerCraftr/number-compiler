@@ -72,6 +72,14 @@ def test_packed_conversion_preserves_interpreter_digit_limit() -> None:
         sys.set_int_max_str_digits(limit)
 
 
+def test_odd_packed_reflection_preserves_long_internal_zero_runs() -> None:
+    seed = 10**699 + 10**350 + 7
+    expected = 5 * (7 * 10**699 + 10**349 + 1)
+    work = PackedFiveWork()
+    assert execute_packed_five(seed, 1, 4096, work) == expected
+    assert (work.attempted, work.digit_reads) == (1, 700)
+
+
 @pytest.mark.parametrize("steps", [64, 128, 256, 512, 1024, 2048])
 def test_wide_source_does_not_select_padded_h_before_packed(
     monkeypatch: pytest.MonkeyPatch, steps: int

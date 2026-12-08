@@ -18,6 +18,7 @@ from number_compiler.arithmetic.fields.two_adic import v2_positive
 from number_compiler.kernels import native_reverse_enabled
 
 _CHUNK = 250  # valid even with Python's smallest permitted decimal limit
+_SWAPPED_NIBBLES = bytes((value >> 4) | ((value & 15) << 4) for value in range(256))
 
 
 def admits_native(value: int, steps: int) -> bool:
@@ -265,7 +266,9 @@ def execute_packed_five(
         ensure_capacity(width)
         # The only reversal in the entire program is the optional final
         # one-generation step.  No intermediate power is materialized.
-        reflected = int(format(packed, "x")[::-1], 16)
+        byte_count = (width + 1) // 2
+        lanes = packed.to_bytes(byte_count, "little").translate(_SWAPPED_NIBBLES)
+        reflected = int.from_bytes(lanes, "big") >> (4 * (width % 2))
         work.attempted += 1
         packed = _multiply_five(reflected, ones, evens)
         budget.check_even(packed)
