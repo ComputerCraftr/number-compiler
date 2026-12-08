@@ -1,5 +1,5 @@
 theory Reflected_Front_Readiness
-  imports Reflected_Joint_Seam
+  imports Shared_Carry_Dynamics.Reflected_Joint_Seam
 begin
 
 text \<open>The front action is conditional on a receiving physical source.

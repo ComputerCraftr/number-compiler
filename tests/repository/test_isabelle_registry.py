@@ -4,7 +4,11 @@ from pathlib import Path
 
 import pytest
 
-from devtools.checks.isabelle_registry import discover_sessions, root_files
+from devtools.checks.isabelle_registry import (
+    discover_sessions,
+    release_proof_roots,
+    root_files,
+)
 from devtools.checks.isabelle_syntax import (
     parse_sessions,
     session_dependency_closure,
@@ -114,3 +118,19 @@ def test_multiline_dependencies_and_inline_theories_are_not_dropped() -> None:
         "Second",
         "Consumer",
     )
+
+
+def test_reflected_front_is_required_without_expanding_q19_proofs() -> None:
+    root = Path(__file__).resolve().parents[2] / "proofs/isabelle"
+    sessions = discover_sessions(root)
+    reflected = "Shared_Reflected_Front"
+    front = next(session for session in sessions if session.name == reflected)
+    q19 = session_dependency_closure(sessions, ("Reverse_Q19_Integer_Source_Binding",))
+
+    assert front.parent == "Shared_Carry_Dynamics"
+    assert {"Reflected_Front_Readiness", "Reflected_Front_Physical"} <= set(
+        front.theories
+    )
+    assert reflected in release_proof_roots(sessions)
+    assert "Shared_Carry_Dynamics" in q19
+    assert reflected not in q19

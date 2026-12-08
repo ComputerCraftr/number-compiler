@@ -52,8 +52,6 @@ session Shared_Carry_Dynamics in "arithmetic/carry_dynamics" = "HOL-Number_Theor
     Reflected_Annulus_Return
     Reflected_Fibre
     Reflected_Joint_Seam
-    Reflected_Front_Readiness
-    Reflected_Front_Physical
     Reflected_Diagonal_Table
     Reflected_Diagonal_Wave
     Reflected_Wave_Readout
@@ -77,3 +75,9 @@ session Shared_Carry_Dynamics in "arithmetic/carry_dynamics" = "HOL-Number_Theor
     Ordered_Matrix_Program_Algebra
     Ordered_Tripling_Carry
     Checked_Border_Transfer
+
+session Shared_Reflected_Front in "arithmetic/reflected_front" = Shared_Carry_Dynamics +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Reflected_Front_Readiness
+    Reflected_Front_Physical
