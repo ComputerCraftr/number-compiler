@@ -15,6 +15,8 @@ bounded the native storage and arithmetic used by those actions.
   bounded ledgers after the owner and current limits are checked (`191441d8`).
   The 5rev10 source adapter admits its guarded four-tick point on the bounded
   route (`bf29abfc`). Exact fallback remains available for unsupported demands.
+  The packed 5rev10 fallback reflects an odd final tick in numeric digit lanes
+  and preserves the full width, including internal zero runs (`ff3ad338`).
   [Installed 2rev10 dispatch](../../../tests/validation/reversal/test_installed_double_root_dispatch.py) · [Installed 5rev10 point checks](../../../tests/validation/reversal/test_installed_five_point.py)
 - **Octal XOR reversals.** A parent can compose two retained child actions
   after reserving capacity, without reopening their leaves. Literal narrow
@@ -36,6 +38,11 @@ bounded the native storage and arithmetic used by those actions.
   limits (`dd4e02d6`). On a 4,096-digit source, the installed ARM64 cold
   API went from 10.82 to 0.11 ms with no digit decode or leaf scan. The
   ordinary endpoint and mismatched-source queries retain exact evaluation.
+  The opt-in joint receiver evaluates its first four-tick action directly
+  from the folded source (`58d62b44`). An admitted four-tick request
+  avoids packed conversion and tile expansion. A refused guard leaves the
+  exact receiver available.
+  [Installed joint receiver checks](../../../tests/validation/reversal/test_native_q19_joint4.py)
   [Integer source proof](../../../proofs/isabelle/families/reverse_add/reverse_q19_integer_source_binding/Reverse_Q19_Integer_Source_Binding.thy) · [Guard checks](../../../tests/api/test_q19_complementary_guard.py)
 - **Power-of-five CF.** The ordered band path skips a redundant cache probe
   when a complete cold band or a retained wide successor already qualifies
