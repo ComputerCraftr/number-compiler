@@ -346,6 +346,15 @@ def _python_header_overlay(
     """Describe supported public headers in clang-tidy's virtual SDK."""
     files: list[dict[str, str]] = []
     identity = hashlib.sha256()
+
+    def register(header: Path, annotated: str, name: str) -> None:
+        identity.update(str(header).encode() + b"\0" + annotated.encode() + b"\0")
+        content = directory / name
+        content.write_text(annotated, encoding="utf-8")
+        files.append(
+            {"type": "file", "name": str(header), "external-contents": str(content)}
+        )
+
     for layout in ("include", "platinclude"):
         include = sysconfig.get_path(layout)
         if include is None:
@@ -372,12 +381,7 @@ def _python_header_overlay(
                 )
             if not exported:
                 continue
-            identity.update(str(header).encode() + b"\0" + annotated.encode() + b"\0")
-            content = directory / f"python-umbrella-{layout}-{name}"
-            content.write_text(annotated, encoding="utf-8")
-            files.append(
-                {"type": "file", "name": str(header), "external-contents": str(content)}
-            )
+            register(header, annotated, f"python-umbrella-{layout}-{name}")
     if not files:
         raise ValueError("Python.h is required for the native quality checks")
     if darwin_sdk is not None:
@@ -388,12 +392,7 @@ def _python_header_overlay(
         )
         if exported != 1:
             raise ValueError(f"cannot identify Darwin stdlib export in {header}")
-        identity.update(str(header).encode() + b"\0" + annotated.encode() + b"\0")
-        content = directory / "darwin-stdlib.h"
-        content.write_text(annotated, encoding="utf-8")
-        files.append(
-            {"type": "file", "name": str(header), "external-contents": str(content)}
-        )
+        register(header, annotated, "darwin-stdlib.h")
         if darwin_wrapper is not None and darwin_wrapper != header:
             wrapper_source = darwin_wrapper.read_text(encoding="utf-8")
             wrapper, matches = _CXX_STDLIB_INCLUDE.subn(
@@ -403,18 +402,7 @@ def _python_header_overlay(
                 raise ValueError(
                     f"cannot identify C++ stdlib export in {darwin_wrapper}"
                 )
-            identity.update(
-                str(darwin_wrapper).encode() + b"\0" + wrapper.encode() + b"\0"
-            )
-            content = directory / "darwin-cxx-stdlib.h"
-            content.write_text(wrapper, encoding="utf-8")
-            files.append(
-                {
-                    "type": "file",
-                    "name": str(darwin_wrapper),
-                    "external-contents": str(content),
-                }
-            )
+            register(darwin_wrapper, wrapper, "darwin-cxx-stdlib.h")
     overlay = directory / f"python-umbrella-{identity.hexdigest()}.json"
     overlay.write_text(
         json.dumps({"version": 0, "use-external-names": False, "roots": files})
@@ -438,6 +426,42 @@ def _darwin_stdlib_wrapper(clang: str, options: list[str]) -> Path:
     raise ValueError("compiler did not report the public stdlib.h include")
 
 
+def _verify_public_header_controls(
+    tidy: str,
+    options: list[str],
+    directory: Path,
+    overlay: Path,
+    provider: str,
+    controls: tuple[tuple[str, str, str | None], ...],
+) -> None:
+    for name, body, expected in controls:
+        source = directory / f"{name}_{provider}.cpp"
+        source.write_text(body)
+        result = subprocess.run(
+            (
+                tidy,
+                f"--vfsoverlay={overlay}",
+                "--checks=-*,misc-include-cleaner",
+                "--warnings-as-errors=*",
+                str(source),
+                "--",
+                *options,
+            ),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        diagnostics = result.stdout + result.stderr
+        if expected is None and result.returncode:
+            raise ValueError(f"{provider} direct control failed:\n{diagnostics}")
+        if expected is not None and (
+            not result.returncode
+            or "misc-include-cleaner" not in diagnostics
+            or expected not in diagnostics
+        ):
+            raise ValueError(f"{provider} {name} control failed:\n{diagnostics}")
+
+
 def _verify_darwin_stdlib_exports(
     tidy: str, options: list[str], directory: Path, overlay: Path
 ) -> None:
@@ -456,32 +480,9 @@ def _verify_darwin_stdlib_exports(
             "vector is not used directly",
         ),
     )
-    for name, body, expected in controls:
-        source = directory / f"{name}_darwin_stdlib.cpp"
-        source.write_text(body)
-        result = subprocess.run(
-            (
-                tidy,
-                f"--vfsoverlay={overlay}",
-                "--checks=-*,misc-include-cleaner",
-                "--warnings-as-errors=*",
-                str(source),
-                "--",
-                *options,
-            ),
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        diagnostics = result.stdout + result.stderr
-        if expected is None and result.returncode:
-            raise ValueError(f"stdlib.h export positive control failed:\n{diagnostics}")
-        if expected is not None and (
-            not result.returncode
-            or "misc-include-cleaner" not in diagnostics
-            or expected not in diagnostics
-        ):
-            raise ValueError(f"stdlib.h {name} control failed:\n{diagnostics}")
+    _verify_public_header_controls(
+        tidy, options, directory, overlay, "darwin_stdlib", controls
+    )
 
 
 def _verify_python_header_exports(
@@ -506,32 +507,9 @@ def _verify_python_header_exports(
             "Python.h is not used directly",
         ),
     )
-    for name, body, expected in controls:
-        source = directory / f"{name}_python_umbrella.cpp"
-        source.write_text(body)
-        result = subprocess.run(
-            (
-                tidy,
-                f"--vfsoverlay={overlay}",
-                "--checks=-*,misc-include-cleaner",
-                "--warnings-as-errors=*",
-                str(source),
-                "--",
-                *options,
-            ),
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        diagnostics = result.stdout + result.stderr
-        if expected is None and result.returncode:
-            raise ValueError(f"Python.h export positive control failed:\n{diagnostics}")
-        if expected is not None and (
-            not result.returncode
-            or "misc-include-cleaner" not in diagnostics
-            or expected not in diagnostics
-        ):
-            raise ValueError(f"Python.h {name} control failed:\n{diagnostics}")
+    _verify_public_header_controls(
+        tidy, options, directory, overlay, "python_umbrella", controls
+    )
 
 
 def _verify_identifier_length(tidy: str, common: list[str], directory: Path) -> None:
