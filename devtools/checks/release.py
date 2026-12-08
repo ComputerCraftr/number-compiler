@@ -474,11 +474,17 @@ def proofs(
     )
 
     theory_root = isabelle_root(run.root)
-    declared = discover_sessions(theory_root)
-    explicit = tuple(dict.fromkeys(sessions))
-    requested = explicit or release_proof_roots(declared)
-    if not requested:
-        raise ValueError("no release proof roots selected")
+    try:
+        declared = discover_sessions(theory_root)
+        explicit = tuple(dict.fromkeys(sessions))
+        requested = explicit or release_proof_roots(declared)
+        if not requested:
+            raise ValueError("no release proof roots selected")
+    except (OSError, ValueError) as error:
+        run.record(
+            {"name": "proof-registration", "outcome": "rejected", "detail": str(error)}
+        )
+        return False
     local_names = {session.name for session in declared}
     selection = (
         ("-D", str(theory_root))
