@@ -10,7 +10,17 @@ from number_compiler.api import (
     NumberCompiler,
     ReverseAddTermQuery,
 )
+from number_compiler.api.bank_observation import reverse_carry_gram_packet
 from number_compiler.api.cli import main
+from number_compiler.api.number_api import PoweredReverseAddTermPayload
+from number_compiler.arithmetic.contracts.unresolved_term import UnresolvedSequenceTerm
+from number_compiler.resources.metric_keys.reverse_add import (
+    REVERSE_Q19_INVERSE_SEPARATOR_SOURCE_NODES,
+)
+from number_compiler.sequences.reverse_add.execution import q19_event_spans
+from number_compiler.sequences.reverse_add.execution.q19_broadword_publisher import (
+    PackedQ19,
+)
 
 
 @pytest.mark.parametrize(
@@ -94,6 +104,55 @@ def test_long_search_can_finish_before_prefix_budget(
         == 0
     )
     assert capsys.readouterr().out.strip() == "1"
+
+
+@pytest.mark.parametrize("changed_pair", (False, True))
+def test_palindrome_reuses_an_issued_outer_eighteen_source(
+    monkeypatch: pytest.MonkeyPatch, changed_pair: bool
+) -> None:
+    # An alternating 4097-digit source is long enough to justify the
+    # inverse-birth fold, with the original outer sum and odd center.
+    word = "90" * 2048 + "9"
+    if changed_pair:
+        word = word[:8] + "09" + word[10:]
+    seed = int(word)
+    first = seed + int(word[::-1])
+    first_word = str(first)
+    second = first + int(first_word[::-1])
+    assert first_word != first_word[::-1]
+    expected = 2 if str(second) == str(second)[::-1] else None
+    assert expected == (None if changed_pair else 2)
+
+    compiler = NumberCompiler(shared_cache=False)
+    source = ReverseAddTermQuery(0, seed=seed)
+    payload = compiler.project(source).payload
+    assert isinstance(payload, PoweredReverseAddTermPayload)
+    reverse_carry_gram_packet(payload.term)
+    ledger = payload.term.resource_ledger
+    before_nodes = ledger.counters.get(REVERSE_Q19_INVERSE_SEPARATOR_SOURCE_NODES, 0)
+    scan = q19_event_spans.scan_palindrome_span
+    scan_calls = []
+
+    def observed_scan(frame: PackedQ19, span: int) -> int | PackedQ19:
+        scan_calls.append(span)
+        return scan(frame, span)
+
+    monkeypatch.setattr(q19_event_spans, "scan_palindrome_span", observed_scan)
+    assert compiler.first_palindrome(FirstPalindromeQuery(source, 2)) == expected
+    assert scan_calls == ([2] if changed_pair else [])
+    if not changed_pair:
+        assert (
+            ledger.counters[REVERSE_Q19_INVERSE_SEPARATOR_SOURCE_NODES] > before_nodes
+        )
+        workspace = payload.term.source_workspace()
+        with monkeypatch.context() as guard:
+            guard.setattr(workspace.adapter, "_q19_source", object())
+            with pytest.raises(ValueError, match="source owner binding changed"):
+                compiler.first_palindrome(FirstPalindromeQuery(source, 2))
+        monkeypatch.setattr(q19_event_spans, "DEFAULT_EVENT_STEP_BUDGET", 1)
+        with pytest.raises(UnresolvedSequenceTerm):
+            compiler.first_palindrome(FirstPalindromeQuery(source, 2))
+        assert scan_calls == [1]
 
 
 def test_complementary_runs_keep_bounded_no_hit_and_literal_endpoint(

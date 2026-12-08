@@ -392,48 +392,56 @@ class Q19OutputPublicationMixin:
                                 inserted_frontier = False
                     return published
 
+    def admits_inverse_birth(self, source: ReversePairOutputOccurrence) -> bool:
+        """Check the compressed odd outer-18 reset on an issued source."""
+        width = source.pair_width
+        # The fold pays for its DAG. Dense or short sources use packed steps.
+        if width < 4097 or width % 2 != 1 or 64 * len(self.arena.nodes) > width:
+            return False
+        self.validate_issued_occurrence(source)
+        if self.symbol_at(source.root, 1) != 18:
+            return False
+        from number_compiler.sequences.reverse_add.carry_boundary.q19_inverse_birth import (
+            inverse_birth_reset_failure,
+        )
+
+        try:
+            return (
+                inverse_birth_reset_failure(
+                    self.arena, source.root, width, self.ledger, self._scratch_owner
+                )
+                is None
+            )
+        except BlockContextBudgetExceeded:
+            return False
+
     def _inverse_separator_frame(
         self, source: ReversePairOutputOccurrence
     ) -> PackedQ19 | None:
         width = source.pair_width
-        if width < 8:
-            return None
         grows = bool(width & 1)
-        # The reset fold pays for its DAG, while the existing two packed
-        # steps pay for a pair field. Keep dense grammars on the packed path.
-        if grows and (width < 4097 or 64 * len(self.arena.nodes) > width):
+        if grows:
+            admitted = self.admits_inverse_birth(source)
+        else:
+            if width < 8 or self.symbol_at(source.root, 1) != 4:
+                return None
+            from number_compiler.sequences.reverse_add.carry_boundary.q19_inverse_separator import (
+                admits_even_eq_square,
+            )
+
+            self.validate_issued_occurrence(source)
+            try:
+                admitted = admits_even_eq_square(
+                    self.arena, source.root, width, self.ledger, self._scratch_owner
+                )
+            except BlockContextBudgetExceeded:
+                return None
+        if not admitted:
             return None
-        outer = self.symbol_at(source.root, 1)
-        if outer != (18 if grows else 4):
-            return None
-        from number_compiler.sequences.reverse_add.carry_boundary.q19_inverse_separator import (
-            admits_even_eq_square,
-        )
         from number_compiler.sequences.reverse_add.execution.q19_broadword_publisher import (
             PackedQ19,
         )
 
-        self.validate_issued_occurrence(source)
-        try:
-            if grows:
-                from number_compiler.sequences.reverse_add.carry_boundary.q19_inverse_birth import (
-                    inverse_birth_reset_failure,
-                )
-
-                admitted = (
-                    inverse_birth_reset_failure(
-                        self.arena, source.root, width, self.ledger, self._scratch_owner
-                    )
-                    is None
-                )
-            else:
-                admitted = admits_even_eq_square(
-                    self.arena, source.root, width, self.ledger, self._scratch_owner
-                )
-        except BlockContextBudgetExceeded:
-            return None
-        if not admitted:
-            return None
         count = (width + int(grows)) // 2
         frame = PackedQ19(18 * ((1 << (6 * count)) - 1) // 63, count, None)
         self.ledger.bump(_reverse_add_keys.REVERSE_Q19_INVERSE_SEPARATOR_SQUARES)

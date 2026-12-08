@@ -388,6 +388,35 @@ class ReverseSourceImageWorkspace:
         self.register_source_payload_audit_contract()
         return ports
 
+    def published_q19_source_owner(self) -> ReversePairQ19OutputOwner | None:
+        """Read the authenticated Q19 owner without opening a source image."""
+        self.check_open()
+        published = self.adapter.audit_snapshot()
+        owner = published.q19_owner
+        if owner is None:
+            if published.q19_source is not None:
+                raise ValueError("palindrome source owner binding changed")
+            return None
+        source = self.actions.source(self.source)
+        if (
+            published.q19_source is not source
+            or owner.ledger is not self.ledger
+            or owner.initial_digits is not source.digits
+            or owner.base != source.base
+        ):
+            raise ValueError("palindrome source owner binding changed")
+        contract = self._audit_source_contract_key
+        if contract is None or not self.ledger.payload_audit_contract_matches_root(
+            self, "reverse_add"
+        ):
+            raise ValueError("palindrome source owner binding changed")
+        dependencies = contract[1]
+        if not dependencies:
+            return None
+        if len(dependencies) != 1 or dependencies[0]() is not owner:
+            raise ValueError("palindrome source owner binding changed")
+        return owner
+
     def completed_width_if_cached(self) -> int | None:
         """Return only a still-owned width projection; never demand one here."""
         self.check_open()
