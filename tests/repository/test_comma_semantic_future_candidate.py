@@ -204,6 +204,8 @@ def independently_rebuilt_candidate() -> SemanticFutureCandidate:
 
 
 @pytest.mark.validation
+@pytest.mark.exhaustive
+@pytest.mark.explicit_exhaustive
 def test_candidate_source_rebuild_has_the_complete_universe(
     independently_rebuilt_candidate: SemanticFutureCandidate,
 ) -> None:
@@ -213,6 +215,8 @@ def test_candidate_source_rebuild_has_the_complete_universe(
 
 
 @pytest.mark.validation
+@pytest.mark.exhaustive
+@pytest.mark.explicit_exhaustive
 def test_full_candidate_m204_graph_matches_independent_source_rebuild(
     independently_rebuilt_candidate: SemanticFutureCandidate,
 ) -> None:
@@ -257,6 +261,8 @@ def test_full_candidate_m204_graph_matches_independent_source_rebuild(
 
 
 @pytest.mark.validation
+@pytest.mark.exhaustive
+@pytest.mark.explicit_exhaustive
 def test_full_candidate_occurrence_and_codec_round_trip(
     independently_rebuilt_candidate: SemanticFutureCandidate, tmp_path: Path
 ) -> None:
