@@ -111,6 +111,9 @@ def _issued_period_product(
     if source.cut == width == 4 and rows >= 16:
         from .mahler_cf_relative_cut4 import cut4_action
 
+        if modulus not in (5, 25):
+            matrix, joins = cut4_action(source.exponent, rows, modulus)
+            return matrix, 0, joins
         # This is the endpoint matrix only.  A weighted prefix also depends
         # on the chronological position of each row and cannot use this
         # matrix-group identity to discard its weights.
