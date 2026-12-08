@@ -1,12 +1,15 @@
 #include "cartier_lie_ring.hpp"
 #include "dense_digitplanes.hpp"
 #include "dense_macro_action.hpp"
+#include "dense_macro_bank.hpp"
 #include <algorithm>
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <iostream>
 #include <random>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 
@@ -18,22 +21,23 @@ template <int M> std::string scalar_pair(std::string_view word) {
     const auto period = word.size();
     std::string out(period, '0');
     for (std::size_t index = 0; index < period; ++index) {
-        int left = word[(index + 2 * period - 2) % period] - '0',
+        int left = word[(index + (2 * period) - 2) % period] - '0',
             middle = word[(index + period - 1) % period] - '0',
             right = word[index] - '0';
         out[index] = static_cast<char>(
-            '0' + M * ((M * (middle % base) + right / base) % base) +
-            (M * (left % base) + middle / base) / base);
+            '0' + (M * (((M * (middle % base)) + (right / base)) % base)) +
+            (((M * (left % base)) + (middle / base)) / base));
     }
     return out;
 }
 
-template <int M> void section_controls() {
-    std::mt19937 rng(731 + M);
+template <int M> void section_controls(unsigned seed) {
+    std::mt19937 rng(seed + static_cast<unsigned>(M));
     for (int trial = 0; trial < 5000; ++trial) {
-        std::string word(1 + rng() % 32, '0');
-        for (auto &digit : word)
-            digit = static_cast<char>('0' + rng() % 10);
+        std::string word(1 + (rng() % 32), '0');
+        for (auto &digit : word) {
+            digit = static_cast<char>('0' + (rng() % 10));
+        }
         auto sections = cartier::Sections::split(word);
         assert(sections.reflect().reflect().join(word.size()) == word);
         assert(sections.template left<M>().template left<10 / M>().join(
@@ -50,18 +54,20 @@ template <int M> void section_controls() {
     std::cout << M << " exact section and inverse controls: 5000\n";
 }
 
-template <int M> void port_controls() {
-    std::mt19937 rng(418 + M);
+template <int M> void port_controls(unsigned seed) {
+    std::mt19937 rng(seed + static_cast<unsigned>(M));
     unsigned admitted = 0, checks = 0;
     for (int trial = 0; trial < 200; ++trial) {
-        std::string word(1 + rng() % 6, '0');
-        for (auto &digit : word)
-            digit = static_cast<char>('0' + rng() % 10);
+        std::string word(1 + (rng() % 6), '0');
+        for (auto &digit : word) {
+            digit = static_cast<char>('0' + (rng() % 10));
+        }
         const auto canonical = cartier::canonical(word);
         std::uint64_t states = 0, cells = 0;
         auto graph = cartier::close<M>(canonical.word, states, cells);
-        if (!graph)
+        if (!graph) {
             continue;
+        }
         ++admitted;
         for (auto lanes : {1, 2, 7, 31, 32, 63, 64}) {
             const std::size_t before = rng() % 511;
@@ -69,14 +75,17 @@ template <int M> void port_controls() {
             const auto row = cartier::rotate(target.word, target.phase);
             // Feed a full causal support before the requested cut. This is
             // an independent packed scan in the old native kernel.
-            const auto cut = 4 * static_cast<std::size_t>(lanes) + rng() % 32;
+            const auto cut =
+                (4 * static_cast<std::size_t>(lanes)) + (rng() % 32);
             auto state = uniform_planes({0, 0, 0, 0});
-            for (std::size_t index = 0; index < cut; ++index)
+            for (std::size_t index = 0; index < cut; ++index) {
                 digitplanes<M>(state, row[index % row.size()] - '0', lanes,
                                true, false);
+            }
             MacroWork work;
             macro_detail::BandRegion region{
-                0, cut, 0, before, canonical.phase, &*graph, row, {}, {}};
+                0, cut, 0, before, canonical.phase, &*graph, row, {}, {},
+            };
             assert(region.template outlet<M>(cut, lanes, work) ==
                    macro_detail::encode<M>(state, lanes));
             assert(work.cartier_port_builds == 1);
@@ -87,15 +96,17 @@ template <int M> void port_controls() {
             // same packed response. Reject partial-lane cache aliasing.
             const int other = lanes == 1 ? 2 : 1;
             auto control = uniform_planes({0, 0, 0, 0});
-            const auto safe_cut = cut + 4 * row.size();
-            for (std::size_t index = 0; index < safe_cut; ++index)
+            const auto safe_cut = cut + (4 * row.size());
+            for (std::size_t index = 0; index < safe_cut; ++index) {
                 digitplanes<M>(control, row[index % row.size()] - '0', other,
                                true, false);
+            }
             // Ensure enough columns even for a period-one lane-two cut.
             const auto safe = std::max(safe_cut, static_cast<std::size_t>(8));
-            for (std::size_t index = safe_cut; index < safe; ++index)
+            for (std::size_t index = safe_cut; index < safe; ++index) {
                 digitplanes<M>(control, row[index % row.size()] - '0', other,
                                true, false);
+            }
             assert(region.template outlet<M>(safe, other, work) ==
                    macro_detail::encode<M>(control, other));
             assert(work.cartier_port_builds == 2);
@@ -104,12 +115,18 @@ template <int M> void port_controls() {
         // Independent small literal orbit; huge exponent uses the proven
         // group order. The test loops over a bounded finite order, never
         // over the represented 2^4096 ticks.
-        std::size_t exponent = 1 % graph->order();
-        for (int bit = 0; bit < 4096; ++bit)
-            exponent = 2 * exponent % graph->order();
+        const auto order = graph->order();
+        if (order == 0) {
+            throw std::runtime_error("closed Cartier graph has zero order");
+        }
+        std::size_t exponent = 1 % order;
+        for (int bit = 0; bit < 4096; ++bit) {
+            exponent = 2 * exponent % order;
+        }
         auto expected = cartier::rotate(canonical.word, canonical.phase);
-        for (std::size_t iteration = 0; iteration < exponent; ++iteration)
+        for (std::size_t iteration = 0; iteration < exponent; ++iteration) {
             expected = scalar_pair<M>(expected);
+        }
         const auto power = graph->dyadic(4096, canonical.phase);
         assert(expected == cartier::rotate(power.word, power.phase));
     }
@@ -118,29 +135,36 @@ template <int M> void port_controls() {
               << ", full live-port comparisons: " << checks << "\n";
 }
 
-template <int M> void seam_controls() {
-    std::mt19937 rng(196 + M);
+template <int M> void seam_controls(unsigned rng_seed) {
+    std::mt19937 rng(rng_seed + static_cast<unsigned>(M));
     unsigned admitted = 0;
     for (int trial = 0; trial < 80; ++trial) {
-        std::string first_word(1 + rng() % 6, '0'),
-            second_word(1 + rng() % 6, '0');
-        for (auto &digit : first_word)
-            digit = static_cast<char>('0' + rng() % 10);
-        for (auto &digit : second_word)
-            digit = static_cast<char>('0' + rng() % 10);
-        const std::size_t ticks = 1024 + 4 * (rng() % 128);
+        std::string first_word(1 + (rng() % 6), '0'),
+            second_word(1 + (rng() % 6), '0');
+        for (auto &digit : first_word) {
+            digit = static_cast<char>('0' + (rng() % 10));
+        }
+        for (auto &digit : second_word) {
+            digit = static_cast<char>('0' + (rng() % 10));
+        }
+        const std::size_t ticks = 1024 + (4 * (rng() % 128));
         std::string seed = "1";
-        while (seed.size() < 2 * ticks + 512)
+        while (seed.size() < (2 * ticks) + 512) {
             seed += first_word;
+        }
         if (trial % 2) {
             seed += '7';
-            while (seed.size() < 4 * ticks + 1024)
+            while (seed.size() < (4 * ticks) + 1024) {
                 seed += second_word;
-        } else
-            while (seed.size() < 4 * ticks + 1024)
+            }
+        } else {
+            while (seed.size() < (4 * ticks) + 1024) {
                 seed += first_word;
-        if (seed.back() == '0')
+            }
+        }
+        if (seed.back() == '0') {
             seed.back() = '9';
+        }
         std::uint64_t action_updates = 0, baseline_updates = 0,
                       front_columns = 0, front_probes = 0, train_columns = 0,
                       train_words = 0, train_lookups = 0, table_bytes = 0;
@@ -148,8 +172,9 @@ template <int M> void seam_controls() {
         MacroWork work;
         const auto actual =
             try_cartier_wave<M>(seed, ticks, action_updates, work);
-        if (!actual)
+        if (!actual) {
             continue;
+        }
         const auto expected = four_tick_wave<M>(
             seed, ticks, baseline_updates, front_columns, front_probes,
             train_columns, train_words, train_lookups, table_bytes, ms, false);
@@ -168,11 +193,17 @@ template <int M> void seam_controls() {
     std::cout << M << " admitted randomized seam comparisons: " << admitted
               << "\n";
 }
-int main() {
-    section_controls<2>();
-    section_controls<5>();
-    port_controls<2>();
-    port_controls<5>();
-    seam_controls<2>();
-    seam_controls<5>();
+int main() try {
+    section_controls<2>(731);
+    section_controls<5>(731);
+    port_controls<2>(418);
+    port_controls<5>(418);
+    seam_controls<2>(196);
+    seam_controls<5>(196);
+} catch (const std::exception &error) {
+    std::cerr << error.what() << '\n';
+    return 1;
+} catch (...) {
+    std::cerr << "unexpected exception in Cartier Lie controls\n";
+    return 1;
 }
