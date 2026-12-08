@@ -111,7 +111,24 @@ def _issued_period_product(
     if source.cut == width == 4 and rows >= 16:
         from .mahler_cf_relative_cut4 import cut4_action
 
-        matrix, joins = cut4_action(source.exponent, rows, modulus)
+        # This is the endpoint matrix only.  A weighted prefix also depends
+        # on the chronological position of each row and cannot use this
+        # matrix-group identity to discard its weights.
+        identity_rows = (60 if modulus == 5 else 300) * source.period
+        remainder = rows % identity_rows
+        if remainder == 0:
+            return (1, 0, 0, 1), 0, 0
+        inverse_rows = identity_rows - remainder
+        if inverse_rows < remainder:
+            from number_compiler.arithmetic.fields.ordered_matrix import (
+                decimal_action_inverse,
+            )
+
+            matrix, joins = cut4_action(source.exponent + rows, inverse_rows, modulus)
+            inverse = decimal_action_inverse(matrix, inverse_rows * width)
+            matrix = cast("MatrixEntries", tuple(value % modulus for value in inverse))
+        else:
+            matrix, joins = cut4_action(source.exponent, remainder, modulus)
         return matrix, 0, joins
 
     if 5 <= source.cut <= 6:

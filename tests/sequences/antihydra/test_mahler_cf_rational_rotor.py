@@ -94,6 +94,36 @@ def test_settled_source_alternate_cut_and_phase_are_physical() -> None:
                 assert inlet.decimal_cut(depth, 17) == pow(5, exponent + 17, 10**depth)
 
 
+@pytest.mark.parametrize("modulus,wraps", ((5, 60), (25, 300)))
+@pytest.mark.parametrize("offset", (-1, 0, 1))
+@pytest.mark.parametrize("exponent", (4, 7))
+def test_guarded_cut4_wrap_keeps_exact_ordered_endpoint(
+    modulus: int, wraps: int, offset: int, exponent: int
+) -> None:
+    rows = 4 * wraps + offset
+    phase_unit = 5**rows
+    rotor = (phase_unit, 2 * phase_unit - 1, 1, 1, rows)
+    issued = guarded_rotor_prefix(exponent, 4, 4, rows, modulus, rotor, use_return=True)
+    assert issued is not None
+    assert issued.matched_rows == rows
+    assert issued.opened_rows == 0
+    matrix = (1, 0, 0, 1)
+    for step in range(rows):
+        value = pow(5, exponent + step, 10000)
+        for digit in f"{value:04d}":
+            a, b, c, d = matrix
+            coefficient = int(digit) + 1
+            matrix = (
+                (a * coefficient + b) % modulus,
+                a,
+                (c * coefficient + d) % modulus,
+                c,
+            )
+    assert issued.matrix == matrix
+    if offset == 0:
+        assert issued.matrix_joins == 0
+
+
 @pytest.mark.parametrize("width", (6, 8))
 def test_rotor_joins_the_issued_half_return_before_the_exact_tail(width: int) -> None:
     cut, exponent, rows = 8, 9, 289
