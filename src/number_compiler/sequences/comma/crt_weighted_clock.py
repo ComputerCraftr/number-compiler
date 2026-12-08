@@ -219,7 +219,7 @@ def _solve(
     )
     terms: dict[int, tuple[int, int, int, int, int, int]] = {}
     wrap_a = wrap_b = 0
-    group_wrap = (0, 0, 0, 0)
+    group_wrap: tuple[int, int, int, int] = (0, 0, 0, 0)
     for arc, guard in arcs.items():
         work(1)
         a, b = int(arc.scale * den), int(arc.constant * den)

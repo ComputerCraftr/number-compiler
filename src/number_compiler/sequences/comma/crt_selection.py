@@ -60,7 +60,7 @@ class CRTSelection:
     _issuer: object
     _seal: tuple[object, ...]
 
-    def _expected_seal(self) -> tuple[object, ...]:
+    def binding_fields(self) -> tuple[object, ...]:
         return (
             id(self._clock),
             id(self._source),
@@ -84,7 +84,7 @@ class CRTSelection:
             self._issuer is not _CRT_SELECTION_ISSUER
             or self._clock is not clock
             or self._source is not source
-            or self._seal != self._expected_seal()
+            or self._seal != self.binding_fields()
         ):
             raise PermissionError("CRT selection lost its source-bound action")
         clock.require_binding(source)
@@ -118,7 +118,7 @@ def _issue_crt_selection(
         _CRT_SELECTION_ISSUER,
         (),
     )
-    object.__setattr__(selection, "_seal", selection._expected_seal())
+    object.__setattr__(selection, "_seal", selection.binding_fields())
     return selection
 
 
