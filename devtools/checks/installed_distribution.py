@@ -472,6 +472,17 @@ def verify_wheel(
                 0,
                 "24",
             ),
+            (
+                [
+                    "reverse-add",
+                    "--seed",
+                    "9" * 40 + "1" * 80 + "7" * 40,
+                    "--first-palindrome-within",
+                    "20",
+                ],
+                0,
+                "none",
+            ),
             (["2rev10", "--seed", "22", "--first-palindrome-within", "0"], 0, "none"),
             (["prime", "--nth-power10", "0"], 0, "3"),
             (["reverse-add", "--seed", "196", "--nth-power10", "0"], 0, "887"),

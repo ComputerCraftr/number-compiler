@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Final
 
+from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.fields.radix import digits_lsd
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.process_cache import (
@@ -23,6 +24,7 @@ _EVENT_CACHE_KIND: Final[str] = "q19-first-palindrome-v1"
 _ISSUER = object()
 _LEAF_TICKS = 16
 DEFAULT_EVENT_STEP_BUDGET = 4096
+_COMPLEMENTARY_MIN_HORIZON = 16
 
 
 # A positive offset settles a hit. Only complete absence carries a successor.
@@ -99,6 +101,41 @@ def earliest_palindrome(
     return result if isinstance(result, int) else None
 
 
+def _complementary_integer_equal(seed: int, n: int) -> bool:
+    base = 10**n
+    ones = (base - 1) // 9
+    expected = (((base - 1) * base + ones) * base + ones) * base + 7 * ones
+    return seed == expected
+
+
+def _complementary_source_absent(
+    seed: int, horizon: int, ledger: ResourceLedger, owner: int
+) -> bool:
+    """Check a source-bound complementary run through its proved horizon.
+
+    The bit-length estimate is only a candidate: an inaccurate estimate or
+    insufficient extra workspace leaves the existing physical search in charge.
+    The suffix check is a rejection filter; complete integer equality admits.
+    """
+    if horizon < _COMPLEMENTARY_MIN_HORIZON or seed % 1000 != 777:
+        return False
+    n = (seed.bit_length() * 752_575 + 5_000_000) // 10_000_000
+    if n < 2 * _COMPLEMENTARY_MIN_HORIZON or horizon > n // 2:
+        return False
+    # The logical envelope allows twelve simultaneous arithmetic integers of
+    # at most 16*n+8 bits, in the same 64-bit units as retained integer payloads.
+    # The seed belongs to the caller and is not newly allocated here.
+    nodes = (12 * (16 * n + 8) + 63) // 64
+    try:
+        ledger.reserve(owner, nodes=nodes)
+    except BlockContextBudgetExceeded:
+        return False
+    try:
+        return _complementary_integer_equal(seed, n)
+    finally:
+        ledger.release(owner, nodes=nodes)
+
+
 def search_physical_prefix(
     seed: int, horizon: int, ledger: ResourceLedger, *, shared_cache: bool
 ) -> int | None:
@@ -113,6 +150,10 @@ def search_physical_prefix(
             decimal_width_upper_bound(seed) + covered + 1
         ),
     ):
+        if horizon == covered and _complementary_source_absent(
+            seed, horizon, ledger, owner
+        ):
+            return None
         frame = PackedQ19.from_digits(digits_lsd(seed, 10))
         hit = earliest_palindrome(frame, covered, shared_cache=shared_cache)
     if hit is None and covered < horizon:
