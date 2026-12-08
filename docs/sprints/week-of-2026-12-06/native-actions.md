@@ -25,10 +25,22 @@ bounded the native storage and arithmetic used by those actions.
   (`9fd51bca`). The paired source control still separates 13 and 40. Ordinary
   reverse/add gives 44 for both, while their ordered joint XOR outputs are
   31 and 84. [Installed frontier reuse](../../../tests/validation/reversal/test_installed_q19_complete_action.py)
+  The registered uniform-erosion theorem (`90925abd`) advances the six-phase
+  raw pair-sum cycle across either a quiet or a growing step and retains the
+  interior of a uniform run. An independent literal check also fixes the
+  physical endpoint just beyond the complementary-run absence window.
+  [Uniform erosion proof](../../../proofs/isabelle/families/reverse_add/reverse_uniform_erosion/Reverse_Q19_Uniform_Erosion.thy) · [Endpoint and absence checks](../../../tests/api/test_first_palindrome.py)
 - **Power-of-five CF.** The ordered band path skips a redundant cache probe
   when a complete cold band or a retained wide successor already qualifies
   (`fd812ffd`). The existing owner, coefficient budget and ordered fold still
   govern the acquisition.
+  The ordered-block API issues a weighted temporal prefix from a complete
+  source row in the settled width-five band (`bcd83d0a`). An endpoint and
+  clock identity after 150 wraps can still leave a nonzero cubic coefficient.
+  The full weighted action closes after 750 wraps. The installed ARM64
+  native and pure APIs matched literal coefficients and ran the measured
+  near-cycle prefix in under a millisecond, including source acquisition.
+  [Weighted prefix implementation](../../../src/number_compiler/sequences/antihydra/mahler_cf_temporal_weight.py)
 
 ## Established results
 
@@ -48,6 +60,12 @@ The formatting gate uses the Git-discovered C++ inventory and rejects an
 ignored tracked input (`8377f560`).
 [Native quality commands](../../development.md) · [Formatting coverage tests](../../../tests/repository/test_native_format_inventory.py)
 
+Native Rev10 traverses the completed numeric bank with explicit bounded
+stacks (`84cd96d6`, `af370ced`). Fresh ARM64 native and pure wheels matched
+short and Cartier results, including the packed continuation after a
+refused extension. Matched latency stayed close to baseline.
+[Completed bank traversal](../../../src/number_compiler/kernels/native_reverse/dense_macro_bank.hpp)
+
 ## Rejected approaches
 
 Matched ARM64 native latency for the memo change was effectively flat. The
@@ -61,8 +79,8 @@ with a Colima ARM64 GCC compile of the owning unit.
 
 ## Remaining work
 
-Q19 still needs a source-issued joint word with both aligned carries and
-checked first-hit or complete-absence-plus-successor transport before a cold
-event query can skip leaf expansion. The bounded action hits above leave
-general spatial closure open across the families. Full clang-tidy, Include
-Cleaner and format acceptance across macOS and Colima remains open.
+Q19 still needs an authenticated original-source guard and a checked
+iterated absence result before the complementary-run event query can skip
+leaf expansion. The general first-hit and successor transport, and the
+general lifted CF carry and sheet issuer, remain open. Full clang-tidy,
+Include Cleaner and format acceptance across macOS and Colima remains open.
