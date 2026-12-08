@@ -558,7 +558,7 @@ def _validate_proofs(
         raise ValueError("proof receipt has no Isabelle version identity")
     theory_root = isabelle_root(repository)
     declared = discover_sessions(theory_root)
-    roots = release_proof_roots(declared)
+    roots = release_proof_roots(declared, root=theory_root)
     inventory = proof.get("session_build_inventory")
     selected = proof.get("selected_root_sessions")
     if (

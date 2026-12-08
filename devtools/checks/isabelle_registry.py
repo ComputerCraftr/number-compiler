@@ -87,16 +87,26 @@ _OPT_IN_COMMA_SESSION_DIRECTORIES = frozenset(
 )
 
 
-def release_proof_roots(sessions: tuple[Session, ...]) -> tuple[str, ...]:
+def release_proof_roots(
+    sessions: tuple[Session, ...], *, root: Path | None = None
+) -> tuple[str, ...]:
     """Select release roots without elevating diagnostic registration to a gate.
 
     A diagnostic session that becomes a dependency of a release root is still
     built by Isabelle. These exclusions affect roots, not dependency closure.
     """
+    from devtools.checks.isabelle_release_dedup import covered_competing_trace_roots
+
+    covered = (
+        covered_competing_trace_roots(root, sessions)
+        if root is not None
+        else frozenset()
+    )
     return tuple(
         session.name
         for session in sessions
         if session.directory.parts[:3] not in _OPT_IN_COMMA_SESSION_DIRECTORIES
+        and session.name not in covered
     )
 
 
@@ -106,7 +116,7 @@ def select_proof_sessions(
     """Resolve registered roots and their corresponding Isabelle arguments."""
     declared = discover_sessions(root)
     explicit = tuple(dict.fromkeys(sessions))
-    requested = explicit or release_proof_roots(declared)
+    requested = explicit or release_proof_roots(declared, root=root)
     if not requested:
         raise ValueError("no release proof roots selected")
     local_names = {session.name for session in declared}
