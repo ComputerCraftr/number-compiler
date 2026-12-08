@@ -25,11 +25,12 @@ bounded the native storage and arithmetic used by those actions.
   (`9fd51bca`). The paired source control still separates 13 and 40. Ordinary
   reverse/add gives 44 for both, while their ordered joint XOR outputs are
   31 and 84. [Installed frontier reuse](../../../tests/validation/reversal/test_installed_q19_complete_action.py)
-  The registered uniform-erosion theorem (`90925abd`) advances the six-phase
-  raw pair-sum cycle across either a quiet or a growing step and retains the
-  interior of a uniform run. An independent literal check also fixes the
-  physical endpoint just beyond the complementary-run absence window.
-  [Uniform erosion proof](../../../proofs/isabelle/families/reverse_add/reverse_uniform_erosion/Reverse_Q19_Uniform_Erosion.thy) · [Endpoint and absence checks](../../../tests/api/test_first_palindrome.py)
+  Uniform erosion advances the six-phase raw pair-sum cycle in both quiet
+  and growing rows. Complementary source intervals retain a pair sum in
+  `{10, 14, 16}` while both interiors survive. The checked palindrome
+  preimage criteria exclude a hit in the next row (`3a8a4a6a`). An independent
+  literal check fixes the physical endpoint beyond the absence window.
+  [Physical no-hit proof](../../../proofs/isabelle/families/reverse_add/reverse_complementary_no_hit_physical/Reverse_Q19_Complementary_No_Hit_Physical.thy) · [Endpoint and absence checks](../../../tests/api/test_first_palindrome.py)
 - **Power-of-five CF.** The ordered band path skips a redundant cache probe
   when a complete cold band or a retained wide successor already qualifies
   (`fd812ffd`). The existing owner, coefficient budget and ordered fold still
@@ -79,8 +80,7 @@ with a Colima ARM64 GCC compile of the owning unit.
 
 ## Remaining work
 
-Q19 still needs an authenticated original-source guard and a checked
-iterated absence result before the complementary-run event query can skip
-leaf expansion. The general first-hit and successor transport, and the
-general lifted CF carry and sheet issuer, remain open. Full clang-tidy,
-Include Cleaner and format acceptance across macOS and Colima remains open.
+The Q19 event query still needs to bind the complementary intervals to the
+original integer before it can skip leaf expansion. General first-hit and
+successor transport and the general lifted CF carry and sheet issuer remain
+open. Full native quality acceptance across macOS and Colima remains open.
