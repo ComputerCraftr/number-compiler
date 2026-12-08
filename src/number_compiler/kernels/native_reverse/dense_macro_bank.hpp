@@ -256,13 +256,36 @@ template <int M> class Bank {
             2 * ((128 * (node_cap_ + 1)) + (512 * action_cap_) + 16384));
     }
     Id source(std::string_view digits) {
-        if (digits.size() <= leaf_width) {
-            return literal(digits);
+        struct Pending {
+            std::size_t offset, width;
+            Id left;
+        };
+        std::array<Pending, std::numeric_limits<std::size_t>::digits> pending;
+        std::size_t depth = 0;
+        std::size_t offset = 0;
+        std::size_t length = digits.size();
+        while (true) {
+            while (length > leaf_width) {
+                const auto left_width = split(length);
+                pending[depth++] = {
+                    offset + left_width,
+                    length - left_width,
+                    0,
+                };
+                length = left_width;
+            }
+            Id result = literal(digits.substr(offset, length));
+            while (depth != 0 && pending[depth - 1].left != 0) {
+                result = join(pending[--depth].left, result);
+            }
+            if (depth == 0) {
+                return result;
+            }
+            auto &right = pending[depth - 1];
+            right.left = result;
+            offset = right.offset;
+            length = right.width;
         }
-        auto left_width = split(digits.size());
-        auto left = source(digits.substr(0, left_width));
-        auto right = source(digits.substr(left_width));
-        return join(left, right);
     }
     std::size_t nodes() const { return words_.size(); }
     bool pressure() const {
@@ -270,129 +293,172 @@ template <int M> class Bank {
                actions_.size() > action_cap_ / 3;
     }
     Id import(const Bank &donor, Id root, std::vector<Id> &map) {
-        if (map[root] != 0U) {
-            return map[root];
+        const auto requested = root;
+        std::array<Id, std::numeric_limits<std::size_t>::digits> pending;
+        std::size_t depth = 0;
+        for (;;) {
+            const auto &node = donor.nodes_[root];
+            if (map[root] == 0U && node.key.a != 0) {
+                const auto left = static_cast<Id>(node.key.a);
+                const auto right = static_cast<Id>(node.key.b);
+                if (map[left] == 0U || map[right] == 0U) {
+                    pending[depth++] = root;
+                    root = map[left] == 0U ? left : right;
+                    continue;
+                }
+                map[root] = join(map[left], map[right]);
+            } else if (map[root] == 0U) {
+                map[root] = intern(node.key, node.width, node.zero);
+            }
+            if (depth == 0) {
+                return map[requested];
+            }
+            root = pending[--depth];
         }
-        const auto &node = donor.nodes_[root];
-        Id id;
-        if (node.key.a == 0) {
-            id = intern(node.key, node.width, node.zero);
-        } else {
-            auto left = import(donor, static_cast<Id>(node.key.a), map);
-            auto right = import(donor, static_cast<Id>(node.key.b), map);
-            id = join(left, right);
-        }
-        return map[root] = id;
     }
     Id import(const Bank &donor, Id root) {
         std::vector<Id> map(donor.nodes_.size());
         return import(donor, root, map);
     }
     Response apply(Id root, const Port &inlet, int lanes) {
-        const auto node = nodes_[root]; // recursive publication can grow vector
-        if (node.zero && inlet == Port{}) {
-            // All-zero band is a fixed point for a zero inlet (all lanes).
-            // This shortcut is authenticated by the complete word, not a
-            // sample.
-            work_.skipped += node.width;
-            return {inlet, root};
-        }
-        const ActionKey key{inlet, root, lanes};
-        if (const auto found = actions_.find(key); found != actions_.end()) {
-            ++work_.hits;
-            work_.skipped += node.width;
-            work_.hit_words += node.width;
-            return found->second; // no native calls, no children visited
-        }
-        if (actions_.size() == action_cap_) {
-            throw Refused{};
-        }
-        Response response;
-        if (node.key.a == 0) {
-            ++work_.leaves;
-            auto state = decode<M>(inlet);
-            std::array<unsigned, leaf_width> digits{};
-            auto source = node.key.b;
-            for (std::size_t index = node.width; index > 0; --index) {
-                digits[index - 1] = static_cast<unsigned>(source % 10);
-                source /= 10;
+        struct Pending {
+            ActionKey key;
+            Id right_root;
+            Id left_output;
+        };
+        std::array<Pending, std::numeric_limits<std::size_t>::digits> pending;
+        std::size_t depth = 0;
+        Port current_inlet = inlet;
+        while (true) {
+            const auto node = nodes_[root];
+            const ActionKey key{current_inlet, root, lanes};
+            Response response;
+            if (node.zero && current_inlet == Port{}) {
+                work_.skipped += node.width;
+                response = {current_inlet, root};
+            } else if (const auto found = actions_.find(key);
+                       found != actions_.end()) {
+                ++work_.hits;
+                work_.skipped += node.width;
+                work_.hit_words += node.width;
+                response = found->second;
+            } else {
+                if (actions_.size() == action_cap_) {
+                    throw Refused{};
+                }
+                if (node.key.a != 0) {
+                    ++work_.joins;
+                    pending[depth++] = {key, static_cast<Id>(node.key.b), 0};
+                    root = static_cast<Id>(node.key.a);
+                    continue;
+                }
+                ++work_.leaves;
+                auto state = decode<M>(current_inlet);
+                std::array<unsigned, leaf_width> digits{};
+                auto source = node.key.b;
+                for (std::size_t index = node.width; index > 0; --index) {
+                    digits[index - 1] = static_cast<unsigned>(source % 10);
+                    source /= 10;
+                }
+                Word output = 1;
+                bool zero = true;
+                for (std::size_t index = 0; index < node.width; ++index) {
+                    const auto digit = static_cast<unsigned>(
+                        digitplanes<M>(state, static_cast<int>(digits[index]),
+                                       lanes, true, pmull_));
+                    output = (10 * output) + digit;
+                    zero &= digit == 0;
+                    ++updates_;
+                }
+                response = {
+                    encode<M>(state, lanes),
+                    literal_code(output, node.width, zero),
+                };
+                actions_.emplace(key, response);
+                ++work_.actions;
             }
-            Word output = 1;
-            bool zero = true;
-            for (std::size_t index = 0; index < node.width; ++index) {
-                const auto digit = static_cast<unsigned>(
-                    digitplanes<M>(state, static_cast<int>(digits[index]),
-                                   lanes, true, pmull_));
-                output = (10 * output) + digit;
-                zero &= digit == 0;
-                ++updates_;
+            // A completed left child supplies the right child's inlet.
+            // Checked child responses may remain cached if a parent refuses.
+            while (depth != 0 && pending[depth - 1].left_output != 0) {
+                const auto &parent = pending[--depth];
+                response.output = join(parent.left_output, response.output);
+                if (actions_.size() == action_cap_) {
+                    throw Refused{};
+                }
+                actions_.emplace(parent.key, response);
+                ++work_.actions;
             }
-            response = {
-                encode<M>(state, lanes),
-                literal_code(output, node.width, zero),
-            };
-        } else {
-            ++work_.joins;
-            auto left_response =
-                apply(static_cast<Id>(node.key.a), inlet, lanes);
-            auto right_response =
-                apply(static_cast<Id>(node.key.b), left_response.outlet, lanes);
-            response = {
-                right_response.outlet,
-                join(left_response.output, right_response.output),
-            };
+            if (depth == 0) {
+                return response;
+            }
+            auto &parent = pending[depth - 1];
+            parent.left_output = response.output;
+            current_inlet = response.outlet;
+            root = parent.right_root;
         }
-        if (actions_.size() == action_cap_) {
-            throw Refused{};
-        }
-        actions_.emplace(key, response);
-        ++work_.actions;
-        return response;
     }
     Id periodic_word_impl(
         BandRegion &region, std::size_t width, std::size_t phase,
         std::array<std::pair<std::size_t, std::size_t>, 256> &inserted,
         std::size_t &count) {
-        phase %= region.pointed.size();
-        const auto key = std::pair{width, phase};
-        if (const auto *found = region.words.find(width, phase)) {
-            if ((*found) == 0U) {
-                throw Refused{};
-            }
-            return *found;
-        }
-        if (region.words.size() >= 256) {
-            throw Refused{};
-        }
-        // Reserve before recursing; zero is never an issued word ID.
-        region.words.emplace(width, phase, 0);
-        inserted[count++] = key;
-        Id id;
-        if (width <= leaf_width) {
-            Word value = 1;
-            bool zero = true;
-            for (std::size_t index = 0; index < width; ++index) {
-                const auto digit = static_cast<unsigned>(
-                    region.pointed[(phase + index) % region.pointed.size()] -
-                    '0');
-                value = (10 * value) + digit;
-                zero &= digit == 0;
-            }
-            id = literal_code(value, width, zero);
-        } else {
-            const auto left_width = split(width);
-            const auto left =
-                periodic_word_impl(region, left_width, phase, inserted, count);
-            const auto right =
-                periodic_word_impl(region, width - left_width,
-                                   phase + left_width, inserted, count);
-            id = join(left, right);
-        }
-        *region.words.find(width, phase) = id;
+        struct Pending {
+            std::size_t width, phase, left_width;
+            Id left;
+        };
+        std::array<Pending, std::numeric_limits<std::size_t>::digits> pending;
+        std::size_t depth = 0;
+        const auto period = region.pointed.size();
+        while (true) {
+            phase %= period;
+            Id result;
+            if (const auto *found = region.words.find(width, phase)) {
+                if (*found == 0U) {
+                    throw Refused{};
+                }
+                result = *found;
+            } else {
+                if (region.words.size() >= inserted.size()) {
+                    throw Refused{};
+                }
+                // An in-flight key has no issued word until its children join.
+                region.words.emplace(width, phase, 0);
+                inserted[count++] = {width, phase};
+                if (width > leaf_width) {
+                    const auto left_width = split(width);
+                    pending[depth++] = {width, phase, left_width, 0};
+                    width = left_width;
+                    continue;
+                }
+                Word value = 1;
+                bool zero = true;
+                for (std::size_t index = 0; index < width; ++index) {
+                    const auto digit = static_cast<unsigned>(
+                        region.pointed[(phase + index) % period] - '0');
+                    value = (10 * value) + digit;
+                    zero &= digit == 0;
+                }
+                result = literal_code(value, width, zero);
+                *region.words.find(width, phase) = result;
 #ifdef NUMBER_COMPILER_TEST_MACRO_REFUSAL
-        cartier_test_fault(3);
+                cartier_test_fault(3);
 #endif
-        return id;
+            }
+            while (depth != 0 && pending[depth - 1].left != 0) {
+                const auto &parent = pending[--depth];
+                result = join(parent.left, result);
+                *region.words.find(parent.width, parent.phase) = result;
+#ifdef NUMBER_COMPILER_TEST_MACRO_REFUSAL
+                cartier_test_fault(3);
+#endif
+            }
+            if (depth == 0) {
+                return result;
+            }
+            auto &parent = pending[depth - 1];
+            parent.left = result;
+            width = parent.width - parent.left_width;
+            phase = parent.phase + parent.left_width;
+        }
     }
     Id periodic_word(BandRegion &region, std::size_t width, std::size_t phase) {
         phase %= region.pointed.size();
@@ -412,44 +478,65 @@ template <int M> class Bank {
             throw;
         }
     }
-    // Append a certified periodic fringe without expanding the retained
-    // seam root. The canonical split of an extended word can change only
-    // on its right spine (or add a new parent above the old root).
+    // A certified periodic fringe can change only one spine of the
+    // canonical split. Store the siblings and join in physical order.
     Id extend(Id root, std::size_t width, BandRegion &region,
               std::size_t phase) {
-        const auto old = nodes_[root].width;
-        if (width == old) {
-            return root;
-        }
-        if (old == 0U) {
-            return periodic_word(region, width, phase);
-        }
-        if (width <= leaf_width) {
-            auto value = nodes_[root].key.b;
-            bool zero = nodes_[root].zero;
-            for (std::size_t index = old; index < width; ++index) {
-                const auto digit = static_cast<unsigned>(
-                    region.pointed[(phase + index - old) %
-                                   region.pointed.size()] -
-                    '0');
-                value = (10 * value) + digit;
-                zero &= digit == 0;
+        struct Pending {
+            Id left;
+            std::size_t fringe_width, fringe_phase;
+        };
+        std::array<Pending, std::numeric_limits<std::size_t>::digits> pending;
+        std::size_t depth = 0;
+        while (true) {
+            const auto old = nodes_[root].width;
+            if (width == old) {
+                break;
             }
-            return literal_code(value, width, zero);
+            if (old == 0U) {
+                root = periodic_word(region, width, phase);
+                break;
+            }
+            if (width <= leaf_width) {
+                auto value = nodes_[root].key.b;
+                bool zero = nodes_[root].zero;
+                for (std::size_t index = old; index < width; ++index) {
+                    const auto digit = static_cast<unsigned>(
+                        region.pointed[(phase + index - old) %
+                                       region.pointed.size()] -
+                        '0');
+                    value = (10 * value) + digit;
+                    zero &= digit == 0;
+                }
+                root = literal_code(value, width, zero);
+                break;
+            }
+            const auto left_width = split(width);
+            if (old <= left_width) {
+                pending[depth++] = {
+                    0,
+                    width - left_width,
+                    phase + left_width - old,
+                };
+                width = left_width;
+            } else {
+                const auto node = nodes_[root];
+                pending[depth++] = {static_cast<Id>(node.key.a), 0, 0};
+                root = static_cast<Id>(node.key.b);
+                width -= left_width;
+            }
         }
-        const auto left_width = split(width);
-        if (old <= left_width) {
-            const auto left = extend(root, left_width, region, phase);
-            const auto right = periodic_word(region, width - left_width,
-                                             phase + left_width - old);
-            return join(left, right);
+        while (depth != 0) {
+            const auto frame = pending[--depth];
+            if (frame.left != 0) {
+                root = join(frame.left, root);
+            } else {
+                const auto right = periodic_word(region, frame.fringe_width,
+                                                 frame.fringe_phase);
+                root = join(root, right);
+            }
         }
-        const auto node = nodes_[root];
-        // old>k implies its canonical split is also k.
-        const auto left = static_cast<Id>(node.key.a);
-        const auto right = extend(static_cast<Id>(node.key.b),
-                                  width - left_width, region, phase);
-        return join(left, right);
+        return root;
     }
     std::size_t width(Id root) const { return nodes_[root].width; }
     void append_numeric(Id root, RawDigits &out) const {
