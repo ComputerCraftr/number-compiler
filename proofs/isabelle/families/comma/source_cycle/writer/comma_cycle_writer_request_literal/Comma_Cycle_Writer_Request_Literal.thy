@@ -22,6 +22,7 @@ qed
 
 
 
+ML_file "cycle_control_issuer.ML"
 ML_file "request_literal.ML"
 local_setup \<open>Comma_Cycle_Request_Literal.publish "Comma_Cycle_Writer_Request_Literal"
   @{term "10::nat"} @{term "Comma_Near 1 0 1"} @{term "2::nat"}

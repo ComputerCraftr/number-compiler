@@ -3,7 +3,6 @@ theory Comma_Cycle_Writer_Request_Batch
     Comma_Symbolic_Source_Live_Cycle_Batch_000.Comma_Symbolic_Source_Live_Cycle_Batch_000
 begin
 
-ML_file "cycle_control_issuer.ML"
 ML_file "cycle_request_batch.ML"
 
 local_setup \<open>Comma_Cycle_Request_Batch.publish "Comma_Cycle_Writer_Request_Batch" 0

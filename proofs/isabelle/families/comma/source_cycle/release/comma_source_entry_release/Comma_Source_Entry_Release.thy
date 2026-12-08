@@ -1,6 +1,6 @@
 theory Comma_Source_Entry_Release
   imports Comma_Source_Cycle_Decimal_Cut.Comma_Source_Cycle_Decimal_Cut
-    Comma_Ordered_Cycle_Path.Comma_Ordered_Cycle_Path Comma_Entry_Crossing_Prefix
+    Comma_Entry_Crossing_Prefix.Comma_Entry_Crossing_Prefix
 begin
 
 text \<open>The relative Entry clock is the unique source-20 index of the
@@ -67,33 +67,7 @@ lemma source_entry_1_0_3_constants:
 
 lemma source_entry_1_0_3_on_query:
   "\<exists>index. comma_source20_exact_query index = comma_chart_value (929+924*k) (Comma_Entry 1 0 3)"
-proof -
-  let ?p = "925+924*k"
-  let ?source = "Comma_Entry 8 0 0"
-  let ?target = "Comma_Entry 1 0 3"
-  obtain index where start:
-    "comma_source20_exact_query index = comma_boundary_value (Comma_Z,8,1) ?p"
-    using source20_checked_query_reaches_Z8[of k] by blast
-  have start_chart: "comma_source20_exact_query index = comma_chart_value ?p ?source"
-    using start by (simp add: comma_boundary_value_def comma_zero_boundary_def comma_chart_value_def)
-  have edge: "comma_point_cycle_step ((Comma_Z,8,1),9,2) ((Comma_N,2,10),2,7)"
-    by (rule comma_source_live_cycle_batch_308(6))
-  have trace: "comma_source_point_trace 1 ?source 9 (Comma_Terminal_Fork 2)"
-    using edge by (simp add: comma_point_cycle_step_def Let_def comma_finite_initial_def)
-  have p: "5 \<le> ?p" and phase: "1 = ?p mod 924" and admitted: "comma_round_admitted ?source"
-    by simp_all
-  have count: "(4::nat) \<le> 9" by simp
-  have target: "comma_point_round_requests 1 ?source 9 ! 4 = (5,?target)"
-    using wrap_requests by simp
-  let ?elapsed = "comma_source_rounds_elapsed ?p (take 4 (comma_point_round_requests 1 ?source 9))"
-  have segment: "comma_unique_literal_path ?elapsed (comma_chart_value ?p ?source)
-      (comma_chart_value (?p+4) ?target)"
-    using comma_point_crossing_prefix[OF trace p admitted phase count target] by blast
-  have hit: "comma_source20_exact_query (index+?elapsed) = comma_chart_value (?p+4) ?target"
-    by (rule source20_query_unique_prefix[OF start_chart segment])
-  have places: "?p+4 = 929+924*k" by (simp add: algebra_simps)
-  show ?thesis using hit unfolding places by blast
-qed
+  using source_entry_1_0_3_prefix_receipt[of k] by blast
 
 definition source20_relative_entry_clock :: "nat \<Rightarrow> nat" where
   "source20_relative_entry_clock k =
