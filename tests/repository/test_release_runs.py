@@ -721,6 +721,7 @@ def test_native_quality_lane_runs_only_its_staged_checker(
     monkeypatch.setattr(native_quality_stages, "native_quality_stages", native)
     output = tmp_path / "results" / "native-quality"
     monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(release, "repository_root", lambda: tmp_path)
     monkeypatch.setattr(
         sys,
         "argv",
