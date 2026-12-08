@@ -123,3 +123,8 @@ session Reverse_Q19_Complementary_No_Hit_Physical in reverse_complementary_no_hi
     Reverse_Growth_Admission
   theories
     Reverse_Q19_Complementary_No_Hit_Physical
+
+session Reverse_Q19_Integer_Source_Binding in reverse_q19_integer_source_binding = Reverse_Q19_Complementary_No_Hit_Physical +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Reverse_Q19_Integer_Source_Binding
