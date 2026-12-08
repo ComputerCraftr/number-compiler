@@ -303,7 +303,14 @@ def _solve(
         tuple(graph),
         den,
         tuple((remap[guard], weights) for guard, weights in terms.items()),
-        (wrap_a, wrap_b, *group_wrap),
+        (
+            wrap_a,
+            wrap_b,
+            group_wrap[0],
+            group_wrap[1],
+            group_wrap[2],
+            group_wrap[3],
+        ),
     )
     report("comma_crt_seam_geometries", len(geometry.seams))
     report("comma_crt_projected_bindings", len(geometry.bindings))
