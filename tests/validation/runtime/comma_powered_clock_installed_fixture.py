@@ -22,7 +22,11 @@ from number_compiler.arithmetic.contracts.input_validation import (
     string_keyed_mapping,
 )
 from number_compiler.resources.ledger import ResourceLedger
-from number_compiler.resources.process_cache import clear_process_cache
+from number_compiler.resources.process_cache import (
+    ProcessCache,
+    clear_process_cache,
+    temporary_process_cache,
+)
 from number_compiler.sequences.comma import (
     indexed_source_cycle,
     rankfree_query_owner,
@@ -52,6 +56,7 @@ def _run_arguments(
     *,
     powered: bool,
     poison_legacy: bool = False,
+    shared_cache: bool = False,
 ) -> dict[str, object]:
     output = StringIO()
     errors = StringIO()
@@ -82,9 +87,9 @@ def _run_arguments(
                         side_effect=AssertionError("legacy clock observer"),
                     ),
                 ):
-                    status = cli_main(arguments, shared_cache=False)
+                    status = cli_main(arguments, shared_cache=shared_cache)
             else:
-                status = cli_main(arguments, shared_cache=False)
+                status = cli_main(arguments, shared_cache=shared_cache)
         except SystemExit as error:
             raise AssertionError(
                 f"installed Comma CLI parser exited {error.code} for "
@@ -101,12 +106,17 @@ def _run_arguments(
 
 
 def _run_value(
-    index: int, *, powered: bool, poison_legacy: bool = False
+    index: int,
+    *,
+    powered: bool,
+    poison_legacy: bool = False,
+    shared_cache: bool = False,
 ) -> dict[str, object]:
     return _run_arguments(
         ["a367620", "--nth", str(index), "--info", "metrics", "--format", "json"],
         powered=powered,
         poison_legacy=poison_legacy,
+        shared_cache=shared_cache,
     )
 
 
@@ -335,6 +345,157 @@ def _run_value_checks(first_wrap: int, *, native: bool) -> dict[str, object]:
     }
 
 
+def _run_seed20_port_order_checks(*, native: bool) -> dict[str, object]:
+    """Reuse a relative clock path without moving the selected live port."""
+    origin = weighted_index_locator.ORIGIN_INDEX
+    points: dict[int, tuple[tuple[int, str], ...]] = {}
+    for exponent, relative_entry, fork_index, selected in (
+        (12, 20_119_111_317, 143_710_993_552, 0),
+        (
+            78,
+            19_228_841_942_189_504_100_256_233_058_722_384_196_235_655_626_915_984_332_110_185_862_932_271_844_914,
+            142_407_736_316_736_052_559_848_170_911_529_802_221_044_984_784_071_228_443_876_036_759_218_363_727_149,
+            1,
+        ),
+    ):
+        entry_index = origin + relative_entry
+        scale = 10**exponent
+        window, remainder = divmod(556_877 * scale + 2_050_000, 4_520_880)
+        if remainder:
+            raise AssertionError("Seed-20 Entry-to-fork duration is not integral")
+        if fork_index - entry_index != window or entry_index <= origin:
+            raise AssertionError("Seed-20 relative Entry clock changed")
+        children = (7 * scale - 1, 7 * scale)
+        fork_value = 7 * scale - 37
+        selected_child = children[selected]
+        selected_successor = 7 * scale + 96 if selected == 0 else 7 * scale + 7
+        points[exponent] = (
+            (entry_index, str(scale + 70)),
+            (fork_index, str(fork_value)),
+            (fork_index + 1, str(selected_child)),
+            (fork_index + 2, str(selected_successor)),
+            (entry_index - 1, str(scale - 21)),
+        )
+
+    checked = 0
+    bank_summaries: list[dict[str, object]] = []
+    for insertion_order in ((12, 78), (78, 12)):
+        bank = ProcessCache()
+        cross_exponent_prefix_hit = False
+        cross_exponent_prefix_avoided = 0
+        native_arcs_seen = False
+        observed: list[dict[str, object]] = []
+        try:
+            with temporary_process_cache(bank):
+                for exponent in insertion_order:
+                    for point_index, (index, expected) in enumerate(points[exponent]):
+                        packet = _run_arguments(
+                            [
+                                "a367620",
+                                "--nth",
+                                str(index),
+                                "--info",
+                                "temporal.clock",
+                                "--info",
+                                "metrics",
+                                "--format",
+                                "json",
+                            ],
+                            powered=True,
+                            poison_legacy=True,
+                            shared_cache=True,
+                        )
+                        if packet.get("value") != expected:
+                            raise AssertionError(
+                                "Seed-20 powered port changed at exponent "
+                                f"{exponent}, index {index}"
+                            )
+                        info = string_keyed_mapping(packet.get("info"))
+                        clock_info = (
+                            None
+                            if info is None
+                            else string_keyed_mapping(info.get("temporal.clock"))
+                        )
+                        clock_value = (
+                            None
+                            if clock_info is None
+                            else string_keyed_mapping(clock_info.get("value"))
+                        )
+                        if (
+                            clock_value is None
+                            or clock_value.get("represented_transitions") != index - 1
+                        ):
+                            raise AssertionError(
+                                "Seed-20 temporal clock did not represent its exact index"
+                            )
+                        counters = _comma_metrics(packet)
+                        phases = counters.get("crt_selected_phases", 0)
+                        arcs = counters.get("weighted_native_arcs", 0)
+                        prefix_hits = counters.get("crt_ordered_prefix_cache_hits", 0)
+                        prefix_avoided = counters.get(
+                            "crt_ordered_prefix_arc_compositions_avoided", 0
+                        )
+                        if type(phases) is not int or phases < 1:
+                            raise AssertionError(
+                                "Seed-20 request did not use its source phase"
+                            )
+                        if type(arcs) is not int or arcs < 0 or (not native and arcs):
+                            raise AssertionError(
+                                "Seed-20 request selected the wrong arc backend"
+                            )
+                        native_arcs_seen |= arcs > 0
+                        if type(prefix_hits) is not int or prefix_hits < 0:
+                            raise AssertionError(
+                                "ordered prefix cache returned an invalid hit count"
+                            )
+                        if type(prefix_avoided) is not int or prefix_avoided < 0:
+                            raise AssertionError(
+                                "ordered prefix cache returned invalid avoided work"
+                            )
+                        if point_index == 0 and exponent != insertion_order[0]:
+                            cross_exponent_prefix_hit = prefix_hits > 0
+                            cross_exponent_prefix_avoided = prefix_avoided
+                        observed.append(
+                            {
+                                "exponent": exponent,
+                                "index": str(index),
+                                "value": expected,
+                                "ordered_prefix_cache_hits": prefix_hits,
+                                "ordered_prefix_arc_compositions_avoided": (
+                                    prefix_avoided
+                                ),
+                            }
+                        )
+                        checked += 1
+            bank_summaries.append(
+                {
+                    "insertion_order": insertion_order,
+                    "process_cache_hits": bank.stats().hits,
+                    "cross_exponent_prefix_hit": cross_exponent_prefix_hit,
+                    "cross_exponent_prefix_arc_compositions_avoided": (
+                        cross_exponent_prefix_avoided
+                    ),
+                    "native_arcs_seen": native_arcs_seen,
+                    "observed": observed,
+                }
+            )
+        finally:
+            bank.reset()
+    failed = any(
+        summary["process_cache_hits"] < 1
+        or not summary["cross_exponent_prefix_hit"]
+        or summary["cross_exponent_prefix_arc_compositions_avoided"] < 1
+        or (native and not summary["native_arcs_seen"])
+        for summary in bank_summaries
+    )
+    if failed:
+        raise AssertionError(
+            "Seed-20 cache-order reuse gate failed after both exact orders: "
+            + json.dumps(bank_summaries, sort_keys=True)
+        )
+    return {"seed20_ordered_port_checks": checked, "banks": bank_summaries}
+
+
 def main() -> None:
     payload = string_keyed_mapping(json.loads(sys.stdin.read()))
     first_wrap_token = None if payload is None else payload.get("first_wrap_index")
@@ -345,6 +506,9 @@ def main() -> None:
         )
     first_wrap = int(first_wrap_token)
     native = mode == "native"
+    if payload is not None and payload.get("scope") == "seed20":
+        print(json.dumps(_run_seed20_port_order_checks(native=native), sort_keys=True))
+        return
     if payload is not None and payload.get("scope") == "value":
         print(json.dumps(_run_value_checks(first_wrap, native=native), sort_keys=True))
         return

@@ -138,3 +138,34 @@ def test_installed_powered_index_matches_source_and_refuses_budget(
     value_summary = json.loads(value_checks.stdout)
     assert value_summary["poisoned_value_count"] == 5
     assert value_summary["weighted_arc_backend"] == mode
+
+
+@pytest.mark.parametrize("mode", ("native", "pure"))
+def test_installed_seed20_port_selection_survives_shared_cache_order(
+    mode: Literal["native", "pure"], tmp_path: Path
+) -> None:
+    interpreter = installed_interpreter(mode)
+    environment = installed_environment()
+    environment["NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX"] = "1"
+    environment["NUMBER_COMPILER_ENABLE_NATIVE_COMMA"] = "1"
+    environment["NUMBER_COMPILER_ENABLE_COMMA_WEIGHTED_ARC"] = "1"
+    fixture = Path(__file__).with_name("comma_powered_clock_installed_fixture.py")
+    result = subprocess.run(
+        fixture_command(interpreter, fixture),
+        input=json.dumps({"first_wrap_index": str(N), "mode": mode, "scope": "seed20"}),
+        cwd=tmp_path,
+        env=environment,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    summary = json.loads(result.stdout)
+    assert summary["seed20_ordered_port_checks"] == 20
+    assert len(summary["banks"]) == 2
+    assert all(bank["cross_exponent_prefix_hit"] for bank in summary["banks"])
+    assert all(
+        bank["cross_exponent_prefix_arc_compositions_avoided"] > 0
+        for bank in summary["banks"]
+    )

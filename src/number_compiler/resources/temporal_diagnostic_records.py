@@ -304,6 +304,10 @@ class TemporalCommaWork:
     crt_guard_nodes: int | None = field(default=None, kw_only=True)
     crt_weight_contractions: int | None = field(default=None, kw_only=True)
     crt_graph_action_bindings: int | None = field(default=None, kw_only=True)
+    crt_ordered_prefix_cache_hits: int | None = field(default=None, kw_only=True)
+    crt_ordered_prefix_arc_compositions_avoided: int | None = field(
+        default=None, kw_only=True
+    )
     crt_selected_phases: int | None = field(default=None, kw_only=True)
     crt_clock_observations: int | None = field(default=None, kw_only=True)
 
@@ -351,6 +355,13 @@ class TemporalCommaWork:
             ),
             crt_graph_action_bindings=_count(
                 counters, _comma_keys.COMMA_CRT_GRAPH_ACTION_BINDINGS
+            ),
+            crt_ordered_prefix_cache_hits=_count(
+                counters, _comma_keys.COMMA_CRT_ORDERED_PREFIX_CACHE_HITS
+            ),
+            crt_ordered_prefix_arc_compositions_avoided=_count(
+                counters,
+                _comma_keys.COMMA_CRT_ORDERED_PREFIX_ARC_COMPOSITIONS_AVOIDED,
             ),
             crt_selected_phases=_count(counters, _comma_keys.COMMA_CRT_SELECTED_PHASES),
             crt_clock_observations=_count(

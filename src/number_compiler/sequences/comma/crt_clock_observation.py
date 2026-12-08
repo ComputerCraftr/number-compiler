@@ -9,6 +9,10 @@ from typing import TYPE_CHECKING, NamedTuple
 
 from number_compiler.resources.metric_keys import comma as keys
 from number_compiler.sequences.comma.arithmetic import sector_child_increments
+from number_compiler.sequences.comma.crt_ordered_prefix_cache import (
+    OrderedPrefixUse,
+    ordered_prefix_use,
+)
 from number_compiler.sequences.comma.crt_selection import (
     CRTSelection,
     locate_crt_selection,
@@ -76,20 +80,75 @@ def _chart_value(chart: Chart, exponent: int, bits: Charge) -> int:
 
 
 def _prefix_before_chart(
+    clock: CRTWeightedClock,
+    source: IndexedSourceCycle,
     data: GuardedCycle,
     phase: int,
     chart: Chart,
     contraction: CRTContraction,
     work: Charge,
+    bits: Charge,
+    local_prefixes: dict[int, OrderedPrefixUse | None],
 ) -> ClockAction:
+    arcs = phase_arcs(data, phase, work)
     scale, constant = contraction.prefix(phase)
     factor = contraction.power(phase)
-    for arc in phase_arcs(data, phase, work):
-        if arc.chart == chart:
-            return ClockAction(scale, constant, phase)
+    work(len(arcs))
+    target_positions = [index for index, arc in enumerate(arcs) if arc.chart == chart]
+    if len(target_positions) != 1:
+        raise PermissionError("CRT chart is absent or ambiguous in its phase")
+    target_position = target_positions[0]
+    if phase not in local_prefixes:
+        local_prefixes[phase] = ordered_prefix_use(
+            source,
+            clock,
+            arcs,
+            work,
+            bits,
+        )
+    prefix_use = local_prefixes[phase]
+    if (
+        prefix_use is not None
+        and prefix_use.start_index <= target_position
+        and prefix_use.end_index > target_position
+    ):
+        for arc in arcs[: prefix_use.start_index]:
+            scale += arc.scale * factor
+            constant += arc.constant
+        span_position = target_position - prefix_use.start_index
+        prefix = prefix_use.table[span_position]
+        scale += prefix.elapsed_scale * factor
+        constant += prefix.elapsed_constant
+        if prefix_use.cache_hit and span_position > 1:
+            source.ledger.bump(keys.COMMA_CRT_ORDERED_PREFIX_CACHE_HITS)
+            source.ledger.bump(
+                keys.COMMA_CRT_ORDERED_PREFIX_ARC_COMPOSITIONS_AVOIDED,
+                span_position - 1,
+            )
+        return ClockAction(scale, constant, phase)
+
+    if prefix_use is not None and target_position >= prefix_use.end_index:
+        for arc in arcs[: prefix_use.start_index]:
+            scale += arc.scale * factor
+            constant += arc.constant
+        prefix = prefix_use.table[-1]
+        scale += prefix.elapsed_scale * factor
+        constant += prefix.elapsed_constant
+        for arc in arcs[prefix_use.end_index : target_position]:
+            scale += arc.scale * factor
+            constant += arc.constant
+        if prefix_use.cache_hit and len(prefix_use.path) > 1:
+            source.ledger.bump(keys.COMMA_CRT_ORDERED_PREFIX_CACHE_HITS)
+            source.ledger.bump(
+                keys.COMMA_CRT_ORDERED_PREFIX_ARC_COMPOSITIONS_AVOIDED,
+                len(prefix_use.path) - 1,
+            )
+        return ClockAction(scale, constant, phase)
+
+    for arc in arcs[:target_position]:
         scale += arc.scale * factor
         constant += arc.constant
-    raise PermissionError("CRT chart is outside its guarded ordered phase")
+    return ClockAction(scale, constant, phase)
 
 
 def clock_at(
@@ -104,6 +163,7 @@ def clock_at(
     clock.require_binding(source)
     with source.clock_workspace(nodes=24_576):
         contraction = CRTContraction(clock.data, work, bits)
+        local_prefixes: dict[int, OrderedPrefixUse | None] = {}
         selected = locate_crt_selection(
             clock,
             source,
@@ -114,7 +174,14 @@ def clock_at(
         )
         try:
             return _clock_at_selected(
-                clock, source, index, work, bits, selected, contraction
+                clock,
+                source,
+                index,
+                work,
+                bits,
+                selected,
+                contraction,
+                local_prefixes,
             )
         finally:
             source.ledger.bump(keys.COMMA_CRT_WEIGHT_CONTRACTIONS, contraction.calls)
@@ -128,6 +195,7 @@ def _clock_at_selected(
     bits: Charge,
     selected: CRTSelection,
     contraction: CRTContraction,
+    local_prefixes: dict[int, OrderedPrefixUse | None],
 ) -> CRTClockObservation:
     selected.require_binding(clock, source)
     data = clock.data
@@ -229,13 +297,31 @@ def _clock_at_selected(
     root_action = (
         current
         if root_phase == selected.phase and root_chart == selected.arc.chart
-        else _prefix_before_chart(data, root_phase, root_chart, contraction, work)
+        else _prefix_before_chart(
+            clock,
+            source,
+            data,
+            root_phase,
+            root_chart,
+            contraction,
+            work,
+            bits,
+            local_prefixes,
+        )
     )
     stop_action = (
         current
         if stop_phase == selected.phase and terminal_arc.chart == selected.arc.chart
         else _prefix_before_chart(
-            data, stop_phase, terminal_arc.chart, contraction, work
+            clock,
+            source,
+            data,
+            stop_phase,
+            terminal_arc.chart,
+            contraction,
+            work,
+            bits,
+            local_prefixes,
         )
     )
     root_index = _literal_origin(
