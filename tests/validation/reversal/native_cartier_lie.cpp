@@ -5,8 +5,10 @@
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <iostream>
 #include <random>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 
@@ -28,8 +30,8 @@ template <int M> std::string scalar_pair(std::string_view word) {
     return out;
 }
 
-template <int M> void section_controls() {
-    std::mt19937 rng(731 + M);
+template <int M> void section_controls(unsigned seed) {
+    std::mt19937 rng(seed + static_cast<unsigned>(M));
     for (int trial = 0; trial < 5000; ++trial) {
         std::string word(1 + (rng() % 32), '0');
         for (auto &digit : word) {
@@ -51,8 +53,8 @@ template <int M> void section_controls() {
     std::cout << M << " exact section and inverse controls: 5000\n";
 }
 
-template <int M> void port_controls() {
-    std::mt19937 rng(418 + M);
+template <int M> void port_controls(unsigned seed) {
+    std::mt19937 rng(seed + static_cast<unsigned>(M));
     unsigned admitted = 0, checks = 0;
     for (int trial = 0; trial < 200; ++trial) {
         std::string word(1 + (rng() % 6), '0');
@@ -112,9 +114,13 @@ template <int M> void port_controls() {
         // Independent small literal orbit; huge exponent uses the proven
         // group order. The test loops over a bounded finite order, never
         // over the represented 2^4096 ticks.
-        std::size_t exponent = 1 % graph->order();
+        const auto order = graph->order();
+        if (order == 0) {
+            throw std::runtime_error("closed Cartier graph has zero order");
+        }
+        std::size_t exponent = 1 % order;
         for (int bit = 0; bit < 4096; ++bit) {
-            exponent = 2 * exponent % graph->order();
+            exponent = 2 * exponent % order;
         }
         auto expected = cartier::rotate(canonical.word, canonical.phase);
         for (std::size_t iteration = 0; iteration < exponent; ++iteration) {
@@ -128,8 +134,8 @@ template <int M> void port_controls() {
               << ", full live-port comparisons: " << checks << "\n";
 }
 
-template <int M> void seam_controls() {
-    std::mt19937 rng(196 + M);
+template <int M> void seam_controls(unsigned seed) {
+    std::mt19937 rng(seed + static_cast<unsigned>(M));
     unsigned admitted = 0;
     for (int trial = 0; trial < 80; ++trial) {
         std::string first_word(1 + (rng() % 6), '0'),
@@ -186,11 +192,17 @@ template <int M> void seam_controls() {
     std::cout << M << " admitted randomized seam comparisons: " << admitted
               << "\n";
 }
-int main() {
-    section_controls<2>();
-    section_controls<5>();
-    port_controls<2>();
-    port_controls<5>();
-    seam_controls<2>();
-    seam_controls<5>();
+int main() try {
+    section_controls<2>(731);
+    section_controls<5>(731);
+    port_controls<2>(418);
+    port_controls<5>(418);
+    seam_controls<2>(196);
+    seam_controls<5>(196);
+} catch (const std::exception &error) {
+    std::cerr << error.what() << '\n';
+    return 1;
+} catch (...) {
+    std::cerr << "unexpected exception in Cartier Lie controls\n";
+    return 1;
 }
