@@ -33,10 +33,13 @@ terminal round’s duration from total elapsed path duration.
 [Weighted boundary and trace theorems](../../../proofs/isabelle/families/comma/audit/comma_crt_source_point_trace_bridge/Comma_CRT_Source_Point_Trace_Bridge.thy)
 
 The exact CRT summary at the later `Entry(1,0,3)` is five crossings and
-`Fork 2` (`4977b3be`). The registered proof reads the checked representative
-at the admitted clock and applies recurrence soundness before attaching any
-physical prefix or elapsed weight.
+`Fork 2` (`4977b3be`). From this Entry at exponent `929 + 924*k`, the
+registered continuation proves the unique weighted path and the ordered
+northern and zero children at exponent `934 + 924*k` (`552c1ff1`). It
+keeps the continuation weight, physical path duration and terminal-round
+duration distinct.
 [Exact Entry summary](../../../proofs/isabelle/families/comma/audit/comma_crt_z8_entry_summary/Comma_CRT_Z8_Entry_Summary.thy)
+· [Weighted fork continuation](../../../proofs/isabelle/families/comma/audit/comma_crt_source20_weighted_fork/Comma_CRT_Source20_Weighted_Fork.thy)
 
 ## December 7 default first-round values
 
@@ -54,14 +57,19 @@ bounded default path showed lower source work and no clear latency gain.
 
 The trace bridge passed the focused Isabelle and branch-proof ancestry checks
 at `34837b73`. Installed ARM64 native and pure first-round checks matched exact
-values and exercised source and budget limits.
+values and exercised source and budget limits. The weighted continuation
+passed the registered Isabelle build and its theorem dependency audit.
+
+Seed 20 at exponents 12 and 78 gives a shared normalized Entry-to-fork prefix
+and ordered children with opposite selected ports. Both installed opt-in
+backends returned the correct values in either query order. Reuse of the
+source-clock action across these fixtures remains open.
 
 ## Remaining work
 
-The writer still needs an emitted, source-bound ordered prefix with compiled
-elapsed weights and the selected continuation at each fork, including the
-fourth-crossing `Entry(1,0,3)` at exponent `929 + 924*k`. The checked trace
-and weighted relation establish the semantics of that result. The existing v4
-writer remains the release authority, and the broad default value, clock and
-relative Entry cutover still needs that prefix and installed parity before the
-source-round visitor can retire. [Current release gates](../../release-status.md)
+The writer still needs the source-bound ordered prefix from the seed-20
+origin to the fourth-crossing `Entry(1,0,3)`, with its exact elapsed weight
+and selected continuation. The existing v4 writer remains the release
+authority. The broad default value, clock and relative Entry cutover needs
+that prefix and installed parity before the source-round visitor can retire.
+[Current release gates](../../release-status.md)
