@@ -31,6 +31,12 @@ bounded the native storage and arithmetic used by those actions.
   preimage criteria exclude a hit in the next row (`3a8a4a6a`). An independent
   literal check fixes the physical endpoint beyond the absence window.
   [Physical no-hit proof](../../../proofs/isabelle/families/reverse_add/reverse_complementary_no_hit_physical/Reverse_Q19_Complementary_No_Hit_Physical.thy) · [Endpoint and absence checks](../../../tests/api/test_first_palindrome.py)
+  The event query admits the exact integer with decimal runs
+  `9^N 1^(2N) 7^N` through `⌊N/2⌋` under its existing horizon and workspace
+  limits (`dd4e02d6`). On a 4,096-digit source, the installed ARM64 cold
+  API went from 10.82 to 0.11 ms with no digit decode or leaf scan. The
+  ordinary endpoint and mismatched-source queries retain exact evaluation.
+  [Integer source proof](../../../proofs/isabelle/families/reverse_add/reverse_q19_integer_source_binding/Reverse_Q19_Integer_Source_Binding.thy) · [Guard checks](../../../tests/api/test_q19_complementary_guard.py)
 - **Power-of-five CF.** The ordered band path skips a redundant cache probe
   when a complete cold band or a retained wide successor already qualifies
   (`fd812ffd`). The existing owner, coefficient budget and ordered fold still
@@ -80,7 +86,6 @@ with a Colima ARM64 GCC compile of the owning unit.
 
 ## Remaining work
 
-The Q19 event query still needs to bind the complementary intervals to the
-original integer before it can skip leaf expansion. General first-hit and
-successor transport and the general lifted CF carry and sheet issuer remain
-open. Full native quality acceptance across macOS and Colima remains open.
+General Q19 first-hit and successor transport and the general lifted CF
+carry and sheet issuer remain open. Full native quality acceptance across
+macOS and Colima remains open.

@@ -32,6 +32,12 @@ ordered northern and zero child actions at a fork and distinguishes the
 terminal round’s duration from total elapsed path duration.
 [Weighted boundary and trace theorems](../../../proofs/isabelle/families/comma/audit/comma_crt_source_point_trace_bridge/Comma_CRT_Source_Point_Trace_Bridge.thy)
 
+The exact CRT summary at the later `Entry(1,0,3)` is five crossings and
+`Fork 2` (`4977b3be`). The registered proof reads the checked representative
+at the admitted clock and applies recurrence soundness before attaching any
+physical prefix or elapsed weight.
+[Exact Entry summary](../../../proofs/isabelle/families/comma/audit/comma_crt_z8_entry_summary/Comma_CRT_Z8_Entry_Summary.thy)
+
 ## December 7 default first-round values
 
 Since `88d685f1`, default plain-value queries in the authenticated first-round
