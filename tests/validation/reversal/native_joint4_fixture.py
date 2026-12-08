@@ -119,6 +119,20 @@ def packed_joint_continuation_matches_physical_rows() -> None:
     _assert_physical_fold(result, expected)
     assert result[2][4] == births
     assert result[2][7] > 0 and result[2][20] > 0
+    # This source also exhausts a later tile's physical reset aperture.
+    # The already completed bands remain the inlet to the exact fallback.
+    half = bytes.fromhex(
+        "090b0d05080f0b12121111120811120812081211110808121212110812110811"
+        "1212081108081108111212081112121212110811121108121111120812081111"
+        "1211081108111111120808121108110808111111121108081208120809090909"
+        "0909090909090909090909090909090909090909090e"
+    )
+    source = literal_source(half, -1, high_first=True)
+    result = native.add_folded_joint4(half, -1, 33, 4 << 20)
+    expected, _, births = _literal_steps(source, 33)
+    _assert_physical_fold(result, expected)
+    assert result[2][4] == births
+    assert result[2][7] > 0 and result[2][20] > 0 and result[2][22] > 0
 
 
 def joint_action_warm_publication_reuses_completed_result() -> None:
