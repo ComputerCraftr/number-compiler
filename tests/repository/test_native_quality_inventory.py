@@ -1,5 +1,6 @@
 """C++ quality coverage follows tracked sources and real compiler contexts."""
 
+import json
 import shutil
 import subprocess
 import sys
@@ -45,11 +46,13 @@ def test_header_main_checks_keep_owner_context_and_reject_missing_owner(
         ["clang++"],
         {"clang++": []},
         tmp_path,
+        tmp_path / "sdk.json",
     )
     header_command = next(
         command for name, command in commands if name.startswith("header-")
     )
-    assert header_command[2] == str(header)
+    assert str(header) in header_command
+    assert f"--vfsoverlay={tmp_path / 'sdk.json'}" in header_command
     assert header_command[-4:] == (*options, "-x", "c++-header")
     with pytest.raises(ValueError, match="missing.hpp"):
         quality._header_owners("clang++", context, [header, missing])
@@ -112,6 +115,10 @@ def test_linux_quality_checks_tracked_inputs_and_format_status(
     monkeypatch.setattr(quality, "_verify_include_cleaner", lambda *args: None)
     monkeypatch.setattr(quality, "_verify_identifier_length", lambda *args: None)
     monkeypatch.setattr(
+        quality, "_python_header_overlay", lambda root: root / "sdk.json"
+    )
+    monkeypatch.setattr(quality, "_verify_python_header_exports", lambda *args: None)
+    monkeypatch.setattr(
         quality,
         "_header_owners",
         lambda compiler, contexts, headers: {header: [(unit, options)]},
@@ -162,6 +169,30 @@ def test_include_cleaner_rejects_unused_include_in_both_input_kinds(
     monkeypatch.setattr(subprocess, "run", run)
     quality._verify_include_cleaner("clang-tidy", ["-std=c++20"], tmp_path)
     assert {path.suffix for path in checked} == {".cpp", ".hpp", ".c", ".h"}
+
+
+def test_python_umbrella_annotations_preserve_system_include_ownership(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    sdk = tmp_path / "sdk"
+    sdk.mkdir()
+    original = sdk / "Python.h"
+    original.write_text('#include <stdio.h>\n#include "object.h"\n')
+    monkeypatch.setattr(quality.sysconfig, "get_path", lambda layout: str(sdk))
+    path = quality._python_header_overlay(tmp_path)
+    files = json.loads(path.read_text())["roots"]
+    assert [entry["name"] for entry in files] == [str(original)]
+    patched = Path(files[0]["external-contents"]).read_text().splitlines()
+    assert patched == [
+        "#include <stdio.h>",
+        '#include "object.h" // IWYU pragma: export',
+    ]
+    assert original.read_text().splitlines() == [
+        "#include <stdio.h>",
+        '#include "object.h"',
+    ]
+    original.write_text('#include <stdio.h>\n#include "another.h"\n')
+    assert quality._python_header_overlay(tmp_path).name != path.name
 
 
 def test_missing_clang_format_fails_closed(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -246,6 +277,7 @@ def test_plan_checks_each_distinct_header_context_once(
         ["clang++", "g++"],
         {"clang++": [], "g++": []},
         tmp_path,
+        tmp_path / "sdk.json",
     )
     names = [name for name, _ in commands]
     assert len(names) == len(set(names)) == 8
@@ -258,7 +290,7 @@ def test_plan_checks_each_distinct_header_context_once(
         command for name, command in commands if name.startswith("header-")
     ]
     assert len(header_commands) == 2
-    assert all(command[2] == str(header) for command in header_commands)
+    assert all(str(header) in command for command in header_commands)
     assert {command[-3] for command in header_commands} == {"-DFIRST", "-DSECOND"}
 
 
@@ -290,8 +322,6 @@ def test_quality_receipt_rejects_missing_worker_result(
 def test_quality_receipt_retains_completed_jobs_after_interruption(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    import json
-
     class InterruptedPool:
         def __init__(self, scratch: Path) -> None:
             pass
@@ -315,8 +345,6 @@ def test_quality_receipt_retains_completed_jobs_after_interruption(
 def test_deterministic_shards_preserve_complete_disjoint_plan(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    import json
-
     class CompletePool:
         def __init__(self, scratch: Path) -> None:
             pass
@@ -376,6 +404,7 @@ def test_c_unit_and_shared_header_keep_real_language_contexts(
         ["clang++"],
         {"clang++": [], "clang++\0c": []},
         tmp_path,
+        tmp_path / "sdk.json",
     )
     header_commands = [
         command for name, command in commands if name.startswith("header-")

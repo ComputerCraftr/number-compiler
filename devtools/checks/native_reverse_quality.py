@@ -21,6 +21,9 @@ from number_compiler.kernels._native_build import (
 )
 
 _FORMAT_OFF = re.compile(r"(?:/\*|//)\s*clang-format\s+off\b")
+_PYTHON_UMBRELLA_INCLUDE = re.compile(
+    r'^([ \t]*#[ \t]*include[ \t]+"[^"]+")[ \t]*$', re.MULTILINE
+)
 _REVERSE_HEADERS = Path("src/number_compiler/kernels/native_reverse")
 _COMMON_HEADERS = Path("src/number_compiler/kernels/native_common")
 _SHARED_SWAR = Path("tests/validation/reversal/native_shared_swar.cpp")
@@ -325,6 +328,84 @@ def _verify_include_cleaner(tidy: str, common: list[str], directory: Path) -> No
             )
 
 
+def _python_header_overlay(directory: Path) -> Path:
+    """Describe CPython's public exports only in clang-tidy's virtual SDK."""
+    files: list[dict[str, str]] = []
+    identity = hashlib.sha256()
+    for layout in ("include", "platinclude"):
+        include = sysconfig.get_path(layout)
+        if include is None:
+            raise ValueError("Python header location is unavailable")
+        header = Path(include) / "Python.h"
+        if not header.is_file() or any(item["name"] == str(header) for item in files):
+            continue
+        source = header.read_text(encoding="utf-8")
+        annotated, exported = _PYTHON_UMBRELLA_INCLUDE.subn(
+            r"\1 // IWYU pragma: export", source
+        )
+        if not exported:
+            raise ValueError(f"cannot identify CPython umbrella exports in {header}")
+        identity.update(str(header).encode() + b"\0" + annotated.encode() + b"\0")
+        content = directory / f"python-umbrella-{layout}.h"
+        content.write_text(annotated, encoding="utf-8")
+        files.append(
+            {"type": "file", "name": str(header), "external-contents": str(content)}
+        )
+    if not files:
+        raise ValueError("Python.h is required for the native quality checks")
+    overlay = directory / f"python-umbrella-{identity.hexdigest()}.json"
+    overlay.write_text(
+        json.dumps({"version": 0, "use-external-names": False, "roots": files})
+    )
+    return overlay
+
+
+def _verify_python_header_exports(
+    tidy: str, options: list[str], directory: Path, overlay: Path
+) -> None:
+    """Keep direct Python includes subject to both Include Cleaner diagnostics."""
+    (directory / "transitive_python.hpp").write_text("#include <Python.h>\n")
+    use = (
+        "PyObject *boxed(unsigned long long count) {\n"
+        "    return PyLong_FromUnsignedLongLong(count);\n}\n"
+    )
+    controls = (
+        ("direct", "#include <Python.h>\n" + use, None),
+        ("missing", '#include "transitive_python.hpp"\n' + use, "no header providing"),
+        (
+            "unused",
+            "#include <Python.h>\nint meaning() { return 42; }\n",
+            "Python.h is not used directly",
+        ),
+    )
+    for name, body, expected in controls:
+        source = directory / f"{name}_python_umbrella.cpp"
+        source.write_text(body)
+        result = subprocess.run(
+            (
+                tidy,
+                f"--vfsoverlay={overlay}",
+                "--checks=-*,misc-include-cleaner",
+                "--warnings-as-errors=*",
+                str(source),
+                "--",
+                *options,
+            ),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        diagnostics = result.stdout + result.stderr
+        if expected is None and result.returncode:
+            raise ValueError(f"Python.h export positive control failed:\n{diagnostics}")
+        if expected is not None and (
+            not result.returncode
+            or "misc-include-cleaner" not in diagnostics
+            or expected not in diagnostics
+        ):
+            raise ValueError(f"Python.h {name} control failed:\n{diagnostics}")
+
+
 def _verify_identifier_length(tidy: str, common: list[str], directory: Path) -> None:
     """Check all three identifier categories with the active configuration."""
     cases = {
@@ -378,8 +459,10 @@ def _quality_commands(
     compilers: list[str],
     warnings: dict[str, list[str]],
     directory: Path,
+    overlay: Path,
 ) -> list[tuple[str, tuple[str, ...]]]:
     owners = _header_owners(clang, contexts, headers)
+    tidy_command = (tidy, f"--vfsoverlay={overlay}")
     commands: list[tuple[str, tuple[str, ...]]] = []
     for number, (unit, options) in enumerate(contexts):
         for compiler_number, compiler in enumerate(compilers):
@@ -401,7 +484,9 @@ def _quality_commands(
                     ),
                 )
             )
-        commands.append((f"unit-{number:04d}", (tidy, str(unit), "--", *options)))
+        commands.append(
+            (f"unit-{number:04d}", (*tidy_command, str(unit), "--", *options))
+        )
     number = 0
     for header, sources in owners.items():
         checked: set[tuple[str, ...]] = set()
@@ -413,7 +498,7 @@ def _quality_commands(
                 (
                     f"header-{number:04d}",
                     (
-                        tidy,
+                        *tidy_command,
                         "--config-file=" + str(Path(".clang-tidy").resolve()),
                         str(header),
                         "--",
@@ -449,7 +534,12 @@ def _execute_quality_commands(
         raise ValueError("native quality commands must have unique names")
     normalized = []
     for name, command in commands:
-        parts = list(command)
+        parts = [
+            f"--vfsoverlay=<{Path(part.partition('=')[2]).name}>"
+            if part.startswith("--vfsoverlay=")
+            else part
+            for part in command
+        ]
         if "-o" in parts:
             parts[parts.index("-o") + 1] = "<object-output>"
         normalized.append((name, parts))
@@ -591,8 +681,19 @@ def main() -> int:
             directory = Path(scratch)
             _verify_include_cleaner(clang_tidy, compile_options, directory)
             _verify_identifier_length(clang_tidy, compile_options, directory)
+            overlay = _python_header_overlay(directory)
+            _verify_python_header_exports(
+                clang_tidy, compile_options, directory, overlay
+            )
             commands = _quality_commands(
-                clang, clang_tidy, contexts, headers, compilers, warnings, directory
+                clang,
+                clang_tidy,
+                contexts,
+                headers,
+                compilers,
+                warnings,
+                directory,
+                overlay,
             )
             passed = (
                 _execute_quality_commands(
