@@ -117,11 +117,13 @@ def test_retained_child_join_retries_after_refused_parent_publication(
             if account.name == f"xor-octal-blocks-{action.multiplier}"
         )
         original = OwnedMemo[object, object].__setitem__
+        refused_memos: list[OwnedMemo[object, object]] = []
 
         def refuse_parent(
             memo: OwnedMemo[object, object], key: object, value: object
         ) -> None:
             if memo.ledger is ledger and memo.owner == action_owner and key == root:
+                refused_memos.append(memo)
                 raise BlockContextBudgetExceeded("injected parent publication refusal")
             original(memo, key, value)
 
@@ -134,6 +136,8 @@ def test_retained_child_join_retries_after_refused_parent_publication(
             fault.setattr(OwnedMemo, "__setitem__", refuse_parent)
             with pytest.raises(BlockContextBudgetExceeded, match="publication"):
                 action.apply(root)
+        assert len(refused_memos) == 1
+        assert root not in refused_memos[0]
         assert arena.node_id_generation == generation
         assert ledger.account_usage(action_owner) == before_usage
         # The concat interner may retain complete, independently usable nodes.
