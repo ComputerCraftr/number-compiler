@@ -47,8 +47,9 @@ c0_pointed_aperture(std::string_view source, std::size_t offset,
         width > 4096 || stop < 4 || stop > halo || halo > width ||
         pairs > 16384 || cap > (std::uint64_t{8} * 1024U * 1024U) ||
         source.front() == 0 || source.back() == 0 ||
-        std::any_of(source.begin(), source.end(),
-                    [](char digit) { return digit < 0 || digit > 9; })) {
+        std::any_of(source.begin(), source.end(), [](char digit) {
+            return static_cast<unsigned char>(digit) > 9U;
+        })) {
         throw std::invalid_argument("invalid C0 aperture extent");
     }
     std::vector<std::uint8_t> row;
