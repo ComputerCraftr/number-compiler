@@ -27,6 +27,12 @@ _PYTHON_UMBRELLA_INCLUDE = re.compile(
 _PYTHON_VISIBILITY_INCLUDE = re.compile(
     r'^([ \t]*#[ \t]*include[ \t]+"exports\.h")[ \t]*$', re.MULTILINE
 )
+_DARWIN_STDLIB_INCLUDE = re.compile(
+    r"^([ \t]*#[ \t]*include[ \t]+<_stdlib\.h>)[ \t]*$", re.MULTILINE
+)
+_CXX_STDLIB_INCLUDE = re.compile(
+    r"^([ \t]*#[ \t]*include_next[ \t]+<stdlib\.h>)[ \t]*$", re.MULTILINE
+)
 _REVERSE_HEADERS = Path("src/number_compiler/kernels/native_reverse")
 _COMMON_HEADERS = Path("src/number_compiler/kernels/native_common")
 _SHARED_SWAR = Path("tests/validation/reversal/native_shared_swar.cpp")
@@ -331,8 +337,13 @@ def _verify_include_cleaner(tidy: str, common: list[str], directory: Path) -> No
             )
 
 
-def _python_header_overlay(directory: Path) -> Path:
-    """Describe CPython's public exports only in clang-tidy's virtual SDK."""
+def _python_header_overlay(
+    directory: Path,
+    *,
+    darwin_sdk: Path | None = None,
+    darwin_wrapper: Path | None = None,
+) -> Path:
+    """Describe supported public headers in clang-tidy's virtual SDK."""
     files: list[dict[str, str]] = []
     identity = hashlib.sha256()
     for layout in ("include", "platinclude"):
@@ -369,11 +380,108 @@ def _python_header_overlay(directory: Path) -> Path:
             )
     if not files:
         raise ValueError("Python.h is required for the native quality checks")
+    if darwin_sdk is not None:
+        header = darwin_sdk / "usr/include/stdlib.h"
+        source = header.read_text(encoding="utf-8")
+        annotated, exported = _DARWIN_STDLIB_INCLUDE.subn(
+            r"\1 // IWYU pragma: export", source
+        )
+        if exported != 1:
+            raise ValueError(f"cannot identify Darwin stdlib export in {header}")
+        identity.update(str(header).encode() + b"\0" + annotated.encode() + b"\0")
+        content = directory / "darwin-stdlib.h"
+        content.write_text(annotated, encoding="utf-8")
+        files.append(
+            {"type": "file", "name": str(header), "external-contents": str(content)}
+        )
+        if darwin_wrapper is not None and darwin_wrapper != header:
+            wrapper_source = darwin_wrapper.read_text(encoding="utf-8")
+            wrapper, matches = _CXX_STDLIB_INCLUDE.subn(
+                r"\1 // IWYU pragma: export", wrapper_source
+            )
+            if matches != 1:
+                raise ValueError(
+                    f"cannot identify C++ stdlib export in {darwin_wrapper}"
+                )
+            identity.update(
+                str(darwin_wrapper).encode() + b"\0" + wrapper.encode() + b"\0"
+            )
+            content = directory / "darwin-cxx-stdlib.h"
+            content.write_text(wrapper, encoding="utf-8")
+            files.append(
+                {
+                    "type": "file",
+                    "name": str(darwin_wrapper),
+                    "external-contents": str(content),
+                }
+            )
     overlay = directory / f"python-umbrella-{identity.hexdigest()}.json"
     overlay.write_text(
         json.dumps({"version": 0, "use-external-names": False, "roots": files})
     )
     return overlay
+
+
+def _darwin_stdlib_wrapper(clang: str, options: list[str]) -> Path:
+    """Find the public C++ wrapper selected by this compiler and SDK."""
+    result = subprocess.run(
+        (clang, *options, "-E", "-H", "-x", "c++", "-"),
+        input="#include <stdlib.h>\n",
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    for line in result.stderr.splitlines():
+        match = re.match(r"^\.\s+(.*?/stdlib\.h)$", line)
+        if match:
+            return Path(match.group(1))
+    raise ValueError("compiler did not report the public stdlib.h include")
+
+
+def _verify_darwin_stdlib_exports(
+    tidy: str, options: list[str], directory: Path, overlay: Path
+) -> None:
+    """Check the public POSIX environment declarations and include ownership."""
+    (directory / "transitive_stdlib.hpp").write_text("#include <stdlib.h>\n")
+    use = (
+        'int change_environment() { return setenv("NC_CONTROL", "1", 1) + '
+        'unsetenv("NC_CONTROL"); }\n'
+    )
+    controls = (
+        ("direct", "#include <stdlib.h>\n" + use, None),
+        ("missing", '#include "transitive_stdlib.hpp"\n' + use, "no header providing"),
+        (
+            "unused",
+            "#include <stdlib.h>\n#include <vector>\n" + use,
+            "vector is not used directly",
+        ),
+    )
+    for name, body, expected in controls:
+        source = directory / f"{name}_darwin_stdlib.cpp"
+        source.write_text(body)
+        result = subprocess.run(
+            (
+                tidy,
+                f"--vfsoverlay={overlay}",
+                "--checks=-*,misc-include-cleaner",
+                "--warnings-as-errors=*",
+                str(source),
+                "--",
+                *options,
+            ),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        diagnostics = result.stdout + result.stderr
+        if expected is None and result.returncode:
+            raise ValueError(f"stdlib.h export positive control failed:\n{diagnostics}")
+        if expected is not None and (
+            not result.returncode
+            or "misc-include-cleaner" not in diagnostics
+            or expected not in diagnostics
+        ):
+            raise ValueError(f"stdlib.h {name} control failed:\n{diagnostics}")
 
 
 def _verify_python_header_exports(
@@ -701,10 +809,26 @@ def main() -> int:
             directory = Path(scratch)
             _verify_include_cleaner(clang_tidy, compile_options, directory)
             _verify_identifier_length(clang_tidy, compile_options, directory)
-            overlay = _python_header_overlay(directory)
+            darwin_sdk = (
+                Path(compile_options[compile_options.index("-isysroot") + 1])
+                if sys.platform == "darwin"
+                else None
+            )
+            wrapper = (
+                _darwin_stdlib_wrapper(clang, compile_options)
+                if darwin_sdk is not None
+                else None
+            )
+            overlay = _python_header_overlay(
+                directory, darwin_sdk=darwin_sdk, darwin_wrapper=wrapper
+            )
             _verify_python_header_exports(
                 clang_tidy, compile_options, directory, overlay
             )
+            if darwin_sdk is not None:
+                _verify_darwin_stdlib_exports(
+                    clang_tidy, compile_options, directory, overlay
+                )
             commands = _quality_commands(
                 clang,
                 clang_tidy,

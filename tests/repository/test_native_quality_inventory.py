@@ -115,7 +115,7 @@ def test_linux_quality_checks_tracked_inputs_and_format_status(
     monkeypatch.setattr(quality, "_verify_include_cleaner", lambda *args: None)
     monkeypatch.setattr(quality, "_verify_identifier_length", lambda *args: None)
     monkeypatch.setattr(
-        quality, "_python_header_overlay", lambda root: root / "sdk.json"
+        quality, "_python_header_overlay", lambda root, **kwargs: root / "sdk.json"
     )
     monkeypatch.setattr(quality, "_verify_python_header_exports", lambda *args: None)
     monkeypatch.setattr(
@@ -193,6 +193,51 @@ def test_python_umbrella_annotations_preserve_system_include_ownership(
     ]
     original.write_text('#include <stdio.h>\n#include "another.h"\n')
     assert quality._python_header_overlay(tmp_path).name != path.name
+
+
+def test_darwin_public_stdlib_overlay_is_narrow_and_source_bound(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    python_sdk = tmp_path / "python"
+    python_sdk.mkdir()
+    (python_sdk / "Python.h").write_text('#include "object.h"\n')
+    sdk = tmp_path / "darwin"
+    public = sdk / "usr/include/stdlib.h"
+    public.parent.mkdir(parents=True)
+    public.write_text("#include <_stdlib.h>\n#include <xlocale/_stdlib.h>\n")
+    wrapper = tmp_path / "libcxx/stdlib.h"
+    wrapper.parent.mkdir()
+    wrapper.write_text("#include_next <stdlib.h>\n#include <vector>\n")
+    monkeypatch.setattr(quality.sysconfig, "get_path", lambda layout: str(python_sdk))
+    overlay = quality._python_header_overlay(
+        tmp_path, darwin_sdk=sdk, darwin_wrapper=wrapper
+    )
+    roots = json.loads(overlay.read_text())["roots"]
+    stdlib = next(entry for entry in roots if entry["name"] == str(public))
+    assert Path(stdlib["external-contents"]).read_text().splitlines() == [
+        "#include <_stdlib.h> // IWYU pragma: export",
+        "#include <xlocale/_stdlib.h>",
+    ]
+    assert public.read_text().splitlines() == [
+        "#include <_stdlib.h>",
+        "#include <xlocale/_stdlib.h>",
+    ]
+    wrapped = next(entry for entry in roots if entry["name"] == str(wrapper))
+    assert Path(wrapped["external-contents"]).read_text().splitlines() == [
+        "#include_next <stdlib.h> // IWYU pragma: export",
+        "#include <vector>",
+    ]
+    assert wrapper.read_text().splitlines() == [
+        "#include_next <stdlib.h>",
+        "#include <vector>",
+    ]
+    assert not any(entry["name"].endswith("/_stdlib.h") for entry in roots)
+    wrapper.write_text("#include <stdlib.h>\n")
+    with pytest.raises(ValueError, match="cannot identify C\\+\\+ stdlib export"):
+        quality._python_header_overlay(tmp_path, darwin_sdk=sdk, darwin_wrapper=wrapper)
+    public.write_text("#include <another.h>\n")
+    with pytest.raises(ValueError, match="cannot identify Darwin stdlib export"):
+        quality._python_header_overlay(tmp_path, darwin_sdk=sdk)
 
 
 def test_missing_clang_format_fails_closed(monkeypatch: pytest.MonkeyPatch) -> None:
