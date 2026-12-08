@@ -658,64 +658,83 @@ FoldedResult advance_folded(const Word &half, int center, U steps, U cap,
     // The opt-in joint source enters one packed scheduler only when the
     // protected slab could be admitted. Its source-bound hit is evaluated
     // before opening the independent tile action on the same field.
-    if (joint_enabled && steps >= 4U && count >= 64U && state.front() >= 9U) {
-        auto packed = q19_tile::pack(width, state, center, tile_work);
-        // A four-tick joint band adds at most four physical digits.
-        while (steps - done >= 4U) {
-            const U output_words = U(((packed.width + 5U) / 2U) + 63U) / 64U;
-            tile_work.peak_bytes =
-                std::max(tile_work.peak_bytes,
-                         (U(packed.words.capacity()) + output_words) *
-                             sizeof(q19_tile::Planes));
-            const U previous_width = packed.width;
-            unsigned clock = 0;
-            if (!joint::apply(packed, center, joint_work,
-                              track_width ? &clock : nullptr)) {
-                break;
+    unsigned first_joint_clock = 0;
+    if (joint_enabled && steps >= 4U && count >= 64U && state.front() >= 9U &&
+        joint::apply(state, center, joint_work,
+                     track_width ? &first_joint_clock : nullptr)) {
+        const U previous_width = width;
+        width = U(2U * state.size()) + U(center >= 0);
+        if (track_width) {
+            require(width == previous_width + static_cast<U>(std::popcount(
+                                                  first_joint_clock)),
+                    "joint width clock disagrees with endpoint");
+        }
+        charge_width(previous_width, first_joint_clock, 4);
+        done = 4U;
+        count = state.size();
+        if (steps - done >= 4U) {
+            auto packed = q19_tile::pack(width, state, center, tile_work);
+            // A four-tick joint band adds at most four physical digits.
+            while (steps - done >= 4U) {
+                const U output_words =
+                    U(((packed.width + 5U) / 2U) + 63U) / 64U;
+                tile_work.peak_bytes =
+                    std::max(tile_work.peak_bytes,
+                             (U(packed.words.capacity()) + output_words) *
+                                 sizeof(q19_tile::Planes));
+                const U previous_width = packed.width;
+                unsigned clock = 0;
+                if (!joint::apply(packed, center, joint_work,
+                                  track_width ? &clock : nullptr)) {
+                    break;
+                }
+                if (track_width) {
+                    require(packed.width ==
+                                previous_width +
+                                    static_cast<U>(std::popcount(clock)),
+                            "joint width clock disagrees with endpoint");
+                }
+                charge_width(previous_width, clock, 4);
+                done += 4U;
             }
-            if (track_width) {
-                require(packed.width ==
-                            previous_width +
-                                static_cast<U>(std::popcount(clock)),
-                        "joint width clock disagrees with endpoint");
+            // The first joint refusal ends this source's joint run. The exact
+            // tile receiver can continue from its retained complete packed
+            // field.
+            while (steps - done >= 4U) {
+                q19_tile::Field next(0);
+                int clock = 0;
+                const bool valid =
+                    q19_tile::four(packed, next, tile_work, -1,
+                                   track_width ? &clock : nullptr);
+                const U bytes =
+                    U(packed.words.capacity() + next.words.capacity()) *
+                    sizeof(q19_tile::Planes);
+                tile_work.peak_bytes = std::max(tile_work.peak_bytes, bytes);
+                if (!valid) {
+                    skip_packed_once = true;
+                    break;
+                }
+                charge_width(packed.width, unsigned(clock), 4);
+                result.work.births += next.width - packed.width;
+                ++result.work.bands;
+                done += 4U;
+                packed = std::move(next);
             }
-            charge_width(previous_width, clock, 4);
-            done += 4U;
-        }
-        // The first joint refusal ends this source's joint run. The exact
-        // tile receiver can continue from its retained complete packed field.
-        while (steps - done >= 4U) {
-            q19_tile::Field next(0);
-            int clock = 0;
-            const bool valid = q19_tile::four(packed, next, tile_work, -1,
-                                              track_width ? &clock : nullptr);
-            const U bytes = U(packed.words.capacity() + next.words.capacity()) *
-                            sizeof(q19_tile::Planes);
-            tile_work.peak_bytes = std::max(tile_work.peak_bytes, bytes);
-            if (!valid) {
-                skip_packed_once = true;
-                break;
+            width = packed.width;
+            count = width / 2U;
+            state.resize(count);
+            for (std::size_t index = 0; index < count; ++index) {
+                state[index] = packed.get(index);
             }
-            charge_width(packed.width, unsigned(clock), 4);
-            result.work.births += next.width - packed.width;
-            ++result.work.bands;
-            done += 4U;
-            packed = std::move(next);
+            center = -1;
+            if ((width & 1U) != 0U) {
+                const unsigned middle = packed.get(count);
+                require(middle <= 18U && (middle & 1U) == 0U,
+                        "invalid packed center");
+                center = int(middle / 2U);
+            }
+            tile_work.converted_pairs += count;
         }
-        width = packed.width;
-        count = width / 2U;
-        state.resize(count);
-        for (std::size_t index = 0; index < count; ++index) {
-            state[index] = packed.get(index);
-        }
-        center = -1;
-        if ((width & 1U) != 0U) {
-            const unsigned middle = packed.get(count);
-            require(middle <= 18U && (middle & 1U) == 0U,
-                    "invalid packed center");
-            center = int(middle / 2U);
-        }
-        tile_work.converted_pairs += count;
     }
     result.work.joint_bands = joint_work.bands;
     result.work.joint_columns = joint_work.columns;

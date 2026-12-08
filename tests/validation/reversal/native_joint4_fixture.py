@@ -66,6 +66,7 @@ def joint_native_both_clocks_and_rejected_eq_core() -> None:
                 assert result[2][0] == result[2][2] == result[2][3] == 0
                 # A complete guarded joint action must not open tile children.
                 assert result[2][19:22] == (0, 0, 0)
+                assert result[2][23] == 0
             assert result[2][11] + result[2][12] == 1
             value, clock, _ = _literal_steps(source, ticks)
             _assert_physical_fold(result, value)
@@ -78,6 +79,7 @@ def joint_native_both_clocks_and_rejected_eq_core() -> None:
         refused = native.add_folded_joint4(half, -1, 4, 4 << 20)
         assert refused[:2] == native.add_folded(half, -1, 4, 4 << 20)[:2]
         assert refused[2][7] == 0 and refused[2][9] == size - 64
+        assert refused[2][23] == 0
     for padding in (0, 8, 126, 127):
         half = bytes([18] + [9] * padding + [17] * 64)
         result = native.add_folded_joint4(half, -1, 4, 4 << 20)
