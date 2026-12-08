@@ -191,6 +191,6 @@ ML \<open>
     "Source point trace bridge"
     (Comma_Proof_Dependency_Audit.native_paths @ Comma_Proof_Dependency_Audit.symbolic_release_paths)
     bridge;
-ML \<close>
+\<close>
 
 end
