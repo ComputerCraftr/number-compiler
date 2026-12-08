@@ -686,3 +686,27 @@ kind = "sprint-topic"
 topic = "release-validation"
 status = "current"
 week_start = "2026-11-29"
+
+[[document]]
+id = "sprint-2026-12-06-readme"
+path = "docs/sprints/week-of-2026-12-06/README.md"
+kind = "sprint"
+topic = "readme"
+status = "current"
+week_start = "2026-12-06"
+
+[[document]]
+id = "sprint-2026-12-06-comma"
+path = "docs/sprints/week-of-2026-12-06/comma.md"
+kind = "sprint-topic"
+topic = "comma"
+status = "current"
+week_start = "2026-12-06"
+
+[[document]]
+id = "sprint-2026-12-06-native-actions"
+path = "docs/sprints/week-of-2026-12-06/native-actions.md"
+kind = "sprint-topic"
+topic = "native-actions"
+status = "current"
+week_start = "2026-12-06"

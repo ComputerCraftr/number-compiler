@@ -187,6 +187,20 @@ from completed historical runs. The run directory fell from 6.2 GiB to
 sources, wheels, logs, manifests, and proof artifacts in place.
 [Retention command](../../development.md#artifact-retention-policy)
 
+## December 5 independent release lanes
+
+The release runner gained separate full Python and Isabelle acceptance
+commands in `7c4c9d7d`, with a receipt join in `da870d1b`. The Python lane
+retains the installed native and pure wheels, full test selection and serial
+partition. The Isabelle lane builds the release proofs and checks exported
+bytes. Both can run independently, in either order.
+
+The join binds both receipts to one clean revision and compares the checked
+export with the payload in each exact tested wheel. Focused runner and
+receipt tests cover lane independence, receipt identity and rejection of
+mismatched exports or replaced wheels. The combined acceptance gate still
+requires both lanes to pass. [Release commands and contract](../../development.md#reproducible-release-commands)
+
 ## Remaining work
 
 Full release acceptance remains open. The dated diagnostics apply to their
