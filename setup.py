@@ -48,6 +48,7 @@ if "_reflected_multiply" in requested:
                     "relative_return.hpp",
                     "dense_digitplanes.hpp",
                     "dense_macro_action.hpp",
+                    "dense_macro_bank.hpp",
                     "rev10_periodic_memo.hpp",
                     "cartier_lie_ring.hpp",
                 )
@@ -80,6 +81,7 @@ if "_reverse_quotients" in requested:
                     "rev10.hpp",
                     "dense_digitplanes.hpp",
                     "dense_macro_action.hpp",
+                    "dense_macro_bank.hpp",
                     "rev10_periodic_memo.hpp",
                     "cartier_lie_ring.hpp",
                     "relative_return.hpp",
