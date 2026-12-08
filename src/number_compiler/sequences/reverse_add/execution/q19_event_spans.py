@@ -102,10 +102,16 @@ def earliest_palindrome(
 
 
 def _complementary_integer_equal(seed: int, n: int) -> bool:
-    base = 10**n
-    ones = (base - 1) // 9
-    expected = (((base - 1) * base + ones) * base + ones) * base + 7 * ones
-    return seed == expected
+    base = ones = expected = 0
+    try:
+        base = 10**n
+        ones = (base - 1) // 9
+        expected = (((base - 1) * base + ones) * base + ones) * base + 7 * ones
+        return seed == expected
+    finally:
+        # Tracebacks can retain this frame after arithmetic raises. Drop its
+        # large locals before the caller releases their ledger reservation.
+        base = ones = expected = 0
 
 
 def _complementary_source_absent(
@@ -122,9 +128,10 @@ def _complementary_source_absent(
     n = (seed.bit_length() * 752_575 + 5_000_000) // 10_000_000
     if n < 2 * _COMPLEMENTARY_MIN_HORIZON or horizon > n // 2:
         return False
-    # The logical envelope allows twelve simultaneous arithmetic integers of
-    # at most 16*n+8 bits, in the same 64-bit units as retained integer payloads.
-    # The seed belongs to the caller and is not newly allocated here.
+    # 10**n < 2**(4*n); every explicit Horner value is < 2**(16*n+8).
+    # Charge twelve such integer payloads in aggregate 64-bit limb units. This
+    # is a logical payload bound, not a measurement of interpreter overhead;
+    # the caller already owns the seed. It applies even to a rejected guess.
     nodes = (12 * (16 * n + 8) + 63) // 64
     try:
         ledger.reserve(owner, nodes=nodes)
