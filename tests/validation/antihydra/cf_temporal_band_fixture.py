@@ -265,6 +265,25 @@ def main() -> None:
     assert matching["matched_rows"] == 3
     assert matching["first_exit_exponent"] is None
 
+    wrap_rows = 240
+    phase_unit = 5**wrap_rows
+    with (
+        patch.dict(os.environ, {"NUMBER_COMPILER_ENABLE_CF_TEMPORAL_LIFT": "1"}),
+        patch(
+            "number_compiler.sequences.antihydra.mahler_cf_relative_cut4.cut4_action",
+            side_effect=AssertionError("identity wrap opened its endpoint action"),
+        ),
+    ):
+        wrapped = demand_rotor(
+            4,
+            wrap_rows,
+            f"{phase_unit},{2 * phase_unit - 1},1,1,{wrap_rows}",
+            5,
+            opened_rows=0,
+        )
+    assert wrapped["matched_rows"] == wrap_rows
+    assert wrapped["matrix_joins"] == 0
+
     for band in ("5,4,4,4", "9,6,5,4"):
         wrong_drive = [
             "antihydra",

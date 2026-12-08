@@ -31,7 +31,8 @@ bool word(PyObject *object, std::uint32_t &value) {
     return true;
 }
 
-PyObject *first_sparse_phase(PyObject *, PyObject *args) {
+PyObject *first_sparse_phase([[maybe_unused]] PyObject *module,
+                             PyObject *args) {
     PyObject *source_arg = nullptr;
     PyObject *cuts_arg = nullptr;
     PyObject *step3_arg = nullptr;

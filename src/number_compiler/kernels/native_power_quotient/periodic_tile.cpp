@@ -22,11 +22,12 @@ bool exact_unsigned(PyObject *value, std::uint64_t &result) {
     return PyErr_Occurred() == nullptr;
 }
 
-PyObject *pack_periodic_segments(PyObject *, PyObject *args) {
+PyObject *pack_periodic_segments([[maybe_unused]] PyObject *module,
+                                 PyObject *args) {
     PyObject *period_value = nullptr;
     PyObject *segments = nullptr;
-    if (!PyArg_ParseTuple(args, "OO:pack_periodic_segments", &period_value,
-                          &segments)) {
+    if (PyArg_ParseTuple(args, "OO:pack_periodic_segments", &period_value,
+                         &segments) == 0) {
         return nullptr;
     }
     std::uint64_t period = 0;
@@ -79,21 +80,28 @@ PyObject *pack_periodic_segments(PyObject *, PyObject *args) {
 }
 
 PyMethodDef methods[] = {
-    {"pack_periodic_segments", pack_periodic_segments, METH_VARARGS,
-     "Pack bounded ordered binary motif segments, with least significant bit "
-     "first."},
+    {
+        "pack_periodic_segments",
+        pack_periodic_segments,
+        METH_VARARGS,
+        "Pack bounded ordered binary motif segments, with least significant "
+        "bit "
+        "first.",
+    },
     {nullptr, nullptr, 0, nullptr},
 };
 
-PyModuleDef module = {PyModuleDef_HEAD_INIT,
-                      "_power_quotient_tile",
-                      nullptr,
-                      -1,
-                      methods,
-                      nullptr,
-                      nullptr,
-                      nullptr,
-                      nullptr};
+PyModuleDef module = {
+    PyModuleDef_HEAD_INIT,
+    "_power_quotient_tile",
+    nullptr,
+    -1,
+    methods,
+    nullptr,
+    nullptr,
+    nullptr,
+    nullptr,
+};
 } // namespace
 
 PyMODINIT_FUNC PyInit__power_quotient_tile();

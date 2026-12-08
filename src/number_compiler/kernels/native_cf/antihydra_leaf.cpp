@@ -56,11 +56,13 @@ int bits(const Limbs &value) {
 void advance(Limbs &value, unsigned shift, std::uint32_t gain,
              std::uint32_t bias) {
     std::uint64_t carry = bias;
-    for (std::size_t i = 0; i < value.size(); ++i) {
-        const auto high =
-            i + 1 < value.size() ? value[i + 1] << (64U - shift) : 0U;
-        const auto low = (value[i] >> shift) | high;
-        value[i] = number_compiler::native::multiply_add(low, gain, carry);
+    for (std::size_t limb_index = 0; limb_index < value.size(); ++limb_index) {
+        const auto high = limb_index + 1 < value.size()
+                              ? value[limb_index + 1] << (64U - shift)
+                              : 0U;
+        const auto low = (value[limb_index] >> shift) | high;
+        value[limb_index] =
+            number_compiler::native::multiply_add(low, gain, carry);
     }
 }
 

@@ -492,6 +492,49 @@ def test_equal_outer_aperture_and_growth_do_not_authorize_final_quiet_inlet(
     assert final_pairs == [(9, 8), (8, 8)]
 
 
+def test_birth_quiet_birth_keeps_the_ordered_physical_core() -> None:
+    from number_compiler.sequences.reverse_add.execution.q19_broadword_publisher import (
+        PackedQ19,
+    )
+    from number_compiler.sequences.reverse_add.execution.q19_event_spans import (
+        earliest_palindrome,
+    )
+
+    sources = ("903300000000000005", "903300300000000005")
+    expected = ((9, 9, 6, 0, 0, 0), (9, 9, 6, 6, 12, 6))
+    cores = ((0, 3, 3, 0, 0, 0, 0, 0), (0, 3, 3, 0, 0, 3, 0, 0))
+    for source, core, target in zip(sources, cores, expected, strict=True):
+        ledger = ResourceLedger()
+        owner = ReversePairQ19OutputOwner(
+            ledger, tuple(map(int, reversed(source))), base=10
+        )
+        try:
+            certificate = owner.certify_border_growth(
+                owner.initial, steps=3, window_digits=2
+            )
+            certificate.validate(owner, owner.initial)
+            assert certificate.growth_word == (1, 0, 1)
+            assert certificate.outer_pairs == ((9, 5), (1, 4), (5, 5), (1, 0))
+        finally:
+            owner.dispose()
+        assert ledger.nodes == ledger.entries == 0
+        value = int(source)
+        frame = PackedQ19.from_digits(tuple(map(int, reversed(source))))
+        assert tuple((frame.pairs >> (6 * i)) & 63 for i in range(1, 9)) == core
+        assert earliest_palindrome(frame, 3, shared_cache=False) == 2
+        growth = []
+        for _ in range(3):
+            successor = value + int(str(value)[::-1])
+            growth.append(len(str(successor)) - len(str(value)))
+            frame, _ = frame.advance()
+            assert frame == PackedQ19.from_digits(
+                tuple(map(int, reversed(str(successor))))
+            )
+            value = successor
+        assert growth == [1, 0, 1]
+        assert tuple((frame.pairs >> (6 * i)) & 63 for i in range(3, 9)) == target
+
+
 @pytest.mark.parametrize(
     ("source", "steps", "emitted", "reads", "work", "tile"),
     (
