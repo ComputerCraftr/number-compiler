@@ -79,6 +79,14 @@ short and Cartier results, including the packed continuation after a
 refused extension. Matched latency stayed close to baseline.
 [Completed bank traversal](../../../src/number_compiler/kernels/native_reverse/dense_macro_bank.hpp)
 
+## Shared carry proof dependencies
+
+The reflected-front readiness and physical continuation theories now have
+their own required release session (`e939663d`). Q19 inherits the common
+carry theories without loading the reflected-front proof. Isabelle rebuilt
+both paths after the split and reused their checked heaps on the repeat run.
+[Shared proof sessions](../../../proofs/isabelle/shared/ROOT)
+
 ## Rejected approaches
 
 Matched ARM64 native latency for the memo change was effectively flat. The
