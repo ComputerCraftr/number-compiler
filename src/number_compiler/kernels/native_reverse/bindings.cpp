@@ -1,4 +1,4 @@
-#include <Python.h> // IWYU pragma: keep
+#include <Python.h>
 
 #include "causal_add.hpp"
 #include "rev10.hpp"

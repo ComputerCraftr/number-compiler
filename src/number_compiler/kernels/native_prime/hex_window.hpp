@@ -2,12 +2,7 @@
 #define NUMBER_COMPILER_NATIVE_PRIME_HEX_WINDOW_HPP
 
 #include "prime_context.hpp"
-#include <Python.h> // IWYU pragma: keep
-#include <patchlevel.h>
-#include <tupleobject.h>
-#if PY_VERSION_HEX >= 0x030e0000
-#include <refcount.h>
-#endif
+#include <Python.h>
 #include <algorithm>
 #include <array>
 #include <cstddef>

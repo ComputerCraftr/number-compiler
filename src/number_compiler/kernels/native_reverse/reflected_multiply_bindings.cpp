@@ -1,7 +1,7 @@
 #include "c0_pointed_aperture.hpp"
 #include "decimal_edges.hpp"
 #include "rev10.hpp"
-#include <Python.h> // IWYU pragma: keep
+#include <Python.h>
 #include <algorithm>
 #include <array>
 #include <cstddef>

@@ -3,14 +3,9 @@
 #ifndef PY_SSIZE_T_CLEAN
 #define PY_SSIZE_T_CLEAN
 #endif
-#include "prime_init_bridge.h"
-#include <patchlevel.h>
-#include <pycapsule.h>
-#include <tupleobject.h>
-#if PY_VERSION_HEX >= 0x030e0000
-#include <refcount.h>
-#endif
 #include "../native_common/hash_mix.hpp"
+#include "prime_init_bridge.h"
+#include <Python.h>
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -44,8 +39,9 @@ struct Profile {
             return;
         }
         U next = 16;
-        while (next < need)
+        while (next < need) {
             next *= 2;
+        }
         U rank_count = wheel.rank(next), size = rank_count + 1;
         // Old profile is invalidated before growth. A rejected build never
         // publishes a partial coefficient table.
@@ -55,8 +51,9 @@ struct Profile {
         budget.tick(size);
         std::vector<V> out(size);
         budget.tick(rank_count);
-        for (U rank_index = 2; rank_index <= rank_count; ++rank_index)
+        for (U rank_index = 2; rank_index <= rank_count; ++rank_index) {
             out[rank_index][1] = rank_index - 1;
+        }
         int max_degree = 1;
         U minimum_product = 11;
         while (minimum_product <= next / 11) {
@@ -70,19 +67,22 @@ struct Profile {
             for (U rank_index = 2; rank_index <= last; ++rank_index) {
                 U multiplicity = out[rank_index][component - 1] -
                                  out[rank_index - 1][component - 1];
-                if (!multiplicity)
+                if (multiplicity == 0U) {
                     continue;
+                }
                 U factor = wheel.unit(rank_index),
                   end = wheel.rank(next / factor);
                 budget.tick(end - 1);
                 budget.s.products += end - 1;
-                for (U factor_index = 2; factor_index <= end; ++factor_index)
+                for (U factor_index = 2; factor_index <= end; ++factor_index) {
                     out[wheel.rank(factor * wheel.unit(factor_index))]
                        [component] += multiplicity;
+                }
             }
             budget.tick(rank_count);
-            for (U rank_index = 1; rank_index <= rank_count; ++rank_index)
+            for (U rank_index = 1; rank_index <= rank_count; ++rank_index) {
                 out[rank_index][component] += out[rank_index - 1][component];
+            }
         }
         pref.swap(out);
         cap = next;
@@ -93,7 +93,7 @@ struct Profile {
 // endpoint slot; signed coefficients and rank/horizon are never part of its
 // identity. The fixed wheel and ordinary channel are implicit in the owner.
 struct TerminalCache {
-    enum Mode { OFF, PAIR_ONLY, JOINT };
+    enum Mode : std::uint8_t { OFF, PAIR_ONLY, JOINT };
     struct Entry {
         U cut = 0, pair = 0, triple_local = 0, tail = 0, mask = 0;
     };
@@ -103,10 +103,12 @@ struct TerminalCache {
     std::vector<Entry> slots;
     U rows() const { return slots.size(); }
     bool admit(Budget &budget) {
-        if (!mode || budget.cache_blocked)
+        if ((mode == 0) || budget.cache_blocked) {
             return false;
-        if (!slots.empty())
+        }
+        if (!slots.empty()) {
             return true;
+        }
         // Allocate only upon a live terminal demand, leaving room for the
         // current frontier. Work and state limits precede the allocation.
         if (capacity > (budget.state_limit - budget.live) / 2 ||
@@ -122,8 +124,9 @@ struct TerminalCache {
     static void discard(void *owner, Budget &budget) {
         auto &self = *static_cast<TerminalCache *>(owner);
         U row_count = self.rows();
-        if (!row_count)
+        if (row_count == 0U) {
             return;
+        }
         std::vector<Entry>().swap(self.slots);
         budget.release(row_count);
         budget.cache_blocked = true;
@@ -135,47 +138,56 @@ struct TerminalCache {
         U hash = number_compiler::native::mix64(cut);
         Entry *first_entry = &slots[2 * (hash & ((capacity / 2) - 1))];
         Entry *second_entry = first_entry + 1;
-        if (first_entry->cut == cut)
+        if (first_entry->cut == cut) {
             return *first_entry;
-        if (second_entry->cut == cut)
+        }
+        if (second_entry->cut == cut) {
             return *second_entry;
+        }
         // Larger cuts have more expensive pair terminals. Protect them
         // against a scan of smaller reciprocal cuts; no correctness depends
         // on the replacement policy.
         return first_entry->cut <= second_entry->cut ? *first_entry
                                                      : *second_entry;
     }
-    bool get(U cut, int degree, U &result, Budget &budget, U *tail = nullptr) {
-        if ((degree == 3 && mode != JOINT) || !admit(budget))
+    bool get(U cut, unsigned degree, U &result, Budget &budget,
+             U *tail = nullptr) {
+        if ((degree == 3 && mode != JOINT) || !admit(budget)) {
             return false;
+        }
         auto &entry = slot(cut, budget);
-        if (entry.cut == cut && (entry.mask & (U(1) << degree))) {
+        if (entry.cut == cut && ((entry.mask & (U(1) << degree)) != 0U)) {
             result = degree == 3 ? entry.triple_local : entry.pair;
-            if (tail)
+            if (tail != nullptr) {
                 *tail = entry.tail;
+            }
             (degree == 2 ? budget.s.pair_hits : budget.s.triple_hits)++;
             return true;
         }
         (degree == 2 ? budget.s.pair_misses : budget.s.triple_misses)++;
         return false;
     }
-    void put(U cut, int degree, U result, Budget &budget, U tail = 0) {
-        if (slots.empty() || (degree == 3 && mode != JOINT))
+    void put(U cut, unsigned degree, U result, Budget &budget, U tail = 0) {
+        if (slots.empty() || (degree == 3 && mode != JOINT)) {
             return;
+        }
         auto &entry = slot(cut, budget);
-        if (entry.cut > cut)
+        if (entry.cut > cut) {
             return;
+        }
         if (entry.cut != cut) {
-            if (entry.cut)
+            if (entry.cut != 0U) {
                 ++budget.s.cache_replacements;
+            }
             entry = {};
             entry.cut = cut;
         }
         if (degree == 3) {
             entry.triple_local = result;
             entry.tail = tail;
-        } else
+        } else {
             entry.pair = result;
+        }
         entry.mask |= U(1) << degree;
         ++budget.s.cache_writes;
     }
@@ -192,8 +204,9 @@ U pair_count(Session &session, U cut, Budget &budget) {
         return session.profile.pref[wheel.rank(cut)][2];
     }
     U result;
-    if (session.terminals.get(cut, 2, result, budget))
+    if (session.terminals.get(cut, 2, result, budget)) {
         return result;
+    }
     U kr = wheel.rank(root2(cut));
     const auto &prefix = session.profile.pref[kr];
     U sum = 0;
@@ -201,9 +214,10 @@ U pair_count(Session &session, U cut, Budget &budget) {
     budget.s.visits += kr - 1;
     budget.s.pair_probes += kr - 1;
     ++budget.s.pairs;
-    for (U rank_index = 2; rank_index <= kr; ++rank_index)
+    for (U rank_index = 2; rank_index <= kr; ++rank_index) {
         sum += wheel.base(cut / wheel.unit(rank_index));
-    result = 2 * sum - prefix[1] * prefix[1];
+    }
+    result = (2 * sum) - (prefix[1] * prefix[1]);
     session.terminals.put(cut, 2, result, budget);
     return result;
 }
@@ -215,29 +229,35 @@ bool zero(const V &coefficients) {
 
 U balanced(Session &session, U lower_cut, U upper_cut, Budget &budget) {
     // The closed-right interval counts (lower_cut, upper_cut].
-    if (lower_cut == upper_cut)
+    if (lower_cut == upper_cut) {
         return 0;
-    if (budget.stage_limit < 4)
+    }
+    if (budget.stage_limit < 4) {
         throw Refusal{STAGES};
+    }
     budget.tick();
-    if (upper_cut < 11)
+    if (upper_cut < 11) {
         return Wheel::fixed(upper_cut) - Wheel::fixed(lower_cut);
-    if (wheel.canon(lower_cut) == wheel.canon(upper_cut))
+    }
+    if (wheel.canon(lower_cut) == wheel.canon(upper_cut)) {
         return Wheel::fixed(upper_cut) - Wheel::fixed(lower_cut);
+    }
     int degree = 0;
     U scale = 1;
     V minprod{};
     minprod[0] = 1;
     while (minprod[static_cast<std::size_t>(degree)] <= upper_cut / 11) {
-        if (degree + 1 >= coefficient_slots)
+        if (degree + 1 >= coefficient_slots) {
             throw Refusal{INVALID};
+        }
         ++degree;
         minprod[static_cast<std::size_t>(degree)] =
             minprod[static_cast<std::size_t>(degree - 1)] * 11;
         scale = std::lcm(scale, U(degree));
     }
-    if (scale > UINT64_MAX / upper_cut)
+    if (scale > UINT64_MAX / upper_cut) {
         throw Refusal{INVALID};
+    }
     session.profile.ensure(upper_cut, budget);
     const auto &pref = session.profile.pref;
     U cap = session.profile.cap;
@@ -248,15 +268,17 @@ U balanced(Session &session, U lower_cut, U upper_cut, Budget &budget) {
         V live{};
         bool any = false;
         for (int component_index = 1; component_index <= maxj;
-             ++component_index)
+             ++component_index) {
             if (coefficients[static_cast<std::size_t>(component_index)] &&
                 cut >= minprod[static_cast<std::size_t>(component_index)]) {
                 live[static_cast<std::size_t>(component_index)] =
                     coefficients[static_cast<std::size_t>(component_index)];
                 any = true;
             }
-        if (!any)
+        }
+        if (!any) {
             return;
+        }
         auto it = frontier.find(cut);
         if (it == frontier.end()) {
             budget.reserve(1);
@@ -264,9 +286,10 @@ U balanced(Session &session, U lower_cut, U upper_cut, Budget &budget) {
             ++budget.s.inserted;
         } else {
             for (int component_index = 1; component_index <= maxj;
-                 ++component_index)
+                 ++component_index) {
                 it->second[static_cast<std::size_t>(component_index)] +=
                     live[static_cast<std::size_t>(component_index)];
+            }
             if (zero(it->second)) {
                 frontier.erase(it);
                 budget.release(1);
@@ -276,37 +299,40 @@ U balanced(Session &session, U lower_cut, U upper_cut, Budget &budget) {
     };
     std::array<int, coefficient_slots> mu{};
     mu[1] = 1;
-    for (int exponent = 1; exponent <= degree; ++exponent)
+    for (int exponent = 1; exponent <= degree; ++exponent) {
         for (int component_index = 2 * exponent; component_index <= degree;
              component_index += exponent) {
             budget.tick();
             mu[static_cast<std::size_t>(component_index)] -=
                 mu[static_cast<std::size_t>(exponent)];
         }
-    for (int exponent = 1; exponent <= degree; ++exponent)
-        if (mu[static_cast<std::size_t>(exponent)])
+    }
+    for (int exponent = 1; exponent <= degree; ++exponent) {
+        if (mu[static_cast<std::size_t>(exponent)] != 0) {
             for (int side = 0; side < 2; ++side) {
                 // Bounded exact integer root search; charge its worst-case
                 // comparison count (at most 40 bisections, each at most
                 // exponent multiplications).
                 budget.tick(exponent == 1 ? 1U
                                           : 40U * static_cast<U>(exponent));
-                U cut =
-                    wheel.canon(root(side ? lower_cut : upper_cut, exponent));
+                U cut = wheel.canon(
+                    root((side != 0) ? lower_cut : upper_cut, exponent));
                 V coefficients{};
                 for (int degree_index = 1;
                      exponent * degree_index <= degree &&
                      cut >= minprod[static_cast<std::size_t>(degree_index)];
                      ++degree_index) {
                     budget.tick();
-                    int sign = (side ? -1 : 1) *
+                    int sign = ((side != 0) ? -1 : 1) *
                                mu[static_cast<std::size_t>(exponent)] *
-                               (degree_index % 2 ? 1 : -1);
+                               (((degree_index % 2) != 0) ? 1 : -1);
                     coefficients[static_cast<std::size_t>(degree_index)] =
                         U(sign) * (scale / U(exponent * degree_index));
                 }
                 add(cut, coefficients, degree / exponent);
             }
+        }
+    }
     while (!frontier.empty()) {
         budget.tick();
         auto it = frontier.begin();
@@ -316,25 +342,32 @@ U balanced(Session &session, U lower_cut, U upper_cut, Budget &budget) {
         budget.release(1);
         ++budget.s.expanded;
         int kmax = degree;
-        while (kmax && !coefficients[static_cast<std::size_t>(kmax)])
+        while ((kmax != 0) &&
+               (coefficients[static_cast<std::size_t>(kmax)] == 0U)) {
             --kmax;
+        }
         if (cut <= cap) {
             const V &prefix = pref[wheel.rank(cut)];
             budget.tick(static_cast<U>(kmax));
             // Small active-degree responses do not justify a full SIMD packet.
             if (kmax < 8) {
-                for (int degree_index = 1; degree_index <= kmax; ++degree_index)
+                for (int degree_index = 1; degree_index <= kmax;
+                     ++degree_index) {
                     acc +=
                         coefficients[static_cast<std::size_t>(degree_index)] *
                         prefix[static_cast<std::size_t>(degree_index)];
-            } else
+                }
+            } else {
                 acc += dot16(coefficients, prefix, wordram_isa(false));
+            }
             continue;
         }
-        if (coefficients[1])
+        if (coefficients[1] != 0U) {
             acc += coefficients[1] * wheel.base(cut);
-        if (kmax < 2)
+        }
+        if (kmax < 2) {
             continue;
+        }
         U kr = wheel.rank(root2(cut));
         const V &prefix = pref[kr];
         if (kmax == 2) {
@@ -344,7 +377,7 @@ U balanced(Session &session, U lower_cut, U upper_cut, Budget &budget) {
         U last = 0;
         V pending{};
         int childmax = (kmax + 1) / 2;
-        auto flush = [&]() {
+        auto flush = [&] {
             add(last, pending, childmax);
             pending = {};
         };
@@ -354,9 +387,10 @@ U balanced(Session &session, U lower_cut, U upper_cut, Budget &budget) {
                 U a3 = 0, a2 = 0, tail = 0;
                 if (session.terminals.get(cut, 3, a3, budget, &tail)) {
                     acc += coefficients[3] * a3;
-                    if (coefficients[2])
+                    if (coefficients[2] != 0U) {
                         acc +=
                             coefficients[2] * pair_count(session, cut, budget);
+                    }
                     if (tail >= 2) {
                         ++budget.s.partial_hits;
                         for (U rank_index = 2; rank_index <= tail;
@@ -364,10 +398,10 @@ U balanced(Session &session, U lower_cut, U upper_cut, Budget &budget) {
                             budget.tick();
                             ++budget.s.residual_probes;
                             U quotient = cut / wheel.unit(rank_index);
-                            if (quotient <= cap)
+                            if (quotient <= cap) {
                                 acc += coefficients[3] *
                                        pref[wheel.rank(quotient)][2];
-                            else {
+                            } else {
                                 U canonical_cut = wheel.canon(quotient);
                                 if (canonical_cut != last) {
                                     flush();
@@ -380,13 +414,14 @@ U balanced(Session &session, U lower_cut, U upper_cut, Budget &budget) {
                     }
                     continue;
                 }
-                bool need2 = coefficients[2] &&
+                bool need2 = (coefficients[2] != 0U) &&
                              !session.terminals.get(cut, 2, a2, budget);
                 ++budget.s.triples;
                 budget.tick(2);
                 U local = 0, sum2 = 0;
-                if (need2)
+                if (need2) {
                     budget.s.shared_pair_probes += kr - 1;
+                }
                 for (U rank_index = 2; rank_index <= kr; ++rank_index) {
                     budget.tick(2);
                     ++budget.s.visits;
@@ -397,11 +432,12 @@ U balanced(Session &session, U lower_cut, U upper_cut, Budget &budget) {
                       local_coefficient =
                           pref[rank_index][2] - pref[rank_index - 1][2];
                     local += local_coefficient * base;
-                    if (need2)
+                    if (need2) {
                         sum2 += base;
-                    if (quotient <= cap)
+                    }
+                    if (quotient <= cap) {
                         local += pref[wheel.rank(quotient)][2];
-                    else {
+                    } else {
                         U canonical_cut = wheel.canon(quotient);
                         if (canonical_cut != last) {
                             flush();
@@ -412,25 +448,27 @@ U balanced(Session &session, U lower_cut, U upper_cut, Budget &budget) {
                 }
                 flush();
                 if (need2) {
-                    a2 = 2 * sum2 - prefix[1] * prefix[1];
+                    a2 = (2 * sum2) - (prefix[1] * prefix[1]);
                     session.terminals.put(cut, 2, a2, budget);
                 }
                 local -= prefix[1] * prefix[2];
-                acc += coefficients[2] * a2 + coefficients[3] * local;
+                acc += (coefficients[2] * a2) + (coefficients[3] * local);
                 // A3 = local + sum of A2 at the high reciprocal cuts.
                 // The tail is a geometric cut, not a survival/occurrence
                 // count. Its formula remains valid after profile growth.
-                U end = last ? wheel.rank(std::min(root2(cut), cut / (cap + 1)))
-                             : 0;
+                U end = (last != 0U)
+                            ? wheel.rank(std::min(root2(cut), cut / (cap + 1)))
+                            : 0;
                 session.terminals.put(cut, 3, local, budget, end);
                 continue;
             }
             ++budget.s.triples;
             budget.tick(2);
-            acc -= coefficients[2] * prefix[1] * prefix[1] +
-                   coefficients[3] * prefix[1] * prefix[2];
-            if (coefficients[2])
+            acc -= (coefficients[2] * prefix[1] * prefix[1]) +
+                   (coefficients[3] * prefix[1] * prefix[2]);
+            if (coefficients[2] != 0U) {
                 budget.s.shared_pair_probes += kr - 1;
+            }
             for (U rank_index = 2; rank_index <= kr; ++rank_index) {
                 budget.tick(2);
                 ++budget.s.visits;
@@ -438,11 +476,11 @@ U balanced(Session &session, U lower_cut, U upper_cut, Budget &budget) {
                 budget.s.contractions += 2;
                 U quotient = cut / wheel.unit(rank_index),
                   a2 = pref[rank_index][2] - pref[rank_index - 1][2];
-                acc += (2 * coefficients[2] + coefficients[3] * a2) *
+                acc += ((2 * coefficients[2]) + (coefficients[3] * a2)) *
                        wheel.base(quotient);
-                if (quotient <= cap)
+                if (quotient <= cap) {
                     acc += coefficients[3] * pref[wheel.rank(quotient)][2];
-                else {
+                } else {
                     U canonical_cut = wheel.canon(quotient);
                     if (canonical_cut != last) {
                         flush();
@@ -456,8 +494,8 @@ U balanced(Session &session, U lower_cut, U upper_cut, Budget &budget) {
         }
         std::array<int, coefficient_slots> active{};
         int nactive = 0, minj = coefficient_slots;
-        for (int degree_index = 2; degree_index <= kmax; ++degree_index)
-            if (coefficients[static_cast<std::size_t>(degree_index)]) {
+        for (int degree_index = 2; degree_index <= kmax; ++degree_index) {
+            if (coefficients[static_cast<std::size_t>(degree_index)] != 0U) {
                 budget.tick();
                 int lower_degree = degree_index / 2,
                     upper_degree = degree_index - lower_degree;
@@ -467,6 +505,7 @@ U balanced(Session &session, U lower_cut, U upper_cut, Budget &budget) {
                 active[static_cast<std::size_t>(nactive++)] = degree_index;
                 minj = std::min(minj, lower_degree);
             }
+        }
         U start = std::max<U>(
             2, wheel.rank(minprod[static_cast<std::size_t>(minj)] - 1) + 1);
         for (U rank_index = start; rank_index <= kr; ++rank_index) {
@@ -482,13 +521,13 @@ U balanced(Session &session, U lower_cut, U upper_cut, Budget &budget) {
                         active[static_cast<std::size_t>(active_index)],
                     lower_degree = degree_index / 2,
                     upper_degree = degree_index - lower_degree;
-                if (lower_degree == upper_degree)
+                if (lower_degree == upper_degree) {
                     transfer[static_cast<std::size_t>(lower_degree)] +=
                         2 *
                         coefficients[static_cast<std::size_t>(degree_index)] *
                         (hi[static_cast<std::size_t>(lower_degree)] -
                          lo[static_cast<std::size_t>(lower_degree)]);
-                else {
+                } else {
                     transfer[static_cast<std::size_t>(upper_degree)] +=
                         coefficients[static_cast<std::size_t>(degree_index)] *
                         (hi[static_cast<std::size_t>(lower_degree)] -
@@ -499,19 +538,22 @@ U balanced(Session &session, U lower_cut, U upper_cut, Budget &budget) {
                          lo[static_cast<std::size_t>(upper_degree)]);
                 }
             }
-            if (zero(transfer))
+            if (zero(transfer)) {
                 continue;
+            }
             U quotient = cut / wheel.unit(rank_index);
-            if (transfer[1])
+            if (transfer[1] != 0U) {
                 acc += transfer[1] * wheel.base(quotient);
+            }
             if (quotient <= cap) {
                 const V &child_prefix = pref[wheel.rank(quotient)];
                 budget.tick(static_cast<U>(childmax - 1));
                 for (int component_index = 2; component_index <= childmax;
-                     ++component_index)
+                     ++component_index) {
                     acc +=
                         transfer[static_cast<std::size_t>(component_index)] *
                         child_prefix[static_cast<std::size_t>(component_index)];
+                }
             } else {
                 U canonical_cut = wheel.canon(quotient);
                 if (canonical_cut != last) {
@@ -519,20 +561,25 @@ U balanced(Session &session, U lower_cut, U upper_cut, Budget &budget) {
                     last = canonical_cut;
                 }
                 for (int component_index = 2; component_index <= childmax;
-                     ++component_index)
+                     ++component_index) {
                     if (canonical_cut >=
-                        minprod[static_cast<std::size_t>(component_index)])
+                        minprod[static_cast<std::size_t>(component_index)]) {
                         pending[static_cast<std::size_t>(component_index)] +=
                             transfer[static_cast<std::size_t>(component_index)];
+                    }
+                }
             }
         }
         flush();
     }
-    if (acc % scale || acc > scale * (upper_cut - lower_cut))
+    if (((acc % scale) != 0U) || acc > scale * (upper_cut - lower_cut)) {
         throw Refusal{INVALID};
-    U result = acc / scale + Wheel::fixed(upper_cut) - Wheel::fixed(lower_cut);
-    if (result > upper_cut - lower_cut)
+    }
+    U result =
+        (acc / scale) + Wheel::fixed(upper_cut) - Wheel::fixed(lower_cut);
+    if (result > upper_cut - lower_cut) {
         throw Refusal{INVALID};
+    }
     return result;
 }
 
@@ -545,23 +592,27 @@ U narrow(U lower_cut, U upper_cut, Budget &budget) {
     budget.s.basis_slots += size;
     std::vector<uint8_t> basis(size, 1);
     basis[0] = 0;
-    if (root_bound)
+    if (root_bound != 0U) {
         basis[1] = 0;
+    }
     std::unique_ptr<U[]> primes;
     U prime_count = 0, capacity = 0;
     for (U prime = 2; prime <= root_bound; ++prime) {
         budget.tick();
-        if (!basis[prime])
+        if (basis[prime] == 0U) {
             continue;
-        if (prime_count >= budget.stage_limit)
+        }
+        if (prime_count >= budget.stage_limit) {
             throw Refusal{STAGES};
+        }
         if (prime_count == capacity) {
             U next = std::min(budget.stage_limit, std::max<U>(1, 2 * capacity));
             budget.reserve(next);
             budget.tick(next + prime_count);
             auto grown = std::make_unique<U[]>(next);
-            if (prime_count)
+            if (prime_count != 0U) {
                 std::copy_n(primes.get(), prime_count, grown.get());
+            }
             primes.swap(grown);
             grown.reset();
             budget.release(capacity);
@@ -571,12 +622,13 @@ U narrow(U lower_cut, U upper_cut, Budget &budget) {
         primes[prime_count++] = prime;
         ++budget.s.basis_primes;
         if (prime <= root_bound / prime) {
-            U count = (root_bound - prime * prime) / prime + 1;
+            U count = ((root_bound - (prime * prime)) / prime) + 1;
             budget.tick(count);
             budget.s.marks += count;
             for (U composite = prime * prime; composite <= root_bound;
-                 composite += prime)
+                 composite += prime) {
                 basis[composite] = 0;
+            }
         }
     }
     U total = 0;
@@ -587,30 +639,36 @@ U narrow(U lower_cut, U upper_cut, Budget &budget) {
         budget.tick(segment_width);
         budget.s.candidates += segment_width;
         std::vector<uint8_t> candidates(segment_width, 1);
-        if (segment_lower == 1)
+        if (segment_lower == 1) {
             candidates[0] = 0;
+        }
         for (U prime_index = 0; prime_index < prime_count; ++prime_index) {
             U prime = primes[prime_index];
             budget.tick();
-            if (prime > segment_upper / prime)
+            if (prime > segment_upper / prime) {
                 break;
+            }
             U first_multiple = std::max(
                 prime * prime, ((segment_lower + prime - 1) / prime) * prime);
-            if (first_multiple > segment_upper)
+            if (first_multiple > segment_upper) {
                 continue;
-            U count = (segment_upper - first_multiple) / prime + 1;
+            }
+            U count = ((segment_upper - first_multiple) / prime) + 1;
             budget.tick(count);
             budget.s.marks += count;
             for (U composite = first_multiple; composite <= segment_upper;
-                 composite += prime)
+                 composite += prime) {
                 candidates[composite - segment_lower] = 0;
+            }
         }
         budget.tick(segment_width);
-        for (auto is_prime : candidates)
+        for (auto is_prime : candidates) {
             total += is_prime;
+        }
         budget.release(segment_width);
-        if (segment_upper == upper_cut)
+        if (segment_upper == upper_cut) {
             break;
+        }
         segment_lower = segment_upper + 1;
     }
     budget.release(size + capacity);
@@ -620,15 +678,16 @@ U narrow(U lower_cut, U upper_cut, Budget &budget) {
 void destroy(PyObject *capsule) {
     delete static_cast<Session *>(PyCapsule_GetPointer(capsule, CAPSULE));
 }
-PyObject *create(PyObject *, PyObject *args) {
+PyObject *create([[maybe_unused]] PyObject *module, PyObject *args) {
     int mode = 0;
     unsigned long long capacity = 0;
-    if (!PyArg_ParseTuple(args, "|iK", &mode, &capacity))
+    if (PyArg_ParseTuple(args, "|iK", &mode, &capacity) == 0) {
         return nullptr;
+    }
     if (mode < 0 || mode > 2 ||
-        (mode &&
-         (capacity < 2 || capacity > 65536 || (capacity & (capacity - 1)))) ||
-        (!mode && capacity)) {
+        ((mode != 0) && (capacity < 2 || capacity > 65536 ||
+                         ((capacity & (capacity - 1)) != 0U))) ||
+        ((mode == 0) && (capacity != 0U))) {
         PyErr_SetString(PyExc_ValueError,
                         "invalid terminal cache configuration");
         return nullptr;
@@ -638,37 +697,42 @@ PyObject *create(PyObject *, PyObject *args) {
         session->terminals.mode = mode;
         session->terminals.capacity = capacity;
         auto *capsule = PyCapsule_New(session, CAPSULE, destroy);
-        if (!capsule)
+        if (capsule == nullptr) {
             delete session;
+        }
         return capsule;
     } catch (const std::bad_alloc &) {
         return PyErr_NoMemory();
     }
 }
-PyObject *count(PyObject *, PyObject *args) {
+PyObject *count([[maybe_unused]] PyObject *module, PyObject *args) {
     PyObject *capsule;
     unsigned long long lower_cut, upper_cut, work_limit, state_limit,
         stage_limit;
     int hybrid;
-    if (!PyArg_ParseTuple(args, "OKKKKKp", &capsule, &lower_cut, &upper_cut,
-                          &work_limit, &state_limit, &stage_limit, &hybrid))
+    if (PyArg_ParseTuple(args, "OKKKKKp", &capsule, &lower_cut, &upper_cut,
+                         &work_limit, &state_limit, &stage_limit,
+                         &hybrid) == 0) {
         return nullptr;
+    }
     auto *session =
         static_cast<Session *>(PyCapsule_GetPointer(capsule, CAPSULE));
-    if (!session)
+    if (session == nullptr) {
         return nullptr;
+    }
     Budget budget(work_limit, state_limit, stage_limit, session->rows());
     budget.optional_owner = &session->terminals;
     budget.reclaim = TerminalCache::discard;
     Status status = OK;
     U result = 0;
     bool segment =
-        hybrid && upper_cut >= lower_cut &&
+        (hybrid != 0) && upper_cut >= lower_cut &&
         upper_cut - lower_cut <= 32 * std::max<U>(1, root2(upper_cut));
     try {
         if (lower_cut > upper_cut || upper_cut > LIMIT ||
-            state_limit > 1000000 || budget.live > state_limit)
+            state_limit > 1000000 || budget.live > state_limit) {
             throw Refusal{INVALID};
+        }
         result = segment ? narrow(lower_cut, upper_cut, budget)
                          : balanced(*session, lower_cut, upper_cut, budget);
     } catch (const Refusal &error) {
@@ -694,10 +758,11 @@ PyObject *count(PyObject *, PyObject *args) {
 }
 // One already-authenticated physical multiplier and its current histogram.
 // The caller charges the complete row before this bounded stack-only action.
-PyObject *hex_histogram(PyObject *, PyObject *args) {
+PyObject *hex_histogram([[maybe_unused]] PyObject *module, PyObject *args) {
     PyObject *factor, *hist;
-    if (!PyArg_ParseTuple(args, "OO", &factor, &hist))
+    if (PyArg_ParseTuple(args, "OO", &factor, &hist) == 0) {
         return nullptr;
+    }
     if (!PyLong_CheckExact(factor) || !PyTuple_CheckExact(hist) ||
         PyTuple_GET_SIZE(hist) != 16) {
         PyErr_SetString(PyExc_ValueError,
@@ -705,8 +770,9 @@ PyObject *hex_histogram(PyObject *, PyObject *args) {
         return nullptr;
     }
     U multiplier = PyLong_AsUnsignedLongLong(factor);
-    if (PyErr_Occurred())
+    if (PyErr_Occurred() != nullptr) {
         return nullptr;
+    }
     if (multiplier < 1 || multiplier > 0x7fffffffULL) {
         PyErr_SetString(PyExc_ValueError, "unsupported hexadecimal multiplier");
         return nullptr;
@@ -720,9 +786,10 @@ PyObject *hex_histogram(PyObject *, PyObject *args) {
             return nullptr;
         }
         U count = PyLong_AsUnsignedLongLong(item);
-        if (PyErr_Occurred())
+        if (PyErr_Occurred() != nullptr) {
             return nullptr;
-        if (count > (1ULL << 55) - total) {
+        }
+        if (count > (1ULL << 55U) - total) {
             PyErr_SetString(PyExc_ValueError, "unsupported hexadecimal width");
             return nullptr;
         }
@@ -732,9 +799,14 @@ PyObject *hex_histogram(PyObject *, PyObject *args) {
     U carry = 0;
     for (int index = 15; index >= 1; --index) {
         U remaining = input[static_cast<std::size_t>(index)];
-        int digit = index == 1 ? 11 : index == 11 ? 1 : index;
+        int digit = index;
+        if (index == 1) {
+            digit = 11;
+        } else if (index == 11) {
+            digit = 1;
+        }
         U weighted = multiplier * static_cast<U>(digit);
-        while (remaining) {
+        while (remaining != 0U) {
             U value = weighted + carry;
             U next = value / 16;
             auto emitted = static_cast<std::size_t>(value % 16);
@@ -747,17 +819,18 @@ PyObject *hex_histogram(PyObject *, PyObject *args) {
             carry = next;
         }
     }
-    while (carry) {
+    while (carry != 0U) {
         ++output[static_cast<std::size_t>(carry % 16)];
         carry /= 16;
     }
     PyObject *result = PyTuple_New(16);
-    if (!result)
+    if (result == nullptr) {
         return nullptr;
+    }
     for (Py_ssize_t index = 0; index < 16; ++index) {
         PyObject *item = PyLong_FromUnsignedLongLong(
             output[static_cast<std::size_t>(index)]);
-        if (!item) {
+        if (item == nullptr) {
             Py_DECREF(result);
             return nullptr;
         }
@@ -767,26 +840,49 @@ PyObject *hex_histogram(PyObject *, PyObject *args) {
 }
 PyMethodDef methods[] = {
     {"create", create, METH_VARARGS, "Create a request-owned profile."},
-    {"count", count, METH_VARARGS,
-     "Bounded exact closed-right interval count."},
-    {"wheel_band", wheel_band_packet, METH_VARARGS,
-     "Whole bounded reciprocal wheel band."},
-    {"hermite_band", hermite_band_packet, METH_VARARGS,
-     "Selected carry-Hermite band contraction."},
-    {"hex_histogram", hex_histogram, METH_VARARGS,
-     "One bounded swapped hexadecimal histogram."},
-    {"hex_window", hex_window::packet, METH_VARARGS,
-     "Finite guarded hexadecimal carry window."},
-    {nullptr, nullptr, 0, nullptr}};
-PyModuleDef module = {PyModuleDef_HEAD_INIT,
-                      "_prime_count",
-                      nullptr,
-                      -1,
-                      methods,
-                      nullptr,
-                      nullptr,
-                      nullptr,
-                      nullptr};
+    {
+        "count",
+        count,
+        METH_VARARGS,
+        "Bounded exact closed-right interval count.",
+    },
+    {
+        "wheel_band",
+        wheel_band_packet,
+        METH_VARARGS,
+        "Whole bounded reciprocal wheel band.",
+    },
+    {
+        "hermite_band",
+        hermite_band_packet,
+        METH_VARARGS,
+        "Selected carry-Hermite band contraction.",
+    },
+    {
+        "hex_histogram",
+        hex_histogram,
+        METH_VARARGS,
+        "One bounded swapped hexadecimal histogram.",
+    },
+    {
+        "hex_window",
+        hex_window::packet,
+        METH_VARARGS,
+        "Finite guarded hexadecimal carry window.",
+    },
+    {nullptr, nullptr, 0, nullptr},
+};
+PyModuleDef module = {
+    PyModuleDef_HEAD_INIT,
+    "_prime_count",
+    nullptr,
+    -1,
+    methods,
+    nullptr,
+    nullptr,
+    nullptr,
+    nullptr,
+};
 } // namespace
 extern "C" PyObject *number_compiler_prime_module_create() {
     return PyModule_Create(&module);

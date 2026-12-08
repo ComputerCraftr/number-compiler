@@ -24,6 +24,9 @@ _FORMAT_OFF = re.compile(r"(?:/\*|//)\s*clang-format\s+off\b")
 _PYTHON_UMBRELLA_INCLUDE = re.compile(
     r'^([ \t]*#[ \t]*include[ \t]+"[^"]+")[ \t]*$', re.MULTILINE
 )
+_PYTHON_VISIBILITY_INCLUDE = re.compile(
+    r'^([ \t]*#[ \t]*include[ \t]+"exports\.h")[ \t]*$', re.MULTILINE
+)
 _REVERSE_HEADERS = Path("src/number_compiler/kernels/native_reverse")
 _COMMON_HEADERS = Path("src/number_compiler/kernels/native_common")
 _SHARED_SWAR = Path("tests/validation/reversal/native_shared_swar.cpp")
@@ -336,21 +339,34 @@ def _python_header_overlay(directory: Path) -> Path:
         include = sysconfig.get_path(layout)
         if include is None:
             raise ValueError("Python header location is unavailable")
-        header = Path(include) / "Python.h"
-        if not header.is_file() or any(item["name"] == str(header) for item in files):
+        sdk = Path(include)
+        if not (sdk / "Python.h").is_file():
             continue
-        source = header.read_text(encoding="utf-8")
-        annotated, exported = _PYTHON_UMBRELLA_INCLUDE.subn(
-            r"\1 // IWYU pragma: export", source
-        )
-        if not exported:
-            raise ValueError(f"cannot identify CPython umbrella exports in {header}")
-        identity.update(str(header).encode() + b"\0" + annotated.encode() + b"\0")
-        content = directory / f"python-umbrella-{layout}.h"
-        content.write_text(annotated, encoding="utf-8")
-        files.append(
-            {"type": "file", "name": str(header), "external-contents": str(content)}
-        )
+        for name, exported_includes in (
+            ("Python.h", _PYTHON_UMBRELLA_INCLUDE),
+            ("pyport.h", _PYTHON_VISIBILITY_INCLUDE),
+        ):
+            header = sdk / name
+            if not header.is_file() or any(
+                item["name"] == str(header) for item in files
+            ):
+                continue
+            source = header.read_text(encoding="utf-8")
+            annotated, exported = exported_includes.subn(
+                r"\1 // IWYU pragma: export", source
+            )
+            if not exported and name == "Python.h":
+                raise ValueError(
+                    f"cannot identify CPython umbrella exports in {header}"
+                )
+            if not exported:
+                continue
+            identity.update(str(header).encode() + b"\0" + annotated.encode() + b"\0")
+            content = directory / f"python-umbrella-{layout}-{name}"
+            content.write_text(annotated, encoding="utf-8")
+            files.append(
+                {"type": "file", "name": str(header), "external-contents": str(content)}
+            )
     if not files:
         raise ValueError("Python.h is required for the native quality checks")
     overlay = directory / f"python-umbrella-{identity.hexdigest()}.json"
@@ -370,7 +386,11 @@ def _verify_python_header_exports(
         "    return PyLong_FromUnsignedLongLong(count);\n}\n"
     )
     controls = (
-        ("direct", "#include <Python.h>\n" + use, None),
+        (
+            "direct",
+            "#include <Python.h>\nPyMODINIT_FUNC PyInit_ownership_probe(void);\n" + use,
+            None,
+        ),
         ("missing", '#include "transitive_python.hpp"\n' + use, "no header providing"),
         (
             "unused",

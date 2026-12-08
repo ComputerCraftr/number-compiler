@@ -1,19 +1,11 @@
 #include "../native_common/unsigned_limbs.hpp"
 #include "antihydra_leaf.hpp"
 #include "fractional_batch.hpp"
-#include <Python.h> // IWYU pragma: keep
+#include <Python.h>
 #include <array>
-#include <bytesobject.h>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include <patchlevel.h>
-#if defined(__SIZEOF_INT128__) && PY_VERSION_HEX >= 0x030D0000
-#if __has_include(<refcount.h>)
-#include <refcount.h>
-#endif
-#include <tupleobject.h>
-#endif
 #ifdef __ARM_NEON
 #include <arm_neon.h>
 #endif
