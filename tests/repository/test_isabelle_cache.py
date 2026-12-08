@@ -10,6 +10,7 @@ import pytest
 from devtools.checks import release
 from devtools.checks.isabelle_cache import isabelle_cache
 from devtools.git_source import AcceptanceCheckoutError, acceptance_checkout, git_source
+from devtools.runs import EvidenceRun
 from tests.support.git_repositories import commit_fixture
 
 
@@ -198,10 +199,10 @@ def test_rejected_registration_retires_proof_cache(
         'session Second in "shared" = HOL + theories Example\n'
     )
     commit_fixture(repository, "duplicate session directories")
-    observed: list[release.EvidenceRun] = []
+    observed: list[EvidenceRun] = []
 
     def tool_version(
-        run: release.EvidenceRun, stage: str, *_args: object, **_kwargs: object
+        run: EvidenceRun, stage: str, *_args: object, **_kwargs: object
     ) -> bool:
         assert stage == "isabelle-version"
         observed.append(run)

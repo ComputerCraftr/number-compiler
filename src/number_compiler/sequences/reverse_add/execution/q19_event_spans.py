@@ -102,7 +102,8 @@ def earliest_palindrome(
 
 
 def _complementary_integer_equal(seed: int, n: int) -> bool:
-    base = ones = expected = 0
+    base: int = 0
+    ones = expected = 0
     try:
         base = 10**n
         ones = (base - 1) // 9

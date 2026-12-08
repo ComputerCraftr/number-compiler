@@ -9,6 +9,7 @@ from typing import Literal, cast
 import pytest
 
 from devtools.checks.installed_environment import installed_environment
+from number_compiler.arithmetic.contracts.input_validation import string_keyed_mapping
 from tests.support.installed_wheel_fixture import (
     console_command,
     installed_interpreter,
@@ -36,7 +37,9 @@ def _point_packet(
         check=True,
         env=installed_environment(),
     )
-    return json.loads(run.stdout)
+    packet = string_keyed_mapping(json.loads(run.stdout))
+    assert packet is not None
+    return dict(packet)
 
 
 @pytest.mark.validation
@@ -76,7 +79,8 @@ def test_installed_five_point(
     elif digit is not None:
         assert counts["cones"] > 0 and counts["steps"] == 4
     if digit is None:
-        assert "next state" in packet["error"]
+        error = packet["error"]
+        assert isinstance(error, str) and "next state" in error
         assert counts["steps"] > 0
     else:
         assert packet == {"digit": digit}

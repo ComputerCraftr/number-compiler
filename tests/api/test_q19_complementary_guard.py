@@ -9,6 +9,11 @@ from number_compiler.api import (
 )
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.contracts.unresolved_term import UnresolvedSequenceTerm
+from number_compiler.arithmetic.fields.radix import digits_lsd
+from number_compiler.sequences.reverse_add.carry_boundary.temporal_port_quotient import (
+    decimal_width_upper_bound,
+    q19_transition_scratch_nodes,
+)
 from number_compiler.sequences.reverse_add.execution import q19_event_spans
 from number_compiler.sequences.reverse_add.execution.q19_broadword_publisher import (
     PackedQ19,
@@ -36,12 +41,11 @@ def test_source_guard_skips_decode_and_rejects_mutations(
 ) -> None:
     decodes: list[int] = []
     leaves: list[int] = []
-    original_digits = q19_event_spans.digits_lsd
     original_leaf = q19_event_spans.scan_palindrome_span
 
     def counted_digits(seed: int, base: int) -> tuple[int, ...]:
         decodes.append(seed)
-        return original_digits(seed, base)
+        return digits_lsd(seed, base)
 
     def counted_leaf(source: PackedQ19, span: int) -> int | PackedQ19:
         leaves.append(span)
@@ -73,15 +77,14 @@ def test_source_guard_preserves_event_and_workspace_limits(
         NumberCompiler(shared_cache=False, max_context_nodes=0).first_palindrome(
             _query(_SOURCE, _HORIZON)
         )
-    baseline_nodes = q19_event_spans.q19_transition_scratch_nodes(
-        q19_event_spans.decimal_width_upper_bound(_SOURCE) + _HORIZON + 1
+    baseline_nodes = q19_transition_scratch_nodes(
+        decimal_width_upper_bound(_SOURCE) + _HORIZON + 1
     )
     decodes: list[int] = []
-    original_digits = q19_event_spans.digits_lsd
 
     def counted_digits(seed: int, base: int) -> tuple[int, ...]:
         decodes.append(seed)
-        return original_digits(seed, base)
+        return digits_lsd(seed, base)
 
     monkeypatch.setattr(q19_event_spans, "digits_lsd", counted_digits)
     assert (

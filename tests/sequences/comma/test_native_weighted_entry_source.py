@@ -8,6 +8,7 @@ from number_compiler.kernels import native_comma_decimal_module
 from number_compiler.sequences.comma.rankfree_query_owner import RankFreeCommaTerm
 from number_compiler.sequences.comma.source_clock_locator import clock_sector
 from number_compiler.sequences.comma.source_descriptor_candidate import (
+    Position,
     SectorKey,
     validated_descriptor_sectors,
 )
@@ -40,7 +41,7 @@ def test_z8_fourth_crossing_native_arc_bound_to_source(wrap: int) -> None:
             assert len(rows) == 1
             assert (rows[0].crossings, rows[0].fork, rows[0].selected) == (9, 2, "N")
             exponent = 925 + 924 * wrap
-            chart = ("Entry", 8, 0, 0)
+            chart: Position = ("Entry", 8, 0, 0)
             for crossing in range(5):
                 key: SectorKey = (exponent % 924, chart)
                 with source.clock_recipe(key, _ignore) as (steps, programs):

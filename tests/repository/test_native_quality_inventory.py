@@ -4,6 +4,7 @@ import json
 import shutil
 import subprocess
 import sys
+import sysconfig
 from pathlib import Path
 from subprocess import CompletedProcess
 from types import SimpleNamespace
@@ -12,6 +13,7 @@ import pytest
 
 from devtools.checks import native_reverse_quality as quality
 from devtools.checks import release_workers
+from number_compiler.kernels._native_build import CXX_STANDARD
 
 
 def test_inventory_discovers_tracked_sources_outside_the_old_directories(
@@ -178,7 +180,7 @@ def test_python_umbrella_annotations_preserve_system_include_ownership(
     sdk.mkdir()
     original = sdk / "Python.h"
     original.write_text('#include <stdio.h>\n#include "object.h"\n')
-    monkeypatch.setattr(quality.sysconfig, "get_path", lambda layout: str(sdk))
+    monkeypatch.setattr(sysconfig, "get_path", lambda layout: str(sdk))
     path = quality._python_header_overlay(tmp_path)
     files = json.loads(path.read_text())["roots"]
     assert [entry["name"] for entry in files] == [str(original)]
@@ -208,7 +210,7 @@ def test_darwin_public_stdlib_overlay_is_narrow_and_source_bound(
     wrapper = tmp_path / "libcxx/stdlib.h"
     wrapper.parent.mkdir()
     wrapper.write_text("#include_next <stdlib.h>\n#include <vector>\n")
-    monkeypatch.setattr(quality.sysconfig, "get_path", lambda layout: str(python_sdk))
+    monkeypatch.setattr(sysconfig, "get_path", lambda layout: str(python_sdk))
     overlay = quality._python_header_overlay(
         tmp_path, darwin_sdk=sdk, darwin_wrapper=wrapper
     )
@@ -437,9 +439,9 @@ def test_c_unit_and_shared_header_keep_real_language_contexts(
     c = Path("new/bridge.c")
     cpp = Path("new/consumer.cpp")
     header = Path("new/bridge.h")
-    contexts = quality._contexts([c, cpp], [quality.CXX_STANDARD])
+    contexts = quality._contexts([c, cpp], [CXX_STANDARD])
     assert dict(contexts)[c] == ("-std=c17", "-x", "c")
-    assert dict(contexts)[cpp] == (quality.CXX_STANDARD,)
+    assert dict(contexts)[cpp] == (CXX_STANDARD,)
     monkeypatch.setattr(quality, "_header_owners", lambda *args: {header: contexts})
     commands = quality._quality_commands(
         "clang++",
@@ -468,13 +470,13 @@ def test_c_context_compiles_as_c_and_rejects_cpp_mode(tmp_path: Path) -> None:
         '#ifdef __cplusplus\n#error "C source compiled as C++"\n#endif\n'
         "int c_language_control(void) { return 0; }\n"
     )
-    flags = quality._unit_options(source, [quality.CXX_STANDARD])
+    flags = quality._unit_options(source, [CXX_STANDARD])
     # Use the same per-unit options issued by the quality plan.
     actual = subprocess.run(
         (compiler, *flags, "-fsyntax-only", str(source)), capture_output=True
     )
     wrong = subprocess.run(
-        (compiler, "-x", "c++", quality.CXX_STANDARD, "-fsyntax-only", str(source)),
+        (compiler, "-x", "c++", CXX_STANDARD, "-fsyntax-only", str(source)),
         capture_output=True,
     )
     assert actual.returncode == 0, actual.stderr.decode()
