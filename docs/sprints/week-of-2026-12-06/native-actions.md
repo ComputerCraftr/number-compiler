@@ -67,6 +67,12 @@ The formatting gate uses the Git-discovered C++ inventory and rejects an
 ignored tracked input (`8377f560`).
 [Native quality commands](../../development.md) · [Native inventory coverage tests](../../../tests/repository/test_native_quality_inventory.py)
 
+The integrated native gate (`3e7278ec`) checks Git-tracked C and C++ sources
+and headers with their owning compile contexts. Both ARM64 macOS and Colima
+passed formatting, clang-tidy, Include Cleaner and compilation. The installed
+extensions retain their CPython initializer symbols through shared C17 entry
+points and C++20 factories.
+
 Native Rev10 traverses the completed numeric bank with explicit bounded
 stacks (`84cd96d6`, `af370ced`). Fresh ARM64 native and pure wheels matched
 short and Cartier results, including the packed continuation after a
@@ -87,5 +93,4 @@ with a Colima ARM64 GCC compile of the owning unit.
 ## Remaining work
 
 General Q19 first-hit and successor transport and the general lifted CF
-carry and sheet issuer remain open. Full native quality acceptance across
-macOS and Colima remains open.
+carry and sheet issuer remain open.
