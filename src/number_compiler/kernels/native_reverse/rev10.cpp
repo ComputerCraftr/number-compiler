@@ -39,6 +39,7 @@ std::uint64_t dispatch_test_text_decodes = 0;
 std::uint64_t dispatch_test_packed_fallbacks = 0;
 std::uint64_t dispatch_test_fringe_buffers = 0;
 std::uint64_t dispatch_test_final_encodes = 0;
+std::uint64_t dispatch_test_source_preparations = 0;
 #define REV10_DISPATCH_EVENT(event) dispatch_test_event(event)
 #else
 #define REV10_DISPATCH_EVENT(event) ((void)0)
@@ -723,6 +724,7 @@ static string dense_wave(const string &seed, int multiplier, I ticks,
     const char *cartier_option = std::getenv("NUMBER_COMPILER_REV10_CARTIER");
     if (!enable_front && macro_option != nullptr &&
         string_view(macro_option) == "1") {
+        dense::ReflectedSource reflected_source(seed);
         // Both optional receivers use the same source hint. Probe it once at
         // the scheduling boundary; each receiver still checks its own exact
         // source, port and resource guards before publishing an action.
@@ -732,30 +734,29 @@ static string dense_wave(const string &seed, int multiplier, I ticks,
         if (promising && cartier_option != nullptr &&
             string_view(cartier_option) == "1") {
             REV10_DISPATCH_EVENT(2);
-            powered =
-                multiplier == 2
-                    ? dense::try_cartier_wave_numeric<2>(seed, physical_ticks,
-                                                         st.word_updates, macro,
-                                                         promising)
-                    : dense::try_cartier_wave_numeric<5>(seed, physical_ticks,
-                                                         st.word_updates, macro,
-                                                         promising);
+            powered = multiplier == 2
+                          ? dense::try_cartier_wave_numeric<2>(
+                                seed, physical_ticks, st.word_updates, macro,
+                                promising, &reflected_source)
+                          : dense::try_cartier_wave_numeric<5>(
+                                seed, physical_ticks, st.word_updates, macro,
+                                promising, &reflected_source);
         }
         if (promising && !powered) {
             REV10_DISPATCH_EVENT(3);
-            powered =
-                multiplier == 2
-                    ? dense::try_macro_wave_numeric<2>(seed, physical_ticks,
-                                                       st.word_updates, macro,
-                                                       promising)
-                    : dense::try_macro_wave_numeric<5>(seed, physical_ticks,
-                                                       st.word_updates, macro,
-                                                       promising);
+            powered = multiplier == 2
+                          ? dense::try_macro_wave_numeric<2>(
+                                seed, physical_ticks, st.word_updates, macro,
+                                promising, &reflected_source)
+                          : dense::try_macro_wave_numeric<5>(
+                                seed, physical_ticks, st.word_updates, macro,
+                                promising, &reflected_source);
         }
     }
 #ifdef NUMBER_COMPILER_REV10_DISPATCH_TEST
     dispatch_test_committed = macro.committed_blocks;
     dispatch_test_resumed = macro.resumed_blocks;
+    dispatch_test_source_preparations = macro.source_preparations;
     if (powered && dispatch_test_bad_coverage) {
         ++macro.committed_blocks;
     }

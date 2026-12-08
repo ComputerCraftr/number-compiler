@@ -30,6 +30,9 @@ struct MacroWork {
     std::uint64_t cartier_states = 0, cartier_cells = 0, cartier_regions = 0,
                   cartier_digits = 0, cartier_port_builds = 0,
                   cartier_band_words = 0;
+#ifdef NUMBER_COMPILER_REV10_DISPATCH_TEST
+    std::uint64_t source_preparations = 0;
+#endif
 };
 
 inline bool completed_raw_blocks(const MacroWork &work, std::size_t ticks) {

@@ -16,7 +16,8 @@ namespace rev10 {
 extern bool dispatch_test_bad_coverage;
 extern std::uint64_t dispatch_test_committed, dispatch_test_resumed;
 extern std::uint64_t dispatch_test_text_decodes, dispatch_test_fringe_buffers,
-    dispatch_test_final_encodes, dispatch_test_packed_fallbacks;
+    dispatch_test_final_encodes, dispatch_test_packed_fallbacks,
+    dispatch_test_source_preparations;
 std::array<int, 4> events{};
 void dispatch_test_event(int event);
 void dispatch_test_event(int event) {
@@ -104,7 +105,8 @@ int main() try {
         const auto attempted =
             rev10::nth(source, multiplier, 1024, "diagonal", 3);
         if (rev10::events[1] != 1 || rev10::events[2] != 1 ||
-            rev10::events[3] != 1) {
+            rev10::events[3] != 1 ||
+            rev10::dispatch_test_source_preparations != 1) {
             throw std::runtime_error(
                 "shared admission or fallback was not exercised");
         }
@@ -115,6 +117,22 @@ int main() try {
                 "dispatch fallback changed the physical result");
         }
         setenv("NUMBER_COMPILER_REV10_MACRO", "1", 1);
+    }
+    {
+        std::string first = "1001", second = "1001";
+        rev10::dense::ReflectedSource reflected(first);
+        rev10::dense::MacroWork work;
+        (void)reflected.prepare(first, work);
+        bool rejected = false;
+        try {
+            (void)reflected.prepare(second, work);
+        } catch (const std::invalid_argument &) {
+            rejected = true;
+        }
+        if (!rejected || work.source_preparations != 1) {
+            throw std::runtime_error(
+                "reflected source binding was not enforced");
+        }
     }
     // This is deliberately a test-injected failure, not evidence that the
     // production capacity is reached by this source. It interrupts after a

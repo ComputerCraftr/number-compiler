@@ -21,6 +21,34 @@
 
 namespace rev10::dense {
 
+// A dispatch owns this physical reflection for exactly one source. The
+// receivers still perform their own source, boundary and capacity checks.
+class ReflectedSource {
+    const std::string *source_;
+    std::string digits_;
+    bool prepared_ = false;
+
+  public:
+    explicit ReflectedSource(const std::string &source) : source_(&source) {}
+
+    std::string &prepare(const std::string &source, MacroWork &work) {
+        if (&source != source_) {
+            throw std::invalid_argument(
+                "reflected source does not match dispatch");
+        }
+        if (!prepared_) {
+            digits_.assign(source.rbegin(), source.rend());
+            prepared_ = true;
+#ifdef NUMBER_COMPILER_REV10_DISPATCH_TEST
+            ++work.source_preparations;
+#else
+            (void)work;
+#endif
+        }
+        return digits_;
+    }
+};
+
 // Cheap dispatch hint only. No proof is inferred from sampled blocks.
 // Admit local repeated words even if the remainder is irregular. The exact
 // source interner and complete inlet equality are the proof on every hit.
@@ -210,14 +238,18 @@ template <int M>
 std::optional<RawDigits>
 try_macro_wave_numeric(const std::string &seed, std::size_t ticks,
                        std::uint64_t &updates, MacroWork &work,
-                       std::optional<bool> source_promising = std::nullopt) {
+                       std::optional<bool> source_promising = std::nullopt,
+                       ReflectedSource *shared_source = nullptr) {
     const auto blocks = ticks / 4;
     const auto width = seed.size() + (4 * blocks);
     if (!blocks || !(source_promising ? *source_promising
                                       : promising_macro_source(seed, ticks))) {
         return std::nullopt;
     }
-    std::string padded_source(seed.rbegin(), seed.rend());
+    ReflectedSource local_source(seed);
+    auto &padded_source =
+        (shared_source != nullptr ? *shared_source : local_source)
+            .prepare(seed, work);
     padded_source.resize(width, '0');
     auto out = macro_rectangle_numeric<M>(padded_source, blocks, updates, work);
     if (!out) {
@@ -388,7 +420,8 @@ template <int M>
 std::optional<RawDigits>
 try_cartier_wave_numeric(const std::string &seed, std::size_t ticks,
                          std::uint64_t &updates, MacroWork &work,
-                         std::optional<bool> source_promising = std::nullopt) {
+                         std::optional<bool> source_promising = std::nullopt,
+                         ReflectedSource *shared_source = nullptr) {
     work.committed_blocks = 0;
     work.resumed_blocks = 0;
     ticks = (ticks / 4) * 4;
@@ -402,7 +435,10 @@ try_cartier_wave_numeric(const std::string &seed, std::size_t ticks,
         return std::nullopt;
     }
     const auto width = seed.size() + ticks;
-    std::string padded_source(seed.rbegin(), seed.rend());
+    ReflectedSource local_source(seed);
+    auto &padded_source =
+        (shared_source != nullptr ? *shared_source : local_source)
+            .prepare(seed, work);
     auto plan = cartier_detail::plan<M>(padded_source, ticks, work);
     // At most eight 64-state graphs and eight fixed 512-slot word tables,
     // including phase ports and a temporary region during vector insertion.
