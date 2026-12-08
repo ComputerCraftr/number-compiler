@@ -687,14 +687,14 @@ FoldedResult advance_folded(const Word &half, int center, U steps, U cap,
     if (joint_enabled && steps >= 4U && count >= 64U && state.front() >= 9U &&
         joint::apply(state, center, joint_work,
                      track_width ? &first_joint_clock : nullptr)) {
-        const U previous_width = width;
+        const U source_width = width;
         width = U(2U * state.size()) + U(center >= 0);
         if (track_width) {
-            require(width == previous_width + static_cast<U>(std::popcount(
-                                                  first_joint_clock)),
+            require(width == source_width + static_cast<U>(std::popcount(
+                                                first_joint_clock)),
                     "joint width clock disagrees with endpoint");
         }
-        charge_width(previous_width, first_joint_clock, 4);
+        charge_width(source_width, first_joint_clock, 4);
         done = 4U;
         count = state.size();
         if (steps - done >= 4U) {
