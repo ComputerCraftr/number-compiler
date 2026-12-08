@@ -36,6 +36,7 @@ from devtools.checks.process_guard import (
     DEADLINE_ENV,
     MEMORY_BUDGET_ENV,
     PROOF_GENERATION_ENV,
+    GuardLockBusy,
     guard_context_is_live,
     run_guarded,
 )
@@ -176,6 +177,9 @@ def execute(
             progress_watchdog=progress_watchdog,
             contain_orphans=progress_watchdog is not None,
         )
+    except GuardLockBusy as error:
+        result = error.result(memory_bytes)
+        record_fields = {**(record_fields or {}), "child_started": False}
     except KeyboardInterrupt as error:
         record_guard_interruption(run, name, before, str(error), acceptance=acceptance)
         if acceptance:

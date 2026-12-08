@@ -930,7 +930,7 @@ def test_lock_rejects_another_worker_before_start(tmp_path: Path) -> None:
     lock = tmp_path / "lock"
     with lock.open("a+b") as lease:
         fcntl.flock(lease, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        with pytest.raises(BlockingIOError):
+        with pytest.raises(process_guard.GuardLockBusy):
             process_guard.run_guarded(
                 (sys.executable, "-c", "raise AssertionError('must not start')"),
                 output=tmp_path / "worker.log",

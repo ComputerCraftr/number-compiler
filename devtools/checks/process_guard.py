@@ -30,6 +30,7 @@ from devtools.checks import linux_worker_containment
 from devtools.checks.guard_active_marker import (
     active_test_timeout as _active_test_timeout,
 )
+from devtools.checks.guard_output import GuardLockBusy as GuardLockBusy
 from devtools.checks.guard_output import GuardResult as GuardResult
 from devtools.checks.guard_output import OutputSink as _OutputSink
 from devtools.checks.validation_policy import (
@@ -638,7 +639,10 @@ def run_guarded(
     lock_lease = contextlib.nullcontext() if nested else lock.open("a+b")
     with lock_lease as lease:
         if lease is not None:
-            fcntl.flock(lease, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            try:
+                fcntl.flock(lease, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError as error:
+                raise GuardLockBusy(*error.args) from error
         output.parent.mkdir(parents=True, exist_ok=True)
         with output.open("xb") as log:
             started = time.monotonic()

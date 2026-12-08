@@ -60,3 +60,23 @@ class GuardResult:
     detail: str
     cleanup_confirmed: bool = True
     authenticated_isabelle_groups: int = 0
+
+
+class GuardLockBusy(BlockingIOError):
+    """The worker lock was unavailable before the guard launched a child."""
+
+    def result(self, memory_bytes: int) -> GuardResult:
+        return GuardResult(
+            1,
+            "guard_busy",
+            -1,
+            0.0,
+            None,
+            memory_bytes,
+            "not_started",
+            0.0,
+            0,
+            0,
+            str(self),
+            cleanup_confirmed=True,
+        )
