@@ -116,3 +116,10 @@ session Reverse_Q19_Complementary_Witness in reverse_complementary_witness = Rev
   options [document = false, quick_and_dirty = false]
   theories
     Reverse_Q19_Complementary_Witness
+
+session Reverse_Q19_Complementary_No_Hit_Physical in reverse_complementary_no_hit_physical = Reverse_Q19_Complementary_Witness +
+  options [document = false, quick_and_dirty = false]
+  sessions
+    Reverse_Growth_Admission
+  theories
+    Reverse_Q19_Complementary_No_Hit_Physical
