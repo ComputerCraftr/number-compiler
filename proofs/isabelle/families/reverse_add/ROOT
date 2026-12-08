@@ -106,3 +106,8 @@ session Reverse_Q19_Uniform_Erosion in reverse_uniform_erosion = Reverse_Residua
   options [document = false, quick_and_dirty = false]
   theories
     Reverse_Q19_Uniform_Erosion
+
+session Reverse_Q19_Uniform_Erosion_Induction in reverse_uniform_erosion_induction = Reverse_Q19_Uniform_Erosion +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Reverse_Q19_Uniform_Erosion_Induction
