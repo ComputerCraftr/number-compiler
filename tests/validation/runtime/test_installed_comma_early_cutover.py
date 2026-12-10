@@ -26,7 +26,8 @@ from tests.validation.runtime.comma_early_cutover_fixture import (
 pytestmark = pytest.mark.validation
 
 RECEIVING_ROW_DURATION = 54_990_667_059
-RECEIVING_ROW_END = FIRST_CHECKED_SOURCE + RECEIVING_ROW_DURATION
+RECEIVING_ROW_START = NEXT_FORK + 1
+RECEIVING_ROW_END = RECEIVING_ROW_START + RECEIVING_ROW_DURATION
 
 
 @pytest.mark.parametrize("mode", ("native", "pure"))
@@ -104,7 +105,7 @@ def test_installed_early_comma_boundaries_without_legacy_visitor(
         assert actual["packet"] == expected["packet"], query
         counters = actual["counters"]
         assert counters.get("weighted_native_arcs", 0) == 0
-        if FIRST_CHECKED_SOURCE <= int(query["index"]) <= RECEIVING_ROW_END:
+        if RECEIVING_ROW_START <= int(query["index"]) <= RECEIVING_ROW_END:
             assert counters.get("crt_selected_phases", 0) == 0
         if int(query["index"]) >= PREPARED_INDEX_BOUNDARY - 1:
             assert counters.get("crt_selected_phases", 0) == 1
@@ -116,7 +117,7 @@ def test_installed_early_comma_boundaries_without_legacy_visitor(
     assert (native_counters.get("weighted_native_arcs", 0) > 0) == (mode == "native")
 
     # The installed console executable is the user-facing entry point.
-    for index in (NEXT_FORK + 1, PREPARED_INDEX_BOUNDARY):
+    for index in (NEXT_FORK + 1, NEXT_FORK + 2, PREPARED_INDEX_BOUNDARY):
         console = subprocess.run(
             console_command(
                 interpreter,
