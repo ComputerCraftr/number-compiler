@@ -47,6 +47,9 @@ MEMORY_BUDGET_ENV = "NUMBER_COMPILER_MEMORY_BUDGET_BYTES"
 _MEMORY_READ_ATTEMPTS = 2
 _LINUX_STATUS_READ_ATTEMPTS = 3
 _LINUX_STATUS_RETRY_SECONDS = 0.005
+# Linux sets PF_EXITING before tearing down a task's address space.  During
+# that interval procfs can report state R while omitting all Vm* fields.
+_LINUX_PF_EXITING = 0x00000004
 
 
 def remaining_deadline_seconds(*, deadline: float | None = None) -> float:
@@ -177,6 +180,23 @@ def memory_reader() -> tuple[str, Callable[[int], int]]:
                     "",
                 )
                 if state.startswith(("Z", "X", "x")):
+                    return 0
+                try:
+                    # In /proc/pid/stat, field 9 is the kernel task flags.
+                    # Split after the last ')' because comm may contain spaces
+                    # and parentheses. Missing or malformed flags do not admit
+                    # a live task whose footprint remains unavailable.
+                    stat = Path(f"/proc/{pid}/stat").read_text()
+                    close = stat.rfind(")")
+                    fields = stat[close + 1 :].split() if close >= 0 else []
+                    flags = (
+                        int(fields[6])
+                        if stat.startswith(f"{pid} (") and len(fields) >= 20
+                        else 0
+                    )
+                except (OSError, ValueError):
+                    flags = 0
+                if 0 <= flags <= 0xFFFFFFFF and flags & _LINUX_PF_EXITING:
                     return 0
                 if attempt + 1 < _LINUX_STATUS_READ_ATTEMPTS:
                     # A just-forked child may not have an address space yet.

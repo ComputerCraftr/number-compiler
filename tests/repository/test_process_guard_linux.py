@@ -63,7 +63,9 @@ def test_linux_memory_reader_retries_missing_rss_during_child_startup(
     )
     sleeps: list[float] = []
 
-    def read_status(_path: Path) -> str:
+    def read_status(path: Path) -> str:
+        if path.name == "stat":
+            return "123 (worker) R 1 123 123 0 0 0 " + "0 " * 13
         return next(statuses)
 
     monkeypatch.setattr(Path, "read_text", read_status)
@@ -77,6 +79,62 @@ def test_linux_memory_reader_retries_missing_rss_during_child_startup(
             float, object.__getattribute__(process_guard, "_LINUX_STATUS_RETRY_SECONDS")
         )
     ]
+
+
+@pytest.mark.parametrize("state", ["R (running)", "S (sleeping)"])
+def test_linux_memory_reader_handles_exiting_task_without_address_space(
+    monkeypatch: pytest.MonkeyPatch, state: str
+) -> None:
+    monkeypatch.setattr(sys, "platform", "linux")
+
+    def read_status(path: Path) -> str:
+        if path.name == "status":
+            return f"Name:\tworker\nState:\t{state}\n"
+        # comm can include both spaces and parentheses.
+        return "123 (odd ) task (name)) R 1 123 123 0 0 4194316 " + "0 " * 13
+
+    monkeypatch.setattr(Path, "read_text", read_status)
+    assert process_guard.memory_reader()[1](123) == 0
+
+
+@pytest.mark.parametrize(
+    "stat",
+    [
+        "123 (worker) R 1 123 123 0 0 0 " + "0 " * 13,
+        "123 (worker) R 1 123 123 0 0 -1 " + "0 " * 13,
+        "123 (worker) R 1 123 123 0 0 1099511627780 " + "0 " * 13,
+        "124 (worker) R 1 123 123 0 0 4 " + "0 " * 13,
+        "malformed",
+        "123 (worker) R",
+    ],
+)
+def test_linux_memory_reader_rejects_live_or_malformed_missing_rss(
+    monkeypatch: pytest.MonkeyPatch, stat: str
+) -> None:
+    monkeypatch.setattr(sys, "platform", "linux")
+
+    def no_sleep(_delay: float) -> None:
+        pass
+
+    monkeypatch.setattr(time, "sleep", no_sleep)
+
+    def read_status(path: Path) -> str:
+        return "Name:\tworker\nState:\tR (running)\n" if path.name == "status" else stat
+
+    monkeypatch.setattr(Path, "read_text", read_status)
+    with pytest.raises(OSError) as error:
+        process_guard.memory_reader()[1](123)
+    assert error.value.errno == errno.EAGAIN
+
+
+def test_linux_memory_reader_rejects_malformed_present_rss(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    read_memory = _linux_memory_reader_for_status(
+        monkeypatch, "Name:\tworker\nState:\tR (running)\nVmRSS:\tinvalid kB\n"
+    )
+    with pytest.raises(ValueError):
+        read_memory(123)
 
 
 def test_transient_memory_read_race_rechecks_identity_and_fails_closed_for_live_process(
