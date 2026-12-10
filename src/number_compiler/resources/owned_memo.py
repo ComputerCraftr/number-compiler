@@ -160,7 +160,12 @@ class DynamicMemoValue(NamedTuple, Generic[_V]):
 class _OwnedMemoConsumerClaim:
     """One transaction-wide claim shared by a consumer's related memos."""
 
-    __slots__ = ("_committed", "_binding_identity", "_consumer_reference")
+    __slots__ = (
+        "_committed",
+        "_binding_identity",
+        "_consumer_reference",
+        "__weakref__",
+    )
 
     def __setattr__(self, name: str, value: object) -> None:
         if name not in (

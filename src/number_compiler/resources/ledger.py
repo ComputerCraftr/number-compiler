@@ -120,13 +120,15 @@ class ResourceLedger(PayloadContractRegistry):
         self._payload_audit_cache = None
         self._ownership_audit_cache = None
 
-    def audit_root_signature(
-        self,
-    ) -> tuple[object, ...]:
+    def audit_root_signature(self) -> tuple[object, ...]:
         """Return a shallow live-root signature without walking retained DAGs."""
         return root_audit_signature(
             self.iter_execution_roots(),
-            pinned=lambda value: value is self or self.is_factory_container(value),
+            pinned=lambda value: (
+                value is self
+                or self.is_factory_container(value)
+                or (type(value) in (OwnedMemo,) and self.owns_execution_root(value))
+            ),
         )
 
     def _cached_audit(
@@ -966,8 +968,6 @@ class ResourceLedger(PayloadContractRegistry):
             for resolved_root in account.root_resolver():
                 if not isinstance(resolved_root, ArenaHandle):
                     raise TypeError("container root resolver returned an untyped root")
-                # Revalidate before hashing: Boolean/float IDs must not alias an
-                # existing root in either a full or an owner-local inventory.
                 ArenaHandle.validate(
                     resolved_root, resolved_root.owner, resolved_root.kind
                 )

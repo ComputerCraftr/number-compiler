@@ -90,3 +90,39 @@ def test_cache_does_not_keep_a_root_alive_through_a_mutable_child() -> None:
     collect()
     assert weak_root() is None
     assert tuple(ledger.iter_execution_roots()) == ()
+
+
+def test_weak_owner_identity_reuses_audit_without_retaining_owner() -> None:
+    class Owner:
+        def __eq__(self, other: object) -> bool:
+            return True
+
+    ledger = ResourceLedger()
+    owner = Owner()
+    root = _Root(owner)
+    ledger.register_execution_root(root)
+    first = audit_execution_ownership(ledger, fresh=False)
+    assert audit_execution_ownership(ledger, fresh=False) is first
+    weak_owner = ref(owner)
+    root.field = Owner()
+    del owner
+    collect()
+    assert weak_owner() is None
+    assert audit_execution_ownership(ledger, fresh=False) is not first
+
+
+def test_frozen_record_signature_detects_nested_low_level_mutation() -> None:
+    from dataclasses import dataclass
+
+    @dataclass(frozen=True, slots=True)
+    class Record:
+        value: int
+
+    record = Record(1)
+    root = _Root(record)
+    ledger = ResourceLedger()
+    ledger.register_execution_root(root)
+    first = audit_execution_ownership(ledger, fresh=False)
+    assert audit_execution_ownership(ledger, fresh=False) is first
+    object.__setattr__(record, "value", 2)
+    assert audit_execution_ownership(ledger, fresh=False) is not first

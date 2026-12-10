@@ -69,7 +69,7 @@ class FrozenPairDFA:
         return self.trans[state][symbol]
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, weakref_slot=True)
 class FrozenPairStepLaw:
     base: int
     alphabet: tuple[int, ...]
