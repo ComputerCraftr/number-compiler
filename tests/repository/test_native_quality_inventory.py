@@ -219,7 +219,11 @@ def test_python_umbrella_annotations_preserve_system_include_ownership(
     sdk = tmp_path / "sdk"
     sdk.mkdir()
     original = sdk / "Python.h"
-    original.write_text('#include <stdio.h>\n#include "object.h"\n')
+    original.write_text(
+        "#include <stdio.h> // standard library\n"
+        '#include "patchlevel.h"     // the Python version\n'
+        '#include "object.h"\n'
+    )
 
     def sdk_path(layout: str) -> str:
         return str(sdk)
@@ -230,11 +234,13 @@ def test_python_umbrella_annotations_preserve_system_include_ownership(
     assert [entry["name"] for entry in files] == [str(original)]
     patched = Path(files[0]["external-contents"]).read_text().splitlines()
     assert patched == [
-        "#include <stdio.h>",
+        "#include <stdio.h> // standard library",
+        '#include "patchlevel.h" // IWYU pragma: export',
         '#include "object.h" // IWYU pragma: export',
     ]
     assert original.read_text().splitlines() == [
-        "#include <stdio.h>",
+        "#include <stdio.h> // standard library",
+        '#include "patchlevel.h"     // the Python version',
         '#include "object.h"',
     ]
     original.write_text('#include <stdio.h>\n#include "another.h"\n')

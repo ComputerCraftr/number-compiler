@@ -7,7 +7,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include <patchlevel.h>
 #ifdef __ARM_NEON
 #include <arm_neon.h>
 #endif

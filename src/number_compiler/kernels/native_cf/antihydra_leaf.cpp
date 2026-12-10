@@ -2,7 +2,6 @@
 #include "../native_common/python_unsigned_limbs.hpp"
 #include "../native_common/unsigned_limbs.hpp"
 #include <Python.h>
-#include <patchlevel.h>
 #if PY_VERSION_HEX >= 0x030D0000
 #include <algorithm>
 #include <array>

@@ -22,7 +22,7 @@ from number_compiler.kernels._native_build import (
 
 _FORMAT_OFF = re.compile(r"(?:/\*|//)\s*clang-format\s+off\b")
 _PYTHON_UMBRELLA_INCLUDE = re.compile(
-    r'^([ \t]*#[ \t]*include[ \t]+"[^"]+")[ \t]*$', re.MULTILINE
+    r'^([ \t]*#[ \t]*include[ \t]+"[^"\n]+")[ \t]*(?://[^\n]*)?$', re.MULTILINE
 )
 _PYTHON_VISIBILITY_INCLUDE = re.compile(
     r'^([ \t]*#[ \t]*include[ \t]+"exports\.h")[ \t]*$', re.MULTILINE
@@ -498,10 +498,15 @@ def _verify_python_header_exports(
         "PyObject *boxed(unsigned long long count) {\n"
         "    return PyLong_FromUnsignedLongLong(count);\n}\n"
     )
+    version_check = (
+        '#if PY_VERSION_HEX < 0x030B0000\n#error "CPython is too old"\n#endif\n'
+    )
     controls = (
         (
             "direct",
-            "#include <Python.h>\nPyMODINIT_FUNC PyInit_ownership_probe(void);\n" + use,
+            "#include <Python.h>\nPyMODINIT_FUNC PyInit_ownership_probe(void);\n"
+            + version_check
+            + use,
             None,
         ),
         ("missing", '#include "transitive_python.hpp"\n' + use, "no header providing"),
