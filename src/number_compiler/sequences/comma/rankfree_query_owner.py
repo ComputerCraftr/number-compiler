@@ -57,6 +57,7 @@ from number_compiler.sequences.comma.source_clock_observation import (
     initial_clock_eligible,
     read_unpowered_clock,
     try_crt_clock,
+    try_first_receiving_clock,
 )
 from number_compiler.sequences.comma.source_cycle_store import (
     SourceCycleLease,
@@ -468,24 +469,9 @@ class RankFreeCommaTerm(GrammarEntryIssuer, PackedEntryBandReceiver):
             stop_details: tuple[int, int, int, int, int, int, int] | None = None
             used_crt = False
             if collect_clock:
-                observation = None
-                from number_compiler.sequences.comma.source_initial_action import (
-                    FIRST_POST_FORK_INDEX,
-                    INITIAL_STOP_OFFSET,
+                observation = try_first_receiving_clock(
+                    lease, self._index, self._charge, self._charge_bits
                 )
-
-                if (
-                    FIRST_POST_FORK_INDEX
-                    <= self._index
-                    <= (FIRST_POST_FORK_INDEX + INITIAL_STOP_OFFSET)
-                ):
-                    from number_compiler.sequences.comma.source_initial_clock import (
-                        first_post_fork_clock,
-                    )
-
-                    observation = first_post_fork_clock(
-                        lease, self._index, self._charge, self._charge_bits
-                    )
                 if observation is None and self._crt_clock_eligible():
                     observation = try_crt_clock(
                         lease, self._index, self._charge, self._charge_bits

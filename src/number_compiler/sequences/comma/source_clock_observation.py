@@ -154,6 +154,27 @@ def initial_clock_eligible(index: int) -> bool:
     return 0 <= index - ORIGIN_INDEX <= INITIAL_STOP_OFFSET
 
 
+def try_first_receiving_clock(
+    lease: SourceCycleLease,
+    index: int,
+    work: Callable[[int], None],
+    bits: Callable[[int], None],
+) -> ClockRead | None:
+    """Read a bounded first receiving-round clock when the default admits it."""
+    from number_compiler.sequences.comma.source_initial_action import (
+        FIRST_POST_FORK_INDEX,
+        INITIAL_STOP_OFFSET,
+    )
+
+    if not 0 <= index - FIRST_POST_FORK_INDEX <= INITIAL_STOP_OFFSET:
+        return None
+    from number_compiler.sequences.comma.source_initial_clock import (
+        first_post_fork_clock,
+    )
+
+    return first_post_fork_clock(lease, index, work, bits)
+
+
 def read_unpowered_clock(
     lease: SourceCycleLease,
     index: int,
