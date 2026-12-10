@@ -9,7 +9,7 @@ Period: 2026-12-06 through 2026-12-12 (Sunday–Saturday).
 <!-- sprint-topics:start -->
 | Topic | Records |
 | --- | ---: |
-| [Comma checked summaries and bounded source queries](comma.md) | 1 |
+| [Comma checked summaries and bounded source queries](comma.md) | 2 |
 | [Guarded family actions and native quality](native-actions.md) | 2 |
 <!-- sprint-topics:end -->
 
