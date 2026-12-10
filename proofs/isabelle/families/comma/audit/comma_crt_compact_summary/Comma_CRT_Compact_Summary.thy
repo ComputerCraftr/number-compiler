@@ -31,16 +31,36 @@ local_setup \<open>fn lthy =>
       [(("fallback",0),@{cterm "Comma_Terminal_Fork 4"})] @{thm comma_crt_readout_height}
       |> Conv.fconv_rule Drule.beta_eta_conversion
       |> Local_Defs.fold ctxt [definition]
-    val expected = @{term comma_semantic_summary_checked} $
-      (height_fn $ reader) $ (terminal_fn $ reader)
+    val requested_height = height_fn $ reader
+    val requested_terminal = terminal_fn $ reader
+    val mismatch = "CRT named summary did not retain its exact checked statement"
+    fun require_summary height terminal theorem =
+      let
+        val expected = @{term comma_semantic_summary_checked} $ height $ terminal
+      in
+        if Thm.prop_of theorem aconv HOLogic.mk_Trueprop expected andalso
+            null (Thm.hyps_of theorem) andalso Thm.nprems_of theorem = 0 then ()
+        else error mismatch
+      end
     val state = Free ("s",@{typ comma_decade_state})
     val expected_bound = @{term "(\<le>) :: nat \<Rightarrow> nat \<Rightarrow> bool"} $
       (height_fn $ reader $ state) $ HOLogic.mk_number @{typ nat} 26
     val bounded = Goal.prove ctxt ["s"] [] (HOLogic.mk_Trueprop expected_bound)
       (fn {context,...} => SOLVED' (resolve_tac context [bounds]) 1)
-    val _ = if Thm.prop_of checked aconv HOLogic.mk_Trueprop expected andalso
-        null (Thm.hyps_of checked) andalso Thm.nprems_of checked = 0 then ()
-      else error "CRT named summary did not retain its exact checked statement"
+    val _ = require_summary requested_height requested_terminal checked
+    fun refuse label action =
+      (case Exn.capture action () of
+        Exn.Exn (ERROR message) =>
+          if message = mismatch then () else error ("Unexpected summary refusal: " ^ message)
+      | Exn.Exn failure => Exn.reraise failure
+      | Exn.Res () => error ("CRT named summary accepted " ^ label))
+    val _ = refuse "a different height" (fn () =>
+      require_summary @{term "\<lambda>_::comma_decade_state. 0::nat"} requested_terminal checked)
+    val _ = refuse "a different terminal" (fn () =>
+      require_summary requested_height
+        @{term "\<lambda>_::comma_decade_state. Comma_Terminal_Landmine"} checked)
+    val _ = refuse "an unrelated theorem" (fn () =>
+      require_summary requested_height requested_terminal (Thm.reflexive @{cterm "0::nat"}))
     val _ = Comma_Proof_Dependency_Audit.require_native_clean ctxt
       "compact checked CRT summary" [checked,bounded]
     val (_,next) = Local_Theory.note ((Binding.name "comma_crt_named_summary_checked",[]),[checked]) defined
