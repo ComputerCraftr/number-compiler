@@ -3,12 +3,12 @@
 ## Environment and native execution
 
 Create and activate a virtual environment in `.venv`, then install the development tools
-from [pyproject.toml](../pyproject.toml). For CPython 3.14 on macOS arm64:
+from [pyproject.toml](../pyproject.toml). For CPython 3.15 on macOS arm64:
 
 ```bash
-python3.14 -m venv .venv
+python3.15 -m venv .venv
 source .venv/bin/activate
-python -m pip install -c devtools/typing/constraints-py314-macos.txt -e '.[dev,profile]'
+python -m pip install -c devtools/typing/constraints-py315-macos.txt -e '.[dev,profile]'
 npm ci --prefix devtools/typing --ignore-scripts
 python -m pip check
 ```
@@ -23,7 +23,8 @@ Use the matching lock for your Python minor line and platform.
 The quality runner requires exactly one lock for the CPython major and minor
 version, operating system, and CPU architecture. The patch version in the
 header records the interpreter used for the clean resolution. Each minor line
-uses a separate environment and release validation run. For native checks, put
+uses a separate environment and release validation run. Recreate `.venv` with
+the selected interpreter when switching minor lines. For native checks, put
 `clang-format` and `clang-tidy` on `PATH` and use a version of LLVM that supports
 the checked-in configuration. Container runs need Git, `ps`, and an init
 process that reaps orphaned children (`docker run --init`). Copy authored sources
