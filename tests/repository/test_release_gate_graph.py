@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import platform
 import sys
 from collections.abc import Generator
 from contextlib import contextmanager
@@ -207,6 +208,33 @@ def test_standalone_release_rejects_incomplete_or_inapplicable_options(
         release.main()
     assert stopped.value.code == 2
     assert message in capsys.readouterr().err
+
+
+def test_release_rejects_unexpected_python_before_work(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    output = tmp_path / "not-started"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "release",
+            "--suite",
+            "unit",
+            "--expect-python",
+            "0.0.0",
+            "--output-dir",
+            str(output),
+        ],
+    )
+    with pytest.raises(SystemExit) as stopped:
+        release.main()
+    assert stopped.value.code == 2
+    assert (
+        f"expected Python 0.0.0, got {platform.python_version()}"
+        in capsys.readouterr().err
+    )
+    assert not output.exists()
 
 
 @pytest.mark.parametrize("unsafe_state", ("cleanup", "source"))

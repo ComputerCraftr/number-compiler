@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import platform
 import shutil
 import signal
 import sys
@@ -856,6 +857,10 @@ def main() -> int:
     )
     parser.add_argument("--acceptance", action="store_true")
     parser.add_argument(
+        "--expect-python",
+        help="require this exact version of the invoking Python interpreter",
+    )
+    parser.add_argument(
         "--isabelle-cache",
         type=Path,
         help="dedicated persistent Isabelle home and stable acceptance checkout",
@@ -876,6 +881,13 @@ def main() -> int:
     parser.add_argument("--python-receipt", type=Path)
     parser.add_argument("--proof-receipt", type=Path)
     options = parser.parse_args()
+    if options.expect_python is not None:
+        actual_python = platform.python_version()
+        if actual_python != options.expect_python:
+            parser.error(
+                f"expected Python {options.expect_python}, got {actual_python} "
+                f"from {sys.executable}"
+            )
     if options.isabelle_cache is not None and not options.acceptance:
         parser.error("--isabelle-cache requires --acceptance")
     if options.worker_plan is not None:

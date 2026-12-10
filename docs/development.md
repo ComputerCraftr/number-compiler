@@ -765,6 +765,8 @@ The Python lane runs quality and the full guarded pytest selection, including
 installed native and pure wheels and the serial partition. `--workers` controls
 the worker plan. The proof lane builds the registered release roots and verifies
 the packaged bytes against the checked exports. Either lane can run first.
+Use `--expect-python 3.15.3` when reproducing a run with that exact interpreter.
+The launcher checks this option before creating the acceptance checkout.
 Join the two run directories printed by the standalone commands. The join
 requires one current clean revision, both runner-issued local origins and
 matching checked export bytes in the exact tested native and pure wheels.
