@@ -521,13 +521,10 @@ def _call_aliases(
                 operations.extend(
                     (condition, frozenset(current)) for condition in generator.ifs
                 )
-            outputs = (
-                (node.key, node.value)
-                if isinstance(node, ast.DictComp)
-                else (node.elt,)
-            )
             operations.extend(
-                (output, frozenset(current)) for output in outputs if output is not None
+                (child, frozenset(current))
+                for child in ast.iter_child_nodes(node)
+                if isinstance(child, ast.expr)
             )
             pending.extend(reversed(operations))
             continue
