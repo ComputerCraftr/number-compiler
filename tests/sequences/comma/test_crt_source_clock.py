@@ -15,7 +15,9 @@ from number_compiler.sequences.comma.crt_weighted_clock import (
     CRTContraction,
     CRTWeightedClock,
     build_crt_weighted_clock,
+    chart_order,
     guard_contains,
+    phase_arcs,
 )
 from number_compiler.sequences.comma.cycle_entry_readout import ScaledEntryOffset
 from number_compiler.sequences.comma.indexed_source_cycle import IndexedSourceCycle
@@ -100,6 +102,33 @@ def test_guarded_clock_issues_one_source_and_reuses_projected_entry() -> None:
                         before = prefix_contraction.prefix(start)
                         after = prefix_contraction.prefix(stop)
                     assert interval == (after[0] - before[0], after[1] - before[1])
+                # Compare with literal guard membership, not a second cover
+                # evaluator. The distinct projected residues share this oracle.
+                literal_scale = Fraction(0)
+                literal_constant = Fraction(0)
+                for phase in range(25):
+                    arcs = sorted(
+                        (
+                            arc
+                            for arc, guard in clock.data.arcs
+                            if guard_contains(clock.data.nodes, guard, phase)
+                            and (
+                                phase
+                                or chart_order(arc.chart) >= chart_order(("Near", 1, 1))
+                            )
+                        ),
+                        key=lambda arc: chart_order(arc.chart),
+                    )
+                    assert phase_arcs(clock.data, phase, _ignore) == arcs
+                    literal_scale += (
+                        sum((arc.scale for arc in arcs), Fraction(0)) * 10**phase
+                    )
+                    literal_constant += sum((arc.constant for arc in arcs), Fraction(0))
+                    if phase in (0, 1, 10, 11, 24):
+                        assert prefix_contraction.prefix(phase + 1) == (
+                            literal_scale,
+                            literal_constant,
+                        )
                 with (
                     patch.object(
                         crt_clock_observation,
