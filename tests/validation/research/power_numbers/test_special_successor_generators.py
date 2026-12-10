@@ -1,5 +1,9 @@
+"""Special-number successor controls and explicit full-carrier research sweeps."""
+
 from collections.abc import Callable
 from typing import cast
+
+import pytest
 
 from devtools.experiments.power_numbers.special_binary_jump import (
     mersenne_carrier_proof,
@@ -63,6 +67,8 @@ def test_prime_mersenne_image_depth_matches_moore_but_composite_guard_does_not()
     assert not partition_equivalent(moore.class_ids, filtration.depth_ids)
 
 
+@pytest.mark.exhaustive
+@pytest.mark.explicit_exhaustive
 def test_successor_generator_probe_locks_constraints_and_negative_middle_result() -> (
     None
 ):
@@ -127,6 +133,8 @@ def test_successor_generator_probe_locks_constraints_and_negative_middle_result(
     assert boolean[("mersenne", 13)].anf_terms == 2087
 
 
+@pytest.mark.exhaustive
+@pytest.mark.explicit_exhaustive
 def test_prime_group_depth_theorem_matches_complete_bounded_machines() -> None:
     from devtools.experiments.power_numbers.special_successor_purity import (
         prime_group_depth_audits,
@@ -181,6 +189,8 @@ def test_prime_group_depth_theorem_matches_complete_bounded_machines() -> None:
     assert by_key[("mersenne", 17)].carrier_states_avoided_by_theorem == 65536
 
 
+@pytest.mark.exhaustive
+@pytest.mark.explicit_exhaustive
 def test_factor_backed_crt_truth_audit_identifies_actual_two_primary_obstruction() -> (
     None
 ):
@@ -219,6 +229,8 @@ def test_factor_backed_crt_truth_audit_identifies_actual_two_primary_obstruction
     assert "mixed-split-nonsplit-components" in m11.obstructions
 
 
+@pytest.mark.exhaustive
+@pytest.mark.explicit_exhaustive
 def test_cheap_purity_probe_fails_closed_and_cost_gate_rejects_fake_green_paths() -> (
     None
 ):
@@ -277,6 +289,8 @@ def test_cheap_purity_probe_fails_closed_and_cost_gate_rejects_fake_green_paths(
     assert "sequential-image-height-work" in ll.rejection_reasons
 
 
+@pytest.mark.exhaustive
+@pytest.mark.explicit_exhaustive
 def test_factor_identity_free_two_primary_interface_and_shift_power_are_exact() -> None:
     from devtools.experiments.power_numbers.special_successor_residual import (
         two_primary_residual_interface_audits,
@@ -308,6 +322,8 @@ def test_factor_identity_free_two_primary_interface_and_shift_power_are_exact() 
         assert row.powered_compositions <= 2 * row.block_size.bit_length()
 
 
+@pytest.mark.exhaustive
+@pytest.mark.explicit_exhaustive
 def test_exact_behavioral_blocks_reject_endpoint_only_fake_compression() -> None:
     from devtools.experiments.power_numbers.special_successor_residual import (
         behavioral_purity_block_audits,
@@ -333,6 +349,8 @@ def test_exact_behavioral_blocks_reject_endpoint_only_fake_compression() -> None
     assert m11.exact_block_classes == m11.one_step_classes == 3
 
 
+@pytest.mark.exhaustive
+@pytest.mark.explicit_exhaustive
 def test_native_jacobi_primary_jet_and_cyclotomic_blocks_do_not_fake_close_purity() -> (
     None
 ):
@@ -366,6 +384,8 @@ def test_native_jacobi_primary_jet_and_cyclotomic_blocks_do_not_fake_close_purit
     assert m11.selected_classes == m11.source_states == 1024
 
 
+@pytest.mark.exhaustive
+@pytest.mark.explicit_exhaustive
 def test_special_square_carry_transfer_automata_compress_but_are_not_closed() -> None:
     from devtools.experiments.power_numbers.special_successor_carry import (
         carry_transfer_automaton_audits,
@@ -398,6 +418,8 @@ def test_special_square_carry_transfer_automata_compress_but_are_not_closed() ->
     assert rows[("mersenne", 13, 10)].action_word_classes < 10
 
 
+@pytest.mark.exhaustive
+@pytest.mark.explicit_exhaustive
 def test_carry_cyclotomic_transducer_emission_is_exact_but_does_not_close_depth() -> (
     None
 ):
@@ -423,6 +445,8 @@ def test_carry_cyclotomic_transducer_emission_is_exact_but_does_not_close_depth(
     assert rows[("fermat", 4, 8)].transducer_word_classes > f4.transducer_word_classes
 
 
+@pytest.mark.exhaustive
+@pytest.mark.explicit_exhaustive
 def test_boundary_consumer_quotient_keeps_exact_output_as_injective_control() -> None:
     from devtools.experiments.power_numbers.special_successor_carry import (
         boundary_consumer_quotient_audits,
@@ -447,6 +471,8 @@ def test_boundary_consumer_quotient_keeps_exact_output_as_injective_control() ->
         assert not row.scheduler_promotion_safe
 
 
+@pytest.mark.exhaustive
+@pytest.mark.explicit_exhaustive
 def test_carry_hensel_bitplanes_still_reconstruct_instead_of_quotienting() -> None:
     from devtools.experiments.power_numbers.special_successor_carry import (
         carry_hensel_cyclotomic_audits,
@@ -470,6 +496,8 @@ def test_carry_hensel_bitplanes_still_reconstruct_instead_of_quotienting() -> No
     assert rows[("mersenne", 13, "carry-only")].selected_classes == 3872
 
 
+@pytest.mark.exhaustive
+@pytest.mark.explicit_exhaustive
 def test_coarse_carry_marker_itinerary_closes_only_at_original_prime_depth() -> None:
     from devtools.experiments.power_numbers.special_successor_carry import (
         carry_temporal_automaton_audits,
@@ -605,6 +633,8 @@ def test_temporal_history_partition_refinement_matches_materialized_histories() 
     )
 
 
+@pytest.mark.exhaustive
+@pytest.mark.explicit_exhaustive
 def test_carry_history_is_exactly_a_phase_refinement_of_independent_image_depth() -> (
     None
 ):
@@ -646,6 +676,8 @@ def test_carry_history_is_exactly_a_phase_refinement_of_independent_image_depth(
     assert m17.stable_phase_classes == 11467
 
 
+@pytest.mark.exhaustive
+@pytest.mark.explicit_exhaustive
 def test_legacy_carry_event_and_source_only_theorem_surfaces_are_removed() -> None:
     import devtools.experiments.power_numbers.special_binary_jump as special_jump
     import number_compiler.arithmetic.polynomials.two_primary_filtration as filtration
