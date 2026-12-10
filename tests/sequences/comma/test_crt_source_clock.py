@@ -20,7 +20,10 @@ from number_compiler.sequences.comma.crt_weighted_clock import (
 from number_compiler.sequences.comma.cycle_entry_readout import ScaledEntryOffset
 from number_compiler.sequences.comma.indexed_source_cycle import IndexedSourceCycle
 from number_compiler.sequences.comma.rankfree_query_owner import RankFreeCommaTerm
-from number_compiler.sequences.comma.source_initial_action import INITIAL_SAFE_OFFSET
+from number_compiler.sequences.comma.source_initial_action import (
+    INITIAL_SAFE_OFFSET,
+    INITIAL_STOP_OFFSET,
+)
 from number_compiler.sequences.comma.weighted_index_locator import (
     ORIGIN_INDEX,
     LiteralIndexQuery,
@@ -340,4 +343,30 @@ def test_clock_default_requires_receipt_and_opt_out_still_refuses_it(
         with source_lease.checked_index() as source:
             assert source.existing_weighted_clock() is prior
     finally:
+        owner.close()
+
+
+@pytest.mark.parametrize(
+    "offset", (INITIAL_SAFE_OFFSET + 1, INITIAL_STOP_OFFSET - 1, INITIAL_STOP_OFFSET)
+)
+def test_checked_first_fork_clock_does_not_need_a_round_visitor(
+    monkeypatch: pytest.MonkeyPatch, offset: int
+) -> None:
+    from number_compiler.sequences.comma import source_clock_observation
+
+    owner = RankFreeCommaTerm(ORIGIN_INDEX + offset, shared_cache=False)
+    expected_owner = RankFreeCommaTerm(ORIGIN_INDEX + offset, shared_cache=False)
+    try:
+        with monkeypatch.context() as legacy:
+            legacy.setenv("NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX", "0")
+            expected = expected_owner.clock()
+        monkeypatch.delenv("NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX", raising=False)
+        monkeypatch.setattr(
+            source_clock_observation, "read_legacy_clock", _unexpected_clock_work
+        )
+        assert owner.clock() == expected
+        assert owner.ledger.counters.get("comma_index_round_decodes", 0) == 1
+        assert owner.ledger.counters.get("comma_index_cycle_decodes", 0) == 0
+    finally:
+        expected_owner.close()
         owner.close()

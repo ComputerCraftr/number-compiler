@@ -17,8 +17,8 @@ from number_compiler.sequences.comma.crt_source_geometry import (
 from number_compiler.sequences.comma.source_clock_observation import ClockRead
 from number_compiler.sequences.comma.source_cycle_store import SourceCycleLease
 from number_compiler.sequences.comma.source_initial_action import (
-    INITIAL_SAFE_OFFSET,
     INITIAL_SOURCE,
+    INITIAL_STOP_OFFSET,
     INITIAL_VALUE,
 )
 from number_compiler.sequences.comma.weighted_index_locator import (
@@ -38,7 +38,7 @@ def read_initial_clock(
 ) -> ClockRead:
     """Follow the initial checked sector actions without acquiring future rounds."""
     offset = index - ORIGIN_INDEX
-    if not 0 <= offset <= INITIAL_SAFE_OFFSET:
+    if not 0 <= offset <= INITIAL_STOP_OFFSET:
         raise ValueError("clock cut is outside the admitted initial interval")
     with lease.checked_index() as source:
         revision = source.export_revision()
@@ -92,6 +92,7 @@ def read_initial_clock(
                     if (
                         value is None
                         or represented != index - 1
+                        or elapsed + strict != INITIAL_STOP_OFFSET
                         or exponent != _FIRST_STOP_EXPONENT
                         or fork is None
                         or fork != leading + 1

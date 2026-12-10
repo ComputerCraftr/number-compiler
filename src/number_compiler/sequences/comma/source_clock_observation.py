@@ -147,11 +147,11 @@ def initial_clock_eligible(index: int) -> bool:
     if "NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX" in environ:
         return False
     from number_compiler.sequences.comma.source_initial_action import (
-        INITIAL_SAFE_OFFSET,
+        INITIAL_STOP_OFFSET,
     )
     from number_compiler.sequences.comma.weighted_index_locator import ORIGIN_INDEX
 
-    return 0 <= index - ORIGIN_INDEX <= INITIAL_SAFE_OFFSET
+    return 0 <= index - ORIGIN_INDEX <= INITIAL_STOP_OFFSET
 
 
 def read_unpowered_clock(

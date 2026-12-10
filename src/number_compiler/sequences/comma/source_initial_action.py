@@ -24,6 +24,9 @@ if TYPE_CHECKING:
 INITIAL_SOURCE: Position = ("Near", 1, 0, 1)
 # Every physical step adds at most 99. This bound keeps the query below
 # the first width crossing even if every step takes the largest increment.
+# Comma_CRT_N2_Checked_Writer authenticates the first fork's exact
+# literal time from the cycle origin. The clock reader rechecks this.
+INITIAL_STOP_OFFSET: int = 143_298_005_692
 INITIAL_VALUE: int = 2 * 10**ORIGIN_EXPONENT - 1
 INITIAL_SAFE_OFFSET: int = (10 ** (ORIGIN_EXPONENT + 1) - 1 - INITIAL_VALUE) // 99
 
