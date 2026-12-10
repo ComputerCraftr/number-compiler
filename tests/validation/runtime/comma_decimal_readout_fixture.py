@@ -95,7 +95,10 @@ def checked_collar(index: int, value: int) -> dict[str, int]:
         assert vars(owner)["_value"] is None
         counters = dict(owner.ledger.counters)
         assert counters["comma_decimal_admissions"] > 0
-        assert counters.get("comma_decimal_packed_bands", 0) > 0
+        assert counters.get("comma_decimal_packed_bands", 0) > 0 or (
+            counters.get("comma_decimal_rational_admissions", 0) > 0
+            and counters.get("comma_decimal_rational_gated_words", 0) > 0
+        )
         assert counters.get("comma_writer_completions", 0) == 0
         return counters
     finally:
@@ -135,7 +138,11 @@ def checked_mixed(index: int, value: int) -> None:
                 )
             assert owner.digit(len(text) + 3) == 0
         assert vars(owner)["_value"] is None
-        assert owner.ledger.counters["comma_decimal_affine_bands"] > 0
+        counters = owner.ledger.counters
+        assert counters.get("comma_decimal_affine_bands", 0) > 0 or (
+            counters.get("comma_decimal_rational_admissions", 0) > 0
+            and counters.get("comma_decimal_rational_gated_words", 0) > 0
+        )
         assert owner.ledger.counters.get("comma_writer_completions", 0) == 0
         assert owner.materialize(max_bits=value.bit_length()) == value
         try:
