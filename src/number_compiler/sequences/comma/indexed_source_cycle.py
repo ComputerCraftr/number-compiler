@@ -506,6 +506,18 @@ class IndexedSourceCycle:
             return None
         return self.require_weighted_clock()
 
+    def allows_contracted_clock(self) -> bool:
+        """Select clock reuse or explicit acquisition before checking the receipt."""
+        setting = environ.get("NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX")
+        if setting is not None:
+            return setting == "1"
+        clock = self._weighted_clock
+        if clock is None:
+            return False
+        from number_compiler.sequences.comma.crt_weighted_clock import CRTWeightedClock
+
+        return type(clock) is CRTWeightedClock
+
     def retire_provisional_clock(self, clock: WeightedClock | CRTWeightedClock) -> None:
         """Release a newly issued receipt before an exact fallback."""
         self.require_active()
@@ -643,11 +655,7 @@ class IndexedSourceCycle:
             )
             if initial is not None:
                 return initial[0]
-        if (
-            environ.get("NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX") == "1"
-            and visit is None
-            and observe_stop is None
-        ):
+        if visit is None and observe_stop is None and self.allows_contracted_clock():
             from number_compiler.sequences.comma.weighted_index_locator import (
                 ORIGIN_INDEX,
                 LiteralIndexQuery,

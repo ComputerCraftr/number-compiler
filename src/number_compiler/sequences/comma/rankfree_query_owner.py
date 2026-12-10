@@ -422,20 +422,26 @@ class RankFreeCommaTerm(GrammarEntryIssuer, PackedEntryBandReceiver):
             )
 
     def _crt_clock_eligible(self) -> bool:
-        if (
-            environ.get("NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX") != "1"
-            or self._cycle_entry
-            or self._grammar_query is not None
-        ):
+        if self._cycle_entry or self._grammar_query is not None:
             return False
         from number_compiler.sequences.comma.weighted_index_locator import ORIGIN_INDEX
 
-        return self._index >= ORIGIN_INDEX
+        if self._index < ORIGIN_INDEX:
+            return False
+        setting = environ.get("NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX")
+        if setting is not None:
+            return setting == "1"
+        lease = self._lease
+        if lease is None:
+            return False
+        with lease.checked_index() as source:
+            return source.allows_contracted_clock()
 
     def prepare_clock(self) -> None:
         """Prepare a demanded powered clock before optional value rendering."""
-        if self._crt_clock_eligible():
-            self.resolve_index(collect_clock=True)
+        with self._lock:
+            if self._crt_clock_eligible():
+                self.resolve_index(collect_clock=True)
 
     def resolve_index(self, *, collect_clock: bool = False) -> int:
         with self._lock:

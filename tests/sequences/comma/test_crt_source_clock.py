@@ -17,8 +17,10 @@ from number_compiler.sequences.comma.crt_weighted_clock import (
     build_crt_weighted_clock,
     guard_contains,
 )
+from number_compiler.sequences.comma.cycle_entry_readout import ScaledEntryOffset
 from number_compiler.sequences.comma.indexed_source_cycle import IndexedSourceCycle
 from number_compiler.sequences.comma.rankfree_query_owner import RankFreeCommaTerm
+from number_compiler.sequences.comma.source_initial_action import INITIAL_SAFE_OFFSET
 from number_compiler.sequences.comma.weighted_index_locator import (
     ORIGIN_INDEX,
     LiteralIndexQuery,
@@ -216,3 +218,116 @@ def test_clock_scratch_refusal_retires_only_new_receipt(preissued: bool) -> None
     finally:
         owner.close()
     assert owner.ledger.nodes == owner.ledger.entries == 0
+
+
+def test_default_consumers_reuse_a_preissued_clock(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    powered_index = "NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX"
+    later = ORIGIN_INDEX + INITIAL_SAFE_OFFSET + 1
+    baseline = RankFreeCommaTerm(ORIGIN_INDEX, shared_cache=False)
+    owner = RankFreeCommaTerm(ORIGIN_INDEX, shared_cache=False)
+    try:
+        with monkeypatch.context() as disabled:
+            disabled.setenv(powered_index, "0")
+            expected_clock = baseline.clock()
+            expected_later = lease(baseline).nth(
+                later - 1, charge_work=_ignore, charge_bits=_ignore
+            )
+        owner.require_certified_public_prefix()
+        source_lease = lease(owner)
+        with source_lease.checked_index() as source:
+            issued = source.weighted_clock(_ignore, _ignore, contracted_only=True)
+        monkeypatch.delenv(powered_index, raising=False)
+        for path in (
+            "crt_weighted_clock.build_crt_weighted_clock",
+            "indexed_source_cycle.source20_cycle_cut_from_blocks",
+            "source_clock_observation.read_legacy_clock",
+            "source_clock_cache._fold",
+        ):
+            monkeypatch.setattr(
+                f"number_compiler.sequences.comma.{path}",
+                _unexpected_clock_work,
+            )
+        # The dedicated first-round cut still precedes weighted selection.
+        assert owner.materialize() == 19_999_999_999
+        assert owner.ledger.counters.get("comma_crt_selected_phases", 0) == 0
+        assert (
+            source_lease.nth(later - 1, charge_work=_ignore, charge_bits=_ignore)
+            == expected_later
+        )
+        assert owner.ledger.counters["comma_crt_selected_phases"] > 0
+        owner.prepare_clock()
+        assert owner.ledger.counters["comma_crt_clock_observations"] == 1
+        assert owner.clock() == expected_clock
+        cut = source_lease.cycle_entry_cut(
+            2, ScaledEntryOffset(0, 0, 0), charge_work=_ignore, charge_bits=_ignore
+        )
+        assert cut is not None and cut.base_clock is not None
+        assert cut.word(0, 4, charge_work=_ignore, charge_bits=_ignore) == (3, 0, 0, 0)
+        with source_lease.checked_index() as source:
+            assert source.existing_weighted_clock() is issued
+            with monkeypatch.context() as forged:
+                forged.setattr(source, "_weighted_seal", ())
+                with pytest.raises(PermissionError, match="lost its source geometry"):
+                    source_lease.nth(
+                        later - 1, charge_work=_ignore, charge_bits=_ignore
+                    )
+    finally:
+        baseline.close()
+        owner.close()
+    assert owner.ledger.nodes == owner.ledger.entries == 0
+
+
+def _unexpected_clock_work(*args: object, **kwargs: object) -> None:
+    raise AssertionError(
+        "the query acquired an unrequested clock or reopened a visitor"
+    )
+
+
+@pytest.mark.parametrize("preissued", [False, True])
+def test_clock_default_requires_receipt_and_opt_out_still_refuses_it(
+    monkeypatch: pytest.MonkeyPatch, preissued: bool
+) -> None:
+    powered_index = "NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX"
+    owner = RankFreeCommaTerm(
+        ORIGIN_INDEX + INITIAL_SAFE_OFFSET + 1, shared_cache=False
+    )
+    try:
+        owner.require_certified_public_prefix()
+        source_lease = lease(owner)
+        with source_lease.checked_index() as source:
+            prior = (
+                source.weighted_clock(_ignore, _ignore, contracted_only=True)
+                if preissued
+                else None
+            )
+        if preissued:
+            monkeypatch.setenv(powered_index, "0")
+        else:
+            monkeypatch.delenv(powered_index, raising=False)
+        for path in (
+            "crt_weighted_clock.build_crt_weighted_clock",
+            "weighted_index_locator.locate_source",
+            "source_clock_observation.try_crt_clock",
+            "cycle_entry_readout._issued_relative_clock",
+        ):
+            monkeypatch.setattr(
+                f"number_compiler.sequences.comma.{path}",
+                _unexpected_clock_work,
+            )
+        value = owner.materialize()
+        assert value >= 2 * 10**10 - 1
+        assert (
+            owner.clock()["represented_transitions"]
+            == ORIGIN_INDEX + INITIAL_SAFE_OFFSET
+        )
+        cut = source_lease.cycle_entry_cut(
+            0, ScaledEntryOffset(0, 0, 0), charge_work=_ignore, charge_bits=_ignore
+        )
+        assert cut is not None
+        assert cut.word(0, 4, charge_work=_ignore, charge_bits=_ignore) == (3, 0, 0, 0)
+        with source_lease.checked_index() as source:
+            assert source.existing_weighted_clock() is prior
+    finally:
+        owner.close()

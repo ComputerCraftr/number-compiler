@@ -6,7 +6,6 @@ from dataclasses import dataclass, field
 from fractions import Fraction
 from itertools import islice
 from math import lcm
-from os import environ
 from typing import TYPE_CHECKING
 
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
@@ -429,7 +428,7 @@ def _try_issued_relative_clock(
     | None
 ):
     """Use the source's powered clock when that optional receipt is admitted."""
-    if environ.get("NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX") != "1":
+    if not source.allows_contracted_clock():
         return None
     from number_compiler.sequences.comma.crt_weighted_clock import CRTWeightedClock
 
