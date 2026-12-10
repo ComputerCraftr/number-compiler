@@ -223,6 +223,7 @@ def verify_wheel(
         raise ValueError("installed distribution has no typing marker")
     if any(name.startswith("number_compiler/kernels/base10_t2_") for name in members):
         raise ValueError("retired reverse/add proof-machine resource was packaged")
+    from number_compiler.sequences.comma.crt_prepared_index import PREPARED_ASSET
     from number_compiler.sequences.comma.source_cycle_index import INDEX_ASSET
     from number_compiler.sequences.comma.source_entry_receipt import SOURCE_ENTRY_ASSET
 
@@ -230,6 +231,7 @@ def verify_wheel(
     required_comma_assets = {
         required_cycle_asset,
         f"number_compiler/{INDEX_ASSET}",
+        f"number_compiler/{PREPARED_ASSET}",
         f"number_compiler/{SOURCE_ENTRY_ASSET}",
     }
     if not required_comma_assets <= set(members):
