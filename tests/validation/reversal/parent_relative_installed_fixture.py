@@ -89,6 +89,49 @@ def _literal_rows(anchor: int, end: int) -> dict[int, tuple[int, bytes]]:
     }
 
 
+def _bounded_physical_source(row: bytes) -> bytes:
+    """Retain the exact distant collars with a bounded, disjoint interior."""
+    if len(row) < 2400 or any(digit > 9 for digit in row):
+        raise ValueError("literal source does not contain two admitted collars")
+    return row[:1200] + bytes(32) + row[-1200:]
+
+
+def _literal_bounded_rows(
+    source: bytes,
+) -> tuple[list[tuple[int, tuple[bytes, ...]]], list[tuple[int, tuple[bytes, ...]]]]:
+    """Continue one bounded physical seed independently for two clock turns."""
+    shared: list[tuple[int, tuple[bytes, ...]]] = []
+    hermite: list[tuple[int, tuple[bytes, ...]]] = []
+    row = source
+    for _ in range(2 * _PERIOD):
+        following = _literal_step(row)
+        growth = len(following) - len(row)
+        shared.append(
+            (len(row), tuple(_literal_label(row, growth, p) for p in _POSITIONS))
+        )
+        hermite.append(
+            (len(row), tuple(_literal_label(row, growth, p) for p in range(1152, 1170)))
+        )
+        row = following
+    return shared, hermite
+
+
+def _literal_rows_and_bounded_source(
+    anchor: int, end: int
+) -> tuple[dict[int, tuple[int, bytes]], bytes]:
+    """Retain exact literal assertions and issue only the distant collars."""
+    result: dict[int, tuple[int, bytes]] = {}
+    source: bytes | None = None
+    for tick, row, growth in _literal_stream(end):
+        if tick == anchor:
+            source = _bounded_physical_source(row)
+        if tick >= anchor:
+            result[tick] = (len(row), _literal_label(row, growth, _CUT - 1))
+    if source is None:
+        raise AssertionError("literal source anchor is missing")
+    return result, source
+
+
 def _endpoint_budget(
     term: DoubleReverseTerm,
     mode: str,
@@ -229,10 +272,15 @@ def _selected_source(mode: str) -> None:
 
 def _earlier_anchor() -> None:
     control = _ANCHOR - 1
-    literal = _literal_rows(control, control + _PERIOD + 1)
+    literal, source_row = _literal_rows_and_bounded_source(
+        control, control + _PERIOD + 1
+    )
     assert literal[control][1] != literal[control + _PERIOD][1]
     with DoubleReverseTerm(
-        1, control, max_steps=control, max_state_bits=_STATE_BITS
+        int(bytes(digit + ord("0") for digit in source_row)),
+        0,
+        max_steps=1,
+        max_state_bits=_STATE_BITS,
     ) as term:
         term.prepare_endpoint()
         ledger = term.resource_ledger
@@ -277,10 +325,13 @@ def _shared_expected() -> tuple[
 
 
 def _compare_shared(
-    band: SharedBandAction, expected: list[tuple[int, tuple[bytes, ...]]]
+    band: SharedBandAction,
+    expected: list[tuple[int, tuple[bytes, ...]]],
+    *,
+    generation_base: int = _SHARED_ANCHOR,
 ) -> None:
     for offset, (width, labels) in enumerate(expected):
-        tick = _SHARED_ANCHOR + offset
+        tick = generation_base + offset
         for position, label in zip(_POSITIONS, labels, strict=True):
             result = band.read(tick, position)
             assert (result.generation, result.width, result.position) == (
@@ -338,6 +389,8 @@ def _check_shared_band(
     term: DoubleReverseTerm,
     band: SharedBandAction,
     expected: list[tuple[int, tuple[bytes, ...]]],
+    *,
+    generation_base: int = _SHARED_ANCHOR,
 ) -> None:
     with (
         patch.object(
@@ -351,7 +404,7 @@ def _check_shared_band(
             side_effect=AssertionError("replayed the readout source"),
         ),
     ):
-        _compare_shared(band, expected)
+        _compare_shared(band, expected, generation_base=generation_base)
         with patch.object(type(term.temporal_engine), "root_of", return_value=-1):
             with _refusal("retired"):
                 band.read_phase(0, _POSITIONS[0])
@@ -384,6 +437,8 @@ def _check_hermite_band(
     term: DoubleReverseTerm,
     action: HermiteBandAction,
     expected: list[tuple[int, tuple[bytes, ...]]],
+    *,
+    generation_base: int = _SHARED_ANCHOR,
 ) -> None:
     positions = range(1152, 1170)
     with (
@@ -400,7 +455,7 @@ def _check_hermite_band(
     ):
         for offset, (width, labels) in enumerate(expected):
             for position, label in zip(positions, labels, strict=True):
-                result = action.read(_SHARED_ANCHOR + offset, position)
+                result = action.read(generation_base + offset, position)
                 assert (result.width, result.position) == (width, position)
                 assert _label_bytes(result) == label
         for offset in (0, 1, 73, _PERIOD - 1, _PERIOD):
@@ -419,7 +474,7 @@ def _check_hermite_band(
                         for order in range(3)
                     )
                     jet = action.read_hermite(
-                        _SHARED_ANCHOR + offset,
+                        generation_base + offset,
                         positions.start + first,
                         positions.start + last,
                         side=side,
@@ -436,7 +491,7 @@ def _check_hermite_band(
             == expected[far % _PERIOD][1][-1]
         )
         with _refusal("state-bit budget"):
-            action.read(_SHARED_ANCHOR + far, positions[-1])
+            action.read(generation_base + far, positions[-1])
         for outside in (1170, 1172):
             with _refusal("Hermite band position"):
                 action.read_phase(0, outside)
@@ -457,9 +512,25 @@ def _check_hermite_band(
 
 
 def _selected_bands(mode: str) -> None:
-    shared, hermite = _shared_expected()
+    if mode == "pure":
+        row = next(
+            row
+            for tick, row, _growth in _literal_stream(_SHARED_ANCHOR + 1)
+            if tick == _SHARED_ANCHOR
+        )
+        source_row = _bounded_physical_source(row)
+        shared, hermite = _literal_bounded_rows(source_row)
+        seed = int(bytes(digit + ord("0") for digit in source_row))
+        generation_base = 0
+    else:
+        shared, hermite = _shared_expected()
+        seed = 1
+        generation_base = _SHARED_ANCHOR
     with DoubleReverseTerm(
-        1, _SHARED_ANCHOR, max_steps=_SHARED_ANCHOR, max_state_bits=_SHARED_STATE_BITS
+        seed,
+        generation_base,
+        max_steps=max(1, generation_base),
+        max_state_bits=_SHARED_STATE_BITS,
     ) as term:
         with _refusal("issued endpoint"):
             prepare_shared_band_parent(term)
@@ -474,8 +545,10 @@ def _selected_bands(mode: str) -> None:
                 hermite_action = actions.enter_context(
                     _prepare_hermite_band(term, parent)
                 )
-            _check_shared_band(term, band, shared)
-            _check_hermite_band(term, hermite_action, hermite)
+            _check_shared_band(term, band, shared, generation_base=generation_base)
+            _check_hermite_band(
+                term, hermite_action, hermite, generation_base=generation_base
+            )
         assert (ledger.nodes, ledger.entries) == before
 
 
