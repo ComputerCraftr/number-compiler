@@ -1,6 +1,8 @@
 theory Comma_CRT_Guarded_Stop_Laws
   imports Comma_Semantic_Total_Macro.Comma_Semantic_Total_Macro
     Comma_Guarded_Orbit_Transport.Comma_Guarded_Orbit_Transport
+    Comma_CRT_Summary_Interface.Comma_CRT_Summary_Interface
+    Comma_Decade_Orbit.Comma_Decade_Orbit_Summary
 begin
 
 lemma comma_crt_b32_from_summary:
@@ -65,9 +67,57 @@ proof -
   show ?thesis by (simp only: source_word word comma_guarded_word_result.simps)
 qed
 
+text \<open>Look up the named summary on its canonical representative before
+transporting the result to the physical offset. The complete ordered
+control is retained alongside the crossing count and terminal label.
+The physical writer certifies elapsed transitions separately.\<close>
+
+lemma comma_semantic_future_exact_action_orbit_transport:
+  assumes phase: "phase < 924" and source: "source \<le> 90" and target: "target \<le> 90"
+    and orbit: "comma_offset_orbit source = comma_offset_orbit target"
+    and summary: "comma_decade_exact_summary (Comma_Decade phase source) height terminal"
+  shows "comma_decade_exact_summary (Comma_Decade phase target) height terminal \<and>
+    comma_decade_control (Comma_Decade phase source) =
+      comma_decade_control (Comma_Decade phase target)"
+  using comma_semantic_future_exact_summary_orbit_transport[OF phase source target orbit summary]
+    comma_decade_control_orbit_congruent[OF source target orbit, of phase]
+  by blast
+
+theorem comma_crt_exact_source_action_from_summary:
+  fixes phase offset :: nat
+  assumes checked: "comma_semantic_summary_checked (comma_graph_summary_height summary)
+      (comma_graph_summary_terminal summary)"
+    and valid: "comma_decade_admitted (Comma_Decade phase offset)"
+  shows "comma_decade_exact_summary (Comma_Decade phase offset)
+      (comma_graph_summary_height summary (Comma_Decade phase offset))
+      (comma_graph_summary_terminal summary (Comma_Decade phase offset))
+    \<and> comma_decade_control (Comma_Decade phase (comma_offset_representative offset)) =
+      comma_decade_control (Comma_Decade phase offset)"
+proof -
+  let ?rep = "comma_offset_representative offset"
+  let ?canonical = "Comma_Decade phase ?rep"
+  let ?height = "comma_graph_summary_height summary"
+  let ?terminal = "comma_graph_summary_terminal summary"
+  have phase: "phase < 924" and offset: "offset \<le> 90" using valid by simp_all
+  have rep: "?rep \<le> 90" "comma_offset_orbit ?rep = comma_offset_orbit offset"
+    by (rule comma_offset_representative_admitted)+
+  have admitted: "comma_decade_admitted ?canonical" using phase rep(1) by simp
+  have recurrence: "\<And>s. comma_decade_admitted s \<Longrightarrow> comma_decade_summary_step ?height ?terminal s"
+    using checked by (simp add: comma_semantic_summary_checked_def)
+  have canonical: "comma_decade_exact_summary ?canonical (?height ?canonical) (?terminal ?canonical)"
+    by (rule comma_decade_summary_recurrence_sound[OF recurrence admitted])
+  have representative: "comma_offset_representative ?rep = ?rep"
+    by (metis comma_offset_representative_def rep(2))
+  show ?thesis
+    using comma_semantic_future_exact_action_orbit_transport[OF phase rep(1) offset rep(2) canonical]
+    by (simp only: comma_graph_summary_height_def comma_graph_summary_terminal_def
+      comma_decade_state.case representative)
+qed
+
 ML \<open>
   val checked = @{thms comma_crt_b32_from_summary comma_crt_totality_from_summary
-    comma_crt_boundary_defined_from_summary comma_crt_guarded_stop_from_summary};
+    comma_crt_boundary_defined_from_summary comma_crt_guarded_stop_from_summary
+    comma_semantic_future_exact_action_orbit_transport comma_crt_exact_source_action_from_summary};
   val _ = Comma_Proof_Dependency_Audit.require_paths @{context}
     "checked summary to guarded stops"
     (Comma_Proof_Dependency_Audit.native_paths @

@@ -742,7 +742,7 @@ session Comma_CRT_Height_Bounds in "audit/comma_crt_height_bounds" = Comma_CRT_R
 
 session Comma_CRT_Guarded_Stop_Laws in "audit/comma_crt_guarded_stop_laws" = Comma_Semantic_Total_Macro +
   options [document = false, quick_and_dirty = false]
-  sessions Comma_Guarded_Orbit_Transport
+  sessions Comma_Guarded_Orbit_Transport Comma_CRT_Summary_Interface
   theories Comma_CRT_Guarded_Stop_Laws
 
 session Comma_CRT_Compact_Summary in "audit/comma_crt_compact_summary" = Comma_CRT_All_Representatives +
