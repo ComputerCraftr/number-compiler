@@ -237,6 +237,11 @@ session Comma_CRT_Complete_Source_Outputs in "comma_crt_complete_source_outputs"
   options [document = false, quick_and_dirty = false]
   theories Comma_CRT_Complete_Source_Outputs
 
+session Comma_CRT_N2_Checked_Writer in "comma_crt_n2_checked_writer" = Comma_CRT_Complete_Source_Outputs +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_N2_First_Round
+  theories Comma_CRT_N2_Checked_Writer
+
 session Comma_CRT_Class_Readers in "comma_crt_class_readers" = Comma_CRT_Head_Reader +
   options [document = false, quick_and_dirty = false]
   theories Comma_CRT_Class_Readers
