@@ -494,18 +494,21 @@ struct
       val shared_summary = Read.summary_scope ctxt summary
       val edge_first = #under shared_summary (K ()) 4 5 full
       val first_stats = #stats shared_summary ()
-      val edge_second = #under shared_summary (K ()) 4 5 full
+      val edge_second = #under shared_summary
+        (fn () => error "Repeated CRT comparison charged a new proof") 4 5 full
       val second_stats = #stats shared_summary ()
-      val _ = if #issued first_stats = 4 andalso #issued second_stats = 4
-          andalso #reused second_stats - #reused first_stats = 4 andalso
-          Thm.prop_of (#proof edge_first) aconv Thm.prop_of (#proof edge_second)
-        then () else error "CRT summary comparisons did not share their fixed-arena edges"
+      val _ = if first_stats = second_stats andalso #issued first_stats > 0
+          andalso #issued edge_first > 0 andalso #issued edge_second = 0
+          andalso #reused edge_second > 0
+          andalso Thm.prop_of (#proof edge_first) aconv Thm.prop_of (#proof edge_second)
+        then () else error "CRT repeated comparison did not reuse its exact guarded proof"
       val _ = (case Exn.capture (fn () => #under shared_summary (K ()) 4 6 full) () of
           Exn.Exn (ERROR _) => () | _ => error "CRT shared summary scope accepted a wrong terminal")
       val _ = (case Exn.capture (fn () => #under shared_summary (K ()) 4 999 full) () of
           Exn.Exn (ERROR _) => () | _ => error "CRT shared summary scope accepted a foreign reader")
-      val _ = writeln ("CRT shared summary edge checks=" ^ Int.toString (#issued first_stats) ^
-        " reused=" ^ Int.toString (#reused second_stats - #reused first_stats))
+      val _ = writeln ("CRT shared comparison issued=" ^ Int.toString (#issued edge_first) ^
+        " repeated_issued=" ^ Int.toString (#issued edge_second) ^
+        " repeated_reused=" ^ Int.toString (#reused edge_second))
       val {proof,issued,receiving_reused,...} = make ctxt control summary 2 4 [(68,5),(2,5)]
       val {proofs=[full_row],closure=0,...} =
         make_full_guards ctxt control summary 40 [full] 2 4 [(68,5),(2,5)]

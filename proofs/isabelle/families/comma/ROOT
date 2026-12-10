@@ -324,6 +324,10 @@ session Comma_CRT_Rep35_Publisher in "audit/comma_crt_rep35_publisher" = Comma_C
   options [document = false, quick_and_dirty = false]
   theories Comma_CRT_Rep35_Publisher
 
+session Comma_CRT_Crossing_Reuse in "audit/comma_crt_crossing_reuse" = Comma_CRT_Rep35_Publisher +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Crossing_Reuse
+
 session Comma_CRT_Rep35_Source in "audit/comma_crt_rep35_source" = Comma_CRT_Rep35_Publisher +
   options [document = false, quick_and_dirty = false]
   theories Comma_CRT_Rep35_Source

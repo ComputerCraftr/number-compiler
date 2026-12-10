@@ -157,6 +157,9 @@ struct
     let
       val raw_edges = Cofactor.make_edges ctxt arena
       val weaken = Cofactor.make_weaken ctxt
+      val comparisons = Unsynchronized.ref Proofs.empty
+      val comparison_hits = Unsynchronized.ref 0
+      val retained_pairs = Inttab.size arena
       (* A fixed finite arena has at most one key per edge and nonempty lane.
          This bound adds no new request or proof-budget policy. *)
       fun edge_bound (_,row: node) total = (case #shape row of
@@ -175,9 +178,18 @@ struct
         let val row = get arena id
             val _ = if #kind row = Summary then () else error "CRT summary scope needs Summary readers"
         in {arena=arena,id=id,receiving=receiving} end
+      (* A scope owns the arena, receiving direction, and successor lift.
+         Their ordered reader pair has the same meaning on every checked cofactor.
+         Keep the prior proof bank bounded between requests; a new comparison
+         still charges its own caller for each newly issued proof. *)
       fun under reserve current_id receiving_id =
-        make_fresh weaken reserve ctxt successor_output
-          (read current_id false) (read receiving_id true) shared shared
+        let
+          val current = read current_id false
+          val receiving = read receiving_id true
+          val _ = if Proofs.size (!comparisons) > retained_pairs
+            then comparisons := Proofs.empty else ()
+        in make_counted_using comparisons comparison_hits (K (K false))
+          weaken reserve ctxt successor_output current receiving shared shared end
       fun stop reserve current_id code =
         let
           val literal = materialize ctxt 1 [Items [String "summary",Number 0,Number code]]
