@@ -189,10 +189,13 @@ def test_demanded_mutations_fail_closed(
                     b"x" + content[block.offset + 1 : block.offset + block.size]
                 )
             else:
+                directory_end = (
+                    INDEX_DIRECTORY_OFFSET + admitted.rounds * INDEX_ROUND.size
+                )
                 source = next(
                     offset
                     for *_, offset, size, _nodes, _digest in INDEX_ROUND.iter_unpack(
-                        admitted.data[INDEX_DIRECTORY_OFFSET:]
+                        admitted.data[INDEX_DIRECTORY_OFFSET:directory_end]
                     )
                     if size == block.size and offset != block.offset
                 )

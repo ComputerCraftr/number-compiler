@@ -128,19 +128,20 @@ def load_prepared_clock(
 ) -> CRTWeightedClock:
     """Load the exact derived receipt, never an independently supplied proof."""
     try:
-        with path.open("rb") as handle:
-            size = handle.seek(0, 2)
-            if not 0 < size <= PREPARED_WIRE_LIMIT:
-                raise PermissionError("prepared CRT index has a foreign size")
-            handle.seek(0)
-            with source.clock_workspace(nodes=(size + 7) // 8):
-                wire = handle.read(size + 1)
-                if len(wire) != size or sha256(wire).digest() != checksum:
-                    raise PermissionError(
-                        "prepared CRT index digest differs from admission"
-                    )
+        handle = path.open("rb")
     except OSError as error:
         raise PermissionError("registered prepared CRT index is missing") from error
+    with handle:
+        size = handle.seek(0, 2)
+        if not 0 < size <= PREPARED_WIRE_LIMIT:
+            raise PermissionError("prepared CRT index has a foreign size")
+        handle.seek(0)
+        with source.clock_workspace(nodes=(size + 7) // 8):
+            wire = handle.read(size + 1)
+            if len(wire) != size or sha256(wire).digest() != checksum:
+                raise PermissionError(
+                    "prepared CRT index digest differs from admission"
+                )
 
     with source.clock_workspace(nodes=(size + PREPARED_RAW_LIMIT + 7) // 8):
         raw = prepared_payload(wire)

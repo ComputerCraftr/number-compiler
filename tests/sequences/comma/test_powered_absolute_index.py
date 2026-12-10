@@ -498,7 +498,7 @@ def test_opt_in_public_cli_matches_exact_source_without_occurrence_walk(
         "--format",
         "json",
     ]
-    monkeypatch.delenv("NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX", raising=False)
+    monkeypatch.setenv("NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX", "0")
     assert main(arguments, shared_cache=False) == 0
     expected = json.loads(capsys.readouterr().out)
     monkeypatch.setenv("NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX", "1")
@@ -512,7 +512,7 @@ def test_opt_in_public_cli_matches_exact_source_without_occurrence_walk(
     assert work["crt_selected_phases"] == 1
     rounds, cycles, _ = check_powered_packet(expected, actual)
     assert rounds == 1
-    assert cycles == 1
+    assert cycles == 0
     assert main([*arguments, "--max-comma-work", "50"], shared_cache=False) == 2
     refused = capsys.readouterr()
     assert not refused.out
