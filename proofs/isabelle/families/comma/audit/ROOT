@@ -322,7 +322,7 @@ session Comma_CRT_N8_Full_Head in "comma_crt_n8_full_head" = Comma_CRT_N8_Lane3 
   options [document = false, quick_and_dirty = false]
   theories Comma_CRT_N8_Full_Head
 
-session Comma_CRT_Source_Point_Trace_Bridge in "comma_crt_source_point_trace_bridge" = Comma_CRT_B32_Source_Provider +
+session Comma_CRT_Source_Point_Trace_Bridge in "comma_crt_source_point_trace_bridge" = Comma_CRT_Checked_Stop_Provider +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Source_Point_Trace_From_Summary Comma_CRT_Guarded_Boundary_Action
   theories Comma_CRT_Source_Point_Trace_Bridge

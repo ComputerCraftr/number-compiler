@@ -291,7 +291,7 @@ def test_source_totality_consumes_the_checked_summary_and_readout_bound(
     repository_proof_graph: RepositoryProofGraph,
 ) -> None:
     sessions = repository_proof_graph.sessions
-    ancestors = session_ancestors(sessions, "Comma_CRT_B32_Source_Provider")
+    ancestors = session_ancestors(sessions, "Comma_CRT_Checked_Stop_Provider")
     assert {
         "Comma_CRT_All_Representatives",
         "Comma_CRT_Height_Bounds",

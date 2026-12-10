@@ -1,7 +1,7 @@
 theory Comma_CRT_Source_Point_Trace_Bridge
   imports Comma_Source_Point_Trace_From_Summary.Comma_Source_Point_Trace_From_Summary
     Comma_CRT_Guarded_Boundary_Action.Comma_Guarded_Boundary_Action
-    Comma_CRT_B32_Source_Provider.Comma_CRT_B32_Source_Provider
+    Comma_CRT_Checked_Stop_Provider.Comma_CRT_Checked_Stop_Provider
 begin
 
 lemma comma_crt_named_exact_summary:
@@ -11,19 +11,7 @@ lemma comma_crt_named_exact_summary:
       (Comma_Decade phase entry_offset))
     (comma_graph_summary_terminal comma_crt_checked_summary_reader
       (Comma_Decade phase entry_offset))"
-proof -
-  let ?height = "comma_graph_summary_height comma_crt_checked_summary_reader"
-  let ?terminal = "comma_graph_summary_terminal comma_crt_checked_summary_reader"
-  have checked: "comma_semantic_summary_checked ?height ?terminal"
-    using comma_crt_named_summary_checked .
-  have recurrence: "\<And>s. comma_decade_admitted s \<Longrightarrow>
-      comma_decade_summary_step ?height ?terminal s"
-    using checked by (auto simp: comma_semantic_summary_checked_def)
-  have summary: "comma_decade_exact_summary (Comma_Decade phase entry_offset)
-      (?height (Comma_Decade phase entry_offset)) (?terminal (Comma_Decade phase entry_offset))"
-    by (rule comma_decade_summary_recurrence_sound[OF recurrence valid])
-  show ?thesis by (rule summary)
-qed
+  by (rule conjunct1[OF comma_crt_named_exact_source_action[OF valid]])
 
 theorem comma_crt_named_source_point_trace:
   assumes valid: "comma_decade_admitted (Comma_Decade phase entry_offset)"

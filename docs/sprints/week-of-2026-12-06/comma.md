@@ -36,7 +36,7 @@ Isabelle checked the join of all 46 source-authenticated offset
 representatives and the summary provider derived from them. For admitted
 decade states, the fifth composition excludes both Live and Invalid and
 supplies the exact crossing count and terminal result.
-[Representative join](../../../proofs/isabelle/families/comma/audit/comma_crt_all_representatives/Comma_CRT_All_Representatives.thy) · [Checked summary provider](../../../proofs/isabelle/families/comma/audit/comma_crt_b32_source_provider/Comma_CRT_B32_Source_Provider.thy)
+[Representative join](../../../proofs/isabelle/families/comma/audit/comma_crt_all_representatives/Comma_CRT_All_Representatives.thy) · [Checked summary provider](../../../proofs/isabelle/families/comma/audit/comma_crt_checked_stop_provider/Comma_CRT_Checked_Stop_Provider.thy)
 
 At `34837b73`, the registered audit bridge connects the checked summary to a
 physical point trace and the source-bound boundary event. It preserves the

@@ -807,14 +807,14 @@ def test_release_proof_roots_preserve_comma_artifact_dependencies() -> None:
         if session.directory.parts[:2] != ("families", "comma")
     )
     for optional in (
-        "Comma_CRT_B32_Source_Provider",
+        "Comma_CRT_Checked_Stop_Provider",
         "Comma_Bounded_Decade_Regression",
         "Comma_Bounded_Decade_Regression_Level2",
     ):
         assert optional not in closure
         assert optional in session_dependency_closure(sessions, (optional,))
     source_summary = set(
-        session_dependency_closure(sessions, ("Comma_CRT_B32_Source_Provider",))
+        session_dependency_closure(sessions, ("Comma_CRT_Checked_Stop_Provider",))
     )
     assert {
         "Comma_CRT_Compact_Summary",
