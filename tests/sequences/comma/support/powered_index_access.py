@@ -9,9 +9,9 @@ from number_compiler.resources.ledger import LedgerReservation
 from number_compiler.resources.owned_memo import OwnedMemo
 from number_compiler.sequences.comma.compressed_index_source import (
     CarryMap,
-    GrammarEntryCut,
     GrammarIndexQuery,
 )
+from number_compiler.sequences.comma.grammar_entry_issuer import GrammarEntryCut
 from number_compiler.sequences.comma.indexed_source_cycle import IndexedSourceCycle
 from number_compiler.sequences.comma.rankfree_query_owner import RankFreeCommaTerm
 from number_compiler.sequences.comma.source_cycle_store import SourceCycleLease

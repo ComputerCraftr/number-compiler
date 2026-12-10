@@ -27,9 +27,9 @@ from number_compiler.sequences.comma.crt_prepared_index import (
 )
 from number_compiler.sequences.comma.crt_weighted_clock import (
     CRTContraction,
-    _solve,
     clock_parameters,
     phase_arcs,
+    solve_guarded_cycle,
 )
 from number_compiler.sequences.comma.source_cycle_index import (
     BLOCK_LIMIT_BYTES,
@@ -93,7 +93,7 @@ def _prepared_source_payload(native: bytes) -> tuple[bytes, bytes]:
     ledger = ResourceLedger()
     handle = ledger.register("prepare-comma-crt-index", "observer-scratch")
     with LedgerReservation(ledger, handle) as reservation:
-        data = _solve(
+        data = solve_guarded_cycle(
             release.cycle,
             _ignore,
             CRTClockScratch(reservation),

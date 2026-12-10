@@ -73,10 +73,10 @@ from number_compiler.sequences.comma.source_sector_candidate import (
 
 if TYPE_CHECKING:
     from number_compiler.sequences.comma.compressed_index_source import (
-        GrammarEntryCut,
         GrammarIndexQuery,
     )
     from number_compiler.sequences.comma.crt_weighted_clock import CRTWeightedClock
+    from number_compiler.sequences.comma.grammar_entry_issuer import GrammarEntryCut
     from number_compiler.sequences.comma.source_cycle_store import SourceCycleLease
     from number_compiler.sequences.comma.source_sector_candidate import SignedSourceCut
     from number_compiler.sequences.comma.weighted_index_locator import WeightedClock
@@ -838,7 +838,7 @@ class IndexedSourceCycle:
         charge_work: authority.WorkCharger,
         charge_bits: authority.WorkCharger,
     ) -> GrammarEntryCut | SignedSourceCut:
-        from number_compiler.sequences.comma.compressed_index_source import (
+        from number_compiler.sequences.comma.grammar_entry_issuer import (
             locate_grammar_cut,
         )
 

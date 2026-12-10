@@ -110,7 +110,7 @@ class GuardedCycle:
         )
 
 
-def _solve(
+def solve_guarded_cycle(
     cycle: SourceCycleCandidate,
     work: Charge,
     scratch: CRTClockScratch,
@@ -770,7 +770,7 @@ def build_crt_weighted_clock(
         raise PermissionError("CRT clock requires a stable source revision")
     cycle = source.clock_cycle(work)
     with source.clock_scratch() as reservation:
-        data = _solve(
+        data = solve_guarded_cycle(
             cycle, work, CRTClockScratch(reservation), source.ledger.bump, retain
         )
     # Bound the contraction workspace, including scalar moment caches and

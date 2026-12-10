@@ -10,7 +10,6 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
 
 from number_compiler.arithmetic.automata.slp import SLPArena, SLPNode
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
@@ -22,22 +21,7 @@ from number_compiler.resources.ledger import (
 )
 from number_compiler.resources.metric_keys import comma as keys
 from number_compiler.sequences.comma.entry_decimal import floor_decimal_scale
-from number_compiler.sequences.comma.grammar_entry_issuer import (
-    _GRAMMAR_ENTRY_ISSUER,
-    _GrammarEntryAuthority,
-)
-from number_compiler.sequences.comma.grammar_entry_issuer import (
-    GrammarEntryCut as GrammarEntryCut,
-)
-from number_compiler.sequences.comma.weighted_index_locator import (
-    LocatedEntry,
-    RationalOrigin,
-)
-
-if TYPE_CHECKING:
-    from number_compiler.sequences.comma.indexed_source_cycle import IndexedSourceCycle
-    from number_compiler.sequences.comma.source_cycle_store import SourceCycleLease
-    from number_compiler.sequences.comma.source_sector_candidate import SignedSourceCut
+from number_compiler.sequences.comma.weighted_index_locator import RationalOrigin
 
 Charge = Callable[[int], None]
 
@@ -589,52 +573,3 @@ class GrammarIndexQuery:
             self._maps = None
         self._reservation.close()
         self._closed = True
-
-
-def locate_grammar_cut(
-    lease: SourceCycleLease,
-    query: GrammarIndexQuery,
-    source: IndexedSourceCycle,
-    *,
-    charge_work: Charge,
-    charge_bits: Charge,
-) -> GrammarEntryCut | SignedSourceCut:
-    """Issue a grammar cut only from the receiver's authenticated source."""
-    from number_compiler.sequences.comma.source_sector_candidate import SignedSourceCut
-    from number_compiler.sequences.comma.weighted_index_locator import (
-        ORIGIN_INDEX,
-        locate_source,
-    )
-
-    with lease.checked_index() as issued:
-        if issued is not source or query.ledger is not source.ledger:
-            raise PermissionError("compressed index belongs to another source")
-        query.require_active()
-        if (
-            query.length <= len(str(ORIGIN_INDEX))
-            and query.band(0, len(str(ORIGIN_INDEX))) < ORIGIN_INDEX
-        ):
-            index = query.band(0, len(str(ORIGIN_INDEX)))
-            result = source.select_cut(
-                index - 1,
-                charge_work=charge_work,
-                charge_bits=charge_bits,
-                spatial=True,
-            )
-            return SignedSourceCut(result.value(), 0, 0)
-        located = locate_source(
-            source.weighted_clock(charge_work, charge_bits),
-            source,
-            query,
-            charge_work,
-            charge_bits,
-        )
-        source.require_active()
-        if isinstance(located, LocatedEntry):
-            return GrammarEntryCut(
-                lease,
-                query,
-                located,
-                _GrammarEntryAuthority(_GRAMMAR_ENTRY_ISSUER, lease),
-            )
-        return located

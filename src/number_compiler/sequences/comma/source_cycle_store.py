@@ -61,10 +61,10 @@ from number_compiler.sequences.comma.source_sector_candidate import (
 
 if TYPE_CHECKING:
     from number_compiler.sequences.comma.compressed_index_source import (
-        GrammarEntryCut,
         GrammarIndexQuery,
     )
     from number_compiler.sequences.comma.crt_weighted_clock import CRTWeightedClock
+    from number_compiler.sequences.comma.grammar_entry_issuer import GrammarEntryCut
     from number_compiler.sequences.comma.source_sector_candidate import SignedSourceCut
     from number_compiler.sequences.comma.weighted_index_locator import WeightedClock
 

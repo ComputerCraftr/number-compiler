@@ -19,6 +19,10 @@ from unittest.mock import patch
 
 import number_compiler
 from number_compiler.api.cli import main
+from number_compiler.arithmetic.contracts.input_validation import (
+    is_object_list_instance,
+    string_keyed_mapping,
+)
 from number_compiler.kernels import native_comma_decimal_module
 from number_compiler.resources.process_cache import clear_process_cache
 from number_compiler.sequences.comma import (
@@ -65,17 +69,18 @@ def _check_pinned_edges() -> None:
             raise AssertionError("pinned Comma fork values violate the child rule")
 
 
-def _record(value: object) -> dict[str, object]:
-    if not isinstance(value, dict) or not all(isinstance(key, str) for key in value):
+def packet_record(value: object) -> dict[str, object]:
+    record = string_keyed_mapping(value)
+    if record is None:
         raise AssertionError("Comma CLI returned a non-object packet")
-    return dict(value)
+    return dict(record)
 
 
 def _comma_counters(packet: dict[str, object]) -> dict[str, object]:
-    info = _record(packet["info"])
-    metrics = _record(info["metrics"])
-    execution = _record(metrics["execution_metrics"])
-    return _record(execution["comma"])
+    info = packet_record(packet["info"])
+    metrics = packet_record(info["metrics"])
+    execution = packet_record(metrics["execution_metrics"])
+    return packet_record(execution["comma"])
 
 
 def run_query(request: dict[str, object]) -> dict[str, object]:
@@ -137,14 +142,14 @@ def run_query(request: dict[str, object]) -> dict[str, object]:
         elapsed = perf_counter_ns() - start
     if status:
         raise AssertionError(f"Comma CLI refused index {index}: {errors.getvalue()}")
-    packet = _record(json.loads(output.getvalue()))
+    packet = packet_record(json.loads(output.getvalue()))
     expected = PINNED_VALUES.get(index)
     if expected is not None and packet["value"] != expected:
         raise AssertionError(f"Comma value differs from independent index {index}")
     counters = _comma_counters(packet)
-    info = _record(packet["info"])
+    info = packet_record(packet["info"])
     if include_clock:
-        clock = _record(_record(info["temporal.clock"])["value"])
+        clock = packet_record(packet_record(info["temporal.clock"])["value"])
         if clock["represented_transitions"] != index - 1:
             raise AssertionError("Comma clock changed represented transitions")
         if FIRST_CHECKED_SOURCE <= index <= NEXT_FORK:
@@ -166,11 +171,11 @@ def run_query(request: dict[str, object]) -> dict[str, object]:
 
 def main_fixture() -> None:
     _check_pinned_edges()
-    payload = _record(json.load(sys.stdin))
+    payload = packet_record(json.load(sys.stdin))
     queries = payload.get("queries")
-    if not isinstance(queries, list):
+    if not is_object_list_instance(queries):
         raise ValueError("Comma fixture needs an ordered query list")
-    print(json.dumps([run_query(_record(query)) for query in queries]))
+    print(json.dumps([run_query(packet_record(query)) for query in queries]))
 
 
 if __name__ == "__main__":

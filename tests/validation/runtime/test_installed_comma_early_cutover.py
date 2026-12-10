@@ -10,6 +10,10 @@ from typing import Literal
 import pytest
 
 from devtools.checks.installed_environment import installed_environment
+from number_compiler.arithmetic.contracts.input_validation import (
+    is_object_list,
+    require_integer,
+)
 from tests.support.installed_wheel_fixture import (
     console_command,
     fixture_command,
@@ -21,6 +25,7 @@ from tests.validation.runtime.comma_early_cutover_fixture import (
     FIRST_GEOMETRY_BOUNDARY,
     NEXT_FORK,
     PREPARED_INDEX_BOUNDARY,
+    packet_record,
 )
 
 pytestmark = pytest.mark.validation
@@ -62,7 +67,7 @@ def test_installed_early_comma_boundaries_without_legacy_visitor(
         PREPARED_INDEX_BOUNDARY,
         PREPARED_INDEX_BOUNDARY + 1,
     )
-    queries = []
+    queries: list[dict[str, str | bool]] = []
     for index in indices:
         for clock in (False, True):
             for route in ("legacy", "default"):
@@ -97,24 +102,32 @@ def test_installed_early_comma_boundaries_without_legacy_visitor(
         check=False,
     )
     assert completed.returncode == 0, completed.stderr
-    results = json.loads(completed.stdout)
+    parsed: object = json.loads(completed.stdout)
+    assert is_object_list(parsed)
+    results = [packet_record(row) for row in parsed]
     assert len(results) == len(queries)
     for position in range(0, len(results) - 1, 2):
         expected, actual = results[position : position + 2]
         query = queries[position + 1]
         assert actual["packet"] == expected["packet"], query
-        counters = actual["counters"]
+        counters = packet_record(actual["counters"])
         assert counters.get("weighted_native_arcs", 0) == 0
         if RECEIVING_ROW_START <= int(query["index"]) <= RECEIVING_ROW_END:
             assert counters.get("crt_selected_phases", 0) == 0
         if int(query["index"]) >= PREPARED_INDEX_BOUNDARY - 1:
             assert counters.get("crt_selected_phases", 0) == 1
-            assert counters.get("index_round_decodes", 0) <= 1
+            assert (
+                require_integer(counters.get("index_round_decodes", 0), "round decodes")
+                <= 1
+            )
 
     # Explicitly exercise the optional native weighted arc, independently of
     # whether the default route uses that extension.
-    native_counters = results[-1]["counters"]
-    assert (native_counters.get("weighted_native_arcs", 0) > 0) == (mode == "native")
+    native_counters = packet_record(results[-1]["counters"])
+    arcs = require_integer(
+        native_counters.get("weighted_native_arcs", 0), "native arcs"
+    )
+    assert (arcs > 0) == (mode == "native")
 
     # The installed console executable is the user-facing entry point.
     for index in (NEXT_FORK + 1, NEXT_FORK + 2, PREPARED_INDEX_BOUNDARY):
@@ -139,8 +152,10 @@ def test_installed_early_comma_boundaries_without_legacy_visitor(
             check=False,
         )
         assert console.returncode == 0, console.stderr
-        packet = json.loads(console.stdout)
-        packet["info"].pop("metrics")
+        packet = packet_record(json.loads(console.stdout))
+        info = packet_record(packet["info"])
+        info.pop("metrics")
+        packet["info"] = info
         position = next(
             i
             for i, query in enumerate(queries)

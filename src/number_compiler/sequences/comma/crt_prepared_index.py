@@ -38,7 +38,7 @@ _Weights = tuple[int, int, int, int, int, int]
 def _encode_nodes(nodes: tuple[RadixNode | None, ...]) -> bytes:
     if len(nodes) < 2 or nodes[:2] != (None, None):
         raise PermissionError("prepared CRT diagram lost its terminal nodes")
-    rows = []
+    rows: list[bytes] = []
     for node in nodes[2:]:
         if node is None:
             raise PermissionError("prepared CRT diagram has a missing node")

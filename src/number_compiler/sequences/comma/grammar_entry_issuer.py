@@ -25,6 +25,7 @@ if TYPE_CHECKING:
     from number_compiler.sequences.comma.compressed_index_source import (
         GrammarIndexQuery,
     )
+    from number_compiler.sequences.comma.indexed_source_cycle import IndexedSourceCycle
     from number_compiler.sequences.comma.rankfree_query_owner import DecimalView
     from number_compiler.sequences.comma.source_cycle_store import SourceCycleLease
     from number_compiler.sequences.comma.weighted_index_locator import (
@@ -150,6 +151,53 @@ class GrammarEntryCut:
             value += self.coefficient * 10**low
         self.require_active()
         return digits_lsd(value, 10, count)
+
+
+def locate_grammar_cut(
+    lease: SourceCycleLease,
+    query: GrammarIndexQuery,
+    source: IndexedSourceCycle,
+    *,
+    charge_work: Charge,
+    charge_bits: Charge,
+) -> GrammarEntryCut | SignedSourceCut:
+    """Issue a grammar cut only from the receiver's authenticated source."""
+    from number_compiler.sequences.comma.weighted_index_locator import (
+        ORIGIN_INDEX,
+        LocatedEntry,
+        locate_source,
+    )
+
+    with lease.checked_index() as issued:
+        if issued is not source or query.ledger is not source.ledger:
+            raise PermissionError("compressed index belongs to another source")
+        query.require_active()
+        origin_width = len(str(ORIGIN_INDEX))
+        if query.length <= origin_width and query.band(0, origin_width) < ORIGIN_INDEX:
+            index = query.band(0, origin_width)
+            result = source.select_cut(
+                index - 1,
+                charge_work=charge_work,
+                charge_bits=charge_bits,
+                spatial=True,
+            )
+            return SignedSourceCut(result.value(), 0, 0)
+        located = locate_source(
+            source.weighted_clock(charge_work, charge_bits),
+            source,
+            query,
+            charge_work,
+            charge_bits,
+        )
+        source.require_active()
+        if isinstance(located, LocatedEntry):
+            return GrammarEntryCut(
+                lease,
+                query,
+                located,
+                _GrammarEntryAuthority(_GRAMMAR_ENTRY_ISSUER, lease),
+            )
+        return located
 
 
 def decimal_coordinates(

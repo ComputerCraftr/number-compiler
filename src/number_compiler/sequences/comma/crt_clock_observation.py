@@ -260,7 +260,7 @@ def _clock_at_selected(
     # replay. Their phase difference is the elapsed-decade *readout*.
     if not root_phase <= selected.phase <= stop_phase <= PERIOD:
         raise PermissionError("CRT stop escaped its ordered source interval")
-    child_kind, child_leading, child_offset = next_chart
+    child_kind, _, child_offset = next_chart
     north = child_kind == "Near"
     if child_offset != int(north):
         raise PermissionError("CRT successor has no checked fork port")
