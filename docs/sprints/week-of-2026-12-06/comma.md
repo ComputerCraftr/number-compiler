@@ -97,6 +97,11 @@ transitions to the fork and preserves the ordered children
 count or terminal at the same source phase.
 [Initial fork output and writer](../../../proofs/isabelle/families/comma/audit/comma_crt_n2_checked_writer/Comma_CRT_N2_Checked_Writer.thy)
 
+## Rejected approaches
+
+The one-index post-fork shortcut left the next value on the costlier cold
+locator. The checked receiving descriptor now serves the admitted round.
+
 ## Validation provenance
 
 The trace bridge passed the focused Isabelle and branch-proof ancestry checks
@@ -162,3 +167,13 @@ visitor and full-cycle decoders disabled during these checks. The weighted
 C++ arc has a separate opt-in check. The CLI retains explicit opt-out and
 resource-budget fallback.
 [Installed boundary checks](../../../tests/validation/runtime/test_installed_comma_early_cutover.py)
+
+For the second value after the first fork, the receiving-round cut reduced
+the matched ARM64 native cold CLI median from 139 ms to 133 ms, including
+process startup and rendering.
+
+## Remaining work
+
+The checked relative Entry projection covers the registered coordinate.
+Other Entry coordinates continue through their existing guarded paths. The
+C++ weighted arc remains opt-in.
