@@ -7,13 +7,27 @@ import json
 from hashlib import sha256
 from pathlib import Path
 from typing import cast
+from zlib import compress
 
 from devtools.checks.native_proof_exports import exact_native_payload
 from devtools.runs import run_reported
 from number_compiler.arithmetic.contracts.input_validation import is_object_list
+from number_compiler.resources.ledger import LedgerReservation, ResourceLedger
 from number_compiler.sequences.comma.artifact_json import (
     canonical_json_bytes,
     decode_future_candidate_json,
+)
+from number_compiler.sequences.comma.crt_guard_arena import CRTClockScratch
+from number_compiler.sequences.comma.crt_origin_group import group_source_prefix
+from number_compiler.sequences.comma.crt_prepared_index import (
+    PREPARED_ASSET,
+    encode_prepared,
+    prepared_payload,
+)
+from number_compiler.sequences.comma.crt_weighted_clock import (
+    CRTContraction,
+    _solve,
+    clock_parameters,
 )
 from number_compiler.sequences.comma.source_cycle_index import (
     BLOCK_LIMIT_BYTES,
@@ -37,6 +51,7 @@ from number_compiler.sequences.comma.source_descriptor_candidate import (
     COMPACT_RECIPE_SCHEMA,
     parse_compact_round,
 )
+from number_compiler.sequences.comma.weighted_index_locator import PERIOD
 
 SOURCE_CYCLE_NATIVE_EXPORT = "comma/source-cycle-v4.json"
 
@@ -64,7 +79,37 @@ def _block(position: int, data: bytes, value: object) -> tuple[int, int, int, by
     return position, len(data), nodes, sha256(data).digest()
 
 
-def derive_source_cycle_index(native: bytes) -> bytes:
+def _ignore(_amount: int) -> None:
+    pass
+
+
+def _prepared_source_payload(native: bytes) -> bytes:
+    """Derive the same canonical arithmetic closure without a runtime owner."""
+    digest = sha256(native).hexdigest()
+    release = decode_source_cycle_release(native, digest, charge_work=_ignore)
+    ledger = ResourceLedger()
+    handle = ledger.register("prepare-comma-crt-index", "observer-scratch")
+    with LedgerReservation(ledger, handle) as reservation:
+        data = _solve(
+            release.cycle,
+            _ignore,
+            CRTClockScratch(reservation),
+            ledger.bump,
+            _ignore,
+        )
+    prefix_handle = ledger.register("prepare-comma-crt-prefix", "observer-scratch")
+    prefix = group_source_prefix(
+        release.prefix, LedgerReservation(ledger, prefix_handle), _ignore, _ignore
+    )
+    scale, constant, grouping = CRTContraction(data, _ignore, _ignore).grouped_prefix(
+        PERIOD + 1
+    )
+    return encode_prepared(
+        digest, data, clock_parameters(data, scale, constant, grouping, prefix)
+    )
+
+
+def derive_source_cycle_index(native: bytes, prepared: bytes | None = None) -> bytes:
     """Index the old format without altering any checked byte or action."""
     envelope = decode_future_candidate_json(native)
     recipes = cast(dict[str, object], envelope["recipes"])
@@ -106,6 +151,8 @@ def derive_source_cycle_index(native: bytes) -> bytes:
     payload.extend(b"}\n")
     if bytes(payload) != native or len({key for key, _ in entries}) != len(entries):
         raise ValueError("indexed blocks do not reconstruct the native export")
+    if prepared is None:
+        prepared = compress(_prepared_source_payload(native), level=9)
     return b"".join(
         (
             INDEX_HEADER.pack(
@@ -114,6 +161,7 @@ def derive_source_cycle_index(native: bytes) -> bytes:
             INDEX_SECTION.pack(*prefix_slice),
             INDEX_SECTION.pack(*cycle_slice),
             *(row for _, row in sorted(entries)),
+            sha256(prepared).digest(),
         )
     )
 
@@ -140,7 +188,10 @@ def verify_source_cycle_native_export(export_root: Path, packaged_asset: Path) -
         raise PermissionError("source-cycle decoded artifact identity changed")
     index = packaged_asset.with_name(Path(INDEX_ASSET).name).read_bytes()
     decode_source_cycle_index(index, native_digest)
-    if index != derive_source_cycle_index(native):
+    prepared = packaged_asset.with_name(Path(PREPARED_ASSET).name).read_bytes()
+    if prepared_payload(prepared) != _prepared_source_payload(native):
+        raise PermissionError("prepared CRT index differs from the checked source")
+    if index != derive_source_cycle_index(native, prepared):
         raise PermissionError(
             "packaged source-cycle index differs from the native export"
         )
@@ -161,8 +212,10 @@ def main() -> int:
     decode_source_cycle_release(
         payload, sha256(payload).hexdigest(), charge_work=lambda _: None
     )
-    data = derive_source_cycle_index(payload)
+    prepared = compress(_prepared_source_payload(payload), level=9)
+    data = derive_source_cycle_index(payload, prepared)
     args.output.write_bytes(data)
+    args.output.with_name(Path(PREPARED_ASSET).name).write_bytes(prepared)
     print(sha256(data).hexdigest())
     return 0
 

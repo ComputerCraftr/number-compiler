@@ -13,15 +13,18 @@ from number_compiler.sequences.comma.source_descriptor_candidate import SectorKe
 INDEX_ASSET: Final = "kernels/comma_source_cycle_v4.idx"
 # This digest is independently checked against the indexed native export by
 # the release gate. The header also binds the original theorem's v4 digest.
-INDEX_SHA256: Final = "5b9327e7a679e08cdfe3beb7a8ee1d3250be20c35bc7669d745fb4d1560f2294"
-INDEX_MAGIC: Final = b"NCCIDX01"
+INDEX_SHA256: Final = "df863d671dab1271d8d91655679df3e367ae575d3bc06936954db7459c11f47d"
+INDEX_MAGIC: Final = b"NCCIDX02"
+PREPARED_DIGEST_SIZE: Final = 32
 INDEX_HEADER: Final = Struct(">8s32sII")
 INDEX_SECTION: Final = Struct(">III32s")
 INDEX_ROUND: Final = Struct(">HBBBHIII32s")
 MAX_ROUNDS: Final = 4096
 BLOCK_LIMIT_BYTES: Final = 32_768
 INDEX_DIRECTORY_OFFSET: Final = INDEX_HEADER.size + 2 * INDEX_SECTION.size
-MAX_INDEX_BYTES: Final = INDEX_DIRECTORY_OFFSET + MAX_ROUNDS * INDEX_ROUND.size
+MAX_INDEX_BYTES: Final = (
+    INDEX_DIRECTORY_OFFSET + MAX_ROUNDS * INDEX_ROUND.size + PREPARED_DIGEST_SIZE
+)
 
 RoundAddress = tuple[int, int, int, int, int]
 
@@ -58,6 +61,7 @@ class SourceCycleIndex:
     rounds: int
     prefix: BlockSlice
     cycle: BlockSlice
+    prepared_digest: bytes
 
     def locate_round(self, key: SectorKey) -> BlockSlice:
         address = round_address(key)
@@ -96,7 +100,8 @@ def decode_source_cycle_index(payload: bytes, export_digest: str) -> SourceCycle
         or source.hex() != export_digest
         or not 1 <= size <= MAX_CANDIDATE_BYTES
         or not 1 <= rounds <= MAX_ROUNDS
-        or len(payload) != INDEX_DIRECTORY_OFFSET + rounds * INDEX_ROUND.size
+        or len(payload)
+        != INDEX_DIRECTORY_OFFSET + rounds * INDEX_ROUND.size + PREPARED_DIGEST_SIZE
     ):
         raise PermissionError("source-cycle index has a different native binding")
     prefix = BlockSlice(*INDEX_SECTION.unpack_from(payload, INDEX_HEADER.size))
@@ -104,5 +109,10 @@ def decode_source_cycle_index(payload: bytes, export_digest: str) -> SourceCycle
         *INDEX_SECTION.unpack_from(payload, INDEX_HEADER.size + INDEX_SECTION.size)
     )
     return SourceCycleIndex(
-        payload, size, rounds, prefix.check(size), cycle.check(size)
+        payload,
+        size,
+        rounds,
+        prefix.check(size),
+        cycle.check(size),
+        payload[-PREPARED_DIGEST_SIZE:],
     )

@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from contextlib import AbstractContextManager
 from math import gcd
 from typing import TYPE_CHECKING
 
+from number_compiler.resources.ledger import LedgerReservation
 from number_compiler.sequences.comma.arithmetic import comma_children, decimal_sector
 from number_compiler.sequences.comma.crt_source_geometry import (
     Chart,
@@ -18,13 +20,27 @@ from number_compiler.sequences.comma.weighted_index_locator import (
 
 if TYPE_CHECKING:
     from number_compiler.sequences.comma.indexed_source_cycle import IndexedSourceCycle
+    from number_compiler.sequences.comma.source_cycle_store import PrefixProgram
 
 
 def origin_group(
     source: IndexedSourceCycle, work: Charge, bits: Charge
 ) -> tuple[int, int, int]:
     """Join the initial checked prefix and local chart actions through the first fork."""
-    prefix = source.clock_prefix_program(work)
+    group = group_source_prefix(
+        source.clock_prefix_program(work), source.clock_scratch(), work, bits
+    )
+    source.require_active()
+    return group
+
+
+def group_source_prefix(
+    prefix: PrefixProgram,
+    scratch_scope: AbstractContextManager[LedgerReservation],
+    work: Charge,
+    bits: Charge,
+) -> tuple[int, int, int]:
+    """Contract the same checked prefix in generation and source admission."""
     physical = prefix.startup[-1]
     elapsed = seams = len(prefix.startup) - 1
     cycles = residual = 0
@@ -43,7 +59,7 @@ def origin_group(
     exponent = entry.exponent
     scale = entry.scale
     chart: Chart = ("Entry", entry.leading, physical - entry.leading * scale)
-    with source.clock_scratch() as scratch:
+    with scratch_scope as scratch:
         geometry = SourceSectorGeometry(
             work, lambda nodes: scratch.reserve(nodes=nodes)
         )
@@ -75,7 +91,6 @@ def origin_group(
                     or comma_children(terminal) != (2 * scale - 1, 2 * scale)
                 ):
                     raise PermissionError("Comma clock prefix missed its checked fork")
-                source.require_active()
                 return cycles, residual, seams
             if (arc.advance, target[1]) <= (0, chart[1]) or arc.advance not in (0, 1):
                 raise PermissionError(

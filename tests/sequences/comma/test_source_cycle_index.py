@@ -22,6 +22,7 @@ from number_compiler.resources.temporal_diagnostics import (
 )
 from number_compiler.sequences.comma import indexed_source_cycle
 from number_compiler.sequences.comma import source_cycle_store as cycle
+from number_compiler.sequences.comma.crt_prepared_index import PREPARED_ASSET
 from number_compiler.sequences.comma.rankfree_query_owner import RankFreeCommaTerm
 from number_compiler.sequences.comma.source_cycle_index import (
     INDEX_ASSET,
@@ -53,6 +54,9 @@ def artifact(
     index = tmp_path / INDEX_ASSET
     data = package.joinpath(INDEX_ASSET).read_bytes()
     index.write_bytes(data)
+    (tmp_path / PREPARED_ASSET).write_bytes(
+        package.joinpath(PREPARED_ASSET).read_bytes()
+    )
 
     def package_files(_package: str) -> Path:
         return tmp_path
@@ -76,6 +80,28 @@ def test_index_regenerated_by_the_native_export_gate(
     index.write_bytes(derived[:-1] + bytes((derived[-1] ^ 1,)))
     with pytest.raises(PermissionError, match="index digest"):
         verify_source_cycle_native_export(export.parent, raw)
+
+
+def test_prepared_clock_identity_is_lazy_and_fail_closed(
+    artifact: tuple[Path, Path, SourceCycleIndex], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    raw, _index, _receipt = artifact
+    prepared = raw.with_suffix(".crt")
+    payload = prepared.read_bytes()
+    prepared.write_bytes(payload[:-1] + bytes((payload[-1] ^ 1,)))
+    owner = RankFreeCommaTerm(1, shared_cache=False)
+    try:
+        # A prefix-only query never reads the prepared CRT sidecar.
+        assert owner.materialize() == 20
+    finally:
+        owner.close()
+    monkeypatch.setenv("NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX", "1")
+    owner = RankFreeCommaTerm(10**12, shared_cache=False)
+    try:
+        with pytest.raises(PermissionError, match="prepared CRT index digest"):
+            owner.clock()
+    finally:
+        owner.close()
 
 
 @pytest.mark.parametrize(

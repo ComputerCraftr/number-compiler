@@ -499,8 +499,8 @@ class CRTContraction:
         if start == stop:
             return Fraction(0), Fraction(0)
         if start > stop:
-            a, b = self.between(stop, start)
-            return -a, -b
+            scale, constant = self.between(stop, start)
+            return -scale, -constant
         a = b = 0
         for guard, weights in self.data.terms:
             self.work(1)
@@ -678,6 +678,35 @@ def build_crt_weighted_clock(
 
     prelude_group = origin_group(source, work, bits)
     retain(4 + clock_words(*prelude_group))
+    parameters = clock_parameters(data, a, b, cycle_group, prelude_group)
+    retain(
+        16 + clock_words(*parameters[0], *parameters[1], parameters[2], *parameters[3])
+    )
+    source.require_active()
+    if source.export_revision() != revision:
+        raise PermissionError("CRT clock source changed during construction")
+    return CRTWeightedClock(source, revision, data, *parameters)
+
+
+class ClockParameters(NamedTuple):
+    scale: tuple[int, int]
+    constant: tuple[int, int]
+    denominator: int
+    geometric: tuple[int, int]
+    lower_digits: int
+    upper_digits: int
+    cycle_group: GroupingAction
+    origin_group: tuple[int, int, int]
+
+
+def clock_parameters(
+    data: GuardedCycle,
+    a: Fraction,
+    b: Fraction,
+    cycle_group: GroupingAction,
+    prelude_group: tuple[int, int, int],
+) -> ClockParameters:
+    """Calculate exact thresholds from the contracted source action."""
     if a <= 0 or b < 0:
         raise PermissionError("CRT cycle has invalid chronological weight")
     geometric = a / (10**PERIOD - 1)
@@ -691,25 +720,7 @@ def build_crt_weighted_clock(
     # Direct phase bracket below uses 0 < I(h) < 10**(10+924h).
     if geometric + Fraction(ORIGIN_INDEX + b, 10**ORIGIN_EXPONENT) >= 1:
         raise ArithmeticError("CRT origin cannot use direct physical phase bracket")
-    retain(
-        16
-        + clock_words(
-            a.numerator,
-            a.denominator,
-            b.numerator,
-            b.denominator,
-            den,
-            geometric.numerator,
-            geometric.denominator,
-        )
-    )
-    source.require_active()
-    if source.export_revision() != revision:
-        raise PermissionError("CRT clock source changed during construction")
-    return CRTWeightedClock(
-        source,
-        revision,
-        data,
+    return ClockParameters(
         (a.numerator, a.denominator),
         (b.numerator, b.denominator),
         den,

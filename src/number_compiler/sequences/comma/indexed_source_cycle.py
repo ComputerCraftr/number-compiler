@@ -119,6 +119,7 @@ class IndexedSourceCycle:
         self._generation = None if self._cache is None else self._cache.generation
         root = files("number_compiler")
         self._asset = root.joinpath(authority.SOURCE_CYCLE_ASSET)
+        self._prepared_root = root
         self._retained = LedgerReservation(
             ledger, ledger.register("comma-source-cycle-index", "comma_query_artifact")
         )
@@ -569,13 +570,19 @@ class IndexedSourceCycle:
                 contracted_only
                 or environ.get("NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX") == "1"
             ):
-                from number_compiler.sequences.comma.crt_weighted_clock import (
-                    build_crt_weighted_clock,
+                from number_compiler.sequences.comma.crt_prepared_index import (
+                    PREPARED_ASSET,
+                    load_prepared_clock,
                 )
 
                 try:
-                    clock = build_crt_weighted_clock(
-                        self, work, bits, lambda nodes: reservation.reserve(nodes=nodes)
+                    clock = load_prepared_clock(
+                        self._prepared_root.joinpath(PREPARED_ASSET),
+                        self._index.prepared_digest,
+                        self,
+                        stamp,
+                        work,
+                        lambda nodes: reservation.reserve(nodes=nodes),
                     )
                 except BlockContextBudgetExceeded:
                     if contracted_only:
