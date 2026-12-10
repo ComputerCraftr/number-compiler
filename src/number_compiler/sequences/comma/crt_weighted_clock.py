@@ -398,6 +398,10 @@ class CRTContraction:
         return self.periods[u]
 
     def moment(self, u: int, stride: int, offset: int, length: int) -> tuple[int, int]:
+        if length == 1:
+            self.work(1)
+            selected = int(guard_contains(self.data.nodes, u, offset))
+            return selected, selected
         frames = [_MomentFrame(u, stride, offset, length)]
         weight = count = 0
         while frames:
@@ -442,6 +446,10 @@ class CRTContraction:
         u, stride, length = frame.guard, frame.stride, frame.length
         if not u or length <= 0:
             return 0, 0
+        if length == 1:
+            self.work(1)
+            singleton = int(guard_contains(self.data.nodes, u, frame.offset))
+            return singleton, singleton
         if u == 1:
             self.work(1)
             return (self.power(stride * length) - 1) // (self.power(stride) - 1), length
