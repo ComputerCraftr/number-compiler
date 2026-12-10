@@ -90,6 +90,13 @@ def test_guarded_clock_issues_one_source_and_reuses_projected_entry() -> None:
                     == expected_origin
                 )
                 assert source.ledger.counters["comma_index_round_decodes"] == 1
+                prefix_contraction = CRTContraction(clock.data, _ignore, _ignore)
+                for start, stop in ((0, 4), (7, 1), (918, 924), (923, 924), (321, 321)):
+                    with source.clock_workspace(nodes=24_576):
+                        interval = prefix_contraction.between(start, stop)
+                        before = prefix_contraction.prefix(start)
+                        after = prefix_contraction.prefix(stop)
+                    assert interval == (after[0] - before[0], after[1] - before[1])
                 with (
                     patch.object(
                         crt_clock_observation,
@@ -122,9 +129,12 @@ def test_guarded_clock_issues_one_source_and_reuses_projected_entry() -> None:
                     _ignore,
                 )
                 selection.require_binding(clock, source)
-                forged = replace(selection, scale=selection.scale + 1)
-                with pytest.raises(PermissionError, match="source-bound action"):
-                    forged.require_binding(clock, source)
+                for forged in (
+                    replace(selection, scale=selection.scale + 1),
+                    replace(selection, phase_scale=selection.phase_scale + 1),
+                ):
+                    with pytest.raises(PermissionError, match="source-bound action"):
+                        forged.require_binding(clock, source)
                 with pytest.raises(ValueError, match="before the authenticated origin"):
                     clock.clock_at(source, ORIGIN_INDEX - 1, _ignore, _ignore)
                 with pytest.raises(PermissionError, match="different source owner"):

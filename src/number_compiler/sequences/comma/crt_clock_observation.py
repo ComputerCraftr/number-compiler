@@ -86,12 +86,15 @@ def _prefix_before_chart(
     phase: int,
     chart: Chart,
     contraction: CRTContraction,
+    selected: CRTSelection,
     work: Charge,
     bits: Charge,
     local_prefixes: dict[int, OrderedPrefixUse | None],
 ) -> ClockAction:
     arcs = phase_arcs(data, phase, work)
-    scale, constant = contraction.prefix(phase)
+    scale, constant = contraction.between(selected.phase, phase)
+    scale += selected.phase_scale
+    constant += selected.phase_constant
     factor = contraction.power(phase)
     work(len(arcs))
     target_positions = [index for index, arc in enumerate(arcs) if arc.chart == chart]
@@ -304,6 +307,7 @@ def _clock_at_selected(
             root_phase,
             root_chart,
             contraction,
+            selected,
             work,
             bits,
             local_prefixes,
@@ -319,6 +323,7 @@ def _clock_at_selected(
             stop_phase,
             terminal_arc.chart,
             contraction,
+            selected,
             work,
             bits,
             local_prefixes,

@@ -492,6 +492,28 @@ class CRTContraction:
         a, b = self._sum_channels(phase, 2)
         return Fraction(a, self.data.denominator), Fraction(b, self.data.denominator)
 
+    def between(self, start: int, stop: int) -> tuple[Fraction, Fraction]:
+        """Contract a signed phase interval without rebuilding full prefixes."""
+        if not (0 <= start <= PERIOD and 0 <= stop <= PERIOD):
+            raise ValueError("CRT interval outside its circle")
+        if start == stop:
+            return Fraction(0), Fraction(0)
+        if start > stop:
+            a, b = self.between(stop, start)
+            return -a, -b
+        a = b = 0
+        for guard, weights in self.data.terms:
+            self.work(1)
+            weight, count = self.moment(guard, 1, start, stop - start)
+            a += weights[0] * weight
+            b += weights[1] * count
+        if start == 0:
+            a -= self.data.wrap[0]
+            b -= self.data.wrap[1]
+        return Fraction(a * self.power(start), self.data.denominator), Fraction(
+            b, self.data.denominator
+        )
+
     def grouped_prefix(self, phase: int) -> tuple[Fraction, Fraction, GroupingAction]:
         a, b, cycle_a, cycle_b, prefix, seams = self._sum_channels(phase, 6)
         den = self.data.denominator

@@ -55,6 +55,8 @@ class CRTSelection:
     scale: Fraction
     constant: Fraction
     grouping: GroupingAction | None
+    phase_scale: Fraction
+    phase_constant: Fraction
     _clock: CRTWeightedClock
     _source: IndexedSourceCycle
     _issuer: object
@@ -74,6 +76,8 @@ class CRTSelection:
             self.scale,
             self.constant,
             self.grouping,
+            self.phase_scale,
+            self.phase_constant,
         )
 
     def require_binding(
@@ -102,6 +106,8 @@ def _issue_crt_selection(
     scale: Fraction,
     constant: Fraction,
     grouping: GroupingAction | None,
+    phase_scale: Fraction,
+    phase_constant: Fraction,
 ) -> CRTSelection:
     selection = CRTSelection(
         cut,
@@ -113,6 +119,8 @@ def _issue_crt_selection(
         scale,
         constant,
         grouping,
+        phase_scale,
+        phase_constant,
         clock,
         source,
         _CRT_SELECTION_ISSUER,
@@ -220,6 +228,7 @@ def locate_crt_selection(
     source.ledger.bump(keys.COMMA_WEIGHTED_LOCATOR_QUERIES, 1)
     source.ledger.bump(keys.COMMA_CRT_SELECTED_PHASES, 1)
     physical = exponent + phase
+    phase_scale, phase_constant = a, b
     factor = 10**phase
     # Bind the chosen sector and its canonical graph action before recipe I/O.
     for arc in arcs:
@@ -272,6 +281,8 @@ def locate_crt_selection(
             a,
             b,
             group,
+            phase_scale,
+            phase_constant,
         )
         if contraction is None:
             source.ledger.bump(
