@@ -483,24 +483,30 @@ def _joined_hermite_cli() -> None:
     from number_compiler.api.cli import main
 
     start, count = 1168, 2
-    row, growth = next(
-        (row, growth)
-        for tick, row, growth in _literal_stream(_SHARED_ANCHOR + 1)
+    row = next(
+        row
+        for tick, row, _growth in _literal_stream(_SHARED_ANCHOR + 1)
         if tick == _SHARED_ANCHOR
     )
+    # Keep both physical collars and a disjoint interior within the CLI
+    # token budget. The deep band test owns the original seed's advance.
+    collar_digits, interior_digits = 1200, 32
+    source_row = row[:collar_digits] + bytes(interior_digits) + row[-collar_digits:]
+    source_growth = len(_literal_step(source_row)) - len(source_row)
     digits = [
-        _literal_label(row, growth, position)[growth]
+        _literal_label(source_row, source_growth, position)[source_growth]
         for position in range(start, start + count)
     ]
     expected = [(digits[0] - digits[1]) % 16, digits[1] % 16]
+    seed = bytes(digit + ord("0") for digit in source_row).decode("ascii")
     args = [
         "2rev10",
         "--seed",
-        "1",
+        seed,
         "--nth",
-        str(_SHARED_ANCHOR),
+        "0",
         "--max-steps",
-        str(_SHARED_ANCHOR),
+        "1",
         "--max-state-bits",
         str(_SHARED_STATE_BITS),
         "--no-value",
