@@ -90,6 +90,13 @@ issued nine proof steps across those two requests, compared with ten when
 checked independently. Source admission is charged separately.
 [Guarded crossing reuse check](../../../proofs/isabelle/families/comma/audit/comma_crt_crossing_reuse/Comma_CRT_Crossing_Reuse.thy)
 
+At the initial source-20 fork, the checked dispatcher reports two decade
+crossings and `Fork 7`. The physical writer proves 143,298,005,692 elapsed
+transitions to the fork and preserves the ordered children
+`6999999999999` and `7000000000000`. The audit rejects a changed crossing
+count or terminal at the same source phase.
+[Initial fork output and writer](../../../proofs/isabelle/families/comma/audit/comma_crt_n2_checked_writer/Comma_CRT_N2_Checked_Writer.thy)
+
 ## Rejected approaches
 
 The broader powered route remains opt-in. Fresh-process measurements of the
