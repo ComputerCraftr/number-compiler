@@ -323,8 +323,9 @@ block-power multibase, 64-tick memo and 256-tick blank-tail sweeps, the 255-tick
 lazy reverse retention check, width 7–8 factored-carrier and threshold-geometry
 sweeps, the extended Collatz occurrence and harmonic response sweeps, the large
 F4 complete-unit control, the full special-number successor carrier audits,
-the complete Comma B1 chart and B32 power sweeps, and extra reflected boundary
-seeds remain available through `exhaustive`.
+the complete Comma B1 chart and B32 power sweeps, the extended projection and
+decimal cylinder audits, and extra reflected boundary seeds remain available
+through `exhaustive`.
 The `all` and `python` suites run each selected release
 node exactly once and reject `--select`. Repeated `--select` arguments narrow unit and exhaustive runs or
 select cases from the canonical P0 files. An explicit unit selection can

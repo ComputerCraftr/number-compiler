@@ -96,6 +96,8 @@ def test_multiterminal_decision_cofactors_are_exact_and_shared() -> None:
     assert arena.metrics().internal_nodes < 4 * 3 * 5
 
 
+@pytest.mark.exhaustive
+@pytest.mark.explicit_exhaustive
 def test_grouped_cascade_composition_matches_exact_t2_without_flat_tuple_universe() -> (
     None
 ):
@@ -125,6 +127,8 @@ def test_grouped_cascade_composition_matches_exact_t2_without_flat_tuple_univers
     assert c.right.metrics().represented_tuples > c.right.metrics().dependency_groups
 
 
+@pytest.mark.exhaustive
+@pytest.mark.explicit_exhaustive
 def test_quotient_first_t2_has_zero_late_state_merges_and_no_cartesian_output_scan() -> (
     None
 ):
@@ -164,6 +168,8 @@ def test_quotient_first_t2_has_zero_late_state_merges_and_no_cartesian_output_sc
     assert q.metrics.canonical_regions == cm.semantic_regions
 
 
+@pytest.mark.exhaustive
+@pytest.mark.explicit_exhaustive
 def test_cascade_power_cap_is_not_usable_as_complete_operator() -> None:
     b1 = minimize_bimachine(build_pair_step_bimachine(10), cache_outputs=False).machine
     b2 = minimize_bimachine(
@@ -192,6 +198,8 @@ def test_semantic_residual_minimizer_has_no_cartesian_grid_regression() -> None:
     assert m.decision_groups < m.exact_output_probes
 
 
+@pytest.mark.validation
+@pytest.mark.exhaustive
 def test_quotient_first_composition_is_exhaustive_on_small_bases() -> None:
     from itertools import product
 
@@ -215,6 +223,8 @@ def test_quotient_first_composition_is_exhaustive_on_small_bases() -> None:
                     assert square.output(word) == expected
 
 
+@pytest.mark.exhaustive
+@pytest.mark.explicit_exhaustive
 def test_power_table_t4_forbids_raw_primitive_fallback(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -236,6 +246,8 @@ def test_power_table_t4_forbids_raw_primitive_fallback(
         table.ensure(2)
 
 
+@pytest.mark.exhaustive
+@pytest.mark.explicit_exhaustive
 def test_canonical_output_boxes_reconstruct_exact_t2_relation() -> None:
     b = minimize_bimachine(build_pair_step_bimachine(10), cache_outputs=False).machine
     t2 = compose_bimachines(
