@@ -4,13 +4,14 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.sequences.comma.source_descriptor_candidate import (
     Position,
-    Recipe,
     descriptor_decimal_cut,
 )
 from number_compiler.sequences.comma.source_sector_candidate import (
     DecimalSourceCut,
+    SignedSourceCut,
 )
 from number_compiler.sequences.comma.weighted_index_locator import (
     ORIGIN_EXPONENT,
@@ -38,16 +39,26 @@ def initial_source_cut(
     bits: Charge,
     *,
     spatial: bool,
-) -> tuple[DecimalSourceCut, Recipe, int] | None:
+) -> DecimalSourceCut | None:
     """Issue an exact cut within the source's first authenticated round."""
-    if index < ORIGIN_INDEX or index - ORIGIN_INDEX > INITIAL_SAFE_OFFSET:
+    offset = index - ORIGIN_INDEX
+    if not 0 <= offset <= INITIAL_STOP_OFFSET:
         return None
+    if offset > INITIAL_SAFE_OFFSET:
+        from number_compiler.sequences.comma.source_initial_clock import (
+            read_initial_value,
+        )
+
+        try:
+            return SignedSourceCut(0, 0, read_initial_value(source, index, work, bits))
+        except BlockContextBudgetExceeded:
+            # The temporary checked chart may not fit the caller's budget.
+            return None
     source.require_active()
     recipe = source.initial_source_round((ORIGIN_EXPONENT, INITIAL_SOURCE), work)
     if recipe[0][0].source != INITIAL_SOURCE or recipe[0][-1].action != "Cross":
         raise PermissionError("initial source action has a foreign chart or boundary")
-    offset = index - ORIGIN_INDEX
-    extent, cut = descriptor_decimal_cut(
+    _, cut = descriptor_decimal_cut(
         *recipe,
         ORIGIN_EXPONENT,
         offset,
@@ -56,4 +67,4 @@ def initial_source_cut(
         spatial=spatial,
     )
     source.require_active()
-    return cut, recipe, extent
+    return cut

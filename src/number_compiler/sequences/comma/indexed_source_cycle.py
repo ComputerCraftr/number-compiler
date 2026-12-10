@@ -675,7 +675,7 @@ class IndexedSourceCycle:
                 self, index + 1, charge_work, charge_bits, spatial=spatial
             )
             if initial is not None:
-                return initial[0]
+                return initial
         if (
             visit is None
             and observe_stop is None

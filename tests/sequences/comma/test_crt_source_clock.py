@@ -266,7 +266,7 @@ def test_default_consumers_reuse_a_preissued_clock(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     powered_index = "NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX"
-    later = ORIGIN_INDEX + INITIAL_SAFE_OFFSET + 1
+    later = ORIGIN_INDEX + INITIAL_STOP_OFFSET + 1
     baseline = RankFreeCommaTerm(ORIGIN_INDEX, shared_cache=False)
     owner = RankFreeCommaTerm(ORIGIN_INDEX, shared_cache=False)
     try:

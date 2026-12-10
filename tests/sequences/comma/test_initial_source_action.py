@@ -6,7 +6,10 @@ import pytest
 
 from number_compiler.sequences.comma.indexed_source_cycle import IndexedSourceCycle
 from number_compiler.sequences.comma.rankfree_query_owner import RankFreeCommaTerm
-from number_compiler.sequences.comma.source_initial_action import INITIAL_SAFE_OFFSET
+from number_compiler.sequences.comma.source_initial_action import (
+    INITIAL_SAFE_OFFSET,
+    INITIAL_STOP_OFFSET,
+)
 from number_compiler.sequences.comma.weighted_index_locator import ORIGIN_INDEX
 
 _FLAG = "NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX"
@@ -112,3 +115,30 @@ def test_initial_clock_refuses_unstable_source_revision(
         pytest.raises(PermissionError, match="stable source revision"),
     ):
         _clock(ORIGIN_INDEX)
+
+
+def test_initial_value_issues_exact_stop_without_visitor(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    stop = ORIGIN_INDEX + INITIAL_STOP_OFFSET
+    indices = (ORIGIN_INDEX + INITIAL_SAFE_OFFSET + 1, stop - 1, stop)
+    monkeypatch.setenv(_FLAG, "0")
+    expected = [_value(index) for index in indices]
+    assert expected[-1] == 6_999_999_999_963
+    expected_next = _value(stop + 1)
+    monkeypatch.delenv(_FLAG)
+    with (
+        patch(
+            "number_compiler.sequences.comma.indexed_source_cycle."
+            "source20_cycle_cut_from_blocks",
+            side_effect=AssertionError("initial value entered legacy visitor"),
+        ),
+        patch(
+            "number_compiler.sequences.comma.source_initial_clock.origin_group",
+            side_effect=AssertionError("initial value collected clock prefix"),
+        ),
+    ):
+        assert [_value(index) for index in indices] == expected
+        with pytest.raises(AssertionError, match="entered legacy visitor"):
+            _value(stop + 1)
+    assert _value(stop + 1) == expected_next
