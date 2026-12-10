@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from itertools import product
 from typing import NoReturn
 
@@ -45,7 +46,7 @@ def _literal_t2(seed: int) -> int:
     return 2 * int(str(first)[::-1])
 
 
-def _function_locals(error: BaseException, function_name: str) -> dict[str, object]:
+def _function_locals(error: BaseException, function_name: str) -> Mapping[str, object]:
     frame = error.__traceback__
     while frame is not None:
         if frame.tb_frame.f_code.co_name == function_name:

@@ -526,7 +526,9 @@ def _call_aliases(
                 if isinstance(node, ast.DictComp)
                 else (node.elt,)
             )
-            operations.extend((output, frozenset(current)) for output in outputs)
+            operations.extend(
+                (output, frozenset(current)) for output in outputs if output is not None
+            )
             pending.extend(reversed(operations))
             continue
         if isinstance(node, ast.ExceptHandler):

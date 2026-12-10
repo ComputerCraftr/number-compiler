@@ -1,5 +1,6 @@
 """Ordered shared grammar folds and pre-allocation budget callbacks."""
 
+from collections.abc import Mapping
 from typing import NoReturn
 
 import pytest
@@ -209,7 +210,7 @@ def test_reducer_failure_drops_partial_fold_from_retained_traceback() -> None:
         )
 
     frame = captured.value.__traceback__
-    fold_locals: dict[str, object] | None = None
+    fold_locals: Mapping[str, object] | None = None
     while frame is not None:
         if frame.tb_frame.f_code.co_name == "fold_slp_dag":
             fold_locals = frame.tb_frame.f_locals

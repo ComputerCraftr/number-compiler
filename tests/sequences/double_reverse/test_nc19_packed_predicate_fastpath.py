@@ -9,7 +9,7 @@ that path, with the existing stencil as the independent arithmetic oracle.
 from __future__ import annotations
 
 import random
-from collections.abc import Iterator, Sized
+from collections.abc import Iterator, Mapping, Sized
 
 import pytest
 
@@ -176,7 +176,7 @@ def test_packed_publication_clears_traceback_retained_buffers(
     assert charge.nodes == charge.entries == 0
 
 
-def _pack_source_window_frame(error: BaseException) -> dict[str, object]:
+def _pack_source_window_frame(error: BaseException) -> Mapping[str, object]:
     traceback = error.__traceback__
     while traceback is not None:
         frame = traceback.tb_frame
@@ -186,7 +186,7 @@ def _pack_source_window_frame(error: BaseException) -> dict[str, object]:
     raise AssertionError("exception did not retain the source-window frame")
 
 
-def _publish_packed_diagonal_frame(error: BaseException) -> dict[str, object]:
+def _publish_packed_diagonal_frame(error: BaseException) -> Mapping[str, object]:
     traceback = error.__traceback__
     while traceback is not None:
         frame = traceback.tb_frame
@@ -196,7 +196,7 @@ def _publish_packed_diagonal_frame(error: BaseException) -> dict[str, object]:
     raise AssertionError("exception did not retain the packed-publication frame")
 
 
-def _concat_many_frame(error: BaseException) -> dict[str, object]:
+def _concat_many_frame(error: BaseException) -> Mapping[str, object]:
     traceback = error.__traceback__
     while traceback is not None:
         frame = traceback.tb_frame

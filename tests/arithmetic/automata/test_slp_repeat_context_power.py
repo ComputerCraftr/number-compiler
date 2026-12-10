@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+
 import pytest
 
 from number_compiler.arithmetic.automata.slp import BimachineSLPProjector, SLPArena
@@ -237,7 +239,7 @@ def test_action_failures_clear_task_stacks_retained_by_traceback() -> None:
     assert frame["values"] == []
 
 
-def _projector_frame(error: BaseException, name: str) -> dict[str, object]:
+def _projector_frame(error: BaseException, name: str) -> Mapping[str, object]:
     traceback = error.__traceback__
     while traceback is not None:
         frame = traceback.tb_frame

@@ -1,6 +1,6 @@
 """Single physical traversal, exact mirror sheets, and failed-work cleanup."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import replace
 from decimal import Decimal
 
@@ -142,7 +142,7 @@ def test_center_midstream_failure_scrubs_decimal_buffers_before_retry(
     assert caught.value.__cause__ is None
     assert caught.value.__context__ is None
 
-    frames: dict[str, dict[str, object]] = {}
+    frames: dict[str, Mapping[str, object]] = {}
     frame = caught.value.__traceback__
     while frame is not None:
         name = frame.tb_frame.f_code.co_name

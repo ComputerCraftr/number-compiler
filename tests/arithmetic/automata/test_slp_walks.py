@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 
 import pytest
 
@@ -201,7 +201,7 @@ def test_failed_slp_walk_clears_charged_pending_tasks_from_traceback() -> None:
     assert caught.value.__context__ is None
 
     frame = caught.value.__traceback__
-    walk_locals: dict[str, object] | None = None
+    walk_locals: Mapping[str, object] | None = None
     while frame is not None:
         if frame.tb_frame.f_code.co_name == "iter_symbols":
             walk_locals = frame.tb_frame.f_locals
