@@ -2,6 +2,7 @@
 #define NUMBER_COMPILER_ANTIHYDRA_LEAF_HPP
 
 #include <Python.h>
+#include <patchlevel.h>
 
 #if PY_VERSION_HEX >= 0x030D0000
 namespace number_compiler {

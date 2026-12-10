@@ -4,6 +4,7 @@
 #include "unsigned_limbs.hpp"
 #include <Python.h>
 #include <cstddef>
+#include <patchlevel.h>
 
 #if PY_VERSION_HEX >= 0x030D0000
 namespace number_compiler::native {
