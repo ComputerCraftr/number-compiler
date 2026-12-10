@@ -24,6 +24,7 @@ from devtools.checks.clone_shapes import (
 )
 from devtools.checks.clone_shapes import (
     CloneSite,
+    default_import_laziness,
     structural_shape_hashes,
 )
 
@@ -534,7 +535,9 @@ def _token_fragment(
             reservations: list[IdentifierReservation] = []
             binding_field = _BINDING_FIELDS.get(type(value))
             for name, item in ast.iter_fields(value):
-                if name in _IGNORED_FIELDS:
+                if name in _IGNORED_FIELDS or default_import_laziness(
+                    value, name, item
+                ):
                     continue
                 if isinstance(value, ast.alias) and name == "asname":
                     item = value.asname or value.name.split(".")[0]

@@ -35,6 +35,16 @@ def _leading_docstring(values: list[object]) -> bool:
     return isinstance(expression, ast.Constant) and type(expression.value) is str
 
 
+def default_import_laziness(node: ast.AST, name: str, value: object) -> bool:
+    """Normalize the Python 3.15 default while retaining lazy imports."""
+    return (
+        isinstance(node, (ast.Import, ast.ImportFrom))
+        and name == "is_lazy"
+        and type(value) is int
+        and value == 0
+    )
+
+
 def structural_shape_hashes(
     nodes: Sequence[ast.AST],
     *,
@@ -62,7 +72,9 @@ def structural_shape_hashes(
             parts: list[object] = [type(node).__name__]
             for field_name, raw_value in ast.iter_fields(node):
                 value: object = cast(object, raw_value)
-                if field_name in ignored_fields:
+                if field_name in ignored_fields or default_import_laziness(
+                    node, field_name, value
+                ):
                     continue
                 if isinstance(node, ast.alias) and field_name == "asname":
                     value = node.asname or node.name.split(".")[0]

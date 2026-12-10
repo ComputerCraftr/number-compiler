@@ -207,6 +207,27 @@ def outer(values, scale):
     )
 
 
+@pytest.mark.parametrize(
+    "declaration", ["import math as calculator", "from math import floor as calculator"]
+)
+def test_lazy_imports_remain_distinct_from_eager_imports(
+    tmp_path: Path, declaration: str
+) -> None:
+    body = """def calculate(value):
+    {declaration}
+    first = value * 3 + 1
+    second = first * value + 4
+    third = second + first * 5
+    return calculator, first, second, third
+"""
+    eager = body.format(declaration=declaration)
+    assert clones(tmp_path, eager, eager) > 0
+    if "is_lazy" in ast.Import._fields:
+        lazy = body.format(declaration="lazy " + declaration)
+        assert clones(tmp_path, lazy, lazy) > 0
+        assert clones(tmp_path, eager, lazy) == 0
+
+
 def test_reviewer_binding_forms_keep_frozen_tokens() -> None:
     source = """
 def sample(factor):
