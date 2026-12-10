@@ -47,6 +47,12 @@ bounded the native storage and arithmetic used by those actions.
   continuation from the retained field.
   [Installed joint receiver checks](../../../tests/validation/reversal/test_native_q19_joint4.py)
   [Integer source proof](../../../proofs/isabelle/families/reverse_add/reverse_q19_integer_source_binding/Reverse_Q19_Integer_Source_Binding.thy) · [Guard checks](../../../tests/api/test_q19_complementary_guard.py)
+  A palindrome search can reuse an outer-18 inverse-birth source already
+  issued by the same owner under the current ledger (`4f13611f`). An
+  admitted reset gives different end digits at tick one and all nines at
+  tick two, which certifies the first positive hit without opening event
+  leaves. Other sources retain the exact event search.
+  [Inverse-birth reset theorem](../../../proofs/isabelle/families/reverse_add/reverse_growth/Reverse_EQ_Clock_Transport.thy) · [Reuse and fallback checks](../../../tests/api/test_first_palindrome.py)
 - **Power-of-five CF.** The ordered band path skips a redundant cache probe
   when a complete cold band or a retained wide successor already qualifies
   (`fd812ffd`). The existing owner, coefficient budget and ordered fold still
