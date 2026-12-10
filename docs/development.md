@@ -381,7 +381,8 @@ Their cache, log, active-test, timing and JUnit paths stay with the run evidence
 Test files stay together except for audited exhaustive modules
 whose parameter cases construct independent contexts. The scheduler balances
 estimated setup, call, and teardown time using phase records from recent guarded
-runs. Use `--timings PATH` to supply a specific run directory. A prior run can
+runs. Full Python release runs prefer previous release plans with a complete
+collection. Use `--timings PATH` to supply a specific run directory. A prior run can
 contribute complete timings even if it was interrupted. The current collection
 determines which tests run. Timing and resource probes and explicitly marked
 `serial` files run without overlapping workers.

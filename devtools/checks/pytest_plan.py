@@ -271,7 +271,10 @@ def run_plan(request: Mapping[str, Any], junit: Path) -> int:
     nodes = read_nodes(authoritative)
     hints = tuple(Path(path) for path in request["timings"])
     weights, timing_sources = load_weights(
-        junit.parent, {node for node, _ in nodes}, hints
+        junit.parent,
+        {node for node, _ in nodes},
+        hints,
+        prefer_release=suite == "all" and selectors == ("tests",),
     )
     weight_file = directory / "weights.json"
     write_json(weight_file, dict(sorted(weights.items())))

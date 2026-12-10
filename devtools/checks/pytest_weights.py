@@ -65,8 +65,8 @@ def phase_weights(path: Path, selected: set[str]) -> dict[str, int]:
     return weights
 
 
-def _candidates(parent: Path, current: Path) -> Iterable[Path]:
-    entries: list[tuple[int, Path]] = []
+def _candidates(parent: Path, current: Path, prefer_release: bool) -> Iterable[Path]:
+    entries: list[tuple[bool, int, Path]] = []
     for entry in parent.iterdir():
         if entry == current:
             continue
@@ -74,8 +74,12 @@ def _candidates(parent: Path, current: Path) -> Iterable[Path]:
             modified = (entry / "manifest.json").stat().st_mtime_ns
         except OSError:
             continue
-        entries.append((-modified, entry))
-    for _, entry in sorted(entries)[:32]:
+        full_collection = (
+            prefer_release
+            and (entry / "all-workers" / "collection" / "nodes.json").is_file()
+        )
+        entries.append((not full_collection, -modified, entry))
+    for _, _, entry in sorted(entries)[:32]:
         yield entry
 
 
@@ -124,12 +128,16 @@ def _timeout_weights(path: Path, selected: set[str]) -> dict[str, int]:
 
 
 def load_weights(
-    current: Path, selected: set[str], hints: tuple[Path, ...]
+    current: Path,
+    selected: set[str],
+    hints: tuple[Path, ...],
+    *,
+    prefer_release: bool = False,
 ) -> tuple[dict[str, int], list[dict[str, object]]]:
-    """Prefer the first observation of each node from bounded, recorded inputs."""
+    """Use the first complete observation of each node from recorded inputs."""
     weights: dict[str, int] = {}
     receipts: list[dict[str, object]] = []
-    for path in hints or _candidates(current.parent, current):
+    for path in hints or _candidates(current.parent, current, prefer_release):
         path = path.resolve()
         try:
             commit = _prior_source(path)

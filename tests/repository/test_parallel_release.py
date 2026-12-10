@@ -171,6 +171,51 @@ def test_phase_costs_balance_whole_files_and_preserve_lane_order() -> None:
     )
 
 
+def test_release_timing_history_prefers_full_collection_to_recent_focused_runs(
+    tmp_path: Path,
+) -> None:
+    nodes = tuple(f"tests/test_{name}.py::test_case" for name in "abcde")
+    release = tmp_path / "release"
+    phases = release / "all-workers" / "worker-1" / "all.phases.jsonl"
+    phases.parent.mkdir(parents=True)
+    collection = release / "all-workers" / "collection"
+    collection.mkdir()
+    pytest_plan.write_json(collection / "nodes.json", [[node, False] for node in nodes])
+    focused = tuple(tmp_path / f"focused-{index}" for index in range(4))
+    for directory in focused:
+        directory.mkdir()
+    for index, directory in enumerate((release, *focused)):
+        manifest = directory / "manifest.json"
+        pytest_plan.write_json(
+            manifest,
+            {
+                "git_identity_unchanged": True,
+                "git_source_before": {"git_commit": directory.name},
+            },
+        )
+        os.utime(manifest, (100 + index, 100 + index))
+        log = phases if directory == release else directory / "unit.phases.jsonl"
+        observed = nodes if directory == release else (nodes[index - 1],)
+        log.write_text(
+            "".join(
+                json.dumps({"nodeid": node, "phase": phase, "seconds": seconds}) + "\n"
+                for node in observed
+                for phase, seconds in (
+                    ("setup", 0),
+                    ("call", 10 if directory == release else 1),
+                    ("teardown", 0),
+                )
+            )
+        )
+
+    current = tmp_path / "current"
+    weights, sources = load_weights(current, set(nodes), (), prefer_release=True)
+    assert weights == dict.fromkeys(nodes, 10_000_000)
+    assert sources == [{"commit": "release", "path": str(release), "nodes": 5}]
+    explicit, _ = load_weights(current, set(nodes), focused, prefer_release=True)
+    assert explicit == dict.fromkeys(nodes[:-1], 1_000_000)
+
+
 def test_reads_complete_guarded_phase_costs_and_an_interrupted_test(
     tmp_path: Path,
 ) -> None:
