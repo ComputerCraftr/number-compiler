@@ -13,7 +13,7 @@ from number_compiler.sequences.comma.source_descriptor_candidate import SectorKe
 INDEX_ASSET: Final = "kernels/comma_source_cycle_v4.idx"
 # This digest is independently checked against the indexed native export by
 # the release gate. The header also binds the original theorem's v4 digest.
-INDEX_SHA256: Final = "3095479604e825d43521afd7e5c8f2c1f5204967d2842e9c280c76c5b9925074"
+INDEX_SHA256: Final = "faf511b8b674e44cda82d60aad715c16e67f90d48f527a7ee2f40c54748a020e"
 INDEX_MAGIC: Final = b"NCCIDX03"
 RELATIVE_LIMIT_BYTES: Final = 8192
 PREPARED_DIGEST_SIZE: Final = 32

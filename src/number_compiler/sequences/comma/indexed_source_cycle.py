@@ -465,6 +465,7 @@ class IndexedSourceCycle:
             id(clock.data.starts),
             id(clock.data.graph),
             id(clock.data.terms),
+            id(clock.data.arc_cover),
             clock.data.denominator,
             clock.data.wrap,
             clock.scale,

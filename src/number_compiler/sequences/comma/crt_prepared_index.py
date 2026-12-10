@@ -26,7 +26,7 @@ if TYPE_CHECKING:
 PREPARED_ASSET: Final = "kernels/comma_source_cycle_v4.crt"
 PREPARED_WIRE_LIMIT: Final = 98_304
 PREPARED_RAW_LIMIT: Final = 491_520
-PREPARED_SCHEMA: Final = "comma-crt-guard-closure-v1"
+PREPARED_SCHEMA: Final = "comma-crt-guard-closure-v2"
 
 
 def prepared_payload(wire: bytes) -> bytes:
@@ -55,6 +55,7 @@ def encode_prepared(
                 data.graph,
                 data.denominator,
                 data.terms,
+                data.arc_cover,
                 data.wrap,
             ),
             parameters,
@@ -94,7 +95,7 @@ def load_prepared_clock(
         schema, asset, data_raw, clock_raw = json.loads(raw)
         if schema != PREPARED_SCHEMA or asset != source.artifact_sha256:
             raise PermissionError("prepared CRT index has a different source binding")
-        nodes, arcs, starts, graph, den, terms, wrap = data_raw
+        nodes, arcs, starts, graph, den, terms, cover, wrap = data_raw
         # The authenticated deterministic index generator fixes this schema.
         # The arrays below are guard and action classes, not occurrence rows.
         cost = (
@@ -103,7 +104,8 @@ def load_prepared_clock(
             + 7 * len(arcs)
             + 2 * len(starts)
             + 2 * len(graph)
-            + 8 * len(terms)
+            + 8 * sum(len(group) for group in terms)
+            + sum(len(group) for group in cover)
         )
         retain(cost)
         work(len(nodes) + len(arcs) + len(terms))
@@ -132,7 +134,11 @@ def load_prepared_clock(
             tuple((cast(Chart, tuple(chart)), guard) for chart, guard in starts),
             tuple((phase, cast(Chart, tuple(chart))) for phase, chart in graph),
             den,
-            tuple((guard, tuple(weights)) for guard, weights in terms),
+            tuple(
+                tuple((guard, tuple(weights)) for guard, weights in group)
+                for group in terms
+            ),
+            tuple(tuple(group) for group in cover),
             tuple(wrap),
         )
         scale, constant, denominator, geometric, lower, upper, group, origin = clock_raw

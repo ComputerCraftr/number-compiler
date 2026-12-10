@@ -97,7 +97,8 @@ class GuardedCycle:
     starts: tuple[tuple[Chart, int], ...]
     graph: tuple[tuple[int, Chart], ...]
     denominator: int
-    terms: tuple[tuple[int, tuple[int, int, int, int, int, int]], ...]
+    terms: tuple[tuple[tuple[int, tuple[int, int, int, int, int, int]], ...], ...]
+    arc_cover: tuple[tuple[int, ...], ...]
     wrap: tuple[int, int, int, int, int, int]
 
 
@@ -283,34 +284,60 @@ def _solve(
     # The frozen graph's IDs are topological and independent of phase occurrences.
     remap = {0: 0, 1: 1}
     nodes: list[RadixNode | None] = [None, None]
-    cost = (
-        16
-        + 2 * len(live)
-        + 7 * len(arcs)
-        + 2 * len(starts)
-        + 2 * len(graph)
-        + 8 * len(terms)
-    )
+    cost = 16 + 2 * len(live) + 7 * len(arcs) + 2 * len(starts) + 2 * len(graph)
     retain(cost)
     for u in sorted(live):
         axis, children = m.get(u)
         remap[u] = len(nodes)
         nodes.append((axis, tuple(remap[v] for v in children)))
+    frozen_arcs = tuple((arc, remap[guard]) for arc, guard in arcs.items())
+    projected_terms: list[
+        tuple[tuple[int, tuple[int, int, int, int, int, int]], ...]
+    ] = []
+    arc_cover: list[tuple[int, ...]] = []
+    for coordinate in range(AXES[0]):
+        covered: list[int] = []
+        for arc_number, (_arc, guard) in enumerate(frozen_arcs):
+            work(1)
+            branch = nodes[guard]
+            if (
+                branch[1][coordinate]
+                if branch is not None and branch[0] == 0
+                else guard
+            ):
+                covered.append(arc_number)
+        retain(len(covered))
+        arc_cover.append(tuple(covered))
+        projected: dict[int, tuple[int, int, int, int, int, int]] = {}
+        for guard, weights in terms.items():
+            work(1)
+            node = remap[guard]
+            branch = nodes[node]
+            projected_guard = (
+                branch[1][coordinate] if branch is not None and branch[0] == 0 else node
+            )
+            if projected_guard == 0:
+                continue
+            previous = projected.get(projected_guard, (0, 0, 0, 0, 0, 0))
+            projected[projected_guard] = (
+                previous[0] + weights[0],
+                previous[1] + weights[1],
+                previous[2] + weights[2],
+                previous[3] + weights[3],
+                previous[4] + weights[4],
+                previous[5] + weights[5],
+            )
+        retain(8 * len(projected))
+        projected_terms.append(tuple(projected.items()))
     result = GuardedCycle(
         tuple(nodes),
-        tuple((a, remap[g]) for a, g in arcs.items()),
+        frozen_arcs,
         tuple((c, remap[g]) for c, g in starts.items()),
         tuple(graph),
         den,
-        tuple((remap[guard], weights) for guard, weights in terms.items()),
-        (
-            wrap_a,
-            wrap_b,
-            group_wrap[0],
-            group_wrap[1],
-            group_wrap[2],
-            group_wrap[3],
-        ),
+        tuple(projected_terms),
+        tuple(arc_cover),
+        (wrap_a, wrap_b, group_wrap[0], group_wrap[1], group_wrap[2], group_wrap[3]),
     )
     report("comma_crt_seam_geometries", len(geometry.seams))
     report("comma_crt_projected_bindings", len(geometry.bindings))
@@ -487,26 +514,35 @@ class CRTContraction:
         frame.radix = self.radix(u)
         return None
 
+    def _range_channels(self, start: int, stop: int, channels: int) -> list[int]:
+        totals = [0] * channels
+        # This is a split on the first CRT coordinate, not a phase traversal.
+        radix = AXES[0]
+        for residue, guard_terms in enumerate(self.data.terms):
+            first = start + (residue - start) % radix
+            if first >= stop:
+                continue
+            length = 1 + (stop - 1 - first) // radix
+            digit_factor = self.power(first)
+            self.work(len(guard_terms))
+            for guard, weights in guard_terms:
+                weight, count = self.moment(guard, radix, first, length)
+                weight *= digit_factor
+                totals[0] += weights[0] * weight
+                totals[1] += weights[1] * count
+                if channels > 2:
+                    totals[2] += weights[2] * weight
+                    totals[3] += weights[3] * count
+                    totals[4] += weights[4] * count
+                    totals[5] += weights[5] * count
+        return totals
+
     def _sum_channels(self, phase: int, channels: int) -> list[int]:
-        # Contract the shared guard and transport the wrap in physical order.
         if not 0 <= phase <= PERIOD + 1:
             raise ValueError("CRT prefix outside its circle")
-        totals = [0] * channels
         if phase == 0:
-            return totals
-        length = min(phase, PERIOD)
-        self.work(len(self.data.terms))
-        for guard, weights in self.data.terms:
-            weight, count = self.moment(guard, 1, 0, length)
-            totals[0] += weights[0] * weight
-            if channels > 2:
-                totals[2] += weights[2] * weight
-                totals[3] += weights[3] * count
-                totals[4] += weights[4] * count
-                totals[5] += weights[5] * count
-            totals[1] += weights[1] * count
-        # The phase-zero sources below the physical origin belong to the
-        # next revolution. Move their exact affine cocycle.
+            return [0] * channels
+        totals = self._range_channels(0, min(phase, PERIOD), channels)
         wrap = self.data.wrap
         for channel in range(channels):
             totals[channel] -= wrap[channel]
@@ -517,8 +553,10 @@ class CRTContraction:
         return totals
 
     def prefix(self, phase: int) -> tuple[Fraction, Fraction]:
-        a, b = self._sum_channels(phase, 2)
-        return Fraction(a, self.data.denominator), Fraction(b, self.data.denominator)
+        scale, constant = self._sum_channels(phase, 2)
+        return Fraction(scale, self.data.denominator), Fraction(
+            constant, self.data.denominator
+        )
 
     def between(self, start: int, stop: int) -> tuple[Fraction, Fraction]:
         """Contract a signed phase interval without rebuilding full prefixes."""
@@ -527,19 +565,14 @@ class CRTContraction:
         if start == stop:
             return Fraction(0), Fraction(0)
         if start > stop:
-            scale, constant = self.between(stop, start)
-            return -scale, -constant
-        a = b = 0
-        self.work(len(self.data.terms))
-        for guard, weights in self.data.terms:
-            weight, count = self.moment(guard, 1, start, stop - start)
-            a += weights[0] * weight
-            b += weights[1] * count
+            reverse_scale, reverse_constant = self.between(stop, start)
+            return -reverse_scale, -reverse_constant
+        scale, constant = self._range_channels(start, stop, 2)
         if start == 0:
-            a -= self.data.wrap[0]
-            b -= self.data.wrap[1]
-        return Fraction(a * self.power(start), self.data.denominator), Fraction(
-            b, self.data.denominator
+            scale -= self.data.wrap[0]
+            constant -= self.data.wrap[1]
+        return Fraction(scale, self.data.denominator), Fraction(
+            constant, self.data.denominator
         )
 
     def grouped_prefix(self, phase: int) -> tuple[Fraction, Fraction, GroupingAction]:
@@ -762,8 +795,10 @@ def clock_parameters(
 
 def phase_arcs(data: GuardedCycle, phase: int, work: Charge) -> list[SectorArc]:
     result: list[SectorArc] = []
-    work(len(data.arcs))
-    for arc, guard in data.arcs:
+    cover = data.arc_cover[phase % AXES[0]]
+    work(len(cover))
+    for arc_number in cover:
+        arc, guard = data.arcs[arc_number]
         if phase % PERIOD == 0 and _before_origin(arc.chart) != (phase == PERIOD):
             continue
         if guard_contains(data.nodes, guard, phase):
