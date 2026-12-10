@@ -50,9 +50,7 @@ def origin_group(
         while exponent <= ORIGIN_EXPONENT:
             work(1)
             bits(4 * exponent + 1)
-            slot = (exponent - ORIGIN_EXPONENT) % geometry.period(chart)
-            arc = geometry.arc(chart, slot)
-            duration = arc.scale * scale + arc.constant
+            arc, duration = geometry.physical_arc(chart, exponent, scale)
             period = 10 // gcd(chart[1], 10)
             phase_cycles = arc.cycles_scale * scale + arc.cycles_constant
             if (

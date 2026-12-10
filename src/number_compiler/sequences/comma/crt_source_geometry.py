@@ -108,6 +108,14 @@ class SourceSectorGeometry:
         _, orbit = self.orbit(f, x % 10)
         return cycle_residue_period(orbit.displacement)
 
+    def physical_arc(
+        self, chart: Chart, exponent: int, scale: int
+    ) -> tuple[SectorArc, Fraction]:
+        """Evaluate a projected sector action at its current physical scale."""
+        slot = (exponent - ORIGIN_EXPONENT) % self.period(chart)
+        arc = self.arc(chart, slot)
+        return arc, arc.scale * scale + arc.constant
+
     @staticmethod
     def seam(f: int, tick: int, headroom: int) -> _Seam:
         if not 1 <= headroom <= 540:

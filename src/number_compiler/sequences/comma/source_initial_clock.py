@@ -67,9 +67,7 @@ def read_initial_clock(
                     if kind == "Near"
                     else leading * scale + coordinate
                 )
-                slot = (exponent - ORIGIN_EXPONENT) % geometry.period(chart)
-                arc = geometry.arc(chart, slot)
-                duration = arc.scale * scale + arc.constant
+                arc, duration = geometry.physical_arc(chart, exponent, scale)
                 if duration.denominator != 1 or duration < 1:
                     raise PermissionError("initial clock has no exact sector duration")
                 strict = int(duration) - 1
