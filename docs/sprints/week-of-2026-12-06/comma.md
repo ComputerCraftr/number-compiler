@@ -83,6 +83,13 @@ and skipped the cycle-table decode. Median shared-process latency fell from
 about 3.3 to 2.6 ms. Fresh-process latency was about 135 ms for both routes.
 [Initial clock consumer](../../../src/number_compiler/sequences/comma/source_initial_clock.py)
 
+The synchronized checker reuses ordered receiving proofs within one checked
+arena. Two source guards at offset zero select distinct receiving offsets
+and keep their exact heights and terminal labels. The shared comparison
+issued nine proof steps across those two requests, compared with ten when
+checked independently. Source admission is charged separately.
+[Guarded crossing reuse check](../../../proofs/isabelle/families/comma/audit/comma_crt_crossing_reuse/Comma_CRT_Crossing_Reuse.thy)
+
 ## Rejected approaches
 
 The broader powered route remains opt-in. Fresh-process measurements of the
