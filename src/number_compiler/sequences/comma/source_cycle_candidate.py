@@ -58,6 +58,59 @@ def _integer(value: object, name: str, lower: int, upper: int) -> int:
     return value
 
 
+def _parse_row(raw: object) -> SourceCycleRow:
+    if (
+        not is_object_dictionary(raw)
+        or type(raw) is not dict
+        or frozenset(raw) != _ROW_FIELDS
+    ):
+        raise ValueError("source-cycle row shape changed")
+    kind, selected = raw["kind"], raw["selected"]
+    if type(kind) is not str or kind not in ("N", "Z"):
+        raise ValueError("source-cycle boundary kind is invalid")
+    if type(selected) is not str or selected not in ("N", "Z"):
+        raise ValueError("source-cycle selected slot is invalid")
+    return SourceCycleRow(
+        "N" if kind == "N" else "Z",
+        _integer(raw["digit"], "digit", 2, 9),
+        _integer(raw["phase"], "phase", 0, _PERIOD - 1),
+        _integer(raw["crossings"], "crossings", 0, _PERIOD),
+        _integer(raw["fork"], "fork", 2, 9),
+        "N" if selected == "N" else "Z",
+    )
+
+
+def parse_source_cycle_fork_prefix(
+    payload: bytes,
+) -> tuple[SourceCycleRow, SourceCycleRow]:
+    """Decode only the first authenticated action and its selected successor.
+
+    The indexed block digest authenticates the complete canonical cycle bytes.
+    This reader allocates only the two rows needed at the first post-fork cut.
+    """
+    if type(payload) is not bytes:
+        raise TypeError("source-cycle prefix must be bytes")
+    header = f'{{"schema":"{CYCLE_SCHEMA}","origin":["N",2,10],"rows":['
+    text = payload.decode("utf-8")
+    if not text.startswith(header):
+        raise ValueError("source-cycle prefix has a different canonical origin")
+    decoder = json.JSONDecoder()
+    first_raw, offset = decoder.raw_decode(text, len(header))
+    if offset >= len(text) or text[offset] != ",":
+        raise ValueError("source-cycle prefix has no selected successor")
+    second_raw, _ = decoder.raw_decode(text, offset + 1)
+    first, second = _parse_row(first_raw), _parse_row(second_raw)
+    if first.key != ("N", 2, 10):
+        raise ValueError("source-cycle does not begin at its origin")
+    if (first.selected, first.fork, (first.phase + first.crossings) % _PERIOD) != (
+        second.kind,
+        second.digit,
+        second.phase,
+    ):
+        raise ValueError("source-cycle selected successor does not match")
+    return first, second
+
+
 def parse_source_cycle_candidate(payload: bytes) -> SourceCycleCandidate:
     """Check the exact immutable cycle shape and every ordered adjacency."""
     record = decode_future_candidate_json(payload)
@@ -79,25 +132,7 @@ def parse_source_cycle_candidate(payload: bytes) -> SourceCycleCandidate:
     rows: list[SourceCycleRow] = []
     keys: set[tuple[str, int, int]] = set()
     for raw in raw_rows:
-        if (
-            not is_object_dictionary(raw)
-            or type(raw) is not dict
-            or frozenset(raw) != _ROW_FIELDS
-        ):
-            raise ValueError("source-cycle row shape changed")
-        kind, selected = raw["kind"], raw["selected"]
-        if type(kind) is not str or kind not in ("N", "Z"):
-            raise ValueError("source-cycle boundary kind is invalid")
-        if type(selected) is not str or selected not in ("N", "Z"):
-            raise ValueError("source-cycle selected slot is invalid")
-        row = SourceCycleRow(
-            "N" if kind == "N" else "Z",
-            _integer(raw["digit"], "digit", 2, 9),
-            _integer(raw["phase"], "phase", 0, _PERIOD - 1),
-            _integer(raw["crossings"], "crossings", 0, _PERIOD),
-            _integer(raw["fork"], "fork", 2, 9),
-            "N" if selected == "N" else "Z",
-        )
+        row = _parse_row(raw)
         if row.key in keys:
             raise ValueError("source-cycle repeats a boundary state")
         keys.add(row.key)

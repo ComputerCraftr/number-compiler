@@ -133,12 +133,48 @@ def test_initial_value_issues_exact_stop_without_visitor(
             "source20_cycle_cut_from_blocks",
             side_effect=AssertionError("initial value entered legacy visitor"),
         ),
+        patch.object(
+            IndexedSourceCycle,
+            "clock_cycle",
+            side_effect=AssertionError("initial value decoded the complete cycle"),
+        ),
         patch(
             "number_compiler.sequences.comma.source_initial_clock.origin_group",
             side_effect=AssertionError("initial value collected clock prefix"),
         ),
     ):
         assert [_value(index) for index in indices] == expected
-        with pytest.raises(AssertionError, match="entered legacy visitor"):
-            _value(stop + 1)
+        assert _value(stop + 1) == expected_next
     assert _value(stop + 1) == expected_next
+
+
+def test_first_post_fork_clock_uses_two_source_rows_without_crt_or_visitor(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    index = ORIGIN_INDEX + INITIAL_STOP_OFFSET + 1
+    monkeypatch.setenv(_FLAG, "0")
+    expected = _clock(index)
+    monkeypatch.delenv(_FLAG)
+    with (
+        patch.object(
+            IndexedSourceCycle,
+            "clock_cycle",
+            side_effect=AssertionError("first fork decoded the complete cycle"),
+        ),
+        patch(
+            "number_compiler.sequences.comma.indexed_source_cycle."
+            "source20_cycle_cut_from_blocks",
+            side_effect=AssertionError("first fork used the legacy visitor"),
+        ),
+        patch(
+            "number_compiler.sequences.comma.source_clock_observation.try_crt_clock",
+            side_effect=AssertionError("first fork built the CRT clock"),
+        ),
+    ):
+        actual = _clock(index)
+    assert actual == expected
+    assert actual["writer_source"] == 6_999_999_999_999
+    assert actual["writer_first_stop"] == 19_999_999_999_918
+    assert actual["writer_stop_steps"] == 272_381_971_405
+    assert actual["writer_stop_exponent"] == 13
+    assert actual["writer_fork_digit"] == 2

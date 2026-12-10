@@ -466,11 +466,23 @@ class RankFreeCommaTerm(GrammarEntryIssuer, PackedEntryBandReceiver):
             stop_details: tuple[int, int, int, int, int, int, int] | None = None
             used_crt = False
             if collect_clock:
-                observation = (
-                    try_crt_clock(lease, self._index, self._charge, self._charge_bits)
-                    if self._crt_clock_eligible()
-                    else None
+                observation = None
+                from number_compiler.sequences.comma.source_initial_action import (
+                    FIRST_POST_FORK_INDEX,
                 )
+
+                if self._index == FIRST_POST_FORK_INDEX:
+                    from number_compiler.sequences.comma.source_initial_clock import (
+                        first_post_fork_clock,
+                    )
+
+                    observation = first_post_fork_clock(
+                        lease, self._index, self._charge, self._charge_bits
+                    )
+                if observation is None and self._crt_clock_eligible():
+                    observation = try_crt_clock(
+                        lease, self._index, self._charge, self._charge_bits
+                    )
                 if observation is None:
                     observation = read_unpowered_clock(
                         lease, self._index, self._charge, self._charge_bits

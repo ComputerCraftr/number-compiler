@@ -42,6 +42,7 @@ from number_compiler.sequences.comma.source_cycle_candidate import (
     SourceCycleCandidate,
     SourceCycleRow,
     parse_source_cycle_candidate,
+    parse_source_cycle_fork_prefix,
 )
 from number_compiler.sequences.comma.source_cycle_file_revision import (
     FileRevision,
@@ -83,6 +84,8 @@ if TYPE_CHECKING:
 
 _BLOCK_CACHE_VERSION: Final[str] = "comma-indexed-round-bytes-v1"
 _BLOCK_ISSUER = object()
+_FORK_PREFIX_PARSE_NODES: Final[int] = 32
+_FORK_PREFIX_SCRATCH_NODES: Final[int] = 64
 
 
 def _recipe_nodes(_key: SectorKey, item: Recipe) -> int:
@@ -140,6 +143,8 @@ class IndexedSourceCycle:
             raise
         self._scratch = ledger.register("comma-source-cycle-decode", "observer-scratch")
         self._cycle: SourceCycleCandidate | None = None
+        self._cycle_fork_prefix: tuple[SourceCycleRow, SourceCycleRow] | None = None
+        self._cycle_fork_revision: FileRevision | None = None
         self._prefix: authority.PrefixProgram | None = None
         self._closed = False
         self._weighted_clock: WeightedClock | CRTWeightedClock | None = None
@@ -309,9 +314,18 @@ class IndexedSourceCycle:
                 pass
             return payload
 
-    def _block(self, block: BlockSlice, charge: authority.WorkCharger) -> bytes:
+    def _block(
+        self,
+        block: BlockSlice,
+        charge: authority.WorkCharger,
+        *,
+        parser_nodes: int | None = None,
+    ) -> bytes:
         # The authenticated geometry bounds both wire size and parser nodes.
-        charge(block.json_nodes + 1 + (block.size + 65535) // 65536)
+        nodes = block.json_nodes if parser_nodes is None else parser_nodes
+        if type(nodes) is not int or not 1 <= nodes <= block.json_nodes:
+            raise ValueError("source-cycle parser node charge is invalid")
+        charge(nodes + 1 + (block.size + 65535) // 65536)
         self.require_active()
         with self._open_export() as reader:
             self._require_export_size(reader)
@@ -339,6 +353,38 @@ class IndexedSourceCycle:
                 self._cycle = value
                 self.ledger.bump(keys.COMMA_INDEX_CYCLE_DECODES)
         return self._cycle
+
+    def clock_cycle_fork_prefix(
+        self, charge_work: authority.WorkCharger
+    ) -> tuple[SourceCycleRow, SourceCycleRow]:
+        """Issue the first source action and its selected successor only."""
+        self.require_active()
+        if self._closed:
+            raise PermissionError("closed source cannot issue a cycle prefix")
+        revision = self.export_revision()
+        if revision is None:
+            raise PermissionError("cycle prefix requires a stable source revision")
+        if self._cycle_fork_prefix is not None:
+            if revision != self._cycle_fork_revision:
+                raise PermissionError("source-cycle prefix revision changed")
+            self.require_active()
+            return self._cycle_fork_prefix
+        block = self._index.cycle
+        with self.ledger.reservation(
+            self._scratch,
+            nodes=_FORK_PREFIX_SCRATCH_NODES + 2 * ((block.size + 7) // 8),
+        ):
+            payload = self._block(
+                block, charge_work, parser_nodes=_FORK_PREFIX_PARSE_NODES
+            )
+            rows = parse_source_cycle_fork_prefix(payload)
+            if self.export_revision() != revision:
+                raise PermissionError("source-cycle export changed during prefix issue")
+            self.require_active()
+            self._retained.reserve(entries=1, nodes=3)
+            self._cycle_fork_prefix = rows
+            self._cycle_fork_revision = revision
+            return rows
 
     def branch(
         self,
@@ -668,6 +714,7 @@ class IndexedSourceCycle:
             and observe_stop is None
         ):
             from number_compiler.sequences.comma.source_initial_action import (
+                FIRST_POST_FORK_INDEX,
                 initial_source_cut,
             )
 
@@ -676,6 +723,18 @@ class IndexedSourceCycle:
             )
             if initial is not None:
                 return initial
+            if index + 1 == FIRST_POST_FORK_INDEX:
+                from number_compiler.sequences.comma.source_initial_clock import (
+                    first_post_fork_value,
+                )
+
+                child = first_post_fork_value(self, index + 1, charge_work, charge_bits)
+                if child is not None:
+                    from number_compiler.sequences.comma.source_sector_candidate import (
+                        SignedSourceCut,
+                    )
+
+                    return SignedSourceCut(0, 0, child)
         if (
             visit is None
             and observe_stop is None

@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import dataclass
+from os import environ
 from typing import TYPE_CHECKING
 
+from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.sequences.comma.arithmetic import (
     comma_children,
     cycle_transfer,
@@ -16,7 +19,16 @@ from number_compiler.sequences.comma.crt_source_geometry import (
     SourceSectorGeometry,
 )
 from number_compiler.sequences.comma.source_clock_observation import ClockRead
-from number_compiler.sequences.comma.source_cycle_store import SourceCycleLease
+from number_compiler.sequences.comma.source_cycle_candidate import SourceCycleRow
+from number_compiler.sequences.comma.source_cycle_store import (
+    SOURCE_PERIOD,
+    SourceCycleLease,
+)
+from number_compiler.sequences.comma.source_descriptor_candidate import (
+    Position,
+    descriptor_chart_value,
+    source_cycle_stop_observation,
+)
 from number_compiler.sequences.comma.source_initial_action import (
     INITIAL_SOURCE,
     INITIAL_STOP_OFFSET,
@@ -29,6 +41,178 @@ from number_compiler.sequences.comma.weighted_index_locator import (
 
 if TYPE_CHECKING:
     from number_compiler.sequences.comma.indexed_source_cycle import IndexedSourceCycle
+
+
+@dataclass(frozen=True, slots=True)
+class _FirstForkAction:
+    child: int
+    previous: ClockRead
+    receiving_row: SourceCycleRow
+    receiving_source: Position
+    receiving_exponent: int
+
+
+def _cycle_source(row: SourceCycleRow) -> Position:
+    if row.kind == "N":
+        return "Near", row.digit - 1, 0, 1
+    return "Entry", row.digit, 0, 0
+
+
+def _first_fork_action(
+    source: IndexedSourceCycle,
+    index: int,
+    work: Callable[[int], None],
+    bits: Callable[[int], None],
+    *,
+    collect: bool,
+) -> _FirstForkAction | None:
+    from number_compiler.sequences.comma.source_initial_action import (
+        FIRST_POST_FORK_INDEX,
+    )
+
+    if index != FIRST_POST_FORK_INDEX:
+        return None
+    previous = _read_initial(source, index - 1, work, bits, collect=collect)
+    first, receiving = source.clock_cycle_fork_prefix(work)
+    first_source = _cycle_source(first)
+    if (
+        first_source != INITIAL_SOURCE
+        or first.phase != ORIGIN_EXPONENT % SOURCE_PERIOD
+        or previous.represented != index - 2
+        or previous.stop[2] != INITIAL_STOP_OFFSET
+        or previous.stop[6] != first.fork
+        or previous.stop[5] != ORIGIN_EXPONENT + first.crossings
+    ):
+        raise PermissionError("initial source action does not meet cycle row zero")
+    first_stop = source_cycle_stop_observation(
+        source.clock_rounds(first, first_source, work),
+        first_source,
+        ORIGIN_EXPONENT,
+        INITIAL_STOP_OFFSET,
+        first.crossings,
+        first.fork,
+        first.selected,
+        work,
+        bits,
+    )
+    if (
+        first_stop.source,
+        first_stop.terminal,
+        first_stop.duration,
+        first_stop.cut_offset,
+        first_stop.elapsed_decades,
+        first_stop.stop_exponent,
+        first_stop.fork_digit,
+    ) != previous.stop:
+        raise PermissionError("indexed first action differs from checked source stop")
+    work(1)
+    children = comma_children(first_stop.terminal)
+    if len(children) != 2:
+        raise PermissionError("indexed first action has no ordered fork")
+    child = children[0 if first.selected == "N" else 1]
+    receiving_source = _cycle_source(receiving)
+    receiving_exponent = first_stop.stop_exponent
+    source_value = descriptor_chart_value(receiving_source, receiving_exponent, bits)
+    if receiving.phase != receiving_exponent % SOURCE_PERIOD or source_value != child:
+        raise PermissionError("indexed successor does not match the selected child")
+    source.require_active()
+    return _FirstForkAction(
+        child,
+        previous,
+        receiving,
+        receiving_source,
+        receiving_exponent,
+    )
+
+
+def first_post_fork_value(
+    source: IndexedSourceCycle,
+    index: int,
+    work: Callable[[int], None],
+    bits: Callable[[int], None],
+) -> int | None:
+    """Return the selected child at the one checked source-cycle seam."""
+    if environ.get("NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX") is not None:
+        return None
+    try:
+        action = _first_fork_action(source, index, work, bits, collect=False)
+    except BlockContextBudgetExceeded:
+        return None
+    return None if action is None else action.child
+
+
+def first_post_fork_clock(
+    lease: SourceCycleLease,
+    index: int,
+    work: Callable[[int], None],
+    bits: Callable[[int], None],
+) -> ClockRead | None:
+    """Read the first selected child and its receiving row's exact next stop."""
+    if environ.get("NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX") is not None:
+        return None
+    try:
+        with lease.checked_index() as source:
+            action = _first_fork_action(source, index, work, bits, collect=True)
+            if action is None:
+                return None
+            next_stop = source_cycle_stop_observation(
+                source.clock_rounds(
+                    action.receiving_row,
+                    action.receiving_source,
+                    work,
+                ),
+                action.receiving_source,
+                action.receiving_exponent,
+                0,
+                action.receiving_row.crossings,
+                action.receiving_row.fork,
+                action.receiving_row.selected,
+                work,
+                bits,
+            )
+            if next_stop.source != action.child or next_stop.cut_offset != 0:
+                raise PermissionError("receiving row stop does not begin at the child")
+            work(1)
+            bits(
+                action.child.bit_length()
+                + sum(
+                    value.bit_length()
+                    for value in (
+                        action.previous.cycles,
+                        action.previous.prefix,
+                        action.previous.seams + 1,
+                        index - 1,
+                        next_stop.source,
+                        next_stop.terminal,
+                        next_stop.duration,
+                        next_stop.cut_offset,
+                        next_stop.elapsed_decades,
+                        next_stop.stop_exponent,
+                        next_stop.fork_digit,
+                    )
+                )
+            )
+            lease.require_active()
+            return ClockRead(
+                action.child,
+                action.previous.cycles,
+                action.previous.prefix,
+                action.previous.seams + 1,
+                index - 1,
+                (
+                    next_stop.source,
+                    next_stop.terminal,
+                    next_stop.duration,
+                    next_stop.cut_offset,
+                    next_stop.elapsed_decades,
+                    next_stop.stop_exponent,
+                    next_stop.fork_digit,
+                ),
+                False,
+            )
+    except BlockContextBudgetExceeded:
+        return None
+
 
 # Comma_Symbolic_N2_Three_Decades checks this first fork after two crossings.
 _FIRST_STOP_EXPONENT = ORIGIN_EXPONENT + 2

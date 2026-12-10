@@ -377,6 +377,13 @@ def _chart_value(
     return _chart_cut(source, exponent, charge_bits).value()
 
 
+def descriptor_chart_value(
+    source: Position, exponent: int, charge_bits: Callable[[int], None]
+) -> int:
+    """Read the exact integer represented by one authenticated chart address."""
+    return _chart_value(source, exponent, charge_bits)
+
+
 def _validate_chart(source: Position) -> None:
     kind, leading, delta, offset = source
     if (
@@ -524,7 +531,7 @@ def descriptor_decimal_cut(
     raise AssertionError("descriptor cut did not terminate")
 
 
-def _cycle_stop_observation(
+def source_cycle_stop_observation(
     rounds: Iterable[Recipe],
     expected_source: Position,
     exponent: int,
@@ -808,7 +815,7 @@ def source20_cycle_cut_from_blocks(
                 )[1]
                 if observe_stop is not None:
                     observe_stop(
-                        _cycle_stop_observation(
+                        source_cycle_stop_observation(
                             rounds_for(row, boundary_source),
                             boundary_source,
                             row_exponent,
