@@ -24,8 +24,8 @@ if TYPE_CHECKING:
 INITIAL_SOURCE: Position = ("Near", 1, 0, 1)
 # Every physical step adds at most 99. This bound keeps the query below
 # the first width crossing even if every step takes the largest increment.
-INITIAL_VALUE = 2 * 10**ORIGIN_EXPONENT - 1
-INITIAL_SAFE_OFFSET = (10 ** (ORIGIN_EXPONENT + 1) - 1 - INITIAL_VALUE) // 99
+INITIAL_VALUE: int = 2 * 10**ORIGIN_EXPONENT - 1
+INITIAL_SAFE_OFFSET: int = (10 ** (ORIGIN_EXPONENT + 1) - 1 - INITIAL_VALUE) // 99
 
 
 def initial_source_cut(

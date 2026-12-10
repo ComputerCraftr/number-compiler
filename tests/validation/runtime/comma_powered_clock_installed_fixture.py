@@ -30,6 +30,7 @@ from number_compiler.resources.process_cache import (
 from number_compiler.sequences.comma import (
     indexed_source_cycle,
     rankfree_query_owner,
+    source_clock_observation,
     weighted_index_locator,
 )
 from number_compiler.sequences.comma.cycle_entry_readout import ScaledEntryOffset
@@ -54,20 +55,22 @@ def _packet_without_metrics(packet: dict[str, object]) -> dict[str, object]:
 def _run_arguments(
     arguments: list[str],
     *,
-    powered: bool,
+    powered: bool | None,
     poison_legacy: bool = False,
     shared_cache: bool = False,
 ) -> dict[str, object]:
     output = StringIO()
     errors = StringIO()
     with (
-        patch.dict(
-            os.environ,
-            {"NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX": "1" if powered else "0"},
-        ),
+        patch.dict(os.environ),
         redirect_stdout(output),
         redirect_stderr(errors),
     ):
+        flag = "NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX"
+        if powered is None:
+            os.environ.pop(flag, None)
+        else:
+            os.environ[flag] = "1" if powered else "0"
         try:
             if poison_legacy:
                 with (
@@ -82,7 +85,7 @@ def _run_arguments(
                         side_effect=AssertionError("legacy source-clock visitor"),
                     ),
                     patch.object(
-                        rankfree_query_owner,
+                        source_clock_observation,
                         "read_legacy_clock",
                         side_effect=AssertionError("legacy clock observer"),
                     ),
@@ -108,7 +111,7 @@ def _run_arguments(
 def _run_value(
     index: int,
     *,
-    powered: bool,
+    powered: bool | None,
     poison_legacy: bool = False,
     shared_cache: bool = False,
 ) -> dict[str, object]:
@@ -143,7 +146,7 @@ def _assert_contracted_value(
 def _run_cli(
     index: int,
     *,
-    powered: bool,
+    powered: bool | None,
     poison_legacy: bool = False,
     no_value: bool = False,
 ) -> dict[str, object]:
@@ -196,7 +199,7 @@ def _same_owner_value(
             for module, name in (
                 (weighted_index_locator, "build_weighted_clock"),
                 (indexed_source_cycle, "source20_cycle_cut_from_blocks"),
-                (rankfree_query_owner, "read_legacy_clock"),
+                (source_clock_observation, "read_legacy_clock"),
             ):
                 stack.enter_context(
                     patch.object(module, name, side_effect=AssertionError(name))
@@ -540,6 +543,18 @@ def main() -> None:
         if _packet_without_metrics(expected) != _packet_without_metrics(actual):
             raise AssertionError(f"public clock packet changed at index {index}")
         _certificate(actual)
+        if index in (412_987_860, 412_987_861):
+            with patch.object(
+                indexed_source_cycle.IndexedSourceCycle,
+                "clock_rounds",
+                side_effect=AssertionError("initial clock acquired future rounds"),
+            ):
+                default = _run_cli(index, powered=None, poison_legacy=True)
+            if _packet_without_metrics(default) != _packet_without_metrics(expected):
+                raise AssertionError("bounded default clock changed the public packet")
+            rounds = _comma_metrics(default).get("index_round_decodes", 0)
+            if type(rounds) is not int or rounds > 1:
+                raise AssertionError("bounded default clock reopened source rounds")
 
     relative_arguments = [
         "comma",

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from os import environ
 
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.sequences.comma.arithmetic import cycle_transfer
@@ -139,3 +140,34 @@ def read_legacy_clock(
             "weighted clock lost represented transitions or first stop"
         )
     return ClockRead(value, cycles, prefix, seams, represented, stop, False)
+
+
+def initial_clock_eligible(index: int) -> bool:
+    """Keep explicit powered and legacy routing overrides."""
+    if "NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX" in environ:
+        return False
+    from number_compiler.sequences.comma.source_initial_action import (
+        INITIAL_SAFE_OFFSET,
+    )
+    from number_compiler.sequences.comma.weighted_index_locator import ORIGIN_INDEX
+
+    return 0 <= index - ORIGIN_INDEX <= INITIAL_SAFE_OFFSET
+
+
+def read_unpowered_clock(
+    lease: SourceCycleLease,
+    index: int,
+    work: Callable[[int], None],
+    bits: Callable[[int], None],
+) -> ClockRead:
+    if initial_clock_eligible(index):
+        from number_compiler.sequences.comma.source_initial_clock import (
+            read_initial_clock,
+        )
+
+        try:
+            return read_initial_clock(lease, index, work, bits)
+        except BlockContextBudgetExceeded:
+            # A temporary guard workspace may not fit a caller's budget.
+            pass
+    return read_legacy_clock(lease, index, work, bits)

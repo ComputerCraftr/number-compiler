@@ -4,6 +4,7 @@ from unittest.mock import patch
 
 import pytest
 
+from number_compiler.sequences.comma.indexed_source_cycle import IndexedSourceCycle
 from number_compiler.sequences.comma.rankfree_query_owner import RankFreeCommaTerm
 from number_compiler.sequences.comma.source_initial_action import INITIAL_SAFE_OFFSET
 from number_compiler.sequences.comma.weighted_index_locator import ORIGIN_INDEX
@@ -62,3 +63,52 @@ def test_initial_cut_refuses_unstable_source_revision(
     ):
         with pytest.raises(PermissionError, match="stable source revision"):
             _value(ORIGIN_INDEX)
+
+
+def _clock(index: int, *, max_work: int = 1_000_000) -> dict[str, int]:
+    owner = RankFreeCommaTerm(index, max_work=max_work, shared_cache=False)
+    try:
+        return owner.clock()
+    finally:
+        owner.close()
+
+
+def test_initial_clock_keeps_grouping_and_first_fork(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    indices = (ORIGIN_INDEX, ORIGIN_INDEX + 1, ORIGIN_INDEX + INITIAL_SAFE_OFFSET)
+    monkeypatch.setenv(_FLAG, "0")
+    expected = [_clock(index) for index in indices]
+    monkeypatch.delenv(_FLAG)
+    with (
+        patch.object(IndexedSourceCycle, "clock_rounds", side_effect=AssertionError),
+        patch(
+            "number_compiler.sequences.comma.source_clock_observation.read_legacy_clock",
+            side_effect=AssertionError,
+        ),
+    ):
+        actual = [_clock(index) for index in indices]
+    assert actual == expected
+    # Comma_Symbolic_N2_Three_Decades.comma_symbolic_n2_to_first_fork.
+    first = actual[0]
+    assert (first["writer_source"], first["writer_first_stop"]) == (
+        19_999_999_999,
+        6_999_999_999_963,
+    )
+    assert first["writer_stop_steps"] == 143_298_005_692
+    assert first["writer_elapsed_decades"] == 2
+    assert actual[1]["seam_steps"] == first["seam_steps"] + 1
+
+    with pytest.raises(ValueError, match="max-comma-work"):
+        _clock(ORIGIN_INDEX, max_work=50)
+
+
+def test_initial_clock_refuses_unstable_source_revision(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv(_FLAG, raising=False)
+    with (
+        patch.object(IndexedSourceCycle, "export_revision", return_value=None),
+        pytest.raises(PermissionError, match="stable source revision"),
+    ):
+        _clock(ORIGIN_INDEX)

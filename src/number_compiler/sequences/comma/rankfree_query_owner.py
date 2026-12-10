@@ -55,7 +55,8 @@ from number_compiler.sequences.comma.rational_entry_readout import (
     RationalEntryCut,
 )
 from number_compiler.sequences.comma.source_clock_observation import (
-    read_legacy_clock,
+    initial_clock_eligible,
+    read_unpowered_clock,
     try_crt_clock,
 )
 from number_compiler.sequences.comma.source_cycle_store import (
@@ -440,7 +441,7 @@ class RankFreeCommaTerm(GrammarEntryIssuer, PackedEntryBandReceiver):
     def prepare_clock(self) -> None:
         """Prepare a demanded powered clock before optional value rendering."""
         with self._lock:
-            if self._crt_clock_eligible():
+            if initial_clock_eligible(self._index) or self._crt_clock_eligible():
                 self.resolve_index(collect_clock=True)
 
     def resolve_index(self, *, collect_clock: bool = False) -> int:
@@ -471,7 +472,7 @@ class RankFreeCommaTerm(GrammarEntryIssuer, PackedEntryBandReceiver):
                     else None
                 )
                 if observation is None:
-                    observation = read_legacy_clock(
+                    observation = read_unpowered_clock(
                         lease, self._index, self._charge, self._charge_bits
                     )
                 value = observation.value
