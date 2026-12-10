@@ -1165,6 +1165,9 @@ When admitted, it uses the source-cycle graph and normalized sector actions
 to locate the cut and its surrounding fork. The clock packet and its value
 use the same source receipt. Queries before that boundary and requests outside
 the guarded resource scope retain the existing exact path or refusal.
+With the setting unset, an existing source owner can reuse its authenticated
+CRT clock for value, clock, and relative Entry queries. Cold CRT construction
+still requires `1`. Use `0` to disable this reuse.
 
 ### Compressed Entry cuts
 

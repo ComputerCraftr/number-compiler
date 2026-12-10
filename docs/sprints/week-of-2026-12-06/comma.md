@@ -94,6 +94,13 @@ fell from 459 to 401 ms in fresh processes and from 278 to 241 ms in a shared
 process. The portable wheel showed a similar reduction. Both backends matched
 the independently derived second-wrap Entry and selected-child boundaries.
 
+A source owner can reuse its authenticated CRT clock for value, clock and
+relative Entry queries with the setting unset (`fad7fe7`). Both installed
+ARM64 wheels matched those readouts with the legacy visitor disabled. At
+`10^900` the paired same-owner value read took about 34 ms with the retained
+clock and 36 ms with the legacy path. Clock construction took about 166 ms
+and remains opt-in.
+
 On December 8, the complete candidate reconstruction, graph comparison and
 codec round-trip moved to the explicit exhaustive suite (`c35fb072`). All
 three passed there. The registered source and writer proofs remain the
