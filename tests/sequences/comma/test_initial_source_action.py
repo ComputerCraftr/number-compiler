@@ -178,3 +178,46 @@ def test_first_post_fork_clock_uses_two_source_rows_without_crt_or_visitor(
     assert actual["writer_stop_steps"] == 272_381_971_405
     assert actual["writer_stop_exponent"] == 13
     assert actual["writer_fork_digit"] == 2
+
+
+def test_first_receiving_round_values_and_clocks_avoid_visitor(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.sequences.comma.source_initial_action import (
+        FIRST_POST_FORK_INDEX,
+    )
+
+    # The last two cuts straddle a checked sector crossing. The duration is
+    # independently compared against the legacy source for this regression.
+    offsets = (1, 2, 100, 10**10, 54_990_667_058, 54_990_667_059)
+    monkeypatch.setenv(_FLAG, "0")
+    expected = [
+        (_value(FIRST_POST_FORK_INDEX + n), _clock(FIRST_POST_FORK_INDEX + n))
+        for n in offsets
+    ]
+    monkeypatch.delenv(_FLAG)
+    with (
+        patch.object(
+            IndexedSourceCycle,
+            "clock_cycle",
+            side_effect=AssertionError("receiving cut decoded the complete cycle"),
+        ),
+        patch(
+            "number_compiler.sequences.comma.indexed_source_cycle."
+            "source20_cycle_cut_from_blocks",
+            side_effect=AssertionError("receiving cut used the legacy visitor"),
+        ),
+        patch(
+            "number_compiler.sequences.comma.source_clock_observation.read_legacy_clock",
+            side_effect=AssertionError("receiving clock used the legacy visitor"),
+        ),
+        patch(
+            "number_compiler.sequences.comma.source_clock_observation.try_crt_clock",
+            side_effect=AssertionError("receiving cut built the CRT clock"),
+        ),
+    ):
+        actual = [
+            (_value(FIRST_POST_FORK_INDEX + n), _clock(FIRST_POST_FORK_INDEX + n))
+            for n in offsets
+        ]
+    assert actual == expected

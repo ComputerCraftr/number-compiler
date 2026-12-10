@@ -471,9 +471,14 @@ class RankFreeCommaTerm(GrammarEntryIssuer, PackedEntryBandReceiver):
                 observation = None
                 from number_compiler.sequences.comma.source_initial_action import (
                     FIRST_POST_FORK_INDEX,
+                    INITIAL_STOP_OFFSET,
                 )
 
-                if self._index == FIRST_POST_FORK_INDEX:
+                if (
+                    FIRST_POST_FORK_INDEX
+                    <= self._index
+                    <= (FIRST_POST_FORK_INDEX + INITIAL_STOP_OFFSET)
+                ):
                     from number_compiler.sequences.comma.source_initial_clock import (
                         first_post_fork_clock,
                     )

@@ -27,6 +27,7 @@ from number_compiler.sequences.comma.source_cycle_store import (
 from number_compiler.sequences.comma.source_descriptor_candidate import (
     Position,
     descriptor_chart_value,
+    descriptor_decimal_cut,
     source_cycle_stop_observation,
 )
 from number_compiler.sequences.comma.source_initial_action import (
@@ -141,20 +142,157 @@ def first_post_fork_value(
     return None if action is None else action.child
 
 
+def _receiving_round_cut(
+    source: IndexedSourceCycle,
+    action: _FirstForkAction,
+    offset: int,
+    work: Callable[[int], None],
+    bits: Callable[[int], None],
+) -> int | None:
+    """Select a physical cut inside the checked receiving source round."""
+    rounds = iter(
+        source.clock_rounds(action.receiving_row, action.receiving_source, work)
+    )
+    recipe = next(rounds)
+    if recipe[0][0].source != action.receiving_source:
+        raise PermissionError("receiving round has a foreign source")
+    duration, _ = descriptor_decimal_cut(
+        *recipe, action.receiving_exponent, 0, charge_work=work, charge_bits=bits
+    )
+    if offset > duration:
+        return None
+    _, cut = descriptor_decimal_cut(
+        *recipe, action.receiving_exponent, offset, charge_work=work, charge_bits=bits
+    )
+    source.require_active()
+    return cut.value()
+
+
+def receiving_round_value(
+    source: IndexedSourceCycle,
+    index: int,
+    work: Callable[[int], None],
+    bits: Callable[[int], None],
+) -> int | None:
+    """Read any available cut in the first checked post-fork round."""
+    from number_compiler.sequences.comma.source_initial_action import (
+        FIRST_POST_FORK_INDEX,
+    )
+
+    if environ.get("NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX") is not None:
+        return None
+    offset = index - FIRST_POST_FORK_INDEX
+    if not 0 < offset <= INITIAL_STOP_OFFSET:
+        return None
+    try:
+        action = _first_fork_action(
+            source, FIRST_POST_FORK_INDEX, work, bits, collect=False
+        )
+        assert action is not None
+        return _receiving_round_cut(source, action, offset, work, bits)
+    except BlockContextBudgetExceeded:
+        return None
+
+
 def first_post_fork_clock(
     lease: SourceCycleLease,
     index: int,
     work: Callable[[int], None],
     bits: Callable[[int], None],
 ) -> ClockRead | None:
-    """Read the first selected child and its receiving row's exact next stop."""
+    """Read a checked first receiving-round cut and its exact next stop."""
+    from number_compiler.sequences.comma.source_initial_action import (
+        FIRST_POST_FORK_INDEX,
+    )
+
     if environ.get("NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX") is not None:
+        return None
+    offset = index - FIRST_POST_FORK_INDEX
+    if not 0 <= offset <= INITIAL_STOP_OFFSET:
         return None
     try:
         with lease.checked_index() as source:
-            action = _first_fork_action(source, index, work, bits, collect=True)
-            if action is None:
-                return None
+            action = _first_fork_action(
+                source, FIRST_POST_FORK_INDEX, work, bits, collect=True
+            )
+            assert action is not None
+            value = action.child
+            cycles, prefix, seams = (
+                action.previous.cycles,
+                action.previous.prefix,
+                action.previous.seams + 1,
+            )
+            if offset:
+                result = _receiving_round_cut(source, action, offset, work, bits)
+                if result is None:
+                    return None
+                value = result
+                kind, leading, delta, coordinate = action.receiving_source
+                if delta != 0:
+                    raise PermissionError("receiving source has a foreign scale")
+                chart: Chart = (kind, leading, coordinate)
+                exponent = action.receiving_exponent
+                scale = 10**exponent
+                remaining = offset
+                with source.clock_scratch() as scratch:
+                    geometry = SourceSectorGeometry(
+                        work, lambda nodes: scratch.reserve(nodes=nodes)
+                    )
+                    while True:
+                        work(1)
+                        bits(4 * exponent + 16)
+                        kind, leading, coordinate = chart
+                        entered = (
+                            (leading + 1) * scale - coordinate
+                            if kind == "Near"
+                            else leading * scale + coordinate
+                        )
+                        arc, duration = geometry.physical_arc(chart, exponent, scale)
+                        if duration.denominator != 1 or duration < 1:
+                            raise PermissionError("receiving sector duration changed")
+                        strict = int(duration) - 1
+                        transfer = cycle_transfer(leading, entered % 10)
+                        whole, partial = divmod(min(remaining, strict), transfer.period)
+                        cycles += whole
+                        prefix += partial
+                        if remaining <= strict:
+                            if (
+                                value
+                                != entered
+                                + phase_prefix_displacement_from_transfer(
+                                    transfer, remaining
+                                )
+                            ):
+                                raise PermissionError(
+                                    "receiving cut disagrees with its chart"
+                                )
+                            break
+                        if arc.target is None:
+                            raise PermissionError(
+                                "receiving cut escaped its checked round"
+                            )
+                        advance = arc.advance
+                        target = arc.target
+                        if advance not in (0, 1) or (advance, target[1]) <= (
+                            0,
+                            leading,
+                        ):
+                            raise PermissionError(
+                                "receiving chart lost directed progress"
+                            )
+                        terminal = (leading + 1) * scale - arc.terminal_headroom
+                        target_scale = scale * (10 if advance else 1)
+                        if comma_children(terminal) != (
+                            target[1] * target_scale + target[2],
+                        ):
+                            raise PermissionError(
+                                "receiving chart lost its physical successor"
+                            )
+                        seams += 1
+                        remaining -= int(duration)
+                        scale = target_scale
+                        exponent += advance
+                        chart = target
             next_stop = source_cycle_stop_observation(
                 source.clock_rounds(
                     action.receiving_row,
@@ -174,18 +312,18 @@ def first_post_fork_clock(
                 raise PermissionError("receiving row stop does not begin at the child")
             work(1)
             bits(
-                action.child.bit_length()
+                value.bit_length()
                 + sum(
                     value.bit_length()
                     for value in (
-                        action.previous.cycles,
-                        action.previous.prefix,
-                        action.previous.seams + 1,
+                        cycles,
+                        prefix,
+                        seams,
                         index - 1,
                         next_stop.source,
                         next_stop.terminal,
                         next_stop.duration,
-                        next_stop.cut_offset,
+                        offset,
                         next_stop.elapsed_decades,
                         next_stop.stop_exponent,
                         next_stop.fork_digit,
@@ -194,16 +332,16 @@ def first_post_fork_clock(
             )
             lease.require_active()
             return ClockRead(
-                action.child,
-                action.previous.cycles,
-                action.previous.prefix,
-                action.previous.seams + 1,
+                value,
+                cycles,
+                prefix,
+                seams,
                 index - 1,
                 (
                     next_stop.source,
                     next_stop.terminal,
                     next_stop.duration,
-                    next_stop.cut_offset,
+                    offset,
                     next_stop.elapsed_decades,
                     next_stop.stop_exponent,
                     next_stop.fork_digit,

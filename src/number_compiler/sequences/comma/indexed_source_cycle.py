@@ -741,6 +741,18 @@ class IndexedSourceCycle:
                     )
 
                     return SignedSourceCut(0, 0, child)
+            if FIRST_POST_FORK_INDEX < index + 1:
+                from number_compiler.sequences.comma.source_initial_clock import (
+                    receiving_round_value,
+                )
+
+                value = receiving_round_value(self, index + 1, charge_work, charge_bits)
+                if value is not None:
+                    from number_compiler.sequences.comma.source_sector_candidate import (
+                        SignedSourceCut,
+                    )
+
+                    return SignedSourceCut(0, 0, value)
         if (
             visit is None
             and observe_stop is None
