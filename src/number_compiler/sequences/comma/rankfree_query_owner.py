@@ -26,17 +26,16 @@ from number_compiler.sequences.comma.arithmetic import (
     decimal_sector,
     sector_tropical,
 )
-from number_compiler.sequences.comma.compressed_index_source import (
-    GrammarEntryCut,
-    GrammarIndexQuery,
-)
 from number_compiler.sequences.comma.cycle_entry_readout import (
     CycleEntryCut,
     ScaledEntryOffset,
 )
 from number_compiler.sequences.comma.decimal_collar import DecimalCollar
 from number_compiler.sequences.comma.entry_decimal import EntryOffsetCut
-from number_compiler.sequences.comma.grammar_entry_issuer import GrammarEntryIssuer
+from number_compiler.sequences.comma.grammar_entry_issuer import (
+    GrammarEntryCut,
+    GrammarEntryIssuer,
+)
 from number_compiler.sequences.comma.grammar_entry_issuer import (
     decimal_coordinates as _decimal_coordinates,
 )
@@ -70,6 +69,9 @@ from number_compiler.sequences.comma.source_sector_candidate import (
 
 if TYPE_CHECKING:
     from number_compiler.arithmetic.automata.slp import SLPArena
+    from number_compiler.sequences.comma.compressed_index_source import (
+        GrammarIndexQuery,
+    )
 
 __all__ = ["RankFreeCommaTerm"]
 

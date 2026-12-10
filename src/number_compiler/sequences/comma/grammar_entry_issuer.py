@@ -2,14 +2,13 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Self
 
+from number_compiler.arithmetic.contracts.input_validation import require_integer
+from number_compiler.arithmetic.fields.radix import digits_lsd
 from number_compiler.resources.ledger import LedgerReservation, ResourceLedger
 from number_compiler.resources.metric_keys import comma as comma_keys
-from number_compiler.sequences.comma.compressed_index_source import (
-    GrammarEntryCut,
-    GrammarIndexQuery,
-)
 from number_compiler.sequences.comma.cycle_entry_readout import (
     CycleEntryCut,
     ScaledEntryOffset,
@@ -23,10 +22,134 @@ from number_compiler.sequences.comma.source_sector_candidate import (
 
 if TYPE_CHECKING:
     from number_compiler.arithmetic.automata.slp import SLPArena
+    from number_compiler.sequences.comma.compressed_index_source import (
+        GrammarIndexQuery,
+    )
     from number_compiler.sequences.comma.rankfree_query_owner import DecimalView
     from number_compiler.sequences.comma.source_cycle_store import SourceCycleLease
+    from number_compiler.sequences.comma.weighted_index_locator import (
+        Charge,
+        LocatedEntry,
+    )
 
 _COLLAR_BITS = 256
+
+
+_GRAMMAR_ENTRY_ISSUER = object()
+
+
+class _GrammarEntryAuthority:
+    def __init__(self, issuer: object, lease: SourceCycleLease) -> None:
+        if issuer is not _GRAMMAR_ENTRY_ISSUER:
+            raise PermissionError("compressed absolute cut requires source issuance")
+        self.lease = lease
+        self.clock = lease.require_weighted_clock()
+        self.coordinates: tuple[object, ...] | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class GrammarEntryCut:
+    """A located guarded Entry, with the original compressed absolute index."""
+
+    lease: SourceCycleLease
+    query: GrammarIndexQuery
+    located: LocatedEntry
+    _issuer: _GrammarEntryAuthority = field(repr=False, compare=False)
+    _seal: tuple[object, ...] = field(init=False, repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        if (
+            type(self._issuer) is not _GrammarEntryAuthority
+            or self._issuer.lease is not self.lease
+        ):
+            raise PermissionError("compressed absolute cut requires source issuance")
+        coordinates = self.coordinates()
+        if self._issuer.coordinates is None:
+            self._issuer.coordinates = coordinates
+        elif self._issuer.coordinates != coordinates:
+            raise PermissionError(
+                "compressed absolute cut authority has different coordinates"
+            )
+        object.__setattr__(self, "_seal", coordinates)
+
+    @property
+    def exponent(self) -> int:
+        return self.located.exponent
+
+    @property
+    def coefficient(self) -> int:
+        return self.located.sector.leading
+
+    @property
+    def operand_bits(self) -> int:
+        from number_compiler.sequences.comma.weighted_index_locator import clock_words
+
+        o = self.located.origin
+        return 64 * clock_words(
+            o.a,
+            o.c,
+            o.d,
+            o.exponent,
+            self.exponent,
+            self.located.multiplier,
+            self.located.beta,
+        )
+
+    def coordinates(self) -> tuple[object, ...]:
+        o = self.located.origin
+        return (
+            id(self.query),
+            self.query.source_binding(),
+            id(self._issuer.clock),
+            self.coefficient,
+            self.exponent,
+            o.a,
+            o.c,
+            o.d,
+            o.exponent,
+            self.located.multiplier,
+            self.located.beta,
+        )
+
+    def require_active(self) -> None:
+        self.lease.require_active()
+        if type(self._issuer) is not _GrammarEntryAuthority:
+            raise PermissionError("compressed absolute cut lost its source binding")
+        if self.lease.require_weighted_clock() is not self._issuer.clock:
+            raise PermissionError("compressed absolute cut lost its issued clock")
+        self.query.require_active()
+        if (
+            self._issuer.lease is not self.lease
+            or self._issuer.coordinates != self._seal
+            or self._seal != self.coordinates()
+        ):
+            raise PermissionError("compressed absolute cut lost its source binding")
+
+    def word(
+        self, start: int, count: int, *, charge_work: Charge, charge_bits: Charge
+    ) -> tuple[int, ...]:
+        self.require_active()
+        require_integer(start, "decimal digit cut", 0)
+        require_integer(count, "decimal band width", 1, 16)
+        charge_work(1)
+        if start > self.exponent:
+            return (0,) * count
+        low = min(count, self.exponent - start)
+        value = (
+            self.query.signed_band(
+                self.located.origin,
+                self.located.multiplier,
+                self.located.beta,
+                start,
+                low,
+            )
+            if low
+            else 0
+        )
+        if low < count:
+            value += self.coefficient * 10**low
+        self.require_active()
+        return digits_lsd(value, 10, count)
 
 
 def decimal_coordinates(
@@ -92,6 +215,10 @@ class GrammarEntryIssuer:
         raise NotImplementedError
 
     def issue_grammar(self, arena: SLPArena, root: int) -> Self:
+        from number_compiler.sequences.comma.compressed_index_source import (
+            GrammarIndexQuery,
+        )
+
         try:
             self.require_certified_public_prefix()
             lease = self._lease

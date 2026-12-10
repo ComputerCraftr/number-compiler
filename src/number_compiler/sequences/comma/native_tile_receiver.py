@@ -14,9 +14,9 @@ from number_compiler.resources.ledger import (
     ResourceLedger,
 )
 from number_compiler.resources.metric_keys import comma as comma_keys
-from number_compiler.sequences.comma.compressed_index_source import GrammarEntryCut
 from number_compiler.sequences.comma.decimal_collar import DecimalCollar
 from number_compiler.sequences.comma.entry_decimal import EntryOffsetCut
+from number_compiler.sequences.comma.grammar_entry_issuer import GrammarEntryCut
 from number_compiler.sequences.comma.rational_entry_readout import RationalEntryCut
 
 if TYPE_CHECKING:
