@@ -3,8 +3,7 @@
 ## Environment and native execution
 
 Create and activate a virtual environment in `.venv`, then install the development tools
-from [pyproject.toml](../pyproject.toml). The reproducible validation environment targets CPython
-3.14 on macOS arm64 or Linux aarch64:
+from [pyproject.toml](../pyproject.toml). For CPython 3.14 on macOS arm64:
 
 ```bash
 python3.14 -m venv .venv
@@ -14,10 +13,19 @@ npm ci --prefix devtools/typing --ignore-scripts
 python -m pip check
 ```
 
-On Linux aarch64 (including Colima), use
-the [Linux dependency lock](../devtools/typing/constraints-py314-linux.txt) instead. The quality runner selects
-exactly one lock by its declared interpreter and platform target; ambiguous or
-missing targets fail validation. Container runs need Git, `ps`, and an init
+Use the matching lock for your Python minor line and platform.
+
+| CPython | macOS arm64 | Linux aarch64, including Colima |
+| --- | --- | --- |
+| 3.14 | [macOS lock](../devtools/typing/constraints-py314-macos.txt) | [Linux lock](../devtools/typing/constraints-py314-linux.txt) |
+| 3.15 | [macOS lock](../devtools/typing/constraints-py315-macos.txt) | |
+
+The quality runner requires exactly one lock for the CPython major and minor
+version, operating system, and CPU architecture. The patch version in the
+header records the interpreter used for the clean resolution. Each minor line
+uses a separate environment and release validation run. For native checks, put
+`clang-format` and `clang-tidy` on `PATH` and use a version of LLVM that supports
+the checked-in configuration. Container runs need Git, `ps`, and an init
 process that reaps orphaned children (`docker run --init`). Copy authored sources
 and Git metadata onto the VM filesystem, use a Linux virtual environment, and run
 the same `python -m devtools.checks.release --suite unit` command. Preserve its
