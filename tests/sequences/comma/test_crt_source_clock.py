@@ -11,6 +11,7 @@ from number_compiler.arithmetic.contracts.block_effect import BlockContextBudget
 from number_compiler.resources.ledger import LedgerReservation
 from number_compiler.sequences.comma import crt_clock_observation, crt_selection
 from number_compiler.sequences.comma.crt_guard_arena import CRTGuardArena
+from number_compiler.sequences.comma.crt_source_geometry import PackedSectorArcs
 from number_compiler.sequences.comma.crt_weighted_clock import (
     CRTContraction,
     CRTWeightedClock,
@@ -71,10 +72,19 @@ def test_guarded_clock_issues_one_source_and_reuses_projected_entry() -> None:
             with patch.dict(
                 environ, {"NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX": "1"}
             ):
-                with patch.object(
-                    IndexedSourceCycle,
-                    "clock_round",
-                    side_effect=AssertionError("cold clock opened a round"),
+                with (
+                    patch.object(
+                        IndexedSourceCycle,
+                        "clock_round",
+                        side_effect=AssertionError("cold clock opened a round"),
+                    ),
+                    patch.object(
+                        PackedSectorArcs,
+                        "row_at",
+                        side_effect=AssertionError(
+                            "cold clock eagerly hydrated an arc"
+                        ),
+                    ),
                 ):
                     clock = source.weighted_clock(_ignore, _ignore)
                 assert isinstance(clock, CRTWeightedClock)
@@ -111,7 +121,7 @@ def test_guarded_clock_issues_one_source_and_reuses_projected_entry() -> None:
                     arcs = sorted(
                         (
                             arc
-                            for arc, guard in clock.data.arcs
+                            for arc, guard in clock.data.iter_arcs()
                             if guard_contains(clock.data.nodes, guard, phase)
                             and (
                                 phase

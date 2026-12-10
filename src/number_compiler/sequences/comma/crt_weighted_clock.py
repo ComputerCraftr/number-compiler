@@ -15,7 +15,7 @@ admitted source and the exact selected recipe remain mandatory.
 from __future__ import annotations
 
 from bisect import bisect_right
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from fractions import Fraction
 from math import gcd, lcm
@@ -31,6 +31,7 @@ from number_compiler.sequences.comma.crt_guard_arena import (
 )
 from number_compiler.sequences.comma.crt_source_geometry import (
     Chart,
+    PackedSectorArcs,
     SectorArc,
     SourceSectorGeometry,
 )
@@ -93,13 +94,20 @@ def guard_contains(nodes: Sequence[RadixNode | None], guard: int, phase: int) ->
 class GuardedCycle:
     nodes: tuple[RadixNode | None, ...]
     # Exact weights remain bound to source charts, not part of the seam ID.
-    arcs: tuple[tuple[SectorArc, int], ...]
+    arcs: tuple[tuple[SectorArc, int], ...] | PackedSectorArcs
     starts: tuple[tuple[Chart, int], ...]
     graph: tuple[tuple[int, Chart], ...]
     denominator: int
     terms: tuple[tuple[tuple[int, tuple[int, int, int, int, int, int]], ...], ...]
     arc_cover: tuple[tuple[int, ...], ...]
     wrap: tuple[int, int, int, int, int, int]
+
+    def iter_arcs(self) -> Iterator[tuple[SectorArc, int]]:
+        return (
+            self.arcs.iter_rows()
+            if isinstance(self.arcs, PackedSectorArcs)
+            else iter(self.arcs)
+        )
 
 
 def _solve(
@@ -516,6 +524,34 @@ class CRTContraction:
 
     def _range_channels(self, start: int, stop: int, channels: int) -> list[int]:
         totals = [0] * channels
+        if stop - start <= 2 and all(
+            phase in self._selected_arcs for phase in range(start, stop)
+        ):
+            # Reuse exposed boundary coordinates that are already known.
+            # Do not acquire arc rows just to answer a scalar contraction.
+            den = self.data.denominator
+            for phase in range(start, stop):
+                arcs = self.arcs_at(phase)
+                power = self.power(phase)
+                self.work(len(arcs))
+                for arc in arcs:
+                    numerator, divisor = arc.scale_parts
+                    totals[0] += numerator * (den // divisor) * power
+                    numerator, divisor = arc.constant_parts
+                    totals[1] += numerator * (den // divisor)
+                    if channels > 2:
+                        numerator, divisor = arc.cycles_scale_parts
+                        totals[2] += numerator * (den // divisor) * power
+                        numerator, divisor = arc.cycles_constant_parts
+                        totals[3] += numerator * (den // divisor)
+                        totals[4] += arc.prefix * den
+                        totals[5] += den
+            if start == 0 and stop > 0:
+                # phase_arcs excludes the left side of the physical seam;
+                # callers subtract it after the raw phase-tuple contraction.
+                for channel in range(channels):
+                    totals[channel] += self.data.wrap[channel]
+            return totals
         # This is a split on the first CRT coordinate, not a phase traversal.
         radix = AXES[0]
         for residue, guard_terms in enumerate(self.data.terms):
@@ -648,8 +684,6 @@ class CRTWeightedClock:
         source.require_active()
         if source.require_weighted_clock() is not self:
             raise PermissionError("CRT clock was not published by its source")
-        if source.export_revision() != self.revision:
-            raise PermissionError("CRT clock source revision changed")
 
     @property
     def cycle_action(self) -> ClockAction:
@@ -806,11 +840,18 @@ def phase_arcs(data: GuardedCycle, phase: int, work: Charge) -> list[SectorArc]:
     result: list[SectorArc] = []
     cover = data.arc_cover[phase % AXES[0]]
     work(len(cover))
+    arcs = data.arcs
     for arc_number in cover:
-        arc, guard = data.arcs[arc_number]
-        if phase % PERIOD == 0 and _before_origin(arc.chart) != (phase == PERIOD):
-            continue
-        if guard_contains(data.nodes, guard, phase):
+        if isinstance(arcs, PackedSectorArcs):
+            guard = arcs.guard_at(arc_number)
+            if not guard_contains(data.nodes, guard, phase):
+                continue
+            arc, _ = arcs.row_at(arc_number)
+        else:
+            arc, guard = arcs[arc_number]
+            if not guard_contains(data.nodes, guard, phase):
+                continue
+        if phase % PERIOD != 0 or _before_origin(arc.chart) == (phase == PERIOD):
             result.append(arc)
     result.sort(key=lambda arc: chart_order(arc.chart))
     if not result:

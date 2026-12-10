@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import json
 from hashlib import sha256
+from struct import Struct
 from typing import TYPE_CHECKING, Final, cast
 from zlib import decompressobj
 
-from number_compiler.sequences.comma.crt_source_geometry import Chart, SectorArc
+from number_compiler.sequences.comma.crt_guard_arena import AXES, RadixNode
+from number_compiler.sequences.comma.crt_source_geometry import Chart, PackedSectorArcs
 from number_compiler.sequences.comma.crt_weighted_clock import (
     Charge,
     ClockParameters,
@@ -26,7 +28,48 @@ if TYPE_CHECKING:
 PREPARED_ASSET: Final = "kernels/comma_source_cycle_v4.crt"
 PREPARED_WIRE_LIMIT: Final = 98_304
 PREPARED_RAW_LIMIT: Final = 491_520
-PREPARED_SCHEMA: Final = "comma-crt-guard-closure-v2"
+PREPARED_SCHEMA: Final = "comma-crt-guard-closure-v4"
+_HEADER: Final = Struct("<III")
+_NODE: Final = Struct("<12H")
+_TERM: Final = Struct("<H6q")
+_Weights = tuple[int, int, int, int, int, int]
+
+
+def _encode_nodes(nodes: tuple[RadixNode | None, ...]) -> bytes:
+    if len(nodes) < 2 or nodes[:2] != (None, None):
+        raise PermissionError("prepared CRT diagram lost its terminal nodes")
+    rows = []
+    for node in nodes[2:]:
+        if node is None:
+            raise PermissionError("prepared CRT diagram has a missing node")
+        axis, children = node
+        rows.append(_NODE.pack(axis, *children, *([0] * (11 - len(children)))))
+    return b"".join(rows)
+
+
+def _decode_nodes(raw: memoryview) -> tuple[RadixNode | None, ...]:
+    if len(raw) % _NODE.size:
+        raise PermissionError("prepared CRT node section has an invalid size")
+    return (
+        None,
+        None,
+        *((row[0], row[1 : 1 + AXES[row[0]]]) for row in _NODE.iter_unpack(raw)),
+    )
+
+
+def _decode_terms(
+    raw: memoryview, sizes: tuple[int, ...]
+) -> tuple[tuple[tuple[int, _Weights], ...], ...]:
+    if len(sizes) != AXES[0] or len(raw) != sum(sizes) * _TERM.size:
+        raise PermissionError("prepared CRT term section has an invalid size")
+    groups = _TERM.iter_unpack(raw)
+    return tuple(
+        tuple(
+            (guard, (a, b, c, d, e, f))
+            for guard, a, b, c, d, e, f in (next(groups) for _ in range(size))
+        )
+        for size in sizes
+    )
 
 
 def prepared_payload(wire: bytes) -> bytes:
@@ -44,17 +87,20 @@ def encode_prepared(
     asset_digest: str, data: GuardedCycle, parameters: ClockParameters
 ) -> bytes:
     """Serialize only canonical action support and exact affine coefficients."""
-    return json.dumps(
+    arcs = PackedSectorArcs.pack(data.iter_arcs())
+    nodes = _encode_nodes(data.nodes)
+    terms = b"".join(
+        _TERM.pack(guard, *weights) for group in data.terms for guard, weights in group
+    )
+    metadata = json.dumps(
         [
             PREPARED_SCHEMA,
             asset_digest,
             (
-                data.nodes,
-                data.arcs,
                 data.starts,
                 data.graph,
                 data.denominator,
-                data.terms,
+                tuple(map(len, data.terms)),
                 data.arc_cover,
                 data.wrap,
             ),
@@ -63,6 +109,13 @@ def encode_prepared(
         separators=(",", ":"),
         ensure_ascii=True,
     ).encode("ascii")
+    return (
+        _HEADER.pack(len(metadata), len(nodes), len(terms))
+        + metadata
+        + nodes
+        + terms
+        + arcs
+    )
 
 
 def load_prepared_clock(
@@ -92,52 +145,44 @@ def load_prepared_clock(
     with source.clock_workspace(nodes=(size + PREPARED_RAW_LIMIT + 7) // 8):
         raw = prepared_payload(wire)
         work(1 + (len(raw) + 65535) // 65536)
-        schema, asset, data_raw, clock_raw = json.loads(raw)
+        if len(raw) <= _HEADER.size:
+            raise PermissionError("prepared CRT index has a foreign section directory")
+        metadata_size, node_size, term_size = _HEADER.unpack_from(raw)
+        metadata_end = _HEADER.size + metadata_size
+        node_end = metadata_end + node_size
+        term_end = node_end + term_size
+        if not _HEADER.size < metadata_end < node_end < term_end < len(raw):
+            raise PermissionError("prepared CRT index has a foreign section directory")
+        schema, asset, data_raw, clock_raw = json.loads(
+            raw[_HEADER.size : metadata_end]
+        )
         if schema != PREPARED_SCHEMA or asset != source.artifact_sha256:
             raise PermissionError("prepared CRT index has a different source binding")
-        nodes, arcs, starts, graph, den, terms, cover, wrap = data_raw
+        starts, graph, den, group_sizes, cover, wrap = data_raw
+        view = memoryview(raw)
+        nodes = _decode_nodes(view[metadata_end:node_end])
+        terms = _decode_terms(view[node_end:term_end], tuple(group_sizes))
+        arcs = PackedSectorArcs(raw[term_end:])
         # The authenticated deterministic index generator fixes this schema.
         # The arrays below are guard and action classes, not occurrence rows.
         cost = (
             16
             + 2 * (len(nodes) - 2)
-            + 7 * len(arcs)
+            + 7 * arcs.count_rows()
             + 2 * len(starts)
             + 2 * len(graph)
             + 8 * sum(len(group) for group in terms)
             + sum(len(group) for group in cover)
         )
         retain(cost)
-        work(len(nodes) + len(arcs) + len(terms))
+        work(len(nodes) + sum(len(group) for group in terms))
         geometry = GuardedCycle(
-            tuple(
-                None if node is None else (node[0], tuple(node[1])) for node in nodes
-            ),
-            tuple(
-                (
-                    SectorArc(
-                        tuple(arc[0]),
-                        None if arc[1] is None else tuple(arc[1]),
-                        arc[2],
-                        arc[3],
-                        tuple(arc[4]),
-                        tuple(arc[5]),
-                        arc[6],
-                        tuple(arc[7]),
-                        tuple(arc[8]),
-                        arc[9],
-                    ),
-                    guard,
-                )
-                for arc, guard in arcs
-            ),
+            nodes,
+            arcs,
             tuple((cast(Chart, tuple(chart)), guard) for chart, guard in starts),
             tuple((phase, cast(Chart, tuple(chart))) for phase, chart in graph),
             den,
-            tuple(
-                tuple((guard, tuple(weights)) for guard, weights in group)
-                for group in terms
-            ),
+            terms,
             tuple(tuple(group) for group in cover),
             tuple(wrap),
         )

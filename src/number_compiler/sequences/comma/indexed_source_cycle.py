@@ -546,7 +546,13 @@ class IndexedSourceCycle:
         with self._open_export() as reader:
             self._require_export_size(reader)
             stamp = file_revision(reader)
-        if stamp is None or stamp != self._weighted_revision:
+        from number_compiler.sequences.comma.crt_weighted_clock import CRTWeightedClock
+
+        if (
+            stamp is None
+            or stamp != self._weighted_revision
+            or (type(clock) is CRTWeightedClock and clock.revision != stamp)
+        ):
             raise PermissionError("weighted clock source revision changed")
         if self._weighted_seal != self._clock_seal(clock):
             raise PermissionError("weighted clock lost its source geometry")

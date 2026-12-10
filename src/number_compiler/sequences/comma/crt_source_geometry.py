@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from fractions import Fraction
 from math import gcd
-from typing import Literal, NamedTuple
+from struct import Struct
+from typing import Final, Literal, NamedTuple
 
 from number_compiler.sequences.comma.arithmetic import (
     cycle_power_residue,
@@ -68,6 +69,92 @@ class SectorArc(NamedTuple):
     @property
     def cycles_constant(self) -> Fraction:
         return Fraction(*self.cycles_constant_parts)
+
+
+# Arc records contain only finite chart geometry, residue denominators,
+# ordered targets and one guard reference. They do not count occurrences.
+_ARC_WIRE: Final = Struct("<19h")
+_ARC_GUARD: Final = Struct("<h")
+_EMPTY_CHART: Final = (-1, 0, 0)
+
+
+def _pack_chart(chart: Chart | None) -> tuple[int, int, int]:
+    if chart is None:
+        return _EMPTY_CHART
+    return int(chart[0] == "Near"), chart[1], chart[2]
+
+
+def _unpack_chart(kind: int, leading: int, offset: int) -> Chart:
+    if kind not in (0, 1) or not 1 <= leading <= 9 or offset < 0:
+        raise PermissionError("packed CRT arc has a foreign chart")
+    return ("Near" if kind else "Entry"), leading, offset
+
+
+class PackedSectorArcs(bytes):
+    """Immutable canonical action rows; a guarded read constructs only its arc."""
+
+    __slots__ = ()
+
+    def __new__(cls, wire: bytes) -> PackedSectorArcs:
+        if type(wire) is not bytes or not wire or len(wire) % _ARC_WIRE.size:
+            raise PermissionError("packed CRT arc section has an invalid size")
+        return super().__new__(cls, wire)
+
+    @classmethod
+    def pack(cls, arcs: Iterable[tuple[SectorArc, int]]) -> PackedSectorArcs:
+        return cls(
+            b"".join(
+                _ARC_WIRE.pack(
+                    *_pack_chart(arc.chart),
+                    *_pack_chart(arc.target),
+                    -1 if arc.fork is None else arc.fork,
+                    arc.advance,
+                    *arc.scale_parts,
+                    *arc.constant_parts,
+                    arc.terminal_headroom,
+                    *arc.cycles_scale_parts,
+                    *arc.cycles_constant_parts,
+                    arc.prefix,
+                    guard,
+                )
+                for arc, guard in arcs
+            )
+        )
+
+    def count_rows(self) -> int:
+        return len(self) // _ARC_WIRE.size
+
+    def _at(self, index: int) -> int:
+        if not 0 <= index < self.count_rows():
+            raise IndexError("packed CRT arc is outside its section")
+        return index * _ARC_WIRE.size
+
+    def guard_at(self, index: int) -> int:
+        (guard,) = _ARC_GUARD.unpack_from(
+            self, self._at(index) + _ARC_WIRE.size - _ARC_GUARD.size
+        )
+        return int(guard)
+
+    def row_at(self, index: int) -> tuple[SectorArc, int]:
+        a = _ARC_WIRE.unpack_from(self, self._at(index))
+        return (
+            SectorArc(
+                _unpack_chart(a[0], a[1], a[2]),
+                None if a[3] == -1 else _unpack_chart(a[3], a[4], a[5]),
+                None if a[6] == -1 else a[6],
+                a[7],
+                (a[8], a[9]),
+                (a[10], a[11]),
+                a[12],
+                (a[13], a[14]),
+                (a[15], a[16]),
+                a[17],
+            ),
+            a[18],
+        )
+
+    def iter_rows(self) -> Iterator[tuple[SectorArc, int]]:
+        return (self.row_at(index) for index in range(self.count_rows()))
 
 
 def _parts(value: Fraction) -> tuple[int, int]:

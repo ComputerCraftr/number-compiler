@@ -667,7 +667,9 @@ def main() -> None:
     if len(legacy_indices) != 14:
         raise AssertionError("legacy public-clock oracle lost a control")
     if "number_compiler.sequences.comma.compressed_index_source" in sys.modules:
-        raise AssertionError("literal Comma paths imported the compressed index machinery")
+        raise AssertionError(
+            "literal Comma paths imported the compressed index machinery"
+        )
     print(
         json.dumps(
             {
