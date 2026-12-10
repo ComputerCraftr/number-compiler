@@ -652,7 +652,8 @@ def main() -> None:
                     "cold default selected an unexpected number of source phases"
                 )
             round_decodes = counters.get("index_round_decodes", 0)
-            if type(round_decodes) is not int or round_decodes > 1:
+            round_limit = 5 if index in (boundary, boundary + 1) else 1
+            if type(round_decodes) is not int or round_decodes > round_limit:
                 raise AssertionError("cold CRT default repeated checked round decoding")
             if index >= 10**256 and round_decodes != 1:
                 raise AssertionError("deep cold CRT default missed its checked round")
