@@ -295,17 +295,48 @@ transitive==2.3.4
         "transitive": "2.3.4",
     }
 
-    assert (
-        python_toolchain_violations(
-            root,
-            version_reader=installed.__getitem__,
-            python_version="3.14.8",
-            implementation="CPython",
-            system="Darwin",
-            machine="arm64",
+    for version in ("3.14.0", "3.14.8", "3.14.11", "3.14.99"):
+        assert (
+            python_toolchain_violations(
+                root,
+                version_reader=installed.__getitem__,
+                python_version=version,
+                implementation="CPython",
+                system="Darwin",
+                machine="arm64",
+            )
+            == ()
         )
-        == ()
-    )
+
+    for version in ("3.13.0", "3.15.0", "3.14.0rc1", "3.14"):
+        assert any(
+            "exactly one target" in violation
+            for violation in python_toolchain_violations(
+                root,
+                version_reader=installed.__getitem__,
+                python_version=version,
+                implementation="CPython",
+                system="Darwin",
+                machine="arm64",
+            )
+        )
+
+    for implementation, system, machine in (
+        ("PyPy", "Darwin", "arm64"),
+        ("CPython", "Darwin", "x86_64"),
+        ("CPython", "Linux", "aarch64"),
+    ):
+        assert any(
+            "exactly one target" in violation
+            for violation in python_toolchain_violations(
+                root,
+                version_reader=installed.__getitem__,
+                python_version="3.14.11",
+                implementation=implementation,
+                system=system,
+                machine=machine,
+            )
+        )
 
     installed["beta"] = "4.5.7"
     violations = python_toolchain_violations(
@@ -329,6 +360,24 @@ transitive==2.3.4
         )
     )
 
+    # A new minor requires its own declared and independently checked lock.
+    py315 = root / "devtools/typing/constraints-py315-macos.txt"
+    py315.write_text(
+        (root / "devtools/typing/constraints-py314-macos.txt")
+        .read_text(encoding="utf-8")
+        .replace("3.14.8", "3.15.1"),
+        encoding="utf-8",
+    )
+    installed["beta"] = "4.5.6"
+    assert not python_toolchain_violations(
+        root,
+        version_reader=installed.__getitem__,
+        python_version="3.15.2",
+        implementation="CPython",
+        system="Darwin",
+        machine="arm64",
+    )
+
     linux_lock = root / "devtools/typing/constraints-py314-linux.txt"
     linux_lock.write_text(
         (root / "devtools/typing/constraints-py314-macos.txt")
@@ -349,7 +398,8 @@ transitive==2.3.4
         == ()
     )
     (root / "devtools/typing/constraints-duplicate.txt").write_text(
-        linux_lock.read_text(encoding="utf-8"), encoding="utf-8"
+        linux_lock.read_text(encoding="utf-8").replace("3.14.8", "3.14.11"),
+        encoding="utf-8",
     )
     assert any(
         "exactly one target" in violation

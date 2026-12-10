@@ -22,6 +22,7 @@ _TARGET_PATTERN = re.compile(
     r"(?P<system>[A-Za-z]+) (?P<machine>[A-Za-z0-9_]+)$"
 )
 _EXACT_PIN_PATTERN = re.compile(r"==(?P<version>[^,*!=<>\s]+)\Z")
+_PYTHON_RELEASE_PATTERN = re.compile(r"(?P<major>[0-9]+)\.(?P<minor>[0-9]+)\.[0-9]+\Z")
 
 VersionReader = Callable[[str], str]
 
@@ -137,6 +138,14 @@ def _normalized_platform(system: str, machine: str) -> tuple[str, str]:
     return normalized_system, normalized_machine
 
 
+def _python_release_line(version: str) -> tuple[int, int] | None:
+    """Identify a stable release line while retaining patch-level provenance."""
+    match = _PYTHON_RELEASE_PATTERN.fullmatch(version)
+    if match is None:
+        return None
+    return int(match.group("major")), int(match.group("minor"))
+
+
 def python_toolchain_violations(
     root: Path,
     *,
@@ -158,6 +167,7 @@ def python_toolchain_violations(
         current_system,
         current_machine,
     )
+    actual_line = _python_release_line(actual_runtime[0])
     matching: list[dict[str, str]] = []
     for path in sorted((resolved_root / "devtools/typing").glob("constraints-*.txt")):
         pins, target, lock_errors = _constraint_pins(path)
@@ -174,7 +184,11 @@ def python_toolchain_violations(
             expected_system,
             expected_machine,
         )
-        if actual_runtime == expected_runtime:
+        if (
+            actual_line is not None
+            and actual_line == _python_release_line(expected_runtime[0])
+            and actual_runtime[1:] == expected_runtime[1:]
+        ):
             matching.append(pins)
     if len(matching) != 1:
         errors.append(
