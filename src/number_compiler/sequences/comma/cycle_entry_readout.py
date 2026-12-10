@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 from number_compiler.arithmetic.fields.radix import digits_lsd
+from number_compiler.resources.metric_keys.comma import COMMA_CRT_PROJECTED_BINDINGS
 from number_compiler.sequences.comma.boundary_quotient import AffineWeight
 from number_compiler.sequences.comma.entry_decimal import Charge, floor_decimal_scale
 
@@ -455,7 +456,7 @@ def _prepared_relative_clock(
     if revision is None or source.export_revision() != revision:
         raise PermissionError("prepared Entry source changed during admission")
     source.require_active()
-    source.ledger.bump("comma_crt_projected_bindings", 1)
+    source.ledger.bump(COMMA_CRT_PROJECTED_BINDINGS, 1)
     if repeat_action:
         return weight, 929, sector, scale, constant
     return weight, 929, sector

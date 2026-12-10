@@ -28,7 +28,7 @@ if TYPE_CHECKING:
 PREPARED_ASSET: Final = "kernels/comma_source_cycle_v4.crt"
 PREPARED_WIRE_LIMIT: Final = 98_304
 PREPARED_RAW_LIMIT: Final = 491_520
-PREPARED_SCHEMA: Final = "comma-crt-guard-closure-v4"
+PREPARED_SCHEMA: Final[str] = "comma-crt-guard-closure-v4"
 _HEADER: Final = Struct("<III")
 _NODE: Final = Struct("<12H")
 _TERM: Final = Struct("<H6q")

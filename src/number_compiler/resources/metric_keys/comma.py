@@ -110,6 +110,7 @@ COMMA_CRT_GUARD_VISITS: Final = "comma_crt_guard_visits"
 COMMA_CRT_GUARD_NODES: Final = "comma_crt_guard_nodes"
 COMMA_CRT_WEIGHT_CONTRACTIONS: Final = "comma_crt_weight_contractions"
 COMMA_CRT_GRAPH_ACTION_BINDINGS: Final = "comma_crt_graph_action_bindings"
+COMMA_CRT_PROJECTED_BINDINGS: Final = "comma_crt_projected_bindings"
 COMMA_CRT_ORDERED_PREFIX_CACHE_HITS: Final = "comma_crt_ordered_prefix_cache_hits"
 COMMA_CRT_ORDERED_PREFIX_ARC_COMPOSITIONS_AVOIDED: Final = (
     "comma_crt_ordered_prefix_arc_compositions_avoided"

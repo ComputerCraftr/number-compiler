@@ -348,7 +348,7 @@ def _solve(
         (wrap_a, wrap_b, group_wrap[0], group_wrap[1], group_wrap[2], group_wrap[3]),
     )
     report("comma_crt_seam_geometries", len(geometry.seams))
-    report("comma_crt_projected_bindings", len(geometry.bindings))
+    report(keys.COMMA_CRT_PROJECTED_BINDINGS, len(geometry.bindings))
     report(keys.COMMA_CRT_GUARD_VISITS, visits)
     report("comma_crt_local_partition_slots", partitions)
     report("comma_crt_guard_operations", m.operations)
@@ -600,15 +600,16 @@ class CRTContraction:
             raise ValueError("CRT interval outside its circle")
         if start == stop:
             return Fraction(0), Fraction(0)
+        direction = 1
         if start > stop:
-            reverse_scale, reverse_constant = self.between(stop, start)
-            return -reverse_scale, -reverse_constant
+            start, stop = stop, start
+            direction = -1
         scale, constant = self._range_channels(start, stop, 2)
         if start == 0:
             scale -= self.data.wrap[0]
             constant -= self.data.wrap[1]
-        return Fraction(scale, self.data.denominator), Fraction(
-            constant, self.data.denominator
+        return Fraction(direction * scale, self.data.denominator), Fraction(
+            direction * constant, self.data.denominator
         )
 
     def grouped_prefix(self, phase: int) -> tuple[Fraction, Fraction, GroupingAction]:
