@@ -108,7 +108,7 @@ def test_installed_astronomical_address_never_expands(
         counters = packet["info"]["metrics"]["execution_metrics"]["comma"]
         assert counters["source_entry_receipt_admissions"] == 1
         assert counters["source_entry_receipt_read_bytes"] == 379
-        assert counters["index_round_decodes"] == 5
+        assert counters["index_round_decodes"] == 1
         assert counters["decimal_entry_band_builds"] == 1
         assert counters["decimal_entry_band_reads"] == 1
         assert counters.get("writer_completions", 0) == 0

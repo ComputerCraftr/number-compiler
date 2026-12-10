@@ -59,7 +59,7 @@ def test_receipt_rejects_foreign_source_and_mutated_fields() -> None:
         verify_source_entry_receipt(payload + b" " * 4096, SOURCE)
 
 
-def test_receipt_gates_five_block_cut_and_fails_closed(tmp_path: Path) -> None:
+def test_receipt_gates_direct_entry_cut_and_fails_closed(tmp_path: Path) -> None:
     owner = RankFreeCommaTerm(1, shared_cache=False)
     try:
         lease, charge_work, charge_bits = admitted_entry(owner)
@@ -97,7 +97,7 @@ def test_receipt_gates_five_block_cut_and_fails_closed(tmp_path: Path) -> None:
             assert cut is not None and cut.base_clock is None
             assert owner.ledger.counters["comma_source_entry_receipt_admissions"] == 1
             assert owner.ledger.counters["comma_source_entry_receipt_read_bytes"] == 758
-            assert owner.ledger.counters["comma_index_round_decodes"] == 5
+            assert owner.ledger.counters["comma_index_round_decodes"] == 1
             assert owner.ledger.counters["comma_work"] < 10_000
             asset.write_bytes(_receipt().replace(b'"crossing":4', b'"crossing":5'))
             with pytest.raises(PermissionError, match="native export"):
@@ -145,7 +145,7 @@ def test_live_scoped_entry_uses_checked_receipt_without_absolute_clock(
             )
             counters = owner.ledger.counters
             assert counters["comma_source_entry_receipt_admissions"] == 1
-            assert counters.get("comma_index_round_decodes", 0) <= 5
+            assert counters.get("comma_index_round_decodes", 0) <= 1
             assert counters.get("comma_writer_completions", 0) == 0
         finally:
             owner.close()

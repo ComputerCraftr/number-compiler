@@ -319,7 +319,7 @@ def test_scoped_entry_candidate_loads_five_blocks_and_defers_clock() -> None:
                 charge_bits=charge_bits,
             )
         assert cut is not None and cut.base_clock is None
-        assert owner.ledger.counters["comma_index_round_decodes"] == 5
+        assert owner.ledger.counters["comma_index_round_decodes"] == 1
         assert owner.ledger.counters.get("comma_writer_completions", 0) == 0
         assert owner.ledger.counters["comma_work"] < 10_000
         clock = cut.clock_receipt(charge_work=charge_work, charge_bits=charge_bits)
@@ -394,7 +394,7 @@ def test_powered_relative_entry_consumes_one_source_clock() -> None:
                 side_effect=AssertionError("relative Entry loaded the full CRT graph"),
             ),
             patch(
-                "number_compiler.sequences.comma.cycle_entry_readout._scoped_entry_sector",
+                "number_compiler.sequences.comma.indexed_source_cycle.IndexedSourceCycle.clock_rounds",
                 side_effect=AssertionError(
                     "CRT Entry reopened the legacy Entry rounds"
                 ),

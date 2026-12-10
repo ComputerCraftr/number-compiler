@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from fractions import Fraction
-from itertools import islice
 from math import lcm
 from typing import TYPE_CHECKING
 
@@ -19,7 +18,6 @@ if TYPE_CHECKING:
         IndexedSourceCycle,
         SourceCycleLease,
     )
-    from number_compiler.sequences.comma.source_descriptor_candidate import Position
     from number_compiler.sequences.comma.source_sector_candidate import EntrySector
 
 _CYCLE_ENTRY_ISSUER = object()
@@ -430,10 +428,6 @@ def _prepared_relative_clock(
     import json
 
     from number_compiler.sequences.comma.source_clock_locator import clock_sector
-    from number_compiler.sequences.comma.source_descriptor_candidate import (
-        validated_descriptor_sectors,
-    )
-    from number_compiler.sequences.comma.source_sector_candidate import EntrySector
     from number_compiler.sequences.comma.weighted_index_locator import ClockAction
 
     revision = source.export_revision()
@@ -449,19 +443,7 @@ def _prepared_relative_clock(
         ) = (Fraction(*pair) for pair in json.loads(payload))
         prefix = ClockAction(prefix_scale, prefix_constant, 919)
         cycle = ClockAction(cycle_scale, cycle_constant, 924)
-        steps, programs = source.clock_round((5, ("Entry", 1, 0, 3)), charge_work)
-        checked = validated_descriptor_sectors(steps, programs, 929, charge_work)
-        entry = next(iter(checked), None)
-        if entry is None or entry[0].source != ("Entry", 1, 0, 3):
-            raise PermissionError("prepared Entry clock lost its first chart")
-        sector = entry[1]
-        if type(sector) is not EntrySector or (
-            sector.leading,
-            sector.delta,
-            sector.offset,
-            sector.phase,
-        ) != (1, 0, 3, 5):
-            raise PermissionError("prepared Entry clock selected a foreign sector")
+        sector = _scoped_entry_sector(source, charge_work)
         checked_scale, checked_constant = clock_sector(
             sector, 929, charge_work, charge_bits
         )
@@ -612,43 +594,23 @@ def _checked_scoped_entry_release(
 def _scoped_entry_sector(
     source: IndexedSourceCycle, charge_work: Charge
 ) -> EntrySector:
-    """Authenticate the cyclic source and the four Entry-crossing actions."""
+    """Open the exact Entry address already certified by the source receipt."""
     from number_compiler.sequences.comma.source_descriptor_candidate import (
         validated_descriptor_sectors,
     )
     from number_compiler.sequences.comma.source_sector_candidate import EntrySector
 
-    cycle = source.clock_cycle(charge_work)
-    row = cycle.rows[-1]
-    if (row.kind, row.digit, row.phase, row.crossings) != ("Z", 8, 1, 9):
-        raise PermissionError("checked source-cycle wrap has a different entry row")
-    charge_work(len(cycle.rows))
-    exponent = 10 + sum(item.crossings for item in cycle.rows[:-1])
-    if exponent != 925:
-        raise PermissionError("checked source-cycle wrap has a different exponent")
-    position: Position = ("Entry", 8, 0, 0)
-    for number, (steps, programs) in enumerate(
-        islice(source.clock_rounds(row, position, charge_work), 5)
-    ):
-        if not steps or steps[0].source != position:
-            raise PermissionError("source-cycle Entry path lost its successor")
-        sectors = tuple(
-            validated_descriptor_sectors(steps, programs, exponent, charge_work)
-        )
-        if number == 4:
-            if (exponent, position) != (929, ("Entry", 1, 0, 3)):
-                raise PermissionError("source-cycle Entry target changed")
-            sector = sectors[0][1]
-            if type(sector) is not EntrySector:
-                raise PermissionError("source-cycle Entry target has no sector")
-            return sector
-        successor = steps[-1].successor
-        if (
-            steps[-1].action != "Cross"
-            or successor is None
-            or successor[:3] != ("Entry", 1, 1)
-        ):
-            raise PermissionError("source-cycle Entry has a different crossing")
-        position = ("Entry", 1, 0, successor[3])
-        exponent += 1
-    raise PermissionError("source-cycle Entry action is incomplete")
+    steps, programs = source.clock_round((5, ("Entry", 1, 0, 3)), charge_work)
+    checked = validated_descriptor_sectors(steps, programs, 929, charge_work)
+    entry = next(iter(checked), None)
+    if entry is None or entry[0].source != ("Entry", 1, 0, 3):
+        raise PermissionError("checked Entry lost its first chart")
+    sector = entry[1]
+    if type(sector) is not EntrySector or (
+        sector.leading,
+        sector.delta,
+        sector.offset,
+        sector.phase,
+    ) != (1, 0, 3, 5):
+        raise PermissionError("checked Entry chart has a foreign sector")
+    return sector
