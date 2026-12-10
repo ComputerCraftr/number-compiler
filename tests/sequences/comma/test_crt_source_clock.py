@@ -10,6 +10,7 @@ import pytest
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.resources.ledger import LedgerReservation
 from number_compiler.sequences.comma import crt_clock_observation, crt_selection
+from number_compiler.sequences.comma.crt_graph_fork import graph_fork
 from number_compiler.sequences.comma.crt_guard_arena import CRTGuardArena
 from number_compiler.sequences.comma.crt_source_geometry import PackedSectorArcs
 from number_compiler.sequences.comma.crt_weighted_clock import (
@@ -55,6 +56,57 @@ def test_checked_guard_union_preserves_correlated_residues() -> None:
     assert arena.union(guarded, broad) == broad
     with pytest.raises(PermissionError, match="overlapping guard"):
         arena.union(guarded, broad, overlap_error="overlapping guard")
+
+
+def test_graph_forks_match_every_checked_cycle_row() -> None:
+    owner = RankFreeCommaTerm(1, shared_cache=False)
+    try:
+        owner.require_certified_public_prefix()
+        with lease(owner).checked_index() as source:
+            clock = source.weighted_clock(_ignore, _ignore, contracted_only=True)
+            assert isinstance(clock, CRTWeightedClock)
+            expected = source.clock_cycle(_ignore).rows
+            assert (
+                tuple(graph_fork(clock.data, i).row for i in range(len(expected)))
+                == expected
+            )
+    finally:
+        owner.close()
+
+
+def test_terminal_arc_after_receiving_round_avoids_cycle_decoder(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    index = 198_701_660_613
+    expected_owner = RankFreeCommaTerm(index, shared_cache=False)
+    value_owner = RankFreeCommaTerm(index, shared_cache=False)
+    clock_owner = RankFreeCommaTerm(index, shared_cache=False)
+    try:
+        with monkeypatch.context() as legacy:
+            legacy.setenv("NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX", "0")
+            expected_value = expected_owner.materialize()
+            expected_clock = expected_owner.clock()
+        monkeypatch.delenv("NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX", raising=False)
+        with (
+            patch.object(
+                IndexedSourceCycle,
+                "clock_cycle",
+                side_effect=AssertionError("selected fork decoded complete cycle"),
+            ),
+            patch(
+                "number_compiler.sequences.comma.indexed_source_cycle."
+                "source20_cycle_cut_from_blocks",
+                side_effect=AssertionError("selected fork used legacy visitor"),
+            ),
+        ):
+            assert value_owner.materialize() == expected_value
+            assert clock_owner.clock() == expected_clock
+        assert value_owner.ledger.counters.get("comma_index_cycle_decodes", 0) == 0
+        assert clock_owner.ledger.counters.get("comma_index_cycle_decodes", 0) == 0
+    finally:
+        expected_owner.close()
+        value_owner.close()
+        clock_owner.close()
 
 
 def test_guarded_clock_issues_one_source_and_reuses_projected_entry() -> None:

@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, NamedTuple
 
 from number_compiler.resources.metric_keys import comma as keys
 from number_compiler.sequences.comma.arithmetic import sector_child_increments
+from number_compiler.sequences.comma.crt_graph_fork import graph_fork
 from number_compiler.sequences.comma.crt_ordered_prefix_cache import (
     OrderedPrefixUse,
     ordered_prefix_use,
@@ -253,10 +254,8 @@ def _clock_at_selected(
     )
     if row_index < 0:
         raise PermissionError("CRT selected sector has no ordered source row")
-    root_phase, root_chart = data.graph[row_index]
-    stop_phase, next_chart = data.graph[(row_index + 1) % len(data.graph)]
-    if row_index + 1 == len(data.graph):
-        stop_phase += PERIOD
+    fork_record = graph_fork(data, row_index)
+    root_phase, root_chart, stop_phase, next_chart, source_row = fork_record
     # The adjacent vertices are the checked fork relation, not counts to
     # replay. Their phase difference is the elapsed-decade *readout*.
     if not root_phase <= selected.phase <= stop_phase <= PERIOD:
@@ -265,7 +264,7 @@ def _clock_at_selected(
     north = child_kind == "Near"
     if child_offset != int(north):
         raise PermissionError("CRT successor has no checked fork port")
-    fork = child_leading + int(north)
+    fork = source_row.fork
     stops: list[SectorArc] = []
     for arc in contraction.arcs_at(stop_phase):
         if arc.fork != fork or chart_order(arc.chart) >= chart_order(next_chart):

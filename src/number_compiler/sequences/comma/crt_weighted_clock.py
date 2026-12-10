@@ -927,11 +927,20 @@ def read_admitted_arc(
         if sector.headroom - sector.germ_displacement[-1] != arc.terminal_headroom:
             raise PermissionError("CRT selected terminal differs from admitted recipe")
         if arc.fork is not None:
-            row = source.clock_cycle(work).rows[ci]
+            from number_compiler.sequences.comma.crt_graph_fork import graph_fork
+
+            fork = graph_fork(data, ci)
+            row = fork.row
             if (
                 step.action != "Stop"
                 or row.fork != arc.fork
                 or (row.phase + row.crossings) % PERIOD != physical % PERIOD
+                or not fork.root_phase <= phase <= fork.stop_phase
+                or chart_order(arc.chart) >= chart_order(fork.next_chart)
+                or (
+                    phase == fork.root_phase
+                    and chart_order(arc.chart) < chart_order(fork.root_chart)
+                )
             ):
                 raise PermissionError(
                     "CRT selected ordered fork differs from its admitted class"
