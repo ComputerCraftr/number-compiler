@@ -50,8 +50,11 @@ ORIGIN_EXPONENT = 10
 PERIOD = 924
 # The certified cycle origin obeys I(h) < 10 ** (ORIGIN_EXPONENT + PERIOD*h).
 # Past this bound at least one complete 314-fork revolution would be replayed
-# by the ordinary visitor. Do not apply this guard to the early cold path.
+# by the ordinary visitor. Retain this landmark for cross-wrap verification.
 DEEP_DEFAULT_INDEX = 10 ** (ORIGIN_EXPONENT + PERIOD)
+# The checked CRT source is valid at ORIGIN_INDEX. This smaller first-revolution
+# threshold is only a cost gate; short queries still prefer the smaller reader.
+CRT_DEFAULT_INDEX = 10**256
 
 
 def clock_words(*values: int) -> int:

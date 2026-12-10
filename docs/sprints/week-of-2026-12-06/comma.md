@@ -147,7 +147,7 @@ before the source-round visitor can retire. Cold measurements still favor
 the ordinary CLI at the measured early forks.
 [Current release gates](../../release-status.md)
 
-## Prepared CRT clock and conservative deep default
+## Prepared CRT clock and first-revolution default
 
 The v4 Isabelle source-cycle export is unchanged. Its existing byte-range
 index now also binds the deterministic guarded CRT closure and the numerical
@@ -158,10 +158,22 @@ physical round or timeline occurrence. A demanded clock obtains both terminal
 endpoints relative to its selected phase; it need not contract two independent
 prefixes from the origin.
 
-For a fresh literal query at or beyond `10^934`, the existing bound
-`I(h) < 10^(10 + 924h)` guarantees that the visitor would pass a complete
-source revolution. The checked CRT locator is the default there when it fits
-the caller's budget. Explicit legacy opt-out remains available. The earlier
-literal path is **not** generally switched: the checked initial clock reaches
-the exact first fork, and scoped relative Entry opens only its certified target
-block, but upper early absolute cold requests can still use the ordinary path.
+The CRT locator authenticates a query against the checked source from the
+cycle origin onward. Before the first complete wrap, its geometric terms
+cancel exactly, so phase-prefix comparisons use only the sector coefficient
+denominator instead of the full-cycle denominator.
+
+For fresh literal queries at or beyond `10^256`, the CRT locator is the
+default when its resource reservation fits. This boundary is a conservative
+cold-cost gate, not a source theorem or a rank counter. The earlier
+`10^934` full-revolution guarantee remains a test landmark, not the
+eligibility criterion. Installed native and pure controls compare exact
+value and clock receipts against explicit legacy at and around both
+boundaries and several first-revolution phases, with the visitor poisoned
+on the newly admitted path.
+
+The ordinary path is still retained for shorter cold absolute queries:
+the checked initial action stops at the first fork, and the general CRT
+setup still costs more immediately after that fork. A short-cut regression
+is not traded for visitor retirement. Explicit legacy opt-out and the
+budget fallback are unchanged.

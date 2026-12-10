@@ -515,16 +515,16 @@ class IndexedSourceCycle:
         return self.require_weighted_clock()
 
     def allows_contracted_clock(self, index: int | None = None) -> bool:
-        """Admit a deep literal request or an already issued source clock."""
+        """Admit a cost-qualified literal request or an issued source clock."""
         setting = environ.get("NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX")
         if setting is not None:
             return setting == "1"
         if index is not None:
             from number_compiler.sequences.comma.weighted_index_locator import (
-                DEEP_DEFAULT_INDEX,
+                CRT_DEFAULT_INDEX,
             )
 
-            if index >= DEEP_DEFAULT_INDEX:
+            if index >= CRT_DEFAULT_INDEX:
                 return True
         clock = self._weighted_clock
         if clock is None:

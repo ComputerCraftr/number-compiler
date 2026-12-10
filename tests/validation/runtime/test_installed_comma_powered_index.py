@@ -78,7 +78,8 @@ def test_installed_powered_index_matches_source_and_refuses_budget(
         == 2
     )
 
-    default = run(command, plain)
+    legacy = {**plain, "NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX": "0"}
+    default = run(command, legacy)
     packing = {**enabled, "NUMBER_COMPILER_ENABLE_NATIVE_COMMA": "1"}
     powered = run(command, packing)
     assert default.returncode == powered.returncode == 0
@@ -123,7 +124,7 @@ def test_installed_powered_index_matches_source_and_refuses_budget(
     clock_summary = json.loads(clock_checks.stdout)
     assert clock_summary["legacy_clock_packet_count"] == 14
     assert clock_summary["poisoned_admitted_clock_count"] == 4
-    assert clock_summary["deep_default_boundary_controls"] == 3
+    assert clock_summary["cold_default_boundary_controls"] == 16
 
     value_checks = subprocess.run(
         fixture_command(interpreter, clock_fixture),
