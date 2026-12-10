@@ -8,6 +8,7 @@ call the chart transition or the production sector-child classifier.
 from __future__ import annotations
 
 from math import gcd
+from typing import Literal
 
 import pytest
 
@@ -21,6 +22,9 @@ from tests.sequences.comma.support.comma_oracles import (
     literal_children,
     literal_phase_jump,
 )
+
+_FIRST_SOURCE_EXPONENT = 5
+_SEAM_PHASES = (0, _FIRST_SOURCE_EXPONENT - 1, _FIRST_SOURCE_EXPONENT, PERIOD - 1)
 
 
 def _value(chart: BoundaryChart, exponent: int) -> int:
@@ -85,32 +89,64 @@ def _assert_move_matches_literal_children(
     assert increment == move.literal_increment
 
 
-@pytest.mark.validation
-def test_scalar_initial_chart_step_matches_literal_model_for_every_phase() -> None:
-    """Exercise every admitted N/Z start and all 924 first-step phases."""
+def _check_initial_steps(residues: tuple[int, ...] | range) -> None:
     for kind in ("N", "Z"):
         for leading in range(2, 10):
-            for residue in range(PERIOD):
-                exponent = residue if residue >= 5 else residue + PERIOD
+            for residue in residues:
+                exponent = (
+                    residue if residue >= _FIRST_SOURCE_EXPONENT else residue + PERIOD
+                )
                 chart, move = next(chart_moves(kind, leading, residue))
                 _assert_move_matches_literal_children(chart, move, exponent)
 
 
 @pytest.mark.validation
+@pytest.mark.exhaustive
+@pytest.mark.explicit_exhaustive
+def test_scalar_initial_chart_step_matches_literal_model_for_every_phase() -> None:
+    """Exercise every admitted N/Z start and first-step phase."""
+    _check_initial_steps(range(PERIOD))
+
+
+@pytest.mark.validation
+def test_scalar_initial_chart_step_matches_literal_model_at_clock_seams() -> None:
+    _check_initial_steps(_SEAM_PHASES)
+
+
+def _check_complete_walks(kind: Literal["N", "Z"], leading: int, residue: int) -> None:
+    exponent = residue if residue >= _FIRST_SOURCE_EXPONENT else residue + PERIOD
+    for grouped_near in (False, True):
+        terminal_seen = False
+        for chart, move in chart_moves(
+            kind, leading, residue, grouped_near=grouped_near
+        ):
+            assert not terminal_seen
+            _assert_move_matches_literal_children(chart, move, exponent)
+            if move.next_chart is None:
+                terminal_seen = True
+        assert terminal_seen
+
+
+@pytest.mark.validation
+@pytest.mark.exhaustive
+@pytest.mark.explicit_exhaustive
 def test_complete_scalar_and_grouped_walks_match_literal_model() -> None:
     """Both runtime modes terminate with the literal-oracle return fields."""
     residues = (0, 1, 4, 5, 10, 11, 461, 923)
     for kind in ("N", "Z"):
         for leading in range(2, 10):
             for residue in residues:
-                exponent = residue if residue >= 5 else residue + PERIOD
-                for grouped_near in (False, True):
-                    terminal_seen = False
-                    for chart, move in chart_moves(
-                        kind, leading, residue, grouped_near=grouped_near
-                    ):
-                        assert not terminal_seen
-                        _assert_move_matches_literal_children(chart, move, exponent)
-                        if move.next_chart is None:
-                            terminal_seen = True
-                    assert terminal_seen
+                _check_complete_walks(kind, leading, residue)
+
+
+@pytest.mark.validation
+def test_scalar_and_grouped_walks_match_literal_model_at_clock_seams() -> None:
+    # These North and Zero paths exercise both fork and landmine terminals.
+    cases: tuple[tuple[Literal["N", "Z"], int, int], ...] = (
+        ("N", 2, 0),
+        ("N", 2, _FIRST_SOURCE_EXPONENT),
+        ("Z", 2, _FIRST_SOURCE_EXPONENT - 1),
+        ("Z", 9, PERIOD - 1),
+    )
+    for kind, leading, phase in cases:
+        _check_complete_walks(kind, leading, phase)

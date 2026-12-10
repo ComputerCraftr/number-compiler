@@ -10,6 +10,8 @@ from tests.sequences.comma.support.comma_oracles import literal_children
 
 
 @pytest.mark.validation
+@pytest.mark.exhaustive
+@pytest.mark.explicit_exhaustive
 def test_all_91_first_crossing_entries_preserve_both_child_ranks() -> None:
     rows = audit_root_entries(build_future_graph())
     assert tuple(row.offset for row in rows) == tuple(range(91))
