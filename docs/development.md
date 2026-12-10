@@ -321,8 +321,9 @@ a guarded worker plan. `all` includes validation and exhaustive cases except
 explicit-only extended sweeps, alongside the other release gates. The extended
 block-power multibase and 64-tick memo sweeps, width 7–8 factored-carrier and threshold-geometry
 sweeps, the extended Collatz occurrence and harmonic response sweeps, the large
-F4 complete-unit control, the full special-number successor carrier audits, and
-extra reflected boundary seeds remain available through `exhaustive`.
+F4 complete-unit control, the full special-number successor carrier audits,
+the complete Comma B1 chart and B32 power sweeps, and extra reflected boundary
+seeds remain available through `exhaustive`.
 The `all` and `python` suites run each selected release
 node exactly once and reject `--select`. Repeated `--select` arguments narrow unit and exhaustive runs or
 select cases from the canonical P0 files. An explicit unit selection can

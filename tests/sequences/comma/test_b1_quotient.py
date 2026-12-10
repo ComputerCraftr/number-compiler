@@ -332,22 +332,21 @@ def test_sector9_landmine_budget_is_charged_before_the_fast_path(
     assert charges == [1]
 
 
-@pytest.mark.validation
-def test_source_selected_b1_matches_chart_reference() -> None:
-    # Several raw offsets share one canonical fiber. Reuse only the immutable
-    # chart-reference output for those aliases; every source-selected input is
-    # still evaluated independently by the constructor under test.
-    clocks = tuple(CyclotomicClock.from_phase(phase) for phase in range(924))
-    fibers = tuple(offset_orbit(offset) for offset in range(91))
+def _assert_source_selected_b1_matches_chart(
+    offsets: range, phases: tuple[int, ...]
+) -> int:
+    clocks = tuple(CyclotomicClock.from_phase(phase) for phase in phases)
+    checked = 0
     reference_outputs: dict[tuple[int, int], B1Observation] = {}
-    for offset, fiber in enumerate(fibers):
-        for phase, clock in enumerate(clocks):
-            result = evaluate_b1_source(clock, offset)
+    for offset in offsets:
+        fiber = offset_orbit(offset)
+        for phase, clock in zip(phases, clocks, strict=True):
             key = fiber, phase
             reference = reference_outputs.get(key)
             if reference is None:
                 reference = observe_b1(B1State(fiber, phase)).observation
                 reference_outputs[key] = reference
+            result = evaluate_b1_source(clock, offset)
             value = (
                 offset_orbit(result.outcome.entry_coordinate)
                 if result.outcome.kind == "live"
@@ -358,6 +357,28 @@ def test_source_selected_b1_matches_chart_reference() -> None:
             )
             assert (result.outcome.kind, value) == (reference.kind, reference.value)
             assert result.strict_sector_advances <= 8
+            checked += 1
+    return checked
+
+
+@pytest.mark.validation
+def test_source_selected_b1_matches_chart_reference_at_clock_boundaries() -> None:
+    phases = (0, 1, 42, 44, 460, 923)
+    assert _assert_source_selected_b1_matches_chart(range(91), phases) == (
+        91 * len(phases)
+    )
+
+
+@pytest.mark.validation
+@pytest.mark.exhaustive
+@pytest.mark.explicit_exhaustive
+def test_source_selected_b1_matches_chart_reference() -> None:
+    # Several raw offsets share one canonical fiber. Reuse only the immutable
+    # chart-reference output for those aliases; every source-selected input is
+    # still evaluated independently by the constructor under test.
+    assert _assert_source_selected_b1_matches_chart(range(91), tuple(range(924))) == (
+        91 * 924
+    )
 
 
 def test_generator_reconstructs_endpoint_oracle_without_retaining_rows() -> None:

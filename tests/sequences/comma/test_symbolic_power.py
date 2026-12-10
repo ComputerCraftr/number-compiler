@@ -64,22 +64,26 @@ def _reference_levels(
     return tuple(results)
 
 
-@pytest.mark.validation
-def test_completed_columns_square_without_point_replay(
+def _assert_completed_columns_without_point_replay(
     monkeypatch: pytest.MonkeyPatch,
+    *,
+    levels: int,
+    roots: tuple[int, ...],
+    phases: tuple[int, ...],
+    check_b32: bool,
 ) -> None:
     view = production_semantic_owner()
     samples = tuple(
         (level, root, phase)
-        for level in range(6)
-        for root in (0, 7, 24, 45)
-        for phase in (0, 1, 42, 460, 923)
+        for level in range(levels)
+        for root in roots
+        for phase in phases
     )
     expected = {
         (level, root, phase): result
-        for root in (0, 7, 24, 45)
-        for phase in (0, 1, 42, 460, 923)
-        for level, result in enumerate(_reference_levels(view, root, phase, 6))
+        for root in roots
+        for phase in phases
+        for level, result in enumerate(_reference_levels(view, root, phase, levels))
     }
 
     def forbidden(*_args: object, **_kwargs: object) -> None:
@@ -98,34 +102,36 @@ def test_completed_columns_square_without_point_replay(
         # B1 occurrence rebases are now settled. Higher powers must select
         # shifted right cofactors directly, without materializing translations.
         monkeypatch.setattr(semantic_power, "translate_return_columns", forbidden)
+        # The bounded B32 decade regression stops at fiber 24, phase 42, Fork 5.
+        if check_b32:
+            assert powers.evaluate(5, 24, 42) == ("stop", 9 * 26 + 3)
         for sample in samples:
             assert powers.evaluate(*sample) == expected[sample]
-        # The bounded B32 decade regression stops at fiber 24, phase 42, Fork 5.
-        assert powers.evaluate(5, 24, 42) == ("stop", 9 * 26 + 3)
-        powers.construct(5)
-        bindings: Mapping[object, object] = _memo(
-            powers, "_powers"
-        ).audit_payload_view()
-        labels = tuple(
-            label
-            for root in range(46)
-            for label in cast(_PowerBinding, bindings[5, root]).labels
-        )
-        assert labels
-        assert all(label >= 46 for label in labels)
-        b32_offsets = tuple(label - 46 for label in labels)
-        assert max(offset // 9 for offset in b32_offsets) == 26
+        powers.construct(levels - 1)
         publications = view.ledger.counters["comma_power_publications"]
         substitution_states = view.ledger.counters["comma_power_substitution_states"]
         assert substitution_states > 0
         assert view.ledger.counters["comma_power_substitution_cofactors"] > 0
         assert "comma_power_column_joins" not in view.ledger.counters
-        assert publications == 46 * 6
+        assert publications == 46 * levels
         column_id_hits = view.ledger.counters["comma_power_column_id_hits"]
         terminal_copies = view.ledger.counters["comma_power_absorbing_terminal_copies"]
-        assert column_id_hits > 0
-        assert terminal_copies > 0
-        assert powers.evaluate(5, 24, 42) == ("stop", 237)
+        if check_b32:
+            bindings: Mapping[object, object] = _memo(
+                powers, "_powers"
+            ).audit_payload_view()
+            labels = tuple(
+                label
+                for root in range(46)
+                for label in cast(_PowerBinding, bindings[5, root]).labels
+            )
+            assert labels
+            assert all(label >= 46 for label in labels)
+            b32_offsets = tuple(label - 46 for label in labels)
+            assert max(offset // 9 for offset in b32_offsets) == 26
+            assert column_id_hits > 0
+            assert terminal_copies > 0
+            assert powers.evaluate(5, 24, 42) == ("stop", 237)
         assert view.ledger.counters["comma_power_publications"] == publications
         assert (
             view.ledger.counters["comma_power_substitution_states"]
@@ -140,6 +146,34 @@ def test_completed_columns_square_without_point_replay(
     assert view.ledger.nodes == baseline_nodes
     with pytest.raises(RuntimeError, match="closed"):
         powers.evaluate(0, 0, 0)
+
+
+@pytest.mark.validation
+def test_completed_columns_square_without_point_replay_on_small_powers(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _assert_completed_columns_without_point_replay(
+        monkeypatch,
+        levels=3,
+        roots=(0, 7, 24, 45),
+        phases=(0, 42, 923),
+        check_b32=False,
+    )
+
+
+@pytest.mark.validation
+@pytest.mark.exhaustive
+@pytest.mark.explicit_exhaustive
+def test_completed_columns_square_without_point_replay(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _assert_completed_columns_without_point_replay(
+        monkeypatch,
+        levels=6,
+        roots=(0, 7, 24, 45),
+        phases=(0, 1, 42, 460, 923),
+        check_b32=True,
+    )
 
 
 def test_symbolic_power_requires_complete_ordered_root_authority() -> None:
