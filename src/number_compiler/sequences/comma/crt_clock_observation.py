@@ -254,21 +254,21 @@ def _clock_at_selected(
     if row_index < 0:
         raise PermissionError("CRT selected sector has no ordered source row")
     root_phase, root_chart = data.graph[row_index]
-    row = source.clock_cycle(work).rows[row_index]
-    stop_phase = root_phase + row.crossings
-    if not 0 <= stop_phase <= PERIOD:
-        raise PermissionError("CRT stop escaped the source cycle")
-    next_phase, next_chart = data.graph[(row_index + 1) % len(data.graph)]
+    stop_phase, next_chart = data.graph[(row_index + 1) % len(data.graph)]
     if row_index + 1 == len(data.graph):
-        next_phase += PERIOD
-    expected_next: Chart = (
-        ("Near", row.fork - 1, 1) if row.selected == "N" else ("Entry", row.fork, 0)
-    )
-    if next_phase != stop_phase or next_chart != expected_next:
-        raise PermissionError("CRT stop does not lead to its ordered successor")
+        stop_phase += PERIOD
+    # The adjacent vertices are the checked fork relation, not counts to
+    # replay. Their phase difference is the elapsed-decade *readout*.
+    if not root_phase <= selected.phase <= stop_phase <= PERIOD:
+        raise PermissionError("CRT stop escaped its ordered source interval")
+    child_kind, child_leading, child_offset = next_chart
+    north = child_kind == "Near"
+    if child_offset != int(north):
+        raise PermissionError("CRT successor has no checked fork port")
+    fork = child_leading + int(north)
     stops: list[SectorArc] = []
     for arc in contraction.arcs_at(stop_phase):
-        if arc.fork != row.fork or chart_order(arc.chart) >= chart_order(next_chart):
+        if arc.fork != fork or chart_order(arc.chart) >= chart_order(next_chart):
             continue
         if stop_phase == root_phase and chart_order(arc.chart) < chart_order(
             root_chart
@@ -284,12 +284,11 @@ def _clock_at_selected(
         terminal_arc.terminal_headroom,
     )
     work(1)
-    child_target = -1 if row.selected == "N" else 0
+    child_target = -int(north)
     if (
-        terminal_arc.chart[1] + 1 != row.fork
+        terminal_arc.chart[1] + 1 != fork
         or len(increments) != 2
-        or -terminal_arc.terminal_headroom + increments[0 if row.selected == "N" else 1]
-        != child_target
+        or -terminal_arc.terminal_headroom + increments[int(not north)] != child_target
     ):
         raise PermissionError(
             "CRT terminal collar does not issue selected physical child"
@@ -348,9 +347,9 @@ def _clock_at_selected(
         - terminal_arc.terminal_headroom,
         stop_index - root_index,
         index - root_index,
-        row.crossings,
+        stop_phase - root_phase,
         stop_exponent,
-        row.fork,
+        fork,
     )
     bits(4 * selected.physical + 64)
     cut = literal_cut(selected.cut, index, work, bits)

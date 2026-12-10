@@ -618,13 +618,13 @@ def main() -> None:
             round_decodes = 0
         if type(round_decodes) is not int or round_decodes > 1:
             raise AssertionError("new Comma clock route repeated cold round decoding")
-        # One canonical 314-root cycle graph decode authenticates the action;
-        # this is not a replay of all physical round recipes.
+        # The prepared graph owns ordered fork ports. The clock reader
+        # must not reopen the checked source row table for a known Stop.
         cycle_decodes = counters.get("index_cycle_decodes", 0)
         if cycle_decodes is None:
             cycle_decodes = 0
-        if type(cycle_decodes) is not int or cycle_decodes > 1:
-            raise AssertionError("new Comma clock route decoded multiple cycle graphs")
+        if type(cycle_decodes) is not int or cycle_decodes != 0:
+            raise AssertionError("prepared Comma clock reopened the checked cycle rows")
 
     boundary = source_initial_action.FIRST_POST_FORK_INDEX
     admitted_indices = (
