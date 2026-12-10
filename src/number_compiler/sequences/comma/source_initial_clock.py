@@ -16,6 +16,7 @@ from number_compiler.sequences.comma.arithmetic import (
 from number_compiler.sequences.comma.crt_origin_group import origin_group
 from number_compiler.sequences.comma.crt_source_geometry import (
     Chart,
+    SectorArc,
     SourceSectorGeometry,
 )
 from number_compiler.sequences.comma.source_clock_observation import ClockRead
@@ -51,6 +52,37 @@ class _FirstForkAction:
     receiving_row: SourceCycleRow
     receiving_source: Position
     receiving_exponent: int
+
+
+def _checked_sector_successor(
+    arc: SectorArc,
+    leading: int,
+    scale: int,
+    children: tuple[int, ...],
+    *,
+    receiving: bool,
+) -> tuple[Chart, int, int]:
+    """Validate the directed successor shared by both bounded clock readers."""
+    target = arc.target
+    if target is None:
+        raise PermissionError("receiving cut escaped its checked round")
+    advance = arc.advance
+    if advance not in (0, 1) or (advance, target[1]) <= (0, leading):
+        message = (
+            "receiving chart lost directed progress"
+            if receiving
+            else "initial clock lost its directed sector progress"
+        )
+        raise PermissionError(message)
+    target_scale = scale * 10 if advance else scale
+    if children != (target[1] * target_scale + target[2],):
+        message = (
+            "receiving chart lost its physical successor"
+            if receiving
+            else "initial clock lost its physical successor"
+        )
+        raise PermissionError(message)
+    return target, target_scale, advance
 
 
 def _cycle_source(row: SourceCycleRow) -> Position:
@@ -271,23 +303,14 @@ def first_post_fork_clock(
                             raise PermissionError(
                                 "receiving cut escaped its checked round"
                             )
-                        advance = arc.advance
-                        target = arc.target
-                        if advance not in (0, 1) or (advance, target[1]) <= (
-                            0,
-                            leading,
-                        ):
-                            raise PermissionError(
-                                "receiving chart lost directed progress"
-                            )
                         terminal = (leading + 1) * scale - arc.terminal_headroom
-                        target_scale = scale * (10 if advance else 1)
-                        if comma_children(terminal) != (
-                            target[1] * target_scale + target[2],
-                        ):
-                            raise PermissionError(
-                                "receiving chart lost its physical successor"
-                            )
+                        target, target_scale, advance = _checked_sector_successor(
+                            arc,
+                            leading,
+                            scale,
+                            comma_children(terminal),
+                            receiving=True,
+                        )
                         seams += 1
                         remaining -= int(duration)
                         scale = target_scale
@@ -466,12 +489,9 @@ def _read_initial(
                 )
                 return ClockRead(value, cycles, prefix, seams, represented, stop, False)
 
-            advance = arc.advance
-            if advance not in (0, 1) or (advance, target[1]) <= (0, leading):
-                raise PermissionError("initial clock lost its directed sector progress")
-            target_scale = scale * 10 if advance else scale
-            if children != (target[1] * target_scale + target[2],):
-                raise PermissionError("initial clock lost its physical successor")
+            target, target_scale, advance = _checked_sector_successor(
+                arc, leading, scale, children, receiving=False
+            )
             if (
                 advance
                 and exponent == ORIGIN_EXPONENT
