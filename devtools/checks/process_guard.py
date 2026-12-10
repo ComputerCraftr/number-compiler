@@ -47,9 +47,6 @@ MEMORY_BUDGET_ENV = "NUMBER_COMPILER_MEMORY_BUDGET_BYTES"
 _MEMORY_READ_ATTEMPTS = 2
 _LINUX_STATUS_READ_ATTEMPTS = 3
 _LINUX_STATUS_RETRY_SECONDS = 0.005
-# Linux sets PF_EXITING before tearing down a task's address space.  During
-# that interval procfs can report state R while omitting all Vm* fields.
-_LINUX_PF_EXITING = 0x00000004
 
 
 def remaining_deadline_seconds(*, deadline: float | None = None) -> float:
@@ -155,62 +152,11 @@ def memory_reader() -> tuple[str, Callable[[int], int]]:
 
         return "darwin_proc_pid_rusage_phys_footprint", darwin
     if sys.platform.startswith("linux"):
+        from devtools.checks.linux_memory import linux_memory_reader
 
-        def linux(pid: int) -> int:
-            for attempt in range(_LINUX_STATUS_READ_ATTEMPTS):
-                try:
-                    rows = Path(f"/proc/{pid}/status").read_text().splitlines()
-                except FileNotFoundError:
-                    return 0
-                values = {
-                    parts[0]: int(parts[1]) * 1024
-                    for row in rows
-                    if (parts := row.split()) and parts[0] in {"VmRSS:", "VmSwap:"}
-                }
-                if "VmRSS:" in values:
-                    return values["VmRSS:"] + values.get("VmSwap:", 0)
-                state = next(
-                    (
-                        parts[1]
-                        for row in rows
-                        if (parts := row.split(maxsplit=1))
-                        and parts[0] == "State:"
-                        and len(parts) == 2
-                    ),
-                    "",
-                )
-                if state.startswith(("Z", "X", "x")):
-                    return 0
-                try:
-                    # In /proc/pid/stat, field 9 is the kernel task flags.
-                    # Split after the last ')' because comm may contain spaces
-                    # and parentheses. Missing or malformed flags do not admit
-                    # a live task whose footprint remains unavailable.
-                    stat = Path(f"/proc/{pid}/stat").read_text()
-                    close = stat.rfind(")")
-                    fields = stat[close + 1 :].split() if close >= 0 else []
-                    flags = (
-                        int(fields[6])
-                        if stat.startswith(f"{pid} (") and len(fields) >= 20
-                        else 0
-                    )
-                except (OSError, ValueError):
-                    flags = 0
-                if 0 <= flags <= 0xFFFFFFFF and flags & _LINUX_PF_EXITING:
-                    return 0
-                if attempt + 1 < _LINUX_STATUS_READ_ATTEMPTS:
-                    # A just-forked child may not have an address space yet.
-                    # Give procfs a brief chance to publish its RSS fields;
-                    # if it remains unreadable, the outer identity check still
-                    # fails closed after its own bounded retry.
-                    time.sleep(_LINUX_STATUS_RETRY_SECONDS)
-            raise OSError(
-                errno.EAGAIN,
-                "child memory measurement temporarily unavailable",
-                pid,
-            )
-
-        return "linux_rss_plus_swap", linux
+        return "linux_rss_plus_swap", linux_memory_reader(
+            _LINUX_STATUS_READ_ATTEMPTS, _LINUX_STATUS_RETRY_SECONDS
+        )
     raise RuntimeError("no supported process-footprint measurement on this platform")
 
 
@@ -335,7 +281,11 @@ def read_member_footprint(
             if (
                 not _same_process(member, current)
                 or current is None
-                or current.state.startswith(("Z", "X", "x"))
+                or (
+                    not sys.platform.startswith("linux")
+                    and current.state.startswith(("Z", "X", "x"))
+                )
+                or current.state.startswith(("X", "x"))
             ):
                 return 0
             if attempt + 1 == _MEMORY_READ_ATTEMPTS:
@@ -440,7 +390,27 @@ def _snapshot_members(
     detached = live_tracked_processes(tracked, snapshot)
     group_pids = tuple(record.pid for record in members_in_group)
     detached_pids = tuple(record.pid for record in detached)
-    return tuple(dict.fromkeys((*group_pids, *detached_pids)))
+    # Linux ps reports a zombie group leader even when another thread still
+    # owns its address space. Admit only previously authorized zombie PIDs for
+    # measurement; the reader rejects multi-threaded leaders without VmRSS.
+    zombies = (
+        tuple(
+            record.pid
+            for record in snapshot.values()
+            if record.state.startswith("Z")
+            and (
+                (
+                    _same_process(root_identity, current_root)
+                    and record.pgid == root_identity.pgid
+                )
+                or _same_process(tracked.get(record.pid), record)
+                or _same_process(group_anchors.get(record.pid), record)
+            )
+        )
+        if sys.platform.startswith("linux")
+        else ()
+    )
+    return tuple(dict.fromkeys((*group_pids, *detached_pids, *zombies)))
 
 
 def group_members(group: int) -> tuple[int, ...]:
@@ -848,6 +818,13 @@ def run_guarded(
                         members = tuple(dict.fromkeys((*members, *registered)))
                         if any(
                             pid != child.pid
+                            and (
+                                not exit_snapshot[pid].state.startswith("Z")
+                                or read_member_footprint(
+                                    exit_snapshot[pid], read_memory
+                                )
+                                > 0
+                            )
                             and (
                                 darwin_isabelle is None
                                 or not darwin_isabelle.is_anchor(pid)

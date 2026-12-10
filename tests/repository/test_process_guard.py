@@ -531,8 +531,13 @@ def test_permission_race_discards_vanished_or_replaced_identity(
 
     monkeypatch.setattr(process_guard, "process_snapshot", lambda: current)
 
-    assert process_guard.read_member_footprint(member, denied) == 0
-    assert read_pids == [member.pid]
+    if snapshot_kind == "zombie" and sys.platform.startswith("linux"):
+        with pytest.raises(OSError):
+            process_guard.read_member_footprint(member, denied)
+        assert read_pids == [member.pid, member.pid]
+    else:
+        assert process_guard.read_member_footprint(member, denied) == 0
+        assert read_pids == [member.pid]
 
 
 def test_permission_race_rechecks_identity_after_bounded_retry(
