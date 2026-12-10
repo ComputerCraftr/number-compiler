@@ -637,7 +637,7 @@ def test_refused_contracted_clock_uses_exact_source_fallback_without_legacy_cloc
     try:
         with (
             patch(
-                "number_compiler.sequences.comma.crt_weighted_clock.build_crt_weighted_clock",
+                "number_compiler.sequences.comma.crt_prepared_index.load_prepared_clock",
                 side_effect=BlockContextBudgetExceeded("clock reservation refused"),
             ),
             patch(

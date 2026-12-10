@@ -298,7 +298,7 @@ def test_source_clock_cache_reuses_only_matching_revision_and_lease(
         third.close()
 
 
-def test_scoped_entry_candidate_loads_five_blocks_and_defers_clock() -> None:
+def test_scoped_entry_candidate_loads_one_block_and_defers_clock() -> None:
     owner = RankFreeCommaTerm(1, shared_cache=False)
     try:
         owner_lease, charge_work, charge_bits = admitted_entry(owner)
@@ -344,7 +344,7 @@ def test_scoped_entry_candidate_loads_five_blocks_and_defers_clock() -> None:
         owner.close()
 
 
-def test_scoped_entry_candidate_rejects_missing_crossing() -> None:
+def test_scoped_entry_candidate_rejects_missing_entry_recipe() -> None:
     owner = RankFreeCommaTerm(1, shared_cache=False)
     try:
         owner_lease, charge_work, charge_bits = admitted_entry(owner)
@@ -354,8 +354,8 @@ def test_scoped_entry_candidate_rejects_missing_crossing() -> None:
                 "number_compiler.sequences.comma.cycle_entry_readout._checked_scoped_entry_release",
                 return_value=True,
             ),
-            patch.object(source, "clock_rounds", return_value=iter(())),
-            pytest.raises(PermissionError, match="incomplete"),
+            patch.object(source, "clock_round", return_value=((), {})),
+            pytest.raises(ValueError, match="invalid bounded descriptor request"),
         ):
             owner_lease.cycle_entry_cut(
                 0,
