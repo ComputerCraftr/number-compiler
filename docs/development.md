@@ -319,7 +319,8 @@ before collection with the equivalent guarded command. The unit selection exclud
 `validation` and `exhaustive` cases. `exhaustive` runs the marked finite sweeps in
 a guarded worker plan. `all` includes validation and exhaustive cases except
 explicit-only extended sweeps, alongside the other release gates. The extended
-block-power multibase and 64-tick memo sweeps, width 7–8 factored-carrier and threshold-geometry
+block-power multibase, 64-tick memo and 256-tick blank-tail sweeps, the 255-tick
+lazy reverse retention check, width 7–8 factored-carrier and threshold-geometry
 sweeps, the extended Collatz occurrence and harmonic response sweeps, the large
 F4 complete-unit control, the full special-number successor carrier audits,
 the complete Comma B1 chart and B32 power sweeps, and extra reflected boundary

@@ -234,13 +234,16 @@ def test_blank_tail_power_theorem_is_linear_not_serially_overcounted() -> None:
         assert effect.blank_right_tail == exponent - 1
 
 
-def test_parallel_blank_tail_theorem_preserves_long_power_semantics() -> None:
+def _assert_parallel_blank_tail_matches_physical_source(exponent: int) -> None:
     source = (7, 18, 7)
     expected: tuple[int, ...] = source
-    for _ in range(256):
+    for _ in range(exponent):
         expected = reference_successor(expected, 10)
     power = power_block_effect(
-        base=10, exponent=256, max_context_nodes=2_000_000, max_cache_entries=2_000_000
+        base=10,
+        exponent=exponent,
+        max_context_nodes=2_000_000,
+        max_cache_entries=2_000_000,
     )
     with pytest.raises(ValueError, match="do not admit this physical pair source"):
         apply_block_power(power, source, source_digits=(7, 9, 1))
@@ -256,8 +259,18 @@ def test_parallel_blank_tail_theorem_preserves_long_power_semantics() -> None:
         <= 2 * power.exponent.bit_length()
     )
     assert power.root is not None
-    assert power.root.blank_left_tail == 256
-    assert power.root.blank_right_tail == 255
+    assert power.root.blank_left_tail == exponent
+    assert power.root.blank_right_tail == exponent - 1
+
+
+def test_parallel_blank_tail_theorem_preserves_physical_source() -> None:
+    _assert_parallel_blank_tail_matches_physical_source(64)
+
+
+@pytest.mark.exhaustive
+@pytest.mark.explicit_exhaustive
+def test_parallel_blank_tail_theorem_preserves_long_power_semantics() -> None:
+    _assert_parallel_blank_tail_matches_physical_source(256)
 
 
 def test_higher_spacetime_macrocells_use_recursive_actions_not_boundary_roots() -> None:

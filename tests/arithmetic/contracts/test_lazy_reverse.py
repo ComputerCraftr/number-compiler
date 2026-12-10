@@ -81,12 +81,11 @@ def test_carry_range_miss_is_not_looked_up_twice(
     assert parent_lookups == [(0, 2, 1)]
 
 
-@pytest.mark.validation  # Full N=256 representation and retention workload.
-def test_lazy_reverse_256_keeps_programs_and_range_functions_only() -> None:
+def _assert_lazy_reverse_retains_only_programs_and_range_functions(steps: int) -> None:
     tiles_before = tile_arena_metrics()["intern_misses"]
-    application = LazyReverseApplication(10, 0, 255, (7, 18, 7))
+    application = LazyReverseApplication(10, 0, steps, (7, 18, 7))
     pair: tuple[int, ...] = (7, 18, 7)
-    for _ in range(255):
+    for _ in range(steps):
         pair, _ = pair_step(pair, 10)
     expected = _digits(pair, 10)
     assert application.point(0) == expected[0]
@@ -133,6 +132,18 @@ def test_lazy_reverse_256_keeps_programs_and_range_functions_only() -> None:
     for inventory in application.ledger.inventory():
         assert inventory.entries == inventory.observed_entries
         assert inventory.nodes == inventory.observed_nodes
+
+
+@pytest.mark.validation
+def test_lazy_reverse_keeps_programs_and_range_functions_only() -> None:
+    _assert_lazy_reverse_retains_only_programs_and_range_functions(31)
+
+
+@pytest.mark.validation
+@pytest.mark.exhaustive
+@pytest.mark.explicit_exhaustive
+def test_lazy_reverse_256_keeps_programs_and_range_functions_only() -> None:
+    _assert_lazy_reverse_retains_only_programs_and_range_functions(255)
 
 
 def test_lazy_reverse_zero_budget_rejects_before_retaining_source() -> None:
