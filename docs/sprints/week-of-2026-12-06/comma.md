@@ -72,10 +72,15 @@ interval, one-based indices 412,987,860 through 1,221,068,668, use that round
 directly. Admission opens only the demanded round.
 [First-round guard](../../../src/number_compiler/sequences/comma/source_initial_action.py)
 
+## December 10 bounded default clock
+
 Default `temporal.clock` uses the same bounded interval. It authenticates the
 first round and derives the exact first fork and grouping from the physical
 sector actions. The clock can report the full first-stop duration without
 acquiring later round recipes.
+On both installed ARM64 wheels, the matched CLI packet used one round decode
+and skipped the cycle-table decode. Median shared-process latency fell from
+about 3.3 to 2.6 ms. Fresh-process latency was about 135 ms for both routes.
 [Initial clock consumer](../../../src/number_compiler/sequences/comma/source_initial_clock.py)
 
 ## Rejected approaches
