@@ -122,9 +122,12 @@ class ResourceLedger(PayloadContractRegistry):
 
     def audit_root_signature(
         self,
-    ) -> tuple[tuple[int, tuple[tuple[str, int, int | None], ...]], ...]:
+    ) -> tuple[object, ...]:
         """Return a shallow live-root signature without walking retained DAGs."""
-        return root_audit_signature(self.iter_execution_roots())
+        return root_audit_signature(
+            self.iter_execution_roots(),
+            pinned=lambda value: value is self or self.is_factory_container(value),
+        )
 
     def _cached_audit(
         self, cached: tuple[int, object, object] | None, root_signature: object | None
