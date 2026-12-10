@@ -327,6 +327,10 @@ the complete Comma B1 chart and B32 power sweeps, the Comma all-phase
 Entry/Near and 91-entry root audits, the full Comma finite mask comparison,
 the extended projection and decimal cylinder audits, and extra reflected
 boundary seeds remain available through `exhaustive`.
+The deep pure-wheel Rev10 C0 and parent-relative acquisitions also remain
+available there. Set `NUMBER_COMPILER_INSTALLED_PURE_PYTHON` to the interpreter
+with the pure wheel installed when selecting those cases. Bounded pure-wheel
+checks still exercise the same guarded actions in the normal Python release.
 The `all` and `python` suites run each selected release
 node exactly once and reject `--select`. Repeated `--select` arguments narrow unit and exhaustive runs or
 select cases from the canonical P0 files. An explicit unit selection can

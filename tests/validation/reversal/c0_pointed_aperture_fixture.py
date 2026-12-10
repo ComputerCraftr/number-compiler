@@ -490,5 +490,99 @@ def main(expect_native: bool) -> None:
     print(json.dumps(summaries))
 
 
+def bounded_c0_case(expect_native: bool) -> None:
+    """Exercise the same issued C0 point and budget refusal at a short horizon."""
+    (entry,) = distribution("number-compiler").entry_points.select(
+        group="console_scripts", name="number-compiler"
+    )
+    run = entry.load()
+    seed, generation, position = 1, 30, 3
+    value = seed
+    for _ in range(generation):
+        value = 2 * int(str(value)[::-1])
+    text = str(value)
+    expected = int(text[-position - 1])
+    observed: list[
+        tuple[c0_pointed_aperture.C0PointedAperture | None, ResourceLedger]
+    ] = []
+    route = c0_pointed_aperture.c0_pointed_aperture
+
+    def trace_route(
+        source: int,
+        tick: int,
+        coordinate: int,
+        *,
+        max_steps: int,
+        max_state_bits: int,
+        ledger: ResourceLedger,
+        retain_source: bool = False,
+    ) -> c0_pointed_aperture.C0PointedAperture | None:
+        result = route(
+            source,
+            tick,
+            coordinate,
+            max_steps=max_steps,
+            max_state_bits=max_state_bits,
+            ledger=ledger,
+            retain_source=retain_source,
+        )
+        observed.append((result, ledger))
+        return result
+
+    def forbid_full_term(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("bounded C0 request opened the full term")
+
+    common = [
+        "2rev10",
+        "--seed",
+        str(seed),
+        "--nth",
+        str(generation),
+        "--max-state-bits",
+        "1024",
+        "--no-value",
+        "--info",
+        "spatial.stencil",
+        "--spatial-stencil-position",
+        str(position),
+        "--format",
+        "json",
+    ]
+    toggles = {
+        "NUMBER_COMPILER_ENABLE_REV10_TWO_ENDS": "1",
+        "NUMBER_COMPILER_ENABLE_REFLECTED_MULTIPLY": str(int(expect_native)),
+    }
+    with (
+        patch.dict(os.environ, toggles),
+        patch.object(c0_pointed_aperture, "c0_pointed_aperture", trace_route),
+    ):
+        with patch.object(DoubleReverseTerm, "__init__", forbid_full_term):
+            with redirect_stdout(StringIO()) as output:
+                assert run([*common, "--max-steps", "29"]) == 0
+        point, ledger = observed[-1]
+        assert point is not None
+        if not expect_native:
+            assert not point.native
+        assert (point.prefix_steps, point.paired_steps) == (16, 7)
+        assert ledger.counters["double_reverse_c0_point_acquisitions"] == 1
+        assert ledger.counters["double_reverse_c0_point_publications"] == 1
+        with redirect_stderr(StringIO()) as errors:
+            assert run([*common, "--max-steps", "12"]) == 2
+    packet = json.loads(output.getvalue())["info"]["spatial.stencil"]
+    assert (packet["digit"], packet["width"]) == (expected, len(text))
+    assert packet["scope"] == "source-certified pointed cylinder"
+    refused, refused_ledger = observed[-1]
+    assert refused is None
+    assert refused_ledger.counters.get("double_reverse_c0_point_publications", 0) == 0
+    assert refused_ledger.counters["double_reverse_c0_source_budget_refusals"] >= 1
+    assert (
+        "C0 physical state, packed width, step or work budget exceeded"
+        in errors.getvalue()
+    )
+
+
 if __name__ == "__main__":
-    main(sys.argv[1] == "native")
+    if len(sys.argv) > 2 and sys.argv[2] == "bounded":
+        bounded_c0_case(sys.argv[1] == "native")
+    else:
+        main(sys.argv[1] == "native")

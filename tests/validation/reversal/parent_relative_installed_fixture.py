@@ -89,11 +89,12 @@ def _literal_rows(anchor: int, end: int) -> dict[int, tuple[int, bytes]]:
     }
 
 
-def _bounded_physical_source(row: bytes) -> bytes:
+def _bounded_physical_source(row: bytes, *, preserve_parity: bool = False) -> bytes:
     """Retain the exact distant collars with a bounded, disjoint interior."""
     if len(row) < 2400 or any(digit > 9 for digit in row):
         raise ValueError("literal source does not contain two admitted collars")
-    return row[:1200] + bytes(32) + row[-1200:]
+    gap = 32 + (len(row) % 2) if preserve_parity else 32
+    return row[:1200] + bytes(gap) + row[-1200:]
 
 
 def _literal_bounded_rows(
@@ -268,6 +269,74 @@ def _selected_source(mode: str) -> None:
         assert (ledger.nodes, ledger.entries) == before
         with _refusal("closed"):
             child.read(_ANCHOR)
+
+
+def _bounded_parent_cut() -> None:
+    """Check the same source-owned parent and child cut from bounded collars."""
+    row = next(
+        row for tick, row, _growth in _literal_stream(_ANCHOR + 1) if tick == _ANCHOR
+    )
+    source_row = _bounded_physical_source(row, preserve_parity=True)
+    seed = int(bytes(digit + ord("0") for digit in source_row))
+    with DoubleReverseTerm(seed, 0, max_steps=1, max_state_bits=_STATE_BITS) as term:
+        with _refusal("issued endpoint"):
+            prepare_parent_cut_1139(term)
+        term.prepare_endpoint()
+        ledger = term.resource_ledger
+        before = ledger.nodes, ledger.entries
+        with patch.object(
+            DoubleReverseTerm,
+            "prepare_endpoint",
+            side_effect=AssertionError("replayed bounded source"),
+        ):
+            with prepare_parent_cut_1139(term) as parent:
+                after_parent = ledger.nodes, ledger.entries
+                with _refusal("not issued"):
+                    replace(parent)
+                with _refusal("relative digit support splits at phase 90"):
+                    parent.prepare_child_cut_1140(context=10)
+                with _refusal("budget"):
+                    parent.prepare_child_cut_1140(max_states=_PERIOD)
+                assert (ledger.nodes, ledger.entries) == after_parent
+                child = parent.prepare_child_cut_1140()
+                assert (child.checked_states, child.checked_edges) == (25059, 250590)
+                assert child.projection_work == (973, 1728, 1728)
+        with (
+            child,
+            patch.object(
+                DoubleReverseTerm,
+                "issued_symbols",
+                side_effect=AssertionError("reopened bounded source collar"),
+            ),
+            patch.object(
+                DoubleReverseTerm,
+                "prepare_endpoint",
+                side_effect=AssertionError("replayed bounded source"),
+            ),
+        ):
+            row = source_row
+            for tick in range(40):
+                following = _literal_step(row)
+                growth = len(following) - len(row)
+                expected = _literal_label(row, growth, _CUT - 1)
+                result = child.read(tick)
+                assert (
+                    result.anchor_generation,
+                    result.generation,
+                    result.width,
+                    result.position,
+                ) == (0, tick, len(row), _CUT - 1)
+                assert _label_bytes(result) == expected
+                row = following
+            with _refusal("target"):
+                child.read(-1)
+            with _refusal("state"):
+                child.read(10**12)
+            with _refusal("not issued"):
+                replace(child)
+        assert (ledger.nodes, ledger.entries) == before
+        with _refusal("closed"):
+            child.read(0)
 
 
 def _earlier_anchor() -> None:
@@ -613,6 +682,8 @@ if __name__ == "__main__":
     case = sys.argv[2] if len(sys.argv) > 2 else "single-cut"
     if case == "earlier-anchor":
         _earlier_anchor()
+    elif case == "bounded-parent":
+        _bounded_parent_cut()
     elif case == "bands":
         _selected_bands(mode)
     elif case == "hermite-cli":
