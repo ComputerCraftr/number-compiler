@@ -25,6 +25,9 @@ from tests.validation.runtime.comma_early_cutover_fixture import (
 
 pytestmark = pytest.mark.validation
 
+RECEIVING_ROW_DURATION = 54_990_667_059
+RECEIVING_ROW_END = FIRST_CHECKED_SOURCE + RECEIVING_ROW_DURATION
+
 
 @pytest.mark.parametrize("mode", ("native", "pure"))
 def test_installed_early_comma_boundaries_without_legacy_visitor(
@@ -45,6 +48,9 @@ def test_installed_early_comma_boundaries_without_legacy_visitor(
         FIRST_FORK,
         FIRST_CHECKED_SOURCE,
         FIRST_CHECKED_SOURCE + 1,
+        RECEIVING_ROW_END - 1,
+        RECEIVING_ROW_END,
+        RECEIVING_ROW_END + 1,
         FIRST_GEOMETRY_BOUNDARY,
         FIRST_GEOMETRY_BOUNDARY + 1,
         NEXT_FORK - 1,
@@ -73,7 +79,7 @@ def test_installed_early_comma_boundaries_without_legacy_visitor(
         {
             "mode": mode,
             "route": "default",
-            "index": str(NEXT_FORK + 1),
+            "index": str(PREPARED_INDEX_BOUNDARY),
             "clock": True,
             "poison": True,
             "native_arc": True,
@@ -98,7 +104,9 @@ def test_installed_early_comma_boundaries_without_legacy_visitor(
         assert actual["packet"] == expected["packet"], query
         counters = actual["counters"]
         assert counters.get("weighted_native_arcs", 0) == 0
-        if int(query["index"]) > NEXT_FORK:
+        if FIRST_CHECKED_SOURCE <= int(query["index"]) <= RECEIVING_ROW_END:
+            assert counters.get("crt_selected_phases", 0) == 0
+        if int(query["index"]) >= PREPARED_INDEX_BOUNDARY - 1:
             assert counters.get("crt_selected_phases", 0) == 1
             assert counters.get("index_round_decodes", 0) <= 1
 

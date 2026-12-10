@@ -25,6 +25,7 @@ from number_compiler.sequences.comma import (
     indexed_source_cycle,
     source_clock_cache,
     source_clock_observation,
+    source_cycle_store,
     weighted_index_locator,
 )
 
@@ -120,6 +121,9 @@ def run_query(request: dict[str, object]) -> dict[str, object]:
             for module, name in (
                 (weighted_index_locator, "build_weighted_clock"),
                 (indexed_source_cycle, "source20_cycle_cut_from_blocks"),
+                (indexed_source_cycle, "parse_source_cycle_candidate"),
+                (source_cycle_store, "decode_source_cycle_release"),
+                (source_cycle_store, "load_registered_source_cycle"),
                 (source_clock_observation, "read_legacy_clock"),
                 (source_clock_cache, "_fold"),
             ):
