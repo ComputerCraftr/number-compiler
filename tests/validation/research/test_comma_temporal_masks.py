@@ -77,6 +77,9 @@ def test_incomplete_or_overlapping_partitions_are_rejected(
         PhaseWord(leaves)
 
 
+@pytest.mark.validation
+@pytest.mark.exhaustive
+@pytest.mark.explicit_exhaustive
 def test_symbolic_control_matches_complete_finite_reference() -> None:
     result = audit(compare_reference=True)
     assert result["candidate_only"] is True
@@ -116,12 +119,26 @@ def test_symbolic_construction_does_not_call_scalar_reference(
     def forbidden(*_args: object) -> object:
         raise AssertionError("symbolic constructor called the scalar round oracle")
 
-    monkeypatch.setattr(generate_control_witness, "decade_round_candidate", forbidden)
     compiler = SectorMaskCompiler()
-    word = compiler.word(1, 0)
+    with monkeypatch.context() as poisoned:
+        poisoned.setattr(generate_control_witness, "decade_round_candidate", forbidden)
+        word = compiler.word(1, 0)
     work = (compiler.chart_moves, compiler.intersections, len(compiler.words))
     assert compiler.word(1, 0) is word
     assert (compiler.chart_moves, compiler.intersections, len(compiler.words)) == work
-    result = audit()
-    assert result["B32_live_outputs"] == 0
-    assert result["source_cycle_length"] == 314
+    # A small set crosses the short local clock boundaries and the 924 wrap.
+    # This stays independent of the 46 x 924 exhaustive audit above.
+    representative = orbit_representatives()[0]
+    for phase in (0, 1, 42, 460, 923):
+        step = decade_round_candidate(phase, representative)
+        if step.successor is not None:
+            next_phase, offset = step.successor
+            assert next_phase == (phase + 1) % PERIOD
+            expected = WordOutput("live", offset_orbit(offset))
+        elif step.fork_a is not None:
+            expected = WordOutput("fork", step.fork_a)
+        else:
+            expected = WordOutput("landmine")
+        assert word.at(phase) == expected
+    assert compiler.chart_moves > 0
+    assert compiler.stack_visits > 0

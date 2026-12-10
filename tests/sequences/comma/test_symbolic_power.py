@@ -3,20 +3,27 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from types import MappingProxyType
 from typing import Protocol, cast
 
 import pytest
 
 from devtools.experiments.comma.comma_b1_source_continuation import (
+    canonical_roots,
     production_semantic_owner,
 )
+from number_compiler.arithmetic.contracts.scoped_handles import ArenaToken
 from number_compiler.arithmetic.functions.semantic_functions import (
     SemanticFunctionArena,
 )
-from number_compiler.resources.ledger import OwnedMemo
+from number_compiler.resources.ledger import OwnedMemo, ResourceLedger
 from number_compiler.sequences.comma import return_scope_observer, semantic_power
 from number_compiler.sequences.comma.domain import canonical_offset_orbit
-from number_compiler.sequences.comma.semantic_continuation import SemanticContinuation
+from number_compiler.sequences.comma.semantic_continuation import (
+    ContinuationID,
+    SemanticAction,
+    SemanticContinuation,
+)
 from number_compiler.sequences.comma.semantic_power import SymbolicDecadePowers
 
 
@@ -40,6 +47,54 @@ def _lifecycle_flag(powers: SymbolicDecadePowers, name: str) -> bool:
     if type(value) is not bool:
         raise AssertionError("symbolic power lifecycle flag is not Boolean")
     return value
+
+
+def _synthetic_power_owner() -> SemanticContinuation:
+    """Build a tiny exact action fixture without compiling the source graph.
+
+    This fixture checks the power consumer's ordered composition. Full source
+    admission and the 46-root differential remain in the explicit exhaustive
+    test below.
+    """
+    roots = canonical_roots()
+    owner = ArenaToken("comma-symbolic-power-unit")
+    identifiers = tuple(
+        ContinuationID(owner, "comma-continuation", index)
+        for index in range(len(roots))
+    )
+    actions: dict[ContinuationID, tuple[SemanticAction, ...]] = {
+        identifier: (SemanticAction("stop", stop_j=index % 9),)
+        for index, identifier in enumerate(identifiers)
+    }
+    # At phase zero root 0 crosses to root 1; the next decade sees root 1's
+    # phase-one stop. This fixes both chronological order and the +9 offset.
+    actions[identifiers[0]] = (
+        SemanticAction("live", live_root=roots[1].coordinate, exponent_advance=1),
+        SemanticAction("stop", stop_j=2),
+    )
+    actions[identifiers[1]] = (
+        SemanticAction("stop", stop_j=5),
+        SemanticAction("stop", stop_j=6),
+    )
+    actions[identifiers[2]] = (
+        SemanticAction("stop", stop_j=2),
+        SemanticAction("stop", stop_j=3),
+        SemanticAction("live", live_root=roots[1].coordinate, exponent_advance=1),
+    )
+    return SemanticContinuation(
+        ResourceLedger(),
+        owner,
+        roots,
+        MappingProxyType(
+            {
+                root: len(actions[identifier])
+                for root, identifier in zip(roots, identifiers, strict=True)
+            }
+        ),
+        MappingProxyType({}),
+        MappingProxyType(dict(zip(roots, identifiers, strict=True))),
+        MappingProxyType(actions),
+    )
 
 
 def _reference_levels(
@@ -152,13 +207,44 @@ def _assert_completed_columns_without_point_replay(
 def test_completed_columns_square_without_point_replay_on_small_powers(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    _assert_completed_columns_without_point_replay(
-        monkeypatch,
-        levels=3,
-        roots=(0, 7, 24, 45),
-        phases=(0, 42, 923),
-        check_b32=False,
-    )
+    view = _synthetic_power_owner()
+    baseline_entries = view.ledger.entries
+    baseline_nodes = view.ledger.nodes
+
+    def forbidden(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("symbolic square reopened point continuation")
+
+    with SymbolicDecadePowers(view) as powers:
+        powers.construct(0)
+        assert powers.evaluate(0, 0, 0) == ("live", 1)
+        assert powers.evaluate(0, 0, 1) == ("stop", 2)
+        monkeypatch.setattr(SemanticContinuation, "evaluate_id", forbidden)
+        monkeypatch.setattr(SemanticContinuation, "evaluate", forbidden)
+        monkeypatch.setattr(SemanticFunctionArena, "__init__", forbidden)
+        monkeypatch.setattr(return_scope_observer, "_legacy_rebase_result", forbidden)
+        monkeypatch.setattr(semantic_power, "canonical_return_template", forbidden)
+        powers.construct(1)
+        monkeypatch.setattr(semantic_power, "translate_return_columns", forbidden)
+        # Root 0 is live in the first decade and stops in the second. The
+        # ordered stop at local phase 1 is therefore 9 + 6, not the immediate
+        # phase-zero Stop 5 or root 0's phase-one Stop 2.
+        assert powers.evaluate(1, 0, 0) == ("stop", 15)
+        assert powers.evaluate(1, 0, 1) == ("stop", 2)
+        assert powers.evaluate(0, 2, 923) == ("live", 1)
+        # The +1 exponent crosses the clock wrap: root 2's phase-923 Live
+        # action is followed by root 1's phase-zero Stop, giving 9 + 5.
+        assert powers.evaluate(1, 2, 923) == ("stop", 14)
+        assert powers.evaluate(1, 2, 922) == ("stop", 3)
+        assert powers.evaluate(1, 0, 923) == ("stop", 2)
+        assert powers.evaluate(1, 1, 0) == ("stop", 5)
+        counters = view.ledger.counters
+        assert counters["comma_power_substitution_states"] > 0
+        assert counters["comma_power_substitution_cofactors"] > 0
+        assert counters["comma_power_publications"] == 46 * 2
+    assert view.ledger.entries == baseline_entries
+    assert view.ledger.nodes == baseline_nodes
+    with pytest.raises(RuntimeError, match="closed"):
+        powers.evaluate(0, 0, 0)
 
 
 @pytest.mark.validation
@@ -187,7 +273,7 @@ def test_symbolic_power_requires_complete_ordered_root_authority() -> None:
 def test_symbolic_power_owner_name_collision_preflights_without_inventory(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    view = production_semantic_owner()
+    view = _synthetic_power_owner()
     ledger = view.ledger
     next_prefix = ledger.owner_count + 1
     owner = ledger.register(
@@ -208,7 +294,7 @@ def test_symbolic_power_owner_name_collision_preflights_without_inventory(
 def test_failed_symbolic_power_close_is_fail_closed_and_retryable(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    view = production_semantic_owner()
+    view = _synthetic_power_owner()
     baseline_entries = view.ledger.entries
     baseline_nodes = view.ledger.nodes
     powers = SymbolicDecadePowers(view)
@@ -255,7 +341,7 @@ def test_failed_symbolic_power_close_is_fail_closed_and_retryable(
 
 
 def test_symbolic_power_context_disposes_its_workspace_on_failure() -> None:
-    view = production_semantic_owner()
+    view = _synthetic_power_owner()
     owner: int | None = None
     with (
         pytest.raises(ValueError, match="synthetic consumer failure"),
