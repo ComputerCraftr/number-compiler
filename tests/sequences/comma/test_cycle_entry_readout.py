@@ -390,6 +390,10 @@ def test_powered_relative_entry_consumes_one_source_clock() -> None:
                 side_effect=AssertionError("CRT Entry reopened the legacy clock fold"),
             ),
             patch(
+                "number_compiler.sequences.comma.indexed_source_cycle.IndexedSourceCycle.weighted_clock",
+                side_effect=AssertionError("relative Entry loaded the full CRT graph"),
+            ),
+            patch(
                 "number_compiler.sequences.comma.cycle_entry_readout._scoped_entry_sector",
                 side_effect=AssertionError(
                     "CRT Entry reopened the legacy Entry rounds"

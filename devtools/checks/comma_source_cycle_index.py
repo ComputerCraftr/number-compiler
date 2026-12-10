@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from fractions import Fraction
 from hashlib import sha256
 from pathlib import Path
 from typing import cast
@@ -28,6 +29,7 @@ from number_compiler.sequences.comma.crt_weighted_clock import (
     CRTContraction,
     _solve,
     clock_parameters,
+    phase_arcs,
 )
 from number_compiler.sequences.comma.source_cycle_index import (
     BLOCK_LIMIT_BYTES,
@@ -37,6 +39,7 @@ from number_compiler.sequences.comma.source_cycle_index import (
     INDEX_ROUND,
     INDEX_SECTION,
     MAX_ROUNDS,
+    RELATIVE_LIMIT_BYTES,
     RoundAddress,
     decode_source_cycle_index,
     round_address,
@@ -83,7 +86,7 @@ def _ignore(_amount: int) -> None:
     pass
 
 
-def _prepared_source_payload(native: bytes) -> bytes:
+def _prepared_source_payload(native: bytes) -> tuple[bytes, bytes]:
     """Derive the same canonical arithmetic closure without a runtime owner."""
     digest = sha256(native).hexdigest()
     release = decode_source_cycle_release(native, digest, charge_work=_ignore)
@@ -101,15 +104,40 @@ def _prepared_source_payload(native: bytes) -> bytes:
     prefix = group_source_prefix(
         release.prefix, LedgerReservation(ledger, prefix_handle), _ignore, _ignore
     )
-    scale, constant, grouping = CRTContraction(data, _ignore, _ignore).grouped_prefix(
-        PERIOD + 1
-    )
-    return encode_prepared(
+    contraction = CRTContraction(data, _ignore, _ignore)
+    scale, constant, grouping = contraction.grouped_prefix(PERIOD + 1)
+    phase = 919
+    entry_scale, entry_constant = contraction.prefix(phase)
+    for arc in phase_arcs(data, phase, _ignore):
+        if arc.chart == ("Entry", 1, 3):
+            break
+        entry_scale += arc.scale * contraction.power(phase)
+        entry_constant += arc.constant
+    else:
+        raise PermissionError("checked CRT Entry is absent from its phase guard")
+
+    def rational(value: Fraction) -> tuple[int, int]:
+        return value.numerator, value.denominator
+
+    relative = json.dumps(
+        [
+            rational(entry_scale),
+            rational(entry_constant),
+            rational(scale),
+            rational(constant),
+            arc.scale_parts,
+            arc.constant_parts,
+        ],
+        separators=(",", ":"),
+    ).encode("ascii")
+    return relative, encode_prepared(
         digest, data, clock_parameters(data, scale, constant, grouping, prefix)
     )
 
 
-def derive_source_cycle_index(native: bytes, prepared: bytes | None = None) -> bytes:
+def derive_source_cycle_index(
+    native: bytes, prepared: bytes | None = None, relative: bytes | None = None
+) -> bytes:
     """Index the old format without altering any checked byte or action."""
     envelope = decode_future_candidate_json(native)
     recipes = cast(dict[str, object], envelope["recipes"])
@@ -151,16 +179,24 @@ def derive_source_cycle_index(native: bytes, prepared: bytes | None = None) -> b
     payload.extend(b"}\n")
     if bytes(payload) != native or len({key for key, _ in entries}) != len(entries):
         raise ValueError("indexed blocks do not reconstruct the native export")
-    if prepared is None:
-        prepared = compress(_prepared_source_payload(native), level=9)
+    if prepared is None or relative is None:
+        relative, raw = _prepared_source_payload(native)
+        prepared = compress(raw, level=9)
+    if not 1 <= len(relative) <= RELATIVE_LIMIT_BYTES:
+        raise PermissionError("checked CRT Entry projection has a foreign size")
     return b"".join(
         (
             INDEX_HEADER.pack(
-                INDEX_MAGIC, sha256(native).digest(), len(native), len(entries)
+                INDEX_MAGIC,
+                sha256(native).digest(),
+                len(native),
+                len(entries),
+                len(relative),
             ),
             INDEX_SECTION.pack(*prefix_slice),
             INDEX_SECTION.pack(*cycle_slice),
             *(row for _, row in sorted(entries)),
+            relative,
             sha256(prepared).digest(),
         )
     )
@@ -189,9 +225,10 @@ def verify_source_cycle_native_export(export_root: Path, packaged_asset: Path) -
     index = packaged_asset.with_name(Path(INDEX_ASSET).name).read_bytes()
     decode_source_cycle_index(index, native_digest)
     prepared = packaged_asset.with_name(Path(PREPARED_ASSET).name).read_bytes()
-    if prepared_payload(prepared) != _prepared_source_payload(native):
+    relative, expected = _prepared_source_payload(native)
+    if prepared_payload(prepared) != expected:
         raise PermissionError("prepared CRT index differs from the checked source")
-    if index != derive_source_cycle_index(native, prepared):
+    if index != derive_source_cycle_index(native, prepared, relative):
         raise PermissionError(
             "packaged source-cycle index differs from the native export"
         )
@@ -212,8 +249,9 @@ def main() -> int:
     decode_source_cycle_release(
         payload, sha256(payload).hexdigest(), charge_work=lambda _: None
     )
-    prepared = compress(_prepared_source_payload(payload), level=9)
-    data = derive_source_cycle_index(payload, prepared)
+    relative, expected = _prepared_source_payload(payload)
+    prepared = compress(expected, level=9)
+    data = derive_source_cycle_index(payload, prepared, relative)
     args.output.write_bytes(data)
     args.output.with_name(Path(PREPARED_ASSET).name).write_bytes(prepared)
     print(sha256(data).hexdigest())

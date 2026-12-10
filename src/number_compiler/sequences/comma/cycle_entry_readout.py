@@ -416,6 +416,69 @@ def _issued_relative_clock(
     return weight, 929, sector
 
 
+def _prepared_relative_clock(
+    source: IndexedSourceCycle,
+    *,
+    repeat_action: bool,
+    charge_work: Charge,
+    charge_bits: Charge,
+) -> (
+    tuple[AffineWeight, int, EntrySector]
+    | tuple[AffineWeight, int, EntrySector, Fraction, Fraction]
+):
+    """Project the single declared Entry without opening the full CRT geometry."""
+    import json
+
+    from number_compiler.sequences.comma.source_clock_locator import clock_sector
+    from number_compiler.sequences.comma.source_descriptor_candidate import (
+        validated_descriptor_sectors,
+    )
+    from number_compiler.sequences.comma.source_sector_candidate import EntrySector
+    from number_compiler.sequences.comma.weighted_index_locator import ClockAction
+
+    revision = source.export_revision()
+    payload = source.prepared_entry_coordinates(charge_work)
+    with source.clock_workspace(nodes=64 + len(payload)):
+        (
+            prefix_scale,
+            prefix_constant,
+            cycle_scale,
+            cycle_constant,
+            exact_scale,
+            exact_constant,
+        ) = (Fraction(*pair) for pair in json.loads(payload))
+        prefix = ClockAction(prefix_scale, prefix_constant, 919)
+        cycle = ClockAction(cycle_scale, cycle_constant, 924)
+        steps, programs = source.clock_round((5, ("Entry", 1, 0, 3)), charge_work)
+        checked = validated_descriptor_sectors(steps, programs, 929, charge_work)
+        entry = next(iter(checked), None)
+        if entry is None or entry[0].source != ("Entry", 1, 0, 3):
+            raise PermissionError("prepared Entry clock lost its first chart")
+        sector = entry[1]
+        if type(sector) is not EntrySector or (
+            sector.leading,
+            sector.delta,
+            sector.offset,
+            sector.phase,
+        ) != (1, 0, 3, 5):
+            raise PermissionError("prepared Entry clock selected a foreign sector")
+        checked_scale, checked_constant = clock_sector(
+            sector, 929, charge_work, charge_bits
+        )
+        if (checked_scale, checked_constant + 1) != (exact_scale, exact_constant):
+            raise PermissionError("prepared Entry affine clock differs from its recipe")
+        weight, scale, constant = _relative_clock_from_actions(
+            prefix, cycle, charge_work=charge_work, charge_bits=charge_bits
+        )
+    if revision is None or source.export_revision() != revision:
+        raise PermissionError("prepared Entry source changed during admission")
+    source.require_active()
+    source.ledger.bump("comma_crt_projected_bindings", 1)
+    if repeat_action:
+        return weight, 929, sector, scale, constant
+    return weight, 929, sector
+
+
 def _try_issued_relative_clock(
     source: IndexedSourceCycle,
     *,
@@ -432,11 +495,17 @@ def _try_issued_relative_clock(
         return None
     from number_compiler.sequences.comma.crt_weighted_clock import CRTWeightedClock
 
-    prior = source.existing_weighted_clock()
-    try:
-        receipt = source.weighted_clock(charge_work, charge_bits, contracted_only=True)
-    except BlockContextBudgetExceeded:
-        return None
+    receipt = source.existing_weighted_clock()
+    if receipt is None:
+        try:
+            return _prepared_relative_clock(
+                source,
+                repeat_action=repeat_action,
+                charge_work=charge_work,
+                charge_bits=charge_bits,
+            )
+        except BlockContextBudgetExceeded:
+            return None
     if type(receipt) is not CRTWeightedClock:
         return None
     try:
@@ -448,8 +517,6 @@ def _try_issued_relative_clock(
             charge_bits=charge_bits,
         )
     except BlockContextBudgetExceeded:
-        if prior is None:
-            source.retire_provisional_clock(receipt)
         return None
 
 

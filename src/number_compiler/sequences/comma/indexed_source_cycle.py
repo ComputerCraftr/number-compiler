@@ -220,6 +220,12 @@ class IndexedSourceCycle:
             self._initial_round_revision = revision
         return recipe
 
+    def prepared_entry_coordinates(self, charge: authority.WorkCharger) -> bytes:
+        """Open the immutable Entry projection bound into this source index."""
+        self.require_active()
+        charge(1 + (len(self._index.relative) + 127) // 128)
+        return self._index.relative
+
     def clock_cycle(self, charge_work: authority.WorkCharger) -> SourceCycleCandidate:
         return self._load_cycle(charge_work)
 

@@ -13,17 +13,21 @@ from number_compiler.sequences.comma.source_descriptor_candidate import SectorKe
 INDEX_ASSET: Final = "kernels/comma_source_cycle_v4.idx"
 # This digest is independently checked against the indexed native export by
 # the release gate. The header also binds the original theorem's v4 digest.
-INDEX_SHA256: Final = "df863d671dab1271d8d91655679df3e367ae575d3bc06936954db7459c11f47d"
-INDEX_MAGIC: Final = b"NCCIDX02"
+INDEX_SHA256: Final = "3095479604e825d43521afd7e5c8f2c1f5204967d2842e9c280c76c5b9925074"
+INDEX_MAGIC: Final = b"NCCIDX03"
+RELATIVE_LIMIT_BYTES: Final = 8192
 PREPARED_DIGEST_SIZE: Final = 32
-INDEX_HEADER: Final = Struct(">8s32sII")
+INDEX_HEADER: Final = Struct(">8s32sIII")
 INDEX_SECTION: Final = Struct(">III32s")
 INDEX_ROUND: Final = Struct(">HBBBHIII32s")
 MAX_ROUNDS: Final = 4096
 BLOCK_LIMIT_BYTES: Final = 32_768
 INDEX_DIRECTORY_OFFSET: Final = INDEX_HEADER.size + 2 * INDEX_SECTION.size
 MAX_INDEX_BYTES: Final = (
-    INDEX_DIRECTORY_OFFSET + MAX_ROUNDS * INDEX_ROUND.size + PREPARED_DIGEST_SIZE
+    INDEX_DIRECTORY_OFFSET
+    + MAX_ROUNDS * INDEX_ROUND.size
+    + PREPARED_DIGEST_SIZE
+    + RELATIVE_LIMIT_BYTES
 )
 
 RoundAddress = tuple[int, int, int, int, int]
@@ -62,6 +66,7 @@ class SourceCycleIndex:
     prefix: BlockSlice
     cycle: BlockSlice
     prepared_digest: bytes
+    relative: bytes
 
     def locate_round(self, key: SectorKey) -> BlockSlice:
         address = round_address(key)
@@ -94,14 +99,18 @@ def decode_source_cycle_index(payload: bytes, export_digest: str) -> SourceCycle
         raise ValueError("invalid source-cycle index size")
     if sha256(payload).hexdigest() != INDEX_SHA256:
         raise PermissionError("source-cycle index digest differs from native approval")
-    magic, source, size, rounds = INDEX_HEADER.unpack_from(payload)
+    magic, source, size, rounds, relative_size = INDEX_HEADER.unpack_from(payload)
     if (
         magic != INDEX_MAGIC
         or source.hex() != export_digest
         or not 1 <= size <= MAX_CANDIDATE_BYTES
         or not 1 <= rounds <= MAX_ROUNDS
+        or not 1 <= relative_size <= RELATIVE_LIMIT_BYTES
         or len(payload)
-        != INDEX_DIRECTORY_OFFSET + rounds * INDEX_ROUND.size + PREPARED_DIGEST_SIZE
+        != INDEX_DIRECTORY_OFFSET
+        + rounds * INDEX_ROUND.size
+        + PREPARED_DIGEST_SIZE
+        + relative_size
     ):
         raise PermissionError("source-cycle index has a different native binding")
     prefix = BlockSlice(*INDEX_SECTION.unpack_from(payload, INDEX_HEADER.size))
@@ -115,4 +124,5 @@ def decode_source_cycle_index(payload: bytes, export_digest: str) -> SourceCycle
         prefix.check(size),
         cycle.check(size),
         payload[-PREPARED_DIGEST_SIZE:],
+        payload[-(relative_size + PREPARED_DIGEST_SIZE) : -PREPARED_DIGEST_SIZE],
     )
