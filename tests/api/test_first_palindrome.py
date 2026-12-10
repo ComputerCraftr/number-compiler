@@ -131,7 +131,7 @@ def test_palindrome_reuses_an_issued_outer_eighteen_source(
     ledger = payload.term.resource_ledger
     before_nodes = ledger.counters.get(REVERSE_Q19_INVERSE_SEPARATOR_SOURCE_NODES, 0)
     scan = q19_event_spans.scan_palindrome_span
-    scan_calls = []
+    scan_calls: list[int] = []
 
     def observed_scan(frame: PackedQ19, span: int) -> int | PackedQ19:
         scan_calls.append(span)

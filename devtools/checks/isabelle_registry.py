@@ -97,7 +97,7 @@ def release_proof_roots(
     """
     from devtools.checks.isabelle_release_dedup import covered_competing_trace_roots
 
-    covered = (
+    covered: frozenset[str] = (
         covered_competing_trace_roots(root, sessions)
         if root is not None
         else frozenset()
