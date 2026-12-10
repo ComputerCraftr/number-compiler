@@ -73,7 +73,9 @@ def test_index_regenerated_by_the_native_export_gate(
     export = tmp_path / "native/comma"
     export.mkdir(parents=True)
     (export / "source-cycle-v4.json").write_bytes(raw.read_bytes())
-    derived = derive_source_cycle_index(raw.read_bytes())
+    derived = derive_source_cycle_index(
+        raw.read_bytes(), raw.with_suffix(".crt").read_bytes()
+    )
     assert derived == index.read_bytes()
     assert sha256(derived).hexdigest() == INDEX_SHA256
     assert verify_source_cycle_native_export(export.parent, raw) == _DIGEST

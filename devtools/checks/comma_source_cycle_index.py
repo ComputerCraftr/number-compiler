@@ -179,9 +179,12 @@ def derive_source_cycle_index(
     payload.extend(b"}\n")
     if bytes(payload) != native or len({key for key, _ in entries}) != len(entries):
         raise ValueError("indexed blocks do not reconstruct the native export")
-    if prepared is None or relative is None:
+    if relative is None:
         relative, raw = _prepared_source_payload(native)
-        prepared = compress(raw, level=9)
+        if prepared is None:
+            prepared = compress(raw, level=9)
+    if prepared is None:
+        raise ValueError("a supplied Entry projection requires its prepared payload")
     if not 1 <= len(relative) <= RELATIVE_LIMIT_BYTES:
         raise PermissionError("checked CRT Entry projection has a foreign size")
     return b"".join(
