@@ -330,3 +330,8 @@ session Comma_CRT_Source20_Weighted_Fork in "comma_crt_source20_weighted_fork" =
   options [document = false, quick_and_dirty = false]
   sessions Comma_Source_Point_Trace_From_Summary Comma_Semantic_Literal_Bridge
   theories Comma_CRT_Source20_Weighted_Fork
+
+session Comma_Z8_Source_Weighted_Fork in "comma_z8_source_weighted_fork" = Comma_Entry_Crossing_Prefix +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Source_Point_Trace_From_Summary Comma_Semantic_Literal_Bridge
+  theories Comma_Z8_Source_Weighted_Fork

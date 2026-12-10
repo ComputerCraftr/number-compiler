@@ -59,6 +59,12 @@ the later fork (`b525dcdf`). The registered Entry release uses the shared
 prefix theorem and reproduces the packaged receipt byte for byte.
 [Source Entry prefix and selected port](../../../proofs/isabelle/families/comma/source_cycle/source/comma_entry_crossing_prefix/Comma_Entry_Crossing_Prefix.thy)
 
+The source-weighted fork audit uses the checked prefix’s remaining physical
+trace to derive the exact summary at Entry and then prove both ordered
+fork ports. It preserves the source clock, physical continuation duration
+and semantic weight as separate quantities.
+[Source-weighted fork theorem](../../../proofs/isabelle/families/comma/audit/comma_z8_source_weighted_fork/Comma_Z8_Source_Weighted_Fork.thy)
+
 ## December 7 default first-round values
 
 Since `88d685f1`, default plain-value queries in the authenticated first-round
