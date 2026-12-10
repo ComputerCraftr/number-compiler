@@ -702,10 +702,19 @@ class CRTWeightedClock:
     def origin(
         self, h: int, scale: Fraction = Fraction(0), constant: Fraction = Fraction(0)
     ) -> RationalOrigin:
-        a = (self.geometric + scale) * self.denominator
+        if h == 0:
+            # The geometric cycle terms cancel before the first wrap. Do not
+            # multiply an early literal query by the full cycle denominator.
+            d = self.data.denominator
+            a, c = scale * d, (ORIGIN_INDEX + constant) * d
+            if a.denominator != 1 or c.denominator != 1:
+                raise ArithmeticError("CRT first-cycle denominator did not close")
+            return RationalOrigin(a.numerator, ORIGIN_EXPONENT, c.numerator, d)
+        geometric = self.geometric
+        a = (geometric + scale) * self.denominator
         c = (
             ORIGIN_INDEX
-            - self.geometric * 10**ORIGIN_EXPONENT
+            - geometric * 10**ORIGIN_EXPONENT
             + self.constant * h
             + constant
         ) * self.denominator

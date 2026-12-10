@@ -90,6 +90,7 @@ def test_guarded_clock_issues_one_source_and_reuses_projected_entry() -> None:
                     sector.phase,
                 ) == (919, 1, 3, 5)
                 origin = clock.origin(0, prefix.scale, prefix.constant)
+                assert origin.d == clock.data.denominator < clock.denominator
                 assert (
                     Fraction(origin.a * 10**origin.exponent + origin.c, origin.d)
                     == expected_origin
