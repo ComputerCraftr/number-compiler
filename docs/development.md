@@ -18,7 +18,7 @@ Use the matching lock for your Python minor line and platform.
 | CPython | macOS arm64 | Linux aarch64, including Colima |
 | --- | --- | --- |
 | 3.14 | [macOS lock](../devtools/typing/constraints-py314-macos.txt) | [Linux lock](../devtools/typing/constraints-py314-linux.txt) |
-| 3.15 | [macOS lock](../devtools/typing/constraints-py315-macos.txt) | |
+| 3.15 | [macOS lock](../devtools/typing/constraints-py315-macos.txt) | [Linux lock](../devtools/typing/constraints-py315-linux.txt) |
 
 The quality runner requires exactly one lock for the CPython major and minor
 version, operating system, and CPU architecture. The patch version in the
