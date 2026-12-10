@@ -18,6 +18,7 @@ from uuid import uuid4
 
 from devtools.benchmarks.pytest_timing import phase_summary
 from devtools.checks import policy_report_handoff as policy_handoff
+from devtools.checks import proof_index_report_handoff as proof_index_handoff
 from devtools.checks.acceptance_native import acceptance_native
 from devtools.checks.isabelle_proof_progress import (
     ProofProgressFile,
@@ -141,6 +142,9 @@ def execute(
     environment = pytest_environment()
     pytest_context = pytest_run or bool(worker_active_paths)
     policy_handoff.configure(run, name, pytest_context, before, generation, environment)
+    proof_index_handoff.configure(
+        run, name, pytest_context, before, generation, environment
+    )
     environment[PROOF_GENERATION_ENV] = generation
     deadline = time.monotonic() + policy.timeout_seconds
     parent_deadline = os.environ.get(DEADLINE_ENV)
@@ -209,6 +213,7 @@ def execute(
         **(record_fields or {}),
     }
     policy_handoff.bind_report(run, record)
+    proof_index_handoff.bind_report(run, name, record)
     if progress_watchdog is not None:
         record["session_watchdog"] = progress_watchdog.report()
     if active_path.is_file():
@@ -282,11 +287,9 @@ def quality(
         ),
         (
             "proof-index",
-            (
-                sys.executable,
-                "-m",
-                "devtools.checks.isabelle_proof_index",
-                *(("--require-comma-release-owner",) if acceptance else ()),
+            proof_index_handoff.proof_index_command(
+                run.path / proof_index_handoff.PROOF_INDEX_SUMMARY_NAME,
+                require_comma_release_owner=acceptance,
             ),
         ),
     )

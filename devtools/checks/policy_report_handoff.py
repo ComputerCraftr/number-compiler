@@ -53,21 +53,60 @@ _TOKEN_FIELDS = {
 }
 
 
-def _unique_json(pairs: list[tuple[str, object]]) -> dict[str, object]:
+def unique_json_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    """Reject duplicate keys in bounded evidence JSON."""
     obj = dict(pairs)
     if len(obj) != len(pairs):
-        raise ValueError("duplicate repository policy evidence key")
+        raise ValueError("duplicate evidence key")
     return obj
 
 
-def _read(path: Path) -> bytes:
+def read_evidence_bytes(path: Path, *, maximum_bytes: int = _MAX_BYTES) -> bytes:
+    """Read one bounded regular evidence file for a guarded handoff."""
     if not path.is_file():
-        raise ValueError("repository policy evidence is not a regular file")
+        raise ValueError("evidence is not a regular file")
     with path.open("rb") as handle:
-        raw = handle.read(_MAX_BYTES + 1)
-    if len(raw) > _MAX_BYTES:
-        raise ValueError("repository policy evidence exceeds its size bound")
+        raw = handle.read(maximum_bytes + 1)
+    if len(raw) > maximum_bytes:
+        raise ValueError("evidence exceeds its size bound")
     return raw
+
+
+def load_run_bound_token(
+    raw: str | None,
+    generation: str | None,
+    root: Path,
+    expected_fields: set[str],
+) -> tuple[Mapping[str, object], Path, dict[str, str | bool]] | None:
+    """Authenticate common run path, generation and source fields for receipts."""
+    if raw is None or not generation:
+        return None
+    root = root.resolve()
+    try:
+        token = string_keyed_mapping(
+            json.loads(raw, object_pairs_hook=unique_json_object)
+        )
+        if (
+            token is None
+            or set(token) != expected_fields
+            or type(token.get("version")) is not int
+            or token["version"] != 1
+            or token.get("source_root") != str(root)
+            or token.get("pytest_generation") != generation
+        ):
+            return None
+        path_value = token.get("run_path")
+        if not isinstance(path_value, str):
+            return None
+        run_path = Path(path_value).resolve(strict=True)
+        if str(run_path) != path_value or token.get("run_id") != run_path.name:
+            return None
+        source = git_source(root).as_dict()
+        if source != token.get("source"):
+            return None
+        return token, run_path, source
+    except (OSError, RuntimeError, ValueError):
+        return None
 
 
 def _successful_policy(
@@ -105,7 +144,7 @@ def bind_report(run: EvidenceRun, record: dict[str, object]) -> None:
     if source is not None and _successful_policy(record, source, run.root):
         try:
             record[_DIGEST_FIELD] = hashlib.sha256(
-                _read(run.path / "policy.log")
+                read_evidence_bytes(run.path / "policy.log")
             ).hexdigest()
         except (OSError, ValueError):
             # The normal independent policy fixture remains available.
@@ -161,33 +200,21 @@ def configure(
 
 def load_policy_report(root: Path) -> Mapping[str, object] | None:
     """Load a sealed passing report, or leave the fixture to check independently."""
-    raw = os.environ.get(POLICY_REPORT_ENV)
-    generation = os.environ.get(PYTEST_RUNNER_ENV)
-    if raw is None or not generation:
+    bound = load_run_bound_token(
+        os.environ.get(POLICY_REPORT_ENV),
+        os.environ.get(PYTEST_RUNNER_ENV),
+        root,
+        _TOKEN_FIELDS,
+    )
+    if bound is None:
         return None
-    root = root.resolve()
+    token, path, source = bound
     try:
-        token = string_keyed_mapping(json.loads(raw, object_pairs_hook=_unique_json))
-        if (
-            token is None
-            or set(token) != _TOKEN_FIELDS
-            or type(token["version"]) is not int
-            or token["version"] != 1
-            or token["source_root"] != str(root)
-            or token["pytest_generation"] != generation
-        ):
-            return None
-        path_value = token["run_path"]
-        if not isinstance(path_value, str):
-            return None
-        path = Path(path_value).resolve(strict=True)
-        if str(path) != path_value or token["run_id"] != path.name:
-            return None
-        source = git_source(root).as_dict()
-        if source != token["source"]:
-            return None
         step = string_keyed_mapping(
-            json.loads(_read(path / "policy.json"), object_pairs_hook=_unique_json)
+            json.loads(
+                read_evidence_bytes(path / "policy.json"),
+                object_pairs_hook=unique_json_object,
+            )
         )
         if (
             step is None
@@ -196,7 +223,7 @@ def load_policy_report(root: Path) -> Mapping[str, object] | None:
             or step.get("proof_generation") != token["policy_generation"]
         ):
             return None
-        report_bytes = _read(path / "policy.log")
+        report_bytes = read_evidence_bytes(path / "policy.log")
         if hashlib.sha256(report_bytes).hexdigest() != token["sha256"]:
             return None
         return _freeze_report(report_bytes)
@@ -205,7 +232,7 @@ def load_policy_report(root: Path) -> Mapping[str, object] | None:
 
 
 def _freeze_report(raw: bytes) -> Mapping[str, object] | None:
-    report = string_keyed_mapping(json.loads(raw, object_pairs_hook=_unique_json))
+    report = string_keyed_mapping(json.loads(raw, object_pairs_hook=unique_json_object))
     if report is None or set(report) != {*_LIMITS, *_GATES}:
         return None
     if any(type(report[key]) is not int for key in _LIMITS):

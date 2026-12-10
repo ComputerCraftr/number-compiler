@@ -391,7 +391,9 @@ Mark a test `serial` when it needs an uncontended host or shared ordering.
 
 Read-only dependency, Ruff, documentation and proof-index checks also overlap
 during `all` and `python` under one 60-second command envelope. Standalone `quality` overlaps
-those checks only when `--workers` is supplied. Toolchain installation, typing,
+those checks only when `--workers` is supplied. Release tests reuse the passing
+proof-index summary from the same guarded quality run. A standalone test run
+builds its own index when required. Toolchain installation, typing,
 repository-policy publication, packaging and proof builds keep their ordered
 stages. Use `--workers N` with `unit`, `p0`, `exhaustive`, `quality`, `python` or `all`
 to bound their respective worker plans. Without `--workers`, `unit` and `p0`

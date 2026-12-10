@@ -481,6 +481,23 @@ def declarations(text: str) -> tuple[dict[str, object], ...]:
     return _declaration_records(extract_isabelle_declarations(text))
 
 
+def release_summary(index: dict[str, object]) -> dict[str, object]:
+    """Project only the checked schema and Comma owner result for pytest."""
+    schema = index.get("schema_version")
+    owner = string_keyed_mapping(index.get("comma_release_owner"))
+    if type(schema) is not int or owner is None:
+        raise TypeError("proof-index release summary has an invalid shape")
+    status, violations = owner.get("status"), owner.get("violations")
+    if type(status) is not str or not isinstance(violations, (list, tuple)):
+        raise TypeError("proof-index release summary has invalid owner findings")
+    if any(type(finding) is not str for finding in violations):
+        raise TypeError("proof-index release summary has invalid owner findings")
+    return {
+        "schema_version": schema,
+        "comma_release_owner": {"status": status, "violations": list(violations)},
+    }
+
+
 def ml_file_references(text: str, path: Path) -> tuple[str, ...]:
     """Read authored ``ML_file`` paths while ignoring quoted fake commands."""
     clean = navigation_text(text)
@@ -861,6 +878,11 @@ def main() -> int:
         help="write the complete generated index; validation always runs",
     )
     parser.add_argument(
+        "--release-summary-json",
+        type=Path,
+        help="write the compact checked schema and Comma release-owner result",
+    )
+    parser.add_argument(
         "--require-comma-release-owner",
         action="store_true",
         help="require symbolic Comma authority and exclude retired release dependencies",
@@ -869,6 +891,10 @@ def main() -> int:
     index = build_index()
     if options.json is not None:
         options.json.write_text(json.dumps(index, indent=2) + "\n")
+    if options.release_summary_json is not None:
+        options.release_summary_json.write_text(
+            json.dumps(release_summary(index), indent=2) + "\n"
+        )
     sessions = index["sessions"]
     theories = index["theories"]
     if not is_object_list(sessions) or not is_object_list(theories):

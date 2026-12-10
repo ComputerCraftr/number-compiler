@@ -11,6 +11,9 @@ import pytest
 
 from devtools.checks import isabelle_syntax
 from devtools.checks.isabelle_registry import discover_sessions
+from devtools.checks.proof_index_report_handoff import (
+    load_summary as load_proof_index_summary,
+)
 from devtools.checks.pytest_partition import SHARD_MODE_ENV
 from devtools.checks.test_run_evidence import (
     EXECUTION_MODE,
@@ -64,24 +67,34 @@ def production_proof_index_summary(
         or git_source(_ROOT) != request.config.stash[_STAMP]
     ):
         raise ValueError("proof index fixture requires the current checkout")
-    result = isabelle_proof_index.build_index()
+    summary = load_proof_index_summary(_ROOT)
+    if summary is None:
+        result = isabelle_proof_index.build_index()
+        projection = isabelle_proof_index.release_summary(result)
+        owner_value = projection["comma_release_owner"]
+        schema = projection["schema_version"]
+    else:
+        schema, status, violations = summary
+        owner_value = {"status": status, "violations": list(violations)}
     if git_source(_ROOT) != request.config.stash[_STAMP]:
         raise ValueError("checkout changed while building the proof index")
-    gate = string_keyed_mapping(result["comma_release_owner"])
+    gate = string_keyed_mapping(owner_value)
     if gate is None:
         raise TypeError("proof index has an invalid release owner")
-    schema, status = result["schema_version"], gate["status"]
-    violations = gate["violations"]
-    if type(schema) is not int or type(status) is not str:
+    gate_status = gate["status"]
+    gate_violations = gate["violations"]
+    if type(schema) is not int or type(gate_status) is not str:
         raise TypeError("proof index has invalid release violations")
-    if not is_object_list(violations) and not is_exact_object_tuple(violations):
+    if not is_object_list(gate_violations) and not is_exact_object_tuple(
+        gate_violations
+    ):
         raise TypeError("proof index has invalid release violations")
     findings: list[str] = []
-    for finding in violations:
+    for finding in gate_violations:
         if type(finding) is not str:
             raise TypeError("proof index has invalid release violations")
         findings.append(finding)
-    return schema, status, tuple(findings)
+    return schema, gate_status, tuple(findings)
 
 
 @pytest.fixture(scope="session")

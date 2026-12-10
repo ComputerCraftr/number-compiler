@@ -683,6 +683,7 @@ def test_release_quality_retains_failures_and_attempts_later_checks(
             assert command[:3] == (sys.executable, "-m", "ruff")
         if name == "proof-index":
             assert ("--require-comma-release-owner" in command) is acceptance
+            assert "--release-summary-json" in command
         return name != "mypy"
 
     def npm_install(_root: Path) -> tuple[str, ...]:
