@@ -119,6 +119,14 @@ def _reference_levels(
     return tuple(results)
 
 
+def _check_power_disposed(
+    powers: SymbolicDecadePowers, ledger: ResourceLedger, baseline: tuple[int, int]
+) -> None:
+    assert (ledger.entries, ledger.nodes) == baseline
+    with pytest.raises(RuntimeError, match="closed"):
+        powers.evaluate(0, 0, 0)
+
+
 def _assert_completed_columns_without_point_replay(
     monkeypatch: pytest.MonkeyPatch,
     *,
@@ -148,8 +156,7 @@ def _assert_completed_columns_without_point_replay(
     monkeypatch.setattr(SemanticContinuation, "evaluate", forbidden)
     monkeypatch.setattr(SemanticFunctionArena, "__init__", forbidden)
     monkeypatch.setattr(return_scope_observer, "_legacy_rebase_result", forbidden)
-    baseline_entries = view.ledger.entries
-    baseline_nodes = view.ledger.nodes
+    baseline = (view.ledger.entries, view.ledger.nodes)
     with SymbolicDecadePowers(view) as powers:
         powers.construct(0)
         monkeypatch.setattr(semantic_power, "canonical_return_template", forbidden)
@@ -197,10 +204,7 @@ def _assert_completed_columns_without_point_replay(
             view.ledger.counters["comma_power_absorbing_terminal_copies"]
             == terminal_copies
         )
-    assert view.ledger.entries == baseline_entries
-    assert view.ledger.nodes == baseline_nodes
-    with pytest.raises(RuntimeError, match="closed"):
-        powers.evaluate(0, 0, 0)
+    _check_power_disposed(powers, view.ledger, baseline)
 
 
 @pytest.mark.validation
@@ -208,8 +212,7 @@ def test_completed_columns_square_without_point_replay_on_small_powers(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     view = _synthetic_power_owner()
-    baseline_entries = view.ledger.entries
-    baseline_nodes = view.ledger.nodes
+    baseline = (view.ledger.entries, view.ledger.nodes)
 
     def forbidden(*_args: object, **_kwargs: object) -> None:
         raise AssertionError("symbolic square reopened point continuation")
@@ -241,10 +244,7 @@ def test_completed_columns_square_without_point_replay_on_small_powers(
         assert counters["comma_power_substitution_states"] > 0
         assert counters["comma_power_substitution_cofactors"] > 0
         assert counters["comma_power_publications"] == 46 * 2
-    assert view.ledger.entries == baseline_entries
-    assert view.ledger.nodes == baseline_nodes
-    with pytest.raises(RuntimeError, match="closed"):
-        powers.evaluate(0, 0, 0)
+    _check_power_disposed(powers, view.ledger, baseline)
 
 
 @pytest.mark.validation

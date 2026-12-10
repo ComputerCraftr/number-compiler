@@ -28,11 +28,13 @@ from number_compiler.sequences.double_reverse.reflected_boundary_return import (
 if TYPE_CHECKING:
     from collections.abc import Generator, Sequence
 
+    from number_compiler.resources.ledger import ResourceLedger
     from number_compiler.sequences.double_reverse.reflected_boundary_return import (
         BandPhaseProjection,
         HermiteBandAction,
         JoinedCutAction,
         JoinedCutProjection,
+        ParentCutGuard,
         SharedBandAction,
         SharedBandParent,
     )
@@ -192,6 +194,20 @@ def _ambiguous_parity(
     return solve_relative_rails(parent, growth, entries, altered)
 
 
+def _checked_child_cut(
+    parent: ParentCutGuard, ledger: ResourceLedger, baseline: tuple[int, int]
+) -> JoinedCutAction:
+    with _refusal("relative digit support splits at phase 90"):
+        parent.prepare_child_cut_1140(context=10)
+    with _refusal("budget"):
+        parent.prepare_child_cut_1140(max_states=_PERIOD)
+    assert (ledger.nodes, ledger.entries) == baseline
+    child = parent.prepare_child_cut_1140()
+    assert (child.checked_states, child.checked_edges) == (25059, 250590)
+    assert child.projection_work == (973, 1728, 1728)
+    return child
+
+
 def _selected_source(mode: str) -> None:
     literal = _literal_rows(_ANCHOR, _ANCHOR + 2 * _PERIOD)
     primitive = tuple(literal[i][1] for i in range(_ANCHOR, _ANCHOR + _PERIOD))
@@ -234,14 +250,7 @@ def _selected_source(mode: str) -> None:
                         _refusal("parity support splits at phase 0"),
                     ):
                         parent.prepare_child_cut_1140()
-                with _refusal("relative digit support splits at phase 90"):
-                    parent.prepare_child_cut_1140(context=10)
-                with _refusal("budget"):
-                    parent.prepare_child_cut_1140(max_states=_PERIOD)
-                assert (ledger.nodes, ledger.entries) == after_parent
-                child = parent.prepare_child_cut_1140()
-                assert (child.checked_states, child.checked_edges) == (25059, 250590)
-                assert child.projection_work == (973, 1728, 1728)
+                child = _checked_child_cut(parent, ledger, after_parent)
             with _refusal("closed"):
                 parent.prepare_child_cut_1140()
 
@@ -293,14 +302,7 @@ def _bounded_parent_cut() -> None:
                 after_parent = ledger.nodes, ledger.entries
                 with _refusal("not issued"):
                     replace(parent)
-                with _refusal("relative digit support splits at phase 90"):
-                    parent.prepare_child_cut_1140(context=10)
-                with _refusal("budget"):
-                    parent.prepare_child_cut_1140(max_states=_PERIOD)
-                assert (ledger.nodes, ledger.entries) == after_parent
-                child = parent.prepare_child_cut_1140()
-                assert (child.checked_states, child.checked_edges) == (25059, 250590)
-                assert child.projection_work == (973, 1728, 1728)
+                child = _checked_child_cut(parent, ledger, after_parent)
         with (
             child,
             patch.object(
