@@ -495,8 +495,8 @@ class CRTContraction:
         if phase == 0:
             return totals
         length = min(phase, PERIOD)
+        self.work(len(self.data.terms))
         for guard, weights in self.data.terms:
-            self.work(1)
             weight, count = self.moment(guard, 1, 0, length)
             totals[0] += weights[0] * weight
             if channels > 2:
@@ -530,8 +530,8 @@ class CRTContraction:
             scale, constant = self.between(stop, start)
             return -scale, -constant
         a = b = 0
+        self.work(len(self.data.terms))
         for guard, weights in self.data.terms:
-            self.work(1)
             weight, count = self.moment(guard, 1, start, stop - start)
             a += weights[0] * weight
             b += weights[1] * count
@@ -762,8 +762,8 @@ def clock_parameters(
 
 def phase_arcs(data: GuardedCycle, phase: int, work: Charge) -> list[SectorArc]:
     result: list[SectorArc] = []
+    work(len(data.arcs))
     for arc, guard in data.arcs:
-        work(1)
         if phase % PERIOD == 0 and _before_origin(arc.chart) != (phase == PERIOD):
             continue
         if guard_contains(data.nodes, guard, phase):
@@ -796,8 +796,8 @@ def read_admitted_arc(
         raise PermissionError("CRT sector has no canonical fork action")
     source.ledger.bump(keys.COMMA_CRT_GRAPH_ACTION_BINDINGS, 1)
     roots: list[Chart] = []
+    work(len(data.starts))
     for pos, guard in data.starts:
-        work(1)
         if (
             guard_contains(data.nodes, guard, phase)
             and (phase % PERIOD != 0 or _before_origin(pos) == (phase == PERIOD))
