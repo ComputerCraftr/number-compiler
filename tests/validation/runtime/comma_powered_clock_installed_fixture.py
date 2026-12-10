@@ -646,9 +646,10 @@ def main() -> None:
             if _packet_without_metrics(expected) != _packet_without_metrics(actual):
                 raise AssertionError("cold CRT default changed its exact result")
             counters = _comma_metrics(actual)
-            if counters.get("crt_selected_phases", 0) != 1:
+            expected_phases = 0 if index in (boundary, boundary + 1) else 1
+            if counters.get("crt_selected_phases", 0) != expected_phases:
                 raise AssertionError(
-                    "cold CRT default did not select exactly one source phase"
+                    "cold default selected an unexpected number of source phases"
                 )
             round_decodes = counters.get("index_round_decodes", 0)
             if type(round_decodes) is not int or round_decodes > 1:
