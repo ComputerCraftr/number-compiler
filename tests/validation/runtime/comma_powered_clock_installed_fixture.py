@@ -625,6 +625,31 @@ def main() -> None:
         if type(cycle_decodes) is not int or cycle_decodes > 1:
             raise AssertionError("new Comma clock route decoded multiple cycle graphs")
 
+    boundary = weighted_index_locator.DEEP_DEFAULT_INDEX
+    for receipt in (_run_value, _run_cli):
+        clear_process_cache()
+        expected = receipt(boundary, powered=False)
+        clear_process_cache()
+        actual = receipt(boundary, powered=None, poison_legacy=True)
+        if _packet_without_metrics(expected) != _packet_without_metrics(actual):
+            raise AssertionError("deep cold default changed its boundary result")
+        counters = _comma_metrics(actual)
+        if (
+            counters.get("crt_selected_phases", 0) != 1
+            or counters.get("index_round_decodes", 0) != 1
+        ):
+            raise AssertionError(
+                "deep cold default did not select exactly one checked round"
+            )
+        if _comma_metrics(expected).get("crt_selected_phases", 0):
+            raise AssertionError("explicit legacy route acquired a prepared clock")
+
+    clear_process_cache()
+    below = _run_value(boundary - 1, powered=None)
+    below_counters = _comma_metrics(below)
+    if below_counters.get("crt_selected_phases", 0):
+        raise AssertionError("cold default widened beyond the proved revolution guard")
+
     if len(legacy_indices) != 14:
         raise AssertionError("legacy public-clock oracle lost a control")
     print(
@@ -633,6 +658,7 @@ def main() -> None:
                 "legacy_clock_packet_count": len(legacy_indices),
                 "poisoned_admitted_clock_count": len(admitted_cases),
                 "post_origin_offset": 1230,
+                "deep_default_boundary_controls": 3,
             },
             sort_keys=True,
         )

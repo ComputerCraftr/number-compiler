@@ -123,6 +123,7 @@ def test_installed_powered_index_matches_source_and_refuses_budget(
     clock_summary = json.loads(clock_checks.stdout)
     assert clock_summary["legacy_clock_packet_count"] == 14
     assert clock_summary["poisoned_admitted_clock_count"] == 4
+    assert clock_summary["deep_default_boundary_controls"] == 3
 
     value_checks = subprocess.run(
         fixture_command(interpreter, clock_fixture),

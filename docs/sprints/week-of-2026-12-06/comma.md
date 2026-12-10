@@ -146,3 +146,22 @@ bound to the checked source path, with exact selection and installed parity
 before the source-round visitor can retire. Cold measurements still favor
 the ordinary CLI at the measured early forks.
 [Current release gates](../../release-status.md)
+
+## Prepared CRT clock and conservative deep default
+
+The v4 Isabelle source-cycle export is unchanged. Its existing byte-range
+index now also binds the deterministic guarded CRT closure and the numerical
+projection of the single checked relative Entry. Native export verification
+regenerates these derived payloads from the exact registered source bytes.
+The closure separates its action classes by the first CRT coordinate, not by
+physical round or timeline occurrence. A demanded clock obtains both terminal
+endpoints relative to its selected phase; it need not contract two independent
+prefixes from the origin.
+
+For a fresh literal query at or beyond `10^934`, the existing bound
+`I(h) < 10^(10 + 924h)` guarantees that the visitor would pass a complete
+source revolution. The checked CRT locator is the default there when it fits
+the caller's budget. Explicit legacy opt-out remains available. The earlier
+literal path is **not** generally switched: the checked initial clock reaches
+the exact first fork, and scoped relative Entry opens only its certified target
+block, but upper early absolute cold requests can still use the ordinary path.

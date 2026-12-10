@@ -436,7 +436,7 @@ class RankFreeCommaTerm(GrammarEntryIssuer, PackedEntryBandReceiver):
         if lease is None:
             return False
         with lease.checked_index() as source:
-            return source.allows_contracted_clock()
+            return source.allows_contracted_clock(self._index)
 
     def prepare_clock(self) -> None:
         """Prepare a demanded powered clock before optional value rendering."""

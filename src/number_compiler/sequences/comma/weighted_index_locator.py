@@ -48,6 +48,10 @@ Charge = Callable[[int], None]
 ORIGIN_INDEX = 412987860  # admitted v4 first northern child, one-based
 ORIGIN_EXPONENT = 10
 PERIOD = 924
+# The certified cycle origin obeys I(h) < 10 ** (ORIGIN_EXPONENT + PERIOD*h).
+# Past this bound at least one complete 314-fork revolution would be replayed
+# by the ordinary visitor. Do not apply this guard to the early cold path.
+DEEP_DEFAULT_INDEX = 10 ** (ORIGIN_EXPONENT + PERIOD)
 
 
 def clock_words(*values: int) -> int:

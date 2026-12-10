@@ -514,11 +514,18 @@ class IndexedSourceCycle:
             return None
         return self.require_weighted_clock()
 
-    def allows_contracted_clock(self) -> bool:
-        """Select clock reuse or explicit acquisition before checking the receipt."""
+    def allows_contracted_clock(self, index: int | None = None) -> bool:
+        """Admit a deep literal request or an already issued source clock."""
         setting = environ.get("NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX")
         if setting is not None:
             return setting == "1"
+        if index is not None:
+            from number_compiler.sequences.comma.weighted_index_locator import (
+                DEEP_DEFAULT_INDEX,
+            )
+
+            if index >= DEEP_DEFAULT_INDEX:
+                return True
         clock = self._weighted_clock
         if clock is None:
             return False
@@ -669,7 +676,11 @@ class IndexedSourceCycle:
             )
             if initial is not None:
                 return initial[0]
-        if visit is None and observe_stop is None and self.allows_contracted_clock():
+        if (
+            visit is None
+            and observe_stop is None
+            and self.allows_contracted_clock(index + 1)
+        ):
             from number_compiler.sequences.comma.weighted_index_locator import (
                 ORIGIN_INDEX,
                 LiteralIndexQuery,
