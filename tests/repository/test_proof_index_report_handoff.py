@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import sys
+from collections.abc import Mapping
 from pathlib import Path
 
 import pytest
@@ -14,6 +15,9 @@ from devtools.checks import proof_index_report_handoff as handoff
 from devtools.checks.validation_policy import PYTEST_RUNNER_ENV
 from devtools.git_source import GitSource
 from devtools.runs import EvidenceRun
+from number_compiler.arithmetic.contracts.input_validation import (
+    string_keyed_mapping,
+)
 
 
 def _fixed_git_source(_root: Path) -> GitSource:
@@ -29,7 +33,7 @@ def _run_with_handoff(
     monkeypatch: pytest.MonkeyPatch,
     *,
     acceptance: bool = False,
-) -> tuple[EvidenceRun, dict[str, str], dict[str, str | bool]]:
+) -> tuple[EvidenceRun, dict[str, str], Mapping[str, object]]:
     monkeypatch.setattr("devtools.git_source.git_source", _fixed_git_source)
     monkeypatch.setattr("devtools.runs.tool_versions", _empty_tool_versions)
     monkeypatch.setattr(policy_report_handoff, "git_source", _fixed_git_source)
@@ -41,9 +45,10 @@ def _run_with_handoff(
         evidence_mode="acceptance" if acceptance else "development",
     )
     source_value = run.manifest["git_source_before"]
-    assert isinstance(source_value, dict)
-    source: dict[str, str | bool] = source_value
-    summary = {
+    source_mapping = string_keyed_mapping(source_value)
+    assert source_mapping is not None
+    source: Mapping[str, object] = source_mapping
+    summary: dict[str, object] = {
         "schema_version": 2,
         "comma_release_owner": {"status": "PASS", "violations": []},
     }
@@ -215,7 +220,7 @@ def test_summary_projection_does_not_replace_standalone_proof_index_build(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     calls = 0
-    complete_index = {
+    complete_index: dict[str, object] = {
         "schema_version": 2,
         "sessions": [],
         "theories": [],

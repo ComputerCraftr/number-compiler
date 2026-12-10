@@ -41,6 +41,7 @@ from devtools.checks.ownership_policy import (
 from devtools.checks.source_discovery import authored_files
 from devtools.paths import isabelle_root, repository_root
 from number_compiler.arithmetic.contracts.input_validation import (
+    is_exact_object_tuple,
     is_object_list,
     string_keyed_mapping,
 )
@@ -488,13 +489,22 @@ def release_summary(index: dict[str, object]) -> dict[str, object]:
     if type(schema) is not int or owner is None:
         raise TypeError("proof-index release summary has an invalid shape")
     status, violations = owner.get("status"), owner.get("violations")
-    if type(status) is not str or not isinstance(violations, (list, tuple)):
+    if type(status) is not str:
         raise TypeError("proof-index release summary has invalid owner findings")
-    if any(type(finding) is not str for finding in violations):
+    if is_object_list(violations):
+        rows = violations
+    elif is_exact_object_tuple(violations):
+        rows = list(violations)
+    else:
         raise TypeError("proof-index release summary has invalid owner findings")
+    findings: list[str] = []
+    for finding in rows:
+        if type(finding) is not str:
+            raise TypeError("proof-index release summary has invalid owner findings")
+        findings.append(finding)
     return {
         "schema_version": schema,
-        "comma_release_owner": {"status": status, "violations": list(violations)},
+        "comma_release_owner": {"status": status, "violations": findings},
     }
 
 
