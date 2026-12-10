@@ -159,7 +159,7 @@ def test_linux_snapshot_includes_authorized_zombie_leader(
     monkeypatch.setattr(sys, "platform", "linux")
     root = process_guard.ProcessIdentity(123, 1, 123, "S", "original")
     zombie = process_guard.ProcessIdentity(123, 1, 123, "Z", "original")
-    assert 123 in process_guard._snapshot_members(root, {}, {}, {123: zombie})
+    assert 123 in process_guard.snapshot_members(root, {}, {}, {123: zombie})
 
 
 def test_transient_memory_read_race_rechecks_identity_and_fails_closed_for_live_process(

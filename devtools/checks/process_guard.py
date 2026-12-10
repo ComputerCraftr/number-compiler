@@ -364,7 +364,7 @@ def _remember_group_anchors(
             anchors[record.pid] = record
 
 
-def _snapshot_members(
+def snapshot_members(
     root_identity: ProcessIdentity | None,
     tracked: dict[int, ProcessIdentity],
     group_anchors: dict[int, ProcessIdentity],
@@ -753,7 +753,7 @@ def run_guarded(
                         if watchdog_reason is not None:
                             outcome, detail = "session_timeout", watchdog_reason
                             break
-                    members = _snapshot_members(
+                    members = snapshot_members(
                         root_identity, tracked, group_anchors, snapshot
                     )
                     members = tuple(dict.fromkeys((*members, *registered)))
@@ -792,7 +792,7 @@ def run_guarded(
                     # exit. It may spawn a worker and exit after a live sample;
                     # polling then would release its PID before that worker
                     # has been authenticated. A zombie still pins the PGID
-                    # while _snapshot_members captures the remaining group.
+                    # while snapshot_members captures the remaining group.
                     current_root = snapshot.get(child.pid)
                     exit_observed = (
                         _same_process(root_identity, current_root)
@@ -812,7 +812,7 @@ def run_guarded(
                             if darwin_isabelle is None
                             else darwin_isabelle.capture(process_snapshot)
                         )
-                        members = _snapshot_members(
+                        members = snapshot_members(
                             root_identity, tracked, group_anchors, exit_snapshot
                         )
                         members = tuple(dict.fromkeys((*members, *registered)))
