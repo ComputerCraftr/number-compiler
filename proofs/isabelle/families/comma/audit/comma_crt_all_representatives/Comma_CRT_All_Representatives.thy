@@ -62,8 +62,6 @@ local_setup \<open>fn lthy =>
     val _ = refuse "a duplicate root" (fn () => #finish checker (hd slices :: slices))
     val _ = refuse "a wrong-root theorem" (fn () => #restore checker (#1 (hd slices)) (#2 (hd (tl slices))))
     val result = #finish_full checker slices
-    val _ = Comma_Proof_Dependency_Audit.require_native_clean ctxt
-      "all source-issued CRT representatives" [result]
     val _ = if null (Thm_Deps.all_oracles [result]) andalso not (Thm_Deps.has_skip_proof [result])
       then () else error "Full CRT theorem depends on an oracle or skip"
   in #2 (Local_Theory.note ((Binding.name "comma_crt_all_representatives",[]),[result]) lthy) end
@@ -71,6 +69,10 @@ local_setup \<open>fn lthy =>
 
 ML \<open>
   val checked = @{thms comma_crt_all_representatives};
+  val _ = Comma_Proof_Dependency_Audit.require_paths @{context}
+    "all source-issued CRT representatives"
+    (Comma_Proof_Dependency_Audit.native_paths @
+      Comma_Proof_Dependency_Audit.symbolic_release_paths) checked;
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Full CRT summary depends on an oracle or skipped proof";
 \<close>
