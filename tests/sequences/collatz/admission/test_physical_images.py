@@ -6,6 +6,7 @@ import pytest
 
 from number_compiler.hashlife.execution.dyadic_return_records import (
     DyadicReturnActionRecord,
+    DyadicReturnImageID,
 )
 from number_compiler.hashlife.execution.tile_causal import CausalTileEngine
 from number_compiler.resources.ledger import ResourceLedger
@@ -137,7 +138,8 @@ def test_composed_action_applies_to_recursive_source_and_publishes_complete_targ
     assert view.binding.source == child_source
     assert view.binding.action == before
     payload = view.payload
-    summary = workspace.image_node(payload).summary  # type: ignore[arg-type]
+    assert isinstance(payload, DyadicReturnImageID)
+    summary = workspace.image_node(payload).summary
     chart = integer_dyadic_fiber_action(
         summary.transfer, child_node.residue, child_node.precision
     )

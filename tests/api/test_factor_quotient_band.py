@@ -11,6 +11,8 @@ import pytest
 
 from devtools.checks.installed_environment import installed_environment
 from number_compiler.api.cli import main
+from number_compiler.resources.ledger import ResourceLedger
+from number_compiler.sequences.power_numbers.predecessor_source import PredecessorSource
 from number_compiler.sequences.power_numbers.predecessor_tiles import (
     PredecessorTileReader,
 )
@@ -63,8 +65,10 @@ def test_multiple_factor_bands_reuse_a_single_source_and_revoke_on_close(
     readers: list[PredecessorTileReader] = []
     original = PredecessorTileReader.__init__
 
-    def record(reader: PredecessorTileReader, *args: object, **kwargs: object) -> None:
-        original(reader, *args, **kwargs)  # type: ignore[arg-type]
+    def record(
+        reader: PredecessorTileReader, source: PredecessorSource, ledger: ResourceLedger
+    ) -> None:
+        original(reader, source, ledger)
         readers.append(reader)
 
     monkeypatch.setattr(PredecessorTileReader, "__init__", record)

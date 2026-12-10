@@ -412,7 +412,9 @@ def test_seed196_late_cursor_outputs_without_target_endpoint(
         assert result.input_period is None
 
 
-def test_open_ring_cli_publishes_actual_seed196_gt_eq_lt_banks(capsys: object) -> None:
+def test_open_ring_cli_publishes_actual_seed196_gt_eq_lt_banks(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     # This test is executed by the repository's guarded pytest runner when
     # available. The source-only API is also checked independently above.
     import json
@@ -438,7 +440,7 @@ def test_open_ring_cli_publishes_actual_seed196_gt_eq_lt_banks(capsys: object) -
         ]
     )
     assert code == 0
-    output = json.loads(capsys.readouterr().out)  # type: ignore[attr-defined]
+    output = json.loads(capsys.readouterr().out)
     row = output["info"]["temporal.open-ring"]
     assert (row["physical_prefix"], row["f_steps"], row["width_out"]) == (48, 8, 30)
     assert row["moore_classes"] is None
