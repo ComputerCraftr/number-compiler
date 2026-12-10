@@ -353,6 +353,16 @@ class CRTContraction:
         self.powers: dict[int, int] = {0: 1}
         self.memo_words = 0
         self.calls = 0
+        self._selected_arcs: dict[int, list[SectorArc]] = {}
+
+    def arcs_at(self, phase: int) -> list[SectorArc]:
+        """Reuse only the chart groups demanded by this numerical selection."""
+        result = self._selected_arcs.get(phase)
+        if result is None:
+            result = phase_arcs(self.data, phase, self.work)
+            if len(self._selected_arcs) < 5:
+                self._selected_arcs[phase] = result
+        return result
 
     def power(self, n: int) -> int:
         found = self.powers.get(n)
@@ -402,6 +412,13 @@ class CRTContraction:
             self.work(1)
             selected = int(guard_contains(self.data.nodes, u, offset))
             return selected, selected
+        if length == 2:
+            # Two exposed boundary coordinates need just their guard bits;
+            # no guard period or child-frame expansion can help.
+            self.work(2)
+            left = int(guard_contains(self.data.nodes, u, offset))
+            right = int(guard_contains(self.data.nodes, u, offset + stride))
+            return left + self.power(stride) * right, left + right
         frames = [_MomentFrame(u, stride, offset, length)]
         weight = count = 0
         while frames:
@@ -453,7 +470,10 @@ class CRTContraction:
         if u == 1:
             self.work(1)
             return (self.power(stride * length) - 1) // (self.power(stride) - 1), length
-        key = (u, stride, frame.offset % self.period(u), length)
+        # A narrow boundary demand does not need the period of a full
+        # continuation language. For it the exact offset is already cheap.
+        offset = frame.offset if length <= len(AXES) else frame.offset % self.period(u)
+        key = (u, stride, offset, length)
         known = self.memo.get(key)
         if known is not None:
             return known

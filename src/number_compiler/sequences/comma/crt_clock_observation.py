@@ -22,9 +22,7 @@ from number_compiler.sequences.comma.crt_weighted_clock import (
     Charge,
     CRTContraction,
     CRTWeightedClock,
-    GuardedCycle,
     chart_order,
-    phase_arcs,
 )
 from number_compiler.sequences.comma.source_descriptor_candidate import (
     SourceStopObservation,
@@ -82,7 +80,6 @@ def _chart_value(chart: Chart, exponent: int, bits: Charge) -> int:
 def _prefix_before_chart(
     clock: CRTWeightedClock,
     source: IndexedSourceCycle,
-    data: GuardedCycle,
     phase: int,
     chart: Chart,
     contraction: CRTContraction,
@@ -91,7 +88,7 @@ def _prefix_before_chart(
     bits: Charge,
     local_prefixes: dict[int, OrderedPrefixUse | None],
 ) -> ClockAction:
-    arcs = phase_arcs(data, phase, work)
+    arcs = contraction.arcs_at(phase)
     scale, constant = contraction.between(selected.phase, phase)
     scale += selected.phase_scale
     constant += selected.phase_constant
@@ -270,7 +267,7 @@ def _clock_at_selected(
     if next_phase != stop_phase or next_chart != expected_next:
         raise PermissionError("CRT stop does not lead to its ordered successor")
     stops: list[SectorArc] = []
-    for arc in phase_arcs(data, stop_phase, work):
+    for arc in contraction.arcs_at(stop_phase):
         if arc.fork != row.fork or chart_order(arc.chart) >= chart_order(next_chart):
             continue
         if stop_phase == root_phase and chart_order(arc.chart) < chart_order(
@@ -303,7 +300,6 @@ def _clock_at_selected(
         else _prefix_before_chart(
             clock,
             source,
-            data,
             root_phase,
             root_chart,
             contraction,
@@ -319,7 +315,6 @@ def _clock_at_selected(
         else _prefix_before_chart(
             clock,
             source,
-            data,
             stop_phase,
             terminal_arc.chart,
             contraction,

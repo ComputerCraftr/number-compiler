@@ -15,7 +15,6 @@ from number_compiler.sequences.comma.crt_weighted_clock import (
     CRTContraction,
     CRTWeightedClock,
     GroupingAction,
-    phase_arcs,
     read_admitted_arc,
 )
 from number_compiler.sequences.comma.source_sector_candidate import (
@@ -211,7 +210,7 @@ def locate_crt_selection(
         if not reached(h, a, b):
             raise ArithmeticError("CRT phase lower bound escaped the guard")
         for phase in range(lower, upper + 1):
-            arcs = phase_arcs(data, phase, work)
+            arcs = active_contraction.arcs_at(phase)
             end_a = a + sum(
                 (arc.scale for arc in arcs), Fraction(0)
             ) * active_contraction.power(phase)
