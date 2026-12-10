@@ -520,11 +520,11 @@ class IndexedSourceCycle:
         if setting is not None:
             return setting == "1"
         if index is not None:
-            from number_compiler.sequences.comma.weighted_index_locator import (
-                CRT_DEFAULT_INDEX,
+            from number_compiler.sequences.comma.source_initial_action import (
+                FIRST_POST_FORK_INDEX,
             )
 
-            if index >= CRT_DEFAULT_INDEX:
+            if index >= FIRST_POST_FORK_INDEX:
                 return True
         clock = self._weighted_clock
         if clock is None:

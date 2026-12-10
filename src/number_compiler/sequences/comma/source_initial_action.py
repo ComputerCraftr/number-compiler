@@ -28,6 +28,9 @@ INITIAL_SOURCE: Position = ("Near", 1, 0, 1)
 # Comma_CRT_N2_Checked_Writer authenticates the first fork's exact
 # literal time from the cycle origin. The clock reader rechecks this.
 INITIAL_STOP_OFFSET: int = 143_298_005_692
+# The checked initial action owns the terminal value at the fork. The next
+# one-based query is selected by the source-authenticated CRT action.
+FIRST_POST_FORK_INDEX: int = ORIGIN_INDEX + INITIAL_STOP_OFFSET + 1
 INITIAL_VALUE: int = 2 * 10**ORIGIN_EXPONENT - 1
 INITIAL_SAFE_OFFSET: int = (10 ** (ORIGIN_EXPONENT + 1) - 1 - INITIAL_VALUE) // 99
 

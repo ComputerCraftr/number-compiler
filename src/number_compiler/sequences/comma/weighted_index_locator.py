@@ -52,11 +52,6 @@ PERIOD = 924
 # Past this bound at least one complete 314-fork revolution would be replayed
 # by the ordinary visitor. Retain this landmark for cross-wrap verification.
 DEEP_DEFAULT_INDEX = 10 ** (ORIGIN_EXPONENT + PERIOD)
-# The checked CRT source is valid at ORIGIN_INDEX. This smaller first-revolution
-# threshold is only a cost gate; short queries still prefer the smaller reader.
-CRT_DEFAULT_INDEX = 10**256
-
-
 def clock_words(*values: int) -> int:
     return sum(max(1, (abs(v).bit_length() + 63) // 64) for v in values)
 

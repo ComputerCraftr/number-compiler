@@ -31,6 +31,7 @@ from number_compiler.sequences.comma import (
     indexed_source_cycle,
     rankfree_query_owner,
     source_clock_observation,
+    source_initial_action,
     weighted_index_locator,
 )
 from number_compiler.sequences.comma.cycle_entry_readout import ScaledEntryOffset
@@ -625,10 +626,11 @@ def main() -> None:
         if type(cycle_decodes) is not int or cycle_decodes > 1:
             raise AssertionError("new Comma clock route decoded multiple cycle graphs")
 
-    boundary = weighted_index_locator.CRT_DEFAULT_INDEX
+    boundary = source_initial_action.FIRST_POST_FORK_INDEX
     admitted_indices = (
         boundary,
         boundary + 1,
+        10**256,
         10**263 + 413,
         10**512 - 1,
         10**900,
@@ -644,13 +646,15 @@ def main() -> None:
             if _packet_without_metrics(expected) != _packet_without_metrics(actual):
                 raise AssertionError("cold CRT default changed its exact result")
             counters = _comma_metrics(actual)
-            if (
-                counters.get("crt_selected_phases", 0) != 1
-                or counters.get("index_round_decodes", 0) != 1
-            ):
+            if counters.get("crt_selected_phases", 0) != 1:
                 raise AssertionError(
-                    "cold CRT default did not select exactly one checked round"
+                    "cold CRT default did not select exactly one source phase"
                 )
+            round_decodes = counters.get("index_round_decodes", 0)
+            if type(round_decodes) is not int or round_decodes > 1:
+                raise AssertionError("cold CRT default repeated checked round decoding")
+            if index >= 10**256 and round_decodes != 1:
+                raise AssertionError("deep cold CRT default missed its checked round")
             if _comma_metrics(expected).get("crt_selected_phases", 0):
                 raise AssertionError("explicit legacy route acquired a prepared clock")
 
@@ -658,7 +662,7 @@ def main() -> None:
         clear_process_cache()
         below = receipt(boundary - 1, powered=None)
         if _comma_metrics(below).get("crt_selected_phases", 0):
-            raise AssertionError("cold default widened below its cost gate")
+            raise AssertionError("cold default widened before the first-fork successor")
 
     if len(legacy_indices) != 14:
         raise AssertionError("legacy public-clock oracle lost a control")
