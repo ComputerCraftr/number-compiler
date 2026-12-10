@@ -97,11 +97,6 @@ transitions to the fork and preserves the ordered children
 count or terminal at the same source phase.
 [Initial fork output and writer](../../../proofs/isabelle/families/comma/audit/comma_crt_n2_checked_writer/Comma_CRT_N2_Checked_Writer.thy)
 
-## Rejected approaches
-
-The broader powered route remains opt-in. Fresh-process measurements of the
-bounded default path showed lower source work and no clear latency gain.
-
 ## Validation provenance
 
 The trace bridge passed the focused Isabelle and branch-proof ancestry checks
@@ -129,8 +124,8 @@ A source owner can reuse its authenticated CRT clock for value, clock and
 relative Entry queries with the setting unset (`fad7fe7`). Both installed
 ARM64 wheels matched those readouts with the legacy visitor disabled. At
 `10^900` the paired same-owner value read took about 34 ms with the retained
-clock and 36 ms with the legacy path. Clock construction took about 166 ms
-and remains opt-in.
+clock and 36 ms with the legacy path. At that checkpoint, opted-in clock
+construction took about 166 ms.
 
 On December 8, the complete candidate reconstruction, graph comparison and
 codec round-trip moved to the explicit exhaustive suite (`c35fb072`). All
@@ -138,42 +133,32 @@ three passed there. The registered source and writer proofs remain the
 release authority.
 [Candidate regressions](../../../tests/repository/test_comma_semantic_future_candidate.py)
 
-## Remaining work
-
-The existing v4 writer remains the release authority. The broad default
-value, clock and relative Entry cutover needs an exported numerical locator
-bound to the checked source path, with exact selection and installed parity
-before the source-round visitor can retire. Cold measurements still favor
-the ordinary CLI at the measured early forks.
-[Current release gates](../../release-status.md)
-
-## Prepared CRT clock and first-revolution default
+## December 10 checked-source cutover
 
 The v4 Isabelle source-cycle export is unchanged. Its existing byte-range
 index now also binds the deterministic guarded CRT closure and the numerical
 projection of the single checked relative Entry. Native export verification
 regenerates these derived payloads from the exact registered source bytes.
-The closure separates its action classes by the first CRT coordinate, not by
-physical round or timeline occurrence. A demanded clock obtains both terminal
-endpoints relative to its selected phase; it need not contract two independent
-prefixes from the origin.
+The closure groups action classes by the first CRT coordinate. The clock
+obtains both terminal endpoints relative to the selected phase.
 
 The CRT locator authenticates a query against the checked source from the
 cycle origin onward. Before the first complete wrap, its geometric terms
 cancel exactly, so phase-prefix comparisons use only the sector coefficient
 denominator instead of the full-cycle denominator.
 
-For fresh literal queries at or beyond `10^256`, the CRT locator is the
-default when its resource reservation fits. This boundary is a conservative
-cold-cost gate, not a source theorem or a rank counter. The earlier
-`10^934` full-revolution guarantee remains a test landmark, not the
-eligibility criterion. Installed native and pure controls compare exact
-value and clock receipts against explicit legacy at and around both
-boundaries and several first-revolution phases, with the visitor poisoned
-on the newly admitted path.
+The bounded initial reader serves queries through its first Stop. At the
+fork, the indexed rows authenticate the ordered child and its receiving
+round. The receiving descriptor supplies the early post-fork values and
+their clock observations. Its decoded extent determines where the bounded
+reader hands off to the prepared CRT locator. The CRT Stop reader checks the
+ordered terminal collar against adjacent graph vertices. The packed sidecar
+supplies individual demanded arcs.
 
-The ordinary path is still retained for shorter cold absolute queries:
-the checked initial action stops at the first fork, and the general CRT
-setup still costs more immediately after that fork. A short-cut regression
-is not traded for visitor retirement. Explicit legacy opt-out and the
-budget fallback are unchanged.
+The installed native and pure controls compare value and clock packets with
+the explicit legacy route at the fork, the receiving-round boundary and the
+prepared-index landmarks. The default checked path runs with the source
+visitor and full-cycle decoders disabled during these checks. The weighted
+C++ arc has a separate opt-in check. The CLI retains explicit opt-out and
+resource-budget fallback.
+[Installed boundary checks](../../../tests/validation/runtime/test_installed_comma_early_cutover.py)
