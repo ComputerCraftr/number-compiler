@@ -51,6 +51,10 @@ def smallest_factor(n: int, *, max_divisor: int | None = None) -> int | None:
         if type(max_divisor) is not int or max_divisor < 2:
             raise ValueError("trial divisor bound must be at least two")
         limit = min(limit, max_divisor)
+    elif 1 << 32 <= n < 1 << 64 and is_prime_u64(n):
+        # A prime has no least factor. The exact u64 decision avoids scanning
+        # every odd number to its square root when no witness exists.
+        return None
     for factor in range(3, limit + 1, 2):
         if n % factor == 0:
             return factor

@@ -1,3 +1,5 @@
+import pytest
+
 from number_compiler.sequences.prime.set import (
     AdditiveTranslation,
     MultiplicativeSetOperator,
@@ -12,6 +14,31 @@ def test_multiplicative_convolution_is_exact_without_prime_table() -> None:
     primes = {value for _, value in oeis_rows("A000040") if value <= 30}
     for n in range(2, 31):
         assert composite_convolution(n) == (n not in primes)
+
+
+def test_machine_word_membership_avoids_trial_division(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.sequences.prime import set as prime_set
+
+    def forbidden(*args: object, **kwargs: object) -> None:
+        raise AssertionError("machine-word membership must not trial-divide")
+
+    monkeypatch.setattr(prime_set, "smallest_factor", forbidden)
+    assert not composite_convolution((1 << 61) - 1)
+    assert composite_convolution(341_550_071_728_321)
+    assert composite_convolution((1 << 64) - 1)
+    assert not MultiplicativeSetOperator.at((1 << 61) - 1).contains(0)
+
+
+def test_large_machine_word_factor_search_keeps_exact_witnesses() -> None:
+    from number_compiler.arithmetic.number_theory import smallest_factor
+
+    assert smallest_factor((1 << 61) - 1) is None
+    composite = 641 * 6_700_417
+    assert smallest_factor(composite) == 641
+    assert smallest_factor(composite, max_divisor=100) is None
+    assert smallest_factor(composite, max_divisor=641) == 641
 
 
 def test_symbolic_translation_is_additive_monoid() -> None:

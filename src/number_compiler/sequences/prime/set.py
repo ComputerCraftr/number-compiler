@@ -141,6 +141,8 @@ class MultiplicativeSetOperator:
 def composite_convolution(n: int) -> bool:
     """Exact ``(U star_x U)(n)`` without a stored prime sequence."""
     n = int(n)
+    if 4 <= n < 1 << 64:
+        return not is_prime_u64(n)
     return n >= 4 and smallest_factor(n) is not None
 
 
