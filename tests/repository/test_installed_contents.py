@@ -126,6 +126,7 @@ def test_cf_build_flag_requests_its_abi(monkeypatch: pytest.MonkeyPatch) -> None
         "NUMBER_COMPILER_BUILD_NATIVE_REVERSE",
         "NUMBER_COMPILER_BUILD_REFLECTED_MULTIPLY",
         "NUMBER_COMPILER_BUILD_COLLATZ_CARRY",
+        "NUMBER_COMPILER_BUILD_NATIVE_POWER_QUOTIENT",
     ):
         monkeypatch.delenv(flag, raising=False)
     assert installed_distribution.requested_extensions() == ()
@@ -156,6 +157,7 @@ def test_mac_arm64_default_wheel_and_pure_override(
         "_reverse_quotients",
         "_reflected_multiply",
         "_cf_continuant",
+        "_power_quotient_tile",
     )
     monkeypatch.setattr(sysconfig, "get_platform", lambda: "macosx-14.0-universal2")
     assert installed_distribution.requested_extensions() == ()
@@ -163,6 +165,7 @@ def test_mac_arm64_default_wheel_and_pure_override(
     monkeypatch.setenv("NUMBER_COMPILER_BUILD_NATIVE_REVERSE", "0")
     monkeypatch.setenv("NUMBER_COMPILER_BUILD_REFLECTED_MULTIPLY", "0")
     monkeypatch.setenv("NUMBER_COMPILER_BUILD_CF_CONTINUANT", "0")
+    monkeypatch.setenv("NUMBER_COMPILER_BUILD_NATIVE_POWER_QUOTIENT", "0")
     assert installed_distribution.requested_extensions() == ()
 
 

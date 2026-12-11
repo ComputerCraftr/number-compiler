@@ -118,7 +118,15 @@ def _native_power_quotient_module() -> ModuleType | None:
 
 def periodic_quotient_tile_kernel() -> PeriodicQuotientTileKernel | None:
     """Find the optional word-RAM leaf for an admitted binary source cut."""
-    if os.environ.get("NUMBER_COMPILER_ENABLE_NATIVE_POWER_QUOTIENT") != "1":
+    option = os.environ.get("NUMBER_COMPILER_ENABLE_NATIVE_POWER_QUOTIENT")
+    if option is None:
+        enabled = sys.platform == "darwin" and platform.machine().lower() in (
+            "arm64",
+            "aarch64",
+        )
+    else:
+        enabled = option == "1"
+    if not enabled:
         return None
     return cast(
         "PeriodicQuotientTileKernel | None",

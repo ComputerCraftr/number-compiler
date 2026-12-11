@@ -311,8 +311,10 @@ number-compiler mersenne --nth 223 --no-value --info number-theory.factor \
   --factor-quotient-band 96,32,128,16,111,32 --format json
 ```
 
-When built with `NUMBER_COMPILER_BUILD_NATIVE_POWER_QUOTIENT=1`, the optional
-word-RAM leaf can execute an unresolved seam with
+On macOS ARM64, a native wheel uses the bounded word-RAM leaf for an unresolved
+seam. Set `NUMBER_COMPILER_ENABLE_NATIVE_POWER_QUOTIENT=0` to use the Python
+receiver. Other platforms can build the leaf with
+`NUMBER_COMPILER_BUILD_NATIVE_POWER_QUOTIENT=1` and enable it with
 `NUMBER_COMPILER_ENABLE_NATIVE_POWER_QUOTIENT=1`. Reused whole tiles and
 factor-only requests need no native dispatch.
 

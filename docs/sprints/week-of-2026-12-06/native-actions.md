@@ -67,6 +67,16 @@ bounded the native storage and arithmetic used by those actions.
 
 ## Established results
 
+On macOS ARM64, a factor quotient request can now use its available native
+periodic tile when a requested band crosses a source seam. The reader checks
+the issued source and retains its band cache before and after the native call.
+A pure wheel or an explicit runtime disable uses the existing Python tile path.
+For 300 fresh-reader 64-bit seam requests, median source-and-reader-inclusive
+time fell from 1.57 ms to 0.16 ms on an installed CPython 3.15 wheel. Fifteen
+alternating fresh-process M223 CLI pairs gave 165.8 ms and 163.6 ms medians.
+The packed bits agreed, and a repeat of the same band reused the cached value.
+[Seam and fallback checks](../../../tests/sequences/power_numbers/test_predecessor_tiles.py)
+
 The 2rev10 and 5rev10 native periodic memo uses bounded flat storage with
 transactional insertion (`95b2faf3`). A refused insertion preserves existing
 entries and the last complete padded band for exact continuation.

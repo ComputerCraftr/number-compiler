@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import platform
+import sys
 from random import Random
 
 import pytest
 
+from number_compiler import kernels
 from number_compiler.api.sequence_compiler import CanonicalSequenceCompiler
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.metric_keys import fermat as keys
@@ -19,6 +22,37 @@ from number_compiler.sequences.power_numbers.predecessor_tiles import (
     PredecessorTileReader,
 )
 from tests.sequences.power_numbers.support.predecessor import literal_predecessor
+
+
+def test_periodic_kernel_default_and_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
+    from types import SimpleNamespace
+
+    calls: list[int] = []
+
+    def kernel(period: int, _segments: tuple[tuple[int, int, int], ...]) -> int:
+        calls.append(period)
+        return 7
+
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setattr(platform, "machine", lambda: "arm64")
+    monkeypatch.setattr(
+        kernels,
+        "_native_power_quotient_module",
+        lambda: SimpleNamespace(pack_periodic_segments=kernel),
+    )
+    monkeypatch.delenv("NUMBER_COMPILER_ENABLE_NATIVE_POWER_QUOTIENT", raising=False)
+    default = kernels.periodic_quotient_tile_kernel()
+    assert default is not None and default(7, ((1, 0, 3),)) == 7
+    assert calls == [7]
+    monkeypatch.setenv("NUMBER_COMPILER_ENABLE_NATIVE_POWER_QUOTIENT", "0")
+    assert kernels.periodic_quotient_tile_kernel() is None
+    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.delenv("NUMBER_COMPILER_ENABLE_NATIVE_POWER_QUOTIENT", raising=False)
+    assert kernels.periodic_quotient_tile_kernel() is None
+    monkeypatch.setenv("NUMBER_COMPILER_ENABLE_NATIVE_POWER_QUOTIENT", "1")
+    assert kernels.periodic_quotient_tile_kernel() is not None
+    monkeypatch.setattr(kernels, "_native_power_quotient_module", lambda: None)
+    assert kernels.periodic_quotient_tile_kernel() is None
 
 
 @pytest.mark.parametrize(("degree", "shift"), ((3, 1), (3, 2), (5, 1), (5, 4)))

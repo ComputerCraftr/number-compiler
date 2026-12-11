@@ -39,12 +39,13 @@ separately by installing the wheel with the minimum interpreter. The existing
 installed-distribution checker accepts `--python-executable /path/to/python3.11`
 for that smoke check; it remains subject to the normal command guard.
 
-macOS ARM64 CPython wheel builds include the reversal, reflected C0, and
-continued-fraction extensions by default. Use a C++20 compiler and a fresh
+macOS ARM64 CPython wheel builds include the reversal, reflected C0,
+continued-fraction, and periodic quotient tile extensions by default. Use a C++20 compiler and a fresh
 build directory. On other targets these extensions are opt-in. To build a
 pure-Python wheel, set `NUMBER_COMPILER_BUILD_NATIVE_REVERSE=0`,
 `NUMBER_COMPILER_BUILD_REFLECTED_MULTIPLY=0`, and
-`NUMBER_COMPILER_BUILD_CF_CONTINUANT=0`, with the Collatz build flag unset.
+`NUMBER_COMPILER_BUILD_CF_CONTINUANT=0`, and
+`NUMBER_COMPILER_BUILD_NATIVE_POWER_QUOTIENT=0`, with the Collatz build flag unset.
 
 ```bash
 NUMBER_COMPILER_BUILD_NATIVE_REVERSE=1 NUMBER_COMPILER_BUILD_CF_CONTINUANT=1 python -m pip wheel --no-deps .

@@ -19,7 +19,12 @@ EXTENSION_FLAGS: Final = {
     "_power_quotient_tile": "NUMBER_COMPILER_BUILD_NATIVE_POWER_QUOTIENT",
 }
 _MAC_ARM64_DEFAULTS = frozenset(
-    {"_reverse_quotients", "_reflected_multiply", "_cf_continuant"}
+    {
+        "_reverse_quotients",
+        "_reflected_multiply",
+        "_cf_continuant",
+        "_power_quotient_tile",
+    }
 )
 
 
