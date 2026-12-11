@@ -165,8 +165,6 @@ def _factor_squarefree_prime(
     poly: Sequence[int], prime: int
 ) -> tuple[tuple[int, ...], ...]:
     """Deterministic Berlekamp factorization for one monic squarefree polynomial."""
-    from itertools import product
-
     p = int(prime)
     pending = [_poly_monic_prime(poly, p)]
     factors: list[tuple[int, ...]] = []
@@ -180,38 +178,23 @@ def _factor_squarefree_prime(
         if len(basis) <= 1:
             factors.append(f)
             continue
-        # A squarefree polynomial with r irreducible factors has an
-        # r-dimensional Berlekamp nullspace.  Enumerating its small finite span
-        # is deterministic and avoids probabilistic splitting.
-        combinations = p ** len(basis)
-        if combinations > 4096:
-            raise ValueError(("berlekamp-span-too-large", degree, p, len(basis)))
-        split: tuple[tuple[int, ...], tuple[int, ...]] | None = None
-        for coefficients in product(range(p), repeat=len(basis)):
-            if not any(coefficients):
-                continue
-            candidate = [0] * degree
-            for scalar, vector in zip(coefficients, basis, strict=True):
-                if not scalar:
-                    continue
-                for index, value in enumerate(vector):
-                    candidate[index] = (candidate[index] + scalar * value) % p
-            for constant in range(p):
-                shifted = list(candidate)
-                shifted[0] = (shifted[0] - constant) % p
-                divisor = _poly_gcd_prime(f, shifted, p)
-                if 1 < len(divisor) < len(f):
-                    quotient, remainder = _poly_divmod_prime(f, divisor, p)
-                    if remainder != (0,):
-                        raise AssertionError((f, divisor, remainder))
-                    split = (divisor, quotient)
-                    break
-            if split is not None:
+        if p > 4096:
+            raise ValueError(("berlekamp-field-too-large", degree, p))
+        # Each nullspace vector is constant modulo each irreducible factor.
+        # A nonconstant vector of degree below f has at least two different
+        # constants by CRT, so scanning those constants needs no span search.
+        candidate = next(vector for vector in basis if any(vector[1:]))
+        for constant in range(p):
+            shifted = ((candidate[0] - constant) % p, *candidate[1:])
+            divisor = _poly_gcd_prime(f, shifted, p)
+            if 1 < len(divisor) < len(f):
+                quotient, remainder = _poly_divmod_prime(f, divisor, p)
+                if remainder != (0,):
+                    raise AssertionError((f, divisor, remainder))
+                pending.extend((divisor, quotient))
                 break
-        if split is None:
+        else:
             raise AssertionError(("berlekamp-failed", f, p, basis))
-        # Stack order is irrelevant because the final factor tuple is sorted.
-        pending.extend(split)
     return tuple(sorted(factors))
 
 

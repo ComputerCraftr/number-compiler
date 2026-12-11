@@ -120,6 +120,14 @@ def test_finite_field_cyclotomic_factorization_exposes_deeper_primary_components
     ).equivalent(whole)
 
 
+def test_factorization_does_not_enumerate_the_berlekamp_span() -> None:
+    # Phi_127 splits into 18 degree-seven factors over F2. The old search
+    # refused its 2**18 nullspace combinations before trying a split.
+    factors = cyclotomic_factors_mod_prime(127, 2)
+    assert len(set(factors)) == len(factors) == 18
+    assert {len(factor) - 1 for factor in factors} == {7}
+
+
 def test_reverse_pair_and_collatz_radix_affine_are_exact_in_same_digit_module() -> None:
     reverse = reverse_add_cyclotomic_step(196, base=10, order=7, modulus=16)
     assert reverse.exact
