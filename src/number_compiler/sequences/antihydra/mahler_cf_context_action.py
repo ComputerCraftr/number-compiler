@@ -121,23 +121,32 @@ class Pow5ContextAction:
         return source
 
     def project(self, context: tuple[int, ...]) -> MatrixEntries:
-        """Apply an equal-determinant lift without reading another source row."""
+        """Apply a projective determinant-compatible lift without reopening rows."""
         source = self._authenticate()
         requested = _matrix(context, "receiving context")
         baseline = self._baseline_context
-        if tuple(v % 5 for v in requested) != tuple(v % 5 for v in baseline):
-            raise ValueError("receiving context changes its modulo-five phase")
-        if _determinant(requested, 25) != _determinant(baseline, 25):
-            raise ValueError("receiving context changes its determinant")
+        # Remove the scalar projective sheet before taking the trace-zero
+        # lift. Scalars commute with every ordered lower action. A context
+        # occurs once per slice, not once per coefficient in that slice.
         relative = _multiply(requested, _inverse(baseline, 25), 25)
+        scalar = next(
+            (unit for unit in (1, 7, 18, 24) if unit % 5 == relative[0] % 5),
+            None,
+        )
+        if scalar is None:
+            raise ValueError("receiving context changes its modulo-five phase")
+        inverse_scalar = pow(scalar, -1, 25)
+        relative = cast(
+            MatrixEntries, tuple(value * inverse_scalar % 25 for value in relative)
+        )
         delta = tuple(
             (value - unit) % 25 for value, unit in zip(relative, _IDENTITY, strict=True)
         )
         if any(value % 5 for value in delta):
-            raise ValueError("receiving context is not an admitted lift")
+            raise ValueError("receiving context changes its modulo-five phase")
         x, y, z, w = (value // 5 for value in delta)
-        if (x + w) % 5:
-            raise ValueError("receiving context has a nonzero trace")
+        if _determinant(relative, 25) != 1 or (x + w) % 5:
+            raise ValueError("receiving context changes its projective determinant")
         coordinates = (x, y, z)
         image = cast(
             "tuple[int, int, int]",
@@ -152,7 +161,8 @@ class Pow5ContextAction:
         )
         result = apply_mod25_trace_zero_jet(self._product, image)
         source.ledger.bump(_keys.MAHLER_CF_CONTEXT_LIFT_PROJECTIONS)
-        return result
+        factor = pow(scalar, len(self._slices), 25)
+        return cast(MatrixEntries, tuple(factor * value % 25 for value in result))
 
     def then(self, following: Pow5ContextAction) -> Pow5ContextAction:
         """Join chronological actions for the same issued source and context."""

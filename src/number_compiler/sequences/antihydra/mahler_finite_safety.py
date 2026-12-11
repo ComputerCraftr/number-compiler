@@ -177,6 +177,25 @@ def certify_finite_safety(
                 + 128
             )
         )
+        if completed == 0:
+            from number_compiler.sequences.antihydra.mahler_digit_graph import (
+                fine_port_class,
+                select_digit_edge,
+            )
+
+            edge = select_digit_edge(current, fraction)
+            if edge is None:
+                failure = 1
+                break
+            # Class 1 proves no two-step continuation from the entire cell.
+            # Publish the single admitted edge via the existing joint owner.
+            if remaining >= 2 and fine_port_class(current, fraction) == 1:
+                current, fraction = _advance(
+                    current, fraction, MahlerJointFutureAction.bit(current & 1)
+                )
+                completed = 1
+                failure = 2
+                break
         ring: MahlerFixedOddHarmonicRing | None = None
         odd_action: MahlerOddToOddAction | None = None
         copies = 0
