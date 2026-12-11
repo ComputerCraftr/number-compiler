@@ -1,10 +1,9 @@
 # Decimal threshold cocycle and contextual composition
 
-Reverse/add writes a number backward and adds it to the original. For example,
-12 becomes 33. This note studies ways to track the value and incoming carry
-for a digit group as the operation is repeated.
-
-Scope: **retained bounded research design, not the current production constructor**. Its algebra and experiments remain useful; descriptions of execution below refer to that historical prototype. The current [reverse/add synthesis](../research/reverse-add.md) identifies the implemented owner and unresolved temporal grammar.
+When adding a column, its two digits and the incoming carry decide whether
+another carry passes to the next column. This prototype computes that
+threshold once and uses it to update both the digits and the next carry rule.
+It builds on the [three-plane reverse/add design](reverse-factored-carrier.md).
 
 The exact endpoint carrier can store `(Gamma, alpha, epsilon)`, where alpha is
 modulo five and epsilon is decimal parity. The old Boolean-half coordinate is
