@@ -179,6 +179,36 @@ class ReciprocalTile:
     def sealed(self) -> bool:
         return not self._building
 
+    def packed_reversal_clip(self, begin: int, length: int) -> tuple[int, bool] | None:
+        """Return exact bounded one-row content and its directed orientation.
+
+        This is a content comparison only. The issuing source still authenticates
+        the tile and owns the cached response and its reservation.
+        """
+        if (
+            not self.sealed
+            or not 0 < length <= 16
+            or begin < 0
+            or begin + length > self.length
+        ):
+            return None
+        position = begin + self.start
+        row = 0
+        while position >= self.widths[row]:
+            position -= self.widths[row]
+            row += 1
+        if position + length > self.widths[row]:
+            return None
+        value = reciprocal_row_interval(
+            self.quotient, row, self.widths[row], position, length
+        )
+        remaining = value
+        reverse = 0
+        for _ in range(length):
+            remaining, digit = divmod(remaining, 10)
+            reverse = reverse * 10 + digit
+        return (min(value, reverse), reverse < value)
+
     def _whole_rows(self, row: int, remaining: int) -> tuple[int, int]:
         end = row + 1
         count = self.widths[row]

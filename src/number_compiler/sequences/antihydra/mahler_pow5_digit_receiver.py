@@ -43,7 +43,9 @@ class Pow5DigitReceiver:
     _tile: ReciprocalTile | None
     _tile_binding: tuple[object, ...] | None
     _block: Pow5OrderedBlock | None
-    _clip: tuple[int, int, int, tuple[int, int, int, int]] | None
+    _clip: (
+        tuple[int, int, int, tuple[int, int, int, int], tuple[int, bool] | None] | None
+    )
     _reservation: LedgerReservation | None
     _pending_reservation: LedgerReservation | None
     shared_cache: bool

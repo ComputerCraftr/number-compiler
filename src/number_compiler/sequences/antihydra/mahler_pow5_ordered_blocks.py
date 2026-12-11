@@ -180,7 +180,9 @@ class Pow5OrderedBlockSource(Pow5DigitReceiver):
         self._epoch = 0
         self._closed = False
         self._block: Pow5OrderedBlock | None = None
-        self._clip: tuple[int, int, int, MatrixEntries] | None = None
+        self._clip: (
+            tuple[int, int, int, MatrixEntries, tuple[int, bool] | None] | None
+        ) = None
         self._arenas: tuple[LedgerSLPArena, LedgerSLPArena] | None = None
         if not spatial and not reciprocal:
             prefix = f"mahler-cf-block-{ledger.owner_count}"
@@ -430,11 +432,52 @@ class Pow5OrderedBlockSource(Pow5DigitReceiver):
             if previous is None
             else nullcontext()
         )
+        extra_charge = False
+
+        def release_extra() -> None:
+            if extra_charge:
+                reservation.release(nodes=_CLIP_WORDS)
+
         with rollback:
-            result = tile.segment(start, length)
-            # Keep only the exact integer entries. Returned Matrix2 objects
-            # cannot retarget the retained response.
-            self._clip = (epoch, start, length, result.entries)
+            with cleanup_on_error(release_extra):
+                # The optional packed key is local to this authenticated source and
+                # contains exact digits, including their represented width. It never
+                # turns a content match into authority over another owner's handle.
+                key = None
+                if os.environ.get("NUMBER_COMPILER_ENABLE_CF_REVERSAL_CLIP") == "1":
+                    if previous is not None and previous[4] is not None:
+                        key = tile.packed_reversal_clip(start, length)
+                    else:
+                        try:
+                            reservation.reserve(nodes=_CLIP_WORDS)
+                        except BlockContextBudgetExceeded:
+                            pass
+                        else:
+                            extra_charge = True
+                            key = tile.packed_reversal_clip(start, length)
+                            if key is None:
+                                reservation.release(nodes=_CLIP_WORDS)
+                                extra_charge = False
+                    if (
+                        key is not None
+                        and previous is not None
+                        and previous[4] is not None
+                    ):
+                        if length == previous[2] and key[0] == previous[4][0]:
+                            a, b, c, d = previous[3]
+                            result = Matrix2(
+                                (a, c, b, d)
+                                if key[1] != previous[4][1]
+                                else (a, b, c, d)
+                            )
+                            self._clip = (epoch, start, length, result.entries, key)
+                            return result
+                result = tile.segment(start, length)
+                # The extra charge follows the retained key, not the epoch.
+                if previous is not None and previous[4] is not None and key is None:
+                    reservation.release(nodes=_CLIP_WORDS)
+                # Keep immutable entries; returned Matrix2 objects cannot retarget it.
+                self._clip = (epoch, start, length, result.entries, key)
         return result
 
     @staticmethod
@@ -473,9 +516,10 @@ class Pow5OrderedBlockSource(Pow5DigitReceiver):
                 # Optional reuse may not crowd out an exact successor block.
                 active = self._reservation
                 assert active is not None
+                clip_words = _CLIP_WORDS * (1 + int(self._clip[4] is not None))
                 with cleanup_on_error(self.close):
                     self._clip = None
-                    active.release(nodes=_CLIP_WORDS)
+                    active.release(nodes=clip_words)
                 reservation.reserve(nodes=node_bound, entries=entry_bound)
             yield reservation
 
