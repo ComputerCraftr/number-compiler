@@ -300,7 +300,9 @@ struct Table {
             }
         }
         tot = W[0] * S[0];
-        tab.resize(std::size_t(tot / 2));
+        if (b <= 4) {
+            tab.resize(std::size_t(tot / 2));
+        }
     }
     void unpack(int rank, const int *rd, int *out) const {
         if (b < 1 || b > MAX_SIDE) {
@@ -325,6 +327,9 @@ struct Table {
         return u32(east) | (u32(north) << 16U);
     }
     pair<int, int> eval(int phase, int west, int south) const {
+        if (tab.empty()) {
+            return direct_square(b, m, phase, west, south);
+        }
         if (phase != 0) {
             swap(west, south);
         }
@@ -468,7 +473,7 @@ static void full_wave(const Table &table, int phase, int lo, int hi,
     int *high = phase == 0 ? north : east;
     const auto last = vdupq_n_s32(table.tot - 1);
     const auto top = vdupq_n_u32(Table::code(table.E[0] - 1, table.N[0] - 1));
-    for (; tile <= hi - 3; tile += 4) {
+    for (; !table.tab.empty() && tile <= hi - 3; tile += 4) {
         const auto rank = vmlaq_n_s32(vld1q_s32(first + tile),
                                       vld1q_s32(second + tile), table.W[0]);
         const auto reflected = vsubq_s32(last, rank);
@@ -883,14 +888,16 @@ static string diagonal(string seed, int multiplier, I ticks, int side,
     const auto run = relative_run(seed, multiplier, ticks);
     const char *dense_enabled =
         std::getenv("NUMBER_COMPILER_ENABLE_REV10_DENSE");
-    if (dense_enabled != nullptr && string_view(dense_enabled) == "1" &&
-        ticks >= 128 && ticks <= 8192 && run.lo == run.hi) {
+    if (side <= 4 && dense_enabled != nullptr &&
+        string_view(dense_enabled) == "1" && ticks >= 128 && ticks <= 8192 &&
+        run.lo == run.hi) {
         return dense_wave(seed, multiplier, ticks, st);
     }
-    Table forward = (multiplier == 5 && side == 3) ? Table::side_three(5)
-                                                   : Table::forward(side);
-    st.table_entries = std::uint64_t(forward.tot / 2);
-    if (multiplier == 5 && side != 3) {
+    Table forward = side > 4                         ? Table(side, multiplier)
+                    : (multiplier == 5 && side == 3) ? Table::side_three(5)
+                                                     : Table::forward(side);
+    st.table_entries = std::uint64_t(forward.tab.size());
+    if (multiplier == 5 && side != 3 && side <= 4) {
         auto inv = forward.inverse5();
         st.table_entries += std::uint64_t(inv.tot / 2);
         vector<u32>().swap(forward.tab);

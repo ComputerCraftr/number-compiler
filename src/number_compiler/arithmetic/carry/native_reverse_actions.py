@@ -235,8 +235,18 @@ def diagonal_endpoint(
     steps: int,
     max_state_bits: int,
     receive: Callable[[str, DiagonalWork], _T],
+    *,
+    tile_side: int | None = None,
 ) -> _T | None:
-    """Apply a bounded diagonal and give its result to the charged receiver."""
+    """Apply a bounded diagonal and give its result to the charged receiver.
+
+    Explicit sides 5–7 use scalar gates and retain no action atlas. The
+    reservation still covers the source, frontier, and result buffers.
+    """
+    if tile_side is not None and (
+        type(tile_side) is not int or tile_side not in (3, 4, 5, 6, 7)
+    ):
+        raise ValueError("tile side must be 3..7")
     if multiplier not in (2, 5) or value < 0:
         raise ValueError("invalid reflected diagonal source")
     minimum_steps = 128 if multiplier == 5 else 512
@@ -256,8 +266,9 @@ def diagonal_endpoint(
     if native is None:
         return None
 
-    side = 3 if steps < 8192 else 4
-    slots = 128 * 10**side + 256 * (width + steps + 256)
+    side = tile_side if tile_side is not None else (3 if steps < 8192 else 4)
+    table_slots = 128 * 10**side if side <= 4 else 0
+    slots = table_slots + 256 * (width + steps + 256)
     if slots > _SCRATCH_CAP:
         return None
     with ExitStack() as stack:
@@ -281,8 +292,10 @@ def diagonal_endpoint(
         train_columns = 0
         train_words_skipped = 0
         train_ready_lookups = 0
-        if os.environ.get("NUMBER_COMPILER_ENABLE_REV10_FRONT") == "1" and callable(
-            front
+        if (
+            side <= 4
+            and os.environ.get("NUMBER_COMPILER_ENABLE_REV10_FRONT") == "1"
+            and callable(front)
         ):
             typed_front = cast(
                 Callable[
@@ -322,7 +335,8 @@ def diagonal_endpoint(
             ):
                 raise RuntimeError("invalid native periodic front work")
         elif (
-            os.environ.get("NUMBER_COMPILER_ENABLE_REV10_DENSE") == "1"
+            side <= 4
+            and os.environ.get("NUMBER_COMPILER_ENABLE_REV10_DENSE") == "1"
             and os.environ.get("NUMBER_COMPILER_REV10_MACRO") == "1"
             and callable(macro)
         ):

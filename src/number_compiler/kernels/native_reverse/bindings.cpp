@@ -42,7 +42,7 @@ PyObject *multiply_impl(PyObject *args, int report_front) {
                          &side) == 0) {
         return nullptr;
     }
-    if ((side != 3 && side != 4) || steps < 0 || steps > 1000000 || size < 0 ||
+    if ((side < 3 || side > 7) || steps < 0 || steps > 1000000 || size < 0 ||
         size > 32000000) {
         PyErr_SetString(PyExc_ValueError,
                         "native diagonal exceeds its finite limits");
