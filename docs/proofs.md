@@ -26,7 +26,7 @@ the match. Handles and cached responses still belong to their issuing arena.
 `Spatial_Tile_Identity` proves exact structural key equality and the
 recovery and composition laws for directed reversal views. The shared Python
 identity preserves child order. A family that folds orientations needs its
-own directed response theorem. [Spatial identity theory](../proofs/isabelle/shared/spatial_tile_identity/Spatial_Tile_Identity.thy)
+own directed response theorem. [Spatial identity theory](../proofs/isabelle/shared/spatial/tile_identity/Spatial_Tile_Identity.thy)
 
 ## Reversal session scope
 

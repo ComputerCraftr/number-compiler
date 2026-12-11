@@ -82,6 +82,6 @@ session Shared_Reflected_Front in "arithmetic/reflected_front" = Shared_Carry_Dy
     Reflected_Front_Readiness
     Reflected_Front_Physical
 
-session Spatial_Tile_Identity in spatial_tile_identity = HOL +
+session Spatial_Tile_Identity in "spatial/tile_identity" = HOL +
   options [document = false, quick_and_dirty = false]
   theories Spatial_Tile_Identity
