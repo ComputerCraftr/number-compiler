@@ -2,6 +2,7 @@
 #include "../native_common/bitplane_word.hpp"
 #include "joint_slab.hpp"
 #include "pair_half_kick.hpp"
+#include "q19_border_frontier.hpp"
 #include "q19_four_tile.hpp"
 #include "q19_guard98.hpp"
 #include <algorithm>
@@ -9,8 +10,10 @@
 #include <bit>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <limits>
 #include <stdexcept>
+#include <string_view>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -552,7 +555,8 @@ Result advance(const Word &source, U steps, int height, int block_width, U cap,
                           cells[std::size_t(remainder)], remainder, block_width,
                           budget, result.work);
     }
-    result.work.peak_table_bytes = budget.peak;
+    result.work.peak_table_bytes =
+        std::max(result.work.peak_table_bytes, budget.peak);
     std::size_t width = source.size();
     std::vector<I> state(
         (width + std::size_t(block_width) - 1) / std::size_t(block_width), 0),
@@ -641,6 +645,20 @@ FoldedResult advance_folded(const Word &half, int center, U steps, U cap,
     joint::Work joint_work;
     q19_tile::Work tile_work;
     bool skip_packed_once = false;
+    const char *border_setting =
+        std::getenv("NUMBER_COMPILER_Q19_BORDER_MACRO");
+    const bool border_enabled =
+        border_setting != nullptr &&
+        (std::string_view(border_setting) == "1" ||
+         std::string_view(border_setting) == "all-repeats");
+    const char *marker_setting =
+        std::getenv("NUMBER_COMPILER_Q19_BIRTH_MARKER");
+    const bool marker_enabled =
+        marker_setting != nullptr && std::string_view(marker_setting) == "1";
+    const bool border_audit = border_setting != nullptr &&
+                              std::string_view(border_setting) == "all-repeats";
+    std::size_t next_probe = border_audit ? 128U : 4096U;
+
     const auto charge_width = [&result, track_width](U initial_width,
                                                      unsigned clock,
                                                      unsigned height) {
@@ -661,9 +679,9 @@ FoldedResult advance_folded(const Word &half, int center, U steps, U cap,
         while (steps - done >= 4U) {
             q19_tile::Field next(0);
             int clock = 0;
-            const bool valid =
-                q19_tile::four(packed, next, tile_work, issued_clock,
-                               track_width ? &clock : nullptr);
+            const bool valid = q19_tile::four(
+                packed, next, tile_work, issued_clock, border_enabled,
+                marker_enabled, track_width ? &clock : nullptr);
             issued_clock = -1;
             const U bytes = U(packed.words.capacity() + next.words.capacity()) *
                             sizeof(q19_tile::Planes);
@@ -677,6 +695,8 @@ FoldedResult advance_folded(const Word &half, int center, U steps, U cap,
             ++result.work.bands;
             done += 4U;
             packed = std::move(next);
+            if (border_enabled && packed.width / 2U >= next_probe)
+                break;
         }
         return admitted;
     };
@@ -760,10 +780,97 @@ FoldedResult advance_folded(const Word &half, int center, U steps, U cap,
         std::vector<Cells> cells;
         std::vector<Hinges> hinges;
         PairJoinBank bank;
-        result.work.peak_table_bytes = budget.peak;
+        result.work.peak_table_bytes =
+            std::max(result.work.peak_table_bytes, budget.peak);
         std::vector<U> addresses;
         std::vector<I> empty_joins;
         for (; done < steps;) {
+            if (border_enabled && state.size() >= next_probe) {
+                next_probe = std::bit_ceil(state.size() + 1);
+                border::Work bw;
+                const auto read = [&state](std::size_t i) { return state[i]; };
+                // Count source admission reads (including rejected probes).
+                // The guard must inspect actual source symbols, not just
+                // the shape of a repeated digit word.
+                const unsigned period = border_audit
+                                            ? 0U
+                                            : border::uniformizing(
+                                                  [&](std::size_t i) {
+                                                      ++bw.admission_columns;
+                                                      return read(i);
+                                                  },
+                                                  state.size());
+                const bool eligible = border_audit || period != 0;
+                try {
+                    if (!eligible)
+                        throw border::Refused{};
+                    border::Bank frontier(cap - budget.held, bw, center);
+                    bool admitted;
+                    if (period) {
+                        frontier.admit_period(read, state.size(), period);
+                        admitted = true;
+                    } else {
+                        admitted = frontier.admit(read, state.size());
+                    }
+                    if (admitted) {
+                        try {
+                            while (done + bw.steps < steps) {
+                                const auto prior_births = bw.births;
+                                const auto prior_width = width + prior_births;
+                                try {
+                                    frontier.step();
+                                } catch (const border::Refused &) {
+                                    // One live-root reclamation, followed by
+                                    // a retry of this exact pending action.
+                                    // If it still cannot fit, use the existing
+                                    // exact fallback from the committed root.
+                                    frontier.reclaim();
+                                    frontier.step();
+                                }
+                                charge_width(prior_width,
+                                             unsigned(bw.births - prior_births),
+                                             1);
+                            }
+                        } catch (const border::Refused &) {
+                            // The last committed root remains exact. Release
+                            // the request-local bank before opening fallback.
+                            next_probe =
+                                std::numeric_limits<std::size_t>::max();
+                        }
+                        if (bw.steps) {
+                            state.clear();
+                            frontier.output([&state](unsigned d) {
+                                state.push_back(I(d));
+                            });
+                            center = frontier.center;
+                            count = state.size();
+                            width = 2 * count + unsigned(center >= 0);
+                            done += bw.steps;
+                            result.work.births += bw.births;
+                            result.work.bands += bw.steps;
+                        }
+                    }
+                } catch (const border::Refused &) {
+                    if (eligible)
+                        next_probe = std::numeric_limits<std::size_t>::max();
+                }
+                ++result.work.frontier_probes;
+                result.work.frontier_steps += bw.steps;
+                result.work.frontier_hits += bw.hits;
+                result.work.frontier_joins += bw.joins;
+                result.work.frontier_leaves += bw.leaves;
+                result.work.frontier_skipped_columns += bw.skipped_columns;
+                result.work.frontier_nodes += bw.nodes;
+                result.work.frontier_admission_columns += bw.admission_columns;
+                result.work.frontier_reclaims += bw.reclaims;
+                result.work.frontier_marker_runs += bw.marker_runs;
+                result.work.frontier_peak_bytes =
+                    std::max(result.work.frontier_peak_bytes, bw.peak_bytes);
+                result.work.peak_table_bytes = std::max(
+                    result.work.peak_table_bytes, budget.held + bw.peak_bytes);
+                if (done == steps)
+                    break;
+            }
             const bool enough =
                 !skip_packed_once && width >= 64U && steps - done >= 4U;
             skip_packed_once = false;
@@ -805,7 +912,8 @@ FoldedResult advance_folded(const Word &half, int center, U steps, U cap,
                 levels = compile_levels(height, budget, result.work);
                 cells = compile_cells(levels, budget, result.work);
                 hinges = compile_hinges(levels, cells, budget, result.work);
-                result.work.peak_table_bytes = budget.peak;
+                result.work.peak_table_bytes =
+                    std::max(result.work.peak_table_bytes, budget.peak);
             }
             const int action_height = int(std::min<U>(U(height), steps - done));
             if (!bank.attempted && action_height == 2 &&
@@ -849,6 +957,11 @@ FoldedResult advance_folded(const Word &half, int center, U steps, U cap,
     result.work.tile_converted_pairs = tile_work.converted_pairs;
     result.work.tile_peak_bytes = tile_work.peak_bytes;
     result.work.tile_edge_clocks = tile_work.edge_clocks;
+    result.work.tile_macro_spans = tile_work.macro_spans;
+    result.work.tile_macro_cores = tile_work.macro_cores;
+    result.work.tile_macro_source_words = tile_work.macro_source_words;
+    result.work.tile_marker_spans = tile_work.marker_spans;
+    result.work.tile_marker_cores = tile_work.marker_cores;
     result.pairs.assign(state.begin(), state.end());
     result.center = center;
     require(result.pairs.empty() ? center >= 0 : result.pairs.front() > 0,

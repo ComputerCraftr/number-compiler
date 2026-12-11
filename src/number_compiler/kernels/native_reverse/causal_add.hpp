@@ -16,6 +16,15 @@ struct Work {
     std::uint64_t tile_attempts = 0, tile_actions = 0, tile_cores = 0,
                   tile_refusals = 0, tile_converted_pairs = 0,
                   tile_peak_bytes = 0, tile_edge_clocks = 0;
+    std::uint64_t frontier_probes = 0, frontier_steps = 0, frontier_hits = 0,
+                  frontier_joins = 0, frontier_leaves = 0,
+                  frontier_skipped_columns = 0, frontier_nodes = 0,
+                  frontier_admission_columns = 0, frontier_peak_bytes = 0,
+                  frontier_reclaims = 0;
+    std::uint64_t tile_macro_spans = 0, tile_macro_cores = 0,
+                  tile_macro_source_words = 0;
+    std::uint64_t frontier_marker_runs = 0, tile_marker_spans = 0,
+                  tile_marker_cores = 0;
     std::uint64_t input_width_sum = 0;
 };
 struct LaurentWork {

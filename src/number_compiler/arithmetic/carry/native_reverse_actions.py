@@ -69,6 +69,22 @@ class PairWork:
     tile_converted_pairs: int = 0
     tile_peak_bytes: int = 0
     tile_edge_clocks: int = 0
+    frontier_probes: int = 0
+    frontier_steps: int = 0
+    frontier_hits: int = 0
+    frontier_joins: int = 0
+    frontier_leaves: int = 0
+    frontier_skipped_columns: int = 0
+    frontier_nodes: int = 0
+    frontier_admission_columns: int = 0
+    frontier_peak_bytes: int = 0
+    frontier_reclaims: int = 0
+    tile_macro_spans: int = 0
+    tile_macro_cores: int = 0
+    tile_macro_source_words: int = 0
+    frontier_marker_runs: int = 0
+    tile_marker_spans: int = 0
+    tile_marker_cores: int = 0
 
 
 class _Kernels(Protocol):
@@ -452,6 +468,38 @@ def _record_pair_work(ledger: ResourceLedger, work: PairWork) -> None:
             ledger.bump(
                 _keys.NATIVE_PAIR_TILE_PEAK_BYTES, work.tile_peak_bytes - previous_peak
             )
+    if work.tile_macro_spans:
+        ledger.bump(_keys.NATIVE_PAIR_TILE_MACRO_SPANS, work.tile_macro_spans)
+        ledger.bump(_keys.NATIVE_PAIR_TILE_MACRO_CORES, work.tile_macro_cores)
+        ledger.bump(
+            _keys.NATIVE_PAIR_TILE_MACRO_SOURCE_WORDS, work.tile_macro_source_words
+        )
+    if work.tile_marker_spans:
+        ledger.bump(_keys.NATIVE_PAIR_TILE_MARKER_SPANS, work.tile_marker_spans)
+        ledger.bump(_keys.NATIVE_PAIR_TILE_MARKER_CORES, work.tile_marker_cores)
+    if work.frontier_probes:
+        for key, value in (
+            (_keys.NATIVE_PAIR_FRONTIER_PROBES, work.frontier_probes),
+            (_keys.NATIVE_PAIR_FRONTIER_STEPS, work.frontier_steps),
+            (_keys.NATIVE_PAIR_FRONTIER_HITS, work.frontier_hits),
+            (_keys.NATIVE_PAIR_FRONTIER_JOINS, work.frontier_joins),
+            (_keys.NATIVE_PAIR_FRONTIER_LEAVES, work.frontier_leaves),
+            (_keys.NATIVE_PAIR_FRONTIER_SKIPPED_COLUMNS, work.frontier_skipped_columns),
+            (_keys.NATIVE_PAIR_FRONTIER_NODES, work.frontier_nodes),
+            (
+                _keys.NATIVE_PAIR_FRONTIER_ADMISSION_COLUMNS,
+                work.frontier_admission_columns,
+            ),
+            (_keys.NATIVE_PAIR_FRONTIER_RECLAIMS, work.frontier_reclaims),
+            (_keys.NATIVE_PAIR_FRONTIER_MARKER_RUNS, work.frontier_marker_runs),
+        ):
+            ledger.bump(key, value)
+        previous_peak = ledger.counters.get(_keys.NATIVE_PAIR_FRONTIER_PEAK_BYTES, 0)
+        if work.frontier_peak_bytes > previous_peak:
+            ledger.bump(
+                _keys.NATIVE_PAIR_FRONTIER_PEAK_BYTES,
+                work.frontier_peak_bytes - previous_peak,
+            )
     if work.join_bank_probes or work.join_bank_row_compares:
         ledger.bump(_keys.NATIVE_PAIR_BANK_PROBES, work.join_bank_probes)
         ledger.bump(_keys.NATIVE_PAIR_BANK_BUILDS, work.join_bank_builds)
@@ -588,9 +636,61 @@ def native_folded_pair_action(
                 work.tile_peak_bytes,
             )
             < 0
+            or min(
+                work.frontier_probes,
+                work.frontier_steps,
+                work.frontier_hits,
+                work.frontier_joins,
+                work.frontier_leaves,
+                work.frontier_skipped_columns,
+                work.frontier_nodes,
+                work.frontier_admission_columns,
+                work.frontier_peak_bytes,
+                work.frontier_reclaims,
+            )
+            < 0
+            or not 0 <= work.frontier_marker_runs <= work.frontier_joins
+            or not 0 <= work.tile_marker_spans <= work.tile_macro_spans
+            or not work.tile_marker_spans
+            <= work.tile_marker_cores
+            <= work.tile_macro_cores
+            or (not work.tile_marker_spans and work.tile_marker_cores != 0)
+            or work.frontier_peak_bytes > work.table_bytes
+            or work.frontier_steps > steps
+            or (
+                work.frontier_probes == 0
+                and any(
+                    (
+                        work.frontier_steps,
+                        work.frontier_hits,
+                        work.frontier_nodes,
+                        work.frontier_leaves,
+                        work.frontier_joins,
+                        work.frontier_skipped_columns,
+                        work.frontier_admission_columns,
+                        work.frontier_peak_bytes,
+                        work.frontier_reclaims,
+                    )
+                )
+            )
+            or work.frontier_hits > work.frontier_skipped_columns
+            or work.frontier_steps + 4 * (work.tile_actions + work.joint_bands) > steps
+            or work.frontier_steps + work.tile_actions + work.joint_bands > work.bands
             or work.tile_actions + work.tile_refusals != work.tile_attempts
             or not 0 <= work.tile_edge_clocks <= work.tile_attempts
-            or work.tile_cores < work.tile_actions
+            or min(
+                work.tile_macro_spans,
+                work.tile_macro_cores,
+                work.tile_macro_source_words,
+            )
+            < 0
+            or work.tile_macro_spans > work.tile_macro_cores
+            or (
+                not work.tile_macro_spans
+                and (work.tile_macro_cores or work.tile_macro_source_words)
+            )
+            or (work.tile_macro_spans and not work.tile_attempts)
+            or work.tile_cores + work.tile_macro_cores < work.tile_actions
             or 4 * (work.tile_actions + work.joint_bands) > steps
             or work.tile_actions + work.joint_bands > work.bands
             or work.tile_peak_bytes > slots - _TABLE_CAP

@@ -238,7 +238,7 @@ PyObject *add_folded_impl(PyObject *args, bool joint_enabled,
                 static_cast<unsigned long long>(work.input_width_sum));
         }
         return Py_BuildValue(
-            "y#i(KKKKKKKKKKKKKKKKKKKKKKKKKK)",
+            "y#i(KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK)",
             result.pairs.empty()
                 ? ""
                 : reinterpret_cast<const char *>(result.pairs.data()),
@@ -268,7 +268,23 @@ PyObject *add_folded_impl(PyObject *args, bool joint_enabled,
             static_cast<unsigned long long>(work.tile_refusals),
             static_cast<unsigned long long>(work.tile_converted_pairs),
             static_cast<unsigned long long>(work.tile_peak_bytes),
-            static_cast<unsigned long long>(work.tile_edge_clocks));
+            static_cast<unsigned long long>(work.tile_edge_clocks),
+            static_cast<unsigned long long>(work.frontier_probes),
+            static_cast<unsigned long long>(work.frontier_steps),
+            static_cast<unsigned long long>(work.frontier_hits),
+            static_cast<unsigned long long>(work.frontier_joins),
+            static_cast<unsigned long long>(work.frontier_leaves),
+            static_cast<unsigned long long>(work.frontier_skipped_columns),
+            static_cast<unsigned long long>(work.frontier_nodes),
+            static_cast<unsigned long long>(work.frontier_admission_columns),
+            static_cast<unsigned long long>(work.frontier_peak_bytes),
+            static_cast<unsigned long long>(work.frontier_reclaims),
+            static_cast<unsigned long long>(work.tile_macro_spans),
+            static_cast<unsigned long long>(work.tile_macro_cores),
+            static_cast<unsigned long long>(work.tile_macro_source_words),
+            static_cast<unsigned long long>(work.frontier_marker_runs),
+            static_cast<unsigned long long>(work.tile_marker_spans),
+            static_cast<unsigned long long>(work.tile_marker_cores));
     } catch (...) {
         translate_exception(std::current_exception());
         return nullptr;
