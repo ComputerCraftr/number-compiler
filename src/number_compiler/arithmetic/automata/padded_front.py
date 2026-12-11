@@ -22,6 +22,8 @@ from .padded_contacts import (
     require_padded_word,
 )
 from .padded_fixed_train import fixed_train_geometry
+from .slp_interval import SLPNodeArena, fold_slp_dag
+from .slp_walks import symbol_at
 
 _STAIRCASE = digit_word("9876543210")
 _WIDTH = len(_STAIRCASE)
@@ -121,12 +123,17 @@ class PaddedFront:
         return self.begin, geometry, self.legs, self.repeated
 
     @property
+    def station_count(self) -> int:
+        stations = self.stations
+        return stations.count if isinstance(stations, _PitchStations) else len(stations)
+
+    @property
     def retained_nodes(self) -> int:
         if isinstance(self.stations, _PitchStations) and self.repeated is not None:
             return (
                 32 + 4 * len(self.stations.offsets) + 48 * len(self.repeated.crossings)
             )
-        return 32 + 48 * len(self.stations)
+        return 32 + 48 * self.station_count
 
     def station_at_or_before(self, column: int) -> int:
         if isinstance(self.stations, _PitchStations):
@@ -201,7 +208,10 @@ class PaddedFrontLaw:
         seen: dict[tuple[bytes, int, int], int] = {}
         crossings: list[_FrontLeg] = []
         gaps: list[_FrontLeg] = []
-        for index in range(len(stations)):
+        count = (
+            stations.count if isinstance(stations, _PitchStations) else len(stations)
+        )
+        for index in range(count):
             station = stations[index]
             local = station - begin - _WIDTH
             phase = index % len(pitches)
@@ -209,7 +219,7 @@ class PaddedFrontLaw:
             if state in seen:
                 entry = seen[state]
                 period = index - entry
-                last = entry + (len(stations) - 1 - entry) % period
+                last = entry + (count - 1 - entry) % period
                 last_cross = crossings[last]
                 final_local = stations[-1] - begin - _WIDTH
                 final_end = (final_local + len(self.station) + 1) // 2
@@ -227,7 +237,7 @@ class PaddedFrontLaw:
                     tuple(gaps),
                     tail,
                 )
-            if index >= state_limit or index == len(stations) - 1:
+            if index >= state_limit or index == count - 1:
                 return None
             seen[state] = index
             enters = local // 2
@@ -362,6 +372,78 @@ class PaddedFrontLaw:
             reservation.transfer_to(owner, entries=1, nodes=result.retained_nodes)
             return result
 
+    def issue_repeated_slp(
+        self, arena: SLPNodeArena, root: int, ledger: ResourceLedger, owner: int
+    ) -> PaddedFront | None:
+        """Authenticate a repeated packet root and reuse the same front action.
+
+        The source itself must establish the staircase, first gap, packet,
+        repeat and clear joins. Never decode a width-sized source integer.
+        The station count belongs to the geometry, not the action key.
+        """
+        if type(root) is not int or not 0 <= root < len(arena.nodes):
+            return None
+        node = arena.nodes[root]
+        if node.kind != "CONCAT":
+            return None
+        header, train = arena.nodes[node.left], arena.nodes[node.right]
+        if header.kind != "CONCAT" or train.kind != "REPEAT" or train.count < 2:
+            return None
+        block = arena.nodes[train.child]
+        if block.kind != "CONCAT":
+            return None
+        head, first_gap = arena.nodes[header.left], arena.nodes[header.right]
+        packet, gap = arena.nodes[block.left], arena.nodes[block.right]
+        if (
+            head.length != _WIDTH
+            or packet.length != len(self.station)
+            or gap.length < 4
+        ):
+            return None
+        build_owner = ledger.register("padded-front-slp-build", "temporary_work")
+        with LedgerReservation(ledger, build_owner) as reservation:
+            reservation.reserve(nodes=2 * _WIDTH)
+            word = bytes(symbol_at(arena, header.left, i) for i in range(_WIDTH))
+            if word not in _STAIRCASE + _STAIRCASE:
+                return None
+            if (
+                bytes(symbol_at(arena, block.left, i) for i in range(packet.length))
+                != self.station
+            ):
+                return None
+            for clear_root in (header.right, block.right):
+                with LedgerReservation(ledger, build_owner) as scratch:
+                    values = fold_slp_dag(
+                        arena,
+                        clear_root,
+                        empty_value=True,
+                        terminal_value=lambda digit: digit == CLEAR[0],
+                        concatenate=lambda left, right: left and right,
+                        repeat=lambda value, count: count == 0 or value,
+                        on_schedule=lambda _: scratch.reserve(nodes=1),
+                        on_unschedule=lambda count: scratch.release(nodes=count),
+                        on_evaluate=lambda _: scratch.reserve(nodes=1),
+                    )
+                    if not values[clear_root]:
+                        return None
+            reservation.release(nodes=2 * _WIDTH)
+            require_padded_word(
+                padded_sheet(self.station + _QUIET_PORT, self.cell, ledger),
+                self.station,
+            )
+            pitch = packet.length + gap.length
+            positions = _PitchStations(
+                _WIDTH + first_gap.length, (0,), pitch, train.count
+            )
+            reservation.reserve(entries=1, nodes=36 + 48 * _FIXED_CLOSURE_STATES)
+            action = self._repeat(0, word, positions, (pitch,), ledger)
+            if action is None:
+                return None
+            result = PaddedFront(0, positions, (), action)
+            reservation.transfer_to(owner, entries=1, nodes=result.retained_nodes)
+            ledger.bump(keys.REFLECTED_STRIP_FRONT_FIXED_TRAIN_ISSUES)
+            return result
+
     def read(
         self,
         source: PaddedFront,
@@ -446,7 +528,7 @@ class PaddedFrontLaw:
         # intersecting fragment, filling intervening columns with background.
         index = source.station_at_or_before(cursor)
         index = max(0, index)
-        while cursor < stop and index < len(stations):
+        while cursor < stop and index < source.station_count:
             station = stations[index]
             station_end = station + len(self.station)
             if cursor < station:
