@@ -37,6 +37,14 @@ def _literal(half: tuple[int, ...], center: int | None) -> tuple[tuple[int, ...]
     return (19 + len(digits) % 2, *folded, 21), birth
 
 
+def _frame(arena: LedgerSLPArena, half: int, center: int | None) -> int:
+    parts = [arena.terminal(19 + int(center is not None)), half]
+    if center is not None:
+        parts.append(arena.terminal(2 * center))
+    parts.append(arena.terminal(21))
+    return arena.concat_many(parts)
+
+
 def test_source_ports_align_with_decimal_carries_and_physical_hinge() -> None:
     apply_carry = cast(
         Callable[[int, int], int], private_test_attribute(q19_source_step, "_carry")
@@ -62,11 +70,7 @@ def test_source_ports_align_with_decimal_carries_and_physical_hinge() -> None:
         for s in range(19):
             for center in (None, *range(10)):
                 expected, birth = _literal((s,), center)
-                parts = [arena.terminal(19 + (center is not None)), arena.terminal(s)]
-                if center is not None:
-                    parts.append(arena.terminal(2 * center))
-                parts.append(arena.terminal(21))
-                root = arena.concat_many(parts)
+                root = _frame(arena, arena.terminal(s), center)
                 width = 2 + int(center is not None)
                 actual = source_step_root(arena, root, width, birth, owner)
                 assert (
@@ -94,14 +98,7 @@ def test_repeated_source_four_port_action_against_physical_oracle() -> None:
                 center = rng.randrange(10) if rng.randrange(2) else None
                 half = motif * count
                 expected, birth = _literal(half, center)
-                parts = [
-                    arena.terminal(19 + int(center is not None)),
-                    arena.repeat(arena.word(motif), count),
-                ]
-                if center is not None:
-                    parts.append(arena.terminal(2 * center))
-                parts.append(arena.terminal(21))
-                root = arena.concat_many(parts)
+                root = _frame(arena, arena.repeat(arena.word(motif), count), center)
                 width = 2 * len(half) + int(center is not None)
                 actual = source_step_root(arena, root, width, birth, owner)
                 assert arena.nodes[actual].length == len(expected)
