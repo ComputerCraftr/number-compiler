@@ -61,26 +61,18 @@ theorem collatz_block_compose:
       and "collatz_block_apply second y z"
   shows "collatz_block_apply (collatz_block_compose first second) x z"
 proof -
-  have first: "(3::int)^(odd_count first)*x + affine_offset first =
-      (2::int)^(valuation_sum first)*y"
-    using assms(1) by (simp add: collatz_block_apply_def)
-  have second: "(3::int)^(odd_count second)*y + affine_offset second =
-      (2::int)^(valuation_sum second)*z"
-    using assms(2) by (simp add: collatz_block_apply_def)
-  have "(3::int)^(odd_count first + odd_count second)*x +
-      ((3::int)^(odd_count second)*affine_offset first +
-       (2::int)^(valuation_sum first)*affine_offset second) =
-      (3::int)^(odd_count second)*
-        ((3::int)^(odd_count first)*x + affine_offset first) +
-      (2::int)^(valuation_sum first)*affine_offset second"
-    by (simp add: power_add algebra_simps)
-  also have "... = (2::int)^(valuation_sum first)*
-      ((3::int)^(odd_count second)*y + affine_offset second)"
-    using first by (simp add: algebra_simps)
-  also have "... = (2::int)^(valuation_sum first + valuation_sum second)*z"
-    using second by (simp add: power_add algebra_simps)
-  finally show ?thesis
-    by (simp add: collatz_block_apply_def collatz_block_compose_def)
+  have first: "upper (collatz_clock_projection first)*x +
+      offset (collatz_clock_projection first) =
+      lower (collatz_clock_projection first)*y"
+    using assms(1) by (simp add: collatz_block_apply_def collatz_clock_projection_def)
+  have second: "upper (collatz_clock_projection second)*y +
+      offset (collatz_clock_projection second) =
+      lower (collatz_clock_projection second)*z"
+    using assms(2) by (simp add: collatz_block_apply_def collatz_clock_projection_def)
+  note transported = shared_skew_transport[OF first second]
+  show ?thesis using transported
+    by (simp add: collatz_block_apply_def collatz_clock_projection_def
+        shared_skew_then_def collatz_block_compose_def power_add algebra_simps)
 qed
 
 lemma collatz_block_compose_identity [simp]:
