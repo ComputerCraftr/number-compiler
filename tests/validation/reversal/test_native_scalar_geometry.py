@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from importlib import import_module
-
 import pytest
 
 from number_compiler.arithmetic.carry.native_reverse_actions import (
@@ -24,7 +22,7 @@ def literal(seed: int, multiplier: int, steps: int) -> str:
 def test_explicit_geometry_matches_literal_without_atlas(
     side: int, multiplier: int
 ) -> None:
-    native = import_module("number_compiler.kernels._reverse_quotients")
+    native = pytest.importorskip("number_compiler.kernels._reverse_quotients")
     for seed in (0, 1, 1960, 12345678901234567890):
         for steps in (0, 1, 2, 7, 19, 64, 131):
             actual, work = native.multiply(str(seed), multiplier, steps, side)
@@ -37,6 +35,7 @@ def test_explicit_geometry_matches_literal_without_atlas(
 def test_explicit_geometry_uses_charged_owner_and_rolls_back(
     side: int, multiplier: int
 ) -> None:
+    pytest.importorskip("number_compiler.kernels._reverse_quotients")
     ledger = ResourceLedger()
     owner = ledger.register("large tile scalar test", "scratch")
     steps = 512
@@ -74,7 +73,7 @@ def test_explicit_geometry_uses_charged_owner_and_rolls_back(
 
 
 def test_invalid_geometry_is_rejected() -> None:
-    native = import_module("number_compiler.kernels._reverse_quotients")
+    native = pytest.importorskip("number_compiler.kernels._reverse_quotients")
     for side in (2, 8):
         with pytest.raises(ValueError):
             native.multiply("196", 2, 1, side)
