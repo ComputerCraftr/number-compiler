@@ -2,17 +2,18 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from itertools import product
+from typing import cast
 
 import pytest
 
 from number_compiler.arithmetic.carry.native_reverse_actions import PairWork
-from number_compiler.sequences.reverse_add.carry_boundary.temporal_boolean_ring_2_11 import (
-    _carry_prefix,
+from number_compiler.sequences.reverse_add.carry_boundary import (
+    temporal_boolean_ring_2_11,
 )
-from number_compiler.sequences.reverse_add.execution.q19_broadword_publisher import (
-    _prefix_carries,
-)
+from number_compiler.sequences.reverse_add.execution import q19_broadword_publisher
+from tests.support.private_attributes import private_test_attribute
 
 
 def _literal(half: bytes, center: int, steps: int) -> tuple[bytes, int]:
@@ -32,6 +33,14 @@ def _literal(half: bytes, center: int, steps: int) -> tuple[bytes, int]:
 
 
 def test_adder_contracts_both_dense_and_spaced_carry_planes() -> None:
+    carry_prefix = cast(
+        Callable[[int, int, int, int], int],
+        private_test_attribute(temporal_boolean_ring_2_11, "_carry_prefix"),
+    )
+    prefix_carries = cast(
+        Callable[..., int],
+        private_test_attribute(q19_broadword_publisher, "_prefix_carries"),
+    )
     for width in range(1, 9):
         for word in product(range(3), repeat=width):
             for reverse in (False, True):
@@ -44,7 +53,7 @@ def test_adder_contracts_both_dense_and_spaced_carry_planes() -> None:
                         expected |= c << (width - 1 - i if reverse else i)
                     g = sum(int(s == 2) << i for i, s in enumerate(ordered))
                     p = sum(int(s == 1) << i for i, s in enumerate(ordered))
-                    direct = _carry_prefix(g, p, width, inlet)
+                    direct = carry_prefix(g, p, width, inlet)
                     if reverse:
                         direct = sum(
                             ((direct >> i) & 1) << (width - 1 - i) for i in range(width)
@@ -54,7 +63,7 @@ def test_adder_contracts_both_dense_and_spaced_carry_planes() -> None:
                     propagate = sum(int(s == 1) << (6 * i) for i, s in enumerate(word))
                     if inlet:
                         forced |= propagate & (1 << (6 * (width - 1 if reverse else 0)))
-                    got = _prefix_carries(
+                    got = prefix_carries(
                         forced, propagate, width, reversed_order=reverse
                     )
                     assert got == sum(
