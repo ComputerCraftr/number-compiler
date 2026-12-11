@@ -183,7 +183,8 @@ inline unsigned uniform_birth_marker(const Planes &p, Word required) {
         (second && second != required && second != parity &&
          second != (required ^ parity)))
         return 255U;
-    const unsigned first = border::digit(p, std::countr_zero(required));
+    const unsigned first =
+        border::digit(p, static_cast<unsigned>(std::countr_zero(required)));
     const int x = border::reset_marker(first);
     if (x < 0 ||
         (border::reset_marker_matches(p, unsigned(x)) & required) != required)
@@ -260,7 +261,8 @@ inline bool four(const Field &input, Field &output, Work &work,
                     const Word different = active & ~match;
                     ++work.macro_source_words;
                     if (different) {
-                        end = origin + std::countr_zero(different);
+                        end = origin + static_cast<std::size_t>(
+                                           std::countr_zero(different));
                         break;
                     }
                     end = stop;

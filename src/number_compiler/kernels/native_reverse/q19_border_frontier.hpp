@@ -52,7 +52,7 @@ inline Bilateral bilateral(const Planes &p, unsigned n) {
     const Word reset = ~equal(p) & ones(n), g = greater(p);
     if (!reset)
         return {};
-    return {unsigned((g >> (63U - std::countl_zero(reset))) & 1U),
+    return {unsigned((g >> (63 - std::countl_zero(reset))) & 1U),
             unsigned((g >> std::countr_zero(reset)) & 1U)};
 }
 // Birth erases the reset sheet, but only after actual directed outgoing
@@ -306,14 +306,15 @@ struct ResponseRow {
     std::vector<Id> values;
     Id get(unsigned slot) const {
         const Word bit = Word{1} << slot;
-        return (occupied & bit) ? values[std::popcount(occupied & (bit - 1))]
+        return (occupied & bit) ? values[static_cast<std::size_t>(
+                                      std::popcount(occupied & (bit - 1)))]
                                 : 0;
     }
     void set(unsigned slot, Id id) {
         const Word bit = Word{1} << slot;
         const auto rank = std::popcount(occupied & (bit - 1));
         if (occupied & bit) {
-            values[rank] = id;
+            values[static_cast<std::size_t>(rank)] = id;
             return;
         }
         values.insert(values.begin() + rank, id);
