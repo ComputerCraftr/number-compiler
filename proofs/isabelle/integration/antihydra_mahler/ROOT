@@ -51,3 +51,8 @@ session Mahler_Odd_Return_Algebra_Check in return_algebra = HOL +
 session Antihydra_Rational_Chart_Check in chart_obstruction = Antihydra +
   options [document = false, quick_and_dirty = false]
   theories Antihydra_Rational_Chart_Obstruction
+
+session Mahler_Digit_Port_Refinement in digit_port = HOL +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Mahler_Digit_Port_Refinement
