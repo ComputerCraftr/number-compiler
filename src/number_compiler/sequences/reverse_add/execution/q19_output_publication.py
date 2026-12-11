@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import Iterator
 from contextlib import AbstractContextManager, closing
 from typing import TYPE_CHECKING
@@ -273,7 +274,63 @@ class Q19OutputPublicationMixin:
                 )
             )
 
+        def publish_root(root: int) -> ReversePairOutputOccurrence:
+            nonlocal previous_publication, rollback_publication
+            nonlocal replaced_frontier, inserted_frontier, evicted_frontier
+            issue_key = (root, temporal_steps)
+            previous_publication = self.issued_occurrence(issue_key)
+            published = self._issue(*issue_key)
+            rollback_publication = published
+            self.ledger.bump(
+                _reverse_add_keys.REVERSE_Q19_BROADWORD_ENDPOINT_PUBLICATIONS
+            )
+            current_frontier = self._frontiers.get(temporal_steps)
+            if (
+                carry_window
+                and current_frontier is not None
+                and not current_frontier[1]
+            ):
+                replaced_frontier = current_frontier
+                self._frontiers[temporal_steps] = (published.root, True)
+            elif current_frontier is None:
+                self._frontiers[temporal_steps] = (published.root, carry_window)
+                inserted_frontier = True
+                if len(self._frontiers) > 64:
+                    oldest = min(self._frontiers)
+                    old_root = self._frontiers[oldest]
+                    if oldest != temporal_steps:
+                        evicted_frontier = (oldest, old_root)
+                    del self._frontiers[oldest]
+                    if oldest == temporal_steps:
+                        inserted_frontier = False
+            return published
+
         with cleanup_on_error(rollback):
+            # A source-issued single successor can consume the existing
+            # shared grammar directly, before reserving a width-sized packed
+            # state. This is a source action, not a new temporal scheduler.
+            if not carry_window and self.base == 10:
+                source = (
+                    self.initial
+                    if hint is None
+                    else self.issued_occurrence((hint[1], hint[0]))
+                )
+                if source is not None and temporal_steps == source.temporal_steps + 1:
+                    root = self._try_source_step_root(source)
+                    if root is not None:
+                        self.ledger.bump(
+                            _reverse_add_keys.REVERSE_Q19_BROADWORD_SEMANTIC_STEPS
+                        )
+                        if source.temporal_steps > 1:
+                            self.ledger.bump(
+                                _reverse_add_keys.REVERSE_Q19_REUSED_CONTINUATION_STEPS,
+                                source.temporal_steps - 1,
+                            )
+                        result = publish_root(root)
+                        self.ledger.bump(
+                            _reverse_add_keys.REVERSE_Q19_SOURCE_STEP_PUBLICATIONS
+                        )
+                        return result
             # Reserve before constructing the packed temporal state or its
             # terminal SLP. The reservation scales with the largest possible
             # width, while each live packed state is replaced in place.
@@ -364,33 +421,7 @@ class Q19OutputPublicationMixin:
                         root = publish_packed_word(self.arena, target)
                     if root is None:
                         root = self._word(symbols())
-                    issue_key = (root, temporal_steps)
-                    previous_publication = self.issued_occurrence(issue_key)
-                    published = self._issue(*issue_key)
-                    rollback_publication = published
-                    self.ledger.bump(
-                        _reverse_add_keys.REVERSE_Q19_BROADWORD_ENDPOINT_PUBLICATIONS
-                    )
-                    current_frontier = self._frontiers.get(temporal_steps)
-                    if (
-                        carry_window
-                        and current_frontier is not None
-                        and not current_frontier[1]
-                    ):
-                        replaced_frontier = current_frontier
-                        self._frontiers[temporal_steps] = (published.root, True)
-                    elif current_frontier is None:
-                        self._frontiers[temporal_steps] = (published.root, carry_window)
-                        inserted_frontier = True
-                        if len(self._frontiers) > 64:
-                            oldest = min(self._frontiers)
-                            old_root = self._frontiers[oldest]
-                            if oldest != temporal_steps:
-                                evicted_frontier = (oldest, old_root)
-                            del self._frontiers[oldest]
-                            if oldest == temporal_steps:
-                                inserted_frontier = False
-                    return published
+                    return publish_root(root)
 
     def admits_inverse_birth(self, source: ReversePairOutputOccurrence) -> bool:
         """Check the compressed odd outer-18 reset on an issued source."""
@@ -788,34 +819,71 @@ class Q19OutputPublicationMixin:
         """Check an immutable handle without re-folding its SLP."""
         self.validate_occurrence(occurrence)
 
+    def _try_source_step_root(self, source: ReversePairOutputOccurrence) -> int | None:
+        """Compose the actual guarded source action before opening a packed row."""
+        if (
+            os.environ.get("NUMBER_COMPILER_ENABLE_Q19_SOURCE_STEP") != "1"
+            or self.base != 10
+            or source.pair_width < 128
+        ):
+            return None
+        from number_compiler.sequences.reverse_add.execution.q19_periodic_packing import (
+            has_nearby_repeat,
+        )
+        from number_compiler.sequences.reverse_add.execution.q19_source_step import (
+            source_step_root,
+        )
+
+        if not has_nearby_repeat(self.arena, source.root):
+            return None
+        self.validate_issued_occurrence(source)
+        checkpoint = len(self.arena.nodes)
+        try:
+            target = source_step_root(
+                self.arena,
+                source.root,
+                source.pair_width,
+                source.q19_domain == Q19_UPPER,
+                self._scratch_owner,
+            )
+        except BlockContextBudgetExceeded:
+            self.rollback_punctured_application(checkpoint, None, None)
+            return None
+        except BaseException:
+            self.rollback_punctured_application(checkpoint, None, None)
+            raise
+        return target
+
     def apply_pair_step(
         self, occurrence: ReversePairOutputOccurrence
     ) -> ReversePairOutputOccurrence:
         self.validate_issued_occurrence(occurrence)
         before = self.projector.section_calls
-        with self.ledger.reservation(
-            self._scratch_owner,
-            nodes=64 * (len(self.arena.nodes) + 1),
-        ):
-            target = self.projector.apply(occurrence.root)
+        checkpoint = len(self.arena.nodes)
+        target = self._try_source_step_root(occurrence)
+        direct = target is not None
+        if target is None:
+            with self.ledger.reservation(
+                self._scratch_owner,
+                nodes=64 * (len(self.arena.nodes) + 1),
+            ):
+                target = self.projector.apply(occurrence.root)
         issue_key = (target, occurrence.temporal_steps + 1)
         existing = self.issued_occurrence(issue_key)
-        if existing is None:
-            candidate = self.candidate(*issue_key)
+        try:
+            candidate = self.candidate(*issue_key) if existing is None else existing
             step_growth = candidate.output_width - occurrence.output_width
             if step_growth not in (0, 1):
                 raise AssertionError(
                     "one reverse/add step changed width by more than one"
                 )
-            result = self.publish(candidate)
-        else:
-            self.validate_issued_occurrence(existing)
-            result = existing
-            step_growth = result.output_width - occurrence.output_width
-            if step_growth not in (0, 1):
-                raise AssertionError(
-                    "one reverse/add step changed width by more than one"
-                )
+            result = self.publish(candidate) if existing is None else candidate
+        except BaseException:
+            if direct:
+                self.rollback_punctured_application(checkpoint, None, None)
+            raise
+        if direct:
+            self.ledger.bump(_reverse_add_keys.REVERSE_Q19_SOURCE_STEP_PUBLICATIONS)
         self.ledger.bump(_reverse_add_keys.REVERSE_Q19_PRIMITIVE_PAIR_APPLICATIONS)
         self.ledger.bump(
             _reverse_add_keys.REVERSE_Q19_PAIR_OUTPUT_NODES_VISITED,

@@ -579,3 +579,7 @@ REVERSE_SMALL_RADIX_PORTABLE_WORD_EQUIVALENTS: Final = (
 REVERSE_SMALL_RADIX_ZERO_FIXED_PUBLICATIONS: Final = (
     "reverse_small_radix_zero_fixed_publications"
 )
+
+REVERSE_Q19_SOURCE_STEP_NODES: Final = "reverse_q19_source_step_nodes"
+
+REVERSE_Q19_SOURCE_STEP_PUBLICATIONS: Final = "reverse_q19_source_step_publications"
