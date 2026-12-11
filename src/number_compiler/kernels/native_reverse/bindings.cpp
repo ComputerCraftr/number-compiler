@@ -381,19 +381,20 @@ PyObject *add_small_radix(PyObject * /*unused*/, PyObject *args) {
 }
 
 PyObject *octal_word_action(PyObject * /*unused*/, PyObject *args) {
-    unsigned long long x = 0, y = 0;
+    unsigned long long source = 0, reflected = 0;
     unsigned width = 0, mode = 0;
-    if (PyArg_ParseTuple(args, "KKII", &x, &y, &width, &mode) == 0) {
+    if (PyArg_ParseTuple(args, "KKII", &source, &reflected, &width, &mode) ==
+        0) {
         return nullptr;
     }
     try {
-        const auto action = octal_word::compile(x, y, width, mode);
+        const auto action = octal_word::compile(source, reflected, width, mode);
         PyObject *rows = PyTuple_New(action.count);
         if (rows == nullptr) {
             return nullptr;
         }
-        for (unsigned i = 0; i < action.count; ++i) {
-            const auto &row = action.rows[i];
+        for (unsigned index = 0; index < action.count; ++index) {
+            const auto &row = action.rows[index];
             PyObject *value = Py_BuildValue(
                 "KII", static_cast<unsigned long long>(row.digits), row.outlet,
                 row.extent);
@@ -401,7 +402,7 @@ PyObject *octal_word_action(PyObject * /*unused*/, PyObject *args) {
                 Py_DECREF(rows);
                 return nullptr;
             }
-            PyTuple_SET_ITEM(rows, i, value);
+            PyTuple_SET_ITEM(rows, index, value);
         }
         return rows;
     } catch (...) {
@@ -411,8 +412,12 @@ PyObject *octal_word_action(PyObject * /*unused*/, PyObject *args) {
 }
 
 PyMethodDef methods[] = {
-    {"octal_word_action", octal_word_action, METH_VARARGS,
-     "Compile a bounded packed octal receiving action."},
+    {
+        "octal_word_action",
+        octal_word_action,
+        METH_VARARGS,
+        "Compile a bounded packed octal receiving action.",
+    },
     {
         "multiply_macro_profiled",
         multiply_macro_profiled,

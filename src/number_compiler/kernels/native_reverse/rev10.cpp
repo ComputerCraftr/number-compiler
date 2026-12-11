@@ -893,9 +893,14 @@ static string diagonal(string seed, int multiplier, I ticks, int side,
         run.lo == run.hi) {
         return dense_wave(seed, multiplier, ticks, st);
     }
-    Table forward = side > 4                         ? Table(side, multiplier)
-                    : (multiplier == 5 && side == 3) ? Table::side_three(5)
-                                                     : Table::forward(side);
+    const auto build_table = [side, multiplier] {
+        if (side > 4) {
+            return Table(side, multiplier);
+        }
+        return multiplier == 5 && side == 3 ? Table::side_three(5)
+                                            : Table::forward(side);
+    };
+    Table forward = build_table();
     st.table_entries = std::uint64_t(forward.tab.size());
     if (multiplier == 5 && side != 3 && side <= 4) {
         auto inv = forward.inverse5();
