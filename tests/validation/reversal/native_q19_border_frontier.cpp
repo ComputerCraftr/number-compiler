@@ -19,8 +19,9 @@ void check_leaf(const Digits &source, unsigned inlet_low, unsigned inlet_high,
                 bool growth, unsigned prior) {
     Planes planes{};
     const unsigned width = unsigned(source.size());
-    for (unsigned index = 0; index < width; ++index)
+    for (unsigned index = 0; index < width; ++index) {
         put(planes, index, source[index]);
+    }
     const auto response =
         leaf(planes, width, inlet_low, inlet_high, growth, prior);
     Digits low(width), high(width), lin(width), hin(width), lout(width),
@@ -58,8 +59,9 @@ void check_leaf(const Digits &source, unsigned inlet_low, unsigned inlet_high,
 }
 void serial(Digits &source, int &center) {
     Digits full = source;
-    if (center >= 0)
+    if (center >= 0) {
         full.push_back(unsigned(2 * center));
+    }
     full.insert(full.end(), source.rbegin(), source.rend());
     Digits digit_value;
     unsigned carry = 0;
@@ -67,16 +69,19 @@ void serial(Digits &source, int &center) {
         digit_value.push_back((symbol + carry) % 10);
         carry = (symbol + carry) / 10;
     }
-    if (carry)
+    if (carry != 0U) {
         digit_value.push_back(carry);
+    }
     source.resize(digit_value.size() / 2);
-    for (std::size_t index = 0; index < source.size(); ++index)
+    for (std::size_t index = 0; index < source.size(); ++index) {
         source[index] =
             digit_value[index] + digit_value[digit_value.size() - 1 - index];
-    center = digit_value.size() % 2 ? int(digit_value[source.size()]) : -1;
+    }
+    center =
+        digit_value.size() % 2 != 0U ? int(digit_value[source.size()]) : -1;
 }
 void check_bank(Digits source, int center, unsigned ticks,
-                std::uint64_t cap = 16ULL << 20) {
+                std::uint64_t cap = 16ULL << 20U) {
     Work work;
     Bank bank(cap, work, center);
     assert(bank.admit([&](std::size_t index) { return source[index]; },
@@ -108,7 +113,7 @@ void check_bank(Digits source, int center, unsigned ticks,
 void check_response_bank() {
     ResponseRow row;
     std::array<bool, 44> seen{};
-    for (unsigned inlet_low = 0; inlet_low < 2; ++inlet_low)
+    for (unsigned inlet_low = 0; inlet_low < 2; ++inlet_low) {
         for (unsigned inlet_high = 0; inlet_high < 2; ++inlet_high) {
             auto index = receiving_slot(inlet_low, inlet_high, false, 9);
             assert(index < 44 && !seen[index]);
@@ -120,18 +125,20 @@ void check_response_bank() {
                 seen[index] = true;
             }
         }
+    }
     for (unsigned index = 44; index-- > 0;) {
         assert(!row.get(index));
         row.set(index, index + 1);
     }
-    for (unsigned index = 0; index < 44; ++index)
+    for (unsigned index = 0; index < 44; ++index) {
         assert(seen[index] && row.get(index) == index + 1);
+    }
     Work work;
-    Bank bank(16ULL << 20, work, -1);
+    Bank bank(16ULL << 20U, work, -1);
     Digits source(16384, 18);
     int center = -1;
     bank.admit_period([](auto) { return 18U; }, source.size(), 1);
-    assert(work.nodes == 1); // one run, not inlet_low tree of copies
+    assert(work.nodes == 1); // One retained run represents all copies.
     std::uint64_t reused = 0;
     for (unsigned index = 0; index < 12; ++index) {
         bank.step();
@@ -141,8 +148,9 @@ void check_response_bank() {
         const auto hits = work.hits;
         bank.step();
         serial(source, center);
-        if (work.retained_actions > retained)
+        if (work.retained_actions > retained) {
             reused += work.hits - hits;
+        }
         Digits got;
         bank.output([&](unsigned digit_value) { got.push_back(digit_value); });
         assert(got == source && bank.center == center);
@@ -156,8 +164,9 @@ void audit(unsigned seed) {
     std::mt19937 rng(seed);
     for (unsigned width = 1; width <= 4; ++width) {
         unsigned count = 1;
-        for (unsigned index = 0; index < width; ++index)
+        for (unsigned index = 0; index < width; ++index) {
             count *= 19;
+        }
         for (unsigned rank = 0; rank < count; ++rank) {
             Digits source(width);
             unsigned letters = rank;
@@ -165,36 +174,57 @@ void audit(unsigned seed) {
                 symbol = letters % 19;
                 letters /= 19;
             }
-            for (unsigned inlet_low = 0; inlet_low < 2; ++inlet_low)
+            for (unsigned inlet_low = 0; inlet_low < 2; ++inlet_low) {
                 for (unsigned inlet_high = 0; inlet_high < 2; ++inlet_high) {
                     check_leaf(source, inlet_low, inlet_high, false, 0);
                     check_leaf(source, inlet_low, inlet_high, true,
                                (rank + inlet_low + inlet_high) % 10);
                 }
+            }
         }
     }
-    for (unsigned width : {31U, 32U, 33U, 63U, 64U})
+    for (unsigned width : {31U, 32U, 33U, 63U, 64U}) {
         for (unsigned trial = 0; trial < 200; ++trial) {
             Digits source(width);
-            for (auto &symbol : source)
+            for (auto &symbol : source) {
                 symbol = rng() % 19;
-            for (unsigned inlet_low = 0; inlet_low < 2; ++inlet_low)
+            }
+            for (unsigned inlet_low = 0; inlet_low < 2; ++inlet_low) {
                 for (unsigned inlet_high = 0; inlet_high < 2; ++inlet_high) {
                     check_leaf(source, inlet_low, inlet_high, false, 0);
                     check_leaf(source, inlet_low, inlet_high, true, rng() % 10);
                 }
+            }
         }
-    for (unsigned width : {1U, 31U, 63U, 64U, 65U, 127U, 128U, 129U, 191U, 192U,
-                           193U, 255U, 256U, 257U}) {
-        for (unsigned value = 1; value < 19; ++value)
-            for (int center : {-1, 0, 5, 9})
+    }
+    for (unsigned width : {
+             1U,
+             31U,
+             63U,
+             64U,
+             65U,
+             127U,
+             128U,
+             129U,
+             191U,
+             192U,
+             193U,
+             255U,
+             256U,
+             257U,
+         }) {
+        for (unsigned value = 1; value < 19; ++value) {
+            for (int center : {-1, 0, 5, 9}) {
                 check_bank(Digits(width, value), center, 12);
+            }
+        }
         for (unsigned trial = 0; trial < 8; ++trial) {
             Digits source(width);
-            for (auto &symbol : source)
+            for (auto &symbol : source) {
                 symbol = rng() % 19;
-            source[0] = 1 + rng() % 18;
-            check_bank(source, trial % 2 ? int(rng() % 10) : -1, 40);
+            }
+            source[0] = 1 + (rng() % 18);
+            check_bank(source, trial % 2 != 0U ? int(rng() % 10) : -1, 40);
         }
     }
     check_bank(Digits(512, 18), -1, 100, 65536);
