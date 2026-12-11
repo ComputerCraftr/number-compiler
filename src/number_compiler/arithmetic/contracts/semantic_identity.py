@@ -34,6 +34,7 @@ class SemanticIdentityDomain(StrEnum):
     REVERSE_COORDINATE_PROGRAM = "reverse-coordinate-program-v1"
     REVERSE_FIELD_OCCURRENCE = "reverse-field-occurrence"
     SEMANTIC_INTERFACE = "semantic-interface"
+    SPATIAL_TILE = "spatial-tile-v1"
     TILE_INTERFACE = "tile-interface"
 
 
