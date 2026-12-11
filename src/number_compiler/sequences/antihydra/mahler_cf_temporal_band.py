@@ -135,7 +135,9 @@ def temporal_band(
                 rotor, cut, width, rows
             )
             digit_work = rows * width
-            if digit_work > min(_MAX_DIGIT_WORK, max_observer_terms):
+            if environ.get(
+                "NUMBER_COMPILER_ENABLE_CF_TEMPORAL_LIFT"
+            ) != "1" and digit_work > min(_MAX_DIGIT_WORK, max_observer_terms):
                 return {
                     "status": "unavailable",
                     "reason": "temporal remainder exceeds the bounded work budget",
@@ -160,15 +162,29 @@ def temporal_band(
                     )
                 except BlockContextBudgetExceeded:
                     use_return = False
-            issued = guarded_rotor_prefix(
-                exponent,
-                cut,
-                width,
-                rows,
-                modulus,
-                (initial, denominator, inner_cut, inner_width, span),
-                use_return=use_return,
-            )
+            try:
+                issued = guarded_rotor_prefix(
+                    exponent,
+                    cut,
+                    width,
+                    rows,
+                    modulus,
+                    (initial, denominator, inner_cut, inner_width, span),
+                    use_return=use_return,
+                    max_opened_rows=min(_MAX_DIGIT_WORK, max_observer_terms) // width,
+                )
+            except BlockContextBudgetExceeded:
+                return {
+                    "status": "unavailable",
+                    "reason": "temporal remainder exceeds the bounded work budget",
+                    **packet,
+                    "work": {
+                        "rows": 0,
+                        "digits": 0,
+                        "digit_folds": 0,
+                        "matrix_joins": 0,
+                    },
+                }
             if issued is None:
                 return {
                     "status": "unavailable",
@@ -272,7 +288,13 @@ def temporal_band(
             )
             acquisition_rows = period // 2 if use_half_sheet else period
             use_period = (
-                copies >= 2
+                (
+                    copies >= 2
+                    or (
+                        use_half_sheet
+                        and (opened_rows - acquisition_rows) * width >= 16
+                    )
+                )
                 and acquisition_rows * width <= digit_limit
                 and _admit_period(
                     scratch,
@@ -282,9 +304,35 @@ def temporal_band(
                     (opened_rows - acquisition_rows) * width,
                 )
             )
+            start = exponent + (remainder % full_period if inverse else 0)
+            # Select a short source-issued rotor before opening the old row
+            # fold. Large uncovered periods remain subject to the same cap.
+            selected_rotor = None
+            if (
+                environ.get("NUMBER_COMPILER_ENABLE_CF_TEMPORAL_ROTOR") == "1"
+                and not use_period
+                and opened_rows > 2
+                and digit_limit >= width
+            ):
+                from .mahler_cf_dyadic_inlet import SettledPow5Inlet
+                from .mahler_cf_rational_rotor import select_whole_band_rotor
+
+                candidate = select_whole_band_rotor(
+                    SettledPow5Inlet(start, cut), width, opened_rows
+                )
+                if candidate is not None:
+                    cost = (
+                        candidate.period + opened_rows - candidate.matched_rows
+                    ) * width
+                    if cost <= digit_limit:
+                        selected_rotor = candidate
             if use_period:
                 opened_rows = period
             digit_work = (acquisition_rows if use_period else opened_rows) * width
+            if selected_rotor is not None:
+                digit_work = (
+                    selected_rotor.period + opened_rows - selected_rotor.matched_rows
+                ) * width
             if digit_work > digit_limit:
                 return {
                     "status": "unavailable",
@@ -297,8 +345,31 @@ def temporal_band(
                         "matrix_joins": 0,
                     },
                 }
-            start = exponent + (remainder % full_period if inverse else 0)
-            if use_period and use_half_sheet:
+            if selected_rotor is not None:
+                from number_compiler.arithmetic.fields.ordered_matrix import Matrix2
+
+                from .mahler_cf_rational_rotor import fold_whole_band_rotor
+
+                matrix, matrix_joins = fold_whole_band_rotor(selected_rotor, modulus)
+                suffix_rows = opened_rows - selected_rotor.matched_rows
+                if suffix_rows:
+                    suffix, _ = _fold_rows(
+                        start + selected_rotor.matched_rows,
+                        cut,
+                        width,
+                        modulus,
+                        suffix_rows,
+                        0,
+                    )
+                    matrix = (
+                        Matrix2(matrix, modulus)
+                        .multiply(Matrix2(suffix, modulus))
+                        .entries
+                    )
+                    matrix_joins += 1
+                opened_rows = selected_rotor.period + suffix_rows
+                ledger.bump(_keys.MAHLER_CF_TEMPORAL_DYADIC_ROWS, opened_rows)
+            elif use_period and use_half_sheet:
                 # A settled half-period preserves every lower digit and
                 # changes the leading digit by five. The source contracts
                 # those signed changes through the ordered prefix action.
@@ -312,6 +383,7 @@ def temporal_band(
                 opened_rows //= 2
                 digit_work = opened_rows * width
                 matrix_joins += lift_joins
+                ledger.bump(_keys.MAHLER_CF_TEMPORAL_DYADIC_ROWS, opened_rows)
             else:
                 matrix, tail = _fold_rows(
                     start,
