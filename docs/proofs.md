@@ -16,6 +16,18 @@ session building at a time under an aggregate 6-GiB process-tree guard; see [the
 Dated build results and historical validation limits are recorded in the
 [sprint records](index.md#sprint-history-and-provenance).
 
+## Spatial content identity
+
+Two arenas can recognize the same tile even when each assigned it a different
+local handle. The identity follows the ordered tree under the same family and
+alphabet. The digest selects candidates, then exact tree comparison confirms
+the match. Handles and cached responses still belong to their issuing arena.
+
+`Spatial_Tile_Identity` proves exact structural key equality and the
+recovery and composition laws for directed reversal views. The shared Python
+identity preserves child order. A family that folds orientations needs its
+own directed response theorem. [Spatial identity theory](../proofs/isabelle/shared/spatial_tile_identity/Spatial_Tile_Identity.thy)
+
 ## Reversal session scope
 
 The [`Double_Reverse_Temporal_Refinement`](../proofs/isabelle/families/double_reverse/ROOT) session checks reflected SLP seams,

@@ -387,6 +387,12 @@ shortcut for an admitted modulo-25 period at cuts 8 through 18. The shortcut
 reads half the rows and derives the other half from the change in their
 leading digits. It uses the same admission limits and returns the same matrix.
 
+Set `NUMBER_COMPILER_ENABLE_CF_TEMPORAL_ROTOR=1` to also try a short
+repeating band. The check uses the actual source phase to find how long the
+repetition lasts. The receiver multiplies the matching rows in order, then
+reads the remaining rows from the source. An unadmitted request uses the
+existing physical receiver and observer limits.
+
 ```sh
 number-compiler antihydra --nth 0 --no-value --format json \
   --info arithmetic.continued-fraction \
@@ -700,6 +706,12 @@ selection looks for a repeated interior in sources of at least
 the bounded spatial action. The indexed Cartier and translation paths
 have their own source guards.
 
+For an admitted spatial action, `NUMBER_COMPILER_REV8_WORD_RAM=1` lets an
+installed native wheel evaluate a block of 8 to 20 columns in one packed
+word. The block returns a digit result and outgoing carry for each legal
+incoming carry. The existing receiver handles other blocks and requests with
+explicit ledger caps.
+
 `spatial.hermite` uses the same band coordinates to report the value and
 first derivative modulo 16 of the units-first digit polynomial at `z = -1`
 (the coordinate convention is `z = y - 1`). It uses an admitted physical
@@ -760,6 +772,14 @@ For example, `number-compiler reverse-add --seed 196 --nth 20` emits
 `70446464506`. Length, point and streamed output share its completed occurrence;
 length reads the admitted extent without rendering digits or replaying a
 separate carry history. Metrics-only requests leave that construction lazy.
+
+An opt-in route can advance a repeated pair-sum word directly from its
+existing grammar. Set `NUMBER_COMPILER_ENABLE_Q19_SOURCE_STEP=1` to try it.
+For the native wheel, `NUMBER_COMPILER_Q19_BORDER_MACRO=1` tries to reuse a
+completed response to the same border. With it enabled,
+`NUMBER_COMPILER_Q19_BIRTH_MARKER=1` also tries to skip runs with matching
+checked digit-growth markers. The original publication owner checks width,
+center digit and carry order and resumes exact evaluation at a refusal.
 
 Resource budgets apply to requests at any horizon. Guarded
 homogeneous or alternating interiors require a separate whole-endpoint

@@ -157,3 +157,29 @@ Focused checks passed for the accounting, partitioning and source policy.
 
 General Q19 first-hit and successor transport and the general lifted CF
 carry and sheet issuer remain open.
+
+## December 10 quotient backport
+
+A repeated digit region can sometimes reuse a checked response to its
+incoming carries. This backport adds bounded ways to make that reuse and
+keeps the original digit source available when the check refuses. A tile
+can also be compared across two owners by its exact content. Each owner
+still controls its own handles and responses.
+
+| Route | Recovered from the reviewed artifacts |
+| --- | --- |
+| Rev10 | Fixed-pitch station admission from a repeated source grammar. The existing checked Cartier receiver and committed-band handoff remain available. |
+| Rev8 | Opt-in native responses for packed octal blocks of 8 to 20 columns, with the existing carry and exact fallback paths. |
+| Q19 | Opt-in repeat-aware publication, native recursive border reuse and birth-marker span contraction. Existing width, center, carry order and rollback checks apply. |
+| Mahler and CF | Bounded first and second refusals, projective context lifts, and opt-in half-sheet and rotor admission. Finite safety classes remain observations of the source. |
+| Spatial identity | An exact directed content key over retained ordered tiles, with versioned family and alphabet separation and local handle authority. |
+
+The recovery patch applies to `08ecff46`. The earlier D4 and Q19
+patches require intermediate patches unavailable in the local evidence.
+Rev10 D4 still needs marked boundary and chart legality at child joins,
+directed transport through the SIMD wavefront, and an alias reservation
+theorem. The standalone Pow5 point-cylinder receiver still needs a
+binding from its admitted spans to the live CF source, together with a
+directed refinement and checked wider-ring fallback. These premises are
+separate from arbitrary-depth future congruence, which remains open.
+[CLI route flags](../../cli.md) · [Proofs and their scope](../../proofs.md)
