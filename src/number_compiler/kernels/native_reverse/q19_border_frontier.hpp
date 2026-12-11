@@ -8,14 +8,16 @@
 #include <algorithm>
 #include <array>
 #include <bit>
+#include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <type_traits>
 #include <unordered_map>
 #include <utility>
 #include <vector>
 
 namespace causal_add::border {
-using Word = bitplane_word::Word;
+using bitplane_word::Word;
 using Planes = std::array<Word, 5>;
 using Id = std::uint32_t;
 using bitplane_word::ones;
@@ -23,101 +25,128 @@ using bitplane_word::reverse_bits;
 
 // One of K0, K1, or identity. Composition is in spatial order.
 constexpr unsigned pass = 2;
-constexpr unsigned apply(unsigned f, unsigned x) { return f == pass ? x : f; }
-constexpr unsigned then(unsigned a, unsigned b) { return b == pass ? a : b; }
+constexpr unsigned apply(unsigned port_f, unsigned port_x) {
+    return port_f == pass ? port_x : port_f;
+}
+constexpr unsigned then(unsigned port_a, unsigned port_b) {
+    return port_b == pass ? port_a : port_b;
+}
 struct Bilateral {
     unsigned forward = pass, backward = pass;
 };
-constexpr Bilateral join(Bilateral a, Bilateral b) {
-    return {then(a.forward, b.forward), then(b.backward, a.backward)};
+constexpr Bilateral join(Bilateral port_a, Bilateral port_b) {
+    return {
+        then(port_a.forward, port_b.forward),
+        then(port_b.backward, port_a.backward),
+    };
 }
-inline Word reversed(Word w, unsigned n) {
-    return reverse_bits(w & ones(n)) >> (64U - n);
+inline Word reversed(Word port_w, unsigned port_n) {
+    return reverse_bits(port_w & ones(port_n)) >> (64U - port_n);
 }
-inline unsigned digit(const Planes &p, unsigned at) {
-    unsigned v = 0;
-    for (unsigned k = 0; k < 5; ++k)
-        v |= unsigned((p[k] >> at) & 1U) << k;
-    return v;
+inline unsigned digit(const Planes &port_p, unsigned at) {
+    unsigned port_v = 0;
+    for (unsigned port_k = 0; port_k < 5; ++port_k) {
+        port_v |= unsigned((port_p[port_k] >> at) & 1U) << port_k;
+    }
+    return port_v;
 }
-inline void put(Planes &p, unsigned at, unsigned v) {
-    for (unsigned k = 0; k < 5; ++k)
-        p[k] |= Word((v >> k) & 1U) << at;
+inline void put(Planes &port_p, unsigned at, unsigned port_v) {
+    for (unsigned port_k = 0; port_k < 5; ++port_k) {
+        port_p[port_k] |= Word((port_v >> port_k) & 1U) << at;
+    }
 }
-inline Word greater(const Planes &p) { return p[4] | (p[3] & (p[1] | p[2])); }
-inline Word equal(const Planes &p) {
-    return p[0] & ~p[1] & ~p[2] & p[3] & ~p[4];
+inline Word greater(const Planes &port_p) {
+    return port_p[4] | (port_p[3] & (port_p[1] | port_p[2]));
 }
-inline Bilateral bilateral(const Planes &p, unsigned n) {
-    const Word reset = ~equal(p) & ones(n), g = greater(p);
-    if (!reset)
+inline Word equal(const Planes &port_p) {
+    return port_p[0] & ~port_p[1] & ~port_p[2] & port_p[3] & ~port_p[4];
+}
+inline Bilateral bilateral(const Planes &port_p, unsigned port_n) {
+    const Word reset = ~equal(port_p) & ones(port_n), port_g = greater(port_p);
+    if (reset == 0U) {
         return {};
-    return {unsigned((g >> (63 - std::countl_zero(reset))) & 1U),
-            unsigned((g >> std::countr_zero(reset)) & 1U)};
+    }
+    return {
+        unsigned((port_g >> unsigned(63 - std::countl_zero(reset))) & 1U),
+        unsigned((port_g >> unsigned(std::countr_zero(reset))) & 1U),
+    };
 }
 // Birth erases the reset sheet, but only after actual directed outgoing
 // carries are selected.  The two skew EQ letters must remain distinct.
 struct BirthMarker {
-    int a, b;
+    int port_a, port_b;
 };
-constexpr BirthMarker birth_marker(unsigned s, unsigned f, unsigned b) {
-    const int x = int(s) - 9 * int(f);
-    const int delta = int(b) - int(f);
-    return {x + delta, x - 10 * delta};
+constexpr BirthMarker birth_marker(unsigned port_s, unsigned port_f,
+                                   unsigned port_b) {
+    const int port_x = int(port_s) - (9 * int(port_f));
+    const int delta = int(port_b) - int(port_f);
+    return {port_x + delta, port_x - (10 * delta)};
 }
 // 9 is EQ, not the reset representative of zero.  Raw 18 represents
 // marker 9.  For a reset-only constant marker the next interior is 2*x.
-constexpr int reset_marker(unsigned s) {
-    return s == 9U ? -1 : int(s > 9U ? s - 9U : s);
+constexpr int reset_marker(unsigned port_s) {
+    if (port_s == 9U) {
+        return -1;
+    }
+    return int(port_s > 9U ? port_s - 9U : port_s);
 }
-inline Word coefficient_matches(const Planes &p, unsigned s) {
+inline Word coefficient_matches(const Planes &port_p, unsigned port_s) {
     Word match = ~Word{0};
-    for (unsigned k = 0; k < 5; ++k)
-        match &= (s & (1U << k)) ? p[k] : ~p[k];
+    for (unsigned port_k = 0; port_k < 5; ++port_k) {
+        match &= ((port_s & (1U << port_k)) != 0U) ? port_p[port_k]
+                                                   : ~port_p[port_k];
+    }
     return match;
 }
-inline Word reset_marker_matches(const Planes &p, unsigned x) {
-    if (x == 0U)
-        return coefficient_matches(p, 0);
-    if (x == 9U)
-        return coefficient_matches(p, 18);
-    return coefficient_matches(p, x) | coefficient_matches(p, x + 9U);
+inline Word reset_marker_matches(const Planes &port_p, unsigned port_x) {
+    if (port_x == 0U) {
+        return coefficient_matches(port_p, 0);
+    }
+    if (port_x == 9U) {
+        return coefficient_matches(port_p, 18);
+    }
+    return coefficient_matches(port_p, port_x) |
+           coefficient_matches(port_p, port_x + 9U);
 }
 // Complete correlated marker face for an already conditioned word. The
 // fifth bit sign-extends -1; adjacent sums are exact in [0,18].
 struct BirthFace {
-    Planes a{}, b{};
+    Planes port_a{}, port_b{};
 };
-inline BirthFace birth_face(const std::array<Word, 4> &base, Word g, Word e,
-                            Word f, Word b, Word mask) {
+inline BirthFace birth_face(const std::array<Word, 4> &base, Word port_g,
+                            Word port_e, Word port_f, Word port_b, Word mask) {
     BirthFace out;
-    Word carry = g;
-    for (unsigned k = 0; k < 4; ++k) {
-        const Word x = (base[k] ^ carry) & ~e & mask;
-        out.a[k] = out.b[k] = x;
-        carry &= base[k];
+    Word carry = port_g;
+    for (unsigned port_k = 0; port_k < 4; ++port_k) {
+        const Word port_x = (base[port_k] ^ carry) & ~port_e & mask;
+        out.port_a[port_k] = out.port_b[port_k] = port_x;
+        carry &= base[port_k];
     }
-    const Word skew_a = e & f & ~b, skew_b = e & b & ~f;
-    out.a[0] |= e & ~b;
-    out.b[0] |= e & ~f;
-    out.a[1] |= e & (f ^ b);
-    out.b[1] |= e & (f ^ b);
-    out.a[2] |= skew_a;
-    out.b[2] |= skew_b;
-    out.a[3] |= e & ~(f & b);
-    out.b[3] |= e & ~(f & b);
-    out.a[4] = skew_a;
-    out.b[4] = skew_b;
+    const Word skew_a = port_e & port_f & ~port_b,
+               skew_b = port_e & port_b & ~port_f;
+    out.port_a[0] |= port_e & ~port_b;
+    out.port_b[0] |= port_e & ~port_f;
+    out.port_a[1] |= port_e & (port_f ^ port_b);
+    out.port_b[1] |= port_e & (port_f ^ port_b);
+    out.port_a[2] |= skew_a;
+    out.port_b[2] |= skew_b;
+    out.port_a[3] |= port_e & ~(port_f & port_b);
+    out.port_b[3] |= port_e & ~(port_f & port_b);
+    out.port_a[4] = skew_a;
+    out.port_b[4] = skew_b;
     return out;
 }
-inline Planes birth_output(const BirthFace &face, unsigned n, unsigned first) {
+inline Planes birth_output(const BirthFace &face, unsigned port_n,
+                           unsigned first) {
     Planes output{};
     Word carry = 0;
-    const Word mask = ones(n);
-    for (unsigned k = 0; k < 5; ++k) {
-        const Word a = face.a[k], b = face.b[k] << 1U, x = a ^ b;
-        output[k] = ((x ^ carry) & mask & ~Word{1}) | Word((first >> k) & 1U);
-        carry = (a & b) | (x & carry);
+    const Word mask = ones(port_n);
+    for (unsigned port_k = 0; port_k < 5; ++port_k) {
+        const Word port_a = face.port_a[port_k],
+                   port_b = face.port_b[port_k] << 1U, port_x = port_a ^ port_b;
+        output[port_k] =
+            ((port_x ^ carry) & mask & ~Word{1}) | Word((first >> port_k) & 1U);
+        carry = (port_a & port_b) | (port_x & carry);
     }
     return output;
 }
@@ -134,65 +163,79 @@ struct LeafResponse {
 };
 template <bool Marked = true>
 inline std::conditional_t<Marked, LeafResponse, Planes>
-leaf(const Planes &p, unsigned n, unsigned a, unsigned b, bool growth,
-     unsigned prior) {
-    const Word mask = ones(n), g = greater(p) & mask, e = equal(p) & mask;
-    Word cin = (((g | e) + g + a) ^ e) & mask;
-    const Word rg = reversed(g, n), re = reversed(e, n);
-    Word back = reversed(((rg | re) + rg + b) ^ re, n);
+leaf(const Planes &port_p, unsigned port_n, unsigned port_a, unsigned port_b,
+     bool growth, unsigned prior) {
+    const Word mask = ones(port_n), port_g = greater(port_p) & mask,
+               port_e = equal(port_p) & mask;
+    Word cin = (((port_g | port_e) + port_g + port_a) ^ port_e) & mask;
+    const Word rg = reversed(port_g, port_n), re = reversed(port_e, port_n);
+    Word back = reversed(((rg | re) + rg + port_b) ^ re, port_n);
     std::conditional_t<Marked, LeafResponse, Planes> response{};
     auto &output = [&]() -> Planes & {
-        if constexpr (Marked)
+        if constexpr (Marked) {
             return response.output;
-        else
+        } else {
             return response;
+        }
     }();
     if constexpr (Marked) {
         response.mark.incoming_low = cin;
         response.mark.incoming_high = back;
-        response.mark.outgoing_low = g | (e & cin);
-        response.mark.outgoing_high = g | (e & back);
+        response.mark.outgoing_low = port_g | (port_e & cin);
+        response.mark.outgoing_high = port_g | (port_e & back);
     }
-    const std::array<Word, 4> base{p[0], p[1] ^ g, p[2] ^ (~p[1] & g),
-                                   p[3] ^ g ^ (~p[2] & ~p[1] & g)};
-    const Word keep = ~(e & cin) & mask, keep_back = ~(e & back) & mask;
+    const std::array<Word, 4> base{
+        port_p[0],
+        port_p[1] ^ port_g,
+        port_p[2] ^ (~port_p[1] & port_g),
+        port_p[3] ^ port_g ^ (~port_p[2] & ~port_p[1] & port_g),
+    };
+    const Word keep = ~(port_e & cin) & mask,
+               keep_back = ~(port_e & back) & mask;
     // Marked recursive source actions use the normalized birth face, not
     // an intermediate decimal row. Keep exact digit/carry marks separately.
     // Unmarked SIMD leaves retain the equivalent lower-cost direct sum.
     if constexpr (Marked) {
         if (growth) {
-            const auto face = birth_face(base, g, e, response.mark.outgoing_low,
-                                         response.mark.outgoing_high, mask);
+            const auto face =
+                birth_face(base, port_g, port_e, response.mark.outgoing_low,
+                           response.mark.outgoing_high, mask);
             output = birth_output(
-                face, n,
-                unsigned(phase::digit(int(digit(p, 0)), int(a))) + prior);
+                face, port_n,
+                unsigned(phase::digit(int(digit(port_p, 0)), int(port_a))) +
+                    prior);
         }
     }
     Word sumcarry = 0;
-    for (unsigned k = 0; k < 4; ++k) {
-        const Word low = (base[k] ^ cin) & keep;
-        const Word high = (base[k] ^ back) & keep_back;
+    for (unsigned port_k = 0; port_k < 4; ++port_k) {
+        const Word low = (base[port_k] ^ cin) & keep;
+        const Word high = (base[port_k] ^ back) & keep_back;
         if constexpr (Marked) {
-            response.mark.low[k] = low;
-            response.mark.high[k] = high;
+            response.mark.low[port_k] = low;
+            response.mark.high[port_k] = high;
         }
-        cin &= base[k];
-        back &= base[k];
+        cin &= base[port_k];
+        back &= base[port_k];
         if constexpr (Marked) {
-            if (growth)
+            if (growth) {
                 continue;
+            }
         }
         const Word reflected =
-            growth ? ((high << 1U) | ((prior >> k) & 1U)) & mask : high;
-        const Word x = low ^ reflected;
-        output[k] = x ^ sumcarry;
-        sumcarry = (low & reflected) | (x & sumcarry);
+            growth ? ((high << 1U) | ((prior >> port_k) & 1U)) & mask : high;
+        const Word port_x = low ^ reflected;
+        output[port_k] = port_x ^ sumcarry;
+        sumcarry = (low & reflected) | (port_x & sumcarry);
     }
     if constexpr (Marked) {
-        if (!growth)
+        if (!growth) {
             output[4] = sumcarry;
-    } else
-        output[4] = sumcarry;
+        }
+    } else {
+        {
+            output[4] = sumcarry;
+        }
+    }
     return response;
 }
 // A protected uniform interior is a closed local marked action. The
@@ -202,21 +245,22 @@ leaf(const Planes &p, unsigned n, unsigned a, unsigned b, bool growth,
 struct UniformMark {
     unsigned carry, emitted, successor;
 };
-constexpr UniformMark uniform_mark(unsigned s) {
-    const unsigned c = unsigned(s >= 10U), d = (s + c) % 10U;
-    return {c, d, 2U * d};
+constexpr UniformMark uniform_mark(unsigned port_s) {
+    const unsigned port_c = unsigned(port_s >= 10U),
+                   port_d = (port_s + port_c) % 10U;
+    return {port_c, port_d, 2U * port_d};
 }
 constexpr auto uniform_four = [] {
     std::array<unsigned, 19> out{};
-    for (unsigned s = 0; s < 19; ++s) {
-        if (s == 9U) {
-            out[s] = 255;
+    for (unsigned port_s = 0; port_s < 19; ++port_s) {
+        if (port_s == 9U) {
+            out[port_s] = 255;
             continue;
         }
-        const auto a = uniform_mark(s).successor;
-        const auto b = uniform_mark(a).successor;
-        const auto c = uniform_mark(b).successor;
-        out[s] = uniform_mark(c).successor;
+        const auto port_a = uniform_mark(port_s).successor;
+        const auto port_b = uniform_mark(port_a).successor;
+        const auto port_c = uniform_mark(port_b).successor;
+        out[port_s] = uniform_mark(port_c).successor;
     }
     return out;
 }();
@@ -225,55 +269,67 @@ constexpr auto uniform_four = [] {
 // alternatives. Check the entire acquired source, not an observed future.
 // Arbitrary repeated grammars can still be exercised by the explicit audit
 // mode; a repeat alone is not a safe performance prediction.
-template <typename Read> unsigned uniformizing(Read read, std::size_t n) {
-    if (n < 128)
+template <typename Read> unsigned uniformizing(Read read, std::size_t port_n) {
+    if (port_n < 128) {
         return 0;
+    }
     unsigned period = 0;
-    for (unsigned p = 1; p <= 64; ++p) {
+    for (unsigned port_p = 1; port_p <= 64; ++port_p) {
         bool matches = true;
-        for (unsigned i = p; i < 128; ++i)
-            if (read(i) != read(i % p)) {
+        for (unsigned port_i = port_p; port_i < 128; ++port_i) {
+            if (read(port_i) != read(port_i % port_p)) {
                 matches = false;
                 break;
             }
+        }
         if (matches) {
-            period = p;
+            period = port_p;
             break;
         }
     }
-    if (!period)
+    if (!period) {
         return 0;
+    }
     if (period != 1) {
         std::array<unsigned, 64> lo{}, hi{};
         unsigned reset = 0;
-        while (reset < period && read(reset) == 9)
+        while (reset < period && read(reset) == 9) {
             ++reset;
-        if (reset == period)
-            return 0;
-        unsigned c = unsigned(read(reset) > 9);
-        for (unsigned i = 1; i <= period; ++i) {
-            const unsigned j = (reset + i) % period, s = read(j);
-            lo[j] = unsigned(phase::digit(int(s), int(c)));
-            c = unsigned(phase::carry(int(s), int(c)));
         }
-        c = unsigned(read(reset) > 9);
-        for (unsigned i = 1; i <= period; ++i) {
-            const unsigned j = (reset + period - (i % period)) % period,
-                           s = read(j);
-            hi[j] = unsigned(phase::digit(int(s), int(c)));
-            c = unsigned(phase::carry(int(s), int(c)));
+        if (reset == period) {
+            return 0;
+        }
+        unsigned port_c = unsigned(read(reset) > 9);
+        for (unsigned port_i = 1; port_i <= period; ++port_i) {
+            const unsigned port_j = (reset + port_i) % period,
+                           port_s = read(port_j);
+            lo[port_j] = unsigned(phase::digit(int(port_s), int(port_c)));
+            port_c = unsigned(phase::carry(int(port_s), int(port_c)));
+        }
+        port_c = unsigned(read(reset) > 9);
+        for (unsigned port_i = 1; port_i <= period; ++port_i) {
+            const unsigned port_j =
+                               (reset + period - (port_i % period)) % period,
+                           port_s = read(port_j);
+            hi[port_j] = unsigned(phase::digit(int(port_s), int(port_c)));
+            port_c = unsigned(phase::carry(int(port_s), int(port_c)));
         }
         const unsigned target = lo[0] + hi[0];
-        if (target % 2U)
+        if (target % 2U) {
             return 0;
-        for (unsigned i = 0; i < period; ++i)
-            if (lo[i] + hi[i] != target ||
-                lo[i] + hi[(i + period - 1) % period] != target)
+        }
+        for (unsigned port_i = 0; port_i < period; ++port_i) {
+            if (lo[port_i] + hi[port_i] != target ||
+                lo[port_i] + hi[(port_i + period - 1) % period] != target) {
                 return 0;
+            }
+        }
     }
-    for (std::size_t i = 128; i < n; ++i)
-        if (read(i) != read(i % period))
+    for (std::size_t port_i = 128; port_i < port_n; ++port_i) {
+        if (read(port_i) != read(port_i % period)) {
             return 0;
+        }
+    }
     return period;
 }
 struct Work {
@@ -282,7 +338,7 @@ struct Work {
                   admission_columns = 0, reclaims = 0, retained_actions = 0,
                   marker_runs = 0;
 };
-struct Refused {};
+struct Refused : std::exception {};
 struct Node {
     Id left = 0, right = 0;
     std::size_t size = 0;
@@ -297,23 +353,25 @@ struct Node {
 // Memo entries include the ordered receiving ports; growth and prior high
 // digit are *local input symbols*, not a stored sequence of future births.
 // Receiving symbols are a finite alphabet, not a general dictionary.
-constexpr unsigned receiving_slot(unsigned a, unsigned b, bool growth,
+constexpr unsigned receiving_slot(unsigned port_a, unsigned port_b, bool growth,
                                   unsigned prior) {
-    return growth ? 4U + 10U * (2U * a + b) + prior : 2U * a + b;
+    return growth ? 4U + (10U * ((2U * port_a) + port_b)) + prior
+                  : (2U * port_a) + port_b;
 }
 struct ResponseRow {
     Word occupied = 0;
     std::vector<Id> values;
     Id get(unsigned slot) const {
         const Word bit = Word{1} << slot;
-        return (occupied & bit) ? values[static_cast<std::size_t>(
-                                      std::popcount(occupied & (bit - 1)))]
-                                : 0;
+        return ((occupied & bit) != 0U)
+                   ? values[static_cast<std::size_t>(
+                         std::popcount(occupied & (bit - 1)))]
+                   : 0;
     }
     void set(unsigned slot, Id id) {
         const Word bit = Word{1} << slot;
         const auto rank = std::popcount(occupied & (bit - 1));
-        if (occupied & bit) {
+        if ((occupied & bit) != 0U) {
             values[static_cast<std::size_t>(rank)] = id;
             return;
         }
@@ -333,10 +391,11 @@ struct LeafHash {
     std::size_t
     operator()(const std::pair<unsigned, Planes> &key) const noexcept {
         using number_compiler::native::mix64;
-        auto h = mix64(key.first);
-        for (auto plane : key.second)
-            h = mix64(h ^ plane);
-        return std::size_t(h);
+        auto port_h = mix64(key.first);
+        for (auto plane : key.second) {
+            port_h = mix64(port_h ^ plane);
+        }
+        return std::size_t(port_h);
     }
 };
 struct Action {
@@ -365,117 +424,158 @@ class Bank {
         constant_ids;
     std::uint64_t cap, held = 0;
     Work &work;
-    void charge(std::uint64_t n) {
-        if (n > cap - held)
+    void charge(std::uint64_t port_n) {
+        if (port_n > cap - held) {
             throw Refused{};
-        held += n;
+        }
+        held += port_n;
         work.peak_bytes = std::max(work.peak_bytes, held);
     }
-    Id intern_leaf(unsigned n, const Planes &p) {
-        const LeafKey key{n, p};
-        if (const auto it = leaf_ids.find(key); it != leaf_ids.end())
+    Id intern_leaf(unsigned port_n, const Planes &port_p) {
+        const LeafKey key{port_n, port_p};
+        if (const auto it = leaf_ids.find(key); it != leaf_ids.end()) {
             return it->second;
+        }
         charge(512); // node/response-row capacity, hash key/bucket and
                      // allocator margin
         const Id id = Id(nodes.size());
-        const unsigned first = digit(p, 0);
-        const Word mask = ones(n);
+        const unsigned first = digit(port_p, 0);
+        const Word mask = ones(port_n);
         bool uniform = true;
-        for (unsigned k = 0; k < 5; ++k)
-            uniform &= p[k] == (((first >> k) & 1U) ? mask : 0U);
-        const int x = reset_marker(first);
+        for (unsigned port_k = 0; port_k < 5; ++port_k) {
+            uniform &= port_p[port_k] ==
+                       ((((first >> port_k) & 1U) != 0U) ? mask : 0U);
+        }
+        const int port_x = reset_marker(first);
         const bool marker_uniform =
-            x >= 0 &&
-            (uniform || (reset_marker_matches(p, unsigned(x)) & mask) == mask);
-        nodes.push_back({0, 0, n, first, digit(p, n - 1), bilateral(p, n), p,
-                         uniform ? int(first) : -1, marker_uniform ? x : -1});
+            port_x >= 0 &&
+            (uniform ||
+             (reset_marker_matches(port_p, unsigned(port_x)) & mask) == mask);
+        nodes.push_back({
+            0,
+            0,
+            port_n,
+            first,
+            digit(port_p, port_n - 1),
+            bilateral(port_p, port_n),
+            port_p,
+            uniform ? int(first) : -1,
+            marker_uniform ? port_x : -1,
+        });
         responses.emplace_back();
         leaf_ids.emplace(key, id);
         ++work.nodes;
         return id;
     }
-    Id intern_join(Id a, Id b) {
-        const Node l = nodes[a], r = nodes[b];
+    Id intern_join(Id port_a, Id port_b) {
+        const Node port_l = nodes[port_a], port_r = nodes[port_b];
         // Equal uniform children are one exact run action, not a binary tree
         // of identical physical copies. Width is geometric output extent.
-        if (l.uniform >= 0 && l.uniform == r.uniform)
-            return constant(l.size + r.size, unsigned(l.uniform));
-        const auto key = std::pair{a, b};
-        if (const auto it = join_ids.find(key); it != join_ids.end())
+        if (port_l.uniform >= 0 && port_l.uniform == port_r.uniform) {
+            return constant(port_l.size + port_r.size,
+                            unsigned(port_l.uniform));
+        }
+        const auto key = std::pair{port_a, port_b};
+        if (const auto it = join_ids.find(key); it != join_ids.end()) {
             return it->second;
+        }
         charge(512);
         const Id id = Id(nodes.size());
-        nodes.push_back({a,
-                         b,
-                         l.size + r.size,
-                         l.first,
-                         r.last,
-                         join(l.ports, r.ports),
-                         {},
-                         l.uniform == r.uniform ? l.uniform : -1,
-                         l.marker == r.marker ? l.marker : -1});
+        nodes.push_back({
+            port_a,
+            port_b,
+            port_l.size + port_r.size,
+            port_l.first,
+            port_r.last,
+            join(port_l.ports, port_r.ports),
+            {},
+            port_l.uniform == port_r.uniform ? port_l.uniform : -1,
+            port_l.marker == port_r.marker ? port_l.marker : -1,
+        });
         responses.emplace_back();
         join_ids.emplace(key, id);
         ++work.nodes;
         return id;
     }
     template <typename Read>
-    Id build(Read read, std::size_t start, std::size_t n) {
-        if (n <= 64) {
-            Planes p{};
-            for (unsigned i = 0; i < n; ++i)
-                put(p, i, read(start + i));
-            work.admission_columns += n;
-            return intern_leaf(unsigned(n), p);
+    Id build(Read read, std::size_t start, std::size_t port_n) {
+        if (port_n <= 64) {
+            Planes port_p{};
+            for (unsigned port_i = 0; port_i < port_n; ++port_i) {
+                put(port_p, port_i, read(start + port_i));
+            }
+            work.admission_columns += port_n;
+            return intern_leaf(unsigned(port_n), port_p);
         }
-        const std::size_t blocks = (n - 1) / 64;
+        const std::size_t blocks = (port_n - 1) / 64;
         const std::size_t split = 64 * std::bit_floor(blocks);
         const Id left = build(read, start, split);
-        const Id right = build(read, start + split, n - split);
+        const Id right = build(read, start + split, port_n - split);
         return intern_join(left, right);
     }
-    Id constant(std::size_t n, unsigned d) {
-        if (n <= 64) {
-            Planes p{};
-            for (unsigned k = 0; k < 5; ++k)
-                if ((d >> k) & 1U)
-                    p[k] = ones(unsigned(n));
-            return intern_leaf(unsigned(n), p);
+    Id constant(std::size_t port_n, unsigned port_d) {
+        if (port_n <= 64) {
+            Planes port_p{};
+            for (unsigned port_k = 0; port_k < 5; ++port_k) {
+                if (((port_d >> port_k) & 1U) != 0U) {
+                    port_p[port_k] = ones(unsigned(port_n));
+                }
+            }
+            return intern_leaf(unsigned(port_n), port_p);
         }
-        const auto key = std::pair{n, d};
-        if (const auto it = constant_ids.find(key); it != constant_ids.end())
+        const auto key = std::pair{port_n, port_d};
+        if (const auto it = constant_ids.find(key); it != constant_ids.end()) {
             return it->second;
+        }
         charge(512);
         const Id id = Id(nodes.size());
-        const unsigned port = d == 9 ? pass : unsigned(d > 9);
-        nodes.push_back(
-            {0, 0, n, d, d, {port, port}, {}, int(d), reset_marker(d)});
+        const unsigned port = port_d == 9 ? pass : unsigned(port_d > 9);
+        nodes.push_back({
+            0,
+            0,
+            port_n,
+            port_d,
+            port_d,
+            {port, port},
+            {},
+            int(port_d),
+            reset_marker(port_d),
+        });
         responses.emplace_back();
         constant_ids.emplace(key, id);
         ++work.nodes;
         return id;
     }
-    Id with_ends(std::size_t n, unsigned d, unsigned first, unsigned last) {
-        if (first == d && last == d)
-            return constant(n, d);
-        if (n <= 64) {
-            Planes p = nodes[constant(n, d)].planes;
-            for (unsigned k = 0; k < 5; ++k) {
-                p[k] = (p[k] & ~Word(1)) | Word((first >> k) & 1U);
-                const Word tail = Word(1) << (n - 1);
-                p[k] = (p[k] & ~tail) | (((last >> k) & 1U) ? tail : 0U);
-            }
-            return intern_leaf(unsigned(n), p);
+    Id with_ends(std::size_t port_n, unsigned port_d, unsigned first,
+                 unsigned last) {
+        if (port_n == 0) {
+            throw Refused{};
         }
-        const auto split = 64 * std::bit_floor((n - 1) / 64);
+        if (first == port_d && last == port_d) {
+            return constant(port_n, port_d);
+        }
+        if (port_n <= 64) {
+            Planes port_p = nodes[constant(port_n, port_d)].planes;
+            for (unsigned port_k = 0; port_k < 5; ++port_k) {
+                port_p[port_k] =
+                    (port_p[port_k] & ~Word(1)) | Word((first >> port_k) & 1U);
+                const Word tail = Word(1) << (port_n - 1);
+                port_p[port_k] = (port_p[port_k] & ~tail) |
+                                 ((((last >> port_k) & 1U) != 0U) ? tail : 0U);
+            }
+            return intern_leaf(unsigned(port_n), port_p);
+        }
+        const auto split = 64 * std::bit_floor((port_n - 1) / 64);
         // A one-digit right fringe has a single endpoint, not two.
-        const Id a = with_ends(split, d, first, d);
-        const Id b = n - split == 1 ? constant(1, last)
-                                    : with_ends(n - split, d, d, last);
-        return intern_join(a, b);
+        const Id port_a = with_ends(split, port_d, first, port_d);
+        const Id port_b = port_n - split == 1
+                              ? constant(1, last)
+                              : with_ends(port_n - split, port_d, port_d, last);
+        return intern_join(port_a, port_b);
     }
-    Id transform(Id id, unsigned a, unsigned b, bool growth, unsigned prior) {
-        const auto slot = receiving_slot(a, b, growth, prior);
+    Id transform(Id id, unsigned port_a, unsigned port_b, bool growth,
+                 unsigned prior) {
+        const auto slot = receiving_slot(port_a, port_b, growth, prior);
         if (const Id hit = responses[id].get(slot)) {
             ++work.hits;
             work.skipped_columns += nodes[id].size;
@@ -488,50 +588,52 @@ class Bank {
             // high/low sheets vary. The internal action has no source-sheet
             // dependency. Only the first physical seam needs the actual
             // incoming digit. Preserve the raw mark authority by reference.
-            const unsigned d = unsigned(2 * source.marker);
+            const unsigned port_d = unsigned(2 * source.marker);
             const unsigned first =
-                unsigned(phase::digit(int(source.first), int(a))) + prior;
-            result.output = with_ends(source.size, d, first, d);
+                unsigned(phase::digit(int(source.first), int(port_a))) + prior;
+            result.output = with_ends(source.size, port_d, first, port_d);
             result.marker_run = true;
-            result.inlet_low = a;
-            result.inlet_high = b;
+            result.inlet_low = port_a;
+            result.inlet_high = port_b;
             result.growth = true;
             result.prior_high = prior;
             ++work.joins;
             ++work.marker_runs;
             work.skipped_columns += source.size;
         } else if (source.size > 64 && source.uniform >= 0) {
-            const int s = source.uniform;
-            const unsigned al = s == 9 ? a : unsigned(s > 9);
-            const unsigned br = s == 9 ? b : unsigned(s > 9);
-            const unsigned low = unsigned(phase::digit(s, int(al)));
-            const unsigned high = unsigned(phase::digit(s, int(br)));
-            const unsigned first =
-                unsigned(phase::digit(s, int(a))) + (growth ? prior : high);
+            const int port_s = source.uniform;
+            const unsigned al = port_s == 9 ? port_a : unsigned(port_s > 9);
+            const unsigned br = port_s == 9 ? port_b : unsigned(port_s > 9);
+            const unsigned low = unsigned(phase::digit(port_s, int(al)));
+            const unsigned high = unsigned(phase::digit(port_s, int(br)));
+            const unsigned first = unsigned(phase::digit(port_s, int(port_a))) +
+                                   (growth ? prior : high);
             const unsigned last =
-                low + (growth ? high : unsigned(phase::digit(s, int(b))));
+                low +
+                (growth ? high : unsigned(phase::digit(port_s, int(port_b))));
             result.output = with_ends(source.size, low + high, first, last);
-            result.uniform = s;
-            result.inlet_low = a;
-            result.inlet_high = b;
+            result.uniform = port_s;
+            result.inlet_low = port_a;
+            result.inlet_high = port_b;
             result.growth = growth;
             result.prior_high = growth ? prior : 0;
             ++work.joins;
             work.skipped_columns += source.size;
-        } else if (!source.left) {
-            const auto response =
-                leaf(source.planes, unsigned(source.size), a, b, growth, prior);
+        } else if (source.left == 0U) {
+            const auto response = leaf(source.planes, unsigned(source.size),
+                                       port_a, port_b, growth, prior);
             result.output = intern_leaf(unsigned(source.size), response.output);
             result.mark = response.mark;
             ++work.leaves;
         } else {
-            const Node l = nodes[source.left], r = nodes[source.right];
-            const unsigned a_mid = apply(l.ports.forward, a);
-            const unsigned b_mid = apply(r.ports.backward, b);
+            const Node port_l = nodes[source.left],
+                       port_r = nodes[source.right];
+            const unsigned a_mid = apply(port_l.ports.forward, port_a);
+            const unsigned b_mid = apply(port_r.ports.backward, port_b);
             const unsigned high =
-                unsigned(phase::digit(int(l.last), int(b_mid)));
-            result.left = transform(source.left, a, b_mid, growth, prior);
-            result.right = transform(source.right, a_mid, b, growth, high);
+                unsigned(phase::digit(int(port_l.last), int(b_mid)));
+            result.left = transform(source.left, port_a, b_mid, growth, prior);
+            result.right = transform(source.right, a_mid, port_b, growth, high);
             result.output = intern_join(actions[result.left].output,
                                         actions[result.right].output);
             ++work.joins;
@@ -545,59 +647,84 @@ class Bank {
         responses[id].set(slot, action);
         return action;
     }
-    Id append(Id id, unsigned d) {
-        const Node n = nodes[id];
-        if (n.uniform >= 0 && unsigned(n.uniform) == d)
-            return constant(n.size + 1, d);
-        if (n.size <= 64) {
-            if (n.size < 64) {
-                Planes p = n.planes;
-                put(p, unsigned(n.size), d);
-                return intern_leaf(unsigned(n.size + 1), p);
+    Id append(Id id, unsigned port_d) {
+        // Each descent takes the canonical right suffix, at most one per
+        // bit of size_t. Retain left siblings until the result is known.
+        std::array<Id, (sizeof(std::size_t) * 8) + 1> lefts{};
+        std::size_t depth = 0;
+        Id result = 0;
+        while (result == 0) {
+            const Node node = nodes[id];
+            if (node.uniform >= 0 && unsigned(node.uniform) == port_d) {
+                result = constant(node.size + 1, port_d);
+            } else if (node.size < 64) {
+                Planes planes = node.planes;
+                put(planes, unsigned(node.size), port_d);
+                result = intern_leaf(unsigned(node.size + 1), planes);
+            } else if (node.size > 64) {
+                const auto left_size =
+                    node.left != 0U ? nodes[node.left].size
+                                    : 64 * std::bit_floor((node.size - 1) / 64);
+                const auto right_size = node.size - left_size;
+                if (left_size != right_size) {
+                    const auto left =
+                        node.left != 0U
+                            ? node.left
+                            : constant(left_size, unsigned(node.uniform));
+                    const auto right =
+                        node.right != 0U
+                            ? node.right
+                            : constant(right_size, unsigned(node.uniform));
+                    if (depth == lefts.size()) {
+                        throw Refused{};
+                    }
+                    lefts[depth++] = left;
+                    id = right;
+                    continue;
+                }
             }
-        } else {
-            // Canonical split: the left child is the largest complete
-            // power-of-two block prefix strictly smaller than the word.
-            const auto l = n.left ? nodes[n.left].size
-                                  : 64 * std::bit_floor((n.size - 1) / 64);
-            const auto r = n.size - l;
-            if (l != r) {
-                const auto left =
-                    n.left ? n.left : constant(l, unsigned(n.uniform));
-                const auto right =
-                    n.right ? n.right : constant(r, unsigned(n.uniform));
-                return intern_join(left, append(right, d));
+            if (result == 0) {
+                Planes planes{};
+                put(planes, 0, port_d);
+                result = intern_join(id, intern_leaf(1, planes));
             }
         }
-        Planes p{};
-        put(p, 0, d);
-        return intern_join(id, intern_leaf(1, p));
+        while (depth != 0) {
+            result = intern_join(lefts[--depth], result);
+        }
+        return result;
     }
     template <typename Emit> void flatten(Id id, Emit &emit) const {
-        const Node &n = nodes[id];
-        if (n.uniform >= 0) {
+        const Node &port_n = nodes[id];
+        if (port_n.uniform >= 0) {
             // Only the requested final physical publication expands a run.
-            for (std::size_t i = 0; i < n.size; ++i)
-                emit(unsigned(n.uniform));
-        } else if (n.left) {
-            flatten(n.left, emit);
-            flatten(n.right, emit);
-        } else
-            for (unsigned i = 0; i < n.size; ++i)
-                emit(digit(n.planes, i));
+            for (std::size_t port_i = 0; port_i < port_n.size; ++port_i) {
+                emit(unsigned(port_n.uniform));
+            }
+        } else if (port_n.left) {
+            flatten(port_n.left, emit);
+            flatten(port_n.right, emit);
+        } else {
+            {
+                for (unsigned port_i = 0; port_i < port_n.size; ++port_i) {
+                    emit(digit(port_n.planes, port_i));
+                }
+            }
+        }
     }
 
   public:
     Id root = 0;
     int center;
-    Bank(std::uint64_t bytes, Work &w, int middle)
-        : cap(bytes), work(w), center(middle) {
+    Bank(std::uint64_t bytes, Work &port_w, int middle)
+        : cap(bytes), work(port_w), center(middle) {
         charge(1024);
     }
     template <typename Read>
     bool admit(Read read, std::size_t size, bool require_sharing = true) {
-        if (!size)
+        if (!size) {
             return false;
+        }
         root = build(read, 0, size);
         // The literal source is acquired once. Do not open an action for
         // each occurrence to decide whether the grammar has repeated leaves.
@@ -613,23 +740,25 @@ class Bank {
             return;
         }
         std::unordered_map<std::pair<std::size_t, unsigned>, Id, PairHash> memo;
-        auto build_repeat = [&](auto &self, std::size_t n,
+        auto build_repeat = [&](auto &self, std::size_t port_n,
                                 unsigned offset) -> Id {
-            const auto key = std::pair{n, offset};
-            if (const auto it = memo.find(key); it != memo.end())
+            const auto key = std::pair{port_n, offset};
+            if (const auto it = memo.find(key); it != memo.end()) {
                 return it->second;
+            }
             Id id;
-            if (n <= 64) {
-                Planes p{};
-                for (unsigned i = 0; i < n; ++i)
-                    put(p, i, read((offset + i) % period));
-                id = intern_leaf(unsigned(n), p);
+            if (port_n <= 64) {
+                Planes port_p{};
+                for (unsigned port_i = 0; port_i < port_n; ++port_i) {
+                    put(port_p, port_i, read((offset + port_i) % period));
+                }
+                id = intern_leaf(unsigned(port_n), port_p);
             } else {
-                const auto split = 64 * std::bit_floor((n - 1) / 64);
-                const Id l = self(self, split, offset);
-                const Id r =
-                    self(self, n - split, unsigned((offset + split) % period));
-                id = intern_join(l, r);
+                const auto split = 64 * std::bit_floor((port_n - 1) / 64);
+                const Id port_l = self(self, split, offset);
+                const Id port_r = self(self, port_n - split,
+                                       unsigned((offset + split) % period));
+                id = intern_join(port_l, port_r);
             }
             charge(128);
             memo.emplace(key, id);
@@ -638,23 +767,27 @@ class Bank {
         root = build_repeat(build_repeat, size, 0);
     }
     void step() {
-        const Node n = nodes[root];
-        const unsigned middle_in = apply(n.ports.forward, 0);
+        const Node port_n = nodes[root];
+        const unsigned middle_in = apply(port_n.ports.forward, 0);
         const unsigned total =
             center < 0 ? middle_in : unsigned(2 * center) + middle_in;
-        const unsigned b = center < 0 ? middle_in : total / 10;
+        const unsigned port_b = center < 0 ? middle_in : total / 10;
         const unsigned middle_digit = total % 10;
-        const bool birth = apply(n.ports.backward, b) != 0;
-        const auto last_marker = birth_marker(
-            n.last, middle_in, unsigned(phase::carry(int(n.last), int(b))));
-        Id next = actions[transform(root, 0, b, birth, birth ? 1U : 0U)].output;
+        const bool birth = apply(port_n.ports.backward, port_b) != 0;
+        const auto last_marker =
+            birth_marker(port_n.last, middle_in,
+                         unsigned(phase::carry(int(port_n.last), int(port_b))));
+        Id next =
+            actions[transform(root, 0, port_b, birth, birth ? 1U : 0U)].output;
         int next_center = center < 0 ? -1 : int(middle_digit);
         if (birth) {
-            if (center < 0)
-                next_center = last_marker.b;
-            else {
+            if (center < 0) {
+                {
+                    next_center = last_marker.port_b;
+                }
+            } else {
                 const int sum =
-                    last_marker.b + 2 * center - 9 * int(center >= 5);
+                    last_marker.port_b + (2 * center) - (9 * int(center >= 5));
                 next = append(next, unsigned(sum));
                 next_center = -1;
             }
@@ -675,27 +808,31 @@ class Bank {
         decltype(leaf_ids){}.swap(leaf_ids);
         decltype(join_ids){}.swap(join_ids);
         decltype(constant_ids){}.swap(constant_ids);
-        const std::uint64_t scratch =
-            1024U + nodes.capacity() * sizeof(Node) + nodes.size() * sizeof(Id);
-        if (scratch > cap)
+        const std::uint64_t scratch = 1024U +
+                                      (nodes.capacity() * sizeof(Node)) +
+                                      (nodes.size() * sizeof(Id));
+        if (scratch > cap) {
             throw Refused{};
+        }
         std::vector<Id> relocation(nodes.size(), 0);
         constexpr Id marked = ~Id(0);
         std::size_t live = 0;
         auto visit = [&](auto &self, Id id) -> void {
-            if (relocation[id])
+            if (relocation[id]) {
                 return;
+            }
             relocation[id] = marked;
             ++live;
-            const Node &n = nodes[id];
-            if (n.left) {
-                self(self, n.left);
-                self(self, n.right);
+            const Node &port_n = nodes[id];
+            if (port_n.left) {
+                self(self, port_n.left);
+                self(self, port_n.right);
             }
         };
         visit(visit, root);
-        const std::uint64_t compact_peak = scratch + (live + 1) * sizeof(Node);
-        const std::uint64_t retained = 1024U + 512U * live;
+        const std::uint64_t compact_peak =
+            scratch + ((live + 1) * sizeof(Node));
+        const std::uint64_t retained = 1024U + (512U * live);
         const auto old_action_bytes = actions.capacity() * sizeof(Action);
         const auto remap_bytes = actions.size() * sizeof(Id);
         if (!keep_responses || compact_peak > cap || retained > cap ||
@@ -704,8 +841,9 @@ class Bank {
             decltype(actions){Action{}}.swap(actions);
             keep_responses = false;
         }
-        if (compact_peak > cap || retained > cap)
+        if (compact_peak > cap || retained > cap) {
             throw Refused{};
+        }
         work.peak_bytes =
             std::max(work.peak_bytes,
                      compact_peak +
@@ -715,15 +853,16 @@ class Bank {
         next.push_back(Node{});
         // Children precede parents in the original interner.
         for (Id id = 1; id < nodes.size(); ++id) {
-            if (relocation[id] != marked)
+            if (relocation[id] != marked) {
                 continue;
-            Node n = nodes[id];
-            if (n.left) {
-                n.left = relocation[n.left];
-                n.right = relocation[n.right];
+            }
+            Node port_n = nodes[id];
+            if (port_n.left != 0U) {
+                port_n.left = relocation[port_n.left];
+                port_n.right = relocation[port_n.right];
             }
             relocation[id] = Id(next.size());
-            next.push_back(n);
+            next.push_back(port_n);
         }
         root = relocation[root];
         nodes.swap(next);
@@ -735,29 +874,33 @@ class Bank {
         if (keep_responses) {
             std::vector<Id> remap(actions.size(), 0);
             Id next_id = 1;
-            const auto retain_limit = retained + (cap - retained) / 2;
-            for (Id i = 1; i < actions.size(); ++i) {
-                Action a = actions[i];
-                if (!relocation[a.source] || !relocation[a.output] ||
-                    (a.left && !remap[a.left]) || (a.right && !remap[a.right]))
+            const auto retain_limit = retained + ((cap - retained) / 2);
+            for (Id port_i = 1; port_i < actions.size(); ++port_i) {
+                Action port_a = actions[port_i];
+                if ((relocation[port_a.source] == 0U) ||
+                    (relocation[port_a.output] == 0U) ||
+                    ((port_a.left != 0U) && (remap[port_a.left] == 0U)) ||
+                    ((port_a.right != 0U) && (remap[port_a.right] == 0U))) {
                     continue;
+                }
                 if (held + 640 > retain_limit ||
                     held + 640 + old_action_bytes + remap_bytes +
-                            relocation.size() * sizeof(Id) >
-                        cap)
+                            (relocation.size() * sizeof(Id)) >
+                        cap) {
                     break;
-                a.source = relocation[a.source];
-                a.output = relocation[a.output];
-                a.left = remap[a.left];
-                a.right = remap[a.right];
+                }
+                port_a.source = relocation[port_a.source];
+                port_a.output = relocation[port_a.output];
+                port_a.left = remap[port_a.left];
+                port_a.right = remap[port_a.right];
                 charge(640);
-                remap[i] = next_id;
-                actions[next_id] = a;
-                responses[a.source].set(a.slot, next_id++);
+                remap[port_i] = next_id;
+                actions[next_id] = port_a;
+                responses[port_a.source].set(port_a.slot, next_id++);
                 ++work.retained_actions;
                 work.peak_bytes = std::max(
                     work.peak_bytes, held + old_action_bytes + remap_bytes +
-                                         relocation.size() * sizeof(Id));
+                                         (relocation.size() * sizeof(Id)));
             }
             actions.resize(next_id);
             // Capacity is retained by vector::resize. Account for it while
@@ -765,13 +908,13 @@ class Bank {
             // charged (rather than claiming that it has been freed).
             if (actions.capacity() * sizeof(Action) > 320U * actions.size()) {
                 if (held + old_action_bytes + remap_bytes +
-                        relocation.size() * sizeof(Id) +
-                        actions.size() * sizeof(Action) <=
+                        (relocation.size() * sizeof(Id)) +
+                        (actions.size() * sizeof(Action)) <=
                     cap) {
                     work.peak_bytes = std::max(
                         work.peak_bytes, held + old_action_bytes + remap_bytes +
-                                             relocation.size() * sizeof(Id) +
-                                             actions.size() * sizeof(Action));
+                                             (relocation.size() * sizeof(Id)) +
+                                             (actions.size() * sizeof(Action)));
                     std::vector<Action>(actions).swap(actions);
                 } else {
                     decltype(actions){Action{}}.swap(actions);
@@ -783,14 +926,16 @@ class Bank {
         decltype(relocation){}.swap(relocation);
         work.peak_bytes = std::max(work.peak_bytes, held);
         for (Id id = 1; id < nodes.size(); ++id) {
-            const Node &n = nodes[id];
-            if (n.left)
-                join_ids.emplace(std::pair{n.left, n.right}, id);
-            else if (n.size > 64)
-                constant_ids.emplace(std::pair{n.size, unsigned(n.uniform)},
-                                     id);
-            else
-                leaf_ids.emplace(LeafKey{unsigned(n.size), n.planes}, id);
+            const Node &port_n = nodes[id];
+            if (port_n.left != 0U) {
+                join_ids.emplace(std::pair{port_n.left, port_n.right}, id);
+            } else if (port_n.size > 64) {
+                constant_ids.emplace(
+                    std::pair{port_n.size, unsigned(port_n.uniform)}, id);
+            } else {
+                leaf_ids.emplace(LeafKey{unsigned(port_n.size), port_n.planes},
+                                 id);
+            }
         }
         ++work.reclaims;
     }
