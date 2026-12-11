@@ -328,6 +328,10 @@ physical ticks. The graph view covers the certified 60/40 row and its
 rotation, up to 2,048 copies.
 [How finite checks relate to the conditional halt theorem](research/antihydra-mahler.md#a-conditional-result-for-z-safe-orbits)
 
+Set `NUMBER_COMPILER_ENABLE_MAHLER_DIGIT_REFUSAL=1` to try the bounded
+digit check for a refusal on the first or second tick. An admitted first
+tick still uses the exact source action.
+
 For example, at index 2 the centered integer is 17. With a supplied
 fraction of `53/108`, a two-tick finite safety request reaches integer 39
 and fraction `17/48`. The integer source and the fraction independently
@@ -392,6 +396,11 @@ repeating band. The check uses the actual source phase to find how long the
 repetition lasts. The receiver multiplies the matching rows in order, then
 reads the remaining rows from the source. An unadmitted request uses the
 existing physical receiver and observer limits.
+
+The ordered CF API can also reuse a short single-row clip when it finds
+the same digits in reverse order. Set
+`NUMBER_COMPILER_ENABLE_CF_REVERSAL_CLIP=1` to try this within the
+current source owner. Leading zeroes and clip width are preserved.
 
 ```sh
 number-compiler antihydra --nth 0 --no-value --format json \

@@ -168,10 +168,10 @@ still controls its own handles and responses.
 
 | Route | Recovered from the reviewed artifacts |
 | --- | --- |
-| Rev10 | Fixed-pitch station admission from a repeated source grammar. The existing checked Cartier receiver and committed-band handoff remain available. |
+| Rev10 | Fixed-pitch station admission from a repeated source grammar. Explicit sides 5–7 use direct scalar gates with no large lookup table. The existing checked Cartier receiver and committed-band handoff remain available. |
 | Rev8 | Opt-in native responses for packed octal blocks of 8 to 20 columns, with the existing carry and exact fallback paths. |
 | Q19 | Opt-in repeat-aware publication, native recursive border reuse and birth-marker span contraction. Existing width, center, carry order and rollback checks apply. |
-| Mahler and CF | Bounded first and second refusals, projective context lifts, and opt-in half-sheet and rotor admission. Finite safety classes remain observations of the source. |
+| Mahler and CF | Bounded first and second refusals, projective context lifts, and opt-in half-sheet, rotor, and reversed single-row clip reuse. Finite safety classes remain observations of the source. |
 | Spatial identity | An exact directed content key over retained ordered tiles, with versioned family and alphabet separation and local handle authority. |
 
 The recovery patch applies to `08ecff46`. The earlier D4 and Q19
