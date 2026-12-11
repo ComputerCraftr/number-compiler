@@ -23,9 +23,15 @@ normalization, block construction, emission and endpoints. Its endpoint theory
 derives odd and even physical values for `2rev10` and `5rev10` from admitted
 decimal inputs. [Endpoint theory](../proofs/isabelle/families/double_reverse/temporal_double_reverse/Double_Reverse_Reflected_SLP_Endpoint.thy)
 
-The [`Double_Reverse_Selected_Width_Check`](../proofs/isabelle/families/double_reverse/ROOT) session derives the next physical
-width and phase from an admitted C0 border. It checks agreement for the two
-possible inward carries and composition of ordered selected width responses.
+Two different admitted `2rev10` borders can share a phase and then gain the
+same number of digits at every step of a finite run. This holds even when
+their inward carries differ. The quotient preserves width growth on the
+closed border. Reading the digits themselves still requires the source.
+
+`Double_Reverse_Selected_Width_Check` proves the one-step match and lifts
+it to equal-length lists of admitted carries in
+`double_reverse_width_growth_bisimulation_trace`. It gives two distinct
+borders with the same phase and checks ordered width-response composition.
 [Selected width theorems](../proofs/isabelle/families/double_reverse/selected_width/Double_Reverse_Selected_Width.thy)
 
 The [`Five_Reverse`](../proofs/isabelle/families/five_reverse/ROOT) session includes packed-word and budget consumers for the
