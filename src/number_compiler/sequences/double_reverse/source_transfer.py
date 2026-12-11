@@ -139,8 +139,8 @@ def chronological_source_transfer_packet(
 
     ``steps`` counts physical generations from ``term.generation``. The
     current depth owner exposes exact T-squared children, so only even spans
-    are admitted. Every depth matrix is checked against the source root pair
-    and typed border path before composition.
+    are admitted. The issued root path authenticates every adjacent child.
+    Explicit trace requests also check the typed border path and depth matrices.
     """
     if type(term) is not DoubleReverseTerm:
         raise TypeError("2rev10 source transfer requires DoubleReverseTerm")
@@ -278,6 +278,7 @@ def _chronological_source_transfer_reserved(
     actions: list[DoubleReversePortAction] = []
     current_root = action_root
     current_phase = endpoint_phase
+    border_occurrences = None
     try:
         for _ in range(future_f_steps):
             action = engine.advance_action(current_root, 1, current_phase)
@@ -292,19 +293,20 @@ def _chronological_source_transfer_reserved(
         del actions
         root_path = issued_path.roots
         action_path = issued_path.actions
-        from .border_occurrences import (
-            DoubleReverseBorderTrace,
-            trace_double_reverse_border_occurrences,
-        )
+        if include_trace:
+            from .border_occurrences import (
+                DoubleReverseBorderTrace,
+                trace_double_reverse_border_occurrences,
+            )
 
-        border_occurrences = trace_double_reverse_border_occurrences(
-            future,
-            root_path,
-            action_path,
-            pair_depth=pair_depth,
-        )
-        if type(border_occurrences) is not DoubleReverseBorderTrace:
-            raise TypeError("2rev10 trace owner returned an invalid border trace")
+            border_occurrences = trace_double_reverse_border_occurrences(
+                future,
+                root_path,
+                action_path,
+                pair_depth=pair_depth,
+            )
+            if type(border_occurrences) is not DoubleReverseBorderTrace:
+                raise TypeError("2rev10 trace owner returned an invalid border trace")
     except UncertifiedPointedStencilError as exc:
         return _unavailable(str(exc), steps=steps, pair_depth=pair_depth)
     except BlockContextBudgetExceeded as exc:
@@ -322,10 +324,8 @@ def _chronological_source_transfer_reserved(
             )
     except UncertifiedPointedStencilError as exc:
         return _unavailable(str(exc), steps=steps, pair_depth=pair_depth)
-    # Detailed depth relations are only built for explicit trace demand. A
-    # summary already has the exact owner-issued child path and border joins;
-    # constructing every 100-state window here would be an unrequested matrix
-    # observer. Trace windows reuse slices of the same authenticated roots.
+    # Explicit traces build the depth relations over slices of the same
+    # authenticated root path. The summary uses that path's two endpoints.
     window_f_step_limit = min(MAX_F_STEPS_PER_WINDOW, 17 - pair_depth)
     depth_windows: list[SourceConditionedDepthWindow] = []
     joined_depth_action: BooleanPairMatrix | None = None
@@ -405,6 +405,21 @@ def _chronological_source_transfer_reserved(
                 "source-scoped matrix lost its exact completed child path"
             )
 
+    if not include_trace:
+        return _chronological_summary(
+            family="2rev10",
+            source_generation=term.generation,
+            steps=steps,
+            pair_depth=pair_depth,
+            source_root=action_root,
+            target_root=root_path[-1],
+            source_pair=actual_pairs[0],
+            target_pair=actual_pairs[-1],
+            matrix_semantics="source_scoped_exact_pair_path",
+        )
+
+    if border_occurrences is None:
+        raise AssertionError("trace demand did not publish its border occurrences")
     for ordinal, (source_root, target_root) in enumerate(pairwise(root_path)):
         phase = border_occurrences.phases[ordinal]
         if (
@@ -419,13 +434,12 @@ def _chronological_source_transfer_reserved(
                 "typed border cursor does not name the exact completed child"
             )
 
-        if include_trace:
-            source_pair, target_pair = actual_pairs[ordinal : ordinal + 2]
-            source_index = pair_index(source_pair)
-            target_index = pair_index(target_pair)
-            rows = [0] * len(ALL_PAIRS)
-            rows[source_index] = 1 << target_index
-            source_matrices.append(BooleanPairMatrix(tuple(rows)))
+        source_pair, target_pair = actual_pairs[ordinal : ordinal + 2]
+        source_index = pair_index(source_pair)
+        target_index = pair_index(target_pair)
+        rows = [0] * len(ALL_PAIRS)
+        rows[source_index] = 1 << target_index
+        source_matrices.append(BooleanPairMatrix(tuple(rows)))
 
     summary = _chronological_summary(
         family="2rev10",
@@ -438,8 +452,6 @@ def _chronological_source_transfer_reserved(
         target_pair=actual_pairs[-1],
         matrix_semantics="source_scoped_exact_pair_path",
     )
-    if not include_trace:
-        return summary
     if source_action is None or joined_depth_action is None:
         raise AssertionError("trace demand did not publish its matrices")
 

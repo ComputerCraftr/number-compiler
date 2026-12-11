@@ -127,8 +127,11 @@ def test_double_reverse_transfer_reuses_a_warm_query_endpoint(
 def test_bounded_fallback_summary_keeps_chronology_only_in_explicit_trace(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    from number_compiler.sequences.double_reverse import (
+        border_occurrences,
+        temporal_predictive_border,
+    )
     from number_compiler.sequences.double_reverse import source_transfer as owner
-    from number_compiler.sequences.double_reverse import temporal_predictive_border
 
     generation = 32
     steps = 8
@@ -157,6 +160,11 @@ def test_bounded_fallback_summary_keeps_chronology_only_in_explicit_trace(
     )
     monkeypatch.setattr(owner, "_path_matrix", forbid_any_matrix)
     monkeypatch.setattr(owner, "BooleanPairMatrix", forbid_any_matrix)
+    monkeypatch.setattr(
+        border_occurrences,
+        "trace_double_reverse_border_occurrences",
+        forbid_any_matrix,
+    )
     chronological = owner.chronological_source_transfer_packet
     requested_trace_flags: list[bool] = []
 
