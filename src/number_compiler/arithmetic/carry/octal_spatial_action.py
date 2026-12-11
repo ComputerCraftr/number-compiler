@@ -251,7 +251,7 @@ class OctalSpatialAction:
             raw = kernel(x, y, width, self.multiplier)
             if len(raw) != self._state_count:
                 raise RuntimeError("invalid native octal action receipt")
-            rows = []
+            rows: list[OctalBlockResult] = []
             for digits, outlet, extent in raw:
                 if (
                     not 0 <= digits < 1 << (3 * width)

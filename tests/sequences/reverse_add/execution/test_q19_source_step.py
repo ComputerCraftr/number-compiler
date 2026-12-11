@@ -13,11 +13,11 @@ from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
 from number_compiler.arithmetic.automata.slp_walks import symbol_at
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.resources.ledger import ResourceLedger
+from number_compiler.sequences.reverse_add.execution import q19_source_step
 from number_compiler.sequences.reverse_add.execution.q19_output import (
     ReversePairQ19OutputOwner,
 )
 from number_compiler.sequences.reverse_add.execution.q19_source_step import (
-    _carry,
     source_step_root,
 )
 from tests.support.private_attributes import private_test_attribute
@@ -38,18 +38,21 @@ def _literal(half: tuple[int, ...], center: int | None) -> tuple[tuple[int, ...]
 
 
 def test_source_ports_align_with_decimal_carries_and_physical_hinge() -> None:
+    apply_carry = cast(
+        Callable[[int, int], int], private_test_attribute(q19_source_step, "_carry")
+    )
     # Exhaust every Q19 atom and both carry ports, then both directions of
     # every two-atom word. These are the executable cases of the port lemmas.
     for s, carry in product(range(19), range(2)):
-        assert _carry(s, carry) == (s + carry) // 10
+        assert apply_carry(s, carry) == (s + carry) // 10
     for a, b, inlet in product(range(19), range(19), range(2)):
         for word in ((a, b), (b, a)):
             response = inlet
             for symbol in word:
-                response = _carry(symbol, response)
+                response = apply_carry(symbol, response)
             repeated = response
             for symbol in word:
-                repeated = _carry(symbol, repeated)
+                repeated = apply_carry(symbol, repeated)
             assert repeated == response
 
     ledger = ResourceLedger()
