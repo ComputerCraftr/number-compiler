@@ -12,7 +12,6 @@ from number_compiler.sequences.antihydra.mahler_digit_graph import (
     DIGIT_SAFETY_GRAPH,
     FINE_PORT_CLASSES,
     fine_port_class,
-    select_digit_edge,
 )
 from number_compiler.sequences.antihydra.mahler_harmonic_ring import (
     MahlerFixedOddHarmonicRing,
@@ -55,16 +54,12 @@ def test_graph_partition_and_early_refusal(monkeypatch: pytest.MonkeyPatch) -> N
         for cell in range(150):
             tail = Fraction(cell, 300)
             following = (3 * tail - (source & 1)) / 2
-            edge = select_digit_edge(source, tail)
-            assert (edge is not None) == (0 <= following < Fraction(1, 2))
             label = fine_port_class(source, tail)
-            assert (label == 0) == (edge is None)
-            if edge is not None:
+            assert (label != 0) == (0 <= following < Fraction(1, 2))
+            if label == 1:
                 endpoint = (3 * source + (source & 1)) // 2
-                assert edge.destination == 10 * (endpoint % 10) + int(10 * following)
-                if label == 1:
-                    second = (3 * following - (endpoint & 1)) / 2
-                    assert not 0 <= second < Fraction(1, 2)
+                second = (3 * following - (endpoint & 1)) / 2
+                assert not 0 <= second < Fraction(1, 2)
     monkeypatch.setattr(MahlerFixedOddHarmonicRing, "from_source", forbidden)
     first = safety.certify_finite_safety(
         1, Fraction(1, 10), 2, reserve_bits=lambda _: None

@@ -192,11 +192,7 @@ class ReciprocalTile:
             or begin + length > self.length
         ):
             return None
-        position = begin + self.start
-        row = 0
-        while position >= self.widths[row]:
-            position -= self.widths[row]
-            row += 1
+        row, position = self._row_position(begin)
         if position + length > self.widths[row]:
             return None
         value = reciprocal_row_interval(
@@ -208,6 +204,14 @@ class ReciprocalTile:
             remaining, digit = divmod(remaining, 10)
             reverse = reverse * 10 + digit
         return (min(value, reverse), reverse < value)
+
+    def _row_position(self, begin: int) -> tuple[int, int]:
+        position = begin + self.start
+        row = 0
+        while position >= self.widths[row]:
+            position -= self.widths[row]
+            row += 1
+        return row, position
 
     def _whole_rows(self, row: int, remaining: int) -> tuple[int, int]:
         end = row + 1
@@ -249,11 +253,7 @@ class ReciprocalTile:
             prefix = self.first_row_prefix
             if prefix is not None and prefix[0] == length:
                 return Matrix2(prefix[1])
-        start = begin + self.start
-        row = 0
-        while start >= self.widths[row]:
-            start -= self.widths[row]
-            row += 1
+        row, start = self._row_position(begin)
         entries = (1, 0, 0, 1)
         remaining = length
         while row < len(self.widths):

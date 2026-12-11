@@ -10,6 +10,7 @@ from number_compiler.arithmetic.fields.ordered_matrix import ordered_decimal_con
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.sequences.antihydra.mahler_cf_reciprocal_tile import ReciprocalTile
 from number_compiler.sequences.antihydra.mahler_pow5_ordered_blocks import (
+    Pow5OrderedBlock,
     Pow5OrderedBlockSource,
 )
 
@@ -18,15 +19,19 @@ def forbidden(*_args: object, **_kwargs: object) -> Never:
     raise AssertionError("reversed content reopened its product")
 
 
+def _third_block(source: Pow5OrderedBlockSource) -> Pow5OrderedBlock:
+    for _ in range(2):
+        source.next_block(4, 1000)
+    return source.next_block(4, 1000)
+
+
 def test_reversal_clip_reuses_only_exact_source_content(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("NUMBER_COMPILER_ENABLE_CF_REVERSAL_CLIP", "1")
     ledger = ResourceLedger()
     with Pow5OrderedBlockSource(ledger, reciprocal=True) as source:
-        source.next_block(4, 1000)
-        source.next_block(4, 1000)
-        block = source.next_block(4, 1000)
+        block = _third_block(source)
         start = len(str(5**9)) + 2
         first = block.segment(start, 2)
         assert first == ordered_decimal_continuant(bytes([6, 5]))
@@ -47,9 +52,7 @@ def test_reversal_clip_refusal_uses_exact_fallback(
     monkeypatch.setenv("NUMBER_COMPILER_ENABLE_CF_REVERSAL_CLIP", "1")
     ledger = ResourceLedger()
     with Pow5OrderedBlockSource(ledger, reciprocal=True) as source:
-        source.next_block(4, 1000)
-        source.next_block(4, 1000)
-        block = source.next_block(4, 1000)
+        block = _third_block(source)
         ledger.tighten_limits(ledger.nodes, None)
         start = len(str(5**9)) + 2
         assert block.segment(start, 2) == ordered_decimal_continuant(bytes([6, 5]))
@@ -63,9 +66,7 @@ def test_reversal_clip_source_exception_releases_reservation(
     monkeypatch.setenv("NUMBER_COMPILER_ENABLE_CF_REVERSAL_CLIP", "1")
     ledger = ResourceLedger()
     with Pow5OrderedBlockSource(ledger, reciprocal=True) as source:
-        source.next_block(4, 1000)
-        source.next_block(4, 1000)
-        block = source.next_block(4, 1000)
+        block = _third_block(source)
         reserved = ledger.nodes
         start = len(str(5**9)) + 2
         with monkeypatch.context() as patch:
@@ -83,9 +84,7 @@ def test_reversal_clip_matches_all_bounded_row_intervals(
     monkeypatch.setenv("NUMBER_COMPILER_ENABLE_CF_REVERSAL_CLIP", "1")
     ledger = ResourceLedger()
     with Pow5OrderedBlockSource(ledger, reciprocal=True) as source:
-        source.next_block(4, 1000)
-        source.next_block(4, 1000)
-        block = source.next_block(4, 1000)
+        block = _third_block(source)
         word = "".join(str(5**n) for n in range(9, 13))
         for length in range(1, 8):
             for start in range(len(word) - length + 1):
@@ -102,9 +101,7 @@ def test_reversal_key_charge_follows_replacement_and_reacquisition(
     monkeypatch.setenv("NUMBER_COMPILER_ENABLE_CF_REVERSAL_CLIP", "1")
     ledger = ResourceLedger()
     with Pow5OrderedBlockSource(ledger, reciprocal=True) as source:
-        source.next_block(4, 1000)
-        source.next_block(4, 1000)
-        block = source.next_block(4, 1000)
+        block = _third_block(source)
         start = len(str(5**9)) + 2
         block.segment(start, 2)
         keyed = ledger.nodes

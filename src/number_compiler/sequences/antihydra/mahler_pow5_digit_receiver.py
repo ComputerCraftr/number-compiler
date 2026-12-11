@@ -2,14 +2,20 @@
 
 from __future__ import annotations
 
-from contextlib import AbstractContextManager
+import os
+from contextlib import AbstractContextManager, nullcontext
 from decimal import Decimal
+from sys import getsizeof
 from typing import TYPE_CHECKING, cast
 
+from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.contracts.input_validation import require_integer
+from number_compiler.arithmetic.fields.ordered_matrix import Matrix2
 from number_compiler.resources.ledger import LedgerReservation, ResourceLedger
 from number_compiler.resources.lifecycle import cleanup_on_error
 from number_compiler.resources.metric_keys import antihydra as _policy_keys
+
+from .mahler_cf_row_planning import row_prefix_words
 
 if TYPE_CHECKING:
     from number_compiler.arithmetic.fields.ordered_matrix import MatrixEntries
@@ -25,6 +31,13 @@ if TYPE_CHECKING:
     )
 
 MAX_POW5_EXPONENT = 4096
+CLIP_LETTERS = 16
+
+
+# The replaced action and its replacement can coexist during publication.
+CLIP_WORDS = row_prefix_words(2, CLIP_LETTERS) + 2 * (
+    (getsizeof((0, 0, 0, ())) + 3 * getsizeof(0) + 7) // 8
+)
 
 
 class Pow5DigitReceiver:
@@ -50,6 +63,73 @@ class Pow5DigitReceiver:
     _pending_reservation: LedgerReservation | None
     shared_cache: bool
     ledger: ResourceLedger
+
+    def _reciprocal_clip(
+        self, tile: ReciprocalTile, epoch: int, start: int, length: int
+    ) -> Matrix2:
+        # checked_segment authenticated this block and its MSD-first source.
+        previous = self._clip
+        if previous is not None and previous[:3] == (epoch, start, length):
+            return Matrix2(previous[3])
+        reservation = self._reservation
+        assert reservation is not None
+        if previous is None:
+            try:
+                reservation.reserve(nodes=CLIP_WORDS)
+            except BlockContextBudgetExceeded:
+                return tile.segment(start, length)
+        rollback = (
+            cleanup_on_error(lambda: reservation.release(nodes=CLIP_WORDS))
+            if previous is None
+            else nullcontext()
+        )
+        extra_charge = False
+
+        def release_extra() -> None:
+            if extra_charge:
+                reservation.release(nodes=CLIP_WORDS)
+
+        with rollback:
+            with cleanup_on_error(release_extra):
+                # The optional packed key is local to this authenticated source and
+                # contains exact digits, including their represented width. It never
+                # turns a content match into authority over another owner's handle.
+                key = None
+                if os.environ.get("NUMBER_COMPILER_ENABLE_CF_REVERSAL_CLIP") == "1":
+                    if previous is not None and previous[4] is not None:
+                        key = tile.packed_reversal_clip(start, length)
+                    else:
+                        try:
+                            reservation.reserve(nodes=CLIP_WORDS)
+                        except BlockContextBudgetExceeded:
+                            pass
+                        else:
+                            extra_charge = True
+                            key = tile.packed_reversal_clip(start, length)
+                            if key is None:
+                                reservation.release(nodes=CLIP_WORDS)
+                                extra_charge = False
+                    if (
+                        key is not None
+                        and previous is not None
+                        and previous[4] is not None
+                    ):
+                        if length == previous[2] and key[0] == previous[4][0]:
+                            a, b, c, d = previous[3]
+                            result = Matrix2(
+                                (a, c, b, d)
+                                if key[1] != previous[4][1]
+                                else (a, b, c, d)
+                            )
+                            self._clip = (epoch, start, length, result.entries, key)
+                            return result
+                result = tile.segment(start, length)
+                # The extra charge follows the retained key, not the epoch.
+                if previous is not None and previous[4] is not None and key is None:
+                    reservation.release(nodes=CLIP_WORDS)
+                # Keep immutable entries; returned Matrix2 objects cannot retarget it.
+                self._clip = (epoch, start, length, result.entries, key)
+        return result
 
     @staticmethod
     def settled_mod25_period(

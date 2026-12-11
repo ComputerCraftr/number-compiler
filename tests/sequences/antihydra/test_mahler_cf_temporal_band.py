@@ -12,23 +12,7 @@ from number_compiler.arithmetic.contracts.block_effect import BlockContextBudget
 from number_compiler.arithmetic.fields.ordered_matrix import MatrixEntries
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.sequences.antihydra import mahler_cf_temporal_band as temporal
-
-
-def _literal(
-    exponent: int, cut: int, width: int, rows: int, modulus: int
-) -> tuple[tuple[int, int], tuple[int, int]]:
-    a, b, c, d = 1, 0, 0, 1
-    for row in range(rows):
-        value = pow(5, exponent + row) % 10**cut // 10 ** (cut - width)
-        for letter in f"{value:0{width}d}":
-            coefficient = int(letter) + 1
-            a, b, c, d = (
-                (a * coefficient + b) % modulus,
-                a,
-                (c * coefficient + d) % modulus,
-                c,
-            )
-    return ((a, b), (c, d))
+from tests.support.pow5_temporal_oracle import literal_temporal_band
 
 
 def test_fixed_cut_temporal_matches_literal_and_releases_scratch() -> None:
@@ -50,7 +34,9 @@ def test_fixed_cut_temporal_matches_literal_and_releases_scratch() -> None:
                 max_observer_terms=4096,
             )
             assert packet["status"] == "available"
-            assert packet["matrix"] == _literal(exponent, cut, width, rows, modulus)
+            assert packet["matrix"] == literal_temporal_band(
+                exponent, cut, width, rows, modulus
+            )
             work = cast(dict[str, int], packet["work"])
             assert (
                 ledger.counters.get("mahler_cf_temporal_dyadic_rows", 0) == work["rows"]
@@ -82,10 +68,10 @@ def test_clipped_dyadic_inlet_and_ordered_prefix_match_literal_source() -> None:
                     exponent, cut, width, modulus, 19, 7
                 )
                 assert actual == tuple(
-                    sum(_literal(exponent, cut, width, 19, modulus), ())
+                    sum(literal_temporal_band(exponent, cut, width, 19, modulus), ())
                 )
                 assert prefix == tuple(
-                    sum(_literal(exponent, cut, width, 7, modulus), ())
+                    sum(literal_temporal_band(exponent, cut, width, 7, modulus), ())
                 )
 
 
@@ -110,7 +96,7 @@ def test_half_sheet_uses_its_actual_acquisition_budget(
 ) -> None:
     monkeypatch.setenv("NUMBER_COMPILER_ENABLE_CF_TEMPORAL_LIFT", "1")
     exponent, cut, width, rows = 14, 11, 10, 1024
-    expected = _literal(exponent, cut, width, rows, 25)
+    expected = literal_temporal_band(exponent, cut, width, rows, 25)
 
     def forbidden(*_args: object, **_kwargs: object) -> None:
         raise AssertionError("the admitted half-sheet opened the full period")
@@ -149,7 +135,7 @@ def test_mod25_half_period_transports_both_signed_leading_flips(
     period = 1 << (cut - 2)
     half = period // 2
     rows = 3 * period + half + 1
-    expected = _literal(exponent, cut, width, rows, 25)
+    expected = literal_temporal_band(exponent, cut, width, rows, 25)
     decimal_modulus = int(10**cut)
     source = [pow(5, exponent + offset, decimal_modulus) for offset in range(half)]
     assert any(value // 10 ** (cut - 1) < 5 for value in source)
@@ -182,8 +168,12 @@ def test_settled_mod25_source_cuts_and_guard() -> None:
         complete, partial, _joins = Pow5DigitReceiver.settled_mod25_period(
             exponent, cut, width, prefix
         )
-        assert complete == tuple(sum(_literal(exponent, cut, width, period, 25), ()))
-        assert partial == tuple(sum(_literal(exponent, cut, width, prefix, 25), ()))
+        assert complete == tuple(
+            sum(literal_temporal_band(exponent, cut, width, period, 25), ())
+        )
+        assert partial == tuple(
+            sum(literal_temporal_band(exponent, cut, width, prefix, 25), ())
+        )
     for arguments in ((7, 8, 1, 0), (8, 8, 9, 0), (8, 8, 1, period + 1)):
         with pytest.raises(ValueError):
             Pow5DigitReceiver.settled_mod25_period(*arguments)
@@ -205,12 +195,14 @@ def test_native_settled_half_sheet_matches_literal_prefixes() -> None:
         for width in (1, 3, cut):
             for exponent in (cut, cut + 3):
                 residue = pow(5, exponent, int(10**cut))
-                complete = tuple(sum(_literal(exponent, cut, width, period, 25), ()))
+                complete = tuple(
+                    sum(literal_temporal_band(exponent, cut, width, period, 25), ())
+                )
                 for prefix in (0, 1, period // 2, period // 2 + 1, period):
                     full, partial, joins = fold(residue, cut, width, prefix)
                     assert full == complete
                     assert partial == tuple(
-                        sum(_literal(exponent, cut, width, prefix, 25), ())
+                        sum(literal_temporal_band(exponent, cut, width, prefix, 25), ())
                     )
                     assert joins in (2, 4)
     with pytest.raises(ValueError):
@@ -226,8 +218,11 @@ def test_full_period_identity_skips_source_and_short_suffix_is_exact(
     cut, width, exponent = 4, 3, 11
     period = 1 << (cut - 2)
     identity_period = group_exponent * period
-    assert _literal(exponent, cut, width, identity_period, modulus) == ((1, 0), (0, 1))
-    expected = _literal(exponent, cut, width, identity_period - 3, modulus)
+    assert literal_temporal_band(exponent, cut, width, identity_period, modulus) == (
+        (1, 0),
+        (0, 1),
+    )
+    expected = literal_temporal_band(exponent, cut, width, identity_period - 3, modulus)
     ledger = ResourceLedger()
     packet = temporal.temporal_band(
         exponent,
@@ -287,7 +282,7 @@ def test_period_compiles_once_with_ordered_tail_and_budget_fallback(
     period = full_period // 2 if modulus == 5 else full_period
     residual = 5 * full_period + 3
     rows = group_exponent * full_period - residual if inverse else residual
-    expected = _literal(exponent, cut, width, rows, modulus)
+    expected = literal_temporal_band(exponent, cut, width, rows, modulus)
     ledger = ResourceLedger()
     packet = temporal.temporal_band(
         exponent,
@@ -349,7 +344,7 @@ def test_cut4_relative_inlet_uses_exact_ordered_action(
     monkeypatch: pytest.MonkeyPatch, modulus: int, minimum: int
 ) -> None:
     expected = {
-        (exponent, rows): _literal(exponent, 4, 4, rows, modulus)
+        (exponent, rows): literal_temporal_band(exponent, 4, 4, rows, modulus)
         for exponent in range(4, 8)
         for rows in (minimum, minimum + 1, 37)
     }
@@ -382,7 +377,9 @@ def test_cut4_relative_inlet_preserves_short_and_budget_fallback() -> None:
                     4, 4, 4, rows, modulus, ledger=ledger, max_observer_terms=budget
                 )
                 if packet["status"] == "available":
-                    assert packet["matrix"] == _literal(4, 4, 4, rows, modulus)
+                    assert packet["matrix"] == literal_temporal_band(
+                        4, 4, 4, rows, modulus
+                    )
                 else:
                     assert packet["status"] == "unavailable"
                 assert ledger.nodes == ledger.entries == 0

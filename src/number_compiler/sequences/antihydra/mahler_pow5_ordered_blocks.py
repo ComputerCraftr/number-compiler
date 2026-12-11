@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Generator, Iterable, MutableMapping
-from contextlib import contextmanager, nullcontext
+from contextlib import contextmanager
 from dataclasses import dataclass
 from sys import getsizeof
 from types import TracebackType
@@ -44,8 +44,8 @@ from .mahler_cf_row_planning import (
 from .mahler_cf_row_planning import (
     row_prefix_words as _row_prefix_words,
 )
+from .mahler_pow5_digit_receiver import CLIP_LETTERS, CLIP_WORDS, Pow5DigitReceiver
 from .mahler_pow5_digit_receiver import MAX_POW5_EXPONENT as _MAX_EXPONENT
-from .mahler_pow5_digit_receiver import Pow5DigitReceiver
 
 if TYPE_CHECKING:
     from number_compiler.arithmetic.automata.carry_spacetime_trace import (
@@ -74,13 +74,6 @@ _PACKED_ORDERED_MIN_WIDTH = 18
 
 # Include the immutable native bank and bounded temporary endpoint tuples.
 _PREFIX_INDEX_WORDS = (getsizeof(b"") + 32 * 17 + 7) // 8 + 32
-_CLIP_LETTERS = 16
-
-
-# The replaced action and its replacement can coexist during publication.
-_CLIP_WORDS = _row_prefix_words(2, _CLIP_LETTERS) + 2 * (
-    (getsizeof((0, 0, 0, ())) + 3 * getsizeof(0) + 7) // 8
-)
 
 
 @dataclass(frozen=True, slots=True)
@@ -372,7 +365,7 @@ class Pow5OrderedBlockSource(Pow5DigitReceiver):
                 self._reciprocal
                 and not self._tile.defer_product
                 and self.shared_cache
-                and 0 < length <= _CLIP_LETTERS
+                and 0 < length <= CLIP_LETTERS
             ):
                 return self._reciprocal_clip(self._tile, epoch, start, length)
             return self._tile.segment(start, length)
@@ -413,73 +406,6 @@ class Pow5OrderedBlockSource(Pow5DigitReceiver):
             repeat=lambda value, count: value if count == 1 else value.power(count),
         )
 
-    def _reciprocal_clip(
-        self, tile: ReciprocalTile, epoch: int, start: int, length: int
-    ) -> Matrix2:
-        # checked_segment authenticated this block and its MSD-first source.
-        previous = self._clip
-        if previous is not None and previous[:3] == (epoch, start, length):
-            return Matrix2(previous[3])
-        reservation = self._reservation
-        assert reservation is not None
-        if previous is None:
-            try:
-                reservation.reserve(nodes=_CLIP_WORDS)
-            except BlockContextBudgetExceeded:
-                return tile.segment(start, length)
-        rollback = (
-            cleanup_on_error(lambda: reservation.release(nodes=_CLIP_WORDS))
-            if previous is None
-            else nullcontext()
-        )
-        extra_charge = False
-
-        def release_extra() -> None:
-            if extra_charge:
-                reservation.release(nodes=_CLIP_WORDS)
-
-        with rollback:
-            with cleanup_on_error(release_extra):
-                # The optional packed key is local to this authenticated source and
-                # contains exact digits, including their represented width. It never
-                # turns a content match into authority over another owner's handle.
-                key = None
-                if os.environ.get("NUMBER_COMPILER_ENABLE_CF_REVERSAL_CLIP") == "1":
-                    if previous is not None and previous[4] is not None:
-                        key = tile.packed_reversal_clip(start, length)
-                    else:
-                        try:
-                            reservation.reserve(nodes=_CLIP_WORDS)
-                        except BlockContextBudgetExceeded:
-                            pass
-                        else:
-                            extra_charge = True
-                            key = tile.packed_reversal_clip(start, length)
-                            if key is None:
-                                reservation.release(nodes=_CLIP_WORDS)
-                                extra_charge = False
-                    if (
-                        key is not None
-                        and previous is not None
-                        and previous[4] is not None
-                    ):
-                        if length == previous[2] and key[0] == previous[4][0]:
-                            a, b, c, d = previous[3]
-                            result = Matrix2(
-                                (a, c, b, d)
-                                if key[1] != previous[4][1]
-                                else (a, b, c, d)
-                            )
-                            self._clip = (epoch, start, length, result.entries, key)
-                            return result
-                result = tile.segment(start, length)
-                # The extra charge follows the retained key, not the epoch.
-                if previous is not None and previous[4] is not None and key is None:
-                    reservation.release(nodes=_CLIP_WORDS)
-                # Keep immutable entries; returned Matrix2 objects cannot retarget it.
-                self._clip = (epoch, start, length, result.entries, key)
-        return result
-
     @staticmethod
     def _compile(arena: LedgerSLPArena, root: int) -> dict[int, Matrix2]:
         return fold_slp_dag(
@@ -516,7 +442,7 @@ class Pow5OrderedBlockSource(Pow5DigitReceiver):
                 # Optional reuse may not crowd out an exact successor block.
                 active = self._reservation
                 assert active is not None
-                clip_words = _CLIP_WORDS * (1 + int(self._clip[4] is not None))
+                clip_words = CLIP_WORDS * (1 + int(self._clip[4] is not None))
                 with cleanup_on_error(self.close):
                     self._clip = None
                     active.release(nodes=clip_words)

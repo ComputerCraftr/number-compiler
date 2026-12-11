@@ -13,28 +13,12 @@ from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.sequences.antihydra import mahler_cf_rational_rotor as rotor
 from number_compiler.sequences.antihydra import mahler_cf_temporal_band as temporal
 from number_compiler.sequences.antihydra.mahler_cf_dyadic_inlet import SettledPow5Inlet
+from tests.support.pow5_temporal_oracle import literal_temporal_band
 from tests.support.private_attributes import private_test_attribute
 
 
 def forbidden(*_args: object, **_kwargs: object) -> Never:
     raise AssertionError("admitted rotor opened an old source row")
-
-
-def _literal(
-    exponent: int, cut: int, width: int, rows: int, modulus: int
-) -> tuple[tuple[int, int], tuple[int, int]]:
-    a, b, c, d = 1, 0, 0, 1
-    for row in range(rows):
-        value = pow(5, exponent + row) % 10**cut // 10 ** (cut - width)
-        for letter in f"{value:0{width}d}":
-            coefficient = int(letter) + 1
-            a, b, c, d = (
-                (a * coefficient + b) % modulus,
-                a,
-                (c * coefficient + d) % modulus,
-                c,
-            )
-    return ((a, b), (c, d))
 
 
 def test_opt_in_whole_band_dispatch_and_refusal(
@@ -61,7 +45,7 @@ def test_opt_in_whole_band_dispatch_and_refusal(
         }
         packet = temporal.temporal_band(*args, ledger=ledger, max_observer_terms=budget)
         assert packet["status"] == "available"
-        assert packet["matrix"] == _literal(*args)
+        assert packet["matrix"] == literal_temporal_band(*args)
         assert ledger.counters["mahler_cf_temporal_opened_digits"] == budget
         assert ledger.nodes == ledger.entries == 0
 
@@ -75,7 +59,7 @@ def test_explicit_rotor_budget_uses_protected_prefix_before_suffix(
     cut, exponent, rows, width = 8, 9, 289, 8
     phase = 5 ** (rows - 2)
     request = (phase, 8 * phase + 1, 3, 1, rows)
-    expected = _literal(exponent, cut, width, rows, 25)
+    expected = literal_temporal_band(exponent, cut, width, rows, 25)
     original = cast(
         Callable[[int, int, int, int, int, int], tuple[MatrixEntries, MatrixEntries]],
         private_test_attribute(temporal, "_fold_rows"),
@@ -135,6 +119,11 @@ def test_whole_band_rotor_first_exit_random_sources() -> None:
         for modulus in (5, 25):
             product, _ = rotor.fold_whole_band_rotor(reference, modulus)
             assert product == tuple(
-                sum(_literal(exponent, cut, width, reference.matched_rows, modulus), ())
+                sum(
+                    literal_temporal_band(
+                        exponent, cut, width, reference.matched_rows, modulus
+                    ),
+                    (),
+                )
             )
     assert found > 20
