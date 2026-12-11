@@ -1,6 +1,7 @@
 // Standalone exact audit: c++ -O2 -std=c++20 native_q19_border_frontier.cpp -o
 // audit
 #include "../../../src/number_compiler/kernels/native_reverse/q19_border_frontier.hpp"
+#include "../../../src/number_compiler/kernels/native_reverse/q19_border_leaves.hpp"
 #include <array>
 #include <cassert>
 #include <cstddef>
