@@ -546,32 +546,70 @@ class Bank {
         ++work.nodes;
         return id;
     }
-    Id with_ends(std::size_t port_n, unsigned port_d, unsigned first,
+    Id with_ends(std::size_t size, unsigned digit_value, unsigned first,
                  unsigned last) {
-        if (port_n == 0) {
-            throw Refused{};
-        }
-        if (first == port_d && last == port_d) {
-            return constant(port_n, port_d);
-        }
-        if (port_n <= 64) {
-            Planes port_p = nodes[constant(port_n, port_d)].planes;
-            for (unsigned port_k = 0; port_k < 5; ++port_k) {
-                port_p[port_k] =
-                    (port_p[port_k] & ~Word(1)) | Word((first >> port_k) & 1U);
-                const Word tail = Word(1) << (port_n - 1);
-                port_p[port_k] = (port_p[port_k] & ~tail) |
-                                 ((((last >> port_k) & 1U) != 0U) ? tail : 0U);
+        struct Frame {
+            std::size_t size;
+            unsigned first, last;
+            Id left;
+            unsigned stage;
+        };
+        std::array<Frame, (sizeof(std::size_t) * 8) + 1> pending{};
+        std::size_t depth = 1;
+        pending[0] = {size, first, last, 0, 0};
+        Id result = 0;
+        while (depth != 0) {
+            Frame &frame = pending[depth - 1];
+            if (frame.stage == 1) {
+                frame.left = result;
+                frame.stage = 2;
+                const auto split = 64 * std::bit_floor((frame.size - 1) / 64);
+                const auto right_size = frame.size - split;
+                if (right_size == 1) {
+                    result = constant(1, frame.last);
+                } else {
+                    if (depth == pending.size()) {
+                        throw Refused{};
+                    }
+                    pending[depth++] = {
+                        right_size, digit_value, frame.last, 0, 0,
+                    };
+                    continue;
+                }
             }
-            return intern_leaf(unsigned(port_n), port_p);
+            if (frame.stage == 2) {
+                result = intern_join(frame.left, result);
+                --depth;
+                continue;
+            }
+            if (frame.size == 0) {
+                throw Refused{};
+            }
+            if (frame.first == digit_value && frame.last == digit_value) {
+                result = constant(frame.size, digit_value);
+            } else if (frame.size <= 64) {
+                Planes planes = nodes[constant(frame.size, digit_value)].planes;
+                for (unsigned bit = 0; bit < 5; ++bit) {
+                    planes[bit] = (planes[bit] & ~Word(1)) |
+                                  Word((frame.first >> bit) & 1U);
+                    const Word tail = Word(1) << (frame.size - 1);
+                    planes[bit] =
+                        (planes[bit] & ~tail) |
+                        (((frame.last >> bit) & 1U) != 0U ? tail : 0U);
+                }
+                result = intern_leaf(unsigned(frame.size), planes);
+            } else {
+                const auto split = 64 * std::bit_floor((frame.size - 1) / 64);
+                frame.stage = 1;
+                if (depth == pending.size()) {
+                    throw Refused{};
+                }
+                pending[depth++] = {split, frame.first, digit_value, 0, 0};
+                continue;
+            }
+            --depth;
         }
-        const auto split = 64 * std::bit_floor((port_n - 1) / 64);
-        // A one-digit right fringe has a single endpoint, not two.
-        const Id port_a = with_ends(split, port_d, first, port_d);
-        const Id port_b = port_n - split == 1
-                              ? constant(1, last)
-                              : with_ends(port_n - split, port_d, port_d, last);
-        return intern_join(port_a, port_b);
+        return result;
     }
     Id transform(Id id, unsigned port_a, unsigned port_b, bool growth,
                  unsigned prior) {
@@ -817,19 +855,20 @@ class Bank {
         std::vector<Id> relocation(nodes.size(), 0);
         constexpr Id marked = ~Id(0);
         std::size_t live = 0;
-        auto visit = [&](auto &self, Id id) -> void {
-            if (relocation[id]) {
-                return;
+        // Interned children always precede their parent. Scan backwards so
+        // every reachable child is marked before its own row is inspected.
+        relocation[root] = marked;
+        for (Id id = root; id != 0; --id) {
+            if (relocation[id] != marked) {
+                continue;
             }
-            relocation[id] = marked;
             ++live;
-            const Node &port_n = nodes[id];
-            if (port_n.left) {
-                self(self, port_n.left);
-                self(self, port_n.right);
+            const Node &node = nodes[id];
+            if (node.left != 0U) {
+                relocation[node.left] = marked;
+                relocation[node.right] = marked;
             }
-        };
-        visit(visit, root);
+        }
         const std::uint64_t compact_peak =
             scratch + ((live + 1) * sizeof(Node));
         const std::uint64_t retained = 1024U + (512U * live);
