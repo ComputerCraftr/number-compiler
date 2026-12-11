@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import cache
+from importlib import import_module
 from typing import cast
 
 from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
 from number_compiler.arithmetic.automata.slp import SLPNode
+from number_compiler.arithmetic.automata.slp_walks import iter_symbols
 from number_compiler.arithmetic.carry.constant_run import constant_run
 from number_compiler.resources.ledger import OwnedMemo
 from number_compiler.resources.lifecycle import cleanup_all
@@ -23,6 +27,20 @@ _CONSTANT_RUNS = "xor_rev8_spatial_constant_run_actions"
 _CONSTANT_CARRY_EVALUATIONS = "xor_rev8_spatial_constant_run_carry_evaluations"
 _PHYSICAL_HITS = "xor_rev8_spatial_physical_action_hits"
 _RETAINED_JOINS = "xor_rev8_spatial_retained_child_joins"
+_WORD_ACTIONS = "xor_rev8_spatial_word_actions"
+_WORD_HITS = "xor_rev8_spatial_word_hits"
+_WORD_COLUMNS = "xor_rev8_spatial_word_columns"
+
+
+@cache
+def _word_kernel() -> Callable[..., tuple[tuple[int, int, int], ...]] | None:
+    try:
+        module = import_module("number_compiler.kernels._reverse_quotients")
+    except ModuleNotFoundError as error:
+        if error.name != "number_compiler.kernels._reverse_quotients":
+            raise
+        return None
+    return getattr(module, "octal_word_action", None)
 
 
 @dataclass(frozen=True, slots=True)
@@ -84,9 +102,9 @@ class OctalSpatialAction:
         owner = self.ledger.register(
             f"xor-octal-blocks-{multiplier}", "xor_octal_actions"
         )
-        self._memo: OwnedMemo[int | tuple[int], _Summary | _PhysicalReceipt] = (
-            OwnedMemo(self.ledger, owner, nodes_per_entry=3 * self._state_count)
-        )
+        self._memo: OwnedMemo[
+            int | tuple[int] | tuple[int, int, int], _Summary | _PhysicalReceipt
+        ] = OwnedMemo(self.ledger, owner, nodes_per_entry=3 * self._state_count)
         self._physical_keys: tuple[tuple[int], ...] = ()
         self._scratch_owner = self.ledger.register(
             f"xor-octal-block-work-{multiplier}", "temporary_work"
@@ -189,6 +207,66 @@ class OctalSpatialAction:
             )
         self.ledger.bump(_LEAF_ACTIONS, self._state_count)
         return tuple(rows)
+
+    def _word_action(self, root: int, width: int) -> _Summary | None:
+        # Finite Word-RAM leaves only. A retained child join takes precedence;
+        # arbitrary repeats remain symbolic in the existing owner.
+        if (
+            not 8 <= width <= 20
+            or self.ledger.max_nodes is not None
+            or self.ledger.max_cache_entries is not None
+            or os.environ.get("NUMBER_COMPILER_REV8_WORD_RAM") != "1"
+        ):
+            return None
+        kernel = _word_kernel()
+        if kernel is None:
+            return None
+        x = y = 0
+        with LedgerReservation(self.ledger, self._scratch_owner) as scratch:
+            scratch.reserve(nodes=4 * width + 3 * self._state_count)
+            for i, symbol in enumerate(
+                iter_symbols(
+                    self.arena,
+                    root,
+                    ledger=self.ledger,
+                    owner=self._scratch_owner,
+                    task_entries=0,
+                )
+            ):
+                if type(symbol) is not int or not 0 <= symbol < 64:
+                    raise ValueError("aligned octal pair is outside 0..63")
+                a, b = divmod(symbol, 8)
+                x |= a << (3 * i)
+                y |= b << (3 * i)
+            # In mode 93 the original digit is not observed. Normalize before
+            # lookup, rather than interning a new action for each such alias.
+            if self.multiplier == 93:
+                x = 0
+            key = (width, x, y)
+            self.ledger.bump(_WORD_COLUMNS, width)
+            cached = self._memo.get(key)
+            if isinstance(cached, tuple):
+                self.ledger.bump(_WORD_HITS)
+                return cached
+            raw = kernel(x, y, width, self.multiplier)
+            if len(raw) != self._state_count:
+                raise RuntimeError("invalid native octal action receipt")
+            rows = []
+            for digits, outlet, extent in raw:
+                if (
+                    not 0 <= digits < 1 << (3 * width)
+                    or not 0 <= outlet < self._state_count
+                    or extent != (digits.bit_length() + 2) // 3
+                ):
+                    raise RuntimeError("invalid native octal action row")
+                result = self.arena.word(
+                    tuple((digits >> (3 * i)) & 7 for i in range(width))
+                )
+                rows.append(OctalBlockResult(result, self._carry(outlet), extent))
+            summary = tuple(rows)
+            self._memo[key] = summary
+            self.ledger.bump(_WORD_ACTIONS)
+            return summary
 
     def _constant_run(self, symbol: int, count: int) -> _Summary:
         """Issue all carry responses directly from one aligned constant pair."""
@@ -340,6 +418,12 @@ class OctalSpatialAction:
                         self._memo[node_id] = summary
                         self.ledger.bump(_SUMMARY_BUILDS)
                         self.ledger.bump(_RETAINED_JOINS)
+                        continue
+                if not ready and node.kind == "CONCAT":
+                    word = self._word_action(node_id, node.length)
+                    if word is not None:
+                        self._memo[node_id] = word
+                        self.ledger.bump(_SUMMARY_BUILDS)
                         continue
                 if not ready and node.kind in ("CONCAT", "REPEAT"):
                     schedule(node_id, True)

@@ -2,6 +2,7 @@
 #include <Python.h>
 
 #include "causal_add.hpp"
+#include "octal_word_action.hpp"
 #include "rev10.hpp"
 #include "small_radix.hpp"
 
@@ -363,7 +364,39 @@ PyObject *add_small_radix(PyObject * /*unused*/, PyObject *args) {
     }
 }
 
+PyObject *octal_word_action(PyObject * /*unused*/, PyObject *args) {
+    unsigned long long x = 0, y = 0;
+    unsigned width = 0, mode = 0;
+    if (PyArg_ParseTuple(args, "KKII", &x, &y, &width, &mode) == 0) {
+        return nullptr;
+    }
+    try {
+        const auto action = octal_word::compile(x, y, width, mode);
+        PyObject *rows = PyTuple_New(action.count);
+        if (rows == nullptr) {
+            return nullptr;
+        }
+        for (unsigned i = 0; i < action.count; ++i) {
+            const auto &row = action.rows[i];
+            PyObject *value = Py_BuildValue(
+                "KII", static_cast<unsigned long long>(row.digits), row.outlet,
+                row.extent);
+            if (value == nullptr) {
+                Py_DECREF(rows);
+                return nullptr;
+            }
+            PyTuple_SET_ITEM(rows, i, value);
+        }
+        return rows;
+    } catch (...) {
+        translate_exception(std::current_exception());
+        return nullptr;
+    }
+}
+
 PyMethodDef methods[] = {
+    {"octal_word_action", octal_word_action, METH_VARARGS,
+     "Compile a bounded packed octal receiving action."},
     {
         "multiply_macro_profiled",
         multiply_macro_profiled,

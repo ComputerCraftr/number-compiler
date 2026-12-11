@@ -81,6 +81,7 @@ if "_reverse_quotients" in requested:
                 for name in (
                     "causal_add.hpp",
                     "small_radix.hpp",
+                    "octal_word_action.hpp",
                     "pair_half_kick.hpp",
                     "rev10.hpp",
                     "dense_digitplanes.hpp",
