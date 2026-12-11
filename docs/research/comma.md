@@ -10,16 +10,15 @@ the next number, then adds that two-digit increment. For example, `20 → 22`
 adds `02`, and `22 → 46` adds `24`. A candidate is valid when its computed
 first digit matches the digit used in the increment.
 
-The checked **source-cycle v4** release proves the existence and uniqueness of
-the infinite decimal comma stream beginning at 20 and supplies the ordered
-writer used by `comma` and its A367620 alias. The first term has index 1, so
-`number-compiler comma --nth 1` returns `20`. The release binds its
-packaged data to `comma_source_cycle_release_checked`.
-[Release theorem](../../proofs/isabelle/families/comma/source_cycle/release/comma_source_cycle_release/Comma_Source_Cycle_Release.thy) · [Source-cycle release](../../devtools/cutovers/README.md)
+Sometimes two next numbers pass that test. This is a fork. The route that
+can keep going forever from 20 is unique. `comma` reads the numbers on that
+route, and `comma-branches` reports which child it takes at each fork.
+[Fork decisions](#fork-decisions)
 
 ## Reading guide
 
-- Start with [the decimal rule](#arithmetic-and-admission) for a small example.
+- Use [the decimal rule](#arithmetic-and-admission) to calculate the possible
+  next terms.
 - Read [the global stream and writer](#certificates-and-proof-scope) for the
   source-cycle result, ordered forks, and weighted prefix queries.
 - [Decimal digits from a checked cut](#decimal-digits-from-a-checked-cut)
@@ -33,9 +32,8 @@ packaged data to `comma_source_cycle_release_checked`.
 
 ## Arithmetic and admission
 
-A candidate next number must agree with its own first digit. Write the current
-number as `k = 10m+d`, where `d` is its last digit. For each possible next
-first digit `e` from 1 through 9, compute
+Write the current number as `k = 10m+d`, where `d` is its last digit. For each
+possible next first digit `e` from 1 through 9, compute
 
 \[
 k' = k + 10d + e.
@@ -43,9 +41,8 @@ k' = k + 10d + e.
 
 Keep a candidate exactly when its first decimal digit is `e`. The ordered set
 of candidates is the current number's children. A number can have no children,
-one child, or two children. At a fork, choosing the smaller child locally does
-not by itself establish that the child has an infinite continuation. A367620
-uses the unique infinite stream starting at 20.
+one child, or two children. At a fork the release checks which child has an
+infinite continuation.
 
 The [independent OEIS extract](../../tests/support/oeis/b367620.txt) begins
 `20, 22, 46, 107, 178, 260`. Its indices start at 1. The
@@ -56,11 +53,10 @@ preserves the decimal candidate rule at small values and at sector boundaries.
 
 The registered [`Comma_Source_Cycle_Release` theory](../../proofs/isabelle/families/comma/source_cycle/release/comma_source_cycle_release/Comma_Source_Cycle_Release.thy) contains
 `comma_source_cycle_release_checked`. This theorem combines global root safety,
-the source-20 stream, ordered source-cycle
-programs, exact elapsed-step equations, and the export contract. Among the
-listed decimal roots, 20 is the only root with an unbounded literal path.
-Every positive source with an unbounded path is at least 20. The source-20
-stream exists and is unique.
+uniqueness from 20, ordered source-cycle programs, exact elapsed-step
+equations, and the export contract. Among the listed decimal roots, 20 is the
+only root with an unbounded path. Every positive source with such a path is at
+least 20.
 
 The export contains the checked cycle and source-20 prelude needed to answer
 queries. The compiled writer covers 314 cycle points with 1,238 checked round
@@ -83,6 +79,9 @@ own roles in the checked contract. The
 cover the first term, both sides of deep forks, and first-stop outputs.
 
 ## Carry normalization and source-action authority
+
+<a id="two-digit-carry-generator"></a>
+<a id="normalized-interior-cycle-return"></a>
 
 The same decimal rule can be expressed by its last digit and remaining prefix.
 If `k=10m+d` and the selected child's first digit is `e`, then
@@ -117,16 +116,6 @@ connects its crossing calculations to ordered roots under the stated source and
 guard premises. These local calculations are ingredients for an admitted
 physical path. The global stream and writer obtain their authority from the
 source-cycle release.
-
-<a id="boundary-quotient-and-weighted-returns"></a>
-<a id="two-digit-carry-generator"></a>
-<a id="exact-exponent-transport-across-decade-re-entry"></a>
-<a id="ordered-future-control-congruence"></a>
-<a id="sibling-borrow-and-survivor-observation"></a>
-<a id="packed-temporal-control-candidate"></a>
-<a id="normalized-interior-cycle-return"></a>
-<a id="executable-future-observer-audit"></a>
-<a id="first-crossing-global-root-reduction"></a>
 
 ## Decimal digits from a checked cut
 
@@ -203,12 +192,26 @@ checks 46 previously issued receiver lookups. These are bounded regression
 receipts with their stated premises. The global release is established by the
 source-cycle theorem above.
 
-The earlier boundary-quotient, temporal-mask, rank, and candidate-control
-investigations are described in the
-[September research record](../sprints/week-of-2026-09-27/comma.md) and
-[cutover history](../sprints/week-of-2026-11-01/comma-global-cutover.md).
-The [curated research archive](../archive/research/superseded-approaches.md#comma-boundary-quotients)
-collects selected derivations and counterexamples from those approaches.
+### Earlier boundary and quotient experiments
+
+Use these links for the earlier work behind the checked source-cycle approach.
+
+- <a id="boundary-quotient-and-weighted-returns"></a>Group boundary states and
+  track how many steps a return takes. [Boundary quotient](../sprints/week-of-2026-09-20/comma.md#comma-boundary-quotient)
+- <a id="exact-exponent-transport-across-decade-re-entry"></a>Carry a boundary
+  description across powers of ten. [Powered decade layers](../sprints/week-of-2026-09-27/comma.md#powered-comma-decade-layers)
+- <a id="ordered-future-control-congruence"></a><a id="executable-future-observer-audit"></a>
+  Check which observations preserve later decisions.
+  [Future quotients and phase reuse](../sprints/week-of-2026-09-27/comma.md#september-30--executable-future-quotients-and-phase-reuse)
+- <a id="sibling-borrow-and-survivor-observation"></a>Follow the surviving
+  child under the checked branch rule. [Survivor induction](../sprints/week-of-2026-09-27/comma.md#september-30--survivor-induction-and-quotient-proof-reuse)
+- <a id="packed-temporal-control-candidate"></a>Encode candidate transition
+  rules in a small table. [Packed temporal control](../sprints/week-of-2026-09-27/comma.md#comma-packed-temporal-control)
+- <a id="first-crossing-global-root-reduction"></a>Reduce the initial root
+  question to its first boundary. [Global root entry reduction](../sprints/week-of-2026-09-27/comma.md#september-30--global-root-entry-reduction-and-forest-cutover-audit)
+
+[Curated derivations and counterexamples](../archive/research/superseded-approaches.md#comma-boundary-quotients) ·
+[Cutover history](../sprints/week-of-2026-11-01/comma-global-cutover.md)
 
 ## Fork decisions
 

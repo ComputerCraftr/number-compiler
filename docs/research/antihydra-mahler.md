@@ -13,14 +13,20 @@ becomes 10.5 on the first multiplication, so it fails that strict condition.
 
 ## A conditional result for Z-safe orbits
 
-The ledger goes negative eventually for every finite starting balance if its
-positive centered arithmetic orbit has an all-future Z-safe real tail. Write
-that centered state as `D = H - 1`, where `H` is the ordinary CLI value.
-The real number at the same point is `y = D + t`, where `0 ≤ t < 1/2`.
-Z-safe means that the fractional part of `y(3/2)^n` stays below `1/2` at
-every nonnegative tick. The checked centered recurrence keeps the integer
-parts of this real orbit aligned with the
-arithmetic orbit. Isabelle's `safe_prefix_source_bounds` proves the
+Suppose a real number that stays safe forever lines up with the machine at a
+point it actually reaches. Then the machine eventually runs out of balance
+and stops. The proof needs that meeting point. Every number in `[7, 7.5)`
+fails the fractional test within two steps, while the source-seven ledger
+is still nonnegative. A later meeting point is open, as are standard
+blank-start halting and the existence of a Z-number.
+[Separation theorem](../../proofs/isabelle/integration/antihydra_mahler/mahler_safety/Mahler_Safety_Ledger_Separation.thy)
+
+In the theorem, `D = H - 1` is the centered arithmetic state and
+`y = D + t` is the real orbit at that state, with `0 ≤ t < 1/2`. Z-safety
+requires the fractional part of `y(3/2)^n` to stay below `1/2` at every
+nonnegative tick. For any finite starting balance, the ledger eventually
+goes negative if this aligned tail stays safe. Isabelle's
+`safe_prefix_source_bounds` proves the
 integer-part alignment for each safe prefix, and
 `antihydra_family_centered_orbit` connects that centered orbit to `H - 1`.
 Isabelle proves the first negative ledger entry in
@@ -38,14 +44,6 @@ at the reachable tape section. It connects the first negative arithmetic entry
 to the first literal F/0 and gives the head, marked cells, and both clocks.
 Recording the halt leaves those fields at the boundary.
 [Conditional literal halt](../../proofs/isabelle/integration/antihydra_mahler/mahler_transport/Mahler_Literal_Halt.thy)
-
-Every real starting in `[7, 7.5)` fails Z-safety within two ticks. The
-source-seven ledger is nonnegative through those ticks. That exclusion leaves
-open a later join at a live state. A witness for the join and its entry time
-remain open,
-along with unconditional halting for the standard source-seven machine and
-the existence of a Z-number. Finite-prefix safety checks, all-future Z-safety,
-and literal-machine behavior are separate statements. [Separation theorem](../../proofs/isabelle/integration/antihydra_mahler/mahler_safety/Mahler_Safety_Ledger_Separation.thy)
 
 ## Reading guide
 
@@ -67,9 +65,8 @@ and literal-machine behavior are separate statements. [Separation theorem](../..
 
 ## Arithmetic and ledger example
 
-Start with `H = 8`. Each arithmetic update adds half of `H`, rounding
-down. Starting from zero, the ledger gains two when the old `H` is even
-and loses one when it is odd.
+The balance reaches six at `H = 27`. The next update spends one because
+27 is odd.
 
 | Arithmetic index | CLI value `H` | Ledger |
 | --- | ---: | ---: |
@@ -128,12 +125,10 @@ and `8` both have remainder `3` modulo `5`, so they start in the same
 remainder bin. This makes a small part of a large arithmetic state easier to
 compare.
 
-The Mahler observer further groups prime residues by their possible responses
-to admitted events. The event exponent is selected once by the source and
-is shared by every prime lane. The individual buckets cannot choose different
-exponents. These are finite observations of dyadic inputs; the
-[prime and carry section](#conditional-prime-and-carry-observations) gives
-the exact update and scope.
+The useful question is whether two numbers in the same bucket keep giving
+the same answers after later steps. This can already fail at the next step.
+[Successor counterexample](#recovered-bounded-tree-choice-observer) ·
+[Exact prime and carry updates](#conditional-prime-and-carry-observations)
 
 ## One scheduler for arithmetic and finite Mahler safety
 
@@ -628,10 +623,8 @@ composition, endpoint composition and arbitrary natural high-fiber transport.
 The [event-safety theory](../../proofs/isabelle/integration/antihydra_mahler/mahler_transport/Mahler_Source_Event_Safety.thy)
 states the exact source-selected event guard. Both belong to
 [`Mahler_Source_Transport`](../../proofs/isabelle/integration/antihydra_mahler/ROOT), a focused child of `Mahler_Safety_Cylinders`.
-They formalize the mathematical constructor rules; they are not a proof of
-the Python runtime, its full worklist implementation or a production CLI cutover.
-Both transport theories have checked focused-session evidence; they do not
-certify a production worklist or an arbitrary-horizon construction bound.
+The focused sessions check the mathematical constructor rules. Production
+worklist refinement and an arbitrary-horizon construction bound remain open.
 
 [Dated evidence](../sprints/week-of-2026-09-20/antihydra-mahler.md#source-cylinder-transport-build-evidence).
 
@@ -939,6 +932,12 @@ and Antihydra ledger safety.
 [Implementation and validation record](../sprints/week-of-2026-09-20/antihydra-mahler.md#recovered-bounded-tree-choice-observer).
 
 ## Safety residual versus occurrence ports
+
+The safety margin says how much room a prefix still has before it fails.
+Two prefixes can have the same margin and still point to different places
+in the source tree. The margin can answer the safety question for a supplied
+continuation, while the source coordinates determine which continuation is
+available.
 
 For the finite Mahler safety consumer, the semantic residual is `FORBIDDEN`,
 positive infinity at the empty prefix, or the exact positive rational margin.

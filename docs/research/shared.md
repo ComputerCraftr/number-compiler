@@ -42,11 +42,18 @@ source payload just as cold demands do.
 
 ## Shared execution model
 
-Number Compiler represents long computations by associative actions, typed
-ports, source-bound cylinders, and demand-specific projections. The common rule
-is that a quotient is valid only after its observer and composition law are
-proved for the exact source domain. Equal endpoints, residues, or phase are not
-enough to merge states whose future support differs.
+Two machine states can share one label when every allowed next move gives
+matching answers and takes both states to another pair that can share a label.
+Repeating that check gives the same answers for any finite sequence of moves.
+This is the idea behind a bisimulation. For example, two digit blocks can give
+the same outgoing carry while producing different digits. A machine that only
+reports the carry may group those blocks, while a digit reader must distinguish
+them. [Carry-domain examples](../architecture/carry-domain-quotients.md)
+
+The compiler records the source domain, the legal moves, and the outputs each
+consumer can read. To use a quotient as machine state, the implementation needs
+a proof that both admission and successors respect the grouping. The selected
+observer determines which answers that proof preserves.
 
 ## Checked shared algebra
 
