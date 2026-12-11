@@ -10,7 +10,7 @@ Period: 2026-12-06 through 2026-12-12 (Sunday–Saturday).
 | Topic | Records |
 | --- | ---: |
 | [Comma checked summaries and bounded source queries](comma.md) | 3 |
-| [Guarded family actions and native quality](native-actions.md) | 2 |
+| [Guarded family actions and native quality](native-actions.md) | 3 |
 <!-- sprint-topics:end -->
 
 ## Provenance
