@@ -45,6 +45,7 @@ def forbidden(*_args: object, **_kwargs: object) -> Never:
 
 
 def test_graph_partition_and_early_refusal(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("NUMBER_COMPILER_ENABLE_MAHLER_DIGIT_REFUSAL", "1")
     assert sum(map(len, DIGIT_SAFETY_GRAPH)) == 100
     assert sum(map(bool, DIGIT_SAFETY_GRAPH)) == 30
     counts = Counter(FINE_PORT_CLASSES)

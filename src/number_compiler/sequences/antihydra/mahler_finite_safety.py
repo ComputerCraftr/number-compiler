@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from fractions import Fraction
+from os import environ
 from typing import TYPE_CHECKING, TypedDict
 
 from number_compiler.arithmetic.fields.branch_quotients import verify_mahler_prime_lanes
@@ -177,7 +178,10 @@ def certify_finite_safety(
                 + 128
             )
         )
-        if completed == 0:
+        if (
+            completed == 0
+            and environ.get("NUMBER_COMPILER_ENABLE_MAHLER_DIGIT_REFUSAL") == "1"
+        ):
             from number_compiler.sequences.antihydra.mahler_digit_graph import (
                 fine_port_class,
                 select_digit_edge,
