@@ -70,6 +70,54 @@ lemma double_reverse_selected_width_bisimulation:
     double_reverse_closed_border_ingress_closed[OF left inward(1)]
     double_reverse_closed_border_ingress_closed[OF right inward(2)] phase by simp_all
 
+text \<open>The phase also determines the complete width-growth trace for any
+finite sequence of admitted inward carries. The carries can differ between
+runs: the phase transition and the observed width growth agree in both.
+This quotient concerns width growth on the closed border.\<close>
+
+fun double_reverse_width_growth_trace ::
+    "double_reverse_boundary_edge \<Rightarrow> nat list \<Rightarrow> nat list" where
+  "double_reverse_width_growth_trace edge [] = []"
+| "double_reverse_width_growth_trace edge (carry # rest) =
+    double_reverse_border_width_growth edge #
+      double_reverse_width_growth_trace (double_reverse_border_target edge carry) rest"
+
+theorem double_reverse_width_growth_bisimulation_trace:
+  assumes left: "left \<in> double_reverse_closed_border"
+    and right: "right \<in> double_reverse_closed_border"
+    and phase: "double_reverse_border_phase left = double_reverse_border_phase right"
+    and left_inlets: "list_all (\<lambda>u. u < 2) xs"
+    and right_inlets: "list_all (\<lambda>u. u < 2) ys"
+    and same_length: "length xs = length ys"
+  shows "double_reverse_width_growth_trace left xs =
+    double_reverse_width_growth_trace right ys"
+  using left right phase left_inlets right_inlets same_length
+proof (induction xs arbitrary: ys left right)
+  case Nil
+  then show ?case by simp
+next
+  case (Cons u xs)
+  then obtain v rest where ys: "ys = v # rest" by (cases ys) auto
+  have inlet: "u < 2" "v < 2" using Cons.prems ys by simp_all
+  note step = double_reverse_selected_width_bisimulation[
+    OF Cons.prems(1) Cons.prems(2) Cons.prems(3) inlet]
+  have tails: "list_all (\<lambda>u. u < 2) xs"
+    "list_all (\<lambda>u. u < 2) rest" "length xs = length rest"
+    using Cons.prems ys by simp_all
+  have tail_trace: "double_reverse_width_growth_trace
+      (double_reverse_border_target left u) xs =
+    double_reverse_width_growth_trace (double_reverse_border_target right v) rest"
+    by (rule Cons.IH[OF step(3) step(4) step(2) tails])
+  show ?case using step(1) tail_trace ys by simp
+qed
+
+lemma double_reverse_width_phase_noninjective:
+  "(1,7,6,8) \<in> double_reverse_closed_border"
+  "(1,7,8,8) \<in> double_reverse_closed_border"
+  "double_reverse_border_phase (1,7,6,8) = double_reverse_border_phase (1,7,8,8)"
+  "((1,7,6,8) :: double_reverse_boundary_edge) \<noteq> (1,7,8,8)"
+  by (simp_all add: double_reverse_closed_border_def double_reverse_border_phase_def)
+
 fun double_reverse_selected_width_action :: "bool list \<Rightarrow> nat \<Rightarrow> nat \<times> nat" where
   "double_reverse_selected_width_action [] phase = (phase mod 4, 0)"
 | "double_reverse_selected_width_action (selected#tail) phase =
@@ -109,7 +157,8 @@ lemma double_reverse_growth_word_observes_order:
 
 ML \<open>
   val checked = @{thms double_reverse_selected_width_physical_step
-    double_reverse_selected_width_bisimulation double_reverse_selected_width_action_compose
+    double_reverse_selected_width_bisimulation double_reverse_width_growth_bisimulation_trace
+    double_reverse_width_phase_noninjective double_reverse_selected_width_action_compose
     double_reverse_growth_word_observes_order};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Selected 2rev10 width used an untrusted proof";
