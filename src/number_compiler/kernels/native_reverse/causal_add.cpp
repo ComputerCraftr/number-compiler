@@ -3,6 +3,7 @@
 #include "joint_slab.hpp"
 #include "pair_half_kick.hpp"
 #include "q19_border_frontier.hpp"
+#include "q19_border_leaves.hpp"
 #include "q19_four_tile.hpp"
 #include "q19_guard98.hpp"
 #include <algorithm>

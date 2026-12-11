@@ -3,7 +3,7 @@
 
 #include "../native_common/bitplane_word.hpp"
 #include "guarded_q19_clock.hpp"
-#include "q19_border_frontier.hpp"
+#include "q19_border_leaves.hpp"
 
 #include <algorithm>
 #include <array>
