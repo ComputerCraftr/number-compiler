@@ -40,25 +40,31 @@ struct Field {
     // join already emitted neighbouring cores without decoding any digits.
     void fill_uniform(std::size_t first, std::size_t last, unsigned value) {
         Planes full{};
-        for (unsigned b = 0; b < 5; ++b)
-            full[b] = Word(0) - Word((value >> b) & 1U);
+        for (unsigned bit = 0; bit < 5; ++bit) {
+            full[bit] = Word(0) - Word((value >> bit) & 1U);
+        }
         auto edge = [&](std::size_t lo, std::size_t hi) {
-            const Word mask = ones(unsigned(hi - (lo / 64U) * 64U)) &
+            const Word mask = ones(unsigned(hi - ((lo / 64U) * 64U))) &
                               ~ones(unsigned(lo % 64U));
-            for (unsigned b = 0; b < 5; ++b)
-                words[lo / 64U][b] |= full[b] & mask;
+            for (unsigned bit = 0; bit < 5; ++bit) {
+                words[lo / 64U][bit] |= full[bit] & mask;
+            }
         };
-        if (first % 64U) {
-            const auto end = std::min(last, (first / 64U + 1) * 64U);
+        if (first % 64U != 0U) {
+            const auto end = std::min(last, ((first / 64U) + 1) * 64U);
             edge(first, end);
             first = end;
         }
-        if (first >= last)
+        if (first >= last) {
             return;
+        }
         const auto end = last / 64U * 64U;
-        std::fill(words.begin() + first / 64U, words.begin() + end / 64U, full);
-        if (end < last)
+        using Offset = std::vector<Planes>::difference_type;
+        std::fill(words.begin() + static_cast<Offset>(first / 64U),
+                  words.begin() + static_cast<Offset>(end / 64U), full);
+        if (end < last) {
             edge(end, last);
+        }
     }
     unsigned get(std::size_t index) const {
         unsigned result = 0;
@@ -131,8 +137,8 @@ template <typename Read> inline int issue_clock(Read read, Work &work) {
         ++work.edge_clocks;
         return 5;
     }
-    for (std::size_t i = 1; i < prefix.size(); ++i) {
-        prefix[i] = read(i);
+    for (std::size_t index = 1; index < prefix.size(); ++index) {
+        prefix[index] = read(index);
     }
     return guarded_clock::four(prefix);
 }
@@ -140,8 +146,8 @@ template <typename Read> inline int issue_clock(Read read, Work &work) {
 // One stage over bitplanes. A valid output interval starts after the first
 // exact carry reset and ends before the final reset, with a birth extending
 // the latter by one. The outer boundary has a known zero carry inlet.
-inline Planes advance(Planes x, bool birth, bool outer, int &lo, int &hi) {
-    const Word equal = border::equal(x);
+inline Planes advance(Planes source, bool birth, bool outer, int &lo, int &hi) {
+    const Word equal = border::equal(source);
     const Word definite = (~equal) & ones(unsigned(hi)) & ~ones(unsigned(lo));
     if (definite == 0U) {
         hi = lo;
@@ -154,50 +160,54 @@ inline Planes advance(Planes x, bool birth, bool outer, int &lo, int &hi) {
     // Same marked Boolean carry kernel as the recursive border owner.
     // Inlets outside this protected interval may be arbitrary: the two
     // reset witnesses above make the retained interior independent of them.
-    return border::leaf<false>(x, 64, 0, 0, birth, unsigned(outer));
+    return border::leaf<false>(source, 64, 0, 0, birth, unsigned(outer));
 }
 
 // Exact action admission on a packed source cone. The first four columns
 // at either end are protection, not a temporal countdown in a key. After
 // four ticks every selected interior column has the same guarded response.
-inline unsigned uniform_value(const Planes &p, Word required) {
-    unsigned s = 0;
-    for (unsigned b = 0; b < 5; ++b) {
-        const Word active = p[b] & required;
-        if (active == required)
-            s |= 1U << b;
-        else if (active)
+inline unsigned uniform_value(const Planes &source, Word required) {
+    unsigned coefficient = 0;
+    for (unsigned bit = 0; bit < 5; ++bit) {
+        const Word active = source[bit] & required;
+        if (active == required) {
+            coefficient |= 1U << bit;
+        } else if (active != 0U) {
             return 255U;
+        }
     }
-    return s;
+    return coefficient;
 }
 // Use the same constant-marker algebra as the recursive source owner.
 // Only the forced first birth can erase a mixed reset sheet. No EQ run is
 // admitted here; unresolved directional EQ inlets stay on the exact leaf.
-inline unsigned uniform_birth_marker(const Planes &p, Word required) {
+inline unsigned uniform_birth_marker(const Planes &source, Word required) {
     // The two reset representatives differ by nine, hence have opposite
     // parity. Every other bitplane must be constant, parity, or its inverse.
     // Reject ordinary dense fields before decoding a candidate coefficient.
-    const Word parity = p[0] & required, second = p[1] & required;
-    if (!parity || parity == required ||
-        (second && second != required && second != parity &&
-         second != (required ^ parity)))
+    const Word parity = source[0] & required, second = source[1] & required;
+    if (parity == 0U || parity == required ||
+        (second != 0U && second != required && second != parity &&
+         second != (required ^ parity))) {
         return 255U;
-    const unsigned first =
-        border::digit(p, static_cast<unsigned>(std::countr_zero(required)));
-    const int x = border::reset_marker(first);
-    if (x < 0 ||
-        (border::reset_marker_matches(p, unsigned(x)) & required) != required)
+    }
+    const unsigned first = border::digit(
+        source, static_cast<unsigned>(std::countr_zero(required)));
+    const int marker = border::reset_marker(first);
+    if (marker < 0 || (border::reset_marker_matches(source, unsigned(marker)) &
+                       required) != required) {
         return 255U;
-    return unsigned(x);
+    }
+    return unsigned(marker);
 }
 constexpr auto marker_four = [] {
     std::array<unsigned, 10> out{};
-    for (unsigned x = 0; x < 10; ++x) {
-        auto s = 2U * x;
-        for (unsigned i = 0; i < 3; ++i)
-            s = border::uniform_mark(s).successor;
-        out[x] = s;
+    for (unsigned marker = 0; marker < 10; ++marker) {
+        auto coefficient = 2U * marker;
+        for (unsigned tick = 0; tick < 3; ++tick) {
+            coefficient = border::uniform_mark(coefficient).successor;
+        }
+        out[marker] = coefficient;
     }
     return out;
 }();
@@ -213,8 +223,8 @@ inline bool four(const Field &input, Field &output, Work &work,
     }
     int clock = issued_clock;
     if (clock < 0) {
-        clock =
-            issue_clock([&input](std::size_t i) { return input.get(i); }, work);
+        clock = issue_clock(
+            [&input](std::size_t index) { return input.get(index); }, work);
     }
     if (clock < 0) {
         ++work.refused;
@@ -237,13 +247,15 @@ inline bool four(const Field &input, Field &output, Work &work,
             // raw tile key, selects the uniform marked action.
             const Word required =
                 ones(unsigned(local + 36)) & ~ones(unsigned(local - 4));
-            const unsigned s = uniform_value(value, required);
+            const unsigned coefficient = uniform_value(value, required);
             // A raw uniform action wins first. For a mixed field only try
             // the normalized marker if the source clock authenticates birth.
-            const unsigned marker = marker_enabled && (clock & 1) && s >= 19U
+            const unsigned marker = marker_enabled &&
+                                            (unsigned(clock) & 1U) != 0U &&
+                                            coefficient >= 19U
                                         ? uniform_birth_marker(value, required)
                                         : 255U;
-            if ((s < 19U && s != 9U) || marker < 10U) {
+            if ((coefficient < 19U && coefficient != 9U) || marker < 10U) {
                 // Grow the admitted range using packed reset masks, not
                 // individual 32-column tile dispatches. Only on this
                 // successful guard do we inspect subsequent word blocks.
@@ -253,14 +265,15 @@ inline bool four(const Field &input, Field &output, Work &work,
                     const auto stop = std::min(input_half, origin + 64U);
                     const Word active = ones(unsigned(stop - origin)) &
                                         ~ones(unsigned(end - origin));
-                    const Word match = marker < 10U
-                                           ? border::reset_marker_matches(
-                                                 input.words[block], marker)
-                                           : border::coefficient_matches(
-                                                 input.words[block], s);
+                    const Word match =
+                        marker < 10U
+                            ? border::reset_marker_matches(input.words[block],
+                                                           marker)
+                            : border::coefficient_matches(input.words[block],
+                                                          coefficient);
                     const Word different = active & ~match;
                     ++work.macro_source_words;
-                    if (different) {
+                    if (different != 0U) {
                         end = origin + static_cast<std::size_t>(
                                            std::countr_zero(different));
                         break;
@@ -269,8 +282,9 @@ inline bool four(const Field &input, Field &output, Work &work,
                 }
                 const auto stop = std::min(half, end - 4U) / 32U * 32U;
                 output.fill_uniform(offset, stop,
-                                    marker < 10U ? marker_four[marker]
-                                                 : border::uniform_four[s]);
+                                    marker < 10U
+                                        ? marker_four[marker]
+                                        : border::uniform_four[coefficient]);
                 ++work.macro_spans;
                 const auto cores = (stop - offset) / 32U;
                 work.macro_cores += cores;
@@ -303,8 +317,9 @@ inline bool four(const Field &input, Field &output, Work &work,
         }
     }
     ++work.actions;
-    if (completed_clock != nullptr)
+    if (completed_clock != nullptr) {
         *completed_clock = clock;
+    }
     return true;
 }
 

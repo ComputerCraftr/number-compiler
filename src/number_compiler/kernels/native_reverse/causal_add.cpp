@@ -695,8 +695,9 @@ FoldedResult advance_folded(const Word &half, int center, U steps, U cap,
             ++result.work.bands;
             done += 4U;
             packed = std::move(next);
-            if (border_enabled && packed.width / 2U >= next_probe)
+            if (border_enabled && packed.width / 2U >= next_probe) {
                 break;
+            }
         }
         return admitted;
     };
@@ -788,25 +789,28 @@ FoldedResult advance_folded(const Word &half, int center, U steps, U cap,
             if (border_enabled && state.size() >= next_probe) {
                 next_probe = std::bit_ceil(state.size() + 1);
                 border::Work bw;
-                const auto read = [&state](std::size_t i) { return state[i]; };
+                const auto read = [&state](std::size_t index) {
+                    return state[index];
+                };
                 // Count source admission reads (including rejected probes).
                 // The guard must inspect actual source symbols, not just
                 // the shape of a repeated digit word.
                 const unsigned period = border_audit
                                             ? 0U
                                             : border::uniformizing(
-                                                  [&](std::size_t i) {
+                                                  [&](std::size_t index) {
                                                       ++bw.admission_columns;
-                                                      return read(i);
+                                                      return read(index);
                                                   },
                                                   state.size());
                 const bool eligible = border_audit || period != 0;
                 try {
-                    if (!eligible)
+                    if (!eligible) {
                         throw border::Refused{};
+                    }
                     border::Bank frontier(cap - budget.held, bw, center);
                     bool admitted;
-                    if (period) {
+                    if (period != 0U) {
                         frontier.admit_period(read, state.size(), period);
                         admitted = true;
                     } else {
@@ -837,22 +841,23 @@ FoldedResult advance_folded(const Word &half, int center, U steps, U cap,
                             next_probe =
                                 std::numeric_limits<std::size_t>::max();
                         }
-                        if (bw.steps) {
+                        if (bw.steps != 0U) {
                             state.clear();
-                            frontier.output([&state](unsigned d) {
-                                state.push_back(I(d));
+                            frontier.output([&state](unsigned coefficient) {
+                                state.push_back(I(coefficient));
                             });
                             center = frontier.center;
                             count = state.size();
-                            width = 2 * count + unsigned(center >= 0);
+                            width = (2 * count) + unsigned(center >= 0);
                             done += bw.steps;
                             result.work.births += bw.births;
                             result.work.bands += bw.steps;
                         }
                     }
                 } catch (const border::Refused &) {
-                    if (eligible)
+                    if (eligible) {
                         next_probe = std::numeric_limits<std::size_t>::max();
+                    }
                 }
                 ++result.work.frontier_probes;
                 result.work.frontier_steps += bw.steps;
@@ -868,8 +873,9 @@ FoldedResult advance_folded(const Word &half, int center, U steps, U cap,
                     std::max(result.work.frontier_peak_bytes, bw.peak_bytes);
                 result.work.peak_table_bytes = std::max(
                     result.work.peak_table_bytes, budget.held + bw.peak_bytes);
-                if (done == steps)
+                if (done == steps) {
                     break;
+                }
             }
             const bool enough =
                 !skip_packed_once && width >= 64U && steps - done >= 4U;
