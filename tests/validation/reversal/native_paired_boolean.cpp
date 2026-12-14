@@ -70,7 +70,7 @@ template <int M> void local_controls() {
                 continue;
             }
             // Arbitrary open external carry pair, not a cyclic projection.
-            auto all = Matrix<dimension_value>::identity();
+            auto all = Matrix<as_index(dimension_value)>::identity();
             for (char lower_c : word) {
                 all = all * Bank<M>::digit(lower_c - '0');
             }
@@ -119,14 +119,14 @@ template <int M> void joint_context_controls() {
         for (auto &lower_v : lower_d) {
             lower_v = static_cast<int>(rng() % 10U);
         }
-        auto pre = Matrix<dimension_value>::identity(), post = pre;
+        auto pre = Matrix<as_index(dimension_value)>::identity(), post = pre;
         for (int lower_j = 0; lower_j < lower_i; ++lower_j) {
             pre = pre * Bank<M>::digit(lower_d[as_index(lower_j)]);
         }
         for (int lower_j = lower_i + 1; lower_j < lower_w; ++lower_j) {
             post = post * Bank<M>::digit(lower_d[as_index(lower_j)]);
         }
-        Matrix<dimension_value> context, expected;
+        Matrix<as_index(dimension_value)> context, expected;
         for (int lower_p = 0; lower_p < dimension_value; ++lower_p) {
             for (int lower_q = 0; lower_q < dimension_value; ++lower_q) {
                 if (rng() % 2) {
@@ -272,7 +272,7 @@ static void first_hit_controls() {
         for (const auto &lower_g : layers) {
             lower_a = lower_a * FirstHit<dimension_value>::leaf(lower_g);
         }
-        Matrix<dimension_value> context_value;
+        Matrix<as_index(dimension_value)> context_value;
         for (std::size_t lower_i = 0; lower_i < dimension_value; ++lower_i) {
             for (std::size_t lower_j = 0; lower_j < dimension_value;
                  ++lower_j) {

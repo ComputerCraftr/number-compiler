@@ -18,7 +18,7 @@ std::uint64_t pack_digits(const std::uint8_t *digits) {
     // Each 16-bit lane holds two decimal bytes. Pack the second nibble into
     // the first byte, then compact the eight 16-bit lanes to one 64-bit word.
     const __m128i input =
-        _mm_loadu_si128(reinterpret_cast<const __m128i *>(digits));
+        _mm_loadu_si128(reinterpret_cast<const __m128i_u *>(digits));
     const __m128i low = _mm_and_si128(input, _mm_set1_epi16(0x000f));
     const __m128i high =
         _mm_and_si128(_mm_srli_epi16(input, 4), _mm_set1_epi16(0x00f0));

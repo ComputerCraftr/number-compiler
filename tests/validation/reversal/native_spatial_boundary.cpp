@@ -220,10 +220,10 @@ static int run_controls() {
         sp::Work work;
         sp::Bank bank(8192, work, rev10::packed_square_response);
         const auto initial = bank.rectangle(5, 5, 0, 0, 1);
-        const auto views = sp::orbit(initial.summary);
+        const auto oriented = sp::orbit(initial.summary);
         bool verified = false;
-        for (std::size_t index = 0; index < views.size; ++index) {
-            const auto &view = views.aliases[index];
+        for (std::size_t index = 0; index < oriented.size; ++index) {
+            const auto &view = oriented.aliases[index];
             if (view.orientation == 0 || view.key == sp::key(5, 5, 0, 0, 1)) {
                 continue;
             }
