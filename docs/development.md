@@ -277,10 +277,39 @@ supports Python 3.11 and newer.
 
 ## Commit subjects
 
-Start new commit subjects with one lowercase prefix for the primary family,
-including its proofs and tests. Use `comma:`, `rev10:`, `q19:`, `cf:`, or
-`antihydra:`. For example, `rev10: prove birth-first low-collar readout`.
-Use `docs:`, `tests:`, `build:`, or `devtools:` for standalone or cross-family work.
+Follow [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/)
+for new commits. Write `<type>(<scope>): <description>` and omit the
+parentheses when no scope applies. Use a lowercase type and a short imperative
+description. Put the family or subsystem in the optional scope. For example,
+use `perf(rev10): reuse reflected boundary actions` or
+`test(cf): check ordered products across a carry seam`.
+
+| Type | Use |
+| --- | --- |
+| `feat` | Add a supported capability |
+| `fix` | Repair incorrect behavior |
+| `perf` | Improve measured performance |
+| `refactor` | Reorganize code while preserving behavior |
+| `test` | Add or correct verification |
+| `docs` | Update documentation |
+| `build` | Change packaging or native builds |
+| `ci` | Change automated validation |
+| `chore` | Maintain repository tooling or metadata |
+
+Separate an optional body from the subject with a blank line. Explain why
+the change is needed and how it was verified. Separate optional footers
+from the preceding text with a blank line. Mark any incompatible change
+with `!` immediately before the colon or a `BREAKING CHANGE:` footer.
+Describe the incompatibility in the subject if the footer is omitted.
+For example, a hypothetical API migration could read
+
+```text
+feat(api)!: require an explicit radix for digit bands
+
+Previously the reader assumed decimal for every family.
+
+BREAKING CHANGE: Pass the source radix when requesting a band.
+```
 
 ## Executable source policy
 

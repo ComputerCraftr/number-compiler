@@ -29,6 +29,7 @@ the first fork. [How Comma terms and forks work](docs/research/comma.md)
 - [CLI and typed Python API](docs/cli.md)
 - [Architecture and execution](docs/architecture.md)
 - [Development and validation commands](docs/development.md)
+- [Contributing changes](CONTRIBUTING.md)
 - [Current release gates](docs/release-status.md)
 
 ## Licensing
