@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass, fields, replace
+from dataclasses import astuple, dataclass, fields, replace
 from typing import TYPE_CHECKING, Protocol, cast
 
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
@@ -27,30 +27,42 @@ from .temporal_hashlife_borders import PHYSICAL_GROWTH_CYCLES, edge_phase
 from .temporal_mixed_adic_consumer import source_entry_word
 
 if TYPE_CHECKING:
+    from .joined_cut_source import RailRead
     from .packed_c0_aperture import PackedC0Aperture
     from .suffix_return_miter import SuffixReturnCheck
 
-_CELL_CAP = 8 * 1024 * 1024
+C0_CELL_CAP = 8 * 1024 * 1024
 _LITERAL_CAP = 4096
 _SUFFIX_PERIOD = 576
 
 
 @dataclass(frozen=True, slots=True)
-class _SuffixGeometry:
+class SuffixGeometry:
     anchor: int
     cells: int
     inlet: int
     projection: int
+    period: int = _SUFFIX_PERIOD
+    states: int = 16
 
 
 # Distinct alignment classes. Each live inlet is issued from the C0 entry
 # and checked for closure under every exterior threshold before transport.
-_EARLY = _SuffixGeometry(2623, 252, 122, 114)
-_LATE = _SuffixGeometry(9967, 896, 425, 417)
+_EARLY = SuffixGeometry(2623, 252, 122, 114)
+ODD_CUT = SuffixGeometry(9967, 896, 425, 417)
+EVEN_CUT = SuffixGeometry(8710, 896, 434, 416, 1728, 18)
 
 
-def _suffix_geometry(generation: int) -> _SuffixGeometry | None:
-    for shape in (_EARLY, _LATE):
+def charge_transfers(
+    ledger: ResourceLedger, edges: int, pairs: int, cells: int
+) -> None:
+    ledger.bump(_keys.DOUBLE_REVERSE_C0_SUFFIX_RETURN_EDGES, edges)
+    ledger.bump(_keys.DOUBLE_REVERSE_C0_SUFFIX_RETURN_PAIRS, pairs)
+    ledger.bump(_keys.DOUBLE_REVERSE_C0_SUFFIX_RETURN_CELLS, cells)
+
+
+def _suffix_geometry(generation: int) -> SuffixGeometry | None:
+    for shape in (_EARLY, ODD_CUT):
         if (
             generation >= shape.anchor
             and (generation - shape.anchor) % _SUFFIX_PERIOD == 0
@@ -59,7 +71,7 @@ def _suffix_geometry(generation: int) -> _SuffixGeometry | None:
     return None
 
 
-def _width(width: int, phase: int, ticks: int) -> int:
+def c0_width(width: int, phase: int, ticks: int) -> int:
     cycles, tail = divmod(ticks, 4)
     return width + 2 * cycles + sum(PHYSICAL_GROWTH_CYCLES[phase][:tail])
 
@@ -82,7 +94,7 @@ def select_c0_aperture(
         if first > ticks:
             continue
         current = (phase + first) % 4
-        available = _width(width, phase, first)
+        available = c0_width(width, phase, first)
         quiet_first = current in (1, 2)
         halo = stop + ((ticks - first) // 2 + quiet_first) // 2
         jumps = max(0, (halo - available + 2) // 3)
@@ -100,9 +112,9 @@ def select_c0_aperture(
 
 def _work(width: int, phase: int, plan: C0AperturePlan) -> tuple[int, int]:
     cycles, tail = divmod(plan.offset, 4)
-    cycle_width = sum(_width(width, phase, j) for j in range(4))
+    cycle_width = sum(c0_width(width, phase, j) for j in range(4))
     literal = cycles * (cycle_width + 4 * (cycles - 1))
-    literal += sum(_width(width, phase, 4 * cycles + j) for j in range(tail))
+    literal += sum(c0_width(width, phase, 4 * cycles + j) for j in range(tail))
     pairs, odd = divmod(plan.pairs, 2)
     quiet = int(plan.phase in (1, 2))
     lost = pairs * (pairs + quiet) + odd * (pairs + quiet)
@@ -218,7 +230,7 @@ def packed_c0_source_demand(demand: C0PointedDemand) -> C0PointedDemand | None:
         type(demand) is not C0PointedDemand
         or any(type(getattr(demand, field.name)) is not int for field in fields(demand))
         or demand.seed != 1
-        or not 0 <= demand.generation <= 2 * _CELL_CAP
+        or not 0 <= demand.generation <= 2 * C0_CELL_CAP
         or (shape := _suffix_geometry(demand.generation)) is None
         or not 0 <= demand.position < shape.projection
     ):
@@ -233,19 +245,20 @@ def fits_seed_one_legacy_aperture(demand: C0PointedDemand) -> bool:
     if demand.seed != 1 or demand.position < 3 or demand.generation <= demand.max_steps:
         return False
     ticks = demand.generation - 4 - 9
-    if demand.position + 1 >= _width(5, 1, ticks):
+    if demand.position + 1 >= c0_width(5, 1, ticks):
         return False
     plan = select_c0_aperture(5, 1, ticks, demand.position + 1)
     if plan is None or 9 + plan.offset > min(demand.max_steps, _LITERAL_CAP):
         return False
     literal, clipped = _work(5, 1, plan)
     return (
-        8 * plan.width <= demand.max_state_bits and 19 + literal + clipped <= _CELL_CAP
+        8 * plan.width <= demand.max_state_bits
+        and 19 + literal + clipped <= C0_CELL_CAP
     )
 
 
 @dataclass(frozen=True, slots=True)
-class _PackedC0Point:
+class PackedC0Point:
     aperture: PackedC0Aperture
     returned: SuffixReturnCheck | None
 
@@ -254,9 +267,7 @@ class _PackedC0Point:
         returned = self.returned
         return (
             tuple(getattr(aperture, field.name) for field in fields(aperture)),
-            None
-            if returned is None
-            else tuple(getattr(returned, field.name) for field in fields(returned)),
+            None if returned is None else astuple(returned),
         )
 
     def point(self, demand: C0PointedDemand) -> C0PointedAperture | None:
@@ -266,7 +277,7 @@ class _PackedC0Point:
             return None
         return C0PointedAperture(
             aperture.digit(demand.position),
-            _width(aperture.width, aperture.phase, offset),
+            c0_width(aperture.width, aperture.phase, offset),
             aperture.phase,
             aperture.phase,
             aperture.physical_prefix_steps,
@@ -277,8 +288,8 @@ class _PackedC0Point:
         )
 
 
-def _result_snapshot(point: C0PointedAperture | _PackedC0Point) -> tuple[object, ...]:
-    if type(point) is _PackedC0Point:
+def _result_snapshot(point: C0PointedAperture | PackedC0Point) -> tuple[object, ...]:
+    if type(point) is PackedC0Point:
         return point.snapshot()
     if type(point) is C0PointedAperture:
         return _point_snapshot(point)
@@ -308,7 +319,7 @@ def _valid_source_rail(point: C0PointedAperture, demand: C0PointedDemand) -> boo
         point.source_generation == demand.generation - 4
         and len(point.source_low) == demand.position + 2
         and point.source_width > len(point.source_low)
-        and _width(point.source_width, point.phase_out, 4) == point.width
+        and c0_width(point.source_width, point.phase_out, 4) == point.width
         and all(digit <= 9 for digit in point.source_low)
     )
     if not shape:
@@ -355,10 +366,14 @@ class C0PointedOwner:
             )
         )
 
-        def point_cost(_key: int, point: C0PointedAperture | _PackedC0Point) -> int:
-            if type(point) is _PackedC0Point:
+        def point_cost(_key: int, point: C0PointedAperture | PackedC0Point) -> int:
+            if type(point) is PackedC0Point:
                 # Fixed records and seals, plus the actual packed digit payload.
-                return 96 + demand_limbs + (len(point.aperture.packed_digits) + 7) // 8
+                payload = len(point.aperture.packed_digits)
+                if point.returned is not None and point.returned.selection is not None:
+                    selection = point.returned.selection
+                    payload += len(selection.current) + len(selection.previous) + 128
+                return 96 + demand_limbs + (payload + 7) // 8
             if type(point) is C0PointedAperture:
                 return (
                     15
@@ -367,7 +382,7 @@ class C0PointedOwner:
                 )
             raise ValueError("foreign C0 point result")
 
-        self._result: OwnedMemo[int, C0PointedAperture | _PackedC0Point] = OwnedMemo(
+        self._result: OwnedMemo[int, C0PointedAperture | PackedC0Point] = OwnedMemo(
             self.ledger,
             owner,
             node_cost=point_cost,
@@ -419,7 +434,7 @@ class C0PointedOwner:
             (approved if valid else invalid).extend(entries)
         return PayloadAuditContribution(tuple(approved), tuple(invalid))
 
-    def _checked_cached(self) -> C0PointedAperture | _PackedC0Point | None:
+    def _checked_cached(self) -> C0PointedAperture | PackedC0Point | None:
         if self._demand_snapshot != (
             self.demand.seed,
             self.demand.generation,
@@ -433,7 +448,7 @@ class C0PointedOwner:
             raise ValueError("C0 point receipt is stale or altered")
         return point
 
-    def _publish(self, point: C0PointedAperture | _PackedC0Point) -> None:
+    def _publish(self, point: C0PointedAperture | PackedC0Point) -> None:
         snapshot = _result_snapshot(point)
         try:
             self._result[0] = point
@@ -449,7 +464,7 @@ class C0PointedOwner:
             return None
         cached = self._checked_cached()
         if cached is not None:
-            if type(cached) is not _PackedC0Point:
+            if type(cached) is not PackedC0Point:
                 raise ValueError("packed C0 point requires its source binding")
             self.ledger.check_capacity(nodes=0, entries=0)
             point = cached.point(demand)
@@ -463,16 +478,54 @@ class C0PointedOwner:
                     )
             return point
 
-        self.ledger.bump(_keys.DOUBLE_REVERSE_C0_POINT_ACQUISITIONS)
-        from .packed_c0_aperture import PackedC0Aperture, issue_packed_c0_aperture
-
         shape = _suffix_geometry(self.demand.generation)
         if shape is None:
             raise ValueError("unbound packed source geometry")
+        receipt = self._issue_packed(shape, None, C0_CELL_CAP)
+        return None if receipt is None else receipt.point(demand)
+
+    def acquire_rail(self, target: int, max_cells: int) -> RailRead | None:
+        """Acquire one selected position of a certified, source-bound rail."""
+        from .joined_cut_source import select_rail
+
+        shape = EVEN_CUT if self.demand.generation == EVEN_CUT.anchor else ODD_CUT
+        if (
+            self.demand.seed != 1
+            or self.demand.position != 0
+            or self.demand.generation != shape.anchor
+            or type(target) is not int
+            or type(max_cells) is not int
+            or target < shape.anchor
+            or (target - shape.anchor) % 2
+            or not 0 < max_cells <= C0_CELL_CAP
+        ):
+            return None
+        self.ledger.check_capacity(nodes=0, entries=0)
+        cached = self._checked_cached()
+        if cached is None:
+            offset = (target - shape.anchor) % shape.period
+            cached = self._issue_packed(shape, offset, max_cells)
+            if cached is None:
+                return None
+            cold = True
+        else:
+            cold = False
+        if type(cached) is not PackedC0Point or cached.returned is None:
+            return None
+        return select_rail(self.ledger, cached, shape, target, max_cells, cold=cold)
+
+    def _issue_packed(
+        self, shape: SuffixGeometry, capture: int | None, max_cells: int
+    ) -> PackedC0Point | None:
+        from .packed_c0_aperture import PackedC0Aperture, issue_packed_c0_aperture
+
+        self.ledger.bump(_keys.DOUBLE_REVERSE_C0_POINT_ACQUISITIONS)
         aperture = issue_packed_c0_aperture(
             self.demand.seed,
             self.demand.generation,
             retained_cells=shape.cells,
+            fused=capture is not None,
+            max_cells=max_cells,
             max_steps=self.demand.max_steps,
             max_state_bits=self.demand.max_state_bits,
             ledger=self.ledger,
@@ -484,10 +537,8 @@ class C0PointedOwner:
             or aperture.seed != self.demand.seed
             or aperture.generation != self.demand.generation
             or aperture.source_generation != 9
-            or aperture.phase
-            != (1 + aperture.generation - aperture.source_generation) % 4
-            or aperture.width
-            != _width(5, 1, aperture.generation - aperture.source_generation)
+            or aperture.phase != shape.anchor % 4
+            or aperture.width != c0_width(5, 1, shape.anchor - 9)
             or aperture.digit_count < shape.inlet
         ):
             raise ValueError("packed C0 aperture lost its physical source binding")
@@ -499,9 +550,14 @@ class C0PointedOwner:
         ledger.bump(
             _keys.DOUBLE_REVERSE_C0_PACKED_CHARGED_CELLS, aperture.charged_cells
         )
-        receipt = _PackedC0Point(aperture, self._verify_suffix_return(aperture, shape))
+        if aperture.charged_cells >= max_cells:
+            return None
+        checked = self._verify_suffix_return(aperture, shape, capture, max_cells)
+        if capture is not None and checked is None:
+            return None
+        receipt = PackedC0Point(aperture, checked)
         self._publish(receipt)
-        return receipt.point(demand)
+        return receipt
 
     def acquire_packed_band(
         self, demand: C0PointedDemand, count: int
@@ -520,7 +576,7 @@ class C0PointedOwner:
         if point is None:
             return None
         receipt = self._checked_cached()
-        if type(receipt) is not _PackedC0Point:
+        if type(receipt) is not PackedC0Point:
             # The current resource policy did not retain the source receipt.
             return None
         if receipt.point(demand) != point:
@@ -531,14 +587,16 @@ class C0PointedOwner:
         )
 
     def _verify_suffix_return(
-        self, aperture: PackedC0Aperture, shape: _SuffixGeometry
+        self,
+        aperture: PackedC0Aperture,
+        shape: SuffixGeometry,
+        capture: int | None,
+        max_cells: int,
     ) -> SuffixReturnCheck | None:
         from .suffix_return_miter import SuffixReturnRefused, check_suffix_return
 
         def charge(edges: int, pairs: int, cells: int) -> None:
-            self.ledger.bump(_keys.DOUBLE_REVERSE_C0_SUFFIX_RETURN_EDGES, edges)
-            self.ledger.bump(_keys.DOUBLE_REVERSE_C0_SUFFIX_RETURN_PAIRS, pairs)
-            self.ledger.bump(_keys.DOUBLE_REVERSE_C0_SUFFIX_RETURN_CELLS, cells)
+            charge_transfers(self.ledger, edges, pairs, cells)
 
         owner = self.ledger.register("C0-suffix-inlet", "observer-scratch")
         try:
@@ -550,12 +608,13 @@ class C0PointedOwner:
                 checked = check_suffix_return(
                     self.ledger,
                     inlet,
-                    period=_SUFFIX_PERIOD,
+                    period=shape.period,
+                    capture_offset=capture,
                     demand=shape.projection,
-                    max_states=16,
+                    max_states=shape.states,
                     max_edges=16_000,
                     max_passes=3,
-                    max_cells=_CELL_CAP - aperture.charged_cells,
+                    max_cells=max_cells - aperture.charged_cells,
                     on_work=charge,
                 )
                 del inlet
@@ -565,10 +624,9 @@ class C0PointedOwner:
         finally:
             self.ledger.mark_disposed(owner)
         if (
-            checked.period != _SUFFIX_PERIOD
+            checked.period != shape.period
             or checked.projected_digits != shape.projection
-            or checked.quiet_first
-            != int(PHYSICAL_GROWTH_CYCLES[aperture.phase][:2] == (0, 0))
+            or checked.quiet_first != 1 - PHYSICAL_GROWTH_CYCLES[aperture.phase][0]
         ):
             raise ValueError("C0 suffix return left its physical growth chart")
         self.ledger.bump(_keys.DOUBLE_REVERSE_C0_SUFFIX_RETURNS_ISSUED)
@@ -695,9 +753,9 @@ class C0PointedOwner:
             return None
         if point.source_next_low:
             self.ledger.bump(_keys.DOUBLE_REVERSE_C0_RAIL_PAIR_HITS)
-            return _width(source_width, point.phase_out, 2), point.source_next_low
+            return c0_width(source_width, point.phase_out, 2), point.source_next_low
         suffix = views[0]
-        if point.literal_cells + point.clipped_cells + 2 * len(suffix) > _CELL_CAP:
+        if point.literal_cells + point.clipped_cells + 2 * len(suffix) > C0_CELL_CAP:
             return None
         owner = self.ledger.register("C0-point-pair", "observer-scratch")
         with LedgerReservation(self.ledger, owner) as scratch:
@@ -714,7 +772,7 @@ class C0PointedOwner:
                 pass
             else:
                 self._issued = _point_snapshot(updated)
-            return _width(source_width, point.phase_out, 2), next_low
+            return c0_width(source_width, point.phase_out, 2), next_low
 
 
 def c0_pointed_aperture(
@@ -728,7 +786,7 @@ def c0_pointed_aperture(
     retain_source: bool = False,
 ) -> C0PointedAperture | None:
     """Issue a four-cell invariant digit or a source-selected five-cell digit."""
-    if position < 3 or generation < 4 or generation > 2 * _CELL_CAP:
+    if position < 3 or generation < 4 or generation > 2 * C0_CELL_CAP:
         return None
     admission_ticks = min(64, max_steps, generation - 4)
     admission_bits = min(4096, max_state_bits)
@@ -759,7 +817,7 @@ def c0_pointed_aperture(
                 return None
             # Three binary bits fit below one decimal digit: 2**3 < 10.
             width_bound = (seed.bit_length() + 2) // 3
-            if width_bound > _CELL_CAP or 8 * width_bound > max_state_bits:
+            if width_bound > C0_CELL_CAP or 8 * width_bound > max_state_bits:
                 ledger.bump(_keys.DOUBLE_REVERSE_C0_SOURCE_BOUND_REFUSALS)
                 return None
             if seed % 10:
@@ -801,7 +859,7 @@ def c0_pointed_aperture(
         entry, source, admission = issued
         ticks = generation - 4 - entry.generation
         stop = position + 1 + retain_source
-        if stop >= _width(len(source), entry.phase, ticks):
+        if stop >= c0_width(len(source), entry.phase, ticks):
             if retain_source:
                 ledger.bump(_keys.DOUBLE_REVERSE_C0_SOURCE_GUARD_REFUSALS)
             return None
@@ -824,7 +882,7 @@ def c0_pointed_aperture(
                 ledger.bump(_keys.DOUBLE_REVERSE_C0_SOURCE_BUDGET_REFUSALS)
             return None
         literal, clipped = _work(len(source), entry.phase, plan)
-        if admission + literal + clipped > _CELL_CAP:
+        if admission + literal + clipped > C0_CELL_CAP:
             if retain_source:
                 ledger.bump(_keys.DOUBLE_REVERSE_C0_SOURCE_BUDGET_REFUSALS)
             return None
@@ -843,7 +901,7 @@ def c0_pointed_aperture(
                 plan.halo,
                 plan.pairs,
                 stop,
-                _CELL_CAP - admission,
+                C0_CELL_CAP - admission,
             )
         )
         low, front, suffix = result
@@ -868,7 +926,7 @@ def c0_pointed_aperture(
             selected = lower
         return C0PointedAperture(
             selected,
-            _width(len(source), entry.phase, ticks + 4),
+            c0_width(len(source), entry.phase, ticks + 4),
             plan.phase,
             (entry.phase + ticks + 4) % 4,
             entry.generation + plan.offset,
@@ -876,7 +934,7 @@ def c0_pointed_aperture(
             admission + front,
             suffix,
             native is not None,
-            _width(len(source), entry.phase, ticks) if retain_source else 0,
+            c0_width(len(source), entry.phase, ticks) if retain_source else 0,
             generation - 4 if retain_source else 0,
             low if retain_source else b"",
         )

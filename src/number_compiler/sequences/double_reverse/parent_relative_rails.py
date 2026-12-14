@@ -246,3 +246,26 @@ def solve_relative_rails(
     return RelativeRailReadout(
         bytes(labels), threshold_phases, parity_phases, digit_phases
     )
+
+
+def joined_ports(
+    low: bytes,
+    prior: bytes,
+    following: bytes,
+    position: int,
+    growth: int,
+    prior_quiet: int,
+) -> tuple[tuple[int, int], tuple[int, int], int, int, int]:
+    """Recover the two cut digits and ordered carries in the physical chart."""
+    j = position
+    low_pair = (low[j - growth], low[j + 1 - growth])
+    left, right, carry = reflected_parent_ports(
+        prior[j - 2],
+        prior[j - 1],
+        prior_quiet,
+        int(prior[j] >= 5),
+        following[j - 1],
+        following[j],
+        following[j + 1] & 1,
+    )
+    return low_pair, (left, right), carry, int(low_pair[1] >= 5), growth

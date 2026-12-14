@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Callable, Mapping
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from typing import TYPE_CHECKING, TypeVar
 
 from number_compiler.api.cli_types import DoubleReverseObservationOptions
@@ -38,7 +38,7 @@ _PackedResult = TypeVar("_PackedResult")
 
 def _packed_read(
     context: QueryContext,
-    incoming: C0PointedDemand,
+    source: C0PointedDemand | None,
     receive: Callable[[C0PointedOwner], _PackedResult | None],
 ) -> _PackedResult | None:
     from number_compiler.sequences.double_reverse.c0_pointed_aperture import (
@@ -46,7 +46,6 @@ def _packed_read(
         packed_c0_source_demand,
     )
 
-    source = packed_c0_source_demand(incoming)
     if source is None:
         return None
     result: _PackedResult | None = None
@@ -85,6 +84,7 @@ def _packed_stencil(
     from number_compiler.sequences.double_reverse.c0_pointed_aperture import (
         C0PointedDemand,
         fits_seed_one_legacy_aperture,
+        packed_c0_source_demand,
     )
 
     incoming = C0PointedDemand(
@@ -93,7 +93,9 @@ def _packed_stencil(
     if fits_seed_one_legacy_aperture(incoming) is not after_legacy:
         return None
     point = _packed_read(
-        context, incoming, lambda owner: owner.acquire_packed(incoming)
+        context,
+        packed_c0_source_demand(incoming),
+        lambda owner: owner.acquire_packed(incoming),
     )
     if point is None:
         return None
@@ -128,17 +130,40 @@ def observe(context: QueryContext, name: ObservationId) -> Packet:
         ):
             from number_compiler.sequences.double_reverse.c0_pointed_aperture import (
                 C0PointedDemand,
+                packed_c0_source_demand,
             )
 
             start, count = options.spatial_band_start, options.spatial_band_count
             incoming = C0PointedDemand(
                 query.seed, query.index, start, query.max_steps, query.max_state_bits
             )
-            digits = _packed_read(
-                context,
-                incoming,
-                lambda owner: owner.acquire_packed_band(incoming, count),
-            )
+            source = packed_c0_source_demand(incoming)
+            if (
+                source is not None
+                and packed_c0_source_demand(
+                    replace(incoming, position=start + count - 1)
+                )
+                == source
+            ):
+                digits = _packed_read(
+                    context,
+                    source,
+                    lambda owner: owner.acquire_packed_band(incoming, count),
+                )
+            else:
+                from number_compiler.sequences.double_reverse.joined_cut_source import (
+                    joined_band,
+                )
+
+                digits = joined_band(
+                    incoming,
+                    count,
+                    lambda source, tick, limit: _packed_read(
+                        context,
+                        source,
+                        lambda owner: owner.acquire_rail(tick, limit),
+                    ),
+                )
             if digits is not None:
                 return publish_band(context, name, start, count, 10, digits)
         return observe_band(context, name)

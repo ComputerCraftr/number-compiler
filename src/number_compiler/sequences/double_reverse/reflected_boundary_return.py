@@ -15,7 +15,7 @@ from number_compiler.arithmetic.fields.radix import value_from_lsd_digits
 from .dyadic_residue import two_tick_aperture
 from .parent_relative_rails import (
     RelativeRailReadout,
-    reflected_parent_ports,
+    joined_ports,
     solve_relative_rails,
 )
 from .shared_band_compiler import (
@@ -222,19 +222,14 @@ def _joined_label(
     low = closure.suffixes[phase]
     following = closure.suffixes[(phase + 1) % closure.period]
     growth = closure.physical_growth[phase]
-    j = position
-    low_pair = (low[j - growth], low[j + 1 - growth])
-    prior = closure.suffixes[phase - 1]
-    left, right, carry = reflected_parent_ports(
-        prior[j - 2],
-        prior[j - 1],
+    return joined_ports(
+        low,
+        closure.suffixes[phase - 1],
+        following,
+        position,
+        growth,
         1 - closure.physical_growth[phase - 1],
-        int(prior[j] >= 5),
-        following[j - 1],
-        following[j],
-        following[j + 1] & 1,
     )
-    return low_pair, (left, right), carry, int(low_pair[1] >= 5), growth
 
 
 _ISSUE_KEY = object()
