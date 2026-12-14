@@ -152,8 +152,54 @@ proof -
       [where s=16 and lo=0 and hi=n and lo'=n and hi'="3*n", OF valid _ upper width first second]) simp
 qed
 
+text \<open>On an interior birth the two opposing additions use adjacent
+coefficients. On a quiet row they use the same coefficient. A non-nine
+neighbour resets its incoming carry, independently on each side.\<close>
+
+definition q19_cross :: "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> bool \<Rightarrow> bool \<Rightarrow> nat" where
+  "q19_cross l a b r x y = emit x [l,a] ! 1 + emit y [r,b] ! 1"
+
+lemma q19_cross_reset:
+  assumes "l \<noteq> 9" "r \<noteq> 9"
+  shows "q19_cross l a b r x y =
+    (a + (if l > 9 then 1 else 0)) mod 10 +
+    (b + (if r > 9 then 1 else 0)) mod 10"
+  using assms by (auto simp: q19_cross_def domain_def split: if_splits)
+
+definition q19_birth_link where
+  "q19_birth_link l r = q19_cross l r l r False False"
+
+definition q19_quiet_link where
+  "q19_quiet_link l a r = q19_cross l a a r False False"
+
+theorem q19_source_diagonal_reset:
+  assumes source: "q19_source_pairs ds = pre @ [a,b,c,d,e] @ post"
+    and entry: "9 \<notin> set (take 5 (drop (length pre) (q19_source_pairs ds)))"
+    and birth: "u = q19_birth_link a b" "v = q19_birth_link b c"
+      "w = q19_birth_link c d" "z = q19_birth_link d e"
+      "9 \<notin> set [u,v,w,z]"
+    and quiet: "s = q19_quiet_link u v w" "t = q19_quiet_link v w z"
+      "s \<noteq> 9" "t \<noteq> 9"
+  shows "q19_cross a b a b x y = u" "q19_cross b c b c x y = v"
+    "q19_cross c d c d x y = w" "q19_cross d e d e x y = z"
+    "q19_cross u v v w x y = s" "q19_cross v w w z x y = t"
+    "q19_cross s t s t x y = q19_birth_link s t"
+proof -
+  have init: "a \<noteq> 9" "b \<noteq> 9" "c \<noteq> 9" "d \<noteq> 9" "e \<noteq> 9"
+    using entry by (simp_all add: source)
+  have middle: "u \<noteq> 9" "v \<noteq> 9" "w \<noteq> 9" "z \<noteq> 9"
+    using birth(5) by simp_all
+  show "q19_cross a b a b x y = u" "q19_cross b c b c x y = v"
+    "q19_cross c d c d x y = w" "q19_cross d e d e x y = z"
+    by (simp_all add: birth(1-4) q19_birth_link_def q19_cross_reset init)
+  show "q19_cross u v v w x y = s" "q19_cross v w w z x y = t"
+    by (simp_all add: quiet(1,2) q19_quiet_link_def q19_cross_reset middle)
+  show "q19_cross s t s t x y = q19_birth_link s t"
+    by (simp add: q19_birth_link_def q19_cross_reset quiet(3,4))
+qed
+
 ML \<open>
-  val checked = @{thms q19_decimal_value_equal_length_unique
+  val checked = @{thms q19_source_diagonal_reset q19_decimal_value_equal_length_unique
     q19_canonical_decimal_value_unique q19_complementary_word_properties
     q19_complementary_source_pairs q19_repunit_times_nine
     q19_repunit_quotient q19_replicate_digit_value q19_complementary_word_value
