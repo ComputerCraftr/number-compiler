@@ -9,6 +9,8 @@ import pytest
 from number_compiler.arithmetic.carry.native_reverse_actions import (
     DiagonalWork,
     diagonal_endpoint,
+)
+from number_compiler.arithmetic.carry.rev10_macro_receipt import (
     record_macro_work,
     rev10_scratch_slots,
 )

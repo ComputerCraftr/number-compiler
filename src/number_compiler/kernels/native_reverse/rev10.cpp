@@ -108,8 +108,8 @@ static constexpr pair<int, int> direct_square(int side, int multiplier,
 }
 
 template <int Side, int Multiplier, int Count>
-static constexpr array<u32, Count> small_table() {
-    array<u32, Count> table{};
+static constexpr array<u32, static_cast<std::size_t>(Count)> small_table() {
+    array<u32, static_cast<std::size_t>(Count)> table{};
     const int west_ranks =
         spatial::rank_count(Multiplier == 2 ? 0 : 2, spatial::west, Side);
     for (int column_value = 0; column_value < Count; ++column_value) {

@@ -9,6 +9,8 @@ import pytest
 
 from number_compiler.arithmetic.carry.native_reverse_actions import (
     diagonal_endpoint,
+)
+from number_compiler.arithmetic.carry.rev10_macro_receipt import (
     record_macro_work,
 )
 from number_compiler.resources.ledger import ResourceLedger
