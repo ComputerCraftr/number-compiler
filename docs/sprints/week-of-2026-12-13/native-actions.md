@@ -132,6 +132,26 @@ CLI served indices 79 and 84 at tick 1,904. At 2,480 it refused the
 state-bit demand. The separate joined owner refused the 9,956 anchor
 at the step limit with endpoint and phase-graph construction disabled.
 
+The follow-up at `17c46c78` routed eligible units-first bands through one
+packed receipt. For the 417-digit suffix, two exterior threshold classes
+reduced the check from 11,690 to 2,338 edges. The seed-1 tick-9967
+request charged 4,065,157 frontier cells and 609,702 check cells. Its
+peak packed payload was 3,904 bits. The 252-cell frontier at tick 2623
+used 298,226 mask evaluations and 1,328 peak payload bits.
+
+Both fresh wheels passed six installed cases. An isolated in-process CLI
+probe including acquisition took 1.67 seconds on pure Python and 1.70
+seconds on the native wheel for positions 413 through 415. The three
+later requests took 3.1–3.5 ms each with acquisition and the finite
+return checker disabled. These single measurements include CLI handling.
+The packed frontier uses Python in both installations.
+
+The registered parent carry theorem passed. Its physical successor
+premise remains necessary. The default low-band route avoids the full
+phase graph. The larger-budget joined owner still depends on the graph
+until a compact source action can issue the late even rail and the
+predecessor selector together.
+
 ## Remaining work
 
 No unrestricted temporal return follows from these finite contractions.

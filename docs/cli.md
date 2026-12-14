@@ -225,11 +225,18 @@ For seed 1, the packed suffix aperture admits tick 9967 at the default limits.
 The CLI reports digit 6 at position 414 and a physical width of 4983.
 Within one compiler owner, the checked suffix returns every 576 ticks with
 288 more digits of width. This receipt covers the low 417 digits at those
-return ticks. Leading digits and requests between returns use their existing
-guards.
+return ticks. An earlier source at tick 2623 covers the low 114 digits at
+its own 576-tick intervals. The complete band must fit one of these
+projections. Leading digits and requests between returns keep their
+existing guards.
+
+For example, the second command below reads three consecutive digits
+from the units end in increasing index order. It returns `867` at tick
+11695, as it does at tick 9967.
 
 ```bash
 number-compiler 2rev10 --seed 1 --nth 9967 --no-value --info spatial.stencil --spatial-stencil-position 414 --format json
+number-compiler 2rev10 --seed 1 --nth 11695 --no-value --info spatial.digit-band --spatial-band-start 413 --spatial-band-count 3 --format json
 ```
 
 `--info temporal.bank` reports the

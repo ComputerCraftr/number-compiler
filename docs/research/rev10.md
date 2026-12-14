@@ -300,6 +300,23 @@ ticks 10543, 11119, and 11695 are 5271, 5559, and 5847. The first two leading
 cannot issue a leading or joined result.
 [Independent suffix controls](../../tests/validation/reversal/test_suffix_return_miter.py)
 
+The inward digit matters here only through whether it reaches five.
+Checking representatives 0 and 5 covers every decimal digit on this
+clipped transfer. Extending the slice by one can expose the actual
+digit. The [finite return controls](../../tests/sequences/double_reverse/test_threshold_return.py)
+also check 79 and 80 digits from tick 1282 with different return lengths
+of 144 and 432 ticks, and 114 digits from tick 2623 with a 576-tick return.
+
+For the reflected side, compare the successor digit with the prediction
+made using a zero incoming carry. The difference modulo ten must be zero
+or two. Half that difference must agree with the predecessor's threshold
+bit. The [parent carry theorem](../../proofs/isabelle/families/double_reverse/selected_width/Double_Reverse_Reflected_Marker_Lift.thy)
+uses the physical width change to choose the successor column.
+It requires the authenticated predecessor and successor at that cut.
+The early marker alone does not supply them. Shifting by 432 ticks changes
+digit 324 from 7 to 9 at tick 10004, and shifting by 864 changes digit
+414 from 5 to 7 at tick 10048.
+
 With explicit larger limits, a completed source image supplies both adjacent
 rails through its two directional reads. The joined 1728-tick evidence has
 its own source and context checks.
