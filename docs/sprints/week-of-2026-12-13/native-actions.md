@@ -33,6 +33,22 @@ transition for the inward selector and both receiving carries, with a
 bounded separator. A contractor for supplied factors cannot issue that
 transition by itself.
 
+The next even row has a useful earlier marker at units-first indices 79
+and 84. A 272-cell masked frontier from the C0 entry recovered (6,6) at
+1,328, then (6,0), (8,8), (6,2), (6,0) from 1,904 through 3,632 at
+576-tick intervals. Acquisition through the last requested pair took
+456,042 local updates. A 96-digit inlet at 1,904 closed the first 85 digits
+under a 432-tick return for every exterior digit. The bounded check used
+two passes and 898,812 transfer cells. A 92-digit inlet split.
+
+At 8,240 and 9,968 the marker agrees but the first differing low digit
+is at index 392. Even agreement at the current cut can hide a later
+difference. At 9,967 add five modulo ten to the digit 360 places from the
+leading edge. This preserves the current ports and the even marker inlet.
+After 576 ticks the leading pair at the cut is (8,1) instead of (4,5),
+with the same physical width and 425 low digits. This foreign source
+tests the guard. It does not disprove a stronger seed-specific relation.
+
 ## Established results
 
 Independent spatial enumeration covered 444,440 boundary configurations
@@ -40,11 +56,52 @@ and 1,784,192 legal views. A second check exercised 5,000 rectangles at
 different capacities. The front tests use a repeated source grammar with
 up to 2^4096 repetitions.
 
+The following times are installed Python API medians in milliseconds on
+Linux x86-64, comparing `f50b5377` with `c0ee0e17`. Seven interleaved pairs
+used identical inputs and checked both answers. Cold includes building the
+source. Warm requests change the cut or projection on that owner.
+
+| Request | Cold before → after | Warm before → after |
+| --- | ---: | ---: |
+| 2rev10, 12 irregular stations | 1.17 → 1.19 | 0.030 → 0.030 |
+| 5rev10, 12 irregular stations | 0.455 → 0.436 | 0.0066 → 0.0065 |
+| 2rev10, 2,048 irregular stations | 128.21 → 14.35 | 0.188 → 0.049 |
+| 5rev10, 2,048 irregular stations | 53.68 → 13.74 | 0.172 → 0.038 |
+| xor2rev8 Hermite band, 14-bit index | 16.96 → 9.13 | 8.34 → 0.277 |
+| xor2rev8 Hermite band, 1,025-bit index | 10.31 → 1.67 | 8.84 → 0.272 |
+| 2rev10 selected width, 4,096-bit horizon | 17.45 → 12.00 | 7.85 → 0.100 |
+| 2rev10 harmonic phase, same horizon | 16.69 → 8.41 | 16.84 → 3.83 |
+| Antihydra gain with empty support | 74.33 → 0.60 | 49.11 → 0.025 |
+
+The empty request no longer prepares arithmetic for a subsequent nonempty
+one. That second request slowed from 36.87 to 59.01 ms. Running the nonempty
+request first in nine fresh pairs gave 74.58 → 74.90 ms on the native
+wheel and 75.30 → 74.89 ms on the pure wheel.
+
+For 4,808 periodic digits and 1,027 ticks, nine paired installed calls
+through the native endpoint owner at tile side five took 11.59 → 3.27 ms
+for 2rev10 and 11.19 → 2.94 ms for 5rev10. Disabling automatic motif reuse
+cost 11.33 and 10.93 ms on the candidate. Enabling the wider rectangle path
+cost 5.93 and 5.30 ms. Dense 5rev10 controls at sides five through seven
+stayed within 0.005 ms of baseline. The stronger short-scalar checks
+supersede the donor's proposed test change.
+
+Whole CLI processes on the separate periodic workload took 334.1 → 339.5 ms
+and 200.2 → 201.3 ms over five paired launches. The automatic optimization
+applies inside an admitted native request. We kept the CLI admission
+settings unchanged. AVX2 and portable controls ran on x86-64 only.
+
 ## Rejected approaches
 
 Treating a wide rectangle lookup as universally cheaper regressed the
 periodic controls. Keep this separate from skipping a proved periodic
 interior. A spatial match alone says nothing about the next physical width.
+
+Splitting each digit into its residue modulo five and a threshold bit
+preserved all 1,000 local triples. On a seed-1 input at tick 20 with one
+unknown exterior digit, three layers cost 208,216 work units at separator
+width nine. A fourth layer exceeded the bound of twelve. This is a limit
+of that factorization. It gives no lower bound for other encodings.
 
 ## Validation provenance
 
@@ -52,6 +109,19 @@ The five NC45 integration reports supplied comparison targets. Local
 checks use reconstructed workloads, the repository guards and fresh
 wheels. See the [development guide](../../development.md) for the
 dispatch controls and validation procedures.
+
+The two fresh package builds, 134 focused checks, 55 installed checks
+and 73 P0 checks passed. The proof index, repository policy, Python
+typing and formatting, and all eight native quality shards passed after
+fixes. During JVM teardown a zombie leader could outlive its memory
+mapping while one thread exited. The Linux guard now checks both thread
+identities, exit flags and empty memory maps. The guarded Isabelle check
+for Mahler transport, both decimal selected actions, Q19 source binding
+and octal reversal passed using the checked heaps.
+
+At `c5d32617` the unfiltered unit selection took 94.90 seconds with
+16,216 passes and no failures. Eight Darwin kernel tests skipped on
+Linux. The release runner rejected those skips under its existing policy.
 
 ## Remaining work
 
