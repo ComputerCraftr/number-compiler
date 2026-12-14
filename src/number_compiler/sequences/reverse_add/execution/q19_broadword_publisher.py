@@ -54,8 +54,8 @@ def _prefix_carries(
     if not propagate:
         return forced
     ones, mask = _lane_masks(count)
-    forced &= ones
-    propagate &= ones
+    forced = int(forced & ones)
+    propagate = int(propagate & ones)
     if reversed_order:
         forced = reverse_dense_bits(forced, 6 * count) >> 5
         propagate = reverse_dense_bits(propagate, 6 * count) >> 5

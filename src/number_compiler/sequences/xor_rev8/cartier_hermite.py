@@ -128,7 +128,6 @@ def cartier_hermite(
                 b += digit * y
             work += 1
         ledger.bump("xor_rev8_cartier_hermite_residuals", residuals)
-        ledger.bump("xor_rev8_cartier_hermite_evaluations", 0)
         ledger.bump("xor_rev8_cartier_hermite_work", work)
         ledger.bump("xor_rev8_cartier_hermite_calls", 1)
         return a & 15, b & 15

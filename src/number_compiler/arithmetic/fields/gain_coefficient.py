@@ -208,6 +208,10 @@ def gain_support_is_zero(horizon: int, order: int, precision: int, *, work: Gain
     # edge demands. Only preflight a large, genuinely middle aperture.
     if horizon.bit_length() < 512 or uses_short_gain_binomial(horizon, order, precision):
         return False
+    # An odd binomial gives a live source-constant term at precision > 3.
+    # Its selected bits are a subset of the horizon by Lucas's theorem.
+    if precision > 3 and order & ~horizon == 0:
+        return False
     limbs = (horizon.bit_length() + 63) // 64
     per_test = 1 + 3 * limbs
     if (extent + 1) * per_test > work.limit - work.used:

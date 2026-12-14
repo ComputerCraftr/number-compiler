@@ -10,7 +10,9 @@ import pytest
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.fields.gain_coefficient import (
     DyadicBinomial,
+    GainWork,
     gain_prefix_extent,
+    gain_support_is_zero,
 )
 from number_compiler.sequences.antihydra.runtime import AntihydraArithmeticTerm
 from tests.support.gain_reference import gain_reference, literal_gain
@@ -106,3 +108,11 @@ def test_astronomical_kummer_support_puncture(monkeypatch: pytest.MonkeyPatch) -
         assert result.value == result.coefficient_terms == result.factorial_steps == 0
         assert result.algorithm == 'lucas-zero'
         assert term.arithmetic_workspace is None
+
+
+def test_live_odd_binomial_bypasses_zero_support_scan() -> None:
+    horizon = (1 << 1024) - 1
+    order = horizon >> 1
+    work = GainWork(1_000_000)
+    assert not gain_support_is_zero(horizon, order, 8, work=work)
+    assert work.used == 0
