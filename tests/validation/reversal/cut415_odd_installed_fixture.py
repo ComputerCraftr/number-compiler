@@ -13,6 +13,7 @@ from number_compiler.api import cli, number_api
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.sequences.double_reverse import (
     c0_pointed_aperture,
+    joined_cut_source,
     packed_c0_aperture,
     reflected_boundary_return,
 )
@@ -68,7 +69,9 @@ def main() -> None:
         max_context_nodes=10000, max_cache_entries=20000
     )
     issue = packed_c0_aperture.issue_packed_c0_aperture
+    join = joined_cut_source.joined_projection
     acquisitions = 0
+    seam_controls = 0
 
     def capture(
         seed: int,
@@ -93,6 +96,34 @@ def main() -> None:
             fused=fused,
             max_cells=max_cells,
         )
+
+    def joined(
+        tick: int, odd: joined_cut_source.RailRead, even: joined_cut_source.RailRead
+    ) -> reflected_boundary_return.JoinedCutProjection:
+        nonlocal seam_controls
+        result = join(tick, odd, even)
+        if seam_controls == 0:
+            opposite = 5 if odd.current[0] < 5 else 0
+            changed = bytes((opposite,)) + odd.current[1:]
+            for altered_odd, altered_even in (
+                (odd._replace(tick=tick + 2), even),
+                (odd._replace(current=changed), even),
+                (odd, even._replace(tick=tick + 3)),
+                (
+                    odd,
+                    even._replace(
+                        current=bytes((even.current[0] ^ 1,)) + even.current[1:]
+                    ),
+                ),
+            ):
+                try:
+                    join(tick, altered_odd, altered_even)
+                except ValueError:
+                    pass
+                else:
+                    raise AssertionError("altered phase or carry seam was accepted")
+            seam_controls += 1
+        return result
 
     with ExitStack() as stack:
         stack.enter_context(
@@ -122,6 +153,9 @@ def main() -> None:
         stack.enter_context(
             patch.object(packed_c0_aperture, "issue_packed_c0_aperture", capture)
         )
+        stack.enter_context(
+            patch.object(joined_cut_source, "joined_projection", joined)
+        )
         stack.enter_context(patch("subprocess.Popen", _forbidden))
         # Entry and one certified 576-tick successor must share source issuance.
         for case in cases[:2]:
@@ -132,6 +166,7 @@ def main() -> None:
         assert acquisitions == before
         for case in cases[4:]:
             _query(case)
+    assert seam_controls == 1
     print(json.dumps({"cases": len(cases), "source_acquisitions": acquisitions}))
 
 
