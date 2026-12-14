@@ -123,14 +123,18 @@ def test_residual_rejects_foreign_geometry_and_preflights_work(
     assert phase_split == (b"", b"", 1, 850, True, 0, 0)
 
 
+def _packed_even_inlet(physical_rows: dict[int, str]) -> bytes:
+    inlet = low_digits(physical_rows[8710], 434)
+    return bytes(
+        inlet[index] | (inlet[index + 1] << 4) for index in range(0, len(inlet), 2)
+    )
+
+
 def test_clipped_reflected_matches_both_physical_ports(
     physical_rows: dict[int, str],
 ) -> None:
     native = _module()
-    inlet = low_digits(physical_rows[8710], 434)
-    packed = bytes(
-        inlet[index] | (inlet[index + 1] << 4) for index in range(0, len(inlet), 2)
-    )
+    packed = _packed_even_inlet(physical_rows)
     for offset in _OFFSETS:
         previous_offset = (offset + 1726) % 1728
         required = (max(offset, previous_offset) // 2) * 869
@@ -154,10 +158,7 @@ def test_clipped_reflected_rejects_bad_inlet_phase_cut_and_budget(
     physical_rows: dict[int, str],
 ) -> None:
     native = _module()
-    inlet = low_digits(physical_rows[8710], 434)
-    packed = bytes(
-        inlet[index] | (inlet[index + 1] << 4) for index in range(0, len(inlet), 2)
-    )
+    packed = _packed_even_inlet(physical_rows)
     required = 863 * 869
     with pytest.raises(TypeError):
         native.clipped_reflected(bytearray(packed), 0, 413, required)
