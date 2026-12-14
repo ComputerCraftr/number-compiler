@@ -277,3 +277,55 @@ if sys.platform == "linux":
         assert result.outcome == "child_failed"
         assert result.child_returncode == 7
         assert result.cleanup_confirmed
+
+
+@pytest.mark.parametrize(
+    "mutation",
+    ["none", "live", "rss", "swap", "mapped", "foreign", "third", "missing", "changed"],
+)
+def test_linux_zombie_requires_detached_final_thread(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mutation: str
+) -> None:
+    from devtools.checks.linux_memory import linux_memory_reader
+
+    root = tmp_path / "123"
+    for tid in ("123", "124"):
+        task = root / "task" / tid
+        task.mkdir(parents=True)
+        state = "Z" if tid == "123" else "R"
+        flags = 0 if tid == "124" and mutation == "live" else 4
+        status = f"State: {state}\nTgid: 123\nPid: {tid}\nThreads: 2\n"
+        if tid == "123":
+            (root / "status").write_text(status)
+        elif mutation == "foreign":
+            status = status.replace("Tgid: 123", "Tgid: 999")
+        elif mutation in ("rss", "swap"):
+            status += "VmRSS: 5 kB\n" if mutation == "rss" else "VmSwap: 1 kB\n"
+        (task / "status").write_text(status)
+        (task / "stat").write_text(
+            f"{tid} (java) {state} 1 1 1 0 0 {flags} " + "0 " * 13
+        )
+        (task / "statm").write_text("0 " * 7)
+    peer = root / "task" / "124"
+    if mutation == "mapped":
+        (peer / "statm").write_text("1 0 0 0 0 0 0")
+    elif mutation == "missing":
+        (peer / "statm").unlink()
+    elif mutation == "third":
+        (root / "task" / "125").mkdir()
+    elif mutation == "changed":
+        (root / "task" / "123" / "status").write_text(
+            "State: R\nTgid: 123\nPid: 123\nThreads: 2\n"
+        )
+
+    def proc_path(path: str) -> Path:
+        return tmp_path / Path(path).relative_to("/proc")
+
+    monkeypatch.setattr("devtools.checks.linux_memory.Path", proc_path)
+    read = linux_memory_reader(1, 0)
+    if mutation == "none":
+        assert read(123) == 0
+    else:
+        with pytest.raises(OSError) as error:
+            read(123)
+        assert error.value.errno == errno.EAGAIN
