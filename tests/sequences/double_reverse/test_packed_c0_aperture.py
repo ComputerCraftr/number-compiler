@@ -92,14 +92,66 @@ def test_packed_frontier_matches_literal_growth_and_source_guards() -> None:
     assert ledger.entries == ledger.nodes == 0
 
 
+def _check_early_marker(rows: dict[int, str]) -> None:
+    def marker(tick: int) -> tuple[int, int]:
+        return int(rows[tick][79]), int(rows[tick][84])
+
+    assert marker(1328) == (6, 6)
+    assert [marker(t) for t in range(1904, 3633, 576)] == [
+        (6, 0),
+        (8, 8),
+        (6, 2),
+        (6, 0),
+    ]
+    assert rows[1904][:84] == rows[3056][:84]
+    assert [marker(t) for t in range(9968, 11697, 576)] == [
+        (6, 2),
+        (6, 0),
+        (8, 8),
+        (6, 2),
+    ]
+    # The same authentic marker one cycle earlier still has a transient seam.
+    assert marker(8240) == marker(9968)
+    assert rows[8240][:392] == rows[9968][:392]
+    assert rows[8240][392] != rows[9968][392]
+    assert rows[8240][413:416] != rows[9968][413:416]
+
+
 def test_first_cut_415_source_matches_literal_at_physical_tick_9967() -> None:
     old_limit = sys.get_int_max_str_digits()
     try:
         sys.set_int_max_str_digits(10000)
-        rows = _literal_source({9967, 10543, 11119, 11695})
+        rows = _literal_source(
+            {
+                1328,
+                1904,
+                2480,
+                3056,
+                3632,
+                8240,
+                9967,
+                9968,
+                10543,
+                10544,
+                11119,
+                11120,
+                11695,
+                11696,
+            }
+        )
         literal = rows[9967]
+        # Change the first reflected digit from 2 to 7. Doubling adds ten,
+        # preserving its emitted digit and toggling the outgoing carry.
+        changed = literal[:-414] + "7" + literal[-413:]
+        following = str(2 * int(changed))[::-1]
     finally:
         sys.set_int_max_str_digits(old_limit)
+    assert changed[:425] == literal[:425]
+    assert len(following) == len(rows[9968])
+    assert following[:414] == rows[9968][:414]
+    assert (following[414], rows[9968][414]) == ("3", "2")
+    assert (int(changed[-414] >= "5"), int(literal[-414] >= "5")) == (1, 0)
+    _check_early_marker(rows)
     # The suffix repeats every 576 ticks but the paired high sheet does not.
     # Only the third return closes both observed ends.
     expected_ports = {
