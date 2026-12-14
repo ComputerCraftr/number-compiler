@@ -10,8 +10,18 @@ import pytest
 
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.sequences.double_reverse import packed_c0_aperture as packed
+from number_compiler.sequences.double_reverse.c0_pointed_aperture import (
+    c0_pointed_aperture,
+)
 from number_compiler.sequences.double_reverse.packed_c0_aperture import (
     issue_packed_c0_aperture,
+)
+from number_compiler.sequences.double_reverse.suffix_return_miter import (
+    SuffixReturnRefused,
+    check_suffix_return,
+)
+from number_compiler.sequences.double_reverse.temporal_hashlife_borders import (
+    PHYSICAL_GROWTH_CYCLES,
 )
 from tests.support.private_attributes import private_test_attribute
 
@@ -238,3 +248,74 @@ def test_refused_packed_point_retains_completed_work_and_peak(
     assert counters["double_reverse_c0_packed_peak_live_bits"] == 3904
     assert counters["double_reverse_c0_packed_quartets"] == 0
     assert ledger.nodes == ledger.entries == 0
+
+
+def test_even_marker_has_bounded_source_and_checked_three_sheet_return() -> None:
+    """The all-inlet return owns the suffix, not the remote high-side seam."""
+    ledger = ResourceLedger(max_nodes=10_000, max_cache_entries=20_000)
+    inlet = c0_pointed_aperture(
+        1,
+        1908,
+        94,
+        max_steps=4096,
+        max_state_bits=4096,
+        ledger=ledger,
+        retain_source=True,
+    )
+    assert inlet is not None
+    assert (inlet.source_generation, inlet.source_width, inlet.phase_out) == (
+        1904,
+        952,
+        0,
+    )
+    assert len(inlet.source_low) == 96
+    assert inlet.prefix_steps <= 4096
+    assert ledger.nodes == ledger.entries == 0
+
+    literals = _literal_source({1904, 2048, 2192})
+    assert inlet.source_low == bytes(map(int, literals[1904][:96]))
+    markers = tuple(
+        (int(literals[tick][79]), int(literals[tick][84]))
+        for tick in (1904, 2048, 2192)
+    )
+    assert markers == ((6, 0), (8, 8), (6, 2))
+
+    with pytest.raises(SuffixReturnRefused, match="splits"):
+        check_suffix_return(
+            ledger,
+            inlet.source_low[:92],
+            period=432,
+            demand=85,
+            max_states=32,
+            max_edges=200_000,
+            max_passes=5,
+            max_cells=8 * 1024 * 1024,
+        )
+    assert ledger.nodes == ledger.entries == 0
+    returned = check_suffix_return(
+        ledger,
+        inlet.source_low,
+        period=432,
+        demand=85,
+        max_states=32,
+        max_edges=200_000,
+        max_passes=5,
+        max_cells=8 * 1024 * 1024,
+    )
+    assert (returned.period, returned.projected_digits, returned.quiet_first) == (
+        432,
+        85,
+        0,
+    )
+    assert 1 <= returned.passes <= 5
+    assert returned.maximum_phase_states <= 32
+    assert returned.edges <= 200_000 and returned.transfer_cells <= 8 * 1024 * 1024
+    assert ledger.nodes == ledger.entries == 0
+
+    # A 576-tick shift is four 144-tick strides, or one position in the
+    # proved 432-tick lower-suffix cycle. C0 phase zero grows twice per four.
+    phase_stride = 144
+    assert 576 % returned.period == phase_stride
+    assert markers[(576 // phase_stride) % len(markers)] == (8, 8)
+    growth = PHYSICAL_GROWTH_CYCLES[inlet.phase_out]
+    assert (sum(growth), inlet.source_width + (576 // 4) * sum(growth)) == (2, 1240)
