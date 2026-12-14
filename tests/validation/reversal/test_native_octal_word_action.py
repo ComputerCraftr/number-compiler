@@ -178,3 +178,31 @@ def test_native_word_runs_through_physical_row_owner(
         action.dispose()
         arena.dispose()
     assert ledger.nodes == ledger.entries == 0
+
+
+@pytest.mark.parametrize("width", (2, 8, 20))
+def test_native_sparse_inlets_propagate_through_sevens_and_extent(width: int) -> None:
+    """A one-bit inlet can alter every output digit and the final carry."""
+    native = pytest.importorskip("number_compiler.kernels._reverse_quotients")
+    mask = (1 << (3 * width)) - 1
+    reflected = mask // 3
+    assert 3 * reflected == mask
+    rows = native.octal_word_action(mask, reflected, width, 3)
+    assert rows[0] == (0, 0, 0)
+    assert rows[1] == (mask, 1, width)
+    assert rows[2] == (mask - 1, 1, width)
+    symbols = tuple(
+        8 * ((mask >> (3 * index)) & 7) + ((reflected >> (3 * index)) & 7)
+        for index in range(width)
+    )
+    for inlet, row in zip(
+        octal_inlets(93),
+        native.octal_word_action(mask, reflected, width, 93),
+        strict=True,
+    ):
+        digits, carry, extent = literal(symbols, 93, inlet)
+        assert row == (
+            sum(digit << (3 * index) for index, digit in enumerate(digits)),
+            3 * carry[0] + carry[1],
+            extent,
+        )

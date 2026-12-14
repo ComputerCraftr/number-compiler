@@ -30,25 +30,50 @@ inline Action compile(std::uint64_t source, std::uint64_t reflected,
     }
     Action result;
     result.count = mode == 93 ? 27 : mode;
-    for (unsigned inlet = 0; inlet < result.count; ++inlet) {
-        std::uint64_t out;
-        unsigned carry;
-        if (mode == 93) {
-            const auto nine = (9 * reflected) + (inlet / 3);
-            const auto three = (3 * reflected) + (inlet % 3);
-            out = (nine ^ three) & mask;
-            carry =
-                static_cast<unsigned>((3 * (nine >> bits)) + (three >> bits));
-        } else {
+    if (mode != 93) {
+        // These tiny physical leaves retain the direct word multiplication.
+        // The hardware addition propagates the inlet through runs of sevens.
+        for (unsigned inlet = 0; inlet < result.count; ++inlet) {
             const auto product = (mode * reflected) + inlet;
-            out = (source ^ product) & mask;
-            carry = static_cast<unsigned>(product >> bits);
+            const auto digits = (source ^ product) & mask;
+            result.rows[inlet] = {
+                digits,
+                static_cast<unsigned>(product >> bits),
+                static_cast<unsigned>((std::bit_width(digits) + 2) / 3),
+            };
         }
-        result.rows[inlet] = {
-            out,
-            carry,
-            static_cast<unsigned>((std::bit_width(out) + 2) / 3),
-        };
+    } else {
+        // The paired control has independent nine and three receiving ports.
+        // Compute each inlet correction once before combining ordered rows.
+        const std::uint64_t nine = 9 * reflected;
+        const std::uint64_t three = 3 * reflected;
+        const std::uint64_t baseline = nine ^ three;
+        std::array<std::uint64_t, 9> nine_change{};
+        std::array<std::uint64_t, 3> three_change{};
+        std::array<unsigned, 9> nine_outlet{};
+        std::array<unsigned, 3> three_outlet{};
+        for (unsigned inlet = 0; inlet < 9; ++inlet) {
+            const auto corrected = nine + inlet;
+            nine_change[inlet] = nine ^ corrected;
+            nine_outlet[inlet] = static_cast<unsigned>(corrected >> bits);
+        }
+        for (unsigned inlet = 0; inlet < 3; ++inlet) {
+            const auto corrected = three + inlet;
+            three_change[inlet] = three ^ corrected;
+            three_outlet[inlet] = static_cast<unsigned>(corrected >> bits);
+        }
+        for (unsigned first = 0; first < 9; ++first) {
+            for (unsigned second = 0; second < 3; ++second) {
+                const std::uint64_t digits =
+                    (baseline ^ nine_change[first] ^ three_change[second]) &
+                    mask;
+                result.rows[(3 * first) + second] = {
+                    digits,
+                    (3 * nine_outlet[first]) + three_outlet[second],
+                    static_cast<unsigned>((std::bit_width(digits) + 2) / 3),
+                };
+            }
+        }
     }
     return result;
 }
