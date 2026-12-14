@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import random
+from collections.abc import Callable
+from typing import cast
 
 import pytest
 
@@ -75,6 +77,103 @@ def test_word_admission_is_explicit_and_bounded(
     try:
         action.apply(arena.word(tuple(range(8))), (0,))
         assert ledger.counters.get("xor_rev8_spatial_word_actions", 0) == 0
+    finally:
+        action.dispose()
+        arena.dispose()
+    assert ledger.nodes == ledger.entries == 0
+
+
+@pytest.mark.parametrize(
+    ("mode", "source"),
+    (
+        (2, "1235027022644703"),
+        (2, "4114012637152715"),
+        (2, "7544141053046173"),
+        (3, "2701152447664021"),
+        (3, "6746022417023205"),
+        (3, "2121310135124270"),
+    ),
+)
+def test_native_word_runs_through_physical_row_owner(
+    mode: int, source: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The physical row owner preserves carries, extent and source binding."""
+    import number_compiler.arithmetic.carry.octal_spatial_action as octal_actions
+    import number_compiler.sequences.xor_rev8.spatial_rows as spatial_rows
+    from tests.sequences.xor_rev8.literal import xor_oct_step
+
+    native = pytest.importorskip("number_compiler.kernels._reverse_quotients")
+    kernel = cast(
+        Callable[[int, int, int, int], tuple[tuple[int, int, int], ...]],
+        native.octal_word_action,
+    )
+    calls: list[tuple[int, int, int, int]] = []
+
+    def checked_kernel(
+        source_word: int, reflected: int, width: int, multiplier: int
+    ) -> tuple[tuple[int, int, int], ...]:
+        rows = kernel(source_word, reflected, width, multiplier)
+        symbols = tuple(
+            8 * ((source_word >> (3 * index)) & 7) + ((reflected >> (3 * index)) & 7)
+            for index in range(width)
+        )
+        for inlet, row in zip(octal_inlets(multiplier), rows, strict=True):
+            digits, carry, extent = literal(symbols, multiplier, inlet)
+            assert row == (
+                sum(digit << (3 * index) for index, digit in enumerate(digits)),
+                carry[0],
+                extent,
+            )
+        calls.append((source_word, reflected, width, multiplier))
+        return rows
+
+    monkeypatch.setenv("NUMBER_COMPILER_REV8_WORD_RAM", "1")
+    monkeypatch.setattr(octal_actions, "_word_kernel", lambda: checked_kernel)
+    ledger = ResourceLedger()
+    scratch = ledger.register("native-octal-physical-scratch", "temporary_work")
+    arena = LedgerSLPArena(ledger, "native-octal-physical", "test")
+    action = OctalSpatialAction(arena, mode)
+    value = int(source, 8)
+    root = arena.word(tuple(map(int, source[::-1])))
+    try:
+        successor = spatial_rows.advance_spatial_word(arena, action, root, scratch)
+        expected = xor_oct_step(value, mode)
+        assert arena.materialize(successor) == tuple(
+            map(int, format(expected, "o")[::-1])
+        )
+        assert calls and ledger.counters["xor_rev8_spatial_word_actions"] > 0
+        before_calls = len(calls)
+        before_leaves = ledger.counters.get("xor_rev8_spatial_leaf_actions", 0)
+
+        def forbidden(*_args: object, **_kwargs: object) -> None:
+            raise AssertionError("a retained physical action reopened its source")
+
+        with monkeypatch.context() as hit:
+            hit.setattr(spatial_rows, "pair_reflected_word", forbidden)
+            hit.setattr(octal_actions, "_schedule_children", forbidden)
+            assert (
+                spatial_rows.advance_spatial_word(arena, action, root, scratch)
+                == successor
+            )
+        assert len(calls) == before_calls
+        assert ledger.counters.get("xor_rev8_spatial_leaf_actions", 0) == before_leaves
+        assert ledger.counters["xor_rev8_spatial_physical_action_hits"] == 1
+
+        changed = value ^ 1
+        changed_root = arena.word(tuple(map(int, format(changed, "o")[::-1])))
+        changed_successor = spatial_rows.advance_spatial_word(
+            arena, action, changed_root, scratch
+        )
+        assert arena.materialize(changed_successor) == tuple(
+            map(int, format(xor_oct_step(changed, mode), "o")[::-1])
+        )
+        assert len(calls) > before_calls
+        last_calls = len(calls)
+        action.multiplier = 5 - mode
+        with pytest.raises(RuntimeError, match="lost its source binding"):
+            spatial_rows.advance_spatial_word(arena, action, root, scratch)
+        assert len(calls) == last_calls
+        action.multiplier = mode
     finally:
         action.dispose()
         arena.dispose()
