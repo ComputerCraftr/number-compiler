@@ -79,13 +79,16 @@ def main() -> None:
         max_steps: int,
         max_state_bits: int,
         ledger: ResourceLedger,
+        retained_cells: int,
     ) -> packed_c0_aperture.PackedC0Aperture | None:
+        assert retained_cells == 896
         aperture = issue(
             seed,
             generation,
             max_steps=max_steps,
             max_state_bits=max_state_bits,
             ledger=ledger,
+            retained_cells=retained_cells,
         )
         if aperture is not None:
             apertures.append(aperture)
