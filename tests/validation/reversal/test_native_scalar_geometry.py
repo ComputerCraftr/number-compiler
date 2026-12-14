@@ -9,12 +9,9 @@ from number_compiler.arithmetic.carry.native_reverse_actions import (
     diagonal_endpoint,
 )
 from number_compiler.resources.ledger import ResourceLedger
-
-
-def literal(seed: int, multiplier: int, steps: int) -> str:
-    for _ in range(steps):
-        seed = multiplier * int(str(seed)[::-1])
-    return str(seed)
+from tests.sequences.reverse_add.support.reverse_add_source_data import (
+    literal_reverse_multiply as literal,
+)
 
 
 @pytest.mark.parametrize("side", (5, 6, 7))

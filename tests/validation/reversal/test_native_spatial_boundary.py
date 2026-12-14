@@ -16,13 +16,9 @@ from number_compiler.arithmetic.carry.rev10_macro_receipt import (
 )
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.metric_keys import native_reverse as keys
-
-
-def literal(seed: str, multiplier: int, ticks: int) -> str:
-    value = int(seed)
-    for _ in range(ticks):
-        value = multiplier * int(str(value)[::-1])
-    return str(value)
+from tests.sequences.reverse_add.support.reverse_add_source_data import (
+    literal_reverse_multiply as literal,
+)
 
 
 @pytest.mark.parametrize("multiplier", (2, 5))

@@ -10,16 +10,12 @@ from pathlib import Path
 import pytest
 
 from devtools.checks.installed_environment import installed_environment
+from tests.sequences.reverse_add.support.reverse_add_source_data import (
+    literal_reverse_multiply as _literal,
+)
 from tests.support.installed_wheel_fixture import fixture_command
 
 pytestmark = pytest.mark.validation
-
-
-def _literal(seed: str, multiplier: int, ticks: int) -> str:
-    value = int(seed)
-    for _ in range(ticks):
-        value = multiplier * int(str(value)[::-1])
-    return str(value)
 
 
 @pytest.mark.parametrize("multiplier", (2, 5))

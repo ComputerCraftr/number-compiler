@@ -11,15 +11,12 @@ from typing import cast
 import pytest
 
 from devtools.checks.installed_environment import installed_environment
+from tests.sequences.reverse_add.support.reverse_add_source_data import (
+    literal_reverse_multiply as _literal,
+)
 from tests.support.native_cpp import run_cpp_control
 
 pytestmark = pytest.mark.validation
-
-
-def _literal(seed: int, multiplier: int, ticks: int) -> str:
-    for _ in range(ticks):
-        seed = multiplier * int(str(seed)[::-1])
-    return str(seed)
 
 
 def _installed_cli(
@@ -28,7 +25,7 @@ def _installed_cli(
     seed: int | str,
     ticks: int,
     *,
-    dense: bool,
+    dense: bool | None,
     portable: bool,
     front: bool = False,
     macro: bool = False,
@@ -38,11 +35,14 @@ def _installed_cli(
         installed_environment(),
         NUMBER_COMPILER_ENABLE_NATIVE_REVERSE="1",
         NUMBER_COMPILER_ENABLE_REFLECTED_MULTIPLY="1",
-        NUMBER_COMPILER_ENABLE_REV10_DENSE=str(int(dense)),
+        NUMBER_COMPILER_ENABLE_REV10_DENSE=str(int(bool(dense))),
         NUMBER_COMPILER_ENABLE_REV10_FRONT=str(int(front)),
         NUMBER_COMPILER_REV10_MACRO=str(int(macro)),
         NUMBER_COMPILER_REV10_CARTIER=str(int(macro)),
     )
+    if dense is None:
+        for key in ("ENABLE_REV10_DENSE", "REV10_MACRO", "REV10_CARTIER"):
+            env.pop(f"NUMBER_COMPILER_{key}", None)
     if portable:
         env["NUMBER_COMPILER_DENSE_PORTABLE"] = "1"
     else:
@@ -126,8 +126,9 @@ def test_installed_macro_fringe_remainders(
 
 @pytest.mark.parametrize("center", ("7", "8"))
 @pytest.mark.parametrize("family,multiplier", (("2rev10", 2), ("5rev10", 5)))
+@pytest.mark.parametrize("dense", (True, None), ids=("dense", "automatic"))
 def test_installed_cartier_exact_seam_and_receipt(
-    center: str, family: str, multiplier: int
+    center: str, family: str, multiplier: int, dense: bool | None
 ) -> None:
     python = os.environ.get("NUMBER_COMPILER_INSTALLED_PYTHON")
     if python is None:
@@ -141,8 +142,8 @@ def test_installed_cartier_exact_seam_and_receipt(
         family,
         seed,
         1024,
-        dense=True,
-        portable=True,
+        dense=dense,
+        portable=bool(dense),
         macro=True,
         macro_receipts=receipts,
     )
@@ -150,7 +151,15 @@ def test_installed_cartier_exact_seam_and_receipt(
     assert work and receipts
     # This is natural admission, not a claim that the bank hit its cap.
     assert any(row[13] > 0 and row[14] > 0 and row[15] > 0 for row in receipts)
-    assert all(len(row) == 17 and row[7] <= 1 for row in receipts)
+    for row in receipts:
+        assert row[7] <= 1
+        committed, resumed, materializations, publications = row[17:]
+        if dense:
+            assert committed + resumed == 1024 // 4
+            assert publications <= materializations == 1
+        else:
+            assert row[0] > 0 and row[1] == row[2] == 0
+            assert not (committed or resumed or materializations or publications)
     info = cast(dict[str, object], packet["info"])
     metrics = cast(dict[str, object], info["metrics"])
     execution = cast(dict[str, object], metrics["execution_metrics"])

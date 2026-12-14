@@ -14,6 +14,14 @@ def reverse_decimal(value: int) -> int:
     return int(str(value)[::-1])
 
 
+def literal_reverse_multiply(seed: int | str, multiplier: int, steps: int) -> str:
+    """Use decimal integer reversal as a control for both native multipliers."""
+    value = int(seed)
+    for _ in range(steps):
+        value = multiplier * reverse_decimal(value)
+    return str(value)
+
+
 def reverse_add_step(value: int) -> int:
     return value + reverse_decimal(value)
 
