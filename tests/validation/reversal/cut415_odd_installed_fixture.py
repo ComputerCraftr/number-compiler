@@ -64,7 +64,9 @@ def _query(case: dict[str, Any]) -> None:
 
 def main() -> None:
     cases = json.loads(sys.argv[1])
-    compiler = number_api.NumberCompiler()
+    compiler = number_api.NumberCompiler(
+        max_context_nodes=10000, max_cache_entries=20000
+    )
     issue = packed_c0_aperture.issue_packed_c0_aperture
     acquisitions = 0
 
@@ -76,6 +78,8 @@ def main() -> None:
         max_state_bits: int,
         ledger: ResourceLedger,
         retained_cells: int,
+        fused: bool = False,
+        max_cells: int = 8 * 1024 * 1024,
     ) -> packed_c0_aperture.PackedC0Aperture | None:
         nonlocal acquisitions
         acquisitions += 1
@@ -86,6 +90,8 @@ def main() -> None:
             max_state_bits=max_state_bits,
             ledger=ledger,
             retained_cells=retained_cells,
+            fused=fused,
+            max_cells=max_cells,
         )
 
     with ExitStack() as stack:
