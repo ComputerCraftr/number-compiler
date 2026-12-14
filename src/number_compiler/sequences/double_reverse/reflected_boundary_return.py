@@ -13,7 +13,11 @@ from number_compiler.arithmetic.contracts.input_validation import require_intege
 from number_compiler.arithmetic.fields.radix import value_from_lsd_digits
 
 from .dyadic_residue import two_tick_aperture
-from .parent_relative_rails import RelativeRailReadout, solve_relative_rails
+from .parent_relative_rails import (
+    RelativeRailReadout,
+    reflected_parent_ports,
+    solve_relative_rails,
+)
 from .shared_band_compiler import (
     BAND as _BAND,
 )
@@ -220,11 +224,17 @@ def _joined_label(
     growth = closure.physical_growth[phase]
     j = position
     low_pair = (low[j - growth], low[j + 1 - growth])
-    high_pair = (
-        following[j - 1] // 2 + 5 * (following[j] % 2),
-        following[j] // 2 + 5 * (following[j + 1] % 2),
+    prior = closure.suffixes[phase - 1]
+    left, right, carry = reflected_parent_ports(
+        prior[j - 2],
+        prior[j - 1],
+        1 - closure.physical_growth[phase - 1],
+        int(prior[j] >= 5),
+        following[j - 1],
+        following[j],
+        following[j + 1] & 1,
     )
-    return low_pair, high_pair, int(high_pair[0] >= 5), int(low_pair[1] >= 5), growth
+    return low_pair, (left, right), carry, int(low_pair[1] >= 5), growth
 
 
 _ISSUE_KEY = object()

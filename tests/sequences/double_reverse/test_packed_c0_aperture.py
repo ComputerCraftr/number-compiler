@@ -16,6 +16,9 @@ from number_compiler.sequences.double_reverse.c0_pointed_aperture import (
 from number_compiler.sequences.double_reverse.packed_c0_aperture import (
     issue_packed_c0_aperture,
 )
+from number_compiler.sequences.double_reverse.parent_relative_rails import (
+    reflected_parent_ports,
+)
 from number_compiler.sequences.double_reverse.suffix_return_miter import (
     SuffixReturnRefused,
     check_suffix_return,
@@ -161,12 +164,20 @@ def test_first_cut_415_source_matches_literal_at_physical_tick_9967() -> None:
                 3056,
                 3632,
                 8240,
+                9966,
                 9967,
                 9968,
+                10004,
+                10048,
+                10436,
+                10912,
+                10542,
                 10543,
                 10544,
+                11118,
                 11119,
                 11120,
+                11694,
                 11695,
                 11696,
             }
@@ -185,6 +196,8 @@ def test_first_cut_415_source_matches_literal_at_physical_tick_9967() -> None:
     assert (following[414], rows[9968][414]) == ("3", "2")
     assert (int(changed[-414] >= "5"), int(literal[-414] >= "5")) == (1, 0)
     _check_early_marker(rows)
+    assert (rows[10004][324], rows[10436][324]) == ("7", "9")
+    assert (rows[10048][414], rows[10912][414]) == ("5", "7")
     # The suffix repeats every 576 ticks but the paired high sheet does not.
     # Only the third return closes both observed ends.
     expected_ports = {
@@ -198,6 +211,16 @@ def test_first_cut_415_source_matches_literal_at_physical_tick_9967() -> None:
         assert len(row) == width and row[:415] == literal[:415]
         assert tuple(map(int, (row[-414], row[-415]))) == high_pair
         assert int(high_pair[0] >= 5) == low_carry
+        parent, image = rows[tick - 1], rows[tick + 1]
+        assert reflected_parent_ports(
+            int(parent[412]),
+            int(parent[413]),
+            int(parent[0] < "5"),
+            int(parent[414] >= "5"),
+            int(image[413]),
+            int(image[414]),
+            int(image[415]) % 2,
+        ) == (*high_pair, low_carry)
         assert tuple(map(int, row[413:415])) == (8, 6)
         assert int(row[414] >= "5") == 1
         assert (row[-415:] == literal[-415:]) == (tick in (9967, 11695))
@@ -319,3 +342,39 @@ def test_even_marker_has_bounded_source_and_checked_three_sheet_return() -> None
     assert markers[(576 // phase_stride) % len(markers)] == (8, 8)
     growth = PHYSICAL_GROWTH_CYCLES[inlet.phase_out]
     assert (sum(growth), inlet.source_width + (576 // 4) * sum(growth)) == (2, 1240)
+
+
+def test_parent_selector_checks_physical_rotation_and_both_carries() -> None:
+    # Place j at index 3, leaving the units digit to choose the width chart.
+    for units, a, b, c, d in product((2, 8), *([range(10)] * 4)):
+        parent = f"{units}{a}{b}{c}{d}71"
+        current = str(2 * int(parent))
+        image = str(2 * int(current[::-1]))[::-1]
+        quiet = int(len(current) == len(parent))
+        expected = int(current[2]), int(current[3]), int(current[2] >= "5")
+        assert (
+            reflected_parent_ports(
+                a,
+                b,
+                quiet,
+                int(c >= 5),
+                int(image[2]),
+                int(image[3]),
+                int(image[4]) % 2,
+            )
+            == expected
+        )
+
+
+def test_parent_refuses_a_foreign_selector_and_invalid_residual() -> None:
+    # Authenticated seam from the seed-1 tick 9967 literal control.
+    with pytest.raises(ValueError, match="selector"):
+        reflected_parent_ports(4, 6, 1, 1, 5, 2, 0)
+    with pytest.raises(ValueError, match="selector"):
+        reflected_parent_ports(4, 6, 1, 0, 6, 2, 0)
+    with pytest.raises(ValueError, match="ordered carry"):
+        reflected_parent_ports(4, 6, 1, 0, 5, 3, 0)
+    with pytest.raises(ValueError, match="selector|ordered carry"):
+        reflected_parent_ports(4, 6, 0, 0, 5, 2, 0)
+    with pytest.raises(ValueError, match="invalid"):
+        reflected_parent_ports(4, 6, 1, 0, 5, 2, 2)

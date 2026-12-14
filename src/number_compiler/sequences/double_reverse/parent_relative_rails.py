@@ -35,6 +35,44 @@ def relative_cell_with_carry(a: int, b: int, carry: int) -> int:
     return (4 * b + 2 * carry + _threshold(2 * (a % 5) + _threshold(b))) % 10
 
 
+def reflected_parent_ports(
+    a: int,
+    b: int,
+    quiet: int,
+    selector: int,
+    previous: int,
+    current: int,
+    next_parity: int,
+) -> tuple[int, int, int]:
+    """Lift the ordered high pair from a predecessor and its two-tick image.
+
+    The predecessor contributes digits j-2,j-1 and a separately authenticated
+    threshold at j. The next rail supplies digits j-1,j and parity at j+1.
+    The quiet step moves the receiving column one place toward the units.
+    A residual of two selects the upper half of the missing predecessor digit.
+    The opposite orientation needs the same selector at the other seam.
+    """
+    if any(
+        type(d) is not int or not 0 <= d < 10 for d in (a, b, previous, current)
+    ) or any(
+        type(bit) is not int or bit not in (0, 1)
+        for bit in (quiet, selector, next_parity)
+    ):
+        raise ValueError("invalid reflected parent digits or carry")
+    base = relative_cell_with_carry(a, b, 0)
+    residual = ((previous if quiet else current) - base) % 10
+    if residual not in (0, 2) or residual // 2 != selector:
+        raise ValueError("reflected successor contradicts its predecessor selector")
+    lower = 2 * (a % 5) + _threshold(b)
+    upper = 2 * (b % 5) + residual // 2
+    left = upper if quiet else lower
+    right = current // 2 + 5 * next_parity
+    carry = _threshold(left)
+    if previous // 2 + 5 * (current & 1) != left or (not quiet and right != upper):
+        raise ValueError("reflected successor lost its ordered carry seam")
+    return left, right, carry
+
+
 def _parent_digit(word: bytes, inward: int) -> int:
     a, b, c, d = word
     return _cell(
@@ -184,15 +222,23 @@ def solve_relative_rails(
             parity_phases += 1
         else:
             parity = _exact_digit(next_domain, next_phase) & 1
-        high_left = parent[next_phase][-1] // 2 + 5 * (next_digit & 1)
-        high_right = next_digit // 2 + 5 * parity
+        prior = phase - 1
+        high_left, high_right, incoming = reflected_parent_ports(
+            parent[prior][-2],
+            parent[prior][-1],
+            1 - growth[prior],
+            _threshold(digits[prior]),
+            parent[next_phase][-1],
+            next_digit,
+            parity,
+        )
         labels.extend(
             (
                 low_left,
                 low_right,
                 high_left,
                 high_right,
-                _threshold(high_left),
+                incoming,
                 _threshold(low_right),
                 bit,
             )
