@@ -635,7 +635,8 @@ def _native_reflected_endpoint(
         native = _reflected_kernel()
         if native is None:
             return None
-    from number_compiler.arithmetic.carry.native_reverse_actions import (
+    from number_compiler.arithmetic.carry.rev10_macro_receipt import (
+        record_macro_work,
         rev10_scratch_slots,
     )
 
@@ -727,10 +728,6 @@ def _native_reflected_endpoint(
             ):
                 raise ValueError("native reflected work count is invalid")
             if macro_counts is not None:
-                from number_compiler.arithmetic.carry.native_reverse_actions import (
-                    record_macro_work,
-                )
-
                 record_macro_work(
                     ledger, macro_counts, slots, steps=ticks, word_updates=word_updates
                 )

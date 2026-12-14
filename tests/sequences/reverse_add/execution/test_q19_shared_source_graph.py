@@ -23,7 +23,7 @@ from tests.sequences.reverse_add.execution.test_q19_punctured_spatial_repeat_pow
 def test_shared_concat_source_stays_compressed(
     uniform: bool, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    low = (10, 10) if uniform else (10, 11)
+    low: tuple[int, ...] = (10, 10) if uniform else (10, 11)
     high = low[::-1]
     for _ in range(8):
         low, high = low + high, high + low
