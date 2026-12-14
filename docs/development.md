@@ -13,7 +13,8 @@ npm ci --prefix devtools/typing --ignore-scripts
 python -m pip check
 ```
 
-Use the matching lock for your Python minor line and platform.
+Use the matching lock for your Python minor line and platform. On Linux
+x86-64 with CPython 3.14 use the [x86-64 lock](../devtools/typing/constraints-py314-linux-x86_64.txt).
 
 | CPython | macOS arm64 | Linux aarch64, including Colima |
 | --- | --- | --- |
