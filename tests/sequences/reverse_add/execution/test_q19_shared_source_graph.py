@@ -15,7 +15,7 @@ from number_compiler.sequences.reverse_add.execution.q19_punctured_producer impo
     PuncturedPairProducer,
 )
 from tests.sequences.reverse_add.execution.test_q19_punctured_spatial_repeat_power import (
-    _literal_step,
+    literal_step,
 )
 
 
@@ -38,7 +38,7 @@ def test_shared_concat_source_stays_compressed(uniform: bool, monkeypatch: pytes
         assert tuple(owner.iter_digits(source)) == tuple(owner.iter_digits(owner.initial))
         expected = tuple(owner.iter_digits(source))
         for _ in range(4):
-            expected = _literal_step(expected)
+            expected = literal_step(expected)
         if not uniform:
             def forbid(self: object, root: int) -> Never:
                 raise AssertionError("expanded a nonuniform shared CONCAT source")

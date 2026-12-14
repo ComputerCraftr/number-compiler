@@ -295,7 +295,7 @@ class FrontGraph:
                 index += child.stations
                 node_id = node.right
 
-    def _action(self, node: int) -> _Action:
+    def action(self, node: int) -> _Action:
         return self.actions[self.action_ids[node]]
 
     def frame(self, cell: _Cell, station: bytes, pairs: int, ledger: ResourceLedger) -> bytes:
@@ -306,7 +306,7 @@ class FrontGraph:
         offset = length - prefix
         node_id, state = self.root, 0
         if offset >= self.geometry[node_id].width:
-            state = self._action(node_id)[state]
+            state = self.action(node_id)[state]
             return _quiet(cell, self.states[state], offset - self.geometry[node_id].width, ledger)[0]
         # Descend only the unresolved prefix. Every complete sibling is a
         # canonical receiving action, never a list of its station occurrences.
@@ -320,13 +320,13 @@ class FrontGraph:
                 if node.kind == "repeat":
                     copies, offset = divmod(offset, child.width)
                     if copies:
-                        state = _power(self._action(node.left), copies)[state]
+                        state = _power(self.action(node.left), copies)[state]
                     node_id = node.left
                 elif offset < child.width:
                     node_id = node.left
                 else:
                     offset -= child.width
-                    state = self._action(node.left)[state]
+                    state = self.action(node.left)[state]
                     node_id = node.right
 
 
@@ -363,7 +363,6 @@ def compile_front_graph(
         outlets = _packet_outlets(cell, builder.station, state, gaps, ledger)
         for gap, outlet in zip(gaps, outlets, strict=True):
             transitions[gap].append(admit(outlet))
-    del outlets
     work.release(nodes=scratch)
     actions: list[_Action] = []
     action_ids: dict[_Action, int] = {}
@@ -390,6 +389,6 @@ def compile_front_graph(
         geometry_actions.append(intern(action))
     graph = FrontGraph(first, begin, word, root, tuple(builder.nodes), tuple(geometry_actions), tuple(states), tuple(actions))
     # Check the actual terminal seam independently of the normalized gaps.
-    final = graph._action(root)[0]
+    final = graph.action(root)[0]
     _quiet(cell, graph.states[final], 2 * (_QUIET_LIMIT + 1), ledger)
     return graph

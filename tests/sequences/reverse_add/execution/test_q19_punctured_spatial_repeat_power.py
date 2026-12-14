@@ -50,7 +50,7 @@ def _source(
     return owner, issued
 
 
-def _literal_step(digits_lsd: tuple[int, ...]) -> tuple[int, ...]:
+def literal_step(digits_lsd: tuple[int, ...]) -> tuple[int, ...]:
     source = "".join(str(digit) for digit in reversed(digits_lsd))
     target = str(int(source) + int(source[::-1]))
     return tuple(int(digit) for digit in reversed(target))
@@ -67,7 +67,7 @@ def test_pumped_band_uses_q19_projector_without_expanding_runs(
     try:
         expected = tuple(owner.iter_digits(source))
         for _ in range(4):
-            expected = _literal_step(expected)
+            expected = literal_step(expected)
 
         def reject_run_expansion(_self: object, _root: int) -> Never:
             raise AssertionError("nonuniform Q19 repeat reached run expansion")
@@ -146,7 +146,7 @@ def test_failed_pumped_action_rolls_back_and_next_action_recovers(
         assert all(len(cache) == 0 for cache in owner.projector.audit_cache_stores)
 
         recovered = owner.apply_punctured_pair_block(source, steps=2)
-        expected = _literal_step(_literal_step(tuple(owner.iter_digits(source))))
+        expected = literal_step(literal_step(tuple(owner.iter_digits(source))))
         assert tuple(owner.iter_digits(recovered)) == expected
     finally:
         owner.dispose()
@@ -180,7 +180,7 @@ def test_long_action_keeps_small_nonuniform_repeats_compressed(
     try:
         expected = tuple(owner.iter_digits(source))
         for _ in range(steps):
-            expected = _literal_step(expected)
+            expected = literal_step(expected)
 
         def reject_expansion(_self: object, _root: int) -> Never:
             raise AssertionError("nonuniform repeat was expanded")

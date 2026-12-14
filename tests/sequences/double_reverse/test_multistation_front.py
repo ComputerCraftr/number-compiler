@@ -37,7 +37,7 @@ def _forbid(*args: object, **kwargs: object) -> Never:
     pytest.fail("checked multi-station front opened a physical row")
 
 
-def _front_term(
+def front_term(
     seed: int, multiplier: int, pairs: int, monkeypatch: pytest.MonkeyPatch
 ) -> ProjectedNumberTerm:
     query: DoubleReverseTermQuery | FiveReverseTermQuery
@@ -74,7 +74,7 @@ def test_physical_front_carries_into_later_stations(
     row, origin = literal_staircase_row(seed, multiplier, pairs)
     start = front_start + 2 * pairs - origin
     expected = tuple(map(int, row[start : start + 10]))
-    term = _front_term(seed, multiplier, pairs, monkeypatch)
+    term = front_term(seed, multiplier, pairs, monkeypatch)
     assert term.read_digit_band(start, 10) == expected
     assert term.read_digit_band(start + 1, 8) == expected[1:9]
     metrics = term.execution_metrics()
@@ -92,7 +92,7 @@ def test_repeated_front_reaches_the_physical_band_consumer(
     pairs = 12
     row, origin = literal_staircase_row(seed, multiplier, pairs)
     start = 606 + 2 * pairs - origin
-    term = _front_term(seed, multiplier, pairs, monkeypatch)
+    term = front_term(seed, multiplier, pairs, monkeypatch)
     expected = tuple(map(int, row[start : start + 10]))
     work = _check_band_work(term, start, expected)
     assert work["front_admissions"] == 1
@@ -129,7 +129,7 @@ def test_wide_front_band_keeps_order_across_background_and_stations(
     start = 606 + 2 * pairs - origin + 4
     expected = tuple(map(int, row[start : start + count]))
     assert len(expected) == count
-    term = _front_term(seed, multiplier, pairs, monkeypatch)
+    term = front_term(seed, multiplier, pairs, monkeypatch)
     work = _check_band_work(term, start, expected)
     assert work["front_band_hits"] == 1
     assert work["front_admissions"] == 1
@@ -145,7 +145,7 @@ def test_wide_front_band_clips_each_ordered_station(
     row, origin = literal_staircase_row(seed, multiplier, pairs)
     start = 606 + 2 * pairs - origin + offset
     count = 258
-    term = _front_term(seed, multiplier, pairs, monkeypatch)
+    term = front_term(seed, multiplier, pairs, monkeypatch)
     expected = tuple(map(int, row[start : start + count]))
     assert _check_band_work(term, start, expected)["front_band_hits"] == 1
 
@@ -211,7 +211,7 @@ def test_six_station_front_charges_and_rolls_back_each_receiving_leg() -> None:
     ledger = ResourceLedger(max_nodes=required)
     owner = ledger.register("front-result", "temporary_work")
     front = law.issue(raw, 606, len(raw) - 4, ledger, owner)
-    assert front is not None and len(front.stations) == 6
+    assert front is not None and front.station_count == 6
     assert ledger.account_usage(owner) == (1, required)
     ledger.release(owner, entries=1, nodes=required)
     assert ledger.nodes == ledger.entries == 0

@@ -17,7 +17,7 @@ from number_compiler.arithmetic.contracts.block_effect import BlockContextBudget
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.sequences.double_reverse.padded_collision import padded_cell
 from number_compiler.sequences.five_reverse.padded_edge import five_padded_cell
-from tests.sequences.double_reverse.test_multistation_front import _front_term
+from tests.sequences.double_reverse.test_multistation_front import front_term
 from tests.support.reflected_staircase import (
     literal_staircase_row,
     staircase_station_seed,
@@ -171,7 +171,7 @@ def test_physical_owner_consumes_irregular_graph(
     pairs = 180
     row, origin = literal_staircase_row(seed, multiplier, pairs)
     start = 606 + 2 * pairs - origin
-    term = _front_term(seed, multiplier, pairs, monkeypatch)
+    term = front_term(seed, multiplier, pairs, monkeypatch)
     assert term.read_digit_band(start, 24) == tuple(map(int, row[start : start + 24]))
     metrics = term.execution_metrics()
     assert metrics is not None
