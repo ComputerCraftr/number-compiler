@@ -1,0 +1,173 @@
+theory Double_Reverse_Reflected_Marker_Lift
+  imports Double_Reverse_Selected_Width
+    Double_Reverse_Temporal_Refinement.Double_Reverse_Reflected_Physical
+begin
+
+text \<open>The following even rail determines a reflected digit only when both
+receiving carry equations belong to the same physical doubled word. A marker
+at other positions alone does not provide these premises.\<close>
+
+lemma double_reflection_local_lift:
+  fixes digit carry following :: "nat"
+  assumes digit: "digit < 10" and carry: "carry < 2"
+    and seam: "following mod 2 = (2 * digit + carry) div 10"
+  shows "((2 * digit + carry) mod 10) div 2 + 5 * (following mod 2) = digit"
+    and "((2 * digit + carry) mod 10) mod 2 = carry"
+proof -
+  have digits: "digit = 0 \<or> digit = 1 \<or> digit = 2 \<or> digit = 3 \<or>
+      digit = 4 \<or> digit = 5 \<or> digit = 6 \<or> digit = 7 \<or>
+      digit = 8 \<or> digit = 9" using digit by arith
+  have carries: "carry = 0 \<or> carry = 1" using carry by arith
+  show "((2 * digit + carry) mod 10) div 2 + 5 * (following mod 2) = digit"
+    using digits carries seam by auto
+  show "((2 * digit + carry) mod 10) mod 2 = carry"
+    using digits carries by auto
+qed
+
+definition reflected_from_even :: "nat list \<Rightarrow> nat \<Rightarrow> nat" where
+  "reflected_from_even rail index = rail ! index div 2 + 5 * (rail ! Suc index mod 2)"
+
+theorem double_reflection_ordered_lift:
+  fixes rail reflected :: "nat list" and carry :: "nat \<Rightarrow> nat"
+  assumes span: "start + count < length rail" "start + count \<le> length reflected"
+    and digit: "\<And>i. start \<le> i \<Longrightarrow> i < start + count \<Longrightarrow> reflected ! i < 10"
+    and inlet: "\<And>i. start \<le> i \<Longrightarrow> i < start + count \<Longrightarrow> carry i < 2"
+    and digit_out: "\<And>i. start \<le> i \<Longrightarrow> i < start + count \<Longrightarrow>
+      rail ! i = (2 * (reflected ! i) + carry i) mod 10"
+    and seam: "\<And>i. start \<le> i \<Longrightarrow> i < start + count \<Longrightarrow>
+      rail ! Suc i mod 2 = (2 * (reflected ! i) + carry i) div 10"
+  shows "map (reflected_from_even rail) [start..<start+count] =
+      map ((!) reflected) [start..<start+count]"
+    and "\<And>i. start \<le> i \<Longrightarrow> i < start + count \<Longrightarrow> rail ! i mod 2 = carry i"
+proof -
+  have both: "reflected_from_even rail i = reflected ! i" "rail ! i mod 2 = carry i"
+    if "start \<le> i" "i < start + count" for i
+    using double_reflection_local_lift[OF digit[OF that] inlet[OF that] seam[OF that]]
+      digit_out[OF that]
+    by (simp_all add: reflected_from_even_def)
+  show "map (reflected_from_even rail) [start..<start+count] =
+      map ((!) reflected) [start..<start+count]"
+    using both by (intro map_cong) auto
+  show "\<And>i. start \<le> i \<Longrightarrow> i < start + count \<Longrightarrow> rail ! i mod 2 = carry i"
+    using both by blast
+qed
+
+
+lemma reflected_digit_inverse:
+  fixes current previous following :: "nat"
+  assumes "current < 10" "previous < 10"
+  shows "(2 * (current mod 5) + previous div 5) div 2 +
+    5 * ((2 * (following mod 5) + current div 5) mod 2) = current"
+    and "(2 * (current mod 5) + previous div 5) mod 2 = previous div 5"
+proof -
+  have current: "current = 0 \<or> current = 1 \<or> current = 2 \<or> current = 3 \<or>
+      current = 4 \<or> current = 5 \<or> current = 6 \<or> current = 7 \<or>
+      current = 8 \<or> current = 9" using assms(1) by arith
+  have previous: "previous = 0 \<or> previous = 1 \<or> previous = 2 \<or>
+      previous = 3 \<or> previous = 4 \<or> previous = 5 \<or> previous = 6 \<or>
+      previous = 7 \<or> previous = 8 \<or> previous = 9" using assms(2) by arith
+  show "(2 * (current mod 5) + previous div 5) div 2 +
+    5 * ((2 * (following mod 5) + current div 5) mod 2) = current"
+    using current previous by auto
+  show "(2 * (current mod 5) + previous div 5) mod 2 = previous div 5"
+    using current previous by auto
+qed
+
+
+text \<open>The padded multiplication is the exact source operation used by
+\<^const>\<open>reflected_physical_word\<close>. These identities bind the incoming
+and outgoing carries to the original reversed source. They do not establish
+that a bounded marker determines future reflected source digits.\<close>
+
+theorem double_reverse_padded_reflection_seams:
+  fixes source :: "nat list" and index :: nat
+  assumes digits: "reflected_decimal source"
+  defines "inlet \<equiv> reflected_padded_source (rev source)"
+    and "outlet \<equiv> reflected_padded_source (reflected_padded_multiply 2 (rev source))"
+  shows "outlet index div 2 + 5 * (outlet (Suc index) mod 2) = inlet index"
+    and "outlet index mod 2 = reflected_previous inlet index div 5"
+    and "outlet (Suc index) mod 2 = inlet index div 5"
+proof -
+  have valid: "inlet j < 10" for j
+    using digits nth_mem[of j "rev source"]
+    by (auto simp: inlet_def reflected_padded_source_def list_all_iff)
+  have prev: "reflected_previous inlet index < 10"
+    using valid by (simp add: reflected_previous_def)
+  have reflected: "reflected_decimal (rev source)" using digits
+    by (simp add: list_all_iff)
+  have col: "outlet j = reflected_M_digit 2 inlet j" for j
+    unfolding outlet_def inlet_def
+    by (rule reflected_padded_multiply_M_source) (use reflected in auto)
+  have inv: "(2 * (inlet index mod 5) + reflected_previous inlet index div 5) div 2 +
+      5 * ((2 * (inlet (Suc index) mod 5) + inlet index div 5) mod 2) = inlet index"
+    "(2 * (inlet index mod 5) + reflected_previous inlet index div 5) mod 2 =
+      reflected_previous inlet index div 5"
+    using reflected_digit_inverse(1)[where following="inlet (Suc index)", OF valid[of index] prev]
+      reflected_digit_inverse(2)[OF valid[of index] prev] by auto
+  have col0: "outlet index = 2 * (inlet index mod 5) + reflected_previous inlet index div 5"
+    by (simp add: col reflected_M_digit_def)
+  have col1: "outlet (Suc index) = 2 * (inlet (Suc index) mod 5) + inlet index div 5"
+    by (simp add: col reflected_M_digit_def reflected_previous_def)
+  show "outlet index div 2 + 5 * (outlet (Suc index) mod 2) = inlet index"
+    using inv(1) by (simp only: col0 col1)
+  show "outlet index mod 2 = reflected_previous inlet index div 5"
+    using inv(2) by (simp only: col0)
+  show "outlet (Suc index) mod 2 = inlet index div 5"
+    using reflected_digit_inverse(2)[OF valid[of "Suc index"] valid[of index]]
+    by (simp only: col1)
+qed
+
+
+lemma double_reverse_padded_source_append_zero:
+  "reflected_padded_source (word @ [0]) index = reflected_padded_source word index"
+  by (auto simp: reflected_padded_source_def nth_append; arith)
+
+lemma double_reverse_padded_source_trim_high:
+  "reflected_padded_source (reflected_trim_high word) index =
+    reflected_padded_source word index"
+proof (induction word rule: rev_induct)
+  case Nil
+  then show ?case by (simp add: reflected_padded_source_def reflected_trim_high_def)
+next
+  case (snoc digit word)
+  show ?case
+  proof (cases "digit = 0")
+    case True
+    then show ?thesis using snoc.IH
+      by (simp add: reflected_trim_high_def double_reverse_padded_source_append_zero)
+  next
+    case False
+    then show ?thesis by (simp add: reflected_trim_high_def)
+  qed
+qed
+
+corollary double_reverse_physical_reflection_seams:
+  assumes "reflected_decimal source"
+  defines "inlet \<equiv> reflected_padded_source (rev source)"
+    and "outlet \<equiv> reflected_padded_source (reflected_physical_word 2 source)"
+  shows "outlet index div 2 + 5 * (outlet (Suc index) mod 2) = inlet index"
+    and "outlet index mod 2 = reflected_previous inlet index div 5"
+    and "outlet (Suc index) mod 2 = inlet index div 5"
+  using double_reverse_padded_reflection_seams[OF assms(1), of index]
+  by (simp_all add: inlet_def outlet_def reflected_physical_word_def
+      double_reverse_padded_source_trim_high)
+
+corollary double_reverse_physical_ordered_lift:
+  assumes "reflected_decimal source"
+  shows "map (\<lambda>index. reflected_padded_source (reflected_physical_word 2 source) index div 2 +
+      5 * (reflected_padded_source (reflected_physical_word 2 source) (Suc index) mod 2))
+      [start..<start+count] = map (reflected_padded_source (rev source)) [start..<start+count]"
+  using double_reverse_physical_reflection_seams(1)[OF assms]
+  by (intro map_cong) auto
+
+ML \<open>
+  val checked = @{thms double_reflection_local_lift double_reflection_ordered_lift
+    reflected_digit_inverse double_reverse_padded_reflection_seams
+    double_reverse_padded_source_trim_high double_reverse_physical_reflection_seams
+    double_reverse_physical_ordered_lift};
+  val _ = if null (Thm_Deps.all_oracles checked) andalso
+    not (Thm_Deps.has_skip_proof checked) then ()
+    else error "Oracle or skipped proof in reflected marker lift";
+\<close>
+
+end
