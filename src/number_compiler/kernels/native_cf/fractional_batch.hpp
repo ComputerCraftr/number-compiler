@@ -143,8 +143,10 @@ inline PyObject *write(const Big &value) {
     return native::write_unsigned_limbs(value.a);
 }
 struct R {
-    Big lo, hi, gain = Big::single(1), innovation{}, lower{},
-                upper = Big::single(1);
+    Big lo, hi, gain = Big::single(1);
+    Big innovation{};
+    Big lower{};
+    Big upper = Big::single(1);
     unsigned n = 0, charts = 0, scalars = 0;
     void compose(unsigned exponent, U section_gain, U section_innovation,
                  U section_lower, U section_upper) {

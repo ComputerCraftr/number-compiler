@@ -188,12 +188,13 @@ void audit(unsigned seed) {
         for (unsigned trial = 0; trial < 200; ++trial) {
             Digits source(width);
             for (auto &symbol : source) {
-                symbol = rng() % 19;
+                symbol = static_cast<unsigned>(rng() % 19);
             }
             for (unsigned inlet_low = 0; inlet_low < 2; ++inlet_low) {
                 for (unsigned inlet_high = 0; inlet_high < 2; ++inlet_high) {
                     check_leaf(source, inlet_low, inlet_high, false, 0);
-                    check_leaf(source, inlet_low, inlet_high, true, rng() % 10);
+                    check_leaf(source, inlet_low, inlet_high, true,
+                               static_cast<unsigned>(rng() % 10));
                 }
             }
         }
@@ -222,9 +223,9 @@ void audit(unsigned seed) {
         for (unsigned trial = 0; trial < 8; ++trial) {
             Digits source(width);
             for (auto &symbol : source) {
-                symbol = rng() % 19;
+                symbol = static_cast<unsigned>(rng() % 19);
             }
-            source[0] = 1 + (rng() % 18);
+            source[0] = 1U + static_cast<unsigned>(rng() % 18);
             check_bank(source, trial % 2 != 0U ? int(rng() % 10) : -1, 40);
         }
     }

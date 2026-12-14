@@ -164,7 +164,7 @@ static std::uint64_t verify(const sp::Summary &summary, const Digits &digits) {
     }
     return legal;
 }
-int run_controls() {
+static int run_controls() {
     std::uint64_t inputs = 0, views = 0, classes = 0;
     for (int side = 1; side <= 5; ++side) {
         sp::Work work;

@@ -245,7 +245,7 @@ template <int M> void joint_context_controls() {
     assert(witness);
 }
 
-void first_hit_controls() {
+static void first_hit_controls() {
     auto rng = seeded_engine(171U);
     constexpr std::size_t dimension_value = 3;
     unsigned split = 0, overlap = 0;
@@ -345,7 +345,7 @@ void first_hit_controls() {
               << " distinct possible/unavoidable, " << overlap
               << " overlapping safe/broken rows\n";
 }
-void run_controls() {
+static void run_controls() {
     local_controls<2>();
     local_controls<5>();
     joint_context_controls<2>();
