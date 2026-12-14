@@ -52,8 +52,13 @@ class SettledPow5Inlet:
         return scale * self.unit
 
     def lucas_projective_defect(
-        self, width: int, rows: tuple[int, int], face: MaskedFace,
-        scratch: LedgerReservation, *, sector: int | None = None,
+        self,
+        width: int,
+        rows: tuple[int, int],
+        face: MaskedFace,
+        scratch: LedgerReservation,
+        *,
+        sector: int | None = None,
         max_work: int = 1_000_000,
     ) -> LucasCarryReadout:
         """Use the authenticated settled source law on a selected phase face."""
@@ -62,6 +67,12 @@ class SettledPow5Inlet:
         if self.unit != pow(5, (self.exponent - self.cut) % self.period, 1 << self.cut):
             raise ValueError("settled Lucas inlet binding changed")
         return settled_lucas_defect(
-            self.exponent, self.cut, width, rows, face, scratch,
-            sector=sector, max_work=max_work,
+            self.exponent,
+            self.cut,
+            width,
+            rows,
+            face,
+            scratch,
+            sector=sector,
+            max_work=max_work,
         )

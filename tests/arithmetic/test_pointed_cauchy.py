@@ -1,4 +1,5 @@
 """Independent integral support and precision controls for the donor backport."""
+
 from itertools import product
 from math import comb
 from random import Random
@@ -27,10 +28,14 @@ def test_64_wire_narrow_support(prime: int, gap: int, signed: bool) -> None:
         for i in range(64)
     )
     result = contract_binary_faces(
-        layers, ((1,),) * (gap + 1), prime=prime, precision=9,
-        signed=signed, charge=_charge,
+        layers,
+        ((1,),) * (gap + 1),
+        prime=prime,
+        precision=9,
+        signed=signed,
+        charge=_charge,
     )
-    expected = sum(comb(64, i) * ((-1)**i if signed else 1) for i in range(gap + 1))
+    expected = sum(comb(64, i) * ((-1) ** i if signed else 1) for i in range(gap + 1))
     assert result.values == (expected % prime**9,)
     assert result.lower == 64 - gap
     assert result.upper == 64
@@ -41,7 +46,9 @@ def test_64_wire_narrow_support(prime: int, gap: int, signed: bool) -> None:
 def test_puncture_fixed_zero_ports_before_evaluation() -> None:
     # An independent 64-port singleton with exactly sixteen selected ports.
     layers = (((None, 0),),) * 16 + (((0, None),),) * 48
-    result = contract_binary_faces(layers, ((37, -19),), prime=2, precision=12, charge=_charge)
+    result = contract_binary_faces(
+        layers, ((37, -19),), prime=2, precision=12, charge=_charge
+    )
     assert (result.lower, result.upper, result.evaluations) == (16, 16, 1)
     assert result.values == (37, (-19) % 4096)
 
@@ -54,13 +61,17 @@ def test_random_finite_graph_against_literal_paths(prime: int) -> None:
         sizes = [1] + [rng.randrange(1, 6) for _ in range(depth)]
         layers: tuple[Layer, ...] = tuple(
             tuple(
-                (rng.choice([None, *range(sizes[i + 1])]),
-                 rng.choice([None, *range(sizes[i + 1])]))
+                (
+                    rng.choice([None, *range(sizes[i + 1])]),
+                    rng.choice([None, *range(sizes[i + 1])]),
+                )
                 for _ in range(sizes[i])
             )
             for i in range(depth)
         )
-        terminals = tuple((rng.randrange(-15, 16), rng.randrange(-15, 16)) for _ in range(sizes[-1]))
+        terminals = tuple(
+            (rng.randrange(-15, 16), rng.randrange(-15, 16)) for _ in range(sizes[-1])
+        )
         modulus = prime**6
         signed = bool(rng.randrange(2))
         expected = [0, 0]
@@ -72,11 +83,12 @@ def test_random_finite_graph_against_literal_paths(prime: int) -> None:
                 if state is None:
                     break
             if state is not None:
-                factor = (-1)**(depth - sum(bits)) if signed else 1
+                factor = (-1) ** (depth - sum(bits)) if signed else 1
                 for i, v in enumerate(terminals[state]):
                     expected[i] += factor * v
-        result = contract_binary_faces(layers, terminals, prime=prime, precision=6,
-                                       charge=_charge, signed=signed)
+        result = contract_binary_faces(
+            layers, terminals, prime=prime, precision=6, charge=_charge, signed=signed
+        )
         assert result.values == tuple(v % modulus for v in expected)
 
 
@@ -93,7 +105,9 @@ def test_sparse_phase_at_4096_bit_horizon() -> None:
         period = rng.randrange(1, 37)
         expected = [0] * period
         for bits in product((0, 1), repeat=len(offsets)):
-            tick = required + sum(bit << offset for bit, offset in zip(bits, offsets, strict=True))
+            tick = required + sum(
+                bit << offset for bit, offset in zip(bits, offsets, strict=True)
+            )
             if tick < horizon:
                 expected[tick % period] += 1
         assert demand.masses(period, modulus=9) == tuple(v % 9 for v in expected)
@@ -101,15 +115,23 @@ def test_sparse_phase_at_4096_bit_horizon() -> None:
 
 
 def test_empty_and_invalid_graphs() -> None:
-    result = contract_binary_faces((((None, None),),), ((1,),), prime=2, precision=4, charge=_charge)
+    result = contract_binary_faces(
+        (((None, None),),), ((1,),), prime=2, precision=4, charge=_charge
+    )
     assert result.values == (0,)
     assert result.evaluations == 0
     with pytest.raises(ValueError, match="foreign"):
-        contract_binary_faces((((0, 7),),), ((1,),), prime=2, precision=4, charge=_charge)
+        contract_binary_faces(
+            (((0, 7),),), ((1,),), prime=2, precision=4, charge=_charge
+        )
 
 
-@pytest.mark.parametrize(("prime", "precision", "gap"), ((2, 1, 6), (2, 2, 4), (3, 1, 3), (5, 1, 2)))
-def test_plan_combines_equivalent_nodes_at_effective_precision(prime: int, precision: int, gap: int) -> None:
+@pytest.mark.parametrize(
+    ("prime", "precision", "gap"), ((2, 1, 6), (2, 2, 4), (3, 1, 3), (5, 1, 2))
+)
+def test_plan_combines_equivalent_nodes_at_effective_precision(
+    prime: int, precision: int, gap: int
+) -> None:
     from number_compiler.arithmetic.automata.pointed_cauchy import CauchyPlan
 
     plan = CauchyPlan.issue(0, gap, prime, precision, _charge)
@@ -140,7 +162,9 @@ def test_direct_normalized_contraction_charges_the_endpoint() -> None:
         charges.append(7)
         return (37 % modulus,)
 
-    values, evaluations, lift = contract_normalized(2, 7, 3, 2, evaluate, charges.append)
+    values, evaluations, lift = contract_normalized(
+        2, 7, 3, 2, evaluate, charges.append
+    )
     assert (values, evaluations, lift) == ((1,), 0, 0)
     assert calls == [1]
     assert charges == [7]

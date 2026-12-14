@@ -40,7 +40,9 @@ def _literal_frame(
     assert len(ports) % 2 == 0
     for offset in range(0, len(ports), 2):
         data = frame + ports[offset : offset + 2]
-        frame = bytes(cell(a, b, c) for a, b, c in zip(data, data[1:], data[2:], strict=False))
+        frame = bytes(
+            cell(a, b, c) for a, b, c in zip(data, data[1:], data[2:], strict=False)
+        )
     return frame
 
 
@@ -57,7 +59,11 @@ def _reference_power(
         frame = _literal_frame(cell, frame, motif)
         assert len(rows) < 1024
     entry = seen[frame]
-    selected = exponent if exponent < len(rows) else entry + (exponent - entry) % (len(rows) - entry)
+    selected = (
+        exponent
+        if exponent < len(rows)
+        else entry + (exponent - entry) % (len(rows) - entry)
+    )
     return rows[selected]
 
 
@@ -67,7 +73,12 @@ def test_irregular_literal_all_prefixes(multiplier: int, rotation: int) -> None:
     law = _law(multiplier)
     head = _HEAD[rotation:] + _HEAD[:rotation]
     gaps = (*_GAPS, 41, 29, 7, 42, 14, 9, 10)
-    original = head + b"\x03" * 23 + b"".join(law.station + b"\x03" * gap for gap in gaps) + b"\x03" * 120
+    original = (
+        head
+        + b"\x03" * 23
+        + b"".join(law.station + b"\x03" * gap for gap in gaps)
+        + b"\x03" * 120
+    )
     ledger = ResourceLedger()
     owner = ledger.register("irregular-test", "temporary_work")
     front = law.issue(original, 0, len(original), ledger, owner)
@@ -77,8 +88,12 @@ def test_irregular_literal_all_prefixes(multiplier: int, rotation: int) -> None:
     raw = original
     for pairs in range((len(original) - 30) // 2):
         for shift, count in ((0, 10), (4, 25), (10, 16)):
-            assert law.read(front, pairs, 2 * pairs + shift, count, ledger) == tuple(raw[shift : shift + count])
-        raw = bytes(law.cell(a, b, c) for a, b, c in zip(raw, raw[1:], raw[2:], strict=False))
+            assert law.read(front, pairs, 2 * pairs + shift, count, ledger) == tuple(
+                raw[shift : shift + count]
+            )
+        raw = bytes(
+            law.cell(a, b, c) for a, b, c in zip(raw, raw[1:], raw[2:], strict=False)
+        )
     ledger.release(owner, entries=1, nodes=front.retained_nodes)
     assert ledger.nodes == ledger.entries == 0
 
@@ -94,7 +109,9 @@ def test_nested_irregular_grammar_powers_before_occurrence_expansion(
     head = arena.concat(arena.word(_HEAD), arena.repeat(arena.terminal(3), 22))
 
     def packet(gap: int) -> int:
-        return arena.concat(arena.word(law.station), arena.repeat(arena.terminal(3), gap))
+        return arena.concat(
+            arena.word(law.station), arena.repeat(arena.terminal(3), gap)
+        )
 
     def motif(gaps: tuple[int, ...]) -> int:
         return arena.concat_many(packet(gap) for gap in gaps)
@@ -111,7 +128,13 @@ def test_nested_irregular_grammar_powers_before_occurrence_expansion(
     n = 1 << 4096
 
     def source(copies: int) -> int:
-        train = arena.concat_many((arena.repeat(motif(a), copies), packet(bridge_gap), arena.repeat(motif(b), copies)))
+        train = arena.concat_many(
+            (
+                arena.repeat(motif(a), copies),
+                packet(bridge_gap),
+                arena.repeat(motif(b), copies),
+            )
+        )
         return arena.concat(head, train)
 
     def forbid(*args: object, **kwargs: object) -> None:
@@ -121,7 +144,9 @@ def test_nested_irregular_grammar_powers_before_occurrence_expansion(
     small = law.issue_repeated_slp(arena, source(16), ledger, owner)
     huge = law.issue_repeated_slp(arena, source(n), ledger, owner)
     assert small is not None and huge is not None
-    assert isinstance(small.stations, FrontGraph) and isinstance(huge.stations, FrontGraph)
+    assert isinstance(small.stations, FrontGraph) and isinstance(
+        huge.stations, FrontGraph
+    )
     assert huge.station_count == 2 * len(a) * n + 1
     assert len(huge.stations.geometry) == len(small.stations.geometry)
     assert huge.stations.states == small.stations.states
@@ -131,7 +156,9 @@ def test_nested_irregular_grammar_powers_before_occurrence_expansion(
     offsets = tuple(accumulate((len(law.station) + gap for gap in b), initial=0))
     last_base = 32 + n * len(ma) + len(bridge) + (n - 1) * len(mb)
     assert huge.stations[-1] == last_base + offsets[-2]
-    assert huge.station_at_or_before(last_base + offsets[-2] + 3) == huge.station_count - 1
+    assert (
+        huge.station_at_or_before(last_base + offsets[-2] + 3) == huge.station_count - 1
+    )
     frame = _literal_frame(law.cell, _HEAD, b"\x03" * 22)
     frame = _reference_power(law.cell, frame, ma, n)
     frame = _literal_frame(law.cell, frame, bridge)
@@ -153,7 +180,11 @@ def test_nested_irregular_grammar_powers_before_occurrence_expansion(
 @pytest.mark.parametrize("multiplier", (2, 5))
 def test_irregular_graph_budget_rollback(multiplier: int) -> None:
     law = _law(multiplier)
-    raw = _HEAD + b"\x03" * 22 + b"".join(law.station + b"\x03" * gap for gap in _GAPS * 2)
+    raw = (
+        _HEAD
+        + b"\x03" * 22
+        + b"".join(law.station + b"\x03" * gap for gap in _GAPS * 2)
+    )
     ledger = ResourceLedger(max_nodes=80)
     owner = ledger.register("irregular-budget", "temporary_work")
     with pytest.raises(BlockContextBudgetExceeded):
@@ -181,22 +212,33 @@ def test_physical_owner_consumes_irregular_graph(
 
 
 @pytest.mark.parametrize("multiplier", (2, 5))
-def test_short_irregular_front_uses_direct_legs(multiplier: int, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_short_irregular_front_uses_direct_legs(
+    multiplier: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
     law = _law(multiplier)
-    raw = _HEAD + b"\x03" * 22 + b"".join(law.station + b"\x03" * gap for gap in _GAPS * 2)
+    raw = (
+        _HEAD
+        + b"\x03" * 22
+        + b"".join(law.station + b"\x03" * gap for gap in _GAPS * 2)
+    )
     ledger = ResourceLedger()
     owner = ledger.register("short-five-front", "temporary_work")
 
     def no_graph(*args: object, **kwargs: object) -> None:
         raise AssertionError("short five front acquired a graph")
 
-    monkeypatch.setattr("number_compiler.arithmetic.automata.padded_front.compile_front_graph", no_graph)
+    monkeypatch.setattr(
+        "number_compiler.arithmetic.automata.padded_front.compile_front_graph", no_graph
+    )
     front = law.issue(raw, 0, len(raw), ledger, owner)
     assert front is not None and len(front.legs) == 25
     physical = raw
     for pairs in range(20):
         assert law.read(front, pairs, 2 * pairs, 10, ledger) == tuple(physical[:10])
-        physical = bytes(law.cell(a, b, c) for a, b, c in zip(physical, physical[1:], physical[2:], strict=False))
+        physical = bytes(
+            law.cell(a, b, c)
+            for a, b, c in zip(physical, physical[1:], physical[2:], strict=False)
+        )
 
 
 @pytest.mark.parametrize("multiplier", (2, 5))
@@ -204,14 +246,20 @@ def test_unclosed_literal_graph_falls_back_to_direct_legs(
     multiplier: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     law = _law(multiplier)
-    raw = _HEAD + b"\x03" * 22 + b"".join(law.station + b"\x03" * gap for gap in (*_GAPS, *_GAPS, 19))
+    raw = (
+        _HEAD
+        + b"\x03" * 22
+        + b"".join(law.station + b"\x03" * gap for gap in (*_GAPS, *_GAPS, 19))
+    )
     ledger = ResourceLedger()
     owner = ledger.register("unclosed-front", "temporary_work")
 
     def unclosed(*args: object, **kwargs: object) -> None:
         raise UnclosedFront("test closure")
 
-    monkeypatch.setattr("number_compiler.arithmetic.automata.padded_front.compile_front_graph", unclosed)
+    monkeypatch.setattr(
+        "number_compiler.arithmetic.automata.padded_front.compile_front_graph", unclosed
+    )
     front = law.issue(raw, 0, len(raw), ledger, owner)
     assert front is not None and len(front.legs) == 27
     assert law.read(front, 0, 0, 10, ledger) == tuple(raw[:10])

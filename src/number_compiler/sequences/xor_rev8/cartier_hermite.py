@@ -11,8 +11,12 @@ if TYPE_CHECKING:
 
 
 def cartier_hermite(
-    source: CartierSource, index: int, start: int, count: int,
-    ledger: ResourceLedger, scratch: int,
+    source: CartierSource,
+    index: int,
+    start: int,
+    count: int,
+    ledger: ResourceLedger,
+    scratch: int,
 ) -> tuple[int, int]:
     """Contract the signed jet by eliminating offset bits at their source seam.
 
@@ -80,8 +84,10 @@ def cartier_hermite(
         # For the fixed high bits compose each tail over the finite state
         # graph once. Only the two possible carry sheets need a tail map.
         maps: dict[int, bytes] = {}
-        tables = tuple(bytes([row[port] for row in transitions] + [0] *
-                             (256 - len(transitions))) for port in range(4))
+        tables = tuple(
+            bytes([row[port] for row in transitions] + [0] * (256 - len(transitions)))
+            for port in range(4)
+        )
         for carry in {carry for _, carry, cmp in states if cmp <= 0}:
             position = (start >> depth) + carry
             tail = time >> depth
@@ -91,7 +97,11 @@ def cartier_hermite(
             # action rather than visiting every bit of the coordinate.
             # Dense port words stay on the previous cheap byte transfer.
             span = (tail | position).bit_length()
-            boundaries = ((tail ^ (tail >> 1)) | (position ^ (position >> 1))) if span > 64 else 0
+            boundaries = (
+                ((tail ^ (tail >> 1)) | (position ^ (position >> 1)))
+                if span > 64
+                else 0
+            )
             if boundaries and 4 * boundaries.bit_count() < span:
                 while boundaries:
                     length = (boundaries & -boundaries).bit_length()

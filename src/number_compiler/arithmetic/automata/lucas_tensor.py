@@ -37,8 +37,10 @@ class BooleanFactor:
             or len(set(self.scope)) != len(self.scope)
             or type(self.values) is not tuple
             or len(self.values) != 1 << len(self.scope)
-            or any(type(value) is not int or value.bit_length() > 4097
-                   for value in self.values)
+            or any(
+                type(value) is not int or value.bit_length() > 4097
+                for value in self.values
+            )
         ):
             raise ValueError("invalid local Boolean factor")
 
@@ -97,9 +99,10 @@ def _newton(factor: BooleanFactor, axes: set[int], work: TensorWork) -> TensorFa
     work.charge(len(factor.values))
     limbs = max(1, (max(v.bit_length() for v in factor.values) + len(scope) + 63) // 64)
     work.table(len(scope), n * (len(scope) + 1) * limbs)
-    values = [factor.values[sum(((mask >> j) & 1) << pos
-                               for j, pos in enumerate(positions))]
-              for mask in range(n)]
+    values = [
+        factor.values[sum(((mask >> j) & 1) << pos for j, pos in enumerate(positions))]
+        for mask in range(n)
+    ]
     for j in range(len(scope)):
         bit = 1 << j
         for mask in range(n):
@@ -119,8 +122,11 @@ def _zero_axis(width: int, axis: int, masks: dict[tuple[int, int], int]) -> int:
 
 def pack_binary_table(values: tuple[int, ...]) -> int:
     return int.from_bytes(
-        bytes(sum((v & 1) << j for j, v in enumerate(values[i:i + 8]))
-              for i in range(0, len(values), 8)), "little"
+        bytes(
+            sum((v & 1) << j for j, v in enumerate(values[i : i + 8]))
+            for i in range(0, len(values), 8)
+        ),
+        "little",
     )
 
 
@@ -130,7 +136,9 @@ def unpack_binary_table(word: int, length: int) -> tuple[int, ...]:
 
 
 def lift_binary_table(
-    word: int, positions: tuple[int, ...], width: int,
+    word: int,
+    positions: tuple[int, ...],
+    width: int,
     masks: dict[tuple[int, int], int],
 ) -> int:
     """Relabel and broadcast a packed local GF(2) factor by axis permutations."""
@@ -160,19 +168,28 @@ def lift_binary_table(
 
 
 def _packed_eliminate(
-    local: tuple[TensorFactor, ...], projections: tuple[tuple[int, ...], ...],
-    width: int, masks: dict[tuple[int, int], int], work: TensorWork,
+    local: tuple[TensorFactor, ...],
+    projections: tuple[tuple[int, ...], ...],
+    width: int,
+    masks: dict[tuple[int, int], int],
+    work: TensorWork,
 ) -> tuple[int, ...]:
     """Multiply local truth tables and XOR the two sheets over their inlet."""
     cells = 1 << width
     limbs = max(1, (cells + 63) // 64)
     # Charge packing, the output table, and the bounded local bit permutations.
     # For <=6 wires every Boolean plane fits in one 64-bit word.
-    work.table(width, (cells >> 1) + sum(len(f.values) for f in local)
-               + limbs * (len(local) * (4 * width * width + 2) + 4 * width))
+    work.table(
+        width,
+        (cells >> 1)
+        + sum(len(f.values) for f in local)
+        + limbs * (len(local) * (4 * width * width + 2) + 4 * width),
+    )
     combined = (1 << cells) - 1
     for factor, projection in zip(local, projections, strict=True):
-        combined &= lift_binary_table(pack_binary_table(factor.values), projection, width, masks)
+        combined &= lift_binary_table(
+            pack_binary_table(factor.values), projection, width, masks
+        )
         if not combined:
             break
     # Axis zero is the eliminated wire. Pull both sheets into the common inlet.
@@ -198,7 +215,9 @@ class _EliminationStep:
     projections: tuple[tuple[int, ...], ...]
 
 
-def schedule_elimination(scopes: tuple[tuple[int, ...], ...], work: TensorWork) -> EliminationPlan:
+def schedule_elimination(
+    scopes: tuple[tuple[int, ...], ...], work: TensorWork
+) -> EliminationPlan:
     """Plan once for the source topology, without retaining coefficient values."""
     active: dict[int, tuple[int, ...]] = {}
     incidence: dict[int, set[int]] = {}
@@ -260,7 +279,10 @@ def schedule_elimination(scopes: tuple[tuple[int, ...], ...], work: TensorWork) 
 
 
 def eliminate_scheduled(
-    factors: list[TensorFactor], modulus: int, work: TensorWork, plan: EliminationPlan,
+    factors: list[TensorFactor],
+    modulus: int,
+    work: TensorWork,
+    plan: EliminationPlan,
 ) -> int:
     """Evaluate a topology-bound schedule with this request's factor values."""
     work.charge(1 + sum(len(f.scope) for f in factors))
@@ -285,14 +307,20 @@ def eliminate_scheduled(
         if modulus == 2:
             output = _packed_eliminate(local, step.projections, width, masks, work)
         else:
-            work.table(width, (1 << width) * (1 + sum(1 + len(f.scope) for f in local)) * limbs)
+            work.table(
+                width, (1 << width) * (1 + sum(1 + len(f.scope) for f in local)) * limbs
+            )
             values: list[int] = []
             for mask in range(1 << (width - 1)):
                 total = 0
                 for bit in (0, 1):
                     term = 1
                     for factor, projection in zip(local, step.projections, strict=True):
-                        term = term * factor.values[_project((mask << 1) | bit, projection)] % modulus
+                        term = (
+                            term
+                            * factor.values[_project((mask << 1) | bit, projection)]
+                            % modulus
+                        )
                         if not term:
                             break
                     total += term
@@ -306,8 +334,12 @@ def eliminate_scheduled(
 
 
 def contract_lucas_coefficient(
-    factors: tuple[BooleanFactor, ...], axes: tuple[int, ...], *,
-    prime: int = 2, precision: int = 1, max_work: int = 1_000_000,
+    factors: tuple[BooleanFactor, ...],
+    axes: tuple[int, ...],
+    *,
+    prime: int = 2,
+    precision: int = 1,
+    max_work: int = 1_000_000,
     max_width: int = 12,
 ) -> LucasTensorReadout:
     """Read [prod(axes)] prod(factors) in the Boolean quotient.
@@ -318,12 +350,16 @@ def contract_lucas_coefficient(
     Work/capacity refusal is explicit, never a partial coefficient or zero.
     """
     if (
-        type(axes) is not tuple or len(axes) > 4096
+        type(axes) is not tuple
+        or len(axes) > 4096
         or any(type(axis) is not int or axis < 0 for axis in axes)
         or len(set(axes)) != len(axes)
-        or type(factors) is not tuple or any(type(f) is not BooleanFactor for f in factors)
-        or type(prime) is not int or prime not in (2, 3, 5)
-        or type(precision) is not int or not 1 <= precision <= 4097
+        or type(factors) is not tuple
+        or any(type(f) is not BooleanFactor for f in factors)
+        or type(prime) is not int
+        or prime not in (2, 3, 5)
+        or type(precision) is not int
+        or not 1 <= precision <= 4097
     ):
         raise ValueError("invalid Lucas tensor demand")
     work = TensorWork(max_work, max_width)
@@ -363,8 +399,10 @@ def contract_lucas_coefficient(
         for row, floor in zip(rows, floors, strict=True):
             work.charge(len(row.values) * (len(row.scope) + 1) * limbs)
             if row_normalized:
-                table = tuple(v * pow(w, mask.bit_count() - floor, modulus) % modulus
-                              if v else 0 for mask, v in enumerate(row.values))
+                table = tuple(
+                    v * pow(w, mask.bit_count() - floor, modulus) % modulus if v else 0
+                    for mask, v in enumerate(row.values)
+                )
             else:
                 table = tuple(v % modulus for v in row.values)
             network.append(TensorFactor(row.scope, table))
@@ -384,8 +422,11 @@ def contract_lucas_coefficient(
                 auxiliary += 1
                 table = tuple(
                     ((w if a and b and not row_normalized else 1) % modulus)
-                    if c == (a | b) else 0
-                    for c in (0, 1) for b in (0, 1) for a in (0, 1)
+                    if c == (a | b)
+                    else 0
+                    for c in (0, 1)
+                    for b in (0, 1)
+                    for a in (0, 1)
                 )
                 network.append(TensorFactor((previous, wire, output), table))
                 previous = output
@@ -395,13 +436,22 @@ def contract_lucas_coefficient(
         return (eliminate_scheduled(network, modulus, work, schedule),)
 
     values, evaluations, lift = contract_normalized(
-        lower, upper, prime, precision, evaluate, work.charge,
+        lower,
+        upper,
+        prime,
+        precision,
+        evaluate,
+        work.charge,
     )
-    value, = values
-    return LucasTensorReadout(value, lower, upper, evaluations, lift, work.used, work.peak, work.packed)
+    (value,) = values
+    return LucasTensorReadout(
+        value, lower, upper, evaluations, lift, work.used, work.peak, work.packed
+    )
 
 
-def packed_phase_coefficient(horizon: int, required: int, forbidden: int, period: int) -> int:
+def packed_phase_coefficient(
+    horizon: int, required: int, forbidden: int, period: int
+) -> int:
     """Packed GF(2) finite-transfer specialization of the Lucas tensor.
 
     On free source bits, upper-zeta of the all-one selector is (0,1).
@@ -412,8 +462,11 @@ def packed_phase_coefficient(horizon: int, required: int, forbidden: int, period
     """
     if (
         any(type(v) is not int or v < 0 for v in (horizon, required, forbidden))
-        or max(horizon.bit_length(), required.bit_length(), forbidden.bit_length()) > 4096
-        or required & forbidden or type(period) is not int or not 1 <= period <= 36
+        or max(horizon.bit_length(), required.bit_length(), forbidden.bit_length())
+        > 4096
+        or required & forbidden
+        or type(period) is not int
+        or not 1 <= period <= 36
     ):
         raise ValueError("invalid packed Lucas phase demand")
     if required >= horizon:
@@ -443,8 +496,11 @@ def packed_phase_coefficient(horizon: int, required: int, forbidden: int, period
 
 
 def count_boolean_support(
-    factors: tuple[BooleanFactor, ...], axes: tuple[int, ...], *,
-    max_work: int = 1_000_000, max_width: int = 12,
+    factors: tuple[BooleanFactor, ...],
+    axes: tuple[int, ...],
+    *,
+    max_work: int = 1_000_000,
+    max_width: int = 12,
 ) -> LucasTensorReadout:
     """Exact support count, not an inference from a vanishing GF(2) coefficient.
 
@@ -455,7 +511,8 @@ def count_boolean_support(
     too; a physical count needs a unique-extension source proof.
     """
     if (
-        type(axes) is not tuple or len(axes) > 4096
+        type(axes) is not tuple
+        or len(axes) > 4096
         or any(type(axis) is not int or axis < 0 for axis in axes)
         or len(set(axes)) != len(axes)
         or type(factors) is not tuple
@@ -471,6 +528,10 @@ def count_boolean_support(
         raise ValueError("support count requires Boolean factors on the declared axes")
     signs = tuple(BooleanFactor((axis,), (-1, 1)) for axis in axes)
     return contract_lucas_coefficient(
-        factors + signs, axes, prime=2, precision=len(axes) + 1,
-        max_work=max_work, max_width=max_width,
+        factors + signs,
+        axes,
+        prime=2,
+        precision=len(axes) + 1,
+        max_work=max_work,
+        max_width=max_width,
     )

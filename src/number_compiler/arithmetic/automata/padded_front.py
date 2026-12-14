@@ -126,14 +126,20 @@ class PaddedFront:
     def binding(self) -> tuple[object, ...]:
         stations = self.stations
         geometry = (
-            stations.binding() if isinstance(stations, (_PitchStations, FrontGraph)) else stations
+            stations.binding()
+            if isinstance(stations, (_PitchStations, FrontGraph))
+            else stations
         )
         return self.begin, geometry, self.legs, self.repeated
 
     @property
     def station_count(self) -> int:
         stations = self.stations
-        return stations.count if isinstance(stations, (_PitchStations, FrontGraph)) else len(stations)
+        return (
+            stations.count
+            if isinstance(stations, (_PitchStations, FrontGraph))
+            else len(stations)
+        )
 
     @property
     def retained_nodes(self) -> int:
@@ -351,10 +357,17 @@ class PaddedFrontLaw:
                 padded_sheet(self.station + _QUIET_PORT, self.cell, ledger),
                 self.station,
             )
-            direct = self.station == _FIVE_STATION and len(stations) <= _DIRECT_SMALL_STATIONS
+            direct = (
+                self.station == _FIVE_STATION
+                and len(stations) <= _DIRECT_SMALL_STATIONS
+            )
             pitches = None if direct else _pitch_word(stations)
             if pitches is not None:
-                limit = _FIXED_CLOSURE_STATES if len(pitches) == 1 else _PATTERN_CLOSURE_STATES
+                limit = (
+                    _FIXED_CLOSURE_STATES
+                    if len(pitches) == 1
+                    else _PATTERN_CLOSURE_STATES
+                )
                 with LedgerReservation(ledger, build_owner) as repeat_work:
                     repeat_work.reserve(
                         nodes=32 + 4 * len(pitches) + 48 * min(len(stations), limit)
@@ -370,7 +383,9 @@ class PaddedFrontLaw:
                         repeat_work.transfer_to(owner, nodes=result.retained_nodes)
                         return result
             # An irregular short train costs more to close than to issue directly.
-            direct = direct or (pitches is None and len(stations) <= _DIRECT_SMALL_STATIONS)
+            direct = direct or (
+                pitches is None and len(stations) <= _DIRECT_SMALL_STATIONS
+            )
             if not direct and len(stations) >= _MIN_REPEAT_STATIONS:
                 # Long irregular trains use the same finite receiving action
                 # algebra, regardless of their pitch-word periodicity.
@@ -379,13 +394,17 @@ class PaddedFrontLaw:
                     builder = FrontGeometryBuilder(self.station, graph_work)
                     root = builder.literal(stations, end)
                     try:
-                        graph = compile_front_graph(builder, root, self.cell, word, begin, first, ledger)
+                        graph = compile_front_graph(
+                            builder, root, self.cell, word, begin, first, ledger
+                        )
                     except UnclosedFront:
                         # A literal source can still use the exact direct legs.
                         pass
                     else:
                         result = PaddedFront(begin, graph, ())
-                        graph_work.transfer_to(owner, entries=1, nodes=result.retained_nodes)
+                        graph_work.transfer_to(
+                            owner, entries=1, nodes=result.retained_nodes
+                        )
                         return result
             reservation.reserve(nodes=47 * len(stations))
             legs: list[_FrontLeg] = []
@@ -440,7 +459,9 @@ class PaddedFrontLaw:
             first = _WIDTH
             if gap is not None:
                 values = fold_slp_dag(
-                    arena, gap, empty_value=True,
+                    arena,
+                    gap,
+                    empty_value=True,
                     terminal_value=lambda digit: digit == CLEAR[0],
                     concatenate=lambda left, right: left and right,
                     repeat=lambda value, count: count == 0 or value,
@@ -460,7 +481,9 @@ class PaddedFrontLaw:
                 self.station,
             )
             try:
-                graph = compile_front_graph(builder, train, self.cell, word, 0, first, ledger)
+                graph = compile_front_graph(
+                    builder, train, self.cell, word, 0, first, ledger
+                )
             except UnclosedFront:
                 return None
             result = PaddedFront(0, graph, ())
@@ -576,7 +599,9 @@ class PaddedFrontLaw:
                     selected = (
                         index
                         if index < len(repeated.crossings)
-                        else (repeated.entry + (index - repeated.entry) % repeated.period)
+                        else (
+                            repeated.entry + (index - repeated.entry) % repeated.period
+                        )
                     )
                     local = source.stations[index] - source.begin - _WIDTH
                     age = pairs - local // 2

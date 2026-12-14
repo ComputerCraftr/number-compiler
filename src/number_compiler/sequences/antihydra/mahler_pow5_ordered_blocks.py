@@ -122,8 +122,14 @@ class Pow5OrderedBlock:
         return issue_context_action(self, slices, context)
 
     def lucas_projective_defect(
-        self, cut: int, width: int, rows: tuple[int, int], face: MaskedFace,
-        *, sector: int | None = None, max_work: int = 1_000_000,
+        self,
+        cut: int,
+        width: int,
+        rows: tuple[int, int],
+        face: MaskedFace,
+        *,
+        sector: int | None = None,
+        max_work: int = 1_000_000,
     ) -> LucasCarryReadout:
         """Selected GF(2) physical-phase defect; never a period certificate."""
         from .mahler_cf_lucas_carry import settled_lucas_defect

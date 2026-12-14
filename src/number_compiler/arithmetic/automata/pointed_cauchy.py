@@ -33,7 +33,9 @@ def _valuation(value: int, prime: int) -> int:
 
 
 def _combine_nodes(
-    nodes: tuple[int, ...] | list[int], weights: tuple[int, ...] | list[int], modulus: int,
+    nodes: tuple[int, ...] | list[int],
+    weights: tuple[int, ...] | list[int],
+    modulus: int,
 ) -> tuple[tuple[int, ...], tuple[int, ...]]:
     combined: dict[int, int] = {}
     for node, weight in zip(nodes, weights, strict=True):
@@ -96,8 +98,7 @@ class CauchyPlan:
         # Genuine nonzero singleton packet nodes, W(0)=1. Same coordinates
         # as the Pow5/Rule30 donor; lift in the receiver's actual prime.
         nodes = tuple(
-            -((t + 2) * (t + 1) * (t - 1) // 2)
-            for t in range(5, 5 + 4 * (gap + 1), 4)
+            -((t + 2) * (t + 1) * (t - 1) // 2) for t in range(5, 5 + 4 * (gap + 1), 4)
         )
         charge((gap + 1) ** 2)
         dual = tuple(
@@ -108,8 +109,13 @@ class CauchyPlan:
             for w in nodes
         )
         lift = max(
-            (max(0, _valuation(c.denominator, prime) - _valuation(c.numerator, prime))
-             for c in dual if c),
+            (
+                max(
+                    0, _valuation(c.denominator, prime) - _valuation(c.numerator, prime)
+                )
+                for c in dual
+                if c
+            ),
             default=0,
         )
         live = precision + lift
@@ -119,7 +125,8 @@ class CauchyPlan:
         if any(c.denominator % prime == 0 for c in lifted):
             raise ArithmeticError("Cauchy weight is not integral at lifted precision")
         weights: tuple[int, ...] = tuple(
-            c.numerator * cast(int, pow(c.denominator, -1, modulus)) % modulus for c in lifted
+            c.numerator * cast(int, pow(c.denominator, -1, modulus)) % modulus
+            for c in lifted
         )
         # Equal coordinates at the effective precision give the same source
         # response. Combine their weights before issuing any evaluation.
@@ -136,8 +143,7 @@ class CauchyPlan:
                 result = (0,) * len(values)
             charge(len(values) * ((modulus.bit_length() + 63) // 64))
             result = tuple(
-                (a + weight * b) % modulus
-                for a, b in zip(result, values, strict=True)
+                (a + weight * b) % modulus for a, b in zip(result, values, strict=True)
             )
         assert result is not None
         divisor = self.prime**self.lift
@@ -147,8 +153,12 @@ class CauchyPlan:
 
 
 def contract_normalized(
-    lower: int, upper: int, prime: int, precision: int,
-    evaluate: Callable[[int, int], Vector], charge: Charge,
+    lower: int,
+    upper: int,
+    prime: int,
+    precision: int,
+    evaluate: Callable[[int, int], Vector],
+    charge: Charge,
 ) -> tuple[Vector, int, int]:
     """Contract at the direct endpoint or through a bounded Cauchy plan.
 
@@ -276,7 +286,9 @@ def contract_binary_faces(
                     if shift < 0:
                         raise ArithmeticError("invalid normalized residual floor")
                     zero_weight = (-1 if signed else 1) if fixed_zero[level] else z
-                    coefficient = pow(w, shift, modulus) * (1 if bit else zero_weight) % modulus
+                    coefficient = (
+                        pow(w, shift, modulus) * (1 if bit else zero_weight) % modulus
+                    )
                     if not coefficient:
                         continue
                     charge(size * limbs * (3 + shift.bit_length()))
@@ -290,6 +302,11 @@ def contract_binary_faces(
         return values[0]
 
     values, evaluations, lift = contract_normalized(
-        lower, upper, prime, precision, evaluate, charge,
+        lower,
+        upper,
+        prime,
+        precision,
+        evaluate,
+        charge,
     )
     return FaceReadout(values, lower, upper, evaluations, lift, residuals)

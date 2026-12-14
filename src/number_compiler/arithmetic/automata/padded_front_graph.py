@@ -35,7 +35,9 @@ class UnclosedFront(ValueError):
 def _step(cell: _Cell, frame: bytes, port: bytes, ledger: ResourceLedger) -> bytes:
     inputs = frame + port
     ledger.bump(keys.REFLECTED_STRIP_FRONT_LOCAL_CELLS, _WIDTH)
-    return bytes(cell(a, b, c) for a, b, c in zip(inputs, inputs[1:], inputs[2:], strict=False))
+    return bytes(
+        cell(a, b, c) for a, b, c in zip(inputs, inputs[1:], inputs[2:], strict=False)
+    )
 
 
 def _quiet(cell: _Cell, state: _State, length: int, ledger: ResourceLedger) -> _State:
@@ -60,7 +62,7 @@ def _packet(
     frame, pending = state
     word = CLEAR * int(pending) + station[:length]
     for index in range(0, len(word) - 1, 2):
-        frame = _step(cell, frame, word[index:index + 2], ledger)
+        frame = _step(cell, frame, word[index : index + 2], ledger)
     half = bool(len(word) % 2)
     remaining = max(0, length - len(station))
     if half and remaining:
@@ -75,14 +77,17 @@ def _packet(
 
 
 def _packet_outlets(
-    cell: _Cell, station: bytes, state: _State, gaps: tuple[int, ...],
+    cell: _Cell,
+    station: bytes,
+    state: _State,
+    gaps: tuple[int, ...],
     ledger: ResourceLedger,
 ) -> tuple[_State, ...]:
     """Contract the common station core once for all guarded clear ports."""
     frame, pending = state
     word = CLEAR * int(pending) + station
     for index in range(0, len(word) - 1, 2):
-        frame = _step(cell, frame, word[index:index + 2], ledger)
+        frame = _step(cell, frame, word[index : index + 2], ledger)
     consumed = len(word) % 2
     if consumed:
         frame = _step(cell, frame, word[-1:] + CLEAR, ledger)
@@ -93,7 +98,9 @@ def _packet_outlets(
         following = _step(cell, frame, CLEAR * 2, ledger)
         if following == frame:
             ledger.bump(keys.REFLECTED_STRIP_FRONT_FIXED_RETURNS)
-            return tuple((frames[min(pairs, index)], bool(half)) for pairs, half in demands)
+            return tuple(
+                (frames[min(pairs, index)], bool(half)) for pairs, half in demands
+            )
         if index == _QUIET_LIMIT:
             raise UnclosedFront("clear port does not have a guarded fixed return")
         frame = following
@@ -172,21 +179,33 @@ class FrontGeometryBuilder:
             copies *= node.right
             child = node.left
             node = self.nodes[child]
-        return self._intern(_Geometry("repeat", child, copies, node.width * copies, node.stations * copies))
+        return self._intern(
+            _Geometry(
+                "repeat", child, copies, node.width * copies, node.stations * copies
+            )
+        )
 
     def join(self, left: int, right: int) -> int:
         if left == right:
             return self.repeat(left, 2)
         a, b = self.nodes[left], self.nodes[right]
-        return self._intern(_Geometry("join", left, right, a.width + b.width, a.stations + b.stations))
+        return self._intern(
+            _Geometry("join", left, right, a.width + b.width, a.stations + b.stations)
+        )
 
     def literal(self, stations: Sequence[int], end: int) -> int:
         # Source positions are spatial input geometry, not a receiving trace.
         self.work.reserve(nodes=2 * len(stations))
-        row = [self.packet(b - a - len(self.station)) for a, b in zip(stations, stations[1:], strict=False)]
+        row = [
+            self.packet(b - a - len(self.station))
+            for a, b in zip(stations, stations[1:], strict=False)
+        ]
         row.append(self.packet(max(4, end - stations[-1] - len(self.station))))
         while len(row) > 1:
-            row = [self.join(row[i], row[i + 1]) if i + 1 < len(row) else row[i] for i in range(0, len(row), 2)]
+            row = [
+                self.join(row[i], row[i + 1]) if i + 1 < len(row) else row[i]
+                for i in range(0, len(row), 2)
+            ]
         return row[0]
 
     def grammar(self, arena: SLPNodeArena, root: int) -> int | None:
@@ -194,11 +213,17 @@ class FrontGeometryBuilder:
         width = len(self.station)
 
         def terminal(digit: int) -> _Grammar:
-            return _Grammar(1, digit == CLEAR[0], bytes((digit,)) if 0 <= digit <= 9 else None, None)
+            return _Grammar(
+                1, digit == CLEAR[0], bytes((digit,)) if 0 <= digit <= 9 else None, None
+            )
 
         def join(a: _Grammar, b: _Grammar) -> _Grammar:
             size = a.width + b.width
-            literal = a.literal + b.literal if size <= width and a.literal is not None and b.literal is not None else None
+            literal = (
+                a.literal + b.literal
+                if size <= width and a.literal is not None and b.literal is not None
+                else None
+            )
             train = None
             if a.literal == self.station and b.clear and b.width >= 4:
                 train = self.packet(b.width)
@@ -208,13 +233,23 @@ class FrontGeometryBuilder:
 
         def repeat(a: _Grammar, copies: int) -> _Grammar:
             size = a.width * copies
-            literal = a.literal * copies if size <= width and a.literal is not None else None
-            train = self.repeat(a.train, copies) if a.train is not None and copies > 0 else None
+            literal = (
+                a.literal * copies if size <= width and a.literal is not None else None
+            )
+            train = (
+                self.repeat(a.train, copies)
+                if a.train is not None and copies > 0
+                else None
+            )
             return _Grammar(size, a.clear or copies == 0, literal, train)
 
         values = fold_slp_dag(
-            arena, root, empty_value=_Grammar(0, True, b"", None),
-            terminal_value=terminal, concatenate=join, repeat=repeat,
+            arena,
+            root,
+            empty_value=_Grammar(0, True, b"", None),
+            terminal_value=terminal,
+            concatenate=join,
+            repeat=repeat,
             on_schedule=lambda _: self.work.reserve(nodes=1),
             on_unschedule=lambda count: self.work.release(nodes=count),
             on_evaluate=lambda _: self.work.reserve(nodes=width + 4),
@@ -245,10 +280,24 @@ class FrontGraph:
 
     @property
     def retained_nodes(self) -> int:
-        return 32 + 6 * len(self.geometry) + 12 * len(self.states) + sum(2 + len(action) for action in self.actions)
+        return (
+            32
+            + 6 * len(self.geometry)
+            + 12 * len(self.states)
+            + sum(2 + len(action) for action in self.actions)
+        )
 
     def binding(self) -> tuple[object, ...]:
-        return self.first, self.begin, self.word, self.root, self.geometry, self.action_ids, self.states, self.actions
+        return (
+            self.first,
+            self.begin,
+            self.word,
+            self.root,
+            self.geometry,
+            self.action_ids,
+            self.states,
+            self.actions,
+        )
 
     def __getitem__(self, index: int) -> int:
         if index < 0:
@@ -298,7 +347,9 @@ class FrontGraph:
     def action(self, node: int) -> _Action:
         return self.actions[self.action_ids[node]]
 
-    def frame(self, cell: _Cell, station: bytes, pairs: int, ledger: ResourceLedger) -> bytes:
+    def frame(
+        self, cell: _Cell, station: bytes, pairs: int, ledger: ResourceLedger
+    ) -> bytes:
         prefix = self.first - self.begin - _WIDTH
         length = 2 * pairs
         if length < prefix:
@@ -307,7 +358,9 @@ class FrontGraph:
         node_id, state = self.root, 0
         if offset >= self.geometry[node_id].width:
             state = self.action(node_id)[state]
-            return _quiet(cell, self.states[state], offset - self.geometry[node_id].width, ledger)[0]
+            return _quiet(
+                cell, self.states[state], offset - self.geometry[node_id].width, ledger
+            )[0]
         # Descend only the unresolved prefix. Every complete sibling is a
         # canonical receiving action, never a list of its station occurrences.
         owner = ledger.register("padded-front-graph-read", "temporary_work")
@@ -331,12 +384,21 @@ class FrontGraph:
 
 
 def compile_front_graph(
-    builder: FrontGeometryBuilder, root: int, cell: _Cell, word: bytes,
-    begin: int, first: int, ledger: ResourceLedger,
+    builder: FrontGeometryBuilder,
+    root: int,
+    cell: _Cell,
+    word: bytes,
+    begin: int,
+    first: int,
+    ledger: ResourceLedger,
 ) -> FrontGraph:
     """Close the receiver alphabet, then compose the source DAG in that algebra."""
     work = builder.work
-    gaps = tuple(sorted({_normal_gap(node.left) for node in builder.nodes if node.kind == "packet"}))
+    gaps = tuple(
+        sorted(
+            {_normal_gap(node.left) for node in builder.nodes if node.kind == "packet"}
+        )
+    )
     initial = _quiet(cell, (word, False), first - begin - _WIDTH, ledger)
     states: list[_State] = []
     state_ids: dict[_State, int] = {}
@@ -383,11 +445,23 @@ def compile_front_graph(
         if node.kind == "packet":
             action = tuple(transitions[_normal_gap(node.left)])
         elif node.kind == "join":
-            action = _compose(actions[geometry_actions[node.left]], actions[geometry_actions[node.right]])
+            action = _compose(
+                actions[geometry_actions[node.left]],
+                actions[geometry_actions[node.right]],
+            )
         else:
             action = _power(actions[geometry_actions[node.left]], node.right)
         geometry_actions.append(intern(action))
-    graph = FrontGraph(first, begin, word, root, tuple(builder.nodes), tuple(geometry_actions), tuple(states), tuple(actions))
+    graph = FrontGraph(
+        first,
+        begin,
+        word,
+        root,
+        tuple(builder.nodes),
+        tuple(geometry_actions),
+        tuple(states),
+        tuple(actions),
+    )
     # Check the actual terminal seam independently of the normalized gaps.
     final = graph.action(root)[0]
     _quiet(cell, graph.states[final], 2 * (_QUIET_LIMIT + 1), ledger)

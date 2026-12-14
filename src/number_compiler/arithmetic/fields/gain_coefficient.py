@@ -194,7 +194,9 @@ def contract_gain_coefficient(
     return value % (1 << precision), factorial_steps, block_reads, algorithm
 
 
-def gain_support_is_zero(horizon: int, order: int, precision: int, *, work: GainWork) -> bool:
+def gain_support_is_zero(
+    horizon: int, order: int, precision: int, *, work: GainWork
+) -> bool:
     """Prove every weighted source coefficient vanishes by Kummer valuation.
 
     The initial source constant is a multiple of eight; the i-th carry
@@ -206,7 +208,9 @@ def gain_support_is_zero(horizon: int, order: int, precision: int, *, work: Gain
         return True
     # The ordinary bounded coefficient engine is cheaper for small and
     # edge demands. Only preflight a large, genuinely middle aperture.
-    if horizon.bit_length() < 512 or uses_short_gain_binomial(horizon, order, precision):
+    if horizon.bit_length() < 512 or uses_short_gain_binomial(
+        horizon, order, precision
+    ):
         return False
     # An odd binomial gives a live source-constant term at precision > 3.
     # Its selected bits are a subset of the horizon by Lucas's theorem.

@@ -20,7 +20,9 @@ from tests.sequences.reverse_add.execution.test_q19_punctured_spatial_repeat_pow
 
 
 @pytest.mark.parametrize("uniform", (False, True))
-def test_shared_concat_source_stays_compressed(uniform: bool, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_shared_concat_source_stays_compressed(
+    uniform: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
     low = (10, 10) if uniform else (10, 11)
     high = low[::-1]
     for _ in range(8):
@@ -35,11 +37,14 @@ def test_shared_concat_source_stays_compressed(uniform: bool, monkeypatch: pytes
             a, b = arena.concat(a, b), arena.concat(b, a)
         root = arena.concat_many((arena.terminal(19), a, arena.terminal(21)))
         source = owner.publish(owner.candidate(root, 1))
-        assert tuple(owner.iter_digits(source)) == tuple(owner.iter_digits(owner.initial))
+        assert tuple(owner.iter_digits(source)) == tuple(
+            owner.iter_digits(owner.initial)
+        )
         expected = tuple(owner.iter_digits(source))
         for _ in range(4):
             expected = literal_step(expected)
         if not uniform:
+
             def forbid(self: object, root: int) -> Never:
                 raise AssertionError("expanded a nonuniform shared CONCAT source")
 
@@ -47,10 +52,25 @@ def test_shared_concat_source_stays_compressed(uniform: bool, monkeypatch: pytes
         result = owner.apply_punctured_pair_block(source, steps=4)
         assert tuple(owner.iter_digits(result)) == expected
         if uniform:
-            assert owner.ledger.counters[keys.REVERSE_Q19_PUNCTURED_INPUT_GRAMMAR_NODES_VISITED] <= 5
+            assert (
+                owner.ledger.counters[
+                    keys.REVERSE_Q19_PUNCTURED_INPUT_GRAMMAR_NODES_VISITED
+                ]
+                <= 5
+            )
         else:
-            assert owner.ledger.counters[keys.REVERSE_Q19_PUNCTURED_SPATIAL_PROJECTOR_STEPS] == 4
-            assert owner.ledger.counters.get(keys.REVERSE_Q19_PUNCTURED_INPUT_GRAMMAR_NODES_VISITED, 0) == 0
+            assert (
+                owner.ledger.counters[
+                    keys.REVERSE_Q19_PUNCTURED_SPATIAL_PROJECTOR_STEPS
+                ]
+                == 4
+            )
+            assert (
+                owner.ledger.counters.get(
+                    keys.REVERSE_Q19_PUNCTURED_INPUT_GRAMMAR_NODES_VISITED, 0
+                )
+                == 0
+            )
     finally:
         owner.dispose()
     assert owner.ledger.nodes == owner.ledger.entries == 0

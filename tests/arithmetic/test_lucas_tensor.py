@@ -19,13 +19,17 @@ from number_compiler.arithmetic.automata.lucas_tensor import (
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 
 
-def _literal_coefficient(factors: tuple[BooleanFactor, ...], axes: tuple[int, ...]) -> int:
+def _literal_coefficient(
+    factors: tuple[BooleanFactor, ...], axes: tuple[int, ...]
+) -> int:
     """Independent finite-difference oracle, only on a small test domain."""
     out = 0
     for mask in range(1 << len(axes)):
         live = {axis for i, axis in enumerate(axes) if mask >> i & 1}
         out += (-1) ** (len(axes) - mask.bit_count()) * prod(
-            factor.values[sum(1 << j for j, axis in enumerate(factor.scope) if axis in live)]
+            factor.values[
+                sum(1 << j for j, axis in enumerate(factor.scope) if axis in live)
+            ]
             for factor in factors
         )
     return out
@@ -40,10 +44,16 @@ def test_random_factored_coefficients(prime: int, precision: int) -> None:
         factors: list[BooleanFactor] = []
         for _ in range(rng.randrange(1, 6)):
             scope = tuple(rng.sample(range(n), rng.randrange(n + 1)))
-            factors.append(BooleanFactor(scope, tuple(rng.randrange(-5, 6) for _ in range(1 << len(scope)))))
+            factors.append(
+                BooleanFactor(
+                    scope, tuple(rng.randrange(-5, 6) for _ in range(1 << len(scope)))
+                )
+            )
         source = tuple(factors)
         expected = _literal_coefficient(source, axes) % prime**precision
-        actual = contract_lucas_coefficient(source, axes, prime=prime, precision=precision)
+        actual = contract_lucas_coefficient(
+            source, axes, prime=prime, precision=precision
+        )
         assert actual.value == expected
 
 
@@ -56,7 +66,9 @@ def test_64_source_ports_with_pointed_newton_support(prime: int, gap: int) -> No
     source = tuple(BooleanFactor((i,), (0, 1)) for i in range(16))
     source += tuple(BooleanFactor((i,), (1, 4)) for i in range(16, 64))
     source += tuple(BooleanFactor((i,), (1, 3)) for i in range(gap))
-    actual = contract_lucas_coefficient(source, tuple(range(16)), prime=prime, precision=8)
+    actual = contract_lucas_coefficient(
+        source, tuple(range(16)), prime=prime, precision=8
+    )
     assert actual.value == 3**gap % prime**8
     assert (actual.lower, actual.upper, actual.evaluations) == (16, 16 + gap, gap + 1)
     assert actual.max_separator <= 3
@@ -68,9 +80,14 @@ def test_packed_relabelled_local_factors() -> None:
         for _ in range(80):
             positions = tuple(rng.sample(range(width), rng.randrange(width + 1)))
             values = tuple(rng.randrange(2) for _ in range(1 << len(positions)))
-            actual = unpack_binary_table(lift_binary_table(pack_binary_table(values), positions, width, {}), 1 << width)
-            expected = tuple(values[sum((mask >> pos & 1) << j for j, pos in enumerate(positions))]
-                             for mask in range(1 << width))
+            actual = unpack_binary_table(
+                lift_binary_table(pack_binary_table(values), positions, width, {}),
+                1 << width,
+            )
+            expected = tuple(
+                values[sum((mask >> pos & 1) << j for j, pos in enumerate(positions))]
+                for mask in range(1 << width)
+            )
             assert actual == expected
 
 
@@ -120,16 +137,23 @@ def test_packed_phase_against_literal_selection() -> None:
             for tick in range(horizon):
                 if tick & required == required and not tick & forbidden:
                     expected ^= 1 << (tick % period)
-            assert packed_phase_coefficient(horizon, required, forbidden, period) == expected
+            assert (
+                packed_phase_coefficient(horizon, required, forbidden, period)
+                == expected
+            )
 
 
-def test_narrow_aperture_reuses_topology_schedule(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_narrow_aperture_reuses_topology_schedule(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     from number_compiler.arithmetic.automata import lucas_tensor
 
     calls: list[tuple[tuple[int, ...], ...]] = []
     original = lucas_tensor.schedule_elimination
 
-    def observe(scopes: tuple[tuple[int, ...], ...], work: lucas_tensor.TensorWork) -> lucas_tensor.EliminationPlan:
+    def observe(
+        scopes: tuple[tuple[int, ...], ...], work: lucas_tensor.TensorWork
+    ) -> lucas_tensor.EliminationPlan:
         calls.append(scopes)
         return original(scopes, work)
 
@@ -154,6 +178,9 @@ def test_elimination_schedule_refuses_changed_topology() -> None:
 
     work = lucas_tensor.TensorWork(10_000, 3)
     plan = lucas_tensor.schedule_elimination(((0,), (0, 1)), work)
-    factors = [lucas_tensor.TensorFactor((0,), (1, 2)), lucas_tensor.TensorFactor((1, 0), (1, 2, 3, 4))]
+    factors = [
+        lucas_tensor.TensorFactor((0,), (1, 2)),
+        lucas_tensor.TensorFactor((1, 0), (1, 2, 3, 4)),
+    ]
     with pytest.raises(ValueError, match="topology"):
         lucas_tensor.eliminate_scheduled(factors, 9, work, plan)

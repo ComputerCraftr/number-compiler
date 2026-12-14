@@ -3,6 +3,7 @@
 Adapted from the Pow5 GF(2) Lucas carry prefix contraction. Rank is a
 transient receiving query, never an identifier or an occurrence certificate.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -10,8 +11,11 @@ from dataclasses import dataclass, field
 
 def first_masked_coordinate(free: int, fixed: int, start: int) -> int | None:
     """Least coordinate in an admitted face at or above start, without a rank."""
-    if (any(type(v) is not int or v < 0 for v in (free, fixed, start))
-            or free & fixed or max(free.bit_length(), fixed.bit_length()) > 4096):
+    if (
+        any(type(v) is not int or v < 0 for v in (free, fixed, start))
+        or free & fixed
+        or max(free.bit_length(), fixed.bit_length()) > 4096
+    ):
         raise ValueError("invalid masked Lucas coordinate")
     target = max(0, start - fixed)
     if target > free:
@@ -38,9 +42,13 @@ class MaskedFace:
     _runs: tuple[tuple[int, int], ...] = field(init=False, repr=False)
 
     def __post_init__(self) -> None:
-        if (type(self.free) is not int or type(self.fixed) is not int
-                or min(self.free, self.fixed) < 0 or self.free & self.fixed
-                or max(self.free.bit_length(), self.fixed.bit_length()) > 4096):
+        if (
+            type(self.free) is not int
+            or type(self.fixed) is not int
+            or min(self.free, self.fixed) < 0
+            or self.free & self.fixed
+            or max(self.free.bit_length(), self.fixed.bit_length()) > 4096
+        ):
             raise ValueError("invalid masked Lucas inlet")
         remaining = self.free
         runs: list[tuple[int, int]] = []
@@ -85,6 +93,7 @@ class MaskedFace:
         upper = MaskedFace(self.free & ~low, self.fixed & ~low)
         return tuple(
             upper.rank(stop - residue)
-            if residue & (low & ~self.free) == self.fixed & low else 0
+            if residue & (low & ~self.free) == self.fixed & low
+            else 0
             for residue in range(period)
         )

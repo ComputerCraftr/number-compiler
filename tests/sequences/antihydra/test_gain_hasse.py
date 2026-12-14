@@ -94,19 +94,27 @@ def test_astronomical_kummer_support_puncture(monkeypatch: pytest.MonkeyPatch) -
     order = (1 << 4094) | rng.getrandbits(4094)
     precision = 16
     extent = gain_prefix_extent(horizon, order, precision)
-    assert all(order.bit_count() + (horizon-i-order).bit_count()
-               - (horizon-i).bit_count() >= precision for i in range(extent+1))
+    assert all(
+        order.bit_count()
+        + (horizon - i - order).bit_count()
+        - (horizon - i).bit_count()
+        >= precision
+        for i in range(extent + 1)
+    )
 
     def forbidden(*_args: object, **_kwargs: object) -> None:
-        raise AssertionError('vanished covector opened its source or factorials')
+        raise AssertionError("vanished covector opened its source or factorials")
 
-    monkeypatch.setattr(AntihydraArithmeticTerm, 'arithmetic_image', forbidden)
-    monkeypatch.setattr('number_compiler.sequences.antihydra.gain_hasse.contract_gain_coefficient', forbidden)
+    monkeypatch.setattr(AntihydraArithmeticTerm, "arithmetic_image", forbidden)
+    monkeypatch.setattr(
+        "number_compiler.sequences.antihydra.gain_hasse.contract_gain_coefficient",
+        forbidden,
+    )
     for shifted in (False, True):
         term = AntihydraArithmeticTerm(extent, shared_cache=False)
         result = term.gain_coefficient(horizon, order, precision, shifted=shifted)
         assert result.value == result.coefficient_terms == result.factorial_steps == 0
-        assert result.algorithm == 'lucas-zero'
+        assert result.algorithm == "lucas-zero"
         assert term.arithmetic_workspace is None
 
 

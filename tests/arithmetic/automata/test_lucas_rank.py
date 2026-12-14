@@ -1,4 +1,5 @@
 """Independent rank and finite Cauchy controls."""
+
 from functools import partial
 from random import Random
 from unittest.mock import patch
@@ -37,12 +38,16 @@ def test_astronomical_phase_and_suffix_guards() -> None:
         assert demand.masses(period, modulus=9) == tuple(v % 9 for v in expected)
         assert demand.masses(period, cap=3) == tuple(min(v, 3) for v in expected)
     demand = LucasPhaseDemand(1 << 4095, forbidden=((1 << 4095) - 1) ^ 3)
-    with patch.object(LucasPhaseDemand, 'masses', side_effect=AssertionError('phase sweep')):
+    with patch.object(
+        LucasPhaseDemand, "masses", side_effect=AssertionError("phase sweep")
+    ):
         assert demand.has_selection_at_or_after(2)
         assert not demand.has_selection_at_or_after(4)
 
 
-def _evaluate_polynomial(values: tuple[int, ...], w: int, modulus: int) -> tuple[int, ...]:
+def _evaluate_polynomial(
+    values: tuple[int, ...], w: int, modulus: int
+) -> tuple[int, ...]:
     return (sum(c * pow(w, i, modulus) for i, c in enumerate(values)) % modulus,)
 
 

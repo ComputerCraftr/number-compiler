@@ -72,9 +72,10 @@ class LucasPhaseDemand:
             return True
         from .lucas_rank import first_masked_coordinate
 
-        free = ((1 << (self.horizon - self.required - 1).bit_length()) - 1)
-        first = first_masked_coordinate(free & ~(self.required | self.forbidden),
-                                        self.required, start)
+        free = (1 << (self.horizon - self.required - 1).bit_length()) - 1
+        first = first_masked_coordinate(
+            free & ~(self.required | self.forbidden), self.required, start
+        )
         return first is not None and first < self.horizon
 
     def masses(
@@ -98,7 +99,7 @@ class LucasPhaseDemand:
         if period & (period - 1) == 0 and self.horizon.bit_length() >= 64:
             from .lucas_rank import MaskedFace
 
-            free = ((1 << (self.horizon - self.required - 1).bit_length()) - 1)
+            free = (1 << (self.horizon - self.required - 1).bit_length()) - 1
             face = MaskedFace(free & ~(self.required | self.forbidden), self.required)
             masses = face.low_residue_masses(self.horizon, period)
             if modulus is not None:
@@ -119,7 +120,7 @@ class LucasPhaseDemand:
         # represented physical horizon. The ordinary phase DP remains optimal
         # for broad faces.
         if self.horizon.bit_length() >= 256:
-            free = ((1 << (self.horizon - self.required - 1).bit_length()) - 1)
+            free = (1 << (self.horizon - self.required - 1).bit_length()) - 1
             free &= ~(self.required | self.forbidden)
             if free.bit_count() <= 3:
                 masses = _pointed_phase_masses(self, period, free)
@@ -193,8 +194,10 @@ def _pointed_phase_masses(
             edges: list[int] = []
             for bit in (0, 1):
                 difference = bit - ((bound >> level) & 1)
-                key = ((phase + bit * (offset % period)) % period,
-                       difference if difference else comparison)
+                key = (
+                    (phase + bit * (offset % period)) % period,
+                    difference if difference else comparison,
+                )
                 edges.append(following.setdefault(key, len(following)))
             rows.append((edges[0], edges[1]))
         layers.append(tuple(rows))
@@ -207,7 +210,10 @@ def _pointed_phase_masses(
     # in the lifted binary receiver. Work is bounded by the small face and
     # the public phase limit, independent of the represented horizon.
     return contract_binary_faces(
-        tuple(layers), terminals, prime=2, precision=len(offsets) + 1,
+        tuple(layers),
+        terminals,
+        prime=2,
+        precision=len(offsets) + 1,
         charge=lambda _units: None,
     ).values
 
@@ -228,7 +234,9 @@ def hermite_ninth_root(
     polynomial = 0
     from .lucas_tensor import packed_phase_coefficient
 
-    packed = packed_phase_coefficient(demand.horizon, demand.required, demand.forbidden, 18)
+    packed = packed_phase_coefficient(
+        demand.horizon, demand.required, demand.forbidden, 18
+    )
     while packed:
         bit = packed & -packed
         tick = bit.bit_length() - 1

@@ -14,7 +14,9 @@ from tests.sequences.xor_rev8.literal import xor_oct_step
 
 
 @pytest.mark.parametrize("multiplier", (2, 3, 93))
-def test_wide_reflection_and_native_owner(multiplier: int, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_wide_reflection_and_native_owner(
+    multiplier: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
     import number_compiler.sequences.xor_rev8.reflected_grammar as grammar
 
     ledger = ResourceLedger()
@@ -28,7 +30,9 @@ def test_wide_reflection_and_native_owner(multiplier: int, monkeypatch: pytest.M
             a, b = arena.concat(a, b), arena.concat(b, a)
         small = arena.repeat(a, 2)
         reference = int("".join(map(str, reversed(arena.materialize(small)))), 8)
-        expected = tuple(map(int, format(xor_oct_step(reference, multiplier), "o")[::-1]))
+        expected = tuple(
+            map(int, format(xor_oct_step(reference, multiplier), "o")[::-1])
+        )
 
         def forbid(*args: object, **kwargs: object) -> None:
             raise AssertionError("aligned source reopened its flat motif extractor")
@@ -37,13 +41,17 @@ def test_wide_reflection_and_native_owner(multiplier: int, monkeypatch: pytest.M
         monkeypatch.setattr(LedgerSLPArena, "materialize", forbid)
         result = advance_spatial_word(arena, action, small, scratch)
         assert arena.nodes[result].length == len(expected)
-        assert all(symbol_at(arena, result, i) == digit for i, digit in enumerate(expected))
+        assert all(
+            symbol_at(arena, result, i) == digit for i, digit in enumerate(expected)
+        )
         huge = arena.repeat(a, 1 << 4096)
         paired = pair_reflected_word(arena, huge, scratch)
         width = arena.nodes[huge].length
         assert arena.nodes[paired].length == width
         for index in (0, 1, 31, width // 2 - 1, width // 2, width - 1):
-            assert symbol_at(arena, paired, index) == 8 * symbol_at(arena, huge, index) + symbol_at(arena, huge, width - 1 - index)
+            assert symbol_at(arena, paired, index) == 8 * symbol_at(
+                arena, huge, index
+            ) + symbol_at(arena, huge, width - 1 - index)
         # The wide repeat is consumed by the existing spatial action owner,
         # not just an independently tested paired-source prototype.
         huge_result = advance_spatial_word(arena, action, huge, scratch)

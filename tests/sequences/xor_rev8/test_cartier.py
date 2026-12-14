@@ -186,11 +186,18 @@ def test_hermite_cartier_contraction_matches_literal_band(seed: int) -> None:
     for index in (0, 1, 15, 1025, 4098, (1 << 1024) + 123456):
         for start in (0, 1, 17, max(0, index - 511), index):
             for count in (1, 17, 1024, 4096):
-                expected = primary_jet_pair(source.band(index, start, count, ledger), 16)
-                assert cartier_hermite(source, index, start, count, ledger, scratch) == expected
+                expected = primary_jet_pair(
+                    source.band(index, start, count, ledger), 16
+                )
+                assert (
+                    cartier_hermite(source, index, start, count, ledger, scratch)
+                    == expected
+                )
 
 
-def test_hermite_production_owner_does_not_open_band(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_hermite_production_owner_does_not_open_band(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     from number_compiler.api.query_types import Xor2Rev8TermQuery
     from number_compiler.arithmetic.polynomials.primary_jet import primary_jet_pair
     from number_compiler.sequences.xor_rev8.cartier import CartierSource
@@ -199,7 +206,9 @@ def test_hermite_production_owner_does_not_open_band(monkeypatch: pytest.MonkeyP
     query = Xor2Rev8TermQuery((1 << 1024) + 123456, seed=1)
     source = issue_cartier(1)
     assert source is not None
-    expected = primary_jet_pair(source.band(query.index, 17, 4096, ResourceLedger()), 16)
+    expected = primary_jet_pair(
+        source.band(query.index, 17, 4096, ResourceLedger()), 16
+    )
 
     def reject(*_args: object) -> None:
         pytest.fail("Hermite receiver opened physical digit band")
@@ -211,7 +220,9 @@ def test_hermite_production_owner_does_not_open_band(monkeypatch: pytest.MonkeyP
     assert term.resource_ledger.counters.get("xor_rev8_cartier_band_digits", 0) == 0
 
 
-def test_hermite_local_separator_does_not_build_layered_graph(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_hermite_local_separator_does_not_build_layered_graph(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     from number_compiler.arithmetic.automata import pointed_cauchy
     from number_compiler.arithmetic.polynomials.primary_jet import primary_jet_pair
     from number_compiler.sequences.xor_rev8.cartier import CartierSource
