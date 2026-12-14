@@ -123,6 +123,15 @@ At `c5d32617` the unfiltered unit selection took 94.90 seconds with
 16,216 passes and no failures. Eight Darwin kernel tests skipped on
 Linux. The release runner rejected those skips under its existing policy.
 
+The [early marker test](../../../tests/sequences/double_reverse/test_packed_c0_aperture.py)
+acquired the 96-digit inlet from the existing C0 source inside the
+4,096-step and 4,096-bit limits. Isolated pure and native wheel probes took
+31.2 and 1.6 ms respectively for that acquisition and about 52 ms each
+for the finite check. These are single observations. The ordinary stencil
+CLI served indices 79 and 84 at tick 1,904. At 2,480 it refused the
+state-bit demand. The separate joined owner refused the 9,956 anchor
+at the step limit with endpoint and phase-graph construction disabled.
+
 ## Remaining work
 
 No unrestricted temporal return follows from these finite contractions.

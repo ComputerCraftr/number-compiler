@@ -40,11 +40,20 @@ same number of digits at every step of a finite run. This holds even when
 their inward carries differ. The quotient preserves width growth on the
 closed border. Reading the digits themselves still requires the source.
 
-`Double_Reverse_Selected_Width_Check` proves the one-step match and lifts
+[`Double_Reverse_Selected_Width_Check`](../proofs/isabelle/families/double_reverse/ROOT) proves the one-step match and lifts
 it to equal-length lists of admitted carries in
 `double_reverse_width_growth_bisimulation_trace`. It gives two distinct
 borders with the same phase and checks ordered width-response composition.
 [Selected width theorems](../proofs/isabelle/families/double_reverse/selected_width/Double_Reverse_Selected_Width.thy)
+
+Two neighboring output digits of a reversed doubling recover one input
+digit and the carries on either side. The
+[ordered reflection proof](../proofs/isabelle/families/double_reverse/selected_width/Double_Reverse_Reflected_Marker_Lift.thy)
+derives this after high-zero trimming in
+`double_reverse_physical_reflection_seams`. Repeating a marker still needs
+a closed source relation that supplies those neighbors at each return.
+The [cut-415 control](sprints/week-of-2026-12-13/native-actions.md#december-14-signed-cut-control)
+shows why checking only the current carries is insufficient.
 
 The [`Five_Reverse`](../proofs/isabelle/families/five_reverse/ROOT) session includes packed-word and budget consumers for the
 two-step action, BCD validity, width bounds and first refusal. The executable
