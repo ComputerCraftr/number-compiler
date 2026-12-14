@@ -165,6 +165,16 @@ precision or on a pure-Python wheel use the portable carry fold.
 two-digit Q19 inlet check for source-transfer queries. The check requires
 an authenticated first birth and agreement across the inlet alternatives.
 
+`NUMBER_COMPILER_ENABLE_Q19_PHASE_DIAGONAL=1` lets the native
+[palindrome search](../src/number_compiler/sequences/reverse_add/execution/q19_event_spans.py)
+try a finite exclusion for decimal seeds starting with 9 and ending
+with 8. For an even horizon from 4 through 1,024, it can rule out a hit
+when the certified first and last digits differ at every positive step.
+The [border guard](../src/number_compiler/sequences/reverse_add/admission/q19_phase_guard.py)
+uses the original folded source. A matching pair, an uncertain carry,
+a capped ledger or a missing kernel leaves the ordinary chronological
+search in charge. This option does not certify further repetitions.
+
 The reflected C0 extension can also be requested explicitly with
 `NUMBER_COMPILER_BUILD_REFLECTED_MULTIPLY=1`.
 On ARM64, the scheduler tries the installed C0 extension

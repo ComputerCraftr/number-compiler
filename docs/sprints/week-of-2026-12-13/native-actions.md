@@ -216,6 +216,55 @@ The measured gain is for warm bounded residuals. The kernel still visits
 the intervening clipped apertures and does not implement a general
 diagonal atlas or a jump on an arbitrary seed.
 
+### Reverse/add and octal carry responses
+
+A decimal sum of nine passes the carry through. A smaller or larger sum
+fixes it. The [three-row guard](../../../src/number_compiler/kernels/native_reverse/phase_diagonal.hpp)
+uses those resets to combine a width increase, a quiet step and a second
+increase. It keeps the two ends separate. The registered
+[Q19 source theory](../../../proofs/isabelle/families/reverse_add/reverse_q19_integer_source_binding/Reverse_Q19_Integer_Source_Binding.thy)
+checks that each local output is independent of external carries under
+the required resets. That lemma covers the local arithmetic. The grammar
+compiler, resource accounting and full search were tested separately.
+
+The [installed search](../../../tests/validation/reversal/q19_phase_event_fixture.py)
+used a 1,806-digit mixed source. With ordinary search forbidden, the
+outer digits differed at every positive offset through four. Changing
+one remote digit forced an exact search. The admitted case used 398
+grammar export work units, 101 grammar nodes, 92 joins and one three-row
+contraction. Contracted column counts include conditional branches.
+
+Twelve alternating Linux x86-64 trials measured the installed CLI in one
+process, excluding interpreter startup. Median time for the mixed source
+went from 0.90 to 6.84 ms including acquisition. Repeating the query on
+one term went from 0.57 to 0.15 ms. With the remote digit changed, CLI
+time went from 0.87 to 7.54 ms. The new guard remains opt-in. The pure
+wheel used the ordinary search with either flag setting.
+
+The paired octal control shares nine and three carry corrections across
+27 possible inputs. The physical XOR families keep direct native word
+operations when enabled. A weighted count of sum-nine columns alone
+cannot reconstruct either ordered carry or the next physical width.
+No Cauchy reconstruction of such a count was added to the runtime.
+
+
+On the 640-digit octal fixture, the native wheel made eight word calls
+for XOR by two and ten for XOR by three. Both took five physical steps.
+Sixty distinct subsequent 24-digit bands on each term reused the spatial
+output without further rows, leaves or endpoint builds. Median installed
+CLI times for the first band with word execution disabled and enabled
+were 7.07 and 7.85 ms for two, 7.84 and 7.96 ms for three. Both used the
+spatial option. Word execution stays opt-in. The paired control took
+0.75 ms per 500 installed kernel calls versus 0.77 ms previously.
+This small difference does not demonstrate a CLI gain.
+
+At `7fd7ac30`, the native and pure package checks, 61 focused checks,
+73 P0 checks and repository policy passed. The full unit run took 94.93 s.
+It had 16,246 passes and no test failures. The gate rejected eight skipped
+[Darwin process checks](../../../tests/repository/test_darwin_isabelle_guard.py)
+on Linux. The proof index passed and the scoped Isabelle build checked
+Q19 source binding and reused the octal session.
+
 ## Remaining work
 
 No unrestricted temporal return follows from these finite contractions.
