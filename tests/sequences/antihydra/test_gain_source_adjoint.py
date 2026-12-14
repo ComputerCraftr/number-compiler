@@ -107,7 +107,9 @@ def test_near_work_limit_uses_already_computed_covector(
 ) -> None:
     rng = Random(22)
     horizon = (1 << 1023) | rng.getrandbits(1023)
-    order = (1 << 1022) | rng.getrandbits(1022)
+    # Keep a nonzero Lucas-supported coefficient: the old random order
+    # is now proved identically zero before the factorial/adjoint path.
+    order = ((1 << 1022) | rng.getrandbits(1022)) & horizon
     precision = 128
     extent = gain_prefix_extent(horizon, order, precision)
     baseline = AntihydraArithmeticTerm(

@@ -12,6 +12,7 @@ from number_compiler.arithmetic.fields.gain_coefficient import (
     contract_gain_coefficient,
     gain_covector,
     gain_prefix_extent,
+    gain_support_is_zero,
     uses_short_gain_binomial,
 )
 from number_compiler.arithmetic.fields.weighted_carry_adjoint import (
@@ -62,6 +63,16 @@ def issue_gain_coefficient(
         term.engine.count("antihydra_gain_hasse_zero_calls")
         return GainCoefficient(0, 0, 0, "zero", 0, 0, 0)
     work.charge(extent + 1)
+    if gain_support_is_zero(horizon, order, precision, work=work):
+        # A zero receiving covector is independent of the carry path, but
+        # an already-issued source must not bypass its binding checks.
+        if term.arithmetic_workspace is not None:
+            workspace = term.arithmetic_image()
+            workspace.validate_payload(workspace.root_payload)
+        term.engine.count("antihydra_gain_hasse_demands")
+        term.engine.count("antihydra_gain_hasse_lucas_zero_calls")
+        term.engine.count("antihydra_gain_hasse_work_units", work.used)
+        return GainCoefficient(0, extent, 0, "lucas-zero", 0, 0, work.used)
     scratch_bits = 8 * (
         horizon.bit_length() + order.bit_length() + precision * precision
     )

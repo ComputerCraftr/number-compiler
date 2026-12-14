@@ -194,6 +194,34 @@ def contract_gain_coefficient(
     return value % (1 << precision), factorial_steps, block_reads, algorithm
 
 
+def gain_support_is_zero(horizon: int, order: int, precision: int, *, work: GainWork) -> bool:
+    """Prove every weighted source coefficient vanishes by Kummer valuation.
+
+    The initial source constant is a multiple of eight; the i-th carry
+    innovation, i>=1, is a multiple of 2**(i-1). The factor 3 is a unit.
+    Do not allocate odd factorial tables for an entirely dead receiver.
+    """
+    extent = gain_prefix_extent(horizon, order, precision)
+    if order > horizon:
+        return True
+    # The ordinary bounded coefficient engine is cheaper for small and
+    # edge demands. Only preflight a large, genuinely middle aperture.
+    if horizon.bit_length() < 512 or uses_short_gain_binomial(horizon, order, precision):
+        return False
+    limbs = (horizon.bit_length() + 63) // 64
+    per_test = 1 + 3 * limbs
+    if (extent + 1) * per_test > work.limit - work.used:
+        return False
+    selected = order.bit_count()
+    for i in range(extent + 1):
+        work.charge(per_test)
+        n = horizon - i
+        valuation = selected + (n - order).bit_count() - n.bit_count()
+        if valuation + (3 if i == 0 else i - 1) < precision:
+            return False
+    return True
+
+
 def gain_covector(
     horizon: int, order: int, precision: int, *, work: GainWork
 ) -> tuple[list[int], int, int, str]:
