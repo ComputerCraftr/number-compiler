@@ -32,10 +32,31 @@ if TYPE_CHECKING:
 
 _CELL_CAP = 8 * 1024 * 1024
 _LITERAL_CAP = 4096
-_PACKED_SOURCE_TICK = 9967
 _SUFFIX_PERIOD = 576
-_SUFFIX_CUT = 417
-_SUFFIX_INLET = 425
+
+
+@dataclass(frozen=True, slots=True)
+class _SuffixGeometry:
+    anchor: int
+    cells: int
+    inlet: int
+    projection: int
+
+
+# Distinct alignment classes. Each live inlet is issued from the C0 entry
+# and checked for closure under every exterior threshold before transport.
+_EARLY = _SuffixGeometry(2623, 252, 122, 114)
+_LATE = _SuffixGeometry(9967, 896, 425, 417)
+
+
+def _suffix_geometry(generation: int) -> _SuffixGeometry | None:
+    for shape in (_EARLY, _LATE):
+        if (
+            generation >= shape.anchor
+            and (generation - shape.anchor) % _SUFFIX_PERIOD == 0
+        ):
+            return shape
+    return None
 
 
 def _width(width: int, phase: int, ticks: int) -> int:
@@ -197,13 +218,13 @@ def packed_c0_source_demand(demand: C0PointedDemand) -> C0PointedDemand | None:
         type(demand) is not C0PointedDemand
         or any(type(getattr(demand, field.name)) is not int for field in fields(demand))
         or demand.seed != 1
-        or not 0 <= demand.position < _SUFFIX_CUT
-        or not _PACKED_SOURCE_TICK <= demand.generation <= 2 * _CELL_CAP
-        or (demand.generation - _PACKED_SOURCE_TICK) % _SUFFIX_PERIOD
+        or not 0 <= demand.generation <= 2 * _CELL_CAP
+        or (shape := _suffix_geometry(demand.generation)) is None
+        or not 0 <= demand.position < shape.projection
     ):
         return None
     return C0PointedDemand(
-        demand.seed, _PACKED_SOURCE_TICK, 0, demand.max_steps, demand.max_state_bits
+        demand.seed, shape.anchor, 0, demand.max_steps, demand.max_state_bits
     )
 
 
@@ -445,9 +466,13 @@ class C0PointedOwner:
         self.ledger.bump(_keys.DOUBLE_REVERSE_C0_POINT_ACQUISITIONS)
         from .packed_c0_aperture import PackedC0Aperture, issue_packed_c0_aperture
 
+        shape = _suffix_geometry(self.demand.generation)
+        if shape is None:
+            raise ValueError("unbound packed source geometry")
         aperture = issue_packed_c0_aperture(
             self.demand.seed,
             self.demand.generation,
+            retained_cells=shape.cells,
             max_steps=self.demand.max_steps,
             max_state_bits=self.demand.max_state_bits,
             ledger=self.ledger,
@@ -463,7 +488,7 @@ class C0PointedOwner:
             != (1 + aperture.generation - aperture.source_generation) % 4
             or aperture.width
             != _width(5, 1, aperture.generation - aperture.source_generation)
-            or aperture.digit_count < _SUFFIX_INLET
+            or aperture.digit_count < shape.inlet
         ):
             raise ValueError("packed C0 aperture lost its physical source binding")
         ledger = self.ledger
@@ -474,7 +499,7 @@ class C0PointedOwner:
         ledger.bump(
             _keys.DOUBLE_REVERSE_C0_PACKED_CHARGED_CELLS, aperture.charged_cells
         )
-        receipt = _PackedC0Point(aperture, self._verify_suffix_return(aperture))
+        receipt = _PackedC0Point(aperture, self._verify_suffix_return(aperture, shape))
         self._publish(receipt)
         return receipt.point(demand)
 
@@ -487,7 +512,8 @@ class C0PointedOwner:
             or type(count) is not int
             or count < 1
             or demand.position < 0
-            or demand.position + count > _SUFFIX_CUT
+            or (shape := _suffix_geometry(demand.generation)) is None
+            or demand.position + count > shape.projection
         ):
             return None
         point = self.acquire_packed(demand)
@@ -505,7 +531,7 @@ class C0PointedOwner:
         )
 
     def _verify_suffix_return(
-        self, aperture: PackedC0Aperture
+        self, aperture: PackedC0Aperture, shape: _SuffixGeometry
     ) -> SuffixReturnCheck | None:
         from .suffix_return_miter import SuffixReturnRefused, check_suffix_return
 
@@ -519,13 +545,13 @@ class C0PointedOwner:
             with LedgerReservation(self.ledger, owner) as scratch:
                 scratch.reserve(nodes=128, entries=1)
                 inlet = bytes(
-                    aperture.digit(position) for position in range(_SUFFIX_INLET)
+                    aperture.digit(position) for position in range(shape.inlet)
                 )
                 checked = check_suffix_return(
                     self.ledger,
                     inlet,
                     period=_SUFFIX_PERIOD,
-                    demand=_SUFFIX_CUT,
+                    demand=shape.projection,
                     max_states=16,
                     max_edges=16_000,
                     max_passes=3,
@@ -540,7 +566,7 @@ class C0PointedOwner:
             self.ledger.mark_disposed(owner)
         if (
             checked.period != _SUFFIX_PERIOD
-            or checked.projected_digits != _SUFFIX_CUT
+            or checked.projected_digits != shape.projection
             or checked.quiet_first
             != int(PHYSICAL_GROWTH_CYCLES[aperture.phase][:2] == (0, 0))
         ):

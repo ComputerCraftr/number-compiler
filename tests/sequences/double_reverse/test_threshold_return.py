@@ -56,7 +56,9 @@ def test_threshold_classes_preserve_long_source_contexts() -> None:
                 )
 
 
-def _check(ledger: ResourceLedger, inlet: bytes, period: int, demand: int) -> SuffixReturnCheck:
+def _check(
+    ledger: ResourceLedger, inlet: bytes, period: int, demand: int
+) -> SuffixReturnCheck:
     return check_suffix_return(
         ledger,
         inlet,
@@ -72,12 +74,19 @@ def _check(ledger: ResourceLedger, inlet: bytes, period: int, demand: int) -> Su
 def test_even_entry_retains_79_and_80_digits_under_distinct_returns() -> None:
     ledger = ResourceLedger(10_000, 20_000)
     issued = c0_pointed_aperture(
-        1, 1286, 88, max_steps=4096, max_state_bits=4096,
-        ledger=ledger, retain_source=True,
+        1,
+        1286,
+        88,
+        max_steps=4096,
+        max_state_bits=4096,
+        ledger=ledger,
+        retain_source=True,
     )
     assert issued is not None
     assert (issued.source_generation, issued.source_width, len(issued.source_low)) == (
-        1282, 641, 90
+        1282,
+        641,
+        90,
     )
     short = _check(ledger, issued.source_low[:85], 144, 79)
     long = _check(ledger, issued.source_low, 432, 80)
@@ -91,8 +100,12 @@ def test_even_entry_retains_79_and_80_digits_under_distinct_returns() -> None:
 def test_odd_entry_retains_114_digits_under_576_tick_return() -> None:
     ledger = ResourceLedger(10_000, 20_000)
     source = issue_packed_c0_aperture(
-        1, 2623, max_steps=4096, max_state_bits=4096,
-        ledger=ledger, retained_cells=252,
+        1,
+        2623,
+        max_steps=4096,
+        max_state_bits=4096,
+        ledger=ledger,
+        retained_cells=252,
     )
     assert source is not None and source.digit_count >= 122
     assert source.mask_evaluations == 298_226
@@ -102,6 +115,14 @@ def test_odd_entry_retains_114_digits_under_576_tick_return() -> None:
         value = 2 * int(str(value)[::-1])
     assert inlet == bytes(map(int, str(value)[::-1][:122]))
     receipt = _check(ledger, inlet, 576, 114)
-    assert (receipt.period, receipt.projected_digits, receipt.quiet_first) == (576, 114, 0)
-    assert (receipt.passes, receipt.edges, receipt.maximum_phase_states) == (2, 3430, 13)
+    assert (receipt.period, receipt.projected_digits, receipt.quiet_first) == (
+        576,
+        114,
+        0,
+    )
+    assert (receipt.passes, receipt.edges, receipt.maximum_phase_states) == (
+        2,
+        3430,
+        13,
+    )
     assert ledger.nodes == ledger.entries == 0

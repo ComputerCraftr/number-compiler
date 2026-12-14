@@ -17,6 +17,7 @@ from number_compiler.sequences.double_reverse import (
     suffix_return_miter,
 )
 from number_compiler.sequences.double_reverse.power import DoubleReverseTerm
+from tests.support.private_attributes import private_test_attribute
 from tests.validation.reversal.test_reflected_boundary_closure import literal_snapshots
 
 if TYPE_CHECKING:
@@ -54,11 +55,18 @@ def test_packed_band_uses_one_source_receipt_for_distinct_ticks(
     compiler = number_api.NumberCompiler(
         max_context_nodes=10000, max_cache_entries=20000
     )
-    monkeypatch.setattr(number_api, "NumberCompiler", lambda **_kwargs: compiler)
+
+    def shared_compiler(**_kwargs: object) -> number_api.NumberCompiler:
+        return compiler
+
+    monkeypatch.setattr(number_api, "NumberCompiler", shared_compiler)
     owners: list[c0_pointed_aperture.C0PointedOwner] = []
     original: Callable[..., object] = c0_pointed_aperture.C0PointedOwner.acquire_packed
 
-    def capture(owner: c0_pointed_aperture.C0PointedOwner, demand: object) -> object:
+    def capture(
+        owner: c0_pointed_aperture.C0PointedOwner,
+        demand: c0_pointed_aperture.C0PointedDemand,
+    ) -> object:
         owners.append(owner)
         return original(owner, demand)
 
@@ -105,12 +113,37 @@ def test_packed_band_uses_one_source_receipt_for_distinct_ticks(
         assert owner.acquire_packed_band(rejected, count) is None
     assert owner.ledger.snapshot() == before
 
-    receipt = owner._checked_cached()  # The owner's seal detects receipt mutation.
-    assert isinstance(receipt, c0_pointed_aperture._PackedC0Point)
-    aperture = receipt.aperture
+    checked = private_test_attribute(owner, "_checked_cached")
+    assert callable(checked)
+    aperture = private_test_attribute(checked(), "aperture")
+    assert isinstance(aperture, packed_c0_aperture.PackedC0Aperture)
     object.__setattr__(aperture, "phase", 1)
     try:
         with pytest.raises(ValueError, match="stale or altered"):
             owner.acquire_packed_band(replace(demand, generation=11695), 3)
     finally:
         object.__setattr__(aperture, "phase", 3)
+
+
+def test_early_odd_band_uses_its_own_alignment_and_projection() -> None:
+    demand = c0_pointed_aperture.C0PointedDemand(1, 4351, 111, 4096, 4096)
+    anchor = c0_pointed_aperture.packed_c0_source_demand(demand)
+    assert anchor is not None
+    assert anchor == replace(demand, generation=2623, position=0)
+    owner = c0_pointed_aperture.C0PointedOwner(
+        anchor, max_nodes=10000, max_cache_entries=20000
+    )
+    assert owner.acquire_packed_band(demand, 4) is None
+    assert not owner.has_result
+    reference = literal_snapshots(1, {4351, 4927})
+    for tick, row in reference.items():
+        point = replace(demand, generation=tick)
+        assert owner.acquire_packed_band(point, 3) == tuple(
+            map(int, row[-114:-111][::-1])
+        )
+    assert (
+        owner.ledger.counters[keys.DOUBLE_REVERSE_C0_PACKED_CELL_EVALUATIONS] == 298226
+    )
+    assert owner.acquire_packed_band(replace(demand, generation=9967), 3) is None
+    assert owner.acquire_packed_band(replace(demand, generation=4353), 3) is None
+    assert owner.acquire_packed_band(replace(demand, max_state_bits=1327), 3) is None
