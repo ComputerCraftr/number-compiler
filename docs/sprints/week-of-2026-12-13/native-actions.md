@@ -22,6 +22,17 @@ selected coefficient, compute only the contributions that can reach it.
 | Incremental patches | Superseded by the consolidated Lucas carry patch. Earlier versions served as comparisons. |
 | Recovered ZIP and older patch | Superseded as implementation sources. The current checkout supplies the surrounding owners and proof registrations. |
 
+## December 14 signed cut control
+
+At seed 1, the same 415 trailing digits at ticks 9,967, 10,543, 11,119
+and 11,695 coincide with different leading digit pairs. The high pair at
+the cut is successively (2,1), (4,5), (7,7) and (2,1). Its carry into
+the low side is 0, 0, 1 and 0. The 576-tick suffix receipt cannot certify
+the joined cut. Replacing the 1,728-phase graph still needs a source-issued
+transition for the inward selector and both receiving carries, with a
+bounded separator. A contractor for supplied factors cannot issue that
+transition by itself.
+
 ## Established results
 
 Independent spatial enumeration covered 444,440 boundary configurations
