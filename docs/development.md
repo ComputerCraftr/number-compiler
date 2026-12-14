@@ -122,6 +122,20 @@ NUMBER_COMPILER_ENABLE_NATIVE_REVERSE=1 NUMBER_COMPILER_ENABLE_REV10_DENSE=1 \
   number-compiler 5rev10 --seed 73 --nth 1024 --format json
 ```
 
+On a native diagonal request, the kernel can recognize long periodic
+interiors before opening the diagonal tables. It checks the actual digits,
+their phase and the reach of both edges. This automatic path requires at
+least 512 ticks, at least four source digits per tick and enough protected
+columns to cover a third of the padded width. The remaining edges still use
+the exact diagonal computation. Set `NUMBER_COMPILER_REV10_MACRO=0` to
+disable the periodic shortcut for a matched comparison.
+
+For sides 5–7, `NUMBER_COMPILER_ENABLE_REV10_SPATIAL=1` opts into sharing
+rectangles across legal orientations. Each lookup checks both incoming
+boundaries and transforms the outgoing boundaries back to the caller's
+orientation. A full bank falls back to exact local work. This switch is
+independent of the dense kernel.
+
 For explicit native spatial-action trials, set
 `NUMBER_COMPILER_REV10_MACRO=1` alongside the dense and family-native
 overrides. The action bank keys each complete packed inlet and band before
