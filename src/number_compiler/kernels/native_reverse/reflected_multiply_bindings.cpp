@@ -1,11 +1,13 @@
 #include "../native_common/module_init.h"
 #include "c0_pointed_aperture.hpp"
+#include "c0_suffix_residual.hpp"
 #include "decimal_edges.hpp"
 #include "rev10.hpp"
 #include <Python.h>
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <exception>
 #include <new>
 #include <string>
@@ -142,6 +144,54 @@ PyObject *cut_aperture(PyObject * /*unused*/, PyObject *args) {
 
 PyObject *cut_aperture_rail(PyObject * /*unused*/, PyObject *args) {
     return cut_aperture_impl(args, true);
+}
+
+PyObject *suffix_residual(PyObject * /*unused*/, PyObject *args) {
+    const char *data = nullptr;
+    Py_ssize_t size = 0, offset = 0, max_cells = 0;
+    Py_ssize_t current_start = 0, current_count = 0;
+    Py_ssize_t previous_start = 0, previous_count = 0;
+    int demand = 0, period = 0, quiet = 0;
+    if (PyArg_ParseTuple(args, "y#iiinnnnnn", &data, &size, &demand, &period,
+                         &quiet, &offset, &max_cells, &current_start,
+                         &current_count, &previous_start,
+                         &previous_count) == 0) {
+        return nullptr;
+    }
+    if (size < 1 || demand < 1 || period < 1 || (quiet != 0 && quiet != 1) ||
+        offset < 0 || max_cells < 0 ||
+        max_cells > Py_ssize_t{8} * 1024 * 1024 || current_start < 0 ||
+        current_count < 0 || previous_start < 0 || previous_count < 0) {
+        PyErr_SetString(PyExc_ValueError, "invalid C0 suffix residual request");
+        return nullptr;
+    }
+    try {
+        const auto result = rev10::c0_suffix_residual(
+            std::string_view(data, static_cast<std::size_t>(size)),
+            static_cast<std::size_t>(demand), static_cast<std::size_t>(period),
+            quiet != 0, static_cast<std::size_t>(offset),
+            static_cast<std::uint64_t>(max_cells),
+            static_cast<std::size_t>(current_start),
+            static_cast<std::size_t>(current_count),
+            static_cast<std::size_t>(previous_start),
+            static_cast<std::size_t>(previous_count));
+        if (PyErr_CheckSignals() < 0) {
+            return nullptr;
+        }
+        return Py_BuildValue("(y#y#KKOII)", result.current.data(),
+                             static_cast<Py_ssize_t>(result.current.size()),
+                             result.previous.data(),
+                             static_cast<Py_ssize_t>(result.previous.size()),
+                             static_cast<unsigned long long>(result.transfers),
+                             static_cast<unsigned long long>(result.cells),
+                             result.refused ? Py_True : Py_False,
+                             result.current_units, result.previous_units);
+    } catch (const std::bad_alloc &) {
+        return PyErr_NoMemory();
+    } catch (const std::exception &error) {
+        PyErr_SetString(PyExc_ValueError, error.what());
+        return nullptr;
+    }
 }
 
 PyObject *advance_decimal_edges(PyObject * /*unused*/, PyObject *args) {
@@ -304,6 +354,12 @@ PyMethodDef methods[] = {
         cut_aperture_rail,
         METH_VARARGS,
         "Acquire a bounded C0 source rail.",
+    },
+    {
+        "suffix_residual",
+        suffix_residual,
+        METH_VARARGS,
+        "Evaluate a bounded, source-certified C0 suffix residual.",
     },
     {
         "multiply_front_profiled",

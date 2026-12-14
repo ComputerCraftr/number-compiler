@@ -46,6 +46,7 @@ if "_reflected_multiply" in requested:
                 source + name
                 for name in (
                     "c0_pointed_aperture.hpp",
+                    "c0_suffix_residual.hpp",
                     "decimal_edges.hpp",
                     "rev10.hpp",
                     "relative_return.hpp",
