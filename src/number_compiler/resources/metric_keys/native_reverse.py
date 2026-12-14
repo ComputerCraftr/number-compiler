@@ -2,6 +2,21 @@
 
 from typing import Final
 
+Q19_PHASE_GRAMMAR_EXPORT_WORK: Final = "reverse_q19_native_guard_grammar_export_work"
+Q19_PHASE_WORK: Final = {
+    name: "reverse_q19_native_guard_" + name
+    for name in (
+        "source_reads",
+        "summary_joins",
+        "phase_windows",
+        "fused_births",
+        "fused_diagonals",
+        "contracted_columns",
+        "grammar_nodes",
+        "grammar_appends",
+    )
+}
+
 NATIVE_DIAGONAL_TILES: Final = "native_diagonal_tiles"
 NATIVE_DIAGONAL_FRINGE_GATES: Final = "native_diagonal_fringe_gates"
 NATIVE_DIAGONAL_TABLE_ENTRIES: Final = "native_diagonal_table_entries"

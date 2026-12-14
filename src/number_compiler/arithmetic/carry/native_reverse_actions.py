@@ -825,3 +825,75 @@ def guard_projection(
         if not 0 < mask < (1 << (20 if endpoint else 2)) or nodes + appends > node_cap:
             raise RuntimeError("invalid native conditional guard projection")
         return GuardProjection(mask, nodes, appends, endpoint)
+
+
+def guarded_phase_grammar(
+    ledger: ResourceLedger,
+    scratch_owner: int,
+    prefix: bytes,
+    program: tuple[tuple[int, int, int], ...],
+    returns: int,
+    node_cap: int,
+) -> tuple[int, int, dict[str, int]] | None:
+    """Execute an authenticated finite 98 guard over a source grammar."""
+    if (
+        not prefix
+        or not 1 <= returns <= 512
+        or not 1 <= node_cap <= _MAX_GUARD_NODES
+        or ledger.max_nodes is not None
+        or ledger.max_cache_entries is not None
+    ):
+        return None
+    native = _load()
+    call = getattr(native, "guard98_grammar" if program else "guard98_profile", None)
+    if call is None:
+        return None
+    execute = cast(Callable[..., tuple[int, int, int, dict[str, int]]], call)
+    slots = 320 * node_cap + 32 * (len(prefix) + len(program)) + 128 * (2 * returns + 1)
+    if slots > _SCRATCH_CAP:
+        return None
+    with ExitStack() as stack:
+        if not _reserve(stack, ledger, scratch_owner, slots):
+            return None
+        try:
+            if program:
+                mask, nodes, appends, work = execute(
+                    prefix, program, b"", returns, False, node_cap
+                )
+            else:
+                mask, nodes, appends, work = execute(prefix, returns, False, node_cap)
+        except ValueError as error:
+            if "conditional guard quotient budget exceeded" in str(error):
+                # The kernel cannot report the spent portion on refusal.
+                # Exhaust this attempt's budget rather than reuse it.
+                return 0, node_cap, {name: 0 for name in _keys.Q19_PHASE_WORK}
+            raise
+        names = (
+            "source_reads",
+            "summary_joins",
+            "phase_windows",
+            "fused_births",
+            "fused_diagonals",
+            "contracted_columns",
+            "grammar_nodes",
+            "grammar_appends",
+        )
+        if (
+            type(mask) is not int
+            or not 0 < mask < 4
+            or type(nodes) is not int
+            or type(appends) is not int
+            or min(nodes, appends) < 0
+            or type(work) is not dict
+            or any(type(work.get(n)) is not int or work[n] < 0 for n in names)
+            or nodes + appends + work["grammar_nodes"] + work["grammar_appends"]
+            > node_cap
+        ):
+            raise RuntimeError("invalid native grammar guard response")
+        for name, metric in _keys.Q19_PHASE_WORK.items():
+            ledger.bump(metric, work[name])
+        return (
+            mask,
+            nodes + appends + work["grammar_nodes"] + work["grammar_appends"],
+            work,
+        )

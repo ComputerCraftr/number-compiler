@@ -861,6 +861,33 @@ def _certify_reserved(
                     )
         visited = max(visited, len(future))
         if len(possibilities) != 1:
+            if getenv("NUMBER_COMPILER_ENABLE_Q19_PHASE_DIAGONAL") == "1":
+                from number_compiler.sequences.reverse_add.admission.q19_phase_guard import (
+                    initial_phase_guard,
+                )
+
+                guarded = initial_phase_guard(
+                    owner, source, steps, k, max_states - source_pair_inspections
+                )
+                if guarded is not None and guarded[0]:
+                    _, spent, inspected = guarded
+                    outer = ((9, 8), (1, 7)) * (steps // 2) + ((9, 8),)
+                    entry = BorderTile(k, prefix, suffix)
+                    windows = (
+                        tuple(BorderTile(1, *pair) for pair in outer)
+                        if k == 1
+                        else (entry,) + (None,) * steps
+                    )
+                    return _issue_border(
+                        owner,
+                        source,
+                        (1, 0) * (steps // 2),
+                        k,
+                        spent,
+                        source_pair_inspections=source_pair_inspections + inspected,
+                        outer_pairs=outer,
+                        window_tiles=windows,
+                    )
             raise BoundaryControlNotAuthorized(
                 f"interior carry alternatives disagree on growth at step {tick}; "
                 f"certified prefix={''.join(map(str, bits))}"
@@ -869,6 +896,29 @@ def _certify_reserved(
         tiles = future
     outer_trace.append(_birth.forced_outer_pair(tiles, k))
     window_trace.append(BorderTile(k, *next(iter(tiles))) if len(tiles) == 1 else None)
+    if (
+        outer_trace[-1] is None
+        and getenv("NUMBER_COMPILER_ENABLE_Q19_PHASE_DIAGONAL") == "1"
+        and not first_growth
+        and tuple(bits) == (1, 0) * (steps // 2)
+    ):
+        from number_compiler.sequences.reverse_add.admission.q19_phase_guard import (
+            fill_phase_outer,
+        )
+
+        guarded = fill_phase_outer(
+            owner,
+            source,
+            steps,
+            k,
+            max_states - source_pair_inspections,
+            outer_trace,
+            window_trace,
+        )
+        if guarded is not None:
+            _, spent, inspected = guarded
+            visited = max(visited, source_pair_inspections + spent)
+            source_pair_inspections += inspected
     aperture_budget = 0
     if outer_trace[-1] is None and allow_aperture:
         from number_compiler.sequences.reverse_add.carry_boundary.q19_final_quiet_aperture import (
@@ -879,7 +929,7 @@ def _certify_reserved(
             owner,
             source,
             bits,
-            max_states - source_pair_inspections,
+            max_states - max(source_pair_inspections, visited),
             (outer_trace, window_trace),
         )
         if aperture_work:
