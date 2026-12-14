@@ -96,9 +96,26 @@ def test_first_cut_415_source_matches_literal_at_physical_tick_9967() -> None:
     old_limit = sys.get_int_max_str_digits()
     try:
         sys.set_int_max_str_digits(10000)
-        literal = _literal_source({9967})[9967]
+        rows = _literal_source({9967, 10543, 11119, 11695})
+        literal = rows[9967]
     finally:
         sys.set_int_max_str_digits(old_limit)
+    # The suffix repeats every 576 ticks but the paired high sheet does not.
+    # Only the third return closes both observed ends.
+    expected_ports = {
+        9967: (4983, (2, 1), 0),
+        10543: (5271, (4, 5), 0),
+        11119: (5559, (7, 7), 1),
+        11695: (5847, (2, 1), 0),
+    }
+    for tick, (width, high_pair, low_carry) in expected_ports.items():
+        row = rows[tick]
+        assert len(row) == width and row[:415] == literal[:415]
+        assert tuple(map(int, (row[-414], row[-415]))) == high_pair
+        assert int(high_pair[0] >= 5) == low_carry
+        assert tuple(map(int, row[413:415])) == (8, 6)
+        assert int(row[414] >= "5") == 1
+        assert (row[-415:] == literal[-415:]) == (tick in (9967, 11695))
     ledger = ResourceLedger(10_000, 20_000)
     result = issue_packed_c0_aperture(
         1, 9967, max_steps=4096, max_state_bits=4096, ledger=ledger
