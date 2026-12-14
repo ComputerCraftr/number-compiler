@@ -478,6 +478,32 @@ class C0PointedOwner:
         self._publish(receipt)
         return receipt.point(demand)
 
+    def acquire_packed_band(
+        self, demand: C0PointedDemand, count: int
+    ) -> tuple[int, ...] | None:
+        """Read a units-first band from one authenticated suffix acquisition."""
+        if (
+            packed_c0_source_demand(demand) != self.demand
+            or type(count) is not int
+            or count < 1
+            or demand.position < 0
+            or demand.position + count > _SUFFIX_CUT
+        ):
+            return None
+        point = self.acquire_packed(demand)
+        if point is None:
+            return None
+        receipt = self._checked_cached()
+        if type(receipt) is not _PackedC0Point:
+            # The current resource policy did not retain the source receipt.
+            return None
+        if receipt.point(demand) != point:
+            raise ValueError("packed C0 band lost its source binding")
+        return tuple(
+            receipt.aperture.digit(position)
+            for position in range(demand.position, demand.position + count)
+        )
+
     def _verify_suffix_return(
         self, aperture: PackedC0Aperture
     ) -> SuffixReturnCheck | None:

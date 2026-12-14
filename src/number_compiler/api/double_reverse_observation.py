@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import os
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import asdict
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TypeVar
 
 from number_compiler.api.cli_types import DoubleReverseObservationOptions
 from number_compiler.api.json_output import is_string_object_mapping
@@ -27,40 +27,37 @@ from number_compiler.arithmetic.contracts.block_effect import BlockContextBudget
 
 if TYPE_CHECKING:
     from number_compiler.api.cli_context import QueryContext
-    from number_compiler.sequences.double_reverse.power import DoubleReverseTerm
-
-
-def _packed_stencil(
-    context: QueryContext,
-    query: DoubleReverseTermQuery,
-    position: int,
-    *,
-    after_legacy: bool,
-) -> Packet | None:
     from number_compiler.sequences.double_reverse.c0_pointed_aperture import (
-        C0PointedAperture,
         C0PointedDemand,
         C0PointedOwner,
-        fits_seed_one_legacy_aperture,
+    )
+    from number_compiler.sequences.double_reverse.power import DoubleReverseTerm
+
+_PackedResult = TypeVar("_PackedResult")
+
+
+def _packed_read(
+    context: QueryContext,
+    incoming: C0PointedDemand,
+    receive: Callable[[C0PointedOwner], _PackedResult | None],
+) -> _PackedResult | None:
+    from number_compiler.sequences.double_reverse.c0_pointed_aperture import (
+        C0PointedOwner,
         packed_c0_source_demand,
     )
 
-    incoming = C0PointedDemand(
-        query.seed, query.index, position, query.max_steps, query.max_state_bits
-    )
     source = packed_c0_source_demand(incoming)
-    if source is None or fits_seed_one_legacy_aperture(incoming) is not after_legacy:
+    if source is None:
         return None
-
-    point: C0PointedAperture | None = None
+    result: _PackedResult | None = None
     limits = context.compiler.max_context_nodes, context.compiler.max_cache_entries
 
     def issue() -> C0PointedOwner:
-        nonlocal point
+        nonlocal result
         created = C0PointedOwner(
             source, max_nodes=limits[0], max_cache_entries=limits[1]
         )
-        point = created.acquire_packed(incoming)
+        result = receive(created)
         return created
 
     try:
@@ -71,10 +68,33 @@ def _packed_stencil(
             lambda checked: checked.matches(source, *limits),
             retain=lambda checked: checked.has_result,
         )
-        if point is None and owner.has_result:
-            point = owner.acquire_packed(incoming)
+        if result is None and owner.has_result:
+            result = receive(owner)
     except BlockContextBudgetExceeded:
         return None
+    return result
+
+
+def _packed_stencil(
+    context: QueryContext,
+    query: DoubleReverseTermQuery,
+    position: int,
+    *,
+    after_legacy: bool,
+) -> Packet | None:
+    from number_compiler.sequences.double_reverse.c0_pointed_aperture import (
+        C0PointedDemand,
+        fits_seed_one_legacy_aperture,
+    )
+
+    incoming = C0PointedDemand(
+        query.seed, query.index, position, query.max_steps, query.max_state_bits
+    )
+    if fits_seed_one_legacy_aperture(incoming) is not after_legacy:
+        return None
+    point = _packed_read(
+        context, incoming, lambda owner: owner.acquire_packed(incoming)
+    )
     if point is None:
         return None
     packet = point.packet(position)
@@ -98,6 +118,38 @@ def observe(context: QueryContext, name: ObservationId) -> Packet:
     if name is ObservationId.SPATIAL_DIGIT_BAND:
         from number_compiler.api.spatial_band_observation import observe as observe_band
 
+        query = context.request.execution
+        options = context.request.observations
+        if (
+            isinstance(query, DoubleReverseTermQuery)
+            and isinstance(options, DoubleReverseObservationOptions)
+            and context.request.presentation.no_value
+        ):
+            from number_compiler.sequences.double_reverse.c0_pointed_aperture import (
+                C0PointedDemand,
+            )
+
+            start, count = options.spatial_band_start, options.spatial_band_count
+            incoming = C0PointedDemand(
+                query.seed, query.index, start, query.max_steps, query.max_state_bits
+            )
+            digits = _packed_read(
+                context,
+                incoming,
+                lambda owner: owner.acquire_packed_band(incoming, count),
+            )
+            if digits is not None:
+                return publish_observation(
+                    context,
+                    name,
+                    {
+                        "radix": 10,
+                        "start": start,
+                        "count": count,
+                        "order": "units-first",
+                        "digits": "".join(map(str, digits)),
+                    },
+                )
         return observe_band(context, name)
     if name is ObservationId.SPATIAL_HERMITE:
         from number_compiler.api.double_reverse_hermite import (
