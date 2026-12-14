@@ -12,9 +12,7 @@ from number_compiler.sequences.double_reverse.temporal_mixed_adic_consumer impor
 )
 
 _CELLS = 896
-_TAG_BYTES = _CELLS // 2
 _EXCEPTION_COUNT = 6
-_FRONTIER_BYTES = _TAG_BYTES + 4 * _EXCEPTION_COUNT
 _STARTUP_STEPS = 9
 _STARTUP_WIDTH = 5
 _STARTUP_PHASE = 1
@@ -28,10 +26,10 @@ _FREE = 65535
 _CELL_LIMIT = 8 * 1024 * 1024
 
 
-def _get(frontier: bytearray, position: int, width: int) -> int:
+def _get(frontier: bytearray, position: int, width: int, cells: int) -> int:
     if position < 0 or position >= width:
         return _ZERO
-    if position >= _CELLS:
+    if position >= cells:
         return _ALL
     code = (frontier[position // 2] >> (4 * (position % 2))) & 15
     if code < 10:
@@ -41,7 +39,7 @@ def _get(frontier: bytearray, position: int, width: int) -> int:
     if code != _EXCEPTION:
         raise ArithmeticError("invalid frontier tag")
     for slot in range(_EXCEPTION_COUNT):
-        start = _TAG_BYTES + 4 * slot
+        start = len(frontier) - 4 * (_EXCEPTION_COUNT - slot)
         if int.from_bytes(frontier[start : start + 2], "little") == position:
             return int.from_bytes(frontier[start + 2 : start + 4], "little")
     raise ArithmeticError("missing frontier exception")
@@ -53,7 +51,7 @@ def _set(frontier: bytearray, position: int, mask: int) -> None:
     previous = (frontier[index] >> shift) & 15
     if previous == _EXCEPTION:
         for slot in range(_EXCEPTION_COUNT):
-            start = _TAG_BYTES + 4 * slot
+            start = len(frontier) - 4 * (_EXCEPTION_COUNT - slot)
             if int.from_bytes(frontier[start : start + 2], "little") == position:
                 frontier[start : start + 2] = b"\xff\xff"
                 break
@@ -65,7 +63,7 @@ def _set(frontier: bytearray, position: int, mask: int) -> None:
         code = mask.bit_length() - 1
     elif 0 < mask < _ALL:
         for slot in range(_EXCEPTION_COUNT):
-            start = _TAG_BYTES + 4 * slot
+            start = len(frontier) - 4 * (_EXCEPTION_COUNT - slot)
             if int.from_bytes(frontier[start : start + 2], "little") == _FREE:
                 frontier[start : start + 2] = position.to_bytes(2, "little")
                 frontier[start + 2 : start + 4] = mask.to_bytes(2, "little")
@@ -105,40 +103,42 @@ def _action(left: int, center: int, right: int) -> int:
     return result
 
 
-def _quartet(frontier: bytearray, width: int) -> int:
+def _quartet(frontier: bytearray, width: int, cells: int) -> int:
     prior_e = _ZERO
-    current_e = _action(_ZERO, _get(frontier, 0, width), _get(frontier, 1, width))
-    previous = _get(frontier, 0, width)
-    current = _get(frontier, 1, width)
-    following = _get(frontier, 2, width)
+    current_e = _action(
+        _ZERO, _get(frontier, 0, width, cells), _get(frontier, 1, width, cells)
+    )
+    previous = _get(frontier, 0, width, cells)
+    current = _get(frontier, 1, width, cells)
+    following = _get(frontier, 2, width, cells)
     _set(frontier, 0, 1 << 2)
     count = 1
-    for position in range(1, min(width + 1, _CELLS)):
+    for position in range(1, min(width + 1, cells)):
         next_e = _action(previous, current, following)
         previous, current, following = (
             current,
             following,
-            _get(frontier, position + 2, width),
+            _get(frontier, position + 2, width, cells),
         )
         _set(frontier, position, _action(prior_e, current_e, next_e))
         prior_e, current_e = current_e, next_e
         count += 2
-    if width + 1 < _CELLS:
+    if width + 1 < cells:
         _set(frontier, width + 1, 1 << 1)
     return count
 
 
-def _quiet_pair(frontier: bytearray, width: int) -> int:
+def _quiet_pair(frontier: bytearray, width: int, cells: int) -> int:
     previous = _ZERO
-    current = _get(frontier, 0, width)
-    following = _get(frontier, 1, width)
-    limit = min(width, _CELLS)
+    current = _get(frontier, 0, width, cells)
+    following = _get(frontier, 1, width, cells)
+    limit = min(width, cells)
     for position in range(limit):
         result = _action(previous, current, following)
         previous, current, following = (
             current,
             following,
-            _get(frontier, position + 2, width),
+            _get(frontier, position + 2, width, cells),
         )
         _set(frontier, position, result)
     return limit
@@ -178,42 +178,46 @@ def issue_packed_c0_aperture(
     max_steps: int,
     max_state_bits: int,
     ledger: ResourceLedger,
+    retained_cells: int = _CELLS,
 ) -> PackedC0Aperture | None:
     """Issue the seed-1 C0 low frontier, or refuse outside exact bounds."""
     if any(
         type(value) is not int
-        for value in (seed, generation, max_steps, max_state_bits)
+        for value in (seed, generation, max_steps, max_state_bits, retained_cells)
     ):
         raise TypeError("packed C0 aperture requires integer source and limits")
     if type(ledger) is not ResourceLedger:
         raise TypeError("packed C0 aperture requires its query ledger")
     if seed != 1 or generation < _STARTUP_STEPS or max_steps < _STARTUP_STEPS:
         return None
+    if retained_cells not in (252, _CELLS):
+        raise ValueError("unsupported C0 aperture geometry")
+    frontier_bytes = retained_cells // 2 + 4 * _EXCEPTION_COUNT
     quartets, tail = divmod(generation - _STARTUP_STEPS, 4)
     # The array's trailing byte, the startup word and the rolling masks
     # can coexist. Python object overhead belongs to the ledger reservation.
     startup_bits = 4 * _STARTUP_WIDTH
-    live_bits = (_FRONTIER_BYTES + 1) * 8 + _ROLLING_MASK_BITS + startup_bits
+    live_bits = (frontier_bytes + 1) * 8 + _ROLLING_MASK_BITS + startup_bits
     if tail not in (0, 2) or live_bits > max_state_bits:
         return None
-    full_quartets = min(quartets, (_CELLS - _STARTUP_WIDTH) // 2)
+    full_quartets = min(quartets, (retained_cells - _STARTUP_WIDTH) // 2)
     # The first quartet that crosses the retained edge is clipped. Its
     # predecessor is the last complete physical row admitted by max_steps.
     prefix = _STARTUP_STEPS + 4 * full_quartets
-    if tail and _STARTUP_WIDTH + 2 * quartets <= _CELLS:
+    if tail and _STARTUP_WIDTH + 2 * quartets <= retained_cells:
         prefix += 2
     if prefix > max_steps:
         return None
-    bounded_quartets = min(quartets, 446)
+    bounded_quartets = min(quartets, (retained_cells - _STARTUP_WIDTH + 1) // 2)
     estimated = (
         19
         + 11 * bounded_quartets
         + 2 * bounded_quartets * (bounded_quartets - 1)
-        + 1791 * (quartets - bounded_quartets)
-        + (min(5 + 2 * quartets, _CELLS) if tail else 0)
+        + (2 * retained_cells - 1) * (quartets - bounded_quartets)
+        + (min(5 + 2 * quartets, retained_cells) if tail else 0)
     )
     endpoint_writes = quartets + full_quartets
-    if estimated + endpoint_writes + _CELLS > _CELL_LIMIT:
+    if estimated + endpoint_writes + retained_cells > _CELL_LIMIT:
         return None
     owner = ledger.register("C0-packed-frontier-workspace", "observer-scratch")
     with LedgerReservation(ledger, owner) as scratch:
@@ -232,9 +236,9 @@ def issue_packed_c0_aperture(
             or len(digits) != _STARTUP_WIDTH
         ):
             return None
-        frontier = bytearray(_FRONTIER_BYTES)
+        frontier = bytearray(frontier_bytes)
         for slot in range(_EXCEPTION_COUNT):
-            start = _TAG_BYTES + 4 * slot
+            start = len(frontier) - 4 * (_EXCEPTION_COUNT - slot)
             frontier[start : start + 2] = b"\xff\xff"
         for index, digit in enumerate(digits):
             _set(frontier, index, 1 << digit)
@@ -244,11 +248,11 @@ def issue_packed_c0_aperture(
         completed_pairs = 0
         try:
             for _ in range(quartets):
-                evaluations += _quartet(frontier, width)
+                evaluations += _quartet(frontier, width, retained_cells)
                 completed_quartets += 1
                 width += 2
             if tail:
-                evaluations += _quiet_pair(frontier, width)
+                evaluations += _quiet_pair(frontier, width, retained_cells)
                 completed_pairs += 1
         finally:
             ledger.bump(_keys.DOUBLE_REVERSE_C0_PACKED_QUARTETS, completed_quartets)
@@ -265,8 +269,8 @@ def issue_packed_c0_aperture(
         if evaluations != estimated:
             raise ArithmeticError("packed C0 frontier work accounting changed")
         known = 0
-        while known < min(width, _CELLS):
-            if _get(frontier, known, width).bit_count() != 1:
+        while known < min(width, retained_cells):
+            if _get(frontier, known, width, retained_cells).bit_count() != 1:
                 break
             known += 1
         if known < 1:
@@ -289,7 +293,7 @@ def issue_packed_c0_aperture(
             )
         if live_bits > max_state_bits:
             return None
-        scanned_cells = known + int(known < min(width, _CELLS))
+        scanned_cells = known + int(known < min(width, retained_cells))
         return PackedC0Aperture(
             seed,
             generation,
@@ -304,7 +308,7 @@ def issue_packed_c0_aperture(
             int(bool(tail)),
             evaluations,
             evaluations + endpoint_writes + scanned_cells,
-            _FRONTIER_BYTES,
+            frontier_bytes,
             object_bytes,
             live_bits,
         )
