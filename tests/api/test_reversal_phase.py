@@ -121,9 +121,14 @@ def test_phase_options_fail_on_foreign_horizon_and_overlapping_masks() -> None:
         LucasPhaseDemand(4, required=1, forbidden=1)
 
 
-@pytest.mark.parametrize("family,gain", ((DoubleReverseTermQuery, 2), (FiveReverseTermQuery, 5), (ReverseAddTermQuery, 2)))
+@pytest.mark.parametrize(
+    "family,gain",
+    ((DoubleReverseTermQuery, 2), (FiveReverseTermQuery, 5), (ReverseAddTermQuery, 2)),
+)
 def test_pointed_harmonic_owner_at_astronomical_coordinate(
-    family: type[DoubleReverseTermQuery] | type[FiveReverseTermQuery] | type[ReverseAddTermQuery],
+    family: type[DoubleReverseTermQuery]
+    | type[FiveReverseTermQuery]
+    | type[ReverseAddTermQuery],
     gain: int,
 ) -> None:
     # Sparse selected bits near an astronomical fixed inlet. The physical
@@ -142,15 +147,23 @@ def test_pointed_harmonic_owner_at_astronomical_coordinate(
     modulus = 0b1001001
     while expected.bit_length() >= modulus.bit_length():
         expected ^= modulus << (expected.bit_length() - modulus.bit_length())
-    result = NumberCompiler().project_reversal_phase(family(horizon, seed=196), demand, "harmonic")
+    result = NumberCompiler().project_reversal_phase(
+        family(horizon, seed=196), demand, "harmonic"
+    )
     assert isinstance(result, ReversalHermiteCoefficient)
     assert sum(v << i for i, v in enumerate(result.coefficients)) == expected
 
 
-@pytest.mark.parametrize("family,gain", ((DoubleReverseTermQuery, 2), (FiveReverseTermQuery, 5), (ReverseAddTermQuery, 2)))
+@pytest.mark.parametrize(
+    "family,gain",
+    ((DoubleReverseTermQuery, 2), (FiveReverseTermQuery, 5), (ReverseAddTermQuery, 2)),
+)
 def test_wide_harmonic_owner_eliminates_all_free_axes(
-    family: type[DoubleReverseTermQuery] | type[FiveReverseTermQuery] | type[ReverseAddTermQuery],
-    gain: int, monkeypatch: pytest.MonkeyPatch,
+    family: type[DoubleReverseTermQuery]
+    | type[FiveReverseTermQuery]
+    | type[ReverseAddTermQuery],
+    gain: int,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # All 4096 axes are free. Independently count by phase using exact
     # finite interval arithmetic, not the old phase contraction.

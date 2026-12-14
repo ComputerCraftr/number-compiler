@@ -731,7 +731,9 @@ def _native_reflected_endpoint(
                     record_macro_work,
                 )
 
-                record_macro_work(ledger, macro_counts, slots, steps=ticks, word_updates=word_updates)
+                record_macro_work(
+                    ledger, macro_counts, slots, steps=ticks, word_updates=word_updates
+                )
             if word_updates:
                 ledger.bump(
                     double_reverse_keys.DOUBLE_REVERSE_NATIVE_DENSE_WORD_UPDATES,
