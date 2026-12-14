@@ -164,7 +164,7 @@ def _pointed_phase_masses(
     """Exact clipped face with fixed coordinates removed before contraction."""
     from .pointed_cauchy import Layer, contract_binary_faces
 
-    offsets = []
+    offsets: list[int] = []
     while free:
         bit = free & -free
         offsets.append(bit)
@@ -188,9 +188,9 @@ def _pointed_phase_masses(
     layers: list[Layer] = []
     for level, offset in enumerate(offsets):
         following: dict[tuple[int, int], int] = {}
-        rows = []
+        rows: list[tuple[int | None, int | None]] = []
         for phase, comparison in states:
-            edges = []
+            edges: list[int] = []
             for bit in (0, 1):
                 difference = bit - ((bound >> level) & 1)
                 key = ((phase + bit * (offset % period)) % period,

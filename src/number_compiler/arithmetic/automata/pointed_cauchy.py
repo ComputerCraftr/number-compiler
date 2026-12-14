@@ -13,6 +13,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from fractions import Fraction
 from math import prod
+from typing import cast
 
 Vector = tuple[int, ...]
 Edge = tuple[int | None, int | None]
@@ -117,8 +118,8 @@ class CauchyPlan:
         lifted = tuple(c * prime**lift for c in dual)
         if any(c.denominator % prime == 0 for c in lifted):
             raise ArithmeticError("Cauchy weight is not integral at lifted precision")
-        weights = tuple(
-            c.numerator * pow(c.denominator, -1, modulus) % modulus for c in lifted
+        weights: tuple[int, ...] = tuple(
+            c.numerator * cast(int, pow(c.denominator, -1, modulus)) % modulus for c in lifted
         )
         # Equal coordinates at the effective precision give the same source
         # response. Combine their weights before issuing any evaluation.
@@ -145,7 +146,7 @@ class CauchyPlan:
         return tuple(value // divisor for value in result)
 
 
-def _contract_normalized(
+def contract_normalized(
     lower: int, upper: int, prime: int, precision: int,
     evaluate: Callable[[int, int], Vector], charge: Charge,
 ) -> tuple[Vector, int, int]:
@@ -228,7 +229,7 @@ def contract_binary_faces(
         for row in layer:
             if len(row) != 2:
                 raise ValueError("binary residual requires two ports")
-            choices = []
+            choices: list[int] = []
             for bit, target in enumerate(row):
                 if target is None:
                     continue
@@ -258,7 +259,7 @@ def contract_binary_faces(
             layer = layers[level]
             child_floor = floors[depth - level - 1]
             row_floor = floors[depth - level]
-            following_values = []
+            following_values: list[Vector] = []
             for row, floor in zip(layer, row_floor, strict=True):
                 charge(max(1, size * limbs))
                 if floor is None:
@@ -288,7 +289,7 @@ def contract_binary_faces(
             values = tuple(following_values)
         return values[0]
 
-    values, evaluations, lift = _contract_normalized(
+    values, evaluations, lift = contract_normalized(
         lower, upper, prime, precision, evaluate, charge,
     )
     return FaceReadout(values, lower, upper, evaluations, lift, residuals)

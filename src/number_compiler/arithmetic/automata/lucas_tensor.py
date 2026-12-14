@@ -19,7 +19,7 @@ from heapq import heappop, heappush
 
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 
-from .pointed_cauchy import _contract_normalized
+from .pointed_cauchy import contract_normalized
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,7 +55,7 @@ class LucasTensorReadout:
     packed_eliminations: int = 0
 
 
-class _Work:
+class TensorWork:
     def __init__(self, limit: int, max_width: int) -> None:
         if type(limit) is not int or not 0 <= limit <= 100_000_000:
             raise ValueError("invalid Lucas tensor work budget")
@@ -80,7 +80,7 @@ class _Work:
 
 
 @dataclass(frozen=True, slots=True)
-class _Factor:
+class TensorFactor:
     scope: tuple[int, ...]
     values: tuple[int, ...]
 
@@ -89,7 +89,7 @@ def _project(mask: int, positions: tuple[int, ...]) -> int:
     return sum(((mask >> pos) & 1) << i for i, pos in enumerate(positions))
 
 
-def _newton(factor: BooleanFactor, axes: set[int], work: _Work) -> _Factor:
+def _newton(factor: BooleanFactor, axes: set[int], work: TensorWork) -> TensorFactor:
     # Puncture excluded source axes at zero BEFORE doing finite differences.
     positions = tuple(i for i, axis in enumerate(factor.scope) if axis in axes)
     scope = tuple(factor.scope[i] for i in positions)
@@ -105,7 +105,7 @@ def _newton(factor: BooleanFactor, axes: set[int], work: _Work) -> _Factor:
         for mask in range(n):
             if mask & bit:
                 values[mask] -= values[mask ^ bit]
-    return _Factor(scope, tuple(values))
+    return TensorFactor(scope, tuple(values))
 
 
 def _zero_axis(width: int, axis: int, masks: dict[tuple[int, int], int]) -> int:
@@ -117,19 +117,19 @@ def _zero_axis(width: int, axis: int, masks: dict[tuple[int, int], int]) -> int:
     return value
 
 
-def _pack(values: tuple[int, ...]) -> int:
+def pack_binary_table(values: tuple[int, ...]) -> int:
     return int.from_bytes(
         bytes(sum((v & 1) << j for j, v in enumerate(values[i:i + 8]))
               for i in range(0, len(values), 8)), "little"
     )
 
 
-def _unpack(word: int, length: int) -> tuple[int, ...]:
+def unpack_binary_table(word: int, length: int) -> tuple[int, ...]:
     data = word.to_bytes((length + 7) // 8, "little")
     return tuple((data[i >> 3] >> (i & 7)) & 1 for i in range(length))
 
 
-def _lift_binary(
+def lift_binary_table(
     word: int, positions: tuple[int, ...], width: int,
     masks: dict[tuple[int, int], int],
 ) -> int:
@@ -160,8 +160,8 @@ def _lift_binary(
 
 
 def _packed_eliminate(
-    local: tuple[_Factor, ...], projections: tuple[tuple[int, ...], ...],
-    width: int, masks: dict[tuple[int, int], int], work: _Work,
+    local: tuple[TensorFactor, ...], projections: tuple[tuple[int, ...], ...],
+    width: int, masks: dict[tuple[int, int], int], work: TensorWork,
 ) -> tuple[int, ...]:
     """Multiply local truth tables and XOR the two sheets over their inlet."""
     cells = 1 << width
@@ -172,7 +172,7 @@ def _packed_eliminate(
                + limbs * (len(local) * (4 * width * width + 2) + 4 * width))
     combined = (1 << cells) - 1
     for factor, projection in zip(local, projections, strict=True):
-        combined &= _lift_binary(_pack(factor.values), projection, width, masks)
+        combined &= lift_binary_table(pack_binary_table(factor.values), projection, width, masks)
         if not combined:
             break
     # Axis zero is the eliminated wire. Pull both sheets into the common inlet.
@@ -181,11 +181,11 @@ def _packed_eliminate(
         high = word & ~_zero_axis(width, axis, masks)
         word = (word ^ high) | (high >> (1 << (axis - 1)))
     work.packed += 1
-    return _unpack(word, cells >> 1)
+    return unpack_binary_table(word, cells >> 1)
 
 
 @dataclass(frozen=True, slots=True)
-class _EliminationPlan:
+class EliminationPlan:
     scopes: tuple[tuple[int, ...], ...]
     steps: tuple[_EliminationStep, ...]
 
@@ -198,7 +198,7 @@ class _EliminationStep:
     projections: tuple[tuple[int, ...], ...]
 
 
-def _schedule_elimination(scopes: tuple[tuple[int, ...], ...], work: _Work) -> _EliminationPlan:
+def schedule_elimination(scopes: tuple[tuple[int, ...], ...], work: TensorWork) -> EliminationPlan:
     """Plan once for the source topology, without retaining coefficient values."""
     active: dict[int, tuple[int, ...]] = {}
     incidence: dict[int, set[int]] = {}
@@ -230,7 +230,7 @@ def _schedule_elimination(scopes: tuple[tuple[int, ...], ...], work: _Work) -> _
 
     for axis in incidence:
         schedule(axis)
-    steps = []
+    steps: list[_EliminationStep] = []
     while incidence:
         work.charge(1 + len(queue).bit_length())
         width, axis, version = heappop(queue)
@@ -256,17 +256,17 @@ def _schedule_elimination(scopes: tuple[tuple[int, ...], ...], work: _Work) -> _
         for wire in union[1:]:
             if wire in incidence:
                 schedule(wire)
-    return _EliminationPlan(scopes, tuple(steps))
+    return EliminationPlan(scopes, tuple(steps))
 
 
-def _eliminate(
-    factors: list[_Factor], modulus: int, work: _Work, plan: _EliminationPlan,
+def eliminate_scheduled(
+    factors: list[TensorFactor], modulus: int, work: TensorWork, plan: EliminationPlan,
 ) -> int:
     """Evaluate a topology-bound schedule with this request's factor values."""
     work.charge(1 + sum(len(f.scope) for f in factors))
     if tuple(f.scope for f in factors) != plan.scopes:
         raise ValueError("Lucas tensor schedule does not match factor topology")
-    active: dict[int, _Factor] = {}
+    active: dict[int, TensorFactor] = {}
     scalar = 1
     next_id = 0
     for factor in factors:
@@ -286,7 +286,7 @@ def _eliminate(
             output = _packed_eliminate(local, step.projections, width, masks, work)
         else:
             work.table(width, (1 << width) * (1 + sum(1 + len(f.scope) for f in local)) * limbs)
-            values = []
+            values: list[int] = []
             for mask in range(1 << (width - 1)):
                 total = 0
                 for bit in (0, 1):
@@ -301,7 +301,7 @@ def _eliminate(
         if len(step.union) == 1:
             scalar = scalar * output[0] % modulus
         else:
-            active[step.output] = _Factor(step.union[1:], output)
+            active[step.output] = TensorFactor(step.union[1:], output)
     return scalar
 
 
@@ -326,10 +326,10 @@ def contract_lucas_coefficient(
         or type(precision) is not int or not 1 <= precision <= 4097
     ):
         raise ValueError("invalid Lucas tensor demand")
-    work = _Work(max_work, max_width)
+    work = TensorWork(max_work, max_width)
     work.charge(len(axes) + len(factors))
     selected = set(axes)
-    rows: list[_Factor] = []
+    rows: list[TensorFactor] = []
     floors: list[int] = []
     upper = 0
     wires: dict[int, list[int]] = {axis: [] for axis in axes}
@@ -345,13 +345,13 @@ def contract_lucas_coefficient(
         for axis, wire in zip(row.scope, local, strict=True):
             wires[axis].append(wire)
         next_wire += len(local)
-        rows.append(_Factor(local, row.values))
+        rows.append(TensorFactor(local, row.values))
     row_floor = sum(floors)
     lower = max(row_floor, len(axes))
     if lower > upper or any(not items for items in wires.values()):
         return LucasTensorReadout(0, None, upper, 0, 0, work.used, work.peak)
 
-    schedule: _EliminationPlan | None = None
+    schedule: EliminationPlan | None = None
 
     def evaluate(w: int, modulus: int) -> tuple[int, ...]:
         nonlocal schedule
@@ -359,7 +359,7 @@ def contract_lucas_coefficient(
         # otherwise remove one occupied mode per source axis in its OR chain.
         row_normalized = row_floor >= len(axes)
         limbs = max(1, (modulus.bit_length() + 63) // 64)
-        network = []
+        network: list[TensorFactor] = []
         for row, floor in zip(rows, floors, strict=True):
             work.charge(len(row.values) * (len(row.scope) + 1) * limbs)
             if row_normalized:
@@ -367,7 +367,7 @@ def contract_lucas_coefficient(
                               if v else 0 for mask, v in enumerate(row.values))
             else:
                 table = tuple(v % modulus for v in row.values)
-            network.append(_Factor(row.scope, table))
+            network.append(TensorFactor(row.scope, table))
         auxiliary = next_wire
         for copies in wires.values():
             # Upper-zeta of (-1, +1) on equal source bits is precisely OR.
@@ -375,7 +375,7 @@ def contract_lucas_coefficient(
             # here, or is unweighted if rows already own the normalization.
             if len(copies) == 1:
                 work.charge(2)
-                network.append(_Factor((copies[0],), (0, 1)))
+                network.append(TensorFactor((copies[0],), (0, 1)))
                 continue
             previous = copies[0]
             for wire in copies[1:]:
@@ -387,14 +387,14 @@ def contract_lucas_coefficient(
                     if c == (a | b) else 0
                     for c in (0, 1) for b in (0, 1) for a in (0, 1)
                 )
-                network.append(_Factor((previous, wire, output), table))
+                network.append(TensorFactor((previous, wire, output), table))
                 previous = output
-            network.append(_Factor((previous,), (0, 1)))
+            network.append(TensorFactor((previous,), (0, 1)))
         if schedule is None:
-            schedule = _schedule_elimination(tuple(f.scope for f in network), work)
-        return (_eliminate(network, modulus, work, schedule),)
+            schedule = schedule_elimination(tuple(f.scope for f in network), work)
+        return (eliminate_scheduled(network, modulus, work, schedule),)
 
-    values, evaluations, lift = _contract_normalized(
+    values, evaluations, lift = contract_normalized(
         lower, upper, prime, precision, evaluate, work.charge,
     )
     value, = values

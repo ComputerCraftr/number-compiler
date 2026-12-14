@@ -9,12 +9,12 @@ import pytest
 
 from number_compiler.arithmetic.automata.lucas_tensor import (
     BooleanFactor,
-    _lift_binary,
-    _pack,
-    _unpack,
     contract_lucas_coefficient,
     count_boolean_support,
+    lift_binary_table,
+    pack_binary_table,
     packed_phase_coefficient,
+    unpack_binary_table,
 )
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 
@@ -37,7 +37,7 @@ def test_random_factored_coefficients(prime: int, precision: int) -> None:
     for _ in range(160):
         n = rng.randrange(7)
         axes = tuple(i for i in range(n) if rng.randrange(2))
-        factors = []
+        factors: list[BooleanFactor] = []
         for _ in range(rng.randrange(1, 6)):
             scope = tuple(rng.sample(range(n), rng.randrange(n + 1)))
             factors.append(BooleanFactor(scope, tuple(rng.randrange(-5, 6) for _ in range(1 << len(scope)))))
@@ -68,7 +68,7 @@ def test_packed_relabelled_local_factors() -> None:
         for _ in range(80):
             positions = tuple(rng.sample(range(width), rng.randrange(width + 1)))
             values = tuple(rng.randrange(2) for _ in range(1 << len(positions)))
-            actual = _unpack(_lift_binary(_pack(values), positions, width, {}), 1 << width)
+            actual = unpack_binary_table(lift_binary_table(pack_binary_table(values), positions, width, {}), 1 << width)
             expected = tuple(values[sum((mask >> pos & 1) << j for j, pos in enumerate(positions))]
                              for mask in range(1 << width))
             assert actual == expected
@@ -127,13 +127,13 @@ def test_narrow_aperture_reuses_topology_schedule(monkeypatch: pytest.MonkeyPatc
     from number_compiler.arithmetic.automata import lucas_tensor
 
     calls: list[tuple[tuple[int, ...], ...]] = []
-    original = lucas_tensor._schedule_elimination
+    original = lucas_tensor.schedule_elimination
 
-    def observe(scopes: tuple[tuple[int, ...], ...], work: lucas_tensor._Work) -> lucas_tensor._EliminationPlan:
+    def observe(scopes: tuple[tuple[int, ...], ...], work: lucas_tensor.TensorWork) -> lucas_tensor.EliminationPlan:
         calls.append(scopes)
         return original(scopes, work)
 
-    monkeypatch.setattr(lucas_tensor, "_schedule_elimination", observe)
+    monkeypatch.setattr(lucas_tensor, "schedule_elimination", observe)
     axes = tuple(range(4))
     first = tuple(BooleanFactor((i,), (0, i + 1)) for i in axes)
     first += (BooleanFactor((0,), (1, 2)), BooleanFactor((1,), (1, 3)))
@@ -152,8 +152,8 @@ def test_narrow_aperture_reuses_topology_schedule(monkeypatch: pytest.MonkeyPatc
 def test_elimination_schedule_refuses_changed_topology() -> None:
     from number_compiler.arithmetic.automata import lucas_tensor
 
-    work = lucas_tensor._Work(10_000, 3)
-    plan = lucas_tensor._schedule_elimination(((0,), (0, 1)), work)
-    factors = [lucas_tensor._Factor((0,), (1, 2)), lucas_tensor._Factor((1, 0), (1, 2, 3, 4))]
+    work = lucas_tensor.TensorWork(10_000, 3)
+    plan = lucas_tensor.schedule_elimination(((0,), (0, 1)), work)
+    factors = [lucas_tensor.TensorFactor((0,), (1, 2)), lucas_tensor.TensorFactor((1, 0), (1, 2, 3, 4))]
     with pytest.raises(ValueError, match="topology"):
-        lucas_tensor._eliminate(factors, 9, work, plan)
+        lucas_tensor.eliminate_scheduled(factors, 9, work, plan)

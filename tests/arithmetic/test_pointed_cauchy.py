@@ -67,8 +67,7 @@ def test_random_finite_graph_against_literal_paths(prime: int) -> None:
         for bits in product((0, 1), repeat=depth):
             state: int | None = 0
             for layer, bit in zip(layers, bits, strict=True):
-                if state is None:
-                    break
+                assert state is not None
                 state = layer[state][bit]
                 if state is None:
                     break
@@ -131,7 +130,7 @@ def test_plan_combines_equivalent_nodes_at_effective_precision(prime: int, preci
 
 
 def test_direct_normalized_contraction_charges_the_endpoint() -> None:
-    from number_compiler.arithmetic.automata.pointed_cauchy import _contract_normalized
+    from number_compiler.arithmetic.automata.pointed_cauchy import contract_normalized
 
     charges: list[int] = []
     calls: list[int] = []
@@ -141,7 +140,7 @@ def test_direct_normalized_contraction_charges_the_endpoint() -> None:
         charges.append(7)
         return (37 % modulus,)
 
-    values, evaluations, lift = _contract_normalized(2, 7, 3, 2, evaluate, charges.append)
+    values, evaluations, lift = contract_normalized(2, 7, 3, 2, evaluate, charges.append)
     assert (values, evaluations, lift) == ((1,), 0, 0)
     assert calls == [1]
     assert charges == [7]

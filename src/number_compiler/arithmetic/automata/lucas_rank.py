@@ -43,7 +43,7 @@ class MaskedFace:
                 or max(self.free.bit_length(), self.fixed.bit_length()) > 4096):
             raise ValueError("invalid masked Lucas inlet")
         remaining = self.free
-        runs = []
+        runs: list[tuple[int, int]] = []
         while remaining:
             start = (remaining & -remaining).bit_length() - 1
             tail = remaining >> start
