@@ -1,0 +1,90 @@
+"""Arithmetic inlet rank for a fixed/free Boolean face, without visiting it.
+
+Adapted from the Pow5 GF(2) Lucas carry prefix contraction. Rank is a
+transient receiving query, never an identifier or an occurrence certificate.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+
+def first_masked_coordinate(free: int, fixed: int, start: int) -> int | None:
+    """Least coordinate in an admitted face at or above start, without a rank."""
+    if (any(type(v) is not int or v < 0 for v in (free, fixed, start))
+            or free & fixed or max(free.bit_length(), fixed.bit_length()) > 4096):
+        raise ValueError("invalid masked Lucas coordinate")
+    target = max(0, start - fixed)
+    if target > free:
+        return None
+    excluded = target & ~free
+    if not excluded:
+        return fixed + target
+    # At the most significant incompatible bit, a greater submask must
+    # raise a higher permitted zero. Raise the lowest such bit and clear
+    # every lower bit. No survival count or enumeration is needed.
+    available = free & ~target & ~((1 << excluded.bit_length()) - 1)
+    if not available:
+        return None
+    bit = available & -available
+    return fixed + ((target & ~(bit - 1)) | bit)
+
+
+@dataclass(frozen=True, slots=True)
+class MaskedFace:
+    """Coordinates fixed | submask(free), in increasing numerical order."""
+
+    free: int
+    fixed: int = 0
+    _runs: tuple[tuple[int, int], ...] = field(init=False, repr=False)
+
+    def __post_init__(self) -> None:
+        if (type(self.free) is not int or type(self.fixed) is not int
+                or min(self.free, self.fixed) < 0 or self.free & self.fixed
+                or max(self.free.bit_length(), self.fixed.bit_length()) > 4096):
+            raise ValueError("invalid masked Lucas inlet")
+        remaining = self.free
+        runs = []
+        while remaining:
+            start = (remaining & -remaining).bit_length() - 1
+            tail = remaining >> start
+            length = (tail ^ (tail + 1)).bit_length() - 1
+            runs.append((start, length))
+            remaining ^= ((1 << length) - 1) << start
+        object.__setattr__(self, "_runs", tuple(runs))
+
+    def rank(self, stop: int) -> int:
+        """Number of admitted coordinates strictly below stop."""
+        if type(stop) is not int:
+            raise TypeError("masked inlet bound must be integral")
+        target = stop - self.fixed - 1
+        if target < 0:
+            return 0
+        if target >= self.free:
+            return 1 << self.free.bit_count()
+        # At the highest forbidden one, all lower selected bits can be set.
+        # The resulting word is the greatest admitted submask <= target.
+        excluded = target & ~self.free
+        if excluded:
+            target |= (1 << (excluded.bit_length() - 1)) - 1
+        ordinal = offset = 0
+        for start, length in self._runs:
+            ordinal |= ((target >> start) & ((1 << length) - 1)) << offset
+            offset += length
+        return ordinal + 1
+
+    @property
+    def rank_words(self) -> int:
+        """Conservative word-work bound for one rank query."""
+        return (1 + len(self._runs)) * (1 + (self.free | self.fixed).bit_length() // 64)
+
+    def low_residue_masses(self, stop: int, period: int) -> tuple[int, ...]:
+        """Exact clipped masses for power-of-two phases (no phase-word sweep)."""
+        if type(period) is not int or period < 1 or period & (period - 1):
+            raise ValueError("low residue period must be a power of two")
+        low = period - 1
+        upper = MaskedFace(self.free & ~low, self.fixed & ~low)
+        return tuple(
+            upper.rank(stop - residue)
+            if residue & (low & ~self.free) == self.fixed & low else 0
+            for residue in range(period)
+        )
