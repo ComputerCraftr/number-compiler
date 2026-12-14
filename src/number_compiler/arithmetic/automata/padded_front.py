@@ -22,6 +22,12 @@ from .padded_contacts import (
     require_padded_word,
 )
 from .padded_fixed_train import fixed_train_geometry
+from .padded_front_graph import (
+    FrontGeometryBuilder,
+    FrontGraph,
+    UnclosedFront,
+    compile_front_graph,
+)
 from .slp_interval import SLPNodeArena, fold_slp_dag
 from .slp_walks import symbol_at
 
@@ -30,6 +36,8 @@ _WIDTH = len(_STAIRCASE)
 _QUIET_PORT = CLEAR * 2
 _RETURN_CHECK = 16
 _MIN_REPEAT_STATIONS = 8
+_DIRECT_FIVE_STATIONS = 12
+_FIVE_STATION = digit_word("84615")
 _MAX_PITCH_PERIOD = 4
 _FIXED_CLOSURE_STATES = 8
 _PATTERN_CLOSURE_STATES = 12
@@ -111,24 +119,26 @@ class PaddedFront:
     """The ordered spatial portals and their composed front transfers."""
 
     begin: int
-    stations: tuple[int, ...] | _PitchStations
+    stations: tuple[int, ...] | _PitchStations | FrontGraph
     legs: tuple[_FrontLeg, ...]
     repeated: _RepeatedFront | None = None
 
     def binding(self) -> tuple[object, ...]:
         stations = self.stations
         geometry = (
-            stations.binding() if isinstance(stations, _PitchStations) else stations
+            stations.binding() if isinstance(stations, (_PitchStations, FrontGraph)) else stations
         )
         return self.begin, geometry, self.legs, self.repeated
 
     @property
     def station_count(self) -> int:
         stations = self.stations
-        return stations.count if isinstance(stations, _PitchStations) else len(stations)
+        return stations.count if isinstance(stations, (_PitchStations, FrontGraph)) else len(stations)
 
     @property
     def retained_nodes(self) -> int:
+        if isinstance(self.stations, FrontGraph):
+            return self.stations.retained_nodes
         if isinstance(self.stations, _PitchStations) and self.repeated is not None:
             return (
                 32 + 4 * len(self.stations.offsets) + 48 * len(self.repeated.crossings)
@@ -136,7 +146,7 @@ class PaddedFront:
         return 32 + 48 * self.station_count
 
     def station_at_or_before(self, column: int) -> int:
-        if isinstance(self.stations, _PitchStations):
+        if isinstance(self.stations, (_PitchStations, FrontGraph)):
             return self.stations.at_or_before(column)
         return bisect_right(self.stations, column) - 1
 
@@ -209,7 +219,9 @@ class PaddedFrontLaw:
         crossings: list[_FrontLeg] = []
         gaps: list[_FrontLeg] = []
         count = (
-            stations.count if isinstance(stations, _PitchStations) else len(stations)
+            stations.count
+            if isinstance(stations, (_PitchStations, FrontGraph))
+            else len(stations)
         )
         for index in range(count):
             station = stations[index]
@@ -294,7 +306,9 @@ class PaddedFrontLaw:
                         interior_begin=interior_begin,
                         min_stations=_MIN_REPEAT_STATIONS,
                     )
-                if fixed is not None:
+                if fixed is not None and not (
+                    self.station == _FIVE_STATION and fixed[1] <= _DIRECT_FIVE_STATIONS
+                ):
                     pitch, count = fixed
                     fixed_positions = _PitchStations(first, (0,), pitch, count)
                     with LedgerReservation(ledger, build_owner) as reservation:
@@ -324,7 +338,7 @@ class PaddedFrontLaw:
                     return None
                 if stations and station - stations[-1] < station_width + 4:
                     return None
-                reservation.reserve(nodes=48)
+                reservation.reserve(nodes=1)
                 stations.append(station)
                 station = background_end(digits, station + station_width, end)
             if station != end or len(stations) < 2:
@@ -337,19 +351,39 @@ class PaddedFrontLaw:
                 padded_sheet(self.station + _QUIET_PORT, self.cell, ledger),
                 self.station,
             )
-            pitches = _pitch_word(stations)
+            direct = self.station == _FIVE_STATION and len(stations) <= _DIRECT_FIVE_STATIONS
+            pitches = None if direct else _pitch_word(stations)
             if pitches is not None:
-                repeated = self._repeat(begin, word, stations, pitches, ledger)
-                if repeated is not None:
-                    offsets = tuple(accumulate(pitches, initial=0))
-                    positions = _PitchStations(
-                        stations[0], offsets[:-1], offsets[-1], len(stations)
+                limit = _FIXED_CLOSURE_STATES if len(pitches) == 1 else _PATTERN_CLOSURE_STATES
+                with LedgerReservation(ledger, build_owner) as repeat_work:
+                    repeat_work.reserve(
+                        nodes=32 + 4 * len(pitches) + 48 * min(len(stations), limit)
                     )
-                    result = PaddedFront(begin, positions, (), repeated)
-                    reservation.transfer_to(
-                        owner, entries=1, nodes=result.retained_nodes
-                    )
+                    repeated = self._repeat(begin, word, stations, pitches, ledger)
+                    if repeated is not None:
+                        offsets = tuple(accumulate(pitches, initial=0))
+                        positions = _PitchStations(
+                            stations[0], offsets[:-1], offsets[-1], len(stations)
+                        )
+                        result = PaddedFront(begin, positions, (), repeated)
+                        reservation.transfer_to(owner, entries=1)
+                        repeat_work.transfer_to(owner, nodes=result.retained_nodes)
+                        return result
+            if not direct and len(stations) >= _MIN_REPEAT_STATIONS:
+                # Long irregular trains use the same finite receiving action
+                # algebra, regardless of their pitch-word periodicity.
+                with LedgerReservation(ledger, build_owner) as graph_work:
+                    graph_work.reserve(entries=1)
+                    builder = FrontGeometryBuilder(self.station, graph_work)
+                    root = builder.literal(stations, end)
+                    try:
+                        graph = compile_front_graph(builder, root, self.cell, word, begin, first, ledger)
+                    except UnclosedFront:
+                        return None
+                    result = PaddedFront(begin, graph, ())
+                    graph_work.transfer_to(owner, entries=1, nodes=result.retained_nodes)
                     return result
+            reservation.reserve(nodes=47 * len(stations))
             legs: list[_FrontLeg] = []
             cursor = 0
             for station in stations:
@@ -373,6 +407,63 @@ class PaddedFrontLaw:
             return result
 
     def issue_repeated_slp(
+        self, arena: SLPNodeArena, root: int, ledger: ResourceLedger, owner: int
+    ) -> PaddedFront | None:
+        """Admit a fixed train or an irregular packet-aligned source grammar."""
+        if getattr(arena, "node_storage_poisoned", False):
+            return None
+        fixed = self._issue_fixed_slp(arena, root, ledger, owner)
+        if fixed is not None:
+            return fixed
+        if type(root) is not int or not 0 <= root < len(arena.nodes):
+            return None
+        node = arena.nodes[root]
+        if node.kind != "CONCAT":
+            return None
+        header = arena.nodes[node.left]
+        if header.length == _WIDTH:
+            head, gap = node.left, None
+        elif header.kind == "CONCAT" and arena.nodes[header.left].length == _WIDTH:
+            head, gap = header.left, header.right
+        else:
+            return None
+        word = bytes(symbol_at(arena, head, i) for i in range(_WIDTH))
+        if word not in _STAIRCASE + _STAIRCASE:
+            return None
+        build_owner = ledger.register("padded-front-graph-build", "temporary_work")
+        with LedgerReservation(ledger, build_owner) as work:
+            work.reserve(entries=1, nodes=_WIDTH)
+            first = _WIDTH
+            if gap is not None:
+                values = fold_slp_dag(
+                    arena, gap, empty_value=True,
+                    terminal_value=lambda digit: digit == CLEAR[0],
+                    concatenate=lambda left, right: left and right,
+                    repeat=lambda value, count: count == 0 or value,
+                    on_schedule=lambda _: work.reserve(nodes=1),
+                    on_unschedule=lambda count: work.release(nodes=count),
+                    on_evaluate=lambda _: work.reserve(nodes=1),
+                )
+                if not values[gap]:
+                    return None
+                first += arena.nodes[gap].length
+            builder = FrontGeometryBuilder(self.station, work)
+            train = builder.grammar(arena, node.right)
+            if train is None or builder.nodes[train].stations < 2:
+                return None
+            require_padded_word(
+                padded_sheet(self.station + _QUIET_PORT, self.cell, ledger),
+                self.station,
+            )
+            try:
+                graph = compile_front_graph(builder, train, self.cell, word, 0, first, ledger)
+            except UnclosedFront:
+                return None
+            result = PaddedFront(0, graph, ())
+            work.transfer_to(owner, entries=1, nodes=result.retained_nodes)
+            return result
+
+    def _issue_fixed_slp(
         self, arena: SLPNodeArena, root: int, ledger: ResourceLedger, owner: int
     ) -> PaddedFront | None:
         """Authenticate a repeated packet root and reuse the same front action.
@@ -456,49 +547,52 @@ class PaddedFrontLaw:
         front = source.begin + 2 * pairs
         if raw_start < front:
             return None
-        repeated = source.repeated
-        effective_pairs = pairs
-        if repeated is None:
-            for leg in source.legs:
-                if leg.end is None or pairs < leg.end:
-                    break
-            else:
-                raise ArithmeticError("padded front has no final action")
+        if isinstance(source.stations, FrontGraph):
+            frame = source.stations.frame(self.cell, self.station, pairs, ledger)
         else:
-            if repeated.fixed_pitch is None:
-                index = source.station_at_or_before(front + _WIDTH + 1)
+            repeated = source.repeated
+            effective_pairs = pairs
+            if repeated is None:
+                for leg in source.legs:
+                    if leg.end is None or pairs < leg.end:
+                        break
+                else:
+                    raise ArithmeticError("padded front has no final action")
             else:
-                offset = source.stations[0] - source.begin - _WIDTH
-                index = (2 * pairs + 1 - offset) // repeated.fixed_pitch
-            if index < 0:
-                leg = repeated.prefix
-            elif pairs >= repeated.tail.begin:
-                leg = repeated.tail
+                if repeated.fixed_pitch is None:
+                    index = source.station_at_or_before(front + _WIDTH + 1)
+                else:
+                    offset = source.stations[0] - source.begin - _WIDTH
+                    index = (2 * pairs + 1 - offset) // repeated.fixed_pitch
+                if index < 0:
+                    leg = repeated.prefix
+                elif pairs >= repeated.tail.begin:
+                    leg = repeated.tail
+                else:
+                    selected = (
+                        index
+                        if index < len(repeated.crossings)
+                        else (repeated.entry + (index - repeated.entry) % repeated.period)
+                    )
+                    local = source.stations[index] - source.begin - _WIDTH
+                    age = pairs - local // 2
+                    crossing = repeated.crossings[selected]
+                    assert crossing.end is not None
+                    leg = (
+                        crossing
+                        if age < crossing.end - crossing.begin
+                        else repeated.gaps[selected]
+                    )
+                    effective_pairs = leg.begin + age
+                    if leg is not crossing:
+                        effective_pairs -= crossing.end - crossing.begin
+            if effective_pairs - leg.begin >= leg.outlet_after:
+                frame = leg.outlet
             else:
-                selected = (
-                    index
-                    if index < len(repeated.crossings)
-                    else (repeated.entry + (index - repeated.entry) % repeated.period)
-                )
-                local = source.stations[index] - source.begin - _WIDTH
-                age = pairs - local // 2
-                crossing = repeated.crossings[selected]
-                assert crossing.end is not None
-                leg = (
-                    crossing
-                    if age < crossing.end - crossing.begin
-                    else repeated.gaps[selected]
-                )
-                effective_pairs = leg.begin + age
-                if leg is not crossing:
-                    effective_pairs -= crossing.end - crossing.begin
-        if effective_pairs - leg.begin >= leg.outlet_after:
-            frame = leg.outlet
-        else:
-            frame = leg.inlet
-            for pair in range(leg.begin, effective_pairs):
-                port = self._port(source.begin, pair, leg.station)
-                frame = self._step(frame, port, ledger)
+                frame = leg.inlet
+                for pair in range(leg.begin, effective_pairs):
+                    port = self._port(source.begin, pair, leg.station)
+                    frame = self._step(frame, port, ledger)
 
         stop = raw_start + count
         frame_end = front + _WIDTH
