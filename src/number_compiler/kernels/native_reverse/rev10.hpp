@@ -6,6 +6,16 @@
 #include <string>
 #include <string_view>
 namespace rev10 {
+struct ClippedReflectedResult {
+    std::string current, previous;
+    unsigned units = 0, previous_units = 0;
+    std::uint64_t cells = 0, tiles = 0, faces = 0;
+};
+
+// Requires a source-authenticated and successor-closed even C0 inlet.
+ClippedReflectedResult clipped_reflected(std::string_view packed,
+                                         std::size_t offset, int start,
+                                         std::uint64_t cap);
 // Packed east and north ranks from authenticated diagonal boundary ports.
 std::uint32_t packed_square_response(int side, int multiplier, int phase,
                                      int west, int south);

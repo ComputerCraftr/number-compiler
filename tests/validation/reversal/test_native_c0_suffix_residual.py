@@ -121,3 +121,60 @@ def test_residual_rejects_foreign_geometry_and_preflights_work(
         bytes([1]) + bytes(424), 417, 576, 1, 2, _CELL_CAP, 0, 2, 0, 0
     )
     assert phase_split == (b"", b"", 1, 850, True, 0, 0)
+
+
+def test_clipped_reflected_matches_both_physical_ports(
+    physical_rows: dict[int, str],
+) -> None:
+    native = _module()
+    inlet = low_digits(physical_rows[8710], 434)
+    packed = bytes(
+        inlet[index] | (inlet[index + 1] << 4) for index in range(0, len(inlet), 2)
+    )
+    for offset in _OFFSETS:
+        previous_offset = (offset + 1726) % 1728
+        required = (max(offset, previous_offset) // 2) * 869
+        current = low_digits(physical_rows[8710 + offset], 416)
+        previous = low_digits(physical_rows[8710 + previous_offset], 416)
+        for start in (411, 412, 413):
+            digits, prior, units, prior_units, cells, tiles, faces = (
+                native.clipped_reflected(packed, offset, start, required)
+            )
+            assert digits == current[start:416]
+            assert prior == previous[412:415]
+            assert (units, prior_units) == (current[0], previous[0])
+            assert cells == required and faces >= 4 * tiles
+        # Extra retained bytes belong to the caller and are outside this inlet.
+        assert native.clipped_reflected(packed + b"\xff" * 231, offset, 413, required)[
+            :4
+        ] == (current[413:416], previous[412:415], current[0], previous[0])
+
+
+def test_clipped_reflected_rejects_bad_inlet_phase_cut_and_budget(
+    physical_rows: dict[int, str],
+) -> None:
+    native = _module()
+    inlet = low_digits(physical_rows[8710], 434)
+    packed = bytes(
+        inlet[index] | (inlet[index + 1] << 4) for index in range(0, len(inlet), 2)
+    )
+    required = 863 * 869
+    with pytest.raises(TypeError):
+        native.clipped_reflected(bytearray(packed), 0, 413, required)
+    for arguments in (
+        (packed[:-1], 0, 413, required),
+        (packed + bytes(232), 0, 413, required),
+        (packed, -1, 413, required),
+        (packed, 1, 413, required),
+        (packed, 1728, 413, required),
+        (packed, 0, 410, required),
+        (packed, 0, 414, required),
+        (packed, 0, 413, -1),
+        (packed, 0, 413, required - 1),
+        (packed, 0, 413, _CELL_CAP + 1),
+        (bytes((packed[0] & 0xF0,)) + packed[1:], 0, 413, required),
+        (bytes(((packed[0] & 0xF0) | 5,)) + packed[1:], 0, 413, required),
+        (packed[:50] + b"\xfa" + packed[51:], 0, 413, required),
+    ):
+        with pytest.raises(ValueError):
+            native.clipped_reflected(*arguments)

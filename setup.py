@@ -47,6 +47,7 @@ if "_reflected_multiply" in requested:
                 for name in (
                     "c0_pointed_aperture.hpp",
                     "c0_suffix_residual.hpp",
+                    "clipped_reflected.hpp",
                     "decimal_edges.hpp",
                     "rev10.hpp",
                     "relative_return.hpp",
@@ -93,6 +94,7 @@ if "_reverse_quotients" in requested:
                     "rev10.hpp",
                     "dense_digitplanes.hpp",
                     "diagonal_actions.hpp",
+                    "clipped_reflected.hpp",
                     "dense_macro_action.hpp",
                     "dense_macro_bank.hpp",
                     "rev10_periodic_memo.hpp",

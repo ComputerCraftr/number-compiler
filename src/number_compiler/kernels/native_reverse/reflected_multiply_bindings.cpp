@@ -194,6 +194,51 @@ PyObject *suffix_residual(PyObject * /*unused*/, PyObject *args) {
     }
 }
 
+PyObject *clipped_reflected(PyObject * /*unused*/, PyObject *args) {
+    PyObject *packed = nullptr;
+    Py_ssize_t offset = 0, cap = 0;
+    int start = 0;
+    if (PyArg_ParseTuple(args, "Onin", &packed, &offset, &start, &cap) == 0) {
+        return nullptr;
+    }
+    if (!PyBytes_CheckExact(packed)) {
+        PyErr_SetString(PyExc_TypeError,
+                        "clipped reflected inlet must be immutable bytes");
+        return nullptr;
+    }
+    if (offset < 0 || cap < 0) {
+        PyErr_SetString(PyExc_ValueError, "invalid clipped reflected geometry");
+        return nullptr;
+    }
+    char *data = nullptr;
+    Py_ssize_t size = 0;
+    if (PyBytes_AsStringAndSize(packed, &data, &size) < 0) {
+        return nullptr;
+    }
+    try {
+        const auto result = rev10::clipped_reflected(
+            std::string_view(data, static_cast<std::size_t>(size)),
+            static_cast<std::size_t>(offset), start,
+            static_cast<std::uint64_t>(cap));
+        if (PyErr_CheckSignals() < 0) {
+            return nullptr;
+        }
+        return Py_BuildValue("(y#y#IIKKK)", result.current.data(),
+                             static_cast<Py_ssize_t>(result.current.size()),
+                             result.previous.data(),
+                             static_cast<Py_ssize_t>(result.previous.size()),
+                             result.units, result.previous_units,
+                             static_cast<unsigned long long>(result.cells),
+                             static_cast<unsigned long long>(result.tiles),
+                             static_cast<unsigned long long>(result.faces));
+    } catch (const std::bad_alloc &) {
+        return PyErr_NoMemory();
+    } catch (const std::exception &error) {
+        PyErr_SetString(PyExc_ValueError, error.what());
+        return nullptr;
+    }
+}
+
 PyObject *advance_decimal_edges(PyObject * /*unused*/, PyObject *args) {
     const char *high_data = nullptr;
     const char *low_data = nullptr;
@@ -360,6 +405,12 @@ PyMethodDef methods[] = {
         suffix_residual,
         METH_VARARGS,
         "Evaluate a bounded, source-certified C0 suffix residual.",
+    },
+    {
+        "clipped_reflected",
+        clipped_reflected,
+        METH_VARARGS,
+        "Read a bounded, source-certified reflected C0 rail.",
     },
     {
         "multiply_front_profiled",

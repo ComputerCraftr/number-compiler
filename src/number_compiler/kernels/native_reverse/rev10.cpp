@@ -2,6 +2,7 @@
 // Diagonal boundary actions adapted from the supplied collision prototype.
 // Finite Laurent support; no physical width replay or temporal carry bank.
 #include "rev10.hpp"
+#include "clipped_reflected.hpp"
 #include "dense_digitplanes.hpp"
 #include "dense_macro_action.hpp"
 #include "dense_macro_bank.hpp"
@@ -33,6 +34,53 @@ using u32 = uint32_t;
 using u64 = uint64_t;
 using I = int64_t;
 using Clock = chrono::steady_clock;
+
+ClippedReflectedResult clipped_reflected(std::string_view packed,
+                                         std::size_t offset, int start,
+                                         std::uint64_t cap) {
+    using namespace clipped_detail;
+    if (packed.size() < 217 || packed.size() > 448 || offset >= PERIOD ||
+        (offset % 2) != 0 || start < 411 || start > 413 ||
+        cap > (std::uint64_t{8} * 1024U * 1024U)) {
+        throw std::invalid_argument("invalid clipped reflected geometry");
+    }
+    State state{packed};
+    for (int position = 0; position < INLET; ++position) {
+        if (state.digit(position) > 9) {
+            throw std::invalid_argument("invalid clipped reflected digit");
+        }
+    }
+    if (state.digit(0) == 0 || state.digit(0) >= 5) {
+        throw std::invalid_argument("invalid clipped reflected initial phase");
+    }
+    const auto prior = (offset + PERIOD - 2) % PERIOD;
+    const auto pairs = std::max(offset, prior) / 2;
+    const auto required = static_cast<std::uint64_t>(pairs) * 869U;
+    if (required > cap) {
+        throw std::invalid_argument("clipped reflected cell budget exceeded");
+    }
+    const auto answer = run(state, int(offset), start);
+    const auto current_units = answer.lanes[0][0];
+    const auto previous_units = answer.lanes[1][0];
+    const bool current_quiet = (offset % 4) == 0;
+    if (answer.cells != required || current_units == 0 || previous_units == 0 ||
+        (current_units < 5) != current_quiet ||
+        (previous_units < 5) == current_quiet) {
+        throw std::invalid_argument("clipped reflected action left its phase");
+    }
+    ClippedReflectedResult result;
+    result.current.assign(
+        reinterpret_cast<const char *>(answer.lanes[0].data() + 1),
+        std::size_t(416 - start));
+    result.previous.assign(
+        reinterpret_cast<const char *>(answer.lanes[1].data() + 1), 3);
+    result.units = current_units;
+    result.previous_units = previous_units;
+    result.cells = answer.cells;
+    result.tiles = answer.tiles;
+    result.faces = answer.faces;
+    return result;
+}
 #ifdef NUMBER_COMPILER_REV10_DISPATCH_TEST
 // Linked only by the focused dispatch test; no installed API or metric.
 void dispatch_test_event(int event);
