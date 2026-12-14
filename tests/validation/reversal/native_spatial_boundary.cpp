@@ -216,6 +216,49 @@ int run_controls() {
         std::cout << side << "," << inputs << "," << views << "," << ids.size()
                   << "\n";
     }
+    {
+        sp::Work work;
+        sp::Bank bank(8192, work, rev10::packed_square_response);
+        const auto initial = bank.rectangle(5, 5, 0, 0, 1);
+        const auto views = sp::orbit(initial.summary);
+        bool verified = false;
+        for (std::size_t index = 0; index < views.size; ++index) {
+            const auto &view = views.aliases[index];
+            if (view.orientation == 0 || view.key == sp::key(5, 5, 0, 0, 1)) {
+                continue;
+            }
+            const int west_rank = static_cast<int>(view.key & 65535U);
+            const int south_rank = static_cast<int>((view.key >> 16U) & 65535U);
+            const int chart = static_cast<int>((view.key >> 32U) & 3U);
+            const int width = static_cast<int>((view.key >> 34U) & 15U);
+            const int height = static_cast<int>((view.key >> 38U) & 15U);
+            const auto joins_before = work.joins;
+            const auto leaves_before = work.leaves;
+            const auto hits_before = work.hits;
+            const auto transformed =
+                bank.rectangle(width, height, chart, west_rank, south_rank);
+            check(transformed.response == view.response,
+                  "transformed root response");
+            check(transformed.summary ==
+                      sp::orient(initial.summary, view.orientation),
+                  "transformed root orientation");
+            check(work.hits == hits_before + 1 && work.joins == joins_before &&
+                      work.leaves == leaves_before,
+                  "transformed root opened children");
+            verified = true;
+            break;
+        }
+        check(verified, "missing transformed root control");
+        for (int width : {0, 8}) {
+            bool rejected = false;
+            try {
+                static_cast<void>(bank.rectangle(width, 1, 0, 0, 0));
+            } catch (const std::invalid_argument &) {
+                rejected = true;
+            }
+            check(rejected, "invalid spatial width");
+        }
+    }
     // Larger rectangles and squares, including a nearly full alias bank.
     auto rng = seeded_engine(196U);
     std::uint64_t rectangular = 0, refusals = 0;

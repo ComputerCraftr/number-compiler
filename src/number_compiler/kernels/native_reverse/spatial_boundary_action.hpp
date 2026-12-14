@@ -510,9 +510,13 @@ class Bank {
 
     Result get(int width, int height, int chart, int west_rank, int south_rank,
                bool root = false, bool marked = true) {
-        // Each frame halves a positive dimension. The maximum depth for int
-        // dimensions is below 64, independent of the number of tile visits.
-        std::array<Frame, 64> frames{};
+        if (width < 1 || width > 7 || height < 1 || height > 7) {
+            throw std::invalid_argument(
+                "spatial tile dimensions must be in 1..7");
+        }
+        // A split halves both dimensions greater than one. For dimensions at
+        // most seven, at most two splits reach a three-by-three leaf.
+        std::array<Frame, 3> frames{};
         std::size_t depth = 0;
         frames[0] = {width, height, chart, west_rank, south_rank, root, marked};
         Result completed{};
