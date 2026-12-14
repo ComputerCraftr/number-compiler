@@ -265,6 +265,30 @@ It had 16,246 passes and no test failures. The gate rejected eight skipped
 on Linux. The proof index passed and the scoped Isabelle build checked
 Q19 source binding and reused the octal session.
 
+### Clipped reflected rail
+
+At `f6e46c8a` the [native reflected reader](../../../src/number_compiler/kernels/native_reverse/clipped_reflected.hpp)
+borrows the packed seed-1 inlet at 8710 and follows the edges with two
+112-byte rings. The opposite rail at 9967 keeps the fused sweep. The
+[installed controls](../../../tests/validation/reversal/native_residual_conformance_fixture.py)
+compared all 864 odd phases with literal reversal, including the wrap
+selector and a large-index reduction. Both wheel builds and 21 focused
+checks passed on Linux x86-64.
+
+At 32,768 requested state bits, three rounds of 64 distinct warm offsets
+interleaved the installed CLI with the option off and on, retaining one
+compiler per wheel. Native median times fell from 3.69–3.72 to
+3.60–3.64 ms. The atlas won 180 of 192 pairs. The pure wheel made no
+atlas calls and its medians rose from 5.78–5.83 to 5.82–5.88 ms.
+Single cold reads took 3.08 and 3.12 s on native, 3.12 and 3.16 s on
+pure. Both settings charged 6,172,676 cells. Cold admission captures
+the first selection itself, so this optimization targets subsequent cuts.
+
+The maximum reflected residual charged 749,947 cells, 45,901 tile
+calls and 190,944 logical face transfers. The full retained payload
+reservation exceeds the default state allowance. Short residuals can
+also lose time to setup, so the atlas remains [opt-in](../../development.md#optional-2rev10-reflected-cut).
+
 ## Remaining work
 
 No unrestricted temporal return follows from these finite contractions.

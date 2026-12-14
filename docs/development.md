@@ -186,6 +186,23 @@ can supply an eligible whole-source diagonal when the C0 route declines.
 `NUMBER_COMPILER_ENABLE_REFLECTED_MULTIPLY=0` opts out of those root
 paths. Setting it to `1` also allows the existing bounded dyadic C0 calls.
 
+### Optional 2rev10 reflected cut
+
+For repeated seed-1 reads at cut 415 on a retained compiler, set
+`NUMBER_COMPILER_ENABLE_C0_CLIPPED_ATLAS=1` on a reflected native build.
+The [clipped reader](../src/number_compiler/sequences/double_reverse/native_suffix_return.py)
+uses a small rolling buffer to follow the two moving edges of the even
+rail. It reads the current digits and their predecessor together. The
+odd rail keeps its existing sweep. Only uncaptured reflected windows
+ending at 416 and starting at 411, 412 or 413 qualify.
+
+The scratch buffers run in sequence. Both checked inlets and the first
+answer can still be live when the second answer is published. The
+candidate reserves 29,824 source bits conservatively. The installed
+comparison used `--max-state-bits 32768`. The default 4,096-bit request
+keeps the existing path, as do pure wheels and requests with insufficient
+workspace. The cell limit is unchanged.
+
 ### Optional 2rev10 return miter
 
 From a checkout, use a Python interpreter with the optional `z3-solver`
