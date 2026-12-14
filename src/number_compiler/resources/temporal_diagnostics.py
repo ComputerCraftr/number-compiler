@@ -487,6 +487,7 @@ def collect_temporal_diagnostics(
                             "native_pair_",
                             "native_macro_",
                             "native_cartier_",
+                            "native_spatial_",
                         )
                     )
                 )
