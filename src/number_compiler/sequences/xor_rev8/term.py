@@ -449,6 +449,18 @@ class XorRev8Term:
                 from .cartier import CartierSource
                 from .growing_cartier import GrowingCartierSource
 
+                if isinstance(source, CartierSource) and source.transitions and count >= 1024:
+                    from .cartier_hermite import cartier_hermite
+
+                    try:
+                        return cartier_hermite(
+                            source, self.query.index, start, count,
+                            self.resource_ledger, self._scratch,
+                        )
+                    except BlockContextBudgetExceeded:
+                        # A bounded physical band remains the existing
+                        # capacity fallback, not an unbounded temporal sweep.
+                        pass
                 nodes = (
                     source.band_nodes(count)
                     if isinstance(source, CartierSource)

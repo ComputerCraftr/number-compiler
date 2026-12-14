@@ -15,6 +15,7 @@ _MOTIF_WIDTH = 512
 _PAIRED_WIDTH = 4096
 _SEGMENT_LIMIT = 4096
 _PAIRED_COLUMNS = "xor_rev8_spatial_paired_columns"
+_Pair = tuple[int, int]
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,6 +68,81 @@ def _segments(
     return segments
 
 
+def _aligned_pair(
+    arena: LedgerSLPArena, root: int, work: LedgerReservation, scratch_owner: int
+) -> int | None:
+    """Zip aligned source DAGs before opening their represented columns.
+
+    Preflight the synchronized geometry first. In particular a rejected
+    alignment never publishes a partially built paired grammar. A shared
+    pair of source nodes is compiled once in its directed reflection chart.
+    """
+    order: list[_Pair] = []
+    ready: set[_Pair] = set()
+    tasks: list[tuple[_Pair, bool]] = []
+
+    def schedule(pair: _Pair, expanded: bool) -> None:
+        work.reserve(nodes=1)
+        tasks.append((pair, expanded))
+
+    def children(pair: _Pair) -> tuple[_Pair, ...] | None:
+        a, b = (arena.nodes[index] for index in pair)
+        if a.length != b.length:
+            return None
+        if a.length <= _LITERAL_WIDTH:
+            return ()
+        if a.kind == b.kind == "CONCAT":
+            if arena.nodes[a.left].length == arena.nodes[b.right].length:
+                return ((a.left, b.right), (a.right, b.left))
+        if a.kind == b.kind == "REPEAT" and a.count == b.count:
+            if arena.nodes[a.child].length == arena.nodes[b.child].length:
+                return ((a.child, b.child),)
+        return None
+
+    schedule((root, root), False)
+    while tasks:
+        pair, expanded = tasks.pop()
+        work.release(nodes=1)
+        if pair in ready:
+            continue
+        next_pairs = children(pair)
+        if next_pairs is None:
+            return None
+        if not expanded and next_pairs:
+            schedule(pair, True)
+            for child in reversed(next_pairs):
+                if child not in ready:
+                    schedule(child, False)
+            continue
+        work.reserve(nodes=4)
+        ready.add(pair)
+        order.append(pair)
+
+    values: dict[_Pair, int] = {}
+    for pair in order:
+        a, b = (arena.nodes[index] for index in pair)
+        next_pairs = children(pair)
+        assert next_pairs is not None
+        if not next_pairs:
+            with arena.ledger.reservation(
+                scratch_owner,
+                nodes=4 * a.length,
+            ):
+                motif = tuple(
+                    8 * symbol_at(arena, pair[0], i)
+                    + symbol_at(arena, pair[1], b.length - 1 - i)
+                    for i in range(a.length)
+                )
+                result = arena.word(motif)
+            arena.ledger.bump(_PAIRED_COLUMNS, a.length)
+        elif len(next_pairs) == 1:
+            result = arena.repeat(values[next_pairs[0]], a.count)
+        else:
+            result = arena.concat(values[next_pairs[0]], values[next_pairs[1]])
+        values[pair] = result
+    return values[(root, root)]
+
+
 def pair_reflected_word(arena: LedgerSLPArena, root: int, scratch_owner: int) -> int:
     """Encode each ordered column as 8 * source digit + reflected digit."""
     arena.empty()
@@ -74,6 +150,25 @@ def pair_reflected_word(arena: LedgerSLPArena, root: int, scratch_owner: int) ->
         raise ValueError("octal spatial grammar lost its source binding")
     if type(root) is not int or not 0 <= root < len(arena.nodes):
         raise ValueError("octal spatial grammar root is invalid")
+    # Preserve nested repeats with one composed count before pairing the motif.
+    # Reversal keeps the order of identical copies.
+    copies = 1
+    node = arena.nodes[root]
+    while node.kind == "REPEAT" and node.length > _MOTIF_WIDTH:
+        copies *= node.count
+        root = node.child
+        node = arena.nodes[root]
+    paired = _pair_reflected_core(arena, root, scratch_owner)
+    return arena.repeat(paired, copies) if copies != 1 else paired
+
+
+def _pair_reflected_core(arena: LedgerSLPArena, root: int, scratch_owner: int) -> int:
+    node = arena.nodes[root]
+    if node.length > _MOTIF_WIDTH:
+        with LedgerReservation(arena.ledger, scratch_owner) as aligned_work:
+            paired = _aligned_pair(arena, root, aligned_work, scratch_owner)
+            if paired is not None:
+                return paired
     work = LedgerReservation(arena.ledger, scratch_owner)
     try:
         segments = _segments(arena, root, work)

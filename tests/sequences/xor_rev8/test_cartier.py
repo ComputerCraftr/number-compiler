@@ -172,3 +172,94 @@ def test_compiled_time_tail_preserves_each_section_and_work_count(
         source.outputs[state] for state in states
     )
     assert ledger.counters["xor_rev8_cartier_section_transitions"] == expected_work
+
+
+@pytest.mark.parametrize("seed", (1, 3))
+def test_hermite_cartier_contraction_matches_literal_band(seed: int) -> None:
+    from number_compiler.arithmetic.polynomials.primary_jet import primary_jet_pair
+    from number_compiler.sequences.xor_rev8.cartier_hermite import cartier_hermite
+
+    source = issue_cartier(seed)
+    assert source is not None
+    ledger = ResourceLedger()
+    scratch = ledger.register("cartier-test", "temporary_work")
+    for index in (0, 1, 15, 1025, 4098, (1 << 1024) + 123456):
+        for start in (0, 1, 17, max(0, index - 511), index):
+            for count in (1, 17, 1024, 4096):
+                expected = primary_jet_pair(source.band(index, start, count, ledger), 16)
+                assert cartier_hermite(source, index, start, count, ledger, scratch) == expected
+
+
+def test_hermite_production_owner_does_not_open_band(monkeypatch: pytest.MonkeyPatch) -> None:
+    from number_compiler.api.query_types import Xor2Rev8TermQuery
+    from number_compiler.arithmetic.polynomials.primary_jet import primary_jet_pair
+    from number_compiler.sequences.xor_rev8.cartier import CartierSource
+    from number_compiler.sequences.xor_rev8.term import XorRev8Term
+
+    query = Xor2Rev8TermQuery((1 << 1024) + 123456, seed=1)
+    source = issue_cartier(1)
+    assert source is not None
+    expected = primary_jet_pair(source.band(query.index, 17, 4096, ResourceLedger()), 16)
+
+    def reject(*_args: object) -> None:
+        pytest.fail("Hermite receiver opened physical digit band")
+
+    monkeypatch.setattr(CartierSource, "band", reject)
+    term = XorRev8Term(query, None, None)
+    assert term.read_hermite_band(17, 4096) == expected
+    assert term.resource_ledger.counters["xor_rev8_cartier_hermite_calls"] == 1
+    assert term.resource_ledger.counters.get("xor_rev8_cartier_band_digits", 0) == 0
+
+
+def test_hermite_local_separator_does_not_build_layered_graph(monkeypatch: pytest.MonkeyPatch) -> None:
+    from number_compiler.arithmetic.automata import pointed_cauchy
+    from number_compiler.arithmetic.polynomials.primary_jet import primary_jet_pair
+    from number_compiler.sequences.xor_rev8.cartier import CartierSource
+    from number_compiler.sequences.xor_rev8.cartier_hermite import cartier_hermite
+
+    source = issue_cartier(3)
+    assert source is not None
+    index = (1 << 1024) + 16385
+    expected = primary_jet_pair(source.band(index, 17, 4096, ResourceLedger()), 16)
+
+    def reject(*_args: object, **_kwargs: object) -> None:
+        pytest.fail("local separator reopened layered graph or physical band")
+
+    monkeypatch.setattr(pointed_cauchy, "contract_binary_faces", reject)
+    monkeypatch.setattr(CartierSource, "band", reject)
+    ledger = ResourceLedger()
+    scratch = ledger.register("cartier-tensor", "temporary_work")
+    assert cartier_hermite(source, index, 17, 4096, ledger, scratch) == expected
+    assert ledger.nodes == 0
+    assert ledger.counters["xor_rev8_cartier_hermite_calls"] == 1
+
+
+def test_hermite_local_separator_budget_rollback() -> None:
+    from number_compiler.arithmetic.contracts.block_effect import (
+        BlockContextBudgetExceeded,
+    )
+    from number_compiler.sequences.xor_rev8.cartier_hermite import cartier_hermite
+
+    source = issue_cartier(1)
+    assert source is not None
+    ledger = ResourceLedger(max_nodes=550)
+    scratch = ledger.register("cartier-tensor-refusal", "temporary_work")
+    with pytest.raises(BlockContextBudgetExceeded):
+        cartier_hermite(source, 8192, 17, 4096, ledger, scratch)
+    assert ledger.nodes == ledger.entries == 0
+    assert ledger.counters.get("xor_rev8_cartier_hermite_calls", 0) == 0
+
+
+def test_sparse_fixed_cartier_tail_is_powered() -> None:
+    from number_compiler.arithmetic.polynomials.primary_jet import primary_jet_pair
+    from number_compiler.sequences.xor_rev8.cartier_hermite import cartier_hermite
+
+    source = issue_cartier(1)
+    assert source is not None
+    index = (1 << 4094) + 123456
+    ledger = ResourceLedger()
+    expected = primary_jet_pair(source.band(index, 17, 4096, ledger), 16)
+    scratch = ledger.register("cartier-powered-tail", "temporary_work")
+    assert cartier_hermite(source, index, 17, 4096, ledger, scratch) == expected
+    assert ledger.counters["xor_rev8_cartier_hermite_work"] < 20_000
+    assert ledger.nodes == ledger.entries == 0
