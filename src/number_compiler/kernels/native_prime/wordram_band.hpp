@@ -48,9 +48,9 @@ __attribute__((target("avx2"))) U dot16_avx(const V &left, const V &right) {
     __m256i sum = _mm256_setzero_si256();
     for (int lane_index = 0; lane_index < 16; lane_index += 4) {
         auto left_lanes = _mm256_loadu_si256(
-            reinterpret_cast<const __m256i *>(left.data() + lane_index));
+            reinterpret_cast<const __m256i_u *>(left.data() + lane_index));
         auto right_lanes = _mm256_loadu_si256(
-            reinterpret_cast<const __m256i *>(right.data() + lane_index));
+            reinterpret_cast<const __m256i_u *>(right.data() + lane_index));
         auto low = _mm256_mul_epu32(left_lanes, right_lanes);
         auto cross = _mm256_add_epi64(
             _mm256_mul_epu32(_mm256_srli_epi64(left_lanes, 32), right_lanes),
@@ -59,7 +59,7 @@ __attribute__((target("avx2"))) U dot16_avx(const V &left, const V &right) {
             sum, _mm256_add_epi64(low, _mm256_slli_epi64(cross, 32)));
     }
     U out[4];
-    _mm256_storeu_si256(reinterpret_cast<__m256i *>(out), sum);
+    _mm256_storeu_si256(reinterpret_cast<__m256i_u *>(out), sum);
     return out[0] + out[1] + out[2] + out[3];
 }
 __attribute__((target("avx2"))) void
@@ -67,17 +67,17 @@ hermite_lanes_avx(const uint16_t *weights, const uint16_t *emissions,
                   uint16_t mass_scale, uint16_t value_offset, uint16_t *mass,
                   uint16_t *values) {
     auto lane_weights =
-        _mm256_loadu_si256(reinterpret_cast<const __m256i *>(weights));
+        _mm256_loadu_si256(reinterpret_cast<const __m256i_u *>(weights));
     auto lane_emissions =
-        _mm256_loadu_si256(reinterpret_cast<const __m256i *>(emissions));
-    auto mass_factor = _mm256_set1_epi16(mass_scale),
-         value_factor = _mm256_set1_epi16(value_offset),
+        _mm256_loadu_si256(reinterpret_cast<const __m256i_u *>(emissions));
+    auto mass_factor = _mm256_set1_epi16(static_cast<short>(mass_scale)),
+         value_factor = _mm256_set1_epi16(static_cast<short>(value_offset)),
          mask = _mm256_set1_epi16(7);
     _mm256_storeu_si256(
-        reinterpret_cast<__m256i *>(mass),
+        reinterpret_cast<__m256i_u *>(mass),
         _mm256_and_si256(_mm256_mullo_epi16(lane_weights, mass_factor), mask));
     _mm256_storeu_si256(
-        reinterpret_cast<__m256i *>(values),
+        reinterpret_cast<__m256i_u *>(values),
         _mm256_and_si256(
             _mm256_mullo_epi16(
                 lane_weights,
