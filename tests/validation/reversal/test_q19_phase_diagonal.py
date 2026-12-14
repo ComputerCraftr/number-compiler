@@ -128,6 +128,13 @@ def test_fused_actions_preserve_continuation() -> None:
     q = _native()
     rng = Random(125)
     used = {"birth": 0, "diagonal": 0}
+
+    def compare(src: bytes, h: int) -> None:
+        fused = q.guard98_profile(src, h, True, 8192)
+        assert fused[0] == q.guard98_profile(src, h, True, 8192, False)[0]
+        used["birth"] += fused[3]["fused_births"]
+        used["diagonal"] += fused[3]["fused_diagonals"]
+
     for i in range(5000):
         h = rng.randrange(1, 9)
         prefix = bytes(rng.randrange(19) for _ in range(rng.randrange(1, 10)))
@@ -149,19 +156,13 @@ def test_fused_actions_preserve_continuation() -> None:
                 for _ in range(rng.randrange(1, 20))
             )
         src = prefix + middle + suffix
-        fused = q.guard98_profile(src, h, True, 8192)
-        assert fused[0] == q.guard98_profile(src, h, True, 8192, False)[0]
-        used["birth"] += fused[3]["fused_births"]
-        used["diagonal"] += fused[3]["fused_diagonals"]
+        compare(src, h)
     # Ensure the planted branches are actually executed in the test.
     for src, h in (
         (bytes((4, 5, 18)) + bytes((9, 18, 0, 18)) * 20 + bytes((1, 0, 0, 0)), 9),
         (bytes((7,)) + M * 20 + bytes((1, 0, 0, 0)), 2),
     ):
-        fused = q.guard98_profile(src, h, True, 8192)
-        assert fused[0] == q.guard98_profile(src, h, True, 8192, False)[0]
-        used["birth"] += fused[3]["fused_births"]
-        used["diagonal"] += fused[3]["fused_diagonals"]
+        compare(src, h)
     assert all(used.values())
 
 

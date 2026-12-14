@@ -42,6 +42,24 @@ def initial_phase_guard(
     if width < 2 * k + 1 or digits[0] != 8 or digits[-1] != 9:
         return None
     owner.validate_issued_occurrence(source)
+
+    def execute(
+        prefix: bytes, instructions: tuple[tuple[int, int, int], ...], used: int
+    ) -> tuple[bool, int, int]:
+        out = guarded_phase_grammar(
+            owner.ledger,
+            owner.scratch_owner,
+            prefix,
+            instructions,
+            steps // 2,
+            budget - used,
+        )
+        if out is None:
+            return False, used, used
+        mask, native_work, details = out
+        owner.validate_issued_occurrence(source)
+        return mask == 2 and bool(details["fused_diagonals"]), used + native_work, used
+
     arena = owner.arena
     if len(arena.nodes) * 4 >= width // 2:
         cut = width // 2 - 1
@@ -52,23 +70,7 @@ def initial_phase_guard(
                 interior = bytes(
                     digits[i] + digits[width - 1 - i] for i in range(1, cut + 1)
                 )
-                out = guarded_phase_grammar(
-                    owner.ledger,
-                    owner.scratch_owner,
-                    interior,
-                    (),
-                    steps // 2,
-                    budget - cut,
-                )
-                if out is None:
-                    return False, cut, cut
-                mask, native_work, details = out
-                owner.validate_issued_occurrence(source)
-                return (
-                    mask == 2 and bool(details["fused_diagonals"]),
-                    cut + native_work,
-                    cut,
-                )
+                return execute(interior, (), cut)
         except BlockContextBudgetExceeded:
             return None
     program: list[tuple[int, int, int]] = []
@@ -155,23 +157,7 @@ def initial_phase_guard(
             program.append((2, root, 1))
             used = work + len(program)
             owner.ledger.bump(keys.Q19_PHASE_GRAMMAR_EXPORT_WORK, used)
-            out = guarded_phase_grammar(
-                owner.ledger,
-                owner.scratch_owner,
-                bytes((digits[1] + digits[-2],)),
-                tuple(program),
-                steps // 2,
-                budget - used,
-            )
-            if out is None:
-                return False, used, used
-            mask, native_work, details = out
-            owner.validate_issued_occurrence(source)
-            return (
-                mask == 2 and bool(details["fused_diagonals"]),
-                used + native_work,
-                used,
-            )
+            return execute(bytes((digits[1] + digits[-2],)), tuple(program), used)
     except _Budget:
         used = min(budget, work + len(program))
         return False, used, used
