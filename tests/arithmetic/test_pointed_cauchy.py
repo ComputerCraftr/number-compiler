@@ -128,3 +128,20 @@ def test_plan_combines_equivalent_nodes_at_effective_precision(prime: int, preci
     assert plan.recover(evaluate, _charge) == (sum(coefficients) % prime**precision,)
     assert len(calls) == len(plan.nodes)
     assert len(calls) < gap + 1
+
+
+def test_direct_normalized_contraction_charges_the_endpoint() -> None:
+    from number_compiler.arithmetic.automata.pointed_cauchy import _contract_normalized
+
+    charges: list[int] = []
+    calls: list[int] = []
+
+    def evaluate(point: int, modulus: int) -> tuple[int, ...]:
+        calls.append(point)
+        charges.append(7)
+        return (37 % modulus,)
+
+    values, evaluations, lift = _contract_normalized(2, 7, 3, 2, evaluate, charges.append)
+    assert (values, evaluations, lift) == ((1,), 0, 0)
+    assert calls == [1]
+    assert charges == [7]

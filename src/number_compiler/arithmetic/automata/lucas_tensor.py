@@ -19,7 +19,7 @@ from heapq import heappop, heappush
 
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 
-from .pointed_cauchy import CauchyPlan
+from .pointed_cauchy import _contract_normalized
 
 
 @dataclass(frozen=True, slots=True)
@@ -185,6 +185,12 @@ def _packed_eliminate(
 
 
 @dataclass(frozen=True, slots=True)
+class _EliminationPlan:
+    scopes: tuple[tuple[int, ...], ...]
+    steps: tuple[_EliminationStep, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class _EliminationStep:
     inputs: tuple[int, ...]
     output: int
@@ -192,7 +198,7 @@ class _EliminationStep:
     projections: tuple[tuple[int, ...], ...]
 
 
-def _schedule_elimination(scopes: tuple[tuple[int, ...], ...], work: _Work) -> tuple[_EliminationStep, ...]:
+def _schedule_elimination(scopes: tuple[tuple[int, ...], ...], work: _Work) -> _EliminationPlan:
     """Plan once for the source topology, without retaining coefficient values."""
     active: dict[int, tuple[int, ...]] = {}
     incidence: dict[int, set[int]] = {}
@@ -250,13 +256,16 @@ def _schedule_elimination(scopes: tuple[tuple[int, ...], ...], work: _Work) -> t
         for wire in union[1:]:
             if wire in incidence:
                 schedule(wire)
-    return tuple(steps)
+    return _EliminationPlan(scopes, tuple(steps))
 
 
 def _eliminate(
-    factors: list[_Factor], modulus: int, work: _Work, steps: tuple[_EliminationStep, ...],
+    factors: list[_Factor], modulus: int, work: _Work, plan: _EliminationPlan,
 ) -> int:
     """Evaluate a topology-bound schedule with this request's factor values."""
+    work.charge(1 + sum(len(f.scope) for f in factors))
+    if tuple(f.scope for f in factors) != plan.scopes:
+        raise ValueError("Lucas tensor schedule does not match factor topology")
     active: dict[int, _Factor] = {}
     scalar = 1
     next_id = 0
@@ -268,7 +277,7 @@ def _eliminate(
             scalar = scalar * factor.values[0] % modulus
     limbs = max(1, (modulus.bit_length() + 63) // 64)
     masks: dict[tuple[int, int], int] = {}
-    for step in steps:
+    for step in plan.steps:
         if not scalar:
             break
         local = tuple(active.pop(i) for i in step.inputs)
@@ -342,7 +351,7 @@ def contract_lucas_coefficient(
     if lower > upper or any(not items for items in wires.values()):
         return LucasTensorReadout(0, None, upper, 0, 0, work.used, work.peak)
 
-    schedule: tuple[_EliminationStep, ...] | None = None
+    schedule: _EliminationPlan | None = None
 
     def evaluate(w: int, modulus: int) -> tuple[int, ...]:
         nonlocal schedule
@@ -385,15 +394,10 @@ def contract_lucas_coefficient(
             schedule = _schedule_elimination(tuple(f.scope for f in network), work)
         return (_eliminate(network, modulus, work, schedule),)
 
-    # When rows supply the normalization they must also carry the entire
-    # deformation; when columns supply it the OR chain weighs duplicate hits.
-    if upper - lower <= 3:
-        plan = CauchyPlan.issue(lower, upper, prime, precision, work.charge)
-        value, = plan.recover(evaluate, work.charge)
-        evaluations, lift = len(plan.nodes), plan.lift
-    else:
-        value, = evaluate(1, prime**precision)
-        evaluations = lift = 0
+    values, evaluations, lift = _contract_normalized(
+        lower, upper, prime, precision, evaluate, work.charge,
+    )
+    value, = values
     return LucasTensorReadout(value, lower, upper, evaluations, lift, work.used, work.peak, work.packed)
 
 

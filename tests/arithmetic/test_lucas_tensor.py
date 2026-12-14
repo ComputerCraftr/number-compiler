@@ -129,7 +129,7 @@ def test_narrow_aperture_reuses_topology_schedule(monkeypatch: pytest.MonkeyPatc
     calls: list[tuple[tuple[int, ...], ...]] = []
     original = lucas_tensor._schedule_elimination
 
-    def observe(scopes: tuple[tuple[int, ...], ...], work: lucas_tensor._Work) -> tuple[lucas_tensor._EliminationStep, ...]:
+    def observe(scopes: tuple[tuple[int, ...], ...], work: lucas_tensor._Work) -> lucas_tensor._EliminationPlan:
         calls.append(scopes)
         return original(scopes, work)
 
@@ -147,3 +147,13 @@ def test_narrow_aperture_reuses_topology_schedule(monkeypatch: pytest.MonkeyPatc
     assert len(calls) == 2
     assert actual_second.value == _literal_coefficient(second, axes) % 3**8
     assert actual_second.value != actual.value
+
+
+def test_elimination_schedule_refuses_changed_topology() -> None:
+    from number_compiler.arithmetic.automata import lucas_tensor
+
+    work = lucas_tensor._Work(10_000, 3)
+    plan = lucas_tensor._schedule_elimination(((0,), (0, 1)), work)
+    factors = [lucas_tensor._Factor((0,), (1, 2)), lucas_tensor._Factor((1, 0), (1, 2, 3, 4))]
+    with pytest.raises(ValueError, match="topology"):
+        lucas_tensor._eliminate(factors, 9, work, plan)

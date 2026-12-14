@@ -145,6 +145,21 @@ class CauchyPlan:
         return tuple(value // divisor for value in result)
 
 
+def _contract_normalized(
+    lower: int, upper: int, prime: int, precision: int,
+    evaluate: Callable[[int, int], Vector], charge: Charge,
+) -> tuple[Vector, int, int]:
+    """Contract at the direct endpoint or through a bounded Cauchy plan.
+
+    The count records interpolation nodes. A zero count means direct
+    endpoint contraction, which still invokes and charges the evaluator.
+    """
+    if upper - lower > 3:
+        return evaluate(1, prime**precision), 0, 0
+    plan = CauchyPlan.issue(lower, upper, prime, precision, charge)
+    return plan.recover(evaluate, charge), len(plan.nodes), plan.lift
+
+
 @dataclass(frozen=True, slots=True)
 class FaceReadout:
     values: Vector
@@ -273,12 +288,7 @@ def contract_binary_faces(
             values = tuple(following_values)
         return values[0]
 
-    if upper - lower <= 3:
-        plan = CauchyPlan.issue(lower, upper, prime, precision, charge)
-        return FaceReadout(
-            plan.recover(evaluate, charge), lower, upper, len(plan.nodes), plan.lift,
-            residuals,
-        )
-    # F(1)=G(1) exactly. A broad profile has no small interpolation
-    # certificate; use the already compact residual graph directly.
-    return FaceReadout(evaluate(1, prime**precision), lower, upper, 0, 0, residuals)
+    values, evaluations, lift = _contract_normalized(
+        lower, upper, prime, precision, evaluate, charge,
+    )
+    return FaceReadout(values, lower, upper, evaluations, lift, residuals)
