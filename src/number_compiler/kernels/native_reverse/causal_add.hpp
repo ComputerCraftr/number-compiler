@@ -63,11 +63,28 @@ struct GuardResult {
     std::uint32_t
         mask; // bit 0 failure, bit q+1 successful first-interior endpoint
     std::uint64_t nodes, appends;
+    struct GuardWork {
+        std::uint64_t source_reads = 0, summary_joins = 0, phase_windows = 0,
+                      fused_births = 0, fused_diagonals = 0,
+                      contracted_columns = 0, grammar_nodes = 0,
+                      grammar_appends = 0;
+    } work;
+};
+struct GrammarNode {
+    int kind;
+    std::uint64_t first, second;
 };
 // Input excludes the outermost sum 17. Query every deeper return word.
 // When endpoint=false, bit 1 denotes success independent of endpoint.
 GuardResult guard98(const std::vector<std::uint8_t> &interior, int returns,
                     bool endpoint, std::uint64_t node_cap);
+GuardResult guard98_profile(const std::vector<std::uint8_t> &interior,
+                            int returns, bool endpoint, std::uint64_t node_cap,
+                            bool fused);
+GuardResult guard98_grammar(const std::vector<std::uint8_t> &prefix,
+                            const std::vector<GrammarNode> &program,
+                            const std::vector<std::uint8_t> &suffix,
+                            int returns, bool endpoint, std::uint64_t node_cap);
 } // namespace causal_add
 
 #endif // NUMBER_COMPILER_NATIVE_CAUSAL_ADD_HPP

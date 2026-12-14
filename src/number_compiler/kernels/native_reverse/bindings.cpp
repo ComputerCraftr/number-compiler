@@ -414,6 +414,114 @@ PyObject *guard98(PyObject * /*unused*/, PyObject *args) {
     }
 }
 
+PyObject *guard_profile_result(const causal_add::GuardResult &result) {
+    const auto &work = result.work;
+    return Py_BuildValue(
+        "(IKK{s:K,s:K,s:K,s:K,s:K,s:K,s:K,s:K})", result.mask,
+        static_cast<unsigned long long>(result.nodes),
+        static_cast<unsigned long long>(result.appends), "source_reads",
+        static_cast<unsigned long long>(work.source_reads), "summary_joins",
+        static_cast<unsigned long long>(work.summary_joins), "phase_windows",
+        static_cast<unsigned long long>(work.phase_windows), "fused_births",
+        static_cast<unsigned long long>(work.fused_births), "fused_diagonals",
+        static_cast<unsigned long long>(work.fused_diagonals),
+        "contracted_columns",
+        static_cast<unsigned long long>(work.contracted_columns),
+        "grammar_nodes", static_cast<unsigned long long>(work.grammar_nodes),
+        "grammar_appends",
+        static_cast<unsigned long long>(work.grammar_appends));
+}
+
+PyObject *guard98_profile(PyObject * /*unused*/, PyObject *args) {
+    const char *source = nullptr;
+    Py_ssize_t size = 0;
+    int returns = 0, endpoint = 0, fused = 1;
+    unsigned long long cap = 0;
+    if (PyArg_ParseTuple(args, "y#ipK|p", &source, &size, &returns, &endpoint,
+                         &cap, &fused) == 0) {
+        return nullptr;
+    }
+    if (size < 1 || size > 32000000 || returns < 1 || returns > 512 ||
+        cap < 1 || cap > 8192) {
+        PyErr_SetString(PyExc_ValueError,
+                        "native border guard exceeds its finite limits");
+        return nullptr;
+    }
+    try {
+        const auto result = causal_add::guard98_profile(
+            symbols(source, size), returns, endpoint != 0, cap, fused != 0);
+        if (PyErr_CheckSignals() < 0) {
+            return nullptr;
+        }
+        return guard_profile_result(result);
+    } catch (...) {
+        translate_exception(std::current_exception());
+        return nullptr;
+    }
+}
+
+PyObject *guard98_grammar(PyObject * /*unused*/, PyObject *args) {
+    const char *prefix = nullptr, *suffix = nullptr;
+    Py_ssize_t prefix_size = 0, suffix_size = 0;
+    int returns = 0, endpoint = 0;
+    unsigned long long cap = 0;
+    PyObject *input = nullptr;
+    if (PyArg_ParseTuple(args, "y#Oy#ipK", &prefix, &prefix_size, &input,
+                         &suffix, &suffix_size, &returns, &endpoint,
+                         &cap) == 0) {
+        return nullptr;
+    }
+    if (prefix_size < 1 || prefix_size > 32000000 || suffix_size < 0 ||
+        suffix_size > 32000000 || returns < 1 || returns > 512 || cap < 1 ||
+        cap > 8192 ||
+        (!PyTuple_CheckExact(input) && !PyList_CheckExact(input))) {
+        PyErr_SetString(PyExc_ValueError,
+                        "invalid bounded phase grammar request");
+        return nullptr;
+    }
+    const Py_ssize_t size = PySequence_Size(input);
+    if (size < 0) {
+        return nullptr;
+    }
+    if (static_cast<unsigned long long>(size) >= cap) {
+        PyErr_SetString(PyExc_ValueError,
+                        "conditional guard quotient budget exceeded");
+        return nullptr;
+    }
+    PyObject *sequence =
+        PySequence_Fast(input, "phase grammar must be a sequence");
+    if (sequence == nullptr) {
+        return nullptr;
+    }
+    try {
+        std::vector<causal_add::GrammarNode> program;
+        program.reserve(static_cast<std::size_t>(size));
+        for (Py_ssize_t index = 0; index < size; ++index) {
+            int kind = 0;
+            unsigned long long first = 0, second = 0;
+            if (PyArg_ParseTuple(PySequence_Fast_GET_ITEM(sequence, index),
+                                 "iKK", &kind, &first, &second) == 0) {
+                Py_DECREF(sequence);
+                return nullptr;
+            }
+            program.push_back({kind, first, second});
+        }
+        Py_DECREF(sequence);
+        sequence = nullptr;
+        const auto result = causal_add::guard98_grammar(
+            symbols(prefix, prefix_size), program, symbols(suffix, suffix_size),
+            returns, endpoint != 0, cap);
+        if (PyErr_CheckSignals() < 0) {
+            return nullptr;
+        }
+        return guard_profile_result(result);
+    } catch (...) {
+        Py_XDECREF(sequence);
+        translate_exception(std::current_exception());
+        return nullptr;
+    }
+}
+
 PyObject *add_small_radix(PyObject * /*unused*/, PyObject *args) {
     const char *source = nullptr;
     Py_ssize_t size = 0;
@@ -562,6 +670,18 @@ PyMethodDef methods[] = {
         guard98,
         METH_VARARGS,
         "Project the bounded conditional border guard.",
+    },
+    {
+        "guard98_profile",
+        guard98_profile,
+        METH_VARARGS,
+        "Project the conditional border guard with phase-action work.",
+    },
+    {
+        "guard98_grammar",
+        guard98_grammar,
+        METH_VARARGS,
+        "Project the conditional border guard on a compressed source grammar.",
     },
     {nullptr, nullptr, 0, nullptr},
 };

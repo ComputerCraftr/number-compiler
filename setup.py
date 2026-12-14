@@ -76,6 +76,7 @@ if "_reverse_quotients" in requested:
                     "bindings.cpp",
                     "reverse_quotients_init.c",
                     "causal_add.cpp",
+                    "q19_phase_guard.cpp",
                     "laurent_projection.cpp",
                     "rev10.cpp",
                 )
@@ -88,6 +89,7 @@ if "_reverse_quotients" in requested:
                     "small_radix.hpp",
                     "octal_word_action.hpp",
                     "pair_half_kick.hpp",
+                    "phase_diagonal.hpp",
                     "rev10.hpp",
                     "dense_digitplanes.hpp",
                     "diagonal_actions.hpp",

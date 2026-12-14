@@ -105,13 +105,11 @@ std::vector<Level> compile_levels(int height, Budget &budget, Work &work) {
                             current.mask;
                     int output = int(old & 31U), reverse_carry = output % 2,
                         high = output / 2;
-                    int forward_digit = phase::digit(pair_sum, branch),
-                        low = phase::digit(pair_sum, reverse_carry);
-                    int successor =
-                        low + ((high != 0) ? high - 1 : forward_digit);
-                    I child = prev.append[old >> 5U][std::size_t(successor)];
-                    int symbol = carry(pair_sum, reverse_carry) +
-                                 (2 * ((high != 0) ? 1 + forward_digit : 0));
+                    const auto gate =
+                        phase::cell(pair_sum, reverse_carry, branch, high);
+                    I child = prev.append[old >> 5U][std::size_t(gate.next)];
+                    int symbol =
+                        gate.forward + (2 * ((high != 0) ? 1 + gate.high : 0));
                     result |= ((U(child) * 32) + U(symbol))
                               << (current.shift * unsigned(branch));
                 }
@@ -165,10 +163,9 @@ std::vector<Cells> compile_cells(const std::vector<Level> &levels,
                     U edge = levels[std::size_t(height)].edge(node_index, left);
                     int reverse_carry = int(edge & 1U),
                         high = int((edge & 31U) >> 1U);
-                    int low = phase::digit(pair_sum, reverse_carry),
-                        next = low + ((high != 0)
-                                          ? high - 1
-                                          : phase::digit(pair_sum, branch));
+                    const auto gate =
+                        phase::cell(pair_sum, reverse_carry, branch, high);
+                    int low = gate.low, next = gate.next;
                     Cell cell = {next, low, left, int(high != 0)};
                     if (height > 1) {
                         U addr =
