@@ -36,6 +36,7 @@ DOUBLE_REVERSE_C0_SUFFIX_RETURNS_ISSUED: Final = (
     "double_reverse_c0_suffix_returns_issued"
 )
 DOUBLE_REVERSE_C0_SUFFIX_RETURN_HITS: Final = "double_reverse_c0_suffix_return_hits"
+DOUBLE_REVERSE_C0_NATIVE_RESIDUALS: Final = "double_reverse_c0_native_residuals"
 DOUBLE_REVERSE_C0_SUFFIX_RETURN_REFUSALS: Final = (
     "double_reverse_c0_suffix_return_refusals"
 )

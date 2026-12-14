@@ -35,7 +35,22 @@ class RailRead(NamedTuple):
     cells: int
     states: int
     edges: int
-    binding: tuple[int, bytes, bytes]
+    current_start: int
+    previous_start: int
+    units: int
+    prior_units: int
+    binding: tuple[int, bytes, bytes, int, int, int, int]
+
+    def intact(self) -> bool:
+        return self.binding == (
+            self.tick,
+            self.current,
+            self.previous,
+            self.current_start,
+            self.previous_start,
+            self.units,
+            self.prior_units,
+        )
 
 
 def select_rail(
@@ -46,7 +61,9 @@ def select_rail(
     max_cells: int,
     *,
     cold: bool,
+    window: tuple[int, int] | None,
 ) -> RailRead | None:
+    from .native_suffix_return import native_faces
     from .suffix_return_miter import SuffixReturnRefused, select_suffix_return
 
     checked = receipt.returned
@@ -61,6 +78,9 @@ def select_rail(
     turns, offset = divmod(elapsed, shape.period)
     used = aperture.charged_cells + checked.transfer_cells if cold else 0
     selected = checked.selection
+    if shape is EVEN_CUT and elapsed < 2:
+        return None
+    native = None
 
     def charge(edges: int, pairs: int, cells: int) -> None:
         nonlocal used
@@ -78,24 +98,39 @@ def select_rail(
                 with LedgerReservation(ledger, owner) as scratch:
                     scratch.reserve(nodes=192, entries=1)
                     inlet = bytes(aperture.digit(i) for i in range(shape.inlet))
-                    selected = select_suffix_return(
-                        ledger,
-                        inlet,
-                        checked,
-                        offset=offset,
-                        max_cells=max_cells - used,
-                        on_work=charge,
+                    native = native_faces(
+                        ledger, inlet, checked, shape, offset, max_cells - used, window
                     )
+                    if native is None:
+                        selected = select_suffix_return(
+                            ledger,
+                            inlet,
+                            checked,
+                            offset=offset,
+                            max_cells=max_cells - used,
+                            on_work=charge,
+                        )
             except SuffixReturnRefused:
                 ledger.bump(keys.DOUBLE_REVERSE_C0_SUFFIX_RETURN_REFUSALS)
                 return None
-        if selected.previous_requires_return and not turns and shape is EVEN_CUT:
-            return None
-        current, previous = selected.current, selected.previous
+        if native is not None:
+            current, previous = native.current, native.previous
+            used += native.cells
+        elif selected is not None and selected.offset == offset:
+            current, previous = selected.current, selected.previous
+        else:
+            raise ValueError("unissued C0 residual")
+    if native is None:
+        start = prior_start = 0
+        units = current[0]
+        prior_units = previous[0] if previous else 0
+    else:
+        start, prior_start = native.current_start, native.previous_start
+        units, prior_units = native.units, native.prior_units
     if (
         used > max_cells
-        or len(current) != shape.projection
-        or int(current[0] >= 5) != PHYSICAL_GROWTH_CYCLES[target % 4][0]
+        or start + len(current) > shape.projection
+        or int(units >= 5) != PHYSICAL_GROWTH_CYCLES[target % 4][0]
     ):
         raise ValueError("C0 residual left its checked chart")
     if not cold:
@@ -109,35 +144,49 @@ def select_rail(
         used,
         checked.maximum_phase_states,
         checked.edges,
-        (target, current, previous),
+        start,
+        prior_start,
+        units,
+        prior_units,
+        (target, current, previous, start, prior_start, units, prior_units),
     )
 
 
 def joined_projection(tick: int, odd: RailRead, even: RailRead) -> JoinedCutProjection:
     """The upward seam is the predecessor threshold, not a phase marker."""
+    growth = PHYSICAL_GROWTH_CYCLES[tick % 4][0]
     if (
-        odd.binding != (odd.tick, odd.current, odd.previous)
-        or even.binding != (even.tick, even.current, even.previous)
+        not odd.intact()
+        or not even.intact()
         or tick < ODD_CUT.anchor
         or not tick % 2
         or odd.tick != tick
         or even.tick != tick + 1
-        or len(odd.current) != ODD_CUT.projection
-        or len(even.current) != EVEN_CUT.projection
-        or len(even.previous) != EVEN_CUT.projection
+        or not odd.current_start
+        <= 414 - growth
+        < odd.current_start + len(odd.current) - 1
+        or not even.current_start <= 413 < even.current_start + len(even.current) - 2
+        or not even.previous_start <= 412 < even.previous_start + len(even.previous) - 2
         or odd.cells + even.cells > C0_CELL_CAP
     ):
         raise ValueError("unaligned cut-415 rails")
-    growth = PHYSICAL_GROWTH_CYCLES[tick % 4][0]
     prior_quiet = 1 - PHYSICAL_GROWTH_CYCLES[(tick - 1) % 4][0]
     if (
-        int(even.previous[0] < 5) != prior_quiet
-        or even.current[0] % 2
-        or int(odd.current[0] >= 5) != growth
+        int(even.prior_units < 5) != prior_quiet
+        or even.units % 2
+        or int(odd.units >= 5) != growth
     ):
         raise ValueError("inconsistent physical growth or doubling seam")
     ports = joined_ports(
-        odd.current, even.previous, even.current, 414, growth, prior_quiet
+        odd.current,
+        even.previous,
+        even.current,
+        414,
+        growth,
+        prior_quiet,
+        low_start=odd.current_start,
+        prior_start=even.previous_start,
+        following_start=even.current_start,
     )
     return JoinedCutProjection(
         ODD_CUT.anchor,
@@ -153,7 +202,7 @@ def joined_projection(tick: int, odd: RailRead, even: RailRead) -> JoinedCutProj
 def joined_band(
     demand: C0PointedDemand,
     count: int,
-    receive: Callable[[C0PointedDemand, int, int], RailRead | None],
+    receive: Callable[[C0PointedDemand, int, int, tuple[int, int]], RailRead | None],
 ) -> tuple[int, ...] | None:
     """Cut before acquisition. The following even projection supplies 415 high digits."""
     if (
@@ -174,19 +223,25 @@ def joined_band(
     width = c0_width(5, 1, t - 9)
     if stop > ODD_CUT.projection and not (width - 415 <= start < stop <= width):
         return None
+    low_cut = 414 - PHYSICAL_GROWTH_CYCLES[t % 4][0]
+    low_window = (start, stop) if stop <= ODD_CUT.projection else (low_cut, low_cut + 2)
     odd = receive(
-        replace(demand, generation=ODD_CUT.anchor, position=0), t, C0_CELL_CAP
+        replace(demand, generation=ODD_CUT.anchor, position=0),
+        t,
+        C0_CELL_CAP,
+        low_window,
     )
     if odd is None:
         return None
-    if odd.tick != t or odd.binding != (t, odd.current, odd.previous):
+    if odd.tick != t or not odd.intact():
         raise ValueError("foreign odd source")
     if stop <= ODD_CUT.projection:
-        return tuple(odd.current[start:stop])
+        return tuple(odd.current[start - odd.current_start : stop - odd.current_start])
     even = receive(
         replace(demand, generation=EVEN_CUT.anchor, position=0),
         t + 1,
         C0_CELL_CAP - odd.cells,
+        (min(width - stop, 413), 416),
     )
     if even is None:
         return None
@@ -195,6 +250,6 @@ def joined_band(
     return tuple(
         cut.high_pair[j - cut.position + 1]
         if j >= cut.position - 1
-        else y[j] // 2 + 5 * (y[j + 1] & 1)
+        else y[j - even.current_start] // 2 + 5 * (y[j + 1 - even.current_start] & 1)
         for j in range(width - start - 1, width - stop - 1, -1)
     )

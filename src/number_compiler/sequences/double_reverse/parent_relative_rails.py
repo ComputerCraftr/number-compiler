@@ -255,17 +255,23 @@ def joined_ports(
     position: int,
     growth: int,
     prior_quiet: int,
+    *,
+    low_start: int = 0,
+    prior_start: int = 0,
+    following_start: int = 0,
 ) -> tuple[tuple[int, int], tuple[int, int], int, int, int]:
     """Recover the two cut digits and ordered carries in the physical chart."""
-    j = position
-    low_pair = (low[j - growth], low[j + 1 - growth])
+    j = position - prior_start
+    k = position - following_start
+    i = position - low_start - growth
+    low_pair = (low[i], low[i + 1])
     left, right, carry = reflected_parent_ports(
         prior[j - 2],
         prior[j - 1],
         prior_quiet,
         int(prior[j] >= 5),
-        following[j - 1],
-        following[j],
-        following[j + 1] & 1,
+        following[k - 1],
+        following[k],
+        following[k + 1] & 1,
     )
     return low_pair, (left, right), carry, int(low_pair[1] >= 5), growth

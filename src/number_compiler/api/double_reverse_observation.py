@@ -158,10 +158,10 @@ def observe(context: QueryContext, name: ObservationId) -> Packet:
                 digits = joined_band(
                     incoming,
                     count,
-                    lambda source, tick, limit: _packed_read(
+                    lambda source, tick, limit, window: _packed_read(
                         context,
                         source,
-                        lambda owner: owner.acquire_rail(tick, limit),
+                        lambda owner: owner.acquire_rail(tick, limit, window=window),
                     ),
                 )
             if digits is not None:

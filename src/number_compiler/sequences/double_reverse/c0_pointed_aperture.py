@@ -478,11 +478,20 @@ class C0PointedOwner:
         receipt = self._issue_packed(shape, None, C0_CELL_CAP)
         return None if receipt is None else receipt.point(demand)
 
-    def acquire_rail(self, target: int, max_cells: int) -> RailRead | None:
+    def acquire_rail(
+        self, target: int, max_cells: int, *, window: tuple[int, int] | None = None
+    ) -> RailRead | None:
         """Acquire one selected position of a certified, source-bound rail."""
         from .joined_cut_source import select_rail
 
         shape = EVEN_CUT if self.demand.generation == EVEN_CUT.anchor else ODD_CUT
+        if window is not None and (
+            type(window) is not tuple
+            or len(window) != 2
+            or any(type(i) is not int for i in window)
+            or not 0 <= window[0] < window[1] <= shape.projection
+        ):
+            return None
         if (
             self.demand.seed != 1
             or self.demand.position != 0
@@ -506,7 +515,9 @@ class C0PointedOwner:
             cold = False
         if type(cached) is not PackedC0Point or cached.returned is None:
             return None
-        return select_rail(self.ledger, cached, shape, target, max_cells, cold=cold)
+        return select_rail(
+            self.ledger, cached, shape, target, max_cells, cold=cold, window=window
+        )
 
     def _issue_packed(
         self, shape: SuffixGeometry, capture: int | None, max_cells: int

@@ -291,6 +291,27 @@ def check_suffix_return(
                 on_work(edges, transfers, cells)
 
 
+def validate_suffix_inlet(inlet: bytes, checked: SuffixReturnCheck) -> None:
+    """Validate the exact source and chart sealed by the calling owner."""
+    period = checked.period
+    demand = checked.projected_digits
+    quiet = checked.quiet_first
+    if (
+        type(period) is not int
+        or period < 4
+        or period % 4
+        or type(demand) is not int
+        or not 3 <= demand < len(inlet) <= 4096
+        or type(quiet) is not int
+        or quiet not in (0, 1)
+        or not inlet[0]
+        or any(digit > 9 for digit in inlet)
+        or int(inlet[0] < 5) != quiet
+        or checked.source_binding != _source_binding(inlet, period, demand, quiet)
+    ):
+        raise ValueError("suffix return source or receipt binding mismatch")
+
+
 def select_suffix_return(
     ledger: ResourceLedger,
     inlet: bytes,
@@ -319,23 +340,12 @@ def select_suffix_return(
         or (on_work is not None and not callable(on_work))
     ):
         raise ValueError("invalid suffix return selection")
-    period = checked.period
-    demand = checked.projected_digits
-    quiet = checked.quiet_first
-    if (
-        type(period) is not int
-        or period < 4
-        or period % 4
-        or type(demand) is not int
-        or not 3 <= demand < len(inlet) <= 4096
-        or type(quiet) is not int
-        or quiet not in (0, 1)
-        or not inlet[0]
-        or any(digit > 9 for digit in inlet)
-        or int(inlet[0] < 5) != quiet
-        or checked.source_binding != _source_binding(inlet, period, demand, quiet)
-    ):
-        raise ValueError("suffix return source or receipt binding mismatch")
+    validate_suffix_inlet(inlet, checked)
+    period, demand, quiet = (
+        checked.period,
+        checked.projected_digits,
+        checked.quiet_first,
+    )
     residual = offset % period
     predecessor = (residual - 2) % period
     stop = max(residual, predecessor)

@@ -79,7 +79,9 @@ def test_physical_ports_and_cost_across_distinct_returns() -> None:
 
 
 def test_unadmitted_cuts_do_not_acquire_sources() -> None:
-    def forbidden(_source: C0PointedDemand, _target: int, _cap: int) -> None:
+    def forbidden(
+        _source: C0PointedDemand, _target: int, _cap: int, _window: tuple[int, int]
+    ) -> None:
         raise AssertionError("opened an unadmitted source")
 
     demand = C0PointedDemand(1, 9967, 413, 4096, 4096)
