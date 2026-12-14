@@ -8,7 +8,10 @@ from itertools import accumulate
 import pytest
 
 from number_compiler.arithmetic.automata.padded_front import PaddedFrontLaw
-from number_compiler.arithmetic.automata.padded_front_graph import FrontGraph
+from number_compiler.arithmetic.automata.padded_front_graph import (
+    FrontGraph,
+    UnclosedFront,
+)
 from number_compiler.arithmetic.automata.slp import SLPArena
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.resources.ledger import ResourceLedger
@@ -194,3 +197,23 @@ def test_short_irregular_front_uses_direct_legs(multiplier: int, monkeypatch: py
     for pairs in range(20):
         assert law.read(front, pairs, 2 * pairs, 10, ledger) == tuple(physical[:10])
         physical = bytes(law.cell(a, b, c) for a, b, c in zip(physical, physical[1:], physical[2:], strict=False))
+
+
+@pytest.mark.parametrize("multiplier", (2, 5))
+def test_unclosed_literal_graph_falls_back_to_direct_legs(
+    multiplier: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    law = _law(multiplier)
+    raw = _HEAD + b"\x03" * 22 + b"".join(law.station + b"\x03" * gap for gap in (*_GAPS, *_GAPS, 19))
+    ledger = ResourceLedger()
+    owner = ledger.register("unclosed-front", "temporary_work")
+
+    def unclosed(*args: object, **kwargs: object) -> None:
+        raise UnclosedFront("test closure")
+
+    monkeypatch.setattr("number_compiler.arithmetic.automata.padded_front.compile_front_graph", unclosed)
+    front = law.issue(raw, 0, len(raw), ledger, owner)
+    assert front is not None and len(front.legs) == 27
+    assert law.read(front, 0, 0, 10, ledger) == tuple(raw[:10])
+    ledger.release(owner, entries=1, nodes=front.retained_nodes)
+    assert ledger.nodes == ledger.entries == 0

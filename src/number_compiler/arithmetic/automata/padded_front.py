@@ -381,10 +381,12 @@ class PaddedFrontLaw:
                     try:
                         graph = compile_front_graph(builder, root, self.cell, word, begin, first, ledger)
                     except UnclosedFront:
-                        return None
-                    result = PaddedFront(begin, graph, ())
-                    graph_work.transfer_to(owner, entries=1, nodes=result.retained_nodes)
-                    return result
+                        # A literal source can still use the exact direct legs.
+                        pass
+                    else:
+                        result = PaddedFront(begin, graph, ())
+                        graph_work.transfer_to(owner, entries=1, nodes=result.retained_nodes)
+                        return result
             reservation.reserve(nodes=47 * len(stations))
             legs: list[_FrontLeg] = []
             cursor = 0
