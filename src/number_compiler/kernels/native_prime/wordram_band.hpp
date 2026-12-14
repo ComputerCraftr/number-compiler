@@ -9,7 +9,7 @@
 #include <new>
 #include <unordered_map>
 #if defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__))
-#include <immintrin.h>
+#include <cstring>
 #endif
 #if defined(__aarch64__) && (defined(__GNUC__) || defined(__clang__))
 #include <arm_neon.h>
@@ -35,8 +35,9 @@ int wordram_isa(bool portable) {
         return 0;
     }
 #if NC_PRIME_AVX2
-    if (__builtin_cpu_supports("avx2"))
+    if (__builtin_cpu_supports("avx2")) {
         return 1;
+    }
 #endif
 #if NC_PRIME_NEON
     return 2;
@@ -45,46 +46,30 @@ int wordram_isa(bool portable) {
 }
 #if NC_PRIME_AVX2
 __attribute__((target("avx2"))) U dot16_avx(const V &left, const V &right) {
-    __m256i sum = _mm256_setzero_si256();
-    for (int lane_index = 0; lane_index < 16; lane_index += 4) {
-        auto left_lanes = _mm256_loadu_si256(
-            reinterpret_cast<const __m256i_u *>(left.data() + lane_index));
-        auto right_lanes = _mm256_loadu_si256(
-            reinterpret_cast<const __m256i_u *>(right.data() + lane_index));
-        auto low = _mm256_mul_epu32(left_lanes, right_lanes);
-        auto cross = _mm256_add_epi64(
-            _mm256_mul_epu32(_mm256_srli_epi64(left_lanes, 32), right_lanes),
-            _mm256_mul_epu32(left_lanes, _mm256_srli_epi64(right_lanes, 32)));
-        sum = _mm256_add_epi64(
-            sum, _mm256_add_epi64(low, _mm256_slli_epi64(cross, 32)));
+    using Lanes = std::uint64_t __attribute__((vector_size(32)));
+    Lanes sum{};
+    for (std::size_t offset = 0; offset < 16; offset += 4) {
+        Lanes left_lanes{}, right_lanes{};
+        std::memcpy(&left_lanes, left.data() + offset, sizeof(left_lanes));
+        std::memcpy(&right_lanes, right.data() + offset, sizeof(right_lanes));
+        sum += left_lanes * right_lanes;
     }
-    U out[4];
-    _mm256_storeu_si256(reinterpret_cast<__m256i_u *>(out), sum);
-    return out[0] + out[1] + out[2] + out[3];
+    return sum[0] + sum[1] + sum[2] + sum[3];
 }
 __attribute__((target("avx2"))) void
 hermite_lanes_avx(const uint16_t *weights, const uint16_t *emissions,
                   uint16_t mass_scale, uint16_t value_offset, uint16_t *mass,
                   uint16_t *values) {
-    auto lane_weights =
-        _mm256_loadu_si256(reinterpret_cast<const __m256i_u *>(weights));
-    auto lane_emissions =
-        _mm256_loadu_si256(reinterpret_cast<const __m256i_u *>(emissions));
-    auto mass_factor = _mm256_set1_epi16(static_cast<short>(mass_scale)),
-         value_factor = _mm256_set1_epi16(static_cast<short>(value_offset)),
-         mask = _mm256_set1_epi16(7);
-    _mm256_storeu_si256(
-        reinterpret_cast<__m256i_u *>(mass),
-        _mm256_and_si256(_mm256_mullo_epi16(lane_weights, mass_factor), mask));
-    _mm256_storeu_si256(
-        reinterpret_cast<__m256i_u *>(values),
-        _mm256_and_si256(
-            _mm256_mullo_epi16(
-                lane_weights,
-                _mm256_add_epi16(
-                    value_factor,
-                    _mm256_mullo_epi16(mass_factor, lane_emissions))),
-            mask));
+    using Lanes = std::uint16_t __attribute__((vector_size(32)));
+    Lanes lane_weights{}, lane_emissions{};
+    std::memcpy(&lane_weights, weights, sizeof(lane_weights));
+    std::memcpy(&lane_emissions, emissions, sizeof(lane_emissions));
+    const Lanes scaled = lane_weights * mass_scale;
+    const Lanes masses = scaled & 7U;
+    const Lanes terms =
+        ((lane_weights * value_offset) + (scaled * lane_emissions)) & 7U;
+    std::memcpy(mass, &masses, sizeof(masses));
+    std::memcpy(values, &terms, sizeof(terms));
 }
 #endif
 #if NC_PRIME_NEON
@@ -125,8 +110,9 @@ void hermite_lanes_neon(const uint16_t *weights, const uint16_t *emissions,
 #endif
 U dot16(const V &left, const V &right, int isa) {
 #if NC_PRIME_AVX2
-    if (isa == 1)
+    if (isa == 1) {
         return dot16_avx(left, right);
+    }
 #endif
 #if NC_PRIME_NEON
     if (isa == 2) {
