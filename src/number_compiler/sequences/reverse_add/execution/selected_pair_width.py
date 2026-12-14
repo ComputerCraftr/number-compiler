@@ -17,10 +17,7 @@ from number_compiler.sequences.reverse_add.admission.source_workspace import (
 
 def _only_prefix(demand: LucasPhaseDemand, extent: int) -> bool:
     """Test all selected ticks are in the checked physical prefix."""
-    if demand.horizon <= extent:
-        return True
-    selected = sum(demand.contains(tick) for tick in range(extent))
-    return demand.masses(1, cap=extent + 1)[0] == selected
+    return not demand.has_selection_at_or_after(extent)
 
 
 def _uv_selected_width(

@@ -78,28 +78,14 @@ def _add_five_bits(
 def _carry_prefix(
     generate: int, propagate: int, width: int, initial_carry: int = 0
 ) -> int:
-    """Parallel two-child affine carry composition.
-
-    A leaf has c_out = g OR (p AND c_in).  The composition of left
-    (gL,pL) then right (gR,pR) is
-        (gR OR (pR AND gL), pR AND pL).
-    Each doubling combines two adjacent blocks.  Outputs are all c_out
-    values for c_before_column_zero = 0 in O(log width) broadword stages.
-    """
+    """Compute all carry outputs by one binary addition (no prefix doubling)."""
     if type(initial_carry) is not int or initial_carry not in (0, 1):
         raise ValueError("incoming Boolean carry must be 0 or 1")
     mask = _bmask(width)
     g, p = generate & mask, propagate & mask
-    shift = 1
-    while shift < width:
-        shifted_g = (g << shift) & mask
-        # NAND(NAND(g,g), NAND(p,shifted_g)) == g OR (p & shifted_g).
-        g = nand(nand(g, g, width), nand(p, shifted_g, width), width)
-        # Columns below `shift` have no left sibling: preserve their P.
-        # Without this boundary identity, incoming carry=1 is lost.
-        p &= ((p << shift) | ((1 << shift) - 1)) & mask
-        shift <<= 1
-    return g | (p if initial_carry else 0)
+    active = g | p
+    incoming = (active + g + initial_carry) ^ active ^ g
+    return (g | (p & incoming)) & mask
 
 
 def _carry_linear_two_child_tower(

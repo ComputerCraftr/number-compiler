@@ -635,7 +635,11 @@ def _native_reflected_endpoint(
         native = _reflected_kernel()
         if native is None:
             return None
-    slots = 128 * 1000 + 256 * (width + ticks + 256)
+    from number_compiler.arithmetic.carry.native_reverse_actions import (
+        rev10_scratch_slots,
+    )
+
+    slots = rev10_scratch_slots(width, ticks, 3)
     if slots > 64 * 1024 * 1024:
         return None
     left, right = growth_ports(phase, steps)
@@ -727,7 +731,7 @@ def _native_reflected_endpoint(
                     record_macro_work,
                 )
 
-                record_macro_work(ledger, macro_counts, slots)
+                record_macro_work(ledger, macro_counts, slots, steps=ticks, word_updates=word_updates)
             if word_updates:
                 ledger.bump(
                     double_reverse_keys.DOUBLE_REVERSE_NATIVE_DENSE_WORD_UPDATES,

@@ -44,8 +44,7 @@ class FiveSelectedWidthMixin(FiveSpatialHermiteMixin):
             return SelectedWidth(0, 0)
         selected_first = demand.contains(0)
         selected_second = demand.contains(1)
-        count = sum(demand.masses(4, cap=3))
-        if count != selected_first + selected_second:
+        if demand.has_selection_at_or_after(2):
             return SelectedWidth(
                 None, 0, reason="later selected width needs a closed source seam"
             )

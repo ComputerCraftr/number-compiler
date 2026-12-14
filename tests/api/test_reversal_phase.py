@@ -119,3 +119,57 @@ def test_phase_options_fail_on_foreign_horizon_and_overlapping_masks() -> None:
         )
     with pytest.raises(ValueError, match="overlap"):
         LucasPhaseDemand(4, required=1, forbidden=1)
+
+
+@pytest.mark.parametrize("family,gain", ((DoubleReverseTermQuery, 2), (FiveReverseTermQuery, 5), (ReverseAddTermQuery, 2)))
+def test_pointed_harmonic_owner_at_astronomical_coordinate(
+    family: type[DoubleReverseTermQuery] | type[FiveReverseTermQuery] | type[ReverseAddTermQuery],
+    gain: int,
+) -> None:
+    # Sparse selected bits near an astronomical fixed inlet. The physical
+    # term is never opened to acquire the selected mod-nine response.
+    required = 1 << 4094
+    horizon = required + 11
+    free = 1 | 2 | 8
+    forbidden = ((1 << 4095) - 1) & ~(required | free)
+    demand = LucasPhaseDemand(horizon, required, forbidden)
+    expected = 0
+    for i in range(11):
+        tick = required + i
+        if demand.contains(tick):
+            residue = 196 * pow(gain, tick, 9) % 9
+            expected ^= 1 << ((i + residue) % 9)
+    modulus = 0b1001001
+    while expected.bit_length() >= modulus.bit_length():
+        expected ^= modulus << (expected.bit_length() - modulus.bit_length())
+    result = NumberCompiler().project_reversal_phase(family(horizon, seed=196), demand, "harmonic")
+    assert isinstance(result, ReversalHermiteCoefficient)
+    assert sum(v << i for i, v in enumerate(result.coefficients)) == expected
+
+
+@pytest.mark.parametrize("family,gain", ((DoubleReverseTermQuery, 2), (FiveReverseTermQuery, 5), (ReverseAddTermQuery, 2)))
+def test_wide_harmonic_owner_eliminates_all_free_axes(
+    family: type[DoubleReverseTermQuery] | type[FiveReverseTermQuery] | type[ReverseAddTermQuery],
+    gain: int, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # All 4096 axes are free. Independently count by phase using exact
+    # finite interval arithmetic, not the old phase contraction.
+    horizon = (1 << 4096) - 13
+    expected = 0
+    for phase in range(18):
+        if ((horizon + 17 - phase) // 18) & 1:
+            expected ^= 1 << ((phase + 196 * pow(gain, phase, 9) % 9) % 9)
+    for degree in range(8, 5, -1):
+        if expected >> degree & 1:
+            expected ^= (1 << degree) | (1 << (degree - 3)) | (1 << (degree - 6))
+
+    def reject(*_args: object, **_kwargs: object) -> None:
+        pytest.fail("harmonic owner opened the old phase/suffix acquisition")
+
+    monkeypatch.setattr(LucasPhaseDemand, "masses", reject)
+    monkeypatch.setattr(NumberCompiler, "project", reject)
+    result = NumberCompiler().project_reversal_phase(
+        family(horizon, seed=196), LucasPhaseDemand(horizon), "harmonic"
+    )
+    assert isinstance(result, ReversalHermiteCoefficient)
+    assert sum(value << i for i, value in enumerate(result.coefficients)) == expected
