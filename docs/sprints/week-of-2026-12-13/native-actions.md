@@ -189,6 +189,33 @@ source checks, excluding interpreter launch. A different residual still
 streams bounded low apertures. A diagonal native contraction would need
 its own proof of both receiving seams.
 
+### Native residual delivery
+
+At `a19f4584`, the [native residual](../../../src/number_compiler/kernels/native_reverse/c0_suffix_residual.hpp)
+runs only after the source owner verifies the inlet and its return.
+It advances two bounded buffers and exports the selected intervals and
+their units guards. A whole captured offset still bypasses the kernel.
+The pure wheel retains the checked aperture path.
+
+The [installed comparison](../../../tests/validation/reversal/native_residual_conformance_fixture.py)
+checked every odd phase against a physical decimal recurrence, including
+the wrapped predecessor. With Python residual execution forbidden, the
+native wheel issued 1,724 residuals across 864 phases. Both wheels passed
+the large-index control. The focused guarded run passed 56 tests. The
+first native package attempt timed out at the last CLI case. Building
+four extensions concurrently completed the same gate in 48.92 seconds.
+
+Three interleaved batches each used 64 distinct offsets with one compiler,
+changing only the reflected multiplier setting. On Linux x86-64 the
+native wheel's median CLI times were 3.67, 3.67 and 3.67 ms with native
+residuals versus 5.76, 5.75 and 5.82 ms with Python. All 192 pairs agreed
+on digits and charged cells. Cold issuance including closure took 3.16 s
+in both installations. The pure wheel had no native calls. Probing for
+the unavailable extension added 0.08–0.13 ms to its median in this sample.
+The measured gain is for warm bounded residuals. The kernel still visits
+the intervening clipped apertures and does not implement a general
+diagonal atlas or a jump on an arbitrary seed.
+
 ## Remaining work
 
 No unrestricted temporal return follows from these finite contractions.

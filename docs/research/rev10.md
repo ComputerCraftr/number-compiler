@@ -340,7 +340,10 @@ The default band route covers odd ticks from 9967. The
 [installed controls](../../tests/validation/reversal/test_installed_cut415_odd_bands.py)
 compare both ends with independent decimal evolution. The checks concern
 the two protected ends only. Interior digits and other seeds retain their
-own admission rules.
+own admission rules. A captured offset can be read directly. At a new
+offset the [native reader](../../src/number_compiler/sequences/double_reverse/native_suffix_return.py)
+and portable fallback use the same checked representative. The proof
+that both exterior choices agree is what permits a zero exterior here.
 
 With explicit larger limits, a completed source image supplies both adjacent
 rails through its two directional reads. The joined 1728-tick evidence has
