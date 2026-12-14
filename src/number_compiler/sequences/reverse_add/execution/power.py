@@ -204,27 +204,14 @@ class ReverseAddPoweredTerm:
     ) -> int | None:
         """Return the first positive palindrome offset over a bounded span."""
         from number_compiler.sequences.reverse_add.execution.q19_event_spans import (
-            DEFAULT_EVENT_STEP_BUDGET,
-            search_physical_prefix,
+            search_original_source,
         )
 
         self.validate_source_binding()
         horizon = require_integer(horizon, "palindrome horizon", 0)
         if self.base != 10 or self.generation != 0:
             raise ValueError("palindrome search requires an original decimal seed")
-        if min(horizon, DEFAULT_EVENT_STEP_BUDGET) >= 2 and self._workspace is not None:
-            owner = self.source_workspace().published_q19_source_owner()
-            if owner is not None:
-                if owner.ledger is not self._ledger:
-                    raise ValueError("palindrome source owner binding changed")
-                self._ledger.check_capacity()
-                if owner.admits_inverse_birth(owner.initial):
-                    # An outer sum of 18 gives end digits 1 and 8 on the
-                    # first tick. The checked reset gives all nines on tick 2.
-                    return 2
-        return search_physical_prefix(
-            self.seed, horizon, self._ledger, shared_cache=shared_cache
-        )
+        return search_original_source(self, horizon, shared_cache=shared_cache)
 
     def completed_q19_occurrence(
         self,

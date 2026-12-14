@@ -827,6 +827,14 @@ def guard_projection(
         return GuardProjection(mask, nodes, appends, endpoint)
 
 
+def phase_diagonal_available() -> bool:
+    """Avoid constructing a folded source when the optional guard is absent."""
+    native = _load()
+    return callable(getattr(native, "guard98_profile", None)) and callable(
+        getattr(native, "guard98_grammar", None)
+    )
+
+
 def guarded_phase_grammar(
     ledger: ResourceLedger,
     scratch_owner: int,

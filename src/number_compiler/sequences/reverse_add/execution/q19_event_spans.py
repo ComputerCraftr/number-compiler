@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import Final
+from os import getenv
+from typing import TYPE_CHECKING, Final
 
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.fields.radix import digits_lsd
@@ -19,6 +20,11 @@ from number_compiler.sequences.reverse_add.carry_boundary.temporal_port_quotient
 from number_compiler.sequences.reverse_add.execution.q19_broadword_publisher import (
     PackedQ19,
 )
+
+if TYPE_CHECKING:
+    from number_compiler.sequences.reverse_add.execution.power import (
+        ReverseAddPoweredTerm,
+    )
 
 _EVENT_CACHE_KIND: Final[str] = "q19-first-palindrome-v1"
 _ISSUER = object()
@@ -176,3 +182,58 @@ def search_physical_prefix(
             "palindrome search reached its bounded physical prefix",
         )
     return hit
+
+
+def search_original_source(
+    term: ReverseAddPoweredTerm, horizon: int, *, shared_cache: bool
+) -> int | None:
+    """Use only an issued mismatch at every positive offset to exclude a hit."""
+    ledger = term.resource_ledger
+    if (
+        min(horizon, DEFAULT_EVENT_STEP_BUDGET) >= 2
+        and term.published_workspace is not None
+    ):
+        owner = term.source_workspace().published_q19_source_owner()
+        if owner is not None:
+            if owner.ledger is not ledger:
+                raise ValueError("palindrome source owner binding changed")
+            ledger.check_capacity()
+            if owner.admits_inverse_birth(owner.initial):
+                # Outer sum 18 gives 1 and 8, then the reset gives all nines.
+                return 2
+    if (
+        4 <= horizon <= min(1024, DEFAULT_EVENT_STEP_BUDGET)
+        and horizon % 2 == 0
+        and getenv("NUMBER_COMPILER_ENABLE_Q19_PHASE_DIAGONAL") == "1"
+        and ledger.max_nodes is None
+        and ledger.max_cache_entries is None
+        and term.seed % 10 == 8
+    ):
+        from number_compiler.arithmetic.carry.native_reverse_actions import (
+            phase_diagonal_available,
+        )
+        from number_compiler.sequences.reverse_add.admission.q19_border_control import (
+            BoundaryControlNotAuthorized,
+        )
+
+        if not phase_diagonal_available():
+            return search_physical_prefix(
+                term.seed, horizon, ledger, shared_cache=shared_cache
+            )
+        workspace = term.source_workspace()
+        source = workspace.actions.source(workspace.source)
+        if len(source.digits) >= 5 and source.digits[-1] == 9:
+            owner = workspace.adapter.q19_output_owner(source)
+            workspace.register_source_payload_audit_contract()
+            try:
+                cert = owner.certify_border_growth(owner.initial, steps=horizon)
+            except (BoundaryControlNotAuthorized, BlockContextBudgetExceeded):
+                pass
+            else:
+                cert.validate(owner, owner.initial)
+                if len(cert.outer_pairs) == horizon + 1 and all(
+                    pair is not None and pair[0] != pair[1]
+                    for pair in cert.outer_pairs[1:]
+                ):
+                    return None
+    return search_physical_prefix(term.seed, horizon, ledger, shared_cache=shared_cache)
