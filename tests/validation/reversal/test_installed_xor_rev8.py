@@ -669,3 +669,62 @@ def test_installed_xor_two_normalized_padded_successor(
     assert work["padded_entry_admissions"] == 1
     assert work["padded_entry_rotor_columns"] == len(head.rstrip("0")) + 1
     assert "literal_steps" not in work
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize("mode", ("native", "pure"))
+def test_installed_cartier_jet_at_distinct_cuts(
+    mode: Literal["native", "pure"], tmp_path: Path
+) -> None:
+    """Compare a signed readout with the independent installed digit route."""
+    python = installed_interpreter(mode)
+    for launch, start in ((console_command, 17), (module_command, 1042)):
+        args = (
+            "xor2rev8",
+            "--seed",
+            "3",
+            "--nth-power10",
+            "300",
+            "--no-value",
+            "--max-fallback-steps",
+            "0",
+            "--spatial-band-start",
+            str(start),
+            "--spatial-band-count",
+            "4096",
+            "--format",
+            "json",
+            "--info",
+            "metrics",
+            "--info",
+        )
+        band, jet = (
+            json.loads(
+                subprocess.run(
+                    launch(python, *args, observation),
+                    env=installed_environment(),
+                    cwd=tmp_path,
+                    capture_output=True,
+                    text=True,
+                    timeout=10,
+                    check=True,
+                ).stdout
+            )["info"]
+            for observation in ("spatial.digit-band", "spatial.hermite")
+        )
+        digits = band["spatial.digit-band"]["digits"]
+        assert len(digits) == 4096
+        # Evaluate the polynomial and its derivative at -1 by Horner's rule.
+        value = derivative = 0
+        for digit in reversed(digits):
+            derivative, value = value - derivative, int(digit) - value
+        assert jet["spatial.hermite"]["coefficients"] == [value % 16, derivative % 16]
+        work = dict(
+            jet["metrics"]["execution_metrics"]["construction"]["xor_rev8_work"]
+        )
+        assert work["cartier_hermite_calls"] == 1
+        assert work["cartier_hermite_work"] > 0
+        assert (
+            not {"literal_steps", "cartier_band_digits", "cartier_endpoints"}
+            & work.keys()
+        )

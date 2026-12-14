@@ -49,9 +49,8 @@ template <int M> void controls(unsigned seed) {
             const auto previous = updates;
             assert(bank.apply(root, inlet, lanes).output == result.output);
             assert(updates == previous);
-            macro_detail::BandRegion region{
-                0, 0, 0, 0, 0, nullptr, "00190", {}, {},
-            };
+            macro_detail::BandRegion region{};
+            region.pointed = "00190";
             for (std::size_t phase = 0; phase < 10; ++phase) {
                 std::string periodic;
                 for (std::size_t index = 0; index < width; ++index) {
@@ -171,7 +170,8 @@ static void periodic_transaction_controls() {
     MacroWork work;
     std::uint64_t updates = 0;
     macro_detail::Bank<2> bank(128, false, work, updates);
-    macro_detail::BandRegion region{0, 0, 0, 0, 0, nullptr, "7", {}, {}};
+    macro_detail::BandRegion region{};
+    region.pointed = "7";
     for (std::size_t index = 0; index < 255; ++index) {
         region.words.emplace(1000 + index, 0, 1);
     }
@@ -189,7 +189,8 @@ static void periodic_transaction_controls() {
     const auto hit = bank.periodic_word(region, 16, 0);
     assert(region.words.size() == 256);
     assert(bank.periodic_word(region, 16, 42) == hit);
-    macro_detail::BandRegion interrupted{0, 0, 0, 0, 0, nullptr, "7", {}, {}};
+    macro_detail::BandRegion interrupted{};
+    interrupted.pointed = "7";
     std::size_t collision = 33;
     const auto bucket = [](std::size_t width) {
         return macro_detail::mix(macro_detail::mix(0, width), 0) % 512;
