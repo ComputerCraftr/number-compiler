@@ -15,8 +15,11 @@ from tests.support.installed_wheel_fixture import fixture_command, installed_int
 
 @pytest.mark.validation
 @pytest.mark.parametrize("mode", ("pure", "native"))
+@pytest.mark.parametrize(
+    "atlas", (False, True), ids=("default-budget", "clipped-atlas")
+)
 def test_installed_joined_residuals_cover_all_odd_phases(
-    mode: Literal["pure", "native"], tmp_path: Path
+    mode: Literal["pure", "native"], atlas: bool, tmp_path: Path
 ) -> None:
     installed = installed_interpreter(mode)
     result = subprocess.run(
@@ -24,6 +27,7 @@ def test_installed_joined_residuals_cover_all_odd_phases(
             installed,
             Path(__file__).with_name("native_residual_conformance_fixture.py"),
             mode,
+            *(["atlas"] if atlas else []),
         ),
         cwd=tmp_path,
         env=installed_environment(),
@@ -39,3 +43,4 @@ def test_installed_joined_residuals_cover_all_odd_phases(
         if mode == "native"
         else evidence["native_residuals"] == 0
     )
+    assert (evidence["clipped_calls"] > 0) == (atlas and mode == "native")
