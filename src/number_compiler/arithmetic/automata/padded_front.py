@@ -36,7 +36,7 @@ _WIDTH = len(_STAIRCASE)
 _QUIET_PORT = CLEAR * 2
 _RETURN_CHECK = 16
 _MIN_REPEAT_STATIONS = 8
-_DIRECT_FIVE_STATIONS = 12
+_DIRECT_SMALL_STATIONS = 12
 _FIVE_STATION = digit_word("84615")
 _MAX_PITCH_PERIOD = 4
 _FIXED_CLOSURE_STATES = 8
@@ -307,7 +307,7 @@ class PaddedFrontLaw:
                         min_stations=_MIN_REPEAT_STATIONS,
                     )
                 if fixed is not None and not (
-                    self.station == _FIVE_STATION and fixed[1] <= _DIRECT_FIVE_STATIONS
+                    self.station == _FIVE_STATION and fixed[1] <= _DIRECT_SMALL_STATIONS
                 ):
                     pitch, count = fixed
                     fixed_positions = _PitchStations(first, (0,), pitch, count)
@@ -351,7 +351,7 @@ class PaddedFrontLaw:
                 padded_sheet(self.station + _QUIET_PORT, self.cell, ledger),
                 self.station,
             )
-            direct = self.station == _FIVE_STATION and len(stations) <= _DIRECT_FIVE_STATIONS
+            direct = self.station == _FIVE_STATION and len(stations) <= _DIRECT_SMALL_STATIONS
             pitches = None if direct else _pitch_word(stations)
             if pitches is not None:
                 limit = _FIXED_CLOSURE_STATES if len(pitches) == 1 else _PATTERN_CLOSURE_STATES
@@ -369,6 +369,8 @@ class PaddedFrontLaw:
                         reservation.transfer_to(owner, entries=1)
                         repeat_work.transfer_to(owner, nodes=result.retained_nodes)
                         return result
+            # An irregular short train costs more to close than to issue directly.
+            direct = direct or (pitches is None and len(stations) <= _DIRECT_SMALL_STATIONS)
             if not direct and len(stations) >= _MIN_REPEAT_STATIONS:
                 # Long irregular trains use the same finite receiving action
                 # algebra, regardless of their pitch-word periodicity.

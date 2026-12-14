@@ -177,8 +177,9 @@ def test_physical_owner_consumes_irregular_graph(
     assert work["front_band_hits"] == 1
 
 
-def test_five_short_irregular_front_uses_direct_legs(monkeypatch: pytest.MonkeyPatch) -> None:
-    law = _law(5)
+@pytest.mark.parametrize("multiplier", (2, 5))
+def test_short_irregular_front_uses_direct_legs(multiplier: int, monkeypatch: pytest.MonkeyPatch) -> None:
+    law = _law(multiplier)
     raw = _HEAD + b"\x03" * 22 + b"".join(law.station + b"\x03" * gap for gap in _GAPS * 2)
     ledger = ResourceLedger()
     owner = ledger.register("short-five-front", "temporary_work")
