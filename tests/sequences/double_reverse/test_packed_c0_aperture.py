@@ -117,6 +117,28 @@ def _check_early_marker(rows: dict[int, str]) -> None:
     assert rows[8240][413:416] != rows[9968][413:416]
 
 
+def _check_successor_seam(rows: dict[int, str]) -> None:
+    # A foreign physical source can even agree on the two current carry ports.
+    # Change the high digit 360 columns from the leading edge, inside the
+    # future cone but outside both the 96-digit marker inlet and current cut.
+    here = rows[9967]
+    replacement = str((int(here[-361]) + 5) % 10)
+    altered = here[:-361] + replacement + here[-360:]
+    assert altered[:425] == here[:425]
+    assert altered[-415:-413] == here[-415:-413]
+    for delta in range(1, 578):
+        altered = str(2 * int(altered))[::-1]
+        if delta in (1, 577):
+            even = rows[9967 + delta]
+            assert len(altered) == len(even) and altered[:96] == even[:96]
+            if delta == 1:
+                assert altered[413:416] == even[413:416]
+        if delta == 576:
+            actual = rows[10543]
+            assert len(altered) == len(actual) and altered[:425] == actual[:425]
+            assert (altered[-414:-416:-1], actual[-414:-416:-1]) == ("81", "45")
+
+
 def test_first_cut_415_source_matches_literal_at_physical_tick_9967() -> None:
     old_limit = sys.get_int_max_str_digits()
     try:
@@ -144,6 +166,7 @@ def test_first_cut_415_source_matches_literal_at_physical_tick_9967() -> None:
         # preserving its emitted digit and toggling the outgoing carry.
         changed = literal[:-414] + "7" + literal[-413:]
         following = str(2 * int(changed))[::-1]
+        _check_successor_seam(rows)
     finally:
         sys.set_int_max_str_digits(old_limit)
     assert changed[:425] == literal[:425]
