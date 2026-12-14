@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
 from number_compiler.api.cli_types import (
@@ -61,11 +62,23 @@ def observe(context: QueryContext, name: ObservationId) -> dict[str, JsonValue]:
     start, count = options.spatial_band_start, options.spatial_band_count
     term = context.term
     digits = term.read_digit_band(start, count)
+    return publish_band(context, name, start, count, term.source_radix, digits)
+
+
+def publish_band(
+    context: QueryContext,
+    name: ObservationId,
+    start: int,
+    count: int,
+    radix: int | None,
+    digits: Sequence[int],
+) -> dict[str, JsonValue]:
+    """Publish a previously admitted, units-first band without opening a term."""
     return publish_observation(
         context,
         name,
         {
-            "radix": term.source_radix,
+            "radix": radix,
             "start": start,
             "count": count,
             "order": "units-first",

@@ -66,8 +66,9 @@ def test_packed_band_uses_one_source_receipt_for_distinct_ticks(
     monkeypatch.setattr(DoubleReverseTerm, "__init__", _forbidden)
     for name in ("_portable", "_native", "_native_rail"):
         monkeypatch.setattr(c0_pointed_aperture, name, _forbidden)
+    monkeypatch.setattr(reflected_boundary_return, "prepare_joined_cut_415", _forbidden)
     monkeypatch.setattr(
-        reflected_boundary_return, "prepare_joined_cut_415", _forbidden
+        reflected_boundary_return, "close_reflected_boundary", _forbidden
     )
 
     for index, tick in enumerate(ticks):

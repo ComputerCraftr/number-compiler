@@ -117,6 +117,7 @@ def observe(context: QueryContext, name: ObservationId) -> Packet:
 
     if name is ObservationId.SPATIAL_DIGIT_BAND:
         from number_compiler.api.spatial_band_observation import observe as observe_band
+        from number_compiler.api.spatial_band_observation import publish_band
 
         query = context.request.execution
         options = context.request.observations
@@ -139,17 +140,7 @@ def observe(context: QueryContext, name: ObservationId) -> Packet:
                 lambda owner: owner.acquire_packed_band(incoming, count),
             )
             if digits is not None:
-                return publish_observation(
-                    context,
-                    name,
-                    {
-                        "radix": 10,
-                        "start": start,
-                        "count": count,
-                        "order": "units-first",
-                        "digits": "".join(map(str, digits)),
-                    },
-                )
+                return publish_band(context, name, start, count, 10, digits)
         return observe_band(context, name)
     if name is ObservationId.SPATIAL_HERMITE:
         from number_compiler.api.double_reverse_hermite import (
