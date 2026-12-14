@@ -51,6 +51,7 @@ if TYPE_CHECKING:
     from number_compiler.arithmetic.automata.carry_spacetime_trace import (
         Pow5SpatialTrace,
     )
+    from number_compiler.arithmetic.automata.lucas_rank import MaskedFace
     from number_compiler.arithmetic.automata.ordered_spatial_band import (
         OrderedSpatialBand,
     )
@@ -63,6 +64,8 @@ if TYPE_CHECKING:
     from number_compiler.sequences.antihydra.mahler_cf_temporal_weight import (
         Pow5TemporalWeightedAction,
     )
+
+    from .mahler_cf_lucas_carry import LucasCarryReadout
 
 _MAX_BLOCK_ROWS = 64
 _MAX_SPATIAL_WIDTH = 32
@@ -117,6 +120,22 @@ class Pow5OrderedBlock:
         )
 
         return issue_context_action(self, slices, context)
+
+    def lucas_projective_defect(
+        self, cut: int, width: int, rows: tuple[int, int], face: MaskedFace,
+        *, sector: int | None = None, max_work: int = 1_000_000,
+    ) -> LucasCarryReadout:
+        """Selected GF(2) physical-phase defect; never a period certificate."""
+        from .mahler_cf_lucas_carry import settled_lucas_defect
+
+        source, epoch = self.context_source()
+        start = source.checked_temporal_start(self, epoch)
+        with self.context_reservation() as scratch:
+            result = settled_lucas_defect(
+                start, cut, width, rows, face, scratch, sector=sector, max_work=max_work
+            )
+            source.checked_temporal_start(self, epoch)
+            return result
 
     def temporal_weighted_action(self) -> Pow5TemporalWeightedAction:
         """Issue the bounded temporal prefix action of this single source row."""
