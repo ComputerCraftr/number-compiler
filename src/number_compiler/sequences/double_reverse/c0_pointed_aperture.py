@@ -442,6 +442,11 @@ class C0PointedOwner:
             raise ValueError("C0 point receipt is stale or altered")
         return point
 
+    def validate_retained_rail(self, receipt: PackedC0Point) -> None:
+        """The published snapshot binds packed bytes and miter as one receipt."""
+        if self._checked_cached() is not receipt:
+            raise ValueError("foreign or revoked C0 rail")
+
     def _publish(self, point: C0PointedAperture | PackedC0Point) -> None:
         snapshot = _result_snapshot(point)
         try:
@@ -516,7 +521,7 @@ class C0PointedOwner:
         if type(cached) is not PackedC0Point or cached.returned is None:
             return None
         return select_rail(
-            self.ledger, cached, shape, target, max_cells, cold=cold, window=window
+            self, cached, shape, target, max_cells, cold=cold, window=window
         )
 
     def _issue_packed(

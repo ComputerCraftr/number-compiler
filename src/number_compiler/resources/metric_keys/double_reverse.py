@@ -36,6 +36,13 @@ DOUBLE_REVERSE_C0_SUFFIX_RETURNS_ISSUED: Final = (
     "double_reverse_c0_suffix_returns_issued"
 )
 DOUBLE_REVERSE_C0_SUFFIX_RETURN_HITS: Final = "double_reverse_c0_suffix_return_hits"
+DOUBLE_REVERSE_C0_CLIPPED_CALLS: Final = "double_reverse_c0_clipped_calls"
+DOUBLE_REVERSE_C0_CLIPPED_CELLS: Final = "double_reverse_c0_clipped_cells"
+DOUBLE_REVERSE_C0_CLIPPED_TILES: Final = "double_reverse_c0_clipped_tiles"
+DOUBLE_REVERSE_C0_CLIPPED_FACES: Final = "double_reverse_c0_clipped_faces"
+DOUBLE_REVERSE_C0_CLIPPED_RESERVED_BITS_PEAK: Final = (
+    "double_reverse_c0_clipped_reserved_bits_peak"
+)
 DOUBLE_REVERSE_C0_NATIVE_RESIDUALS: Final = "double_reverse_c0_native_residuals"
 DOUBLE_REVERSE_C0_SUFFIX_RETURN_REFUSALS: Final = (
     "double_reverse_c0_suffix_return_refusals"

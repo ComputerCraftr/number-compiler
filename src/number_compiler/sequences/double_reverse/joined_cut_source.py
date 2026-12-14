@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import fields, replace
 from typing import TYPE_CHECKING, NamedTuple
 
-from number_compiler.resources.ledger import LedgerReservation, ResourceLedger
+from number_compiler.resources.ledger import LedgerReservation
 from number_compiler.resources.metric_keys import double_reverse as keys
 
 from .c0_pointed_aperture import (
@@ -23,7 +23,7 @@ from .temporal_hashlife_borders import PHYSICAL_GROWTH_CYCLES
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from .c0_pointed_aperture import PackedC0Point, SuffixGeometry
+    from .c0_pointed_aperture import C0PointedOwner, PackedC0Point, SuffixGeometry
 
 
 class RailRead(NamedTuple):
@@ -54,7 +54,7 @@ class RailRead(NamedTuple):
 
 
 def select_rail(
-    ledger: ResourceLedger,
+    source: C0PointedOwner,
     receipt: PackedC0Point,
     shape: SuffixGeometry,
     target: int,
@@ -66,6 +66,7 @@ def select_rail(
     from .native_suffix_return import native_faces
     from .suffix_return_miter import SuffixReturnRefused, select_suffix_return
 
+    ledger = source.ledger
     checked = receipt.returned
     aperture = receipt.aperture
     if (
@@ -93,26 +94,39 @@ def select_rail(
         previous = b""
     else:
         if selected is None or selected.offset != offset:
-            owner = ledger.register("C0-residual", "observer-scratch")
-            try:
-                with LedgerReservation(ledger, owner) as scratch:
-                    scratch.reserve(nodes=192, entries=1)
-                    inlet = bytes(aperture.digit(i) for i in range(shape.inlet))
-                    native = native_faces(
-                        ledger, inlet, checked, shape, offset, max_cells - used, window
-                    )
-                    if native is None:
-                        selected = select_suffix_return(
+            if shape is EVEN_CUT and not cold:
+                from .native_suffix_return import clipped_faces
+
+                native = clipped_faces(
+                    source, receipt, offset, max_cells - used, window
+                )
+            if native is None:
+                owner = ledger.register("C0-residual", "observer-scratch")
+                try:
+                    with LedgerReservation(ledger, owner) as scratch:
+                        scratch.reserve(nodes=192, entries=1)
+                        inlet = bytes(aperture.digit(i) for i in range(shape.inlet))
+                        native = native_faces(
                             ledger,
                             inlet,
                             checked,
-                            offset=offset,
-                            max_cells=max_cells - used,
-                            on_work=charge,
+                            shape,
+                            offset,
+                            max_cells - used,
+                            window,
                         )
-            except SuffixReturnRefused:
-                ledger.bump(keys.DOUBLE_REVERSE_C0_SUFFIX_RETURN_REFUSALS)
-                return None
+                        if native is None:
+                            selected = select_suffix_return(
+                                ledger,
+                                inlet,
+                                checked,
+                                offset=offset,
+                                max_cells=max_cells - used,
+                                on_work=charge,
+                            )
+                except SuffixReturnRefused:
+                    ledger.bump(keys.DOUBLE_REVERSE_C0_SUFFIX_RETURN_REFUSALS)
+                    return None
         if native is not None:
             current, previous = native.current, native.previous
             used += native.cells

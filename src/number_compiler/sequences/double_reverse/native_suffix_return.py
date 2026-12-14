@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 from typing import TYPE_CHECKING, NamedTuple, Protocol, cast
 
+from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.kernels import reflected_multiply_module
 from number_compiler.resources.ledger import LedgerReservation, ResourceLedger
 from number_compiler.resources.metric_keys import double_reverse as keys
@@ -13,7 +14,7 @@ from .c0_pointed_aperture import EVEN_CUT, ODD_CUT, charge_transfers
 from .suffix_return_miter import SuffixReturnRefused, validate_suffix_inlet
 
 if TYPE_CHECKING:
-    from .c0_pointed_aperture import SuffixGeometry
+    from .c0_pointed_aperture import C0PointedOwner, PackedC0Point, SuffixGeometry
     from .suffix_return_miter import SuffixReturnCheck
 
 
@@ -123,3 +124,110 @@ def native_faces(
             raise ValueError("invalid native C0 transfer or receiving face")
         ledger.bump(keys.DOUBLE_REVERSE_C0_NATIVE_RESIDUALS)
         return ResidualFaces(current, prior, start, prior_start, units, previous, cells)
+
+
+# The even dispatch runs only after the odd call returned. Both owners may
+# still hold packed sources and full cold current/previous selections. Count
+# those, the two SHA-256 bindings and even a separately live odd result.
+# Snapshots and the native argument borrow those immutable byte objects.
+_RETAINED = sum((s.cells + 1) // 2 + 2 * s.projection + 32 for s in (ODD_CUT, EVEN_CUT))
+# Two rank rings, fringe faces, native answer plus temporary and published
+# copies of both narrow ports. The static side-four table is not source data.
+_CLIPPED_BITS = 8 * (_RETAINED + 2 * ODD_CUT.projection + 224 + 8 + 3 * 12)
+# Reserve native stack/ABI objects, the 5000-entry read-only atlas and the
+# other owner's point (including its receipt, seal and outstanding read).
+_CLIPPED_NODES = 512 + 5000 * 4 // 8 + 512
+
+
+def clipped_faces(
+    source: C0PointedOwner,
+    receipt: PackedC0Point,
+    offset: int,
+    max_cells: int,
+    window: tuple[int, int] | None,
+) -> ResidualFaces | None:
+    """Borrow one authenticated even inlet before any decimal unpacking."""
+    if (
+        window is None
+        or window[1] != 416
+        or not 411 <= window[0] <= 413
+        or os.environ.get("NUMBER_COMPILER_ENABLE_C0_CLIPPED_ATLAS") != "1"
+        or os.environ.get("NUMBER_COMPILER_ENABLE_REFLECTED_MULTIPLY", "1") != "1"
+        or source.demand.max_state_bits < _CLIPPED_BITS
+    ):
+        return None
+    source.validate_retained_rail(receipt)
+    aperture, checked = receipt.aperture, receipt.returned
+    if (
+        source.demand.seed != 1
+        or source.demand.generation != EVEN_CUT.anchor
+        or source.demand.position != 0
+        or aperture.seed != 1
+        or aperture.generation != EVEN_CUT.anchor
+        or aperture.source_generation != 9
+        or aperture.phase != 2
+        or checked is None
+        or checked.period != EVEN_CUT.period
+        or checked.projected_digits != EVEN_CUT.projection
+        or checked.quiet_first != 1
+        or checked.binding_bytes_checked != EVEN_CUT.inlet
+        or len(checked.source_binding) != 32
+        or not EVEN_CUT.inlet <= aperture.digit_count <= EVEN_CUT.cells
+        or len(aperture.packed_digits) != (aperture.digit_count + 1) // 2
+        or type(offset) is not int
+        or offset % 2
+        or not 0 <= offset < EVEN_CUT.period
+    ):
+        raise ValueError("foreign clipped C0 source")
+    pairs = (offset or EVEN_CUT.period - 2) // 2
+    # The intermediate half of each pair has one extra active column.
+    required = pairs * (2 * EVEN_CUT.inlet + 1)
+    if max_cells < required:
+        return None
+    call = getattr(reflected_multiply_module(), "clipped_reflected", None)
+    if not callable(call):
+        return None
+    ledger = source.ledger
+    owner = ledger.register("C0-clipped-faces", "observer-scratch")
+    with LedgerReservation(ledger, owner) as scratch:
+        try:
+            scratch.reserve(nodes=_CLIPPED_NODES, entries=2)
+        except BlockContextBudgetExceeded:
+            return None
+        start = window[0]
+        result = call(aperture.packed_digits, offset, start, max_cells)
+        charge_transfers(ledger, 0, pairs, required)
+        source.validate_retained_rail(receipt)
+        if type(result) is not tuple or len(cast(tuple[object, ...], result)) != 7:
+            raise ValueError("invalid clipped C0 response")
+        current, prior, units, previous, cells, tiles, faces = cast(
+            tuple[bytes, bytes, int, int, int, int, int], result
+        )
+        if (
+            type(current) is not bytes
+            or type(prior) is not bytes
+            or len(current) != 416 - start
+            or len(prior) != 3
+            or max(current) > 9
+            or max(prior) > 9
+            or any(type(v) is not int for v in (units, previous, cells, tiles, faces))
+            or units not in (2, 4, 6, 8)
+            or previous not in (2, 4, 6, 8)
+            or (units < 5) != (offset % 4 == 0)
+            or (previous < 5) == (units < 5)
+            or cells != required
+            or not 0 <= 16 * tiles <= cells
+            or faces % 4
+            or not 0 < faces <= 4 * 112 * (pairs // 2 + 3)
+            or 4 * tiles > faces
+        ):
+            raise ValueError("invalid clipped C0 transfer or receiving face")
+        ledger.bump(keys.DOUBLE_REVERSE_C0_NATIVE_RESIDUALS)
+        ledger.bump(keys.DOUBLE_REVERSE_C0_CLIPPED_CALLS)
+        ledger.bump(keys.DOUBLE_REVERSE_C0_CLIPPED_CELLS, cells)
+        ledger.bump(keys.DOUBLE_REVERSE_C0_CLIPPED_TILES, tiles)
+        ledger.bump(keys.DOUBLE_REVERSE_C0_CLIPPED_FACES, faces)
+        peak = keys.DOUBLE_REVERSE_C0_CLIPPED_RESERVED_BITS_PEAK
+        if (old := ledger.counters.get(peak, 0)) < _CLIPPED_BITS:
+            ledger.bump(peak, _CLIPPED_BITS - old)
+        return ResidualFaces(current, prior, start, 412, units, previous, cells)
