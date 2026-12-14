@@ -1,6 +1,7 @@
 theory Double_Reverse_Reflected_Marker_Lift
   imports Double_Reverse_Selected_Width
     Double_Reverse_Temporal_Refinement.Double_Reverse_Reflected_Physical
+    Double_Reverse_Temporal_Refinement.Double_Reverse_Parent_Relative_Border
 begin
 
 text \<open>The following even rail determines a reflected digit only when both
@@ -160,11 +161,84 @@ corollary double_reverse_physical_ordered_lift:
   using double_reverse_physical_reflection_seams(1)[OF assms]
   by (intro map_cong) auto
 
+
+text \<open>The parent-successor substitution below requires the actual
+successor cell and preserves the opposite threshold separately. The physical
+source must still authenticate its quiet/growth phase and the selected
+successor, including the next action. A marker match alone proves neither.\<close>
+
+
+lemma double_reverse_parent_successor_relative_sweep:
+  fixes parent :: "int \<Rightarrow> nat" and index :: int and quiet :: nat
+  shows "double_reverse_relative_sweep (int quiet) parent (index - int quiet) =
+    double_reverse_relative_cell (parent (index - 2)) (parent (index - 1)) (parent index)"
+  by (simp add: double_reverse_relative_sweep_def algebra_simps)
+
+lemma double_reverse_parent_successor_threshold:
+  fixes successor a b c base difference :: "nat"
+  assumes successor: "successor = double_reverse_relative_cell a b c"
+  defines "base \<equiv> (4 * b + threshold5_digit (2 * (a mod 5) + threshold5_digit b)) mod 10"
+    and "difference \<equiv> (successor + 10 - base) mod 10"
+  shows "difference = 0 \<or> difference = 2"
+    and "difference div 2 = threshold5_digit c"
+    and "threshold5_digit (2 * (b mod 5) + difference div 2) =
+      threshold5_digit (2 * (b mod 5) + threshold5_digit c)"
+proof -
+  have bound: "threshold5_digit c < 2" by (simp add: threshold5_digit_def)
+  have selector: "(double_reverse_relative_cell a b c + 10 -
+      double_reverse_shared_cell a b 0) mod 10 = 2 * threshold5_digit c"
+    using double_reverse_shared_selector_residue[OF bound, where a=a and b=b]
+    by (simp only: double_reverse_shared_cell_exact)
+  have exact: "difference = 2 * threshold5_digit c"
+    using selector successor
+    by (simp add: difference_def base_def double_reverse_shared_cell_def algebra_simps)
+  show "difference = 0 \<or> difference = 2"
+    using exact by (simp add: threshold5_digit_def)
+  show "difference div 2 = threshold5_digit c"
+    by (simp add: exact)
+  then show "threshold5_digit (2 * (b mod 5) + difference div 2) =
+      threshold5_digit (2 * (b mod 5) + threshold5_digit c)" by simp
+qed
+
+theorem double_reverse_parent_successor_low_carry:
+  fixes parent successor :: "nat list" and index quiet a b c base difference left_carry :: "nat"
+  assumes index: "2 \<le> index" "index < length parent" "index - quiet < length successor"
+    and phase: "quiet < 2"
+    and cell: "successor ! (index - quiet) = double_reverse_relative_cell
+      (parent ! (index - 2)) (parent ! (index - 1)) (parent ! index)"
+  defines "a \<equiv> parent ! (index - 2)"
+    and "b \<equiv> parent ! (index - 1)"
+    and "c \<equiv> parent ! index"
+    and "base \<equiv> (4 * b + threshold5_digit (2 * (a mod 5) + threshold5_digit b)) mod 10"
+    and "difference \<equiv> (successor ! (index - quiet) + 10 - base) mod 10"
+    and "left_carry \<equiv> (if quiet = 0 then threshold5_digit (2 * (a mod 5) + threshold5_digit b)
+      else threshold5_digit (2 * (b mod 5) + threshold5_digit c))"
+  shows "difference = 0 \<or> difference = 2"
+    and "threshold5_digit c = difference div 2"
+    and "quiet = 0 \<Longrightarrow> left_carry = threshold5_digit (2 * (a mod 5) + threshold5_digit b)"
+    and "quiet = 1 \<Longrightarrow> left_carry = threshold5_digit (2 * (b mod 5) + difference div 2)"
+proof -
+  have local: "difference = 0 \<or> difference = 2"
+    "difference div 2 = threshold5_digit c"
+    "threshold5_digit (2 * (b mod 5) + difference div 2) =
+      threshold5_digit (2 * (b mod 5) + threshold5_digit c)"
+    using double_reverse_parent_successor_threshold[of "successor ! (index - quiet)" a b c]
+      cell by (simp_all add: a_def b_def c_def base_def difference_def)
+  show "difference = 0 \<or> difference = 2" using local by blast
+  show "threshold5_digit c = difference div 2" using local by simp
+  show "quiet = 0 \<Longrightarrow> left_carry = threshold5_digit (2 * (a mod 5) + threshold5_digit b)"
+    by (simp add: left_carry_def)
+  show "quiet = 1 \<Longrightarrow> left_carry = threshold5_digit (2 * (b mod 5) + difference div 2)"
+    using local by (simp add: left_carry_def)
+qed
+
 ML \<open>
   val checked = @{thms double_reflection_local_lift double_reflection_ordered_lift
     reflected_digit_inverse double_reverse_padded_reflection_seams
     double_reverse_padded_source_trim_high double_reverse_physical_reflection_seams
-    double_reverse_physical_ordered_lift};
+    double_reverse_physical_ordered_lift double_reverse_parent_successor_relative_sweep
+    double_reverse_parent_successor_threshold
+    double_reverse_parent_successor_low_carry};
   val _ = if null (Thm_Deps.all_oracles checked) andalso
     not (Thm_Deps.has_skip_proof checked) then ()
     else error "Oracle or skipped proof in reflected marker lift";
