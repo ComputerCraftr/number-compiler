@@ -70,6 +70,8 @@ class TensorWork:
         self.packed = 0
 
     def charge(self, units: int) -> None:
+        if type(units) is not int or units < 0:
+            raise ValueError("Lucas tensor work charge must be nonnegative")
         if self.used + units > self.limit:
             raise BlockContextBudgetExceeded("Lucas tensor work budget exceeded")
         self.used += units

@@ -184,3 +184,15 @@ def test_elimination_schedule_refuses_changed_topology() -> None:
     ]
     with pytest.raises(ValueError, match="topology"):
         lucas_tensor.eliminate_scheduled(factors, 9, work, plan)
+
+
+def test_work_charge_cannot_restore_a_spent_budget() -> None:
+    from number_compiler.arithmetic.automata.lucas_tensor import TensorWork
+
+    work = TensorWork(10, 2)
+    work.charge(7)
+    with pytest.raises(ValueError, match="nonnegative"):
+        work.charge(-6)
+    assert work.used == 7
+    with pytest.raises(BlockContextBudgetExceeded):
+        work.charge(4)

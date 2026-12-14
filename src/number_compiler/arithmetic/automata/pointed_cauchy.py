@@ -139,9 +139,9 @@ class CauchyPlan:
         result: Vector | None = None
         for point, weight in zip(self.nodes, self.weights, strict=True):
             values = evaluate(point, modulus)
+            charge(len(values) * ((modulus.bit_length() + 63) // 64))
             if result is None:
                 result = (0,) * len(values)
-            charge(len(values) * ((modulus.bit_length() + 63) // 64))
             result = tuple(
                 (a + weight * b) % modulus for a, b in zip(result, values, strict=True)
             )

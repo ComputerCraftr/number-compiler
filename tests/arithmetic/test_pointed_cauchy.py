@@ -168,3 +168,18 @@ def test_direct_normalized_contraction_charges_the_endpoint() -> None:
     assert (values, evaluations, lift) == ((1,), 0, 0)
     assert calls == [1]
     assert charges == [7]
+
+
+def test_recover_propagates_accumulator_charge_refusal() -> None:
+    from number_compiler.arithmetic.automata.pointed_cauchy import CauchyPlan
+
+    plan = CauchyPlan.issue(0, 0, 3, 2, _charge)
+    calls: list[int] = []
+
+    def refuse(units: int) -> None:
+        calls.append(units)
+        raise RuntimeError("budget exhausted")
+
+    with pytest.raises(RuntimeError, match="budget exhausted"):
+        plan.recover(lambda _point, _modulus: (1, 2, 3), refuse)
+    assert calls == [3]
