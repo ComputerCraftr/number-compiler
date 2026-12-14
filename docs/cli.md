@@ -226,9 +226,15 @@ The CLI reports digit 6 at position 414 and a physical width of 4983.
 Within one compiler owner, the checked suffix returns every 576 ticks with
 288 more digits of width. This receipt covers the low 417 digits at those
 return ticks. An earlier source at tick 2623 covers the low 114 digits at
-its own 576-tick intervals. The complete band must fit one of these
-projections. Leading digits and requests between returns keep their
-existing guards.
+its own 576-tick intervals.
+
+For seed 1 and any odd tick from 9967, a no-value digit band can also
+read within the first 415 leading digits or the last 417 trailing digits.
+The entire band must fit one end. Indices always count from the units
+digit. At tick 9967, start 4568 and count 2 give `12` in units-first
+order. At tick 10543 the corresponding start is 4856 and the digits
+are `54`. The [two return periods](research/rev10.md#two-returns-at-cut-415)
+explain why the leading digits can change while the suffix stays fixed.
 
 For example, the second command below reads three consecutive digits
 from the units end in increasing index order. It returns `867` at tick

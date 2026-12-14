@@ -9,7 +9,7 @@ Period: 2026-12-13 through 2026-12-19 (Sunday–Saturday).
 <!-- sprint-topics:start -->
 | Topic | Records |
 | --- | ---: |
-| [NC45 spatial actions and finite contractions](native-actions.md) | 1 |
+| [NC45 spatial actions and finite contractions](native-actions.md) | 2 |
 <!-- sprint-topics:end -->
 
 ## Provenance

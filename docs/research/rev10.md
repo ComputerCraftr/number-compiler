@@ -317,6 +317,31 @@ The early marker alone does not supply them. Shifting by 432 ticks changes
 digit 324 from 7 to 9 at tick 10004, and shifting by 864 changes digit
 414 from 5 to 7 at tick 10048.
 
+### Two returns at cut 415
+
+To read the leading end, look at the units end one tick later. Reversing
+and doubling has put the original leading digits there. Dividing each
+adjacent pair by two needs one extra digit for its parity. The
+[joined reader](../../src/number_compiler/sequences/double_reverse/joined_cut_source.py)
+therefore uses 416 digits from the following even tick to recover 415
+leading digits at the requested odd tick.
+
+Starting from seed 1, the even inlet at tick 8710 uses 434 digits. Its
+416-digit projection closes every 1728 ticks under both exterior carry
+classes. The odd inlet at 9967 uses 425 digits and closes its 417-digit
+projection every 576 ticks. Each return includes the intermediate
+two-tick projections. Reduce the two offsets separately and use the
+original tick for width and growth. The preceding even projection
+supplies the threshold bit for the [ordered carry check](../../src/number_compiler/sequences/double_reverse/parent_relative_rails.py).
+At a zero offset, the cyclic predecessor is valid only after a complete
+return. This is why the receiving clock matters even when digits coincide.
+
+The default band route covers odd ticks from 9967. The
+[installed controls](../../tests/validation/reversal/test_installed_cut415_odd_bands.py)
+compare both ends with independent decimal evolution. The checks concern
+the two protected ends only. Interior digits and other seeds retain their
+own admission rules.
+
 With explicit larger limits, a completed source image supplies both adjacent
 rails through its two directional reads. The joined 1728-tick evidence has
 its own source and context checks.

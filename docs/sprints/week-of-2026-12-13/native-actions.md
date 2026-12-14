@@ -28,7 +28,7 @@ At seed 1, the same 415 trailing digits at ticks 9,967, 10,543, 11,119
 and 11,695 coincide with different leading digit pairs. The high pair at
 the cut is successively (2,1), (4,5), (7,7) and (2,1). Its carry into
 the low side is 0, 0, 1 and 0. The 576-tick suffix receipt cannot certify
-the joined cut. Replacing the 1,728-phase graph still needs a source-issued
+the joined cut. Replacing the 1,728-phase graph required a source-issued
 transition for the inward selector and both receiving carries, with a
 bounded separator. A contractor for supplied factors cannot issue that
 transition by itself.
@@ -147,10 +147,47 @@ return checker disabled. These single measurements include CLI handling.
 The packed frontier uses Python in both installations.
 
 The registered parent carry theorem passed. Its physical successor
-premise remains necessary. The default low-band route avoids the full
-phase graph. The larger-budget joined owner still depends on the graph
-until a compact source action can issue the late even rail and the
-predecessor selector together.
+premise remains necessary. The initial low-band route avoided the full
+phase graph. The next
+change supplied the even rail and its predecessor selector independently
+of that graph.
+
+## December 14 joined cut at default limits
+
+The [source reader](../../../src/number_compiler/sequences/double_reverse/joined_cut_source.py)
+now acquires both projections from seed 1 for an odd-tick leading band.
+The original clock determines width. The following even tick determines
+the reflected digits, and the preceding even tick checks the inward
+selector. A four-tick lookup handles known digits and a threshold
+class. Uncertain cells still use the exact masked rule.
+
+| Source tick | Exact inlet | Protected digits | Period | Charged acquisition | Return check |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 9967 | 425 | 417 | 576 | 1,692,369 | 609,702 |
+| 8710 | 434 | 416 | 1728 | 1,522,023 | 2,348,582 |
+
+A cold joined cut used 6,172,676 of 8,388,608 cells including lookup
+setup. Each packed frontier peaked at 3,904 live bits. The separately
+reserved action tables occupied 21,090 bytes during acquisition. Both
+return checks considered every exterior threshold choice. The 576 and
+1152 offsets still give different high pairs. The 1728 offset preserves
+both ordered carries.
+
+The [installed checks](../../../tests/validation/reversal/test_installed_cut415_odd_bands.py)
+cover odd ticks through the first joined return and a reduced reference
+for 10^100 + 1. In one installed Linux x86-64 process per wheel, a
+cold leading-pair request at 9967 took 3.12 seconds on pure Python and
+3.14 seconds on the native wheel. Both used Python. With the same compiler
+and both issuers disabled, median CLI times over 11 reads at 10543,
+11119 and 11695 were 3.54, 4.70 and 3.18 ms on pure Python and 3.55,
+4.73 and 3.22 ms on native. The first two requested different residuals
+and used 46,004 and 295,988 additional transfer cells. The last reused
+the captured projections without a transfer. At 10^100 + 1 the warm
+read used 198,283 odd and 748,216 even transfer cells and took 7.83 ms
+on pure Python and 7.93 ms on native. These include request parsing and
+source checks, excluding interpreter launch. A different residual still
+streams bounded low apertures. A diagonal native contraction would need
+its own proof of both receiving seams.
 
 ## Remaining work
 
