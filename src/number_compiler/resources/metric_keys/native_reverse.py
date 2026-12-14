@@ -77,3 +77,26 @@ NATIVE_PAIR_TILE_MACRO_SOURCE_WORDS: Final = "native_pair_tile_macro_source_word
 NATIVE_PAIR_FRONTIER_MARKER_RUNS: Final = "native_pair_frontier_marker_runs"
 NATIVE_PAIR_TILE_MARKER_SPANS: Final = "native_pair_tile_marker_spans"
 NATIVE_PAIR_TILE_MARKER_CORES: Final = "native_pair_tile_marker_cores"
+
+NATIVE_SPATIAL_ROOTS: Final = "native_spatial_roots"
+
+NATIVE_SPATIAL_ROOT_HITS: Final = "native_spatial_root_hits"
+
+NATIVE_SPATIAL_HITS: Final = "native_spatial_hits"
+
+NATIVE_SPATIAL_JOINS: Final = "native_spatial_joins"
+
+NATIVE_SPATIAL_LEAVES: Final = "native_spatial_leaves"
+
+NATIVE_SPATIAL_OWNERS: Final = "native_spatial_owners"
+
+NATIVE_SPATIAL_ALIASES: Final = "native_spatial_aliases"
+
+NATIVE_SPATIAL_REFUSALS: Final = "native_spatial_refusals"
+
+NATIVE_SPATIAL_BYTES: Final = "native_spatial_bytes"
+
+NATIVE_MACRO_COMMITTED_BLOCKS: Final = "native_macro_committed_blocks"
+NATIVE_MACRO_RESUMED_BLOCKS: Final = "native_macro_resumed_blocks"
+NATIVE_MACRO_NUMERIC_MATERIALIZATIONS: Final = "native_macro_numeric_materializations"
+NATIVE_MACRO_TEXT_PUBLICATIONS: Final = "native_macro_text_publications"

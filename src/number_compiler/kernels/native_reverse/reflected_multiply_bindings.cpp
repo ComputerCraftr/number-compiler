@@ -34,7 +34,7 @@ PyObject *multiply_impl(PyObject *args, int report_work) {
         if (report_work == 3) {
             const auto &work = result.stats;
             return Py_BuildValue(
-                "s#K(KKKKKKKKKKKKKKKKK)", result.digits.data(),
+                "s#K(KKKKKKKKKKKKKKKKKKKKK)", result.digits.data(),
                 static_cast<Py_ssize_t>(result.digits.size()),
                 static_cast<unsigned long long>(work.word_updates),
                 static_cast<unsigned long long>(work.macro_hits),
@@ -53,7 +53,12 @@ PyObject *multiply_impl(PyObject *args, int report_work) {
                 static_cast<unsigned long long>(work.cartier_regions),
                 static_cast<unsigned long long>(work.cartier_digits),
                 static_cast<unsigned long long>(work.cartier_port_builds),
-                static_cast<unsigned long long>(work.cartier_band_words));
+                static_cast<unsigned long long>(work.cartier_band_words),
+                static_cast<unsigned long long>(work.macro_committed_blocks),
+                static_cast<unsigned long long>(work.macro_resumed_blocks),
+                static_cast<unsigned long long>(
+                    work.macro_numeric_materializations),
+                static_cast<unsigned long long>(work.macro_text_publications));
         }
         if (report_work == 2) {
             return Py_BuildValue(

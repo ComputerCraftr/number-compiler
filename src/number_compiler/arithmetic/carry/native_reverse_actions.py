@@ -183,13 +183,78 @@ _NATIVE_MACRO_KEYS = (
 )
 
 
+_NATIVE_MACRO_EXTRA_KEYS = (
+    _keys.NATIVE_MACRO_COMMITTED_BLOCKS,
+    _keys.NATIVE_MACRO_RESUMED_BLOCKS,
+    _keys.NATIVE_MACRO_NUMERIC_MATERIALIZATIONS,
+    _keys.NATIVE_MACRO_TEXT_PUBLICATIONS,
+)
+
+
+_NATIVE_SPATIAL_KEYS = (
+    _keys.NATIVE_SPATIAL_ROOTS,
+    _keys.NATIVE_SPATIAL_ROOT_HITS,
+    _keys.NATIVE_SPATIAL_HITS,
+    _keys.NATIVE_SPATIAL_JOINS,
+    _keys.NATIVE_SPATIAL_LEAVES,
+    _keys.NATIVE_SPATIAL_OWNERS,
+    _keys.NATIVE_SPATIAL_ALIASES,
+    _keys.NATIVE_SPATIAL_REFUSALS,
+    _keys.NATIVE_SPATIAL_BYTES,
+)
+_NATIVE_MACRO_LENGTHS = (17, 21, 21 + len(_NATIVE_SPATIAL_KEYS))
+
+
+def rev10_scratch_slots(width: int, steps: int, side: int) -> int:
+    """Reserve the whole native call, including donor/receiver and checkpoint.
+
+    The native flat memo allocates by capacity, not occupied entries. Keep
+    the same conservative upper bound as Bank, plus the Cartier source
+    plan, packed suffix states and caller/source-publication buffers. This
+    is a pre-call reservation, not a post-hoc measurement of RSS.
+    """
+    extent = width + steps
+    if side > 4:
+        if (
+            width < 512
+            and os.environ.get("NUMBER_COMPILER_ENABLE_REV10_SPATIAL") != "1"
+        ):
+            return 256 * (extent + 256)
+        # Exact alias capacity, owner arena, fixed small-leaf atlas and
+        # source/Cartier/frontier buffers. Native caps cannot be raised by
+        # an environment override. No 10**side parent table is allocated.
+        capacity = min(32768, 64 + 8 * extent)
+        slots = 128 * capacity + 1048576 + 256 * (extent + 256)
+    else:
+        slots = 128 * 10**side + 256 * (extent + 256)
+    if (
+        side <= 4
+        and os.environ.get("NUMBER_COMPILER_ENABLE_REV10_DENSE") == "1"
+        and os.environ.get("NUMBER_COMPILER_REV10_MACRO", "1") == "1"
+    ):
+        nodes = min(16384, extent // 4 + 64)
+        actions = min(8192, extent // 8 + 32)
+        # Normal capacity bounds also cover an explicitly smaller memo.
+        bank = 2 * (128 * (nodes + 1) + 512 * actions + 16384)
+        bank += 8 * extent + 4 * (nodes + 1)
+        plan = 262144 + 8 * extent
+        packed = 160 * ((steps // 4 + 63) // 64)
+        slots = max(slots, bank + plan + packed + 16 * (extent + 256) + 65536)
+    return slots
+
+
 def record_macro_work(
-    ledger: ResourceLedger, counts: tuple[int, ...], slots: int
+    ledger: ResourceLedger,
+    counts: tuple[int, ...],
+    slots: int,
+    *,
+    steps: int | None = None,
+    word_updates: int | None = None,
 ) -> None:
     """Account for the native action bank only after validating its receipt."""
     if (
         type(counts) is not tuple
-        or len(counts) != len(_NATIVE_MACRO_KEYS)
+        or len(counts) not in _NATIVE_MACRO_LENGTHS
         or any(type(value) is not int or value < 0 for value in counts)
     ):
         raise RuntimeError("invalid native macro work receipt")
@@ -206,15 +271,55 @@ def record_macro_work(
         _reclaims,
         hit_words,
     ) = counts[:11]
-    states, cells, regions, digits, ports, band_words = counts[11:]
+    states, cells, regions, digits, ports, band_words = counts[11:17]
+    extra = counts[17:21]
+    spatial = counts[21:]
+    if extra:
+        committed, resumed, materializations, publications = extra
+        if (
+            (committed or resumed)
+            and steps is not None
+            and committed + resumed != steps // 4
+        ):
+            raise RuntimeError("invalid native macro handoff receipt")
+        if publications > materializations:
+            raise RuntimeError("invalid native macro publication receipt")
+    if spatial:
+        (
+            roots,
+            root_hits,
+            spatial_hits,
+            spatial_joins,
+            spatial_leaves,
+            owners,
+            aliases,
+            spatial_refusals,
+            spatial_bytes,
+        ) = spatial
+        if (
+            (roots and word_updates)
+            or root_hits > roots
+            or root_hits > spatial_hits
+            or roots > spatial_hits + spatial_joins
+            or spatial_leaves > 4 * spatial_joins
+            or owners + spatial_refusals != spatial_joins
+            or aliases < 4 * owners
+            or aliases > 32 * owners
+            or aliases > 32768
+            or spatial_bytes + size > slots
+            or (not spatial_bytes and any(spatial))
+        ):
+            raise RuntimeError("invalid native spatial action receipt")
     if (
         size > slots
         or hit_words > skipped
         or hits > hit_words
-        or actions > joins + leaves
+        or actions > joins + leaves + ports
         or refusals > 1
-        or (not size and any(counts))
+        or (not size and any(counts[:21]))
         or states > 8 * 64
+        # One long stationary station graph (pitch at most 259) can
+        # coexist with the ordinary short graphs in this native call.
         or not states <= cells <= 32 * states
         or regions > 8
         or bool(regions) != bool(digits)
@@ -222,7 +327,13 @@ def record_macro_work(
         or (ports and not states)
     ):
         raise RuntimeError("invalid native macro action accounting")
-    for key, value in zip(_NATIVE_MACRO_KEYS, counts, strict=True):
+    for key, value in zip(_NATIVE_MACRO_KEYS, counts[:17], strict=True):
+        if value:
+            ledger.bump(key, value)
+    for key, value in zip(_NATIVE_MACRO_EXTRA_KEYS, extra, strict=False):
+        if value:
+            ledger.bump(key, value)
+    for key, value in zip(_NATIVE_SPATIAL_KEYS, spatial, strict=False):
         if value:
             ledger.bump(key, value)
 
@@ -238,11 +349,7 @@ def diagonal_endpoint(
     *,
     tile_side: int | None = None,
 ) -> _T | None:
-    """Apply a bounded diagonal and give its result to the charged receiver.
-
-    Explicit sides 5–7 use scalar gates and retain no action atlas. The
-    reservation still covers the source, frontier, and result buffers.
-    """
+    """Apply a bounded diagonal and give its result to the charged receiver."""
     if tile_side is not None and (
         type(tile_side) is not int or tile_side not in (3, 4, 5, 6, 7)
     ):
@@ -267,8 +374,7 @@ def diagonal_endpoint(
         return None
 
     side = tile_side if tile_side is not None else (3 if steps < 8192 else 4)
-    table_slots = 128 * 10**side if side <= 4 else 0
-    slots = table_slots + 256 * (width + steps + 256)
+    slots = rev10_scratch_slots(width, steps, side)
     if slots > _SCRATCH_CAP:
         return None
     with ExitStack() as stack:
@@ -334,12 +440,7 @@ def diagonal_endpoint(
                 or train_ready_lookups < 0
             ):
                 raise RuntimeError("invalid native periodic front work")
-        elif (
-            side <= 4
-            and os.environ.get("NUMBER_COMPILER_ENABLE_REV10_DENSE") == "1"
-            and os.environ.get("NUMBER_COMPILER_REV10_MACRO") == "1"
-            and callable(macro)
-        ):
+        elif callable(macro):
             digits, counters, macro_counts = macro(
                 _decimal(value), multiplier, steps, side
             )
@@ -366,7 +467,9 @@ def diagonal_endpoint(
         ):
             raise RuntimeError("invalid native diagonal endpoint")
         if macro_counts is not None:
-            record_macro_work(ledger, macro_counts, slots)
+            record_macro_work(
+                ledger, macro_counts, slots, steps=steps, word_updates=work.word_updates
+            )
         if train_columns:
             ledger.bump(_keys.NATIVE_DENSE_TRAIN_COLUMNS, train_columns)
         if train_words_skipped:
@@ -385,6 +488,108 @@ def diagonal_endpoint(
         ledger.bump(_keys.NATIVE_DIAGONAL_TABLE_ENTRIES, work.table_entries)
         ledger.bump(_keys.NATIVE_DIAGONAL_TABLE_BYTES, work.table_bytes)
         return receive(digits, work)
+
+
+@dataclass(frozen=True, slots=True)
+class GuardedCartierReadout:
+    """One source-bound joint mark; times count paired transitions from 1."""
+
+    digit: int
+    left: int
+    right: int
+    emitted: int
+    first_possible: int | None
+    first_unavoidable: int | None
+    classes: int
+    order: int
+
+
+def guarded_cartier_band(
+    ledger: ResourceLedger,
+    scratch_owner: int,
+    value: int,
+    multiplier: int,
+    pairs: int,
+    raw_point: int,
+    allowed: bytes,
+) -> GuardedCartierReadout | None:
+    """Read the existing native Cartier plan, not a second physical walker.
+
+    raw_point is in the reversed zero-trimmed source chart. A byte at
+    (digit*m*m+left)*m*m+right guards the whole joint mark. A refused source
+    or missing dependency cone issues no readout. Zero hit means no failure
+    within the admitted horizon. This concrete-source receiver is not an
+    arbitrary branching exterior grammar issuer.
+    """
+    if (
+        type(multiplier) is not int
+        or multiplier not in (2, 5)
+        or type(value) is not int
+        or value < 1
+        or type(pairs) is not int
+        or pairs < 0
+        or type(raw_point) is not int
+        or raw_point < 0
+        or type(allowed) is not bytes
+        or len(allowed) != 10 * multiplier**4
+        or any(bit not in (0, 1) for bit in allowed)
+    ):
+        raise ValueError("invalid guarded Cartier demand")
+    width = (value.bit_length() * 30103 + 99999) // 100000
+    if width > 262144 or raw_point >= width or 2 * pairs + 3 > width:
+        return None
+    native = _load()
+    receiver = getattr(native, "guarded_cartier_band", None)
+    if not callable(receiver):
+        return None
+    slots = 262144 + 8 * width
+    with ExitStack() as stack:
+        if not _reserve(stack, ledger, scratch_owner, slots):
+            return None
+        typed = cast(
+            Callable[[str, int, int, int, bytes], tuple[int, ...] | None],
+            receiver,
+        )
+        result = typed(_decimal(value), multiplier, pairs, raw_point, allowed)
+        if result is None:
+            return None
+        if len(result) != 11 or any(type(x) is not int or x < 0 for x in result):
+            raise RuntimeError("invalid guarded Cartier receipt")
+        (
+            d,
+            p,
+            q,
+            emitted,
+            possible,
+            unavoidable,
+            classes,
+            order,
+            states,
+            cells,
+            size,
+        ) = result
+        total = multiplier**2 * d + multiplier * (q % multiplier) + p // multiplier
+        if (
+            d >= 10
+            or emitted >= 10
+            or p >= multiplier**2
+            or q >= multiplier**2
+            or divmod(total, 10)
+            != (multiplier * (p % multiplier) + q // multiplier, emitted)
+            or not 0 <= possible == unavoidable <= pairs
+            or not 1 <= classes <= 64
+            or not classes <= order <= 2048
+            or not classes <= states <= 512
+            or not states <= cells <= 32 * states + 227
+            or not 0 < size <= slots
+        ):
+            raise RuntimeError("invalid guarded Cartier response")
+        ledger.bump(_keys.NATIVE_CARTIER_STATES, states)
+        ledger.bump(_keys.NATIVE_CARTIER_CELLS, cells)
+        ledger.bump(_keys.NATIVE_MACRO_BYTES, size)
+        return GuardedCartierReadout(
+            d, p, q, emitted, possible or None, unavoidable or None, classes, order
+        )
 
 
 def _pair_admission(

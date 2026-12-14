@@ -60,8 +60,8 @@ PyObject *multiply_impl(PyObject *args, int report_front) {
             static_cast<unsigned long long>(work.table_bytes) +
             static_cast<unsigned long long>(work.table_aux_bytes);
         if (report_front == 2) {
-            return Py_BuildValue(
-                "s#(KKKKKKdd)(KKKKKKKKKKKKKKKKK)", result.digits.data(),
+            PyObject *receipt = Py_BuildValue(
+                "s#(KKKKKKdd)(KKKKKKKKKKKKKKKKKKKKK)", result.digits.data(),
                 static_cast<Py_ssize_t>(result.digits.size()),
                 static_cast<unsigned long long>(work.tiles),
                 static_cast<unsigned long long>(work.fringe_gates),
@@ -85,7 +85,42 @@ PyObject *multiply_impl(PyObject *args, int report_front) {
                 static_cast<unsigned long long>(work.cartier_regions),
                 static_cast<unsigned long long>(work.cartier_digits),
                 static_cast<unsigned long long>(work.cartier_port_builds),
-                static_cast<unsigned long long>(work.cartier_band_words));
+                static_cast<unsigned long long>(work.cartier_band_words),
+                static_cast<unsigned long long>(work.macro_committed_blocks),
+                static_cast<unsigned long long>(work.macro_resumed_blocks),
+                static_cast<unsigned long long>(
+                    work.macro_numeric_materializations),
+                static_cast<unsigned long long>(work.macro_text_publications));
+            if (receipt == nullptr || side <= 4) {
+                return receipt;
+            }
+            const auto &spatial = work.spatial;
+            PyObject *extra = Py_BuildValue(
+                "(KKKKKKKKK)", static_cast<unsigned long long>(spatial.roots),
+                static_cast<unsigned long long>(spatial.root_hits),
+                static_cast<unsigned long long>(spatial.hits),
+                static_cast<unsigned long long>(spatial.joins),
+                static_cast<unsigned long long>(spatial.leaves),
+                static_cast<unsigned long long>(spatial.owners),
+                static_cast<unsigned long long>(spatial.aliases),
+                static_cast<unsigned long long>(spatial.refusals),
+                static_cast<unsigned long long>(spatial.bytes));
+            if (extra == nullptr) {
+                Py_DECREF(receipt);
+                return nullptr;
+            }
+            PyObject *combined =
+                PySequence_Concat(PyTuple_GetItem(receipt, 2), extra);
+            Py_DECREF(extra);
+            if (combined == nullptr) {
+                Py_DECREF(receipt);
+                return nullptr;
+            }
+            if (PyTuple_SetItem(receipt, 2, combined) < 0) {
+                Py_DECREF(receipt);
+                return nullptr;
+            }
+            return receipt;
         }
         return Py_BuildValue(
             (report_front != 0) ? "s#(KKKKKKdd)KKKKK" : "s#(KKKKKKdd)",
@@ -115,6 +150,48 @@ PyObject *multiply_front_profiled(PyObject * /*unused*/, PyObject *args) {
 }
 PyObject *multiply_macro_profiled(PyObject * /*unused*/, PyObject *args) {
     return multiply_impl(args, 2);
+}
+
+PyObject *guarded_cartier_band(PyObject * /*unused*/, PyObject *args) {
+    const char *source = nullptr, *mask = nullptr;
+    Py_ssize_t size = 0, mask_size = 0;
+    int multiplier = 0;
+    Py_ssize_t pairs = 0, point = 0;
+    if (PyArg_ParseTuple(args, "s#inny#", &source, &size, &multiplier, &pairs,
+                         &point, &mask, &mask_size) == 0) {
+        return nullptr;
+    }
+    if (size < 1 || size > 262144 || pairs < 0 || point < 0 || point > size) {
+        PyErr_SetString(PyExc_ValueError,
+                        "guarded Cartier source exceeds geometry");
+        return nullptr;
+    }
+    try {
+        const auto answer = rev10::guarded_cartier_band(
+            std::string(source, static_cast<std::size_t>(size)), multiplier,
+            static_cast<unsigned long long>(pairs),
+            static_cast<std::size_t>(point),
+            std::string_view(mask, static_cast<std::size_t>(mask_size)));
+        if (PyErr_CheckSignals() < 0) {
+            return nullptr;
+        }
+        if (!answer) {
+            Py_RETURN_NONE;
+        }
+        const auto &mark = *answer;
+        return Py_BuildValue(
+            "(iiiiKKKKKKK)", mark.digit, mark.left, mark.right, mark.emitted,
+            static_cast<unsigned long long>(mark.possible),
+            static_cast<unsigned long long>(mark.unavoidable),
+            static_cast<unsigned long long>(mark.classes),
+            static_cast<unsigned long long>(mark.order),
+            static_cast<unsigned long long>(mark.stats.cartier_states),
+            static_cast<unsigned long long>(mark.stats.cartier_cells),
+            static_cast<unsigned long long>(mark.stats.macro_bytes));
+    } catch (...) {
+        translate_exception(std::current_exception());
+        return nullptr;
+    }
 }
 
 PyObject *add_laurent(PyObject * /*unused*/, PyObject *args) {
@@ -412,6 +489,12 @@ PyObject *octal_word_action(PyObject * /*unused*/, PyObject *args) {
 }
 
 PyMethodDef methods[] = {
+    {
+        "guarded_cartier_band",
+        guarded_cartier_band,
+        METH_VARARGS,
+        "Source-bound marked Cartier readout.",
+    },
     {
         "octal_word_action",
         octal_word_action,

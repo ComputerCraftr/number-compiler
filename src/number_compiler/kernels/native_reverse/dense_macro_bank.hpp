@@ -4,6 +4,7 @@
 #include "../native_common/bitplane_word.hpp"
 #include "cartier_lie_ring.hpp"
 #include "dense_digitplanes.hpp"
+#include "flat_action_memo.hpp"
 #include "rev10_periodic_memo.hpp"
 #include <algorithm>
 #include <array>
@@ -15,7 +16,6 @@
 #include <optional>
 #include <string>
 #include <string_view>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -92,13 +92,29 @@ template <int M> State decode(const Port &port) {
 
 struct NodeKey {
     Word a, b;
+    unsigned leaf_length = 0;
     bool operator==(const NodeKey &) const = default;
 };
 struct NodeHash {
-    std::size_t operator()(const NodeKey &key) const {
-        return mix(mix(0, key.a), key.b);
+    std::size_t operator()(const NodeKey &key_value) const {
+        return mix(mix(mix(0, key_value.a), key_value.b),
+                   key_value.leaf_length);
     }
 };
+// Four 16-bit digit planes, not a base-ten integer. The width is an
+// exact spatial extent; leading and trailing zeroes remain distinct.
+inline unsigned tile_digit(Word bits, unsigned bit_index) {
+    return unsigned((bits >> bit_index) & 1U) |
+           (unsigned((bits >> (16U + bit_index)) & 1U) << 1U) |
+           (unsigned((bits >> (32U + bit_index)) & 1U) << 2U) |
+           (unsigned((bits >> (48U + bit_index)) & 1U) << 3U);
+}
+inline void tile_put(Word &bits, unsigned bit_index, unsigned digit_value) {
+    for (unsigned plane = 0; plane < 4; ++plane) {
+        bits |= Word((digit_value >> plane) & 1U)
+                << ((16U * plane) + bit_index);
+    }
+}
 struct Node {
     NodeKey key;
     std::size_t width;
@@ -137,7 +153,7 @@ struct BandRegion {
         Port value;
     };
     std::array<std::optional<CachedPort>, cartier::max_period> ports{};
-    RegionWordMemo words;
+    RegionWordMemo words{};
 
     template <int M> Port outlet(std::size_t cut, int lanes, MacroWork &work) {
         constexpr int base = 10 / M;
@@ -156,24 +172,14 @@ struct BandRegion {
             const auto pair_index = pairs + (2 * lane_index);
             const auto near_phase =
                 phase + ((cut_phase + source_period - 1) % source_period);
-            const auto far_phase =
-                phase + ((cut_phase + (2 * source_period) - 2) % source_period);
-            // A single two-tick carry pair has r=d[-1] mod Q and
-            // c=H_m(m*(d[-2] mod Q)+H_m(d[-1])). The second pair
-            // reads the closed successor section, not a new lane row.
-            const int near_digit = cycle->digit(pair_index, near_phase),
-                      prev = cycle->digit(pair_index, far_phase);
-            const int next_near_digit =
-                          cycle->digit(pair_index + 1, near_phase),
-                      before = cycle->digit(pair_index + 1, far_phase);
+            const auto mark = cycle->template joint<M>(pair_index, near_phase);
+            const auto next =
+                cycle->template joint<M>(pair_index + 1, near_phase);
             const Word bit = Word{1} << lane_index;
-            state.r[static_cast<std::size_t>(near_digit % base)] |= bit;
-            state.c[static_cast<std::size_t>(
-                ((M * (prev % base)) + (near_digit / base)) / base)] |= bit;
-            state.s[static_cast<std::size_t>(next_near_digit % base)] |= bit;
-            state.t[static_cast<std::size_t>(
-                ((M * (before % base)) + (next_near_digit / base)) / base)] |=
-                bit;
+            state.r[static_cast<std::size_t>(mark.digit % base)] |= bit;
+            state.c[static_cast<std::size_t>(mark.left / M)] |= bit;
+            state.s[static_cast<std::size_t>(next.digit % base)] |= bit;
+            state.t[static_cast<std::size_t>(next.left / M)] |= bit;
         }
         // Lift the finite two-pair phase word to the machine's live lanes.
         // Only a bounded packed port is constructed, never a temporal row
@@ -205,12 +211,12 @@ template <int M> class Bank {
     MacroWork &work_;
     std::uint64_t &updates_;
     std::vector<Node> nodes_{{{0, 0}, 0, true}};
-    std::unordered_map<NodeKey, Id, NodeHash> words_;
-    std::unordered_map<ActionKey, Response, ActionHash> actions_;
+    FlatMemo<NodeKey, Id, NodeHash> words_;
+    FlatMemo<ActionKey, Response, ActionHash> actions_;
 
     Id intern(NodeKey key, std::size_t width, bool zero) {
-        if (const auto found = words_.find(key); found != words_.end()) {
-            return found->second;
+        if (const auto *found = words_.find(key)) {
+            return *found;
         }
         if (words_.size() == node_cap_) {
             throw Refused{};
@@ -222,16 +228,14 @@ template <int M> class Bank {
         return id;
     }
     Id literal_code(Word value, std::size_t width, bool zero) {
-        return intern({0, value}, width, zero);
+        return intern({0, value, static_cast<unsigned>(width)}, width, zero);
     }
     Id literal(std::string_view digits) {
-        Word value = 1;
-        bool zero = true;
-        for (char digit : digits) {
-            value = (10 * value) + static_cast<unsigned>(digit - '0');
-            zero &= digit == '0';
+        Word value = 0;
+        for (unsigned index = 0; index < digits.size(); ++index) {
+            tile_put(value, index, static_cast<unsigned>(digits[index] - '0'));
         }
-        return literal_code(value, digits.size(), zero);
+        return literal_code(value, digits.size(), value == 0);
     }
     Id join(Id left, Id right) {
         return intern({left, right}, nodes_[left].width + nodes_[right].width,
@@ -245,11 +249,16 @@ template <int M> class Bank {
   public:
     Bank(std::size_t width, bool pmull, MacroWork &work, std::uint64_t &updates)
         : node_cap_(std::min<std::size_t>(16384, (width / 4) + 64)),
-          action_cap_(std::min<std::size_t>(8192, (width / 8) + 32)),
-          pmull_(pmull), work_(work), updates_(updates) {
+          action_cap_(memo_limit(std::min<std::size_t>(
 #ifdef NUMBER_COMPILER_TEST_ACTION_CAP
-        action_cap_ = std::min<std::size_t>(action_cap_, 128);
+              128,
+#else
+              8192,
 #endif
+              (width / 8) + 32))),
+          pmull_(pmull), work_(work), updates_(updates), words_(node_cap_),
+          actions_(action_cap_) {
+        nodes_.reserve(node_cap_ + 1);
         // Conservative owned scratch bound including vectors, map buckets,
         // allocation overhead and recursive frames. Existing receiving
         // reservation is >= 256*width + 128 KiB. No global cache.
@@ -257,7 +266,8 @@ template <int M> class Bank {
         // old one is destroyed before the next band is evaluated.
         work_.bytes = std::max<std::uint64_t>(
             work_.bytes,
-            2 * ((128 * (node_cap_ + 1)) + (512 * action_cap_) + 16384));
+            (2 * ((128 * (node_cap_ + 1)) + (512 * action_cap_) + 16384)) +
+                (4 * (node_cap_ + 1)) + (8 * width));
     }
     Id source(std::string_view digits) {
         struct Pending {
@@ -320,11 +330,29 @@ template <int M> class Bank {
             root = pending[--depth];
         }
     }
-    Id import(const Bank &donor, Id root) {
-        std::vector<Id> map(donor.nodes_.size());
-        return import(donor, root, map);
+    std::vector<Id> relocation(const Bank &donor) const {
+        return std::vector<Id>(donor.nodes_.size());
     }
-    Response apply(Id root, const Port &inlet, int lanes) {
+    void retain_live(const Bank &donor, const std::vector<Id> &map) {
+        donor.actions_.each([&](const ActionKey &prior,
+                                const Response &response) {
+            if (map[prior.source] == 0U || map[response.output] == 0U ||
+                actions_.size() >= action_cap_ / 2) {
+                return;
+            }
+            auto key = prior;
+            key.source = map[prior.source];
+            actions_.emplace(key,
+                             Response{response.outlet, map[response.output]});
+        });
+    }
+    Id import(const Bank &donor, Id root) {
+        auto map = relocation(donor);
+        const auto result = import(donor, root, map);
+        retain_live(donor, map);
+        return result;
+    }
+    Response apply_uncommitted(Id root, const Port &inlet, int lanes) {
         struct Pending {
             ActionKey key;
             Id right_root;
@@ -340,12 +368,11 @@ template <int M> class Bank {
             if (node.zero && current_inlet == Port{}) {
                 work_.skipped += node.width;
                 response = {current_inlet, root};
-            } else if (const auto found = actions_.find(key);
-                       found != actions_.end()) {
+            } else if (const auto *found = actions_.find(key)) {
                 ++work_.hits;
                 work_.skipped += node.width;
                 work_.hit_words += node.width;
-                response = found->second;
+                response = *found;
             } else {
                 if (actions_.size() == action_cap_) {
                     throw Refused{};
@@ -358,25 +385,17 @@ template <int M> class Bank {
                 }
                 ++work_.leaves;
                 auto state = decode<M>(current_inlet);
-                std::array<unsigned, leaf_width> digits{};
-                auto source = node.key.b;
-                for (std::size_t index = node.width; index > 0; --index) {
-                    digits[index - 1] = static_cast<unsigned>(source % 10);
-                    source /= 10;
-                }
-                Word output = 1;
-                bool zero = true;
-                for (std::size_t index = 0; index < node.width; ++index) {
-                    const auto digit = static_cast<unsigned>(
-                        digitplanes<M>(state, static_cast<int>(digits[index]),
-                                       lanes, true, pmull_));
-                    output = (10 * output) + digit;
-                    zero &= digit == 0;
+                Word output = 0;
+                for (unsigned index = 0; index < node.width; ++index) {
+                    const auto digit = static_cast<unsigned>(digitplanes<M>(
+                        state, static_cast<int>(tile_digit(node.key.b, index)),
+                        lanes, true, pmull_));
+                    tile_put(output, index, digit);
                     ++updates_;
                 }
                 response = {
                     encode<M>(state, lanes),
-                    literal_code(output, node.width, zero),
+                    literal_code(output, node.width, output == 0),
                 };
                 actions_.emplace(key, response);
                 ++work_.actions;
@@ -399,6 +418,18 @@ template <int M> class Bank {
             parent.left_output = response.output;
             current_inlet = response.outlet;
             root = parent.right_root;
+        }
+    }
+    Response apply(Id root, const Port &inlet, int lanes) {
+        const auto nodes = nodes_.size(), words = words_.size(),
+                   actions = actions_.size();
+        try {
+            return apply_uncommitted(root, inlet, lanes);
+        } catch (...) {
+            actions_.rollback(actions);
+            words_.rollback(words);
+            nodes_.resize(nodes);
+            throw;
         }
     }
     Id periodic_word_impl(
@@ -433,15 +464,13 @@ template <int M> class Bank {
                     width = left_width;
                     continue;
                 }
-                Word value = 1;
-                bool zero = true;
+                Word value = 0;
                 for (std::size_t index = 0; index < width; ++index) {
                     const auto digit = static_cast<unsigned>(
                         region.pointed[(phase + index) % period] - '0');
-                    value = (10 * value) + digit;
-                    zero &= digit == 0;
+                    tile_put(value, static_cast<unsigned>(index), digit);
                 }
-                result = literal_code(value, width, zero);
+                result = literal_code(value, width, value == 0);
                 *region.words.find(width, phase) = result;
 #ifdef NUMBER_COMPILER_TEST_MACRO_REFUSAL
                 cartier_test_fault(3);
@@ -503,16 +532,14 @@ template <int M> class Bank {
             }
             if (width <= leaf_width) {
                 auto value = nodes_[root].key.b;
-                bool zero = nodes_[root].zero;
                 for (std::size_t index = old; index < width; ++index) {
                     const auto digit = static_cast<unsigned>(
                         region.pointed[(phase + index - old) %
                                        region.pointed.size()] -
                         '0');
-                    value = (10 * value) + digit;
-                    zero &= digit == 0;
+                    tile_put(value, static_cast<unsigned>(index), digit);
                 }
-                root = literal_code(value, width, zero);
+                root = literal_code(value, width, value == 0);
                 break;
             }
             const auto left_width = split(width);
@@ -557,10 +584,9 @@ template <int M> class Bank {
             }
             const auto begin = out.size();
             out.resize(begin + node.width);
-            auto code = node.key.b;
-            for (std::size_t index = node.width; index > 0; --index) {
-                out[begin + index - 1] = static_cast<std::uint8_t>(code % 10);
-                code /= 10;
+            for (unsigned index = 0; index < node.width; ++index) {
+                out[begin + index] =
+                    static_cast<std::uint8_t>(tile_digit(node.key.b, index));
             }
             if (depth == 0) {
                 return;

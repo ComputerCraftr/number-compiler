@@ -377,8 +377,6 @@ band(const Plan &plan, std::size_t before, std::size_t after) {
             region.phase,
             &graph,
             cartier::rotate(target.word, target.phase),
-            {},
-            {},
         });
     }
     return out;
@@ -441,16 +439,17 @@ try_cartier_wave_numeric(const std::string &seed, std::size_t ticks,
             .prepare(seed, work);
     auto plan = cartier_detail::plan<M>(padded_source, ticks, work);
     // At most eight 64-state graphs and eight fixed 512-slot word tables,
-    // including phase ports and a temporary region during vector insertion.
-    // The pre-existing structural allowance covers even empty tables.
+    // including marked joint ports, the vector records retaining those
+    // ports, and a temporary region during vector insertion.
     static_assert(
         ((cartier_detail::max_regions + 1) * sizeof(macro_detail::BandRegion)) +
             (cartier_detail::max_regions * cartier::max_states *
-             (sizeof(cartier::Point) + 64)) <=
-        196608);
+             (sizeof(cartier::Point) + 128 +
+              sizeof(std::vector<std::uint16_t>))) <=
+        262144);
     // Include simultaneous committed/imported root vectors explicitly.
     const std::uint64_t overhead =
-        196608 + (8 * width) +
+        262144 + (8 * width) +
         (2 * (cartier_detail::max_regions + 1) * sizeof(macro_detail::Id));
     work.bytes = std::max(work.bytes, overhead);
     std::size_t covered = 0;
@@ -495,14 +494,16 @@ try_cartier_wave_numeric(const std::string &seed, std::size_t ticks,
                 auto fresh =
                     std::make_unique<Bank>(width, pmull, work, updates);
                 auto imported = roots;
+                auto relocation = fresh->relocation(*bank);
                 for (auto &root : imported) {
                     if (root) {
-                        root = fresh->import(*bank, root);
+                        root = fresh->import(*bank, root, relocation);
 #ifdef NUMBER_COMPILER_TEST_MACRO_REFUSAL
                         macro_detail::cartier_test_fault(1);
 #endif
                     }
                 }
+                fresh->retain_live(*bank, relocation);
                 roots = std::move(imported);
                 bank = std::move(fresh);
                 ++work.reclaims;

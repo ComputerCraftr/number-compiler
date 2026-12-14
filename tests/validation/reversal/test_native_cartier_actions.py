@@ -209,3 +209,75 @@ def test_native_and_python_periodic_identity_share_phase_contract(
         for phase in range(period):
             _, pointed = canonical_ring(original, phase)
             assert pointed == (entry + phase) % period
+
+
+@pytest.mark.parametrize("multiplier", (2, 5))
+def test_marked_cartier_receiving_context(
+    multiplier: int,
+) -> None:
+    pytest.importorskip("number_compiler.kernels._reverse_quotients")
+    from number_compiler.arithmetic.carry.native_reverse_actions import (
+        guarded_cartier_band,
+    )
+
+    previous = sys.get_int_max_str_digits()
+    sys.set_int_max_str_digits(0)
+    ledger = ResourceLedger()
+    owner = ledger.register("marked-cartier-receiver", "scratch")
+    try:
+        source = "4158" * 600 + "7" + "5148" * 600
+        value = int(source)
+        point, pairs = 2100, 512
+        m, radix = multiplier, 10 // multiplier
+        # Independent two-sheet raw chart control. Only the protected
+        # period-four source is needed; the native receiving owner checks
+        # its actual containment in the full original source separately.
+        word = tuple(map(int, source[::-1][:4]))
+        marks: list[tuple[int, int, int, int]] = []
+        for _ in range(pairs + 1):
+            y = tuple(
+                m * (word[i] % radix) + word[(i + 1) % 4] // radix for i in range(4)
+            )
+            i = point % 4
+            p = m * (y[(i - 1) % 4] // radix) + word[i] // radix
+            q = m * (y[i] // radix) + word[(i + 1) % 4] // radix
+            z = tuple(m * (y[j] % radix) + y[(j - 1) % 4] // radix for j in range(4))
+            marks.append((word[i], p, q, z[i]))
+            word = z[-1:] + z[:-1]
+        n = m * m
+        # Exact JOINT masks, not product of digit and carry marginals.
+        for denied in {None, marks[0], marks[1], marks[7]}:
+            mask = bytearray([1]) * (10 * n * n)
+            if denied is not None:
+                d, p, q, _ = denied
+                mask[(d * n + p) * n + q] = 0
+            expected = next(
+                (i + 1 for i, mark in enumerate(marks[:-1]) if mark == denied), None
+            )
+            result = guarded_cartier_band(
+                ledger, owner, value, m, pairs, point, bytes(mask)
+            )
+            assert result is not None
+            assert (result.digit, result.left, result.right, result.emitted) == marks[
+                -1
+            ]
+            assert result.first_possible == result.first_unavoidable == expected
+        assert (
+            guarded_cartier_band(
+                ledger, owner, value, m, pairs, 10, bytes([1]) * (10 * n * n)
+            )
+            is None
+        )
+    finally:
+        ledger.mark_disposed(owner)
+        sys.set_int_max_str_digits(previous)
+    assert ledger.nodes == ledger.entries == 0
+
+
+def test_marked_cartier_rejects_pair_integer_overflow() -> None:
+    native = pytest.importorskip("number_compiler.kernels._reverse_quotients")
+    allowed = bytes([1]) * 160
+    with pytest.raises(OverflowError):
+        native.guarded_cartier_band("4158" * 64, 2, 1 << 64, 100, allowed)
+    with pytest.raises(ValueError):
+        native.guarded_cartier_band("4158" * 64, 2, -1, 100, allowed)

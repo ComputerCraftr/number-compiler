@@ -13,7 +13,6 @@
 #include <optional>
 #include <ratio>
 #include <string>
-#include <string_view>
 #include <vector>
 
 #if defined(__aarch64__) || defined(__arm64__)
@@ -77,10 +76,16 @@ inline Word prefix_parity(Word value, bool use_pmull) {
 #else
     (void)use_pmull;
 #endif
-    for (unsigned shift = 1; shift < 64; shift *= 2) {
-        value ^= value << shift;
-    }
-    return value;
+    // Prefix within each nibble, then accumulate nibble parities with
+    // one radix-16 multiplication. The first fifteen nibble sums are
+    // at most 15; overflow of the sixteenth is outside the word.
+    // No displacement-doubling scan on the portable 64-bit path.
+    constexpr Word low = UINT64_C(0x1111111111111111);
+    value ^= (value << 1U) & UINT64_C(0xeeeeeeeeeeeeeeee);
+    value ^= (value << 2U) & UINT64_C(0xcccccccccccccccc);
+    const Word totals = (value >> 3U) & low;
+    const Word preceding = ((totals * low) & low) << 4U;
+    return value ^ (preceding * 15U);
 }
 
 // At each temporal position, y = b XOR (a AND inlet). The XOR prefix
