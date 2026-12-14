@@ -46,11 +46,14 @@ def check_suffix_return(
     max_cells: int,
     on_work: Callable[[int, int, int], None] | None = None,
 ) -> SuffixReturnCheck:
-    """Check a four-tick local return against every exterior decimal digit.
+    """Check a four-tick local return against both exterior carry classes.
 
     The input is an exact units-first inlet. All states at a given phase must
     agree on the demanded digits and their first two-tick successors. Each
-    pass examines every possible exterior digit from every admitted state.
+    pass examines both threshold classes of exterior digits from every state.
+    For a source of length L, the first transfer requests L - quiet cells.
+    Its slices discard the doubled exterior digit and retain only whether it
+    is at least five. The representatives 0 and 5 cover all ten digits.
     Repeating passes until the returning inlet set is contained in the initial
     set proves successor closure without retaining a phase-by-phase table.
 
@@ -135,7 +138,7 @@ def check_suffix_return(
                     ):
                         raise SuffixReturnRefused("suffix miter violates its C0 phase")
                     for collar in states:
-                        for exterior in range(10):
+                        for exterior in (0, 5):
                             if edges == max_edges:
                                 raise SuffixReturnRefused(
                                     "suffix return edge budget exceeded"

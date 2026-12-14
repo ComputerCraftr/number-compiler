@@ -74,14 +74,14 @@ def test_smallest_supported_demand_has_a_closed_return() -> None:
 
 def test_suffix_miter_checks_all_exteriors_and_literal_intermediate_returns() -> None:
     ticks = {9967, 10543, 11119, 11695}
-    rows = literal_snapshots(1, ticks)
+    rows = literal_snapshots(1, ticks | {9968, 10544})
     assert [len(rows[tick]) for tick in sorted(ticks)] == [4983, 5271, 5559, 5847]
     source = low_digits(rows[9967], 425)
     assert source[414] == 6
     ledger = ResourceLedger(max_nodes=4000)
     result = _check(ledger, source)
     assert (result.period, result.projected_digits, result.quiet_first) == (576, 417, 0)
-    assert (result.passes, result.edges, result.maximum_phase_states) == (2, 11690, 11)
+    assert (result.passes, result.edges, result.maximum_phase_states) == (2, 2338, 11)
     assert result.symbolic_pair_transfers == 2 * (result.edges + 2 * 144)
     assert result.transfer_cells < 1_200_000
     assert result.workspace_bytes_reserved <= 24_000
@@ -92,6 +92,11 @@ def test_suffix_miter_checks_all_exteriors_and_literal_intermediate_returns() ->
     assert rows[9967][:415] != rows[10543][:415]
     assert rows[9967][:415] != rows[11119][:415]
     assert rows[9967][:415] == rows[11695][:415]
+    # The opposite physical rail does not have this 576-tick return.
+    even_first = low_digits(rows[9968], 416)
+    even_following = low_digits(rows[10544], 416)
+    assert even_first[:84] == even_following[:84]
+    assert even_first[84] != even_following[84]
 
 
 def test_suffix_miter_refuses_false_alias_and_enforces_work_guards() -> None:
@@ -151,7 +156,9 @@ def test_work_callback_reports_success_and_refused_transfer_work() -> None:
             assert len(calls) == 1
             edges, transfers, cells = calls[0]
             assert edges == 9
-            assert transfers == 20
+            # Each edge executes two transfers. Four visited quartet phases
+            # also execute two reference transfers each before refusal.
+            assert transfers == 2 * edges + 2 * 4
             assert cells > 0
         else:
             result = check(ledger, edge_limit)

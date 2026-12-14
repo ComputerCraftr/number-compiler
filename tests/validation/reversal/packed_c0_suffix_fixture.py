@@ -118,7 +118,7 @@ def main() -> None:
             before.counters[keys.DOUBLE_REVERSE_C0_PACKED_CELL_EVALUATIONS] == 4061774
         )
         assert before.counters[keys.DOUBLE_REVERSE_C0_PACKED_PEAK_LIVE_BITS] == 3904
-        assert before.counters[keys.DOUBLE_REVERSE_C0_SUFFIX_RETURN_EDGES] == 11690
+        assert before.counters[keys.DOUBLE_REVERSE_C0_SUFFIX_RETURN_EDGES] == 2338
         assert before.counters[keys.DOUBLE_REVERSE_C0_SUFFIX_RETURNS_ISSUED] == 1
         assert before.counters[keys.DOUBLE_REVERSE_C0_POINT_PUBLICATIONS] == 1
         assert before.entries == 1 and 512 <= before.peak_nodes <= 10000
