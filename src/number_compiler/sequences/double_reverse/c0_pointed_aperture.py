@@ -20,6 +20,7 @@ from number_compiler.resources.payload_contracts import (
     PayloadAuditStoreBinding,
 )
 
+from .packed_c0_aperture import reverse_double_digits
 from .pointed_four_tick_digit import four_tick_source_digit, four_tick_source_responses
 from .stencil_moore import DIGIT_STENCIL_MOORE
 from .temporal_alternating_carry import normalized_t_squared_suffix
@@ -157,14 +158,7 @@ def _portable(
     literal = 0
     for _ in range(plan.offset):
         literal += len(row)
-        carry = 0
-        output: list[int] = []
-        for digit in reversed(row):
-            carry, emitted = divmod(2 * digit + carry, 10)
-            output.append(emitted)
-        if carry:
-            output.append(carry)
-        row = tuple(output)
+        row = reverse_double_digits(row)
     if (
         len(row) != plan.width
         or edge_phase((row[-1], row[-2]), (row[1], row[0])) != plan.phase

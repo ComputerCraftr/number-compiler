@@ -29,6 +29,18 @@ _FREE = 65535
 _CELL_LIMIT = 8 * 1024 * 1024
 
 
+def reverse_double_digits(digits: tuple[int, ...]) -> tuple[int, ...]:
+    """Apply one canonical physical decimal reversal-and-double step."""
+    carry = 0
+    output: list[int] = []
+    for digit in reversed(digits):
+        carry, emitted = divmod(2 * digit + carry, 10)
+        output.append(emitted)
+    if carry:
+        output.append(carry)
+    return tuple(output)
+
+
 def _get(frontier: bytearray, position: int, width: int, cells: int) -> int:
     if position < 0 or position >= width:
         return _ZERO
@@ -106,14 +118,20 @@ def _action(left: int, center: int, right: int) -> int:
     return result
 
 
+def _initial_frontier_triple(
+    frontier: bytearray, width: int, cells: int
+) -> tuple[int, int, int]:
+    return (
+        _get(frontier, 0, width, cells),
+        _get(frontier, 1, width, cells),
+        _get(frontier, 2, width, cells),
+    )
+
+
 def _quartet(frontier: bytearray, width: int, cells: int) -> int:
     prior_e = _ZERO
-    current_e = _action(
-        _ZERO, _get(frontier, 0, width, cells), _get(frontier, 1, width, cells)
-    )
-    previous = _get(frontier, 0, width, cells)
-    current = _get(frontier, 1, width, cells)
-    following = _get(frontier, 2, width, cells)
+    previous, current, following = _initial_frontier_triple(frontier, width, cells)
+    current_e = _action(_ZERO, previous, current)
     _set(frontier, 0, 1 << 2)
     count = 1
     for position in range(1, min(width + 1, cells)):
@@ -193,9 +211,7 @@ def _fused_quartet(
     if _get(frontier, 0, width, cells) != 1 << 2:
         raise ValueError("fused C0 source lost its physical phase")
     a, b = _ZERO, _ZERO
-    c = _get(frontier, 0, width, cells)
-    d = _get(frontier, 1, width, cells)
-    e = _get(frontier, 2, width, cells)
+    c, d, e = _initial_frontier_triple(frontier, width, cells)
 
     def charge(gates: int, writes: int = 0) -> None:
         if base + budget[0] + budget[1] + gates + writes > limit:
@@ -364,14 +380,7 @@ def issue_packed_c0_aperture(
         ):
             return None
         if even:
-            carry = 0
-            next_digits: list[int] = []
-            for digit in reversed(digits):
-                carry, output = divmod(2 * digit + carry, 10)
-                next_digits.append(output)
-            if carry:
-                next_digits.append(carry)
-            digits = tuple(next_digits)
+            digits = reverse_double_digits(digits)
             source_cells += _STARTUP_WIDTH
             if (
                 len(digits) < 2
