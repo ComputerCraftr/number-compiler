@@ -50,20 +50,23 @@ def _prefix_carries(
     *,
     reversed_order: bool = False,
 ) -> int:
-    """Compute all Boolean carry outputs by parallel prefix doubling."""
-    result = forced
-    live = propagate
-    displacement = 6
-    # Once no pair propagates through the current block, every wider block
-    # also has an empty propagation mask. Its generated carries are final.
-    while live and displacement < 6 * count:
-        if reversed_order:
-            result |= live & (result >> displacement)
-            live &= live >> displacement
-        else:
-            result |= live & (result << displacement)
-            live &= live << displacement
-        displacement <<= 1
+    """One radix-64 addition supplies all carries, including reflected lanes."""
+    if not propagate:
+        return forced
+    ones, mask = _lane_masks(count)
+    forced &= ones
+    propagate &= ones
+    if reversed_order:
+        forced = reverse_dense_bits(forced, 6 * count) >> 5
+        propagate = reverse_dense_bits(propagate, 6 * count) >> 5
+    active = forced | propagate
+    # Lane 63 + 1 generates; 63 + 0 propagates; 0 + 0 kills.
+    # The low bit of each radix-64 sum is the XOR of the two low
+    # operand bits and the incoming carry (64 is even).
+    incoming = ((63 * active + forced) ^ active ^ forced) & ones
+    result = (forced | (propagate & incoming)) & mask
+    if reversed_order:
+        result = reverse_dense_bits(result, 6 * count) >> 5
     return result
 
 
@@ -426,7 +429,7 @@ class PackedQ19:
             )
             steps -= quiet
         for _ in range(steps):
-            rounds = (frame.count - 1).bit_length() if frame.count else 0
+            rounds = 1 if frame.count else 0
             if before_step is not None:
                 before_step(frame.count, rounds)
             previous_count = frame.count

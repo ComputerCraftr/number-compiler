@@ -33,6 +33,11 @@ if TYPE_CHECKING:
     )
 
 
+# A shared literal within one native word is bounded acquisition. Larger
+# nonuniform shared DAG nodes must use the existing symbolic projector.
+_MAX_LITERAL_SHARED_COEFFICIENTS = 64
+
+
 def admits_punctured_scheduler_block(steps: int, source_width: int) -> bool:
     """Bound finite attempts, including the scheduler's authenticated T3 tail.
 
@@ -292,7 +297,12 @@ class PuncturedPairProducer:
             ledger.bump(application_key)
 
     def _has_pumped_nonuniform_band(self, root: int) -> bool:
-        """Inspect the reachable SLP DAG without visiting represented copies."""
+        """Detect explicit repeats and implicit nonuniform DAG sharing.
+
+        A hash-consed CONCAT DAG can represent the same pumped word as a
+        REPEAT node (including unequal but reconvergent child branches).
+        Treat large shared nonuniform nodes identically before run acquisition.
+        """
         owner = self._owner
         # Reserve the reachable-worklist upper bound before allocating it. The
         # guard visits DAG nodes, never copies represented by a REPEAT exponent.
@@ -307,6 +317,12 @@ class PuncturedPairProducer:
                 while todo:
                     node_id = todo.pop()
                     if node_id in seen:
+                        node = owner.arena.nodes[node_id]
+                        if (
+                            node.length > _MAX_LITERAL_SHARED_COEFFICIENTS
+                            and owner.published_word_summary(node_id).runs > 1
+                        ):
+                            return True
                         continue
                     seen.add(node_id)
                     owner.ledger.bump(
@@ -342,26 +358,30 @@ class PuncturedPairProducer:
                 if 0 <= node.symbol <= 18:
                     append_run(runs, node.symbol, 1)
                     symbol_count += 1
+                continue
+            # Summary-constant subtrees are one exact run, independent of
+            # whether their source encoding is TERM, CONCAT, or REPEAT.
+            # The published summary also excludes the parity/end markers.
+            child_summary = owner.published_word_summary(node_id)
+            if child_summary.symbols == 0:
+                continue
+            if child_summary.runs == 1:
+                symbol = child_summary.first_symbol
+                if symbol is None:
+                    raise AssertionError("nonempty run summary lost its symbol")
+                append_run(runs, symbol, child_summary.symbols)
+                symbol_count += child_summary.symbols
             elif node.kind == "CONCAT":
                 tasks.append(node.right)
                 tasks.append(node.left)
             elif node.kind == "REPEAT":
-                child_summary = owner.published_word_summary(node.child)
-                if child_summary.symbols == 0:
-                    continue
-                if child_summary.runs == 1:
-                    symbol = child_summary.first_symbol
-                    if symbol is None:
-                        raise AssertionError("nonempty run summary lost its symbol")
-                    append_run(runs, symbol, child_summary.symbols * node.count)
-                    symbol_count += child_summary.symbols * node.count
-                elif node.count == 1:
+                if node.count == 1:
                     tasks.append(node.child)
-                elif node.count:
+                else:
                     raise AssertionError(
                         "nonuniform repeated grammar requires the spatial projector"
                     )
-            elif node.kind != "EMPTY":
+            else:
                 raise AssertionError(node.kind)
         if symbol_count != summary.symbols:
             raise AssertionError("punctured source runs changed pair-half extent")
