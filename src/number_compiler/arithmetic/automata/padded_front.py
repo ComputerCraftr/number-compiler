@@ -426,14 +426,14 @@ class PaddedFrontLaw:
         """Admit a fixed train or an irregular packet-aligned source grammar."""
         if getattr(arena, "node_storage_poisoned", False):
             return None
-        fixed = self._issue_fixed_slp(arena, root, ledger, owner)
-        if fixed is not None:
-            return fixed
         if type(root) is not int or not 0 <= root < len(arena.nodes):
             return None
         node = arena.nodes[root]
         if node.kind != "CONCAT":
             return None
+        fixed = self._issue_fixed_slp(arena, node.left, node.right, ledger, owner)
+        if fixed is not None:
+            return fixed
         header = arena.nodes[node.left]
         if header.length == _WIDTH:
             head, gap = node.left, None
@@ -482,7 +482,12 @@ class PaddedFrontLaw:
             return result
 
     def _issue_fixed_slp(
-        self, arena: SLPNodeArena, root: int, ledger: ResourceLedger, owner: int
+        self,
+        arena: SLPNodeArena,
+        header_id: int,
+        train_id: int,
+        ledger: ResourceLedger,
+        owner: int,
     ) -> PaddedFront | None:
         """Authenticate a repeated packet root and reuse the same front action.
 
@@ -490,12 +495,7 @@ class PaddedFrontLaw:
         repeat and clear joins. Never decode a width-sized source integer.
         The station count belongs to the geometry, not the action key.
         """
-        if type(root) is not int or not 0 <= root < len(arena.nodes):
-            return None
-        node = arena.nodes[root]
-        if node.kind != "CONCAT":
-            return None
-        header, train = arena.nodes[node.left], arena.nodes[node.right]
+        header, train = arena.nodes[header_id], arena.nodes[train_id]
         if header.kind != "CONCAT" or train.kind != "REPEAT" or train.count < 2:
             return None
         block = arena.nodes[train.child]

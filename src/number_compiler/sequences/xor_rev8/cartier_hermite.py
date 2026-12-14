@@ -10,6 +10,13 @@ if TYPE_CHECKING:
     from .cartier import CartierSource
 
 
+_WORK = "xor_rev8_cartier_hermite_work"
+
+_CALLS = "xor_rev8_cartier_hermite_calls"
+
+_RESIDUALS = "xor_rev8_cartier_hermite_residuals"
+
+
 def cartier_hermite(
     source: CartierSource,
     index: int,
@@ -137,7 +144,7 @@ def cartier_hermite(
                 a += digit * x
                 b += digit * y
             work += 1
-        ledger.bump("xor_rev8_cartier_hermite_residuals", residuals)
-        ledger.bump("xor_rev8_cartier_hermite_work", work)
-        ledger.bump("xor_rev8_cartier_hermite_calls", 1)
+        ledger.bump(_RESIDUALS, residuals)
+        ledger.bump(_WORK, work)
+        ledger.bump(_CALLS, 1)
         return a & 15, b & 15

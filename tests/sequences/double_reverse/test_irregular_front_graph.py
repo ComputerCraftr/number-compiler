@@ -17,11 +17,6 @@ from number_compiler.arithmetic.contracts.block_effect import BlockContextBudget
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.sequences.double_reverse.padded_collision import padded_cell
 from number_compiler.sequences.five_reverse.padded_edge import five_padded_cell
-from tests.sequences.double_reverse.test_multistation_front import front_term
-from tests.support.reflected_staircase import (
-    literal_staircase_row,
-    staircase_station_seed,
-)
 
 _HEAD = bytes(range(9, -1, -1))
 _GAPS = (5, 11, 4, 17, 8, 13)
@@ -191,24 +186,6 @@ def test_irregular_graph_budget_rollback(multiplier: int) -> None:
         law.issue(raw, 0, len(raw), ledger, owner)
     assert ledger.account_usage(owner) == (0, 0)
     assert ledger.nodes == ledger.entries == 0
-
-
-@pytest.mark.parametrize("multiplier", (2, 5))
-def test_physical_owner_consumes_irregular_graph(
-    multiplier: int, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    pitches = (17, 23, 31, 42, 49, 68)
-    seed = staircase_station_seed(multiplier, 14, pitches=pitches)
-    pairs = 180
-    row, origin = literal_staircase_row(seed, multiplier, pairs)
-    start = 606 + 2 * pairs - origin
-    term = front_term(seed, multiplier, pairs, monkeypatch)
-    assert term.read_digit_band(start, 24) == tuple(map(int, row[start : start + 24]))
-    metrics = term.execution_metrics()
-    assert metrics is not None
-    work = dict(metrics.construction.reflected_strip_work or ())
-    assert work["front_admissions"] == 1
-    assert work["front_band_hits"] == 1
 
 
 @pytest.mark.parametrize("multiplier", (2, 5))

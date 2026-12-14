@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from enum import StrEnum
 
@@ -93,6 +94,12 @@ class LucasPhaseDemand:
         if self.empty:
             return zero
 
+        def project(values: Iterable[int]) -> tuple[int, ...]:
+            if modulus is not None:
+                return tuple(value % modulus for value in values)
+            assert cap is not None
+            return tuple(min(cap, value) for value in values)
+
         # The carry inlet to a power-of-two phase is just its low bits.
         # Use masked interval rank rather than the ambient binary depth.
         # Keep tiny requests on the cheaper existing finite transfer.
@@ -101,11 +108,7 @@ class LucasPhaseDemand:
 
             free = (1 << (self.horizon - self.required - 1).bit_length()) - 1
             face = MaskedFace(free & ~(self.required | self.forbidden), self.required)
-            masses = face.low_residue_masses(self.horizon, period)
-            if modulus is not None:
-                return tuple(v % modulus for v in masses)
-            assert cap is not None
-            return tuple(min(cap, v) for v in masses)
+            return project(face.low_residue_masses(self.horizon, period))
 
         if modulus == 2:
             from .lucas_tensor import packed_phase_coefficient
@@ -123,20 +126,12 @@ class LucasPhaseDemand:
             free = (1 << (self.horizon - self.required - 1).bit_length()) - 1
             free &= ~(self.required | self.forbidden)
             if free.bit_count() <= 3:
-                masses = _pointed_phase_masses(self, period, free)
-                if modulus is not None:
-                    return tuple(value % modulus for value in masses)
-                assert cap is not None
-                return tuple(min(cap, value) for value in masses)
+                return project(_pointed_phase_masses(self, period, free))
 
         def join(
             left: tuple[int, ...], right: tuple[int, ...], shift: int
         ) -> tuple[int, ...]:
-            joined = (left[i] + right[(i - shift) % period] for i in range(period))
-            if modulus is not None:
-                return tuple(value % modulus for value in joined)
-            assert cap is not None
-            return tuple(min(cap, value) for value in joined)
+            return project(left[i] + right[(i - shift) % period] for i in range(period))
 
         full = (1,) + zero[1:]
         prefix = zero

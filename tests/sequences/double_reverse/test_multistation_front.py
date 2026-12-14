@@ -85,15 +85,24 @@ def test_physical_front_carries_into_later_stations(
 
 
 @pytest.mark.parametrize("multiplier", (2, 5))
+@pytest.mark.parametrize(
+    "stations,pitches,pairs,count",
+    [(8, None, 12, 10), (14, (17, 23, 31, 42, 49, 68), 180, 24)],
+    ids=["fixed-pitch", "irregular-graph"],
+)
 def test_repeated_front_reaches_the_physical_band_consumer(
-    multiplier: int, monkeypatch: pytest.MonkeyPatch
+    multiplier: int,
+    monkeypatch: pytest.MonkeyPatch,
+    stations: int,
+    pitches: tuple[int, ...] | None,
+    pairs: int,
+    count: int,
 ) -> None:
-    seed = staircase_station_seed(multiplier, 8)
-    pairs = 12
+    seed = staircase_station_seed(multiplier, stations, pitches=pitches)
     row, origin = literal_staircase_row(seed, multiplier, pairs)
     start = 606 + 2 * pairs - origin
     term = front_term(seed, multiplier, pairs, monkeypatch)
-    expected = tuple(map(int, row[start : start + 10]))
+    expected = tuple(map(int, row[start : start + count]))
     work = _check_band_work(term, start, expected)
     assert work["front_admissions"] == 1
     assert work["front_band_hits"] == 1
