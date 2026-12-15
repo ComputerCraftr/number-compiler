@@ -73,6 +73,41 @@ inline void build_adjoint(Separator &table, Work &work) {
         }
 }
 
+constexpr std::array<Perm, 2 * base5> make_adjoint_maps() {
+    constexpr unsigned extent = 2 * base5;
+    std::array<Perm, 5> inverse{};
+    for (unsigned d = 0; d < 5; ++d)
+        for (unsigned p = 0; p < 6; ++p)
+            inverse[d][digits.ports[d][p]] = p;
+    std::array<Perm, extent> maps{};
+    maps[0] = digits.ports[0];
+    for (unsigned size : {7U, 63U, 625U, extent})
+        for (unsigned pos = size; pos > 0; --pos) {
+            unsigned z = pos - 1, d = z % 10;
+            Perm prior = maps[z / 10];
+            for (unsigned x = 0; x < 6; ++x)
+                maps[z][x] = inverse[d / 2][prior[digits.ports[d % 5][x]]];
+        }
+    return maps;
+}
+inline constexpr auto adjoint_maps = make_adjoint_maps();
+constexpr std::array<std::array<Byte, base5 + boundary - 1>, 6>
+make_packed_adjoint() {
+    const auto &maps = adjoint_maps;
+    std::array<std::array<Byte, base5 + boundary - 1>, 6> out{};
+    for (unsigned z = 0; z < base5; ++z) {
+        unsigned slot = (boundary * z) % base5 + boundary - 1;
+        for (unsigned x = 0; x < 6; ++x)
+            out[x][slot] =
+                static_cast<Byte>(maps[z][x] | (maps[z + base5][x] << 4));
+    }
+    for (auto &row : out)
+        for (unsigned j = 0; j < boundary - 1; ++j)
+            row[j] = row[j + base5];
+    return out;
+}
+inline constexpr auto packed_adjoint_data = make_packed_adjoint();
+
 #if defined(__x86_64__)
 constexpr std::array<Slice, 780> separator_indices() {
     constexpr unsigned offsets[] = {0, 0, 625, 750, 775},
@@ -241,16 +276,11 @@ build_low_avx2(Separator &table, Work &work) {
 __attribute__((target("avx2,popcnt"))) inline U
 contract_separator_avx2(const CountTable &states, Work &work) {
     auto table = std::make_unique_for_overwrite<Separator>();
-    build_adjoint(*table, work);
     build_low_avx2(*table, work);
     // Pair the two adjoint lifts in nibbles. Each physical coordinate is
     // selected once, then the two exact comparisons are counted separately.
-    Byte packed[6][base5 + boundary - 1];
-    work.charge(6 * (base5 + boundary - 1) + states.size() * 27);
-    for (unsigned i = 0; i < 6; ++i)
-        for (unsigned j = 0; j < base5 + boundary - 1; ++j)
-            packed[i][j] = static_cast<Byte>(table->adjoint[i][j][0] |
-                                             (table->adjoint[i][j][1] << 4));
+    work.charge(sizeof(packed_adjoint_data) + states.size() * 27);
+    const auto &packed = packed_adjoint_data;
     U result = 0;
     for (const auto &entry : states) {
         auto c = static_cast<unsigned>(entry.first.carry[0]);
@@ -266,10 +296,10 @@ contract_separator_avx2(const CountTable &states, Work &work) {
         auto x = _mm256_load_si256(reinterpret_cast<const __m256i *>(xv));
         auto y = _mm256_load_si256(reinterpret_cast<const __m256i *>(yv));
         auto image = _mm256_loadu_si256(
-            reinterpret_cast<const __m256i *>(packed[0] + hi));
+            reinterpret_cast<const __m256i *>(packed[0].data() + hi));
         for (unsigned i = 1; i < 6; ++i) {
             auto candidate = _mm256_loadu_si256(
-                reinterpret_cast<const __m256i *>(packed[i] + hi));
+                reinterpret_cast<const __m256i *>(packed[i].data() + hi));
             image = _mm256_blendv_epi8(
                 image, candidate,
                 _mm256_cmpeq_epi8(x, _mm256_set1_epi8(static_cast<char>(i))));
