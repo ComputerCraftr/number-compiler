@@ -335,6 +335,58 @@ The proof index and scoped Antihydra and Mahler source transport checks
 reused the registered theories. The Python index itself has no new
 kernel refinement theorem.
 
+### December 15 installed finite dispatch
+
+The [range and port commands](../../cli.md#finite-seeds-and-binary-carry-ports)
+landed in `587f37ca`. At 46 steps the CLI splits 23/23. It issued
+69,612 setup branches, visited 526,893 nodes and tested 11,907 candidates,
+including zero. The 11,906 positive seeds matched the 22/24 split.
+A fixed fractional tail still goes to its point evaluator. At the blank
+start with tail 2/5 the first accepted step reaches 11 and 1/10, then
+the second step fails. The consecutive odd shortcut in `230c41c9`
+avoids constructing the harmonic ring. The finite guard uses the already
+issued arithmetic result directly in `8134b4ba`.
+
+The new binary span reads the scaled physical value. At three returns,
+the ordinary value 27 has low bit one while the scaled value 27,000
+has low bit zero. Substitution in the existing digit reader would change
+its answer. The decimal diagonal and the safety ledger retain their own
+coordinates. The installed test observed a single span issue and checked
+the subtraction and both product carries.
+
+Fresh Linux x86-64 native and pure packages passed their 49 cold CLI
+cases each. The selected guarded suite passed 524 checks with no skips,
+including both installed entry points.
+
+The previous wheel at `5c8025f9` and candidate at `0a1ebddd` returned identical JSON in four
+alternating pairs per existing request, alternating console and module
+launches. Median elapsed milliseconds include startup and admission.
+
+| Query | Native previous → current | Pure previous → current |
+| --- | ---: | ---: |
+| Fixed tail 2/5, horizon 12 | 230.29 → 229.80 | 233.55 → 229.95 |
+| Finite guard at 96 | 225.66 → 218.85 | 228.79 → 225.05 |
+| Decimal diagonal at 9 | 226.33 → 219.48 | 226.30 → 221.85 |
+| New binary cut at 9 | 223.16 | 219.81 |
+| New 32-bit seed range | 354.57 | 356.42 |
+
+Before the catalog fix, repeated point calls regressed by about 1 ms.
+Profiling found 54,000 option replacements for 30 calls. Sharing one
+option map per catalog in `0a1ebddd` removed the repeated work.
+Across four paired processes per build, each timing 24 calls after one
+warmup on the same CPU, median in-process CLI time fell from 8.04 to
+2.79 ms native and 8.13 to 2.81 ms pure for the fixed tail. For the
+guard it fell from 4.58 to 2.67 ms and 4.63 to 2.66 ms respectively.
+These measurements include argument parsing and serialization. The
+fresh-process differences were much smaller.
+
+Registered Isabelle checks passed for the [physical product and borrow
+laws](../../../proofs/isabelle/families/antihydra/antihydra/Antihydra_Dyadic_Borrow_Refinement.thy)
+in `c311e105` and [split-window arithmetic and pruning](../../../proofs/isabelle/integration/antihydra_mahler/mahler_transport/Mahler_Split_Window.thy)
+in `4722d75c`. The arithmetic assumes modular inverse witnesses.
+Word generation, Python array traversal, receipt binding and CLI routing
+remain executable checks outside the kernel proof.
+
 ## Remaining work
 
 No unrestricted temporal return follows from these finite contractions.

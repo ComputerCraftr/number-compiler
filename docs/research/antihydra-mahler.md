@@ -226,8 +226,9 @@ and 6. The [CLI examples](../cli.md#finite-seeds-and-binary-carry-ports) show bo
 `index.seeds(3, max_candidates=8)`. Seed zero consumes a candidate slot
 and is excluded from the output. Test the upper endpoint separately.
 The [finite guard composition theorem](../../proofs/isabelle/integration/antihydra_mahler/mahler_transport/Mahler_Finite_Safety_Refinement.thy)
-concerns adjacent guards. Range enumeration and the search for the first
-empty interval have separate executable checks.
+concerns adjacent guards. The [split-window proof](../../proofs/isabelle/integration/antihydra_mahler/mahler_transport/Mahler_Split_Window.thy)
+covers the residue arithmetic and pruning rules. The installed tests
+check the reported seeds and locate their first empty intervals separately.
 
 ### Reading physical carry and borrow ports
 

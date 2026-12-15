@@ -450,6 +450,21 @@ transported high fiber. This theorem does not identify fractional safety with
 TM ledger safety. Python uses the shared production skew algebra, but full
 research-worklist/scheduler refinement remains open.
 
+The [split-window theory](../proofs/isabelle/integration/antihydra_mahler/mahler_transport/Mahler_Split_Window.thy)
+checks how to reconstruct a seed from two innovations given the inverse
+witnesses. It proves the circular range and strict cutoff tests, including
+zero and upper-endpoint handling. `window_traverse_range_exact` compares
+minimum-based pruning with filtering all entries in an executable tree.
+`window_index_prune` covers disjoint intervals. The sorted Python arrays,
+binary search, allocation bounds and CLI dispatch have separate tests.
+
+The [dyadic borrow refinement](../proofs/isabelle/families/antihydra/antihydra/Antihydra_Dyadic_Borrow_Refinement.thy)
+proves the product carry decomposition and subtraction at two ordered cuts.
+`antihydra_blank_safe_dyadic_borrow` connects a cut to a reachable blank
+section under a safe ledger prefix. The valuation-one and consecutive-odd
+lemmas justify the fractional shortcut on an admitted first step. Neither
+result turns a fractional guard into a ledger certificate.
+
 The [Mahler_Conditional_Halt theory](../proofs/isabelle/integration/antihydra_mahler/mahler_transport/Mahler_Conditional_Halt.thy)
 proves `mahler_z_safe_first_negative_ledger` for a positive centered orbit,
 a finite initial balance and an all-future Z-safe real tail.
