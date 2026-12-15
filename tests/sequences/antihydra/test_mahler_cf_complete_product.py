@@ -1,5 +1,7 @@
 """Complete ordered source rows, checked against literal independent digits."""
 
+from typing import cast
+
 import pytest
 
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
@@ -64,11 +66,14 @@ def test_parent_tile_reuse_without_source_terminals(
     monkeypatch: pytest.MonkeyPatch, modulus: int
 ) -> None:
     from number_compiler.sequences.antihydra import mahler_cf_complete_product as owner
+    from number_compiler.sequences.antihydra.mahler_pow5_ordered_blocks import (
+        Pow5OrderedBlockSource,
+    )
 
     def forbidden(*args: object, **kwargs: object) -> None:
         raise AssertionError("opened target row digits")
 
-    monkeypatch.setattr(owner.Pow5OrderedBlockSource, "row_digits", forbidden)
+    monkeypatch.setattr(Pow5OrderedBlockSource, "row_digits", forbidden)
     ledger = ResourceLedger(max_nodes=10000, max_cache_entries=20000)
     expected, count = literal(256, modulus)
     for portable in (False, True):
@@ -77,8 +82,7 @@ def test_parent_tile_reuse_without_source_terminals(
         result = complete_ordered_product(256, modulus, ledger=ledger)
         assert result["matrix"] == expected and result["coefficient_count"] == count
         assert result["terminal_dispatches"] == 0
-        work = result["work"]
-        assert isinstance(work, dict)
+        work = cast(dict[str, int], result["work"])
         assert work["tile_hits"] > work["compiled_tiles"] > 0
         assert (
             work["leaf_digits"] == 3 * work["compiled_tiles"] + work["leading_digits"]
@@ -102,3 +106,18 @@ def test_tile_carry_and_width_are_observable() -> None:
 
     one = (1, 0, 0, 1)
     assert append_decimal_value(5, 1, one) != append_decimal_value(5, 100, one)
+
+
+@pytest.mark.parametrize("rows", (255, 256, 257, 1024))
+def test_ordered_native_key_batches(rows: int, monkeypatch: pytest.MonkeyPatch) -> None:
+    values: list[dict[str, object]] = []
+    for enabled in ("0", "1"):
+        monkeypatch.setenv("NUMBER_COMPILER_ENABLE_CF_SPATIAL_MACRO", enabled)
+        values.append(complete_ordered_product(rows, 25, ledger=ResourceLedger()))
+    assert values[0]["matrix"] == values[1]["matrix"] == literal(rows, 25)[0]
+    if rows >= 256:
+        for result in values:
+            work = cast(dict[str, int], result["work"])
+            assert work["tile_hits"] > 0 and work["coefficient_work"] < cast(
+                int, result["coefficient_count"]
+            )

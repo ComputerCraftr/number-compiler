@@ -1,7 +1,7 @@
 """Ordered three-digit transitions from the physical parent of a power of five."""
 
 from array import array
-from typing import cast
+from os import environ
 
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.contracts.input_validation import (
@@ -83,7 +83,7 @@ def _portable(rows: int, modulus: int, cap: int) -> tuple[int, ...] | None:
             length += 1
         acc = _join(append_decimal_value(top, 10 ** (width - 1), _ONE), acc, modulus)
         total = _join(total, acc, modulus)
-    return (*total, tiles, misses, edges, length)
+    return (*total, tiles, misses, edges, length, 0)
 
 
 def _ordered_parent_tiles(
@@ -95,7 +95,12 @@ def _ordered_parent_tiles(
     owner = ledger.register("cf-parent-tiles", "observer-scratch")
     with ledger.reservation(owner, nodes=256 + (_PAYLOAD + 7) // 8):
         packet: object = (
-            leaf(rows, modulus, cap)
+            leaf(
+                rows,
+                modulus,
+                cap,
+                environ.get("NUMBER_COMPILER_ENABLE_CF_SPATIAL_MACRO") == "1",
+            )
             if callable(leaf)
             else _portable(rows, modulus, cap)
         )
@@ -103,10 +108,10 @@ def _ordered_parent_tiles(
             raise BlockContextBudgetExceeded(
                 "complete product exceeds tile work budget"
             )
-        if not is_exact_integer_tuple(packet) or len(packet) != 8:
+        if not is_exact_integer_tuple(packet) or len(packet) != 9:
             raise ArithmeticError("invalid ordered tile packet")
-        matrix = cast(MatrixEntries, packet[:4])
-        tiles, misses, edges, length = packet[4:]
+        matrix = packet[:4]
+        tiles, misses, edges, length, batches = packet[4:]
         work = 2366 + 2 * tiles + 3 * misses + edges + 2 * rows
         digits = 3 * tiles + edges
         a, b, c, d = matrix
@@ -115,6 +120,7 @@ def _ordered_parent_tiles(
             or not rows <= edges <= 4 * rows
             or not 1 <= length <= (rows + 2) // 3
             or not 0 <= tiles <= rows * (length - 1)
+            or not 0 <= batches <= tiles // 16
             or work > cap
             or any(not 0 <= i < modulus for i in matrix)
             or (a * d - b * c - (-1) ** (digits % 2)) % modulus
@@ -138,7 +144,8 @@ def _ordered_parent_tiles(
                 "matrix_joins": tiles + 2 * rows,
                 "coefficient_work": work,
                 "peak_frontier_words": length,
-                "workspace_payload_bytes": _PAYLOAD,
+                "workspace_payload_bytes": _PAYLOAD + 32 * native,
+                "avx2_key_batches": batches,
             },
         }
 

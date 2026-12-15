@@ -16,7 +16,7 @@ namespace {
 struct SmallMatrix {
     std::uint16_t a, b, c, d;
 };
-constexpr SmallMatrix word_action(unsigned value, unsigned start=10) {
+constexpr SmallMatrix word_action(unsigned value, unsigned start = 10) {
     unsigned matrix_00 = 1, matrix_01 = 0, matrix_10 = 0, matrix_11 = 1;
     for (unsigned place = start; place != 0U; place /= 10) {
         const unsigned digit = value / place;
@@ -66,9 +66,28 @@ static SmallMatrix join_mod(SmallMatrix left, SmallMatrix right, unsigned mod) {
     return {std::uint16_t(a % mod), std::uint16_t(b % mod),
             std::uint16_t(c % mod), std::uint16_t(d % mod)};
 }
+#if defined(NC_CF_VECTOR_SEPARATOR) && defined(__x86_64__)
+// For 0 <= x <= 999, floor(328*x/65536) = floor(x/200):
+// even at x=999 the excess above x/200 is less than 1/200.
+// Align the preceding outlet across the 128-bit lane seam.
+__attribute__((target("avx2"))) static unsigned
+parent_keys(const std::uint16_t *word, unsigned inlet, std::uint16_t *keys) {
+    const auto x = _mm256_loadu_si256(reinterpret_cast<const __m256i *>(word));
+    const auto high = _mm256_mulhi_epu16(x, _mm256_set1_epi16(328));
+    const auto prior =
+        _mm256_permute2x128_si256(_mm256_set1_epi16(inlet), high, 0x21);
+    const auto low_in = _mm256_alignr_epi8(high, prior, 14);
+    const auto delta = _mm256_sub_epi16(low_in, high);
+    const auto index =
+        _mm256_add_epi16(x, _mm256_mullo_epi16(delta, _mm256_set1_epi16(200)));
+    _mm256_storeu_si256(reinterpret_cast<__m256i *>(keys), index);
+    return _mm256_extract_epi16(high, 15);
+}
+#endif
 static PyObject *complete_tiles(PyObject *, PyObject *args) {
     PyObject *n, *q, *limit;
-    if (!PyArg_ParseTuple(args, "OOO", &n, &q, &limit))
+    int vectorize = 0;
+    if (!PyArg_ParseTuple(args, "OOO|p", &n, &q, &limit, &vectorize))
         return nullptr;
     if (!PyLong_CheckExact(n) || !PyLong_CheckExact(q) ||
         !PyLong_CheckExact(limit)) {
@@ -97,28 +116,46 @@ static PyObject *complete_tiles(PyObject *, PyObject *args) {
     constexpr SmallMatrix one{1, 0, 0, 1};
     SmallMatrix total = one;
     word[0] = 1;
-    unsigned length = 1, misses = 0, tiles = 0, edges = 0;
+    unsigned length = 1, misses = 0, tiles = 0, edges = 0, batches = 0;
+#if defined(NC_CF_VECTOR_SEPARATOR) && defined(__x86_64__)
+    vectorize = vectorize && __builtin_cpu_supports("avx2");
+#endif
     long work = 2366;
     for (long row = 0; row < rows; ++row) {
         SmallMatrix acc = one;
         unsigned carry = 0;
-        for (unsigned j = 0; j + 1 < length; ++j) {
-            if ((work += 2) > cap)
-                Py_RETURN_NONE;
-            const unsigned parent = word[j];
-            auto &action = table[parent % 200 + 200 * carry];
-            if (!action.product.a) {
-                if ((work += 3) > cap)
+        for (unsigned j = 0; j + 1 < length;) {
+            unsigned count = 1;
+            std::uint16_t keys[16];
+#if defined(NC_CF_VECTOR_SEPARATOR) && defined(__x86_64__)
+            if (vectorize && length - j > 16) {
+                count = 16;
+                if (work + 32 > cap)
                     Py_RETURN_NONE;
-                ++misses;
-                action.digits = 5 * (parent % 200) + carry;
-                // Keep the unreduced positive matrix so a=0 denotes absence.
-                action.product = word_action(action.digits, 100);
+                carry = parent_keys(word + j, carry, keys);
+                ++batches;
+            } else
+#endif
+            {
+                keys[0] = word[j] % 200 + 200 * carry;
+                carry = word[j] / 200;
             }
-            word[j] = action.digits;
-            carry = parent / 200;
-            acc = join_mod(action.product, acc, modulus);
-            ++tiles;
+            for (unsigned i = 0; i < count; ++i, ++j) {
+                if ((work += 2) > cap)
+                    Py_RETURN_NONE;
+                const unsigned key = keys[i];
+                auto &action = table[key];
+                if (!action.product.a) {
+                    if ((work += 3) > cap)
+                        Py_RETURN_NONE;
+                    ++misses;
+                    action.digits = 5 * (key % 200) + key / 200;
+                    action.product = word_action(action.digits, 100);
+                }
+                word[j] = action.digits;
+                acc = join_mod(action.product, acc, modulus);
+                ++tiles;
+            }
         }
         // The only variable-width fringe is the unpadded leading block.
         unsigned top = 5 * word[length - 1] + carry;
@@ -136,9 +173,9 @@ static PyObject *complete_tiles(PyObject *, PyObject *args) {
                        acc, modulus);
         total = join_mod(total, acc, modulus);
     }
-    return Py_BuildValue("(IIIIIIII)", unsigned(total.a), unsigned(total.b),
+    return Py_BuildValue("(IIIIIIIII)", unsigned(total.a), unsigned(total.b),
                          unsigned(total.c), unsigned(total.d), tiles, misses,
-                         edges, length);
+                         edges, length, batches);
 }
 
 struct DecimalWord {
