@@ -27,6 +27,7 @@ session Mahler_Source_Transport in mahler_transport = Mahler_Safety_Cylinders +
     Mahler_Finite_Defect_Transport
     Mahler_Spatial_Carry_Pump
     Mahler_Finite_Safety_Refinement
+    Mahler_Split_Window
     Mahler_Powered_Graph_Refinement
     Mahler_Continued_Fraction_Refinement
     Mahler_CF_Pow5_Source
