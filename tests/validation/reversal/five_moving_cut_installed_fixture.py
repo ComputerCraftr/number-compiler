@@ -43,8 +43,17 @@ with patch.object(
     assert owner.call_count == 1
     packet = json.loads(out.getvalue())["info"]["temporal.closed-form"]
     result = packet["views"]["endpoint"]["value"]
-    if sys.argv[1] == "native":
+    if packet["status"] == "available":
         assert result["physical_low_residue"] == value % 10000
         assert result["source_occurrences_materialized"] is False
     else:
+        assert sys.argv[1] == "pure"
         assert packet["status"] == "unavailable"
+        assert "budget" in result["reason"]
+
+try:
+    quotients.physical_low_band_from_h(196, 2101, 4, max_digit_actions=400_000)
+except quotients.MovingCutBudgetExceeded:
+    pass
+else:
+    raise AssertionError("insufficient moving-cut budget was accepted")

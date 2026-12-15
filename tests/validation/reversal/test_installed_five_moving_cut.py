@@ -61,10 +61,12 @@ def test_installed_moving_cut(mode: Literal["native", "pure"], tmp_path: Path) -
             check=True,
         )
         packet = json.loads(run.stdout)["info"]["temporal.closed-form"]
-        if mode == "native":
+        if packet["status"] == "available":
             assert (
                 packet["views"]["endpoint"]["value"]["physical_low_residue"]
                 == value % 10000
             )
         else:
+            assert mode == "pure"
             assert packet["status"] == "unavailable"
+            assert "budget" in packet["views"]["endpoint"]["value"]["reason"]
