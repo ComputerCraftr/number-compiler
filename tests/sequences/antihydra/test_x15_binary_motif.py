@@ -297,3 +297,16 @@ def test_blank_prefix_carries_share_the_signed_cut() -> None:
         with pytest.raises(ValueError, match="outlet"):
             result.physical_borrow_span((4091,), chunk_width=3, with_carries=True)
         assert compute.call_count == 1
+
+
+def test_physical_ports_revalidate_after_workspace_reservation() -> None:
+    with _issued(8) as (morphism, scratch):
+
+        def mutate(bits: int) -> None:
+            scratch.require_bits(bits)
+            object.__setattr__(morphism, "endpoint", morphism.endpoint + 1)
+
+        with pytest.raises(ValueError, match="issued|altered"):
+            morphism.physical_borrow_span(
+                0, (1,), chunk_width=2, with_carries=True, reserve_bits=mutate
+            )

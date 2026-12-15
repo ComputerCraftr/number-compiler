@@ -257,19 +257,13 @@ class X15CarryMorphism:
             raise TypeError("x15 morphism requires an issued weighted carry")
         if not callable(reserve_bits):
             raise TypeError("x15 morphism requires a scratch reservation hook")
-        carry.require_issued()
+        source = carry.centered_source
         reserve_bits(
-            8
-            * (
-                carry.width
-                + carry.centered_source.bit_length()
-                + carry.innovation.bit_length()
-                + 64
-            )
+            8 * (carry.width + source.bit_length() + carry.innovation.bit_length() + 64)
         )
-        endpoint = carry.endpoint(carry.centered_source)
+        source, endpoint = carry.bound_endpoints()
         return cls._issue(
-            source=carry.centered_source,
+            source=source,
             ticks=carry.width,
             skew=carry.skew,
             endpoint=endpoint,
@@ -409,13 +403,13 @@ class X15CarryMorphism:
             if (carry is None) == (parents is None):
                 raise ValueError("x15 morphism lost its unique authority")
             if carry is not None:
-                carry.require_issued()
+                source, endpoint = carry.bound_endpoints()
                 if (
                     current._owner is not carry
-                    or carry.centered_source != current.source
+                    or source != current.source
                     or carry.width != current.ticks
                     or carry.skew != current.centered_skew
-                    or carry.endpoint(current.source) != current.endpoint
+                    or endpoint != current.endpoint
                 ):
                     raise ValueError("x15 morphism has another issued carry")
                 continue
@@ -628,7 +622,6 @@ class X15CarryMorphism:
         carry = self._carry
         if carry is None:
             raise ValueError("physical span requires one issued carry")
-        carry.require_issued()
         if balance + carry.minimum < 0:
             raise ValueError("physical span crosses the ledger boundary")
         if type(with_carries) is not bool:
@@ -655,7 +648,7 @@ class X15CarryMorphism:
                 * (
                     len(positions) * (12 * chunk_width + 512)
                     + 2 * (max(positions, default=0) + 2 * chunk_width)
-                    + self.integer_source.bit_length()
+                    + (self.source + 1).bit_length()
                     + self.floor_correction.bit_length()
                 )
             )
@@ -667,7 +660,7 @@ class X15CarryMorphism:
         if with_carries:
             raw = _span_ports(
                 frontier.raw_phase,
-                self.integer_source,
+                self.source + 1,
                 frontier.cuts,
                 chunk_width,
                 correction=False,
@@ -687,7 +680,7 @@ class X15CarryMorphism:
         self.require_issued()
         return PhysicalBorrowSpan(
             frontier,
-            self.integer_endpoint,
+            self.endpoint + 1,
             balance + carry.delta,
             carry.minimum,
             raw,

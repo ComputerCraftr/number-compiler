@@ -337,6 +337,9 @@ class IssuedWeightedCarry:
         if self.publication_payload() != self._snapshot:
             raise ValueError("weighted carry publication was altered")
 
+    def bound_endpoints(self) -> tuple[int, int]:
+        return self._centered_source, self.endpoint(self._centered_source)
+
     def endpoint(self, centered_source: int) -> int:
         """Apply this carry only to a source in its admitted dyadic inlet."""
         self.require_issued()
