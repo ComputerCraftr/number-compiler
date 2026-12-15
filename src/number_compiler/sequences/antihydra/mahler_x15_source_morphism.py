@@ -64,6 +64,16 @@ class TwoParentX15Floor:
 
 
 @dataclass(frozen=True, slots=True)
+class PhysicalBorrowSpan:
+    """A demanded binary cut paired with an independently checked roof."""
+
+    frontier: DyadicBorrowFrontier
+    endpoint: int
+    balance: int
+    minimum: int
+
+
+@dataclass(frozen=True, slots=True)
 class _X15BinaryMotifSpan:
     """A one-tick repeated source span with its exact multiplication ports."""
 
@@ -567,6 +577,35 @@ class X15CarryMorphism:
         )
         return frontier
 
+    def physical_borrow_span(
+        self,
+        balance: int,
+        positions: tuple[int, ...],
+        *,
+        chunk_width: int,
+        reserve_bits: Callable[[int], None],
+    ) -> PhysicalBorrowSpan:
+        """Demand a signed cut only after the issued prefix ledger check.
+
+        This does not establish fractional safety or physical clock values.
+        """
+        self.require_issued()
+        if type(balance) is not int or balance < 0:
+            raise ValueError("physical span requires a nonnegative exact balance")
+        carry = self._carry
+        if carry is None:
+            raise ValueError("physical span requires one issued carry")
+        carry.require_issued()
+        if balance + carry.minimum < 0:
+            raise ValueError("physical span crosses the ledger boundary")
+        frontier = self.dyadic_borrow_frontier(
+            positions, chunk_width=chunk_width, reserve_bits=reserve_bits
+        )
+        self.require_issued()
+        return PhysicalBorrowSpan(
+            frontier, self.integer_endpoint, balance + carry.delta, carry.minimum
+        )
+
     def then(
         self,
         after: X15CarryMorphism,
@@ -681,6 +720,7 @@ __all__ = [
     "X15LaurentCarryInProjection",
     "TwoParentX15Floor",
     "X15CarryMorphism",
+    "PhysicalBorrowSpan",
     "X15IntegerCut",
     "X15ScaledIntegerPair",
     "two_parent_x15_floor",

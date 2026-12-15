@@ -239,3 +239,24 @@ def test_physical_integer_and_fractional_guards_remain_distinct() -> None:
         )
         assert result["first_unsafe_tick"] == 2
         assert result["integer_endpoint"] == 11
+
+
+def test_physical_borrow_span_checks_ledger_and_source() -> None:
+    with _issued(7) as (morphism, scratch):
+        with patch.object(
+            morphism.__class__, "dyadic_borrow_frontier", side_effect=AssertionError
+        ):
+            with pytest.raises(ValueError, match="ledger boundary"):
+                morphism.physical_borrow_span(
+                    0, (0,), chunk_width=8, reserve_bits=scratch.require_bits
+                )
+        span = morphism.physical_borrow_span(
+            1, (0,), chunk_width=8, reserve_bits=scratch.require_bits
+        )
+        assert (span.endpoint, span.balance, span.minimum) == (10, 0, -1)
+        assert span.frontier.cuts[0].physical_chunk == 100
+        object.__setattr__(morphism, "floor_correction", morphism.floor_correction + 1)
+        with pytest.raises(ValueError, match="source owner"):
+            morphism.physical_borrow_span(
+                1, (0,), chunk_width=8, reserve_bits=scratch.require_bits
+            )
