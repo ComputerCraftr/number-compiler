@@ -86,6 +86,11 @@ def antihydra_spec(common_options: tuple[tuple[str, OptionSpec], ...]) -> Family
                 "temporal_macro_copies",
                 "continued_fraction_band",
                 "continued_fraction_temporal_band",
+                "continued_fraction_defect",
+                "continued_fraction_exact_count",
+                "continued_fraction_complete_rows",
+                "continued_fraction_covector",
+                "continued_fraction_polynomial",
                 "continued_fraction_rotor",
                 "continued_fraction_max_coefficients",
                 "physical_certificate",
@@ -229,7 +234,48 @@ def antihydra_spec(common_options: tuple[tuple[str, OptionSpec], ...]) -> Family
                     None,
                     (ObservationId.ARITHMETIC_CONTINUED_FRACTION,),
                     value_kind=OptionValueKind.BIG_INTEGER_VECTOR,
-                    help="fixed-cut temporal band N,CUT,WIDTH,ROWS (requires modulus 5 or 25)",
+                    help="fixed-cut temporal band N,CUT,WIDTH,ROWS (matrix modulus 5 or 25)",
+                ),
+            ),
+            *(
+                (
+                    name,
+                    OptionSpec(
+                        None,
+                        (ObservationId.ARITHMETIC_CONTINUED_FRACTION,),
+                        value_kind=OptionValueKind.PROJECTIVE_FACE,
+                        help=f"projective defect {kind} N,CUT,WIDTH,ROW0,ROW1,FREE,FIXED,SECTOR",
+                    ),
+                )
+                for name, kind in (
+                    ("continued_fraction_defect", "parity"),
+                    ("continued_fraction_exact_count", "count"),
+                )
+            ),
+            (
+                "continued_fraction_complete_rows",
+                OptionSpec(
+                    None,
+                    (ObservationId.ARITHMETIC_CONTINUED_FRACTION,),
+                    help="number of complete unpadded rows starting at 5^1 for a covector",
+                ),
+            ),
+            (
+                "continued_fraction_covector",
+                OptionSpec(
+                    None,
+                    (ObservationId.ARITHMETIC_CONTINUED_FRACTION,),
+                    value_kind=OptionValueKind.INTEGER_VECTOR,
+                    help="homogeneous form c0,...,cd in ascending powers of X, modulo 5^k",
+                ),
+            ),
+            (
+                "continued_fraction_polynomial",
+                OptionSpec(
+                    None,
+                    (ObservationId.ARITHMETIC_CONTINUED_FRACTION,),
+                    value_kind=OptionValueKind.INTEGER_VECTOR,
+                    help="exclude a fixed integer polynomial c0,...,cd on the complete real CF",
                 ),
             ),
             (
@@ -246,7 +292,7 @@ def antihydra_spec(common_options: tuple[tuple[str, OptionSpec], ...]) -> Family
                 OptionSpec(
                     None,
                     (ObservationId.ARITHMETIC_CONTINUED_FRACTION,),
-                    help="finite CF coefficient limit, from 1 through 100000 (default 20000)",
+                    help="coefficient limit 1..100000 (cylinder default 20000, polynomial default 4096)",
                 ),
             ),
             (

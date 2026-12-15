@@ -75,7 +75,7 @@ def test_horner_is_an_integer_polynomial_identity(ring: int | None) -> None:
 def test_order_and_lift_including_repeated_eigenvalues(grade: int) -> None:
     rng = Random(821 + grade)
     ring = 5**grade
-    routes = set()
+    routes: set[str] = set()
     for entries in (
         (19, 3, 6, 1),
         (1, 1, 0, 1),
@@ -242,7 +242,7 @@ def test_real_root_first_hit_versus_independent_literal_cylinders() -> None:
     for _ in range(48):
         positions = [rng.randrange(1, 150) for _ in range(4)]
         f: Form = (1,)
-        roots = set()
+        roots: set[Fraction] = set()
         for j in positions:
             v = windows[j][rng.randrange(2)]
             roots.add(v)
@@ -261,7 +261,7 @@ def test_derivative_quotient_and_central_sign_before_acquisition() -> None:
     form = (0,) * 25 + (1,)
     order = 60 * (1 << 15)
     with patch(
-        "number_compiler.sequences.antihydra.mahler_cf_temporal_band._fold_rows",
+        "number_compiler.sequences.antihydra.mahler_cf_temporal_band.fold_temporal_rows",
         side_effect=AssertionError("cold acquisition"),
     ):
         reduced = settled_covector(

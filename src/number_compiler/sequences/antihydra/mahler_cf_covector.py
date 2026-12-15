@@ -167,7 +167,7 @@ def _exact(
             cycle_rows=1,
             cycle_order=2 if alternating else 1,
         )
-    if rows * width > temporal._MAX_DIGIT_WORK:
+    if rows * width > temporal.MAX_DIGIT_WORK:
         raise BlockContextBudgetExceeded("exact CF output exceeds the bounded power")
     scratch.require_bits(_bound(form, None, rows * width))
     action = _stationary(cut, width, None).power(rows)
@@ -187,7 +187,9 @@ def _cycle(
         )
         opened = period // 2
     else:
-        body, prefix = temporal._fold_rows(exponent, cut, width, ring, period, tail)
+        body, prefix = temporal.fold_temporal_rows(
+            exponent, cut, width, ring, period, tail
+        )
         opened = period
     return Matrix2(body, ring), Matrix2(prefix, ring), opened
 
@@ -222,7 +224,7 @@ def settled_covector(
     require_integer(cut, "settled decimal cut", 1, min(18, exponent))
     require_integer(width, "CF band width", 1, cut)
     require_integer(max_observer_terms, "CF source budget", 0)
-    limit = min(max_observer_terms, temporal._MAX_DIGIT_WORK)
+    limit = min(max_observer_terms, temporal.MAX_DIGIT_WORK)
     scratch = RunArithmeticWorkspace.for_ledger(ledger, "mahler-cf-settled-form")
     with scratch.scope():
         scratch.require_bits(
@@ -271,7 +273,9 @@ def settled_covector(
                 raise BlockContextBudgetExceeded(
                     "CF remainder exceeds the source budget"
                 )
-            entries, _ = temporal._fold_rows(exponent, cut, width, carrier, tail, 0)
+            entries, _ = temporal.fold_temporal_rows(
+                exponent, cut, width, carrier, tail, 0
+            )
             if reverse:
                 a, b, c, d = entries
                 t = pow(a * d - b * c, -1, carrier)

@@ -328,7 +328,7 @@ def test_rational_rotor_refuses_wrong_drive_and_work_budget(
     def forbidden(*_args: object, **_kwargs: object) -> None:
         raise AssertionError("refused rotor opened physical source rows")
 
-    monkeypatch.setattr(temporal, "_fold_rows", forbidden)
+    monkeypatch.setattr(temporal, "fold_temporal_rows", forbidden)
     flags = [
         *_BASE,
         *_CF,

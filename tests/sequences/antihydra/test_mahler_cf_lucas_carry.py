@@ -329,7 +329,7 @@ def test_symbolic_projective_period_matches_literal_primitive_return() -> None:
     for cut in range(4, 10):
         period = 1 << (cut - 3)
         for width in range(1, cut + 1):
-            rows = []
+            rows: list[tuple[int, ...]] = []
             for i in range(period):
                 word = pow(5, i, 1 << cut) * 5**cut // 10 ** (cut - width)
                 rows.append(tuple(_point(word, width, p) for p in range(6)))

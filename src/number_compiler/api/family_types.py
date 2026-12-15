@@ -604,6 +604,7 @@ class FamilySpec:
                 and matched_information == {ObservationId.ARITHMETIC_CONTINUED_FRACTION}
                 and isinstance(request.observations, AntihydraObservationOptions)
                 and request.observations.continued_fraction_temporal_band is None
+                and request.observations.continued_fraction_complete_rows is None
             ):
                 matched_information.clear()
             if not matched_information:

@@ -64,7 +64,7 @@ def test_clipped_dyadic_inlet_and_ordered_prefix_match_literal_source() -> None:
                 state = 5 * state % (1 << cut)
                 assert divmod(scale * state, denominator) == (next_upper, next_inlet)
             for modulus in (5, 25):
-                actual, prefix = temporal._fold_rows(  # pyright: ignore[reportPrivateUsage]
+                actual, prefix = temporal.fold_temporal_rows(  # pyright: ignore[reportPrivateUsage]
                     exponent, cut, width, modulus, 19, 7
                 )
                 assert actual == tuple(
@@ -101,7 +101,7 @@ def test_half_sheet_uses_its_actual_acquisition_budget(
     def forbidden(*_args: object, **_kwargs: object) -> None:
         raise AssertionError("the admitted half-sheet opened the full period")
 
-    monkeypatch.setattr(temporal, "_fold_rows", forbidden)
+    monkeypatch.setattr(temporal, "fold_temporal_rows", forbidden)
     refused = temporal.temporal_band(
         exponent,
         cut,
@@ -145,7 +145,7 @@ def test_mod25_half_period_transports_both_signed_leading_flips(
     def forbidden(*_args: object, **_kwargs: object) -> None:
         raise AssertionError("the admitted lifted period opened the old row fold")
 
-    monkeypatch.setattr(temporal, "_fold_rows", forbidden)
+    monkeypatch.setattr(temporal, "fold_temporal_rows", forbidden)
     ledger = ResourceLedger()
     packet = temporal.temporal_band(
         exponent, cut, width, rows, 25, ledger=ledger, max_observer_terms=4096
@@ -352,7 +352,7 @@ def test_cut4_relative_inlet_uses_exact_ordered_action(
     def no_rows(*_args: object, **_kwargs: object) -> None:
         raise AssertionError("the admitted source reopened physical rows")
 
-    monkeypatch.setattr(temporal, "_fold_rows", no_rows)
+    monkeypatch.setattr(temporal, "fold_temporal_rows", no_rows)
     for (exponent, rows), literal in expected.items():
         ledger = ResourceLedger()
         packet = temporal.temporal_band(
@@ -395,7 +395,7 @@ def test_default_half_sheet_before_row_acquisition(
     def forbidden(*args: object) -> None:
         raise AssertionError("default source reopened the chronological row fold")
 
-    monkeypatch.setattr(temporal, "_fold_rows", forbidden)
+    monkeypatch.setattr(temporal, "fold_temporal_rows", forbidden)
     ledger = ResourceLedger()
     actual = temporal.temporal_band(*args, ledger=ledger, max_observer_terms=2560)
     assert actual["matrix"] == expected
@@ -433,7 +433,7 @@ def test_mod25_150_wrap_identity_before_source_open(
     def forbidden(*_args: object, **_kwargs: object) -> None:
         raise AssertionError("identity opened its physical source")
 
-    monkeypatch.setattr(temporal, "_fold_rows", forbidden)
+    monkeypatch.setattr(temporal, "fold_temporal_rows", forbidden)
     monkeypatch.setattr(temporal, "pow", forbidden, raising=False)
     ledger = ResourceLedger()
     result = temporal.temporal_band(

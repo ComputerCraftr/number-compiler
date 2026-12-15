@@ -26,7 +26,7 @@ def test_opt_in_whole_band_dispatch_and_refusal(
 ) -> None:
     monkeypatch.setenv("NUMBER_COMPILER_ENABLE_CF_TEMPORAL_LIFT", "1")
     monkeypatch.setenv("NUMBER_COMPILER_ENABLE_CF_TEMPORAL_ROTOR", "1")
-    monkeypatch.setattr(temporal, "_fold_rows", forbidden)
+    monkeypatch.setattr(temporal, "fold_temporal_rows", forbidden)
     for args, budget in (
         ((14, 11, 10, 1024, 25), 2560),
         ((11, 8, 8, 48, 25), 256),  # a partial period, not two full periods
@@ -62,7 +62,7 @@ def test_explicit_rotor_budget_uses_protected_prefix_before_suffix(
     expected = literal_temporal_band(exponent, cut, width, rows, 25)
     original = cast(
         Callable[[int, int, int, int, int, int], tuple[MatrixEntries, MatrixEntries]],
-        private_test_attribute(temporal, "_fold_rows"),
+        private_test_attribute(temporal, "fold_temporal_rows"),
     )
     suffixes: list[int] = []
 
@@ -73,7 +73,7 @@ def test_explicit_rotor_budget_uses_protected_prefix_before_suffix(
         suffixes.append(rows)
         return original(start, cut, width, modulus, rows, prefix_rows)
 
-    monkeypatch.setattr(temporal, "_fold_rows", checked)
+    monkeypatch.setattr(temporal, "fold_temporal_rows", checked)
     for budget, accepted in ((263, False), (264, True)):
         ledger = ResourceLedger()
         packet = temporal.temporal_band(

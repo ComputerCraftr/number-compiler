@@ -430,6 +430,75 @@ The packet reports the signed terminal defect, matched-row count, exact ordered
 prefix matrix, and first differing power-of-five exponent. The remaining rows
 use the physical source. A mismatched drive reports the view as unavailable.
 
+### Polynomial observations of the decimal source
+
+Use `--continued-fraction-covector=c0,...,cd` for the form
+`sum(c_i X^i Y^(d-i))`. The receiver substitutes the ordered continuant
+into the form and returns the coefficients in the same ascending order.
+CLI degrees range from 0 to 8, each input coefficient has at most 128 bits,
+and the modulus is a power of five from 5 through 390625.
+
+For `--continued-fraction-temporal-band N,CUT,WIDTH,ROWS` with a form,
+cuts range from 1 through 18 with `N >= CUT`. The ordered remainder acts
+after the powered cycle. A form can return sooner than its matrix. The
+reported cycle order belongs to that form alone. At most 4096 source
+digits may be acquired, further limited by `--max-observer-terms`.
+
+For `--continued-fraction-complete-rows ROWS`, each row contains all
+significant digits, starting at the first power of five. This view checks
+that both the form and its coordinate swap are fixed by the shear
+`(X,Y) -> (X+Y,Y)`. Every partial quotient then swaps the two forms.
+Only the parity of the total number of digits can affect the answer.
+A form outside this class is rejected for a nonempty request.
+
+```sh
+number-compiler antihydra --nth 0 --no-value --format json \
+  --info arithmetic.continued-fraction --modulus 625 \
+  --continued-fraction-temporal-band 2,2,2,100000001 \
+  --continued-fraction-covector=-1,-6,2 --max-observer-terms 0
+
+number-compiler antihydra --nth 0 --no-value --format json \
+  --info arithmetic.continued-fraction --modulus 5 \
+  --continued-fraction-complete-rows 2 \
+  --continued-fraction-covector=0,-1,0,0,0,1,0
+```
+
+Use `--continued-fraction-polynomial` for a real polynomial in ascending
+powers of x of degree 1 through 8. The source defines the real number
+`[0;6,3,6,2,3,6,...]`. Nonperiodicity excludes degrees one and two.
+At higher degrees the receiver counts distinct real roots inside nested
+open cylinders. It reports the first empty cylinder or `unresolved`
+(exit 3) when a root survives. This search defaults to 4096 coefficients,
+with an explicit limit from 1 through 100000. Survival proves no equality.
+
+```sh
+number-compiler antihydra --nth 0 --no-value --format json \
+  --info arithmetic.continued-fraction \
+  --continued-fraction-polynomial=-1,0,0,225 \
+  --continued-fraction-max-coefficients 2
+```
+
+### Finite safety cylinders
+
+To compare two ordered digit products, choose a starting point on the
+six-point projective line modulo five. Count the inputs where the two
+products send that point to different destinations.
+
+```sh
+number-compiler antihydra --nth 0 --no-value --format json \
+  --info arithmetic.continued-fraction \
+  --continued-fraction-exact-count 9,9,5,0,1,31,32,3
+```
+
+This gives 27 differing inputs. Use `--continued-fraction-defect` for
+parity alone. The eight coordinates are the settled exponent, cut, width,
+two ordered row offsets, free mask, fixed mask and sector (0–4 or 5 for
+infinity). The exponent must reach the cut. Each input is `1 + 4u`,
+where `u` combines the fixed bits with any subset of the disjoint free
+bits below position `cut - 3`. Row offsets multiply this unit by the
+corresponding power of five. The work limit is `--max-observer-terms`
+up to one million. A parity of zero can include a positive even count.
+
 A finite continued-fraction cylinder uses `--safety-horizon` in physical
 ticks, from 0 through 4,096. Its input concatenates the decimal digits of
 `5^1, 5^2, ...` in most-significant-first order within each power and adds

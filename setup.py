@@ -46,6 +46,8 @@ if "_reflected_multiply" in requested:
                 source + name
                 for name in (
                     "c0_pointed_aperture.hpp",
+                    "c0_diagonal_aperture.hpp",
+                    "raw_radix_faces.hpp",
                     "c0_suffix_residual.hpp",
                     "clipped_reflected.hpp",
                     "decimal_edges.hpp",
@@ -134,6 +136,9 @@ if "_cf_continuant" in requested:
                 "src/number_compiler/kernels/native_cf/antihydra_leaf.hpp",
                 "src/number_compiler/kernels/native_cf/fractional_batch.hpp",
                 "src/number_compiler/kernels/native_cf/fractional_section.hpp",
+                "src/number_compiler/kernels/native_cf/lucas_carry.hpp",
+                "src/number_compiler/kernels/native_cf/lucas_separator.hpp",
+                shared_hash,
                 "src/number_compiler/kernels/native_common/unsigned_limbs.hpp",
                 "src/number_compiler/kernels/native_common/python_unsigned_limbs.hpp",
                 shared_init,

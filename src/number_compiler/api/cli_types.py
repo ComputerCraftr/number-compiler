@@ -360,6 +360,11 @@ class AntihydraObservationOptions:
     temporal_macro_copies: int | None = None
     continued_fraction_band: tuple[int, ...] | None = None
     continued_fraction_temporal_band: tuple[int, ...] | None = None
+    continued_fraction_defect: tuple[int, ...] | None = None
+    continued_fraction_exact_count: tuple[int, ...] | None = None
+    continued_fraction_complete_rows: int | None = None
+    continued_fraction_covector: tuple[int, ...] | None = None
+    continued_fraction_polynomial: tuple[int, ...] | None = None
     continued_fraction_rotor: tuple[int, ...] | None = None
     continued_fraction_max_coefficients: int | None = None
     physical_certificate: str | None = None
@@ -486,6 +491,97 @@ class AntihydraObservationOptions:
         band = self.continued_fraction_band
         temporal_band = self.continued_fraction_temporal_band
         continued_fraction = ObservationId.ARITHMETIC_CONTINUED_FRACTION in self.info
+        complete = self.continued_fraction_complete_rows
+        form = self.continued_fraction_covector
+        polynomial = self.continued_fraction_polynomial
+        face = self.continued_fraction_defect
+        exact = self.continued_fraction_exact_count
+        selected = face if face is not None else exact
+        if selected is not None:
+            if (
+                not continued_fraction
+                or finite
+                or graph
+                or (face is not None and exact is not None)
+                or any(
+                    v is not None
+                    for v in (
+                        form,
+                        polynomial,
+                        complete,
+                        band,
+                        temporal_band,
+                        self.continued_fraction_rotor,
+                    )
+                )
+                or not is_exact_integer_tuple(selected)
+                or len(selected) != 8
+            ):
+                raise ValueError(
+                    "expected one projective demand N,CUT,WIDTH,ROW0,ROW1,FREE,FIXED,SECTOR"
+                )
+            n, depth, span, left, right, free, fixed, sector = selected
+            if not (
+                4 <= depth <= 4096
+                and depth <= n
+                and 1 <= span <= depth
+                and 0 <= left <= right
+                and 0 <= sector <= 5
+                and min(free, fixed) >= 0
+                and not free & fixed
+                and (free | fixed).bit_length() <= depth - 3
+                and max(n, right).bit_length() <= 4096
+            ):
+                raise ValueError("invalid settled projective coordinates or mask")
+            require_integer(
+                self.max_observer_terms, "--max-observer-terms", 0, 1_000_000
+            )
+        for vector in (form, polynomial):
+            if vector is not None and (
+                not is_exact_integer_tuple(vector)
+                or not 1 <= len(vector) <= 9
+                or any(c.bit_length() > 128 for c in vector)
+            ):
+                raise ValueError(
+                    "CF forms require degree 0..8 and 128-bit coefficients"
+                )
+        if polynomial is not None and (
+            not continued_fraction
+            or len(polynomial) < 2
+            or not polynomial[-1]
+            or temporal_band is not None
+            or band is not None
+            or finite
+            or graph
+        ):
+            raise ValueError(
+                "real CF exclusion requires one positive-degree polynomial without a band"
+            )
+        if complete is not None:
+            require_integer(complete, "complete CF rows", 0)
+            if (
+                complete.bit_length() > 4096
+                or form is None
+                or not continued_fraction
+                or band is not None
+                or temporal_band is not None
+                or polynomial is not None
+                or finite
+                or graph
+            ):
+                raise ValueError(
+                    "complete CF rows require a covector and one 4096-bit extent"
+                )
+        if form is not None:
+            if (
+                temporal_band is None and complete is None
+            ) or self.continued_fraction_rotor is not None:
+                raise ValueError(
+                    "a CF covector requires a temporal band or complete rows without a rotor"
+                )
+            from number_compiler.arithmetic.fields.covector_power import five_grade
+
+            five_grade(self.modulus)
         if temporal_band is not None:
             if not continued_fraction:
                 raise ValueError(
@@ -499,12 +595,15 @@ class AntihydraObservationOptions:
                 raise ValueError("temporal CF band requires N,CUT,WIDTH,ROWS")
             exponent, cut, width, rows = temporal_band
             if not (
-                4 <= cut <= 18 and 1 <= width <= cut and exponent >= cut and rows >= 0
+                (1 if form is not None else 4) <= cut <= 18
+                and 1 <= width <= cut
+                and exponent >= cut
+                and rows >= 0
             ):
                 raise ValueError("temporal CF band exceeds its coordinate limits")
             if max(exponent.bit_length(), rows.bit_length()) > 4096:
                 raise ValueError("temporal CF coordinates exceed the bit budget")
-            if self.modulus not in (5, 25):
+            if form is None and self.modulus not in (5, 25):
                 raise ValueError("temporal CF band requires --modulus 5 or 25")
         rotor = self.continued_fraction_rotor
         if rotor is not None:
@@ -516,16 +615,23 @@ class AntihydraObservationOptions:
 
             _, outer_cut, outer_width, rows = temporal_band
             validate_rotor(rotor, outer_cut, outer_width, rows)
-        cylinder = continued_fraction and band is None and temporal_band is None
+        cylinder = (
+            continued_fraction
+            and band is None
+            and temporal_band is None
+            and polynomial is None
+            and selected is None
+            and complete is None
+        )
         if finite or cylinder:
             require_integer(self.safety_horizon, "--safety-horizon", 0, 4096)
         elif self.safety_horizon is not None:
             raise ValueError("--safety-horizon requires finite-safety or a CF cylinder")
         coefficient_limit = self.continued_fraction_max_coefficients
         if coefficient_limit is not None:
-            if not cylinder:
+            if not cylinder and polynomial is None:
                 raise ValueError(
-                    "--continued-fraction-max-coefficients requires a CF cylinder"
+                    "--continued-fraction-max-coefficients requires a CF cylinder or polynomial"
                 )
             require_integer(
                 coefficient_limit, "--continued-fraction-max-coefficients", 1, 100000

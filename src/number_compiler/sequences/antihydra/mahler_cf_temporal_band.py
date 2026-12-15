@@ -14,11 +14,11 @@ from number_compiler.resources.metric_keys import antihydra as _keys
 if TYPE_CHECKING:
     from number_compiler.arithmetic.fields.ordered_matrix import MatrixEntries
 
-_MAX_DIGIT_WORK = 4096
+MAX_DIGIT_WORK = 4096
 _MAX_COORDINATE_BITS = 4096
 
 
-def _fold_rows(
+def fold_temporal_rows(
     start: int, cut: int, width: int, modulus: int, rows: int, prefix_rows: int
 ) -> tuple[MatrixEntries, MatrixEntries]:
     # At a settled cut, 5**n / 10**d = 5**(n-d) / 2**d,
@@ -137,7 +137,7 @@ def temporal_band(
             digit_work = rows * width
             if environ.get(
                 "NUMBER_COMPILER_ENABLE_CF_TEMPORAL_LIFT"
-            ) != "1" and digit_work > min(_MAX_DIGIT_WORK, max_observer_terms):
+            ) != "1" and digit_work > min(MAX_DIGIT_WORK, max_observer_terms):
                 return {
                     "status": "unavailable",
                     "reason": "temporal remainder exceeds the bounded work budget",
@@ -171,7 +171,7 @@ def temporal_band(
                     modulus,
                     (initial, denominator, inner_cut, inner_width, span),
                     use_return=use_return,
-                    max_opened_rows=min(_MAX_DIGIT_WORK, max_observer_terms) // width,
+                    max_opened_rows=min(MAX_DIGIT_WORK, max_observer_terms) // width,
                 )
             except BlockContextBudgetExceeded:
                 return {
@@ -203,7 +203,7 @@ def temporal_band(
             matrix_joins = issued.matrix_joins
             opened_rows = issued.opened_rows + rows - matched_rows
             if matched_rows < rows:
-                tail, _ = _fold_rows(
+                tail, _ = fold_temporal_rows(
                     exponent + matched_rows, cut, width, modulus, rows - matched_rows, 0
                 )
                 x, y, z, w = multiply_entries(matrix, tail)
@@ -243,7 +243,7 @@ def temporal_band(
             period = 2 if modulus == 5 else 4
             copies, tail_rows = divmod(rows, period)
             bound = period + binary_power_composition_count(copies) + bool(tail_rows)
-            if 4 * bound <= min(_MAX_DIGIT_WORK, max_observer_terms):
+            if 4 * bound <= min(MAX_DIGIT_WORK, max_observer_terms):
                 try:
                     scratch.require_bits(scratch_bits + 1024)
                 except BlockContextBudgetExceeded:
@@ -288,7 +288,7 @@ def temporal_band(
             inverse = remainder > identity_period // 2
             opened_rows = identity_period - remainder if inverse else remainder
             copies, tail_rows = divmod(opened_rows, period)
-            digit_limit = min(_MAX_DIGIT_WORK, max_observer_terms)
+            digit_limit = min(MAX_DIGIT_WORK, max_observer_terms)
             use_half_sheet = (
                 modulus == 25
                 and cut >= 8
@@ -361,7 +361,7 @@ def temporal_band(
                 matrix, matrix_joins = fold_whole_band_rotor(selected_rotor, modulus)
                 suffix_rows = opened_rows - selected_rotor.matched_rows
                 if suffix_rows:
-                    suffix, _ = _fold_rows(
+                    suffix, _ = fold_temporal_rows(
                         start + selected_rotor.matched_rows,
                         cut,
                         width,
@@ -393,7 +393,7 @@ def temporal_band(
                 matrix_joins += lift_joins
                 ledger.bump(_keys.MAHLER_CF_TEMPORAL_DYADIC_ROWS, opened_rows)
             else:
-                matrix, tail = _fold_rows(
+                matrix, tail = fold_temporal_rows(
                     start,
                     cut,
                     width,

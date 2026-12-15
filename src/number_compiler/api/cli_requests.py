@@ -148,6 +148,10 @@ def _cli_big_integer_vector(text: str, length: int) -> tuple[int, ...]:
         raise argparse.ArgumentTypeError("temporal band exceeds parser budget")
     pieces = text.split(",")
     if len(pieces) != length:
+        if length == 8:
+            raise argparse.ArgumentTypeError(
+                "projective face requires eight coordinates"
+            )
         message = (
             "temporal band requires N,CUT,WIDTH,ROWS"
             if length == 4
@@ -158,6 +162,10 @@ def _cli_big_integer_vector(text: str, length: int) -> tuple[int, ...]:
     if any(abs(value).bit_length() > 4096 for value in values):
         raise argparse.ArgumentTypeError("temporal band coordinate exceeds 4096 bits")
     return values
+
+
+def cli_projective_face(text: str) -> tuple[int, ...]:
+    return _cli_big_integer_vector(text, 8)
 
 
 def cli_big_integer_vector(text: str) -> tuple[int, ...]:
@@ -388,6 +396,7 @@ def _add_option(
             OptionValueKind.INTEGER: cli_integer,
             OptionValueKind.INTEGER_VECTOR: cli_integer_vector,
             OptionValueKind.BIG_INTEGER_VECTOR: cli_big_integer_vector,
+            OptionValueKind.PROJECTIVE_FACE: cli_projective_face,
             OptionValueKind.ROTOR_VECTOR: cli_rotor_vector,
             OptionValueKind.RATIONAL: cli_rational,
             OptionValueKind.PATH: str,

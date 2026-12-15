@@ -92,7 +92,141 @@ def observe_continued_fraction(
         ledger = payload.term.ledger
     band = options.continued_fraction_band
     temporal_band = options.continued_fraction_temporal_band
-    if temporal_band is not None:
+    polynomial = options.continued_fraction_polynomial
+    form = options.continued_fraction_covector
+    exact = options.continued_fraction_exact_count
+    selected = exact if exact is not None else options.continued_fraction_defect
+    packet: dict[str, object]
+    if selected is not None:
+        from number_compiler.arithmetic.automata.lucas_rank import MaskedFace
+        from number_compiler.resources.ledger import LedgerReservation
+        from number_compiler.sequences.antihydra.mahler_cf_lucas_carry import (
+            settled_lucas_defect,
+        )
+
+        n, depth, span, left, right, free, fixed, sector = selected
+        if (
+            exact is not None
+            and free.bit_count() + 1 > context.request.presentation.max_output_bits
+        ):
+            raise ValueError("projective count exceeds --max-output-bits")
+        owner = ledger.register("cf-projective-face", "observer-scratch")
+        with LedgerReservation(ledger, owner) as scratch:
+            result = settled_lucas_defect(
+                n,
+                depth,
+                span,
+                (left, right),
+                MaskedFace(free, fixed),
+                scratch,
+                sector=sector,
+                exact_counts=exact is not None,
+                max_work=options.max_observer_terms,
+            )
+        packet = {
+            "authority_scope": "settled-projective-defect",
+            "exponent": n,
+            "cut": depth,
+            "width": span,
+            "rows": (left, right),
+            "free_mask": free,
+            "fixed_mask": fixed,
+            "sector": sector,
+            "parity": result.parity_mask,
+            "work": {
+                "coefficient_work": result.work,
+                "peak_modes": result.peak_modes,
+                "prefix_bits": result.prefix_bits,
+                "stages": result.stages,
+                "rank_intervals": result.rank_intervals,
+                "native": result.native,
+                "separator_joins": result.separator_joins,
+                "separator_lanes": result.separator_lanes,
+            },
+        }
+        if exact is not None:
+            if result.defect_counts is None:
+                raise ArithmeticError("missing exact projective count")
+            packet["count"] = result.defect_counts[0]
+    elif polynomial is not None:
+        from number_compiler.sequences.antihydra.mahler_cf_exclusion import (
+            exclude_cf_polynomial,
+        )
+
+        witness = exclude_cf_polynomial(
+            polynomial,
+            ledger=ledger,
+            shared_cache=compiler.shared_cache,
+            max_coefficients=options.continued_fraction_max_coefficients or 4096,
+        )
+        packet = {
+            "source_law": "decimal-powers-of-five",
+            "authority_scope": "complete-cf-polynomial-exclusion",
+            "status": "available" if witness.excluded else "unavailable",
+            "decision": "excluded" if witness.excluded else "unresolved",
+            "reason": witness.reason,
+            "polynomial": polynomial,
+            "first_prefix": witness.first_prefix,
+            "previous_roots": witness.previous_roots,
+            "remaining_roots": witness.remaining_roots,
+            "work": {"blocks": witness.source_blocks, "root_probes": witness.probes},
+        }
+    elif form is not None:
+        from number_compiler.sequences.antihydra.mahler_cf_covector import (
+            complete_character,
+            settled_covector,
+        )
+
+        complete = options.continued_fraction_complete_rows
+        if complete is not None:
+            projection = complete_character(
+                1, complete, form, options.modulus, ledger=ledger
+            )
+            packet = {
+                "authority_scope": "complete-row-covector",
+                "exponent": 1,
+                "rows": complete,
+            }
+        else:
+            if temporal_band is None:
+                raise ValueError("a CF covector requires source coordinates")
+            exponent, cut, width, rows = temporal_band
+            projection = settled_covector(
+                exponent,
+                cut,
+                width,
+                rows,
+                form,
+                options.modulus,
+                ledger=ledger,
+                max_observer_terms=options.max_observer_terms,
+            )
+            packet = {
+                "authority_scope": "fixed-width-temporal-covector",
+                "exponent": exponent,
+                "cut": cut,
+                "width": width,
+                "rows": rows,
+                "cycle_rows": projection.cycle_rows,
+                "cycle_order": projection.cycle_order,
+                "matrix_modulus": projection.matrix_modulus,
+            }
+        packet.update(
+            {
+                "source_law": "decimal-powers-of-five",
+                "status": "available",
+                "modulus": options.modulus,
+                "form": form,
+                "coefficients": projection.coefficients,
+                "route": projection.route,
+                "work": {
+                    "rows": projection.opened_rows,
+                    "digits": projection.opened_digits,
+                    "differences": projection.differences,
+                },
+            }
+        )
+    elif temporal_band is not None:
         from number_compiler.sequences.antihydra.mahler_cf_temporal_band import (
             temporal_band as build_temporal_band,
         )

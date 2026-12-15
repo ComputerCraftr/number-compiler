@@ -17,7 +17,11 @@ from number_compiler.arithmetic.automata.lucas_rank import (
     first_masked_coordinate,
 )
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
-from number_compiler.arithmetic.contracts.input_validation import require_integer
+from number_compiler.arithmetic.contracts.input_validation import (
+    is_exact_integer_tuple,
+    is_exact_object_tuple,
+    require_integer,
+)
 from number_compiler.kernels import native_continuant_module
 from number_compiler.resources.ledger import LedgerReservation, ResourceLedger
 
@@ -236,6 +240,8 @@ def _native_receive(
             remaining,
             cap,
         )
+        if not is_exact_object_tuple(result) or len(result) not in (5, 6):
+            raise ValueError("invalid native Lucas response shape")
         if len(result) == 6:
             joins = result[5]
             if (
@@ -249,9 +255,13 @@ def _native_receive(
                 raise ValueError("foreign native Lucas separator receipt")
             work.separator_joins = joins
             result = result[:5]
-        parity, used, stages, peak, refused = result
+        values = result[:4]
+        if not is_exact_integer_tuple(values):
+            raise ValueError("invalid native Lucas coefficient fields")
+        parity, used, stages, peak = values
+        refused = result[4]
         if (
-            any(type(v) is not int or v < 0 for v in result[:4])
+            any(type(v) is not int or v < 0 for v in values)
             or type(refused) is not bool
             or (
                 parity > 1 << face.free.bit_count()
