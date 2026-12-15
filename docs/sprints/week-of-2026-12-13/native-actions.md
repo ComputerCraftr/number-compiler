@@ -592,6 +592,31 @@ These three cold and five warm calls include index acquisition and JSON
 rendering. Count saves memory at a small time cost. Both package checks
 and 62 focused tests passed on Linux x86-64.
 
+### Packed finite exclusion
+
+The [exclusion request](../../cli.md#checking-a-finite-exclusion)
+streams the left words and immediately checks the surviving seeds.
+The right table uses one eight-byte residue and cutoff rank record per
+word. For 32 bits at depth 46 the table held 17,408 records (139,264
+payload bytes). The scan inspected 18,529 entries, admitted 11,906
+positive seeds and found the first and last empty intervals at depths
+47 and 76. At limit 75 some inputs remain unresolved.
+
+Three fresh launches and five warm in-process CLI calls on Linux x86-64
+included acquisition and serialization. For this request native took
+178.1 ms cold and 3.91 ms warm, against 433.7 and 264.09 ms pure.
+Peak child RSS was 30,084 KiB native and 32,716 KiB pure. Work charges
+were 496,063 and 700,033 respectively. Both refused with one unit less.
+The native kernel includes a high-byte directory on larger inputs.
+Fifteen isolated trials gave median 3.09 ms with the directory against
+3.39 ms without it. An AVX2 four-lane rank filter measured 3.28 ms
+against 3.24 ms scalar with matching compiler flags. Only scalar shipped.
+NEON was untested.
+
+Both wheels refused (44,62), (52,74) and (56,80) during setup under
+the unchanged work limit. The larger standalone results have no installed
+qualification here. No conclusion about infinite trajectories follows.
+
 ## Remaining work
 
 No unrestricted temporal return follows from these finite contractions.
