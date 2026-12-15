@@ -62,26 +62,16 @@ def test_eight_compressed_physical_rows_preserve_both_charts(
     assert ledger.nodes == ledger.entries == 0
 
 
-@pytest.mark.parametrize(
-    ("query_type", "multiplier"), ((Xor2Rev8TermQuery, 2), (Xor3Rev8TermQuery, 3))
-)
-def test_public_cut_reuses_spatial_rows_without_an_integer_endpoint(
+def _check_reflected_bands(
     query_type: type[Xor2Rev8TermQuery] | type[Xor3Rev8TermQuery],
     multiplier: int,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+) -> dict[str, int]:
     seed = int((_LOW + _MOTIF * 96 + _HIGH)[::-1], 8)
     value = seed
     for _ in range(8):
         value = xor_oct_step(value, multiplier)
     reference = format(value, "o")[::-1]
 
-    def forbidden(*args: object, **kwargs: object) -> Never:
-        pytest.fail("octal spatial cut built a whole integer endpoint")
-
-    monkeypatch.setenv("NUMBER_COMPILER_ENABLE_XOR_REV8_SPATIAL", "1")
-    monkeypatch.setattr(XorRev8Term, "_literal", forbidden)
-    monkeypatch.setattr(SpatialOctalWord, "value", forbidden)
     term = NumberCompiler(shared_cache=False).project(query_type(8, seed=seed))
     assert term.read_digit_band(212, 24) == tuple(map(int, reference[212:236]))
     assert term.read_digit_band(215, 15) == tuple(map(int, reference[215:230]))
@@ -90,8 +80,26 @@ def test_public_cut_reuses_spatial_rows_without_an_integer_endpoint(
     work = dict(metrics.construction.xor_rev8_work or ())
     assert work["spatial_physical_rows"] == 8
     assert work["spatial_paired_columns"] < len(reference)
-    assert work["spatial_retained_child_joins"] > 0
     assert work["spatial_band_digits"] == 39
+    return work
+
+
+@pytest.mark.parametrize(
+    ("query_type", "multiplier"), ((Xor2Rev8TermQuery, 2), (Xor3Rev8TermQuery, 3))
+)
+def test_public_cut_reuses_spatial_rows_without_an_integer_endpoint(
+    query_type: type[Xor2Rev8TermQuery] | type[Xor3Rev8TermQuery],
+    multiplier: int,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def forbidden(*args: object, **kwargs: object) -> Never:
+        pytest.fail("octal spatial cut built a whole integer endpoint")
+
+    monkeypatch.setenv("NUMBER_COMPILER_ENABLE_XOR_REV8_SPATIAL", "1")
+    monkeypatch.setattr(XorRev8Term, "_literal", forbidden)
+    monkeypatch.setattr(SpatialOctalWord, "value", forbidden)
+    work = _check_reflected_bands(query_type, multiplier)
+    assert work["spatial_retained_child_joins"] > 0
 
 
 def test_spatial_carry_memo_is_bound_to_its_multiplier() -> None:
@@ -434,20 +442,8 @@ def test_native_interval_fold_before_paired_grammar(
     monkeypatch.setenv("NUMBER_COMPILER_REV8_WORD_RAM", "1")
     monkeypatch.setenv("NUMBER_COMPILER_ENABLE_XOR_REV8_SPATIAL", "1")
     monkeypatch.setattr(spatial_rows, "pair_reflected_word", forbidden)
-    seed = int((_LOW + _MOTIF * 96 + _HIGH)[::-1], 8)
-    value = seed
-    for _ in range(8):
-        value = xor_oct_step(value, multiplier)
-    reference = format(value, "o")[::-1]
-    term = NumberCompiler(shared_cache=False).project(query_type(8, seed=seed))
-    assert term.read_digit_band(212, 24) == tuple(map(int, reference[212:236]))
-    assert term.read_digit_band(215, 15) == tuple(map(int, reference[215:230]))
-    metrics = term.execution_metrics()
-    assert metrics is not None
-    work = dict(metrics.construction.xor_rev8_work or ())
+    work = _check_reflected_bands(query_type, multiplier)
     assert work["spatial_word_actions"] > 0
-    assert work["spatial_paired_columns"] < len(reference)
-    assert work["spatial_physical_rows"] == 8
 
 
 def test_interval_native_invalid_receipt_refuses(
