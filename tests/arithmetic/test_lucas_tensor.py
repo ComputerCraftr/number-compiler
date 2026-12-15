@@ -9,6 +9,8 @@ import pytest
 
 from number_compiler.arithmetic.automata.lucas_tensor import (
     BooleanFactor,
+    EliminationPlan,
+    TensorWork,
     contract_lucas_coefficient,
     count_boolean_support,
     lift_binary_table,
@@ -102,8 +104,8 @@ def test_broad_overlapping_lucas_path(n: int) -> None:
     actual = contract_lucas_coefficient(source, tuple(range(n)))
     assert actual.value == b
     assert actual.evaluations == 0
-    assert actual.max_separator == 3
-    assert actual.packed_eliminations > n
+    assert actual.max_separator == 2
+    assert actual.packed_eliminations == n
 
 
 def test_parity_cancellation_is_not_empty_support() -> None:
@@ -196,3 +198,106 @@ def test_work_charge_cannot_restore_a_spent_budget() -> None:
     assert work.used == 7
     with pytest.raises(BlockContextBudgetExceeded):
         work.charge(4)
+
+
+def test_support_punctures_fixed_source_before_separator_planning() -> None:
+    n = 128
+    source = (BooleanFactor((0,), (0, 1)),) + tuple(
+        BooleanFactor((i, i + 1), (1, 0, 0, 1)) for i in range(n - 1)
+    )
+    result = count_boolean_support(source, tuple(range(n)), max_width=2)
+    assert result.value == 1
+    assert result.evaluations == 0 and result.max_separator <= 2
+    bad = source + (BooleanFactor((n - 1,), (1, 0)),)
+    assert count_boolean_support(bad, tuple(range(n)), max_width=2).value == 0
+
+
+@pytest.mark.parametrize("prime", (2, 3, 5))
+def test_unit_cauchy_points_contract_original_source_topology(
+    prime: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from number_compiler.arithmetic.automata import lucas_tensor
+
+    # All twelve source coordinates contribute a top mode, but the local
+    # floors are zero. The normalization must divide a global w**12.
+    # A unit interpolation coordinate permits this without precision loss.
+    axes = tuple(range(12))
+    factors = tuple(BooleanFactor((i,), (2, 5)) for i in axes)
+    factors += (BooleanFactor((0,), (1, 3)), BooleanFactor((1,), (1, 4)))
+    calls = []
+    original = lucas_tensor.schedule_elimination
+
+    def observe(
+        scopes: tuple[tuple[int, ...], ...], work: TensorWork
+    ) -> EliminationPlan:
+        calls.append(scopes)
+        return original(scopes, work)
+
+    monkeypatch.setattr(lucas_tensor, "schedule_elimination", observe)
+    actual = contract_lucas_coefficient(
+        factors, axes, prime=prime, precision=8, max_width=1
+    )
+    assert actual.value == _literal_coefficient(factors, axes) % prime**8
+    assert (actual.lower, actual.upper, actual.evaluations, actual.precision_lift) == (
+        12,
+        14,
+        3,
+        0,
+    )
+    assert calls == [tuple(f.scope for f in factors)]
+
+
+def test_parallel_coordinate_quotient_before_wide_separator() -> None:
+    # Each individual relation is two-wire, but the old induced separator
+    # was the full 14-wire clique. All axes are the SAME free coordinate.
+    n = 14
+    axes = tuple(range(n))
+    factors = tuple(
+        BooleanFactor((i, j), (1, 0, 0, 1)) for i in axes for j in range(i + 1, n)
+    )
+    exact = count_boolean_support(factors, axes, max_width=2)
+    assert exact.value == 2 and exact.max_separator <= 2
+    signed = factors + tuple(BooleanFactor((i,), (-1, 1)) for i in axes)
+    result = contract_lucas_coefficient(signed, axes, prime=2, precision=2, max_width=2)
+    assert result.value == 2 and result.max_separator <= 2
+    bad = factors + (BooleanFactor((0, 1), (0, 1, 1, 0)),)
+    assert count_boolean_support(bad, axes, max_width=2).value == 0
+    alternating = tuple(BooleanFactor((i, i + 1), (0, 1, 1, 0)) for i in range(n - 1))
+    assert count_boolean_support(alternating, axes, max_width=2).value == 2
+
+
+def test_affine_rank_without_a_dense_separator() -> None:
+    # One global affine constraint and its overlapping local charts;
+    # a table over all sixteen coordinates would exceed the wire cap.
+    axes = tuple(range(16))
+    factors = (
+        BooleanFactor(axes, tuple(int(m.bit_count() % 2 == 0) for m in range(1 << 16))),
+    )
+    exact = count_boolean_support(factors, axes, max_width=2)
+    assert exact.value == 1 << 15 and exact.max_separator == 0
+    opposite = (BooleanFactor(axes, tuple(1 - v for v in factors[0].values)),)
+    assert count_boolean_support(factors + opposite, axes, max_width=2).value == 0
+
+
+def test_affine_rank_random_constraints() -> None:
+    rng = Random(419)
+    for _ in range(100):
+        axes = tuple(range(8))
+        factors = tuple(
+            BooleanFactor(
+                scope,
+                tuple(int(m.bit_count() % 2 == bit) for m in range(1 << len(scope))),
+            )
+            for scope, bit in (
+                (tuple(rng.sample(axes, rng.randrange(3, 7))), rng.randrange(2))
+                for _ in range(5)
+            )
+        )
+        expected = sum(
+            all(
+                f.values[sum(((m >> a) & 1) << j for j, a in enumerate(f.scope))]
+                for f in factors
+            )
+            for m in range(1 << 8)
+        )
+        assert count_boolean_support(factors, axes, max_width=2).value == expected

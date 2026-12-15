@@ -32,6 +32,22 @@ def _valuation(value: int, prime: int) -> int:
     return result
 
 
+def _difference_width(gap: int, prime: int, precision: int, unit_nodes: bool) -> int:
+    low, high = 1, gap + 1
+    while low < high:
+        middle = (low + high) // 2
+        order = middle if unit_nodes else 0
+        q = middle
+        while q:
+            q //= prime
+            order += q
+        if order >= precision:
+            high = middle
+        else:
+            low = middle + 1
+    return low
+
+
 def _combine_nodes(
     nodes: tuple[int, ...] | list[int],
     weights: tuple[int, ...] | list[int],
@@ -63,7 +79,14 @@ class CauchyPlan:
 
     @classmethod
     def issue(
-        cls, lower: int, upper: int, prime: int, precision: int, charge: Charge
+        cls,
+        lower: int,
+        upper: int,
+        prime: int,
+        precision: int,
+        charge: Charge,
+        *,
+        unit_nodes: bool = False,
     ) -> CauchyPlan:
         if (
             any(type(v) is not int for v in (lower, upper, prime, precision))
@@ -74,14 +97,17 @@ class CauchyPlan:
         ):
             raise ValueError("invalid finite Cauchy aperture")
         gap = upper - lower
-        if gap > 3:
-            # The local evaluator accepts the normalized w coordinate
-            # directly. Consecutive integer nodes 2..gap+2 give integral
-            # extrapolation weights (-1)^i binom(gap+1,i+1). No division
-            # by a nonunit and no prime-adic precision lift is needed.
-            # This is a finite readout plan, not the paper's recursive
-            # Cauchy deformation at prescribed physical T coordinates.
-            count = gap + 1
+        if unit_nodes or gap > 3:
+            # Consecutive extrapolation nodes relative to 1 give integral
+            # weights (-1)**(i-1) binom(d+1,i). Unit coordinates 1+p*i
+            # additionally allow lossless global common-factor division.
+            # This is finite normalized-coordinate interpolation, not
+            # the unrestricted recursive Cauchy deformation.
+            # For integer G, the m-th forward difference with stride h is
+            # divisible by m! h**m (expand each monomial at the origin).
+            # Extrapolation is therefore exact at the first precision cutoff
+            # even if many higher formal degrees are present.
+            count = _difference_width(gap, prime, precision, unit_nodes)
             modulus = prime**precision
             charge(count * (1 + (count + precision * prime.bit_length()) // 64))
             nodes_list: list[int] = []
@@ -91,7 +117,7 @@ class CauchyPlan:
                 coefficient = coefficient * (count + 1 - i) // i
                 weight = (coefficient if i & 1 else -coefficient) % modulus
                 if weight:
-                    nodes_list.append(i + 1)
+                    nodes_list.append(1 + prime * i if unit_nodes else i + 1)
                     weights_list.append(weight)
             live_nodes, live_weights = _combine_nodes(nodes_list, weights_list, modulus)
             return cls(lower, upper, prime, precision, live_nodes, live_weights, 0)
@@ -159,6 +185,8 @@ def contract_normalized(
     precision: int,
     evaluate: Callable[[int, int], Vector],
     charge: Charge,
+    *,
+    unit_nodes: bool = False,
 ) -> tuple[Vector, int, int]:
     """Contract at the direct endpoint or through a bounded Cauchy plan.
 
@@ -167,7 +195,9 @@ def contract_normalized(
     """
     if upper - lower > 3:
         return evaluate(1, prime**precision), 0, 0
-    plan = CauchyPlan.issue(lower, upper, prime, precision, charge)
+    plan = CauchyPlan.issue(
+        lower, upper, prime, precision, charge, unit_nodes=unit_nodes
+    )
     return plan.recover(evaluate, charge), len(plan.nodes), plan.lift
 
 
@@ -310,3 +340,50 @@ def contract_binary_faces(
         charge,
     )
     return FaceReadout(values, lower, upper, evaluations, lift, residuals)
+
+
+def principal_power(
+    vector: Vector,
+    exponent: int,
+    prime: int,
+    precision: int,
+    action: Callable[[Vector], Vector],
+) -> tuple[Vector, int]:
+    """Contract a certified linear A=I+pB by its finite Newton differences.
+
+    The j-th coefficient is (A-I)^j v, divisible by p^j. Keep only one
+    normalized difference at a time. The caller proves A=I mod p on the
+    entire module. A single agreement at the initial vector is insufficient.
+    """
+    if (
+        type(exponent) is not int
+        or exponent < 0
+        or type(prime) is not int
+        or prime not in (2, 3, 5)
+        or type(precision) is not int
+        or not 1 <= precision <= 4097
+    ):
+        raise ValueError("invalid principal action")
+    modulus = prime**precision
+    difference = tuple(x % modulus for x in vector)
+    total = difference
+    choose = 1
+    divisor = 1
+    terms = 0
+    for j in range(1, min(exponent + 1, precision)):
+        moved = action(difference)
+        difference = tuple(
+            (x - y) % modulus for x, y in zip(moved, difference, strict=True)
+        )
+        divisor *= prime
+        if any(x % divisor for x in difference):
+            raise ArithmeticError("principal action lost its required valuation")
+        terms += 1
+        if not any(difference):
+            break
+        choose = choose * (exponent + 1 - j) // j
+        weight = choose % (modulus // divisor)
+        total = tuple(
+            (x + weight * y) % modulus for x, y in zip(total, difference, strict=True)
+        )
+    return total, terms

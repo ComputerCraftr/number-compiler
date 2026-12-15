@@ -6,7 +6,10 @@ from typing import NoReturn
 import pytest
 
 from number_compiler.arithmetic.automata.slp import SLPArena, SLPNode
-from number_compiler.arithmetic.automata.slp_interval import fold_slp_dag
+from number_compiler.arithmetic.automata.slp_interval import (
+    first_hit_slp_interval,
+    fold_slp_dag,
+)
 
 
 def test_reclaimable_fold_rejects_a_cycle_below_the_root() -> None:
@@ -220,3 +223,47 @@ def test_reducer_failure_drops_partial_fold_from_retained_traceback() -> None:
     assert fold_locals["values"] == {}
     assert fold_locals["tasks"] == []
     assert fold_locals["value"] is empty
+
+
+def test_first_hit_does_not_open_unneeded_right_action() -> None:
+    arena = SLPArena()
+    left = arena.terminal(1)
+    right = arena.repeat(arena.word((2, 3)), 1 << 40)
+    root = arena.concat(left, right)
+    opened: list[int] = []
+    memo: dict[int, bool] = {}
+
+    def acquire(node: int) -> bool:
+        opened.append(node)
+        assert node == left, "opened a subtree beyond the first hit"
+        memo[node] = True
+        return True
+
+    live = 0
+
+    def reserve(count: int) -> None:
+        nonlocal live
+        live += count
+
+    def release(count: int) -> None:
+        nonlocal live
+        live -= count
+
+    result = first_hit_slp_interval(
+        arena,
+        root,
+        0,
+        arena.nodes[root].length,
+        identity=False,
+        length=lambda node: arena.nodes[node].length,
+        full_value=acquire,
+        compose=lambda a, b: a or b,
+        repeat=lambda a, n: a and n > 0,
+        hit=bool,
+        on_schedule=reserve,
+        on_unschedule=release,
+        known_value=lambda node: node in memo,
+    )
+    assert result == (True, 1, True)
+    assert opened == [left]
+    assert live == 0

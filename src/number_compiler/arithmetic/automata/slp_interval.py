@@ -34,6 +34,7 @@ def fold_slp_dag(
     on_reference_entry: Callable[[int], None] | None = None,
     on_reference_release: Callable[[int], None] | None = None,
     on_value_release: Callable[[int], None] | None = None,
+    memo: dict[int, _FoldValue] | None = None,
 ) -> dict[int, _FoldValue]:
     """Reduce each reachable CONCAT/REPEAT SLP node in child-first order.
 
@@ -54,6 +55,9 @@ def fold_slp_dag(
     the root value remains in the returned map.
     Callbacks charge/release reference rows and values before/after their
     respective lifetime; the caller's reservation owns cleanup on failure.
+    An optional memo may be reused for subroots of the same authenticated
+    arena and reducer, within a single reservation. It is incompatible with
+    reclamation; on failure all of its values are invalidated.
     """
     if type(root) is not int or not 0 <= root < len(arena.nodes):
         raise ValueError("SLP fold root is invalid")
@@ -64,7 +68,9 @@ def fold_slp_dag(
         for callback in (on_reference_entry, on_reference_release, on_value_release)
     ):
         raise ValueError("SLP reclamation callbacks require value reclamation")
-    values: dict[int, _FoldValue] = {}
+    if memo is not None and reclaim_values:
+        raise ValueError("SLP memo cannot use value reclamation")
+    values: dict[int, _FoldValue] = {} if memo is None else memo
     tasks: list[tuple[int, bool]] = []
     # Encode incoming-reference count and prewalk color in one integer:
     # 3 * count + {0: scheduled, 1: active, 2: complete}.
@@ -227,6 +233,38 @@ def fold_slp_dag(
         raise
 
 
+def _interval_pieces(
+    node: SLPNode, lo: int, hi: int, length: Callable[[int], int]
+) -> list[tuple[int, int, int, int]]:
+    """Partition in source order and keep complete repetitions symbolic."""
+    pieces: list[tuple[int, int, int, int]] = []
+    if node.kind == "CONCAT":
+        middle = length(node.left)
+        if lo < middle:
+            pieces.append((node.left, lo, min(hi, middle), 1))
+        if hi > middle:
+            pieces.append((node.right, max(lo - middle, 0), hi - middle, 1))
+    elif node.kind == "REPEAT":
+        child_length = length(node.child)
+        if child_length < 1:
+            raise ValueError("partial SLP repeat has no symbols")
+        first, offset = divmod(lo, child_length)
+        last, tail = divmod(hi, child_length)
+        if first == last:
+            pieces.append((node.child, offset, tail, 1))
+        else:
+            if offset:
+                pieces.append((node.child, offset, child_length, 1))
+                first += 1
+            if last > first:
+                pieces.append((node.child, 0, child_length, last - first))
+            if tail:
+                pieces.append((node.child, 0, tail, 1))
+    else:
+        raise ValueError("partial SLP interval is not a composite")
+    return pieces
+
+
 def fold_slp_interval(
     arena: SLPNodeArena,
     root: int,
@@ -283,31 +321,7 @@ def fold_slp_interval(
                 result = compose(result, repeat(full_value(node_id, reverse), copies))
                 continue
             node = arena.nodes[node_id]
-            pieces: list[tuple[int, int, int, int]] = []
-            if node.kind == "CONCAT":
-                middle = length(node.left)
-                if lo < middle:
-                    pieces.append((node.left, lo, min(hi, middle), 1))
-                if hi > middle:
-                    pieces.append((node.right, max(lo - middle, 0), hi - middle, 1))
-            elif node.kind == "REPEAT":
-                child_length = length(node.child)
-                if child_length < 1:
-                    raise ValueError("partial SLP repeat has no symbols")
-                first, offset = divmod(lo, child_length)
-                last, tail = divmod(hi, child_length)
-                if first == last:
-                    pieces.append((node.child, offset, tail, 1))
-                else:
-                    if offset:
-                        pieces.append((node.child, offset, child_length, 1))
-                        first += 1
-                    if last > first:
-                        pieces.append((node.child, 0, child_length, last - first))
-                    if tail:
-                        pieces.append((node.child, 0, tail, 1))
-            else:
-                raise ValueError("partial SLP interval is not a composite")
+            pieces = _interval_pieces(node, lo, hi, length)
             ordered = pieces if reverse else reversed(pieces)
             if on_schedule is None:
                 tasks.extend(ordered)
@@ -320,3 +334,111 @@ def fold_slp_interval(
         if on_unschedule is not None and pending:
             on_unschedule(pending)
     return result
+
+
+def first_hit_slp_interval(
+    arena: SLPNodeArena,
+    root: int,
+    begin: int,
+    end: int,
+    *,
+    identity: _FoldValue,
+    length: Callable[[int], int],
+    full_value: Callable[[int], _FoldValue],
+    compose: Callable[[_FoldValue, _FoldValue], _FoldValue],
+    repeat: Callable[[_FoldValue, int], _FoldValue],
+    hit: Callable[[_FoldValue], bool],
+    on_schedule: Callable[[int], None],
+    on_unschedule: Callable[[int], None],
+    known_value: Callable[[int], bool] | None = None,
+) -> tuple[_FoldValue, int, bool]:
+    """Find a first absorbing prefix hit without refolding prefixes.
+
+    The caller must establish ``hit(a) => hit(compose(a,b))`` for every
+    admitted extension. Full blocks that cannot hit are consumed once;
+    only a block whose endpoint hits is split. REPEAT splits use powered
+    canonical actions. Locators and copy counts are traversal geometry,
+    never fields of the folded action or its memo key.
+
+    With a reservation-local memo predicate, an unknown full block is
+    opened left-first. Publish its full action only after its demanded
+    children have been consumed without a hit. Already-known blocks still
+    skip/power as before. This prevents an early absorbing hit from
+    opening an unrelated right subtree, without replaying shared copies.
+    """
+    if not 0 <= root < len(arena.nodes) or not 0 <= begin <= end <= length(root):
+        raise ValueError("invalid first-hit interval")
+    result = identity
+    position = begin
+    tasks: list[tuple[int, int, int, int]] = []
+
+    def schedule(item: tuple[int, int, int, int]) -> None:
+        on_schedule(1)
+        try:
+            tasks.append(item)
+        except BaseException:
+            on_unschedule(1)
+            raise
+
+    if hit(result):
+        return result, position, True
+    schedule((root, begin, end, 1))
+    try:
+        while tasks:
+            node_id, lo, hi, copies = tasks.pop()
+            on_unschedule(1)
+            if copies == 0:
+                # Completion marker for an unhit full block. Every child
+                # now has a memoized action, so this folds just its seams.
+                full_value(node_id)
+                continue
+            if lo == hi:
+                continue
+            size = length(node_id)
+            if not 0 <= lo < hi <= size:
+                raise ValueError("first-hit interval escaped its node")
+            node = arena.nodes[node_id]
+            if lo == 0 and hi == size:
+                if (
+                    known_value is not None
+                    and node.kind in ("CONCAT", "REPEAT")
+                    and not known_value(node_id)
+                ):
+                    if copies > 1:
+                        schedule((node_id, 0, size, copies - 1))
+                        schedule((node_id, 0, size, 1))
+                    else:
+                        schedule((node_id, 0, size, 0))
+                        if node.kind == "CONCAT":
+                            schedule((node.right, 0, length(node.right), 1))
+                            schedule((node.left, 0, length(node.left), 1))
+                        else:
+                            schedule((node.child, 0, length(node.child), node.count))
+                    continue
+                candidate = compose(result, repeat(full_value(node_id), copies))
+                if not hit(candidate):
+                    result = candidate
+                    position += size * copies
+                    continue
+                if copies > 1:
+                    left = copies // 2
+                    schedule((node_id, 0, size, copies - left))
+                    schedule((node_id, 0, size, left))
+                    continue
+                if node.kind == "TERM":
+                    if size != 1:
+                        raise ValueError("nonunit first-hit terminal")
+                    return candidate, position + 1, True
+            elif copies != 1:
+                raise ValueError("partial repeated first-hit interval")
+            pieces = _interval_pieces(node, lo, hi, length)
+            for piece in reversed(pieces):
+                schedule(piece)
+        if position != end:
+            raise ArithmeticError("first-hit fold lost its interval extent")
+        return result, position, False
+    finally:
+        pending = len(tasks)
+        tasks.clear()
+        if pending:
+            on_unschedule(pending)

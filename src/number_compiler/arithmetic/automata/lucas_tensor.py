@@ -1,9 +1,10 @@
 """Local Newton/upper-zeta contraction of squarefree Boolean coefficients.
 
 The source owner supplies local value tables, not complete suffix functions.
-A wire is a Boolean Newton mode. Equal source axes are joined by upper-zeta
-OR tensors, factored into ternary relations. This is the integral identity
-[x^S] prod f_i in R[x]/(x^2-x), not ordinary polynomial convolution.
+Local Newton modes are evaluated by a weighted zeta transform at each
+Cauchy coordinate. Inclusion-exclusion on the original shared source axes
+implements their union constraint without an expanded copy/OR graph.
+This is the integral identity [x^S] prod f_i in R[x]/(x^2-x).
 
 Only the explicitly bounded separator tables are constructed. Narrow support
 uses the existing normalized Cauchy plan; broad support uses exact variable
@@ -43,6 +44,11 @@ class BooleanFactor:
             )
         ):
             raise ValueError("invalid local Boolean factor")
+
+    def support_points(self, work: TensorWork) -> tuple[int, ...]:
+        """Charge and select the nonzero entries of this local relation."""
+        work.charge(1 + len(self.values))
+        return tuple(i for i, value in enumerate(self.values) if value)
 
 
 @dataclass(frozen=True, slots=True)
@@ -203,6 +209,97 @@ def _packed_eliminate(
     return unpack_binary_table(word, cells >> 1)
 
 
+def _parallel_source_quotient(
+    factors: list[TensorFactor],
+    work: TensorWork,
+) -> list[TensorFactor] | None:
+    """Identify parallel/complementary formal coordinates on local support.
+
+    Two bits with the same (or complementary) nonzero-support signature
+    are linked on every live assignment of that factor. Their parity-DSU
+    quotient is therefore a bijective substitution in the global sum.
+    It is not a merge based on equal populations or observed phase words.
+    Apply only to the actual evaluated factors, not to an unevaluated
+    Cauchy deformation whose support could change at another point.
+    """
+    parents: dict[int, int] = {}
+    parity: dict[int, int] = {}
+    sizes: dict[int, int] = {}
+    masks: dict[tuple[int, int], int] = {}
+
+    def find(axis: int) -> tuple[int, int]:
+        if axis not in parents:
+            return axis, 0
+        root, flip = axis, 0
+        while parents[root] != root:
+            work.charge(1)
+            flip ^= parity[root]
+            root = parents[root]
+        return root, flip
+
+    def join(a: int, b: int, flip: int) -> bool:
+        for axis in (a, b):
+            if axis not in parents:
+                parents[axis] = axis
+                parity[axis] = 0
+                sizes[axis] = 1
+        ra, pa = find(a)
+        rb, pb = find(b)
+        if ra == rb:
+            return pa ^ pb == flip
+        if sizes[ra] < sizes[rb]:
+            ra, rb = rb, ra
+        parents[rb] = ra
+        parity[rb] = pa ^ pb ^ flip
+        sizes[ra] += sizes[rb]
+        return True
+
+    for row in factors:
+        width = len(row.scope)
+        if width < 2:
+            continue
+        work.charge(len(row.values) + width * (1 + (len(row.values) + 63) // 64))
+        live = pack_binary_table(tuple(int(bool(v)) for v in row.values))
+        if not live:
+            return None
+        signatures: dict[int, tuple[int, int]] = {}
+        for axis, wire in enumerate(row.scope):
+            high = live & ~_zero_axis(width, axis, masks)
+            if high == 0 or high == live:
+                continue  # fixed bits have their own source propagation
+            low = live ^ high
+            signature = min(high, low)
+            flip = int(high != signature)
+            previous = signatures.get(signature)
+            if previous is None:
+                signatures[signature] = wire, flip
+            elif not join(wire, previous[0], flip ^ previous[1]):
+                return None
+    if not parents:
+        return factors
+    result = []
+    for row in factors:
+        work.charge(1 + len(row.scope))
+        labels = tuple(find(axis) for axis in row.scope)
+        scope = tuple(dict.fromkeys(root for root, _ in labels))
+        if scope == row.scope and not any(flip for _, flip in labels):
+            result.append(row)
+            continue
+        positions = tuple((scope.index(root), flip) for root, flip in labels)
+        work.table(len(scope), (1 << len(scope)) * (1 + len(positions)))
+        values = tuple(
+            row.values[
+                sum(
+                    (((m >> pos) & 1) ^ flip) << i
+                    for i, (pos, flip) in enumerate(positions)
+                )
+            ]
+            for m in range(1 << len(scope))
+        )
+        result.append(TensorFactor(scope, values))
+    return result
+
+
 @dataclass(frozen=True, slots=True)
 class EliminationPlan:
     scopes: tuple[tuple[int, ...], ...]
@@ -237,24 +334,44 @@ def schedule_elimination(
     for scope in scopes:
         work.charge(1 + len(scope))
         insert(scope)
-    queue: list[tuple[int, int, int]] = []
+    # On small, genuinely coupled source graphs, minimum-width alone can
+    # strand a separator even though a legal elimination exists. Min-fill
+    # scores count missing edges in the next separator. Maintain the actual
+    # primal graph and invalidate all scores touched by newly created edges.
+    # Large sparse chains keep the cheaper incidence-only scheduler.
+    use_fill = 32 <= len(incidence) <= 256 and any(len(s) >= 5 for s in scopes)
+    adjacency: dict[int, set[int]] = {}
+    if use_fill:
+        adjacency = {axis: set() for axis in incidence}
+        for scope in active.values():
+            work.charge(len(scope) ** 2)
+            for axis in scope:
+                adjacency[axis].update(v for v in scope if v != axis)
+    queue: list[tuple[bool, int, int, int, int]] = []
     revisions: dict[int, int] = {}
 
     def schedule(axis: int) -> None:
-        ids = incidence[axis]
-        work.charge(1 + sum(len(active[i]) for i in ids))
-        width = len({wire for i in ids for wire in active[i]})
+        if use_fill:
+            neighbours = adjacency[axis]
+            width = 1 + len(neighbours)
+            work.charge(1 + len(neighbours) ** 2)
+            fill = sum(len(neighbours - adjacency[v] - {v}) for v in neighbours) // 2
+        else:
+            ids = incidence[axis]
+            work.charge(1 + sum(len(active[i]) for i in ids))
+            width = len({wire for i in ids for wire in active[i]})
+            fill = 0
         version = revisions.get(axis, 0) + 1
         revisions[axis] = version
         work.charge(1 + len(queue).bit_length())
-        heappush(queue, (width, axis, version))
+        heappush(queue, (width > work.max_width, fill, width, axis, version))
 
     for axis in incidence:
         schedule(axis)
     steps: list[_EliminationStep] = []
     while incidence:
         work.charge(1 + len(queue).bit_length())
-        width, axis, version = heappop(queue)
+        _, _, width, axis, version = heappop(queue)
         if axis not in incidence or revisions[axis] != version:
             continue
         if width > work.max_width:
@@ -274,7 +391,20 @@ def schedule_elimination(
         output = next_id
         insert(union[1:])
         steps.append(_EliminationStep(ids, output, union, projections))
-        for wire in union[1:]:
+        if use_fill:
+            neighbours = adjacency.pop(axis)
+            affected = neighbours.copy()
+            # An edge inserted between two neighbours also changes the
+            # fill score of any variable adjacent to both of them.
+            for wire in neighbours:
+                work.charge(1 + len(adjacency[wire]) + len(neighbours))
+                affected.update(adjacency[wire])
+                adjacency[wire].discard(axis)
+                adjacency[wire].update(neighbours - {wire})
+            affected.discard(axis)
+        else:
+            affected = set(union[1:])
+        for wire in affected:
             if wire in incidence:
                 schedule(wire)
     return EliminationPlan(scopes, tuple(steps))
@@ -367,11 +497,51 @@ def contract_lucas_coefficient(
     work = TensorWork(max_work, max_width)
     work.charge(len(axes) + len(factors))
     selected = set(axes)
+    # Explicit signs on every source axis cancel inclusion-exclusion.
+    # Preserve the narrow weighted Cauchy receiver; contract a certified
+    # functional Boolean support on its independent inlet instead.
+    if len(axes) >= 32 and any(len(f.scope) >= 5 for f in factors):
+        sign_axes: set[int] = set()
+        support: list[BooleanFactor] = []
+        for factor in factors:
+            work.charge(1 + len(factor.values))
+            if (
+                len(factor.scope) == 1
+                and factor.values == (-1, 1)
+                and factor.scope[0] in selected
+                and factor.scope[0] not in sign_axes
+            ):
+                sign_axes.add(factor.scope[0])
+            elif (
+                all(v in (0, 1) for v in factor.values)
+                and set(factor.scope) <= selected
+            ):
+                support.append(factor)
+            else:
+                break
+        else:
+            if sign_axes == selected:
+                from .affine_support import contract_affine_support
+                from .functional_support import contract_unique_extension
+
+                value = contract_unique_extension(tuple(support), axes, work)
+                if value is None:
+                    value = contract_affine_support(tuple(support), axes, work)
+                if value is not None:
+                    return LucasTensorReadout(
+                        value % prime**precision,
+                        len(axes),
+                        sum(len(f.scope) for f in factors),
+                        0,
+                        0,
+                        work.used,
+                        work.peak,
+                    )
     rows: list[TensorFactor] = []
     floors: list[int] = []
+    signs: list[int] = []
     upper = 0
-    wires: dict[int, list[int]] = {axis: [] for axis in axes}
-    next_wire = 0
+    remaining = set(axes)
     for factor in factors:
         row = _newton(factor, selected, work)
         degrees = [mask.bit_count() for mask, v in enumerate(row.values) if v]
@@ -379,63 +549,68 @@ def contract_lucas_coefficient(
             return LucasTensorReadout(0, None, 0, 0, 0, work.used, work.peak)
         floors.append(min(degrees))
         upper += max(degrees)
-        local = tuple(range(next_wire, next_wire + len(row.scope)))
-        for axis, wire in zip(row.scope, local, strict=True):
-            wires[axis].append(wire)
-        next_wire += len(local)
-        rows.append(TensorFactor(local, row.values))
+        # Assign each inclusion-exclusion sign to exactly one local factor.
+        # The signs are source-axis labels, not Newton copy coordinates.
+        signs.append(
+            sum(1 << j for j, axis in enumerate(row.scope) if axis in remaining)
+        )
+        remaining.difference_update(row.scope)
+        rows.append(row)
     row_floor = sum(floors)
     lower = max(row_floor, len(axes))
-    if lower > upper or any(not items for items in wires.values()):
+    if lower > upper or remaining:
         return LucasTensorReadout(0, None, upper, 0, 0, work.used, work.peak)
 
+    # At every deformation coordinate w, the weighted local zeta table
+    # f_i(w*x)/w**floor_i is a factor on the ORIGINAL source variables.
+    # Summing with (-1)**(n-|x|) selects precisely the union of all axes:
+    #   sum_x sign(x) prod_i sum_{m subset x} a_i[m] w**(|m|-floor_i)
+    #       = w**(lower-row_floor) G(w).
+    # Thus no copy/OR wires are needed, even at interpolation points.
+    # If there is a residual common factor, use unit nodes so division
+    # is exact in the receiving ring without increasing binary precision.
+    delta = lower - row_floor
     schedule: EliminationPlan | None = None
 
     def evaluate(w: int, modulus: int) -> tuple[int, ...]:
         nonlocal schedule
-        # Normalize exactly once. If row floors are tighter, puncture there;
-        # otherwise remove one occupied mode per source axis in its OR chain.
-        row_normalized = row_floor >= len(axes)
         limbs = max(1, (modulus.bit_length() + 63) // 64)
         network: list[TensorFactor] = []
-        for row, floor in zip(rows, floors, strict=True):
-            work.charge(len(row.values) * (len(row.scope) + 1) * limbs)
-            if row_normalized:
-                table = tuple(
-                    v * pow(w, mask.bit_count() - floor, modulus) % modulus if v else 0
-                    for mask, v in enumerate(row.values)
-                )
-            else:
-                table = tuple(v % modulus for v in row.values)
-            network.append(TensorFactor(row.scope, table))
-        auxiliary = next_wire
-        for copies in wires.values():
-            # Upper-zeta of (-1, +1) on equal source bits is precisely OR.
-            # An OR chain weighs only repeated occupied copies if punctured
-            # here, or is unweighted if rows already own the normalization.
-            if len(copies) == 1:
-                work.charge(2)
-                network.append(TensorFactor((copies[0],), (0, 1)))
-                continue
-            previous = copies[0]
-            for wire in copies[1:]:
-                work.table(3, 8 * limbs)
-                output = auxiliary
-                auxiliary += 1
-                table = tuple(
-                    ((w if a and b and not row_normalized else 1) % modulus)
-                    if c == (a | b)
-                    else 0
-                    for c in (0, 1)
-                    for b in (0, 1)
-                    for a in (0, 1)
-                )
-                network.append(TensorFactor((previous, wire, output), table))
-                previous = output
-            network.append(TensorFactor((previous,), (0, 1)))
+        for row, floor, sign in zip(rows, floors, signs, strict=True):
+            width = len(row.scope)
+            work.table(width, len(row.values) * (width + 3) * limbs)
+            powers = [1]
+            for _ in range(width - floor):
+                powers.append(powers[-1] * w % modulus)
+            values = [
+                v * powers[mask.bit_count() - floor] % modulus if v else 0
+                for mask, v in enumerate(row.values)
+            ]
+            # Upper evaluation on the Boolean subset lattice, using local
+            # zeta transforms only (not the ambient polynomial).
+            for axis in range(width):
+                bit = 1 << axis
+                for mask in range(len(values)):
+                    if mask & bit:
+                        values[mask] = (values[mask] + values[mask ^ bit]) % modulus
+            if modulus != 2 and sign:
+                parity = sign.bit_count() & 1
+                for mask in range(len(values)):
+                    if ((mask & sign).bit_count() & 1) != parity:
+                        values[mask] = -values[mask] % modulus
+            network.append(TensorFactor(row.scope, tuple(values)))
+        if upper - lower > 3:
+            reduced = _parallel_source_quotient(network, work)
+            if reduced is None:
+                return (0,)
+            network = reduced
         if schedule is None:
             schedule = schedule_elimination(tuple(f.scope for f in network), work)
-        return (eliminate_scheduled(network, modulus, work, schedule),)
+        value = eliminate_scheduled(network, modulus, work, schedule)
+        if delta and w != 1:
+            work.charge((1 + delta.bit_length()) * limbs * limbs)
+            value = value * pow(pow(w, delta, modulus), -1, modulus) % modulus
+        return (value,)
 
     values, evaluations, lift = contract_normalized(
         lower,
@@ -444,6 +619,7 @@ def contract_lucas_coefficient(
         precision,
         evaluate,
         work.charge,
+        unit_nodes=bool(delta),
     )
     (value,) = values
     return LucasTensorReadout(
@@ -506,11 +682,13 @@ def count_boolean_support(
 ) -> LucasTensorReadout:
     """Exact support count, not an inference from a vanishing GF(2) coefficient.
 
-    For Boolean guards, multiply by the sign factor (2x-1) on every
-    free axis. The top Newton coefficient is then the unsigned sum of
-    the original guard. The count fits in len(axes)+1 bits, including
-    when every assignment is admitted. Auxiliary variables are counted
-    too; a physical count needs a unique-extension source proof.
+    The signed top-Newton identity equals the ordinary sum-product on
+    the original value factors. Eliminate directly in those coordinates:
+    the sign factors, duplicated Newton axes, and OR wires are not needed
+    for a support count. This uses exactly len(axes)+1 bits, including
+    the full face. Auxiliary variables are counted too; a physical count
+    needs a unique-extension source proof. A direct count uses zero
+    interpolation evaluations and no deformation-support certificate.
     """
     if (
         type(axes) is not tuple
@@ -528,12 +706,107 @@ def count_boolean_support(
         for factor in factors
     ):
         raise ValueError("support count requires Boolean factors on the declared axes")
-    signs = tuple(BooleanFactor((axis,), (-1, 1)) for axis in axes)
-    return contract_lucas_coefficient(
-        factors + signs,
-        axes,
-        prime=2,
-        precision=len(axes) + 1,
-        max_work=max_work,
-        max_width=max_width,
+    work = TensorWork(max_work, max_width)
+    work.charge(len(axes) + len(factors))
+    from .affine_support import contract_affine_support
+    from .functional_support import contract_unique_extension
+
+    direct = contract_unique_extension(factors, axes, work)
+    if direct is None:
+        direct = contract_affine_support(factors, axes, work)
+    if direct is not None:
+        return LucasTensorReadout(direct, None, len(axes), 0, 0, work.used, work.peak)
+    # Propagate source-fixed axes before separator planning. A factor
+    # whose support fixes a bit is a local theorem about every extension.
+    # Substitution is exact and removes the variable rather than creating
+    # an equality-copy wire. This is important for guarded carry networks.
+    active = {i: TensorFactor(f.scope, f.values) for i, f in enumerate(factors)}
+    incidence: dict[int, set[int]] = {}
+    fixed: dict[int, int] = {}
+    for i, factor in active.items():
+        work.charge(1 + len(factor.scope))
+        for axis in factor.scope:
+            incidence.setdefault(axis, set()).add(i)
+    pending = list(active)
+    scheduled = set(active)
+
+    def zero() -> LucasTensorReadout:
+        return LucasTensorReadout(0, None, len(axes), 0, 0, work.used, work.peak)
+
+    while pending:
+        i = pending.pop()
+        scheduled.remove(i)
+        row = active[i]
+        work.charge(len(row.values) + len(row.scope) + 1)
+        known = tuple((j, fixed[v]) for j, v in enumerate(row.scope) if v in fixed)
+        if known:
+            unknown = tuple(j for j, v in enumerate(row.scope) if v not in fixed)
+            scope = tuple(row.scope[j] for j in unknown)
+            base = sum(bit << j for j, bit in known)
+            work.table(len(scope), (1 << len(scope)) * (1 + len(scope)))
+            values = tuple(
+                row.values[
+                    base | sum(((m >> k) & 1) << j for k, j in enumerate(unknown))
+                ]
+                for m in range(1 << len(scope))
+            )
+            for j, _ in known:
+                incidence[row.scope[j]].remove(i)
+            row = active[i] = TensorFactor(scope, values)
+        union = 0
+        intersection = (1 << len(row.scope)) - 1
+        live = 0
+        for mask, value in enumerate(row.values):
+            if value:
+                live += 1
+                union |= mask
+                intersection &= mask
+        if not live:
+            return zero()
+        if live == len(row.values):
+            del active[i]
+            for axis in row.scope:
+                incidence[axis].remove(i)
+            continue
+        for j, axis in enumerate(row.scope):
+            bit = 1 << j
+            if union & bit and not intersection & bit:
+                continue
+            value = int(bool(intersection & bit))
+            if axis in fixed and fixed[axis] != value:
+                return zero()
+            fixed[axis] = value
+            work.charge(1 + len(incidence[axis]))
+            for target in incidence[axis]:
+                if target not in scheduled:
+                    scheduled.add(target)
+                    pending.append(target)
+    rows = list(active.values())
+    used = {axis for row in rows for axis in row.scope}
+    # Original incident axes determine independent free dimensions. Aliases
+    # are dependent variables, so do not count them again as free factors.
+    reduced = _parallel_source_quotient(rows, work)
+    if reduced is None:
+        return zero()
+    rows = reduced
+    for row in rows:
+        work.table(len(row.scope), len(row.values))
+    plan = schedule_elimination(tuple(row.scope for row in rows), work)
+    # Count only the incident axes in the tensor. Each omitted free axis
+    # contributes one independent factor two to the exact unsigned sum.
+    modulus = 1 << (1 + len({axis for row in rows for axis in row.scope}))
+    value = eliminate_scheduled(rows, modulus, work, plan)
+    work.charge(1 + (len(axes) + 64) // 64)
+    value <<= len(axes) - len(used) - len(fixed)
+    if value > 1 << len(axes):
+        raise ArithmeticError("Boolean support exceeds its admitted face")
+    return LucasTensorReadout(
+        value,
+        None,
+        len(axes),
+        0,
+        0,
+        work.used,
+        work.peak,
+        work.packed,
     )
