@@ -5,7 +5,6 @@ from __future__ import annotations
 import os
 from collections.abc import Generator, Iterable, MutableMapping
 from contextlib import contextmanager
-from dataclasses import dataclass
 from sys import getsizeof
 from types import TracebackType
 from typing import TYPE_CHECKING, Self
@@ -31,6 +30,7 @@ from number_compiler.resources.ledger import (
 )
 from number_compiler.resources.lifecycle import cleanup_all, cleanup_on_error
 
+from .mahler_cf_block_view import Pow5OrderedBlock as Pow5OrderedBlock
 from .mahler_cf_packed_segment import PackedPow5Row, packed_pow5_segment
 from .mahler_cf_row_planning import (
     geometric_rows as _geometric_rows,
@@ -51,21 +51,13 @@ if TYPE_CHECKING:
     from number_compiler.arithmetic.automata.carry_spacetime_trace import (
         Pow5SpatialTrace,
     )
-    from number_compiler.arithmetic.automata.lucas_rank import MaskedFace
     from number_compiler.arithmetic.automata.ordered_spatial_band import (
         OrderedSpatialBand,
-    )
-    from number_compiler.sequences.antihydra.mahler_cf_context_action import (
-        Pow5ContextAction,
     )
     from number_compiler.sequences.antihydra.mahler_cf_reciprocal_tile import (
         ReciprocalTile,
     )
-    from number_compiler.sequences.antihydra.mahler_cf_temporal_weight import (
-        Pow5TemporalWeightedAction,
-    )
 
-    from .mahler_cf_lucas_carry import LucasCarryReadout
 
 _MAX_BLOCK_ROWS = 64
 _MAX_SPATIAL_WIDTH = 32
@@ -77,79 +69,6 @@ _PACKED_ORDERED_MIN_WIDTH = 18
 
 # Include the immutable native bank and bounded temporary endpoint tuples.
 _PREFIX_INDEX_WORDS = (getsizeof(b"") + 32 * 17 + 7) // 8 + 32
-
-
-@dataclass(frozen=True, slots=True)
-class Pow5OrderedBlock:
-    """A source-issued chronological product with exact prefix access."""
-
-    _owner: Pow5OrderedBlockSource
-    _epoch: int
-
-    @property
-    def coefficient_count(self) -> int:
-        return self._owner.checked_count(self, self._epoch)
-
-    @property
-    def product(self) -> Matrix2:
-        return self._owner.checked_product(self, self._epoch)
-
-    def prefix(self, length: int) -> Matrix2:
-        """Return the first length coefficients in physical order."""
-        return self.segment(0, length)
-
-    def segment(self, start: int, length: int) -> Matrix2:
-        """Return a source-authenticated interval in physical order."""
-        return self._owner.checked_segment(self, self._epoch, start, length)
-
-    def context_source(self) -> tuple[Pow5OrderedBlockSource, int]:
-        """Return the issuer and epoch of this admitted block."""
-        self._owner.authenticate_block(self, self._epoch)
-        return self._owner, self._epoch
-
-    def context_reservation(self) -> LedgerReservation:
-        """Charge an ordered context action to the authenticated source."""
-        return self._owner.context_reservation(self, self._epoch)
-
-    def context_action(
-        self, slices: tuple[tuple[int, int], ...], context: tuple[int, ...]
-    ) -> Pow5ContextAction:
-        """Issue a contextual mod-25 action over ordered source intervals."""
-        from number_compiler.sequences.antihydra.mahler_cf_context_action import (
-            issue_context_action,
-        )
-
-        return issue_context_action(self, slices, context)
-
-    def lucas_projective_defect(
-        self,
-        cut: int,
-        width: int,
-        rows: tuple[int, int],
-        face: MaskedFace,
-        *,
-        sector: int | None = None,
-        max_work: int = 1_000_000,
-    ) -> LucasCarryReadout:
-        """Selected GF(2) physical-phase defect; never a period certificate."""
-        from .mahler_cf_lucas_carry import settled_lucas_defect
-
-        source, epoch = self.context_source()
-        start = source.checked_temporal_start(self, epoch)
-        with self.context_reservation() as scratch:
-            result = settled_lucas_defect(
-                start, cut, width, rows, face, scratch, sector=sector, max_work=max_work
-            )
-            source.checked_temporal_start(self, epoch)
-            return result
-
-    def temporal_weighted_action(self) -> Pow5TemporalWeightedAction:
-        """Issue the bounded temporal prefix action of this single source row."""
-        from number_compiler.sequences.antihydra.mahler_cf_temporal_weight import (
-            issue_temporal_weighted_action,
-        )
-
-        return issue_temporal_weighted_action(self)
 
 
 class Pow5OrderedBlockSource(Pow5DigitReceiver):

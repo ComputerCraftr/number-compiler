@@ -10,7 +10,7 @@
 #include <array>
 #include <bit>
 #include <cstdint>
-#if defined(__SIZEOF_INT128__) && PY_VERSION_HEX >= 0x030D0000
+#if defined(__SIZEOF_INT128__)
 namespace number_compiler {
 namespace fractional_batch_detail {
 using U = std::uint64_t;

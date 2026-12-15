@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 from types import TracebackType
-from typing import Self
+from typing import TYPE_CHECKING, Self
 
 from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
 from number_compiler.arithmetic.automata.slp_interval import (
@@ -21,6 +21,9 @@ from number_compiler.resources.ledger import (
     ResourceLedger,
 )
 from number_compiler.resources.lifecycle import cleanup_all, cleanup_on_error
+
+if TYPE_CHECKING:
+    from .mahler_cf_covector import CFProjection
 
 _MAX_EXPONENT = 4096
 
@@ -75,6 +78,17 @@ class Pow5CFSource:
     def close(self) -> None:
         self._closed = True
         cleanup_all((self._matrices.dispose, self._arena.dispose))
+
+    def complete_covector(
+        self, rows: int, coefficients: tuple[int, ...], modulus: int
+    ) -> CFProjection:
+        """Read the next complete unpadded rows without advancing this source."""
+        from .mahler_cf_covector import complete_character
+
+        self._require_open()
+        return complete_character(
+            self._exponent + 1, rows, coefficients, modulus, ledger=self.ledger
+        )
 
     def next_row(self) -> Pow5CFRow:
         """Publish the next row; failed retirement revokes the source."""

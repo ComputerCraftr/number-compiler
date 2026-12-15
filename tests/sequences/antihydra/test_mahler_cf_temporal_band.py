@@ -383,3 +383,67 @@ def test_cut4_relative_inlet_preserves_short_and_budget_fallback() -> None:
                 else:
                     assert packet["status"] == "unavailable"
                 assert ledger.nodes == ledger.entries == 0
+
+
+def test_default_half_sheet_before_row_acquisition(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("NUMBER_COMPILER_ENABLE_CF_TEMPORAL_LIFT", raising=False)
+    args = (14, 11, 10, 1024, 25)
+    expected = literal_temporal_band(*args)
+
+    def forbidden(*args: object) -> None:
+        raise AssertionError("default source reopened the chronological row fold")
+
+    monkeypatch.setattr(temporal, "_fold_rows", forbidden)
+    ledger = ResourceLedger()
+    actual = temporal.temporal_band(*args, ledger=ledger, max_observer_terms=2560)
+    assert actual["matrix"] == expected
+    work = actual["work"]
+    assert isinstance(work, dict) and work["rows"] == 256
+    assert ledger.nodes == ledger.entries == 0
+
+
+def test_mod5_identity_uses_actual_half_period(monkeypatch: pytest.MonkeyPatch) -> None:
+    cut, width = 11, 10
+    rows = 60 * (1 << (cut - 3))
+    assert literal_temporal_band(cut, cut, width, rows, 5) == ((1, 0), (0, 1))
+
+    def forbidden(*args: object, **kwargs: object) -> None:
+        raise AssertionError("the certified half-period identity opened source")
+
+    monkeypatch.setattr(temporal, "pow", forbidden, raising=False)
+    packet = temporal.temporal_band(
+        cut, cut, width, rows * 10**80, 5, ledger=ResourceLedger(), max_observer_terms=0
+    )
+    assert packet["matrix"] == ((1, 0), (0, 1))
+
+
+def test_mod25_150_wrap_identity_before_source_open(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # All full periods reduce to a square in SL2(F5). The mod-25 lift
+    # has exponent five on the identity congruence kernel.
+    for cut in (4, 5, 6, 7):
+        for width in (1, cut - 1, cut):
+            assert literal_temporal_band(
+                cut + 3, cut, width, 150 * (1 << (cut - 2)), 25
+            ) == ((1, 0), (0, 1))
+
+    def forbidden(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("identity opened its physical source")
+
+    monkeypatch.setattr(temporal, "_fold_rows", forbidden)
+    monkeypatch.setattr(temporal, "pow", forbidden, raising=False)
+    ledger = ResourceLedger()
+    result = temporal.temporal_band(
+        18,
+        18,
+        18,
+        150 * (1 << 16) * ((1 << 4072) + 1),
+        25,
+        ledger=ledger,
+        max_observer_terms=0,
+    )
+    assert result["status"] == "available" and result["matrix"] == ((1, 0), (0, 1))
+    assert ledger.nodes == ledger.entries == 0

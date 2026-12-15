@@ -8,7 +8,6 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
-from math import comb
 
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.contracts.input_validation import require_integer
@@ -530,6 +529,47 @@ class OrderedMatrixProgram:
         return OrderedMatrixProduct(result, work, reads)
 
 
+def homogeneous_pullback(
+    coefficients: tuple[int, ...], matrix: Matrix2
+) -> tuple[int, ...]:
+    """Substitute an admitted column action in a homogeneous form.
+
+    Share the growing power of the second linear form through Horner steps.
+    Only the current two coefficient vectors live. There are no divisions.
+    """
+    a, b, c, d = matrix.entries
+    ring = matrix.modulus
+    if not a and not d:
+        a, d, b, c = c, b, 0, 0
+        coefficients = coefficients[::-1]
+    if not b and not c:
+        degree = len(coefficients) - 1
+        if a == d == 1:
+            return (
+                coefficients if ring is None else tuple(t % ring for t in coefficients)
+            )
+        if ring is None:
+            return tuple(
+                t * int(a**i) * int(d ** (degree - i))
+                for i, t in enumerate(coefficients)
+            )
+        return tuple(
+            t * pow(a, i, ring) * pow(d, degree - i, ring) % ring
+            for i, t in enumerate(coefficients)
+        )
+    result = [coefficients[-1] if ring is None else coefficients[-1] % ring]
+    scale = [1]
+    for weight in reversed(coefficients[:-1]):
+        result.append(0)
+        scale.append(0)
+        for j in range(len(scale) - 1, -1, -1):
+            v = d * scale[j] + (c * scale[j - 1] if j else 0)
+            u = b * result[j] + (a * result[j - 1] if j else 0) + weight * v
+            scale[j] = v if ring is None else v % ring
+            result[j] = u if ring is None else u % ring
+    return tuple(result)
+
+
 @dataclass(frozen=True, slots=True)
 class OrderedCovector:
     """Coefficients of sum c[i]*p**i*q**(degree-i); output only."""
@@ -553,18 +593,9 @@ class OrderedCovector:
     def pullback(self, matrix: Matrix2) -> OrderedCovector:
         if type(matrix) is not Matrix2 or matrix.modulus != self.modulus:
             raise ValueError("covector and matrix must have the same ring")
-        a, b, c, d = matrix.entries
-        degree = len(self.coefficients) - 1
-        out = [0] * (degree + 1)
-        for i, coefficient in enumerate(self.coefficients):
-            for j in range(i + 1):
-                left = comb(i, j) * a**j * b ** (i - j)
-                for k in range(degree - i + 1):
-                    right = comb(degree - i, k) * c**k * d ** (degree - i - k)
-                    out[j + k] += coefficient * left * right
-                    if self.modulus is not None:
-                        out[j + k] %= self.modulus
-        return OrderedCovector(tuple(out), self.modulus)
+        return OrderedCovector(
+            homogeneous_pullback(self.coefficients, matrix), self.modulus
+        )
 
     def value(self, p: int, q: int) -> int:
         require_integer(p, "first coordinate")

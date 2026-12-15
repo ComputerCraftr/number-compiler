@@ -271,7 +271,15 @@ def temporal_band(
         full_period = 1 << (cut - 2)
         period = full_period // 2 if modulus == 5 else full_period
         # Keep the already certified full-period identity and inverse span.
-        identity_period = (60 if modulus == 5 else 300) * full_period
+        # Mod five the half-sheet leading flip is invisible. Its half
+        # period has even length, so its ordered action lies in SL2(F5).
+        # The group exponent 60 applies to that actual source period.
+        # Modulo 5 the complete mod-25 monodromy reduces to C**2, where
+        # C is the half-period product in SL2(F5). C**60=I, hence the
+        # full monodromy to the 30th power lies in I+5 M2(Z/25).
+        # That kernel has exponent five. No half-sheet acquisition is
+        # required to certify the universal 150-wrap identity.
+        identity_period = 60 * period if modulus == 5 else 150 * full_period
         remainder = rows % identity_period
         if remainder == 0:
             ledger.bump(_keys.MAHLER_CF_TEMPORAL_IDENTITY_HITS)
@@ -284,7 +292,7 @@ def temporal_band(
             use_half_sheet = (
                 modulus == 25
                 and cut >= 8
-                and environ.get("NUMBER_COMPILER_ENABLE_CF_TEMPORAL_LIFT") == "1"
+                and environ.get("NUMBER_COMPILER_ENABLE_CF_TEMPORAL_LIFT", "1") == "1"
             )
             acquisition_rows = period // 2 if use_half_sheet else period
             use_period = (

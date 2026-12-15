@@ -7,6 +7,7 @@ import pytest
 
 from number_compiler.arithmetic.automata.lucas_rank import MaskedFace
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
+from number_compiler.kernels import native_continuant_module
 from number_compiler.resources.ledger import LedgerReservation, ResourceLedger
 from number_compiler.sequences.antihydra.mahler_cf_lucas_carry import (
     settled_lucas_defect,
@@ -64,6 +65,12 @@ def _interval_oracle(cut: int, width: int, stop: int) -> int:
     return result
 
 
+def _random_masks(rng: Random, cut: int) -> tuple[int, int]:
+    bound = 1 << (cut - 3)
+    free = rng.randrange(bound)
+    return free, rng.randrange(bound) & ~free
+
+
 def test_random_physical_faces() -> None:
     rng = Random(381)
     ledger = ResourceLedger()
@@ -71,8 +78,7 @@ def test_random_physical_faces() -> None:
     for _ in range(400):
         cut = rng.randrange(4, 11)
         width = rng.randrange(1, cut + 1)
-        free = rng.randrange(1 << (cut - 3))
-        fixed = rng.randrange(1 << (cut - 3)) & ~free
+        free, fixed = _random_masks(rng, cut)
         row = rng.randrange(8)
         rows = (row, row + rng.randrange(4))
         face = MaskedFace(free, fixed)
@@ -120,3 +126,233 @@ def test_live_source_owner_without_suffix_actions_and_rollback() -> None:
         with pytest.raises((ValueError, RuntimeError)):
             block.lucas_projective_defect(8, 5, (0, 1), face)
     assert ledger.nodes == ledger.entries == 0
+
+
+def test_lifted_physical_counts_not_just_parity() -> None:
+    rng = Random(642)
+    ledger = ResourceLedger()
+    owner = ledger.register("test-lifted-lucas", "observer-scratch")
+    for _ in range(80):
+        cut = rng.randrange(4, 9)
+        width = rng.randrange(1, cut + 1)
+        free, fixed = _random_masks(rng, cut)
+        row = rng.randrange(4)
+        rows = row, row + rng.randrange(3)
+        face = MaskedFace(free, fixed)
+        expected = [0] * 6
+        for u in range(1 << (cut - 3)):
+            if u & ~free != fixed:
+                continue
+            words = tuple(
+                (1 + 4 * u)
+                * pow(5, r, 1 << cut)
+                % (1 << cut)
+                * 5**cut
+                // 10 ** (cut - width)
+                for r in rows
+            )
+            for p in range(6):
+                expected[p] += _point(words[0], width, p) != _point(words[1], width, p)
+        with LedgerReservation(ledger, owner) as scratch:
+            result = settled_lucas_defect(
+                cut, cut, width, rows, face, scratch, exact_counts=True
+            )
+        assert result.defect_counts == tuple(expected)
+        assert result.parity_mask == sum((v & 1) << p for p, v in enumerate(expected))
+    assert ledger.nodes == ledger.entries == 0
+
+
+def test_native_carry_prefix_matches_portable(monkeypatch: pytest.MonkeyPatch) -> None:
+
+    if not callable(getattr(native_continuant_module(), "lucas_carry_parity", None)):
+        pytest.skip("native Lucas carry module unavailable")
+    ledger = ResourceLedger()
+    owner = ledger.register("test-native-lucas", "observer-scratch")
+    args = (20, 20, 8, (0, 1), MaskedFace((1 << 16) - 1))
+    monkeypatch.setenv("NUMBER_COMPILER_ENABLE_CF_LUCAS_NATIVE", "0")
+    with LedgerReservation(ledger, owner) as scratch:
+        expected = settled_lucas_defect(*args, scratch, sector=0)
+    monkeypatch.setenv("NUMBER_COMPILER_ENABLE_CF_LUCAS_NATIVE", "1")
+    with LedgerReservation(ledger, owner) as scratch:
+        actual = settled_lucas_defect(*args, scratch, sector=0)
+    assert actual.native and not expected.native
+    assert actual.parity_mask == expected.parity_mask
+    assert actual.work <= 1_000_000
+    assert ledger.nodes == ledger.entries == 0
+
+
+def _literal_joint(
+    cut: int, width: int, rows: tuple[int, int], face: MaskedFace, sector: int | None
+) -> tuple[int, int | None]:
+    count = 0
+    first = None
+    for u in range(1 << (cut - 3)):
+        if u & ~face.free != face.fixed:
+            continue
+        words = tuple(
+            (1 + 4 * u)
+            * pow(5, r, 1 << cut)
+            % (1 << cut)
+            * 5**cut
+            // 10 ** (cut - width)
+            for r in rows
+        )
+        points = range(6) if sector is None else (sector,)
+        if any(
+            _point(words[0], width, p) != _point(words[1], width, p) for p in points
+        ):
+            count += 1
+            if first is None:
+                first = u
+    return count, first
+
+
+def test_joint_gauge_and_minimum_witness_before_suffix_acquisition(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    rng = Random(9124)
+    ledger = ResourceLedger()
+    owner = ledger.register("test-relative-lucas", "observer-scratch")
+    monkeypatch.setenv("NUMBER_COMPILER_ENABLE_CF_LUCAS_NATIVE", "0")
+    for _ in range(160):
+        cut = rng.randrange(4, 13)
+        width = rng.randrange(1, cut + 1)
+        free = rng.randrange(1 << (cut - 3))
+        face = MaskedFace(free, rng.randrange(1 << (cut - 3)) & ~free)
+        row = rng.randrange(8)
+        rows = (row, row + rng.randrange(4))
+        for sector in (None, rng.randrange(6)):
+            expected, first = _literal_joint(cut, width, rows, face, sector)
+            with LedgerReservation(ledger, owner) as scratch:
+                result = settled_lucas_defect(
+                    cut,
+                    cut,
+                    width,
+                    rows,
+                    face,
+                    scratch,
+                    sector=sector,
+                    exact_counts=True,
+                    any_sector=sector is None,
+                    minimum_witness=True,
+                )
+            if sector is None:
+                assert result.any_count is not None
+                count = result.any_count
+            else:
+                assert result.defect_counts is not None
+                count = result.defect_counts[0]
+            assert (count, result.first_witness) == (expected, first)
+            assert result.parity_mask == count % 2
+    assert ledger.nodes == ledger.entries == 0
+
+
+@pytest.mark.parametrize(
+    "cut,width,free,selected,joint",
+    (
+        (20, 18, 14, 13642, 16080),
+        (21, 19, 15, 27244, 32189),
+        (22, 20, 16, 54647, 64450),
+    ),
+)
+def test_native_scalar_counts_match_donor(
+    cut: int,
+    width: int,
+    free: int,
+    selected: int,
+    joint: int,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    if not callable(getattr(native_continuant_module(), "lucas_carry_count", None)):
+        pytest.skip("native exact carry extension unavailable")
+    monkeypatch.setenv("NUMBER_COMPILER_ENABLE_CF_LUCAS_NATIVE", "1")
+    ledger = ResourceLedger()
+    owner = ledger.register("native-scalar-count", "observer-scratch")
+    face = MaskedFace((1 << free) - 1)
+    for sector, expected in ((0, selected), (None, joint)):
+        with LedgerReservation(ledger, owner) as scratch:
+            result = settled_lucas_defect(
+                cut,
+                cut,
+                width,
+                (0, 1),
+                face,
+                scratch,
+                sector=sector,
+                exact_counts=True,
+                any_sector=sector is None,
+            )
+        assert result.native and result.work < 1_000_000
+        if sector is None:
+            assert result.any_count == expected
+        else:
+            assert result.defect_counts == (expected,)
+    assert ledger.nodes == ledger.entries == 0
+
+
+def test_public_joint_minimum_and_rollback() -> None:
+    ledger = ResourceLedger()
+    with Pow5OrderedBlockSource(ledger, reciprocal=True) as source:
+        source.row_digits(9, max_bits=100)
+        block = source.next_block(1, 100, prefix_limit=1)
+        face = MaskedFace(31, 32)
+        expected = _literal_joint(9, 5, (0, 1), face, None)
+        before = ledger.nodes, ledger.entries
+        with patch.object(
+            Pow5OrderedBlockSource,
+            "checked_segment",
+            side_effect=AssertionError("suffix acquisition"),
+        ):
+            result = block.lucas_projective_defect(
+                9,
+                5,
+                (0, 1),
+                face,
+                exact_counts=True,
+                any_sector=True,
+                minimum_witness=True,
+            )
+            assert (result.any_count, result.first_witness) == expected
+            with pytest.raises(BlockContextBudgetExceeded):
+                block.lucas_projective_defect(
+                    9, 5, (0, 1), face, exact_counts=True, any_sector=True, max_work=50
+                )
+        assert (ledger.nodes, ledger.entries) == before
+    assert ledger.nodes == ledger.entries == 0
+
+
+def test_symbolic_projective_period_matches_literal_primitive_return() -> None:
+    from number_compiler.sequences.antihydra.mahler_cf_lucas_carry import (
+        settled_lucas_period,
+    )
+
+    for cut in range(4, 10):
+        period = 1 << (cut - 3)
+        for width in range(1, cut + 1):
+            rows = []
+            for i in range(period):
+                word = pow(5, i, 1 << cut) * 5**cut // 10 ** (cut - width)
+                rows.append(tuple(_point(word, width, p) for p in range(6)))
+            want = next(
+                1 << j
+                for j in range(cut - 2)
+                if all(
+                    row == rows[(i + (1 << j)) % period] for i, row in enumerate(rows)
+                )
+            )
+            ledger = ResourceLedger()
+            result = settled_lucas_period(cut, cut, width, ledger)
+            assert result.period == want and result.work <= 1_000_000
+            if want > 1:
+                _, first = _literal_joint(
+                    cut, width, (0, want // 2), MaskedFace(period - 1), None
+                )
+                assert (
+                    result.first_witness == first and result.rejected_shift == want // 2
+                )
+            else:
+                assert result.first_witness is result.rejected_shift is None
+            assert ledger.nodes == ledger.entries == 0
+            with pytest.raises(BlockContextBudgetExceeded):
+                settled_lucas_period(cut, cut, width, ledger, max_work=result.work - 1)
+            assert ledger.nodes == ledger.entries == 0

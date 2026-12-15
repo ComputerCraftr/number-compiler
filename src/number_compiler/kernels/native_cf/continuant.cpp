@@ -2,6 +2,7 @@
 #include "../native_common/unsigned_limbs.hpp"
 #include "antihydra_leaf.hpp"
 #include "fractional_batch.hpp"
+#include "lucas_carry.hpp"
 #include <Python.h>
 #include <array>
 #include <cstddef>
@@ -656,6 +657,12 @@ PyObject *settled_mod25_period(PyObject * /*unused*/, PyObject *args) {
 }
 
 PyMethodDef methods[] = {
+#if defined(__SIZEOF_INT128__)
+    {"lucas_carry_count", number_compiler::cf_lucas::carry_count,
+     METH_VARARGS, "Exact selected or joint projective defect count."},
+    {"lucas_carry_parity", number_compiler::cf_lucas::carry_parity,
+     METH_VARARGS, "Contract bounded arithmetic carry modes before suffix acquisition."},
+#endif
     {
         "settled_mod25_period",
         settled_mod25_period,
@@ -663,7 +670,7 @@ PyMethodDef methods[] = {
         "Contract an admitted settled half-sheet into a modular period and "
         "prefix.",
     },
-#if defined(__SIZEOF_INT128__) && PY_VERSION_HEX >= 0x030D0000
+#if defined(__SIZEOF_INT128__)
     {
         "fractional_batch",
         number_compiler::fractional_batch,
@@ -726,5 +733,13 @@ PyModuleDef module = {
 };
 } // namespace
 extern "C" PyObject *number_compiler_cf_continuant_module_create() {
-    return PyModule_Create(&module);
+    PyObject *result = PyModule_Create(&module);
+#if defined(NC_CF_VECTOR_SEPARATOR)
+    if (result && number_compiler::cf_lucas::separator_available() &&
+        PyModule_AddIntConstant(result, "LUCAS_SEPARATOR_LANES", 64) < 0) {
+        Py_DECREF(result);
+        return nullptr;
+    }
+#endif
+    return result;
 }
