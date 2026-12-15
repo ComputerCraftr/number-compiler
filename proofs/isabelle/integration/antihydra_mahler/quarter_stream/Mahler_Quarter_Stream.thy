@@ -111,6 +111,107 @@ lemma mahler_fractional_splice_floor_cutoff:
     2 * shift * innovation < upper"
   using assms by (simp add: less_eq_div_iff_mult_less_eq mult.commute; arith)
 
+
+text \<open>The rank zero denotes the full reset interval. A matched greedy
+prefix advances one rank; exceeding its next digit fails immediately.\<close>
+
+definition mahler_rank_step :: "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat option" where
+  "mahler_rank_step rank boundary digit =
+    (if digit < boundary then Some 0 else if digit = boundary then Some (Suc rank) else None)"
+
+fun mahler_rank_run :: "nat option \<Rightarrow> (nat \<times> nat) list \<Rightarrow> nat option" where
+  "mahler_rank_run rank [] = rank"
+| "mahler_rank_run rank ((boundary,digit)#rest) =
+    mahler_rank_run (case rank of None \<Rightarrow> None | Some r \<Rightarrow> mahler_rank_step r boundary digit) rest"
+
+lemma mahler_rank_reachable:
+  "mahler_rank_step r b d = Some q \<longleftrightarrow>
+    (d < b \<and> q = 0) \<or> (d = b \<and> q = Suc r)"
+  by (auto simp: mahler_rank_step_def)
+
+lemma mahler_rank_run_append:
+  "mahler_rank_run r (xs @ ys) = mahler_rank_run (mahler_rank_run r xs) ys"
+  by (induction xs arbitrary: r) (auto split: prod.splits option.splits)
+
+lemma mahler_rank_failure_absorbing:
+  "mahler_rank_run None xs = None"
+  by (induction xs) (auto split: prod.splits)
+
+lemma mahler_rank_first_exit:
+  assumes "mahler_rank_run (Some start) prefix = Some r" "boundary < digit"
+  shows "mahler_rank_run (Some start) (prefix @ (boundary,digit)#rest) = None"
+  using assms by (simp add: mahler_rank_run_append mahler_rank_step_def mahler_rank_failure_absorbing)
+
+lemma mahler_monotone_cutoff_rank:
+  fixes cutoff :: "nat \<Rightarrow> nat"
+  assumes mono: "\<And>i j. i \<le> j \<Longrightarrow> cutoff i \<le> cutoff j"
+    and exists: "\<exists>i. innovation \<le> cutoff i"
+  shows "(LEAST i. innovation \<le> cutoff i) \<le> rank \<longleftrightarrow> innovation \<le> cutoff rank"
+proof
+  assume "(LEAST i. innovation \<le> cutoff i) \<le> rank"
+  moreover have "innovation \<le> cutoff (LEAST i. innovation \<le> cutoff i)"
+    using exists by (rule LeastI_ex)
+  ultimately show "innovation \<le> cutoff rank" using mono by (meson order_trans)
+next
+  assume "innovation \<le> cutoff rank"
+  then show "(LEAST i. innovation \<le> cutoff i) \<le> rank" by (rule Least_le)
+qed
+
+
+text \<open>The scaled upper endpoint has a signed intermediate value. A
+nonpositive result is an empty half-open interval and stops the walk.\<close>
+
+definition mahler_scaled_upper_step :: "nat \<Rightarrow> int \<Rightarrow> nat \<Rightarrow> int" where
+  "mahler_scaled_upper_step depth upper digit =
+    min (2 ^ Suc depth) (3 * upper - int digit * 2 ^ Suc depth)"
+
+definition mahler_packed_upper_step :: "nat \<Rightarrow> int option \<Rightarrow> nat \<Rightarrow> int option" where
+  "mahler_packed_upper_step depth upper digit =
+    (case upper of None \<Rightarrow> None | Some u \<Rightarrow>
+       let v = mahler_scaled_upper_step depth u digit
+       in if v \<le> 0 then None else Some v)"
+
+lemma mahler_positive_some:
+  fixes x y :: int
+  shows "((if x \<le> 0 then None else Some x) = Some y) \<longleftrightarrow> (y = x \<and> 0 < y)"
+  by auto
+
+lemma mahler_packed_upper_continuation:
+  "mahler_packed_upper_step depth (Some upper) digit = Some next \<longleftrightarrow>
+    next = min (2 ^ Suc depth) (3 * upper - int digit * 2 ^ Suc depth) \<and> 0 < next"
+  by (simp only: mahler_packed_upper_step_def mahler_scaled_upper_step_def option.case Let_def mahler_positive_some)
+
+lemma mahler_packed_upper_first_exit:
+  "mahler_packed_upper_step depth (Some upper) digit = None \<longleftrightarrow>
+    min (2 ^ Suc depth) (3 * upper - int digit * 2 ^ Suc depth) \<le> 0"
+  by (simp only: mahler_packed_upper_step_def mahler_scaled_upper_step_def option.case Let_def; split if_splits; simp)
+
+lemma mahler_packed_upper_refusal_persists:
+  "mahler_packed_upper_step depth None digit = None"
+  by (simp add: mahler_packed_upper_step_def)
+
+lemma mahler_ranked_threshold_monotone:
+  fixes gain denominator :: nat
+  assumes "v \<le> w"
+  shows "(gain * v - 1) div denominator \<le> (gain * w - 1) div denominator"
+  by (rule div_le_mono) (use assms in \<open>simp add: diff_le_mono\<close>)
+
+
+lemma mahler_greedy_scaled_step:
+  fixes upper scale digit :: int
+  assumes "0 < scale" "0 < upper" "upper \<le> scale"
+    "3 * upper \<noteq> 2 * scale" "0 \<le> digit" "digit \<le> 1"
+  defines "boundary \<equiv> if 3 * upper > 2 * scale then 1 else 0"
+  shows "(digit < boundary \<longrightarrow> min (2*scale) (3*upper-digit*2*scale) = 2*scale) \<and>
+    (digit = boundary \<longrightarrow> 0 < 3*upper-digit*2*scale \<and>
+      min (2*scale) (3*upper-digit*2*scale) = 3*upper-digit*2*scale) \<and>
+    (digit > boundary \<longrightarrow> 3*upper-digit*2*scale < 0)"
+  proof -
+    have digits: "digit = 0 \<or> digit = 1" using assms(5,6) by arith
+    show ?thesis using assms(1-4) digits unfolding boundary_def
+      by (auto simp: min_def split: if_splits; arith)
+  qed
+
 ML \<open>
   val checked = @{thms mahler_cyclic_window_unwrap mahler_cyclic_window_nowrap
     mahler_strict_shifted_window mahler_stream_merge_spec
@@ -118,7 +219,11 @@ ML \<open>
     mahler_heap_pop_preserves_multiplicity
     mahler_heap_pop_preserves_order mahler_shifted_cyclic_interval
     mahler_wrapped_translated_runs_sorted mahler_fractional_splice_strict
-    mahler_fractional_splice_floor_cutoff};
+    mahler_fractional_splice_floor_cutoff mahler_rank_reachable
+    mahler_rank_run_append mahler_rank_failure_absorbing mahler_rank_first_exit
+    mahler_monotone_cutoff_rank mahler_packed_upper_continuation
+    mahler_packed_upper_first_exit mahler_packed_upper_refusal_persists
+    mahler_ranked_threshold_monotone mahler_greedy_scaled_step};
   val _ = if null (Thm_Deps.all_oracles checked) andalso
     not (Thm_Deps.has_skip_proof checked) then ()
     else error "Mahler quarter-stream proof depends on an untrusted proof";

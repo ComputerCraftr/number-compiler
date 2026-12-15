@@ -485,6 +485,13 @@ multiplicity laws for rotated rows and heap transitions. The transition
 laws require selection of a minimum head. Python heap operations,
 allocation bounds and the end-to-end enumeration have differential tests.
 
+For [finite exclusion](cli.md#checking-a-finite-exclusion), the same
+theory checks the greedy upper-bound transition, the first accepting
+rank for monotone cutoffs and the absorbing empty interval. Rank lookup
+requires an existing covering threshold. The native issuer checks that
+each generated word has one. The lemmas do not establish refinement of
+the C++ integer limbs or the complete packed table.
+
 For the [raw suffix](research/antihydra-mahler.md#reading-a-raw-suffix),
 [`antihydra_raw15_split_phase` and `antihydra_raw15_half_flip_transport`](../proofs/isabelle/families/antihydra/antihydra/Antihydra_Dyadic_Borrow_Refinement.thy)
 establish the factorization for `k ≥ w` and transport a supplied dyadic
