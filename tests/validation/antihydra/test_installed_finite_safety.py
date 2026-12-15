@@ -194,3 +194,59 @@ def test_installed_seed_exclusion(
             timeout=15,
         )
         assert refused.returncode == 2 and not refused.stdout
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize("mode", ("native", "pure"))
+def test_installed_seed_exclusion_masked_window(
+    mode: Literal["native", "pure"], tmp_path: Path
+) -> None:
+    interpreter = installed_interpreter(mode)
+    for entry in (console_command, module_command):
+        args = entry(
+            interpreter,
+            "antihydra",
+            "--nth",
+            "46",
+            "--seed-bits",
+            "28",
+            "--exit-limit",
+            "190",
+            "--info",
+            "safety.seed-exclusion",
+            "--no-value",
+            "--format",
+            "json",
+        )
+        result = subprocess.run(
+            args,
+            cwd=tmp_path,
+            env=installed_environment(),
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=True,
+        )
+        packet = json.loads(result.stdout)["info"]["safety.seed-exclusion"]
+        assert (
+            packet["positive_count"],
+            packet["first_exit"],
+            packet["last_exit"],
+            packet["last_seed"],
+            packet["unresolved"],
+        ) == (722, 47, 61, 119104516, 0)
+        if mode == "native":
+            assert packet["split"] == 20
+            assert packet["right_prefixes"] > 0
+            assert packet["bucket_inspections"] >= packet["raw_hits"]
+            assert packet["occupied_buckets"] > 0
+            assert packet["bucket_scratch_bytes"] > 0
+        refused = subprocess.run(
+            [*args, "--max-observer-terms", str(packet["work_units"] - 1)],
+            cwd=tmp_path,
+            env=installed_environment(),
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+        assert refused.returncode == 2 and not refused.stdout

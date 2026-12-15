@@ -66,3 +66,29 @@ def test_foreign_packed_receipt(
     with pytest.raises(ArithmeticError, match="receipt"):
         finite_exclusion(12, 18, 190, max_work=10000, ledger=ledger)
     assert ledger.nodes == ledger.entries == 0
+
+
+def test_sparse_directory_receipt_and_reservation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from types import SimpleNamespace
+
+    calls: list[tuple[int, ...]] = []
+
+    def invalid(*args: int) -> tuple[int, ...]:
+        calls.append(args)
+        if len(args) == 5:
+            return ()
+        # A directory cannot contain more occupied buckets than recovered records.
+        return (1, 2, 5157, 2, 47, 47, 1, 0, 100000, 0, 0, 0, 27, 5157, 3, 3, 800000)
+
+    monkeypatch.setattr(
+        "number_compiler.kernels.native_continuant_module",
+        lambda: SimpleNamespace(mahler_range=invalid),
+    )
+    for nodes, expected in ((None, (5157, 6)), (25000, (17408,))):
+        ledger = ResourceLedger(nodes)
+        with pytest.raises(ArithmeticError, match="receipt"):
+            finite_exclusion(28, 46, 190, max_work=1000000, ledger=ledger)
+        assert calls[-1][4:] == expected
+        assert ledger.nodes == ledger.entries == 0

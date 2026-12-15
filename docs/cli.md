@@ -1029,6 +1029,22 @@ steps (`atlas_setup`), lookups (`atlas_probes`), accepted blocks
 block advances eight ticks for one lookup. Python uses the sorted list and independently
 checks the finite guards. Neither result classifies the blank machine.
 
+For sparse windows the native solver groups possible endings before
+constructing right records. For example, at `--seed-bits 28 --nth 46`
+it joins two 20-tick prefixes with six remaining ticks. It checks the
+exact circular interval and fractional cutoff for each candidate.
+The requested depth stays 46. The flat scan remains available for
+dense windows and when the directory would exceed the storage budget.
+
+Native `split` gives the left prefix length. In the sparse case,
+`right_prefixes` counts shorter inputs, `right_words` counts reconstructed
+records, and `occupied_buckets` counts nonempty groups. The solver inspects
+`bucket_inspections` entries, including those outside the exact window.
+Only entries inside it count toward `raw_hits`. The reserved arrays in
+`bucket_scratch_bytes` already include the live records in `packed_bytes`.
+These counts depend on the split. Compare survivor and exit results at
+the same seed bound, depth and limit.
+
 ### Counting finite survivors
 
 ```sh

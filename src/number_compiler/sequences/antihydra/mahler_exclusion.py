@@ -91,6 +91,32 @@ def pure_exclusion(
         }
 
 
+def _bucket_plan(
+    bits: int, depth: int, max_work: int, ledger: ResourceLedger
+) -> tuple[int, int] | None:
+    """Bound mask density and storage using the shorter prefix counts.
+
+    Each left prefix touches at most two high buckets. Avoid a dense join
+    and a mostly empty mask array. The flat solver needs neither directory.
+    """
+    gap = depth - bits
+    if not 16 <= gap <= 28 or depth < 38 or depth > 84:
+        return None
+    split = (depth - 6) // 2
+    capacity, _ = bounded_word_capacity(depth - 6, split, max_work)
+    slabs = 1 << (gap - 6)
+    if 8 * capacity > 1 << gap or slabs > 2 * capacity:
+        return None
+    # At most 18 admissible six-bit suffixes per prefix. Each record
+    # needs one word and at most two 32-bit links. Reserve both masks,
+    # the prefix directory and the small suffix and outlet tables too.
+    records = min(max_work, 18 * capacity)
+    slots = 2 * records + 3 * slabs + 512
+    if ledger.max_nodes is not None and ledger.nodes + slots + 4352 > ledger.max_nodes:
+        return None
+    return capacity, slots
+
+
 def finite_exclusion(
     bits: int, depth: int, exit_limit: int, *, max_work: int, ledger: ResourceLedger
 ) -> dict[str, int]:
@@ -112,18 +138,48 @@ def finite_exclusion(
     )
     if native is None:
         return pure_exclusion(bits, depth, exit_limit, max_work=max_work, ledger=ledger)
-    capacity, _ = bounded_word_capacity(depth, split, max_work)
+    plan = _bucket_plan(bits, depth, max_work, ledger)
+    if plan is None:
+        capacity, _ = bounded_word_capacity(depth, split, max_work)
+        slots = capacity
+    else:
+        split = (depth - 6) // 2
+        capacity, slots = plan
     owner = ledger.register("mahler-packed-window", "observer-scratch")
-    with ledger.reservation(owner, nodes=capacity + 4096 + 256):
-        packet = native(bits, depth, exit_limit, max_work, capacity)
-        if not is_exact_integer_tuple(packet) or len(packet) != 13 or min(packet) < 0:
+    with ledger.reservation(owner, nodes=slots + 4096 + 256):
+        args = (bits, depth, exit_limit, max_work, capacity)
+        packet = native(*args) if plan is None else native(*args, 6)
+        if (
+            not is_exact_integer_tuple(packet)
+            or len(packet) != (13 if plan is None else 17)
+            or min(packet) < 0
+        ):
             raise ArithmeticError("invalid packed window receipt")
         count, raw, left, right, first, last, seed, unresolved, work = packet[:9]
-        setup, probes, jumps, scalar = packet[9:]
+        setup, probes, jumps, scalar = packet[9:13]
+        extra: dict[str, int] = {}
+        scanned = raw
+        if plan is not None:
+            prefixes, scanned, occupied, scratch = packet[13:]
+            if (
+                prefixes != capacity
+                or not raw <= scanned
+                or not 0 < occupied <= min(right, 2 * left, 1 << (depth - bits))
+                or right > 18 * prefixes
+                or not 8 * right <= scratch <= 8 * slots
+            ):
+                raise ArithmeticError("inconsistent suffix bucket receipt")
+            extra.update(
+                right_prefixes=prefixes,
+                bucket_inspections=scanned,
+                occupied_buckets=occupied,
+                bucket_scratch_bytes=scratch,
+            )
+        elif right != capacity:
+            raise ArithmeticError("inconsistent right capacity receipt")
         ticks = 8 * jumps + scalar
         if (
-            right != capacity
-            or not left
+            not left
             or count >= raw
             or count >= 1 << bits
             or unresolved > count
@@ -131,7 +187,7 @@ def finite_exclusion(
             or bool(setup) != bool(probes)
             or not jumps <= probes <= jumps + count
             or not count * (depth - split) <= ticks <= count * (exit_limit - split)
-            or not raw + setup + probes + scalar <= work <= max_work
+            or not scanned + setup + probes + scalar <= work <= max_work
             or (
                 not (depth < first <= last <= exit_limit and 0 < seed < 1 << bits)
                 if count > unresolved
@@ -141,6 +197,7 @@ def finite_exclusion(
             raise ArithmeticError("inconsistent packed exclusion receipt")
         return dict(
             positive_count=count,
+            split=split,
             raw_hits=raw,
             left_words=left,
             right_words=right,
@@ -149,6 +206,7 @@ def finite_exclusion(
             atlas_probes=probes,
             atlas_jumps=jumps,
             scalar_steps=scalar,
+            **extra,
             first_exit=first,
             last_exit=last,
             last_seed=seed,

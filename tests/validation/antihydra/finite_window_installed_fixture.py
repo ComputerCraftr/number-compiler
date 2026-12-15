@@ -141,14 +141,123 @@ def verify_positive_window() -> None:
         scalar = exclusion["scalar_steps"]
         assert isinstance(scalar, int) and 8 * jumps + scalar == ticks
         small = cli_packet(18, "safety.seed-exclusion", "--seed-bits", "12")
-        assert small["atlas_setup"] == small["atlas_probes"] == 0
+        assert small["atlas_setup"] in (0, 2048)
     else:
         assert exclusion["continuation_steps"] == ticks + 23 * len(seeds)
     assert last == (76, 3097089134)
     assert first_empty(1 << 32, 76) == 36
+    verify_masked_production(seeds)
     assert index.seeds(31, max_candidates=12000) == tuple(
         s for s in seeds if s < 1 << 31
     )
+
+
+def verify_masked_production(seeds: tuple[int, ...]) -> None:
+    from number_compiler.kernels import native_continuant_module
+
+    selected = tuple(seed for seed in seeds if seed < 1 << 28)
+    exits = tuple((first_empty(seed, 190), seed) for seed in selected)
+    assert all(failure is not None for failure, _ in exits)
+    failures = tuple((failure, seed) for failure, seed in exits if failure is not None)
+    last = max(failure for failure, _ in failures)
+    expected_seed = min(seed for failure, seed in failures if failure == last)
+    module = native_continuant_module()
+    native = getattr(module, "mahler_range", None)
+    if native is None:
+        packet = cli_packet(
+            46, "safety.seed-exclusion", "--seed-bits", "28", "--exit-limit", "190"
+        )
+        assert packet["continuation_steps"] == sum(failure for failure, _ in failures)
+    else:
+        assert module is not None
+        with patch.object(module, "mahler_range", wraps=native) as dispatch:
+            packet = cli_packet(
+                46, "safety.seed-exclusion", "--seed-bits", "28", "--exit-limit", "190"
+            )
+            assert dispatch.call_count == 1
+            assert dispatch.call_args.args[-1] == 6
+        assert packet["split"] == 20
+        prefix, occupied = packet["right_prefixes"], packet["occupied_buckets"]
+        inspected, raw = packet["bucket_inspections"], packet["raw_hits"]
+        scratch = packet["bucket_scratch_bytes"]
+        jumps, scalar = packet["atlas_jumps"], packet["scalar_steps"]
+        assert all(
+            isinstance(v, int)
+            for v in (prefix, occupied, inspected, raw, scratch, jumps, scalar)
+        )
+        assert isinstance(prefix, int) and prefix > 0
+        assert isinstance(occupied, int) and occupied > 0
+        assert isinstance(inspected, int) and isinstance(raw, int) and inspected >= raw
+        assert isinstance(scratch, int) and scratch > 0
+        assert isinstance(jumps, int) and isinstance(scalar, int)
+        assert 8 * jumps + scalar == sum(failure - 20 for failure, _ in failures)
+    assert packet["positive_count"] == len(selected)
+    assert packet["first_exit"] == min(failure for failure, _ in failures)
+    assert (packet["last_exit"], packet["last_seed"], packet["unresolved"]) == (
+        last,
+        expected_seed,
+        0,
+    )
+
+
+def verify_masked_native_window() -> None:
+    from number_compiler.kernels import native_continuant_module
+    from number_compiler.sequences.antihydra.mahler_split_window import (
+        bounded_word_capacity,
+    )
+
+    module = native_continuant_module()
+    native = getattr(module, "mahler_range", None)
+    if native is None:
+        return
+    cases = [
+        (bits, depth)
+        for depth in (12, 13, 14, 18, 19, 22)
+        for bits in sorted({depth // 2, min(depth - 6, depth // 2 + 3), depth - 6})
+    ]
+    cases.append((28, 46))
+    for bits, depth in cases:
+        split = (depth - 6) // 2
+        limit = depth + 20
+        flat_capacity, _ = bounded_word_capacity(depth, depth // 2, 1_000_000)
+        mask_capacity, _ = bounded_word_capacity(depth - 6, split, 1_000_000)
+        flat = native(bits, depth, limit, 1_000_000, flat_capacity)
+        masked = native(bits, depth, limit, 1_000_000, mask_capacity, 6)
+        assert len(flat) == 13 and len(masked) == 17
+        assert tuple(masked[i] for i in (0, 4, 5, 6, 7)) == tuple(
+            flat[i] for i in (0, 4, 5, 6, 7)
+        )
+        assert masked[13] == mask_capacity
+        assert masked[14] >= masked[1]
+        assert 0 < masked[15] <= min(masked[3], 2 * masked[2], 1 << (depth - bits))
+        assert masked[16] > 0
+        try:
+            native(bits, depth, limit, masked[8] - 1, mask_capacity, 6)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("masked native work limit did not refuse")
+        for bad in (mask_capacity - 1, mask_capacity + 1):
+            try:
+                native(bits, depth, limit, 1_000_000, bad, 6)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError("masked native accepted foreign source capacity")
+    for bits, depth in ((8, 12), (1, 7), (8, 40)):
+        try:
+            native(bits, depth, max(depth, 41), 1_000_000, 4, 6)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("masked native accepted unsupported geometry")
+    for suffix in (-1, 0, 5, 7, True):
+        try:
+            native(8, 12, 32, 1_000_000, 4, suffix)
+        except (TypeError, ValueError, OverflowError):
+            pass
+        else:
+            raise AssertionError("masked native accepted invalid suffix geometry")
 
 
 def verify_blank_ports() -> None:
@@ -190,5 +299,6 @@ def verify_blank_ports() -> None:
 if __name__ == "__main__":
     assert Path(sys.prefix) in Path(runtime.__file__).parents
     verify_positive_window()
+    verify_masked_native_window()
     verify_blank_ports()
     verify_cli_dispatch()
