@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from itertools import combinations
 
 from number_compiler.arithmetic.fields.dyadic_unit_phase import DyadicCoupledStride
+from number_compiler.arithmetic.fields.floor_sum import floor_sum as _floor_sum
 
 
 @dataclass(frozen=True, slots=True, order=True)
@@ -307,22 +308,6 @@ def first_positive_zero(
     return (
         answer if max_index is None or answer is None or answer <= max_index else None
     )
-
-
-def _floor_sum(n: int, m: int, a: int, b: int) -> int:
-    qa, a = divmod(a, m)
-    qb, b = divmod(b, m)
-    out = qa * n * (n - 1) // 2 + qb * n
-    while True:
-        q, a = divmod(a, m)
-        out += q * n * (n - 1) // 2
-        q, b = divmod(b, m)
-        out += q * n
-        y = a * n + b
-        if y < m:
-            return out
-        n, b = divmod(y, m)
-        m, a = a, m
 
 
 def _ones(a: CarryBit, period: int) -> int:
