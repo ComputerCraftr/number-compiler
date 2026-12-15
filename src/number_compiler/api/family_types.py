@@ -283,6 +283,7 @@ class FamilySpec:
         ):
             for identifier in identifiers:
                 selectors_by_id.setdefault(identifier, []).append(selector)
+        options = self.observer_options_map().values()
         return tuple(
             ObservationSpec(
                 identifier,
@@ -299,9 +300,7 @@ class FamilySpec:
                     if unit is not None
                 ),
                 options=tuple(
-                    option
-                    for option in self.observer_options_map().values()
-                    if identifier in option.information
+                    option for option in options if identifier in option.information
                 ),
                 adapter=self.observation,
             )

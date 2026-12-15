@@ -213,6 +213,22 @@ def test_collatz_clock_spec_records_units_per_selector() -> None:
     )
 
 
+def test_shared_observer_options_are_bound_once_per_catalog() -> None:
+    for spec in CAPABILITIES.values():
+        declared = spec.observer_options_map()
+        bound: dict[str, OptionSpec] = {}
+        for observation in spec.observation_specs:
+            expected = tuple(
+                option
+                for option in declared.values()
+                if observation.identifier in option.information
+            )
+            assert observation.options == expected
+            for option in observation.options:
+                assert option.name is not None
+                assert bound.setdefault(option.name, option) is option
+
+
 def test_observation_specs_reference_the_canonical_packet_schema() -> None:
     from number_compiler.api.output_schema import ObservationPacket
 
