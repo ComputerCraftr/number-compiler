@@ -583,3 +583,8 @@ REVERSE_SMALL_RADIX_ZERO_FIXED_PUBLICATIONS: Final = (
 REVERSE_Q19_SOURCE_STEP_NODES: Final = "reverse_q19_source_step_nodes"
 
 REVERSE_Q19_SOURCE_STEP_PUBLICATIONS: Final = "reverse_q19_source_step_publications"
+
+REVERSE_Q19_BIRTH_BLOCK_COMPOSITIONS: Final = "reverse_q19_birth_block_compositions"
+REVERSE_Q19_BIRTH_BLOCK_NODES: Final = "reverse_q19_birth_block_nodes"
+REVERSE_Q19_BIRTH_TENSOR_WORK: Final = "reverse_q19_birth_tensor_work"
+REVERSE_Q19_BIRTH_CAUCHY_EVALS: Final = "reverse_q19_birth_cauchy_evals"
