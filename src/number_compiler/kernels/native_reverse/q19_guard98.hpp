@@ -580,10 +580,11 @@ class Guard {
                 if (block.constant >= 0) {
                     result = uniform(task.input, block.constant,
                                      block.summary.length);
+                } else if (nodes[task.input].h >= 4 &&
+                           block.summary.triple_ready()) {
+                    result = fuse_three(task.input, block.summary);
                 } else if (block.summary.birth_ready()) {
                     result = fuse_birth(task.input, block.summary);
-                } else if (height >= 4 && block.summary.triple_ready()) {
-                    result = fuse_three(task.input, block.summary);
                 } else {
                     stack.back().stage = 1;
                     stack.push_back({task.input, block.left, 0});

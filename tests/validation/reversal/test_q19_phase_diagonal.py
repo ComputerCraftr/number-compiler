@@ -166,6 +166,31 @@ def test_fused_actions_preserve_continuation() -> None:
     assert all(used.values())
 
 
+def test_overlapping_birth_and_diagonal_guard_preserves_each_face() -> None:
+    q = _native()
+    # Both certificates apply to this repeated pair. Check the full receiving
+    # mask for each height, including the two-return boundary.
+    program = ((0, 0, 0), (0, 1, 0), (1, 0, 1), (2, 2, 20))
+    for height in range(1, 7):
+        for prefix in (3, 4, 5, 8, 13, 18):
+            for endpoint in (False, True):
+                for remote in (0, 1, 9, 18):
+                    suffix = bytes((remote, 0, 0, 0))
+                    got = q.guard98_grammar(
+                        bytes((prefix,)), program, suffix, height, endpoint, 8192
+                    )
+                    reference = q.guard98_profile(
+                        bytes((prefix,)) + bytes((0, 1)) * 20 + suffix,
+                        height,
+                        endpoint,
+                        8192,
+                        False,
+                    )
+                    assert got[0] == reference[0]
+                    if endpoint and height >= 2 and prefix == 4:
+                        assert got[3]["fused_diagonals"] > 0
+
+
 def test_aperiodic_delayed_eq_owner_cutover(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("NUMBER_COMPILER_ENABLE_Q19_PHASE_DIAGONAL", "1")
     monkeypatch.setenv("NUMBER_COMPILER_ENABLE_Q19_ONE_BIRTH_INGRESS", "1")
