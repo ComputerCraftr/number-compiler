@@ -169,6 +169,21 @@ def _pair_reflected_core(arena: LedgerSLPArena, root: int, scratch_owner: int) -
             paired = _aligned_pair(arena, root, aligned_work, scratch_owner)
             if paired is not None:
                 return paired
+        # A shifted shared source need not align its CONCAT boundaries with
+        # its reflection. Zip canonical intervals before the flat extractor.
+        from .interval_reflection import pair_intervals
+
+        with LedgerReservation(arena.ledger, scratch_owner) as interval_work:
+            paired = pair_intervals(
+                arena,
+                root,
+                interval_work,
+                scratch_owner,
+                max_ranges=_SEGMENT_LIMIT,
+                leaf_width=_LITERAL_WIDTH,
+            )
+            if paired is not None:
+                return paired
     work = LedgerReservation(arena.ledger, scratch_owner)
     try:
         segments = _segments(arena, root, work)

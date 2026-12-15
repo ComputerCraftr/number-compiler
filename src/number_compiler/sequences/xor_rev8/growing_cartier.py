@@ -22,6 +22,10 @@ _KERNEL_BLOCKS = "xor_rev8_growing_cartier_kernel_blocks"
 _CONVOLUTIONS = "xor_rev8_growing_cartier_convolutions"
 
 
+_GROWING_CARTIER_BOUNDARY_CLASSES = "xor_rev8_growing_cartier_boundary_classes"
+_GROWING_CARTIER_BOUNDARY_ROWS = "xor_rev8_growing_cartier_boundary_rows"
+
+
 def growing_cartier_admission_nodes(width: int) -> int:
     """Charge six inlet planes and the finite numerator graph."""
     return 8192 + 12 * width
@@ -92,14 +96,54 @@ class GrowingCartierSource:
         # kernel clips, not full low-bit blocks, survive to convolution.
         return 256 * (self.width + count) + coordinate_bits + 16384
 
+    def receiving_inlets(self) -> tuple[tuple[tuple[int, int], ...], ...]:
+        """Equal kernel actions share a single XOR inlet, before convolution.
+
+        Position labels remain in the packed planes. Only kernels with the
+        same authenticated root may be merged; population equality is not
+        a sufficient identity for an ordered coefficient read.
+        """
+        result = []
+        for output in range(3):
+            grouped: dict[int, int] = {}
+            for lane, inlet in enumerate(self.reversed_planes):
+                root = self.roots[6 * output + lane]
+                grouped[root] = grouped.get(root, 0) ^ inlet
+            result.append(
+                tuple((root, inlet) for root, inlet in grouped.items() if inlet)
+            )
+        return tuple(result)
+
     def _aligned_kernel(
-        self, time: int, block: int, low_bits: int, ledger: ResourceLedger
-    ) -> tuple[bytes, ...]:
+        self,
+        time: int,
+        block: int,
+        low_bits: int,
+        ledger: ResourceLedger,
+        needed: tuple[int, ...],
+    ) -> dict[int, bytes]:
+        # Restrict the receiving section to its demanded roots. Then quotient
+        # the high-conditioned boundary by exact ordered child responses,
+        # before constructing any byte-spaced coefficient block.
+        layers = [set(needed)]
+        for level in range(low_bits):
+            bit = 2 * ((time >> level) & 1)
+            layers.append(
+                {
+                    self.transitions[state][bit + side]
+                    for state in layers[-1]
+                    for side in (0, 1)
+                }
+            )
         high_time = time >> low_bits
         high_position = block
-        states = bytes(range(len(self.transitions)))
+        terminal = tuple(sorted(layers[-1]))
+        states = bytes(terminal)
         tables = tuple(
-            bytes([row[bit] for row in self.transitions] + [0] * (256 - len(states)))
+            bytes(
+                [row[bit] for row in self.transitions]
+                + [0] * (256 - len(self.transitions))
+            )
             for bit in range(4)
         )
         levels = 0
@@ -111,19 +155,84 @@ class GrowingCartierSource:
             levels += 1
         ledger.bump(_HIGH_SECTIONS, levels * len(states))
 
-        words = tuple(bytes((self.outputs[state],)) for state in states)
+        labels = {
+            i: self.outputs[state] for i, state in zip(terminal, states, strict=True)
+        }
+        words = {label: bytes((label,)) for label in set(labels.values())}
+        classes = len(words)
+        expanded = len(labels)
+        # This is the finite partition refinement on the requested source
+        # chart. An ordered pair of child classes identifies its entire
+        # interleaved word; equal child responses are built only once.
         for level in range(low_bits - 1, -1, -1):
-            time_bit = 2 * ((time >> level) & 1)
-            following: list[bytes] = []
-            for row in self.transitions:
-                even, odd = words[row[time_bit]], words[row[time_bit + 1]]
-                interleaved = bytearray(2 * len(even))
-                interleaved[::2] = even
-                interleaved[1::2] = odd
-                following.append(bytes(interleaved))
-            words = tuple(following)
+            bit = 2 * ((time >> level) & 1)
+            following: dict[int, bytes] = {}
+            interner: dict[tuple[int, int], int] = {}
+            next_labels: dict[int, int] = {}
+            for state in sorted(layers[level]):
+                row = self.transitions[state]
+                pair = labels[row[bit]], labels[row[bit + 1]]
+                key = interner.get(pair)
+                if key is None:
+                    key = len(interner)
+                    interner[pair] = key
+                    even, odd = words[pair[0]], words[pair[1]]
+                    interleaved = bytearray(2 * len(even))
+                    interleaved[::2] = even
+                    interleaved[1::2] = odd
+                    following[key] = bytes(interleaved)
+                next_labels[state] = key
+            classes += len(following)
+            expanded += len(next_labels)
+            labels, words = next_labels, following
         ledger.bump(_KERNEL_BLOCKS)
-        return words
+        ledger.bump(_GROWING_CARTIER_BOUNDARY_CLASSES, classes)
+        ledger.bump(_GROWING_CARTIER_BOUNDARY_ROWS, expanded)
+        return {root: words[labels[root]] for root in needed}
+
+    def coefficient_kernels(
+        self,
+        index: int,
+        start: int,
+        active: int,
+        ledger: ResourceLedger,
+        needed: tuple[int, ...] | None = None,
+    ) -> dict[int, int]:
+        """Clipped byte-spaced kernels on the same guarded source graph."""
+        if active < 1 or start < 0 or index < 0 or start + active > self.width + index:
+            raise ValueError("growing Cartier kernel leaves its source aperture")
+        origin = start - self.width + 1
+        lo, hi = max(0, origin), start + active
+        low_bits = (hi - lo - 1).bit_length()
+        block_width = 1 << low_bits
+        if needed is None:
+            needed = tuple(dict.fromkeys(self.roots[:18]))
+        elif len(set(needed)) != len(needed) or any(
+            root not in self.roots[:18] for root in needed
+        ):
+            raise ValueError("foreign growing Cartier receiving root")
+        if not needed:
+            return {}
+        coefficients = dict.fromkeys(needed, 0)
+        for block in range(lo // block_width, (hi - 1) // block_width + 1):
+            words = self._aligned_kernel(index, block, low_bits, ledger, needed)
+            edge = block * block_width
+            begin, end = max(lo, edge), min(hi, edge + block_width)
+            for root in needed:
+                word = words[root][begin - edge : end - edge]
+                coefficients[root] |= int.from_bytes(word, "little") << (
+                    8 * (begin - origin)
+                )
+            del words
+        return coefficients
+
+    def receiving_kernels(
+        self, index: int, start: int, active: int, ledger: ResourceLedger
+    ) -> tuple[tuple[tuple[tuple[int, int], ...], ...], dict[int, int]]:
+        """Use the same demanded inlet partition for digits and signed jets."""
+        grouped = self.receiving_inlets()
+        needed = tuple(dict.fromkeys(root for lanes in grouped for root, _ in lanes))
+        return grouped, self.coefficient_kernels(index, start, active, ledger, needed)
 
     def band(
         self, index: int, start: int, count: int, ledger: ResourceLedger
@@ -136,29 +245,12 @@ class GrowingCartierSource:
         active = min(count, max(0, self.width + index - start))
         if not active:
             return (0,) * count
-        origin = start - self.width + 1
-        lo, hi = max(0, origin), start + active
-        low_bits = (hi - lo - 1).bit_length()
-        block_width = 1 << low_bits
-        needed = tuple(dict.fromkeys(self.roots[:18]))
-        coefficients = dict.fromkeys(needed, 0)
-        for block in range(lo // block_width, (hi - 1) // block_width + 1):
-            words = self._aligned_kernel(index, block, low_bits, ledger)
-            edge = block * block_width
-            begin, end = max(lo, edge), min(hi, edge + block_width)
-            for root in needed:
-                word = words[root][begin - edge : end - edge]
-                coefficients[root] |= int.from_bytes(word, "little") << (
-                    8 * (begin - origin)
-                )
-            del words
+        grouped, coefficients = self.receiving_kernels(index, start, active, ledger)
 
         digits = [0] * count
-        for output_lane in range(3):
-            for input_lane, inlet in enumerate(self.reversed_planes):
-                if not inlet:
-                    continue
-                kernel = coefficients[self.roots[6 * output_lane + input_lane]]
+        for output_lane, lanes in enumerate(grouped):
+            for root, inlet in lanes:
+                kernel = coefficients[root]
                 for offset in range(active):
                     parity = ((kernel >> (8 * offset)) & inlet).bit_count() & 1
                     digits[offset] ^= parity << output_lane

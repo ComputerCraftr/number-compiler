@@ -103,3 +103,22 @@ def test_cli_padded_or_uncertified_fallback_is_explicit(
         for _ in range(index):
             value = xor_oct_step(value, multiplier)
         assert row["coefficients"] == _literal_jet(value, 0, 4)
+
+
+def test_translating_pointed_jet_without_digit_band(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.api.query_types import Xor3Rev8TermQuery
+    from number_compiler.sequences.xor_rev8.translation import TranslationSource
+
+    index = 10**100 + 2
+    term = XorRev8Term(Xor3Rev8TermQuery(index, seed=1), None, None)
+    high = (index - 3) // 2 + 1
+
+    def forbidden(*args: object, **kwargs: object) -> Never:
+        pytest.fail("opened translating digit band")
+
+    monkeypatch.setattr(TranslationSource, "band", forbidden)
+    assert term.read_hermite_band(0, 4096) == (3, 0)
+    assert term.read_hermite_band(high - 2, 4096) == (1, 14)
+    assert term.resource_ledger.counters["xor_rev8_source_hermite_calls"] == 2

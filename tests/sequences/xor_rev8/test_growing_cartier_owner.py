@@ -35,3 +35,31 @@ def test_growing_source_respects_scratch_refusal() -> None:
     with pytest.raises(BlockContextBudgetExceeded):
         term.read_digit_band(0, 5)
     assert term.resource_ledger.nodes == term.resource_ledger.entries == 0
+
+
+def test_production_growing_jet_does_not_open_a_band(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.arithmetic.polynomials.primary_jet import primary_jet_pair
+    from number_compiler.resources.ledger import ResourceLedger
+    from number_compiler.sequences.xor_rev8.growing_cartier import (
+        GrowingCartierSource,
+        issue_growing_cartier,
+    )
+
+    seed = int("1254", 8)
+    index = 2**1024 + 17
+    query = Xor2Rev8TermQuery(
+        seed=seed, index=index, max_state_bits=512, max_fallback_steps=0
+    )
+    source = issue_growing_cartier(seed)
+    assert source is not None
+    expected = primary_jet_pair(source.band(index, 100, 4096, ResourceLedger()), 16)
+
+    def forbidden(*args: object) -> None:
+        raise AssertionError("growing digit band reopened")
+
+    monkeypatch.setattr(GrowingCartierSource, "band", forbidden)
+    term = XorRev8Term(query, None, None)
+    assert term.read_hermite_band(100, 4096) == expected
+    assert term.resource_ledger.counters["xor_rev8_growing_hermite_calls"] == 1

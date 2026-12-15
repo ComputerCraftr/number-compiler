@@ -55,6 +55,8 @@ def native_faces(
     window: tuple[int, int] | None,
 ) -> ResidualFaces | None:
     """Use only the zero-exterior representative whose other faces were checked."""
+    if max_cells < 0:
+        raise SuffixReturnRefused("negative C0 residual allowance")
     if os.environ.get("NUMBER_COMPILER_ENABLE_REFLECTED_MULTIPLY", "1") != "1":
         return None
     call = getattr(reflected_multiply_module(), "suffix_residual", None)
@@ -84,6 +86,79 @@ def native_faces(
         prior_start, prior_count = 0, 0
     pairs = (offset if offset or not prior_count else shape.period - 2) // 2
     work = pairs * (2 * len(inlet) + 1 - checked.quiet_first)
+    # The all-exterior certificate admits this zero-extended representative.
+    # Transport both selected diagonals together through the existing side-4
+    # exact action atlas. No second source row or phase table is needed.
+    raw = getattr(reflected_multiply_module(), "raw_radix_faces", None)
+    previous_offset = (offset + shape.period - 2) % shape.period
+    far = max(offset, previous_offset if prior_count else 0)
+
+    def shift(tick: int) -> int:
+        return tick // 4 + (tick // 2 % 2) * checked.quiet_first
+
+    end = max(
+        shift(offset) + stop,
+        shift(previous_offset) + prior_start + prior_count if prior_count else 0,
+    )
+    live = 2 * ((end + 3) // 4) + count + prior_count
+    # Short direct pairs are cheaper, and wide requests do not fit the
+    # selected-face workspace. Admission is decided before opening either
+    # route. The existing numeric action cap is unchanged.
+    if callable(raw) and far >= 256 and live + 32 <= 512:
+        owner = ledger.register("C0-diagonal-residual", "observer-scratch")
+        with LedgerReservation(ledger, owner) as scratch:
+            scratch.reserve(nodes=128 + (2 * live + len(inlet) + 7) // 8)
+            current, prior, units, previous, refused, stats = raw(
+                inlet,
+                b"",
+                2,
+                offset,
+                shift(offset) + start,
+                count,
+                shift(offset),
+                previous_offset if prior_count else -1,
+                shift(previous_offset) + prior_start if prior_count else 0,
+                prior_count,
+                shift(previous_offset) if prior_count else 0,
+                max_cells,
+            )
+            cells, tiles, fringe, represented, visits, native_live = stats
+            charge_transfers(ledger, 0, 0, cells)
+            for metric, value in (
+                (keys.DOUBLE_REVERSE_C0_RESIDUAL_DIAGONAL_TILES, tiles),
+                (keys.DOUBLE_REVERSE_C0_RESIDUAL_DIAGONAL_FRINGE, fringe),
+                (keys.DOUBLE_REVERSE_C0_RESIDUAL_DIAGONAL_REPRESENTED, represented),
+                (keys.DOUBLE_REVERSE_C0_RESIDUAL_DIAGONAL_VISITS, visits),
+                (keys.DOUBLE_REVERSE_C0_RESIDUAL_DIAGONAL_WORK, cells),
+            ):
+                ledger.bump(metric, value)
+            if refused:
+                raise SuffixReturnRefused("diagonal C0 residual exceeds cell budget")
+            if (
+                cells > max_cells
+                or native_live != live
+                or len(current) != count
+                or len(prior) != prior_count
+                or not 0 < units < 10
+                or (start == 0 and current[0] != units)
+                or prior_count
+                and (
+                    not 0 < previous < 10 or (prior_start == 0 and prior[0] != previous)
+                )
+                or max(current) > 9
+                or max(prior, default=0) > 9
+            ):
+                raise ValueError("invalid diagonal C0 receiving face")
+            ledger.bump(keys.DOUBLE_REVERSE_C0_NATIVE_RESIDUALS)
+            return ResidualFaces(
+                current,
+                prior,
+                start,
+                prior_start,
+                units,
+                previous if prior_count else 0,
+                cells,
+            )
     if work > max_cells:
         raise SuffixReturnRefused("native C0 return exceeds cell budget")
     owner = ledger.register("C0-native-faces", "observer-scratch")

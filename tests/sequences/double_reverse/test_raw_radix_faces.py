@@ -1,0 +1,204 @@
+"""Exact directed carry faces for the admitted decimal source owners."""
+
+from dataclasses import replace
+from random import Random
+
+import pytest
+
+from number_compiler.arithmetic.automata.mixed_radix_carry import compile_carry_support
+from number_compiler.kernels import reflected_multiply_module
+from number_compiler.resources.metric_keys import double_reverse as keys
+from number_compiler.sequences.double_reverse.c0_pointed_aperture import (
+    C0_CELL_CAP,
+    EVEN_CUT,
+    ODD_CUT,
+    C0PointedDemand,
+    C0PointedOwner,
+)
+from number_compiler.sequences.double_reverse.joined_cut_source import joined_projection
+from number_compiler.sequences.five_reverse import quotients
+from tests.validation.reversal.test_reflected_boundary_closure import literal_snapshots
+
+
+def test_raw_radix_windows_and_budget() -> None:
+    call = getattr(reflected_multiply_module(), "raw_radix_faces", None)
+    if not callable(call):
+        pytest.skip("native radix face extension unavailable")
+    random = Random(415)
+    for m in (2, 5):
+        support = compile_carry_support(60_000, inverse=m == 5)
+        for r in range(32):
+            for h in range(4):
+                qmask = smask = joint = 0
+                for a in range(5):
+                    for b in range(2):
+                        if r >> a & h >> b & 1:
+                            if m == 2:
+                                q, s = divmod(2 * a + b, 5)
+                            else:
+                                s, q = divmod(5 * b + a, 2)
+                            joint |= 1 << (5 * q + s)
+                            qmask |= 1 << q
+                            smask |= 1 << s
+                assert support.table[4 * r + h] == 32 * qmask + smask
+                assert support.joint[4 * r + h] == joint
+        for case in range(160):
+            n = random.randrange(12, 100)
+            seed = bytes(
+                random.randrange(10) for _ in range(random.randrange(1, n + 1))
+            )
+            if case % 3 == 0:
+                seed = b"\x01" if case % 2 else b"\x00"
+            last = random.randrange(1, 64)
+            first = random.randrange(last)
+            x = list(seed) + [0] * (n - len(seed))
+            snapshots = {0: bytes(x)}
+            for t in range(1, last + 1):
+                prev = [0] + x[:-1]
+                if m == 2:
+                    z = [2 * (a % 5) + b // 5 for a, b in zip(prev, x, strict=True)]
+                    x = [
+                        2 * (b % 5) + a // 5
+                        for a, b in zip([0] + z[:-1], z, strict=True)
+                    ]
+                else:
+                    z = [a // 2 + 5 * (b % 2) for a, b in zip(prev, x, strict=True)]
+                    x = [
+                        b // 2 + 5 * (a % 2)
+                        for a, b in zip([0] + z[:-1], z, strict=True)
+                    ]
+                if t == first or t == last:
+                    snapshots[t] = bytes(x)
+            a, b, u, v, refused, stats = call(
+                seed,
+                support.table,
+                m,
+                2 * last,
+                n - 8,
+                8,
+                0,
+                2 * first,
+                n - 10,
+                10,
+                1,
+                1_000_000,
+            )
+            assert not refused
+            assert (a, b, u, v) == (
+                snapshots[last][-8:],
+                snapshots[first][-10:],
+                snapshots[last][0],
+                snapshots[first][1],
+            )
+            lost, other, _, _, refused, limited = call(
+                seed,
+                support.table,
+                m,
+                2 * last,
+                n - 8,
+                8,
+                0,
+                2 * first,
+                n - 10,
+                10,
+                1,
+                1,
+            )
+            assert refused and not lost and not other and limited[0] <= 1
+            assert stats[0] <= 1_000_000
+
+
+def test_admitted_rev10_residual_without_chronological_pairs(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    module = reflected_multiply_module()
+    if not callable(getattr(module, "raw_radix_faces", None)):
+        pytest.skip("native radix face extension unavailable")
+    request = C0PointedDemand(1, 9967, 0, 4096, 4096)
+    odd, even = (
+        C0PointedOwner(
+            replace(request, generation=shape.anchor),
+            max_nodes=10000,
+            max_cache_entries=20000,
+        )
+        for shape in (ODD_CUT, EVEN_CUT)
+    )
+
+    # Both offsets are large enough for the diagonal path. The older ABI
+    # remains present only so native_faces can authenticate its capability.
+    def forbidden(*args: object) -> None:
+        raise AssertionError("chronological residual reopened")
+
+    tick = 10267
+    rows = literal_snapshots(1, {tick, tick + 1})
+    growth = len(rows[tick + 1]) - len(rows[tick])
+    j = 414 - growth
+    assert odd.acquire_rail(9967, C0_CELL_CAP, window=(413, 415)) is not None
+    assert even.acquire_rail(8712, C0_CELL_CAP, window=(413, 416)) is not None
+    monkeypatch.setattr(module, "suffix_residual", forbidden)
+    x = odd.acquire_rail(tick, C0_CELL_CAP, window=(j, j + 2))
+    assert x is not None
+    y = even.acquire_rail(tick + 1, C0_CELL_CAP - x.cells, window=(413, 416))
+    assert y is not None
+    cut = joined_projection(tick, x, y)
+    assert cut.low_pair == tuple(map(int, rows[tick][::-1][j : j + 2]))
+    assert cut.high_pair == tuple(map(int, rows[tick][413:415]))
+    assert x.cells + y.cells <= C0_CELL_CAP
+    for owner in (odd, even):
+        assert owner.ledger.counters[keys.DOUBLE_REVERSE_C0_RESIDUAL_DIAGONAL_WORK] > 0
+
+
+def test_inverse_carry_moving_cut_under_existing_budget(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    if not callable(getattr(reflected_multiply_module(), "raw_radix_faces", None)):
+        pytest.skip("native radix face extension unavailable")
+
+    def forbidden(*args: object) -> None:
+        raise AssertionError("packed chronological H loop reopened")
+
+    monkeypatch.setattr(quotients, "_h_packed_power", forbidden)
+    value = 196
+    costs: list[int] = []
+    for tick in range(1, 2002):
+        value = 5 * int(str(value)[::-1])
+        if tick in (1401, 1601, 1901, 2001):
+            costs.clear()
+            assert (
+                quotients.physical_low_band_from_h(
+                    196, tick, 4, charge_actions=costs.append
+                )
+                == value % 10000
+            )
+            assert 0 < sum(costs) <= quotients.MAX_MOVING_CUT_DIGIT_ACTIONS
+    costs.clear()
+    with pytest.raises(quotients.MovingCutBudgetExceeded):
+        quotients.physical_low_band_from_h(196, 2101, 4, charge_actions=costs.append)
+    assert sum(costs) <= quotients.MAX_MOVING_CUT_DIGIT_ACTIONS
+
+
+@pytest.mark.parametrize("m", (2, 5))
+def test_disjoint_raw_face_dependency_cones(m: int) -> None:
+    call = getattr(reflected_multiply_module(), "raw_radix_faces", None)
+    if not callable(call):
+        pytest.skip("native radix face extension unavailable")
+    rng = Random(782)
+    seed = bytes(rng.randrange(10) for _ in range(600))
+    x = list(seed)
+    for _ in range(10):
+        prev = [0] + x[:-1]
+        if m == 2:
+            z = [2 * (a % 5) + b // 5 for a, b in zip(prev, x, strict=True)]
+            x = [2 * (b % 5) + a // 5 for a, b in zip([0] + z[:-1], z, strict=True)]
+        else:
+            z = [a // 2 + 5 * (b % 2) for a, b in zip(prev, x, strict=True)]
+            x = [b // 2 + 5 * (a % 2) for a, b in zip([0] + z[:-1], z, strict=True)]
+    current, prior, u, v, refused, stats = call(
+        seed, b"", m, 20, 590, 4, 0, -1, 0, 0, 0, 1_000_000
+    )
+    assert not refused and current == bytes(x[590:594]) and u == x[0]
+    # The middle interval cannot influence either demanded port in twenty
+    # layers. A genuine one-unit-short budget must still refuse.
+    assert stats[3] < 2000
+    result = call(seed, b"", m, 20, 590, 4, 0, -1, 0, 0, 0, stats[0] - 1)
+    assert result[4] and not result[0]

@@ -356,7 +356,7 @@ static u32 packed_square_chart(int chart, int west, int south) {
     }
 }
 // The four frontier arrays represent adjacent diagonal tile boundaries.
-static void full_wave(const Table &tile_value, int phase_value, int lo, int hi,
+[[maybe_unused]] static void full_wave(const Table &tile_value, int phase_value, int lo, int hi,
                       const int *west, const int *south, int *east,
                       int *north) {
     int offset_value = lo;

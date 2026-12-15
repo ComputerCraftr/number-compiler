@@ -7,6 +7,7 @@ low bands require the separate, explicitly bounded moving cut below.
 
 from __future__ import annotations
 
+import os
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -116,22 +117,113 @@ def _h_step_mod(value: int, modulus: int) -> int:
     return result
 
 
-def h_power_mod(source: int, exponent: int, places: int) -> int:
-    """Compute H^exponent(source) mod 10^places via its finite quotient.
+def _h_packed_power(source: int, exponent: int, places: int) -> int:
+    """Portable radix action using the same two alternating carry maps.
 
-    H is 1-Lipschitz across decimal precision and H^(2k) vanishes modulo
-    10^k, so this runs fewer than 2k modular transitions.
+    The precision is fixed. One packed Word-RAM operation per layer replaces
+    scalar decimal-lane iteration; the temporal loop itself remains bounded.
+    """
+    from .packed_two_step import (
+        _conjugated_five,
+        _lane_masks,
+        _multiply_five,
+        decimal_to_packed,
+        packed_to_decimal,
+    )
+
+    mask = (1 << (4 * places)) - 1
+    ones, evens = _lane_masks(places)
+    word = decimal_to_packed(source % 10**places)
+    for _ in range(exponent):
+        word = (
+            _conjugated_five(_multiply_five(word, ones, evens) & mask, ones, evens)
+            & mask
+        )
+        if not word:
+            return 0
+    return packed_to_decimal(word)
+
+
+def h_power_mod(source: int, exponent: int, places: int) -> int:
+    """Compute H^exponent(source) mod 10^places in the finite quotient.
+
+    Small fixed-precision reads use the packed portable radix action.
+    Budget-constrained moving-cut reads can instead use the bounded native
+    inverse carry-face contraction below.
     """
     source = require_integer(source, "H source", 0)
     exponent = require_integer(exponent, "H exponent", 0)
     places = require_integer(places, "H decimal places", 1, 4096)
-    if exponent >= 2 * places:
+    if exponent >= 2 * places or not source:
         return 0
-    modulus: int = 10**places
-    value = source % modulus
-    for _ in range(exponent):
-        value = _h_step_mod(value, modulus)
-    return value
+    return _h_packed_power(source, exponent, places)
+
+
+def _native_h_aperture(
+    source: int,
+    exponent: int,
+    places: int,
+    budget: int,
+    charge: Callable[[int], None],
+) -> int:
+    """Contract a raw H aperture, checking both work and represented cells.
+
+    Charge compiler work plus the larger of explicit action work and
+    represented radix crossings, conservatively counting both elementary
+    radix layers. A refusal is not followed by another acquisition.
+    """
+    from number_compiler.arithmetic.automata.mixed_radix_carry import (
+        CARRY_FACTOR_WORK_LIMIT,
+        compile_carry_support,
+    )
+    from number_compiler.kernels import reflected_multiply_module
+
+    call = getattr(reflected_multiply_module(), "raw_radix_faces", None)
+    if (
+        not callable(call)
+        or os.environ.get("NUMBER_COMPILER_ENABLE_REFLECTED_MULTIPLY", "1") != "1"
+        or budget < CARRY_FACTOR_WORK_LIMIT
+        or exponent >= 2 * places
+    ):
+        raise MovingCutBudgetExceeded("moving-cut digit actions exceed their budget")
+    support = compile_carry_support(CARRY_FACTOR_WORK_LIMIT, inverse=True)
+    charge(support.work)
+    allowance = budget - support.work
+    seed = bytes(digits_lsd(source % 10**places, 10))
+    current, prior, units, previous, refused, stats = call(
+        seed,
+        support.table,
+        5,
+        2 * exponent,
+        0,
+        places,
+        0,
+        -1,
+        0,
+        0,
+        0,
+        allowance,
+    )
+    work, _tiles, _fringe, represented, _visits, _live = stats
+    cost = max(work, represented)
+    if cost > allowance:
+        raise ArithmeticError("native H exceeded its checked work limit")
+    charge(cost)
+    if refused:
+        raise MovingCutBudgetExceeded("native H carry action exceeds its budget")
+    if (
+        len(current) != places
+        or prior
+        or not 0 <= units <= 9
+        or current[0] != units
+        or max(current) > 9
+        or previous != -1
+    ):
+        raise ArithmeticError("invalid ordered native H aperture")
+    result = 0
+    for digit in reversed(current):
+        result = 10 * result + digit
+    return result
 
 
 @dataclass(frozen=True, slots=True)
@@ -195,9 +287,8 @@ def physical_low_band_from_h(
         return seed % band_modulus
     source = reflected_h_source(seed, generation)
 
-    def evaluate(places: int) -> int:
+    def charge(actions: int) -> None:
         nonlocal max_digit_actions
-        actions = source.exponent * places if source.exponent < 2 * places else 0
         if actions > max_digit_actions:
             raise MovingCutBudgetExceeded(
                 "moving-cut digit actions exceed their budget"
@@ -205,9 +296,36 @@ def physical_low_band_from_h(
         max_digit_actions -= actions
         if charge_actions is not None:
             charge_actions(actions)
+
+    def evaluate(places: int) -> int:
+        actions = source.exponent * places if source.exponent < 2 * places else 0
+        if actions > max_digit_actions:
+            return _native_h_aperture(
+                source.source, source.exponent, places, max_digit_actions, charge
+            )
+        charge(actions)
         return h_power_mod(source.source, source.exponent, places)
 
     places = min(digits, max_places)
+    # A compact H source with a long nilpotent prefix can consume the entire
+    # budget opening intermediate apertures. If the wide conservative probe
+    # cannot fit, try one exact zero-clipped source contraction instead.
+    candidate = min(max_places, max(digits, 1 << source.exponent.bit_length()))
+    if (
+        source.exponent >= 512
+        and source.source.bit_length() <= 64
+        and source.exponent < 2 * candidate
+        and source.exponent * candidate > max_digit_actions
+        and max_digit_actions >= 60_000
+    ):
+        from number_compiler.kernels import reflected_multiply_module
+
+        if os.environ.get(
+            "NUMBER_COMPILER_ENABLE_REFLECTED_MULTIPLY", "1"
+        ) == "1" and callable(
+            getattr(reflected_multiply_module(), "raw_radix_faces", None)
+        ):
+            places = candidate
     while True:
         residue = evaluate(places)
         if residue:

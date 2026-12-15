@@ -530,16 +530,32 @@ class C0PointedOwner:
         from .packed_c0_aperture import PackedC0Aperture, issue_packed_c0_aperture
 
         self.ledger.bump(_keys.DOUBLE_REVERSE_C0_POINT_ACQUISITIONS)
-        aperture = issue_packed_c0_aperture(
-            self.demand.seed,
-            self.demand.generation,
-            retained_cells=shape.cells,
-            fused=capture is not None,
-            max_cells=max_cells,
-            max_steps=self.demand.max_steps,
-            max_state_bits=self.demand.max_state_bits,
-            ledger=self.ledger,
+        from .diagonal_c0_aperture import diagonal_kernel, issue_diagonal_inlet
+
+        diagonal = (
+            diagonal_kernel()
+            if capture is not None
+            and (shape is ODD_CUT or shape is EVEN_CUT)
+            and self.demand.max_state_bits >= 4096
+            else None
         )
+        if diagonal is not None:
+            # No fallback after a started native contraction: a budget
+            # refusal must not silently restart the old chronological sweep.
+            aperture = issue_diagonal_inlet(
+                self.demand, shape, self.ledger, max_cells, diagonal
+            )
+        else:
+            aperture = issue_packed_c0_aperture(
+                self.demand.seed,
+                self.demand.generation,
+                retained_cells=shape.cells,
+                fused=capture is not None,
+                max_cells=max_cells,
+                max_steps=self.demand.max_steps,
+                max_state_bits=self.demand.max_state_bits,
+                ledger=self.ledger,
+            )
         if aperture is None:
             return None
         if (

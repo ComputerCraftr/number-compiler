@@ -21,6 +21,20 @@ DOUBLE_REVERSE_C0_POINT_CACHE_HITS: Final = "double_reverse_c0_point_cache_hits"
 DOUBLE_REVERSE_C0_RAIL_PAIR_CELLS: Final = "double_reverse_c0_rail_pair_cells"
 DOUBLE_REVERSE_C0_RAIL_PAIR_HITS: Final = "double_reverse_c0_rail_pair_hits"
 DOUBLE_REVERSE_C0_POINT_PUBLICATIONS: Final = "double_reverse_c0_point_publications"
+# The mixed-radix source issuer keeps packed work distinct from represented
+# scalar geometry. None of these counts is part of an action identity.
+DOUBLE_REVERSE_C0_CARRY_FACTOR_WORK: Final = "double_reverse_c0_carry_factor_work"
+DOUBLE_REVERSE_C0_CARRY_CAUCHY_EVALS: Final = "double_reverse_c0_carry_cauchy_evals"
+DOUBLE_REVERSE_C0_CARRY_SEPARATOR: Final = "double_reverse_c0_carry_separator"
+DOUBLE_REVERSE_C0_DIAGONAL_TILES: Final = "double_reverse_c0_diagonal_tiles"
+DOUBLE_REVERSE_C0_DIAGONAL_FRINGE: Final = "double_reverse_c0_diagonal_fringe"
+DOUBLE_REVERSE_C0_DIAGONAL_FREE: Final = "double_reverse_c0_diagonal_free"
+DOUBLE_REVERSE_C0_DIAGONAL_VISITS: Final = "double_reverse_c0_diagonal_visits"
+DOUBLE_REVERSE_C0_DIAGONAL_RANK_READS: Final = "double_reverse_c0_diagonal_rank_reads"
+DOUBLE_REVERSE_C0_DIAGONAL_RANK_WRITES: Final = "double_reverse_c0_diagonal_rank_writes"
+DOUBLE_REVERSE_C0_DIAGONAL_REPRESENTED: Final = "double_reverse_c0_diagonal_represented"
+DOUBLE_REVERSE_C0_DIAGONAL_CHARGED: Final = "double_reverse_c0_diagonal_charged"
+DOUBLE_REVERSE_C0_DIAGONAL_REFUSALS: Final = "double_reverse_c0_diagonal_refusals"
 DOUBLE_REVERSE_C0_PACKED_PHYSICAL_SPAN: Final = "double_reverse_c0_packed_physical_span"
 DOUBLE_REVERSE_C0_PACKED_FULL_PREFIX: Final = "double_reverse_c0_packed_full_prefix"
 DOUBLE_REVERSE_C0_PACKED_QUARTETS: Final = "double_reverse_c0_packed_quartets"
@@ -450,3 +464,19 @@ DOUBLE_REVERSE_PERIODIC_BANK_RELATIVE_ACTIONS: Final = (
 
 DOUBLE_REVERSE_TWO_END_CELLS: Final = "double_reverse_two_end_cells"
 DOUBLE_REVERSE_TWO_END_NEXT_TICKS: Final = "double_reverse_two_end_next_ticks"
+
+DOUBLE_REVERSE_C0_RESIDUAL_DIAGONAL_TILES: Final = (
+    "double_reverse_c0_residual_diagonal_tiles"
+)
+DOUBLE_REVERSE_C0_RESIDUAL_DIAGONAL_FRINGE: Final = (
+    "double_reverse_c0_residual_diagonal_fringe"
+)
+DOUBLE_REVERSE_C0_RESIDUAL_DIAGONAL_REPRESENTED: Final = (
+    "double_reverse_c0_residual_diagonal_represented"
+)
+DOUBLE_REVERSE_C0_RESIDUAL_DIAGONAL_VISITS: Final = (
+    "double_reverse_c0_residual_diagonal_visits"
+)
+DOUBLE_REVERSE_C0_RESIDUAL_DIAGONAL_WORK: Final = (
+    "double_reverse_c0_residual_diagonal_work"
+)

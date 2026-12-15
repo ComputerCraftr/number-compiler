@@ -469,6 +469,22 @@ class XorRev8Term:
                         # A bounded physical band remains the existing
                         # capacity fallback, not an unbounded temporal sweep.
                         pass
+                if count >= 128:
+                    from .source_hermite import source_hermite
+
+                    try:
+                        direct = source_hermite(
+                            source,
+                            self.query.index,
+                            start,
+                            count,
+                            self.resource_ledger,
+                            self._scratch,
+                        )
+                    except BlockContextBudgetExceeded:
+                        direct = None
+                    if direct is not None:
+                        return direct
                 nodes = (
                     source.band_nodes(count)
                     if isinstance(source, CartierSource)

@@ -1,5 +1,7 @@
+#include "raw_radix_faces.hpp"
 #include "../native_common/module_init.h"
 #include "c0_pointed_aperture.hpp"
+#include "c0_diagonal_aperture.hpp"
 #include "c0_suffix_residual.hpp"
 #include "decimal_edges.hpp"
 #include "rev10.hpp"
@@ -144,6 +146,66 @@ PyObject *cut_aperture(PyObject * /*unused*/, PyObject *args) {
 
 PyObject *cut_aperture_rail(PyObject * /*unused*/, PyObject *args) {
     return cut_aperture_impl(args, true);
+}
+
+PyObject *cut_diagonal_inlet(PyObject * /*unused*/, PyObject *args) {
+    const char *data = nullptr, *support = nullptr;
+    Py_ssize_t size = 0, support_size = 0;
+    int ticks = 0, count = 0;
+    unsigned long long cap = 0;
+    if (PyArg_ParseTuple(args, "y#y#iiK", &data, &size, &support, &support_size, &ticks, &count, &cap) == 0) {
+        return nullptr;
+    }
+    try {
+        const auto result = rev10::c0_diagonal::issue(
+            std::string_view(data, static_cast<std::size_t>(size)),
+            std::string_view(support, static_cast<std::size_t>(support_size)), ticks, count, cap);
+        if (PyErr_CheckSignals() < 0) {
+            return nullptr;
+        }
+        const auto &w = result.work;
+        return Py_BuildValue("(y#O(KKKKKKKKK))", result.packed.data(),
+            static_cast<Py_ssize_t>(result.packed.size()),
+            result.refused ? Py_True : Py_False,
+            static_cast<unsigned long long>(w.tiles),
+            static_cast<unsigned long long>(w.fringe),
+            static_cast<unsigned long long>(w.free_tiles),
+            static_cast<unsigned long long>(w.visits),
+            static_cast<unsigned long long>(w.reads),
+            static_cast<unsigned long long>(w.writes),
+            static_cast<unsigned long long>(w.represented),
+            static_cast<unsigned long long>(w.charged),
+            static_cast<unsigned long long>(w.peak_bits));
+    } catch (const std::bad_alloc &) {
+        return PyErr_NoMemory();
+    } catch (const std::exception &error) {
+        PyErr_SetString(PyExc_ValueError, error.what());
+        return nullptr;
+    }
+}
+
+PyObject *raw_radix_faces(PyObject * /*unused*/, PyObject *args) {
+    const char *data = nullptr, *support = nullptr;
+    Py_ssize_t size = 0, support_size = 0;
+    int multiplier=0, t0=0, s0=0, n0=0, u0=0, t1=0, s1=0, n1=0, u1=0;
+    unsigned long long cap=0;
+    if (!PyArg_ParseTuple(args, "y#y#iiiiiiiiiK", &data,&size,&support,&support_size,
+                          &multiplier,&t0,&s0,&n0,&u0,&t1,&s1,&n1,&u1,&cap)) return nullptr;
+    try {
+        const auto result=rev10::raw_faces::issue(
+            std::string_view(data,static_cast<std::size_t>(size)),multiplier,
+            {{{t0,s0,n0,u0},{t1,s1,n1,u1}}},cap,
+            std::string_view(support,static_cast<std::size_t>(support_size)));
+        if (PyErr_CheckSignals()<0) return nullptr;
+        return Py_BuildValue("(y#y#iiO(KKKKKK))",
+            result.digits[0].data(),static_cast<Py_ssize_t>(result.digits[0].size()),
+            result.digits[1].data(),static_cast<Py_ssize_t>(result.digits[1].size()),
+            result.units[0],result.units[1],result.refused?Py_True:Py_False,
+            static_cast<unsigned long long>(result.work),static_cast<unsigned long long>(result.tiles),
+            static_cast<unsigned long long>(result.fringe),static_cast<unsigned long long>(result.represented),
+            static_cast<unsigned long long>(result.visits),static_cast<unsigned long long>(result.live_bytes));
+    } catch (const std::bad_alloc &) { return PyErr_NoMemory(); }
+    catch (const std::exception &error) { PyErr_SetString(PyExc_ValueError,error.what()); return nullptr; }
 }
 
 PyObject *suffix_residual(PyObject * /*unused*/, PyObject *args) {
@@ -370,6 +432,7 @@ PyObject *c0_terminal_border(PyObject * /*unused*/, PyObject *args) {
 }
 
 PyMethodDef methods[] = {
+    {"raw_radix_faces", raw_radix_faces, METH_VARARGS, "Contract fixed-coordinate radix faces."},
     {
         "multiply_macro_profiled",
         multiply_macro_profiled,
@@ -399,6 +462,12 @@ PyMethodDef methods[] = {
         cut_aperture_rail,
         METH_VARARGS,
         "Acquire a bounded C0 source rail.",
+    },
+    {
+        "cut_diagonal_inlet",
+        cut_diagonal_inlet,
+        METH_VARARGS,
+        "Issue the bounded C0 inlet through exact mixed-radix carry faces.",
     },
     {
         "suffix_residual",
