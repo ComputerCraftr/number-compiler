@@ -33,6 +33,7 @@ session Shared_Carry_Dynamics in "arithmetic/carry_dynamics" = "HOL-Number_Theor
   options [document = false, quick_and_dirty = false]
   theories
     Shared_Carry_Domain
+    Functional_Support_Contraction
     Shared_Closed_Arithmetic
     Boolean_Cyclotomic3
     Shared_Decimal_Cocycle_Core
