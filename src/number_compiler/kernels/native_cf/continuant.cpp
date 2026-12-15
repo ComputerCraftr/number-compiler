@@ -16,9 +16,9 @@ namespace {
 struct SmallMatrix {
     std::uint16_t a, b, c, d;
 };
-constexpr SmallMatrix word_action(unsigned value) {
+constexpr SmallMatrix word_action(unsigned value, unsigned start=10) {
     unsigned matrix_00 = 1, matrix_01 = 0, matrix_10 = 0, matrix_11 = 1;
-    for (unsigned place = 10; place != 0U; place /= 10) {
+    for (unsigned place = start; place != 0U; place /= 10) {
         const unsigned digit = value / place;
         value %= place;
         const unsigned next_a = (matrix_00 * (digit + 1)) + matrix_01;
@@ -55,6 +55,90 @@ void append_word(std::uint64_t &matrix_00, std::uint64_t &matrix_01,
     matrix_01 = next_b;
     matrix_10 = next_c;
     matrix_11 = next_d;
+}
+
+// From x = 200h+r and inlet i<5, 5x+i = 1000h+(5r+i).
+// The outlet is known at the parent. Only r and the actual lower inlet
+// affect the three-digit successor and its MSD-first matrix.
+static SmallMatrix join_mod(SmallMatrix left, SmallMatrix right, unsigned mod) {
+    std::uint64_t a = left.a, b = left.b, c = left.c, d = left.d;
+    append_word(a, b, c, d, right);
+    return {std::uint16_t(a % mod), std::uint16_t(b % mod),
+            std::uint16_t(c % mod), std::uint16_t(d % mod)};
+}
+static PyObject *complete_tiles(PyObject *, PyObject *args) {
+    PyObject *n, *q, *limit;
+    if (!PyArg_ParseTuple(args, "OOO", &n, &q, &limit))
+        return nullptr;
+    if (!PyLong_CheckExact(n) || !PyLong_CheckExact(q) ||
+        !PyLong_CheckExact(limit)) {
+        PyErr_SetString(PyExc_TypeError, "integer tile geometry required");
+        return nullptr;
+    }
+    long rows = PyLong_AsLong(n), modulus = PyLong_AsLong(q),
+         cap = PyLong_AsLong(limit);
+    if (PyErr_Occurred())
+        return nullptr;
+    if (rows < 1 || rows > 4096 || (modulus != 5 && modulus != 25) || cap < 0 ||
+        cap > 1000000) {
+        PyErr_SetString(PyExc_ValueError, "invalid ordered source or budget");
+        return nullptr;
+    }
+    if (cap < 2366)
+        Py_RETURN_NONE;
+    // One in-place physical frontier. 5^n < 10^n, so 1366 slots suffice.
+    std::uint16_t word[1366];
+    struct Response {
+        SmallMatrix product;
+        std::uint16_t digits;
+    };
+    static_assert(sizeof(Response) == 10);
+    Response table[1000]{};
+    constexpr SmallMatrix one{1, 0, 0, 1};
+    SmallMatrix total = one;
+    word[0] = 1;
+    unsigned length = 1, misses = 0, tiles = 0, edges = 0;
+    long work = 2366;
+    for (long row = 0; row < rows; ++row) {
+        SmallMatrix acc = one;
+        unsigned carry = 0;
+        for (unsigned j = 0; j + 1 < length; ++j) {
+            if ((work += 2) > cap)
+                Py_RETURN_NONE;
+            const unsigned parent = word[j];
+            auto &action = table[parent % 200 + 200 * carry];
+            if (!action.product.a) {
+                if ((work += 3) > cap)
+                    Py_RETURN_NONE;
+                ++misses;
+                action.digits = 5 * (parent % 200) + carry;
+                // Keep the unreduced positive matrix so a=0 denotes absence.
+                action.product = word_action(action.digits, 100);
+            }
+            word[j] = action.digits;
+            carry = parent / 200;
+            acc = join_mod(action.product, acc, modulus);
+            ++tiles;
+        }
+        // The only variable-width fringe is the unpadded leading block.
+        unsigned top = 5 * word[length - 1] + carry;
+        unsigned width = 1 + (top >= 10) + (top >= 100) + (top >= 1000);
+        if ((work += width + 2) > cap)
+            Py_RETURN_NONE;
+        edges += width;
+        word[length - 1] = top % 1000;
+        if (top >= 1000)
+            word[length++] = top / 1000;
+        acc = join_mod(word_action(top, width == 4   ? 1000
+                                        : width == 3 ? 100
+                                        : width == 2 ? 10
+                                                     : 1),
+                       acc, modulus);
+        total = join_mod(total, acc, modulus);
+    }
+    return Py_BuildValue("(IIIIIIII)", unsigned(total.a), unsigned(total.b),
+                         unsigned(total.c), unsigned(total.d), tiles, misses,
+                         edges, length);
 }
 
 struct DecimalWord {
@@ -657,6 +741,8 @@ PyObject *settled_mod25_period(PyObject * /*unused*/, PyObject *args) {
 }
 
 PyMethodDef methods[] = {
+    {"complete_tiles", complete_tiles, METH_VARARGS,
+     "Compose parent-issued three-digit powers of five."},
 #if defined(__SIZEOF_INT128__)
 #if defined(NC_CF_VECTOR_SEPARATOR)
     {"lucas_carry_stream", number_compiler::cf_lucas::carry_stream,

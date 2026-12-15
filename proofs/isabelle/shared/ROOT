@@ -86,3 +86,7 @@ session Shared_Reflected_Front in "arithmetic/reflected_front" = Shared_Carry_Dy
 session Spatial_Tile_Identity in "spatial/tile_identity" = HOL +
   options [document = false, quick_and_dirty = false]
   theories Spatial_Tile_Identity
+session Pow5_Parent_Tiles in "arithmetic/pow5_parent_tiles" = HOL +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Pow5_Parent_Tiles

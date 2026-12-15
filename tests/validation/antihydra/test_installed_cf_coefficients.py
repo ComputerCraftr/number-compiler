@@ -28,6 +28,11 @@ def test_installed_cf_coefficients(
             [3, 4, 1, 0],
         ),
         (["--continued-fraction-exact-count", "9,9,5,0,1,31,32,3"], "count", 27),
+        (
+            ["--continued-fraction-complete-rows", "1024", "--modulus", "5"],
+            "matrix",
+            [1, 1, 3, 2],
+        ),
         (["--continued-fraction-defect", "9,9,5,0,1,31,32,3"], "parity", 1),
         (
             [
@@ -87,6 +92,11 @@ def test_installed_cf_coefficients(
         )
         packet = json.loads(call.stdout)["info"]["arithmetic.continued-fraction"]
         assert packet[key] == expected
+        if key == "matrix":
+            assert packet["terminal_dispatches"] == 0
+            assert packet["work"]["tile_hits"] > 0
+            assert packet["work"]["coefficient_work"] < packet["coefficient_count"]
+            assert packet["work"]["native"] is (mode == "native")
         if key == "parity":
             assert "count" not in packet
 
