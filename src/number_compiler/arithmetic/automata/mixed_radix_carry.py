@@ -88,7 +88,7 @@ def compile_carry_support(max_work: int, *, inverse: bool = False) -> CarrySuppo
     value = low.value + high.value
     if value.bit_length() > _PRECISION:
         raise ArithmeticError("carry support left its count coordinates")
-    atoms = []
+    atoms: list[int] = []
     for index in range(10):
         counts = tuple((value >> (40 * index + 4 * j)) & 15 for j in range(10))
         if sum(counts) != 1:

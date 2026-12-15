@@ -21,7 +21,7 @@ def _factors(
     # Every free boundary port is binary, while every quinary boundary
     # port is fixed. Internal ports are shared, NOT independent copies.
     axes = 0
-    factors = []
+    factors: list[BooleanFactor] = []
 
     def port(radix: int, value: int | None = None) -> Port:
         nonlocal axes
@@ -30,7 +30,8 @@ def _factors(
         axes += width
         return scope, value, radix
 
-    west, south = [], []
+    west: list[Port] = []
+    south: list[Port] = []
     for i in range(side):
         r = multiplier if (phase + i) % 2 else 10 // multiplier
         west.append(port(r, i % r if r == 5 else None))
@@ -39,9 +40,9 @@ def _factors(
 
     def add(ports: tuple[Port, ...], predicate: Callable[..., bool]) -> None:
         scope = tuple(a for p in ports for a in p[0])
-        values = []
+        values: list[int] = []
         for mask in range(1 << len(scope)):
-            decoded = []
+            decoded: list[int] = []
             offset = 0
             for fields, fixed, _radix in ports:
                 if fixed is None:
@@ -58,6 +59,9 @@ def _factors(
             )
         factors.append(BooleanFactor(scope, tuple(values)))
 
+    def nonzero(digit: int) -> bool:
+        return digit != 0
+
     for i in range(side):
         w = west[i]
         for j in range(side):
@@ -73,7 +77,7 @@ def _factors(
             add((w, s, e, n), gate)
             w, south[j] = e, n
         if i == side - 1:
-            add((w,), lambda digit: digit != 0)
+            add((w,), nonzero)
     return tuple(factors), tuple(range(axes))
 
 
@@ -83,12 +87,14 @@ def _literal(multiplier: int, phase: int, side: int = 4) -> int:
     result = 0
     for inputs in product((0, 1), repeat=side):
         free = iter(inputs)
-        west, south = [], []
+        west: list[int] = []
+        south: list[int] = []
         for i in range(side):
             r = multiplier if (phase + i) % 2 else 10 // multiplier
             west.append(i % r if r == 5 else next(free))
             r = 10 // r
             south.append((i + 1) % r if r == 5 else next(free))
+        w = 0
         for i, w in enumerate(west):
             for j in range(side):
                 if (i + j + phase) % 2:

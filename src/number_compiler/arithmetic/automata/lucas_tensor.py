@@ -277,7 +277,7 @@ def _parallel_source_quotient(
                 return None
     if not parents:
         return factors
-    result = []
+    result: list[TensorFactor] = []
     for row in factors:
         work.charge(1 + len(row.scope))
         labels = tuple(find(axis) for axis in row.scope)

@@ -224,7 +224,7 @@ def test_unit_cauchy_points_contract_original_source_topology(
     axes = tuple(range(12))
     factors = tuple(BooleanFactor((i,), (2, 5)) for i in axes)
     factors += (BooleanFactor((0,), (1, 3)), BooleanFactor((1,), (1, 4)))
-    calls = []
+    calls: list[tuple[tuple[int, ...], ...]] = []
     original = lucas_tensor.schedule_elimination
 
     def observe(
