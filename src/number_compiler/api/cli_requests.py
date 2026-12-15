@@ -230,6 +230,8 @@ def parser(
             continue
         family_parser = families.add_parser(
             family_name,
+            # A fixed Antihydra source must never interpret --seed as --seed-bits.
+            allow_abbrev=family is not FamilyId.ANTIHYDRA,
             help=f"index unit: {spec.unit}",
             description=(
                 spec.description

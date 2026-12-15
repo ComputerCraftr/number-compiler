@@ -59,3 +59,25 @@ def test_range_and_port_limits(
 ) -> None:
     assert main(["antihydra", "--nth", "3", "--no-value", "--info", *args]) == 2
     assert not capsys.readouterr().out
+
+
+@pytest.mark.parametrize("option", ["--seed=3", "--seed"])
+def test_range_rejects_source_override(
+    option: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    args = [
+        "antihydra",
+        "--nth",
+        "3",
+        "--no-value",
+        "--info",
+        "safety.seed-range",
+        option,
+    ]
+    if option == "--seed":
+        args.append("3")
+    with pytest.raises(SystemExit) as rejected:
+        main(args)
+    assert rejected.value.code == 2
+    captured = capsys.readouterr()
+    assert "--seed" in captured.err and not captured.out
