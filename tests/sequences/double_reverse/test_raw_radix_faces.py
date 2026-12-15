@@ -71,7 +71,7 @@ def test_raw_radix_windows_and_budget() -> None:
                     ]
                 if t == first or t == last:
                     snapshots[t] = bytes(x)
-            a, b, u, v, refused, stats = native_cast(
+            current_digits, previous_digits, u, v, refused, stats = native_cast(
                 NativeCallable[
                     ..., tuple[bytes, bytes, int, int, bool, tuple[int, ...]]
                 ],
@@ -91,7 +91,7 @@ def test_raw_radix_windows_and_budget() -> None:
                 1_000_000,
             )
             assert not refused
-            assert (a, b, u, v) == (
+            assert (current_digits, previous_digits, u, v) == (
                 snapshots[last][-8:],
                 snapshots[first][-10:],
                 snapshots[last][0],
