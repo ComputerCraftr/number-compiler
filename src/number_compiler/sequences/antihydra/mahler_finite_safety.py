@@ -208,6 +208,15 @@ def certify_finite_safety(
                 failure = completed + 1
                 break
             exponent = v2_positive(3 * current + 1)
+            if exponent == 1 and remaining >= 2:
+                # The admitted odd image is in [0, 1/4). Its next
+                # source is odd, whose guard begins at 1/3.
+                current, fraction = _advance(
+                    current, fraction, MahlerJointFutureAction.bit(1)
+                )
+                completed += 1
+                failure = completed + 1
+                break
             if exponent <= remaining:
                 ring = MahlerFixedOddHarmonicRing.from_source(current)
                 if ring.source != current or ring.exponent != exponent:

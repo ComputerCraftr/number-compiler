@@ -274,3 +274,27 @@ def test_reservation_and_source_validation() -> None:
         finite_safety(object.__new__(ArithmeticResult), Fraction(1, 3), 1)
     with pytest.raises(ValueError, match="horizon"):
         finite_safety(result, Fraction(0), 4097)
+
+
+def test_two_odd_steps_refuse_before_ring(monkeypatch: pytest.MonkeyPatch) -> None:
+    def forbidden(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("unnecessary harmonic acquisition")
+
+    monkeypatch.setattr(MahlerFixedOddHarmonicRing, "from_source", forbidden)
+    for source in (3, 7, 11, 15, 103):
+        for tail in (Fraction(1, 3), Fraction(2, 5), Fraction(499, 1000)):
+            packet = certify_finite_safety(
+                source, tail, 12, reserve_bits=lambda _: None
+            )
+            assert packet["first_unsafe_tick"] == 2
+            assert packet["completed_ticks"] == 1
+            assert packet["integer_endpoint"] == (3 * source + 1) // 2
+            assert packet["fractional_endpoint"] == str((3 * tail - 1) / 2)
+
+
+def test_two_odd_boundary_refusal_occurs_at_first_step() -> None:
+    packet = certify_finite_safety(
+        7, Fraction(333, 1000), 10, reserve_bits=lambda _: None
+    )
+    assert packet["first_unsafe_tick"] == 1
+    assert packet["completed_ticks"] == 0
