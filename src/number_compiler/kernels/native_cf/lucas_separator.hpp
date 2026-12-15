@@ -108,7 +108,6 @@ make_packed_adjoint() {
 }
 inline constexpr auto packed_adjoint_data = make_packed_adjoint();
 
-#if defined(__x86_64__)
 constexpr std::array<Slice, 780> separator_indices() {
     constexpr unsigned offsets[] = {0, 0, 625, 750, 775},
                        steps[] = {1, 5, 25, 125, 625},
@@ -127,6 +126,7 @@ constexpr std::array<Slice, 780> separator_indices() {
 }
 inline constexpr auto separator_index_data = separator_indices();
 
+#if defined(__x86_64__)
 // In L+3125*k, digit j changes only when L crosses a multiple of
 // gcd(3125,10^j)=5^j. Its complete digit factor needs 32 columns, shared
 // across all incoming points. Keep the period-ten units factor at the join.
@@ -353,24 +353,14 @@ inline bool use_separator(const CountTable &states, Work &work) {
 // AArch64 keeps four 16-byte lanes and uses the native four-table byte lookup.
 inline void build_low_neon(Separator &table, Work &work) {
     constexpr unsigned offsets[] = {0, 0, 625, 750, 775},
-                       steps[] = {1, 5, 25, 125, 625},
-                       sizes[] = {10, 625, 125, 25, 5};
-    work.charge(128 + 780 * boundary * 5 +
+                       steps[] = {1, 5, 25, 125, 625};
+    work.charge(128 + sizeof(separator_index_data) +
                 (base5 / 5) * (8 + 6 * (1 + 4 * 4 + 4)));
-    Slice indices[780], alphabet{};
+    const auto &indices = separator_index_data;
+    Slice alphabet{};
     for (unsigned p = 0; p < 6; ++p)
         for (unsigned d = 0; d < 5; ++d)
             alphabet.lane[6 * d + p] = static_cast<Byte>(digits.ports[d][p]);
-    for (unsigned j = 1, place = 10; j < 5; ++j, place *= 10)
-        for (unsigned s = 0; s < sizes[j]; ++s)
-            for (unsigned i = 0; i < boundary; ++i) {
-                unsigned k = boundary - 1 - i,
-                         d = ((steps[j] * s + base5 * k) / place) % 10;
-                indices[offsets[j] + s].lane[i] =
-                    static_cast<Byte>(6 * (d % 5));
-                indices[offsets[j] + s].lane[i + boundary] =
-                    static_cast<Byte>(6 * (d / 2));
-            }
     uint8x16x4_t lut{{vld1q_u8(alphabet.lane), vld1q_u8(alphabet.lane + 16),
                       vld1q_u8(alphabet.lane + 32),
                       vld1q_u8(alphabet.lane + 48)}};
@@ -411,9 +401,8 @@ inline bool use_separator(const CountTable &states, Work &work) {
 }
 inline U contract_separator(const CountTable &states, Work &work) {
     auto table = std::make_unique_for_overwrite<Separator>();
-    build_adjoint(*table, work);
     build_low_neon(*table, work);
-    work.charge(states.size() * 108);
+    work.charge(sizeof(packed_adjoint_data) + states.size() * 54);
     U result = 0;
     for (const auto &entry : states) {
         auto c = static_cast<unsigned>(entry.first.carry[0]);
@@ -421,21 +410,24 @@ inline U contract_separator(const CountTable &states, Work &work) {
         const auto &map = table->low[lo / 5];
         auto even = digits.ports[(lo % 10) / 2][p % 6],
              odd = digits.ports[((lo + 5) % 10) / 2][p % 6];
+        Byte xv[32], yv[32];
+        for (unsigned k = 0; k < 32; ++k) {
+            xv[k] = map.left[p / 6].lane[2 * k];
+            yv[k] = map.right[k % 2 ? even : odd].lane[2 * k];
+        }
         unsigned hits = 0;
-        for (unsigned h = 0; h < 4; ++h) {
-            auto x = vld1q_u8(map.left[p / 6].lane + 16 * h);
-            auto ye = vld1q_u8(map.right[even].lane + 16 * h),
-                 yo = vld1q_u8(map.right[odd].lane + 16 * h);
-            static constexpr Byte pick[16] = {255, 255, 0, 0, 255, 255, 0, 0,
-                                              255, 255, 0, 0, 255, 255, 0, 0};
-            auto y = vbslq_u8(vld1q_u8(pick), yo, ye);
-            auto image = vld1q_u8(&table->adjoint[0][hi][0] + 16 * h);
+        for (unsigned h = 0; h < 2; ++h) {
+            auto x = vld1q_u8(xv + 16 * h), y = vld1q_u8(yv + 16 * h);
+            auto image = vld1q_u8(packed_adjoint_data[0].data() + hi + 16 * h);
             for (unsigned i = 1; i < 6; ++i)
-                image = vbslq_u8(vceqq_u8(x, vdupq_n_u8(static_cast<Byte>(i))),
-                                 vld1q_u8(&table->adjoint[i][hi][0] + 16 * h),
-                                 image);
-            auto neq = vmvnq_u8(vceqq_u8(image, y));
-            hits += vaddvq_u8(vshrq_n_u8(neq, 7));
+                image = vbslq_u8(
+                    vceqq_u8(x, vdupq_n_u8(static_cast<Byte>(i))),
+                    vld1q_u8(packed_adjoint_data[i].data() + hi + 16 * h),
+                    image);
+            auto low = vandq_u8(image, vdupq_n_u8(15)),
+                 high = vshrq_n_u8(image, 4);
+            hits += 32 - vaddvq_u8(vshrq_n_u8(vceqq_u8(low, y), 7)) -
+                    vaddvq_u8(vshrq_n_u8(vceqq_u8(high, y), 7));
         }
         add_count(result, hits * entry.second);
     }
