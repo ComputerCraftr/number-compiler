@@ -310,3 +310,16 @@ def test_physical_ports_revalidate_after_workspace_reservation() -> None:
             morphism.physical_borrow_span(
                 0, (1,), chunk_width=2, with_carries=True, reserve_bits=mutate
             )
+
+
+def test_blank_physical_span_is_scaled_not_binary_point() -> None:
+    from number_compiler.sequences.antihydra.runtime import AntihydraArithmeticTerm
+
+    term = AntihydraArithmeticTerm(3, shared_cache=False)
+    result = term.result()
+    span = result.physical_borrow_span((0,), chunk_width=4)
+    assert result.h == 27 and term.digit(0) == 1
+    assert span.frontier.cuts[0].physical_chunk == 8
+    assert span.frontier.cuts[0].physical_chunk == (10**3 * result.h) % 16
+    interval = result.finite_safety_guard().admitted_interval
+    assert interval is not None and interval.empty

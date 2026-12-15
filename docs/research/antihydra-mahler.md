@@ -221,7 +221,7 @@ The minimum correction under each branch lets the query discard whole
 ranges whose fractional inputs are too large.
 
 For example, at three steps the positive seeds below eight are 1, 4, 5
-and 6. A Python caller can use
+and 6. The [CLI examples](../cli.md#finite-seeds-and-binary-carry-ports) show both queries. A Python caller can use
 `MahlerJointFutureAction.split_window_index(3, 1, max_words=4)` and then
 `index.seeds(3, max_candidates=8)`. Seed zero consumes a candidate slot
 and is excluded from the output. Test the upper endpoint separately.

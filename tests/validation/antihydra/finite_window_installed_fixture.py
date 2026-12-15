@@ -1,9 +1,18 @@
 """Cross-check installed finite windows and signed ports independently."""
 
+import io
+import json
 import sys
+from contextlib import redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
 
+from number_compiler.api.cli import main
+from number_compiler.api.number_api import NumberCompiler
 from number_compiler.sequences.antihydra import runtime
+from number_compiler.sequences.antihydra.mahler_harmonic_ring import (
+    MahlerFixedOddHarmonicRing,
+)
 from number_compiler.sequences.antihydra.mahler_joint_future import (
     MahlerJointFutureAction,
 )
@@ -25,9 +34,89 @@ def first_empty(seed: int, limit: int) -> int | None:
     return None
 
 
+def cli_packet(ticks: int, name: str, *args: str) -> dict[str, object]:
+    with redirect_stdout(io.StringIO()) as out:
+        status = main(
+            [
+                "antihydra",
+                "--nth",
+                str(ticks),
+                "--no-value",
+                "--format",
+                "json",
+                "--info",
+                name,
+                *args,
+            ]
+        )
+    assert status == 0
+    packet: dict[str, object] = json.loads(out.getvalue())["info"][name]
+    return packet
+
+
+def verify_cli_dispatch() -> None:
+    with patch.object(
+        MahlerJointFutureAction, "split_window_index", side_effect=AssertionError
+    ):
+        with patch.object(
+            MahlerFixedOddHarmonicRing, "from_source", side_effect=AssertionError
+        ):
+            point = cli_packet(
+                0,
+                "safety.ledger",
+                "--safety-ledger-detail",
+                "finite-safety",
+                "--safety-horizon",
+                "12",
+                "--fractional-tail",
+                "2/5",
+            )
+            from number_compiler.api.json_output import is_string_object_mapping
+
+            views = point["views"]
+            assert is_string_object_mapping(views)
+            view = views["finite-safety"]
+            assert is_string_object_mapping(view)
+            value = view["value"]
+            assert is_string_object_mapping(value)
+            assert (
+                value["first_unsafe_tick"],
+                value["integer_endpoint"],
+                value["fractional_endpoint"],
+            ) == (2, 11, "1/10")
+        cli_packet(3, "safety.ledger", "--safety-ledger-detail", "finite-guard")
+        with patch.object(
+            runtime.ArithmeticResult,
+            "physical_borrow_span",
+            autospec=True,
+            side_effect=runtime.ArithmeticResult.physical_borrow_span,
+        ) as issue:
+            ports = cli_packet(
+                9, "arithmetic.borrow-span", "--borrow-cut", "9", "--borrow-width", "3"
+            )
+            assert issue.call_count == 1
+        assert (
+            ports["raw_chunk"],
+            ports["correction_chunk"],
+            ports["physical_chunk"],
+        ) == (2, 7, 3)
+        assert (ports["borrow_in"], ports["borrow_out"]) == (0, 1)
+
+
 def verify_positive_window() -> None:
     index = MahlerJointFutureAction.split_window_index(46, 22, max_words=50000)
     seeds = index.seeds(32, max_candidates=12000, max_nodes=400000)
+    with (
+        patch.object(NumberCompiler, "project", side_effect=AssertionError),
+        patch.object(
+            MahlerJointFutureAction,
+            "split_window_index",
+            wraps=MahlerJointFutureAction.split_window_index,
+        ) as build,
+    ):
+        packet = cli_packet(46, "safety.seed-range", "--seed-bits", "32")
+        assert build.call_count == 1
+        assert packet["seeds"] == list(seeds)
     assert len(seeds) == len(set(seeds)) == 11906
     last = (0, 0)
     for seed in seeds:
@@ -81,3 +170,4 @@ if __name__ == "__main__":
     assert Path(sys.prefix) in Path(runtime.__file__).parents
     verify_positive_window()
     verify_blank_ports()
+    verify_cli_dispatch()

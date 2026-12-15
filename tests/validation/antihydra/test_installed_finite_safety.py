@@ -78,3 +78,54 @@ def test_installed_finite_windows_and_blank_ports(
         check=True,
         timeout=15,
     )
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize("mode", ("native", "pure"))
+def test_installed_range_and_physical_cut_cli(
+    mode: Literal["native", "pure"], tmp_path: Path
+) -> None:
+    interpreter = installed_interpreter(mode)
+    for entry in (console_command, module_command):
+        for tick, name, args, expected in (
+            (
+                3,
+                "safety.seed-range",
+                ("--seed-bits", "3"),
+                {"positive_count": 4, "seeds": [1, 4, 5, 6]},
+            ),
+            (
+                9,
+                "arithmetic.borrow-span",
+                ("--borrow-cut", "9", "--borrow-width", "3"),
+                {
+                    "borrow_out": 1,
+                    "raw_carry_in": 2,
+                    "raw_carry_out": 6,
+                    "correction_carry_in": 3,
+                    "correction_carry_out": 4,
+                },
+            ),
+        ):
+            completed = subprocess.run(
+                entry(
+                    interpreter,
+                    "antihydra",
+                    "--nth",
+                    str(tick),
+                    "--no-value",
+                    "--info",
+                    name,
+                    *args,
+                    "--format",
+                    "json",
+                ),
+                cwd=tmp_path,
+                env=installed_environment(),
+                capture_output=True,
+                text=True,
+                timeout=15,
+                check=True,
+            )
+            value = json.loads(completed.stdout)["info"][name]
+            assert all(value[key] == field for key, field in expected.items())

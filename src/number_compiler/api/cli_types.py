@@ -369,11 +369,24 @@ class AntihydraObservationOptions:
     gain_max_work: int = 1_000_000
     normalized_steps: int = 0
     normalized_bits: int = 32
+    seed_bits: int | None = None
+    borrow_cut: int = 0
+    borrow_width: int = 1
 
     def __post_init__(self) -> None:
         _validate_info_names(self.info)
         if ObservationId.ARITHMETIC_NORMALIZED_RESIDUE in self.info:
             _validate_normalized_residue(self.normalized_steps, self.normalized_bits)
+        if ObservationId.SAFETY_SEED_RANGE in self.info:
+            require_integer(self.seed_bits, "--seed-bits", 1, 4096)
+            require_integer(
+                self.max_observer_terms, "--max-observer-terms", 1, 1_000_000
+            )
+        if ObservationId.ARITHMETIC_BORROW_SPAN in self.info:
+            require_integer(self.borrow_cut, "--borrow-cut", 0, 4096)
+            require_integer(self.borrow_width, "--borrow-width", 1, 2048)
+            if self.borrow_cut + 2 * self.borrow_width > 4096:
+                raise ValueError("borrow outlet exceeds 4096-bit precision")
         if ObservationId.ARITHMETIC_GAIN_HASSE in self.info:
             require_integer(self.gain_order, "--arithmetic-gain-order", 0)
             require_integer(self.gain_bits, "--arithmetic-gain-bits", 1)

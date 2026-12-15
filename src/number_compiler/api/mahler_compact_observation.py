@@ -158,3 +158,95 @@ def _packet_nodes(packet: dict[str, object]) -> int:
         elif is_object_sequence(value):
             pending.extend(value)
     return nodes
+
+
+def observe_seed_range(
+    context: QueryContext, options: AntihydraObservationOptions
+) -> Packet:
+    """The depth belongs to the range operation, independent of the blank run."""
+    from number_compiler.sequences.antihydra.mahler_joint_future import (
+        MahlerJointFutureAction,
+    )
+    from number_compiler.sequences.antihydra.mahler_split_window import (
+        bounded_word_capacity,
+    )
+
+    bits = options.seed_bits
+    depth = context.request.index
+    if bits is None or not 1 <= bits <= depth:
+        raise ValueError("expected a positive seed width within the finite depth")
+    split = min(bits, depth // 2)
+    limit = options.max_observer_terms
+    capacity, setup = bounded_word_capacity(depth, split, limit)
+    # A seed consumes its declared width, including leading zeros. The
+    # excluded zero is still checked by the range index.
+    outputs = min(context.request.presentation.max_output_bits // bits, limit)
+    compiler = context.compiler
+    ledger = ResourceLedger(compiler.max_context_nodes, compiler.max_cache_entries)
+    owner = ledger.register("mahler-split-range", "observer-scratch")
+    # Both word fronts, sorted pairs, index and scratch for the sorted result.
+    nodes = (
+        128 + capacity * (80 + depth // 4) + min(outputs, 1 << bits) * (10 + bits // 32)
+    )
+    with ledger.reservation(owner, nodes=nodes):
+        index = MahlerJointFutureAction.split_window_index(
+            depth, split, max_words=capacity
+        )
+        if index.setup_branches != setup:
+            raise ArithmeticError("finite word count differs from the joint guard")
+        seeds = index.seeds(bits, max_candidates=outputs + 1, max_nodes=limit - setup)
+        packet: dict[str, object] = {
+            "depth": depth,
+            "seed_bits": bits,
+            "split": split,
+            "positive_count": len(seeds),
+            "seeds": seeds,
+            "setup_branches": setup,
+            "range_nodes": index.last_nodes,
+            "candidate_tests": index.last_candidates,
+            "index_bytes": index.retained_bytes,
+            "scope": "positive centered seeds below 2^seed_bits with a nonempty finite fractional guard",
+        }
+        del index
+        context.reserve_observation_storage(ledger, _packet_nodes(packet))
+        return publish_observation(context, ObservationId.SAFETY_SEED_RANGE, packet)
+
+
+def observe_borrow_span(
+    context: QueryContext,
+    options: AntihydraObservationOptions,
+    result: ArithmeticResult,
+) -> Packet:
+    """Read the ordered binary ports of the corrected scaled product."""
+    from dataclasses import asdict
+
+    result.require_source()
+    name = ObservationId.ARITHMETIC_BORROW_SPAN
+    if result.first_failure_index is not None or result.minimum < 0:
+        return publish_observation(
+            context,
+            name,
+            {
+                "status": "unknown",
+                "first_failure_index": result.first_failure_index,
+                "reason": "requested span crosses the ledger barrier",
+            },
+        )
+    span = result.physical_borrow_span(
+        (options.borrow_cut,), chunk_width=options.borrow_width, with_carries=True
+    )
+    raw, correction = span.raw_carries, span.correction_carries
+    if raw is None or correction is None:
+        raise ArithmeticError("physical span omitted requested carries")
+    packet: dict[str, object] = {
+        "source_binding": result.source_binding,
+        "coordinate": "binary digits of 10^n H_n",
+        "carry_bits": options.borrow_width,
+        "raw_carry_in": raw.cuts[0].carry,
+        "raw_carry_out": raw.cuts[1].carry,
+        "correction_carry_in": correction.cuts[0].carry,
+        "correction_carry_out": correction.cuts[1].carry,
+        **asdict(span.frontier.cuts[0]),
+    }
+    context.reserve_observation_storage(result.ledger, _packet_nodes(packet))
+    return publish_observation(context, name, packet)

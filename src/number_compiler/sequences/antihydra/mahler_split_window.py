@@ -214,3 +214,31 @@ class SplitWindowIndex:
                         mid = (a + b) // 2
                         stack.extend(((node * 2 + 1, mid, b), (node * 2, a, mid)))
         return tuple(sorted(results))
+
+
+def bounded_word_capacity(depth: int, split: int, limit: int) -> tuple[int, int]:
+    """Count setup branches and size the largest half before allocating words.
+
+    On the greedy boundary, a smaller digit resets to the whole interval.
+    Count its arbitrary suffix by length. The equal prefix contributes one.
+    Equality at the open upper endpoint cannot start a new upper branch.
+    """
+    if any(type(v) is not int for v in (depth, split, limit)) or not (
+        0 <= split <= depth <= MAX_MAHLER_SOURCE_EXTENT and 1 <= limit <= 1_000_000
+    ):
+        raise ValueError("invalid finite window budget or geometry")
+    lengths = {split, depth - split}
+    reset: list[int] = []
+    sizes = [1]
+    upper = 1
+    work = 0
+    for step in range(1, max(lengths) + 1):
+        work += 2 * sizes[-1] * sum(length >= step for length in lengths)
+        if work > limit:
+            raise BlockContextBudgetExceeded("split setup exceeds --max-observer-terms")
+        upper *= 3
+        if upper > 1 << step:
+            reset.append(step)
+            upper -= 1 << step
+        sizes.append(1 + sum(sizes[step - i] for i in reset))
+    return sizes[-1], work

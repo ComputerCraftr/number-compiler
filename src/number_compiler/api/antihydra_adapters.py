@@ -47,6 +47,7 @@ _TAPE_OBSERVATIONS = frozenset(
 )
 _TAPE_AND_FACTOR_OBSERVATIONS = _TAPE_OBSERVATIONS | {ObservationId.ARITHMETIC_FACTOR}
 _INDEPENDENT_OBSERVATIONS = {
+    ObservationId.SAFETY_SEED_RANGE,
     ObservationId.ARITHMETIC_CONTINUED_FRACTION,
     ObservationId.ARITHMETIC_GAIN_HASSE,
     ObservationId.SAFETY_CERTIFICATE,
@@ -71,6 +72,21 @@ def admit_antihydra(context: QueryContext) -> None:
     if context.request.family is not FamilyId.ANTIHYDRA:
         raise TypeError("Antihydra query received a foreign context")
     information = context.request.observations.info
+    if ObservationId.SAFETY_SEED_RANGE in information:
+        options = observation_options(context, AntihydraObservationOptions)
+        if (
+            options.seed_bits is None
+            or not options.seed_bits <= context.request.index <= 4096
+        ):
+            raise ValueError("seed range requires --seed-bits <= --nth <= 4096")
+        if options.seed_bits > context.request.presentation.max_output_bits:
+            raise ValueError("seed range exceeds --max-output-bits")
+    if ObservationId.ARITHMETIC_BORROW_SPAN in information:
+        options = observation_options(context, AntihydraObservationOptions)
+        if context.request.index > 4096:
+            raise ValueError("borrow span requires at most 4096 returns")
+        if 7 * options.borrow_width + 2 > context.request.presentation.max_output_bits:
+            raise ValueError("carry and borrow ports exceed --max-output-bits")
     if (
         context.request.presentation.no_value
         and information
@@ -84,6 +100,10 @@ def admit_antihydra(context: QueryContext) -> None:
 
 def observe_antihydra(context: QueryContext, name: ObservationId) -> Packet:
     options = observation_options(context, AntihydraObservationOptions)
+    if name is ObservationId.SAFETY_SEED_RANGE:
+        from .mahler_compact_observation import observe_seed_range
+
+        return observe_seed_range(context, options)
     if name is ObservationId.ARITHMETIC_GAIN_HASSE:
         from number_compiler.api.query_types import AntihydraTermQuery
 
@@ -186,6 +206,10 @@ def observe_antihydra(context: QueryContext, name: ObservationId) -> Packet:
     payload = context.term.payload
     if not isinstance(payload, AntihydraTermPayload):
         raise TypeError("Antihydra query published a foreign term payload")
+    if name is ObservationId.ARITHMETIC_BORROW_SPAN:
+        from .mahler_compact_observation import observe_borrow_span
+
+        return observe_borrow_span(context, options, payload.term.result())
     if name is ObservationId.TEMPORAL_MACRO:
         from number_compiler.api.mahler_compact_observation import observe_powered_graph
 

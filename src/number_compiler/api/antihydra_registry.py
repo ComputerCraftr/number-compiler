@@ -38,6 +38,8 @@ def antihydra_spec(common_options: tuple[tuple[str, OptionSpec], ...]) -> Family
             (
                 ObservationId.METRICS,
                 ObservationId.TEMPORAL_MATRIX,
+                ObservationId.SAFETY_SEED_RANGE,
+                ObservationId.ARITHMETIC_BORROW_SPAN,
                 ObservationId.SAFETY_LEDGER,
                 ObservationId.SAFETY_CERTIFICATE,
                 ObservationId.TEMPORAL_CLOCK,
@@ -87,6 +89,9 @@ def antihydra_spec(common_options: tuple[tuple[str, OptionSpec], ...]) -> Family
                 "continued_fraction_rotor",
                 "continued_fraction_max_coefficients",
                 "physical_certificate",
+                "seed_bits",
+                "borrow_cut",
+                "borrow_width",
                 "gain_order",
                 "gain_bits",
                 "gain_coordinate",
@@ -109,6 +114,32 @@ def antihydra_spec(common_options: tuple[tuple[str, OptionSpec], ...]) -> Family
             if name == "modulus"
             else (name, option)
             for name, option in common_options
+        )
+        + (
+            (
+                "seed_bits",
+                OptionSpec(
+                    None,
+                    (ObservationId.SAFETY_SEED_RANGE,),
+                    help="positive centered seeds strictly below 2^BITS, with --nth as finite depth",
+                ),
+            ),
+            (
+                "borrow_cut",
+                OptionSpec(
+                    0,
+                    (ObservationId.ARITHMETIC_BORROW_SPAN,),
+                    help="low bit position of the signed binary cut of the scaled physical value",
+                ),
+            ),
+            (
+                "borrow_width",
+                OptionSpec(
+                    1,
+                    (ObservationId.ARITHMETIC_BORROW_SPAN,),
+                    help="number of bits in the cut and each receiving carry",
+                ),
+            ),
         )
         + NORMALIZED_RESIDUE_OPTIONS
         + (
@@ -223,6 +254,7 @@ def antihydra_spec(common_options: tuple[tuple[str, OptionSpec], ...]) -> Family
                 OptionSpec(
                     1_000_000,
                     (
+                        ObservationId.SAFETY_SEED_RANGE,
                         ObservationId.TEMPORAL_SPACETIME,
                         ObservationId.TEMPORAL_DIAGONAL_CARRY,
                         ObservationId.ARITHMETIC_CONTINUED_FRACTION,

@@ -146,6 +146,7 @@ class ObservationId(StrEnum):
     ARITHMETIC_HEX_CARRY = "arithmetic.hex-carry"
     ARITHMETIC_TWISTED = "arithmetic.twisted"
     ARITHMETIC_HASSE = "arithmetic.hasse"
+    ARITHMETIC_BORROW_SPAN = "arithmetic.borrow-span"
     ARITHMETIC_GAIN_HASSE = "arithmetic.gain-hasse"
     ARITHMETIC_NORMALIZED_RESIDUE = "arithmetic.normalized-residue"
     ARITHMETIC_HENSEL = "arithmetic.hensel"
@@ -154,6 +155,7 @@ class ObservationId(StrEnum):
     ARITHMETIC_TROPICAL = "arithmetic.tropical"
     ARITHMETIC_FACTOR = "arithmetic.factor"
     SAFETY_EXECUTION = "safety.execution"
+    SAFETY_SEED_RANGE = "safety.seed-range"
     SAFETY_LEDGER = "safety.ledger"
     SAFETY_CERTIFICATE = "safety.certificate"
     NUMBER_THEORY_PRIMALITY = "number-theory.primality"
@@ -305,6 +307,7 @@ _CATEGORIES: Final[dict[ObservationCategory, tuple[ObservationId, ...]]] = {
         ObservationId.ARITHMETIC_HEX_CARRY,
         ObservationId.ARITHMETIC_TWISTED,
         ObservationId.ARITHMETIC_HASSE,
+        ObservationId.ARITHMETIC_BORROW_SPAN,
         ObservationId.ARITHMETIC_GAIN_HASSE,
         ObservationId.ARITHMETIC_NORMALIZED_RESIDUE,
         ObservationId.ARITHMETIC_HENSEL,
@@ -315,6 +318,7 @@ _CATEGORIES: Final[dict[ObservationCategory, tuple[ObservationId, ...]]] = {
     ),
     ObservationCategory.SAFETY: (
         ObservationId.SAFETY_EXECUTION,
+        ObservationId.SAFETY_SEED_RANGE,
         ObservationId.SAFETY_LEDGER,
         ObservationId.SAFETY_CERTIFICATE,
     ),

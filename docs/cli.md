@@ -688,7 +688,7 @@ The ordinary `temporal.open-ring` demand retains its 32-F-step limit.
 | `xor2rev8` | `iterations` | `--seed` | `spatial.digit-band`, `spatial.hermite`, `metrics` | — |
 | `xor3rev8` | `iterations` | `--seed` | `spatial.digit-band`, `spatial.hermite`, `metrics` | — |
 | `collatz` | `physical_iterations` | `--seed`, `--radix` | `temporal`, `metrics`, `temporal.matrix`, `temporal.clock`, `temporal.accumulator`, `temporal.diagonal-carry`, `temporal.carry-bellman`, `temporal.macro`, `temporal.innovation-borrow`, `arithmetic.normalized-residue`, `temporal.matrix.trace` | `temporal`, `temporal.clock`, `arithmetic.modular`, `arithmetic.twisted`, `arithmetic.hasse`, `arithmetic.hensel`, `arithmetic.tropical`, `arithmetic.factor`, `safety.execution` |
-| `antihydra` | `macro_returns_after_startup` | — | `temporal`, `metrics`, `temporal.matrix`, `safety.ledger`, `safety.certificate`, `temporal.clock`, `arithmetic.modular`, `spatial.tape`, `arithmetic.twisted`, `temporal.spacetime`, `temporal.diagonal-carry`, `arithmetic.hasse`, `arithmetic.gain-hasse`, `arithmetic.normalized-residue`, `arithmetic.hensel`, `arithmetic.mahler`, `arithmetic.continued-fraction`, `temporal.macro`, `arithmetic.tropical`, `arithmetic.factor`, `temporal.matrix.trace` | — |
+| `antihydra` | `macro_returns_after_startup` | — | `temporal`, `metrics`, `temporal.matrix`, `safety.seed-range`, `arithmetic.borrow-span`, `safety.ledger`, `safety.certificate`, `temporal.clock`, `arithmetic.modular`, `spatial.tape`, `arithmetic.twisted`, `temporal.spacetime`, `temporal.diagonal-carry`, `arithmetic.hasse`, `arithmetic.gain-hasse`, `arithmetic.normalized-residue`, `arithmetic.hensel`, `arithmetic.mahler`, `arithmetic.continued-fraction`, `temporal.macro`, `arithmetic.tropical`, `arithmetic.factor`, `temporal.matrix.trace` | — |
 | `comma` | `oeis_index` | — | `temporal`, `metrics`, `temporal.clock`, `arithmetic.tropical`, `safety.certificate` | — |
 | `prime` | `prime_index` | `--start` | `metrics`, `arithmetic.hex-carry` | — |
 | `fermat` | `fermat_index` | — | `temporal`, `metrics`, `temporal.matrix`, `number-theory.primality`, `number-theory.factor`, `number-theory.root`, `temporal.matrix.trace` | — |
@@ -891,6 +891,29 @@ The ledger starts at zero, adds 2 on even `H`, and subtracts 1 on odd
 physical clock roof.
 
 [Arithmetic contract](../proofs/isabelle/families/antihydra/antihydra/Antihydra_Arithmetic_Release.thy)
+
+### Finite seeds and binary carry ports
+
+```sh
+number-compiler antihydra --nth 3 --no-value --info safety.seed-range --seed-bits 3 --format json
+number-compiler antihydra --nth 9 --no-value --info arithmetic.borrow-span --borrow-cut 9 --borrow-width 3 --format json
+```
+
+The first command finds the positive centered seeds below eight that admit
+some fractional part staying strictly below one half through three steps.
+It returns 1, 4, 5 and 6. Use `1 <= seed-bits <= nth <= 4096`.
+The split index charges setup branches and search visits against
+`--max-observer-terms` and each returned seed against `--max-output-bits`
+at the declared width. For one specified fractional tail, use the
+`finite-safety` detail of `safety.ledger`.
+
+The second command subtracts the floor correction from the raw product
+at binary positions 9 through 11. It returns chunk 3 with incoming borrow
+0 and outgoing borrow 1, plus the low three bits of each product carry at
+both cuts. Positions count from zero in the scaled value `10^n H_n`.
+The request requires a safe ledger prefix, at most 4096 returns and
+`borrow-cut + 2 * borrow-width <= 4096`. See the
+[finite window and carry examples](research/antihydra-mahler.md#joining-two-finite-windows).
 
 ### Physical receipt
 
