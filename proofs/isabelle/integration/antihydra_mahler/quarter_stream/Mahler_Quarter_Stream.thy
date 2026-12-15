@@ -354,6 +354,125 @@ next
   qed
 qed
 
+
+text \<open>Six-bit suffix buckets retain the lower f bits and rotate the
+upper coordinate modulo 64. The directory model assigns each occupied list
+position a prefix rank; repeated keys remain distinguishable by position.\<close>
+
+lemma mahler_suffix6_low_high:
+  fixes low high delta f :: nat
+  assumes "low < 2^f"
+  shows "(low + ((high + delta) mod 64) * 2^f) mod 2^f = low"
+    and "(low + ((high + delta) mod 64) * 2^f) div 2^f = (high + delta) mod 64"
+  using assms by (simp_all add: div_mult_self1)
+
+lemma mahler_suffix_rotation_cancel:
+  fixes high delta :: int
+  shows "((high+delta) mod 64 - delta) mod 64 = high mod 64"
+  by (simp add: mod_simps)
+
+lemma mahler_two_bucket_nonwrap:
+  fixes q bucket high v :: int
+  assumes "0 < q" "bucket*q \<le> high" "high < (bucket+1)*q"
+    "high-q < v" "v \<le> high"
+  shows "(bucket*q \<le> v \<and> v < (bucket+1)*q) \<or>
+    ((bucket-1)*q \<le> v \<and> v < bucket*q)"
+  using assms by (simp add: algebra_simps; arith)
+
+lemma mahler_two_bucket_wrapped_origin:
+  fixes q modulus high v :: int
+  assumes "0 < q" "q \<le> modulus" "0 \<le> high" "high < q"
+    "0 \<le> v" "v < modulus" "high < v" "high-v+modulus < q"
+  shows "modulus-q \<le> v \<and> v < modulus"
+  using assms by arith
+
+lemma mahler_exact_occupancy_filter:
+  fixes q bucket v :: int
+  assumes "0 < q" "bucket*q \<le> v" "v < (bucket+1)*q"
+  shows "v - bucket*q < q \<and> 0 \<le> v - bucket*q"
+  using assms by (simp add: algebra_simps; arith)
+
+
+lemma mahler_occupancy_rank_step:
+  fixes occupied :: "bool list"
+  assumes "i < length occupied" "occupied ! i"
+  shows "filter id (take (Suc i) occupied) = filter id (take i occupied) @ [True]"
+    and "length (filter id (take (Suc i) occupied)) = Suc (length (filter id (take i occupied)))"
+  using assms by (simp_all add: take_Suc_conv_app_nth)
+
+lemma mahler_occupancy_empty_step:
+  fixes occupied :: "bool list"
+  assumes "i < length occupied" "\<not> occupied ! i"
+  shows "filter id (take (Suc i) occupied) = filter id (take i occupied)"
+  using assms by (simp add: take_Suc_conv_app_nth)
+
+
+lemma mahler_occupancy_rank_strict:
+  fixes occupied :: "bool list"
+  assumes "i < j" "j < length occupied" "occupied ! i"
+  shows "length (filter id (take i occupied)) < length (filter id (take j occupied))"
+proof -
+  have bound: "Suc i \<le> j" using assms by simp
+  have split: "take j occupied = take (Suc i) occupied @
+      take (j-Suc i) (drop (Suc i) occupied)"
+    using take_add[of "Suc i" "j-Suc i" occupied] bound by simp
+  have monotone: "length (filter id (take (Suc i) occupied)) \<le>
+      length (filter id (take j occupied))"
+    by (simp only: split filter_append length_append; simp)
+  have step: "length (filter id (take (Suc i) occupied)) =
+      Suc (length (filter id (take i occupied)))"
+    by (rule mahler_occupancy_rank_step(2)) (use assms in auto)
+  show ?thesis using monotone step by arith
+qed
+
+lemma mahler_occupancy_rank_injective:
+  fixes occupied :: "bool list"
+  assumes "i < length occupied" "j < length occupied" "occupied ! i" "occupied ! j"
+    "length (filter id (take i occupied)) = length (filter id (take j occupied))"
+  shows "i = j"
+  using assms mahler_occupancy_rank_strict[of i j occupied]
+    mahler_occupancy_rank_strict[of j i occupied] by (cases "i = j"; auto; arith)
+
+
+lemma mahler_wrapped_two_windows:
+  fixes modulus q high v :: int
+  assumes "0 < q" "q \<le> modulus" "0 \<le> high" "high < q"
+    "0 \<le> v" "v < modulus"
+    "(if v \<le> high then high-v else high-v+modulus) < q"
+  shows "(0 \<le> v \<and> v < q) \<or> (modulus-q \<le> v \<and> v < modulus)"
+  using assms by (auto split: if_splits; arith)
+
+lemma mahler_occupancy_rank_lookup:
+  fixes occupied :: "bool list"
+  assumes "i < length occupied" "occupied ! i"
+  shows "length (filter id (take i occupied)) < length (filter id occupied)"
+    and "filter id occupied ! length (filter id (take i occupied)) = True"
+proof -
+  have prefix: "filter id occupied = filter id (take (Suc i) occupied) @
+      filter id (drop (Suc i) occupied)"
+  proof -
+    have "take (Suc i) occupied @ drop (Suc i) occupied = occupied" by simp
+    then show ?thesis by (metis filter_append)
+  qed
+  have step: "filter id (take (Suc i) occupied) = filter id (take i occupied) @ [True]"
+    by (rule mahler_occupancy_rank_step(1)[OF assms])
+  show "length (filter id (take i occupied)) < length (filter id occupied)"
+    by (simp only: prefix step length_append; simp)
+  show "filter id occupied ! length (filter id (take i occupied)) = True"
+    by (simp only: prefix step append.assoc; simp)
+qed
+
+
+lemma mahler_suffix_rotation_delta:
+  fixes high delta :: int
+  shows "((high+delta) mod 64 - high) mod 64 = delta mod 64"
+  by (simp add: mod_simps add.commute)
+
+lemma mahler_occupancy_filter_complete:
+  assumes "\<forall>x \<in> set xs. P x \<longrightarrow> Q x"
+  shows "filter P (filter Q xs) = filter P xs"
+  using assms by (induction xs) auto
+
 ML \<open>
   val checked = @{thms mahler_cyclic_window_unwrap mahler_cyclic_window_nowrap
     mahler_strict_shifted_window mahler_stream_merge_spec
@@ -370,7 +489,14 @@ ML \<open>
     mahler_clipped_affine_composition
     mahler_clipped_then_exact mahler_clipped_follow_exact mahler_atlas_table_step
     mahler_atlas_zero_sentinel mahler_clipped_run_append
-    mahler_clipped_first_nonpositive};
+    mahler_clipped_first_nonpositive mahler_suffix6_low_high
+    mahler_suffix_rotation_cancel
+    mahler_two_bucket_nonwrap mahler_two_bucket_wrapped_origin
+    mahler_exact_occupancy_filter mahler_occupancy_rank_step
+    mahler_occupancy_empty_step mahler_occupancy_rank_strict
+    mahler_occupancy_rank_injective mahler_wrapped_two_windows
+    mahler_occupancy_rank_lookup mahler_suffix_rotation_delta
+    mahler_occupancy_filter_complete};
   val _ = if null (Thm_Deps.all_oracles checked) andalso
     not (Thm_Deps.has_skip_proof checked) then ()
     else error "Mahler quarter-stream proof depends on an untrusted proof";

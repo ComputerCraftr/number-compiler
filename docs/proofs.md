@@ -501,6 +501,16 @@ first failing step with all earlier bounds positive. These algebraic
 laws assume the supplied bit actions. Native low-byte indexing, limb
 arithmetic and the complete packed scan have differential tests.
 
+The [six-tick suffix laws](../proofs/isabelle/integration/antihydra_mahler/quarter_stream/Mahler_Quarter_Stream.thy)
+separate the low coordinate from the rotating high six bits.
+`mahler_suffix_rotation_delta` recovers the suffix shift.
+`mahler_two_bucket_nonwrap` and `mahler_wrapped_two_windows` bound
+the possible groups. `mahler_occupancy_rank_lookup` and
+`mahler_occupancy_rank_injective` check the Boolean directory model.
+`mahler_occupancy_filter_complete` preserves order and multiplicity
+when the preliminary filter admits every exact match. The native
+population counts, links and source enumeration are tested separately.
+
 For the [raw suffix](research/antihydra-mahler.md#reading-a-raw-suffix),
 [`antihydra_raw15_split_phase` and `antihydra_raw15_half_flip_transport`](../proofs/isabelle/families/antihydra/antihydra/Antihydra_Dyadic_Borrow_Refinement.thy)
 establish the factorization for `k ≥ w` and transport a supplied dyadic
