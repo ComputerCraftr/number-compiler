@@ -212,6 +212,148 @@ lemma mahler_greedy_scaled_step:
       by (auto simp: min_def split: if_splits; arith)
   qed
 
+
+text \<open>A finite atlas response is a clipped affine action. The integer
+nonpositive sentinel records an empty strict inlet interval. A failed atlas
+probe is replayed in chronological order to identify the first failure.\<close>
+
+definition mahler_atlas_response :: "nat \<Rightarrow> int \<Rightarrow> int \<Rightarrow> int \<Rightarrow> int" where
+  "mahler_atlas_response width cap correction inlet =
+    min (cap * 2^width) (3^8 * inlet - 2 * correction * 2^width)"
+
+definition mahler_atlas_checked :: "nat \<Rightarrow> int \<Rightarrow> int \<Rightarrow> int \<Rightarrow> int option" where
+  "mahler_atlas_checked width cap correction inlet =
+    (let response = mahler_atlas_response width cap correction inlet
+     in if response \<le> 0 then None else Some response)"
+
+lemma mahler_atlas_positive_response:
+  "mahler_atlas_checked width cap correction inlet = Some out \<longleftrightarrow>
+    out = min (cap * 2^width) (3^8 * inlet - 2 * correction * 2^width) \<and> 0 < out"
+  by (simp only: mahler_atlas_checked_def mahler_atlas_response_def Let_def mahler_positive_some)
+
+lemma mahler_atlas_nonpositive_refusal:
+  "mahler_atlas_checked width cap correction inlet = None \<longleftrightarrow>
+    cap * 2^width \<le> 0 \<or> 3^8 * inlet - 2 * correction * 2^width \<le> 0"
+  by (simp add: mahler_atlas_checked_def mahler_atlas_response_def min_le_iff_disj)
+
+lemma mahler_clipped_affine_composition:
+  fixes first_cap second_cap first_gain second_gain first_debt second_debt inlet :: int
+  assumes "0 \<le> second_gain"
+  shows "min second_cap (second_gain * min first_cap (first_gain*inlet-first_debt) - second_debt) =
+    min (min second_cap (second_gain*first_cap-second_debt))
+      (second_gain*first_gain*inlet - (second_gain*first_debt + second_debt))"
+  using assms by (simp add: min_mult_distrib_left min_diff_distrib_left min.assoc algebra_simps)
+
+
+type_synonym mahler_clipped_action = "int \<times> int \<times> int"
+
+definition mahler_clipped_eval :: "mahler_clipped_action \<Rightarrow> int \<Rightarrow> int" where
+  "mahler_clipped_eval action x =
+    (case action of (gain,cap,debt) \<Rightarrow> min cap (gain*x-debt))"
+
+definition mahler_clipped_then :: "mahler_clipped_action \<Rightarrow> mahler_clipped_action \<Rightarrow> mahler_clipped_action" where
+  "mahler_clipped_then a b = (case a of (g1,c1,d1) \<Rightarrow> case b of (g2,c2,d2) \<Rightarrow>
+    (g2*g1, min c2 (g2*c1-d2), g2*d1+d2))"
+
+fun mahler_clipped_follow :: "mahler_clipped_action \<Rightarrow> mahler_clipped_action list \<Rightarrow> mahler_clipped_action" where
+  "mahler_clipped_follow a [] = a"
+| "mahler_clipped_follow a (b#bs) = mahler_clipped_follow (mahler_clipped_then a b) bs"
+
+fun mahler_clipped_run :: "mahler_clipped_action list \<Rightarrow> int \<Rightarrow> int" where
+  "mahler_clipped_run [] x = x"
+| "mahler_clipped_run (a#as) x = mahler_clipped_run as (mahler_clipped_eval a x)"
+
+lemma mahler_clipped_then_exact:
+  assumes "0 \<le> fst b"
+  shows "mahler_clipped_eval (mahler_clipped_then a b) x =
+    mahler_clipped_eval b (mahler_clipped_eval a x)"
+  using assms mahler_clipped_affine_composition
+  by (cases a; cases b) (auto simp: mahler_clipped_eval_def mahler_clipped_then_def)
+
+theorem mahler_clipped_follow_exact:
+  assumes "\<forall>b \<in> set bs. 0 \<le> fst b"
+  shows "mahler_clipped_run bs (mahler_clipped_eval a x) =
+    mahler_clipped_eval (mahler_clipped_follow a bs) x"
+  using assms
+proof (induction bs arbitrary: a)
+  case Nil
+  then show ?case by simp
+next
+  case (Cons b bs)
+  have gain: "0 \<le> fst b" using Cons.prems by simp
+  have remaining: "\<forall>b \<in> set bs. 0 \<le> fst b" using Cons.prems by simp
+  show ?case using Cons.IH[OF remaining, of "mahler_clipped_then a b"]
+    mahler_clipped_then_exact[OF gain, of a x] by simp
+qed
+
+
+lemma mahler_atlas_table_step:
+  fixes cap correction :: int and i digit :: nat
+  shows "mahler_clipped_then (3^i, cap, 2*correction)
+      (3, 2^Suc i, int digit * 2^Suc i) =
+    (3^Suc i, min (2^Suc i) (3*cap-int digit*2^Suc i),
+      2*(3*correction + int digit*2^i))"
+  by (simp add: mahler_clipped_then_def power_Suc algebra_simps)
+
+
+lemma mahler_atlas_zero_sentinel:
+  fixes cap :: int and i digit :: nat
+  assumes "cap \<le> 0"
+  shows "min (2^Suc i) (3*cap-int digit*2^Suc i) \<le> 0"
+proof -
+  have nonnegative: "0 \<le> int digit * (2::int)^Suc i" by simp
+  have "3*cap-int digit*2^Suc i \<le> 0" using assms nonnegative by arith
+  then show ?thesis by simp
+qed
+
+
+lemma mahler_clipped_run_append:
+  "mahler_clipped_run (as @ bs) x = mahler_clipped_run bs (mahler_clipped_run as x)"
+  by (induction as arbitrary: x) simp_all
+
+theorem mahler_clipped_first_nonpositive:
+  assumes "0 < x" "mahler_clipped_run actions x \<le> 0"
+  shows "\<exists>prefix action suffix. actions = prefix @ action # suffix \<and>
+    (\<forall>j \<le> length prefix. 0 < mahler_clipped_run (take j prefix) x) \<and>
+    mahler_clipped_eval action (mahler_clipped_run prefix x) \<le> 0"
+  using assms
+proof (induction actions arbitrary: x)
+  case Nil
+  then show ?case by simp
+next
+  case (Cons a actions)
+  let ?next = "mahler_clipped_eval a x"
+  show ?case
+  proof (cases "?next \<le> 0")
+    case True
+    then show ?thesis using Cons.prems by (intro exI[of _ "[]"] exI[of _ a] exI[of _ actions]) simp
+  next
+    case False
+    have positive: "0 < ?next" using False by simp
+    have final: "mahler_clipped_run actions ?next \<le> 0" using Cons.prems by simp
+    obtain prefix action suffix where parts:
+      "actions = prefix @ action # suffix"
+      "\<forall>j \<le> length prefix. 0 < mahler_clipped_run (take j prefix) ?next"
+      "mahler_clipped_eval action (mahler_clipped_run prefix ?next) \<le> 0"
+      using Cons.IH[OF positive final] by blast
+    have prior: "\<forall>j \<le> length (a#prefix). 0 < mahler_clipped_run (take j (a#prefix)) x"
+    proof (intro allI impI)
+      fix j assume bound: "j \<le> length (a#prefix)"
+      show "0 < mahler_clipped_run (take j (a#prefix)) x"
+      proof (cases j)
+        case 0
+        then show ?thesis using Cons.prems(1) by simp
+      next
+        case (Suc k)
+        have "k \<le> length prefix" using bound Suc by simp
+        then show ?thesis using parts(2) Suc by simp
+      qed
+    qed
+    show ?thesis using parts prior
+      by (intro exI[of _ "a#prefix"] exI[of _ action] exI[of _ suffix]) simp
+  qed
+qed
+
 ML \<open>
   val checked = @{thms mahler_cyclic_window_unwrap mahler_cyclic_window_nowrap
     mahler_strict_shifted_window mahler_stream_merge_spec
@@ -223,7 +365,12 @@ ML \<open>
     mahler_rank_run_append mahler_rank_failure_absorbing mahler_rank_first_exit
     mahler_monotone_cutoff_rank mahler_packed_upper_continuation
     mahler_packed_upper_first_exit mahler_packed_upper_refusal_persists
-    mahler_ranked_threshold_monotone mahler_greedy_scaled_step};
+    mahler_ranked_threshold_monotone mahler_greedy_scaled_step
+    mahler_atlas_positive_response mahler_atlas_nonpositive_refusal
+    mahler_clipped_affine_composition
+    mahler_clipped_then_exact mahler_clipped_follow_exact mahler_atlas_table_step
+    mahler_atlas_zero_sentinel mahler_clipped_run_append
+    mahler_clipped_first_nonpositive};
   val _ = if null (Thm_Deps.all_oracles checked) andalso
     not (Thm_Deps.has_skip_proof checked) then ()
     else error "Mahler quarter-stream proof depends on an untrusted proof";

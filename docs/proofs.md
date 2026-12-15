@@ -489,8 +489,17 @@ For [finite exclusion](cli.md#checking-a-finite-exclusion), the same
 theory checks the greedy upper-bound transition, the first accepting
 rank for monotone cutoffs and the absorbing empty interval. Rank lookup
 requires an existing covering threshold. The native issuer checks that
-each generated word has one. The lemmas do not establish refinement of
-the C++ integer limbs or the complete packed table.
+each generated word has one.
+
+The [eight-tick continuation laws](../proofs/isabelle/integration/antihydra_mahler/quarter_stream/Mahler_Quarter_Stream.thy)
+explain how to combine several checks while keeping the tightest
+upper bound. `mahler_atlas_table_step` carries the doubled fractional
+correction through one more bit. `mahler_clipped_follow_exact` proves
+ordered composition for nonnegative gains. For a positive inlet with
+a rejected final bound, `mahler_clipped_first_nonpositive` locates a
+first failing step with all earlier bounds positive. These algebraic
+laws assume the supplied bit actions. Native low-byte indexing, limb
+arithmetic and the complete packed scan have differential tests.
 
 For the [raw suffix](research/antihydra-mahler.md#reading-a-raw-suffix),
 [`antihydra_raw15_split_phase` and `antihydra_raw15_half_flip_transport`](../proofs/isabelle/families/antihydra/antihydra/Antihydra_Dyadic_Borrow_Refinement.thy)
