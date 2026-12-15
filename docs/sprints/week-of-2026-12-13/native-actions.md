@@ -617,6 +617,42 @@ Both wheels refused (44,62), (52,74) and (56,80) during setup under
 the unchanged work limit. The larger standalone results have no installed
 qualification here. No conclusion about infinite trajectories follows.
 
+### Eight-tick finite exclusion
+
+The native [exclusion request](../../cli.md#checking-a-finite-exclusion)
+in `e349eb0c` builds a 256-entry table after 16,384 individual ticks
+when at least eight ticks remain from the split to admission. Each
+entry gives the correction and upper bound for eight ticks. The
+fractional coordinate is doubled, so its debt is twice the integer
+correction at the inlet scale. Removing that factor preserved the
+11,906 survivors at 32 bits and depth 46 but moved the last exit from
+76 to 81. A rejected lookup leaves the inlet intact for exact replay.
+
+At exit limit 190 the native request charged 286,121 units, down from
+496,063. This includes 2,048 construction steps, 43,194 lookups
+(31,898 accepted) and 65,461 individual ticks. Table storage adds
+2,048 bytes to the existing packed scan. Both fresh Linux x86-64 wheels
+passed 49 CLI cases each. The focused run passed 44 tests. Independent
+integer checks covered 32,768 inputs across all 256 low bytes. Native
+and Python continuations matched on 42 admitted window and limit pairs.
+Both wheels still refused 44/62, 52/74 and 56/80 at the setup cap.
+
+Against `95d3dca8`, the installed native CLI improved from 3.896 to
+3.201 ms across 60 alternating warm pairs at 32/46. Seven cold pairs
+gave medians of 174.35 and 175.40 ms. Fresh Python took 432.36 ms cold
+and 261.69 ms warm. At 12/18 and 20/28 the table stayed off, with
+warm medians changing from 0.713 to 0.728 ms and 0.799 to 0.817 ms.
+These timings include source acquisition.
+
+A separate continuation experiment excluded seed acquisition. All
+11,906 exits matched over 60 rotating trials. Median times were 726 µs
+for the full scalar atlas, 456 µs for a narrower scalar experiment
+and 552 µs for AVX2 with the same narrow guard. The vector experiment
+used 9,185 batches, 72,458 gathers including input loads, and 36,734
+lane checks. Every lane needed a scalar tail. Neither narrow variant
+has installed qualification. The portable scalar atlas remains the
+native default. NEON was untested.
+
 ## Remaining work
 
 No unrestricted temporal return follows from these finite contractions.
