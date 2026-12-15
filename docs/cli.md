@@ -452,6 +452,34 @@ number-compiler antihydra --nth 0 --no-value --format json \
 The row-major entries are 3, 4, 1 and 0. A request with a covector
 asks only for the transformation of that polynomial.
 
+### Weighted counts of decimal carry pairs
+
+Read the first two digits of a fixed-width decimal suffix of successive powers
+of five, including leading zeros. Each digit sends a carry equal to half the
+digit rounded down when multiplied by five. Use the more significant carry
+first. For example, face 12 selects the pair (2, 2).
+
+```sh
+number-compiler antihydra --nth 0 --no-value --format json \
+  --info arithmetic.continued-fraction --modulus 65537 \
+  --continued-fraction-face-sums 1000,12,5,12
+```
+
+The arguments are starting exponent N, suffix width K, stride parameter S and
+face number. Require 3 ≤ K ≤ 52, N ≥ K within 4096 bits and 2 ≤ S < K.
+At position t the exponent is N + t × 2^(S−2). The query covers one period
+of 2^(K−S) positions starting at zero. Face 5a+b selects carries (a,b).
+Use 25 for all faces in numerical order. Each row of `moments` sums
+binomial(t,j) over matching positions modulo 65537 for orders j from 0 to 6.
+The first entry counts matches modulo 65537. This example gives
+`[6,307,13168,54278,42414,43044,18200]`.
+
+These sums describe two ports of the suffix. Ordered matrix products use the
+separate band and row queries. The Python option is
+`continued_fraction_face_sums=(1000,12,5,12)`. The portable implementation
+scans bounded periods. Native builds can split the period or invert the
+high coordinate. Requests exceeding the work or workspace limit fail explicitly.
+
 ### Polynomial observations of the decimal source
 
 Use `--continued-fraction-covector=c0,...,cd` for the form

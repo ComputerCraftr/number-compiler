@@ -88,6 +88,7 @@ def antihydra_spec(common_options: tuple[tuple[str, OptionSpec], ...]) -> Family
                 "fractional_tail",
                 "temporal_macro_copies",
                 "continued_fraction_band",
+                "continued_fraction_face_sums",
                 "continued_fraction_temporal_band",
                 "continued_fraction_defect",
                 "continued_fraction_exact_count",
@@ -260,6 +261,15 @@ def antihydra_spec(common_options: tuple[tuple[str, OptionSpec], ...]) -> Family
                     (ObservationId.ARITHMETIC_CONTINUED_FRACTION,),
                     value_kind=OptionValueKind.BIG_INTEGER_VECTOR,
                     help="diagonal band coordinates N,CUT,WIDTH,ROWS",
+                ),
+            ),
+            (
+                "continued_fraction_face_sums",
+                OptionSpec(
+                    None,
+                    (ObservationId.ARITHMETIC_CONTINUED_FRACTION,),
+                    value_kind=OptionValueKind.BIG_INTEGER_VECTOR,
+                    help="pow5 Hasse sums N,K,S,FACE (25 for all, modulus 65537)",
                 ),
             ),
             (

@@ -97,7 +97,40 @@ def observe_continued_fraction(
     exact = options.continued_fraction_exact_count
     selected = exact if exact is not None else options.continued_fraction_defect
     packet: dict[str, object]
-    if selected is not None:
+    if options.continued_fraction_face_sums is not None:
+        from number_compiler.sequences.antihydra.mahler_cf_faces import pow5_faces
+
+        seed, k, s, target = options.continued_fraction_face_sums
+        if (
+            17 * 7 * (25 if target == 25 else 1)
+            > context.request.presentation.max_output_bits
+        ):
+            raise ValueError("pow5 face sums exceed --max-output-bits")
+        owner = ledger.register("cf-face-sums", "observer-scratch")
+        capacity = 1 << 20
+        if ledger.max_nodes is not None:
+            capacity = min(capacity, ledger.max_nodes - ledger.nodes)
+        with ledger.reservation(owner, nodes=capacity):
+            moments = pow5_faces(
+                k,
+                s,
+                seed,
+                -1 if target == 25 else target,
+                max_work=options.max_observer_terms,
+                max_bytes=8 * capacity,
+            )
+        packet = {
+            "authority_scope": "pow5-top-port-hasse",
+            "exponent": seed,
+            "suffix_width": k,
+            "stride_log2": s - 2,
+            "period": 1 << (k - s),
+            "modulus": options.modulus,
+            "face": "all" if target == 25 else target,
+            "orders": tuple(range(7)),
+            **moments,
+        }
+    elif selected is not None:
         from number_compiler.arithmetic.automata.lucas_rank import MaskedFace
         from number_compiler.resources.ledger import LedgerReservation
         from number_compiler.sequences.antihydra.mahler_cf_lucas_carry import (

@@ -358,6 +358,7 @@ class AntihydraObservationOptions:
     safety_horizon: int | None = None
     fractional_tail: Fraction | None = None
     temporal_macro_copies: int | None = None
+    continued_fraction_face_sums: tuple[int, ...] | None = None
     continued_fraction_band: tuple[int, ...] | None = None
     continued_fraction_temporal_band: tuple[int, ...] | None = None
     continued_fraction_defect: tuple[int, ...] | None = None
@@ -512,6 +513,39 @@ class AntihydraObservationOptions:
         face = self.continued_fraction_defect
         exact = self.continued_fraction_exact_count
         selected = face if face is not None else exact
+        sums = self.continued_fraction_face_sums
+        if sums is not None:
+            if (
+                not continued_fraction
+                or finite
+                or graph
+                or any(
+                    v is not None
+                    for v in (
+                        selected,
+                        form,
+                        polynomial,
+                        complete,
+                        band,
+                        temporal_band,
+                        self.continued_fraction_rotor,
+                    )
+                )
+                or not is_exact_integer_tuple(sums)
+                or len(sums) != 4
+                or self.modulus != 65537
+            ):
+                raise ValueError(
+                    "expected isolated pow5 face sums N,K,S,FACE with --modulus 65537"
+                )
+            seed, k, s, target = sums
+            require_integer(k, "pow5 suffix width", 3, 52)
+            require_integer(seed, "pow5 exponent", k, (1 << 4096) - 1)
+            require_integer(s, "pow5 stride parameter", 2, k - 1)
+            require_integer(target, "pow5 face", 0, 25)
+            require_integer(
+                self.max_observer_terms, "--max-observer-terms", 0, 1_000_000
+            )
         if selected is not None:
             if (
                 not continued_fraction
@@ -632,6 +666,7 @@ class AntihydraObservationOptions:
             validate_rotor(rotor, outer_cut, outer_width, rows)
         cylinder = (
             continued_fraction
+            and sums is None
             and band is None
             and temporal_band is None
             and polynomial is None

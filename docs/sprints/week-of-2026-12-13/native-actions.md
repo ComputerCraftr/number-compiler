@@ -732,6 +732,69 @@ and both installed entry points. Ten bounded native comparisons
 matched 35,615 sorted seed and first-exit pairs with independent
 replay. The 44-bit research runs remain outside the setup budget.
 
+## December 15 ordered Pow5 carry pairs
+
+The [face-sum request](../../cli.md#weighted-counts-of-decimal-carry-pairs)
+counts visits to ordered carry pairs and weights each visit by its binomial
+index. Its seven scalar moments have a different meaning from an ordered
+matrix product. The query uses one complete orbit after the decimal suffix
+has settled. It carries no physical Antihydra conclusion.
+
+The additive kernel stores the common low bits once. Comparing interval
+endpoints still uses those bits. This reduced the 1,024-point split to
+72,884 bytes including the Python allowance, inside the 80,000-byte CLI
+workspace. Accounting covers point creation, histogram and scatter passes,
+bucket setup, prefix updates, interval probes and coefficient contractions.
+The inverse kernel visits low classes and computes floor sums instead.
+Both execute scalar C++20. The selector minimizes estimated charged work
+over feasible additive splits, then tries the inverse when none fit.
+It does not guarantee minimum elapsed time.
+
+### Installed results
+
+At exponent 1000 the fresh native API admitted all ten reference fixtures
+under one million work units and 8 MiB. The 39/13 all-face request used a
+16-bit split, 938,094 units and 2,395,316 bytes. The CLI has a smaller
+workspace. Medians below include the full command, with three fresh
+processes and five timed in-process repeats after initialization.
+
+| Width / stride parameter | Faces | Native cold ms | Native warm ms | Charged work | Workspace bytes |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 12 / 5 | all | 126.05 | 1.50 | 2,047 | 42,136 |
+| 20 / 5 | all | 124.88 | 1.55 | 21,134 | 72,884 |
+| 30 / 10 | all | 128.10 | 4.09 | 418,926 | 72,884 |
+| 32 / 11 | all | 130.87 | 6.53 | 832,622 | 72,884 |
+| 48 / 16 | (2,2) | 133.34 | 8.89 | 542,574 | 68,712 |
+| 52 / 18 | (2,2) | 132.90 | 9.69 | 603,874 | 68,712 |
+
+The pure wheel matched 12/5 and 20/5, taking 126.14 and 160.84 ms cold,
+1.62 and 35.74 ms warm. Wider fixtures exceeded its direct work limit.
+In nine alternating native trials at 20/5, 30/10 and 32/11, the 10-bit
+additive split took 0.106, 2.58 and 5.10 ms. Inversion took 6.58, 12.93
+and 13.83 ms for identical results, including kernel setup. For the two
+sparse requests no additive split fit the work limit, so no relative
+speedup is claimed there.
+
+Both wheels passed 49 smoke cases each and 49 focused tests passed.
+Independent decimal evaluation matched every order through 30/10.
+Both native algorithms matched 400 randomized sources each, including
+shifted origins. The [proof scope](../../proofs.md#ordered-power-of-five-tiles)
+covers arithmetic identities with explicit premises.
+
+The new kernel passed the header formatting and diagnostic checks. The
+full continuant translation unit still fails strict checks. Comparing to
+the starting revision gave identical diagnostics after normalizing paths
+and line numbers, with 34 Clang, 42 GCC and 643 Clang-Tidy findings.
+
+### Budget limits
+
+At 34/11, 34/12, 36/12 and 39/13 all-face CLI requests, no additive split
+fit both limits and inverse evaluation exceeded one million units. The
+separate 52/16 origin-at-width control also exceeded the inverse work limit.
+An independent interval count gives 2,748,779,070 matches there. That
+count alone cannot establish the six higher moments. Arbitrary horizons
+and widths above 52 remain outside this operation.
+
 ## Remaining work
 
 No unrestricted temporal return follows from these finite contractions.

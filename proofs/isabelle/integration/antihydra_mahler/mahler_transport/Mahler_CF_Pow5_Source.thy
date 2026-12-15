@@ -172,12 +172,100 @@ proof -
     by (simp only: step mahler_cf_pow5_word_consumer)
 qed
 
+
+text \<open>After the five-primary transient, a decimal suffix is a five
+power times its independently demanded dyadic residue.\<close>
+
+lemma mahler_pow5_suffix_dyadic_split:
+  fixes k q :: nat
+  shows "(5^k * q) mod 10^k = 5^k * (q mod 2^k)"
+proof -
+  have base: "(10::nat)^k = 5^k * 2^k"
+    using power_mult_distrib[of "5::nat" 2 k] by simp
+  show ?thesis by (simp only: base mod_mult_mult1)
+qed
+
+lemma mahler_pow5_split_distributive:
+  fixes q g x y modulus :: int
+  assumes "((x-1)*(y-1)) mod modulus = 0"
+  shows "(q*x*y) mod modulus = (q*(x+y-1)) mod modulus"
+proof -
+  have identity: "q*x*y = q*(x+y-1) + q*((x-1)*(y-1))"
+    by (simp add: algebra_simps)
+  have product: "(q*((x-1)*(y-1))) mod modulus =
+      ((q mod modulus) * (((x-1)*(y-1)) mod modulus)) mod modulus"
+    by (rule mod_mult_eq[symmetric])
+  have zero: "(q*((x-1)*(y-1))) mod modulus = 0"
+    using product assms by simp
+  have combined: "(q*(x+y-1) + q*((x-1)*(y-1))) mod modulus =
+      ((q*(x+y-1)) mod modulus + (q*((x-1)*(y-1))) mod modulus) mod modulus"
+    by (rule mod_add_eq[symmetric])
+  show ?thesis using combined zero identity by simp
+qed
+
+lemma mahler_pow5_face_range:
+  fixes d :: nat
+  assumes "d < 100"
+  shows "5 * (d div 20) + (d mod 10) div 2 < 25"
+proof -
+  have upper: "d div 20 < 5" using assms
+    by (simp add: div_less_iff_less_mult)
+  have lower: "(d mod 10) div 2 < 5"
+    by (simp add: div_less_iff_less_mult)
+  show ?thesis using upper lower by arith
+qed
+
+lemma mahler_pow5_nilpotent_progression:
+  fixes delta modulus :: int
+  assumes nil: "(delta * delta) mod modulus = 0"
+  shows "((1+delta)^n) mod modulus = (1 + int n * delta) mod modulus"
+  using nil
+proof (induction n)
+  case 0
+  then show ?case by simp
+next
+  case (Suc n)
+  have zero: "(int n * (delta * delta)) mod modulus = 0"
+  proof -
+    have "(int n * (delta * delta)) mod modulus =
+      ((int n mod modulus) * ((delta * delta) mod modulus)) mod modulus"
+      by (rule mod_mult_eq[symmetric])
+    then show ?thesis using nil by simp
+  qed
+  have expand: "(1 + int n * delta) * (1+delta) =
+      (1 + int (Suc n) * delta) + int n * (delta*delta)"
+    by (simp add: algebra_simps)
+  have equiv: "((1+delta)^n * (1+delta)) mod modulus =
+      ((1 + int n * delta) * (1+delta)) mod modulus"
+    by (rule mod_mult_cong[OF Suc.IH[OF nil] refl])
+  have split: "((1 + int (Suc n) * delta) + int n * (delta*delta)) mod modulus =
+      ((1 + int (Suc n) * delta) mod modulus +
+       (int n * (delta*delta)) mod modulus) mod modulus"
+    by (rule mod_add_eq[symmetric])
+  show ?case using equiv expand split zero by (simp only: power_Suc; simp add: mult.commute)
+qed
+
+lemma mahler_pow5_inverse_progression:
+  fixes inverse unit index modulus :: int
+  assumes inv: "(inverse * unit) mod modulus = 1 mod modulus"
+  shows "(inverse * (unit * index)) mod modulus = index mod modulus"
+proof -
+  have "(inverse * unit * index) mod modulus =
+      (((inverse * unit) mod modulus) * (index mod modulus)) mod modulus"
+    by (rule mod_mult_eq[symmetric])
+  then show ?thesis using inv by (simp add: mult.assoc mod_mult_left_eq)
+qed
+
+
 ML \<open>
   val checked = @{thms mahler_cf_mul5_word_value mahler_cf_mul5_word_digits
     mahler_cf_pow5_word_consumer mahler_cf_digit_carry mahler_cf_digit_residue_lanes
     mahler_cf_nonempty_exit
     mahler_cf_selected_concat mahler_cf_selected_repeat
-    mahler_cf_pointed_response_exact mahler_cf_pointed_publisher};
+    mahler_cf_pointed_response_exact mahler_cf_pointed_publisher
+    mahler_pow5_suffix_dyadic_split mahler_pow5_split_distributive
+    mahler_pow5_face_range mahler_pow5_nilpotent_progression
+    mahler_pow5_inverse_progression};
   val _ = if null (Thm_Deps.all_oracles checked) then ()
     else error "Mahler CF source refinement depends on an oracle";
   val _ = if Thm_Deps.has_skip_proof checked

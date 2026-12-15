@@ -3,6 +3,7 @@
 #include "antihydra_leaf.hpp"
 #include "fractional_batch.hpp"
 #include "lucas_carry.hpp"
+#include "pow5_faces.hpp"
 #if defined(__SIZEOF_INT128__)
 #include "mahler_range.hpp"
 #endif
@@ -787,6 +788,12 @@ PyMethodDef methods[] = {
 #endif
     {"complete_tiles", complete_tiles, METH_VARARGS,
      "Compose parent-issued three-digit powers of five."},
+    {
+        "pow5_faces",
+        pow5_faces,
+        METH_VARARGS,
+        "Contract selected Pow5 top-port faces.",
+    },
 #if defined(__SIZEOF_INT128__)
 #if defined(NC_CF_VECTOR_SEPARATOR)
     {"lucas_carry_stream", number_compiler::cf_lucas::carry_stream,

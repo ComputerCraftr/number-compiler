@@ -38,6 +38,13 @@ on the left. [The shared session registration](../proofs/isabelle/shared/ROOT)
 checks these laws independently of Python and C++ execution. They do
 not justify skipping successive powers.
 
+[Pow5 source arithmetic](../proofs/isabelle/integration/antihydra_mahler/mahler_transport/Mahler_CF_Pow5_Source.thy)
+relates the padded decimal suffix to a binary residue, bounds the ordered
+carry-pair index and proves the additive split under a vanishing cross term.
+The progression and inverse-index lemmas require a square-zero increment
+and a valid inverse in their respective rings. Native sorting, Euclidean
+floor sums and dispatch rely on differential tests.
+
 ## Spatial content identity
 
 Two arenas can recognize the same tile even when each assigned it a different
