@@ -36,7 +36,7 @@ def test_ordered_four_sheet_carry_action_matches_literal_guard() -> None:
             result = read_initial_birth(
                 owner, owner.initial, digits[1] + digits[-2], limit
             )
-            expected = ingress._first_birth_at(
+            expected = ingress.first_birth_at(
                 n, digits.__getitem__, digits[1] + digits[-2], limit
             )
             assert (result.carry, result.inspected) == expected[:2]
@@ -81,7 +81,7 @@ def test_original_shared_birth_owner_without_pair_sweep(
         def forbidden(*args: object) -> None:
             raise AssertionError("opened individual mirrored pairs")
 
-        monkeypatch.setattr(ingress, "_first_birth_at", forbidden)
+        monkeypatch.setattr(ingress, "first_birth_at", forbidden)
         assert ingress.bound_first_birth_inlet(
             owner, owner.initial, digits, BorderTile(2, 80, 99), 2, 10020, enabled=True
         ) == (1, 10001)
@@ -103,7 +103,7 @@ def _check_unrelated_tail(seed: int, *, clipped: bool) -> None:
     ledger = ResourceLedger()
     owner = ReversePairQ19OutputOwner(ledger, digits, base=10)
     try:
-        expected = ingress._first_birth_at(len(digits), digits.__getitem__, 9, limit)
+        expected = ingress.first_birth_at(len(digits), digits.__getitem__, 9, limit)
         result = read_initial_birth(owner, owner.initial, 9, limit)
         assert (result.carry, result.inspected) == expected[:2]
         assert result.nodes < 64

@@ -45,13 +45,13 @@ def first_birth_inner_carry(
     if digits[0] + digits[-1] < 10 or max_inspections < 3:
         return None, 1
     q = digits[1] + digits[-2]
-    carry, inspected, _ = _first_birth_at(
+    carry, inspected, _ = first_birth_at(
         width, digits.__getitem__, q, max_inspections - 2
     )
     return carry, inspected + 2
 
 
-def _first_birth_at(
+def first_birth_at(
     width: int, digit: Callable[[int], int], q: int, max_inspections: int
 ) -> tuple[int | None, int, int]:
     carry = (q + 1) // 10
@@ -148,7 +148,7 @@ def bound_first_birth_inlet(
             return digits[index]
         return owner.digit(source, index)
 
-    carry, visited, contracted = _first_birth_at(physical_width, digit, q, remaining)
+    carry, visited, contracted = first_birth_at(physical_width, digit, q, remaining)
     if visited:
         owner.ledger.bump(
             _reverse_add_keys.REVERSE_Q19_BORDER_CONTROL_SOURCE_PAIR_INSPECTIONS,
