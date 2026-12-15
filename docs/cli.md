@@ -430,6 +430,21 @@ The packet reports the signed terminal defect, matched-row count, exact ordered
 prefix matrix, and first differing power-of-five exponent. The remaining rows
 use the physical source. A mismatched drive reports the view as unavailable.
 
+### Complete ordered rows
+
+Use `--continued-fraction-complete-rows N` with modulus 5 or 25 to
+multiply every unpadded row from 5 through 5^N. Each decimal digit
+contributes its value plus one, in written order. The bounded reader
+charges every digit against `--max-observer-terms` (at most one million).
+
+```sh
+number-compiler antihydra --nth 0 --no-value --format json \
+  --info arithmetic.continued-fraction --modulus 5 --continued-fraction-complete-rows 256
+```
+
+The row-major entries are 3, 4, 1 and 0. A request with a covector
+asks only for the transformation of that polynomial.
+
 ### Polynomial observations of the decimal source
 
 Use `--continued-fraction-covector=c0,...,cd` for the form

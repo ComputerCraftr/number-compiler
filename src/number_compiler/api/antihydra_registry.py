@@ -257,7 +257,7 @@ def antihydra_spec(common_options: tuple[tuple[str, OptionSpec], ...]) -> Family
                 OptionSpec(
                     None,
                     (ObservationId.ARITHMETIC_CONTINUED_FRACTION,),
-                    help="number of complete unpadded rows starting at 5^1 for a covector",
+                    help="number of complete unpadded rows starting at 5^1 for an ordered product or covector",
                 ),
             ),
             (

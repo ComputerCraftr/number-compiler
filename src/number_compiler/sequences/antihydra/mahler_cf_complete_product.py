@@ -4,10 +4,12 @@ from number_compiler.arithmetic.contracts.block_effect import BlockContextBudget
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 from number_compiler.arithmetic.fields.ordered_matrix import (
     MatrixEntries,
-    multiply_entries,
+    append_decimal_digits,
 )
 from number_compiler.resources.ledger import ResourceLedger
-from number_compiler.sequences.antihydra.mahler_pow5_source import Pow5CFSource
+from number_compiler.sequences.antihydra.mahler_pow5_ordered_blocks import (
+    Pow5OrderedBlockSource,
+)
 
 
 def complete_ordered_product(
@@ -34,20 +36,22 @@ def complete_ordered_product(
         raise BlockContextBudgetExceeded("complete product exceeds digit work budget")
     matrix: MatrixEntries = (1, 0, 0, 1)
     digits = 0
-    with Pow5CFSource(ledger, shared_cache=False) as source:
+    # Each entry grows by at most a factor of 11 per digit. Keep one
+    # bounded row and both sets of four entries live during the fold.
+    owner = ledger.register("cf-complete-product", "observer-scratch")
+    with (
+        ledger.reservation(owner, nodes=128 + rows + 8 * ((4 * rows + 69) // 64)),
+        Pow5OrderedBlockSource(ledger, reciprocal=True, shared_cache=False) as source,
+    ):
         for exponent in range(1, rows + 1):
-            row = source.next_row()
-            if row.exponent != exponent:
-                raise ValueError("continued-fraction source lost chronological order")
-            width = row.width
-            if digits + width > max_observer_terms:
+            word = source.row_digits(exponent, max_bits=3 * exponent)
+            if digits + len(word) > max_observer_terms:
                 raise BlockContextBudgetExceeded(
                     "complete product exceeds digit work budget"
                 )
-            product = row.segment(0, width).entries
-            a, b, c, d = multiply_entries(matrix, product)
+            a, b, c, d = append_decimal_digits((x - 48 for x in word), matrix)
             matrix = (a % modulus, b % modulus, c % modulus, d % modulus)
-            digits += width
+            digits += len(word)
     return {
         "rows": rows,
         "modulus": modulus,

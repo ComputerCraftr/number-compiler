@@ -41,7 +41,7 @@ def test_complete_product_refuses_before_source_acquisition(
     def forbidden(*_args: object, **_kwargs: object) -> None:
         raise AssertionError("source acquisition on an impossible budget")
 
-    monkeypatch.setattr(owner, "Pow5CFSource", forbidden)
+    monkeypatch.setattr(owner, "Pow5OrderedBlockSource", forbidden)
     with pytest.raises(BlockContextBudgetExceeded):
         complete_ordered_product(4096, 5, ledger=ResourceLedger())
     with pytest.raises(BlockContextBudgetExceeded):

@@ -561,7 +561,7 @@ class AntihydraObservationOptions:
             require_integer(complete, "complete CF rows", 0)
             if (
                 complete.bit_length() > 4096
-                or form is None
+                or (form is None and self.modulus not in (5, 25))
                 or not continued_fraction
                 or band is not None
                 or temporal_band is not None
@@ -570,7 +570,7 @@ class AntihydraObservationOptions:
                 or graph
             ):
                 raise ValueError(
-                    "complete CF rows require a covector and one 4096-bit extent"
+                    "complete CF rows require a 4096-bit extent and modulus 5 or 25 without a covector"
                 )
         if form is not None:
             if (

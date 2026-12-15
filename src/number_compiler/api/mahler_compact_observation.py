@@ -171,6 +171,17 @@ def observe_continued_fraction(
             "remaining_roots": witness.remaining_roots,
             "work": {"blocks": witness.source_blocks, "root_probes": witness.probes},
         }
+    elif options.continued_fraction_complete_rows is not None and form is None:
+        from number_compiler.sequences.antihydra.mahler_cf_complete_product import (
+            complete_ordered_product,
+        )
+
+        packet = complete_ordered_product(
+            options.continued_fraction_complete_rows,
+            options.modulus,
+            ledger=ledger,
+            max_observer_terms=options.max_observer_terms,
+        )
     elif form is not None:
         from number_compiler.sequences.antihydra.mahler_cf_covector import (
             complete_character,

@@ -86,7 +86,7 @@ def test_complete_covector_has_no_padding_or_matrix(
     assert p["authority_scope"] == "complete-row-covector"
     assert "matrix" not in p and "width" not in p
     for extra in (
-        ["--continued-fraction-complete-rows", "2"],
+        ["--continued-fraction-complete-rows", "2", "--modulus", "7"],
         [
             "--continued-fraction-complete-rows",
             "2",
