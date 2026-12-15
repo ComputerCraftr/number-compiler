@@ -170,15 +170,22 @@ def _native_h_aperture(
         or exponent >= 2 * places
     ):
         raise MovingCutBudgetExceeded("moving-cut digit actions exceed their budget")
-    support = compile_carry_support(CARRY_FACTOR_WORK_LIMIT, inverse=True)
-    charge(support.work)
-    allowance = budget - support.work
+    # Long singleton inlets have no free boundary variables. The native
+    # arithmetic gate gives their exact response without an all-mask table.
+    # Shorter requests retain the correlated Cauchy support route.
+    support = b""
+    if exponent < 1024:
+        compiled = compile_carry_support(CARRY_FACTOR_WORK_LIMIT, inverse=True)
+        charge(compiled.work)
+        budget -= compiled.work
+        support = compiled.table
+    allowance = budget
     seed = bytes(digits_lsd(source % 10**places, 10))
     current, prior, units, previous, refused, stats = native_cast(
         NativeCallable[..., tuple[bytes, bytes, int, int, bool, tuple[int, ...]]], call
     )(
         seed,
-        support.table,
+        support,
         5,
         2 * exponent,
         0,

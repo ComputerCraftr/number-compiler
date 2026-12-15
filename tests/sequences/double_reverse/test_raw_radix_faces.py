@@ -223,3 +223,40 @@ def test_disjoint_raw_face_dependency_cones(m: int) -> None:
         NativeCallable[..., tuple[bytes, bytes, int, int, bool, tuple[int, ...]]], call
     )(seed, b"", m, 20, 590, 4, 0, -1, 0, 0, 0, stats[0] - 1)
     assert result[4] and not result[0]
+
+
+def test_long_singleton_uses_exact_gate_before_factor_compilation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.arithmetic.automata import mixed_radix_carry
+
+    if not callable(getattr(reflected_multiply_module(), "raw_radix_faces", None)):
+        pytest.skip("native radix face extension unavailable")
+    original = mixed_radix_carry.compile_carry_support
+    calls: list[bool] = []
+
+    def checked(
+        max_work: int, *, inverse: bool = False
+    ) -> mixed_radix_carry.CarrySupport:
+        calls.append(inverse)
+        return original(max_work, inverse=inverse)
+
+    monkeypatch.setattr(mixed_radix_carry, "compile_carry_support", checked)
+    charges: list[int] = []
+    assert (
+        quotients.physical_low_band_from_h(196, 2001, 4, charge_actions=charges.append)
+        == 7635
+    )
+    assert calls == [True]
+    calls.clear()
+    charges.clear()
+    assert (
+        quotients.physical_low_band_from_h(196, 2101, 4, charge_actions=charges.append)
+        == 3135
+    )
+    assert calls == []
+    assert sum(charges) < 490_004
+    with pytest.raises(quotients.MovingCutBudgetExceeded):
+        quotients.physical_low_band_from_h(
+            196, 2101, 4, max_digit_actions=sum(charges) - 1
+        )
