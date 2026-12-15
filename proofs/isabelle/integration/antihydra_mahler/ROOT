@@ -57,3 +57,8 @@ session Mahler_Digit_Port_Refinement in digit_port = HOL +
   options [document = false, quick_and_dirty = false]
   theories
     Mahler_Digit_Port_Refinement
+
+session Mahler_Quarter_Stream_Check in quarter_stream = HOL +
+  options [document = false, quick_and_dirty = false]
+  sessions "HOL-Library"
+  theories Mahler_Quarter_Stream

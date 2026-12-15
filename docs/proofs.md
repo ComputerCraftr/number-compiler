@@ -477,8 +477,13 @@ checks how to reconstruct a seed from two innovations given the inverse
 witnesses. It proves the circular range and strict cutoff tests, including
 zero and upper-endpoint handling. `window_traverse_range_exact` compares
 minimum-based pruning with filtering all entries in an executable tree.
-`window_index_prune` covers disjoint intervals. The sorted Python arrays,
-binary search, allocation bounds and CLI dispatch have separate tests.
+`window_index_prune` covers disjoint intervals. The current list implementation scans
+the selected sorted ranges directly. The
+[quarter-stream theory](../proofs/isabelle/integration/antihydra_mahler/quarter_stream/Mahler_Quarter_Stream.thy)
+checks the shifted window, its disjoint wrap copy, and ordering and
+multiplicity laws for rotated rows and heap transitions. The transition
+laws require selection of a minimum head. Python heap operations,
+allocation bounds and the end-to-end enumeration have differential tests.
 
 For the [raw suffix](research/antihydra-mahler.md#reading-a-raw-suffix),
 [`antihydra_raw15_split_phase` and `antihydra_raw15_half_flip_transport`](../proofs/isabelle/families/antihydra/antihydra/Antihydra_Dyadic_Borrow_Refinement.thy)
