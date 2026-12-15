@@ -198,8 +198,16 @@ def test_installed_seed_exclusion(
 
 @pytest.mark.validation
 @pytest.mark.parametrize("mode", ("native", "pure"))
+@pytest.mark.parametrize(
+    ("bits", "depth", "expected"),
+    [(28, 46, (722, 47, 61, 119104516, 0)), (32, 50, (3657, 51, 76, 3097089134, 0))],
+)
 def test_installed_seed_exclusion_masked_window(
-    mode: Literal["native", "pure"], tmp_path: Path
+    mode: Literal["native", "pure"],
+    tmp_path: Path,
+    bits: int,
+    depth: int,
+    expected: tuple[int, ...],
 ) -> None:
     interpreter = installed_interpreter(mode)
     for entry in (console_command, module_command):
@@ -207,9 +215,9 @@ def test_installed_seed_exclusion_masked_window(
             interpreter,
             "antihydra",
             "--nth",
-            "46",
+            str(depth),
             "--seed-bits",
-            "28",
+            str(bits),
             "--exit-limit",
             "190",
             "--info",
@@ -234,10 +242,11 @@ def test_installed_seed_exclusion_masked_window(
             packet["last_exit"],
             packet["last_seed"],
             packet["unresolved"],
-        ) == (722, 47, 61, 119104516, 0)
+        ) == expected
         if mode == "native":
-            assert packet["split"] == 20
+            assert packet["split"] == (depth - 6) // 2
             assert packet["right_prefixes"] > 0
+            assert packet["kneading_setup"] > 0
             assert packet["bucket_inspections"] >= packet["raw_hits"]
             assert packet["occupied_buckets"] > 0
             assert packet["bucket_scratch_bytes"] > 0
@@ -250,3 +259,47 @@ def test_installed_seed_exclusion_masked_window(
             timeout=15,
         )
         assert refused.returncode == 2 and not refused.stdout
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize("mode", ("native", "pure"))
+def test_installed_seed_exclusion_last_exit_boundary(
+    mode: Literal["native", "pure"], tmp_path: Path
+) -> None:
+    interpreter = installed_interpreter(mode)
+    for limit, expected in ((60, False), (61, True)):
+        result = subprocess.run(
+            console_command(
+                interpreter,
+                "antihydra",
+                "--nth",
+                "46",
+                "--seed-bits",
+                "28",
+                "--exit-limit",
+                str(limit),
+                "--info",
+                "safety.seed-exclusion",
+                "--no-value",
+                "--format",
+                "json",
+            ),
+            cwd=tmp_path,
+            env=installed_environment(),
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=True,
+        )
+        packet = json.loads(result.stdout)["info"]["safety.seed-exclusion"]
+        assert packet["positive_count"] == 722
+        assert packet["all_excluded"] is expected
+        if expected:
+            assert (packet["last_exit"], packet["last_seed"], packet["unresolved"]) == (
+                61,
+                119104516,
+                0,
+            )
+        else:
+            assert packet["unresolved"] > 0
+            assert packet["last_exit"] < 61

@@ -80,7 +80,26 @@ def test_sparse_directory_receipt_and_reservation(
         if len(args) == 5:
             return ()
         # A directory cannot contain more occupied buckets than recovered records.
-        return (1, 2, 5157, 2, 47, 47, 1, 0, 100000, 0, 0, 0, 27, 5157, 3, 3, 800000)
+        return (
+            1,
+            2,
+            5157,
+            2,
+            47,
+            47,
+            1,
+            0,
+            100000,
+            0,
+            0,
+            0,
+            27,
+            5157,
+            3,
+            3,
+            800000,
+            62,
+        )
 
     monkeypatch.setattr(
         "number_compiler.kernels.native_continuant_module",

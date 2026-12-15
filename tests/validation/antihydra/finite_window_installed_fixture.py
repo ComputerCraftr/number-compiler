@@ -130,10 +130,12 @@ def verify_positive_window() -> None:
     assert len(seeds) == len(set(seeds)) == 11906
     last = (0, 0)
     ticks = 0
+    exits: list[tuple[int, int]] = []
     for seed in seeds:
         failure = first_empty(seed, 76)
         assert failure is not None and 46 < failure <= 76
         last = max(last, (failure, seed))
+        exits.append((failure, seed))
         ticks += failure - 23
     exclusion = cli_packet(46, "safety.seed-exclusion", "--seed-bits", "32")
     jumps = exclusion.get("atlas_jumps")
@@ -141,24 +143,42 @@ def verify_positive_window() -> None:
         scalar = exclusion["scalar_steps"]
         assert isinstance(scalar, int) and 8 * jumps + scalar == ticks
         small = cli_packet(18, "safety.seed-exclusion", "--seed-bits", "12")
-        assert small["atlas_setup"] in (0, 2048)
+        assert small["atlas_setup"] == small["atlas_probes"] == 0
     else:
         assert exclusion["continuation_steps"] == ticks + 23 * len(seeds)
     assert last == (76, 3097089134)
     assert first_empty(1 << 32, 76) == 36
-    verify_masked_production(seeds)
+    verify_masked_production(exits)
+    verify_deeper_production(exits)
     assert index.seeds(31, max_candidates=12000) == tuple(
         s for s in seeds if s < 1 << 31
     )
 
 
-def verify_masked_production(seeds: tuple[int, ...]) -> None:
+def verify_deeper_production(exits: list[tuple[int, int]]) -> None:
+    # The earlier complete B32/46 range bounds all B32/50 survivors.
+    accepted = tuple(pair for pair in exits if pair[0] > 50)
+    assert len(accepted) == 3657
+    packet = cli_packet(
+        50, "safety.seed-exclusion", "--seed-bits", "32", "--exit-limit", "190"
+    )
+    assert packet["positive_count"] == len(accepted)
+    assert packet["first_exit"] == min(failure for failure, _ in accepted)
+    latest = max(failure for failure, _ in accepted)
+    assert packet["last_exit"] == latest
+    assert packet["last_seed"] == min(
+        seed for failure, seed in accepted if failure == latest
+    )
+    assert packet["unresolved"] == 0
+    if "right_prefixes" in packet:
+        setup = packet["kneading_setup"]
+        assert isinstance(setup, int) and setup > 0
+
+
+def verify_masked_production(exits: list[tuple[int, int]]) -> None:
     from number_compiler.kernels import native_continuant_module
 
-    selected = tuple(seed for seed in seeds if seed < 1 << 28)
-    exits = tuple((first_empty(seed, 190), seed) for seed in selected)
-    assert all(failure is not None for failure, _ in exits)
-    failures = tuple((failure, seed) for failure, seed in exits if failure is not None)
+    failures = tuple(pair for pair in exits if pair[1] < 1 << 28)
     last = max(failure for failure, _ in failures)
     expected_seed = min(seed for failure, seed in failures if failure == last)
     module = native_continuant_module()
@@ -189,9 +209,12 @@ def verify_masked_production(seeds: tuple[int, ...]) -> None:
         assert isinstance(occupied, int) and occupied > 0
         assert isinstance(inspected, int) and isinstance(raw, int) and inspected >= raw
         assert isinstance(scratch, int) and scratch > 0
+        assert (
+            isinstance(packet["kneading_setup"], int) and packet["kneading_setup"] > 0
+        )
         assert isinstance(jumps, int) and isinstance(scalar, int)
         assert 8 * jumps + scalar == sum(failure - 20 for failure, _ in failures)
-    assert packet["positive_count"] == len(selected)
+    assert packet["positive_count"] == len(failures)
     assert packet["first_exit"] == min(failure for failure, _ in failures)
     assert (packet["last_exit"], packet["last_seed"], packet["unresolved"]) == (
         last,
@@ -223,7 +246,8 @@ def verify_masked_native_window() -> None:
         mask_capacity, _ = bounded_word_capacity(depth - 6, split, 1_000_000)
         flat = native(bits, depth, limit, 1_000_000, flat_capacity)
         masked = native(bits, depth, limit, 1_000_000, mask_capacity, 6)
-        assert len(flat) == 13 and len(masked) == 17
+        assert len(flat) == 13 and len(masked) == 18
+        assert (masked[17] > 0) is (mask_capacity >= 1000)
         assert tuple(masked[i] for i in (0, 4, 5, 6, 7)) == tuple(
             flat[i] for i in (0, 4, 5, 6, 7)
         )

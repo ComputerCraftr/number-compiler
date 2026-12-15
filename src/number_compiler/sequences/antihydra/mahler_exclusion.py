@@ -151,7 +151,7 @@ def finite_exclusion(
         packet = native(*args) if plan is None else native(*args, 6)
         if (
             not is_exact_integer_tuple(packet)
-            or len(packet) != (13 if plan is None else 17)
+            or len(packet) != (13 if plan is None else 18)
             or min(packet) < 0
         ):
             raise ArithmeticError("invalid packed window receipt")
@@ -159,10 +159,12 @@ def finite_exclusion(
         setup, probes, jumps, scalar = packet[9:13]
         extra: dict[str, int] = {}
         scanned = raw
+        kneading = 0
         if plan is not None:
-            prefixes, scanned, occupied, scratch = packet[13:]
+            prefixes, scanned, occupied, scratch, kneading = packet[13:]
             if (
                 prefixes != capacity
+                or bool(kneading) != (prefixes >= 1000)
                 or not raw <= scanned
                 or not 0 < occupied <= min(right, 2 * left, 1 << (depth - bits))
                 or right > 18 * prefixes
@@ -174,6 +176,7 @@ def finite_exclusion(
                 bucket_inspections=scanned,
                 occupied_buckets=occupied,
                 bucket_scratch_bytes=scratch,
+                kneading_setup=kneading,
             )
         elif right != capacity:
             raise ArithmeticError("inconsistent right capacity receipt")
@@ -187,7 +190,7 @@ def finite_exclusion(
             or bool(setup) != bool(probes)
             or not jumps <= probes <= jumps + count
             or not count * (depth - split) <= ticks <= count * (exit_limit - split)
-            or not scanned + setup + probes + scalar <= work <= max_work
+            or not scanned + kneading + setup + probes + scalar <= work <= max_work
             or (
                 not (depth < first <= last <= exit_limit and 0 < seed < 1 << bits)
                 if count > unresolved

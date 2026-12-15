@@ -54,7 +54,12 @@ struct Solver {
     std::array<AtlasEntry, 256> atlas;
     Word atlas_setup = 0, atlas_probes = 0, atlas_jumps = 0, scalar_steps = 0;
     Word right_prefixes = 0, inspections = 0, occupied_buckets = 0,
-         scratch_bytes = 0;
+         scratch_bytes = 0, kneading_setup = 0;
+    std::array<U, 46> knead_num;
+    std::array<bool, 46> knead_flag;
+    std::array<U, 46> left_outlets, right_outlets;
+    std::array<unsigned, 46> left_rank, right_rank;
+    bool use_kneading = false;
     std::vector<U> ranks, thresholds;
     std::vector<Word> table;
     void charge(Word n = 1) {
@@ -87,6 +92,65 @@ struct Solver {
         charge();
         if (v > d)
             walk(i + 1, stop, 3 * c + (U(1) << i), v - d, emit);
+    }
+    // State d represents the upper bound knead_num[d] / 2^d.
+    // A smaller bit resets to one. A matching bit advances the state.
+    void setup_kneading(unsigned f, const std::vector<U> &outlets) {
+        const unsigned n = std::max(k, f);
+        knead_num[0] = 1;
+        for (unsigned j = 0; j < n; ++j) {
+            charge();
+            ++kneading_setup;
+            U v = 3 * knead_num[j], bound = U(1) << (j + 1);
+            if (v == bound)
+                throw std::logic_error("ambiguous kneading boundary");
+            knead_flag[j] = v > bound;
+            knead_num[j + 1] = v - (knead_flag[j] ? bound : 0);
+        }
+        for (unsigned j = 0; j <= n; ++j) {
+            charge();
+            ++kneading_setup;
+            if (j <= k) {
+                left_outlets[j] = knead_num[j] << (k - j);
+                auto it = std::lower_bound(ranks.begin(), ranks.end(),
+                                           left_outlets[j]);
+                if (it == ranks.end() || *it != left_outlets[j])
+                    throw std::logic_error("foreign left kneading outlet");
+                left_rank[j] = unsigned(it - ranks.begin());
+            }
+            if (j <= f) {
+                right_outlets[j] = knead_num[j] << (f - j);
+                auto it = std::lower_bound(outlets.begin(), outlets.end(),
+                                           right_outlets[j]);
+                if (it == outlets.end() || *it != right_outlets[j])
+                    throw std::logic_error("foreign right kneading outlet");
+                right_rank[j] = unsigned(it - outlets.begin());
+            }
+        }
+    }
+    template <class F>
+    void walk_kneading(unsigned i, unsigned stop, U c, unsigned state,
+                       const std::array<U, 46> &outlets, F &emit) {
+        if (i == stop) {
+            emit(c, outlets[state], state);
+            return;
+        }
+        charge();
+        walk_kneading(i + 1, stop, 3 * c, knead_flag[state] ? 0 : state + 1,
+                      outlets, emit);
+        charge();
+        if (knead_flag[state])
+            walk_kneading(i + 1, stop, 3 * c + (U(1) << i), state + 1, outlets,
+                          emit);
+    }
+    template <class F>
+    void walk_masked(unsigned stop, const std::array<U, 46> &outlets, F &emit) {
+        if (use_kneading)
+            walk_kneading(0, stop, 0, 0, outlets, emit);
+        else {
+            auto rational = [&](U c, U u) { emit(c, u, 0U); };
+            walk(0, stop, 0, 1, rational);
+        }
     }
     void build_atlas() {
         charge(2048);
@@ -269,7 +333,7 @@ struct Solver {
         charge(3 * slabs + 1);
         std::vector<Word> left_mask(slabs, 0), hit_mask(slabs, 0);
         std::vector<std::uint32_t> prefix(slabs + 1, 0);
-        auto mark = [&](U c, U) {
+        auto mark = [&](U c, U, unsigned) {
             charge(2);
             U X = (-il * c) & mask;
             Word p = Word(X >> bits);
@@ -277,9 +341,12 @@ struct Solver {
             p = (p - 1) & pmask;
             left_mask[p & slab] |= Word(1) << (p >> g);
         };
-        walk(0, k, 0, 1, mark);
         charge(2 * (f + 1));
         auto outlets = greedy_ladder(f);
+        use_kneading = expected >= 1000;
+        if (use_kneading)
+            setup_kneading(f, outlets);
+        walk_masked(k, left_outlets, mark);
         std::vector<Word> suffix_masks(outlets.size(), 0);
         std::array<U, 64> suffix{};
         Word seen = 0;
@@ -303,21 +370,25 @@ struct Solver {
                                          : expected * suffix_count;
         charge();
         table.reserve(capacity);
-        auto add_prefix = [&](U c, U u0) {
+        auto add_prefix = [&](U c, U u0, unsigned state) {
             charge();
             if (++right_prefixes > expected)
                 throw std::invalid_argument("incorrect right prefix count");
-            const auto oi =
-                std::lower_bound(outlets.begin(), outlets.end(), u0);
-            if (oi == outlets.end() || *oi != u0)
-                throw std::logic_error("foreign right cutoff");
+            std::size_t outlet_index;
+            if (use_kneading)
+                outlet_index = right_rank[state];
+            else {
+                const auto oi =
+                    std::lower_bound(outlets.begin(), outlets.end(), u0);
+                if (oi == outlets.end() || *oi != u0)
+                    throw std::logic_error("foreign right cutoff");
+                outlet_index = std::size_t(oi - outlets.begin());
+            }
             U c0 = 729 * c;
             Word base = Word(ir * c0) & (R - 1),
                  bucket = (base >> lowbits) & slab, top = base >> f;
-            Word live =
-                left_mask[bucket] &
-                std::rotl(suffix_masks[std::size_t(oi - outlets.begin())],
-                          int(top));
+            Word live = left_mask[bucket] &
+                        std::rotl(suffix_masks[outlet_index], int(top));
             hit_mask[bucket] |= live;
             while (live) {
                 charge();
@@ -334,7 +405,7 @@ struct Solver {
                 ++right;
             }
         };
-        walk(0, f, 0, 1, add_prefix);
+        walk_masked(f, right_outlets, add_prefix);
         if (right_prefixes != expected)
             throw std::invalid_argument("incorrect right prefix count");
         for (std::size_t i = 0; i < slabs; ++i) {
@@ -362,16 +433,20 @@ struct Solver {
             head[j] = std::uint32_t(i);
         }
         // Include unused reserved record capacity and the fixed suffix array.
-        scratch_bytes = Word(2 * slabs * sizeof(Word) +
-                             (slabs + 1) * sizeof(std::uint32_t) +
-                             table.capacity() * sizeof(Word) +
-                             head.capacity() * sizeof(std::uint32_t) +
-                             next.capacity() * sizeof(std::uint32_t) +
-                             sizeof(suffix) + outlets.capacity() * sizeof(U) +
-                             suffix_masks.capacity() * sizeof(Word));
-        auto consume = [&](U c, U u0) {
+        scratch_bytes = Word(
+            2 * slabs * sizeof(Word) + (slabs + 1) * sizeof(std::uint32_t) +
+            table.capacity() * sizeof(Word) +
+            head.capacity() * sizeof(std::uint32_t) +
+            next.capacity() * sizeof(std::uint32_t) + sizeof(suffix) +
+            (use_kneading ? sizeof(knead_num) + sizeof(knead_flag) +
+                                sizeof(left_outlets) + sizeof(right_outlets) +
+                                sizeof(left_rank) + sizeof(right_rank)
+                          : 0) +
+            outlets.capacity() * sizeof(U) +
+            suffix_masks.capacity() * sizeof(Word));
+        auto consume = [&](U c, U u0, unsigned state) {
             ++left;
-            Word rank = rank_for(u0);
+            Word rank = use_kneading ? left_rank[state] : rank_for(u0);
             U X = (-il * c) & mask;
             Word h = Word(X >> k), s = (h - Q + 1) & (R - 1);
             auto range = [&](Word lo, Word hi) {
@@ -398,7 +473,7 @@ struct Solver {
                 range(0, h);
             }
         };
-        walk(0, k, 0, 1, consume);
+        walk_masked(k, left_outlets, consume);
     }
     void run(Word expected) {
         prepare_ranks();
@@ -517,12 +592,12 @@ static PyObject *mahler_range(PyObject *, PyObject *args) {
         else
             s.run(right_count);
         if (masked)
-            return Py_BuildValue("(KKKKKKKKKKKKKKKKK)", s.positive, s.raw,
-                                 s.left, s.right, s.first, s.last, s.last_seed,
-                                 s.unresolved, s.work, s.atlas_setup,
-                                 s.atlas_probes, s.atlas_jumps, s.scalar_steps,
-                                 s.right_prefixes, s.inspections,
-                                 s.occupied_buckets, s.scratch_bytes);
+            return Py_BuildValue(
+                "(KKKKKKKKKKKKKKKKKK)", s.positive, s.raw, s.left, s.right,
+                s.first, s.last, s.last_seed, s.unresolved, s.work,
+                s.atlas_setup, s.atlas_probes, s.atlas_jumps, s.scalar_steps,
+                s.right_prefixes, s.inspections, s.occupied_buckets,
+                s.scratch_bytes, s.kneading_setup);
         return Py_BuildValue("(KKKKKKKKKKKKK)", s.positive, s.raw, s.left,
                              s.right, s.first, s.last, s.last_seed,
                              s.unresolved, s.work, s.atlas_setup,

@@ -1042,6 +1042,10 @@ records, and `occupied_buckets` counts nonempty groups. The solver inspects
 `bucket_inspections` entries, including those outside the exact window.
 Only entries inside it count toward `raw_hits`. The reserved arrays in
 `bucket_scratch_bytes` already include the live records in `packed_bytes`.
+For larger sparse jobs the solver tracks how many leading digits still
+match the greedy boundary. It looks up the corresponding fractional
+limit and its rank. The `kneading_setup` field counts the charged
+boundary and rank preparation steps, with zero for a direct walk.
 These counts depend on the split. Compare survivor and exit results at
 the same seed bound, depth and limit.
 
