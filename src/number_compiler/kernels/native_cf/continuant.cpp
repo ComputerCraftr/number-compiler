@@ -658,6 +658,10 @@ PyObject *settled_mod25_period(PyObject * /*unused*/, PyObject *args) {
 
 PyMethodDef methods[] = {
 #if defined(__SIZEOF_INT128__)
+#if defined(NC_CF_VECTOR_SEPARATOR)
+    {"lucas_carry_stream", number_compiler::cf_lucas::carry_stream,
+     METH_VARARGS, "Bounded stack for a contiguous unit carry face."},
+#endif
     {"lucas_carry_count", number_compiler::cf_lucas::carry_count,
      METH_VARARGS, "Exact selected or joint projective defect count."},
     {"lucas_carry_parity", number_compiler::cf_lucas::carry_parity,
@@ -735,6 +739,11 @@ PyModuleDef module = {
 extern "C" PyObject *number_compiler_cf_continuant_module_create() {
     PyObject *result = PyModule_Create(&module);
 #if defined(NC_CF_VECTOR_SEPARATOR)
+    if (result && number_compiler::cf_lucas::stream_available() &&
+        PyModule_AddIntConstant(result, "LUCAS_STREAM_DEPTH", 23) < 0) {
+        Py_DECREF(result);
+        return nullptr;
+    }
     if (result && number_compiler::cf_lucas::separator_available() &&
         PyModule_AddIntConstant(result, "LUCAS_SEPARATOR_LANES", 64) < 0) {
         Py_DECREF(result);

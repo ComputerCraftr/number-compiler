@@ -89,3 +89,60 @@ def test_installed_cf_coefficients(
         assert packet[key] == expected
         if key == "parity":
             assert "count" not in packet
+
+
+@pytest.mark.validation
+def test_installed_cf_streamed_budget(tmp_path: Path) -> None:
+    """Exercise native stream geometry on supported CPUs and a portable face elsewhere."""
+    from tests.support.host_platform import host_platform
+
+    python = installed_interpreter("native")
+    host = host_platform()
+    cases = [(9, 5, 31, 32, 3, 27)]
+    if host.machine == "arm64" or (
+        host.system == "linux"
+        and host.machine == "x86_64"
+        and "avx2" in Path("/proc/cpuinfo").read_text(encoding="ascii").split()
+    ):
+        cases.append((22, 20, 65535, 0, 0, 54647))
+        if host.machine == "x86_64":
+            cases.append((26, 24, 1048575, 0, 0, 873831))
+    for cut, width, mask, fixed, sector, expected in cases:
+        args = console_command(
+            python,
+            "antihydra",
+            "--nth",
+            "0",
+            "--no-value",
+            "--info",
+            "arithmetic.continued-fraction",
+            "--continued-fraction-exact-count",
+            f"{cut},{cut},{width},0,1,{mask},{fixed},{sector}",
+            "--format",
+            "json",
+        )
+        result = subprocess.run(
+            args,
+            cwd=tmp_path,
+            env=installed_environment(),
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=15,
+        )
+        packet = json.loads(result.stdout)["info"]["arithmetic.continued-fraction"]
+        assert packet["count"] == expected
+        work = packet["work"]
+        assert work["coefficient_work"] <= 1_000_000
+        if cut >= 22:
+            assert work["native"] and work["separator_lanes"] == mask + 1
+            assert work["peak_modes"] <= cut
+        refused = subprocess.run(
+            [*args, "--max-observer-terms", str(work["coefficient_work"] - 1)],
+            cwd=tmp_path,
+            env=installed_environment(),
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+        assert refused.returncode == 2 and "budget exceeded" in refused.stderr

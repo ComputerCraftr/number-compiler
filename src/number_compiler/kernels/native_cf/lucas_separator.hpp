@@ -273,6 +273,29 @@ build_low_avx2(Separator &table, Work &work) {
             }
         }
 }
+__attribute__((target("avx2,popcnt"))) inline unsigned
+compare_lifts(const Byte *xv, const Byte *yv, unsigned hi) {
+    auto x = _mm256_load_si256(reinterpret_cast<const __m256i *>(xv));
+    auto y = _mm256_load_si256(reinterpret_cast<const __m256i *>(yv));
+    auto image = _mm256_loadu_si256(
+        reinterpret_cast<const __m256i *>(packed_adjoint_data[0].data() + hi));
+    for (unsigned i = 1; i < 6; ++i) {
+        auto candidate = _mm256_loadu_si256(reinterpret_cast<const __m256i *>(
+            packed_adjoint_data[i].data() + hi));
+        image = _mm256_blendv_epi8(
+            image, candidate,
+            _mm256_cmpeq_epi8(x, _mm256_set1_epi8(static_cast<char>(i))));
+    }
+    auto nibble = _mm256_set1_epi8(15);
+    auto low = _mm256_and_si256(image, nibble);
+    auto high = _mm256_and_si256(_mm256_srli_epi16(image, 4), nibble);
+    unsigned hits = 64 -
+                    std::popcount(static_cast<unsigned>(
+                        _mm256_movemask_epi8(_mm256_cmpeq_epi8(low, y)))) -
+                    std::popcount(static_cast<unsigned>(
+                        _mm256_movemask_epi8(_mm256_cmpeq_epi8(high, y))));
+    return hits;
+}
 __attribute__((target("avx2,popcnt"))) inline U
 contract_separator_avx2(const CountTable &states, Work &work) {
     auto table = std::make_unique_for_overwrite<Separator>();
@@ -280,7 +303,6 @@ contract_separator_avx2(const CountTable &states, Work &work) {
     // Pair the two adjoint lifts in nibbles. Each physical coordinate is
     // selected once, then the two exact comparisons are counted separately.
     work.charge(sizeof(packed_adjoint_data) + states.size() * 27);
-    const auto &packed = packed_adjoint_data;
     U result = 0;
     for (const auto &entry : states) {
         auto c = static_cast<unsigned>(entry.first.carry[0]);
@@ -293,25 +315,7 @@ contract_separator_avx2(const CountTable &states, Work &work) {
             xv[k] = map.left[p / 6].lane[2 * k];
             yv[k] = map.right[k % 2 ? even : odd].lane[2 * k];
         }
-        auto x = _mm256_load_si256(reinterpret_cast<const __m256i *>(xv));
-        auto y = _mm256_load_si256(reinterpret_cast<const __m256i *>(yv));
-        auto image = _mm256_loadu_si256(
-            reinterpret_cast<const __m256i *>(packed[0].data() + hi));
-        for (unsigned i = 1; i < 6; ++i) {
-            auto candidate = _mm256_loadu_si256(
-                reinterpret_cast<const __m256i *>(packed[i].data() + hi));
-            image = _mm256_blendv_epi8(
-                image, candidate,
-                _mm256_cmpeq_epi8(x, _mm256_set1_epi8(static_cast<char>(i))));
-        }
-        auto nibble = _mm256_set1_epi8(15);
-        auto low = _mm256_and_si256(image, nibble);
-        auto high = _mm256_and_si256(_mm256_srli_epi16(image, 4), nibble);
-        unsigned hits = 64 -
-                        std::popcount(static_cast<unsigned>(
-                            _mm256_movemask_epi8(_mm256_cmpeq_epi8(low, y)))) -
-                        std::popcount(static_cast<unsigned>(
-                            _mm256_movemask_epi8(_mm256_cmpeq_epi8(high, y))));
+        const unsigned hits = compare_lifts(xv, yv, hi);
         add_count(result, hits * entry.second);
     }
     work.peak = std::max<U>(work.peak, 2 * base5);
@@ -399,6 +403,21 @@ inline bool use_separator(const CountTable &states, Work &work) {
             return false;
     return true;
 }
+inline unsigned compare_lifts(const Byte *xv, const Byte *yv, unsigned hi) {
+    unsigned hits = 0;
+    for (unsigned h = 0; h < 2; ++h) {
+        auto x = vld1q_u8(xv + 16 * h), y = vld1q_u8(yv + 16 * h);
+        auto image = vld1q_u8(packed_adjoint_data[0].data() + hi + 16 * h);
+        for (unsigned i = 1; i < 6; ++i)
+            image = vbslq_u8(
+                vceqq_u8(x, vdupq_n_u8(static_cast<Byte>(i))),
+                vld1q_u8(packed_adjoint_data[i].data() + hi + 16 * h), image);
+        auto low = vandq_u8(image, vdupq_n_u8(15)), high = vshrq_n_u8(image, 4);
+        hits += 32 - vaddvq_u8(vshrq_n_u8(vceqq_u8(low, y), 7)) -
+                vaddvq_u8(vshrq_n_u8(vceqq_u8(high, y), 7));
+    }
+    return hits;
+}
 inline U contract_separator(const CountTable &states, Work &work) {
     auto table = std::make_unique_for_overwrite<Separator>();
     build_low_neon(*table, work);
@@ -415,20 +434,7 @@ inline U contract_separator(const CountTable &states, Work &work) {
             xv[k] = map.left[p / 6].lane[2 * k];
             yv[k] = map.right[k % 2 ? even : odd].lane[2 * k];
         }
-        unsigned hits = 0;
-        for (unsigned h = 0; h < 2; ++h) {
-            auto x = vld1q_u8(xv + 16 * h), y = vld1q_u8(yv + 16 * h);
-            auto image = vld1q_u8(packed_adjoint_data[0].data() + hi + 16 * h);
-            for (unsigned i = 1; i < 6; ++i)
-                image = vbslq_u8(
-                    vceqq_u8(x, vdupq_n_u8(static_cast<Byte>(i))),
-                    vld1q_u8(packed_adjoint_data[i].data() + hi + 16 * h),
-                    image);
-            auto low = vandq_u8(image, vdupq_n_u8(15)),
-                 high = vshrq_n_u8(image, 4);
-            hits += 32 - vaddvq_u8(vshrq_n_u8(vceqq_u8(low, y), 7)) -
-                    vaddvq_u8(vshrq_n_u8(vceqq_u8(high, y), 7));
-        }
+        const unsigned hits = compare_lifts(xv, yv, hi);
         add_count(result, hits * entry.second);
     }
     work.peak = std::max<U>(work.peak, 2 * base5);
@@ -437,6 +443,101 @@ inline U contract_separator(const CountTable &states, Work &work) {
     return result;
 }
 #endif
+
+// Compile the two staggered images of digits 1..4 into the two nibbles.
+// The alphabet depends only on the radix. Splitting it into constexpr
+// pages bounds compiler evaluation and avoids a per-request low map.
+using Page = std::array<std::array<std::array<Byte, 32>, 6>, 25>;
+constexpr Page make_page(unsigned page) {
+    Page out{};
+    for (unsigned i = 0; i < 25; ++i)
+        for (unsigned k = 0; k < 32; ++k) {
+            unsigned z = (5 * (25 * page + i) + base5 * (31 - k)) / 10;
+            for (unsigned p = 0; p < 6; ++p) {
+                unsigned l = p, r = p, v = z;
+                for (unsigned j = 0; j < 4; ++j, v /= 10) {
+                    l = digits.ports[v % 5][l];
+                    r = digits.ports[(v % 10) / 2][r];
+                }
+                out[i][p][k] = static_cast<Byte>(l | (r << 4));
+            }
+        }
+    return out;
+}
+template <unsigned I> inline constexpr auto page_data = make_page(I);
+template <unsigned... I>
+constexpr auto page_index(std::integer_sequence<unsigned, I...>) {
+    return std::array<const Page *, sizeof...(I)>{&page_data<I>...};
+}
+inline constexpr auto pages =
+    page_index(std::make_integer_sequence<unsigned, 25>{});
+inline bool stream_available() {
+#if defined(__x86_64__)
+    return has_avx2_separator();
+#else
+    return true;
+#endif
+}
+inline unsigned stream_join(unsigned c, unsigned p) {
+    unsigned lo = c % base5, s = lo / 5;
+    const auto &row = (*pages[s / 25])[s % 25];
+    unsigned even = digits.ports[(lo % 10) / 2][p % 6];
+    unsigned odd = digits.ports[((lo + 5) % 10) / 2][p % 6];
+    alignas(32) Byte x[32], y[32];
+    for (unsigned k = 0; k < 32; ++k) {
+        x[k] = row[p / 6][k] & 15;
+        y[k] = row[k % 2 ? even : odd][k] >> 4;
+    }
+    return compare_lifts(x, y, c / base5);
+}
+// For a unit multiplier and c<P, floor((c+xP)/10)<P/5.
+// Thus the last nine columns always land inside the separator.
+// Pending siblings occupy one frame per bit, independent of face mass.
+inline U stream_count(const CountTable &states, unsigned depth,
+                      unsigned columns, U free, U fixed, bool shared, bool any,
+                      const Key &powers, const Key &multipliers, Work &work) {
+    if (!stream_available() || states.size() != 1 || !shared || any ||
+        depth < 19 || depth > 23 || columns != depth || fixed ||
+        free != (U(1) << (depth - 3)) - 1 || multipliers[0] != 1 ||
+        states.begin()->first.carry[0] >= powers[0] || work.cap < depth)
+        throw std::invalid_argument("invalid streamed carry chart");
+    const auto &root = *states.begin();
+    struct Frame {
+        U c, power;
+        unsigned point, left;
+    };
+    std::array<Frame, 16> stack{};
+    static_assert(sizeof(stack) + 128 < 1024);
+    work.charge(sizeof(Page) * pages.size() + sizeof(pages) +
+                sizeof(packed_adjoint_data));
+    stack[0] = {U(root.first.carry[0]), U(powers[0]), root.first.point,
+                depth - 9};
+    unsigned live = 1;
+    U count = 0;
+    while (live) {
+        work.peak = std::max<U>(work.peak, live);
+        auto node = stack[--live];
+        if (!node.left) {
+#if defined(__x86_64__)
+            work.charge(31);
+#else
+            work.charge(58);
+#endif
+            count += stream_join(unsigned(node.c), node.point);
+            ++work.separator_joins;
+            continue;
+        }
+        work.charge(10);
+        for (unsigned bit = 0; bit < 2; ++bit) {
+            U z = node.c + bit * node.power;
+            unsigned p = 6 * digits.ports[z / 10 % 5][node.point / 6] +
+                         digits.ports[z % 10 / 2][node.point % 6];
+            stack[live++] = {z / 10, node.power / 5, p, node.left - 1};
+        }
+    }
+    work.stages = depth;
+    return count * root.second;
+}
 } // namespace number_compiler::cf_lucas
 #undef NC_CF_BYTE_PERMUTE
 #endif

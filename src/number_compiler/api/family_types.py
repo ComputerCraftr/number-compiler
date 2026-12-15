@@ -605,6 +605,13 @@ class FamilySpec:
                 and isinstance(request.observations, AntihydraObservationOptions)
                 and request.observations.continued_fraction_temporal_band is None
                 and request.observations.continued_fraction_complete_rows is None
+                and (
+                    name == "modulus"
+                    or (
+                        request.observations.continued_fraction_exact_count is None
+                        and request.observations.continued_fraction_defect is None
+                    )
+                )
             ):
                 matched_information.clear()
             if not matched_information:

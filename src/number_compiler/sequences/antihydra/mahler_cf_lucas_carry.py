@@ -215,6 +215,26 @@ def _native_receive(
     if remaining < len(modes) or cap < len(modes) or cap > 1_000_000:
         return None
     reserved = 2 * cap * mode_nodes + len(modes) * (32 + 8 * len(powers))
+    module = native_continuant_module()
+    stream = (
+        integer
+        and shared
+        and len(seeds) == len(modes) == 1
+        and 19 <= depth <= getattr(module, "LUCAS_STREAM_DEPTH", 0)
+        and columns >= depth
+        and not fixed
+        and free == (1 << (depth - 3)) - 1
+        and multipliers == (1,)
+        and next(iter(modes))[0] < powers[0]
+    )
+    if stream:
+        call = getattr(module, "lucas_carry_stream", None)
+        if not callable(call):
+            return None
+        # Fixed DFS stack, one native mode, ABI limbs and two SIMD faces.
+        # The immutable radix alphabet is charged in full by stream_count.
+        reserved = 1024 + 2 * mode_nodes
+        cap = depth
     try:
         scratch.reserve(nodes=reserved)
     except BlockContextBudgetExceeded:
@@ -249,7 +269,7 @@ def _native_receive(
                 or not shared
                 or len(seeds) != 1
                 or type(joins) is not int
-                or not 0 < joins <= cap
+                or not 0 < joins <= (1 << (depth - 9) if stream else cap)
                 or 64 * joins > 1 << face.free.bit_count()
             ):
                 raise ValueError("foreign native Lucas separator receipt")

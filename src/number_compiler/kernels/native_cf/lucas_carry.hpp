@@ -199,7 +199,7 @@ inline U run_count(CountTable states, unsigned depth,unsigned columns,U free,U f
     return result;
 }
 
-inline PyObject *carry_receiver(PyObject *args,bool integer) {
+inline PyObject *carry_receiver(PyObject *args,bool integer,bool stream=false) {
 
     unsigned depth, columns; unsigned long long free, fixed, limit, capacity;
     int shared; PyObject *seed_arg,*power_arg,*mul_arg,*mode_arg;
@@ -238,6 +238,8 @@ inline PyObject *carry_receiver(PyObject *args,bool integer) {
                 multipliers[i]>=(Wide(1)<<depth))
                 throw std::invalid_argument("invalid native Lucas transport");
         }
+        if(stream&&PyTuple_GET_SIZE(mode_arg)!=1)
+            throw std::invalid_argument("stream requires one initial mode");
         if(U(PyTuple_GET_SIZE(mode_arg))>work.cap) throw Budget{};
         Table states;
         CountTable count_states;
@@ -271,7 +273,11 @@ inline PyObject *carry_receiver(PyObject *args,bool integer) {
         if(integer) {
             if(std::popcount(U(free))>=64 || mass>(std::numeric_limits<U>::max()>>std::popcount(U(free))))
                 throw std::invalid_argument("Lucas count mass outside native aperture");
-            U result=run_count(std::move(count_states),depth,columns,free,fixed,shared,channels==0,powers,multipliers,work);
+            U result=
+#if defined(NC_CF_VECTOR_SEPARATOR)
+            stream ? stream_count(count_states,depth,columns,free,fixed,shared,channels==0,powers,multipliers,work) :
+#endif
+            run_count(std::move(count_states),depth,columns,free,fixed,shared,channels==0,powers,multipliers,work);
             if (work.separator_joins)
                 return Py_BuildValue("(KKKKOK)", (unsigned long long)result,
                     (unsigned long long)work.used, (unsigned long long)work.stages,
@@ -333,6 +339,9 @@ inline PyObject *carry_receiver(PyObject *args,bool integer) {
         return nullptr;
     }
 }
+#if defined(NC_CF_VECTOR_SEPARATOR)
+inline PyObject *carry_stream(PyObject *,PyObject *args) {return carry_receiver(args,true,true);}
+#endif
 inline PyObject *carry_parity(PyObject *,PyObject *args) {return carry_receiver(args,false);}
 inline PyObject *carry_count(PyObject *,PyObject *args) {return carry_receiver(args,true);}
 } // namespace number_compiler::cf_lucas
