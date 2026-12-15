@@ -172,9 +172,16 @@ def test_inverse_carry_moving_cut_under_existing_budget(
             )
             assert 0 < sum(costs) <= quotients.MAX_MOVING_CUT_DIGIT_ACTIONS
     costs.clear()
-    with pytest.raises(quotients.MovingCutBudgetExceeded):
+    value = 196
+    for _ in range(2101):
+        value = 5 * int(str(value)[::-1])
+    assert (
         quotients.physical_low_band_from_h(196, 2101, 4, charge_actions=costs.append)
+        == value % 10000
+    )
     assert sum(costs) <= quotients.MAX_MOVING_CUT_DIGIT_ACTIONS
+    with pytest.raises(quotients.MovingCutBudgetExceeded):
+        quotients.physical_low_band_from_h(196, 2101, 4, max_digit_actions=400_000)
 
 
 @pytest.mark.parametrize("m", (2, 5))

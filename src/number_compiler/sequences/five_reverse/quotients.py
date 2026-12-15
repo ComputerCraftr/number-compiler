@@ -297,9 +297,11 @@ def physical_low_band_from_h(
         if charge_actions is not None:
             charge_actions(actions)
 
+    prefer_native = False
+
     def evaluate(places: int) -> int:
         actions = source.exponent * places if source.exponent < 2 * places else 0
-        if actions > max_digit_actions:
+        if prefer_native or actions > max_digit_actions:
             return _native_h_aperture(
                 source.source, source.exponent, places, max_digit_actions, charge
             )
@@ -310,12 +312,13 @@ def physical_low_band_from_h(
     # A compact H source with a long nilpotent prefix can consume the entire
     # budget opening intermediate apertures. If the wide conservative probe
     # cannot fit, try one exact zero-clipped source contraction instead.
-    candidate = min(max_places, max(digits, 1 << source.exponent.bit_length()))
+    candidate = min(max_places, max(digits, source.exponent + digits))
     if (
         source.exponent >= 512
         and source.source.bit_length() <= 64
         and source.exponent < 2 * candidate
-        and source.exponent * candidate > max_digit_actions
+        and source.exponent * min(max_places, 1 << source.exponent.bit_length())
+        > max_digit_actions
         and max_digit_actions >= 60_000
     ):
         from number_compiler.kernels import reflected_multiply_module
@@ -326,6 +329,7 @@ def physical_low_band_from_h(
             getattr(reflected_multiply_module(), "raw_radix_faces", None)
         ):
             places = candidate
+            prefer_native = True
     while True:
         residue = evaluate(places)
         if residue:
