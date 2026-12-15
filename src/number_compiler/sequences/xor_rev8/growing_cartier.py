@@ -103,7 +103,7 @@ class GrowingCartierSource:
         same authenticated root may be merged; population equality is not
         a sufficient identity for an ordered coefficient read.
         """
-        result = []
+        result: list[tuple[tuple[int, int], ...]] = []
         for output in range(3):
             grouped: dict[int, int] = {}
             for lane, inlet in enumerate(self.reversed_planes):

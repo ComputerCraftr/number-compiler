@@ -72,7 +72,7 @@ def pair_intervals(
             if copies >= 2:
                 first = (key(a, x, b, y, period), copies)
                 return (first, (key(a, x, b, y, tail), 1)) if tail else (first,)
-        splits = []
+        splits: list[int] = []
         if na.kind == "CONCAT":
             splits.append(arena.nodes[na.left].length - x)
         if nb.kind == "CONCAT":

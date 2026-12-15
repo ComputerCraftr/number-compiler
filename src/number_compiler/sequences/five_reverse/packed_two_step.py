@@ -168,17 +168,17 @@ class ExactBitBudget:
             digits >>= 4
 
 
-def _lane_masks(capacity: int) -> tuple[int, int]:
+def lane_masks(capacity: int) -> tuple[int, int]:
     ones = ((1 << (4 * capacity)) - 1) // 15
     return ones, 14 * ones
 
 
-def _conjugated_five(packed: int, ones: int, evens: int) -> int:
+def conjugated_five(packed: int, ones: int, evens: int) -> int:
     """Padded rev(5*rev(x)): q5(d_i)+r5(d_(i-1)) per BCD lane."""
     return ((packed & evens) >> 1) + 80 * (packed & ones)
 
 
-def _multiply_five(packed: int, ones: int, evens: int) -> int:
+def multiply_five(packed: int, ones: int, evens: int) -> int:
     """Decimal 5*x in BCD: r5(d_i)+q5(d_(i-1)), carry independent."""
     return 5 * (packed & ones) + 8 * (packed & evens)
 
@@ -233,7 +233,7 @@ def execute_packed_five(
         reserve_capacity(capacity)
     packed = decimal_to_packed(seed)
     budget = ExactBitBudget(max_state_bits)
-    ones, evens = _lane_masks(capacity)
+    ones, evens = lane_masks(capacity)
 
     def ensure_capacity(width: int) -> None:
         nonlocal capacity, ones, evens
@@ -241,12 +241,12 @@ def execute_packed_five(
             capacity = max(capacity * 2, width + 4)
             if reserve_capacity is not None:
                 reserve_capacity(capacity)
-            ones, evens = _lane_masks(capacity)
+            ones, evens = lane_masks(capacity)
 
     for _ in range(steps // 2):
         width = _digits(packed)
         ensure_capacity(width)
-        conjugated = _strip_zero_nibbles(_conjugated_five(packed, ones, evens))
+        conjugated = _strip_zero_nibbles(conjugated_five(packed, ones, evens))
         nonzero_source = _strip_zero_nibbles(packed)
         first_width = (
             _digits(nonzero_source) + (nonzero_source & 15 >= 2)
@@ -257,7 +257,7 @@ def execute_packed_five(
         budget.check_odd(conjugated, first_width)
         work.digit_reads += width
         work.attempted += 1
-        packed = _multiply_five(conjugated, ones, evens)
+        packed = multiply_five(conjugated, ones, evens)
         work.executed_pairs += 1
         budget.check_even(packed)
         work.digit_reads += first_width
@@ -270,7 +270,7 @@ def execute_packed_five(
         lanes = packed.to_bytes(byte_count, "little").translate(_SWAPPED_NIBBLES)
         reflected = int.from_bytes(lanes, "big") >> (4 * (width % 2))
         work.attempted += 1
-        packed = _multiply_five(reflected, ones, evens)
+        packed = multiply_five(reflected, ones, evens)
         budget.check_even(packed)
         work.digit_reads += width
     return packed_to_decimal(packed)

@@ -12,7 +12,7 @@ _TRANSLATION_VALUE_BUILDS = "xor_rev8_translation_value_builds"
 _TRANSLATION_SOURCE_DIGITS = "xor_rev8_translation_source_digits"
 
 
-def _digit(packed: bytes, position: int) -> int:
+def motif_digit(packed: bytes, position: int) -> int:
     bit = 3 * position
     byte, shift = divmod(bit, 8)
     value = packed[byte] >> shift
@@ -85,12 +85,12 @@ class TranslationSource:
         for position in range(start, start + count):
             high_position = position - high_start
             if 0 <= high_position < self.width:
-                digit = _digit(self.motif, high_position)
+                digit = motif_digit(self.motif, high_position)
                 motif_reads += 1
             elif odd and position < self.width:
                 # The reflected multiplier is carry-free because every
                 # source digit is at most two.
-                digit = 3 * _digit(self.motif, self.width - 1 - position)
+                digit = 3 * motif_digit(self.motif, self.width - 1 - position)
                 motif_reads += 1
             else:
                 digit = 0
@@ -114,7 +114,7 @@ class TranslationSource:
             # per-digit integer shift for a long admitted source.
             correction = bytearray((3 * self.width + 7) // 8)
             for position in range(self.width):
-                digit = 3 * _digit(self.motif, self.width - 1 - position)
+                digit = 3 * motif_digit(self.motif, self.width - 1 - position)
                 bit = 3 * position
                 byte, shift = divmod(bit, 8)
                 correction[byte] |= (digit << shift) & 255
@@ -150,7 +150,7 @@ def issue_translation(seed: int, ledger: ResourceLedger) -> TranslationSource | 
     packed = motif.to_bytes((motif_bits + 7) // 8, "little")
     previous = 0
     for position in range(width):
-        digit = _digit(packed, position)
+        digit = motif_digit(packed, position)
         if digit > 2 or digit & previous:
             ledger.bump(_TRANSLATION_SOURCE_DIGITS, position + 1)
             return None

@@ -31,7 +31,8 @@ def test_local_carry_count_factor() -> None:
     assert 0 < support.work <= 60_000
     for residue in range(1, 32):
         for binary in range(1, 4):
-            qs, ss = set(), set()
+            qs: set[int] = set()
+            ss: set[int] = set()
             for r in range(5):
                 for h in range(2):
                     if residue >> r & binary >> h & 1:

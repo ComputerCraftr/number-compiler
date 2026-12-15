@@ -1,7 +1,9 @@
 """Exact directed carry faces for the admitted decimal source owners."""
 
+from collections.abc import Callable as NativeCallable
 from dataclasses import replace
 from random import Random
+from typing import cast as native_cast
 
 import pytest
 
@@ -69,7 +71,12 @@ def test_raw_radix_windows_and_budget() -> None:
                     ]
                 if t == first or t == last:
                     snapshots[t] = bytes(x)
-            a, b, u, v, refused, stats = call(
+            a, b, u, v, refused, stats = native_cast(
+                NativeCallable[
+                    ..., tuple[bytes, bytes, int, int, bool, tuple[int, ...]]
+                ],
+                call,
+            )(
                 seed,
                 support.table,
                 m,
@@ -90,7 +97,12 @@ def test_raw_radix_windows_and_budget() -> None:
                 snapshots[last][0],
                 snapshots[first][1],
             )
-            lost, other, _, _, refused, limited = call(
+            lost, other, _, _, refused, limited = native_cast(
+                NativeCallable[
+                    ..., tuple[bytes, bytes, int, int, bool, tuple[int, ...]]
+                ],
+                call,
+            )(
                 seed,
                 support.table,
                 m,
@@ -200,12 +212,14 @@ def test_disjoint_raw_face_dependency_cones(m: int) -> None:
         else:
             z = [a // 2 + 5 * (b % 2) for a, b in zip(prev, x, strict=True)]
             x = [b // 2 + 5 * (a % 2) for a, b in zip([0] + z[:-1], z, strict=True)]
-    current, prior, u, v, refused, stats = call(
-        seed, b"", m, 20, 590, 4, 0, -1, 0, 0, 0, 1_000_000
-    )
+    current, _prior, u, _v, refused, stats = native_cast(
+        NativeCallable[..., tuple[bytes, bytes, int, int, bool, tuple[int, ...]]], call
+    )(seed, b"", m, 20, 590, 4, 0, -1, 0, 0, 0, 1_000_000)
     assert not refused and current == bytes(x[590:594]) and u == x[0]
     # The middle interval cannot influence either demanded port in twenty
     # layers. A genuine one-unit-short budget must still refuse.
     assert stats[3] < 2000
-    result = call(seed, b"", m, 20, 590, 4, 0, -1, 0, 0, 0, stats[0] - 1)
+    result = native_cast(
+        NativeCallable[..., tuple[bytes, bytes, int, int, bool, tuple[int, ...]]], call
+    )(seed, b"", m, 20, 590, 4, 0, -1, 0, 0, 0, stats[0] - 1)
     assert result[4] and not result[0]

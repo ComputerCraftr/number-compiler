@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Callable as NativeCallable
 from typing import TYPE_CHECKING, NamedTuple, Protocol, cast
+from typing import cast as native_cast
 
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.kernels import reflected_multiply_module
@@ -108,7 +110,12 @@ def native_faces(
         owner = ledger.register("C0-diagonal-residual", "observer-scratch")
         with LedgerReservation(ledger, owner) as scratch:
             scratch.reserve(nodes=128 + (2 * live + len(inlet) + 7) // 8)
-            current, prior, units, previous, refused, stats = raw(
+            current, prior, units, previous, refused, stats = native_cast(
+                NativeCallable[
+                    ..., tuple[bytes, bytes, int, int, bool, tuple[int, ...]]
+                ],
+                raw,
+            )(
                 inlet,
                 b"",
                 2,

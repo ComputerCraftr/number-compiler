@@ -19,7 +19,7 @@ from .contact import ContactSource
 from .growing_cartier import GrowingCartierSource
 from .padded_pair import PaddedEntrySource, PaddedPairSource
 from .periodic_width import PeriodicWidthSource
-from .translation import TranslationSource, _digit
+from .translation import TranslationSource, motif_digit
 
 _SOURCE_HERMITE_CALLS = "xor_rev8_source_hermite_calls"
 _SOURCE_HERMITE_TERMS = "xor_rev8_source_hermite_terms"
@@ -129,13 +129,13 @@ def source_hermite(
                 block(
                     source.padding + pairs,
                     source.width,
-                    lambda p: _digit(source.motif, p),
+                    lambda p: motif_digit(source.motif, p),
                 )
                 if odd:
                     block(
                         0,
                         source.width,
-                        lambda p: 3 * _digit(source.motif, source.width - 1 - p),
+                        lambda p: 3 * motif_digit(source.motif, source.width - 1 - p),
                     )
         elif isinstance(source, PeriodicWidthSource):
             origin = int(source.seed_extended != bool(index & 1))

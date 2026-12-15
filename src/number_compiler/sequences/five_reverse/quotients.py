@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import os
 from collections.abc import Callable
+from collections.abc import Callable as NativeCallable
 from dataclasses import dataclass
+from typing import cast as native_cast
 
 from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
 from number_compiler.arithmetic.automata.periodic_slp import periodic_word
@@ -100,23 +102,6 @@ def digit_field225_signal_word(
         return periodic_word(arena, period, samples)
 
 
-def _h_step_mod(value: int, modulus: int) -> int:
-    """Apply H=E∘(5*) using only the requested low decimal digits."""
-    source = (5 * value) % modulus
-    previous_parity = 0
-    result = 0
-    place = 1
-    while source:
-        source, digit = divmod(source, 10)
-        half, parity = divmod(digit, 2)
-        result += (half + 5 * previous_parity) * place
-        previous_parity = parity
-        place *= 10
-    if place < modulus:
-        result += 5 * previous_parity * place
-    return result
-
-
 def _h_packed_power(source: int, exponent: int, places: int) -> int:
     """Portable radix action using the same two alternating carry maps.
 
@@ -124,19 +109,19 @@ def _h_packed_power(source: int, exponent: int, places: int) -> int:
     scalar decimal-lane iteration; the temporal loop itself remains bounded.
     """
     from .packed_two_step import (
-        _conjugated_five,
-        _lane_masks,
-        _multiply_five,
+        conjugated_five,
         decimal_to_packed,
+        lane_masks,
+        multiply_five,
         packed_to_decimal,
     )
 
     mask = (1 << (4 * places)) - 1
-    ones, evens = _lane_masks(places)
+    ones, evens = lane_masks(places)
     word = decimal_to_packed(source % 10**places)
     for _ in range(exponent):
         word = (
-            _conjugated_five(_multiply_five(word, ones, evens) & mask, ones, evens)
+            conjugated_five(multiply_five(word, ones, evens) & mask, ones, evens)
             & mask
         )
         if not word:
@@ -190,7 +175,9 @@ def _native_h_aperture(
     charge(support.work)
     allowance = budget - support.work
     seed = bytes(digits_lsd(source % 10**places, 10))
-    current, prior, units, previous, refused, stats = call(
+    current, prior, units, previous, refused, stats = native_cast(
+        NativeCallable[..., tuple[bytes, bytes, int, int, bool, tuple[int, ...]]], call
+    )(
         seed,
         support.table,
         5,
