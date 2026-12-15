@@ -103,20 +103,9 @@ class SplitWindowIndex:
         self.entries = tuple(
             sorted(((inverse * w.innovation) % modulus, w.innovation) for w in right)
         )
-        self.size = 1
-        while self.size < len(self.entries):
-            self.size *= 2
-        infinity = 3**right_length + 1
-        tree = [infinity] * (2 * self.size)
-        for index, (_, value) in enumerate(self.entries):
-            tree[self.size + index] = value
-        for index in range(self.size - 1, 0, -1):
-            tree[index] = min(tree[2 * index], tree[2 * index + 1])
-        self.tree = tuple(tree)
         self.values = tuple(v for v, _ in self.entries)
         # Conservative retained payload estimate. Aliased small integers can
-        # be counted repeatedly, while shared references in
-        # tree and values are deliberately counted once in entries.
+        # be counted repeatedly, while values share the integers in entries.
         self.retained_bytes = (
             getsizeof(self.left)
             + sum(
@@ -127,19 +116,15 @@ class SplitWindowIndex:
             + sum(
                 getsizeof(e) + getsizeof(e[0]) + getsizeof(e[1]) for e in self.entries
             )
-            + getsizeof(self.tree)
             + getsizeof(self.values)
-            + getsizeof(infinity)
         )
         self.last_nodes = 0
         self.last_candidates = 0
         self._binding = (
             depth,
             split,
-            self.size,
             self.left,
             self.entries,
-            self.tree,
             self.values,
         )
 
@@ -151,17 +136,15 @@ class SplitWindowIndex:
         For left innovation C, put U=-C/3^split modulo 2^depth. The seed
         is U-2^split*v where v is the indexed right innovation / 3^depth.
         Its upper bits fit exactly on a circular interval ending at U>>split.
-        A subtree can contribute only if its minimum right innovation is
-        strictly below 3^right_length times the left fractional output limit.
+        Every entry in the matching circular interval is checked against the
+        strict fractional cutoff before a seed is emitted.
         """
-        depth, split, size, left, entries, tree, values = self._binding
+        depth, split, left, entries, values = self._binding
         if (
             self.depth is not depth
             or self.split is not split
-            or self.size is not size
             or self.left is not left
             or self.entries is not entries
-            or self.tree is not tree
             or self.values is not values
         ):
             raise ValueError("altered Mahler split-window index")
@@ -191,28 +174,27 @@ class SplitWindowIndex:
             cutoff = (gain * word.upper - 1) // (2 * (1 << split))
             for low, high_end in ranges:
                 lo, hi = bisect_left(values, low), bisect_right(values, high_end)
-                stack = [(1, 0, size)]
-                while stack:
-                    node, a, b = stack.pop()
+                # Charge the range probe and each scanned entry. A rejected
+                # fractional cutoff still consumes inspection work.
+                for index in range(lo - 1, hi):
                     if max_nodes is not None and self.last_nodes >= max_nodes:
                         raise BlockContextBudgetExceeded(
                             "Mahler range node budget exceeded"
                         )
                     self.last_nodes += 1
-                    if b <= lo or a >= hi or tree[node] > cutoff:
+                    if index < lo:
                         continue
-                    if b - a == 1:
-                        if self.last_candidates >= max_candidates:
-                            raise BlockContextBudgetExceeded(
-                                "Mahler candidate budget exceeded"
-                            )
-                        self.last_candidates += 1
-                        seed = (u - (entries[a][0] << split)) & mask
-                        if 0 < seed < 1 << bits:
-                            results.append(seed)
-                    else:
-                        mid = (a + b) // 2
-                        stack.extend(((node * 2 + 1, mid, b), (node * 2, a, mid)))
+                    value, innovation = entries[index]
+                    if innovation > cutoff:
+                        continue
+                    if self.last_candidates >= max_candidates:
+                        raise BlockContextBudgetExceeded(
+                            "Mahler candidate budget exceeded"
+                        )
+                    self.last_candidates += 1
+                    seed = (u - (value << split)) & mask
+                    if 0 < seed < 1 << bits:
+                        results.append(seed)
         return tuple(sorted(results))
 
 

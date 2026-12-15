@@ -66,7 +66,7 @@ def test_reusable_index_and_work_accounting() -> None:
 
 
 def test_mutated_index_geometry_and_sources_refuse() -> None:
-    for field, value in (("depth", 11), ("split", 5), ("entries", ()), ("tree", ())):
+    for field, value in (("depth", 11), ("split", 5), ("entries", ()), ("values", ())):
         index = MahlerJointFutureAction.split_window_index(12, 6, max_words=1000)
         setattr(index, field, value)
         with pytest.raises(ValueError, match="altered"):
@@ -81,3 +81,22 @@ def test_strict_range_boundaries_and_query_refusal() -> None:
     assert index.last_nodes == 0
     assert index.seeds(3, max_candidates=8) == (1, 4, 5, 6)
     assert index.last_candidates == 5
+
+
+@pytest.mark.parametrize(
+    ("bits", "depth", "split"), ((6, 12, 6), (12, 12, 6), (32, 46, 23))
+)
+def test_flat_scan_matches_independent_guard_and_charges_inspections(
+    bits: int, depth: int, split: int
+) -> None:
+    index = MahlerJointFutureAction.split_window_index(depth, split, max_words=100_000)
+    actual = index.seeds(bits, max_candidates=100_000, max_nodes=1_000_000)
+    scans = index.last_nodes
+    assert scans >= index.last_candidates >= len(actual)
+    assert all(
+        not MahlerJointFutureAction.from_source_prefix(seed, depth).guard.empty
+        for seed in actual[:: max(1, len(actual) // 32)]
+    )
+    assert index.seeds(bits, max_candidates=100_000, max_nodes=scans) == actual
+    with pytest.raises(BlockContextBudgetExceeded, match="range node"):
+        index.seeds(bits, max_candidates=100_000, max_nodes=scans - 1)
