@@ -550,6 +550,48 @@ on modular powering. Five fresh module launches had medians of 130.5 and
 133.9 ms respectively. At exponent and width 7 the reference took 34 µs
 against 45–46 µs with the coupled guards. No physical request changed.
 
+## December 15 finite Mahler ranges
+
+The [flat index](../../../src/number_compiler/sequences/antihydra/mahler_split_window.py)
+replaced minimum-tree traversal in `c939a896`. Both wheels returned
+52, 508, 1,423 and 11,906 positive seeds at (bits, depth) pairs
+(12,18), (20,28), (24,34) and (32,46). At (32,46) the new 35,938
+range charges cover interval probes and 18,529 scanned entries. The
+tree previously visited 526,893 nodes. Both used 69,612 setup branches.
+Index storage fell from 5,256,304 to 4,731,936 estimated bytes.
+On Linux x86-64, seven warm queries against the same index had median
+times of 109.45 → 24.75 ms pure and 108.70 → 24.98 ms native.
+The dense (20,20) request also improved from 3.18 to 1.50 ms native.
+The implementation is Python on both wheels.
+
+At depth 46 all 11,906 candidates still need independent continuation.
+The last interval emptied at depth 76 for seed 3,097,089,134.
+Both production requests refuse (44,62) under the one-million-unit cap.
+A separate bounded diagnostic built the 446,122 admissible half words,
+joined the windows and tested all 490,690 positive survivors by exact
+integer upper bounds on the fractional image. The last interval emptied
+at depth 106 for seed 8,255,931,584,461. The excluded endpoint 2⁴⁴
+failed at depth 48. These are finite results only.
+
+The [count-only command](../../cli.md#counting-finite-survivors) in
+`f3df83d2` used 53,868 pushes, 53,867 pops and 18,529 window tests at
+(32,46). It reserved 182,135 work units and refused one unit below that.
+At most eight entries occupied the active window. The wrap prefix held
+one more. The workspace included capacity for both buffers, 268 heap
+entries and the sorted quarter inputs. No general bound on the number
+of survivors follows.
+
+| Installed command | Fresh process median, ms | Warm CLI median, ms | Peak child RSS, KiB |
+| --- | ---: | ---: | ---: |
+| Pure list | 259.1 | 86.0 | 32,256 |
+| Pure count | 260.5 | 90.7 | 27,100 |
+| Native list | 257.5 | 86.3 | 32,264 |
+| Native count | 261.3 | 91.9 | 27,200 |
+
+These three cold and five warm calls include index acquisition and JSON
+rendering. Count saves memory at a small time cost. Both package checks
+and 62 focused tests passed on Linux x86-64.
+
 ## Remaining work
 
 No unrestricted temporal return follows from these finite contractions.
