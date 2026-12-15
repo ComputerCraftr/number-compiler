@@ -653,6 +653,52 @@ lane checks. Every lane needed a scalar tail. Neither narrow variant
 has installed qualification. The portable scalar atlas remains the
 native default. NEON was untested.
 
+### Six-tick suffix filtering
+
+The [finite exclusion solver](../../cli.md#checking-a-finite-exclusion)
+in `72376ae5` uses the high six bits of a right coordinate to select
+possible endings. It rotates a 64-bit mask, intersects it with groups
+reachable by left words and reconstructs only surviving records.
+Counting occupied bits before a group gives the address of its chain.
+Every candidate still passes the exact interval and strict rank tests.
+The right records need no sort or binary search on this route.
+
+On Linux x86-64 the fresh native CLI gave these median milliseconds
+against `3680995f` over 60 warm and five cold alternating pairs.
+Every request used exit limit 190 and included acquisition.
+
+| Seed bits / depth | Warm before → after | Cold before → after | Work before → after |
+|---|---:|---:|---:|
+| 28 / 44 | 1.87 → 1.20 | 173.36 → 173.14 | 131,283 → 106,275 |
+| 28 / 46 | 2.29 → 1.21 | 172.98 → 173.01 | 177,377 → 135,241 |
+| 32 / 46, flat | 3.37 → 3.44 | 174.08 → 174.84 | 286,121 → 286,121 |
+| 32 / 50 | 4.79 → 2.10 | 176.04 → 171.91 | 401,434 → 315,734 |
+| 34 / 54 | 10.84 → 3.21 | 181.27 → 173.64 | 858,195 → 638,859 |
+
+At 28/46, each side used 5,157 prefixes. The solver reconstructed
+2,199 right records and inspected 2,243 chain entries, of which 1,148
+were in the exact window. All 722 survivors exited by 61. Python took
+251.16 ms cold and 77.02 ms warm. The bucket arrays reserved 842,916
+bytes including 17,592 live record bytes. The flat records alone used
+139,264 bytes. A 100,000-node limit selected flat with identical exits.
+Dense 32/46 stayed flat because forcing masks cost 335,902 units.
+At 34/55 the masked solver finished in 740,687 units where flat refused.
+
+An independent horizon sweep of the installed native kernel at 32 bits
+found 2.53 ms flat at depth 45 and 1.33 ms masked at depth 51, including
+setup. Both ended at 76, with 15,931 and 2,732 survivors respectively.
+The CLI never retunes an explicit depth. At 44/60 and 44/66 the
+one-million-unit limit rejected both approaches. Just preparing the
+30-tick prefix at 44/66 exceeds that limit, so the larger research
+digest was not reproduced through the installed solver.
+
+Both wheel builds passed 49 CLI cases apiece. The guarded selection
+passed 47 tests. Eight bounded comparisons matched 24,373 sorted
+seed and first-exit pairs across the two native algorithms, including
+odd depth and wrap. Each pair was independently checked tick by tick.
+The [proof index](../../proofs.md) distinguishes the checked arithmetic
+from the tested packed implementation. These gains are finite.
+
 ## Remaining work
 
 No unrestricted temporal return follows from these finite contractions.
