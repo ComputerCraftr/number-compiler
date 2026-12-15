@@ -484,8 +484,11 @@ For the [raw suffix](research/antihydra-mahler.md#reading-a-raw-suffix),
 [`antihydra_raw15_split_phase` and `antihydra_raw15_half_flip_transport`](../proofs/isabelle/families/antihydra/antihydra/Antihydra_Dyadic_Borrow_Refinement.thy)
 establish the factorization for `k ≥ w` and transport a supplied dyadic
 half-turn to a decimal leading-digit change. The runtime verifies the
-period at the selected width. Period minimality and Python execution
-are outside those two lemmas.
+period at the selected width. The shared
+[`raw15_dyadic_minimal_order`](../proofs/isabelle/shared/arithmetic/carry_dynamics/Fifteen_Raw_Carry_Period.thy)
+proves the exact order of 15 modulo `2^w` for `w ≥ 5`. The Python
+implementation and the period of a projected matrix require separate
+checks.
 
 The [dyadic borrow refinement](../proofs/isabelle/families/antihydra/antihydra/Antihydra_Dyadic_Borrow_Refinement.thy)
 proves the product carry decomposition and subtraction at two ordered cuts.

@@ -415,12 +415,12 @@ joins are actual work. They do not represent a whole-band cache hit.
 The AVX2 results are local. NEON has no hardware qualification here.
 
 Complete products modulo five used 23,120 digits for 256 rows and
-367,331 for 1,024 rows. The current path still opens one terminal per
+367,331 for 1,024 rows. At `6c5f85c9` this opened one terminal per
 row. For 4,096 rows the literal reference is `[1,2,4,4]`. The CLI
 refuses before source acquisition because even a lower bound for the
 5,866,864 decimal digits exceeds one million. A proved contraction of
 the nonperiodic ordered intervals is still missing. The zero-terminal
-target remains open at all three sizes.
+target was open at all three sizes at that revision.
 
 ### Matched installed measurements
 
@@ -455,6 +455,100 @@ including both directional carries and width. The pure check used four
 checkpoints and took 3,258 ms cold. These figures include inlet
 acquisition. The selected aperture retains the original certification
 work and finite return assumptions.
+
+### December 15 parent actions and native follow-up
+
+This pass supersedes the per-row fallback numbers above for 256 and
+1,024 powers. The [parent tile theorem](../../proofs.md#ordered-power-of-five-tiles)
+checks the division law and product order. In each request the table
+starts empty. A fixed-width block is addressed by its parent remainder
+and incoming carry. The parent quotient supplies the other carry. The
+leading block uses physical width and is always handled separately.
+No physical row index selects a response.
+
+| Complete rows | Represented digits | Lookups / hits | Leaf digits | Charged units | Peak frontier groups |
+| --- | --- | --- | --- | --- | --- |
+| 256 | 23,120 | 7,477 / 6,478 | 3,686 | 21,518 | 60 |
+| 1,024 | 367,331 | 121,524 / 120,524 | 5,759 | 253,221 | 239 |
+
+Each hit bypasses the three digit leaves and retains the ordered
+matrix. Both sizes required zero complete-row terminal calls, while still
+advancing every power. The packed arrays hold 12,732 payload bytes
+plus 32 native key bytes. This excludes interpreter overhead. The
+4,096-row request refuses under the same cap. Even allowing four leading
+digits per row, the remaining three-digit groups need over one million
+lookups before counting their joins.
+
+The Q19 opt-in contracts a birth, quiet step and second birth only when
+the receiving height and all three summaries agree. The two remote-digit
+controls have widths 1,807, 1,807, 1,808, 1,808. The first excludes a
+palindrome through four ticks. The second requires physical fallback and
+hits at tick four. Only the first guard avoids the physical search.
+
+For dense octal seed 3 the literal owner still visits 902 steps and
+237,737 digits at the first control, and 2,214 steps and 1,453,281 digits
+at the last one. The second band uses a retained endpoint. A changed
+carry breaks the first proposed rotor and a changed width breaks the
+second. Refusal with no fallback remains necessary at a distant tick.
+
+The Mahler physical x15 receiver requires a source-bound correction,
+borrow and ledger. Collatz needs a mixed-parity clock and a first-hit
+cylinder. The raw centered Hermite helper has no such public binding.
+The prime native wheel selects primes under its own platform and budget
+guards. Its supplied hexadecimal labels are a different source. None of
+these three operations inherits the decimal parent atlas.
+
+Compared with `6c5f85c9`, four paired trials including fresh process
+startup gave the following median times in milliseconds. The AVX2
+path ran 354 and 7,117 batches respectively and stays opt-in. Its
+small advantage over the native scalar path needs more evidence.
+
+| Rows | Pure before / after | Native before / after | AVX2 |
+| --- | --- | --- | --- |
+| 256 | 154.88 / 147.13 | 154.63 / 143.66 | 142.85 |
+| 1,024 | 256.30 / 217.59 | 253.85 / 143.54 | 142.62 |
+
+Refusing 4,096 rows cost 141.54 ms pure and 141.00 ms native,
+up from 139.45 and 140.16. The Q19 three-row opt-in cost 183.16 ms
+at first use against 0.98 ms direct. Warm execution took 0.19 ms
+against 0.62 ms. The admitted request used 101 grammar nodes, 92
+joins, ten source reads and 1,770 columns.
+
+For the eight-step 786-digit octal fixture, acquisition-inclusive
+in-process native medians fell from 24.69 to 12.95 ms for ×2 and
+27.53 to 14.04 ms for ×3. The interval fold used 88 and 80 word
+actions respectively and avoided all eight paired grammar builds.
+The two spatial flags remain opt-ins. The ×2 decimal reader checked
+864 odd phases at 7,631,413 charged cells native. Portable checkpoints
+used 6,172,676 cells. Native cold and warm times were 105.78 and
+0.57 ms. The ×5 seed-196 request at 2,101 gave 3135 in 485,911
+units, with 30,260 native tiles and 1,751 fringe operations. Repeating
+the query still incurs that work.
+
+At `b4c81384` both package gates, 93 installed and focused checks and
+73 P0 checks passed. The unfiltered run took 93.64 seconds with
+1,530,011,648 peak bytes. It had 16,393 passes, zero failures or errors
+and eight Darwin kernel peer identity skips on Linux. The release runner
+rejected those skips. The subsequent Rev8 test refactor shared the
+literal oracle while keeping each dispatch prohibition separate.
+
+### Coupled raw suffix
+
+The [installed request](../../cli.md#raw-powers-of-fifteen) shares one
+decimal source for the two carries, current and next strings and their
+ordered matrices. The registered Antihydra session checked the split and
+conditional half-turn laws. Separate tests compared the four phases at
+every width from 7 through 128. Both installed entry points passed on
+both wheel variants. The subsequent targeted run passed 135 tests.
+
+For exponent 10²⁰⁰ and width 128, 50 interleaved in-process trials
+compared modular powering and the same ordered matrix fold against a
+fresh ledger and the suffix action. Median times went from 967 to 602 µs
+pure and 993 to 634 µs on the native wheel. Both use Python for this
+operation. The action charged 1,571 budget units, including upper bounds
+on modular powering. Five fresh module launches had medians of 130.5 and
+133.9 ms respectively. At exponent and width 7 the reference took 34 µs
+against 45–46 µs with the coupled guards. No physical request changed.
 
 ## Remaining work
 
