@@ -493,7 +493,7 @@ number-compiler antihydra --nth 0 --no-value --format json \
   --continued-fraction-max-coefficients 2
 ```
 
-### Finite safety cylinders
+### Projective disagreement
 
 To compare two ordered digit products, choose a starting point on the
 six-point projective line modulo five. Count the inputs where the two
@@ -513,6 +513,8 @@ where `u` combines the fixed bits with any subset of the disjoint free
 bits below position `cut - 3`. Row offsets multiply this unit by the
 corresponding power of five. The work limit is `--max-observer-terms`
 up to one million. A parity of zero can include a positive even count.
+
+### Finite safety cylinders
 
 A finite continued-fraction cylinder uses `--safety-horizon` in physical
 ticks, from 0 through 4,096. Its input concatenates the decimal digits of

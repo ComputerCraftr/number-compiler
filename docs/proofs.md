@@ -16,6 +16,19 @@ session building at a time under an aggregate 6-GiB process-tree guard; see [the
 Dated build results and historical validation limits are recorded in the
 [sprint records](index.md#sprint-history-and-provenance).
 
+## Counting supported inputs and finding the first failure
+
+[Functional support contraction](../proofs/isabelle/shared/arithmetic/carry_dynamics/Functional_Support_Contraction.thy)
+is part of [Shared Carry Dynamics](../proofs/isabelle/shared/ROOT).
+The guard can be checked on a source before extension. Counting its
+accepted images preserves the count when the extension is injective.
+The theory also proves the unit-chart carry bound, the disjoint split of
+a sum by its first bit, and the first-hit laws for an ordered pair of
+blocks. A hit in the first block is final. Otherwise the next block takes
+the outgoing state and adds the length of the first block to its hit index.
+These are algebraic lemmas. The native lookup tables, mask compiler and
+Python dispatch are checked separately by differential tests.
+
 ## Spatial content identity
 
 Two arenas can recognize the same tile even when each assigned it a different

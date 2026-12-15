@@ -333,6 +333,20 @@ their own refinement; the theorem makes no all-time safety claim.
 
 ### Ordered decimal bands of powers of five
 
+To read a power of five as continued-fraction coefficients, write its
+decimal digits from left to right and add one to each. For example, 125
+contributes 2, 3, 6 in that order. A complete product appends the rows
+in increasing exponent order. A polynomial question can instead pull
+the requested expression back through each matrix. A constant response
+then needs no intervening products.
+
+A different question asks how many allowed inputs send a given point
+to different destinations under two ordered rows. There are six starting
+points modulo five, including infinity. The [projective count and parity
+options](../cli.md#projective-disagreement) distinguish how many inputs
+disagree from whether that count is odd. Neither result recovers the
+ordered integer product.
+
 For a positive width $w$, let $B=10^w$. A finite diagonal lift $Q$
 emits the ordered row values $u_i=\lfloor Q/2^i\rfloor\bmod B$ for
 $0\le i<h$. Two lifts have identical observations on all $h\ge1$ rows

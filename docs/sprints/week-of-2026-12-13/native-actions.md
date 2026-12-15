@@ -387,6 +387,75 @@ in `4722d75c`. The arithmetic assumes modular inverse witnesses.
 Word generation, Python array traversal, receipt binding and CLI routing
 remain executable checks outside the kernel proof.
 
+### December 15 multi-family contraction and installed reachability
+
+The comparison starts at `a3054860`. The two wheel builds at `6c5f85c9`
+passed the package checks, including 49 cold commands per build. The
+focused selection passed 85 checks on Linux x86-64. The two pow5
+deliverables supplied algorithms and independent controls for Number
+Compiler. No standalone application is required.
+
+| Donor | Live consumer and disposition | Evidence and remaining boundary |
+| --- | --- | --- |
+| Multi-family coefficient owner | Shared finite Lucas and Cauchy arithmetic, integrated in `5fcaad6a` | Four mixed-radix support counts are 8, 14, 16 and 4. Parity alone loses all four. |
+| Source-coordinate Cauchy | Functional support and affine reduction feed the carry compiler | Checked finite guard pullback requires injectivity for cardinality. No arbitrary temporal closure follows. |
+| Cut-415 carry tensor | The native diagonal issuer feeds the existing 2rev10 joined source. The portable inlet remains available. | Two admitted inlets retain the independent 576 and 1,728 returns. The native cold charge increased from 6,172,676 to 7,631,413 cells, still below 8,388,608. |
+| Q19 and Rev10 carry tensor | Q19 first birth stays opt-in. The native 5rev10 moving cut is selected under its source and budget guards. | The seed-196 four-digit result at 2,101 is 3135 under 500,000 units. The pure wheel refuses at that budget. Q19 still needs a fresh width and reset witness for a later birth. |
+| Cauchy source candidate | Reflected Rev8 grammar joins, growing Hermite transfers and the native CF separator are integrated. | A translated source can answer a 4,096-column Hermite read. Dense octal seed 3 still lacks successor closure. The carry change at row 902 and width change after row 2210 remain counterexamples. |
+| Guarded source contraction | Compressed birth and reflected interval actions are integrated. Existing gain support, finite Mahler range, point and borrow owners remain authoritative for their own requests. | An empty gain support can bypass prefix acquisition. A matching integer rotor cannot establish fractional or ledger safety. No source-seven result is claimed. |
+| CF covectors | The continued-fraction CLI exposes polynomial pullback, real exclusion, complete rows, projective parity and exact counts. | Counts 54,647 and 873,831 used 181,201 and 811,001 units respectively. Both refused at one unit less. |
+| Standalone pow5 spectral covectors | Integrated spectral and stationary shortcuts in the ordered receiver. Backported independent decimal controls. | The native separator matched 72 literal comparisons over cuts 23–26. The dense complete-product gate remains open. |
+
+The original exact-count implementation needed 16,384 map entries for
+the large face and exceeded the installed 10,000-node limit. The
+streaming path keeps 15 pending modes at peak, consumes a compiled
+radix alphabet and compares the two staggered lifts independently.
+This is a finite sum over the selected inputs. Its 16,384 separator
+joins are actual work. They do not represent a whole-band cache hit.
+The AVX2 results are local. NEON has no hardware qualification here.
+
+Complete products modulo five used 23,120 digits for 256 rows and
+367,331 for 1,024 rows. The current path still opens one terminal per
+row. For 4,096 rows the literal reference is `[1,2,4,4]`. The CLI
+refuses before source acquisition because even a lower bound for the
+5,866,864 decimal digits exceeds one million. A proved contraction of
+the nonperiodic ordered intervals is still missing. The zero-terminal
+target remains open at all three sizes.
+
+### Matched installed measurements
+
+Three rounds alternated the order of installed reference and candidate
+processes on one Linux x86-64 core. Times below are median milliseconds.
+The first call includes owner setup or lazy imports. Warm measurements
+repeat the request in the process. The separate cut-415 comparison uses
+distinct offsets. CLI times exclude launching the interpreter.
+
+| Request | Reference cold / warm | Candidate cold / warm |
+| --- | --- | --- |
+| Shared Q19 first-birth owner, native wheel, 100,000 repeated pairs | 140.46 / 26.23 | 121.88 / 2.05 |
+| Shared Q19 first-birth owner, pure wheel | 142.21 / 26.31 | 129.63 / 2.01 |
+| Reverse/add CLI transfer at seed 196 and tick 23, native | 249.85 / 41.09 | 247.67 / 41.24 |
+| Octal ×3 translated Hermite CLI, native | 32.51 / 0.77 | 34.03 / 0.38 |
+| CF depth 4,096 width 3, native owner | 13.53 / 13.29 | 6.12 / 5.72 |
+| CF depth 4,096 width 4, native owner | 58.07 / 53.82 | 25.41 / 24.62 |
+| CF depth 4,096 width 3, pure owner | 13.49 / 13.18 | 14.20 / 14.01 |
+| CF depth 4,096 width 4, pure owner | 57.92 / 55.43 | 58.53 / 57.86 |
+| Antihydra gain order 9, 96 bits, native CLI | 64.44 / 3.53 | 64.36 / 3.57 |
+
+The shared-source birth gain did not transfer to the short CLI case.
+Pure CF and cold octal times regressed in these samples. The wide
+5rev10 native requests at ticks 1,901, 2,001 and 2,101 used 403,344,
+445,575 and 490,004 actions and returned 8980, 7635 and 3135. The pure
+owner reached the budget guard in all three cases.
+
+In a separate installed 2rev10 owner comparison, the native cold call
+fell from 3,208 to 106 ms. Median warm distinct cuts rose from 0.53 to
+0.57 ms. All 864 odd phases and the wrap matched the literal oracle,
+including both directional carries and width. The pure check used four
+checkpoints and took 3,258 ms cold. These figures include inlet
+acquisition. The selected aperture retains the original certification
+work and finite return assumptions.
+
 ## Remaining work
 
 No unrestricted temporal return follows from these finite contractions.
