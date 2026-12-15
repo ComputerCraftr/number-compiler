@@ -165,6 +165,70 @@ class OctalSpatialAction:
                 if key in self._memo:
                     self._physical_keys = (*self._physical_keys, key)
 
+    def apply_physical_intervals(
+        self,
+        root: int,
+        fold: Callable[
+            [
+                LedgerReservation,
+                Callable[[tuple[int, ...], tuple[int, ...]], _Summary],
+                Callable[[_Summary, _Summary], _Summary],
+                Callable[[_Summary, int], _Summary],
+            ],
+            _Summary | None,
+        ],
+    ) -> OctalBlockResult | None:
+        """Fold a finite native response from both physical source directions."""
+        self._check_source(root)
+        if (
+            self.multiplier not in (2, 3)
+            or os.environ.get("NUMBER_COMPILER_REV8_WORD_RAM") != "1"
+            or self.ledger.max_nodes is not None
+            or self.ledger.max_cache_entries is not None
+        ):
+            return None
+        kernel = _word_kernel()
+        if kernel is None:
+            return None
+
+        def leaf(source: tuple[int, ...], reflected: tuple[int, ...]) -> _Summary:
+            width = len(source)
+            if not 1 <= width <= 20 or len(reflected) != width:
+                raise ValueError("invalid native physical interval")
+            if any(not 0 <= d < 8 for d in source + reflected):
+                raise ValueError("invalid native physical digit")
+            x = sum(d << (3 * i) for i, d in enumerate(source))
+            y = sum(d << (3 * i) for i, d in enumerate(reflected))
+            raw = kernel(x, y, width, self.multiplier)
+            if len(raw) != self._state_count:
+                raise RuntimeError("invalid native octal action receipt")
+            rows: list[OctalBlockResult] = []
+            for digits, outlet, extent in raw:
+                if (
+                    not 0 <= digits < 1 << (3 * width)
+                    or not 0 <= outlet < self._state_count
+                    or extent != (digits.bit_length() + 2) // 3
+                ):
+                    raise RuntimeError("invalid native octal action row")
+                result = self.arena.word(
+                    tuple((digits >> (3 * i)) & 7 for i in range(width))
+                )
+                rows.append(OctalBlockResult(result, (outlet,), extent))
+            self.ledger.bump(_WORD_ACTIONS)
+            self.ledger.bump(_WORD_COLUMNS, width)
+            return tuple(rows)
+
+        with LedgerReservation(self.ledger, self._scratch_owner) as work:
+            result = fold(
+                work,
+                leaf,
+                self._join,
+                lambda value, copies: (
+                    value if copies == 1 else self._repeat(value, copies)
+                ),
+            )
+            return None if result is None else result[0]
+
     def _carry(self, state: int) -> tuple[int, ...]:
         return divmod(state, 3) if self.multiplier == 93 else (state,)
 

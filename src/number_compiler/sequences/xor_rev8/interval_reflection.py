@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from math import lcm
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TypeVar
 
 from number_compiler.arithmetic.automata.slp_walks import symbol_at
 
@@ -16,10 +17,12 @@ if TYPE_CHECKING:
 _Key = tuple[int, int, int, int, int]
 
 
+_T = TypeVar("_T")
+
 _SPATIAL_PAIRED_COLUMNS = "xor_rev8_spatial_paired_columns"
 
 
-def pair_intervals(
+def fold_pair_intervals(
     arena: LedgerSLPArena,
     root: int,
     work: LedgerReservation,
@@ -27,8 +30,11 @@ def pair_intervals(
     *,
     max_ranges: int,
     leaf_width: int,
-) -> int | None:
-    """Preflight a synchronized range DAG, then publish its paired grammar."""
+    leaf: Callable[[tuple[int, ...], tuple[int, ...]], _T],
+    combine: Callable[[_T, _T], _T],
+    repeat: Callable[[_T, int], _T],
+) -> _T | None:
+    """Preflight synchronized intervals, then fold their ordered responses."""
 
     def normalize(
         node_id: int, offset: int, length: int, reverse: bool
@@ -131,21 +137,52 @@ def pair_intervals(
             if child not in ready:
                 push(child, False)
 
-    values: dict[_Key, int] = {}
+    values: dict[_Key, _T] = {}
     for k in order:
         children = plans[k]
         if children:
-            values[k] = arena.concat_many(
-                arena.repeat(values[c], n) for c, n in children
-            )
+            first, count = children[0]
+            value = repeat(values[first], count)
+            for child, copies in children[1:]:
+                value = combine(value, repeat(values[child], copies))
+            values[k] = value
         else:
             a, x, b, y, size = k
             with arena.ledger.reservation(scratch, nodes=4 * size):
-                motif = tuple(
-                    8 * symbol_at(arena, a, x + i)
-                    + symbol_at(arena, b, arena.nodes[b].length - 1 - y - i)
+                source = tuple(symbol_at(arena, a, x + i) for i in range(size))
+                reflected = tuple(
+                    symbol_at(arena, b, arena.nodes[b].length - 1 - y - i)
                     for i in range(size)
                 )
-                values[k] = arena.word(motif)
+                values[k] = leaf(source, reflected)
             arena.ledger.bump(_SPATIAL_PAIRED_COLUMNS, size)
     return values[initial]
+
+
+def pair_intervals(
+    arena: LedgerSLPArena,
+    root: int,
+    work: LedgerReservation,
+    scratch: int,
+    *,
+    max_ranges: int,
+    leaf_width: int,
+) -> int | None:
+    """Publish an ordered paired grammar over synchronized intervals."""
+
+    def leaf(source: tuple[int, ...], reflected: tuple[int, ...]) -> int:
+        return arena.word(
+            tuple(8 * x + y for x, y in zip(source, reflected, strict=True))
+        )
+
+    return fold_pair_intervals(
+        arena,
+        root,
+        work,
+        scratch,
+        max_ranges=max_ranges,
+        leaf_width=leaf_width,
+        leaf=leaf,
+        combine=arena.concat,
+        repeat=arena.repeat,
+    )

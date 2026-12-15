@@ -401,3 +401,77 @@ def test_constant_pair_action_contracts_before_opening_child(
         action.dispose()
         arena.dispose()
     assert ledger.nodes == ledger.entries == 0
+
+
+@pytest.mark.parametrize(
+    ("query_type", "multiplier"), ((Xor2Rev8TermQuery, 2), (Xor3Rev8TermQuery, 3))
+)
+def test_native_interval_fold_before_paired_grammar(
+    query_type: type[Xor2Rev8TermQuery] | type[Xor3Rev8TermQuery],
+    multiplier: int,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import number_compiler.arithmetic.carry.octal_spatial_action as actions
+    import number_compiler.sequences.xor_rev8.spatial_rows as spatial_rows
+
+    def oracle(
+        x: int, y: int, width: int, mode: int
+    ) -> tuple[tuple[int, int, int], ...]:
+        mask = (1 << (3 * width)) - 1
+        rows: list[tuple[int, int, int]] = []
+        for carry in range(mode):
+            product = mode * y + carry
+            digits = (x ^ product) & mask
+            rows.append(
+                (digits, product >> (3 * width), (digits.bit_length() + 2) // 3)
+            )
+        return tuple(rows)
+
+    def forbidden(*_args: object, **_kwargs: object) -> Never:
+        pytest.fail("paired grammar was constructed before native interval folding")
+
+    monkeypatch.setattr(actions, "_word_kernel", lambda: oracle)
+    monkeypatch.setenv("NUMBER_COMPILER_REV8_WORD_RAM", "1")
+    monkeypatch.setenv("NUMBER_COMPILER_ENABLE_XOR_REV8_SPATIAL", "1")
+    monkeypatch.setattr(spatial_rows, "pair_reflected_word", forbidden)
+    seed = int((_LOW + _MOTIF * 96 + _HIGH)[::-1], 8)
+    value = seed
+    for _ in range(8):
+        value = xor_oct_step(value, multiplier)
+    reference = format(value, "o")[::-1]
+    term = NumberCompiler(shared_cache=False).project(query_type(8, seed=seed))
+    assert term.read_digit_band(212, 24) == tuple(map(int, reference[212:236]))
+    assert term.read_digit_band(215, 15) == tuple(map(int, reference[215:230]))
+    metrics = term.execution_metrics()
+    assert metrics is not None
+    work = dict(metrics.construction.xor_rev8_work or ())
+    assert work["spatial_word_actions"] > 0
+    assert work["spatial_paired_columns"] < len(reference)
+    assert work["spatial_physical_rows"] == 8
+
+
+def test_interval_native_invalid_receipt_refuses(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import number_compiler.arithmetic.carry.octal_spatial_action as actions
+
+    monkeypatch.setenv("NUMBER_COMPILER_REV8_WORD_RAM", "1")
+
+    def malformed(
+        x: int, y: int, width: int, mode: int
+    ) -> tuple[tuple[int, int, int], ...]:
+        return ((0, 0, 9),) * 2
+
+    monkeypatch.setattr(actions, "_word_kernel", lambda: malformed)
+    ledger = ResourceLedger()
+    scratch = ledger.register("invalid-native-scratch", "temporary_work")
+    arena = LedgerSLPArena(ledger, "invalid-native", "test")
+    action = OctalSpatialAction(arena, 2)
+    root = arena.word(tuple([1, 2, 3, 4] * 8))
+    try:
+        with pytest.raises(RuntimeError, match="invalid native octal action row"):
+            advance_spatial_word(arena, action, root, scratch)
+    finally:
+        action.dispose()
+        arena.dispose()
+    assert ledger.nodes == ledger.entries == 0

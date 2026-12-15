@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
 from number_compiler.arithmetic.automata.slp import SLPNode
 from number_compiler.arithmetic.automata.slp_walks import iter_symbols, symbol_at
-from number_compiler.arithmetic.carry.octal_spatial_action import OctalSpatialAction
+from number_compiler.arithmetic.carry.octal_spatial_action import (
+    OctalBlockResult,
+    OctalSpatialAction,
+)
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.fields.radix import (
     packed_octal_digits,
@@ -16,6 +20,7 @@ from number_compiler.arithmetic.fields.radix import (
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.lifecycle import cleanup_all
 from number_compiler.resources.output_stream_metrics import closing_output_stream
+from number_compiler.resources.owned_memo import LedgerReservation
 
 from .reflected_grammar import keep_low_columns, pair_reflected_word
 
@@ -53,10 +58,39 @@ def advance_spatial_word(
             if (width, head) == (1, 0):
                 arena.ledger.bump(_WIDTH_ZERO_HITS)
                 return arena.terminal(0)
-    reflected_pairs = pair_reflected_word(arena, root, scratch)
     paired_products = action.multiplier == 93
-    inlet = (0, 0) if paired_products else (0,)
-    output = action.apply(reflected_pairs, inlet)
+    from .interval_reflection import fold_pair_intervals
+
+    def fold(
+        work: LedgerReservation,
+        leaf: Callable[
+            [tuple[int, ...], tuple[int, ...]], tuple[OctalBlockResult, ...]
+        ],
+        combine: Callable[
+            [tuple[OctalBlockResult, ...], tuple[OctalBlockResult, ...]],
+            tuple[OctalBlockResult, ...],
+        ],
+        repeat: Callable[
+            [tuple[OctalBlockResult, ...], int], tuple[OctalBlockResult, ...]
+        ],
+    ) -> tuple[OctalBlockResult, ...] | None:
+        return fold_pair_intervals(
+            arena,
+            root,
+            work,
+            scratch,
+            max_ranges=4096,
+            leaf_width=20,
+            leaf=leaf,
+            combine=combine,
+            repeat=repeat,
+        )
+
+    output = action.apply_physical_intervals(root, fold)
+    if output is None:
+        reflected_pairs = pair_reflected_word(arena, root, scratch)
+        inlet = (0, 0) if paired_products else (0,)
+        output = action.apply(reflected_pairs, inlet)
     high = output.carry[0] ^ output.carry[1] if paired_products else output.carry[0]
     if high:
         suffix = arena.terminal(high % 8)
