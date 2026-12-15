@@ -37,9 +37,9 @@ from number_compiler.sequences.antihydra.mahler_source_actions import (
     MahlerSourceBoundSafetyAction,
 )
 from number_compiler.sequences.antihydra.mahler_split_window import (
-    MahlerFiniteSafetyProjection,
-    SplitWindowIndex,
+    MahlerFiniteSafetyProjection as MahlerFiniteSafetyProjection,
 )
+from number_compiler.sequences.antihydra.mahler_split_window import SplitWindowIndex
 
 _ZERO, _HALF, _THIRD = Q(0), Q(1, 2), Q(1, 3)
 MAHLER_JOINT_FUTURE_KIND: Final[str] = "mahler-joint-future-v1"
@@ -362,13 +362,11 @@ class MahlerJointFutureAction:
         ):
             raise ValueError("empty temporal word must carry the identity source")
 
-    @classmethod
+    @staticmethod
     def split_window_index(
-        cls, depth: int, split: int, *, max_words: int
+        depth: int, split: int, *, max_words: int
     ) -> SplitWindowIndex:
         """Issue a bounded index for exact finite source cylinders."""
-        from .mahler_split_window import SplitWindowIndex
-
         return SplitWindowIndex(depth, split, max_words=max_words)
 
     @property

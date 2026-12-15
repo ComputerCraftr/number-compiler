@@ -6,7 +6,14 @@ from number_compiler.arithmetic.contracts.block_effect import BlockContextBudget
 from number_compiler.sequences.antihydra.mahler_joint_future import (
     MahlerJointFutureAction,
 )
-from number_compiler.sequences.antihydra.mahler_split_window import split_window_seeds
+
+
+def split_window_seeds(
+    bits: int, depth: int, split: int, *, max_words: int, max_candidates: int
+) -> tuple[int, ...]:
+    return MahlerJointFutureAction.split_window_index(
+        depth, split, max_words=max_words
+    ).seeds(bits, max_candidates=max_candidates)
 
 
 def test_split_windows_match_complete_source_guards() -> None:
@@ -64,3 +71,13 @@ def test_mutated_index_geometry_and_sources_refuse() -> None:
         setattr(index, field, value)
         with pytest.raises(ValueError, match="altered"):
             index.seeds(8, max_candidates=1000)
+
+
+def test_strict_range_boundaries_and_query_refusal() -> None:
+    index = MahlerJointFutureAction.split_window_index(3, 1, max_words=4)
+    assert index.seeds(1, max_candidates=4) == (1,)
+    with pytest.raises(BlockContextBudgetExceeded, match="range node"):
+        index.seeds(3, max_candidates=8, max_nodes=0)
+    assert index.last_nodes == 0
+    assert index.seeds(3, max_candidates=8) == (1, 4, 5, 6)
+    assert index.last_candidates == 5
