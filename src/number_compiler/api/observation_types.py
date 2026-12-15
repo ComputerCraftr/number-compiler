@@ -147,6 +147,7 @@ class ObservationId(StrEnum):
     ARITHMETIC_HEX_CARRY = "arithmetic.hex-carry"
     ARITHMETIC_TWISTED = "arithmetic.twisted"
     ARITHMETIC_HASSE = "arithmetic.hasse"
+    ARITHMETIC_RAW_SUFFIX = "arithmetic.raw-suffix"
     ARITHMETIC_BORROW_SPAN = "arithmetic.borrow-span"
     ARITHMETIC_GAIN_HASSE = "arithmetic.gain-hasse"
     ARITHMETIC_NORMALIZED_RESIDUE = "arithmetic.normalized-residue"
@@ -309,6 +310,7 @@ _CATEGORIES: Final[dict[ObservationCategory, tuple[ObservationId, ...]]] = {
         ObservationId.ARITHMETIC_HEX_CARRY,
         ObservationId.ARITHMETIC_TWISTED,
         ObservationId.ARITHMETIC_HASSE,
+        ObservationId.ARITHMETIC_RAW_SUFFIX,
         ObservationId.ARITHMETIC_BORROW_SPAN,
         ObservationId.ARITHMETIC_GAIN_HASSE,
         ObservationId.ARITHMETIC_NORMALIZED_RESIDUE,

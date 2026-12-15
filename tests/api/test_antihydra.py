@@ -438,3 +438,33 @@ def test_repeated_antihydra_factor_and_tape_work_accumulates() -> None:
         assert (
             result.ledger.counters[keys.TAPE_PROJECTION_CELLS] == count * expected_cells
         )
+
+
+def test_raw_suffix_admission_precedes_term_and_output_work(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def forbidden(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("raw suffix crossed the admission boundary")
+
+    monkeypatch.setattr(
+        "number_compiler.api.cli_context.QueryContext.raw_projected_term", forbidden
+    )
+    args = [
+        "antihydra",
+        "--nth",
+        "11",
+        "--no-value",
+        "--info",
+        "arithmetic.raw-suffix",
+        "--format",
+        "json",
+    ]
+    assert main(args) == 0
+    packet = json.loads(capsys.readouterr().out)["info"]["arithmetic.raw-suffix"]
+    assert packet["digits"] == "5859375" and packet["outgoing_carry"] == 8
+    monkeypatch.setattr(
+        "number_compiler.sequences.antihydra.mahler_raw_suffix.raw_suffix_action",
+        forbidden,
+    )
+    assert main([*args, "--max-output-bits", "127"]) == 2
+    assert "--max-output-bits" in capsys.readouterr().err

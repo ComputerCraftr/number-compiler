@@ -47,6 +47,7 @@ _TAPE_OBSERVATIONS = frozenset(
 )
 _TAPE_AND_FACTOR_OBSERVATIONS = _TAPE_OBSERVATIONS | {ObservationId.ARITHMETIC_FACTOR}
 _INDEPENDENT_OBSERVATIONS = {
+    ObservationId.ARITHMETIC_RAW_SUFFIX,
     ObservationId.SAFETY_SEED_RANGE,
     ObservationId.ARITHMETIC_CONTINUED_FRACTION,
     ObservationId.ARITHMETIC_GAIN_HASSE,
@@ -72,6 +73,18 @@ def admit_antihydra(context: QueryContext) -> None:
     if context.request.family is not FamilyId.ANTIHYDRA:
         raise TypeError("Antihydra query received a foreign context")
     information = context.request.observations.info
+    if ObservationId.ARITHMETIC_RAW_SUFFIX in information:
+        options = observation_options(context, AntihydraObservationOptions)
+        if (
+            context.request.index < options.suffix_width
+            or context.request.index.bit_length() > 4096
+        ):
+            raise ValueError(
+                "raw suffix needs --nth >= --suffix-width and at most 4096 index bits"
+            )
+        # Two padded strings, four matrices and two four-bit carry ports.
+        if 8 * options.suffix_width + 72 > context.request.presentation.max_output_bits:
+            raise ValueError("raw suffix exceeds --max-output-bits")
     if ObservationId.SAFETY_SEED_RANGE in information:
         options = observation_options(context, AntihydraObservationOptions)
         if (
@@ -100,6 +113,10 @@ def admit_antihydra(context: QueryContext) -> None:
 
 def observe_antihydra(context: QueryContext, name: ObservationId) -> Packet:
     options = observation_options(context, AntihydraObservationOptions)
+    if name is ObservationId.ARITHMETIC_RAW_SUFFIX:
+        from .mahler_compact_observation import observe_raw_suffix
+
+        return observe_raw_suffix(context, options)
     if name is ObservationId.SAFETY_SEED_RANGE:
         from .mahler_compact_observation import observe_seed_range
 

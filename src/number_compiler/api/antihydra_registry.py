@@ -38,6 +38,7 @@ def antihydra_spec(common_options: tuple[tuple[str, OptionSpec], ...]) -> Family
             (
                 ObservationId.METRICS,
                 ObservationId.TEMPORAL_MATRIX,
+                ObservationId.ARITHMETIC_RAW_SUFFIX,
                 ObservationId.SAFETY_SEED_RANGE,
                 ObservationId.ARITHMETIC_BORROW_SPAN,
                 ObservationId.SAFETY_LEDGER,
@@ -95,6 +96,8 @@ def antihydra_spec(common_options: tuple[tuple[str, OptionSpec], ...]) -> Family
                 "continued_fraction_max_coefficients",
                 "physical_certificate",
                 "seed_bits",
+                "suffix_width",
+                "suffix_split",
                 "borrow_cut",
                 "borrow_width",
                 "gain_order",
@@ -127,6 +130,22 @@ def antihydra_spec(common_options: tuple[tuple[str, OptionSpec], ...]) -> Family
                     None,
                     (ObservationId.SAFETY_SEED_RANGE,),
                     help="positive centered seeds strictly below 2^BITS, with --nth as finite depth",
+                ),
+            ),
+            (
+                "suffix_width",
+                OptionSpec(
+                    7,
+                    (ObservationId.ARITHMETIC_RAW_SUFFIX,),
+                    help="padded low decimal digits of raw 15^nth (7..128)",
+                ),
+            ),
+            (
+                "suffix_split",
+                OptionSpec(
+                    1,
+                    (ObservationId.ARITHMETIC_RAW_SUFFIX,),
+                    help="interior carry cut counted from the units end",
                 ),
             ),
             (
@@ -300,6 +319,7 @@ def antihydra_spec(common_options: tuple[tuple[str, OptionSpec], ...]) -> Family
                 OptionSpec(
                     1_000_000,
                     (
+                        ObservationId.ARITHMETIC_RAW_SUFFIX,
                         ObservationId.SAFETY_SEED_RANGE,
                         ObservationId.TEMPORAL_SPACETIME,
                         ObservationId.TEMPORAL_DIAGONAL_CARRY,

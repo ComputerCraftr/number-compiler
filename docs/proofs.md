@@ -480,6 +480,13 @@ minimum-based pruning with filtering all entries in an executable tree.
 `window_index_prune` covers disjoint intervals. The sorted Python arrays,
 binary search, allocation bounds and CLI dispatch have separate tests.
 
+For the [raw suffix](research/antihydra-mahler.md#reading-a-raw-suffix),
+[`antihydra_raw15_split_phase` and `antihydra_raw15_half_flip_transport`](../proofs/isabelle/families/antihydra/antihydra/Antihydra_Dyadic_Borrow_Refinement.thy)
+establish the factorization for `k ≥ w` and transport a supplied dyadic
+half-turn to a decimal leading-digit change. The runtime verifies the
+period at the selected width. Period minimality and Python execution
+are outside those two lemmas.
+
 The [dyadic borrow refinement](../proofs/isabelle/families/antihydra/antihydra/Antihydra_Dyadic_Borrow_Refinement.thy)
 proves the product carry decomposition and subtraction at two ordered cuts.
 `antihydra_blank_safe_dyadic_borrow` connects a cut to a reachable blank

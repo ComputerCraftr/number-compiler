@@ -194,6 +194,54 @@ lemma mahler_single_valuation_odd_successor:
   shows "mahler_D_step D mod 2 = 1"
   using assms unfolding mahler_D_step_def by presburger
 
+text \<open>The raw unit power has a forced five-primary factor. The
+remaining phase is a dyadic residue and does not encode a physical floor
+correction or a safety claim.\<close>
+
+lemma antihydra_raw15_split_phase:
+  fixes k w :: nat
+  assumes "w \<le> k"
+  shows "(15::nat)^k mod 10^w =
+    5^w * ((3^k * 5^(k-w)) mod 2^w)"
+proof -
+  have factor: "(15::nat)^k = 5^w * (3^k * 5^(k-w))"
+  proof -
+    have split: "(15::nat)^k = 3^k * 5^k"
+      using power_mult_distrib[of "3::nat" 5 k] by simp
+    have sum: "w + (k-w) = k" using assms by arith
+    have split5: "(5::nat)^w * 5^(k-w) = 5^k"
+      by (simp only: power_add[symmetric] sum)
+    have "(15::nat)^k = 3^k * (5^w * 5^(k-w))"
+      by (simp only: split split5)
+    also have "... = 5^w * (3^k * 5^(k-w))"
+      by (simp only: mult_ac)
+    finally show ?thesis .
+  qed
+  have base: "(10::nat)^w = 5^w * 2^w"
+    using power_mult_distrib[of "5::nat" 2 w] by simp
+  show ?thesis by (simp only: factor base mod_mult_mult1)
+qed
+
+lemma antihydra_raw15_half_flip_transport:
+  fixes x y w :: nat
+  assumes "w > 0" and phase: "y mod 2^w = (x + 2^(w-1)) mod 2^w"
+  shows "(5^w * y) mod 10^w =
+    (5^w * x + 5 * 10^(w-1)) mod 10^w"
+proof -
+  have base: "(10::nat)^w = 5^w * 2^w"
+    using power_mult_distrib[of "5::nat" 2 w] by simp
+  have lower: "(10::nat)^(w-1) = 5^(w-1) * 2^(w-1)"
+    using power_mult_distrib[of "5::nat" 2 "w-1"] by simp
+  have five: "(5::nat)^w = 5 * 5^(w-1)"
+    using assms(1) by (cases w) simp_all
+  have half: "(5::nat)^w * 2^(w-1) = 5 * 10^(w-1)"
+    by (simp only: five lower mult.assoc)
+  have joined: "(5::nat)^w*x + 5*10^(w-1) = 5^w*(x + 2^(w-1))"
+    by (simp only: distrib_left half)
+  show ?thesis using phase
+    by (simp only: joined base mod_mult_mult1)
+qed
+
 ML \<open>
   val checked = @{thms antihydra_x15_three_bit_carry_stable
     antihydra_x15_three_bit_carry_fixed antihydra_signed_prefix_borrow
@@ -202,7 +250,8 @@ ML \<open>
     antihydra_product_low_source_residue antihydra_x15_ordered_borrow_ports
     antihydra_blank_three_dyadic_borrow antihydra_blank_safe_dyadic_borrow
     mahler_consecutive_odd_fractional_failure
-    mahler_single_valuation_odd_successor};
+    mahler_single_valuation_odd_successor antihydra_raw15_split_phase
+    antihydra_raw15_half_flip_transport};
   val _ = if null (Thm_Deps.all_oracles checked) then ()
     else error "Antihydra dyadic borrow refinement depends on an oracle";
   val _ = if Thm_Deps.has_skip_proof checked

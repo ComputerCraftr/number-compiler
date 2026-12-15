@@ -781,7 +781,7 @@ The ordinary `temporal.open-ring` demand retains its 32-F-step limit.
 | `xor2rev8` | `iterations` | `--seed` | `spatial.digit-band`, `spatial.hermite`, `metrics` | — |
 | `xor3rev8` | `iterations` | `--seed` | `spatial.digit-band`, `spatial.hermite`, `metrics` | — |
 | `collatz` | `physical_iterations` | `--seed`, `--radix` | `temporal`, `metrics`, `temporal.matrix`, `temporal.clock`, `temporal.accumulator`, `temporal.diagonal-carry`, `temporal.carry-bellman`, `temporal.macro`, `temporal.innovation-borrow`, `arithmetic.normalized-residue`, `temporal.matrix.trace` | `temporal`, `temporal.clock`, `arithmetic.modular`, `arithmetic.twisted`, `arithmetic.hasse`, `arithmetic.hensel`, `arithmetic.tropical`, `arithmetic.factor`, `safety.execution` |
-| `antihydra` | `macro_returns_after_startup` | — | `temporal`, `metrics`, `temporal.matrix`, `safety.seed-range`, `arithmetic.borrow-span`, `safety.ledger`, `safety.certificate`, `temporal.clock`, `arithmetic.modular`, `spatial.tape`, `arithmetic.twisted`, `temporal.spacetime`, `temporal.diagonal-carry`, `arithmetic.hasse`, `arithmetic.gain-hasse`, `arithmetic.normalized-residue`, `arithmetic.hensel`, `arithmetic.mahler`, `arithmetic.continued-fraction`, `temporal.macro`, `arithmetic.tropical`, `arithmetic.factor`, `temporal.matrix.trace` | — |
+| `antihydra` | `macro_returns_after_startup` | — | `temporal`, `metrics`, `temporal.matrix`, `arithmetic.raw-suffix`, `safety.seed-range`, `arithmetic.borrow-span`, `safety.ledger`, `safety.certificate`, `temporal.clock`, `arithmetic.modular`, `spatial.tape`, `arithmetic.twisted`, `temporal.spacetime`, `temporal.diagonal-carry`, `arithmetic.hasse`, `arithmetic.gain-hasse`, `arithmetic.normalized-residue`, `arithmetic.hensel`, `arithmetic.mahler`, `arithmetic.continued-fraction`, `temporal.macro`, `arithmetic.tropical`, `arithmetic.factor`, `temporal.matrix.trace` | — |
 | `comma` | `oeis_index` | — | `temporal`, `metrics`, `temporal.clock`, `arithmetic.tropical`, `safety.certificate` | — |
 | `prime` | `prime_index` | `--start` | `metrics`, `arithmetic.hex-carry` | — |
 | `fermat` | `fermat_index` | — | `temporal`, `metrics`, `temporal.matrix`, `number-theory.primality`, `number-theory.factor`, `number-theory.root`, `temporal.matrix.trace` | — |
@@ -984,6 +984,25 @@ The ledger starts at zero, adds 2 on even `H`, and subtracts 1 on odd
 physical clock roof.
 
 [Arithmetic contract](../proofs/isabelle/families/antihydra/antihydra/Antihydra_Arithmetic_Release.thy)
+
+### Raw powers of fifteen
+
+```sh
+number-compiler antihydra --nth 7 --no-value --info arithmetic.raw-suffix --suffix-width 7 --suffix-split 3 --format json
+```
+
+This reads the last seven decimal digits of 15⁷, including the leading
+zero in `0859375`. The split counts three digits from the right. Multiplying
+375 by 15 sends carry 5 across the split. The entire suffix sends carry
+1 to the left and becomes `2890625`. The two matrices for each string
+append the digit-plus-one factors from left to right, modulo 5 and 25.
+These are raw powers. The physical Antihydra correction and ledger have
+separate observations.
+
+Use a width from 7 to 128 (default 7), an interior split (default 1)
+and an exponent at least the width with at most 4,096 bits.
+`--max-observer-terms` bounds phase arithmetic and digit folds.
+Use `--no-value` to avoid requesting the ordinary term.
 
 ### Finite seeds and binary carry ports
 

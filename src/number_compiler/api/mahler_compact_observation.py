@@ -357,6 +357,32 @@ def observe_seed_range(
         return publish_observation(context, ObservationId.SAFETY_SEED_RANGE, packet)
 
 
+def observe_raw_suffix(
+    context: QueryContext, options: AntihydraObservationOptions
+) -> Packet:
+    from dataclasses import asdict
+
+    from number_compiler.sequences.antihydra.mahler_raw_suffix import raw_suffix_action
+
+    compiler = context.compiler
+    ledger = ResourceLedger(compiler.max_context_nodes, compiler.max_cache_entries)
+    action = raw_suffix_action(
+        context.request.index,
+        options.suffix_width,
+        options.suffix_split,
+        ledger=ledger,
+        max_work=options.max_observer_terms,
+    )
+    packet: dict[str, object] = {
+        "source": "15^nth",
+        "width": options.suffix_width,
+        "split": options.suffix_split,
+        **asdict(action),
+    }
+    context.reserve_observation_storage(ledger, _packet_nodes(packet))
+    return publish_observation(context, ObservationId.ARITHMETIC_RAW_SUFFIX, packet)
+
+
 def observe_borrow_span(
     context: QueryContext,
     options: AntihydraObservationOptions,

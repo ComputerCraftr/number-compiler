@@ -230,6 +230,23 @@ concerns adjacent guards. The [split-window proof](../../proofs/isabelle/integra
 covers the residue arithmetic and pruning rules. The installed tests
 check the reported seeds and locate their first empty intervals separately.
 
+### Reading a raw suffix
+
+The [raw suffix request](../cli.md#raw-powers-of-fifteen) keeps leading
+zeros. For example, the last seven digits of 15⁷ and 15¹¹ are
+`0859375` and `5859375`. Adding five to the first digit preserves its
+matrix modulo five. Multiplying the strings by 15 sends different
+carries out of the left edge, 1 and 8. Matrix equality alone cannot
+identify the next carry.
+
+At fixed width `w` and exponent `k ≥ w`, take out the factor `5^w`.
+The remaining multiplier is `3^w · 15^(k−w)` modulo `2^w`.
+The [suffix action](../../src/number_compiler/sequences/antihydra/mahler_raw_suffix.py)
+checks the return of −15 at `2^(w−4)` before using the reduced phase.
+The parity of `k−w` restores the sign. It multiplies the low block first
+and sends its carry to the upper block before checking both outputs.
+Changing the width requires a new reduction.
+
 ### Reading physical carry and borrow ports
 
 A binary subtraction borrows from its next column when the discarded low
