@@ -4,9 +4,13 @@
 // A finite contraction for nine adjacent closing columns with six free low
 // bits and three zero high bits. Its two interfaces each have 5^5 values.
 // It is an arithmetic face, not an array indexed by physical source time.
-#if defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__)) &&        \
-    !defined(_MSC_VER)
+#if (defined(__x86_64__) || defined(__aarch64__)) &&                           \
+    (defined(__GNUC__) || defined(__clang__)) && !defined(_MSC_VER)
+#if defined(__x86_64__)
 #include <immintrin.h>
+#else
+#include <arm_neon.h>
+#endif
 #include <memory>
 #define NC_CF_VECTOR_SEPARATOR 1
 #define NC_CF_BYTE_PERMUTE                                                     \
@@ -69,6 +73,25 @@ inline void build_adjoint(Separator &table, Work &work) {
         }
 }
 
+#if defined(__x86_64__)
+constexpr std::array<Slice, 780> separator_indices() {
+    constexpr unsigned offsets[] = {0, 0, 625, 750, 775},
+                       steps[] = {1, 5, 25, 125, 625},
+                       sizes[] = {10, 625, 125, 25, 5};
+    std::array<Slice, 780> result{};
+    for (unsigned j = 1, place = 10; j < 5; ++j, place *= 10)
+        for (unsigned s = 0; s < sizes[j]; ++s)
+            for (unsigned i = 0; i < boundary; ++i) {
+                unsigned k = boundary - 1 - i,
+                         d = ((steps[j] * s + base5 * k) / place) % 10;
+                result[offsets[j] + s].lane[i] = static_cast<Byte>(6 * (d % 5));
+                result[offsets[j] + s].lane[i + boundary] =
+                    static_cast<Byte>(6 * (d / 2));
+            }
+    return result;
+}
+inline constexpr auto separator_index_data = separator_indices();
+
 // In L+3125*k, digit j changes only when L crosses a multiple of
 // gcd(3125,10^j)=5^j. Its complete digit factor needs 32 columns, shared
 // across all incoming points. Keep the period-ten units factor at the join.
@@ -120,8 +143,8 @@ NC_CF_BYTE_PERMUTE inline void build_low(Separator &table, Work &work) {
     }
 }
 
-NC_CF_BYTE_PERMUTE inline U contract_separator(const CountTable &states,
-                                               Work &work) {
+NC_CF_BYTE_PERMUTE inline U contract_separator_avx512(const CountTable &states,
+                                                      Work &work) {
     // C=L+3125 H.  C+5^10 t = (L+3125 k) + 10^5 z.
     // Eliminating t in [0,64) gives exactly 0<=k<32 and
     // z=(H-k)/32 mod 3125, with both z and z+3125 present once.
@@ -158,10 +181,129 @@ NC_CF_BYTE_PERMUTE inline U contract_separator(const CountTable &states,
     return result;
 }
 
-inline bool separator_available() {
+// AVX2 builds the same 64-lane table in two 32-byte vectors. Four
+// 16-byte lookup banks are selected with lane-local byte shuffles.
+__attribute__((target("avx2,popcnt"))) inline __m256i
+lookup64(__m256i idx, const Byte *table) {
+    const auto mask = _mm256_set1_epi8(15);
+    const auto low = _mm256_and_si256(idx, mask);
+    const auto bank = _mm256_and_si256(idx, _mm256_set1_epi8(0x30));
+    auto out = _mm256_setzero_si256();
+    for (int k = 0; k < 2; ++k) {
+        auto lut = _mm256_broadcastsi128_si256(
+            _mm_loadu_si128(reinterpret_cast<const __m128i *>(table + 16 * k)));
+        auto value = _mm256_shuffle_epi8(lut, low);
+        auto selected = _mm256_cmpeq_epi8(
+            bank, _mm256_set1_epi8(static_cast<char>(16 * k)));
+        out = _mm256_or_si256(out, _mm256_and_si256(value, selected));
+    }
+    return out;
+}
+__attribute__((target("avx2,popcnt"))) inline void
+build_low_avx2(Separator &table, Work &work) {
+    constexpr unsigned offsets[] = {0, 0, 625, 750, 775};
+    constexpr unsigned steps[] = {1, 5, 25, 125, 625};
+    // This source-independent atlas is compiled once. The charge covers its
+    // full 49,920-byte footprint and each dynamic table lookup below.
+    work.charge(128 + sizeof(separator_index_data) +
+                (base5 / 5) * (8 + 6 * (1 + 2 * 4 * 4 + 4)));
+    const auto &indices = separator_index_data;
+    Slice alphabet{};
+    for (unsigned p = 0; p < 6; ++p)
+        for (unsigned d = 0; d < 5; ++d)
+            alphabet.lane[6 * d + p] = static_cast<Byte>(digits.ports[d][p]);
+    for (unsigned s = 0; s < base5 / 5; ++s)
+        for (unsigned p = 0; p < 6; ++p) {
+            alignas(32) Byte values[64];
+            for (unsigned half = 0; half < 2; ++half) {
+                auto v = _mm256_set1_epi8(static_cast<char>(p));
+                for (unsigned j = 1; j < 5; ++j) {
+                    const auto *idx =
+                        indices[offsets[j] + 5 * s / steps[j]].lane + 32 * half;
+                    v = lookup64(
+                        _mm256_add_epi8(
+                            v, _mm256_loadu_si256(
+                                   reinterpret_cast<const __m256i *>(idx))),
+                        alphabet.lane);
+                }
+                _mm256_store_si256(
+                    reinterpret_cast<__m256i *>(values + 32 * half), v);
+            }
+            for (unsigned k = 0; k < boundary; ++k) {
+                table.low[s].left[p].lane[2 * k] =
+                    table.low[s].left[p].lane[2 * k + 1] = values[k];
+                table.low[s].right[p].lane[2 * k] =
+                    table.low[s].right[p].lane[2 * k + 1] =
+                        values[k + boundary];
+            }
+        }
+}
+__attribute__((target("avx2,popcnt"))) inline U
+contract_separator_avx2(const CountTable &states, Work &work) {
+    auto table = std::make_unique_for_overwrite<Separator>();
+    build_adjoint(*table, work);
+    build_low_avx2(*table, work);
+    // Pair the two adjoint lifts in nibbles. Each physical coordinate is
+    // selected once, then the two exact comparisons are counted separately.
+    Byte packed[6][base5 + boundary - 1];
+    work.charge(6 * (base5 + boundary - 1) + states.size() * 27);
+    for (unsigned i = 0; i < 6; ++i)
+        for (unsigned j = 0; j < base5 + boundary - 1; ++j)
+            packed[i][j] = static_cast<Byte>(table->adjoint[i][j][0] |
+                                             (table->adjoint[i][j][1] << 4));
+    U result = 0;
+    for (const auto &entry : states) {
+        auto c = static_cast<unsigned>(entry.first.carry[0]);
+        unsigned lo = c % base5, hi = c / base5, p = entry.first.point;
+        const auto &map = table->low[lo / 5];
+        auto even = digits.ports[(lo % 10) / 2][p % 6];
+        auto odd = digits.ports[((lo + 5) % 10) / 2][p % 6];
+        alignas(32) Byte xv[32], yv[32];
+        for (unsigned k = 0; k < 32; ++k) {
+            xv[k] = map.left[p / 6].lane[2 * k];
+            yv[k] = map.right[k % 2 ? even : odd].lane[2 * k];
+        }
+        auto x = _mm256_load_si256(reinterpret_cast<const __m256i *>(xv));
+        auto y = _mm256_load_si256(reinterpret_cast<const __m256i *>(yv));
+        auto image = _mm256_loadu_si256(
+            reinterpret_cast<const __m256i *>(packed[0] + hi));
+        for (unsigned i = 1; i < 6; ++i) {
+            auto candidate = _mm256_loadu_si256(
+                reinterpret_cast<const __m256i *>(packed[i] + hi));
+            image = _mm256_blendv_epi8(
+                image, candidate,
+                _mm256_cmpeq_epi8(x, _mm256_set1_epi8(static_cast<char>(i))));
+        }
+        auto nibble = _mm256_set1_epi8(15);
+        auto low = _mm256_and_si256(image, nibble);
+        auto high = _mm256_and_si256(_mm256_srli_epi16(image, 4), nibble);
+        unsigned hits = 64 -
+                        std::popcount(static_cast<unsigned>(
+                            _mm256_movemask_epi8(_mm256_cmpeq_epi8(low, y)))) -
+                        std::popcount(static_cast<unsigned>(
+                            _mm256_movemask_epi8(_mm256_cmpeq_epi8(high, y))));
+        add_count(result, hits * entry.second);
+    }
+    work.peak = std::max<U>(work.peak, 2 * base5);
+    work.separator_joins = states.size();
+    work.stages += 9;
+    return result;
+}
+inline bool has_avx512_separator() {
     return __builtin_cpu_supports("avx512vbmi") &&
            __builtin_cpu_supports("avx512bw") &&
            __builtin_cpu_supports("popcnt");
+}
+inline bool has_avx2_separator() {
+    return __builtin_cpu_supports("avx2") && __builtin_cpu_supports("popcnt");
+}
+inline bool separator_available() {
+    return has_avx512_separator() || has_avx2_separator();
+}
+
+inline U contract_separator(const CountTable &states, Work &work) {
+    return has_avx512_separator() ? contract_separator_avx512(states, work)
+                                  : contract_separator_avx2(states, work);
 }
 
 inline bool use_separator(const CountTable &states, Work &work) {
@@ -177,6 +319,102 @@ inline bool use_separator(const CountTable &states, Work &work) {
             return false;
     return true;
 }
+#else
+// AArch64 keeps four 16-byte lanes and uses the native four-table byte lookup.
+inline void build_low_neon(Separator &table, Work &work) {
+    constexpr unsigned offsets[] = {0, 0, 625, 750, 775},
+                       steps[] = {1, 5, 25, 125, 625},
+                       sizes[] = {10, 625, 125, 25, 5};
+    work.charge(128 + 780 * boundary * 5 +
+                (base5 / 5) * (8 + 6 * (1 + 4 * 4 + 4)));
+    Slice indices[780], alphabet{};
+    for (unsigned p = 0; p < 6; ++p)
+        for (unsigned d = 0; d < 5; ++d)
+            alphabet.lane[6 * d + p] = static_cast<Byte>(digits.ports[d][p]);
+    for (unsigned j = 1, place = 10; j < 5; ++j, place *= 10)
+        for (unsigned s = 0; s < sizes[j]; ++s)
+            for (unsigned i = 0; i < boundary; ++i) {
+                unsigned k = boundary - 1 - i,
+                         d = ((steps[j] * s + base5 * k) / place) % 10;
+                indices[offsets[j] + s].lane[i] =
+                    static_cast<Byte>(6 * (d % 5));
+                indices[offsets[j] + s].lane[i + boundary] =
+                    static_cast<Byte>(6 * (d / 2));
+            }
+    uint8x16x4_t lut{{vld1q_u8(alphabet.lane), vld1q_u8(alphabet.lane + 16),
+                      vld1q_u8(alphabet.lane + 32),
+                      vld1q_u8(alphabet.lane + 48)}};
+    for (unsigned s = 0; s < base5 / 5; ++s)
+        for (unsigned p = 0; p < 6; ++p) {
+            Byte values[64];
+            for (unsigned h = 0; h < 4; ++h) {
+                auto v = vdupq_n_u8(static_cast<Byte>(p));
+                for (unsigned j = 1; j < 5; ++j)
+                    v = vqtbl4q_u8(
+                        lut,
+                        vaddq_u8(
+                            v, vld1q_u8(
+                                   indices[offsets[j] + 5 * s / steps[j]].lane +
+                                   16 * h)));
+                vst1q_u8(values + 16 * h, v);
+            }
+            for (unsigned k = 0; k < boundary; ++k) {
+                table.low[s].left[p].lane[2 * k] =
+                    table.low[s].left[p].lane[2 * k + 1] = values[k];
+                table.low[s].right[p].lane[2 * k] =
+                    table.low[s].right[p].lane[2 * k + 1] =
+                        values[k + boundary];
+            }
+        }
+}
+inline bool separator_available() { return true; }
+inline bool use_separator(const CountTable &states, Work &work) {
+    if (work.cap < 8192 || states.size() < 2048)
+        return false;
+    static_assert(sizeof(Separator) + 2 * base5 * sizeof(Perm) + 65536 <
+                  8192 * 48 * 8);
+    work.charge(states.size());
+    for (const auto &entry : states)
+        if (entry.first.carry[0] >= base5 * base5)
+            return false;
+    return true;
+}
+inline U contract_separator(const CountTable &states, Work &work) {
+    auto table = std::make_unique_for_overwrite<Separator>();
+    build_adjoint(*table, work);
+    build_low_neon(*table, work);
+    work.charge(states.size() * 108);
+    U result = 0;
+    for (const auto &entry : states) {
+        auto c = static_cast<unsigned>(entry.first.carry[0]);
+        unsigned lo = c % base5, hi = c / base5, p = entry.first.point;
+        const auto &map = table->low[lo / 5];
+        auto even = digits.ports[(lo % 10) / 2][p % 6],
+             odd = digits.ports[((lo + 5) % 10) / 2][p % 6];
+        unsigned hits = 0;
+        for (unsigned h = 0; h < 4; ++h) {
+            auto x = vld1q_u8(map.left[p / 6].lane + 16 * h);
+            auto ye = vld1q_u8(map.right[even].lane + 16 * h),
+                 yo = vld1q_u8(map.right[odd].lane + 16 * h);
+            static constexpr Byte pick[16] = {255, 255, 0, 0, 255, 255, 0, 0,
+                                              255, 255, 0, 0, 255, 255, 0, 0};
+            auto y = vbslq_u8(vld1q_u8(pick), yo, ye);
+            auto image = vld1q_u8(&table->adjoint[0][hi][0] + 16 * h);
+            for (unsigned i = 1; i < 6; ++i)
+                image = vbslq_u8(vceqq_u8(x, vdupq_n_u8(static_cast<Byte>(i))),
+                                 vld1q_u8(&table->adjoint[i][hi][0] + 16 * h),
+                                 image);
+            auto neq = vmvnq_u8(vceqq_u8(image, y));
+            hits += vaddvq_u8(vshrq_n_u8(neq, 7));
+        }
+        add_count(result, hits * entry.second);
+    }
+    work.peak = std::max<U>(work.peak, 2 * base5);
+    work.separator_joins = states.size();
+    work.stages += 9;
+    return result;
+}
+#endif
 } // namespace number_compiler::cf_lucas
 #undef NC_CF_BYTE_PERMUTE
 #endif
