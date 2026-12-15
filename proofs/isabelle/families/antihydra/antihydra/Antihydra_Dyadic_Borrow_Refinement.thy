@@ -1,5 +1,5 @@
 theory Antihydra_Dyadic_Borrow_Refinement
-  imports Antihydra_Diagonal_Carry_Refinement
+  imports Antihydra_Diagonal_Carry_Refinement Antihydra_Physical_Summary
 begin
 
 lemma antihydra_x15_three_bit_carry_stable:
@@ -91,10 +91,118 @@ proof -
   show ?thesis using divides_difference by (simp add: mod_eq_dvd_iff)
 qed
 
+text \<open>A span has two ordered receiving boundaries.  Each subtraction
+borrow is determined by the two lower remainders at that boundary.  The
+ledger condition is a separate premise supplied by the physical source;
+neither a carry nor equality of the cut digits proves it.\<close>
+
+lemma antihydra_x15_product_boundary_ports:
+  fixes h n cut :: nat
+  defines "raw \<equiv> (15::int)^n * int h"
+    and "correction \<equiv> (5::int)^n * antihydra_physical_floor_correction h n"
+  shows "raw = 2^cut * (raw div 2^cut) + raw mod 2^cut \<and>
+    correction = 2^cut * (correction div 2^cut) + correction mod 2^cut"
+  using div_mult_mod_eq[of raw "(2::int)^cut"]
+    div_mult_mod_eq[of correction "(2::int)^cut"]
+  by (simp add: mult.commute)
+
+lemma antihydra_product_carry_from_low_source:
+  fixes factor source modulus :: int
+  assumes "0 < modulus"
+  shows "(factor * source) div modulus = factor * (source div modulus) +
+    (factor * (source mod modulus)) div modulus"
+proof -
+  have split: "source = modulus * (source div modulus) + source mod modulus"
+    using div_mult_mod_eq[of source modulus] by (simp add: mult.commute)
+  have product_split:
+    "factor * source = modulus * (factor * (source div modulus)) +
+      factor * (source mod modulus)"
+  proof -
+    have "factor * source = factor * (modulus * (source div modulus) + source mod modulus)"
+      by (rule arg_cong[OF split])
+    also have "... = modulus * (factor * (source div modulus)) +
+      factor * (source mod modulus)"
+      by (simp only: distrib_left mult.assoc mult.commute mult.left_commute)
+    finally show ?thesis .
+  qed
+  show ?thesis
+    using assms by (simp only: product_split; simp add: add.commute)
+qed
+
+lemma antihydra_product_low_source_residue:
+  fixes factor source :: int and width :: nat
+  shows "(factor * source) mod 2^width =
+    (factor * (source mod 2^width)) mod 2^width"
+  by (simp add: mod_mult_right_eq)
+
+theorem antihydra_x15_ordered_borrow_ports:
+  fixes h n lo hi :: nat and balance minimum :: int
+  assumes "lo \<le> hi" and safe: "0 \<le> balance + minimum"
+  defines "raw \<equiv> (15::int)^n * int h"
+    and "correction \<equiv> (5::int)^n * antihydra_physical_floor_correction h n"
+  shows "0 \<le> balance + minimum \<and>
+    ((10::int)^n * int (antihydra_family_orbit h n)) div 2^lo =
+      raw div 2^lo - correction div 2^lo -
+        (if raw mod 2^lo < correction mod 2^lo then 1 else 0) \<and>
+    ((10::int)^n * int (antihydra_family_orbit h n)) div 2^hi =
+      raw div 2^hi - correction div 2^hi -
+        (if raw mod 2^hi < correction mod 2^hi then 1 else 0)"
+  using safe antihydra_x15_dyadic_boundary_borrow[of n h lo]
+    antihydra_x15_dyadic_boundary_borrow[of n h hi]
+  by (simp add: raw_def correction_def)
+
+theorem antihydra_blank_three_dyadic_borrow:
+  "antihydra_block_safe 8 0 3 \<and>
+    \<not> ah_halted ((ah_step ^^ 419) ah_blank) \<and>
+    ((10::int)^3 * int (antihydra_family_orbit 8 3)) div 2^cut =
+    ((15::int)^3 * 8) div 2^cut -
+    ((5::int)^3 * antihydra_physical_floor_correction 8 3) div 2^cut -
+    (if ((15::int)^3 * 8) mod 2^cut <
+      ((5::int)^3 * antihydra_physical_floor_correction 8 3) mod 2^cut
+      then 1 else 0)"
+  using antihydra_first_three_safe antihydra_blank_physical_three
+    antihydra_x15_dyadic_boundary_borrow[of 3 8 cut]
+  by simp
+
+theorem antihydra_blank_safe_dyadic_borrow:
+  assumes safe: "antihydra_block_safe 8 0 n"
+  shows "ah_section (-4-int n) (nat (antihydra_family_balance 8 0 n))
+      (antihydra_family_orbit 8 n-4)
+      ((ah_step ^^ (11 + literal_return_time 8 0 n)) ah_blank) \<and>
+    ((10::int)^n * int (antihydra_family_orbit 8 n)) div 2^cut =
+    ((15::int)^n * 8) div 2^cut -
+    ((5::int)^n * antihydra_physical_floor_correction 8 n) div 2^cut -
+    (if ((15::int)^n * 8) mod 2^cut <
+      ((5::int)^n * antihydra_physical_floor_correction 8 n) mod 2^cut
+      then 1 else 0)"
+  using antihydra_blank_physical_summary(1)[OF safe]
+    antihydra_x15_dyadic_boundary_borrow[of n 8 cut]
+  by simp
+
+lemma mahler_consecutive_odd_fractional_failure:
+  fixes D :: nat and numerator denominator :: int
+  assumes "D mod 2 = 1" "mahler_D_step D mod 2 = 1"
+    "0 < denominator" "denominator \<le> 3 * numerator"
+    "2 * numerator < denominator"
+  shows "0 \<le> 3 * numerator - denominator \<and>
+    2 * (3 * numerator - denominator) < denominator \<and>
+    3 * (3 * numerator - denominator) < 2 * denominator"
+  using assms(3-5) by arith
+
+lemma mahler_single_valuation_odd_successor:
+  assumes "(3 * D + 1) mod 4 = 2"
+  shows "mahler_D_step D mod 2 = 1"
+  using assms unfolding mahler_D_step_def by presburger
+
 ML \<open>
   val checked = @{thms antihydra_x15_three_bit_carry_stable
     antihydra_x15_three_bit_carry_fixed antihydra_signed_prefix_borrow
-    antihydra_x15_dyadic_boundary_borrow antihydra_x15_dyadic_zero_prefix};
+    antihydra_x15_dyadic_boundary_borrow antihydra_x15_dyadic_zero_prefix
+    antihydra_x15_product_boundary_ports antihydra_product_carry_from_low_source
+    antihydra_product_low_source_residue antihydra_x15_ordered_borrow_ports
+    antihydra_blank_three_dyadic_borrow antihydra_blank_safe_dyadic_borrow
+    mahler_consecutive_odd_fractional_failure
+    mahler_single_valuation_odd_successor};
   val _ = if null (Thm_Deps.all_oracles checked) then ()
     else error "Antihydra dyadic borrow refinement depends on an oracle";
   val _ = if Thm_Deps.has_skip_proof checked
