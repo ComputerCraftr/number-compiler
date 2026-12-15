@@ -117,6 +117,16 @@ def verify_positive_window() -> None:
         packet = cli_packet(46, "safety.seed-range", "--seed-bits", "32")
         assert build.call_count == 1
         assert packet["seeds"] == list(seeds)
+    with patch.object(
+        MahlerJointFutureAction, "split_window_index", side_effect=AssertionError
+    ):
+        count = cli_packet(46, "safety.seed-count", "--seed-bits", "32")
+        assert count["positive_count"] == len(seeds) and "seeds" not in count
+        assert count["window_tests"] == 18529
+        assert (
+            cli_packet(8, "safety.seed-count", "--seed-bits", "1")["positive_count"]
+            == 0
+        )
     assert len(seeds) == len(set(seeds)) == 11906
     last = (0, 0)
     for seed in seeds:

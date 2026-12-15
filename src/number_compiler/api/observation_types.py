@@ -157,6 +157,7 @@ class ObservationId(StrEnum):
     ARITHMETIC_TROPICAL = "arithmetic.tropical"
     ARITHMETIC_FACTOR = "arithmetic.factor"
     SAFETY_EXECUTION = "safety.execution"
+    SAFETY_SEED_COUNT = "safety.seed-count"
     SAFETY_SEED_RANGE = "safety.seed-range"
     SAFETY_LEDGER = "safety.ledger"
     SAFETY_CERTIFICATE = "safety.certificate"
@@ -322,6 +323,7 @@ _CATEGORIES: Final[dict[ObservationCategory, tuple[ObservationId, ...]]] = {
     ),
     ObservationCategory.SAFETY: (
         ObservationId.SAFETY_EXECUTION,
+        ObservationId.SAFETY_SEED_COUNT,
         ObservationId.SAFETY_SEED_RANGE,
         ObservationId.SAFETY_LEDGER,
         ObservationId.SAFETY_CERTIFICATE,

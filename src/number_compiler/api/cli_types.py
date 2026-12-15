@@ -384,7 +384,10 @@ class AntihydraObservationOptions:
         _validate_info_names(self.info)
         if ObservationId.ARITHMETIC_NORMALIZED_RESIDUE in self.info:
             _validate_normalized_residue(self.normalized_steps, self.normalized_bits)
-        if ObservationId.SAFETY_SEED_RANGE in self.info:
+        if (
+            ObservationId.SAFETY_SEED_RANGE in self.info
+            or ObservationId.SAFETY_SEED_COUNT in self.info
+        ):
             require_integer(self.seed_bits, "--seed-bits", 1, 4096)
             require_integer(
                 self.max_observer_terms, "--max-observer-terms", 1, 1_000_000

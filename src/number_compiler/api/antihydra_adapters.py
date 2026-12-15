@@ -48,6 +48,7 @@ _TAPE_OBSERVATIONS = frozenset(
 _TAPE_AND_FACTOR_OBSERVATIONS = _TAPE_OBSERVATIONS | {ObservationId.ARITHMETIC_FACTOR}
 _INDEPENDENT_OBSERVATIONS = {
     ObservationId.ARITHMETIC_RAW_SUFFIX,
+    ObservationId.SAFETY_SEED_COUNT,
     ObservationId.SAFETY_SEED_RANGE,
     ObservationId.ARITHMETIC_CONTINUED_FRACTION,
     ObservationId.ARITHMETIC_GAIN_HASSE,
@@ -85,7 +86,10 @@ def admit_antihydra(context: QueryContext) -> None:
         # Two padded strings, four matrices and two four-bit carry ports.
         if 8 * options.suffix_width + 72 > context.request.presentation.max_output_bits:
             raise ValueError("raw suffix exceeds --max-output-bits")
-    if ObservationId.SAFETY_SEED_RANGE in information:
+    if (
+        ObservationId.SAFETY_SEED_RANGE in information
+        or ObservationId.SAFETY_SEED_COUNT in information
+    ):
         options = observation_options(context, AntihydraObservationOptions)
         if (
             options.seed_bits is None
@@ -117,6 +121,10 @@ def observe_antihydra(context: QueryContext, name: ObservationId) -> Packet:
         from .mahler_compact_observation import observe_raw_suffix
 
         return observe_raw_suffix(context, options)
+    if name is ObservationId.SAFETY_SEED_COUNT:
+        from .mahler_compact_observation import observe_seed_count
+
+        return observe_seed_count(context, options)
     if name is ObservationId.SAFETY_SEED_RANGE:
         from .mahler_compact_observation import observe_seed_range
 

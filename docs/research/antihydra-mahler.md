@@ -217,8 +217,14 @@ below one half for a fixed number of steps? The
 splits the steps into two shorter words. The first word limits the
 fractional input to the second. Equality at the upper limit fails.
 The integer seed bound selects a circular interval of right-hand residues.
-The minimum correction under each branch lets the query discard whole
-ranges whose fractional inputs are too large.
+Two binary searches locate each piece, then the flat scan tests the
+strict cutoff on every matching entry. For a
+[count without the list](../cli.md#counting-finite-survivors), split
+each half again. The [quarter streams](../../src/number_compiler/sequences/antihydra/mahler_quarter_stream.py)
+merge modular sums in increasing order by starting each row where it wraps.
+The [counting join](../../src/number_compiler/sequences/antihydra/mahler_quarter_count.py)
+keeps the current window and the prefix needed when it crosses zero.
+Those buffers can grow with the requested range.
 
 For example, at three steps the positive seeds below eight are 1, 4, 5
 and 6. The [CLI examples](../cli.md#finite-seeds-and-binary-carry-ports) show both queries. A Python caller can use

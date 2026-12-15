@@ -781,7 +781,7 @@ The ordinary `temporal.open-ring` demand retains its 32-F-step limit.
 | `xor2rev8` | `iterations` | `--seed` | `spatial.digit-band`, `spatial.hermite`, `metrics` | — |
 | `xor3rev8` | `iterations` | `--seed` | `spatial.digit-band`, `spatial.hermite`, `metrics` | — |
 | `collatz` | `physical_iterations` | `--seed`, `--radix` | `temporal`, `metrics`, `temporal.matrix`, `temporal.clock`, `temporal.accumulator`, `temporal.diagonal-carry`, `temporal.carry-bellman`, `temporal.macro`, `temporal.innovation-borrow`, `arithmetic.normalized-residue`, `temporal.matrix.trace` | `temporal`, `temporal.clock`, `arithmetic.modular`, `arithmetic.twisted`, `arithmetic.hasse`, `arithmetic.hensel`, `arithmetic.tropical`, `arithmetic.factor`, `safety.execution` |
-| `antihydra` | `macro_returns_after_startup` | — | `temporal`, `metrics`, `temporal.matrix`, `arithmetic.raw-suffix`, `safety.seed-range`, `arithmetic.borrow-span`, `safety.ledger`, `safety.certificate`, `temporal.clock`, `arithmetic.modular`, `spatial.tape`, `arithmetic.twisted`, `temporal.spacetime`, `temporal.diagonal-carry`, `arithmetic.hasse`, `arithmetic.gain-hasse`, `arithmetic.normalized-residue`, `arithmetic.hensel`, `arithmetic.mahler`, `arithmetic.continued-fraction`, `temporal.macro`, `arithmetic.tropical`, `arithmetic.factor`, `temporal.matrix.trace` | — |
+| `antihydra` | `macro_returns_after_startup` | — | `temporal`, `metrics`, `temporal.matrix`, `arithmetic.raw-suffix`, `safety.seed-count`, `safety.seed-range`, `arithmetic.borrow-span`, `safety.ledger`, `safety.certificate`, `temporal.clock`, `arithmetic.modular`, `spatial.tape`, `arithmetic.twisted`, `temporal.spacetime`, `temporal.diagonal-carry`, `arithmetic.hasse`, `arithmetic.gain-hasse`, `arithmetic.normalized-residue`, `arithmetic.hensel`, `arithmetic.mahler`, `arithmetic.continued-fraction`, `temporal.macro`, `arithmetic.tropical`, `arithmetic.factor`, `temporal.matrix.trace` | — |
 | `comma` | `oeis_index` | — | `temporal`, `metrics`, `temporal.clock`, `arithmetic.tropical`, `safety.certificate` | — |
 | `prime` | `prime_index` | `--start` | `metrics`, `arithmetic.hex-carry` | — |
 | `fermat` | `fermat_index` | — | `temporal`, `metrics`, `temporal.matrix`, `number-theory.primality`, `number-theory.factor`, `number-theory.root`, `temporal.matrix.trace` | — |
@@ -1003,6 +1003,21 @@ Use a width from 7 to 128 (default 7), an interior split (default 1)
 and an exponent at least the width with at most 4,096 bits.
 `--max-observer-terms` bounds phase arithmetic and digit folds.
 Use `--no-value` to avoid requesting the ordinary term.
+
+### Counting finite survivors
+
+```sh
+number-compiler antihydra --nth 46 --no-value --info safety.seed-count --seed-bits 32 --format json
+```
+
+This counts 11,906 positive seeds below 2³² with a nonempty fractional
+interval after 46 steps. The four-quarter merge keeps a moving window
+and its wrap prefix. It charges setup, keys, a push, pop and splice for
+each possible pair, and each window test against `--max-observer-terms`.
+The heap counters report actual operations within that reservation.
+Insufficient work or storage causes refusal. A positive count says
+nothing about the existence of an infinite continuation.
+Use `safety.seed-range` for the sorted list.
 
 ### Finite seeds and binary carry ports
 

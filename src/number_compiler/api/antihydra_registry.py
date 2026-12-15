@@ -39,6 +39,7 @@ def antihydra_spec(common_options: tuple[tuple[str, OptionSpec], ...]) -> Family
                 ObservationId.METRICS,
                 ObservationId.TEMPORAL_MATRIX,
                 ObservationId.ARITHMETIC_RAW_SUFFIX,
+                ObservationId.SAFETY_SEED_COUNT,
                 ObservationId.SAFETY_SEED_RANGE,
                 ObservationId.ARITHMETIC_BORROW_SPAN,
                 ObservationId.SAFETY_LEDGER,
@@ -128,7 +129,10 @@ def antihydra_spec(common_options: tuple[tuple[str, OptionSpec], ...]) -> Family
                 "seed_bits",
                 OptionSpec(
                     None,
-                    (ObservationId.SAFETY_SEED_RANGE,),
+                    (
+                        ObservationId.SAFETY_SEED_COUNT,
+                        ObservationId.SAFETY_SEED_RANGE,
+                    ),
                     help="positive centered seeds strictly below 2^BITS, with --nth as finite depth",
                 ),
             ),
@@ -320,6 +324,7 @@ def antihydra_spec(common_options: tuple[tuple[str, OptionSpec], ...]) -> Family
                     1_000_000,
                     (
                         ObservationId.ARITHMETIC_RAW_SUFFIX,
+                        ObservationId.SAFETY_SEED_COUNT,
                         ObservationId.SAFETY_SEED_RANGE,
                         ObservationId.TEMPORAL_SPACETIME,
                         ObservationId.TEMPORAL_DIAGONAL_CARRY,

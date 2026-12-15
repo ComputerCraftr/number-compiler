@@ -305,6 +305,31 @@ def _packet_nodes(packet: dict[str, object]) -> int:
     return nodes
 
 
+def observe_seed_count(
+    context: QueryContext, options: AntihydraObservationOptions
+) -> Packet:
+    """Count without constructing or sorting the seed list."""
+    from number_compiler.sequences.antihydra.mahler_quarter_count import (
+        count_quarter_seeds,
+    )
+
+    bits = options.seed_bits
+    if bits is None:
+        raise ValueError("finite range needs --seed-bits")
+    compiler = context.compiler
+    ledger = ResourceLedger(compiler.max_context_nodes, compiler.max_cache_entries)
+    depth = context.request.index
+    packet: dict[str, object] = {
+        "depth": depth,
+        "seed_bits": bits,
+        **count_quarter_seeds(
+            bits, depth, max_work=options.max_observer_terms, ledger=ledger
+        ),
+    }
+    context.reserve_observation_storage(ledger, _packet_nodes(packet))
+    return publish_observation(context, ObservationId.SAFETY_SEED_COUNT, packet)
+
+
 def observe_seed_range(
     context: QueryContext, options: AntihydraObservationOptions
 ) -> Packet:

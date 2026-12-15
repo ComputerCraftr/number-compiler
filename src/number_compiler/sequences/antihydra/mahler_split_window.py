@@ -33,12 +33,12 @@ class MahlerFiniteSafetyProjection:
     complete: bool
 
 
-class _Word(NamedTuple):
+class FiniteWord(NamedTuple):
     innovation: int
     upper: int
 
 
-def _words(length: int, cap: int) -> tuple[tuple[_Word, ...], int]:
+def finite_words(length: int, cap: int) -> tuple[tuple[FiniteWord, ...], int]:
     """The reachable normalized fractional outputs are [0, upper / 2^step).
 
     Each branch begins at the preimage of zero. Intersect its open upper
@@ -58,11 +58,11 @@ def _words(length: int, cap: int) -> tuple[tuple[_Word, ...], int]:
             (gain, c, gain * hi.numerator - c * hi.denominator, hi.denominator)
         )
 
-    words = [_Word(0, 1)]
+    words = [FiniteWord(0, 1)]
     visited = 0
     for depth in range(length):
         scale = 1 << (depth + 1)
-        following: list[_Word] = []
+        following: list[FiniteWord] = []
         for gain, c, top, denominator in branches:
             ceiling, rest = divmod(top * scale, denominator)
             if rest:
@@ -74,7 +74,7 @@ def _words(length: int, cap: int) -> tuple[tuple[_Word, ...], int]:
                     if len(following) >= cap:
                         raise BlockContextBudgetExceeded("Mahler word budget exceeded")
                     following.append(
-                        _Word(gain * word.innovation + (c << depth), upper)
+                        FiniteWord(gain * word.innovation + (c << depth), upper)
                     )
         words = following
     return tuple(words), visited
@@ -91,14 +91,14 @@ class SplitWindowIndex:
         if depth > MAX_MAHLER_SOURCE_EXTENT:
             raise BlockContextBudgetExceeded("Mahler source extent exceeds hard limit")
         self.depth, self.split = depth, split
-        self.left, self.setup_branches = _words(split, max_words)
+        self.left, self.setup_branches = finite_words(split, max_words)
         right_length = depth - split
         modulus = 1 << right_length
         inverse = pow(3, -depth, modulus)
         if right_length == split:
             right = self.left
         else:
-            right, extra = _words(right_length, max_words)
+            right, extra = finite_words(right_length, max_words)
             self.setup_branches += extra
         self.entries = tuple(
             sorted(((inverse * w.innovation) % modulus, w.innovation) for w in right)
