@@ -1021,7 +1021,12 @@ Use 1–56 seed bits, an admission depth from that bit count to 90, and
 an exit limit between the depth and 190 (default 190). Work and storage
 limits can refuse the request before enumeration finishes. A refusal
 does not establish exclusion. The native path streams left words against
-packed right records. Python uses the sorted list and independently
+packed right records. For long continuations it can check eight ticks
+at once. A rejected block is checked one tick at a time from its inlet
+to identify the first failure. Native results count table construction
+steps (`atlas_setup`), lookups (`atlas_probes`), accepted blocks
+(`atlas_jumps`) and individual ticks (`scalar_steps`). Each accepted
+block advances eight ticks for one lookup. Python uses the sorted list and independently
 checks the finite guards. Neither result classifies the blank machine.
 
 ### Counting finite survivors

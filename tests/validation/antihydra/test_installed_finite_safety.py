@@ -176,6 +176,13 @@ def test_installed_seed_exclusion(
         if mode == "native":
             assert packet["packed_bytes"] == 8 * 17408
             assert packet["raw_hits"] == 18529
+            assert packet["atlas_setup"] == 256 * 8
+            assert 0 < packet["atlas_jumps"] < packet["atlas_probes"]
+            assert packet["scalar_steps"] > 0
+            assert (
+                packet["atlas_setup"] + packet["atlas_probes"]
+                < 8 * packet["atlas_jumps"]
+            )
         else:
             assert packet["continuation_steps"] > 0
         refused = subprocess.run(

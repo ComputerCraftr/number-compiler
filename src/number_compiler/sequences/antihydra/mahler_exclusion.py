@@ -114,18 +114,24 @@ def finite_exclusion(
         return pure_exclusion(bits, depth, exit_limit, max_work=max_work, ledger=ledger)
     capacity, _ = bounded_word_capacity(depth, split, max_work)
     owner = ledger.register("mahler-packed-window", "observer-scratch")
-    with ledger.reservation(owner, nodes=capacity + 4096):
+    with ledger.reservation(owner, nodes=capacity + 4096 + 256):
         packet = native(bits, depth, exit_limit, max_work, capacity)
-        if not is_exact_integer_tuple(packet) or len(packet) != 9 or min(packet) < 0:
+        if not is_exact_integer_tuple(packet) or len(packet) != 13 or min(packet) < 0:
             raise ArithmeticError("invalid packed window receipt")
-        count, raw, left, right, first, last, seed, unresolved, work = packet
+        count, raw, left, right, first, last, seed, unresolved, work = packet[:9]
+        setup, probes, jumps, scalar = packet[9:]
+        ticks = 8 * jumps + scalar
         if (
             right != capacity
             or not left
             or count >= raw
             or count >= 1 << bits
             or unresolved > count
-            or not raw <= work <= max_work
+            or setup not in (0, 2048)
+            or bool(setup) != bool(probes)
+            or not jumps <= probes <= jumps + count
+            or not count * (depth - split) <= ticks <= count * (exit_limit - split)
+            or not raw + setup + probes + scalar <= work <= max_work
             or (
                 not (depth < first <= last <= exit_limit and 0 < seed < 1 << bits)
                 if count > unresolved
@@ -139,6 +145,10 @@ def finite_exclusion(
             left_words=left,
             right_words=right,
             packed_bytes=8 * right,
+            atlas_setup=setup,
+            atlas_probes=probes,
+            atlas_jumps=jumps,
+            scalar_steps=scalar,
             first_exit=first,
             last_exit=last,
             last_seed=seed,

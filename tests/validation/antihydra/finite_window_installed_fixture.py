@@ -129,10 +129,21 @@ def verify_positive_window() -> None:
         )
     assert len(seeds) == len(set(seeds)) == 11906
     last = (0, 0)
+    ticks = 0
     for seed in seeds:
         failure = first_empty(seed, 76)
         assert failure is not None and 46 < failure <= 76
         last = max(last, (failure, seed))
+        ticks += failure - 23
+    exclusion = cli_packet(46, "safety.seed-exclusion", "--seed-bits", "32")
+    jumps = exclusion.get("atlas_jumps")
+    if isinstance(jumps, int):
+        scalar = exclusion["scalar_steps"]
+        assert isinstance(scalar, int) and 8 * jumps + scalar == ticks
+        small = cli_packet(18, "safety.seed-exclusion", "--seed-bits", "12")
+        assert small["atlas_setup"] == small["atlas_probes"] == 0
+    else:
+        assert exclusion["continuation_steps"] == ticks + 23 * len(seeds)
     assert last == (76, 3097089134)
     assert first_empty(1 << 32, 76) == 36
     assert index.seeds(31, max_candidates=12000) == tuple(

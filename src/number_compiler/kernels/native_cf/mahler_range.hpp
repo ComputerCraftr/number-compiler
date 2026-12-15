@@ -18,6 +18,16 @@ struct Limit : std::runtime_error {
 struct A192 {
     Word a, b, c;
     explicit A192(U q) : a(Word(q)), b(Word(q >> 64)), c(0) {}
+    bool advance8(unsigned correction) {
+        U x = 6561 * U(a) + correction;
+        U y = 6561 * U(b) + (x >> 64);
+        U z = 6561 * U(c) + (y >> 64);
+        if (z >> 72) return false;
+        a = (Word(x) >> 8) | (Word(y) << 56);
+        b = (Word(y) >> 8) | (Word(z) << 56);
+        c = Word(z >> 8);
+        return true;
+    }
     bool step(unsigned bit) {
         Word l = (a >> 1) | (b << 63), m = (b >> 1) | (c << 63), h = c >> 1;
         U x = 3 * U(l) + 2 * bit, y = 3 * U(m) + (x >> 64),
@@ -34,6 +44,10 @@ struct Solver {
                    first = 0, last = 0, last_seed = 0, unresolved = 0;
     U mask, il, ir, pk, pr;
     Word R, Q;
+    struct AtlasEntry { unsigned correction, cap; };
+    static_assert(sizeof(AtlasEntry) == 8);
+    std::array<AtlasEntry, 256> atlas;
+    Word atlas_setup = 0, atlas_probes = 0, atlas_jumps = 0, scalar_steps = 0;
     std::vector<U> ranks, thresholds;
     std::vector<Word> table;
     void charge(Word n = 1) {
@@ -67,11 +81,59 @@ struct Solver {
         if (v > d)
             walk(i + 1, stop, 3 * c + (U(1) << i), v - d, emit);
     }
+    void build_atlas() {
+        charge(2048);
+        atlas_setup = 2048;
+        for (unsigned r = 0; r < 256; ++r) {
+            unsigned a = r, c = 0, u = 1;
+            for (unsigned i = 0; i < 8; ++i) {
+                const unsigned bit = a & 1;
+                c = 3 * c + (bit << i);
+                a = (3 * a + bit) >> 1;
+                if (u) {
+                    const unsigned den = 1U << (i + 1), v = 3 * u;
+                    u = bit && v <= den ? 0 : std::min(den, v - bit * den);
+                }
+            }
+            atlas[r] = {c, u};
+        }
+    }
     unsigned exit_at(U inlet, U u) {
         A192 a(inlet);
-        unsigned d = k;
-        for (unsigned z = k + 1; z <= exit_limit; ++z) {
+        unsigned d = k, z = k + 1;
+        // Keep short windows scalar. Selection is independent of the work cap.
+        if (!atlas_setup && scalar_steps >= 16384 && r >= 8)
+            build_atlas();
+        while (atlas_setup && d + 16 < 125 && z + 7 <= exit_limit) {
             charge();
+            ++atlas_probes;
+            const auto entry = atlas[a.a & 255];
+            // The fractional coordinate is twice the physical fraction.
+            U raw = 6561 * u, debt = U(entry.correction) << (d + 1);
+            // Localize the first exit from the unchanged inlet on rejection.
+            if (!entry.cap || raw <= debt)
+                break;
+            U v = raw - debt, top = U(entry.cap) << d;
+            if (v >= top) {
+                u = entry.cap;
+                d = 8;
+            } else {
+                u = v;
+                d += 8;
+            }
+            while (d && !(u & 1)) {
+                u >>= 1;
+                --d;
+            }
+            if (!a.advance8(entry.correction))
+                throw std::overflow_error(
+                    "Mahler integer continuation overflow");
+            ++atlas_jumps;
+            z += 8;
+        }
+        while (z <= exit_limit) {
+            charge();
+            ++scalar_steps;
             if (d >= 125)
                 throw std::overflow_error(
                     "Mahler fractional precision overflow");
@@ -92,6 +154,7 @@ struct Solver {
             if (!a.step(bit))
                 throw std::overflow_error(
                     "Mahler integer continuation overflow");
+            ++z;
         }
         return 0;
     }
@@ -242,9 +305,10 @@ static PyObject *mahler_range(PyObject *, PyObject *args) {
     try {
         mahler_range_detail::Solver s(bits, depth, exit_limit, max_work);
         s.run(right_count);
-        return Py_BuildValue("(KKKKKKKKK)", s.positive, s.raw, s.left, s.right,
+        return Py_BuildValue("(KKKKKKKKKKKKK)", s.positive, s.raw, s.left, s.right,
                              s.first, s.last, s.last_seed, s.unresolved,
-                             s.work);
+                             s.work, s.atlas_setup, s.atlas_probes, s.atlas_jumps,
+                             s.scalar_steps);
     } catch (const std::overflow_error &e) {
         PyErr_SetString(PyExc_OverflowError, e.what());
     } catch (const std::bad_alloc &) {
