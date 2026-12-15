@@ -56,3 +56,11 @@ def test_reusable_index_and_work_accounting() -> None:
         )
         assert index.last_nodes > 0 and index.last_candidates >= len(result)
         assert index.retained_bytes == initial > 0
+
+
+def test_mutated_index_geometry_and_sources_refuse() -> None:
+    for field, value in (("depth", 11), ("split", 5), ("entries", ()), ("tree", ())):
+        index = MahlerJointFutureAction.split_window_index(12, 6, max_words=1000)
+        setattr(index, field, value)
+        with pytest.raises(ValueError, match="altered"):
+            index.seeds(8, max_candidates=1000)
