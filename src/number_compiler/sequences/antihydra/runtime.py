@@ -25,6 +25,9 @@ from number_compiler.sequences.antihydra.blocks import (
 )
 from number_compiler.sequences.antihydra.gain_hasse import issue_gain_coefficient
 from number_compiler.sequences.antihydra.machine import MACHINE_SHA256
+from number_compiler.sequences.antihydra.mahler_x15_source_morphism import (
+    issue_blank_borrow_span,
+)
 from number_compiler.sequences.antihydra.projection_fragments import (
     ProjectionFragmentCache,
 )
@@ -193,6 +196,8 @@ class ArithmeticResult:
     def source_term(self) -> AntihydraArithmeticTerm:
         """Owner reference, without validating or constructing another result."""
         return self._term
+
+    physical_borrow_span = issue_blank_borrow_span
 
     def finite_safety_guard(self) -> MahlerFiniteSafetyProjection:
         """Project this issued arithmetic result to its finite safety guard."""

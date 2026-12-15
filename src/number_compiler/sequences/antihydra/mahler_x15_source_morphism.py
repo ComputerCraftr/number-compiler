@@ -21,6 +21,8 @@ from typing import TYPE_CHECKING
 from number_compiler.arithmetic.fields.dyadic_unit_phase import (
     DyadicBorrowCut,
     DyadicBorrowFrontier,
+    DyadicCarryCut,
+    DyadicCarryFrontier,
     DyadicUnitPhase,
 )
 from number_compiler.arithmetic.fields.dyadic_unit_phase import (
@@ -37,6 +39,8 @@ if TYPE_CHECKING:
     from number_compiler.sequences.antihydra.mahler_diagonal_carry import (
         DiagonalCarryTower,
     )
+
+    from .runtime import ArithmeticResult
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,12 +69,40 @@ class TwoParentX15Floor:
 
 @dataclass(frozen=True, slots=True)
 class PhysicalBorrowSpan:
-    """A demanded binary cut paired with an independently checked roof."""
+    """Binary cuts with the authenticated prefix minimum, without a clock claim."""
 
     frontier: DyadicBorrowFrontier
     endpoint: int
     balance: int
     minimum: int
+    raw_carries: DyadicCarryFrontier | None
+    correction_carries: DyadicCarryFrontier | None
+
+
+def _span_ports(
+    phase: DyadicUnitPhase,
+    source: int,
+    cuts: tuple[DyadicBorrowCut, ...],
+    width: int,
+    *,
+    correction: bool,
+) -> DyadicCarryFrontier:
+    # At j the observed product chunk includes the inlet from the low j
+    # columns. Subtract the contribution of all source columns at or above j.
+    mask = (1 << width) - 1
+    multiplier = phase.multiplier_at(width)
+    ports = tuple(
+        DyadicCarryCut(
+            cut.position,
+            (
+                (cut.correction_chunk if correction else cut.raw_chunk)
+                - multiplier * ((source >> cut.position) & mask)
+            )
+            & mask,
+        )
+        for cut in cuts
+    )
+    return DyadicCarryFrontier(phase, ports, width)
 
 
 @dataclass(frozen=True, slots=True)
@@ -583,6 +615,7 @@ class X15CarryMorphism:
         positions: tuple[int, ...],
         *,
         chunk_width: int,
+        with_carries: bool = False,
         reserve_bits: Callable[[int], None],
     ) -> PhysicalBorrowSpan:
         """Demand a signed cut only after the issued prefix ledger check.
@@ -598,12 +631,67 @@ class X15CarryMorphism:
         carry.require_issued()
         if balance + carry.minimum < 0:
             raise ValueError("physical span crosses the ledger boundary")
+        if type(with_carries) is not bool:
+            raise TypeError("carry demand must be Boolean")
+        raw = correction = None
+        selected = positions
+        if with_carries:
+            if (
+                type(chunk_width) is not int
+                or not 1 <= chunk_width <= 4096
+                or type(positions) is not tuple
+                or any(
+                    type(j) is not int or j < 0 or j + 2 * chunk_width > 4096
+                    for j in positions
+                )
+            ):
+                raise ValueError(
+                    "carry ports require a valid cut and outlet within 4096 bits"
+                )
+            # Include the outlet as a second receiving cut, so a single
+            # signed frontier supplies both ports with b+b precision.
+            reserve_bits(
+                8
+                * (
+                    len(positions) * (12 * chunk_width + 512)
+                    + 2 * (max(positions, default=0) + 2 * chunk_width)
+                    + self.integer_source.bit_length()
+                    + self.floor_correction.bit_length()
+                )
+            )
+            self.require_issued()
+            selected = positions + tuple(j + chunk_width for j in positions)
         frontier = self.dyadic_borrow_frontier(
-            positions, chunk_width=chunk_width, reserve_bits=reserve_bits
+            selected, chunk_width=chunk_width, reserve_bits=reserve_bits
         )
+        if with_carries:
+            raw = _span_ports(
+                frontier.raw_phase,
+                self.integer_source,
+                frontier.cuts,
+                chunk_width,
+                correction=False,
+            )
+            correction = _span_ports(
+                frontier.correction_phase,
+                self.floor_correction,
+                frontier.cuts,
+                chunk_width,
+                correction=True,
+            )
+            frontier = DyadicBorrowFrontier(
+                frontier.raw_phase,
+                frontier.correction_phase,
+                frontier.cuts[: len(positions)],
+            )
         self.require_issued()
         return PhysicalBorrowSpan(
-            frontier, self.integer_endpoint, balance + carry.delta, carry.minimum
+            frontier,
+            self.integer_endpoint,
+            balance + carry.delta,
+            carry.minimum,
+            raw,
+            correction,
         )
 
     def then(
@@ -681,6 +769,52 @@ class X15CarryMorphism:
             self._owner,
             self._issuer,
         )
+
+
+def issue_blank_borrow_span(
+    result: ArithmeticResult,
+    positions: tuple[int, ...],
+    *,
+    chunk_width: int,
+    with_carries: bool = False,
+) -> PhysicalBorrowSpan:
+    """Bind requested binary subtraction ports to an issued safe blank prefix."""
+    from number_compiler.hashlife.execution.dyadic_return_runs import (
+        RunArithmeticWorkspace,
+    )
+
+    from .mahler_carry_quotient import project_weighted_carry
+    from .runtime import ArithmeticResult
+
+    if type(result) is not ArithmeticResult:
+        raise TypeError("blank span requires an issued arithmetic result")
+    result.require_source()
+    if result.first_failure_index is not None or result.minimum < 0:
+        raise ValueError("blank span crosses the first ledger failure")
+    workspace = result.source_term.arithmetic_image()
+    with RunArithmeticWorkspace.for_ledger(
+        result.ledger, "antihydra_blank_borrow"
+    ).scope() as scratch:
+        carry = project_weighted_carry(workspace, reserve_bits=scratch.require_bits)
+        if (
+            carry.centered_source != 7
+            or carry.width != result.returns
+            or carry.delta != result.balance
+            or carry.minimum != result.minimum
+        ):
+            raise ValueError("borrow action differs from the blank ledger")
+        action = carry.x15_morphism(reserve_bits=scratch.require_bits)
+        if action.integer_endpoint != result.h:
+            raise ValueError("borrow action differs from the blank endpoint")
+        span = action.physical_borrow_span(
+            0,
+            positions,
+            chunk_width=chunk_width,
+            with_carries=with_carries,
+            reserve_bits=scratch.require_bits,
+        )
+        result.require_source()
+        return span
 
 
 def two_parent_x15_floor(

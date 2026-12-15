@@ -260,3 +260,40 @@ def test_physical_borrow_span_checks_ledger_and_source() -> None:
             morphism.physical_borrow_span(
                 1, (0,), chunk_width=8, reserve_bits=scratch.require_bits
             )
+
+
+def test_blank_prefix_checks_ledger_before_demanding_borrow() -> None:
+    from number_compiler.sequences.antihydra.runtime import AntihydraArithmeticTerm
+
+    result = AntihydraArithmeticTerm(9, shared_cache=False).result()
+    assert (
+        result.physical_borrow_span((9,), chunk_width=3).frontier.cuts[0].borrow_out
+        == 1
+    )
+    with pytest.raises(ValueError, match="4096"):
+        result.physical_borrow_span((4095,), chunk_width=2)
+    with patch.object(
+        X15CarryMorphism, "dyadic_borrow_frontier", side_effect=AssertionError
+    ):
+        object.__setattr__(result, "balance", result.balance + 1)
+        with pytest.raises(ValueError):
+            result.physical_borrow_span((9,), chunk_width=3)
+
+
+def test_blank_prefix_carries_share_the_signed_cut() -> None:
+    from number_compiler.sequences.antihydra.runtime import AntihydraArithmeticTerm
+
+    result = AntihydraArithmeticTerm(9, shared_cache=False).result()
+    with patch.object(
+        owner,
+        "compute_dyadic_borrow_frontier",
+        wraps=dyadic_borrow_frontier,
+    ) as compute:
+        span = result.physical_borrow_span((9,), chunk_width=3, with_carries=True)
+        assert compute.call_count == 1
+        assert span.raw_carries is not None and span.correction_carries is not None
+        assert tuple(c.carry for c in span.raw_carries.cuts) == (2, 6)
+        assert tuple(c.carry for c in span.correction_carries.cuts) == (3, 4)
+        with pytest.raises(ValueError, match="outlet"):
+            result.physical_borrow_span((4091,), chunk_width=3, with_carries=True)
+        assert compute.call_count == 1
