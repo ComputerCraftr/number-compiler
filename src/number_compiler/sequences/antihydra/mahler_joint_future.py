@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Final, cast
+from typing import Final, cast
 from weakref import ReferenceType, ref
 
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
@@ -36,26 +36,14 @@ from number_compiler.sequences.antihydra.mahler_source_actions import (
     MAX_MAHLER_SOURCE_EXTENT,
     MahlerSourceBoundSafetyAction,
 )
-
-if TYPE_CHECKING:
-    from .mahler_split_window import SplitWindowIndex
+from number_compiler.sequences.antihydra.mahler_split_window import (
+    MahlerFiniteSafetyProjection,
+    SplitWindowIndex,
+)
 
 _ZERO, _HALF, _THIRD = Q(0), Q(1, 2), Q(1, 3)
 MAHLER_JOINT_FUTURE_KIND: Final[str] = "mahler-joint-future-v1"
 _MAHLER_WINDOW_ISSUER = object()
-
-
-@dataclass(frozen=True, slots=True)
-class MahlerFiniteSafetyProjection:
-    """Source-bound finite action and its available fractional interval."""
-
-    steps: int
-    source_modulus: int
-    source_residue: int
-    weighted_innovation: int
-    gain: int
-    admitted_interval: Interval | None
-    complete: bool
 
 
 @dataclass(frozen=True, slots=True)

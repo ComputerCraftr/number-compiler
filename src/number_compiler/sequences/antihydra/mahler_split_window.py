@@ -11,9 +11,25 @@ from dataclasses import dataclass
 from sys import getsizeof
 
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
+from number_compiler.arithmetic.fields.consumer_pullback import (
+    HalfOpenInterval as Interval,
+)
 from number_compiler.sequences.antihydra.mahler_source_actions import (
     MAX_MAHLER_SOURCE_EXTENT,
 )
+
+
+@dataclass(frozen=True, slots=True)
+class MahlerFiniteSafetyProjection:
+    """Source-bound finite action and its available fractional interval."""
+
+    steps: int
+    source_modulus: int
+    source_residue: int
+    weighted_innovation: int
+    gain: int
+    admitted_interval: Interval | None
+    complete: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,13 +67,13 @@ class SplitWindowIndex:
         if depth > MAX_MAHLER_SOURCE_EXTENT:
             raise BlockContextBudgetExceeded("Mahler source extent exceeds hard limit")
         self.depth, self.split = depth, split
-        self.left = _words(split, max_words)
+        self.left = tuple(_words(split, max_words))
         right_length = depth - split
         modulus = 1 << right_length
         inverse = pow(3, -depth, modulus)
         right = _words(right_length, max_words)
-        self.entries = sorted(
-            ((inverse * w.innovation) % modulus, w.innovation) for w in right
+        self.entries = tuple(
+            sorted(((inverse * w.innovation) % modulus, w.innovation) for w in right)
         )
         self.size = 1
         while self.size < len(self.entries):
@@ -68,7 +84,8 @@ class SplitWindowIndex:
             self.tree[self.size + index] = value
         for index in range(self.size - 1, 0, -1):
             self.tree[index] = min(self.tree[2 * index], self.tree[2 * index + 1])
-        self.values = [v for v, _ in self.entries]
+        self.tree = tuple(self.tree)
+        self.values = tuple(v for v, _ in self.entries)
         # Shallow container and uniquely owned value sizes; shared references in
         # tree and values are deliberately counted once in entries.
         self.retained_bytes = (
@@ -87,9 +104,28 @@ class SplitWindowIndex:
         )
         self.last_nodes = 0
         self.last_candidates = 0
+        self._binding = (
+            depth,
+            split,
+            id(self.left),
+            id(self.entries),
+            id(self.tree),
+            id(self.values),
+            self.size,
+        )
 
     def seeds(self, bits: int, *, max_candidates: int) -> tuple[int, ...]:
         """Return positive seeds below 2**bits with nonempty finite guard."""
+        if self._binding != (
+            self.depth,
+            self.split,
+            id(self.left),
+            id(self.entries),
+            id(self.tree),
+            id(self.values),
+            self.size,
+        ):
+            raise ValueError("altered Mahler split-window index")
         if type(bits) is not int or type(max_candidates) is not int:
             raise TypeError("query parameters must be integers")
         if not self.split <= bits <= self.depth or max_candidates < 0:
