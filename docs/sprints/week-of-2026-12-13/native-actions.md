@@ -289,6 +289,52 @@ calls and 190,944 logical face transfers. The full retained payload
 reservation exceeds the default state allowance. Short residuals can
 also lose time to setup, so the atlas remains [opt-in](../../development.md#optional-2rev10-reflected-cut).
 
+### December 15 finite Mahler and Antihydra cuts
+
+The [finite range query and blank-ledger bridge](../../research/antihydra-mahler.md#joining-two-finite-windows)
+have different admission rules. At two returns the source-seven
+fractional interval is already empty. The blank physical prefix is still
+valid. Conversely a one-step physical input H = 7 needs a balance of at
+least one even when its multiplication and subtraction ports are available.
+
+| Seed bits | Depth | Left / right | Positive survivors | Last first empty interval | Seed at that depth | Upper endpoint first empty |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| 20 | 20 | 10 / 10 | 5,156 | 47 | 690,773 | 24 |
+| 32 | 46 | 22 / 24 | 11,906 | 76 | 3,097,089,134 | 36 |
+| 44 | 62 | 31 / 31 | 490,690 | 106 | 8,255,931,584,461 | 48 |
+
+The [installed control](../../../tests/validation/antihydra/finite_window_installed_fixture.py)
+checks the 32-bit survivors by intersecting inequalities on the original
+fraction. The separate 44-bit run on Linux x86-64 built 446,122 words
+once for both halves in 1.91 s and queried them in 4.19 s. Independent
+first-failure checks brought the run to 25.32 s with 180 MB peak memory.
+These are bounded exclusions. No physical halt or later join follows.
+
+On fresh native and pure wheels at `5c8025f9`, a 32-bit query took
+163–165 ms including setup and 72–75 ms with the index retained.
+The index estimated 5.71 MB of retained payload. Traced Python peak
+allocations were 9.10 MB cold and 0.67 MB warm. The query visited
+361,871 nodes and checked 11,907 candidates including zero. At eight
+bits and depth ten, querying 255 individual source actions took 35 ms
+versus 0.086 ms with the index including setup. Both returned 19 seeds.
+
+For four signed spans at 96 returns, the earlier installed API required
+separate calls for multiplication and borrow ports. Comparing those calls
+with the joined read on identical sources gave 3.40–3.43 versus 2.98 ms
+cold and 1.57–1.59 versus 1.11–1.12 ms warm. Traced peak allocations were
+about 77 KB cold and 8 KB warm in both versions. The ordered outputs
+matched on 100 distinct requests. The existing single-source CLI paths
+retain their defaults. Six fresh processes per wheel and observation
+returned identical JSON for the finite guard and diagonal field at nine
+returns. Native median finite-guard time rose from 225 to 231 ms. The
+other medians changed by less than 1 ms. These CLI requests do not
+benchmark the new Python range API.
+
+Both package checks, 382 selected tests and repository policy passed.
+The proof index and scoped Antihydra and Mahler source transport checks
+reused the registered theories. The Python index itself has no new
+kernel refinement theorem.
+
 ## Remaining work
 
 No unrestricted temporal return follows from these finite contractions.
