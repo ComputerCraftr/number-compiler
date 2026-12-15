@@ -21,32 +21,31 @@ with patch.object(
     quotients, "physical_low_band_from_h", wraps=quotients.physical_low_band_from_h
 ) as owner:
     with redirect_stdout(io.StringIO()) as out:
-        assert (
-            main(
-                [
-                    "5rev10",
-                    "--seed",
-                    "196",
-                    "--nth",
-                    "2101",
-                    "--no-value",
-                    "--info",
-                    "temporal.closed-form",
-                    "--temporal-closed-form-digits",
-                    "4",
-                    "--format",
-                    "json",
-                ]
-            )
-            == 0
+        status = main(
+            [
+                "5rev10",
+                "--seed",
+                "196",
+                "--nth",
+                "2101",
+                "--no-value",
+                "--info",
+                "temporal.closed-form",
+                "--temporal-closed-form-digits",
+                "4",
+                "--format",
+                "json",
+            ]
         )
     assert owner.call_count == 1
     packet = json.loads(out.getvalue())["info"]["temporal.closed-form"]
     result = packet["views"]["endpoint"]["value"]
     if packet["status"] == "available":
+        assert status == 0
         assert result["physical_low_residue"] == value % 10000
         assert result["source_occurrences_materialized"] is False
     else:
+        assert status == 3
         assert sys.argv[1] == "pure"
         assert packet["status"] == "unavailable"
         assert "budget" in result["reason"]
