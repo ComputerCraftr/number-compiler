@@ -48,6 +48,7 @@ _TAPE_OBSERVATIONS = frozenset(
 _TAPE_AND_FACTOR_OBSERVATIONS = _TAPE_OBSERVATIONS | {ObservationId.ARITHMETIC_FACTOR}
 _INDEPENDENT_OBSERVATIONS = {
     ObservationId.ARITHMETIC_RAW_SUFFIX,
+    ObservationId.SAFETY_SEED_EXCLUSION,
     ObservationId.SAFETY_SEED_COUNT,
     ObservationId.SAFETY_SEED_RANGE,
     ObservationId.ARITHMETIC_CONTINUED_FRACTION,
@@ -88,6 +89,7 @@ def admit_antihydra(context: QueryContext) -> None:
             raise ValueError("raw suffix exceeds --max-output-bits")
     if (
         ObservationId.SAFETY_SEED_RANGE in information
+        or ObservationId.SAFETY_SEED_EXCLUSION in information
         or ObservationId.SAFETY_SEED_COUNT in information
     ):
         options = observation_options(context, AntihydraObservationOptions)
@@ -98,6 +100,17 @@ def admit_antihydra(context: QueryContext) -> None:
             raise ValueError("seed range requires --seed-bits <= --nth <= 4096")
         if options.seed_bits > context.request.presentation.max_output_bits:
             raise ValueError("seed range exceeds --max-output-bits")
+    if ObservationId.SAFETY_SEED_EXCLUSION in information:
+        options = observation_options(context, AntihydraObservationOptions)
+        if (
+            options.seed_bits is None
+            or options.seed_bits > 56
+            or context.request.index > 90
+            or not context.request.index <= options.exit_limit <= 190
+        ):
+            raise ValueError(
+                "exclusion needs seed bits <= 56, depth <= 90 and depth <= exit limit <= 190"
+            )
     if ObservationId.ARITHMETIC_BORROW_SPAN in information:
         options = observation_options(context, AntihydraObservationOptions)
         if context.request.index > 4096:
@@ -121,6 +134,10 @@ def observe_antihydra(context: QueryContext, name: ObservationId) -> Packet:
         from .mahler_compact_observation import observe_raw_suffix
 
         return observe_raw_suffix(context, options)
+    if name is ObservationId.SAFETY_SEED_EXCLUSION:
+        from .mahler_compact_observation import observe_seed_exclusion
+
+        return observe_seed_exclusion(context, options)
     if name is ObservationId.SAFETY_SEED_COUNT:
         from .mahler_compact_observation import observe_seed_count
 

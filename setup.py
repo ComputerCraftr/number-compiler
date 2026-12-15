@@ -138,6 +138,7 @@ if "_cf_continuant" in requested:
                 "src/number_compiler/kernels/native_cf/fractional_section.hpp",
                 "src/number_compiler/kernels/native_cf/lucas_carry.hpp",
                 "src/number_compiler/kernels/native_cf/lucas_separator.hpp",
+                "src/number_compiler/kernels/native_cf/mahler_range.hpp",
                 shared_hash,
                 "src/number_compiler/kernels/native_common/unsigned_limbs.hpp",
                 "src/number_compiler/kernels/native_common/python_unsigned_limbs.hpp",

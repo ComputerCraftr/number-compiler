@@ -446,3 +446,35 @@ def observe_borrow_span(
     }
     context.reserve_observation_storage(result.ledger, _packet_nodes(packet))
     return publish_observation(context, name, packet)
+
+
+def observe_seed_exclusion(
+    context: QueryContext, options: AntihydraObservationOptions
+) -> Packet:
+    from number_compiler.sequences.antihydra.mahler_exclusion import finite_exclusion
+
+    bits = options.seed_bits
+    if bits is None:
+        raise ValueError("finite exclusion needs --seed-bits")
+    compiler = context.compiler
+    ledger = ResourceLedger(compiler.max_context_nodes, compiler.max_cache_entries)
+    depth = context.request.index
+    result = finite_exclusion(
+        bits,
+        depth,
+        options.exit_limit,
+        max_work=options.max_observer_terms,
+        ledger=ledger,
+    )
+    packet: dict[str, object] = {
+        "depth": depth,
+        "seed_bits": bits,
+        "exit_limit": options.exit_limit,
+        "all_excluded": result["unresolved"] == 0,
+        **result,
+    }
+    if not result["last_exit"]:
+        for field in ("first_exit", "last_exit", "last_seed"):
+            del packet[field]
+    context.reserve_observation_storage(ledger, _packet_nodes(packet))
+    return publish_observation(context, ObservationId.SAFETY_SEED_EXCLUSION, packet)

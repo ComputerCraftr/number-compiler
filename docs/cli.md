@@ -781,7 +781,7 @@ The ordinary `temporal.open-ring` demand retains its 32-F-step limit.
 | `xor2rev8` | `iterations` | `--seed` | `spatial.digit-band`, `spatial.hermite`, `metrics` | — |
 | `xor3rev8` | `iterations` | `--seed` | `spatial.digit-band`, `spatial.hermite`, `metrics` | — |
 | `collatz` | `physical_iterations` | `--seed`, `--radix` | `temporal`, `metrics`, `temporal.matrix`, `temporal.clock`, `temporal.accumulator`, `temporal.diagonal-carry`, `temporal.carry-bellman`, `temporal.macro`, `temporal.innovation-borrow`, `arithmetic.normalized-residue`, `temporal.matrix.trace` | `temporal`, `temporal.clock`, `arithmetic.modular`, `arithmetic.twisted`, `arithmetic.hasse`, `arithmetic.hensel`, `arithmetic.tropical`, `arithmetic.factor`, `safety.execution` |
-| `antihydra` | `macro_returns_after_startup` | — | `temporal`, `metrics`, `temporal.matrix`, `arithmetic.raw-suffix`, `safety.seed-count`, `safety.seed-range`, `arithmetic.borrow-span`, `safety.ledger`, `safety.certificate`, `temporal.clock`, `arithmetic.modular`, `spatial.tape`, `arithmetic.twisted`, `temporal.spacetime`, `temporal.diagonal-carry`, `arithmetic.hasse`, `arithmetic.gain-hasse`, `arithmetic.normalized-residue`, `arithmetic.hensel`, `arithmetic.mahler`, `arithmetic.continued-fraction`, `temporal.macro`, `arithmetic.tropical`, `arithmetic.factor`, `temporal.matrix.trace` | — |
+| `antihydra` | `macro_returns_after_startup` | — | `temporal`, `metrics`, `temporal.matrix`, `arithmetic.raw-suffix`, `safety.seed-exclusion`, `safety.seed-count`, `safety.seed-range`, `arithmetic.borrow-span`, `safety.ledger`, `safety.certificate`, `temporal.clock`, `arithmetic.modular`, `spatial.tape`, `arithmetic.twisted`, `temporal.spacetime`, `temporal.diagonal-carry`, `arithmetic.hasse`, `arithmetic.gain-hasse`, `arithmetic.normalized-residue`, `arithmetic.hensel`, `arithmetic.mahler`, `arithmetic.continued-fraction`, `temporal.macro`, `arithmetic.tropical`, `arithmetic.factor`, `temporal.matrix.trace` | — |
 | `comma` | `oeis_index` | — | `temporal`, `metrics`, `temporal.clock`, `arithmetic.tropical`, `safety.certificate` | — |
 | `prime` | `prime_index` | `--start` | `metrics`, `arithmetic.hex-carry` | — |
 | `fermat` | `fermat_index` | — | `temporal`, `metrics`, `temporal.matrix`, `number-theory.primality`, `number-theory.factor`, `number-theory.root`, `temporal.matrix.trace` | — |
@@ -1003,6 +1003,26 @@ Use a width from 7 to 128 (default 7), an interior split (default 1)
 and an exponent at least the width with at most 4,096 bits.
 `--max-observer-terms` bounds phase arithmetic and digit folds.
 Use `--no-value` to avoid requesting the ordinary term.
+
+### Checking a finite exclusion
+
+```sh
+number-compiler antihydra --nth 46 --seed-bits 32 --exit-limit 76 --no-value --info safety.seed-exclusion --format json
+```
+
+Check when each surviving positive seed below 2³² first loses its last
+possible fractional input. Here 11,906 survive depth 46. The last failure
+is at 76 for seed 3,097,089,134. With a limit of 75 at least one remains
+unresolved. The first and last exits describe the survivors only.
+Ties for the last exit select the smallest seed. If no survivor exits,
+the packet omits the exit depths and seed. The upper endpoint is excluded.
+
+Use 1–56 seed bits, an admission depth from that bit count to 90, and
+an exit limit between the depth and 190 (default 190). Work and storage
+limits can refuse the request before enumeration finishes. A refusal
+does not establish exclusion. The native path streams left words against
+packed right records. Python uses the sorted list and independently
+checks the finite guards. Neither result classifies the blank machine.
 
 ### Counting finite survivors
 

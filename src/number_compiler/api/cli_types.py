@@ -375,6 +375,7 @@ class AntihydraObservationOptions:
     normalized_steps: int = 0
     normalized_bits: int = 32
     seed_bits: int | None = None
+    exit_limit: int = 190
     suffix_width: int = 7
     suffix_split: int = 1
     borrow_cut: int = 0
@@ -386,6 +387,7 @@ class AntihydraObservationOptions:
             _validate_normalized_residue(self.normalized_steps, self.normalized_bits)
         if (
             ObservationId.SAFETY_SEED_RANGE in self.info
+            or ObservationId.SAFETY_SEED_EXCLUSION in self.info
             or ObservationId.SAFETY_SEED_COUNT in self.info
         ):
             require_integer(self.seed_bits, "--seed-bits", 1, 4096)

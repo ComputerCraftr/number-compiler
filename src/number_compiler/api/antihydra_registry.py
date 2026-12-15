@@ -39,6 +39,7 @@ def antihydra_spec(common_options: tuple[tuple[str, OptionSpec], ...]) -> Family
                 ObservationId.METRICS,
                 ObservationId.TEMPORAL_MATRIX,
                 ObservationId.ARITHMETIC_RAW_SUFFIX,
+                ObservationId.SAFETY_SEED_EXCLUSION,
                 ObservationId.SAFETY_SEED_COUNT,
                 ObservationId.SAFETY_SEED_RANGE,
                 ObservationId.ARITHMETIC_BORROW_SPAN,
@@ -97,6 +98,7 @@ def antihydra_spec(common_options: tuple[tuple[str, OptionSpec], ...]) -> Family
                 "continued_fraction_max_coefficients",
                 "physical_certificate",
                 "seed_bits",
+                "exit_limit",
                 "suffix_width",
                 "suffix_split",
                 "borrow_cut",
@@ -126,10 +128,19 @@ def antihydra_spec(common_options: tuple[tuple[str, OptionSpec], ...]) -> Family
         )
         + (
             (
+                "exit_limit",
+                OptionSpec(
+                    190,
+                    (ObservationId.SAFETY_SEED_EXCLUSION,),
+                    help="last finite guard depth to check (default 190)",
+                ),
+            ),
+            (
                 "seed_bits",
                 OptionSpec(
                     None,
                     (
+                        ObservationId.SAFETY_SEED_EXCLUSION,
                         ObservationId.SAFETY_SEED_COUNT,
                         ObservationId.SAFETY_SEED_RANGE,
                     ),
@@ -324,6 +335,7 @@ def antihydra_spec(common_options: tuple[tuple[str, OptionSpec], ...]) -> Family
                     1_000_000,
                     (
                         ObservationId.ARITHMETIC_RAW_SUFFIX,
+                        ObservationId.SAFETY_SEED_EXCLUSION,
                         ObservationId.SAFETY_SEED_COUNT,
                         ObservationId.SAFETY_SEED_RANGE,
                         ObservationId.TEMPORAL_SPACETIME,

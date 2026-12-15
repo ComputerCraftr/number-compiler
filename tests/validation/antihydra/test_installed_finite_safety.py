@@ -129,3 +129,61 @@ def test_installed_range_and_physical_cut_cli(
             )
             value = json.loads(completed.stdout)["info"][name]
             assert all(value[key] == field for key, field in expected.items())
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize("mode", ("native", "pure"))
+def test_installed_seed_exclusion(
+    mode: Literal["native", "pure"], tmp_path: Path
+) -> None:
+    interpreter = installed_interpreter(mode)
+    for entry, limit in ((console_command, 76), (module_command, 75)):
+        args = entry(
+            interpreter,
+            "antihydra",
+            "--nth",
+            "46",
+            "--seed-bits",
+            "32",
+            "--exit-limit",
+            str(limit),
+            "--info",
+            "safety.seed-exclusion",
+            "--no-value",
+            "--format",
+            "json",
+        )
+        result = subprocess.run(
+            args,
+            cwd=tmp_path,
+            env=installed_environment(),
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=True,
+        )
+        packet = json.loads(result.stdout)["info"]["safety.seed-exclusion"]
+        assert packet["positive_count"] == 11906 and packet["first_exit"] == 47
+        assert packet["all_excluded"] is (limit == 76)
+        if limit == 76:
+            assert (packet["last_exit"], packet["last_seed"], packet["unresolved"]) == (
+                76,
+                3097089134,
+                0,
+            )
+        else:
+            assert packet["unresolved"] > 0
+        if mode == "native":
+            assert packet["packed_bytes"] == 8 * 17408
+            assert packet["raw_hits"] == 18529
+        else:
+            assert packet["continuation_steps"] > 0
+        refused = subprocess.run(
+            [*args, "--max-observer-terms", str(packet["work_units"] - 1)],
+            cwd=tmp_path,
+            env=installed_environment(),
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+        assert refused.returncode == 2 and not refused.stdout

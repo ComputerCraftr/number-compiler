@@ -3,6 +3,9 @@
 #include "antihydra_leaf.hpp"
 #include "fractional_batch.hpp"
 #include "lucas_carry.hpp"
+#if defined(__SIZEOF_INT128__)
+#include "mahler_range.hpp"
+#endif
 #include <Python.h>
 #include <array>
 #include <cstddef>
@@ -778,6 +781,10 @@ PyObject *settled_mod25_period(PyObject * /*unused*/, PyObject *args) {
 }
 
 PyMethodDef methods[] = {
+#if defined(__SIZEOF_INT128__)
+    {"mahler_range", mahler_range, METH_VARARGS,
+     "Stream positive Mahler seeds through a finite first-exit bound."},
+#endif
     {"complete_tiles", complete_tiles, METH_VARARGS,
      "Compose parent-issued three-digit powers of five."},
 #if defined(__SIZEOF_INT128__)
