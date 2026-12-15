@@ -121,8 +121,7 @@ def _h_packed_power(source: int, exponent: int, places: int) -> int:
     word = decimal_to_packed(source % 10**places)
     for _ in range(exponent):
         word = (
-            conjugated_five(multiply_five(word, ones, evens) & mask, ones, evens)
-            & mask
+            conjugated_five(multiply_five(word, ones, evens) & mask, ones, evens) & mask
         )
         if not word:
             return 0
