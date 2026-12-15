@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from dataclasses import dataclass, field
-from typing import Final, cast
+from typing import TYPE_CHECKING, Final, cast
 from weakref import ReferenceType, ref
 
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
@@ -36,6 +36,9 @@ from number_compiler.sequences.antihydra.mahler_source_actions import (
     MAX_MAHLER_SOURCE_EXTENT,
     MahlerSourceBoundSafetyAction,
 )
+
+if TYPE_CHECKING:
+    from .mahler_split_window import SplitWindowIndex
 
 _ZERO, _HALF, _THIRD = Q(0), Q(1, 2), Q(1, 3)
 MAHLER_JOINT_FUTURE_KIND: Final[str] = "mahler-joint-future-v1"
@@ -370,6 +373,15 @@ class MahlerJointFutureAction:
             self.residue or self.innovation or self.guard != Interval()
         ):
             raise ValueError("empty temporal word must carry the identity source")
+
+    @classmethod
+    def split_window_index(
+        cls, depth: int, split: int, *, max_words: int
+    ) -> SplitWindowIndex:
+        """Issue a bounded index for exact finite source cylinders."""
+        from .mahler_split_window import SplitWindowIndex
+
+        return SplitWindowIndex(depth, split, max_words=max_words)
 
     @property
     def source_modulus(self) -> int:

@@ -1,0 +1,58 @@
+"""Split windows agree with source-issued finite actions."""
+
+import pytest
+
+from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
+from number_compiler.sequences.antihydra.mahler_joint_future import (
+    MahlerJointFutureAction,
+)
+from number_compiler.sequences.antihydra.mahler_split_window import split_window_seeds
+
+
+def test_split_windows_match_complete_source_guards() -> None:
+    for bits in range(1, 8):
+        for depth in range(bits, bits + 3):
+            expected = tuple(
+                seed
+                for seed in range(1, 1 << bits)
+                if not MahlerJointFutureAction.from_source_prefix(
+                    seed, depth
+                ).guard.empty
+            )
+            for split in range(1, bits + 1):
+                assert (
+                    split_window_seeds(
+                        bits, depth, split, max_words=10000, max_candidates=10000
+                    )
+                    == expected
+                )
+
+
+def test_published_finite_counts_and_refusal() -> None:
+    # The published 5,157 includes seed zero, which this positive API excludes.
+    assert (
+        len(split_window_seeds(20, 20, 10, max_words=10000, max_candidates=10000))
+        == 5156
+    )
+    assert (
+        len(split_window_seeds(32, 46, 22, max_words=500000, max_candidates=1000000))
+        == 11906
+    )
+    with pytest.raises(BlockContextBudgetExceeded):
+        split_window_seeds(20, 20, 10, max_words=1, max_candidates=10000)
+    with pytest.raises(BlockContextBudgetExceeded):
+        split_window_seeds(20, 20, 10, max_words=10000, max_candidates=0)
+    with pytest.raises(ValueError):
+        split_window_seeds(4, 3, 1, max_words=10, max_candidates=10)
+
+
+def test_reusable_index_and_work_accounting() -> None:
+    index = MahlerJointFutureAction.split_window_index(12, 6, max_words=1000)
+    initial = index.retained_bytes
+    for bits in (6, 9, 12, 6):
+        result = index.seeds(bits, max_candidates=10000)
+        assert result == split_window_seeds(
+            bits, 12, 6, max_words=1000, max_candidates=10000
+        )
+        assert index.last_nodes > 0 and index.last_candidates >= len(result)
+        assert index.retained_bytes == initial > 0
