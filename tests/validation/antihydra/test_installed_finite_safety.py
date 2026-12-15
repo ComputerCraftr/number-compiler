@@ -12,6 +12,7 @@ import pytest
 from devtools.checks.installed_environment import installed_environment
 from tests.support.installed_wheel_fixture import (
     console_command,
+    fixture_command,
     installed_interpreter,
     module_command,
 )
@@ -60,3 +61,20 @@ def test_installed_finite_odd_return(
         assert safety["fractional_endpoint"] == endpoint
         assert safety["first_unsafe_tick"] == first_unsafe
         assert safety["physical_continuation_authorized"] is False
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize("mode", ("native", "pure"))
+def test_installed_finite_windows_and_blank_ports(
+    mode: Literal["native", "pure"], tmp_path: Path
+) -> None:
+    fixture = Path(__file__).with_name("finite_window_installed_fixture.py")
+    subprocess.run(
+        fixture_command(installed_interpreter(mode), fixture),
+        cwd=tmp_path,
+        env=installed_environment(),
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=15,
+    )
