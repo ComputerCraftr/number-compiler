@@ -347,6 +347,14 @@ options](../cli.md#projective-disagreement) distinguish how many inputs
 disagree from whether that count is odd. Neither result recovers the
 ordered integer product.
 
+A three-digit block can often be reused before its individual digits
+are read. Multiplying 001 and 201 by five gives the same local digits
+005, but 201 passes a carry of one to its neighbor. For parent
+$200h+r$ with $0 \le r < 200$ and incoming carry $i$ from zero to four,
+the [ordered block law](../proofs.md#ordered-power-of-five-tiles)
+gives local value $5r+i$ and outgoing carry $h$. Keep leading zeros on
+internal blocks. The top block alone uses its actual decimal width.
+
 For a positive width $w$, let $B=10^w$. A finite diagonal lift $Q$
 emits the ordered row values $u_i=\lfloor Q/2^i\rfloor\bmod B$ for
 $0\le i<h$. Two lifts have identical observations on all $h\ge1$ rows

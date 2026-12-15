@@ -434,8 +434,15 @@ use the physical source. A mismatched drive reports the view as unavailable.
 
 Use `--continued-fraction-complete-rows N` with modulus 5 or 25 to
 multiply every unpadded row from 5 through 5^N. Each decimal digit
-contributes its value plus one, in written order. The bounded reader
-charges every digit against `--max-observer-terms` (at most one million).
+contributes its value plus one, in written order. Below 256 rows each digit
+counts against `--max-observer-terms` (at most one million). For larger
+products, each parent block supplies three successor digits. The reader
+charges 2,366 setup slots, one lookup and one ordered join per interior
+block, three digits on a miss, and the unpadded leading digits plus two
+joins per row. `coefficient_count` still reports the total represented digits.
+`terminal_dispatches` counts complete row requests to the digit source.
+Zero complete-row requests can coexist with visits to every row and with
+positive work on leading digits and missing blocks.
 
 ```sh
 number-compiler antihydra --nth 0 --no-value --format json \

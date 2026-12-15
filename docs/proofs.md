@@ -29,6 +29,15 @@ the outgoing state and adds the length of the first block to its hit index.
 These are algebraic lemmas. The native lookup tables, mask compiler and
 Python dispatch are checked separately by differential tests.
 
+### Ordered power-of-five tiles
+
+[Power-of-five parent tiles](../proofs/isabelle/shared/arithmetic/pow5_parent_tiles/Pow5_Parent_Tiles.thy)
+proves the two carry ports and the equation for adjoining a higher prefix.
+The ordered product lemma shows why each successive higher block acts
+on the left. [The shared session registration](../proofs/isabelle/shared/ROOT)
+checks these laws independently of Python and C++ execution. They do
+not justify skipping successive powers.
+
 ## Spatial content identity
 
 Two arenas can recognize the same tile even when each assigned it a different
