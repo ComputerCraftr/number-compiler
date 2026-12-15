@@ -473,6 +473,111 @@ lemma mahler_occupancy_filter_complete:
   shows "filter P (filter Q xs) = filter P xs"
   using assms by (induction xs) auto
 
+
+text \<open>The kneading numerator is the scaled greedy prefix of one.
+Strict comparison determines both reset and admissibility.\<close>
+
+fun mahler_kneading_numerator :: "nat \<Rightarrow> int" where
+  "mahler_kneading_numerator 0 = 1"
+| "mahler_kneading_numerator (Suc d) =
+    (let v = 3 * mahler_kneading_numerator d; bound = 2 ^ Suc d
+     in if v > bound then v-bound else v)"
+
+definition mahler_kneading_bit :: "nat \<Rightarrow> int" where
+  "mahler_kneading_bit d = (if 3 * mahler_kneading_numerator d > 2 ^ Suc d then 1 else 0)"
+
+lemma mahler_kneading_numerator_step:
+  "mahler_kneading_numerator (Suc d) = 3 * mahler_kneading_numerator d -
+    mahler_kneading_bit d * 2 ^ Suc d"
+  by (simp add: mahler_kneading_bit_def Let_def split: if_splits)
+
+lemma mahler_kneading_strict_tie:
+  assumes "3 * mahler_kneading_numerator d = 2 ^ Suc d"
+  shows "mahler_kneading_bit d = 0 \<and>
+    mahler_kneading_numerator (Suc d) = 2 ^ Suc d"
+  using assms by (simp add: mahler_kneading_bit_def Let_def)
+
+lemma mahler_kneading_scaled_step:
+  fixes numerator scale radix :: int
+  assumes "0 < scale" "0 < radix" "0 < numerator" "numerator \<le> radix"
+    "3*numerator \<noteq> 2*radix" "digit = 0 \<or> digit = 1"
+  defines "boundary \<equiv> if 3*numerator > 2*radix then 1 else 0"
+  shows "(digit < boundary \<longrightarrow> min (2*radix*scale) ((3*numerator-digit*2*radix)*scale) = 2*radix*scale) \<and>
+    (digit = boundary \<longrightarrow> min (2*radix*scale) ((3*numerator-digit*2*radix)*scale) =
+      (3*numerator-boundary*2*radix)*scale) \<and>
+    (digit > boundary \<longrightarrow> (3*numerator-digit*2*radix)*scale < 0)"
+proof -
+  have f: "min (2*radix*scale) ((3*numerator-digit*2*radix)*scale) =
+      min (2*radix) (3*numerator-digit*2*radix) * scale"
+    using assms(1) by (simp add: min_mult_distrib_right)
+  have cases: "(digit < boundary \<longrightarrow> min (2*radix) (3*numerator-digit*2*radix) = 2*radix) \<and>
+    (digit = boundary \<longrightarrow> min (2*radix) (3*numerator-digit*2*radix) = 3*numerator-boundary*2*radix) \<and>
+    (digit > boundary \<longrightarrow> 3*numerator-digit*2*radix < 0)"
+    using assms(2-6) unfolding boundary_def by (auto simp: min_def split: if_splits; arith)
+  show ?thesis using cases assms(1) f by (auto intro: mult_neg_pos)
+qed
+
+lemma mahler_kneading_scaled_power:
+  fixes d j :: nat
+  assumes "d \<le> j"
+  shows "(2::int) ^ Suc d * 2^(j-d) = 2 ^ Suc j"
+proof -
+  have "Suc d + (j-d) = Suc j" using assms by arith
+  then show ?thesis by (simp only: power_add[symmetric])
+qed
+
+lemma mahler_incremental_residue_final_mod:
+  fixes multiplier correction digit power modulus :: int and n j :: nat
+  assumes "j < n"
+  shows "(multiplier * 3^(n-Suc j) * (3*correction + digit*power)) mod modulus =
+    (multiplier * 3^(n-j) * correction + multiplier * 3^(n-Suc j) * digit * power) mod modulus"
+proof -
+  have exponent: "n-j = Suc (n-Suc j)" using assms by arith
+  show ?thesis by (simp only: exponent power_Suc; simp add: algebra_simps)
+qed
+
+
+lemma mahler_kneading_numerator_bounds:
+  "0 < mahler_kneading_numerator d \<and> mahler_kneading_numerator d \<le> 2^d"
+proof (induction d)
+  case 0
+  then show ?case by simp
+next
+  case (Suc d)
+  show ?case using Suc.IH
+    by (simp only: mahler_kneading_numerator.simps Let_def power_Suc; split if_splits; arith)
+qed
+
+lemma mahler_kneading_matched_rank_substitution:
+  fixes d j :: nat
+  assumes "d \<le> j"
+  shows "min (2^Suc j)
+      ((3 * mahler_kneading_numerator d - mahler_kneading_bit d * 2^Suc d) * 2^(j-d)) =
+    mahler_kneading_numerator (Suc d) * 2^(Suc j-Suc d)"
+proof -
+  have bound: "mahler_kneading_numerator (Suc d) * 2^(j-d) \<le> 2^Suc d * 2^(j-d)"
+    by (rule mult_right_mono) (use mahler_kneading_numerator_bounds[of "Suc d"] in auto)
+  have out: "mahler_kneading_numerator (Suc d) * 2^(j-d) \<le> 2^Suc j"
+    using bound by (simp only: mahler_kneading_scaled_power[OF assms])
+  have sub: "Suc j - Suc d = j - d" by simp
+  show ?thesis
+    by (simp only: mahler_kneading_numerator_step[symmetric] sub min.absorb2[OF out])
+qed
+
+lemma mahler_kneading_numerator_odd:
+  "odd (mahler_kneading_numerator d)"
+  by (induction d) (auto simp: Let_def power_Suc split: if_splits)
+
+lemma mahler_kneading_numerator_not_tie:
+  "3 * mahler_kneading_numerator d \<noteq> 2^Suc d"
+proof
+  assume eq: "3 * mahler_kneading_numerator d = 2^Suc d"
+  have "odd (3 * mahler_kneading_numerator d)"
+    using mahler_kneading_numerator_odd[of d] by simp
+  then have "odd ((2::int)^Suc d)" by (simp only: eq; blast)
+  then show False by (simp add: power_Suc)
+qed
+
 ML \<open>
   val checked = @{thms mahler_cyclic_window_unwrap mahler_cyclic_window_nowrap
     mahler_strict_shifted_window mahler_stream_merge_spec
@@ -496,7 +601,11 @@ ML \<open>
     mahler_occupancy_empty_step mahler_occupancy_rank_strict
     mahler_occupancy_rank_injective mahler_wrapped_two_windows
     mahler_occupancy_rank_lookup mahler_suffix_rotation_delta
-    mahler_occupancy_filter_complete};
+    mahler_occupancy_filter_complete mahler_kneading_numerator_step
+    mahler_kneading_strict_tie mahler_kneading_scaled_step
+    mahler_kneading_scaled_power mahler_kneading_matched_rank_substitution
+    mahler_incremental_residue_final_mod mahler_kneading_numerator_bounds
+    mahler_kneading_numerator_odd mahler_kneading_numerator_not_tie};
   val _ = if null (Thm_Deps.all_oracles checked) andalso
     not (Thm_Deps.has_skip_proof checked) then ()
     else error "Mahler quarter-stream proof depends on an untrusted proof";

@@ -511,6 +511,16 @@ the possible groups. `mahler_occupancy_rank_lookup` and
 when the preliminary filter admits every exact match. The native
 population counts, links and source enumeration are tested separately.
 
+The [integer prefix walk](../proofs/isabelle/integration/antihydra_mahler/quarter_stream/Mahler_Quarter_Stream.thy)
+numbers the possible upper bounds by the number of matched digits.
+`mahler_kneading_scaled_step` checks the three cases of a smaller,
+equal or larger digit. `mahler_kneading_matched_rank_substitution`
+relates the matched step to the scaled numerator at its new depth.
+The native code checks that each such terminal bound appears in its
+ordered rank list. These checks do not formally verify the C++ lookup.
+`mahler_incremental_residue_final_mod` gives the arithmetic identity
+for the separately timed incremental alternative.
+
 For the [raw suffix](research/antihydra-mahler.md#reading-a-raw-suffix),
 [`antihydra_raw15_split_phase` and `antihydra_raw15_half_flip_transport`](../proofs/isabelle/families/antihydra/antihydra/Antihydra_Dyadic_Borrow_Refinement.thy)
 establish the factorization for `k ≥ w` and transport a supplied dyadic
