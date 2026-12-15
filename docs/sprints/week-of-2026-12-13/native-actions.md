@@ -699,6 +699,39 @@ odd depth and wrap. Each pair was independently checked tick by tick.
 The [proof index](../../proofs.md) distinguishes the checked arithmetic
 from the tested packed implementation. These gains are finite.
 
+### Integer prefix states
+
+For sufficiently large sparse [exclusion windows](../../cli.md#checking-a-finite-exclusion),
+`2dfb8888` tracks the matched length of the greedy boundary and looks
+up the exact scaled outlet and rank. It keeps the full correction for
+the strict cutoff and the continuation. The six-bit suffix itself and
+the flat solver keep their direct walks.
+
+The installed Linux x86-64 CLI was compared with `c330e6c9` at exit
+limit 190. Each median includes setup and serialization. Warm results
+use 60 alternating pairs and cold results use five pairs.
+
+| Seed bits / depth | Warm ms before → after | Cold ms before → after | Additional setup units |
+|---|---:|---:|---:|
+| 28 / 44 | 1.231 → 1.171 | 172.28 → 173.12 | 39 |
+| 28 / 46 | 1.201 → 1.138 | 171.69 → 173.25 | 41 |
+| 32 / 46, flat | 3.428 → 3.422 | 174.52 → 175.39 | 0 |
+| 32 / 50 | 2.107 → 1.940 | 173.59 → 172.78 | 45 |
+| 34 / 54 | 3.220 → 2.870 | 174.96 → 175.05 | 49 |
+| 34 / 55 | 3.421 → 3.040 | 177.03 → 173.29 | 51 |
+
+The new arrays use 2,622 bytes on the state path. Cold timings were
+mixed. In a separate native comparison at 34/54, the former prefix
+walk took 2.382 ms, the state walk 2.091 ms and the state walk with
+incremental residues 2.245 ms. Incremental residues also lost at
+28/46 and 32/50 and stayed out of production.
+
+Both packages passed 49 CLI cases each. The focused run passed 51
+tests, including the strict last-exit boundary, insufficient budgets
+and both installed entry points. Ten bounded native comparisons
+matched 35,615 sorted seed and first-exit pairs with independent
+replay. The 44-bit research runs remain outside the setup budget.
+
 ## Remaining work
 
 No unrestricted temporal return follows from these finite contractions.
