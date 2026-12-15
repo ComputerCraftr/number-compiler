@@ -200,9 +200,43 @@ class ArithmeticResult:
     physical_borrow_span = issue_blank_borrow_span
 
     def finite_safety_guard(self) -> MahlerFiniteSafetyProjection:
-        """Project this issued arithmetic result to its finite safety guard."""
+        """Project the issued source action without constructing a parity word."""
+        from number_compiler.hashlife.execution.dyadic_return_runs import (
+            RunArithmeticWorkspace,
+        )
+        from number_compiler.sequences.antihydra.mahler_carry_quotient import (
+            root_safety_from_authenticated_image,
+        )
+        from number_compiler.sequences.antihydra.mahler_joint_future import (
+            MahlerJointFutureAction,
+        )
+
         self.require_source()
-        return self._term.finite_safety_guard()
+        workspace = self.source_term.arithmetic_image()
+        summary = workspace.saturated_summary()
+        transfer = summary.transfer
+        with RunArithmeticWorkspace.for_ledger(
+            self.ledger, "antihydra_finite_safety"
+        ).scope() as scratch:
+            scratch.require_bits(
+                8
+                * (
+                    transfer.upper.bit_length()
+                    + abs(transfer.offset).bit_length()
+                    + self.requested
+                    + 32
+                )
+            )
+            safety = root_safety_from_authenticated_image(workspace, self.h)
+            action = MahlerJointFutureAction.from_admitted_root_workspace(
+                workspace, self.h, safety.margin, transfer
+            )
+            if action.guard != safety.guard:
+                raise ArithmeticError("finite guard differs from its source carry")
+            projected = action.finite_safety_projection(interval_complete=True)
+            if projected.source_residue != 7 % projected.source_modulus:
+                raise ArithmeticError("finite safety guard lost its issued source")
+            return projected
 
     def require_source(self) -> None:
         if (
@@ -551,44 +585,7 @@ class AntihydraArithmeticTerm:
     gain_coefficient = issue_gain_coefficient
 
     def finite_safety_guard(self) -> MahlerFiniteSafetyProjection:
-        """Project the issued source action without constructing a parity word."""
-        from number_compiler.hashlife.execution.dyadic_return_runs import (
-            RunArithmeticWorkspace,
-        )
-        from number_compiler.sequences.antihydra.mahler_carry_quotient import (
-            root_safety_from_authenticated_image,
-        )
-        from number_compiler.sequences.antihydra.mahler_joint_future import (
-            MahlerJointFutureAction,
-        )
-
-        result = self.result()
-        result.require_source()
-        workspace = self.arithmetic_image()
-        summary = workspace.saturated_summary()
-        transfer = summary.transfer
-        with RunArithmeticWorkspace.for_ledger(
-            self.ledger, "antihydra_finite_safety"
-        ).scope() as scratch:
-            scratch.require_bits(
-                8
-                * (
-                    transfer.upper.bit_length()
-                    + abs(transfer.offset).bit_length()
-                    + self.requested
-                    + 32
-                )
-            )
-            safety = root_safety_from_authenticated_image(workspace, result.h)
-            action = MahlerJointFutureAction.from_admitted_root_workspace(
-                workspace, result.h, safety.margin, transfer
-            )
-            if action.guard != safety.guard:
-                raise ArithmeticError("finite guard differs from its source carry")
-            projected = action.finite_safety_projection(interval_complete=True)
-            if projected.source_residue != 7 % projected.source_modulus:
-                raise ArithmeticError("finite safety guard lost its issued source")
-            return projected
+        return self.result().finite_safety_guard()
 
     def result(self) -> ArithmeticResult:
         if self._result is not None:

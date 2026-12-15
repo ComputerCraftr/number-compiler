@@ -108,3 +108,20 @@ def test_guard_rejects_a_mutated_published_source() -> None:
             result.finite_safety_guard()
     finally:
         object.__setattr__(result, "h", original)
+
+
+def test_guard_consumes_the_already_issued_result(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    result = AntihydraArithmeticTerm(17, shared_cache=False).result()
+
+    def reopened(*_args: object) -> None:
+        raise AssertionError("guard reacquired an issued arithmetic result")
+
+    monkeypatch.setattr(AntihydraArithmeticTerm, "result", reopened)
+    guard = result.finite_safety_guard()
+    assert guard.admitted_interval is not None and guard.admitted_interval.empty
+    assert (
+        7 * guard.gain + guard.weighted_innovation
+        == (result.h - 1) * guard.source_modulus
+    )
