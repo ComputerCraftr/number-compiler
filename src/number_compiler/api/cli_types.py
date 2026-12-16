@@ -43,8 +43,6 @@ if TYPE_CHECKING:
     from number_compiler.api.output_schema import IndexValue
 
 
-
-
 def _validate_spatial_band(start: int, count: int) -> None:
     require_integer(start, "--spatial-band-start", 0)
     require_integer(count, "--spatial-band-count", 1, MAX_SPATIAL_BAND_DIGITS)
@@ -263,8 +261,6 @@ class FiveReverseObservationOptions:
         require_integer(
             self.temporal_closed_form_digits, "--temporal-closed-form-digits", 0, 128
         )
-
-
 
 
 @dataclass(frozen=True, slots=True)

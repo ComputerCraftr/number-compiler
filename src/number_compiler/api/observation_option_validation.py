@@ -9,11 +9,8 @@ def validate_info_names(info: tuple[ObservationId, ...]) -> None:
         raise TypeError("information names must be an immutable ObservationId tuple")
 
 
-
 def validate_normalized_residue(steps: int, bits: int) -> None:
     require_integer(steps, "--arithmetic-normalized-steps", 0)
     require_integer(bits, "--arithmetic-normalized-bits", 1, 4096)
     if steps.bit_length() > 4097:
         raise ValueError("normalized steps exceed the 4097-bit coordinate budget")
-
-

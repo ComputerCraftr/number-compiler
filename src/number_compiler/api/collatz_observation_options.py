@@ -119,4 +119,3 @@ class CollatzEventObservationOptions:
         require_integer(self.target, "--target")
         require_integer(self.s_weight, "--s-weight")
         require_integer(self.z_weight, "--z-weight")
-
