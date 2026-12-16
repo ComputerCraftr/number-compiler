@@ -795,6 +795,47 @@ An independent interval count gives 2,748,779,070 matches there. That
 count alone cannot establish the six higher moments. Arbitrary horizons
 and widths above 52 remain outside this operation.
 
+## December 15 decimal carry supports and C0 ranks
+
+The two decimal reversals now share a table of possible output digits
+for each allowed input set. The inverse direction transposes the digit
+relation. The Cauchy oracle matched all 128 masks in each direction.
+The policy still charges 4,083 and 4,093 units respectively, while
+execution reports table construction separately from reuse.
+
+### Installed measurements
+
+Interleaved x86-64 native wheel medians against 80aa8091 are in
+milliseconds. Fresh processes include interpreter startup. The joined
+seed-one request reads two digits starting at physical width minus 415.
+
+| Request | Baseline | Integrated | Output |
+| --- | ---: | ---: | --- |
+| 5rev10 seed 196 API, tick 1,901 | 0.911 | 0.654 | 8980 |
+| Same, tick 2,001 | 1.126 | 0.646 | 7635 |
+| Same, tick 2,101, bypass | 0.618 | 0.617 | 3135 |
+| Odd native inlet | 17.67 | 2.43 | same packed bytes |
+| Reflected native inlet | 16.01 | 2.17 | same packed bytes |
+| Odd Python wrapper | 18.27 | 2.51 | same receipt |
+| Reflected Python wrapper | 16.45 | 2.27 | same receipt |
+| Joined CLI tick 9,967, fresh process | 259.64 | 224.50 | 12 |
+| Joined CLI tick 11,695, fresh process | 261.80 | 223.71 | 12 |
+| Joined CLI tick 11,695, in process | 95.18 | 65.08 | 12 |
+
+The return checks dominate the remaining joined time. The separate
+three-digit low window at offset 413 still takes about 1.63 seconds
+in process at tick 9,967. It uses a different Python path.
+
+### Refusal and refinement checks
+
+The native binding now returns empty bytes on refusal and the wrapper
+releases temporary storage for retry. Exact native budgets of 2,459,615
+and 2,205,305 succeeded with 4,096 live bits. One fewer unit or one
+fewer bit refused cleanly. The rank change preserved all 360 packed
+results and work receipts against the binding repair alone. Exhaustive
+local checks covered both rank phases and both reflected atlas halves.
+These checks establish finite implementation agreement only.
+
 ## Remaining work
 
 No unrestricted temporal return follows from these finite contractions.
