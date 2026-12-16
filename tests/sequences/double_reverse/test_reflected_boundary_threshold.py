@@ -37,15 +37,18 @@ def test_exact_and_partial_edge_groups_keep_failure_order(
 
     monkeypatch.setattr(owner, "two_tick_aperture", transition)
     args = (bytes((2, 7, 0)), bytes((6, 7, 0)))
-    options = {"width": 1, "period": 4, "max_states": 12}
     for limit in (120, 121):
         calls.clear()
-        closure = owner.close_reflected_boundary(*args, **options, max_edges=limit)
+        closure = owner.close_reflected_boundary(
+            *args, width=1, period=4, max_states=12, max_edges=limit
+        )
         assert len(closure.states) == 12 and closure.checked_edges == 120
         assert calls == [0, 5] * 12
     for limit in (40, 41, 43, 44, 45, 46, 119):
         with pytest.raises(ValueError, match="edge budget"):
-            owner.close_reflected_boundary(*args, **options, max_edges=limit)
+            owner.close_reflected_boundary(
+                *args, width=1, period=4, max_states=12, max_edges=limit
+            )
     # A new state is discovered on the first edge. It must take precedence
     # over a later edge limit reached inside the five-equivalent-digit group.
     with pytest.raises(ValueError, match="state budget"):
