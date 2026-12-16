@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from itertools import pairwise
 
 import pytest
@@ -22,18 +23,23 @@ def _source(text: str) -> list[int]:
     return [int(ch) for ch in text[::-1]]
 
 
+def _normalize(pair_sums: Iterable[int]) -> list[int]:
+    """Keep the next carry in the spare leading digit of a literal decimal row."""
+    row = [0]
+    for total in pair_sums:
+        carry, row[-1] = divmod(total + row[-1], 10)
+        row.append(carry)
+    if row[-1] == 0:
+        row.pop()
+    return row
+
+
 def _evolve(digits: list[int], ticks: int) -> tuple[tuple[bytes, int], int, int]:
     visits = births = 0
     for _ in range(ticks):
         visits += len(digits)
-        carry = 0
-        row: list[int] = []
-        for left, right in zip(digits, reversed(digits), strict=True):
-            carry, digit = divmod(left + right + carry, 10)
-            row.append(digit)
-        if carry:
-            row.append(carry)
-            births += 1
+        row = _normalize(map(int.__add__, digits, reversed(digits)))
+        births += len(row) - len(digits)
         digits = row
     return _fold(digits), visits, births
 
@@ -118,14 +124,8 @@ def _literal_field(
     for _ in range(ticks):
         field = half + (bytes((2 * center,)) if center >= 0 else b"") + half[::-1]
         visits += len(field)
-        carry = 0
-        digits: list[int] = []
-        for total in field:
-            carry, digit = divmod(total + carry, 10)
-            digits.append(digit)
-        if carry:
-            digits.append(carry)
-            births += 1
+        digits = _normalize(field)
+        births += len(digits) - len(field)
         half, center = _fold(digits)
     return (half, center), visits, births
 
