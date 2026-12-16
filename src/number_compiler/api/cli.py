@@ -434,8 +434,7 @@ def main(argv: list[str] | None = None, *, shared_cache: bool = True) -> int:
         return 3
     except (BudgetExhausted, BlockContextBudgetExceeded) as exc:
         if (
-            isinstance(request, (QueryRequest, OEISRequest))
-            and request.presentation.format is OutputFormat.JSON
+            request is not None and request.presentation.format is OutputFormat.JSON
         ) or (request is None and getattr(exc, "output_format", None) == "json"):
             print(
                 json.dumps(

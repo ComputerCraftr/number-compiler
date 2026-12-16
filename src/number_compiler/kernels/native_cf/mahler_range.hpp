@@ -480,7 +480,7 @@ struct Solver {
         // Capacity is preflighted by the greedy cylinder recurrence. Verify
         // both bounds while filling, without walking the right tree twice.
         if (!expected || expected > max_work)
-            throw Limit("invalid right capacity");
+            throw std::invalid_argument("invalid right capacity");
         table.reserve(expected);
         auto add = [&](U c, U) {
             if (right >= expected)
@@ -602,6 +602,20 @@ static PyObject *mahler_range(PyObject *, PyObject *args) {
                              s.right, s.first, s.last, s.last_seed,
                              s.unresolved, s.work, s.atlas_setup,
                              s.atlas_probes, s.atlas_jumps, s.scalar_steps);
+    } catch (const mahler_range_detail::Limit &error) {
+        // Resolve the public exception only on refusal. Invalid input and
+        // arithmetic overflow keep their distinct Python exception types.
+        PyObject *module =
+            PyImport_ImportModule("number_compiler.resources.budget_exhausted");
+        if (module == nullptr) {
+            return nullptr;
+        }
+        PyObject *limit = PyObject_GetAttrString(module, "BudgetExhausted");
+        Py_DECREF(module);
+        if (limit != nullptr) {
+            PyErr_SetString(limit, error.what());
+            Py_DECREF(limit);
+        }
     } catch (const std::overflow_error &e) {
         PyErr_SetString(PyExc_OverflowError, e.what());
     } catch (const std::bad_alloc &) {

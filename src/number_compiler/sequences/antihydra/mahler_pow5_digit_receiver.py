@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, cast
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 from number_compiler.arithmetic.fields.ordered_matrix import Matrix2
+from number_compiler.resources.budget_exhausted import BudgetExhausted
 from number_compiler.resources.ledger import LedgerReservation, ResourceLedger
 from number_compiler.resources.lifecycle import cleanup_on_error
 from number_compiler.resources.metric_keys import antihydra as _policy_keys
@@ -327,7 +328,7 @@ class Pow5DigitReceiver:
         if not self._reciprocal:
             raise ValueError("direct decimal rows require reciprocal source admission")
         if 2 * exponent >= max_bits:
-            raise ValueError(f"output exceeds --max-output-bits ({max_bits})")
+            raise BudgetExhausted(f"output exceeds --max-output-bits ({max_bits})")
         tile, block = self._tile, self._block
         if block is not None:
             self.authenticate_block(block, self._epoch)
@@ -349,7 +350,9 @@ class Pow5DigitReceiver:
                 and tile.length == tile.widths[0]
             ):
                 if tile.quotient.bit_length() > max_bits:
-                    raise ValueError(f"output exceeds --max-output-bits ({max_bits})")
+                    raise BudgetExhausted(
+                        f"output exceeds --max-output-bits ({max_bits})"
+                    )
                 digits = tile.retained_digits
                 if digits is None:
                     reservation = self._reservation
@@ -379,7 +382,7 @@ class Pow5DigitReceiver:
         ) as reservation:
             value = 5**exponent
             if value.bit_length() > max_bits:
-                raise ValueError(f"output exceeds --max-output-bits ({max_bits})")
+                raise BudgetExhausted(f"output exceeds --max-output-bits ({max_bits})")
             digits = format(Decimal(value), "f").encode("ascii")
             width = len(digits)
             candidate = ReciprocalTile(

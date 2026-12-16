@@ -13,6 +13,7 @@ from number_compiler.api.cli_types import (
 from number_compiler.api.observation_adapters import prepare_noop as prepare_noop
 from number_compiler.api.observation_adapters import publish_observation
 from number_compiler.api.observation_types import ObservationId
+from number_compiler.resources.budget_exhausted import BudgetExhausted
 
 if TYPE_CHECKING:
     from number_compiler.api.cli_context import QueryContext
@@ -35,22 +36,22 @@ def admit(context: QueryContext) -> None:
         raise TypeError("expected spatial band observation options")
     end = options.spatial_band_start + options.spatial_band_count - 1
     if end.bit_length() > request.max_index_bits:
-        raise ValueError("digit band coordinate exceeds --max-index-bits")
+        raise BudgetExhausted("digit band coordinate exceeds --max-index-bits")
     bits_per_digit = 3 if isinstance(options, XorRev8ObservationOptions) else 4
     if (
         bits_per_digit * options.spatial_band_count
         > request.presentation.max_output_bits
     ):
-        raise ValueError("digit band exceeds --max-output-bits")
+        raise BudgetExhausted("digit band exceeds --max-output-bits")
 
 
 def admit_hermite(context: QueryContext, start: int, count: int) -> None:
     """Admit coordinates and the fixed two-nibble output before acquisition."""
     end = start + count - 1
     if end.bit_length() > context.request.max_index_bits:
-        raise ValueError("Hermite band coordinate exceeds --max-index-bits")
+        raise BudgetExhausted("Hermite band coordinate exceeds --max-index-bits")
     if context.request.presentation.max_output_bits < 8:
-        raise ValueError("Hermite coefficient pair exceeds --max-output-bits")
+        raise BudgetExhausted("Hermite coefficient pair exceeds --max-output-bits")
 
 
 def observe(context: QueryContext, name: ObservationId) -> dict[str, JsonValue]:

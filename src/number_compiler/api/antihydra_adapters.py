@@ -20,6 +20,7 @@ from number_compiler.api.observation_adapters import (
 from number_compiler.api.observation_types import ObservationId, OutputStatus
 from number_compiler.api.observation_views import ObservationView as View
 from number_compiler.arithmetic.contracts.family_identity import FamilyId
+from number_compiler.resources.budget_exhausted import BudgetExhausted
 from number_compiler.resources.metric_keys.api import QUERY_OBSERVER_REUSES
 
 if TYPE_CHECKING:
@@ -86,7 +87,7 @@ def admit_antihydra(context: QueryContext) -> None:
             )
         # Two padded strings, four matrices and two four-bit carry ports.
         if 8 * options.suffix_width + 72 > context.request.presentation.max_output_bits:
-            raise ValueError("raw suffix exceeds --max-output-bits")
+            raise BudgetExhausted("raw suffix exceeds --max-output-bits")
     if (
         ObservationId.SAFETY_SEED_RANGE in information
         or ObservationId.SAFETY_SEED_EXCLUSION in information
@@ -99,7 +100,7 @@ def admit_antihydra(context: QueryContext) -> None:
         ):
             raise ValueError("seed range requires --seed-bits <= --nth <= 4096")
         if options.seed_bits > context.request.presentation.max_output_bits:
-            raise ValueError("seed range exceeds --max-output-bits")
+            raise BudgetExhausted("seed range exceeds --max-output-bits")
     if ObservationId.SAFETY_SEED_EXCLUSION in information:
         options = observation_options(context, AntihydraObservationOptions)
         if (
@@ -116,7 +117,7 @@ def admit_antihydra(context: QueryContext) -> None:
         if context.request.index > 4096:
             raise ValueError("borrow span requires at most 4096 returns")
         if 7 * options.borrow_width + 2 > context.request.presentation.max_output_bits:
-            raise ValueError("carry and borrow ports exceed --max-output-bits")
+            raise BudgetExhausted("carry and borrow ports exceed --max-output-bits")
     if (
         context.request.presentation.no_value
         and information

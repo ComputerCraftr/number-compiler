@@ -668,7 +668,7 @@ class FamilySpec:
         source = self._integer_field(request.execution, source_field)
         digits = self._integer_field(request.observations, digit_option)
         if request.index > limit or source.bit_length() > digits:
-            raise ValueError("physical clock observation budget exceeded")
+            raise BudgetExhausted("physical clock observation budget exceeded")
 
     def _validate_candidate_budget(self, request: QueryRequest) -> None:
         if self.candidate_bound is None or not set(
@@ -681,7 +681,7 @@ class FamilySpec:
         if self._size_exceeds(
             request.execution, self.candidate_bound, options.max_candidate_bits
         ):
-            raise ValueError(
+            raise BudgetExhausted(
                 "--max-candidate-bits (max_candidate_bits) is smaller than the special candidate"
             )
 

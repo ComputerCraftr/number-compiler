@@ -11,6 +11,7 @@ from number_compiler.arithmetic.contracts.block_effect import BlockContextBudget
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 from number_compiler.arithmetic.contracts.unresolved_term import UnresolvedSequenceTerm
 from number_compiler.arithmetic.fields.radix import iter_digits_lsd
+from number_compiler.resources.budget_exhausted import BudgetExhausted
 from number_compiler.resources.ledger import (
     LedgerReservation,
     OwnedMemo,
@@ -556,7 +557,7 @@ class RankFreeCommaTerm(GrammarEntryIssuer, PackedEntryBandReceiver):
         with self._lock:
             value = self.resolve_index()
             if max_bits is not None and value.bit_length() > max_bits:
-                raise ValueError(f"output exceeds --max-output-bits ({max_bits})")
+                raise BudgetExhausted(f"output exceeds --max-output-bits ({max_bits})")
             return value
 
     def width(self) -> int:
@@ -745,7 +746,7 @@ class RankFreeCommaTerm(GrammarEntryIssuer, PackedEntryBandReceiver):
                 return None
             width = view.width if isinstance(view, DecimalCollar) else view.exponent + 1
             if (width - 1) * 332192 // 100000 + 1 > max_bits:
-                raise ValueError(f"output exceeds --max-output-bits ({max_bits})")
+                raise BudgetExhausted(f"output exceeds --max-output-bits ({max_bits})")
             kernel = (
                 None if isinstance(view, GrammarEntryCut) else native_decimal_kernel()
             )

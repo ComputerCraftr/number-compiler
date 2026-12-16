@@ -12,6 +12,7 @@ from number_compiler.api.observation_adapters import (
 )
 from number_compiler.api.observation_types import ObservationId
 from number_compiler.api.observation_views import ObservationView
+from number_compiler.resources.budget_exhausted import BudgetExhausted
 from number_compiler.resources.ledger import ResourceLedger
 
 if TYPE_CHECKING:
@@ -105,7 +106,7 @@ def observe_continued_fraction(
             17 * 7 * (25 if target == 25 else 1)
             > context.request.presentation.max_output_bits
         ):
-            raise ValueError("pow5 face sums exceed --max-output-bits")
+            raise BudgetExhausted("pow5 face sums exceed --max-output-bits")
         owner = ledger.register("cf-face-sums", "observer-scratch")
         capacity = 1 << 20
         if ledger.max_nodes is not None:
@@ -142,7 +143,7 @@ def observe_continued_fraction(
             exact is not None
             and free.bit_count() + 1 > context.request.presentation.max_output_bits
         ):
-            raise ValueError("projective count exceeds --max-output-bits")
+            raise BudgetExhausted("projective count exceeds --max-output-bits")
         owner = ledger.register("cf-projective-face", "observer-scratch")
         with LedgerReservation(ledger, owner) as scratch:
             result = settled_lucas_defect(

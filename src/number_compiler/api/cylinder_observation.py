@@ -29,6 +29,7 @@ from number_compiler.arithmetic.polynomials.arithmetic_tile import (
     ArithmeticTile,
     ArithmeticTileSpec,
 )
+from number_compiler.resources.budget_exhausted import BudgetExhausted
 from number_compiler.sequences.collatz.carry_boundary.hensel_cylinders import (
     HenselCylinder,
 )
@@ -58,14 +59,14 @@ def observe_physical_clock(
     require_integer(max_ticks, "physical tick budget", 0)
     require_integer(max_digits, "digit budget", 1)
     if ticks > max_ticks or seed.bit_length() > max_digits:
-        raise ValueError("physical clock observation budget exceeded")
+        raise BudgetExhausted("physical clock observation budget exceeded")
     term = _term or PoweredCollatzTerm(
         seed, ticks, max_context_nodes=10000, max_cache_entries=20000
     )
     if (term.seed, term.steps) != (seed, ticks):
         raise ValueError("physical clock term belongs to another source request")
     if ticks and term.maximum_width > max_digits:
-        raise ValueError("physical clock target exceeds digit budget")
+        raise BudgetExhausted("physical clock target exceeds digit budget")
     clock = term.s_arithmetic_clock()
     ledger = term.resource_ledger
     with GrowthArithmeticEvaluator(ledger) as radial_evaluator:
@@ -149,7 +150,7 @@ class CollatzObservationContext:
         if not seed & 1:
             raise ValueError("accelerated event observations require an odd seed")
         if events > max_events or seed.bit_length() > 2 * max_digits:
-            raise ValueError("source observation budget exceeded")
+            raise BudgetExhausted("source observation budget exceeded")
         publisher = CollatzSourcePublisher(
             seed, events, max_events=max_events, max_digits=max_digits
         )
@@ -191,11 +192,11 @@ def observe_collatz(
     if not seed & 1:
         raise ValueError("accelerated event observations require an odd seed")
     if events > max_events or seed.bit_length() > 2 * max_digits:
-        raise ValueError("source observation budget exceeded")
+        raise BudgetExhausted("source observation budget exceeded")
     if modulus < 2 or modulus.bit_length() > 4096 or not 1 <= width <= 256:
-        raise ValueError("observer coefficient/width budget exceeded")
+        raise BudgetExhausted("observer coefficient/width budget exceeded")
     if not 0 <= precision <= 4096:
-        raise ValueError("observer precision budget exceeded")
+        raise BudgetExhausted("observer precision budget exceeded")
     context = _context or CollatzObservationContext(
         seed, events, max_events=max_events, max_digits=max_digits
     )
@@ -341,14 +342,14 @@ def observe_mirror(
     require_integer(max_digits, "digit budget", 1)
     first_width = require_integer(first_width, "first sheet width", 1)
     if first_width > max_digits:
-        raise ValueError("mirror sheet exceeds digit budget")
+        raise BudgetExhausted("mirror sheet exceeds digit budget")
     term = _term or ReverseAddPoweredTerm(
         seed, generation, base=base, max_context_nodes=10000, max_cache_entries=20000
     )
     if (term.seed, term.generation, term.base) != (seed, generation, base):
         raise ValueError("mirror term belongs to another source request")
     if term.maximum_width > max_digits:
-        raise ValueError("mirror target exceeds digit budget")
+        raise BudgetExhausted("mirror target exceeds digit budget")
     projection = term.mirror_obstruction(first_width=first_width)
     ledger = term.resource_ledger
     return {
@@ -381,10 +382,10 @@ def observe_etale_root(
         or family is FamilyId.MERSENNE
         and parameter > max_digits
     ):
-        raise ValueError("root observation width budget exceeded")
+        raise BudgetExhausted("root observation width budget exceeded")
     width = (1 << parameter) if family is FamilyId.FERMAT else parameter
     if width > max_digits:
-        raise ValueError("root observation width budget exceeded")
+        raise BudgetExhausted("root observation width budget exceeded")
     spec = ArithmeticTileSpec(family, width)
     factor = factor_from_etale_root(spec.modulus, defect)
     tile = ArithmeticTile.from_value(spec, defect)

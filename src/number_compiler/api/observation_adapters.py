@@ -37,6 +37,7 @@ from number_compiler.api.query_types import (
     ReverseAddTermQuery,
 )
 from number_compiler.arithmetic.contracts.family_identity import FamilyId
+from number_compiler.resources.budget_exhausted import BudgetExhausted
 from number_compiler.sequences.collatz.execution.observation_kind import (
     CollatzObservationKind,
 )
@@ -239,7 +240,7 @@ def admit_reverse(context: QueryContext) -> None:
     if not isinstance(payload, PoweredReverseAddTermPayload):
         raise TypeError("reverse/add query published a foreign term payload")
     if payload.term.maximum_width > options.max_digits:
-        raise ValueError("reverse/add observation target exceeds digit budget")
+        raise BudgetExhausted("reverse/add observation target exceeds digit budget")
 
 
 def _reverse_modular_views(
@@ -456,7 +457,7 @@ def admit_collatz(context: QueryContext) -> None:
     if not isinstance(payload, PoweredCollatzTermPayload):
         raise TypeError("Collatz query published a foreign term payload")
     if payload.term.maximum_width > options.clock_max_digits:
-        raise ValueError("physical clock target exceeds digit budget")
+        raise BudgetExhausted("physical clock target exceeds digit budget")
 
 
 def _event_context(
@@ -815,7 +816,7 @@ def observe_special(context: QueryContext, name: ObservationId) -> Packet:
             and sum(coordinates[2::2] if len(coordinates) % 2 else coordinates[1::2])
             > request.presentation.max_output_bits
         ):
-            raise ValueError("factor quotient band exceeds --max-output-bits")
+            raise BudgetExhausted("factor quotient band exceeds --max-output-bits")
         resolution = CanonicalSequenceCompiler().resolve_special_theorem(
             request.family.value,
             request.index,

@@ -13,6 +13,7 @@ from number_compiler.arithmetic.fields.radix import (
     reverse_radix_integer,
     value_from_lsd_digits,
 )
+from number_compiler.resources.budget_exhausted import BudgetExhausted
 from number_compiler.resources.ledger import ResourceLedger
 
 if TYPE_CHECKING:
@@ -520,7 +521,7 @@ class XorRev8Term:
         with self._lock:
             width = self.estimated_bit_length
             if width > max_bits:
-                raise ValueError(f"output exceeds --max-output-bits ({max_bits})")
+                raise BudgetExhausted(f"output exceeds --max-output-bits ({max_bits})")
             if width > self.query.max_state_bits:
                 raise BlockContextBudgetExceeded(
                     "XOR reversal output exceeds --max-state-bits"
