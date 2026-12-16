@@ -1107,7 +1107,9 @@ each possible pair, and each window test against `--max-observer-terms`.
 The heap counters report actual operations within that reservation.
 Insufficient work or storage causes refusal. A positive count says
 nothing about the existence of an infinite continuation.
-Use `safety.seed-range` for the sorted list.
+When the four-quarter setup exceeds the work budget, a supported sparse
+join counts accepted pairs without collecting or sorting seeds. Use
+`safety.seed-range` for the sorted list.
 
 ### Finite seeds and binary carry ports
 
@@ -1121,7 +1123,7 @@ some fractional part staying strictly below one half through three steps.
 It returns 1, 4, 5 and 6. Use `1 <= seed-bits <= nth <= 4096`.
 The split index charges setup branches and search visits against
 `--max-observer-terms` and each returned seed against `--max-output-bits`
-at the declared width. When the two full banks exceed the setup budget,
+at the declared width. When building and searching the two full banks risks exceeding the work budget,
 a sparse join can reuse one shorter prefix bank on both sides. It rotates
 a mask of allowed suffixes, checks both neighboring buckets including wrap,
 then checks each candidate against the exact integer and fractional bounds.

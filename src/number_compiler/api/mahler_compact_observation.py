@@ -414,10 +414,22 @@ def observe_seed_range(
     try:
         capacity, setup = bounded_word_capacity(depth, split, limit)
     except BlockContextBudgetExceeded:
-        # Only replace a refused full-bank plan. No words have been acquired.
+        # No words have been acquired.
         sparse = sparse_nodes(bits, depth, limit)
     else:
+        # A balanced bank pays one probe per left word plus every scanned
+        # pair. Use mean occupancy only to select an algorithm. Both joins
+        # still enforce the exact budget as they run.
         sparse = 0
+        if (
+            2 * split == depth
+            and 10 <= depth - bits <= split
+            and setup + capacity + (capacity**2 >> (depth - bits)) > limit
+        ):
+            try:
+                sparse = sparse_nodes(bits, depth, limit)
+            except BlockContextBudgetExceeded:
+                pass  # The existing split still has a valid setup plan.
     # A seed consumes its declared width, including leading zeros. The
     # excluded zero is still checked by the range index.
     outputs = min(context.request.presentation.max_output_bits // bits, limit)

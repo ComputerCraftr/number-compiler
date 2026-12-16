@@ -4,7 +4,7 @@ import hashlib
 import json
 import subprocess
 from pathlib import Path
-from typing import Literal
+from typing import Literal, cast
 
 import pytest
 
@@ -60,3 +60,44 @@ def test_sparse_seed_range_installed(
         digest.hexdigest()
         == "94d11360958d91d963a202be286eba194f32f0bc8af7dd8045039b72cf6b0fc6"
     )
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize("mode", ("native", "pure"))
+def test_count_only_no_list_and_nearly_full_split(
+    mode: Literal["pure", "native"], tmp_path: Path
+) -> None:
+    def query(depth: int, bits: int, name: str) -> dict[str, object]:
+        command = console_command(
+            installed_interpreter(mode),
+            "antihydra",
+            "--nth",
+            str(depth),
+            "--no-value",
+            "--seed-bits",
+            str(bits),
+            "--info",
+            name,
+            "--format",
+            "json",
+        )
+        process = subprocess.run(
+            command,
+            cwd=tmp_path,
+            env=installed_environment(),
+            capture_output=True,
+            text=True,
+            timeout=20,
+            check=True,
+        )
+        packet: dict[str, object] = json.loads(process.stdout)["info"][name]
+        return packet
+
+    counted = query(66, 44, "safety.seed-count")
+    assert counted["positive_count"] == 156135 and "seeds" not in counted
+    listed = query(58, 36, "safety.seed-range")
+    assert listed["positive_count"] == 6011
+    seeds = listed["seeds"]
+    assert isinstance(seeds, list)
+    rows = cast(list[int], seeds)
+    assert rows[0] == 13272845 and rows[-1] == 68718205748
