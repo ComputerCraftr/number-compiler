@@ -1,6 +1,7 @@
 """Resource refusal must never publish a partial exact result."""
 
 import json
+from typing import Never
 
 import pytest
 
@@ -12,8 +13,12 @@ from number_compiler.resources.budget_exhausted import BudgetExhausted
 @pytest.mark.parametrize(
     "error", [BudgetExhausted("work limit"), BlockContextBudgetExceeded("node limit")]
 )
-def test_typed_budget_refusal(monkeypatch, capsys, error):
-    def refuse(*args, **kwargs):
+def test_typed_budget_refusal(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    error: Exception,
+) -> None:
+    def refuse(*args: object, **kwargs: object) -> Never:
         raise error
 
     monkeypatch.setattr(cli, "_execute", refuse)
