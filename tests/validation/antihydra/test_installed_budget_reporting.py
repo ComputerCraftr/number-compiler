@@ -26,12 +26,11 @@ def test_incomplete_exclusion_and_text(
         "--info",
         "safety.seed-exclusion",
         "--exit-limit",
-        "7",
     )
 
-    def run(*extra: str) -> subprocess.CompletedProcess[str]:
+    def run(*extra: str, horizon: int = 7) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
-            console_command(installed_interpreter(mode), *args, *extra),
+            console_command(installed_interpreter(mode), *args, str(horizon), *extra),
             cwd=tmp_path,
             env=installed_environment(),
             capture_output=True,
@@ -53,8 +52,43 @@ def test_incomplete_exclusion_and_text(
     assert "certified_worst_case_exit" not in packet
     text_result = run()
     assert text_result.returncode == 3
-    assert "incomplete" in text_result.stdout
-    assert "undecided" in text_result.stdout
+    assert not text_result.stdout
+    assert json.loads(text_result.stderr)["safety.seed-exclusion"] == packet
+    assert packet["last_observed_exit"] == 6 and "last_exit" not in packet
+    at_depth = run("--format", "json", horizon=3)
+    assert at_depth.returncode == 3
+    initial = json.loads(at_depth.stdout)["info"]["safety.seed-exclusion"]
+    assert initial["undecided"] == 4
+    assert not {
+        "first_exit",
+        "last_seed",
+        "last_observed_exit",
+        "last_exit",
+        "certified_worst_case_exit",
+    }.intersection(initial)
+    complete = run("--format", "json", horizon=12)
+    assert complete.returncode == 0
+    final = json.loads(complete.stdout)["info"]["safety.seed-exclusion"]
+    assert final["completion"] == "complete" and final["undecided"] == 0
+    assert final["certified_worst_case_exit"] == final["last_exit"] == 12
+    assert final["excluded_through_horizon"] == 7
+    mixed = run("--format", "json", "--info", "safety.seed-count")
+    assert mixed.returncode == 3
+    info = json.loads(mixed.stdout)["info"]
+    assert info["safety.seed-exclusion"] == packet
+    assert info["safety.seed-count"]["positive_count"] == 4
+    assert info["safety.seed-count"]["status"] == "available"
+    capped = run(
+        "--format", "json", "--info", "safety.seed-count", "--max-observer-terms", "1"
+    )
+    assert capped.returncode == 2
+    refusal = json.loads(capped.stdout)
+    assert set(refusal) == {"status", "error"}
+    assert refusal["status"] == "budget_exhausted"
+    assert refusal["error"]["message"]
+    text_refusal = run("--max-observer-terms", "1")
+    assert text_refusal.returncode == 2 and not text_refusal.stdout
+    assert "number-compiler:" in text_refusal.stderr
 
 
 @pytest.mark.validation
@@ -92,7 +126,7 @@ def test_json_budget_and_invalid_flags(
         == 156135
     )
     refused = run(*base, "--max-observer-terms", "955042")
-    assert refused.returncode != 0
+    assert refused.returncode == 2
     result = json.loads(refused.stdout)
     assert result["status"] == "budget_exhausted"
     assert "info" not in result and "value" not in result

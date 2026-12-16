@@ -58,7 +58,9 @@ def test_only_an_explicit_factor_band_opens_the_source(
         )
         == 2
     )
-    assert "factor quotient band exceeds" in capsys.readouterr().err
+    refusal = json.loads(capsys.readouterr().out)
+    assert refusal["status"] == "budget_exhausted"
+    assert "factor quotient band exceeds" in refusal["error"]["message"]
 
 
 def test_multiple_factor_bands_reuse_a_single_source_and_revoke_on_close(
@@ -101,7 +103,9 @@ def test_multiple_factor_bands_reuse_a_single_source_and_revoke_on_close(
     with pytest.raises(ValueError, match="closed"):
         readers[0].read_band(111, 32)
     assert main([*args, "--max-output-bits", "79"]) == 2
-    assert "factor quotient band exceeds" in capsys.readouterr().err
+    refusal = json.loads(capsys.readouterr().out)
+    assert refusal["status"] == "budget_exhausted"
+    assert "factor quotient band exceeds" in refusal["error"]["message"]
 
     assert main(args[:-1] + ["0,96,32,155,2,128,16"]) == 0
     selected = json.loads(capsys.readouterr().out)["info"]["number-theory.factor"]

@@ -170,4 +170,7 @@ def test_installed_hex_rank_work_and_stage_limits(
         if index == 1025:
             assert expected in denied.stderr and not denied.stdout
         else:
-            assert json.loads(denied.stdout)["status"] == "budget_exhausted"
+            refusal = json.loads(denied.stdout)
+            assert refusal["status"] == "budget_exhausted"
+            assert expected in refusal["error"]["message"]
+            assert "value" not in refusal and "info" not in refusal

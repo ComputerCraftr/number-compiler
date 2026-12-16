@@ -810,7 +810,12 @@ def test_collatz_clock_budget_rejection_precedes_observer_preparation(
         ]
     )
     assert status == 2
-    assert "physical clock target exceeds digit budget" in capsys.readouterr().err
+    captured = capsys.readouterr()
+    assert not captured.err
+    assert json.loads(captured.out) == {
+        "status": "budget_exhausted",
+        "error": {"message": "physical clock target exceeds digit budget"},
+    }
 
 
 def test_failed_collatz_prepare_retries_without_reprojecting(

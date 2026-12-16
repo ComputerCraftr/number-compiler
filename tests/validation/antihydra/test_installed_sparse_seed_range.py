@@ -40,7 +40,10 @@ def test_sparse_seed_range_installed(
         check=False,
     )
     assert refused.returncode == 2
-    assert json.loads(refused.stdout)["status"] == "budget_exhausted"
+    refusal = json.loads(refused.stdout)
+    assert refusal["status"] == "budget_exhausted"
+    assert "--max-output-bits" in refusal["error"]["message"]
+    assert "value" not in refusal and "info" not in refusal
     one_short = subprocess.run(
         [*command, "--max-output-bits", "6869939"],
         cwd=tmp_path,
