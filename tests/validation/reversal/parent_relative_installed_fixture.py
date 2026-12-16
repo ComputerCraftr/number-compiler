@@ -582,7 +582,38 @@ def _check_hermite_band(
             replace(action)
 
 
+def _verify_native_diagonal() -> None:
+    from number_compiler.arithmetic.carry.native_reverse_actions import (
+        diagonal_endpoint,
+    )
+    from number_compiler.resources.ledger import ResourceLedger
+
+    expected = 139
+    for _ in range(512):
+        expected = 2 * int(str(expected)[::-1])
+    ledger = ResourceLedger()
+    owner = ledger.register("installed-diagonal-control", "scratch")
+    try:
+        with patch.dict(os.environ, {"NUMBER_COMPILER_ENABLE_REV10_DENSE": "0"}):
+            result = diagonal_endpoint(
+                ledger,
+                owner,
+                139,
+                2,
+                512,
+                4096,
+                lambda digits, _work: int(digits),
+            )
+        assert result == expected
+        assert ledger.counters[NATIVE_DIAGONAL_TILES] > 0
+        assert ledger.nodes == ledger.entries == 0
+    finally:
+        ledger.mark_disposed(owner)
+
+
 def _selected_bands(mode: str) -> None:
+    if mode == "native":
+        _verify_native_diagonal()
     if mode == "pure":
         row = next(
             row
@@ -605,7 +636,7 @@ def _selected_bands(mode: str) -> None:
     ) as term:
         with _refusal("issued endpoint"):
             prepare_shared_band_parent(term)
-        before = _endpoint_budget(term, mode, NATIVE_DIAGONAL_TILES)
+        before = _endpoint_budget(term, mode)
         ledger = term.resource_ledger
         with _refusal("edge budget"):
             prepare_shared_band_parent(term, max_edges=1)
