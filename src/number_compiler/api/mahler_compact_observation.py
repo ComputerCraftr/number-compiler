@@ -367,11 +367,18 @@ def observe_seed_range(
     context: QueryContext, options: AntihydraObservationOptions
 ) -> Packet:
     """The depth belongs to the range operation, independent of the blank run."""
+    from number_compiler.arithmetic.contracts.block_effect import (
+        BlockContextBudgetExceeded,
+    )
     from number_compiler.sequences.antihydra.mahler_joint_future import (
         MahlerJointFutureAction,
     )
     from number_compiler.sequences.antihydra.mahler_split_window import (
         bounded_word_capacity,
+    )
+    from number_compiler.sequences.antihydra.mahler_suffix_window import (
+        sparse_nodes,
+        suffix_range,
     )
 
     bits = options.seed_bits
@@ -380,7 +387,14 @@ def observe_seed_range(
         raise ValueError("expected a positive seed width within the finite depth")
     split = min(bits, depth // 2)
     limit = options.max_observer_terms
-    capacity, setup = bounded_word_capacity(depth, split, limit)
+    capacity = setup = 0
+    try:
+        capacity, setup = bounded_word_capacity(depth, split, limit)
+    except BlockContextBudgetExceeded:
+        # Only replace a refused full-bank plan. No words have been acquired.
+        sparse = sparse_nodes(bits, depth, limit)
+    else:
+        sparse = 0
     # A seed consumes its declared width, including leading zeros. The
     # excluded zero is still checked by the range index.
     outputs = min(context.request.presentation.max_output_bits // bits, limit)
@@ -388,16 +402,33 @@ def observe_seed_range(
     ledger = ResourceLedger(compiler.max_context_nodes, compiler.max_cache_entries)
     owner = ledger.register("mahler-split-range", "observer-scratch")
     # Both word fronts, sorted pairs, index and scratch for the sorted result.
-    nodes = (
-        128 + capacity * (80 + depth // 4) + min(outputs, 1 << bits) * (10 + bits // 32)
+    nodes = (sparse or 128 + capacity * (80 + depth // 4)) + min(outputs, 1 << bits) * (
+        10 + bits // 32
     )
     with ledger.reservation(owner, nodes=nodes):
-        index = MahlerJointFutureAction.split_window_index(
-            depth, split, max_words=capacity
-        )
-        if index.setup_branches != setup:
-            raise ArithmeticError("finite word count differs from the joint guard")
-        seeds = index.seeds(bits, max_candidates=outputs + 1, max_nodes=limit - setup)
+        if sparse:
+            result = suffix_range(bits, depth, limit=limit, outputs=outputs)
+            split, setup, seeds = result.split, result.setup_branches, result.seeds
+            visits, tests, size = (
+                result.last_nodes,
+                result.last_candidates,
+                result.retained_bytes,
+            )
+        else:
+            index = MahlerJointFutureAction.split_window_index(
+                depth, split, max_words=capacity
+            )
+            if index.setup_branches != setup:
+                raise ArithmeticError("finite word count differs from the joint guard")
+            seeds = index.seeds(
+                bits, max_candidates=outputs + 1, max_nodes=limit - setup
+            )
+            visits, tests, size = (
+                index.last_nodes,
+                index.last_candidates,
+                index.retained_bytes,
+            )
+            del index
         packet: dict[str, object] = {
             "depth": depth,
             "seed_bits": bits,
@@ -405,12 +436,11 @@ def observe_seed_range(
             "positive_count": len(seeds),
             "seeds": seeds,
             "setup_branches": setup,
-            "range_nodes": index.last_nodes,
-            "candidate_tests": index.last_candidates,
-            "index_bytes": index.retained_bytes,
+            "range_nodes": visits,
+            "candidate_tests": tests,
+            "index_bytes": size,
             "scope": "positive centered seeds below 2^seed_bits with a nonempty finite fractional guard",
         }
-        del index
         context.reserve_observation_storage(ledger, _packet_nodes(packet))
         return publish_observation(context, ObservationId.SAFETY_SEED_RANGE, packet)
 

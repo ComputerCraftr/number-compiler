@@ -1121,7 +1121,16 @@ some fractional part staying strictly below one half through three steps.
 It returns 1, 4, 5 and 6. Use `1 <= seed-bits <= nth <= 4096`.
 The split index charges setup branches and search visits against
 `--max-observer-terms` and each returned seed against `--max-output-bits`
-at the declared width. For one specified fractional tail, use the
+at the declared width. When the two full banks exceed the setup budget,
+a sparse join can reuse one shorter prefix bank on both sides. It rotates
+a mask of allowed suffixes, checks both neighboring buckets including wrap,
+then checks each candidate against the exact integer and fractional bounds.
+The work limit counts source branches, attempted joins, bucket records,
+suffix tests, mask probes and inspected pairs. To request a larger list,
+set an explicit output allowance. For example, 44-bit seeds at depth 66
+require 6,869,940 output bits. The default output budget refuses this list.
+
+For one specified fractional tail, use the
 `finite-safety` detail of `safety.ledger`.
 
 The second command subtracts the floor correction from the raw product
