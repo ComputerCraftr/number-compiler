@@ -1,0 +1,30 @@
+"""Resource refusal must never publish a partial exact result."""
+
+import json
+
+import pytest
+
+from number_compiler.api import cli
+from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
+from number_compiler.resources.budget_exhausted import BudgetExhausted
+
+
+@pytest.mark.parametrize(
+    "error", [BudgetExhausted("work limit"), BlockContextBudgetExceeded("node limit")]
+)
+def test_typed_budget_refusal(monkeypatch, capsys, error):
+    def refuse(*args, **kwargs):
+        raise error
+
+    monkeypatch.setattr(cli, "_execute", refuse)
+    assert cli.main(["collatz", "--seed", "3", "--nth", "1", "--format", "json"]) == 2
+    output = capsys.readouterr()
+    assert json.loads(output.out) == {
+        "status": "budget_exhausted",
+        "error": {"message": str(error)},
+    }
+    assert output.err == ""
+    assert cli.main(["collatz", "--seed", "3", "--nth", "1"]) == 2
+    output = capsys.readouterr()
+    assert output.out == ""
+    assert str(error) in output.err

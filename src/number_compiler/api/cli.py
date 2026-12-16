@@ -27,6 +27,7 @@ from number_compiler.api.registry_cli import family_listing
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 from number_compiler.arithmetic.contracts.unresolved_term import UnresolvedSequenceTerm
+from number_compiler.resources.budget_exhausted import BudgetExhausted
 
 
 def _unresolved_packet(
@@ -104,7 +105,9 @@ def _execute(
             )
             bits = max(1, scalar.bit_length())
             if bits > request.presentation.max_output_bits:
-                raise ValueError((bits, request.presentation.max_output_bits))
+                raise BudgetExhausted(
+                    f"output exceeds --max-output-bits ({request.presentation.max_output_bits})"
+                )
             return _rendering.radix_string(scalar, 10), {}, None, False
     from number_compiler.api.cli_context import QueryContext, information_unresolved
     from number_compiler.api.number_api import NumberCompiler
@@ -429,12 +432,25 @@ def main(argv: list[str] | None = None, *, shared_cache: bool = True) -> int:
                 file=sys.stderr,
             )
         return 3
+    except (BudgetExhausted, BlockContextBudgetExceeded) as exc:
+        if (
+            isinstance(request, (QueryRequest, OEISRequest))
+            and request.presentation.format is OutputFormat.JSON
+        ):
+            print(
+                json.dumps(
+                    {"status": "budget_exhausted", "error": {"message": str(exc)}},
+                    sort_keys=True,
+                )
+            )
+        else:
+            print(f"number-compiler: {exc}", file=sys.stderr)
+        return 2
     except (
         ValueError,
         TypeError,
         IndexError,
         OverflowError,
-        BlockContextBudgetExceeded,
     ) as exc:
         print(f"number-compiler: {exc}", file=sys.stderr)
         return 2
