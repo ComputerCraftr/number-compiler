@@ -166,6 +166,8 @@ def test_installed_hex_rank_work_and_stage_limits(
             timeout=20,
             check=False,
         )
-        assert (
-            denied.returncode == 2 and expected in denied.stderr and not denied.stdout
-        )
+        assert denied.returncode == 2
+        if index == 1025:
+            assert expected in denied.stderr and not denied.stdout
+        else:
+            assert json.loads(denied.stdout)["status"] == "budget_exhausted"
