@@ -160,8 +160,9 @@ def test_installed_seed_exclusion(
             capture_output=True,
             text=True,
             timeout=15,
-            check=True,
+            check=False,
         )
+        assert result.returncode == (0 if limit == 76 else 3)
         packet = json.loads(result.stdout)["info"]["safety.seed-exclusion"]
         assert packet["positive_count"] == 11906 and packet["first_exit"] == 47
         assert packet["all_excluded"] is (limit == 76)
@@ -193,7 +194,8 @@ def test_installed_seed_exclusion(
             text=True,
             timeout=15,
         )
-        assert refused.returncode == 2 and not refused.stdout
+        assert refused.returncode == 2
+        assert json.loads(refused.stdout)["status"] == "budget_exhausted"
 
 
 @pytest.mark.validation
@@ -258,7 +260,8 @@ def test_installed_seed_exclusion_masked_window(
             text=True,
             timeout=15,
         )
-        assert refused.returncode == 2 and not refused.stdout
+        assert refused.returncode == 2
+        assert json.loads(refused.stdout)["status"] == "budget_exhausted"
 
 
 @pytest.mark.validation
@@ -289,8 +292,9 @@ def test_installed_seed_exclusion_last_exit_boundary(
             capture_output=True,
             text=True,
             timeout=15,
-            check=True,
+            check=False,
         )
+        assert result.returncode == (0 if expected else 3)
         packet = json.loads(result.stdout)["info"]["safety.seed-exclusion"]
         assert packet["positive_count"] == 722
         assert packet["all_excluded"] is expected
@@ -302,4 +306,5 @@ def test_installed_seed_exclusion_last_exit_boundary(
             )
         else:
             assert packet["unresolved"] > 0
-            assert packet["last_exit"] < 61
+            assert packet["last_observed_exit"] < 61
+            assert "last_exit" not in packet
