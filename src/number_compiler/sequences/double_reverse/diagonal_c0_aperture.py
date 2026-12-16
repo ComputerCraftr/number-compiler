@@ -17,7 +17,7 @@ from number_compiler.arithmetic.automata.mixed_radix_carry import (
 )
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.kernels import reflected_multiply_module
-from number_compiler.resources.ledger import LedgerReservation, ResourceLedger
+from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.metric_keys import double_reverse as keys
 
 from .packed_c0_aperture import PackedC0Aperture, reverse_double_digits
@@ -82,17 +82,18 @@ def issue_diagonal_inlet(
     # them. No phase-indexed action or coefficient vector is retained.
     if max_cells - source_cells < CARRY_FACTOR_WORK_LIMIT:
         return None
+    # A refused inlet can retry on the same ledger. Release each temporary
+    # charge without retiring the named account used by the next attempt.
     factor_owner = ledger.register("C0-carry-factor-workspace", "observer-scratch")
     try:
-        with LedgerReservation(ledger, factor_owner) as scratch:
-            scratch.reserve(nodes=CARRY_FACTOR_WORKSPACE_WORDS, entries=1)
+        with ledger.reservation(
+            factor_owner, nodes=CARRY_FACTOR_WORKSPACE_WORDS, entries=1
+        ):
             support = compile_carry_support(CARRY_FACTOR_WORK_LIMIT)
     except BlockContextBudgetExceeded:
         # Fixed preflight allocation; never open the old source on refusal.
         ledger.bump(keys.DOUBLE_REVERSE_C0_DIAGONAL_REFUSALS)
         return None
-    finally:
-        ledger.mark_disposed(factor_owner)
     ledger.bump(keys.DOUBLE_REVERSE_C0_CARRY_FACTOR_WORK, support.work)
     ledger.bump(keys.DOUBLE_REVERSE_C0_CARRY_CAUCHY_EVALS, support.evaluations)
     old_width = ledger.counters.get(keys.DOUBLE_REVERSE_C0_CARRY_SEPARATOR, 0)
@@ -102,20 +103,15 @@ def issue_diagonal_inlet(
         )
     remaining = max_cells - source_cells - support.work
     owner = ledger.register("C0-diagonal-inlet-workspace", "observer-scratch")
-    try:
-        with LedgerReservation(ledger, owner) as scratch:
-            # Static native atlas is shared read-only. Include it anyway in
-            # the existing query workspace envelope, with ABI result copies.
-            scratch.reserve(nodes=3200, entries=1)
-            packed, refused, stats = call(
-                bytes(digits),
-                support.table,
-                shape.anchor - start,
-                shape.inlet,
-                remaining,
-            )
-    finally:
-        ledger.mark_disposed(owner)
+    # Include the shared read-only atlas and ABI result copies.
+    with ledger.reservation(owner, nodes=3200, entries=1):
+        packed, refused, stats = call(
+            bytes(digits),
+            support.table,
+            shape.anchor - start,
+            shape.inlet,
+            remaining,
+        )
     tiles, fringe, free, visits, reads, writes, represented, charged, peak = stats
     if (
         any(type(v) is not int or v < 0 for v in stats)

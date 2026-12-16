@@ -164,7 +164,9 @@ PyObject *cut_diagonal_inlet(PyObject * /*unused*/, PyObject *args) {
             return nullptr;
         }
         const auto &w = result.work;
-        return Py_BuildValue("(y#O(KKKKKKKKK))", result.packed.data(),
+        // y# maps a null pointer to None even for an empty byte payload.
+        const char *payload = result.packed.empty() ? "" : result.packed.data();
+        return Py_BuildValue("(y#O(KKKKKKKKK))", payload,
             static_cast<Py_ssize_t>(result.packed.size()),
             result.refused ? Py_True : Py_False,
             static_cast<unsigned long long>(w.tiles),
