@@ -642,6 +642,7 @@ def _joined_hermite_cli() -> None:
         for position in range(start, start + count)
     ]
     expected = [(digits[0] - digits[1]) % 16, digits[1] % 16]
+    assert expected == [3, 1]
     seed = bytes(digit + ord("0") for digit in source_row).decode("ascii")
     args = [
         "2rev10",
@@ -663,9 +664,50 @@ def _joined_hermite_cli() -> None:
         "--format",
         "json",
     ]
+    from number_compiler.sequences.double_reverse import hermite_band_graph
+    from number_compiler.sequences.double_reverse.dyadic_residue import (
+        two_tick_aperture,
+    )
+
+    original = hermite_band_graph.compile_hermite_graph
+    calls = 0
+
+    def checked(
+        parent: bytes,
+        growth: tuple[int, ...],
+        initial: tuple[bytes, bytes],
+        **limits: int,
+    ) -> hermite_band_graph.HermiteGraph:
+        nonlocal calls
+        calls += 1
+        units = ((1 << (8 * (hermite_band_graph.CONTEXT + 3))) - 1) // 255
+        for phase, word in enumerate(initial):
+            source = parent[4 * phase + 2 : 4 * phase + 4] + word
+            quiet = 1 - growth[phase]
+            for exterior in range(10):
+                physical = source + bytes((exterior,))
+                representative = source + bytes((0 if exterior < 5 else 5,))
+                expected_row = two_tick_aperture(
+                    physical, quiet, hermite_band_graph.CONTEXT + 2
+                )
+                assert expected_row == two_tick_aperture(
+                    representative, quiet, hermite_band_graph.CONTEXT + 2
+                )
+                assert expected_row == hermite_band_graph.packed_two_tick_aperture(
+                    int.from_bytes(physical, "little"),
+                    units,
+                    hermite_band_graph.CONTEXT + 2,
+                    quiet,
+                )
+        return original(parent, growth, initial, **limits)
+
     capture = io.StringIO()
-    with contextlib.redirect_stdout(capture):
+    with (
+        contextlib.redirect_stdout(capture),
+        patch.object(hermite_band_graph, "compile_hermite_graph", side_effect=checked),
+    ):
         assert main(args, shared_cache=False) == 0
+    assert calls == 1
     packet = json.loads(capture.getvalue())
     view = packet["info"]["spatial.hermite"]
     assert view["coefficients"] == expected

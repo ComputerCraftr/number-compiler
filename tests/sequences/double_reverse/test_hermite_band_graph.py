@@ -132,3 +132,32 @@ def test_equal_joined_support_does_not_authorize_a_later_carry() -> None:
     assert (left[33], left[34]) == (6, 8)
     assert (right[33], right[34]) == (6, 1)
     assert left[34] // 5 != right[34] // 5
+
+
+def test_grouped_exterior_preserves_first_state_and_edge_refusal(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.sequences.double_reverse import hermite_band_graph as graph
+
+    monkeypatch.setattr(graph, "PERIOD", 2)
+    calls: list[int] = []
+
+    def new_state(_source: int, _units: int, width: int, _quiet: int) -> bytes:
+        calls.append(_source)
+        return bytes((0, 0)) + bytes((2,)) * (width - 2)
+
+    monkeypatch.setattr(graph, "packed_two_tick_aperture", new_state)
+    source = (bytes(8), (1, 1, 1, 1), (bytes(CONTEXT), bytes((1,)) * CONTEXT))
+    for edges, states, reason in (
+        (0, 2, "edge budget"),
+        (1, 2, "state budget"),
+        (1, 3, "edge budget"),
+        (4, 3, "edge budget"),
+        (5, 3, "edge budget"),
+    ):
+        calls.clear()
+        with pytest.raises(ValueError, match=reason):
+            graph.compile_hermite_graph(
+                *source, max_states=states, max_edges=edges, max_rounds=4
+            )
+        assert len(calls) == int(edges > 0)

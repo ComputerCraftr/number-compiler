@@ -232,13 +232,103 @@ proof -
     using local by (simp add: left_carry_def)
 qed
 
+text \<open>The source word is listed in the multiplication chart. The first
+sweep has two leading zero digit positions and one leading carry position.
+A retained width-w aperture reads first-sweep indices at most w+1. The
+appended exterior digit's doubled part starts at w+2, while its threshold
+may enter at w+1. These lemmas establish the two retained slices and connect
+interior first-sweep cells to the registered double-reversal source law.\<close>
+
+definition double_reverse_aperture_first_port :: "nat list \<Rightarrow> nat \<Rightarrow> nat" where
+  "double_reverse_aperture_first_port xs i =
+   (if 2 \<le> i \<and> i - 2 < length xs then 2 * (xs ! (i - 2)) mod 10 else 0) +
+   (if 1 \<le> i \<and> i - 1 < length xs then threshold5_digit (xs ! (i - 1)) else 0)"
+
+lemma double_reverse_aperture_exterior_equal:
+  fixes xs :: "nat list" and a b i :: nat
+  assumes "i \<le> length xs + 1" "threshold5_digit a = threshold5_digit b"
+  shows "double_reverse_aperture_first_port (xs @ [a]) i = double_reverse_aperture_first_port (xs @ [b]) i"
+  using assms by (auto simp: double_reverse_aperture_first_port_def nth_append split: if_splits; presburger)
+
+theorem double_reverse_aperture_retained_slices:
+  fixes xs :: "nat list" and a b quiet width :: nat
+  assumes "length xs = width" "quiet \<le> 1"
+    "threshold5_digit a = threshold5_digit b"
+  shows "map (\<lambda>i. double_reverse_aperture_first_port (xs @ [a]) (quiet + i)) [0..<width] =
+         map (\<lambda>i. double_reverse_aperture_first_port (xs @ [b]) (quiet + i)) [0..<width]"
+    and "map (\<lambda>i. double_reverse_aperture_first_port (xs @ [a]) (quiet + 1 + i)) [0..<width] =
+         map (\<lambda>i. double_reverse_aperture_first_port (xs @ [b]) (quiet + 1 + i)) [0..<width]"
+proof -
+  have bound: "\<And>i. i < width \<Longrightarrow> quiet + i \<le> length xs + 1"
+    "\<And>i. i < width \<Longrightarrow> quiet + 1 + i \<le> length xs + 1" using assms by auto
+  show "map (\<lambda>i. double_reverse_aperture_first_port (xs @ [a]) (quiet + i)) [0..<width] =
+    map (\<lambda>i. double_reverse_aperture_first_port (xs @ [b]) (quiet + i)) [0..<width]"
+  proof (rule map_cong[OF refl])
+    fix i assume "i \<in> set [0..<width]"
+    then have "quiet + i \<le> length xs + 1" using bound(1) by simp
+    then show "double_reverse_aperture_first_port (xs @ [a]) (quiet + i) = double_reverse_aperture_first_port (xs @ [b]) (quiet + i)"
+      using assms(3) by (rule double_reverse_aperture_exterior_equal)
+  qed
+  show "map (\<lambda>i. double_reverse_aperture_first_port (xs @ [a]) (quiet + 1 + i)) [0..<width] =
+    map (\<lambda>i. double_reverse_aperture_first_port (xs @ [b]) (quiet + 1 + i)) [0..<width]"
+  proof (rule map_cong[OF refl])
+    fix i assume "i \<in> set [0..<width]"
+    then have "quiet + 1 + i \<le> length xs + 1" using bound(2) by simp
+    then show "double_reverse_aperture_first_port (xs @ [a]) (quiet + 1 + i) = double_reverse_aperture_first_port (xs @ [b]) (quiet + 1 + i)"
+      using assms(3) by (rule double_reverse_aperture_exterior_equal)
+  qed
+qed
+
+lemma double_reverse_aperture_source_cell:
+  fixes xs :: "nat list" and i :: nat
+  assumes "2 \<le> i" "i \<le> length xs" "xs ! (i - 2) < 10"
+  shows "double_reverse_aperture_first_port xs i = double_reverse_first_pass_cell (xs ! (i - 1)) (xs ! (i - 2))"
+proof -
+  have digit: "xs ! (i - 2) = 0 \<or> xs ! (i - 2) = 1 \<or> xs ! (i - 2) = 2 \<or>
+    xs ! (i - 2) = 3 \<or> xs ! (i - 2) = 4 \<or> xs ! (i - 2) = 5 \<or>
+    xs ! (i - 2) = 6 \<or> xs ! (i - 2) = 7 \<or> xs ! (i - 2) = 8 \<or> xs ! (i - 2) = 9"
+    using assms by arith
+  show ?thesis using digit assms by (auto simp: double_reverse_aperture_first_port_def double_reverse_first_pass_cell_def threshold5_digit_def)
+qed
+
+definition double_reverse_aperture_output_port :: "nat list \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat" where
+  "double_reverse_aperture_output_port xs quiet i = (2 * double_reverse_aperture_first_port xs (quiet + 1 + i)) mod 10 +
+     threshold5_digit (double_reverse_aperture_first_port xs (quiet + i))"
+
+theorem double_reverse_aperture_threshold_classes:
+  fixes xs :: "nat list" and a b quiet width :: nat
+  assumes "length xs = width" "quiet \<le> 1"
+    "threshold5_digit a = threshold5_digit b"
+  shows "map (double_reverse_aperture_output_port (xs @ [a]) quiet) [0..<width] =
+         map (double_reverse_aperture_output_port (xs @ [b]) quiet) [0..<width]"
+proof (rule map_cong[OF refl])
+  fix x assume "x \<in> set [0..<width]"
+  then have bounds: "quiet + 1 + x \<le> length xs + 1"
+    "quiet + x \<le> length xs + 1" using assms by auto
+  have left: "double_reverse_aperture_first_port (xs @ [a]) (quiet + 1 + x) = double_reverse_aperture_first_port (xs @ [b]) (quiet + 1 + x)"
+    by (rule double_reverse_aperture_exterior_equal[OF bounds(1) assms(3)])
+  have right: "double_reverse_aperture_first_port (xs @ [a]) (quiet + x) = double_reverse_aperture_first_port (xs @ [b]) (quiet + x)"
+    by (rule double_reverse_aperture_exterior_equal[OF bounds(2) assms(3)])
+  show "double_reverse_aperture_output_port (xs @ [a]) quiet x = double_reverse_aperture_output_port (xs @ [b]) quiet x"
+    by (simp only: double_reverse_aperture_output_port_def left right)
+qed
+
+lemma double_reverse_exterior_representative:
+  fixes digit :: nat
+  assumes "digit < 10"
+  shows "threshold5_digit digit = threshold5_digit (if digit < 5 then 0 else 5)"
+  using assms by (auto simp: threshold5_digit_def)
+
 ML \<open>
   val checked = @{thms double_reflection_local_lift double_reflection_ordered_lift
     reflected_digit_inverse double_reverse_padded_reflection_seams
     double_reverse_padded_source_trim_high double_reverse_physical_reflection_seams
     double_reverse_physical_ordered_lift double_reverse_parent_successor_relative_sweep
     double_reverse_parent_successor_threshold
-    double_reverse_parent_successor_low_carry};
+    double_reverse_parent_successor_low_carry
+    double_reverse_aperture_exterior_equal double_reverse_aperture_retained_slices
+    double_reverse_aperture_source_cell double_reverse_aperture_threshold_classes
+    double_reverse_exterior_representative};
   val _ = if null (Thm_Deps.all_oracles checked) andalso
     not (Thm_Deps.has_skip_proof checked) then ()
     else error "Oracle or skipped proof in reflected marker lift";

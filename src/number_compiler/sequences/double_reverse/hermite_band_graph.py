@@ -70,7 +70,6 @@ def compile_hermite_graph(
         len(parent) != 4 * PERIOD
         or len(growth) != 4
         or any(bit not in (0, 1) for bit in growth)
-        or any(bit not in (0, 1) for bit in growth)
         or any(len(word) != CONTEXT for word in initial)
         or any(digit > 9 for digit in parent + initial[0] + initial[1])
     ):
@@ -84,36 +83,38 @@ def compile_hermite_graph(
     for phase, word in states:
         quiet = 1 - growth[phase % 4]
         source = int.from_bytes(words[phase][-2:] + word, "little")
-        low = packed_two_tick_aperture(source, units, CONTEXT + 2, quiet)
-        high = packed_two_tick_aperture(
-            source | (5 << (8 * (CONTEXT + 2))),
-            units,
-            CONTEXT + 2,
-            quiet,
-        )
         targets: list[int] = []
-        for exterior in range(10):
+        # The two exact threshold classes contain five exterior digits each.
+        # Process the first member before charging its four identical peers so
+        # a new-state refusal keeps its original order against an edge refusal.
+        for exterior in (0, 5):
             if edges >= max_edges:
                 raise ValueError("Hermite closure edge budget exceeded")
+            result = packed_two_tick_aperture(
+                source | (exterior << (8 * (CONTEXT + 2))),
+                units,
+                CONTEXT + 2,
+                quiet,
+            )
             edges += 1
-            result = low if exterior < 5 else high
             if quiet and result[1] != words[(phase + 2) % PERIOD][-1]:
-                targets.append(-1)
-                continue
-            state = ((phase + 2) % PERIOD, result[2:])
-            index = lookup.get(state)
-            if index is None:
-                if len(states) >= max_states:
-                    raise ValueError("Hermite closure state budget exceeded")
-                index = len(states)
-                lookup[state] = index
-                states.append(state)
+                index = -1
+            else:
+                state = ((phase + 2) % PERIOD, result[2:])
+                index = lookup.get(state, -1)
+                if index < 0:
+                    if len(states) >= max_states:
+                        raise ValueError("Hermite closure state budget exceeded")
+                    index = len(states)
+                    lookup[state] = index
+                    states.append(state)
+            if edges + 4 > max_edges:
+                raise ValueError("Hermite closure edge budget exceeded")
+            edges += 4
             targets.append(index)
-        if len(set(targets[:5])) != 1 or len(set(targets[5:])) != 1:
-            raise ValueError("Hermite inlet correction is not rectangular")
-        if targets[0] < 0 and targets[5] < 0:
+        if targets[0] < 0 and targets[1] < 0:
             raise ValueError("Hermite guard has no admitted successor")
-        successors.append((targets[0], targets[5]))
+        successors.append((targets[0], targets[1]))
     outputs = [
         ordered_boundary_observation(phase, word, growth) for phase, word in states
     ]
@@ -136,24 +137,20 @@ def compile_hermite_graph(
     else:
         raise ValueError("Hermite refinement budget exceeded")
 
-    # Per-phase positive support: compare exact minima and maxima for every
-    # output coefficient. A scalar congruence or a signed weight is insufficient.
-    lower: list[bytearray | None] = [None] * PERIOD
-    upper: list[bytearray | None] = [None] * PERIOD
+    # Equality to the first row is equivalent to equal per-byte minima and
+    # maxima. Defer this check until the original final validation point.
+    phase_output: list[bytes | None] = [None] * PERIOD
+    output_split = False
     phase_class: list[int | None] = [None] * PERIOD
     class_output: list[bytes | None] = [None] * classes
     class_edges: list[tuple[int, int] | None] = [None] * classes
     for i, (phase, _) in enumerate(states):
         output, group = outputs[i], groups[i]
-        if lower[phase] is None:
-            lower[phase], upper[phase] = bytearray(output), bytearray(output)
+        if phase_output[phase] is None:
+            phase_output[phase] = output
             phase_class[phase] = group
         else:
-            lo, hi = lower[phase], upper[phase]
-            assert lo is not None and hi is not None
-            for j, value in enumerate(output):
-                lo[j] = min(lo[j], value)
-                hi[j] = max(hi[j], value)
+            output_split |= phase_output[phase] != output
             if phase_class[phase] != group:
                 raise ValueError("Hermite pointed future splits at a physical phase")
         a, b = successors[i]
@@ -162,10 +159,7 @@ def compile_hermite_graph(
             class_output[group], class_edges[group] = output, edge
         elif class_output[group] != output or class_edges[group] != edge:
             raise ValueError("Hermite ordered successor binding changed")
-    if any(
-        lo is None or hi is None or lo != hi
-        for lo, hi in zip(lower, upper, strict=True)
-    ):
+    if output_split or any(row is None for row in phase_output):
         raise ValueError("Hermite pointed support is empty or non-singleton")
     if (
         any(group is None for group in phase_class)
