@@ -179,6 +179,7 @@ if "_prime_count" in requested:
                 shared_init,
                 "src/number_compiler/kernels/native_prime/prime_context.hpp",
                 "src/number_compiler/kernels/native_prime/hex_window.hpp",
+                "src/number_compiler/kernels/native_prime/phase_lane.hpp",
                 shared_hash,
             ],
             define_macros=[("PY_SSIZE_T_CLEAN", None)],
