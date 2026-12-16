@@ -342,8 +342,16 @@ def observe_seed_count(
     context: QueryContext, options: AntihydraObservationOptions
 ) -> Packet:
     """Count without constructing or sorting the seed list."""
+    from number_compiler.arithmetic.contracts.block_effect import (
+        BlockContextBudgetExceeded,
+    )
     from number_compiler.sequences.antihydra.mahler_quarter_count import (
         count_quarter_seeds,
+        quarter_plan,
+    )
+    from number_compiler.sequences.antihydra.mahler_suffix_window import (
+        sparse_nodes,
+        suffix_range,
     )
 
     bits = options.seed_bits
@@ -352,13 +360,28 @@ def observe_seed_count(
     compiler = context.compiler
     ledger = ResourceLedger(compiler.max_context_nodes, compiler.max_cache_entries)
     depth = context.request.index
-    packet: dict[str, object] = {
-        "depth": depth,
-        "seed_bits": bits,
-        **count_quarter_seeds(
-            bits, depth, max_work=options.max_observer_terms, ledger=ledger
-        ),
-    }
+    limit = options.max_observer_terms
+    if not 1 <= bits <= depth <= 4096 or not 1 <= limit <= 1_000_000:
+        raise ValueError("invalid finite seed range or work budget")
+    try:
+        quarter_plan(bits, depth, limit)
+    except BlockContextBudgetExceeded:
+        nodes = sparse_nodes(bits, depth, limit)
+        owner = ledger.register("mahler-sparse-count", "observer-scratch")
+        with ledger.reservation(owner, nodes=nodes):
+            result = suffix_range(bits, depth, limit=limit, outputs=0, count_only=True)
+            values = {
+                "positive_count": result.positive_count,
+                "setup_branches": result.setup_branches,
+                "charged_units": result.setup_branches + result.last_nodes,
+                "window_tests": result.last_nodes,
+                "candidate_tests": result.last_candidates,
+                "workspace_nodes": nodes,
+                "index_bytes": result.retained_bytes,
+            }
+    else:
+        values = count_quarter_seeds(bits, depth, max_work=limit, ledger=ledger)
+    packet: dict[str, object] = {"depth": depth, "seed_bits": bits, **values}
     context.reserve_observation_storage(ledger, _packet_nodes(packet))
     return publish_observation(context, ObservationId.SAFETY_SEED_COUNT, packet)
 

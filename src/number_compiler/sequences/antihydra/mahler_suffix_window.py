@@ -14,6 +14,7 @@ from .mahler_split_window import FiniteWord, bounded_word_capacity, finite_words
 class SuffixRange:
     split: int
     seeds: tuple[int, ...]
+    positive_count: int
     setup_branches: int
     last_nodes: int
     last_candidates: int
@@ -66,7 +67,9 @@ def sparse_nodes(bits: int, depth: int, limit: int) -> int:
     )
 
 
-def suffix_range(bits: int, depth: int, *, limit: int, outputs: int) -> SuffixRange:
+def suffix_range(
+    bits: int, depth: int, *, limit: int, outputs: int, count_only: bool = False
+) -> SuffixRange:
     """Enumerate L,R,S of lengths k,k,s with one shared bank for L and R.
 
     The seed is U - 2^k v modulo 2^depth, where U = -C_L/3^k and
@@ -145,7 +148,8 @@ def suffix_range(bits: int, depth: int, *, limit: int, outputs: int) -> SuffixRa
         )
     )
     nodes = candidates = 0
-    seeds: list[int] = []
+    seeds: list[int] | None = None if count_only else []
+    positive_count = 0
     for word in words:
         nodes += 1
         if setup + nodes > limit:
@@ -176,10 +180,22 @@ def suffix_range(bits: int, depth: int, *, limit: int, outputs: int) -> SuffixRa
                     continue
                 candidates += 1
                 if seed:
+                    positive_count += 1
+                    if seeds is None:
+                        continue
                     if len(seeds) >= outputs:
                         raise BlockContextBudgetExceeded(
                             "Mahler candidate budget exceeded (--max-output-bits)"
                         )
                     seeds.append(seed)
-    seeds.sort()
-    return SuffixRange(k, tuple(seeds), setup, nodes, candidates, retained)
+    if seeds is not None:
+        seeds.sort()
+    return SuffixRange(
+        k,
+        tuple(seeds) if seeds is not None else (),
+        positive_count,
+        setup,
+        nodes,
+        candidates,
+        retained,
+    )

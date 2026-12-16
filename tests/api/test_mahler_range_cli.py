@@ -81,3 +81,31 @@ def test_range_rejects_source_override(
     assert rejected.value.code == 2
     captured = capsys.readouterr()
     assert "--seed" in captured.err and not captured.out
+
+
+def test_large_count_uses_sparse_join_without_range_output(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert (
+        main(
+            [
+                "antihydra",
+                "--nth",
+                "66",
+                "--no-value",
+                "--info",
+                "safety.seed-count",
+                "--seed-bits",
+                "44",
+                "--format",
+                "json",
+            ]
+        )
+        == 0
+    )
+    packet = json.loads(capsys.readouterr().out)["info"]["safety.seed-count"]
+    assert packet["positive_count"] == 156135
+    assert packet["candidate_tests"] == 156136
+    assert packet["charged_units"] == packet["setup_branches"] + packet["window_tests"]
+    assert packet["charged_units"] <= 1_000_000
+    assert "seeds" not in packet

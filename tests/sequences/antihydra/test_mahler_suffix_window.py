@@ -41,3 +41,18 @@ def test_work_and_list_capacity_are_independent() -> None:
         suffix_range(22, 36, limit=work - 1, outputs=count)
     with pytest.raises(BlockContextBudgetExceeded, match="output"):
         suffix_range(22, 36, limit=work, outputs=count - 1)
+
+
+def test_count_only_shares_join_and_charges_exact_boundary() -> None:
+    full = suffix_range(22, 36, limit=1_000_000, outputs=100_000)
+    work = full.setup_branches + full.last_nodes
+    count = suffix_range(22, 36, limit=work, outputs=0, count_only=True)
+    assert count.seeds == ()
+    assert count.positive_count == len(full.seeds)
+    assert (count.setup_branches, count.last_nodes, count.last_candidates) == (
+        full.setup_branches,
+        full.last_nodes,
+        full.last_candidates,
+    )
+    with pytest.raises(BlockContextBudgetExceeded):
+        suffix_range(22, 36, limit=work - 1, outputs=0, count_only=True)

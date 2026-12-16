@@ -24,18 +24,9 @@ def _extended(
     yield from prefix
 
 
-def count_quarter_seeds(
-    bits: int, depth: int, *, max_work: int, ledger: ResourceLedger
-) -> dict[str, int]:
-    """Intersect sorted half streams at the strict normalized fractional cut."""
-    if (
-        type(bits) is not int
-        or type(depth) is not int
-        or not 1 <= bits <= depth <= 4096
-    ):
-        raise ValueError("invalid finite seed range")
-    if type(max_work) is not int or not 1 <= max_work <= 1_000_000:
-        raise ValueError("invalid quarter work budget")
+def quarter_plan(
+    bits: int, depth: int, max_work: int
+) -> tuple[int, int, tuple[int, int, int, int], dict[int, int], int, int]:
     k = min(bits, depth // 2)
     m = depth - k
     lengths = (k // 2, k - k // 2, m // 2, m - m // 2)
@@ -51,6 +42,23 @@ def count_quarter_seeds(
     charged = setup + 3 * pairs + a + b + c + d
     if charged > max_work:
         raise BlockContextBudgetExceeded("quarter merge exceeds --max-observer-terms")
+    return k, m, lengths, sizes, setup, charged
+
+
+def count_quarter_seeds(
+    bits: int, depth: int, *, max_work: int, ledger: ResourceLedger
+) -> dict[str, int]:
+    """Intersect sorted half streams at the strict normalized fractional cut."""
+    if (
+        type(bits) is not int
+        or type(depth) is not int
+        or not 1 <= bits <= depth <= 4096
+    ):
+        raise ValueError("invalid finite seed range")
+    if type(max_work) is not int or not 1 <= max_work <= 1_000_000:
+        raise ValueError("invalid quarter work budget")
+    k, m, lengths, sizes, setup, charged = quarter_plan(bits, depth, max_work)
+    a, b, c, d = (sizes[length] for length in lengths)
     span = 1 << (bits - k)
     modulus = 1 << m
     # The right key is a bijective parity-word coordinate. At most span
