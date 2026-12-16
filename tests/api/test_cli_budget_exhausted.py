@@ -33,3 +33,32 @@ def test_typed_budget_refusal(
     output = capsys.readouterr()
     assert output.out == ""
     assert str(error) in output.err
+
+
+def test_parse_index_budget_and_invalid_flags(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert (
+        cli.main(
+            [
+                "collatz",
+                "--seed",
+                "3",
+                "--nth",
+                "4096",
+                "--max-index-bits",
+                "8",
+                "--format",
+                "json",
+            ]
+        )
+        == 2
+    )
+    packet = json.loads(capsys.readouterr().out)
+    assert packet["status"] == "budget_exhausted"
+    with pytest.raises(SystemExit) as exc:
+        cli.main(
+            ["collatz", "--seed", "3", "--nth", "1", "--bogus", "--format", "json"]
+        )
+    assert exc.value.code == 2
+    assert capsys.readouterr().out == ""

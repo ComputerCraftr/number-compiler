@@ -52,6 +52,7 @@ from number_compiler.api.query_types import (
     QueryOptionError,
     TermQuery,
 )
+from number_compiler.resources.budget_exhausted import BudgetExhausted
 
 if TYPE_CHECKING:
     from number_compiler.api.cli_context import QueryContext
@@ -696,7 +697,7 @@ class FamilySpec:
         if self._size_exceeds(
             request.execution, self.output_bound, presentation.max_output_bits
         ):
-            raise ValueError(
+            raise BudgetExhausted(
                 f"output exceeds --max-output-bits ({presentation.max_output_bits})"
             )
 

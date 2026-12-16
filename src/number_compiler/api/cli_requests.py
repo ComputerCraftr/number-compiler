@@ -55,6 +55,7 @@ from number_compiler.arithmetic.contracts.family_identity import (
     family_id,
 )
 from number_compiler.arithmetic.contracts.input_validation import require_integer
+from number_compiler.resources.budget_exhausted import BudgetExhausted
 
 if TYPE_CHECKING:
     from fractions import Fraction
@@ -71,10 +72,10 @@ def cli_index_token(text: str) -> str:
 
 def _index_product(left: int, right: int, max_bits: int) -> int:
     if left and right and left.bit_length() + right.bit_length() - 1 > max_bits:
-        raise ValueError("index exceeds --max-index-bits")
+        raise BudgetExhausted("index exceeds --max-index-bits")
     value = left * right
     if value.bit_length() > max_bits:
-        raise ValueError("index exceeds --max-index-bits")
+        raise BudgetExhausted("index exceeds --max-index-bits")
     return value
 
 
@@ -83,13 +84,13 @@ def bounded_index(token: str, max_bits: int) -> int:
     negative = token.startswith("-")
     digits = token[1:] if negative else token
     if 3 * (len(digits) - 1) >= max_bits:
-        raise ValueError("index exceeds --max-index-bits")
+        raise BudgetExhausted("index exceeds --max-index-bits")
     value = 0
     for start in range(0, len(digits), 9):
         chunk = digits[start : start + 9]
         value = _index_product(value, 10 ** len(chunk), max_bits) + int(chunk)
         if value.bit_length() > max_bits:
-            raise ValueError("index exceeds --max-index-bits")
+            raise BudgetExhausted("index exceeds --max-index-bits")
     return -value if negative else value
 
 
@@ -97,7 +98,7 @@ def power10_index(exponent: int, max_bits: int) -> int:
     """Construct 10**K by capped exponentiation, without decimal expansion."""
     require_integer(exponent, "--nth-power10", 0)
     if 3 * exponent >= max_bits:
-        raise ValueError("index exceeds --max-index-bits")
+        raise BudgetExhausted("index exceeds --max-index-bits")
     value, factor, remaining = 1, 10, exponent
     while remaining:
         if remaining & 1:
@@ -457,25 +458,31 @@ def parse_request(
     else:
         command = parser(demanded_family=demanded_family, registry=capabilities)
     args = command.parse_args(argv)
-    if args.list_families:
-        if args.family is not None:
-            command.error("--list-families cannot be combined with a family query")
-        return None
-    if args.family is None:
-        command.error(
-            "choose a family and --nth N; use --list-families for available families"
-        )
-    if getattr(args, "entry_cut", None) is not None:
-        return _comma_entry_request(args)
-    if getattr(args, "entry_band", None) is not None:
-        raise ValueError("--entry-band requires --entry-cut")
-    if route is not None and not route.legacy_family_options:
-        oeis_request = _oeis_request_from_args(args, route, capabilities[route.family])
-        return replace(oeis_request, public_name=public_name)
-    request = _request_from_args(args, capabilities)
-    if route is not None and public_name in route.aliases:
-        return replace(request, public_name=public_name)
-    return request
+    try:
+        if args.list_families:
+            if args.family is not None:
+                command.error("--list-families cannot be combined with a family query")
+            return None
+        if args.family is None:
+            command.error(
+                "choose a family and --nth N; use --list-families for available families"
+            )
+        if getattr(args, "entry_cut", None) is not None:
+            return _comma_entry_request(args)
+        if getattr(args, "entry_band", None) is not None:
+            raise ValueError("--entry-band requires --entry-cut")
+        if route is not None and not route.legacy_family_options:
+            oeis_request = _oeis_request_from_args(
+                args, route, capabilities[route.family]
+            )
+            return replace(oeis_request, public_name=public_name)
+        request = _request_from_args(args, capabilities)
+        if route is not None and public_name in route.aliases:
+            return replace(request, public_name=public_name)
+        return request
+    except BudgetExhausted as error:
+        error.output_format = args.format
+        raise
 
 
 def _entry_coordinates(

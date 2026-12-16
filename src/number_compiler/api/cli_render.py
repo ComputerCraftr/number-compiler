@@ -15,6 +15,7 @@ from number_compiler.arithmetic.fields.symbolic_extent import (
     Extent,
     extent_json_value,
 )
+from number_compiler.resources.budget_exhausted import BudgetExhausted
 from number_compiler.resources.metric_keys import api as _api_metrics
 from number_compiler.resources.output_stream_metrics import closing_output_stream
 
@@ -215,7 +216,7 @@ def _render_value_body(
     if isinstance(bit_extent, ReverseAddExtent):
         bit_extent = bit_extent.materialize()
     if bit_extent > max_bits:
-        raise ValueError(f"output exceeds --max-output-bits ({max_bits})")
+        raise BudgetExhausted(f"output exceeds --max-output-bits ({max_bits})")
 
     if (
         isinstance(

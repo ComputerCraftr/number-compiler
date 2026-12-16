@@ -259,7 +259,7 @@ def _execute_oeis(
                 "native term is not divisible by the OEIS route multiplier"
             )
     if value.bit_length() > ceiling:
-        raise ValueError(f"output exceeds --max-output-bits ({ceiling})")
+        raise BudgetExhausted(f"output exceeds --max-output-bits ({ceiling})")
     if native is None:
         info = _oeis_direct_metrics(
             request, ledger.counters if ledger is not None else direct_counters
@@ -436,7 +436,7 @@ def main(argv: list[str] | None = None, *, shared_cache: bool = True) -> int:
         if (
             isinstance(request, (QueryRequest, OEISRequest))
             and request.presentation.format is OutputFormat.JSON
-        ):
+        ) or (request is None and getattr(exc, "output_format", None) == "json"):
             print(
                 json.dumps(
                     {"status": "budget_exhausted", "error": {"message": str(exc)}},
