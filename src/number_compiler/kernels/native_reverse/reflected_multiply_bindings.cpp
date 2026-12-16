@@ -1,4 +1,5 @@
 #include "raw_radix_faces.hpp"
+#include "q19_birth64.hpp"
 #include "../native_common/module_init.h"
 #include "c0_pointed_aperture.hpp"
 #include "c0_diagonal_aperture.hpp"
@@ -433,8 +434,63 @@ PyObject *c0_terminal_border(PyObject * /*unused*/, PyObject *args) {
                          static_cast<unsigned>(ticks * ((2 * size) + ticks)));
 }
 
+PyObject *q19_birth64_action(PyObject * /*unused*/, PyObject *args) {
+    const char *data = nullptr;
+    Py_ssize_t length = 0;
+    if (!PyArg_ParseTuple(args, "y#", &data, &length))
+        return nullptr;
+    try {
+        auto result =
+            q19_birth64::issue(std::string_view(data, std::size_t(length)));
+        return PyBytes_FromStringAndSize(
+            reinterpret_cast<const char *>(result.data()),
+            Py_ssize_t(result.size()));
+    } catch (const std::exception &error) {
+        PyErr_SetString(PyExc_ValueError, error.what());
+        return nullptr;
+    }
+}
+
+PyObject *q19_birth64_search(PyObject * /*unused*/, PyObject *args) {
+    const char *data = nullptr, *initial = nullptr;
+    Py_ssize_t length = 0, initial_length = 0;
+    int state = 0;
+    if (!PyArg_ParseTuple(args, "y#y#i", &data, &length, &initial,
+                          &initial_length, &state))
+        return nullptr;
+    if (initial_length != 40 || state < 0 || state >= 20) {
+        PyErr_SetString(PyExc_ValueError, "invalid Q19 initial action");
+        return nullptr;
+    }
+    try {
+        q19_birth64::Action action{};
+        std::copy_n(reinterpret_cast<const std::uint8_t *>(initial),
+                    action.size(), action.begin());
+        auto result =
+            q19_birth64::search(std::string_view(data, std::size_t(length)),
+                                action, unsigned(state));
+        PyObject *word = PyBytes_FromStringAndSize(
+            reinterpret_cast<const char *>(result.action.data()),
+            Py_ssize_t(result.action.size()));
+        if (!word)
+            return nullptr;
+        PyObject *out = Py_BuildValue("(NIIIII)", word, unsigned(result.found),
+                                      result.inspected, result.blocks,
+                                      result.compositions, result.evaluations);
+        return out;
+    } catch (const std::exception &error) {
+        PyErr_SetString(PyExc_ValueError, error.what());
+        return nullptr;
+    }
+}
+
 PyMethodDef methods[] = {
-    {"raw_radix_faces", raw_radix_faces, METH_VARARGS, "Contract fixed-coordinate radix faces."},
+    {"q19_birth64_action", q19_birth64_action, METH_VARARGS,
+     "Compile an ordered Q19 birth block."},
+    {"q19_birth64_search", q19_birth64_search, METH_VARARGS,
+     "Search an ordered Q19 birth block."},
+    {"raw_radix_faces", raw_radix_faces, METH_VARARGS,
+     "Contract fixed-coordinate radix faces."},
     {
         "multiply_macro_profiled",
         multiply_macro_profiled,

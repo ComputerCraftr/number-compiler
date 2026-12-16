@@ -8,6 +8,7 @@ needed.  Only the first birth is admitted by this law.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from functools import lru_cache
 from typing import TYPE_CHECKING
@@ -124,6 +125,12 @@ class BirthRead:
     nodes: int
     coefficient_work: int
     evaluations: int
+    native_calls: int = 0
+    native_blocks: int = 0
+    native_evaluations: int = 0
+    physical_reads: int = 0
+    scalar_contracted: int = 0
+    scalar_checked: int = 0
 
 
 def read_initial_birth(
@@ -258,4 +265,217 @@ def read_initial_birth(
             len(values),
             work,
             evaluations,
+        )
+
+
+def read_initial_birth_native(
+    owner: ReversePairQ19OutputOwner,
+    source: ReversePairOutputOccurrence,
+    q: int,
+    max_inspections: int,
+) -> BirthRead | None:
+    """Read a source-bound singleton first hit in packed 64-pair blocks."""
+    import os
+    from typing import cast
+
+    from number_compiler.kernels import reflected_multiply_module
+    from number_compiler.resources.ledger import LedgerReservation
+
+    if os.environ.get("NUMBER_COMPILER_ENABLE_REFLECTED_MULTIPLY", "1") != "1":
+        return None
+    call = getattr(reflected_multiply_module(), "q19_birth64_search", None)
+    if not callable(call):
+        return None
+    native = cast(
+        "Callable[[bytes, bytes, int], tuple[bytes, int, int, int, int, int]]", call
+    )
+    owner.validate_issued_occurrence(source)
+    digits = owner.initial_digits
+    if (
+        source is not owner.initial
+        or owner.base != 10
+        or len(digits) < 8
+        or digits[0] + digits[-1] < 10
+        or q != digits[1] + digits[-2]
+    ):
+        raise ValueError("Q19 birth action requires the bound original source")
+    from .q19_one_birth_ingress import first_birth_at
+
+    if max_inspections <= 0:
+        return BirthRead(None, 0, 0, 0, 0, 0)
+
+    # Cache the first pair before allocating the packed workspace. A decisive
+    # first pair stays on the original cheap scalar path.
+    first_pair = digits[2] + digits[-3]
+    early, scanned, early_contracted = first_birth_at(
+        len(digits), lambda index: first_pair if index == 2 else 0, q, 1
+    )
+    if early is not None:
+        return BirthRead(
+            early,
+            scanned,
+            0,
+            0,
+            0,
+            0,
+            physical_reads=scanned,
+            scalar_contracted=early_contracted,
+            scalar_checked=scanned,
+        )
+    preview_pairs: list[int] = []
+    pending = 0
+
+    def preview_digit(index: int) -> int:
+        nonlocal pending
+        value = (
+            first_pair
+            if index == 2
+            else 0
+            if index == len(digits) - 3
+            else digits[index]
+        )
+        if index < len(digits) // 2:
+            pending = value
+        else:
+            preview_pairs.append(pending + value)
+        return value
+
+    preview, checked, contracted = first_birth_at(
+        len(digits), preview_digit, q, min(64, max_inspections)
+    )
+    if len(preview_pairs) != checked:
+        raise ArithmeticError("Q19 preview lost its ordered source pairs")
+    if preview is not None:
+        return BirthRead(
+            preview,
+            checked,
+            0,
+            0,
+            0,
+            0,
+            physical_reads=checked,
+            scalar_contracted=contracted,
+            scalar_checked=checked,
+        )
+    stop = min(len(digits) // 2 - 1, 2 + max_inspections)
+    if stop <= 2:
+        return BirthRead(
+            None,
+            0,
+            0,
+            0,
+            0,
+            0,
+            physical_reads=checked,
+            scalar_contracted=contracted,
+            scalar_checked=checked,
+        )
+    from number_compiler.arithmetic.contracts.block_effect import (
+        BlockContextBudgetExceeded,
+    )
+
+    reservation = LedgerReservation(owner.ledger, owner.scratch_owner)
+    try:
+        reservation.reserve(nodes=4096, entries=4)
+    except BlockContextBudgetExceeded:
+        reservation.retire()
+
+        # Reuse the authenticated prefix without reading those source cells again.
+        def fallback_digit(index: int) -> int:
+            if 2 <= index < 2 + checked:
+                return preview_pairs[index - 2]
+            mirror = len(digits) - 1 - index
+            if 2 <= mirror < 2 + checked:
+                return 0
+            return digits[index]
+
+        carry, visited, total_contracted = first_birth_at(
+            len(digits), fallback_digit, q, max_inspections
+        )
+        return BirthRead(
+            carry,
+            visited,
+            0,
+            0,
+            0,
+            0,
+            physical_reads=visited,
+            scalar_contracted=total_contracted,
+            scalar_checked=visited,
+        )
+
+    with reservation:
+        state = 10 * ((q + 1) // 10) + q % 10
+        cumulative = _IDENTITY
+        calls = blocks = joins = action_evals = 0
+        physical_reads = checked
+        start = 2
+        while start < stop:
+            end = min(stop, start + 1024)
+            if start == 2:
+                pairs = bytes(preview_pairs) + bytes(
+                    digits[i] + digits[-1 - i] for i in range(start + checked, end)
+                )
+                physical_reads += end - start - checked
+            else:
+                pairs = bytes(digits[i] + digits[-1 - i] for i in range(start, end))
+                physical_reads += len(pairs)
+            action, found, inspected, count, compositions, evaluations = native(
+                pairs, cumulative, state
+            )
+            calls += 1
+            if (
+                type(action) is not bytes
+                or len(action) != 40
+                or found not in (0, 1)
+                or not 1 <= inspected <= len(pairs)
+                or not 1 <= count <= (len(pairs) + 63) // 64
+                or compositions != evaluations
+                or evaluations < count
+                or (not found and inspected != len(pairs))
+            ):
+                raise ValueError("invalid native Q19 birth response")
+            if bool(found) != (support(action, state) in (1, 2)):
+                raise ArithmeticError("Q19 native action lost its first-hit support")
+            joins += compositions
+            blocks += count
+            action_evals += evaluations
+            cumulative = action
+            if found:
+                exact, work, evaluations = cauchy_support(cumulative, state)
+                if exact != support(cumulative, state):
+                    raise ArithmeticError(
+                        "Q19 birth tensor disagrees with ordered action"
+                    )
+                return BirthRead(
+                    exact - 1,
+                    start + inspected - 2,
+                    joins,
+                    0,
+                    work,
+                    evaluations,
+                    calls,
+                    blocks,
+                    action_evals,
+                    physical_reads,
+                    contracted,
+                    checked,
+                )
+            start = end
+        exact, work, evaluations = cauchy_support(cumulative, state)
+        if exact != support(cumulative, state):
+            raise ArithmeticError("Q19 birth tensor disagrees with ordered action")
+        return BirthRead(
+            None,
+            stop - 2,
+            joins,
+            0,
+            work,
+            evaluations,
+            calls,
+            blocks,
+            action_evals,
+            physical_reads,
+            contracted,
+            checked,
         )

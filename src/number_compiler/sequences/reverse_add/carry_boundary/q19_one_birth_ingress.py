@@ -108,40 +108,63 @@ def bound_first_birth_inlet(
         return None, 0
     q = border.high % 10 + border.low // 10
 
-    # An authenticated long, shared original pair grammar can compose the
-    # ordered four-sheet action instead of opening each mirrored digit.
-    # Dense/short inputs keep the inexpensive direct guard. The old logical
-    # inspection ceiling remains the clipped spatial extent in either case.
+    # The outer carry has already spent at least one inspection. Size
+    # eligibility by the remaining interval, never by the original allowance.
     if (
         digits is owner.initial_digits
         and source is owner.initial
         and physical_width >= 16384
-        and remaining >= 8192
-        and len(owner.arena.nodes) * 4 < min(physical_width // 2, remaining)
+        and remaining >= 4096
     ):
         from number_compiler.arithmetic.contracts.block_effect import (
             BlockContextBudgetExceeded,
         )
 
-        from .q19_birth_action import read_initial_birth
+        from .q19_birth_action import read_initial_birth, read_initial_birth_native
 
-        try:
-            read = read_initial_birth(owner, source, q, remaining)
-        except BlockContextBudgetExceeded:
-            # Do not publish a partial tensor receipt or reopen a larger route.
-            return None, 0
-        for key, value in (
-            (_reverse_add_keys.REVERSE_Q19_BIRTH_BLOCK_COMPOSITIONS, read.compositions),
-            (_reverse_add_keys.REVERSE_Q19_BIRTH_BLOCK_NODES, read.nodes),
-            (_reverse_add_keys.REVERSE_Q19_BIRTH_TENSOR_WORK, read.coefficient_work),
-            (_reverse_add_keys.REVERSE_Q19_BIRTH_CAUCHY_EVALS, read.evaluations),
-            (
-                _reverse_add_keys.REVERSE_Q19_BORDER_CONTROL_SOURCE_PAIR_INSPECTIONS,
-                read.inspected,
-            ),
-        ):
-            owner.ledger.bump(key, value)
-        return read.carry, read.inspected
+        shared = len(owner.arena.nodes) * 4 < min(physical_width // 2, remaining)
+        read = None
+        if not shared:
+            read = read_initial_birth_native(owner, source, q, remaining)
+        elif remaining >= 8192:
+            try:
+                read = read_initial_birth(owner, source, q, remaining)
+            except BlockContextBudgetExceeded:
+                return None, 0
+        if read is not None:
+            for key, value in (
+                (
+                    _reverse_add_keys.REVERSE_Q19_BIRTH_BLOCK_COMPOSITIONS,
+                    read.compositions,
+                ),
+                (_reverse_add_keys.REVERSE_Q19_BIRTH_BLOCK_NODES, read.nodes),
+                (
+                    _reverse_add_keys.REVERSE_Q19_BIRTH_TENSOR_WORK,
+                    read.coefficient_work,
+                ),
+                (_reverse_add_keys.REVERSE_Q19_BIRTH_CAUCHY_EVALS, read.evaluations),
+                (_reverse_add_keys.REVERSE_Q19_BIRTH_NATIVE_CALLS, read.native_calls),
+                (_reverse_add_keys.REVERSE_Q19_BIRTH_NATIVE_BLOCKS, read.native_blocks),
+                (
+                    _reverse_add_keys.REVERSE_Q19_BIRTH_NATIVE_EVALUATIONS,
+                    read.native_evaluations,
+                ),
+                (
+                    _reverse_add_keys.REVERSE_Q19_BIRTH_GUARD_CONTRACTED_ROWS,
+                    read.scalar_contracted,
+                ),
+                (
+                    _reverse_add_keys.REVERSE_Q19_BIRTH_GUARD_EVALUATED_ROWS,
+                    2 * read.scalar_checked - read.scalar_contracted,
+                ),
+                (
+                    _reverse_add_keys.REVERSE_Q19_BORDER_CONTROL_SOURCE_PAIR_INSPECTIONS,
+                    read.inspected if shared else read.physical_reads,
+                ),
+            ):
+                if value:
+                    owner.ledger.bump(key, value)
+            return read.carry, read.inspected
 
     def digit(index: int) -> int:
         if digits is not None:

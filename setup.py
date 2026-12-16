@@ -45,6 +45,7 @@ if "_reflected_multiply" in requested:
             + [
                 source + name
                 for name in (
+                    "q19_birth64.hpp",
                     "c0_pointed_aperture.hpp",
                     "c0_diagonal_aperture.hpp",
                     "raw_radix_faces.hpp",

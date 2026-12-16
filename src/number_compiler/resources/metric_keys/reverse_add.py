@@ -588,3 +588,7 @@ REVERSE_Q19_BIRTH_BLOCK_COMPOSITIONS: Final = "reverse_q19_birth_block_compositi
 REVERSE_Q19_BIRTH_BLOCK_NODES: Final = "reverse_q19_birth_block_nodes"
 REVERSE_Q19_BIRTH_TENSOR_WORK: Final = "reverse_q19_birth_tensor_work"
 REVERSE_Q19_BIRTH_CAUCHY_EVALS: Final = "reverse_q19_birth_cauchy_evals"
+
+REVERSE_Q19_BIRTH_NATIVE_CALLS: Final = "reverse_q19_birth_native_calls"
+REVERSE_Q19_BIRTH_NATIVE_BLOCKS: Final = "reverse_q19_birth_native_blocks"
+REVERSE_Q19_BIRTH_NATIVE_EVALUATIONS: Final = "reverse_q19_birth_native_evaluations"
