@@ -22,6 +22,80 @@ from number_compiler.sequences.five_reverse import quotients
 from tests.validation.reversal.test_reflected_boundary_closure import literal_snapshots
 
 
+def test_direct_masks_against_independent_cauchy_oracle() -> None:
+    from number_compiler.arithmetic.automata.lucas_tensor import (
+        BooleanFactor,
+        contract_lucas_coefficient,
+    )
+    from number_compiler.arithmetic.contracts.block_effect import (
+        BlockContextBudgetExceeded,
+    )
+
+    def response(r: int, h: int) -> int:
+        q, rem = divmod(2 * r + h, 5)
+        return 1 << (4 * (5 * q + rem))
+
+    low = contract_lucas_coefficient(
+        (
+            BooleanFactor((0, 1), tuple(1 << (40 * r) for r in range(4))),
+            BooleanFactor((2,), (1, 1 << 200)),
+            BooleanFactor(
+                (0, 1, 2), tuple(response(r, h) for h in (0, 1) for r in range(4))
+            ),
+            *(BooleanFactor((i,), (-1, 1)) for i in range(3)),
+        ),
+        (0, 1, 2),
+        prime=2,
+        precision=400,
+        max_work=60_000,
+        max_width=12,
+    )
+    high = contract_lucas_coefficient(
+        (
+            BooleanFactor((), (1 << 160,)),
+            BooleanFactor((0,), (1, 1 << 200)),
+            BooleanFactor((0,), tuple(response(4, h) for h in (0, 1))),
+            BooleanFactor((0,), (-1, 1)),
+        ),
+        (0,),
+        prime=2,
+        precision=400,
+        max_work=60_000,
+        max_width=12,
+    )
+    value = low.value + high.value
+    atoms = [
+        sum(1 << j for j in range(10) if (value >> (40 * i + 4 * j)) & 15)
+        for i in range(10)
+    ]
+    for inverse in (False, True):
+        mapped = atoms[:]
+        if inverse:
+            mapped = [0] * 10
+            for i, bit in enumerate(atoms):
+                mapped[bit.bit_length() - 1] = 1 << i
+        debit = 4093 if inverse else 4083
+        with pytest.raises(BlockContextBudgetExceeded):
+            compile_carry_support(debit - 1, inverse=inverse)
+        support = compile_carry_support(debit, inverse=inverse)
+        assert support.work == debit
+        assert support.direct_steps in (0, 178 if inverse else 168)
+        assert compile_carry_support(debit, inverse=inverse).direct_steps == 0
+        for r in range(32):
+            for h in range(4):
+                joint = 0
+                for q in range(2):
+                    for d in range(5):
+                        if h & (1 << q) and r & (1 << d):
+                            joint |= mapped[5 * q + d]
+                assert support.joint[4 * r + h] == joint
+                assert support.table[4 * r + h] == (
+                    (int(bool(joint & 31)) | 2 * int(bool(joint >> 5))) << 5
+                ) | ((joint & 31) | (joint >> 5))
+                if h in (1, 2):
+                    assert support.sheets[h - 1][r] == joint
+
+
 def test_raw_radix_windows_and_budget() -> None:
     call = getattr(reflected_multiply_module(), "raw_radix_faces", None)
     if not callable(call):

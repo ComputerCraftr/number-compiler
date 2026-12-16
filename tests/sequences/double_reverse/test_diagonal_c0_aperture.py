@@ -26,8 +26,6 @@ from tests.validation.reversal.test_reflected_boundary_closure import literal_sn
 
 def test_local_carry_count_factor() -> None:
     support = mixed_radix_carry.compile_carry_support(60_000)
-    assert support.evaluations > 0
-    assert 0 < support.separator <= 12
     assert 0 < support.work <= 60_000
     for residue in range(1, 32):
         for binary in range(1, 4):
@@ -119,9 +117,10 @@ def test_cold_joined_path_uses_compiled_carry_factors(
     assert 0 < x.cells + y.cells <= C0_CELL_CAP
     for owner in (odd, even):
         counters = owner.ledger.counters
-        assert counters[keys.DOUBLE_REVERSE_C0_CARRY_FACTOR_WORK] > 0
-        assert counters[keys.DOUBLE_REVERSE_C0_CARRY_CAUCHY_EVALS] > 0
-        assert counters[keys.DOUBLE_REVERSE_C0_CARRY_SEPARATOR] <= 12
+        assert counters[keys.DOUBLE_REVERSE_C0_CARRY_FACTOR_WORK] == 4083
+        assert "double_reverse_c0_carry_cauchy_evals" not in counters
+        assert "double_reverse_c0_carry_separator" not in counters
+        assert counters.get(keys.DOUBLE_REVERSE_C0_CARRY_DIRECT_STEPS, 0) in (0, 168)
         assert counters[keys.DOUBLE_REVERSE_C0_DIAGONAL_TILES] > 0
         assert counters.get(keys.DOUBLE_REVERSE_C0_PACKED_QUARTETS, 0) == 0
         assert counters[keys.DOUBLE_REVERSE_C0_PACKED_PEAK_LIVE_BITS] <= 4096

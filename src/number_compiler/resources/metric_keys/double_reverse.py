@@ -23,9 +23,8 @@ DOUBLE_REVERSE_C0_RAIL_PAIR_HITS: Final = "double_reverse_c0_rail_pair_hits"
 DOUBLE_REVERSE_C0_POINT_PUBLICATIONS: Final = "double_reverse_c0_point_publications"
 # The mixed-radix source issuer keeps packed work distinct from represented
 # scalar geometry. None of these counts is part of an action identity.
+DOUBLE_REVERSE_C0_CARRY_DIRECT_STEPS: Final = "double_reverse_c0_carry_direct_steps"
 DOUBLE_REVERSE_C0_CARRY_FACTOR_WORK: Final = "double_reverse_c0_carry_factor_work"
-DOUBLE_REVERSE_C0_CARRY_CAUCHY_EVALS: Final = "double_reverse_c0_carry_cauchy_evals"
-DOUBLE_REVERSE_C0_CARRY_SEPARATOR: Final = "double_reverse_c0_carry_separator"
 DOUBLE_REVERSE_C0_DIAGONAL_TILES: Final = "double_reverse_c0_diagonal_tiles"
 DOUBLE_REVERSE_C0_DIAGONAL_FRINGE: Final = "double_reverse_c0_diagonal_fringe"
 DOUBLE_REVERSE_C0_DIAGONAL_FREE: Final = "double_reverse_c0_diagonal_free"

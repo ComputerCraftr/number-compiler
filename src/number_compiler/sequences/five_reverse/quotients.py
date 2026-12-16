@@ -172,7 +172,7 @@ def _native_h_aperture(
         raise MovingCutBudgetExceeded("moving-cut digit actions exceed their budget")
     # Long singleton inlets have no free boundary variables. The native
     # arithmetic gate gives their exact response without an all-mask table.
-    # Shorter requests retain the correlated Cauchy support route.
+    # Shorter requests use the retained correlated direct support table.
     support = b""
     if exponent < 1024:
         compiled = compile_carry_support(CARRY_FACTOR_WORK_LIMIT, inverse=True)

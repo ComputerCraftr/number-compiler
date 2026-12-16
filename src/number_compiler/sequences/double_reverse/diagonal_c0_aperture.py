@@ -94,13 +94,10 @@ def issue_diagonal_inlet(
         # Fixed preflight allocation; never open the old source on refusal.
         ledger.bump(keys.DOUBLE_REVERSE_C0_DIAGONAL_REFUSALS)
         return None
+    # Keep the former debit for comparable guarded admission. Direct table
+    # compilation performs no Cauchy evaluations or separator contractions.
     ledger.bump(keys.DOUBLE_REVERSE_C0_CARRY_FACTOR_WORK, support.work)
-    ledger.bump(keys.DOUBLE_REVERSE_C0_CARRY_CAUCHY_EVALS, support.evaluations)
-    old_width = ledger.counters.get(keys.DOUBLE_REVERSE_C0_CARRY_SEPARATOR, 0)
-    if support.separator > old_width:
-        ledger.bump(
-            keys.DOUBLE_REVERSE_C0_CARRY_SEPARATOR, support.separator - old_width
-        )
+    ledger.bump(keys.DOUBLE_REVERSE_C0_CARRY_DIRECT_STEPS, support.direct_steps)
     remaining = max_cells - source_cells - support.work
     owner = ledger.register("C0-diagonal-inlet-workspace", "observer-scratch")
     # Include the shared read-only atlas and ABI result copies.
@@ -174,6 +171,6 @@ def issue_diagonal_inlet(
         frontier_payload_bytes=464,
         frontier_object_bytes=512,
         live_payload_bits=peak,
-        action_setup_operations=support.work,
+        action_setup_operations=support.direct_steps,
         action_workspace_bytes=8 * CARRY_FACTOR_WORKSPACE_WORDS,
     )
