@@ -102,7 +102,7 @@ def _read_hex(
 
 
 @pytest.mark.parametrize("mode", ("native", "pure"))
-@pytest.mark.parametrize("index", (127, 128, 256, 511))
+@pytest.mark.parametrize("index", (127, 128, 256, 511, 512, 1024))
 def test_installed_hex_crossover(
     mode: Literal["native", "pure"], index: int, tmp_path: Path
 ) -> None:
@@ -128,3 +128,44 @@ def test_installed_hex_crossover(
     assert packet.get("native_factor_segments", 0) == (
         (index + 63) // 64 if accelerated else 0
     )
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize("mode", ("pure", "native"))
+def test_installed_hex_rank_work_and_stage_limits(
+    mode: Literal["pure", "native"], tmp_path: Path
+) -> None:
+    args = ("--max-prime-work", "351579", "--max-prime-stages", "1028")
+    exact = _read_hex(mode, 1024, tmp_path, *args)
+    assert exact["multiplier"] == 8191
+    for index, options, expected in (
+        (1025, (), "below 1025"),
+        (1024, ("--max-prime-work", "351578"), "work budget"),
+        (1024, ("--max-prime-stages", "1027"), "stage budget"),
+    ):
+        command = console_command(
+            installed_interpreter(mode),
+            "prime",
+            "--start",
+            "7",
+            "--nth",
+            str(index),
+            "--no-value",
+            "--info",
+            "arithmetic.hex-carry",
+            *options,
+            "--format",
+            "json",
+        )
+        denied = subprocess.run(
+            command,
+            env=installed_environment(),
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
+            timeout=20,
+            check=False,
+        )
+        assert (
+            denied.returncode == 2 and expected in denied.stderr and not denied.stdout
+        )

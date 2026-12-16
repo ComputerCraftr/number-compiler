@@ -15,10 +15,10 @@ from number_compiler.arithmetic.fields.ordered_matrix import (
 )
 from number_compiler.sequences.prime.coprime_rank import CoprimeRankDAG
 
-MAX_ROWS = 512
+MAX_ROWS = 1025
 START_PRIME = 7
 # A bounded discovery ceiling, checked against the requested source rank.
-_MAX_PRIME = 4096
+_MAX_PRIME = 8192
 _HISTOGRAM_PREFIX_MIN_ROWS = 128
 _HEX = "0123456789abcdef"
 _IDENTITY: MatrixEntries = (1, 0, 0, 1)

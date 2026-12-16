@@ -1322,7 +1322,7 @@ using the consecutive prime source starting at 7. The observation starts
 from 2. At each prime it sorts the previous swapped result's nonzero
 nibbles in ascending most-significant order and compares that word with
 its positionwise `1` ↔ `B` swap. The swapped product supplies the next row.
-The bounded observation accepts `--start 7` and zero-based ranks 0–511.
+The bounded observation accepts `--start 7` and zero-based ranks 0–1,024.
 
 ```sh
 number-compiler prime --start 7 --nth 14 --no-value --info arithmetic.hex-carry \
@@ -1336,7 +1336,11 @@ most-significant first while physical carry moves from the units end.
 The default `auto` mode uses exact multiplication and digit folds for short
 reads. On Linux x86-64 with the native extension, it batches 128 or more
 unrequested rows in order and builds the two requested products at the end.
-A short continuation uses the literal path again. Use `literal` to request
+A short continuation uses the literal path again. When the native sieve
+is available, the owner checks each ordered batch of up to 64 factors
+against the remaining odd candidates and the original trial-division
+work charges. `native_factor_segments` counts verified batches. A missing
+kernel or insufficient scratch space keeps scalar discovery available. Use `literal` to request
 direct multiplication throughout.
 For long requests, `paired` advances unrequested rows by their exact swapped
 digit populations and constructs the ordered products at the requested row.
