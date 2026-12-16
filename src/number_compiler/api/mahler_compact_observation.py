@@ -564,15 +564,31 @@ def observe_seed_exclusion(
         max_work=options.max_observer_terms,
         ledger=ledger,
     )
+    unresolved = result["unresolved"]
+    survivors = result["positive_count"]
+    total = (1 << bits) - 1
     packet: dict[str, object] = {
         "depth": depth,
         "seed_bits": bits,
         "exit_limit": options.exit_limit,
-        "all_excluded": result["unresolved"] == 0,
+        "status": "unknown" if unresolved else "available",
+        "completion": "incomplete" if unresolved else "complete",
+        "total_positive_seeds": total,
+        "initial_depth_survivors": survivors,
+        "excluded_through_horizon": total - unresolved,
+        "undecided": unresolved,
+        "continuation_horizon": options.exit_limit,
+        "all_excluded": unresolved == 0,
         **result,
     }
+    if result["last_exit"]:
+        packet["last_observed_exit"] = result["last_exit"]
+        if not unresolved:
+            packet["certified_worst_case_exit"] = result["last_exit"]
+    if unresolved:
+        del packet["last_exit"]
     if not result["last_exit"]:
         for field in ("first_exit", "last_exit", "last_seed"):
-            del packet[field]
+            packet.pop(field, None)
     context.reserve_observation_storage(ledger, _packet_nodes(packet))
     return publish_observation(context, ObservationId.SAFETY_SEED_EXCLUSION, packet)
