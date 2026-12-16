@@ -1,0 +1,1 @@
+"""Installed Collatz observation checks."""
