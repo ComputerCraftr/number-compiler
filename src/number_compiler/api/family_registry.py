@@ -332,6 +332,7 @@ _CAPABILITY_ENTRIES: dict[FamilyId, FamilySpec] = {
                 ObservationId.TEMPORAL_ACCUMULATOR,
                 ObservationId.TEMPORAL_DIAGONAL_CARRY,
                 ObservationId.TEMPORAL_CARRY_BELLMAN,
+                ObservationId.TEMPORAL_CARRY_HERMITE,
                 ObservationId.TEMPORAL_MACRO,
                 ObservationId.TEMPORAL_INNOVATION_BORROW,
                 ObservationId.ARITHMETIC_NORMALIZED_RESIDUE,
@@ -362,6 +363,12 @@ _CAPABILITY_ENTRIES: dict[FamilyId, FamilySpec] = {
                 "clock_max_digits",
                 "carry_bellman_cuts",
                 "carry_bellman_horizon",
+                "carry_hermite_demands",
+                "carry_hermite_start",
+                "carry_hermite_stride_log",
+                "carry_hermite_levels",
+                "carry_hermite_order",
+                "carry_hermite_sigma",
                 "normalized_steps",
                 "normalized_bits",
             ),
@@ -486,6 +493,55 @@ _CAPABILITY_ENTRIES: dict[FamilyId, FamilySpec] = {
                     1,
                     (ObservationId.TEMPORAL_CARRY_BELLMAN,),
                     flag_name="temporal_bellman_horizon",
+                ),
+            ),
+            (
+                "carry_hermite_demands",
+                OptionSpec(
+                    (1, 1),
+                    (ObservationId.TEMPORAL_CARRY_HERMITE,),
+                    value_kind=OptionValueKind.INTEGER_VECTOR,
+                    flag_name="temporal_hermite_demands",
+                ),
+            ),
+            (
+                "carry_hermite_start",
+                OptionSpec(
+                    1,
+                    (ObservationId.TEMPORAL_CARRY_HERMITE,),
+                    flag_name="temporal_hermite_start",
+                ),
+            ),
+            (
+                "carry_hermite_stride_log",
+                OptionSpec(
+                    1,
+                    (ObservationId.TEMPORAL_CARRY_HERMITE,),
+                    flag_name="temporal_hermite_stride_log",
+                ),
+            ),
+            (
+                "carry_hermite_levels",
+                OptionSpec(
+                    0,
+                    (ObservationId.TEMPORAL_CARRY_HERMITE,),
+                    flag_name="temporal_hermite_levels",
+                ),
+            ),
+            (
+                "carry_hermite_order",
+                OptionSpec(
+                    0,
+                    (ObservationId.TEMPORAL_CARRY_HERMITE,),
+                    flag_name="temporal_hermite_order",
+                ),
+            ),
+            (
+                "carry_hermite_sigma",
+                OptionSpec(
+                    1,
+                    (ObservationId.TEMPORAL_CARRY_HERMITE,),
+                    flag_name="temporal_hermite_sigma",
                 ),
             ),
             (

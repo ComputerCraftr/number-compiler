@@ -133,6 +133,7 @@ class ObservationId(StrEnum):
     TEMPORAL_SPACETIME = "temporal.spacetime"
     TEMPORAL_DIAGONAL_CARRY = "temporal.diagonal-carry"
     TEMPORAL_CARRY_BELLMAN = "temporal.carry-bellman"
+    TEMPORAL_CARRY_HERMITE = "temporal.carry-hermite"
     SPATIAL_CARRY_GRAM = "spatial.carry-gram"
     SPATIAL_MIRROR = "spatial.mirror"
     SPATIAL_STENCIL = "spatial.stencil"
@@ -294,6 +295,7 @@ _CATEGORIES: Final[dict[ObservationCategory, tuple[ObservationId, ...]]] = {
         ObservationId.TEMPORAL_SPACETIME,
         ObservationId.TEMPORAL_DIAGONAL_CARRY,
         ObservationId.TEMPORAL_CARRY_BELLMAN,
+        ObservationId.TEMPORAL_CARRY_HERMITE,
     ),
     ObservationCategory.SPATIAL: (
         ObservationId.SPATIAL_CARRY_GRAM,

@@ -276,6 +276,12 @@ class CollatzTermObservationOptions:
     clock_max_digits: int = 4096
     carry_bellman_cuts: tuple[int, ...] = (1,)
     carry_bellman_horizon: int = 1
+    carry_hermite_demands: tuple[int, ...] = (1, 1)
+    carry_hermite_start: int = 1
+    carry_hermite_stride_log: int = 1
+    carry_hermite_levels: int = 0
+    carry_hermite_order: int = 0
+    carry_hermite_sigma: int = 1
     normalized_steps: int = 0
     normalized_bits: int = 32
 
@@ -283,6 +289,30 @@ class CollatzTermObservationOptions:
         _validate_info_names(self.info)
         if ObservationId.ARITHMETIC_NORMALIZED_RESIDUE in self.info:
             _validate_normalized_residue(self.normalized_steps, self.normalized_bits)
+        if ObservationId.TEMPORAL_CARRY_HERMITE in self.info:
+            from number_compiler.arithmetic.fields.dyadic_unit_phase import (
+                MAX_DYADIC_PHASE_PRECISION,
+            )
+
+            demands = self.carry_hermite_demands
+            if (
+                not is_exact_integer_tuple(demands)
+                or len(demands) < 2
+                or len(demands) % 2
+                or any(p not in range(8) for p in demands[::2])
+                or any(not 0 <= c < MAX_DYADIC_PHASE_PRECISION for c in demands[1::2])
+            ):
+                raise ValueError("carry Hermite requires port,cut pairs")
+            require_integer(self.carry_hermite_start, "--temporal-hermite-start", 1)
+            require_integer(
+                self.carry_hermite_stride_log, "--temporal-hermite-stride-log", 1
+            )
+            require_integer(self.carry_hermite_levels, "--temporal-hermite-levels", 0)
+            require_integer(self.carry_hermite_order, "--temporal-hermite-order", 0)
+            if type(
+                self.carry_hermite_sigma
+            ) is not int or self.carry_hermite_sigma not in (-1, 1):
+                raise ValueError("carry Hermite sigma must be -1 or 1")
         if ObservationId.TEMPORAL_CARRY_BELLMAN in self.info:
             require_integer(
                 self.carry_bellman_horizon, "--temporal-bellman-horizon", 0, 4096

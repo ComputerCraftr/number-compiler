@@ -568,6 +568,43 @@ def observe_collatz(context: QueryContext, name: ObservationId) -> Packet:
             diagonal_packet(payload.term, max_width=term_options.clock_max_digits),
             coordinates=(("physical_ticks",),),
         )
+    if name is ObservationId.TEMPORAL_CARRY_HERMITE:
+        from number_compiler.sequences.collatz.carry_boundary.future_carry_bellman import (
+            centered_carry_hermite,
+        )
+
+        source = payload.term.source_image().endpoint()
+        if source % 2 == 0:
+            raise ValueError("carry Hermite requires an odd normalized source")
+        flat = term_options.carry_hermite_demands
+        demands = tuple(zip(flat[::2], flat[1::2], strict=True))
+        coefficient = centered_carry_hermite(
+            source,
+            demands,
+            start=term_options.carry_hermite_start,
+            stride_log=term_options.carry_hermite_stride_log,
+            levels=term_options.carry_hermite_levels,
+            order=term_options.carry_hermite_order,
+            sigma=term_options.carry_hermite_sigma,
+            ledger=payload.term.resource_ledger,
+        )
+        return publish_observation(
+            context,
+            name,
+            {
+                "normalized_source": source,
+                "demands": demands,
+                "start": term_options.carry_hermite_start,
+                "stride_log": term_options.carry_hermite_stride_log,
+                "levels": term_options.carry_hermite_levels,
+                "order": term_options.carry_hermite_order,
+                "sigma": term_options.carry_hermite_sigma,
+                "selected": coefficient.selected,
+                "hermite": coefficient.hermite,
+                "quotient_states": coefficient.quotient_states,
+                "terminal_contractions": coefficient.terminal_contractions,
+            },
+        )
     if name is ObservationId.TEMPORAL_CARRY_BELLMAN:
         from number_compiler.sequences.collatz.carry_boundary.future_carry_bellman import (
             centered_carry_signal,

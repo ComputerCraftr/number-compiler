@@ -808,7 +808,7 @@ The ordinary `temporal.open-ring` demand retains its 32-F-step limit.
 | `5rev10` | `iterations` | `--seed` | `temporal`, `metrics`, `temporal.bank`, `arithmetic.modular`, `arithmetic.hasse`, `temporal.closed-form`, `temporal.matrix`, `spatial.digit-band`, `spatial.hermite`, `temporal.matrix.trace` | — |
 | `xor2rev8` | `iterations` | `--seed` | `spatial.digit-band`, `spatial.hermite`, `metrics` | — |
 | `xor3rev8` | `iterations` | `--seed` | `spatial.digit-band`, `spatial.hermite`, `metrics` | — |
-| `collatz` | `physical_iterations` | `--seed`, `--radix` | `temporal`, `metrics`, `temporal.matrix`, `temporal.clock`, `temporal.accumulator`, `temporal.diagonal-carry`, `temporal.carry-bellman`, `temporal.macro`, `temporal.innovation-borrow`, `arithmetic.normalized-residue`, `temporal.matrix.trace` | `temporal`, `temporal.clock`, `arithmetic.modular`, `arithmetic.twisted`, `arithmetic.hasse`, `arithmetic.hensel`, `arithmetic.tropical`, `arithmetic.factor`, `safety.execution` |
+| `collatz` | `physical_iterations` | `--seed`, `--radix` | `temporal`, `metrics`, `temporal.matrix`, `temporal.clock`, `temporal.accumulator`, `temporal.diagonal-carry`, `temporal.carry-bellman`, `temporal.carry-hermite`, `temporal.macro`, `temporal.innovation-borrow`, `arithmetic.normalized-residue`, `temporal.matrix.trace` | `temporal`, `temporal.clock`, `arithmetic.modular`, `arithmetic.twisted`, `arithmetic.hasse`, `arithmetic.hensel`, `arithmetic.tropical`, `arithmetic.factor`, `safety.execution` |
 | `antihydra` | `macro_returns_after_startup` | — | `temporal`, `metrics`, `temporal.matrix`, `arithmetic.raw-suffix`, `safety.seed-exclusion`, `safety.seed-count`, `safety.seed-range`, `arithmetic.borrow-span`, `safety.ledger`, `safety.certificate`, `temporal.clock`, `arithmetic.modular`, `spatial.tape`, `arithmetic.twisted`, `temporal.spacetime`, `temporal.diagonal-carry`, `arithmetic.hasse`, `arithmetic.gain-hasse`, `arithmetic.normalized-residue`, `arithmetic.hensel`, `arithmetic.mahler`, `arithmetic.continued-fraction`, `temporal.macro`, `arithmetic.tropical`, `arithmetic.factor`, `temporal.matrix.trace` | — |
 | `comma` | `oeis_index` | — | `temporal`, `metrics`, `temporal.clock`, `arithmetic.tropical`, `safety.certificate` | — |
 | `prime` | `prime_index` | `--start` | `metrics`, `arithmetic.hex-carry` | — |
@@ -980,6 +980,23 @@ the same source and cuts.
 
 ```sh
 number-compiler collatz --seed 7 --nth 2 --no-value --info temporal.carry-bellman --temporal-bellman-cuts 2,3 --temporal-bellman-horizon 2 --format json
+```
+
+`--info temporal.carry-hermite` asks for one weighted carry coefficient at
+an admitted odd Collatz endpoint. The comma-separated
+`--temporal-hermite-demands` gives alternating port and binary cut numbers.
+Ports 0 through 3 are the corrected ×3 and homogeneous ×3, ×5 and ×15
+carries. Port 4 selects the staged wrap, and ports 5 through 7 select the
+corresponding output bits. `--temporal-hermite-start`,
+`--temporal-hermite-stride-log`, and `--temporal-hermite-levels` describe
+exponents `start + 2^stride_log * q`, for `0 <= q < 2^levels`.
+`--temporal-hermite-order` selects the binomial weight and
+`--temporal-hermite-sigma` accepts 1 or -1. The entire section needs an
+issued all-odd future and a complete, canonical Cartier section. Invalid or
+unadmitted requests fail rather than extending the physical trajectory.
+
+```sh
+number-compiler collatz --seed 340282366920938463463374607431768211455 --nth 0 --no-value --info temporal.carry-hermite --temporal-hermite-demands 1,134,2,134 --temporal-hermite-start 4 --temporal-hermite-stride-log 4 --temporal-hermite-levels 1 --temporal-hermite-order 2 --format json
 ```
 
 ## Antihydra arithmetic and physical observations
