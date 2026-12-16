@@ -161,6 +161,33 @@ def read_initial_birth(
 
     with LedgerReservation(ledger, owner.scratch_owner) as scratch:
         scratch.reserve(nodes=1040, entries=64)
+        # Both walkers share one private stack budget. Only scheduled frames
+        # expire early. Each evaluated memo entry lives until this scope ends,
+        # so its entry debit always increases the independent entry peak.
+        frames = retained = peak = 0
+
+        def acquire(count: int, entries: int = 0) -> None:
+            nonlocal peak
+            required = 8 * (frames + count) + 16 * (retained + entries)
+            if required > peak or entries:
+                scratch.reserve(nodes=max(0, required - peak), entries=entries)
+                peak = max(peak, required)
+
+        def schedule(count: int) -> None:
+            nonlocal frames
+            acquire(count)
+            frames += count
+
+        def unschedule(count: int) -> None:
+            nonlocal frames
+            if not 0 <= count <= frames:
+                raise ArithmeticError("Q19 traversal frame underflow")
+            frames -= count
+
+        def evaluate(_node: int) -> None:
+            nonlocal retained
+            acquire(0, 1)
+            retained += 1
 
         @lru_cache(maxsize=32)
         def join(left: bytes, right: bytes) -> bytes:
@@ -197,9 +224,9 @@ def read_initial_birth(
                     concatenate=join,
                     repeat=power,
                     memo=values,
-                    on_evaluate=lambda _i: scratch.reserve(nodes=16, entries=1),
-                    on_schedule=lambda n: scratch.reserve(nodes=8 * n),
-                    on_unschedule=lambda n: scratch.release(nodes=8 * n),
+                    on_evaluate=evaluate,
+                    on_schedule=schedule,
+                    on_unschedule=unschedule,
                 )
             return values[root]
 
@@ -214,8 +241,8 @@ def read_initial_birth(
             compose=join,
             repeat=power,
             hit=lambda value: support(value, state) in (1, 2),
-            on_schedule=lambda n: scratch.reserve(nodes=8 * n),
-            on_unschedule=lambda n: scratch.release(nodes=8 * n),
+            on_schedule=schedule,
+            on_unschedule=unschedule,
             known_value=lambda root: root in values,
         )
         if found != (support(action, state) in (1, 2)):
