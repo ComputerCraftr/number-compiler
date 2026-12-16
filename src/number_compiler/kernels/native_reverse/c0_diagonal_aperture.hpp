@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <stdexcept>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace rev10::c0_diagonal {
@@ -156,7 +157,8 @@ class Strip {
         std::uint32_t out = 0;
         for (int i = 0; i < 4; ++i) {
             out |= std::uint32_t(exterior(x + (north ? i : 0),
-                                          y + (north ? 0 : i), north)) << (5 * i);
+                                          y + (north ? 0 : i), north))
+                   << (5 * i);
         }
         return out;
     }
@@ -212,24 +214,30 @@ class Strip {
         if (((byte >> shift) & 15) != 15) {
             throw std::logic_error("duplicate C0 selected digit");
         }
-        byte = static_cast<std::uint8_t>((byte & ~(15 << shift)) | (digit << shift));
+        byte = static_cast<std::uint8_t>((byte & ~(15 << shift)) |
+                                         (digit << shift));
+    }
+    bool interior(int x, int y) const {
+        const int a = x + y, b = a + 6;
+        return a > 0 && b < last && x >= min_x(b) &&
+               x + 3 < min_x(a) + std::min(retained, width(a) + 1);
+    }
+    std::pair<int, int> atlas_ranks(int west, int south) {
+        charge(1);
+        ++work.tiles;
+        work.represented += 16;
+        // Chart 1 has a binary west inlet and a quinary south inlet.
+        const auto packed = packed_rectangle<4, 4, 1>(west, south);
+        return {int(packed & RANK_MASK), int(packed >> 16U)};
     }
     void tile(int x, int y, std::uint32_t &w, std::uint32_t &s) {
-        const int a = x + y, b = a + 6;
-        const bool interior = a > 0 && b < last && x >= min_x(b) &&
-            x + 3 < min_x(a) + std::min(retained, width(a) + 1);
-        if (interior) {
+        const int a = x + y;
+        if (interior(x, y)) {
             const int wr = exact_rank(w, 1), sr = exact_rank(s, 0);
             if (wr >= 0 && sr >= 0) {
-                charge(1);
-                ++work.tiles;
-                work.represented += 16;
-                const int rank = sr + 100 * wr;
-                const bool reflected = rank >= 5000;
-                const auto packed = SIDE_FOUR_DOUBLE[std::size_t(reflected ? 9999 - rank : rank)];
-                const int e = int(packed & RANK_MASK), n = int(packed >> 16);
-                w = unpack_rank(reflected ? 99 - n : n, 1);
-                s = unpack_rank(reflected ? 99 - e : e, 0);
+                const auto [east, north] = atlas_ranks(wr, sr);
+                w = unpack_rank(east, 1);
+                s = unpack_rank(north, 0);
                 return;
             }
             if (w == full_face(1) && s == full_face(0)) {
@@ -242,7 +250,8 @@ class Strip {
         // local factors. The two support projections share the same gate.
         std::array<std::uint8_t, 4> south{};
         for (int j = 0; j < 4; ++j) {
-            south[std::size_t(j)] = static_cast<std::uint8_t>((s >> (5 * j)) & 31U);
+            south[std::size_t(j)] =
+                static_cast<std::uint8_t>((s >> (5 * j)) & 31U);
         }
         std::uint32_t east = 0;
         for (int i = 0; i < 4; ++i) {
@@ -255,7 +264,9 @@ class Strip {
                     e = 1;
                     n = 1;
                 } else if (t == 0) {
-                    const int d = xx < static_cast<int>(seed.size()) ? seed[std::size_t(xx)] : 0;
+                    const int d = xx < static_cast<int>(seed.size())
+                                      ? seed[std::size_t(xx)]
+                                      : 0;
                     e = 1 << (d % 5);
                     n = static_cast<std::uint8_t>(1 << (d / 5));
                 } else if (xx >= min_x(t) + retained || t > last) {
@@ -265,13 +276,15 @@ class Strip {
                     charge(1);
                     ++work.fringe;
                     ++work.represented;
-                    if (e <= 0 || e > full_mask(p) || n == 0 || n > full_mask(p ^ 1)) {
+                    if (e <= 0 || e > full_mask(p) || n == 0 ||
+                        n > full_mask(p ^ 1)) {
                         throw std::logic_error("invalid C0 carry factor inlet");
                     }
                     const auto support = static_cast<std::uint8_t>(
                         support_table[std::size_t(p ? 4 * n + e : 4 * e + n)]);
                     e = p ? support & 31 : support >> 5;
-                    n = static_cast<std::uint8_t>(p ? support >> 5 : support & 31);
+                    n = static_cast<std::uint8_t>(p ? support >> 5
+                                                    : support & 31);
                 }
                 if (t == last) {
                     capture(xx, std::uint32_t(e), n);
@@ -286,13 +299,15 @@ class Strip {
         w = east;
         s = 0;
         for (int j = 0; j < 4; ++j) {
-            s |= std::uint32_t(a + j + 3 >= last ? 1 : south[std::size_t(j)]) << (5 * j);
+            s |= std::uint32_t(a + j + 3 >= last ? 1 : south[std::size_t(j)])
+                 << (5 * j);
         }
     }
     void wave(int k) {
         const int a = 4 * k - 8, b = a + 6;
         const int lo = std::max(0, (min_x(a) - 3) / 4);
-        int hi = std::min(k, (min_x(b) + std::min(retained, width(b) + 1) + 3) / 4);
+        int hi =
+            std::min(k, (min_x(b) + std::min(retained, width(b) + 1) + 3) / 4);
         // A discarded all-free suffix cannot produce a constrained face
         // until the information from its immediate western neighbor arrives.
         if (width(a) > retained + 8 && live_hi >= live_lo) {
@@ -307,7 +322,8 @@ class Strip {
         const int old_count = std::max(0, live_hi - live_lo + 1);
         const int shift = std::min(old_count, lo - live_lo);
         const bool saved = shift > 0 && lo - 1 <= live_hi;
-        std::uint32_t west = saved ? decode(arena[std::size_t(2 * (base + shift - 1))], 1) : 0;
+        std::uint32_t west =
+            saved ? decode(arena[std::size_t(2 * (base + shift - 1))], 1) : 0;
         if (saved) {
             charge(1);
             ++work.reads;
@@ -341,7 +357,8 @@ class Strip {
         }
         if (opening_output) {
             charge(std::uint64_t(output_bytes));
-            std::fill(arena.end() - output_bytes, arena.end(), std::uint8_t{255});
+            std::fill(arena.end() - output_bytes, arena.end(),
+                      std::uint8_t{255});
         }
         // Descending tile order: the west input and the south input still
         // belong to the previous antidiagonal. Outgoing ranks overwrite
@@ -350,12 +367,34 @@ class Strip {
             charge(1);
             ++work.visits;
             const int x = 4 * i, y = -8 + 4 * (k - i), j = i - lo;
-            std::uint32_t w = j == 0 && saved ? west : outside_face(x - 1, y, false);
-            std::uint32_t s = outside_face(x, y - 1, true);
+            if (j > 0 && j < keep && interior(x, y)) {
+                const auto west_code = arena[std::size_t(2 * (base + j - 1))];
+                const auto south_code = arena[std::size_t(2 * (base + j) + 1)];
+                if (west_code < free_code && south_code < free_code) {
+                    charge(1);
+                    ++work.reads;
+                    charge(1);
+                    ++work.reads;
+                    release(arena[std::size_t(2 * (base + j))]);
+                    release(arena[std::size_t(2 * (base + j) + 1)]);
+                    const auto [east, north] =
+                        atlas_ranks(west_code, south_code);
+                    charge(2);
+                    work.writes += 2;
+                    arena[std::size_t(2 * (base + j))] =
+                        static_cast<std::uint8_t>(east);
+                    arena[std::size_t(2 * (base + j) + 1)] =
+                        static_cast<std::uint8_t>(north);
+                    continue;
+                }
+            }
+            std::uint32_t w, s;
             if (j > 0 && j - 1 < keep) {
                 charge(1);
                 ++work.reads;
                 w = decode(arena[std::size_t(2 * (base + j - 1))], 1);
+            } else {
+                w = j == 0 && saved ? west : outside_face(x - 1, y, false);
             }
             if (j < keep) {
                 charge(1);
@@ -363,6 +402,8 @@ class Strip {
                 s = decode(arena[std::size_t(2 * (base + j) + 1)], 0);
                 release(arena[std::size_t(2 * (base + j))]);
                 release(arena[std::size_t(2 * (base + j) + 1)]);
+            } else {
+                s = outside_face(x, y - 1, true);
             }
             tile(x, y, w, s);
             charge(2);
@@ -372,16 +413,19 @@ class Strip {
         }
         live_lo = lo;
         live_hi = hi;
-        while (live_hi >= lo && arena[std::size_t(2 * (base + live_hi - lo))] == free_code &&
+        while (live_hi >= lo &&
+               arena[std::size_t(2 * (base + live_hi - lo))] == free_code &&
                arena[std::size_t(2 * (base + live_hi - lo) + 1)] == free_code) {
             charge(1);
             --live_hi;
         }
     }
 
-public:
-    Strip(std::string_view source, std::string_view support, int ticks, int size, std::uint64_t cap)
-        : seed(source), support_table(support), last(ticks), count(size), limit(cap) {}
+  public:
+    Strip(std::string_view source, std::string_view support, int ticks,
+          int size, std::uint64_t cap)
+        : seed(source), support_table(support), last(ticks), count(size),
+          limit(cap) {}
     Result run() {
         Result result;
         try {
@@ -390,7 +434,9 @@ public:
                 wave(k);
             }
             for (int j = 0; j < count; ++j) {
-                if (((arena[std::size_t(arena_bytes - 1 - j / 2)] >> (4 * (j & 1))) & 15) > 9) {
+                if (((arena[std::size_t(arena_bytes - 1 - j / 2)] >>
+                      (4 * (j & 1))) &
+                     15) > 9) {
                     throw Refused{};
                 }
             }
@@ -414,17 +460,21 @@ public:
     }
 };
 
-inline Result issue(std::string_view seed, std::string_view support, int ticks, int count, std::uint64_t cap) {
+inline Result issue(std::string_view seed, std::string_view support, int ticks,
+                    int count, std::uint64_t cap) {
     // Only the authenticated C0 seed entry, and the one following even
     // entry, use this physical width/support chart. No arbitrary seed is
     // admitted on the basis of its edge digits or clock alone.
     if (seed.size() != 5 ||
         (seed != std::string_view("\x02\x04\x03\x07\x01", 5) &&
          seed != std::string_view("\x02\x04\x07\x08\x04", 5)) ||
-        ticks < 8 || ticks > 16384 || ticks % 2 || count < 1 || count > 436 || count > 5 + ticks / 2 ||
-        cap > 8388608 || support.size() != CARRY_SUPPORT.size() ||
+        ticks < 8 || ticks > 16384 || ticks % 2 || count < 1 || count > 436 ||
+        count > 5 + ticks / 2 || cap > 8388608 ||
+        support.size() != CARRY_SUPPORT.size() ||
         !std::equal(support.begin(), support.end(), CARRY_SUPPORT.begin(),
-            [](char a, std::uint8_t b) { return static_cast<std::uint8_t>(a) == b; })) {
+                    [](char a, std::uint8_t b) {
+                        return static_cast<std::uint8_t>(a) == b;
+                    })) {
         throw std::invalid_argument("invalid C0 diagonal source extent");
     }
     return Strip(seed, support, ticks, count, cap).run();

@@ -1,5 +1,7 @@
 """Exercise the last charged operation on each installed physical inlet."""
 
+from dataclasses import replace
+
 from number_compiler.arithmetic.automata.mixed_radix_carry import compile_carry_support
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.metric_keys.double_reverse import (
@@ -26,6 +28,13 @@ def check_refusals() -> None:
     ):
         demand = C0PointedDemand(1, shape.anchor, 0, 4096, 4096)
         ledger = ResourceLedger(10000, 20000)
+        assert (
+            issue_diagonal_inlet(
+                replace(demand, max_state_bits=4095), shape, ledger, cap, kernel
+            )
+            is None
+        )
+        assert not ledger.counters and ledger.nodes == ledger.entries == 0
         args = (source, table, shape.anchor - start, shape.inlet)
         empty, refused, below = kernel(*args, native_cap - 1)
         assert refused and type(empty) is bytes and empty == b""
@@ -38,7 +47,7 @@ def check_refusals() -> None:
         assert below[:7] == at[:7]
         result = issue_diagonal_inlet(demand, shape, ledger, cap, kernel)
         assert result is not None and result.packed_digits == packed
-        assert result.charged_cells == cap
+        assert result.charged_cells == cap and result.live_payload_bits == 4096
         assert ledger.nodes == ledger.entries == 0
 
 
