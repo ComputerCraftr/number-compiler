@@ -308,51 +308,52 @@ class CoprimeRankDAG:
         self._validate_factor_source()
         if self._closed:
             raise RuntimeError("prime rank workspace is closed")
-        if (
-            type(root) is not int
-            or root < 2
-            or type(max_stages) is not int
-            or max_stages < 1
-        ):
-            raise ValueError("invalid prime phase-lane horizon or stage budget")
-        if (
-            not self._primes
-            or self._consecutive_depth != len(self._primes)
-            or self._primes[0] != 2
-        ):
-            raise RuntimeError(
-                "phase-lane discovery needs a certified consecutive prefix"
-            )
-        previous = self._primes[-1]
-        if previous >= root:
-            return None, 0, True
-        square_bound = previous * previous
-        end = min(root, square_bound)
-        start = 3 if previous == 2 else previous + 2
-        if start > end:
-            return None, 0, root <= square_bound
-        tested = 0
-        factor_count = len(self._primes)
-        for candidate in range(start, end + 1, 2):
-            tested += 1
-            self.charge(candidate.bit_length())
-            removed = False
-            for index in range(1, factor_count):
-                factor = self._primes[index]
-                if factor * factor > candidate:
-                    break
-                self.charge(candidate.bit_length() + factor.bit_length())
-                if candidate % factor == 0:
-                    removed = True
-                    break
-            if removed:
-                continue
-            if factor_count >= max_stages:
+        from .phase_lane import scalar_survivor, validate_lane
+
+        validate_lane(self._primes, self._consecutive_depth, root, max_stages)
+
+        prime, tested, complete = scalar_survivor(self._primes, root, self.charge)
+        if prime is not None:
+            if len(self._primes) >= max_stages:
                 raise ValueError("prime stage budget exceeded (--max-prime-stages)")
-            self.append_factor(candidate)
+            self.append_factor(prime)
             self._consecutive_depth = len(self._primes)
-            return candidate, tested, False
-        return None, tested, root <= square_bound
+        return prime, tested, complete
+
+    def advance_verified_segment(
+        self, root: int, count: int, *, max_stages: int, scratch: int
+    ) -> tuple[int, ...] | None:
+        from .phase_lane import SEGMENT_NODES, validate_lane, verified_segment
+
+        stamp = self.factor_source_identity()
+        if self._closed:
+            raise RuntimeError("prime rank workspace is closed")
+        validate_lane(self._primes, self._consecutive_depth, root, max_stages)
+        if (
+            type(count) is not int
+            or not 1 <= count <= 64
+            or len(self._primes) + count > max_stages
+        ):
+            return None
+        if (
+            self.max_states is not None
+            and self.ledger.nodes + SEGMENT_NODES + count > self.max_states
+        ):
+            return None
+        with self.ledger.reservation(scratch, nodes=SEGMENT_NODES):
+            issued = verified_segment(self._primes[-1], root, count)
+            if not self.is_current_factor_source(stamp):
+                raise RuntimeError("prime factor source changed during segment")
+            if issued is None:
+                return None
+            primes, work, bits = issued
+            if self.max_work is not None and self.work + work + count > self.max_work:
+                return None
+            self.charge_many(work, bits)
+            for prime in primes:
+                self.append_factor(prime)
+                self._consecutive_depth += 1
+            return primes
 
     def _build_ordered_boundary_2310(
         self,

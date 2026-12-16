@@ -401,6 +401,7 @@ class PrimeHexCarry:
             ]
             | None
         ) = None
+        self.native_factor_segments = 0
         self.native_histogram_steps = 0
         self.native_window_batches = self.native_window_steps = 0
         self._source = self._rank.factor_source_identity()
@@ -508,7 +509,21 @@ class PrimeHexCarry:
             return None
         try:
             end = min(index, cursor + 64)
-            factors = tuple(self._factor_at(i + 3) for i in range(cursor, end))
+            if cursor == 0 and self._rank.factor_count < 3:
+                self._factor_at(2)
+            factors = None
+            if self._rank.factor_count == cursor + 3:
+                factors = self._rank.advance_verified_segment(
+                    _MAX_PRIME,
+                    end - cursor,
+                    max_stages=self._max_stages,
+                    scratch=self._scratch,
+                )
+                if factors is not None:
+                    self._source = self._rank.factor_source_identity()
+                    self.native_factor_segments += 1
+            if factors is None:
+                factors = tuple(self._factor_at(i + 3) for i in range(cursor, end))
             if not self._rank.is_current_factor_source(self._source):
                 raise ValueError("hexadecimal carry source changed")
             maximum = self._rank.max_work

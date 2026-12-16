@@ -73,6 +73,8 @@ def observe_prime(context: QueryContext, name: ObservationId) -> dict[str, JsonV
             packet["histogram_only_steps"] = source.histogram_only_steps
         if source.native_histogram_steps:
             packet["native_histogram_steps"] = source.native_histogram_steps
+        if source.native_factor_segments:
+            packet["native_factor_segments"] = source.native_factor_segments
         if source.native_window_batches:
             packet["native_window_batches"] = source.native_window_batches
             packet["native_window_steps"] = source.native_window_steps

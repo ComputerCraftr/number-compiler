@@ -1,9 +1,10 @@
 """Independent controls for the bounded native prime phase issuer."""
 
 import math
+from importlib import import_module
 
 
-def _oracle(
+def trial_receipt(
     previous: int, ceiling: int, requested: int, limit: int
 ) -> tuple[list[tuple[int, int, int, int]], int, int, int, bool]:
     factors = [
@@ -12,7 +13,7 @@ def _oracle(
         if all(n % p for p in range(2, math.isqrt(n) + 1))
     ]
     start = 3 if previous == 2 else previous + 2
-    events = []
+    events: list[tuple[int, int, int, int]] = []
     seen = work = bit_work = 0
     current = previous
     for n in range(start, min(ceiling + 1, start + 2 * limit), 2):
@@ -45,14 +46,14 @@ def _oracle(
 
 
 def main() -> None:
-    from number_compiler.kernels import _prime_count
+    _prime_count = import_module("number_compiler.kernels._prime_count")
 
     for previous in (2, 3, 5, 7, 11, 97, 997, 65521):
         for requested, limit in ((1, 1), (1, 32), (8, 16), (64, 512)):
             ceiling = min(65536, previous + 700)
             assert _prime_count.phase_lane_batch(
                 previous, ceiling, requested, limit
-            ) == _oracle(previous, ceiling, requested, limit)
+            ) == trial_receipt(previous, ceiling, requested, limit)
     bad = (
         (2, 65537, 1, 1),
         (2, 10, 65, 1),
@@ -68,13 +69,13 @@ def main() -> None:
             pass
         else:
             raise AssertionError(args)
-    for args in ((True, 10, 1, 1), (2, 10.0, 1, 1)):
+    for invalid in ((True, 10, 1, 1), (2, 10.0, 1, 1)):
         try:
-            _prime_count.phase_lane_batch(*args)
+            _prime_count.phase_lane_batch(*invalid)
         except TypeError:
             pass
         else:
-            raise AssertionError(args)
+            raise AssertionError(invalid)
     try:
         _prime_count.phase_lane_batch(-1, 10, 1, 1)
     except OverflowError:

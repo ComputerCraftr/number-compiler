@@ -125,3 +125,6 @@ def test_installed_hex_crossover(
     assert packet["mode"] == ("paired-window" if accelerated else "literal")
     assert packet["rows_computed"] == (1 if accelerated else index + 1)
     assert packet.get("native_window_steps", 0) == (index if accelerated else 0)
+    assert packet.get("native_factor_segments", 0) == (
+        (index + 63) // 64 if accelerated else 0
+    )
