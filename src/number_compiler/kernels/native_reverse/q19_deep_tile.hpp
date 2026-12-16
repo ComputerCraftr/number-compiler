@@ -1,0 +1,226 @@
+#ifndef NUMBER_COMPILER_Q19_DEEP_TILE_HPP
+#define NUMBER_COMPILER_Q19_DEEP_TILE_HPP
+
+#include "causal_add.hpp"
+#include "q19_four_tile.hpp"
+
+namespace causal_add::q19_tile::deep {
+// Coordinates outside [lo,hi) have no authority at the receiving cut.
+struct Key {
+    Planes input;
+    unsigned clock;
+    std::uint8_t depth, hi, span;
+    bool outer;
+    bool operator==(const Key &) const = default;
+};
+struct Response {
+    Planes output;
+    int lo, hi;
+};
+struct Slot {
+    Key key;
+    Response response;
+    bool used;
+};
+using Memo = std::array<Slot, 16>;
+
+inline Word spread(Word x) {
+    x = (x ^ (x >> 30U)) * 0xbf58476d1ce4e5b9ULL;
+    x = (x ^ (x >> 27U)) * 0x94d049bb133111ebULL;
+    return x ^ (x >> 31U);
+}
+inline Slot &locate(Memo &memo, const Key &key) {
+    Word hash = 0;
+    for (auto plane : key.input)
+        hash = std::rotl(hash, 7) ^ plane;
+    return memo[spread(hash) % memo.size()];
+}
+inline Key cone(const Field &field, std::size_t start, unsigned clock,
+                unsigned depth, unsigned span) {
+    return {field.source(start),
+            clock,
+            std::uint8_t(depth),
+            std::uint8_t(std::min<std::size_t>(64, field.width - start)),
+            std::uint8_t(span),
+            start == 0};
+}
+// A sample may only choose a kernel. It never authorizes an output.
+inline bool repeated(const Field &field, Memo &memo) {
+    const auto cores = (field.width + 31U) / 32U;
+    unsigned hits = 0;
+    for (unsigned j = 0; j < 32; ++j) {
+        const auto lo = j * cores / 32, hi = (j + 1) * cores / 32;
+        const auto i = j == 0    ? 0
+                       : j == 31 ? cores - 1
+                                 : lo + spread(field.width + j) % (hi - lo);
+        const auto key = cone(field, i < 2 ? 0 : 16 * i - 24, 0, 16, 16);
+        auto &slot = locate(memo, key);
+        if (slot.used && slot.key == key)
+            ++hits;
+        else {
+            slot.key = key;
+            slot.used = true;
+        }
+    }
+    for (auto &slot : memo)
+        slot.used = false;
+    return hits >= 16;
+}
+inline bool long_equal(const Field &field) {
+    unsigned tail = 0;
+    for (std::size_t i = 0; i < field.words.size(); ++i) {
+        const auto n =
+            unsigned(std::min<std::size_t>(64, (field.width + 1) / 2 - 64 * i));
+        const Word equal = border::equal(field.words[i]) & ones(n);
+        if (tail + unsigned(std::countr_one(equal)) >= 32)
+            return true;
+        auto chain = equal;
+        for (unsigned s = 1; s <= 16; s *= 2)
+            chain &= chain >> s;
+        if (chain != 0)
+            return true;
+        tail = unsigned(std::countl_one(equal << (64 - n)));
+    }
+    return false;
+}
+inline int clock_for(const Field &field, unsigned depth, int issued) {
+    auto face = field.source(0);
+    int lo = 0, hi = 64;
+    unsigned clock = 0;
+    Work local{};
+    for (unsigned offset = 0; offset < depth; offset += 4) {
+        if (hi < 8)
+            return -1;
+        const int code = offset == 0 && issued >= 0
+                             ? issued
+                             : issue_clock(
+                                   [&](std::size_t i) {
+                                       return border::digit(face, unsigned(i));
+                                   },
+                                   local);
+        if (code < 0)
+            return -1;
+        clock |= unsigned(code) << offset;
+        if (offset + 4 == depth)
+            break;
+        for (unsigned j = 0; j < 4; ++j) {
+            face =
+                advance(face, ((unsigned(code) >> j) & 1U) != 0, true, lo, hi);
+            if (lo >= hi)
+                return -1;
+        }
+    }
+    return int(clock);
+}
+inline Response evaluate(const Key &key) {
+    Response answer{key.input, 0, int(key.hi)};
+    for (unsigned t = 0; t < key.depth && answer.lo < answer.hi; ++t)
+        answer.output = advance(answer.output, ((key.clock >> t) & 1U) != 0,
+                                key.outer, answer.lo, answer.hi);
+    return answer;
+}
+struct Stats {
+    Word eight = 0, sixteen = 0, hits = 0, refusals = 0;
+    void publish(const Work &tile_work, causal_add::Work &receipt) const {
+        receipt.tile_attempts = tile_work.attempts;
+        receipt.tile_actions = tile_work.actions;
+        receipt.tile_cores = tile_work.tiles;
+        receipt.tile_refusals = tile_work.refused;
+        receipt.tile_converted_pairs = tile_work.converted_pairs;
+        receipt.tile_peak_bytes = tile_work.peak_bytes;
+        receipt.tile_edge_clocks = tile_work.edge_clocks;
+        receipt.tile_macro_spans = tile_work.macro_spans;
+        receipt.tile_macro_cores = tile_work.macro_cores;
+        receipt.tile_macro_source_words = tile_work.macro_source_words;
+        receipt.tile_marker_spans = tile_work.marker_spans;
+        receipt.tile_marker_cores = tile_work.marker_cores;
+        receipt.tile_eight_actions = eight;
+        receipt.tile_sixteen_actions = sixteen;
+        receipt.tile_sixteen_hits = hits;
+        receipt.tile_deep_refusals = refusals;
+    }
+};
+inline bool stage(const Field &input, Field &output, unsigned depth,
+                  unsigned clock, Memo *memo, Work &work, Stats &stats) {
+    const unsigned span = depth == 16 ? 16U : 32U;
+    const unsigned halo = (64 - span) / 2;
+    output = Field(input.width + unsigned(std::popcount(clock)));
+    const auto half = (output.width + 1) / 2;
+    for (std::size_t offset = 0; offset < half; offset += span) {
+        const auto start = offset > halo ? offset - halo : 0;
+        if (start >= (input.width + 1) / 2)
+            return false;
+        const auto local = unsigned(offset - start),
+                   n = unsigned(std::min<std::size_t>(span, half - offset));
+        const auto key = cone(input, start, clock, depth, span);
+        Slot *slot = memo ? &locate(*memo, key) : nullptr;
+        Response response{};
+        if (slot && slot->used && slot->key == key) {
+            response = slot->response;
+            ++stats.hits;
+        } else {
+            response = evaluate(key);
+            ++work.tiles;
+            if (slot)
+                *slot = {key, response, true};
+        }
+        if (response.lo > int(local) || response.hi < int(local + n))
+            return false;
+        for (unsigned b = 0; b < 5; ++b)
+            output.words[offset / 64][b] |=
+                ((response.output[b] >> local) & ones(n)) << (offset % 64);
+    }
+    return true;
+}
+inline Word bytes(std::size_t width) {
+    return ((width + 127) / 128) * sizeof(Planes);
+}
+// Start every attempt from the original source. A second eight-step
+// refusal drops both scratch fields before the original four-step route.
+inline int attempt(const Field &input, Field &published, int issued, Word cap,
+                   Work &work, Stats &stats) {
+    Field output(0);
+    // The existing receipt counts four-tick bands even for a fused action.
+    auto publish = [&](int clock) {
+        work.attempts += 4;
+        work.actions += 4;
+        published = std::move(output);
+        return clock;
+    };
+    const Word base =
+        input.words.capacity() * sizeof(Planes) + bytes(input.width + 16);
+    if (base + sizeof(Memo) <= cap) {
+        Memo memo{};
+        work.peak_bytes = std::max(work.peak_bytes, base + sizeof(Memo));
+        if (repeated(input, memo) && !long_equal(input)) {
+            const int clock = clock_for(input, 16, issued);
+            if (clock >= 0 &&
+                stage(input, output, 16, unsigned(clock), &memo, work, stats)) {
+                ++stats.sixteen;
+                return publish(clock);
+            }
+            ++stats.refusals;
+            output = Field(0);
+        }
+    }
+    const Word short_bytes = base + bytes(input.width + 8);
+    if (short_bytes > cap)
+        return -1;
+    work.peak_bytes = std::max(work.peak_bytes, short_bytes);
+    Field middle(0);
+    const int low = clock_for(input, 8, issued);
+    if (low >= 0 &&
+        stage(input, middle, 8, unsigned(low), nullptr, work, stats)) {
+        const int high = clock_for(middle, 8, -1);
+        if (high >= 0 &&
+            stage(middle, output, 8, unsigned(high), nullptr, work, stats)) {
+            stats.eight += 2;
+            return publish(low | (high << 8));
+        }
+    }
+    ++stats.refusals;
+    output = Field(0);
+    return -1;
+}
+} // namespace causal_add::q19_tile::deep
+#endif

@@ -4,6 +4,7 @@
 #include "pair_half_kick.hpp"
 #include "q19_border_frontier.hpp"
 #include "q19_border_leaves.hpp"
+#include "q19_deep_tile.hpp"
 #include "q19_four_tile.hpp"
 #include "q19_guard98.hpp"
 #include <algorithm>
@@ -642,6 +643,7 @@ FoldedResult advance_folded(const Word &half, int center, U steps, U cap,
     U done = 0;
     joint::Work joint_work;
     q19_tile::Work tile_work;
+    q19_tile::deep::Stats deep_work;
     bool skip_packed_once = false;
     const char *border_setting =
         std::getenv("NUMBER_COMPILER_Q19_BORDER_MACRO");
@@ -663,7 +665,8 @@ FoldedResult advance_folded(const Word &half, int center, U steps, U cap,
         if (!track_width) {
             return;
         }
-        require(height >= 1U && height <= 4U && (clock >> height) == 0U,
+        require(height >= 1U && (height <= 4U || height == 16U) &&
+                    (clock >> height) == 0U,
                 "invalid physical width clock");
         U visits = U(height) * initial_width;
         for (unsigned tick = 0; tick < height; ++tick) {
@@ -671,15 +674,24 @@ FoldedResult advance_folded(const Word &half, int center, U steps, U cap,
         }
         result.work.input_width_sum += visits;
     };
-    const auto run_packed_tiles = [&](q19_tile::Field &packed,
-                                      int issued_clock) {
+    const auto run_packed_tiles = [&](q19_tile::Field &packed, int issued_clock,
+                                      U available) {
         bool admitted = false;
         while (steps - done >= 4U) {
             q19_tile::Field next(0);
-            int clock = 0;
-            const bool valid = q19_tile::four(
-                packed, next, tile_work, issued_clock, border_enabled,
-                marker_enabled, track_width ? &clock : nullptr);
+            // Explicit border modes retain their four-step reference scheduler.
+            const bool probe = !joint_enabled && border_setting == nullptr &&
+                               !marker_enabled && steps - done >= 16U &&
+                               packed.width >= 1024U;
+            int clock =
+                probe ? q19_tile::deep::attempt(packed, next, issued_clock,
+                                                available, tile_work, deep_work)
+                      : -1;
+            const unsigned height = clock < 0 ? 4U : 16U;
+            const bool valid =
+                clock >= 0 ||
+                q19_tile::four(packed, next, tile_work, issued_clock,
+                               border_enabled, marker_enabled, &clock);
             issued_clock = -1;
             const U bytes = U(packed.words.capacity() + next.words.capacity()) *
                             sizeof(q19_tile::Planes);
@@ -687,11 +699,11 @@ FoldedResult advance_folded(const Word &half, int center, U steps, U cap,
             if (!valid) {
                 break;
             }
-            charge_width(packed.width, unsigned(clock), 4);
+            charge_width(packed.width, unsigned(clock), height);
             admitted = true;
             result.work.births += next.width - packed.width;
-            ++result.work.bands;
-            done += 4U;
+            result.work.bands += height / 4U;
+            done += height;
             packed = std::move(next);
             if (border_enabled && packed.width / 2U >= next_probe) {
                 break;
@@ -744,7 +756,7 @@ FoldedResult advance_folded(const Word &half, int center, U steps, U cap,
             // The first joint refusal ends this source's joint run. The exact
             // tile receiver can continue from its retained complete packed
             // field.
-            run_packed_tiles(packed, -1);
+            run_packed_tiles(packed, -1, 0);
             skip_packed_once = steps - done >= 4U;
             width = packed.width;
             count = width / 2U;
@@ -890,7 +902,8 @@ FoldedResult advance_folded(const Word &half, int center, U steps, U cap,
             }
             if (issued_clock >= 0) {
                 auto packed = q19_tile::pack(width, state, center, tile_work);
-                const bool admitted = run_packed_tiles(packed, issued_clock);
+                const bool admitted =
+                    run_packed_tiles(packed, issued_clock, cap - budget.held);
                 if (admitted) {
                     width = packed.width;
                     count = width / 2U;
@@ -954,18 +967,7 @@ FoldedResult advance_folded(const Word &half, int center, U steps, U cap,
             done += U(action_height);
         }
     }
-    result.work.tile_attempts = tile_work.attempts;
-    result.work.tile_actions = tile_work.actions;
-    result.work.tile_cores = tile_work.tiles;
-    result.work.tile_refusals = tile_work.refused;
-    result.work.tile_converted_pairs = tile_work.converted_pairs;
-    result.work.tile_peak_bytes = tile_work.peak_bytes;
-    result.work.tile_edge_clocks = tile_work.edge_clocks;
-    result.work.tile_macro_spans = tile_work.macro_spans;
-    result.work.tile_macro_cores = tile_work.macro_cores;
-    result.work.tile_macro_source_words = tile_work.macro_source_words;
-    result.work.tile_marker_spans = tile_work.marker_spans;
-    result.work.tile_marker_cores = tile_work.marker_cores;
+    deep_work.publish(tile_work, result.work);
     result.pairs.assign(state.begin(), state.end());
     result.center = center;
     require(result.pairs.empty() ? center >= 0 : result.pairs.front() > 0,

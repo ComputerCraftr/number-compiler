@@ -25,6 +25,8 @@ struct Work {
                   tile_macro_source_words = 0;
     std::uint64_t frontier_marker_runs = 0, tile_marker_spans = 0,
                   tile_marker_cores = 0;
+    std::uint64_t tile_eight_actions = 0, tile_sixteen_actions = 0,
+                  tile_sixteen_hits = 0, tile_deep_refusals = 0;
     std::uint64_t input_width_sum = 0;
 };
 struct LaurentWork {

@@ -109,6 +109,7 @@ if "_reverse_quotients" in requested:
                     "joint_slab.hpp",
                     "guarded_q19_clock.hpp",
                     "q19_four_tile.hpp",
+                    "q19_deep_tile.hpp",
                     "q19_border_frontier.hpp",
                     "q19_border_leaves.hpp",
                     "q19_guard98.hpp",

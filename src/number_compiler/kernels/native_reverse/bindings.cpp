@@ -315,7 +315,7 @@ PyObject *add_folded_impl(PyObject *args, bool joint_enabled,
                 static_cast<unsigned long long>(work.input_width_sum));
         }
         return Py_BuildValue(
-            "y#i(KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK)",
+            "y#i(KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK)",
             result.pairs.empty()
                 ? ""
                 : reinterpret_cast<const char *>(result.pairs.data()),
@@ -361,7 +361,11 @@ PyObject *add_folded_impl(PyObject *args, bool joint_enabled,
             static_cast<unsigned long long>(work.tile_macro_source_words),
             static_cast<unsigned long long>(work.frontier_marker_runs),
             static_cast<unsigned long long>(work.tile_marker_spans),
-            static_cast<unsigned long long>(work.tile_marker_cores));
+            static_cast<unsigned long long>(work.tile_marker_cores),
+            static_cast<unsigned long long>(work.tile_eight_actions),
+            static_cast<unsigned long long>(work.tile_sixteen_actions),
+            static_cast<unsigned long long>(work.tile_sixteen_hits),
+            static_cast<unsigned long long>(work.tile_deep_refusals));
     } catch (...) {
         translate_exception(std::current_exception());
         return nullptr;

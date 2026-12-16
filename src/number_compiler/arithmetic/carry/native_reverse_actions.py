@@ -87,6 +87,10 @@ class PairWork:
     frontier_marker_runs: int = 0
     tile_marker_spans: int = 0
     tile_marker_cores: int = 0
+    tile_eight_actions: int = 0
+    tile_sixteen_actions: int = 0
+    tile_sixteen_hits: int = 0
+    tile_deep_refusals: int = 0
 
 
 class _Kernels(Protocol):
@@ -513,6 +517,14 @@ def _record_pair_work(ledger: ResourceLedger, work: PairWork) -> None:
             ledger.bump(
                 _keys.NATIVE_PAIR_TILE_PEAK_BYTES, work.tile_peak_bytes - previous_peak
             )
+        for key, value in (
+            (_keys.NATIVE_PAIR_TILE_EIGHT_ACTIONS, work.tile_eight_actions),
+            (_keys.NATIVE_PAIR_TILE_SIXTEEN_ACTIONS, work.tile_sixteen_actions),
+            (_keys.NATIVE_PAIR_TILE_SIXTEEN_HITS, work.tile_sixteen_hits),
+            (_keys.NATIVE_PAIR_TILE_DEEP_REFUSALS, work.tile_deep_refusals),
+        ):
+            if value:
+                ledger.bump(key, value)
     if work.tile_macro_spans:
         ledger.bump(_keys.NATIVE_PAIR_TILE_MACRO_SPANS, work.tile_macro_spans)
         ledger.bump(_keys.NATIVE_PAIR_TILE_MACRO_CORES, work.tile_macro_cores)
@@ -679,6 +691,10 @@ def native_folded_pair_action(
                 work.tile_refusals,
                 work.tile_converted_pairs,
                 work.tile_peak_bytes,
+                work.tile_eight_actions,
+                work.tile_sixteen_actions,
+                work.tile_sixteen_hits,
+                work.tile_deep_refusals,
             )
             < 0
             or min(
@@ -721,6 +737,9 @@ def native_folded_pair_action(
             or work.frontier_hits > work.frontier_skipped_columns
             or work.frontier_steps + 4 * (work.tile_actions + work.joint_bands) > steps
             or work.frontier_steps + work.tile_actions + work.joint_bands > work.bands
+            or work.tile_eight_actions % 2 != 0
+            or 2 * work.tile_eight_actions + 4 * work.tile_sixteen_actions
+            > work.tile_actions
             or work.tile_actions + work.tile_refusals != work.tile_attempts
             or not 0 <= work.tile_edge_clocks <= work.tile_attempts
             or min(

@@ -93,6 +93,11 @@ NATIVE_PAIR_FRONTIER_MARKER_RUNS: Final = "native_pair_frontier_marker_runs"
 NATIVE_PAIR_TILE_MARKER_SPANS: Final = "native_pair_tile_marker_spans"
 NATIVE_PAIR_TILE_MARKER_CORES: Final = "native_pair_tile_marker_cores"
 
+NATIVE_PAIR_TILE_EIGHT_ACTIONS: Final = "native_pair_tile_eight_actions"
+NATIVE_PAIR_TILE_SIXTEEN_ACTIONS: Final = "native_pair_tile_sixteen_actions"
+NATIVE_PAIR_TILE_SIXTEEN_HITS: Final = "native_pair_tile_sixteen_hits"
+NATIVE_PAIR_TILE_DEEP_REFUSALS: Final = "native_pair_tile_deep_refusals"
+
 NATIVE_SPATIAL_ROOTS: Final = "native_spatial_roots"
 
 NATIVE_SPATIAL_ROOT_HITS: Final = "native_spatial_root_hits"
