@@ -12,6 +12,7 @@ import pytest
 from devtools.checks.installed_environment import installed_environment
 from tests.sequences.comma.support.powered_index_cases import check_powered_packet
 from tests.support.installed_wheel_fixture import (
+    assert_budget_refusal,
     console_command,
     fixture_command,
     installed_interpreter,
@@ -105,9 +106,7 @@ def test_installed_powered_index_matches_source_and_refuses_budget(
     assert arc_packet == actual
 
     refused = run([*command, "--max-comma-work", "50"], use_arc)
-    assert refused.returncode == 2
-    assert not refused.stdout
-    assert "comma construction exceeds --max-comma-work" in refused.stderr
+    assert_budget_refusal(refused, "comma construction exceeds --max-comma-work")
 
     clock_fixture = Path(__file__).with_name("comma_powered_clock_installed_fixture.py")
     clock_checks = subprocess.run(

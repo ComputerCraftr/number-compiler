@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 from pathlib import Path
@@ -60,3 +61,14 @@ def run_installed_wheel_fixture(
         text=True,
         check=True,
     )
+
+
+def assert_budget_refusal(
+    result: subprocess.CompletedProcess[str], message: str = "budget"
+) -> None:
+    """A JSON limit failure must not publish any part of the requested answer."""
+    assert result.returncode == 2, result.stderr
+    refusal = json.loads(result.stdout)
+    assert set(refusal) == {"status", "error"}
+    assert refusal["status"] == "budget_exhausted"
+    assert message in refusal["error"]["message"]

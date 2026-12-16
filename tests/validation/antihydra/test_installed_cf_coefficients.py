@@ -9,6 +9,7 @@ import pytest
 
 from devtools.checks.installed_environment import installed_environment
 from tests.support.installed_wheel_fixture import (
+    assert_budget_refusal,
     console_command,
     installed_interpreter,
     module_command,
@@ -155,4 +156,4 @@ def test_installed_cf_streamed_budget(tmp_path: Path) -> None:
             text=True,
             timeout=15,
         )
-        assert refused.returncode == 2 and "budget exceeded" in refused.stderr
+        assert_budget_refusal(refused, "budget exceeded")

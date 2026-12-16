@@ -10,6 +10,7 @@ import pytest
 
 from devtools.checks.installed_environment import installed_environment
 from tests.support.installed_wheel_fixture import (
+    assert_budget_refusal,
     console_command,
     installed_interpreter,
     module_command,
@@ -43,7 +44,7 @@ def test_installed_pow5_faces(mode: Literal["native", "pure"], tmp_path: Path) -
         check=False,
         timeout=15,
     )
-    assert refused.returncode == 2 and "budget" in refused.stderr and not refused.stdout
+    assert_budget_refusal(refused)
     for entry, coordinates, expected in (
         (console_command, "1000,12,5,25", []),
         (
@@ -67,7 +68,7 @@ def test_installed_pow5_faces(mode: Literal["native", "pure"], tmp_path: Path) -
             check=False,
         )
         if mode == "pure" and expected:
-            assert result.returncode == 2 and "budget" in result.stderr
+            assert_budget_refusal(result)
             continue
         assert result.returncode == 0, result.stderr
         packet = json.loads(result.stdout)["info"][name]

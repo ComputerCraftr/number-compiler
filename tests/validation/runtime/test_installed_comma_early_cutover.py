@@ -15,6 +15,7 @@ from number_compiler.arithmetic.contracts.input_validation import (
     require_integer,
 )
 from tests.support.installed_wheel_fixture import (
+    assert_budget_refusal,
     console_command,
     fixture_command,
     installed_interpreter,
@@ -184,6 +185,4 @@ def test_installed_early_comma_boundaries_without_legacy_visitor(
         timeout=30,
         check=False,
     )
-    assert refusal.returncode == 2
-    assert refusal.stdout == ""
-    assert "comma construction exceeds --max-comma-work" in refusal.stderr
+    assert_budget_refusal(refusal, "comma construction exceeds --max-comma-work")

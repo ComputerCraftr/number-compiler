@@ -282,7 +282,9 @@ def test_real_large_compact_metadata_never_formats_index_text(
     )
     captured = capsys.readouterr()
     if family == "antihydra":
-        assert captured.out == "" and "source execution budget" in captured.err
+        refusal = json.loads(captured.out)
+        assert refusal["status"] == "budget_exhausted"
+        assert "source execution budget" in refusal["error"]["message"]
         return
     packet = json.loads(captured.out)
     assert (

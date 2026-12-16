@@ -515,8 +515,9 @@ def test_opt_in_public_cli_matches_exact_source_without_occurrence_walk(
     assert cycles == 0
     assert main([*arguments, "--max-comma-work", "50"], shared_cache=False) == 2
     refused = capsys.readouterr()
-    assert not refused.out
-    assert "comma construction exceeds --max-comma-work" in refused.err
+    refusal = json.loads(refused.out)
+    assert refusal["status"] == "budget_exhausted"
+    assert "comma construction exceeds --max-comma-work" in refusal["error"]["message"]
 
 
 def test_opt_in_public_cli_falls_back_when_rational_operand_is_too_wide(

@@ -6,6 +6,7 @@ from number_compiler.arithmetic.contracts.block_effect import BlockContextBudget
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 from number_compiler.arithmetic.fields.two_adic import v2_positive
 from number_compiler.hashlife.execution.dyadic_return_runs import RunArithmeticWorkspace
+from number_compiler.resources.budget_exhausted import BudgetExhausted
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.metric_keys import collatz as _policy_keys
 from number_compiler.sequences.collatz.admission.unified_skew_admission import (
@@ -36,7 +37,7 @@ def first_collatz_one(
     limit = require_integer(max_steps, "--max-steps", 0)
     width_limit = require_integer(max_state_bits, "--max-state-bits", 1)
     if current.bit_length() > width_limit:
-        raise ValueError("Collatz source exceeds --max-state-bits")
+        raise BudgetExhausted("Collatz source exceeds --max-state-bits")
     if ledger is None:
         ledger = ResourceLedger(10_000, 20_000)
     elif (
@@ -45,7 +46,7 @@ def first_collatz_one(
         or ledger.max_cache_entries is None
         or ledger.max_cache_entries > 20_000
     ):
-        raise ValueError("Collatz first-hit ledger exceeds its resource limits")
+        raise BudgetExhausted("Collatz first-hit ledger exceeds its resource limits")
     if current == 1:
         ledger.bump(_policy_keys.COLLATZ_FIRST_HIT_PHYSICAL_TICKS, 0)
         return 0
@@ -56,7 +57,7 @@ def first_collatz_one(
         while current != 1:
             remaining = limit - ticks
             if remaining <= 0:
-                raise ValueError("Collatz first hit exceeds --max-steps")
+                raise BudgetExhausted("Collatz first hit exceeds --max-steps")
             scratch.require_bits(
                 16 * (current.bit_length() + remaining.bit_length() + 8)
             )
@@ -73,7 +74,7 @@ def first_collatz_one(
                         current.bit_length() + terminal.width_blank.maximum
                         > width_limit
                     ):
-                        raise ValueError("Collatz state exceeds --max-state-bits")
+                        raise BudgetExhausted("Collatz state exceeds --max-state-bits")
                     ledger.bump(_policy_keys.COLLATZ_FIRST_HIT_TERMINAL_ACTIONS)
                     ledger.bump(
                         _policy_keys.COLLATZ_FIRST_HIT_PHYSICAL_TICKS,
@@ -151,7 +152,7 @@ def first_collatz_one(
             # One physical odd step is exact and cannot visit one for current > 1.
             raw = 3 * current + 1
             if raw.bit_length() > width_limit:
-                raise ValueError("Collatz state exceeds --max-state-bits")
+                raise BudgetExhausted("Collatz state exceeds --max-state-bits")
             current = raw
             ticks += 1
             ledger.bump(_policy_keys.COLLATZ_FIRST_HIT_ODD_ACTIONS)

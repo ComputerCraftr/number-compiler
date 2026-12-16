@@ -11,6 +11,7 @@ import pytest
 
 from devtools.checks.installed_environment import installed_environment
 from tests.support.installed_wheel_fixture import (
+    assert_budget_refusal,
     console_command,
     fixture_command,
     installed_interpreter,
@@ -186,16 +187,7 @@ def test_installed_seed_exclusion(
             )
         else:
             assert packet["continuation_steps"] > 0
-        refused = subprocess.run(
-            [*args, "--max-observer-terms", str(packet["work_units"] - 1)],
-            cwd=tmp_path,
-            env=installed_environment(),
-            capture_output=True,
-            text=True,
-            timeout=15,
-        )
-        assert refused.returncode == 2
-        assert json.loads(refused.stdout)["status"] == "budget_exhausted"
+        _check_work_boundary(args, tmp_path, packet["work_units"])
 
 
 @pytest.mark.validation
@@ -252,16 +244,7 @@ def test_installed_seed_exclusion_masked_window(
             assert packet["bucket_inspections"] >= packet["raw_hits"]
             assert packet["occupied_buckets"] > 0
             assert packet["bucket_scratch_bytes"] > 0
-        refused = subprocess.run(
-            [*args, "--max-observer-terms", str(packet["work_units"] - 1)],
-            cwd=tmp_path,
-            env=installed_environment(),
-            capture_output=True,
-            text=True,
-            timeout=15,
-        )
-        assert refused.returncode == 2
-        assert json.loads(refused.stdout)["status"] == "budget_exhausted"
+        _check_work_boundary(args, tmp_path, packet["work_units"])
 
 
 @pytest.mark.validation
@@ -308,3 +291,15 @@ def test_installed_seed_exclusion_last_exit_boundary(
             assert packet["unresolved"] > 0
             assert packet["last_observed_exit"] < 61
             assert "last_exit" not in packet
+
+
+def _check_work_boundary(args: list[str], tmp_path: Path, work: int) -> None:
+    refused = subprocess.run(
+        [*args, "--max-observer-terms", str(work - 1)],
+        cwd=tmp_path,
+        env=installed_environment(),
+        capture_output=True,
+        text=True,
+        timeout=15,
+    )
+    assert_budget_refusal(refused)

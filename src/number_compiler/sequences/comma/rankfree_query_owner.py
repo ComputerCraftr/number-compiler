@@ -212,7 +212,7 @@ class RankFreeCommaTerm(GrammarEntryIssuer, PackedEntryBandReceiver):
             raise ValueError("comma work charge must be nonnegative")
         if amount > self.max_work - used:
             self.ledger.bump(comma_keys.COMMA_BUDGET_REFUSALS)
-            raise ValueError("comma construction exceeds --max-comma-work")
+            raise BudgetExhausted("comma construction exceeds --max-comma-work")
         self.ledger.bump(comma_keys.COMMA_WORK, amount)
 
     def _charge_bits(self, bits: int) -> None:

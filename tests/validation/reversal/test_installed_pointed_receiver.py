@@ -15,7 +15,7 @@ from number_compiler.sequences.double_reverse.stencil_moore import stencil_cell
 from tests.sequences.reverse_add.support.reverse_add_source_data import (
     iterate_double_reverse,
 )
-from tests.support.installed_wheel_fixture import fixture_command
+from tests.support.installed_wheel_fixture import assert_budget_refusal, fixture_command
 
 
 def _installed() -> tuple[str, Path]:
@@ -72,7 +72,7 @@ def test_installed_receiving_route(
         "cone_calls": cones,
     }
     if bits == 19:
-        assert result.returncode == 2 and "budget" in result.stderr
+        assert_budget_refusal(result)
         return
     assert result.returncode == 0, result.stderr
     value = iterate_double_reverse(seed, ticks)

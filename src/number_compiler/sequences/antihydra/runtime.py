@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, NamedTuple, TypeVar
 
 from number_compiler.arithmetic.contracts.exact_tree_context import source_reads_only
 from number_compiler.arithmetic.contracts.input_validation import require_integer
+from number_compiler.resources.budget_exhausted import BudgetExhausted
 from number_compiler.resources.ledger import OwnedMemo, ResourceLedger
 from number_compiler.resources.metric_keys import shared as _shared_keys
 from number_compiler.resources.output_stream_metrics import (
@@ -301,7 +302,7 @@ class AntihydraArithmeticTerm:
         self.max_state_bits = require_integer(max_state_bits, "integer bit budget", 4)
         self.max_cache_entries = require_integer(max_cache_entries, "cache budget", 32)
         if self.requested > self.max_steps or 4 + self.requested > self.max_state_bits:
-            raise ValueError("Antihydra source execution budget exceeded")
+            raise BudgetExhausted("Antihydra source execution budget exceeded")
         if _engine is not None and (
             type(_engine) is not CylinderEngine
             or _engine.capacity != self.max_cache_entries
@@ -535,7 +536,7 @@ class AntihydraArithmeticTerm:
         self.prepare_source_action()
         value = self.arithmetic_image().endpoint()
         if value.bit_length() > self.max_state_bits:
-            raise ValueError("Antihydra arithmetic state exceeds bit budget")
+            raise BudgetExhausted("Antihydra arithmetic state exceeds bit budget")
         return value
 
     @source_reads_only
@@ -563,7 +564,7 @@ class AntihydraArithmeticTerm:
                 carry.centered_state_at(ticks, reserve_bits=scratch.require_bits) + 1
             )
         if value.bit_length() > self.max_state_bits:
-            raise ValueError("Antihydra arithmetic state exceeds bit budget")
+            raise BudgetExhausted("Antihydra arithmetic state exceeds bit budget")
         return value
 
     @source_reads_only
@@ -610,7 +611,7 @@ class AntihydraArithmeticTerm:
                 h.bit_length() > self.max_state_bits
                 or balance.bit_length() > self.max_state_bits
             ):
-                raise ValueError("Antihydra arithmetic state exceeds bit budget")
+                raise BudgetExhausted("Antihydra arithmetic state exceeds bit budget")
         except BaseException:
             retained = len(self._segments)
             self._segments.clear()
