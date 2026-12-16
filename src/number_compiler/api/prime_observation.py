@@ -53,13 +53,21 @@ def observe_prime(context: QueryContext, name: ObservationId) -> dict[str, JsonV
             max_states=query.max_prime_states,
             max_work=query.max_prime_work,
             max_stages=query.max_prime_stages,
-            paired=mode != "literal",
+            paired=None if mode == "auto" else mode != "literal",
             native_histogram=mode in ("paired-native", "paired-window"),
             native_window=mode == "paired-window",
         )
     ) as source:
         packet = source.read(query.index).packet()
-        packet["mode"] = mode
+        if mode == "auto":
+            if source.native_window_steps:
+                packet["mode"] = "paired-window"
+            elif source.native_histogram_steps:
+                packet["mode"] = "paired-native"
+            else:
+                packet["mode"] = "paired" if source.histogram_only_steps else "literal"
+        else:
+            packet["mode"] = mode
         packet["rows_computed"] = source.rows_computed
         if source.histogram_only_steps:
             packet["histogram_only_steps"] = source.histogram_only_steps

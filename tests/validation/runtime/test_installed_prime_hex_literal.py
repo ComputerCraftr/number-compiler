@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import json
+import platform
 import subprocess
 from itertools import islice
 from pathlib import Path
-from typing import Literal
+from typing import Literal, cast
 
 import pytest
 
@@ -26,31 +27,7 @@ def test_installed_literal_hex_carry_matches_physical_source(
     mode: Literal["native", "pure"], index: int, tmp_path: Path
 ) -> None:
     prime, _, expected = next(islice(literal_hex_rows(), index, None))
-    command = console_command(
-        installed_interpreter(mode),
-        "prime",
-        "--start",
-        "7",
-        "--nth",
-        str(index),
-        "--no-value",
-        "--info",
-        "arithmetic.hex-carry",
-        "--prime-hex-carry-mode",
-        "literal",
-        "--format",
-        "json",
-    )
-    result = subprocess.run(
-        command,
-        env=installed_environment(),
-        cwd=tmp_path,
-        capture_output=True,
-        text=True,
-        timeout=30,
-        check=True,
-    )
-    packet = json.loads(result.stdout)["info"]["arithmetic.hex-carry"]
+    packet = _read_hex(mode, index, tmp_path, "--prime-hex-carry-mode", "literal")
     assert (packet["multiplier"], packet["unswapped"], packet["swapped"]) == (
         prime,
         *expected,
@@ -92,3 +69,59 @@ def test_installed_native_prime_exports_initializer(tmp_path: Path) -> None:
         and line.split()[-1] in {"PyInit__prime_count", "_PyInit__prime_count"}
         for line in symbols.stdout.splitlines()
     )
+
+
+def _read_hex(
+    mode: Literal["native", "pure"], index: int, tmp_path: Path, *options: str
+) -> dict[str, object]:
+    result = subprocess.run(
+        console_command(
+            installed_interpreter(mode),
+            "prime",
+            "--start",
+            "7",
+            "--nth",
+            str(index),
+            "--no-value",
+            "--info",
+            "arithmetic.hex-carry",
+            *options,
+            "--format",
+            "json",
+        ),
+        env=installed_environment(),
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=True,
+    )
+    packet = json.loads(result.stdout)["info"]["arithmetic.hex-carry"]
+    assert isinstance(packet, dict)
+    return cast(dict[str, object], packet)
+
+
+@pytest.mark.parametrize("mode", ("native", "pure"))
+@pytest.mark.parametrize("index", (127, 128, 256, 511))
+def test_installed_hex_crossover(
+    mode: Literal["native", "pure"], index: int, tmp_path: Path
+) -> None:
+    packet = _read_hex(mode, index, tmp_path)
+    prime, _, products = next(islice(literal_hex_rows(), index, None))
+    assert (packet["multiplier"], packet["unswapped"], packet["swapped"]) == (
+        prime,
+        *products,
+    )
+    for modulus in (5, 25):
+        assert packet[f"matrices_mod{modulus}"] == [
+            list(literal_hex_matrix(word, modulus)) for word in products
+        ]
+    accelerated = (
+        mode == "native"
+        and platform.system() == "Linux"
+        and platform.machine().lower() in {"x86_64", "amd64"}
+        and index >= 128
+    )
+    assert packet["mode"] == ("paired-window" if accelerated else "literal")
+    assert packet["rows_computed"] == (1 if accelerated else index + 1)
+    assert packet.get("native_window_steps", 0) == (index if accelerated else 0)

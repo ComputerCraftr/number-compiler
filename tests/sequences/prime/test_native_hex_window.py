@@ -204,3 +204,105 @@ def test_budget_or_final_row_failure_does_not_publish_window() -> None:
         with pytest.raises(ValueError, match="work budget"):
             source.read(128)
         assert source.native_window_batches == source.native_window_steps == 0
+
+
+def test_automatic_window_needs_an_unread_prefix_and_an_available_kernel() -> None:
+    with (
+        patch(
+            "number_compiler.sequences.prime.balanced_count.default_on_host",
+            return_value=True,
+        ),
+        patch(
+            "number_compiler.sequences.prime.balanced_count.load_kernel",
+            return_value=_LiteralWindow(),
+        ) as load,
+        closing(
+            PrimeHexCarry(max_states=131072, max_work=1000000, max_stages=4096)
+        ) as owner,
+    ):
+        previous = owner.read(127)
+        load.assert_not_called()
+        assert owner.rows_computed == 128
+        assert owner.read(127) is previous
+        assert owner.read(128).prime == 743
+        load.assert_not_called()
+        jumped = owner.read(257)
+        assert owner.native_window_steps == 128
+        assert owner.read(257) is jumped
+        assert owner.read(258).carry_updates == 0
+        with closing(_source()) as fresh:
+            assert jumped == fresh.read(257)
+            assert (
+                owner.read(258).successor_histogram
+                == fresh.read(258).successor_histogram
+            )
+    with (
+        patch(
+            "number_compiler.sequences.prime.balanced_count.default_on_host",
+            return_value=True,
+        ),
+        patch(
+            "number_compiler.sequences.prime.balanced_count.load_kernel",
+            return_value=None,
+        ),
+        closing(
+            PrimeHexCarry(max_states=131072, max_work=1000000, max_stages=4096)
+        ) as portable,
+    ):
+        assert portable.read(128).prime == 743
+        assert portable.rows_computed == 129
+        assert not portable.histogram_only_steps
+
+
+@pytest.mark.parametrize("paired", (False, None))
+def test_exact_window_work_and_stage_boundaries(paired: bool | None) -> None:
+    with (
+        patch(
+            "number_compiler.sequences.prime.balanced_count.default_on_host",
+            return_value=True,
+        ),
+        patch(
+            "number_compiler.sequences.prime.balanced_count.load_kernel",
+            return_value=_LiteralWindow(),
+        ),
+    ):
+        for work, stages, cause in (
+            (8714, 132, "work"),
+            (8715, 131, "stage"),
+            (8715, 132, ""),
+        ):
+            with closing(
+                PrimeHexCarry(
+                    max_states=131072, max_work=work, max_stages=stages, paired=paired
+                )
+            ) as owner:
+                if cause:
+                    with pytest.raises(ValueError, match=f"prime {cause} budget"):
+                        owner.read(128)
+                    assert not owner.native_window_steps
+                else:
+                    assert owner.read(128).prime == 743
+
+
+@pytest.mark.validation
+def test_real_window_order_changes_histogram_and_both_receivers(
+    native_hex_window: NativeHexWindow,
+) -> None:
+    from itertools import islice
+
+    from tests.sequences.prime.support.hexadecimal_oracle import (
+        literal_hex_products,
+        literal_hex_rows,
+    )
+
+    _, inlet, _ = next(islice(literal_hex_rows(), 127, None))
+    forward, _, _ = native_hex_window((739, 743), inlet, 1000)
+    reverse, _, _ = native_hex_window((743, 739), inlet, 1000)
+    assert forward is not None and reverse is not None
+    assert sum(abs(a - b) for a, b in zip(forward, reverse, strict=True)) == 32
+    a = literal_hex_products(751, forward)
+    b = literal_hex_products(751, reverse)
+    assert all(
+        literal_hex_matrix(x, 25) != literal_hex_matrix(y, 25)
+        for x, y in zip(a, b, strict=True)
+    )

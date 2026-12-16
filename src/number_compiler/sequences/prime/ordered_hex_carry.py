@@ -381,15 +381,15 @@ class PrimeHexCarry:
         max_states: int,
         max_work: int,
         max_stages: int,
-        paired: bool,
+        paired: bool | None = None,
         native_histogram: bool = False,
         native_window: bool = False,
     ) -> None:
         self._rank = CoprimeRankDAG((2,), max_states=max_states, max_work=max_work)
         self._max_stages = max_stages
         self._paired = paired
-        self._native_requested = native_histogram or native_window
-        self._native_window_requested = native_window
+        self._native_requested = paired is None or native_histogram or native_window
+        self._native_window_requested = paired is None or native_window
         self._native_checked = False
         self._native_step: Callable[[int, tuple[int, ...]], tuple[int, ...]] | None = (
             None
@@ -423,6 +423,18 @@ class PrimeHexCarry:
             raise ValueError("hexadecimal carry source is closed or changed")
         if type(index) is not int or not 0 <= index < MAX_ROWS or index < self._index:
             raise ValueError("hexadecimal carry requires a bounded forward prime index")
+        # Automatic batching amortizes admission over the unread prefix. A
+        # short continuation after a long jump still uses the literal row.
+        if (
+            self._paired is None
+            and index - self._index - 1 >= _HISTOGRAM_PREFIX_MIN_ROWS
+        ):
+            from number_compiler.sequences.prime.balanced_count import default_on_host
+
+            if default_on_host():
+                self._load_native()
+                if self._native_window_step is not None:
+                    return self._read_projected_prefix(index)
         if self._paired and index - self._index >= _HISTOGRAM_PREFIX_MIN_ROWS:
             return self._read_projected_prefix(index)
         evaluate = _paired_row if self._paired else _literal_row

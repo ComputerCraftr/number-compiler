@@ -714,12 +714,13 @@ class CommaObservationOptions:
 class PrimeObservationOptions:
     info: tuple[ObservationId, ...] = ()
     prime_hex_carry_mode: Literal[
-        "literal", "paired", "paired-native", "paired-window"
-    ] = "literal"
+        "auto", "literal", "paired", "paired-native", "paired-window"
+    ] = "auto"
 
     def __post_init__(self) -> None:
         _validate_info_names(self.info)
         if self.prime_hex_carry_mode not in (
+            "auto",
             "literal",
             "paired",
             "paired-native",

@@ -583,10 +583,16 @@ _CAPABILITY_ENTRIES: dict[FamilyId, FamilySpec] = {
             (
                 "prime_hex_carry_mode",
                 OptionSpec(
-                    "literal",
+                    "auto",
                     (ObservationId.ARITHMETIC_HEX_CARRY,),
                     value_kind=OptionValueKind.CHOICE,
-                    choices=("literal", "paired", "paired-native", "paired-window"),
+                    choices=(
+                        "auto",
+                        "literal",
+                        "paired",
+                        "paired-native",
+                        "paired-window",
+                    ),
                 ),
             ),
             (

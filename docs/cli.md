@@ -1305,7 +1305,11 @@ Both products include the terminal high carry. The packet gives both
 ordered matrices modulo 5 and 25 in row-major order, using the nibble
 itself as the continued-fraction coefficient. Matrix order is
 most-significant first while physical carry moves from the units end.
-The default `literal` mode uses exact multiplication and digit folds.
+The default `auto` mode uses exact multiplication and digit folds for short
+reads. On Linux x86-64 with the native extension, it batches 128 or more
+unrequested rows in order and builds the two requested products at the end.
+A short continuation uses the literal path again. Use `literal` to request
+direct multiplication throughout.
 For long requests, `paired` advances unrequested rows by their exact swapped
 digit populations and constructs the ordered products at the requested row.
 `histogram_only_steps` reports the prefix steps that used this projection.
