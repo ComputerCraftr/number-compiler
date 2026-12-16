@@ -173,19 +173,23 @@ def close_reflected_boundary(
         phase, source = queue.popleft()
         quiet = int(source[0] < 5)
         record(phase, source, quiet)
-        for exterior in range(10):
+        # The doubled exterior digit falls outside both retained slices.
+        # Its threshold is the only observable input to this transfer.
+        for exterior in (0, 5):
             if edges >= max_edges:
                 raise ValueError("reflected closure edge budget exceeded")
             successor = two_tick_aperture(source + bytes((exterior,)), quiet, context)
             successor_phase = (phase + 2) % period
             record(successor_phase, successor, 1 - quiet)
-            edges += 1
+            edges += 5
             state = (successor_phase, successor)
             if state not in states:
                 if len(states) >= max_states:
                     raise ValueError("reflected closure state budget exceeded")
                 states.add(state)
                 queue.append(state)
+            if edges > max_edges:
+                raise ValueError("reflected closure edge budget exceeded")
     if any(word is None for word in output) or any(bit is None for bit in growth):
         raise ValueError("reflected closure omits a phase")
     return ReflectedBoundaryClosure(
