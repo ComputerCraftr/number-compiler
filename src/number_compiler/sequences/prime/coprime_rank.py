@@ -23,6 +23,7 @@ from number_compiler.sequences.prime.factor_source import (
     CachedPrimePrefixCapability,
     PrimeFactorSourceIdentity,
 )
+from number_compiler.sequences.prime.limits import PrimeLimit
 from number_compiler.sequences.prime.ordered_rank import (
     ORDERED_BOUNDARY_NODE_COST,
     OrderedRankBoundary2310,
@@ -264,7 +265,7 @@ class CoprimeRankDAG:
         if type(amount) is not int or amount < 0:
             raise ValueError("prime work charge must be a nonnegative integer")
         if self.max_work is not None and self.work + amount > self.max_work:
-            raise ValueError("prime work budget exceeded (--max-prime-work)")
+            raise PrimeLimit("work")
         self.work += amount
         self.arithmetic_bit_work += bit_work
 
@@ -315,7 +316,7 @@ class CoprimeRankDAG:
         prime, tested, complete = scalar_survivor(self._primes, root, self.charge)
         if prime is not None:
             if len(self._primes) >= max_stages:
-                raise ValueError("prime stage budget exceeded (--max-prime-stages)")
+                raise PrimeLimit("stage")
             self.append_factor(prime)
             self._consecutive_depth = len(self._primes)
         return prime, tested, complete
@@ -716,7 +717,7 @@ class CoprimeRankDAG:
                     self.max_states is not None
                     and self.ledger.entries - self.factor_count >= self.max_states
                 ):
-                    raise ValueError("prime state budget exceeded (--max-prime-states)")
+                    raise PrimeLimit("state")
                 memo[key] = result
             if root not in memo:
                 raise RuntimeError("prime rank traversal did not produce its root")
@@ -868,9 +869,7 @@ class CoprimeRankDAG:
                                     and self.ledger.entries - self.factor_count
                                     >= self.max_states
                                 ):
-                                    raise ValueError(
-                                        "prime state budget exceeded (--max-prime-states)"
-                                    )
+                                    raise PrimeLimit("state")
                                 self.charge(p.bit_length() + modulus.bit_length())
                                 inverse = pow(p, -1, modulus)
                                 self._progression_inverses[d] = inverse
@@ -919,7 +918,7 @@ class CoprimeRankDAG:
                     self.max_states is not None
                     and self.ledger.entries - self.factor_count >= self.max_states
                 ):
-                    raise ValueError("prime state budget exceeded (--max-prime-states)")
+                    raise PrimeLimit("state")
                 memo[key] = result
             try:
                 return memo[root]

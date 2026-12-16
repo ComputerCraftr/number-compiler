@@ -18,6 +18,7 @@ from number_compiler.arithmetic.fields.morphism_core import binary_power
 from number_compiler.resources.metric_keys import prime as _prime_keys
 from number_compiler.resources.owned_memo import LedgerReservation
 from number_compiler.sequences.prime import balanced_count
+from number_compiler.sequences.prime.limits import PrimeLimit
 
 if TYPE_CHECKING:
     from number_compiler.sequences.prime.coprime_rank import CoprimeRankDAG
@@ -281,9 +282,7 @@ def _portable_prefix(
                 )
                 if key not in nxt:
                     if len(cur) + len(nxt) >= limit:
-                        raise ValueError(
-                            "prime state budget exceeded (--max-prime-states)"
-                        )
+                        raise PrimeLimit("state")
                     reservation.reserve(entries=1, nodes=8)
                     peak = max(peak, len(cur) + len(nxt) + 1)
                 x, y = nxt.get(key, (0, 0))
@@ -354,7 +353,7 @@ def weighted_prefix(
         else min(MAX_NATIVE_STATES, rank.max_states - live)
     )
     if limit < 1:
-        raise ValueError("prime state budget exceeded (--max-prime-states)")
+        raise PrimeLimit("state")
     owner = rank.ledger.register(
         f"prime.hermite-{rank.ledger.owner_count}", "bounded digit action scratch"
     )
@@ -405,13 +404,9 @@ def weighted_prefix(
                 rank.charge_many(spent, spent * 16)
                 if status:
                     if status == 1:
-                        raise ValueError(
-                            "prime work budget exceeded (--max-prime-work)"
-                        )
+                        raise PrimeLimit("work")
                     if status == 2:
-                        raise ValueError(
-                            "prime state budget exceeded (--max-prime-states)"
-                        )
+                        raise PrimeLimit("state")
                     raise RuntimeError("native Hermite invariant failed")
                 rank.ledger.bump(_prime_keys.PRIME_SPATIAL_HERMITE_NATIVE_BANDS)
                 if isa:

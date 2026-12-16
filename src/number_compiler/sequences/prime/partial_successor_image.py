@@ -17,6 +17,7 @@ from number_compiler.hashlife.execution.source_image_inventory import (
 from number_compiler.hashlife.execution.tile_scheduler import TileScheduler
 from number_compiler.resources.metric_keys import prime as _prime_keys
 from number_compiler.sequences.prime.coprime_rank import CoprimeRankDAG
+from number_compiler.sequences.prime.limits import PrimeLimit
 from number_compiler.sequences.prime.successor_action import PrimeSuccessorActionArena
 from number_compiler.sequences.prime.successor_action_contracts import (
     PrimeSuccessorSource,
@@ -139,7 +140,7 @@ class PrimePartialSuccessorQuery:
             self.rank.max_states is not None
             and self.rank.ledger.entries - self.rank.factor_count > self.rank.max_states
         ):
-            raise ValueError("prime state budget exceeded (--max-prime-states)")
+            raise PrimeLimit("state")
         if arena.metrics().parent_gap_positions_materialized:
             raise AssertionError("prime prefix action materialized a parent gap")
 

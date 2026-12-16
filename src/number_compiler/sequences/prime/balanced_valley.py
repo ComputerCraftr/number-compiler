@@ -13,6 +13,7 @@ from math import comb, gcd, prod
 from typing import TYPE_CHECKING, Literal, Self
 
 from number_compiler.resources.owned_memo import LedgerReservation
+from number_compiler.sequences.prime.limits import PrimeLimit
 
 if TYPE_CHECKING:
     from number_compiler.sequences.prime.balanced_complement import ComplementaryReadout
@@ -149,7 +150,7 @@ class BalancedValleyBand:
                 rank.max_states is not None
                 and rank.ledger.nodes + cells > rank.max_states
             ):
-                raise ValueError("prime state budget exceeded (--max-prime-states)")
+                raise PrimeLimit("state")
             self._reservation.reserve(nodes=cells)
             self._product = (
                 1
@@ -298,7 +299,7 @@ class BalancedValleyBand:
             self._rank.max_states is not None
             and self._rank.ledger.nodes + cells > self._rank.max_states
         ):
-            raise ValueError("prime state budget exceeded (--max-prime-states)")
+            raise PrimeLimit("state")
         owner = self._rank.ledger.register(
             f"prime-balanced-complement-{self._rank.ledger.owner_count}",
             "temporary_work",

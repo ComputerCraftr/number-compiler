@@ -33,6 +33,7 @@ from number_compiler.sequences.prime.coprime_rank import (
     CoprimeRankDAG,
 )
 from number_compiler.sequences.prime.factor_source import CachedPrimePrefixCapability
+from number_compiler.sequences.prime.limits import PrimeLimit
 from number_compiler.sequences.prime.ordered_rank import (
     ORDERED_WHEEL_210_FACTORS,
     ORDERED_WHEEL_210_RESIDUES,
@@ -286,7 +287,7 @@ class PrimePrefixRank:
             # Reusing the complete covered horizon also admits its recorded
             # recurrence footprint. Smaller horizons instead import a strict
             # prefix and construct their demanded Phi states locally.
-            raise ValueError("prime state budget exceeded (--max-prime-states)")
+            raise PrimeLimit("state")
         root = min(root, self._cached_covered_root)
         required = self.dag.factor_count
         while required < len(self._cached_factors):
@@ -304,7 +305,7 @@ class PrimePrefixRank:
                 break
             required += 1
         if required > self.max_stages:
-            raise ValueError("prime stage budget exceeded (--max-prime-stages)")
+            raise PrimeLimit("stage")
         capability = self._cached_prefix_capability
         if required > self.dag.factor_count and capability is None:
             raise RuntimeError("cached prime prefix has no import capability")
@@ -370,7 +371,7 @@ class PrimePrefixRank:
                     self._commit_covered_root(root)
                     return
                 if self.dag.factor_count >= self.max_stages:
-                    raise ValueError("prime stage budget exceeded (--max-prime-stages)")
+                    raise PrimeLimit("stage")
                 lo, hi = self.dag.last_factor + 1, root
                 while lo < hi:
                     self.dag.charge(lo.bit_length() + hi.bit_length())

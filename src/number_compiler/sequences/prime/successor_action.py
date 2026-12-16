@@ -14,9 +14,11 @@ from math import prod
 from typing import cast
 
 from number_compiler.arithmetic.contracts.scoped_handles import ArenaToken
+from number_compiler.resources.budget_exhausted import BudgetExhausted
 from number_compiler.resources.ledger import OwnedMemo
 from number_compiler.resources.metric_keys import prime as _prime_keys
 from number_compiler.sequences.prime.coprime_rank import CoprimeRankDAG
+from number_compiler.sequences.prime.limits import PrimeLimit
 from number_compiler.sequences.prime.ordered_rank import (
     FIXED_WHEEL_PERIODS,
     FIXED_WHEEL_POPULATIONS,
@@ -319,12 +321,12 @@ class PrimeSuccessorActionArena:
             self.rank.max_states is not None
             and request_retained + additional > self.rank.max_states
         ):
-            raise ValueError("prime state budget exceeded (--max-prime-states)")
+            raise PrimeLimit("state")
         if (
             self.max_action_entries is not None
             and retained + additional > self.max_action_entries
         ):
-            raise ValueError("prime action budget exceeded")
+            raise BudgetExhausted("prime action budget exceeded")
 
     def _append_node(self, node: PrimeSuccessorActionNode) -> PrimeSuccessorActionID:
         self._check_budget()

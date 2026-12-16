@@ -14,6 +14,7 @@ from number_compiler.arithmetic.fields.ordered_matrix import (
     multiply_entries,
 )
 from number_compiler.sequences.prime.coprime_rank import CoprimeRankDAG
+from number_compiler.sequences.prime.limits import PrimeLimit
 
 MAX_ROWS = 1025
 START_PRIME = 7
@@ -545,7 +546,7 @@ class PrimeHexCarry:
                 raise ValueError("invalid native hexadecimal window response")
             self._rank.charge_many(work, bit_work)
             if projected is None:
-                raise ValueError("prime work budget exceeded (--max-prime-work)")
+                raise PrimeLimit("work")
             if (
                 type(projected) is not tuple
                 or len(projected) != 16

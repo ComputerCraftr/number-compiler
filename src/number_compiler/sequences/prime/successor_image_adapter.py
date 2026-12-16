@@ -16,6 +16,7 @@ from number_compiler.hashlife.execution.source_image_inventory import (
     SourceImageView,
 )
 from number_compiler.resources.metric_keys import prime as _prime_keys
+from number_compiler.sequences.prime.limits import PrimeLimit
 from number_compiler.sequences.prime.successor_action import PrimeSuccessorActionArena
 from number_compiler.sequences.prime.successor_action_contracts import (
     PRIME_SUCCESSOR_WHEEL_VERSION,
@@ -48,7 +49,7 @@ class PrimeSuccessorImageAdapter(SourceBoundImageAdapter):
         maximum = self.arena.rank.max_states
         retained = self.ledger.entries - self.arena.rank.factor_count
         if maximum is not None and retained + additional > maximum:
-            raise ValueError("prime state budget exceeded (--max-prime-states)")
+            raise PrimeLimit("state")
 
     def validate_source(self, source: Hashable) -> None:
         self._charge()

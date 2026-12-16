@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, Protocol, cast
 
 from number_compiler.resources.metric_keys import prime as _prime_keys
 from number_compiler.resources.owned_memo import LedgerReservation
+from number_compiler.sequences.prime.limits import PrimeLimit
 
 if TYPE_CHECKING:
     from number_compiler.sequences.prime.coprime_rank import CoprimeRankDAG
@@ -160,12 +161,12 @@ class BalancedCountOwner:
             else min(_MAX_ROWS, dag.max_states - other)
         )
         if limit < self._held or limit < 1:
-            raise ValueError("prime state budget exceeded (--max-prime-states)")
+            raise PrimeLimit("state")
         work = (
             _MAX_U64 if dag.max_work is None else min(_MAX_U64, dag.max_work - dag.work)
         )
         if work < 0:
-            raise ValueError("prime work budget exceeded (--max-prime-work)")
+            raise PrimeLimit("work")
         # Delegate the available envelope before native allocations. This is a
         # reservation, not a claim that all of it was actually allocated.
         extra = limit - self._held
@@ -214,13 +215,9 @@ class BalancedCountOwner:
             )
             if status:
                 dag.ledger.bump(_prime_keys.PRIME_BALANCED_REFUSALS)
-                messages = {
-                    1: "prime work budget exceeded (--max-prime-work)",
-                    2: "prime state budget exceeded (--max-prime-states)",
-                    3: "prime stage budget exceeded (--max-prime-stages)",
-                }
-                if status in messages:
-                    raise ValueError(messages[status])
+                resources = {1: "work", 2: "state", 3: "stage"}
+                if status in resources:
+                    raise PrimeLimit(resources[status])
                 raise RuntimeError("balanced prime arithmetic invariant failed")
             if not segmented and not self.fixed_stages:
                 self.fixed_stages = 4

@@ -21,6 +21,7 @@ from typing import TYPE_CHECKING
 from number_compiler.resources.lifecycle import cleanup_all
 from number_compiler.resources.metric_keys import prime as prime_metrics
 from number_compiler.resources.owned_memo import LedgerReservation
+from number_compiler.sequences.prime.limits import PrimeLimit
 from number_compiler.sequences.prime.ordered_rank import (
     ORDERED_WHEEL_210_RESIDUES,
     wheel_210_count,
@@ -307,7 +308,7 @@ class WeightedCutoffInterval:
                 rank.max_states is not None
                 and rank.ledger.entries - rank.factor_count + entries > rank.max_states
             ):
-                raise ValueError("prime state budget exceeded (--max-prime-states)")
+                raise PrimeLimit("state")
             reserve.reserve(entries=entries, nodes=nodes)
 
         low, high = wheel_210_count(lower), wheel_210_count(upper)
