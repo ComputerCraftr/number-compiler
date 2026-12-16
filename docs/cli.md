@@ -905,8 +905,19 @@ discovery, but its demanded threshold construction still costs work.
 
 ## Exit status
 
-Exit codes are 0 for successful requests, 2 for invalid input or budget refusal,
-and 3 for requested information with UNKNOWN or unavailable status.
+| Exit | Meaning |
+| --- | --- |
+| 0 | The requested calculation completed. |
+| 2 | Invalid input or an exhausted resource budget. |
+| 3 | Requested information remains unknown or unavailable, or the request reached a certified domain boundary. |
+
+With `--format json`, a budget refusal now writes one object to stdout,
+for example `{"status":"budget_exhausted","error":{"message":"prime work budget exceeded (--max-prime-work)"}}`.
+No scalar, seed list, partial observations or estimated bounds accompany it,
+even for multiple `--info` options. In text mode the diagnostic goes to
+stderr and stdout stays empty. Invalid flags still produce a usage or
+validation diagnostic on stderr. A certified sequence boundary keeps its
+existing `unresolved_sequence_boundary` error and exit 3.
 
 ## Decimal reverse/add availability
 
@@ -1059,8 +1070,24 @@ Check when each surviving positive seed below 2³² first loses its last
 possible fractional input. Here 11,906 survive depth 46. The last failure
 is at 76 for seed 3,097,089,134. With a limit of 75 at least one remains
 unresolved. The first and last exits describe the survivors only.
-Ties for the last exit select the smallest seed. If no survivor exits,
+Ties for the last observed exit select the smallest seed. If no survivor exits,
 the packet omits the exit depths and seed. The upper endpoint is excluded.
+
+For example, with `--nth 3 --seed-bits 3 --exit-limit 7`, four of seven
+positive seeds survive depth 3. By tick 7, five have been excluded and
+two remain undecided. The last observed exit was at tick 6.
+The request now exits 3 with `status: unknown` and `completion: incomplete`.
+An undecided seed has no safety guarantee. Other completed observations in
+the same request remain available. Text mode sends the same information
+fields to stderr.
+
+The fields `total_positive_seeds`, `initial_depth_survivors` (also
+`positive_count`), `excluded_through_horizon`, `undecided` (also
+`unresolved`) and `continuation_horizon` distinguish the two stages.
+When a survivor exits, `last_observed_exit` records the latest such tick.
+Only complete exclusion with an observed exit supplies
+`certified_worst_case_exit` and its compatibility field `last_exit`.
+For the seven-seed example, tick 12 completes exclusion and returns exit 0.
 
 Use 1–56 seed bits, an admission depth from that bit count to 90, and
 an exit limit between the depth and 190 (default 190). Work and storage
