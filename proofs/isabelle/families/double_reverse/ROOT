@@ -64,3 +64,9 @@ session Double_Reverse_Selected_Width_Check in selected_width = Double_Reverse_T
   theories
     Double_Reverse_Selected_Width
     Double_Reverse_Reflected_Marker_Lift
+
+session Double_Reverse_Fractional_Carry in fractional = HOL +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Double_Reverse_Seventh
+    Double_Reverse_Exact_Seeds

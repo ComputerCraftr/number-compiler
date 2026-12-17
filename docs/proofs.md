@@ -59,6 +59,31 @@ own directed response theorem. [Spatial identity theory](../proofs/isabelle/shar
 
 ## Reversal session scope
 
+A moving decimal position can repeat even when the same rule gives the
+wrong digit at tenths. For `1/7` the first pair gives 5 at tenths and
+the repeating bulk would give 7. The [seventh theory](../proofs/isabelle/families/double_reverse/fractional/Double_Reverse_Seventh.thy)
+checks the six-digit source identity, the two-pass stencil, the 13-row
+recurrence and the 78-pair moving read with its shorter-period witnesses.
+The cone theorem assumes the source digits and the interior transition.
+
+The [exact seed theory](../proofs/isabelle/families/double_reverse/fractional/Double_Reverse_Exact_Seeds.thy)
+checks carry-mask arithmetic, the integer inequalities used for root
+windows and fixed-scale digit transport. The `10^-662` tenths return
+uses the [separate integer guard](../proofs/certificates/2rev10_fractional/INTEGRATION.md).
+The [seed 196 executable guard](../proofs/certificates/seed196_cut5631/README.md)
+covers the alternating rail at cut 5,631. Its 576 blocks correspond to
+2,304 physical ticks. Both guards remain external premises in Isabelle.
+The [root evaluator](../src/number_compiler/sequences/double_reverse/radix_window.py)
+and [rational evaluator](../src/number_compiler/sequences/double_reverse/rational.py)
+have executable tests. The kernel results do not verify the Python programs end to end.
+
+For seed 1 the [cut-109 LRAT replay](../proofs/certificates/seed1_complementary/cut109/README.md)
+checks a 576-tick return from tick 2,224 on the complementary rail.
+The [free-right graph checks](../proofs/certificates/seed1_complementary/graphs/README.md)
+keep the full left interface fixed. Their one-bit selectors determine the
+output even though many internal histories remain possible. These checks
+are separate from the seed-196 guard and the Isabelle session.
+
 The [`Double_Reverse_Temporal_Refinement`](../proofs/isabelle/families/double_reverse/ROOT) session checks reflected SLP seams,
 normalization, block construction, emission and endpoints. Its endpoint theory
 derives odd and even physical values for `2rev10` and `5rev10` from admitted
