@@ -49,6 +49,7 @@ from number_compiler.api.query_types import (
     QueryOptionError,
     ReverseAddTermQuery,
 )
+from number_compiler.api.rational_double_reverse_cli import RationalDoubleReverseRequest
 from number_compiler.api.registry_cli import family_option_groups, presentation_options
 from number_compiler.arithmetic.contracts.family_identity import (
     FamilyId,
@@ -129,6 +130,26 @@ def cli_rational(text: str) -> Fraction:
     if denominator <= 0:
         raise argparse.ArgumentTypeError("fraction denominator must be positive")
     return Fraction(numerator, denominator)
+
+
+def cli_integer_or_rational(text: str) -> int | Fraction:
+    """Parse decimal and P/Q seeds exactly, keeping integer dispatch unchanged."""
+    from fractions import Fraction
+
+    if "/" in text:
+        value = cli_rational(text)
+    elif "." in text:
+        if len(text) > 2475 or text.count(".") != 1:
+            raise argparse.ArgumentTypeError("expected a bounded exact decimal")
+        whole, fraction = text.split(".")
+        if not fraction.isascii() or not fraction.isdecimal():
+            raise argparse.ArgumentTypeError("expected decimal digits after the point")
+        if whole in {"", "+", "-"}:
+            whole += "0"
+        value = Fraction(cli_integer(whole + fraction), 10 ** len(fraction))
+    else:
+        return cli_integer(text)
+    return value.numerator if value.denominator == 1 else value
 
 
 def cli_integer_vector(text: str) -> tuple[int, ...]:
@@ -402,6 +423,7 @@ def _add_option(
             OptionValueKind.PROJECTIVE_FACE: cli_projective_face,
             OptionValueKind.ROTOR_VECTOR: cli_rotor_vector,
             OptionValueKind.RATIONAL: cli_rational,
+            OptionValueKind.INTEGER_OR_RATIONAL: cli_integer_or_rational,
             OptionValueKind.PATH: str,
         }[kind]
         add_argument(
@@ -433,7 +455,9 @@ def parse_request(
     argv: list[str],
     *,
     registry: Mapping[FamilyId, FamilySpec] | None = None,
-) -> QueryRequest | OEISRequest | CommaEntryRequest | None:
+) -> (
+    QueryRequest | OEISRequest | CommaEntryRequest | RationalDoubleReverseRequest | None
+):
     capabilities = _CAPABILITIES if registry is None else registry
     public_name = argv[0].lower() if argv else None
     route = oeis_command(argv[0]) if argv and registry is None else None
@@ -476,6 +500,11 @@ def parse_request(
                 args, route, capabilities[route.family]
             )
             return replace(oeis_request, public_name=public_name)
+        if demanded_family is FamilyId.DOUBLE_REVERSE and type(args.seed) is not int:
+            from fractions import Fraction
+
+            if isinstance(args.seed, Fraction):
+                return _rational_double_reverse_request(args)
         request = _request_from_args(args, capabilities)
         if route is not None and public_name in route.aliases:
             return replace(request, public_name=public_name)
@@ -592,6 +621,35 @@ def _nth_index(args: argparse.Namespace, limit: int) -> tuple[int, IndexPresenta
     return (
         power10_index(exponent, limit),
         IndexPresentation(IndexEncoding.POWER10, exponent),
+    )
+
+
+def _rational_double_reverse_request(
+    args: argparse.Namespace,
+) -> RationalDoubleReverseRequest:
+    allowed = {
+        "seed",
+        "nth",
+        "format",
+        "max_output_bits",
+        "max_steps",
+        "max_state_bits",
+        "max_index_bits",
+        "output_base",
+    }
+    if args.nth is None or args.info or set(getattr(args, "_specified", {})) - allowed:
+        raise ValueError("noninteger 2rev10 supports only even --nth value queries")
+    limit = require_integer(args.max_index_bits, "--max-index-bits", 1)
+    return RationalDoubleReverseRequest(
+        args.seed,
+        bounded_index(args.nth, limit),
+        PresentationOptions(
+            format=OutputFormatId(args.format),
+            output_base=args.output_base,
+            max_output_bits=args.max_output_bits,
+        ),
+        args.max_steps,
+        args.max_state_bits,
     )
 
 

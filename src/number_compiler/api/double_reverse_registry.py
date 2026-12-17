@@ -97,6 +97,15 @@ def double_reverse_spec(
             ),
         ),
         observer_options=(
+            (
+                "seed",
+                OptionSpec(
+                    None,
+                    (),
+                    value_kind=OptionValueKind.INTEGER_OR_RATIONAL,
+                    help="integer, exact decimal, or P/Q; nonintegers require an even --nth",
+                ),
+            ),
             *PHASE_OPTIONS,
             *(
                 (

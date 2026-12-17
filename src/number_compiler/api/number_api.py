@@ -34,6 +34,8 @@ from number_compiler.resources.metric_keys import shared as _shared_metrics
 from number_compiler.resources.output_stream_metrics import measured_output_stream
 
 if TYPE_CHECKING:
+    from fractions import Fraction
+
     from number_compiler.api.query_types import (
         AntihydraTermQuery,
         DoubleReverseTermQuery,
@@ -714,6 +716,45 @@ class NumberCompiler:
         return collatz_radial_character_value(
             require_integer(seed, "seed", 1), require_integer(order, "order", 0)
         )
+
+    def nth_rational_double_reverse(
+        self,
+        seed: Fraction,
+        ticks: int,
+        *,
+        max_steps: int = 4096,
+        max_state_bits: int = 4096,
+    ) -> Fraction:
+        """Read an even physical tick in the original radix-marked frame.
+
+        A terminating seed retains its initial decimal scale. A repeating
+        seed uses an open infinite tail: right carry, then ordinary doubling.
+        """
+        from fractions import Fraction
+
+        from number_compiler.api.query_types import DoubleReverseTermQuery
+        from number_compiler.sequences.double_reverse.rational import (
+            finite_radix_scale,
+            iterate_repeating,
+            require_even_inputs,
+        )
+
+        require_even_inputs(seed, ticks, max_steps, max_state_bits)
+        scale = finite_radix_scale(seed, max_state_bits)
+        if scale is None:
+            return iterate_repeating(seed, ticks, max_state_bits)
+        if not ticks:
+            return seed
+        value = self.nth(
+            DoubleReverseTermQuery(
+                ticks,
+                seed=seed.numerator * (scale // seed.denominator),
+                max_steps=max_steps,
+                max_state_bits=max_state_bits,
+            ),
+            max_bits=max_state_bits,
+        )
+        return Fraction(value, scale)
 
     def nth(self, query: TermQuery, *, max_bits: int = 1_000_000) -> int:
         max_bits = require_integer(max_bits, "output bit cap", 0)

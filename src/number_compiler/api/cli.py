@@ -22,6 +22,10 @@ from number_compiler.api.query_types import (
     PrimeTermQuery,
     is_term_query,
 )
+from number_compiler.api.rational_double_reverse_cli import (
+    RationalDoubleReverseRequest,
+    execute_rational_double_reverse,
+)
 from number_compiler.api.registry_adapters import resolve_scalar_value_adapter
 from number_compiler.api.registry_cli import family_listing
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
@@ -378,7 +382,13 @@ def main(argv: list[str] | None = None, *, shared_cache: bool = True) -> int:
     ):
         print("number-compiler: argv must be a list of strings", file=sys.stderr)
         return 2
-    request: QueryRequest | OEISRequest | CommaEntryRequest | None = None
+    request: (
+        QueryRequest
+        | OEISRequest
+        | CommaEntryRequest
+        | RationalDoubleReverseRequest
+        | None
+    ) = None
     try:
         request = parse_request(list(sys.argv[1:]) if argv is None else argv)
         if request is None:
@@ -386,6 +396,8 @@ def main(argv: list[str] | None = None, *, shared_cache: bool = True) -> int:
             return 0
         if isinstance(request, CommaEntryRequest):
             return execute_comma_entry(request, shared_cache=shared_cache)
+        if isinstance(request, RationalDoubleReverseRequest):
+            return execute_rational_double_reverse(request, shared_cache=shared_cache)
         from number_compiler.api.json_output import json_integers
 
         if isinstance(request, OEISRequest):

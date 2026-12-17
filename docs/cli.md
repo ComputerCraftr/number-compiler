@@ -36,6 +36,27 @@ groups term selection, presentation, resource limits, and
 observation controls. The observation groups reflect the registered scope of
 each control. Shared controls appear once, even when several views consume them.
 
+## Exact rational `2rev10` seeds
+
+Use an exact decimal or `P/Q` with an even physical `--nth` tick:
+
+```sh
+number-compiler 2rev10 --seed 0.5 --nth 2  # 1/5
+number-compiler 2rev10 --seed 1/7 --nth 2  # 37/65
+```
+
+A terminating seed `m/10^s` keeps its shortest initial radix scale: evolve
+the integer word `m` for the requested ticks, then divide the result by
+`10^s`. A repeating seed has no terminal carry; each pair applies rightward
+decimal carry and then ordinary doubling, with the radix marker back in its
+original orientation. Both paths give exact reduced fractions, not rounded
+decimals. The Python equivalent is
+`NumberCompiler().nth_rational_double_reverse(Fraction(1, 7), 2)`.
+
+Odd ticks and integer-orbit observers are not available on fractional seeds.
+This endpoint is capped by `--max-steps`, `--max-state-bits`, and
+`--max-output-bits`; refusal does not publish a partial value.
+
 ## `2rev10` help groups
 
 The registered controls below accompany the selectors and `--info` on the
