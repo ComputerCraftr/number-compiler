@@ -454,17 +454,30 @@ inline unsigned compare_lifts(const Byte *xv, const Byte *yv, unsigned hi) {
     for (std::size_t chunk = 0; chunk < 2; ++chunk) {
         auto source = vld1q_u8(xv + (16 * chunk)),
              target = vld1q_u8(yv + (16 * chunk));
-        auto image =
-            vld1q_u8(packed_adjoint_data[0].data() + hi + (16 * chunk));
-        for (unsigned index = 1; index < 6; ++index) {
-            image = vbslq_u8(
-                vceqq_u8(source, vdupq_n_u8(static_cast<Byte>(index))),
-                vld1q_u8(packed_adjoint_data[index].data() + hi + (16 * chunk)),
-                image);
-        }
-        auto low = vandq_u8(image, vdupq_n_u8(15)), high = vshrq_n_u8(image, 4);
-        hits += 32 - vaddvq_u8(vshrq_n_u8(vceqq_u8(low, target), 7)) -
-                vaddvq_u8(vshrq_n_u8(vceqq_u8(high, target), 7));
+        // Each lane selects its own column in one of six 16-byte rows.
+        // TBL reads rows 0..3. TBX keeps those results for wrapped indices
+        // and replaces only rows 4 and 5. Both lifts share this lookup.
+        constexpr std::array<Byte, 16> lanes{
+            0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+        };
+        const auto offset = hi + (16 * chunk);
+        const auto load = [offset](std::size_t row) {
+            return vld1q_u8(packed_adjoint_data[row].data() + offset);
+        };
+        const uint8x16x4_t first{{load(0), load(1), load(2), load(3)}};
+        const uint8x16x2_t last{{load(4), load(5)}};
+        const auto indices =
+            vaddq_u8(vshlq_n_u8(source, 4), vld1q_u8(lanes.data()));
+        const auto image = vqtbx2q_u8(vqtbl4q_u8(first, indices), last,
+                                      vsubq_u8(indices, vdupq_n_u8(64)));
+        const auto low = vandq_u8(image, vdupq_n_u8(15));
+        const auto high = vshrq_n_u8(image, 4);
+        // Equality gives 255. Negate the two masks modulo 256 to
+        // recover the match count (at most 32), including ties.
+        const auto masks =
+            vaddq_u8(vceqq_u8(low, target), vceqq_u8(high, target));
+        const auto matches = static_cast<Byte>(0U - vaddvq_u8(masks));
+        hits += 32U - matches;
     }
     return hits;
 }
@@ -584,7 +597,10 @@ inline U stream_count(const CountTable &states, unsigned depth,
 #ifdef __x86_64__
             work.charge(31);
 #else
-            work.charge(58);
+            // Four units for the streamed row, then two groups of
+            // 19 vector operations (2 inputs, 6 rows, 5 lookup,
+            // 2 nibble operations, 2 compares, sum and reduction).
+            work.charge(42);
 #endif
             count += stream_join(unsigned(node.carry_value), node.point);
             ++work.separator_joins;
