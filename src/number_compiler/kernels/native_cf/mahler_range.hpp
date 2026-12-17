@@ -677,7 +677,8 @@ static PyObject *mahler_range(PyObject * /*unused*/, PyObject *args) {
             return nullptr;
         }
     }
-    const unsigned bits = bounds[0], depth = bounds[1], exit_limit = bounds[2];
+    const unsigned bits = unsigned(bounds[0]), depth = unsigned(bounds[1]),
+                   exit_limit = unsigned(bounds[2]);
     const unsigned long long max_work = bounds[3], right_count = bounds[4];
     const unsigned split = masked && depth >= 6 ? (depth - 6) / 2 : depth / 2;
     if (depth < 2 || depth > 90 || bits < split || bits > depth || bits > 56 ||

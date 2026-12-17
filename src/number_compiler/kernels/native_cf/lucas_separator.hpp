@@ -6,7 +6,7 @@
 // It is an arithmetic face, not an array indexed by physical source time.
 #if (defined(__x86_64__) || defined(__aarch64__)) &&                           \
     (defined(__GNUC__) || defined(__clang__)) && !defined(_MSC_VER)
-#if defined(__x86_64__)
+#ifdef __x86_64__
 #include <immintrin.h>
 #else
 #include <arm_neon.h>
@@ -39,55 +39,65 @@ struct Separator {
 // E(x)=y iff the two continuations agree. For a new low digit d,
 // E_new = pi[floor(d/2)]^-1 E pi[d mod 5].
 inline void build_adjoint(Separator &table, Work &work) {
-    constexpr unsigned extent = 2 * base5;
-    work.charge(6 * 5 + 6 + (7 + 63 + 625 + extent) * 19 + base5 * 14 +
-                6 * (boundary - 1));
+    constexpr unsigned extent = 2UL * base5;
+    work.charge((6 * 5) + 6 + ((7 + 63 + 625 + extent) * 19) + (base5 * 14) +
+                (6 * (boundary - 1)));
     std::array<Perm, 5> inverse{};
-    for (unsigned d = 0; d < 5; ++d)
-        for (unsigned p = 0; p < 6; ++p)
-            inverse[d][digits.ports[d][p]] = p;
+    for (unsigned digit = 0; digit < 5; ++digit) {
+        for (unsigned port = 0; port < 6; ++port) {
+            inverse[digit][digits.ports[digit][port]] = port;
+        }
+    }
     auto maps = std::make_unique_for_overwrite<Perm[]>(extent);
     maps[0] = digits.ports[0]; // 0..6249 with a leading zero in five places
     for (unsigned size : {7U, 63U, 625U, extent}) {
         for (unsigned pos = size; pos > 0; --pos) {
-            unsigned z = pos - 1, d = z % 10;
-            Perm prior = maps[z / 10];
-            for (unsigned x = 0; x < 6; ++x)
-                maps[z][x] = inverse[d / 2][prior[digits.ports[d % 5][x]]];
+            unsigned residue = pos - 1, digit = residue % 10;
+            Perm prior = maps[residue / 10];
+            for (unsigned source = 0; source < 6; ++source) {
+                maps[residue][source] =
+                    inverse[digit / 2][prior[digits.ports[digit % 5][source]]];
+            }
         }
     }
     // z = (H-k)/32 (mod 3125). Index by H-k to make the
     // backward coefficient a sliding window on the same cyclic atlas.
-    for (unsigned z = 0; z < base5; ++z) {
-        unsigned slot = (boundary * z) % base5 + boundary - 1;
-        for (unsigned x = 0; x < 6; ++x) {
-            auto &pair = table.adjoint[x][slot];
-            pair[0] = static_cast<Byte>(maps[z][x]);
-            pair[1] = static_cast<Byte>(maps[z + base5][x]);
+    for (unsigned residue = 0; residue < base5; ++residue) {
+        unsigned slot = ((boundary * residue) % base5) + boundary - 1;
+        for (unsigned source = 0; source < 6; ++source) {
+            auto &pair = table.adjoint[source][slot];
+            pair[0] = static_cast<Byte>(maps[residue][source]);
+            pair[1] = static_cast<Byte>(maps[residue + base5][source]);
         }
     }
-    for (auto &row : table.adjoint)
-        for (unsigned j = 0; j < boundary - 1; ++j) {
-            row[j][0] = row[j + base5][0];
-            row[j][1] = row[j + base5][1];
+    for (auto &row : table.adjoint) {
+        for (unsigned column = 0; column < boundary - 1; ++column) {
+            row[column][0] = row[column + base5][0];
+            row[column][1] = row[column + base5][1];
         }
+    }
 }
 
-constexpr std::array<Perm, 2 * base5> make_adjoint_maps() {
-    constexpr unsigned extent = 2 * base5;
+constexpr std::array<Perm, 2UL * base5> make_adjoint_maps() {
+    constexpr unsigned extent = 2UL * base5;
     std::array<Perm, 5> inverse{};
-    for (unsigned d = 0; d < 5; ++d)
-        for (unsigned p = 0; p < 6; ++p)
-            inverse[d][digits.ports[d][p]] = p;
+    for (unsigned digit = 0; digit < 5; ++digit) {
+        for (unsigned port = 0; port < 6; ++port) {
+            inverse[digit][digits.ports[digit][port]] = port;
+        }
+    }
     std::array<Perm, extent> maps{};
     maps[0] = digits.ports[0];
-    for (unsigned size : {7U, 63U, 625U, extent})
+    for (unsigned size : {7U, 63U, 625U, extent}) {
         for (unsigned pos = size; pos > 0; --pos) {
-            unsigned z = pos - 1, d = z % 10;
-            Perm prior = maps[z / 10];
-            for (unsigned x = 0; x < 6; ++x)
-                maps[z][x] = inverse[d / 2][prior[digits.ports[d % 5][x]]];
+            unsigned residue = pos - 1, digit = residue % 10;
+            Perm prior = maps[residue / 10];
+            for (unsigned source = 0; source < 6; ++source) {
+                maps[residue][source] =
+                    inverse[digit / 2][prior[digits.ports[digit % 5][source]]];
+            }
         }
+    }
     return maps;
 }
 inline constexpr auto adjoint_maps = make_adjoint_maps();
@@ -95,15 +105,18 @@ constexpr std::array<std::array<Byte, base5 + boundary - 1>, 6>
 make_packed_adjoint() {
     const auto &maps = adjoint_maps;
     std::array<std::array<Byte, base5 + boundary - 1>, 6> out{};
-    for (unsigned z = 0; z < base5; ++z) {
-        unsigned slot = (boundary * z) % base5 + boundary - 1;
-        for (unsigned x = 0; x < 6; ++x)
-            out[x][slot] =
-                static_cast<Byte>(maps[z][x] | (maps[z + base5][x] << 4));
+    for (unsigned residue = 0; residue < base5; ++residue) {
+        unsigned slot = ((boundary * residue) % base5) + boundary - 1;
+        for (unsigned source = 0; source < 6; ++source) {
+            out[source][slot] = static_cast<Byte>(
+                maps[residue][source] | (maps[residue + base5][source] << 4U));
+        }
     }
-    for (auto &row : out)
-        for (unsigned j = 0; j < boundary - 1; ++j)
-            row[j] = row[j + base5];
+    for (auto &row : out) {
+        for (unsigned column = 0; column < boundary - 1; ++column) {
+            row[column] = row[column + base5];
+        }
+    }
     return out;
 }
 inline constexpr auto packed_adjoint_data = make_packed_adjoint();
@@ -113,20 +126,25 @@ constexpr std::array<Slice, 780> separator_indices() {
                        steps[] = {1, 5, 25, 125, 625},
                        sizes[] = {10, 625, 125, 25, 5};
     std::array<Slice, 780> result{};
-    for (unsigned j = 1, place = 10; j < 5; ++j, place *= 10)
-        for (unsigned s = 0; s < sizes[j]; ++s)
-            for (unsigned i = 0; i < boundary; ++i) {
-                unsigned k = boundary - 1 - i,
-                         d = ((steps[j] * s + base5 * k) / place) % 10;
-                result[offsets[j] + s].lane[i] = static_cast<Byte>(6 * (d % 5));
-                result[offsets[j] + s].lane[i + boundary] =
-                    static_cast<Byte>(6 * (d / 2));
+    for (unsigned column = 1, place = 10; column < 5; ++column, place *= 10) {
+        for (unsigned block = 0; block < sizes[column]; ++block) {
+            for (unsigned index = 0; index < boundary; ++index) {
+                unsigned lift = boundary - 1 - index,
+                         digit = (((steps[column] * block) + (base5 * lift)) /
+                                  place) %
+                                 10;
+                result[offsets[column] + block].lane[index] =
+                    static_cast<Byte>(6 * (digit % 5));
+                result[offsets[column] + block].lane[index + boundary] =
+                    static_cast<Byte>(6 * (digit / 2));
             }
+        }
+    }
     return result;
 }
 inline constexpr auto separator_index_data = separator_indices();
 
-#if defined(__x86_64__)
+#ifdef __x86_64__
 // In L+3125*k, digit j changes only when L crosses a multiple of
 // gcd(3125,10^j)=5^j. Its complete digit factor needs 32 columns, shared
 // across all incoming points. Keep the period-ten units factor at the join.
@@ -140,40 +158,45 @@ NC_CF_BYTE_PERMUTE inline void build_low(Separator &table, Work &work) {
     work.charge(128 + count * boundary * 5 +
                 (base5 / 5) * (8 + 6 * (1 + 2 * 4 + 4)));
     Slice indices[count], alphabet{}, left{}, right{};
-    for (unsigned p = 0; p < 6; ++p) {
-        for (unsigned d = 0; d < 5; ++d)
-            alphabet.lane[6 * d + p] = static_cast<Byte>(digits.ports[d][p]);
+    for (unsigned port = 0; port < 6; ++port) {
+        for (unsigned digit = 0; digit < 5; ++digit)
+            alphabet.lane[6 * digit + port] =
+                static_cast<Byte>(digits.ports[digit][port]);
     }
-    for (unsigned k = 0; k < boundary; ++k) {
-        left.lane[2 * k] = left.lane[2 * k + 1] = static_cast<Byte>(k);
-        right.lane[2 * k] = right.lane[2 * k + 1] =
-            static_cast<Byte>(k + boundary);
+    for (unsigned lift = 0; lift < boundary; ++lift) {
+        left.lane[2UL * lift] = left.lane[2 * lift + 1] =
+            static_cast<Byte>(lift);
+        right.lane[2UL * lift] = right.lane[2 * lift + 1] =
+            static_cast<Byte>(lift + boundary);
     }
-    for (unsigned j = 1, place = 10; j < 5; ++j, place *= 10)
-        for (unsigned s = 0; s < sizes[j]; ++s) {
-            auto &row = indices[offsets[j] + s];
-            for (unsigned i = 0; i < boundary; ++i) {
-                unsigned k = boundary - 1 - i;
-                unsigned d = ((steps[j] * s + base5 * k) / place) % 10;
-                row.lane[i] = static_cast<Byte>(6 * (d % 5));
-                row.lane[i + boundary] = static_cast<Byte>(6 * (d / 2));
+    for (unsigned column = 1, place = 10; column < 5; ++column, place *= 10)
+        for (unsigned block = 0; block < sizes[column]; ++block) {
+            auto &row = indices[offsets[column] + block];
+            for (unsigned index = 0; index < boundary; ++index) {
+                unsigned lift = boundary - 1 - index;
+                unsigned digit =
+                    ((steps[column] * block + base5 * lift) / place) % 10;
+                row.lane[index] = static_cast<Byte>(6 * (digit % 5));
+                row.lane[index + boundary] = static_cast<Byte>(6 * (digit / 2));
             }
         }
     const auto lut = _mm512_load_si512(&alphabet);
-    const auto l = _mm512_load_si512(&left), r = _mm512_load_si512(&right);
-    for (unsigned s = 0; s < base5 / 5; ++s) {
+    const auto left_port = _mm512_load_si512(&left),
+               right_port = _mm512_load_si512(&right);
+    for (unsigned block = 0; block < base5 / 5; ++block) {
         __m512i idx[4];
-        for (unsigned j = 1; j < 5; ++j)
-            idx[j - 1] =
-                _mm512_load_si512(&indices[offsets[j] + 5 * s / steps[j]]);
-        for (unsigned p = 0; p < 6; ++p) {
-            auto v = _mm512_set1_epi8(static_cast<char>(p));
-            for (auto x : idx)
-                v = _mm512_permutexvar_epi8(_mm512_add_epi8(v, x), lut);
-            _mm512_store_si512(&table.low[s].left[p],
-                               _mm512_permutexvar_epi8(l, v));
-            _mm512_store_si512(&table.low[s].right[p],
-                               _mm512_permutexvar_epi8(r, v));
+        for (unsigned column = 1; column < 5; ++column)
+            idx[column - 1] = _mm512_load_si512(
+                &indices[offsets[column] + ((5UL * block) / steps[column])]);
+        for (unsigned port = 0; port < 6; ++port) {
+            auto value_lane = _mm512_set1_epi8(static_cast<char>(port));
+            for (auto source : idx)
+                value_lane = _mm512_permutexvar_epi8(
+                    _mm512_add_epi8(value_lane, source), lut);
+            _mm512_store_si512(&table.low[block].left[port],
+                               _mm512_permutexvar_epi8(left_port, value_lane));
+            _mm512_store_si512(&table.low[block].right[port],
+                               _mm512_permutexvar_epi8(right_port, value_lane));
         }
     }
 }
@@ -190,27 +213,29 @@ NC_CF_BYTE_PERMUTE inline U contract_separator_avx512(const CountTable &states,
     work.charge(states.size() * 27);
     U result = 0;
     for (const auto &entry : states) {
-        auto c = static_cast<unsigned>(entry.first.carry[0]);
-        unsigned lo = c % base5, hi = c / base5, p = entry.first.point;
+        auto carry_value = static_cast<unsigned>(entry.first.carry[0]);
+        unsigned lo = carry_value % base5, hi = carry_value / base5,
+                 port = entry.first.point;
         const auto &map = table->low[lo / 5];
-        const auto x = _mm512_load_si512(&map.left[p / 6]);
+        const auto source = _mm512_load_si512(&map.left[port / 6]);
         // k runs from 31 down to zero with two lifts per coordinate.
         // Only the forward right point needs this first staggered digit.
-        const auto even = digits.ports[(lo % 10) / 2][p % 6];
-        const auto odd = digits.ports[((lo + 5) % 10) / 2][p % 6];
-        const auto y =
+        const auto even = digits.ports[(lo % 10) / 2][port % 6];
+        const auto odd = digits.ports[((lo + 5) % 10) / 2][port % 6];
+        const auto target =
             _mm512_mask_loadu_epi8(_mm512_load_si512(&map.right[even]),
                                    0x3333333333333333ULL, &map.right[odd]);
         auto image = _mm512_loadu_si512(&table->adjoint[0][hi]);
-        for (unsigned i = 1; i < 6; ++i) {
+        for (unsigned index = 1; index < 6; ++index) {
             auto mask = _mm512_cmpeq_epi8_mask(
-                x, _mm512_set1_epi8(static_cast<char>(i)));
-            image = _mm512_mask_loadu_epi8(image, mask, &table->adjoint[i][hi]);
+                source, _mm512_set1_epi8(static_cast<char>(index)));
+            image =
+                _mm512_mask_loadu_epi8(image, mask, &table->adjoint[index][hi]);
         }
-        const U hits = std::popcount(_mm512_cmpneq_epi8_mask(image, y));
+        const U hits = std::popcount(_mm512_cmpneq_epi8_mask(image, target));
         add_count(result, hits * entry.second);
     }
-    work.peak = std::max<U>(work.peak, 2 * base5);
+    work.peak = std::max<U>(work.peak, 2UL * base5);
     work.separator_joins = states.size();
     work.stages += 9;
     return result;
@@ -224,12 +249,12 @@ lookup64(__m256i idx, const Byte *table) {
     const auto low = _mm256_and_si256(idx, mask);
     const auto bank = _mm256_and_si256(idx, _mm256_set1_epi8(0x30));
     auto out = _mm256_setzero_si256();
-    for (int k = 0; k < 2; ++k) {
-        auto lut = _mm256_broadcastsi128_si256(
-            _mm_loadu_si128(reinterpret_cast<const __m128i *>(table + 16 * k)));
+    for (int lift = 0; lift < 2; ++lift) {
+        auto lut = _mm256_broadcastsi128_si256(_mm_loadu_si128(
+            reinterpret_cast<const __m128i *>(table + 16 * lift)));
         auto value = _mm256_shuffle_epi8(lut, low);
         auto selected = _mm256_cmpeq_epi8(
-            bank, _mm256_set1_epi8(static_cast<char>(16 * k)));
+            bank, _mm256_set1_epi8(static_cast<char>(16 * lift)));
         out = _mm256_or_si256(out, _mm256_and_si256(value, selected));
     }
     return out;
@@ -244,56 +269,63 @@ build_low_avx2(Separator &table, Work &work) {
                 (base5 / 5) * (8 + 6 * (1 + 2 * 4 * 4 + 4)));
     const auto &indices = separator_index_data;
     Slice alphabet{};
-    for (unsigned p = 0; p < 6; ++p)
-        for (unsigned d = 0; d < 5; ++d)
-            alphabet.lane[6 * d + p] = static_cast<Byte>(digits.ports[d][p]);
-    for (unsigned s = 0; s < base5 / 5; ++s)
-        for (unsigned p = 0; p < 6; ++p) {
+    for (unsigned port = 0; port < 6; ++port)
+        for (unsigned digit = 0; digit < 5; ++digit)
+            alphabet.lane[6 * digit + port] =
+                static_cast<Byte>(digits.ports[digit][port]);
+    for (unsigned block = 0; block < base5 / 5; ++block)
+        for (unsigned port = 0; port < 6; ++port) {
             alignas(32) Byte values[64];
             for (unsigned half = 0; half < 2; ++half) {
-                auto v = _mm256_set1_epi8(static_cast<char>(p));
-                for (unsigned j = 1; j < 5; ++j) {
-                    const auto *idx =
-                        indices[offsets[j] + 5 * s / steps[j]].lane + 32 * half;
-                    v = lookup64(
+                auto value_lane = _mm256_set1_epi8(static_cast<char>(port));
+                for (unsigned column = 1; column < 5; ++column) {
+                    const auto *idx = indices[offsets[column] +
+                                              ((5UL * block) / steps[column])]
+                                          .lane +
+                                      32 * half;
+                    value_lane = lookup64(
                         _mm256_add_epi8(
-                            v, _mm256_loadu_si256(
-                                   reinterpret_cast<const __m256i *>(idx))),
+                            value_lane,
+                            _mm256_loadu_si256(
+                                reinterpret_cast<const __m256i *>(idx))),
                         alphabet.lane);
                 }
                 _mm256_store_si256(
-                    reinterpret_cast<__m256i *>(values + 32 * half), v);
+                    reinterpret_cast<__m256i *>(values + 32 * half),
+                    value_lane);
             }
-            for (unsigned k = 0; k < boundary; ++k) {
-                table.low[s].left[p].lane[2 * k] =
-                    table.low[s].left[p].lane[2 * k + 1] = values[k];
-                table.low[s].right[p].lane[2 * k] =
-                    table.low[s].right[p].lane[2 * k + 1] =
-                        values[k + boundary];
+            for (unsigned lift = 0; lift < boundary; ++lift) {
+                table.low[block].left[port].lane[2UL * lift] =
+                    table.low[block].left[port].lane[2 * lift + 1] =
+                        values[lift];
+                table.low[block].right[port].lane[2UL * lift] =
+                    table.low[block].right[port].lane[2 * lift + 1] =
+                        values[lift + boundary];
             }
         }
 }
 __attribute__((target("avx2,popcnt"))) inline unsigned
 compare_lifts(const Byte *xv, const Byte *yv, unsigned hi) {
-    auto x = _mm256_load_si256(reinterpret_cast<const __m256i *>(xv));
-    auto y = _mm256_load_si256(reinterpret_cast<const __m256i *>(yv));
+    auto source = _mm256_load_si256(reinterpret_cast<const __m256i *>(xv));
+    auto target = _mm256_load_si256(reinterpret_cast<const __m256i *>(yv));
     auto image = _mm256_loadu_si256(
         reinterpret_cast<const __m256i *>(packed_adjoint_data[0].data() + hi));
-    for (unsigned i = 1; i < 6; ++i) {
+    for (unsigned index = 1; index < 6; ++index) {
         auto candidate = _mm256_loadu_si256(reinterpret_cast<const __m256i *>(
-            packed_adjoint_data[i].data() + hi));
+            packed_adjoint_data[index].data() + hi));
         image = _mm256_blendv_epi8(
             image, candidate,
-            _mm256_cmpeq_epi8(x, _mm256_set1_epi8(static_cast<char>(i))));
+            _mm256_cmpeq_epi8(source,
+                              _mm256_set1_epi8(static_cast<char>(index))));
     }
     auto nibble = _mm256_set1_epi8(15);
     auto low = _mm256_and_si256(image, nibble);
     auto high = _mm256_and_si256(_mm256_srli_epi16(image, 4), nibble);
     unsigned hits = 64 -
                     std::popcount(static_cast<unsigned>(
-                        _mm256_movemask_epi8(_mm256_cmpeq_epi8(low, y)))) -
+                        _mm256_movemask_epi8(_mm256_cmpeq_epi8(low, target)))) -
                     std::popcount(static_cast<unsigned>(
-                        _mm256_movemask_epi8(_mm256_cmpeq_epi8(high, y))));
+                        _mm256_movemask_epi8(_mm256_cmpeq_epi8(high, target))));
     return hits;
 }
 __attribute__((target("avx2,popcnt"))) inline U
@@ -305,20 +337,21 @@ contract_separator_avx2(const CountTable &states, Work &work) {
     work.charge(sizeof(packed_adjoint_data) + states.size() * 27);
     U result = 0;
     for (const auto &entry : states) {
-        auto c = static_cast<unsigned>(entry.first.carry[0]);
-        unsigned lo = c % base5, hi = c / base5, p = entry.first.point;
+        auto carry_value = static_cast<unsigned>(entry.first.carry[0]);
+        unsigned lo = carry_value % base5, hi = carry_value / base5,
+                 port = entry.first.point;
         const auto &map = table->low[lo / 5];
-        auto even = digits.ports[(lo % 10) / 2][p % 6];
-        auto odd = digits.ports[((lo + 5) % 10) / 2][p % 6];
+        auto even = digits.ports[(lo % 10) / 2][port % 6];
+        auto odd = digits.ports[((lo + 5) % 10) / 2][port % 6];
         alignas(32) Byte xv[32], yv[32];
-        for (unsigned k = 0; k < 32; ++k) {
-            xv[k] = map.left[p / 6].lane[2 * k];
-            yv[k] = map.right[k % 2 ? even : odd].lane[2 * k];
+        for (unsigned lift = 0; lift < 32; ++lift) {
+            xv[lift] = map.left[port / 6].lane[2UL * lift];
+            yv[lift] = map.right[lift % 2 ? even : odd].lane[2UL * lift];
         }
         const unsigned hits = compare_lifts(xv, yv, hi);
         add_count(result, hits * entry.second);
     }
-    work.peak = std::max<U>(work.peak, 2 * base5);
+    work.peak = std::max<U>(work.peak, 2UL * base5);
     work.separator_joins = states.size();
     work.stages += 9;
     return result;
@@ -345,11 +378,11 @@ inline bool use_separator(const CountTable &states, Work &work) {
     // words per mode. Keep the temporary atlas in the unused second half.
     if (work.cap < 8192 || states.size() < 2048 || !separator_available())
         return false;
-    static_assert(sizeof(Separator) + 2 * base5 * sizeof(Perm) + 65536 <
-                  8192 * 48 * 8);
+    static_assert(sizeof(Separator) + 2UL * base5 * sizeof(Perm) + 65536 <
+                  8192UL * 48 * 8);
     work.charge(states.size());
     for (const auto &entry : states)
-        if (entry.first.carry[0] >= base5 * base5)
+        if (entry.first.carry[0] >= U(base5) * base5)
             return false;
     return true;
 }
@@ -359,85 +392,104 @@ inline void build_low_neon(Separator &table, Work &work) {
     constexpr unsigned offsets[] = {0, 0, 625, 750, 775},
                        steps[] = {1, 5, 25, 125, 625};
     work.charge(128 + sizeof(separator_index_data) +
-                (base5 / 5) * (8 + 6 * (1 + 4 * 4 + 4)));
+                ((base5 / 5UL) * (8 + (6 * (1 + (4 * 4) + 4)))));
     const auto &indices = separator_index_data;
     Slice alphabet{};
-    for (unsigned p = 0; p < 6; ++p)
-        for (unsigned d = 0; d < 5; ++d)
-            alphabet.lane[6 * d + p] = static_cast<Byte>(digits.ports[d][p]);
-    uint8x16x4_t lut{{vld1q_u8(alphabet.lane), vld1q_u8(alphabet.lane + 16),
-                      vld1q_u8(alphabet.lane + 32),
-                      vld1q_u8(alphabet.lane + 48)}};
-    for (unsigned s = 0; s < base5 / 5; ++s)
-        for (unsigned p = 0; p < 6; ++p) {
+    for (unsigned port = 0; port < 6; ++port) {
+        for (unsigned digit = 0; digit < 5; ++digit) {
+            alphabet.lane[(6 * digit) + port] =
+                static_cast<Byte>(digits.ports[digit][port]);
+        }
+    }
+    uint8x16x4_t lut{
+        {
+            vld1q_u8(alphabet.lane),
+            vld1q_u8(alphabet.lane + 16),
+            vld1q_u8(alphabet.lane + 32),
+            vld1q_u8(alphabet.lane + 48),
+        },
+    };
+    for (unsigned block = 0; block < base5 / 5; ++block) {
+        for (unsigned port = 0; port < 6; ++port) {
             Byte values[64];
-            for (unsigned h = 0; h < 4; ++h) {
-                auto v = vdupq_n_u8(static_cast<Byte>(p));
-                for (unsigned j = 1; j < 5; ++j)
-                    v = vqtbl4q_u8(
+            for (std::size_t chunk = 0; chunk < 4; ++chunk) {
+                auto value_lane = vdupq_n_u8(static_cast<Byte>(port));
+                for (unsigned column = 1; column < 5; ++column) {
+                    value_lane = vqtbl4q_u8(
                         lut,
                         vaddq_u8(
-                            v, vld1q_u8(
-                                   indices[offsets[j] + 5 * s / steps[j]].lane +
-                                   16 * h)));
-                vst1q_u8(values + 16 * h, v);
+                            value_lane,
+                            vld1q_u8(indices[offsets[column] +
+                                             ((5UL * block) / steps[column])]
+                                         .lane +
+                                     (16 * chunk))));
+                }
+                vst1q_u8(values + (16 * chunk), value_lane);
             }
-            for (unsigned k = 0; k < boundary; ++k) {
-                table.low[s].left[p].lane[2 * k] =
-                    table.low[s].left[p].lane[2 * k + 1] = values[k];
-                table.low[s].right[p].lane[2 * k] =
-                    table.low[s].right[p].lane[2 * k + 1] =
-                        values[k + boundary];
+            for (unsigned lift = 0; lift < boundary; ++lift) {
+                table.low[block].left[port].lane[2UL * lift] =
+                    table.low[block].left[port].lane[(2UL * lift) + 1] =
+                        values[lift];
+                table.low[block].right[port].lane[2UL * lift] =
+                    table.low[block].right[port].lane[(2UL * lift) + 1] =
+                        values[lift + boundary];
             }
         }
+    }
 }
 inline bool separator_available() { return true; }
 inline bool use_separator(const CountTable &states, Work &work) {
-    if (work.cap < 8192 || states.size() < 2048)
+    if (work.cap < 8192 || states.size() < 2048) {
         return false;
-    static_assert(sizeof(Separator) + 2 * base5 * sizeof(Perm) + 65536 <
-                  8192 * 48 * 8);
+    }
+    static_assert(sizeof(Separator) + (2UL * base5 * sizeof(Perm)) + 65536 <
+                  8192UL * 48 * 8);
     work.charge(states.size());
-    for (const auto &entry : states)
-        if (entry.first.carry[0] >= base5 * base5)
-            return false;
-    return true;
+    return std::ranges::all_of(states, [](const auto &entry) {
+        return entry.first.carry[0] < U(base5) * base5;
+    });
 }
 inline unsigned compare_lifts(const Byte *xv, const Byte *yv, unsigned hi) {
     unsigned hits = 0;
-    for (unsigned h = 0; h < 2; ++h) {
-        auto x = vld1q_u8(xv + 16 * h), y = vld1q_u8(yv + 16 * h);
-        auto image = vld1q_u8(packed_adjoint_data[0].data() + hi + 16 * h);
-        for (unsigned i = 1; i < 6; ++i)
+    for (std::size_t chunk = 0; chunk < 2; ++chunk) {
+        auto source = vld1q_u8(xv + (16 * chunk)),
+             target = vld1q_u8(yv + (16 * chunk));
+        auto image =
+            vld1q_u8(packed_adjoint_data[0].data() + hi + (16 * chunk));
+        for (unsigned index = 1; index < 6; ++index) {
             image = vbslq_u8(
-                vceqq_u8(x, vdupq_n_u8(static_cast<Byte>(i))),
-                vld1q_u8(packed_adjoint_data[i].data() + hi + 16 * h), image);
+                vceqq_u8(source, vdupq_n_u8(static_cast<Byte>(index))),
+                vld1q_u8(packed_adjoint_data[index].data() + hi + (16 * chunk)),
+                image);
+        }
         auto low = vandq_u8(image, vdupq_n_u8(15)), high = vshrq_n_u8(image, 4);
-        hits += 32 - vaddvq_u8(vshrq_n_u8(vceqq_u8(low, y), 7)) -
-                vaddvq_u8(vshrq_n_u8(vceqq_u8(high, y), 7));
+        hits += 32 - vaddvq_u8(vshrq_n_u8(vceqq_u8(low, target), 7)) -
+                vaddvq_u8(vshrq_n_u8(vceqq_u8(high, target), 7));
     }
     return hits;
 }
 inline U contract_separator(const CountTable &states, Work &work) {
     auto table = std::make_unique_for_overwrite<Separator>();
     build_low_neon(*table, work);
-    work.charge(sizeof(packed_adjoint_data) + states.size() * 54);
+    work.charge(sizeof(packed_adjoint_data) + (states.size() * 54));
     U result = 0;
     for (const auto &entry : states) {
-        auto c = static_cast<unsigned>(entry.first.carry[0]);
-        unsigned lo = c % base5, hi = c / base5, p = entry.first.point;
+        auto carry_value = static_cast<unsigned>(entry.first.carry[0]);
+        unsigned lo = carry_value % base5, hi = carry_value / base5,
+                 port = entry.first.point;
         const auto &map = table->low[lo / 5];
-        auto even = digits.ports[(lo % 10) / 2][p % 6],
-             odd = digits.ports[((lo + 5) % 10) / 2][p % 6];
+        auto even = digits.ports[(lo % 10) / 2][port % 6],
+             odd = digits.ports[((lo + 5) % 10) / 2][port % 6];
         Byte xv[32], yv[32];
-        for (unsigned k = 0; k < 32; ++k) {
-            xv[k] = map.left[p / 6].lane[2 * k];
-            yv[k] = map.right[k % 2 ? even : odd].lane[2 * k];
+        for (unsigned lift = 0; lift < 32; ++lift) {
+            xv[lift] = map.left[port / 6].lane[2UL * lift];
+            yv[lift] =
+                map.right[((lift % 2) != 0U) ? even : odd].lane[2UL * lift];
         }
         const unsigned hits = compare_lifts(xv, yv, hi);
         add_count(result, hits * entry.second);
     }
-    work.peak = std::max<U>(work.peak, 2 * base5);
+    work.peak = std::max<U>(work.peak, 2UL * base5);
     work.separator_joins = states.size();
     work.stages += 9;
     return result;
@@ -450,45 +502,51 @@ inline U contract_separator(const CountTable &states, Work &work) {
 using Page = std::array<std::array<std::array<Byte, 32>, 6>, 25>;
 constexpr Page make_page(unsigned page) {
     Page out{};
-    for (unsigned i = 0; i < 25; ++i)
-        for (unsigned k = 0; k < 32; ++k) {
-            unsigned z = (5 * (25 * page + i) + base5 * (31 - k)) / 10;
-            for (unsigned p = 0; p < 6; ++p) {
-                unsigned l = p, r = p, v = z;
-                for (unsigned j = 0; j < 4; ++j, v /= 10) {
-                    l = digits.ports[v % 5][l];
-                    r = digits.ports[(v % 10) / 2][r];
+    for (unsigned index = 0; index < 25; ++index) {
+        for (unsigned lift = 0; lift < 32; ++lift) {
+            unsigned residue =
+                ((5 * ((25 * page) + index)) + (base5 * (31 - lift))) / 10;
+            for (unsigned port = 0; port < 6; ++port) {
+                unsigned left_port = port, right_port = port,
+                         value_lane = residue;
+                for (unsigned column = 0; column < 4;
+                     ++column, value_lane /= 10) {
+                    left_port = digits.ports[value_lane % 5][left_port];
+                    right_port =
+                        digits.ports[(value_lane % 10) / 2][right_port];
                 }
-                out[i][p][k] = static_cast<Byte>(l | (r << 4));
+                out[index][port][lift] =
+                    static_cast<Byte>(left_port | (right_port << 4U));
             }
         }
+    }
     return out;
 }
 template <unsigned I> inline constexpr auto page_data = make_page(I);
 template <unsigned... I>
-constexpr auto page_index(std::integer_sequence<unsigned, I...>) {
+constexpr auto page_index(std::integer_sequence<unsigned, I...> /*unused*/) {
     return std::array<const Page *, sizeof...(I)>{&page_data<I>...};
 }
 inline constexpr auto pages =
     page_index(std::make_integer_sequence<unsigned, 25>{});
 inline bool stream_available() {
-#if defined(__x86_64__)
+#ifdef __x86_64__
     return has_avx2_separator();
 #else
     return true;
 #endif
 }
-inline unsigned stream_join(unsigned c, unsigned p) {
-    unsigned lo = c % base5, s = lo / 5;
-    const auto &row = (*pages[s / 25])[s % 25];
-    unsigned even = digits.ports[(lo % 10) / 2][p % 6];
-    unsigned odd = digits.ports[((lo + 5) % 10) / 2][p % 6];
-    alignas(32) Byte x[32], y[32];
-    for (unsigned k = 0; k < 32; ++k) {
-        x[k] = row[p / 6][k] & 15;
-        y[k] = row[k % 2 ? even : odd][k] >> 4;
+inline unsigned stream_join(unsigned carry_value, unsigned port) {
+    unsigned lo = carry_value % base5, block = lo / 5;
+    const auto &row = (*pages[block / 25])[block % 25];
+    unsigned even = digits.ports[(lo % 10) / 2][port % 6];
+    unsigned odd = digits.ports[((lo + 5) % 10) / 2][port % 6];
+    alignas(32) Byte source[32], target[32];
+    for (unsigned lift = 0; lift < 32; ++lift) {
+        source[lift] = row[port / 6][lift] & 15U;
+        target[lift] = row[((lift % 2) != 0U) ? even : odd][lift] >> 4U;
     }
-    return compare_lifts(x, y, c / base5);
+    return compare_lifts(source, target, carry_value / base5);
 }
 // For a unit multiplier and c<P, floor((c+xP)/10)<P/5.
 // Thus the last nine columns always land inside the separator.
@@ -497,42 +555,48 @@ inline U stream_count(const CountTable &states, unsigned depth,
                       unsigned columns, U free, U fixed, bool shared, bool any,
                       const Key &powers, const Key &multipliers, Work &work) {
     if (!stream_available() || states.size() != 1 || !shared || any ||
-        depth < 19 || depth > 23 || columns != depth || fixed ||
+        depth < 19 || depth > 23 || columns != depth || (fixed != 0U) ||
         free != (U(1) << (depth - 3)) - 1 || multipliers[0] != 1 ||
-        states.begin()->first.carry[0] >= powers[0] || work.cap < depth)
+        states.begin()->first.carry[0] >= powers[0] || work.cap < depth) {
         throw std::invalid_argument("invalid streamed carry chart");
+    }
     const auto &root = *states.begin();
     struct Frame {
-        U c, power;
+        U carry_value, power;
         unsigned point, left;
     };
     std::array<Frame, 16> stack{};
     static_assert(sizeof(stack) + 128 < 1024);
-    work.charge(sizeof(Page) * pages.size() + sizeof(pages) +
+    work.charge((sizeof(Page) * pages.size()) + sizeof(pages) +
                 sizeof(packed_adjoint_data));
-    stack[0] = {U(root.first.carry[0]), U(powers[0]), root.first.point,
-                depth - 9};
+    stack[0] = {
+        U(root.first.carry[0]),
+        U(powers[0]),
+        root.first.point,
+        depth - 9,
+    };
     unsigned live = 1;
     U count = 0;
-    while (live) {
+    while (live != 0U) {
         work.peak = std::max<U>(work.peak, live);
         auto node = stack[--live];
-        if (!node.left) {
-#if defined(__x86_64__)
+        if (node.left == 0U) {
+#ifdef __x86_64__
             work.charge(31);
 #else
             work.charge(58);
 #endif
-            count += stream_join(unsigned(node.c), node.point);
+            count += stream_join(unsigned(node.carry_value), node.point);
             ++work.separator_joins;
             continue;
         }
         work.charge(10);
         for (unsigned bit = 0; bit < 2; ++bit) {
-            U z = node.c + bit * node.power;
-            unsigned p = 6 * digits.ports[z / 10 % 5][node.point / 6] +
-                         digits.ports[z % 10 / 2][node.point % 6];
-            stack[live++] = {z / 10, node.power / 5, p, node.left - 1};
+            U residue = node.carry_value + (bit * node.power);
+            unsigned port =
+                (6 * digits.ports[residue / 10 % 5][node.point / 6]) +
+                digits.ports[residue % 10 / 2][node.point % 6];
+            stack[live++] = {residue / 10, node.power / 5, port, node.left - 1};
         }
     }
     work.stages = depth;

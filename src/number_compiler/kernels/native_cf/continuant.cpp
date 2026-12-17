@@ -4,7 +4,8 @@
 #include "fractional_batch.hpp"
 #include "lucas_carry.hpp"
 #include "pow5_faces.hpp"
-#if defined(__SIZEOF_INT128__)
+#ifdef __SIZEOF_INT128__
+#include "lucas_separator.hpp"
 #include "mahler_range.hpp"
 #endif
 #include <Python.h>
@@ -64,11 +65,16 @@ void append_word(std::uint64_t &matrix_00, std::uint64_t &matrix_01,
 // From x = 200h+r and inlet i<5, 5x+i = 1000h+(5r+i).
 // The outlet is known at the parent. Only r and the actual lower inlet
 // affect the three-digit successor and its MSD-first matrix.
-static SmallMatrix join_mod(SmallMatrix left, SmallMatrix right, unsigned mod) {
-    std::uint64_t a = left.a, b = left.b, c = left.c, d = left.d;
-    append_word(a, b, c, d, right);
-    return {std::uint16_t(a % mod), std::uint16_t(b % mod),
-            std::uint16_t(c % mod), std::uint16_t(d % mod)};
+SmallMatrix join_mod(SmallMatrix left, SmallMatrix right, unsigned mod) {
+    std::uint64_t matrix_00 = left.a, matrix_01 = left.b, matrix_10 = left.c,
+                  matrix_11 = left.d;
+    append_word(matrix_00, matrix_01, matrix_10, matrix_11, right);
+    return {
+        std::uint16_t(matrix_00 % mod),
+        std::uint16_t(matrix_01 % mod),
+        std::uint16_t(matrix_10 % mod),
+        std::uint16_t(matrix_11 % mod),
+    };
 }
 #if defined(NC_CF_VECTOR_SEPARATOR) && defined(__x86_64__)
 // For 0 <= x <= 999, floor(328*x/65536) = floor(x/200):
@@ -88,27 +94,31 @@ parent_keys(const std::uint16_t *word, unsigned inlet, std::uint16_t *keys) {
     return _mm256_extract_epi16(high, 15);
 }
 #endif
-static PyObject *complete_tiles(PyObject *, PyObject *args) {
-    PyObject *n, *q, *limit;
+PyObject *complete_tiles(PyObject * /*unused*/, PyObject *args) {
+    PyObject *row_arg, *modulus_arg, *limit;
     int vectorize = 0;
-    if (!PyArg_ParseTuple(args, "OOO|p", &n, &q, &limit, &vectorize))
+    if (PyArg_ParseTuple(args, "OOO|p", &row_arg, &modulus_arg, &limit,
+                         &vectorize) == 0) {
         return nullptr;
-    if (!PyLong_CheckExact(n) || !PyLong_CheckExact(q) ||
+    }
+    if (!PyLong_CheckExact(row_arg) || !PyLong_CheckExact(modulus_arg) ||
         !PyLong_CheckExact(limit)) {
         PyErr_SetString(PyExc_TypeError, "integer tile geometry required");
         return nullptr;
     }
-    long rows = PyLong_AsLong(n), modulus = PyLong_AsLong(q),
+    long rows = PyLong_AsLong(row_arg), modulus = PyLong_AsLong(modulus_arg),
          cap = PyLong_AsLong(limit);
-    if (PyErr_Occurred())
+    if (PyErr_Occurred() != nullptr) {
         return nullptr;
+    }
     if (rows < 1 || rows > 4096 || (modulus != 5 && modulus != 25) || cap < 0 ||
         cap > 1000000) {
         PyErr_SetString(PyExc_ValueError, "invalid ordered source or budget");
         return nullptr;
     }
-    if (cap < 2366)
+    if (cap < 2366) {
         Py_RETURN_NONE;
+    }
     // One in-place physical frontier. 5^n < 10^n, so 1366 slots suffice.
     std::uint16_t word[1366];
     struct Response {
@@ -128,54 +138,62 @@ static PyObject *complete_tiles(PyObject *, PyObject *args) {
     for (long row = 0; row < rows; ++row) {
         SmallMatrix acc = one;
         unsigned carry = 0;
-        for (unsigned j = 0; j + 1 < length;) {
+        for (unsigned offset = 0; offset + 1 < length;) {
             unsigned count = 1;
             std::uint16_t keys[16];
 #if defined(NC_CF_VECTOR_SEPARATOR) && defined(__x86_64__)
-            if (vectorize && length - j > 16) {
+            if (vectorize && length - offset > 16) {
                 count = 16;
                 if (work + 32 > cap)
                     Py_RETURN_NONE;
-                carry = parent_keys(word + j, carry, keys);
+                carry = parent_keys(word + offset, carry, keys);
                 ++batches;
             } else
 #endif
             {
-                keys[0] = word[j] % 200 + 200 * carry;
-                carry = word[j] / 200;
+                keys[0] = std::uint16_t((word[offset] % 200) + (200 * carry));
+                carry = word[offset] / 200;
             }
-            for (unsigned i = 0; i < count; ++i, ++j) {
-                if ((work += 2) > cap)
+            for (unsigned lane = 0; lane < count; ++lane, ++offset) {
+                work += 2;
+                if (work > cap) {
                     Py_RETURN_NONE;
-                const unsigned key = keys[i];
+                }
+                const unsigned key = keys[lane];
                 auto &action = table[key];
-                if (!action.product.a) {
-                    if ((work += 3) > cap)
+                if (action.product.a == 0U) {
+                    work += 3;
+                    if (work > cap) {
                         Py_RETURN_NONE;
+                    }
                     ++misses;
-                    action.digits = 5 * (key % 200) + key / 200;
+                    action.digits =
+                        std::uint16_t((5 * (key % 200)) + (key / 200));
                     action.product = word_action(action.digits, 100);
                 }
-                word[j] = action.digits;
-                acc = join_mod(action.product, acc, modulus);
+                word[offset] = action.digits;
+                acc = join_mod(action.product, acc, unsigned(modulus));
                 ++tiles;
             }
         }
         // The only variable-width fringe is the unpadded leading block.
-        unsigned top = 5 * word[length - 1] + carry;
-        unsigned width = 1 + (top >= 10) + (top >= 100) + (top >= 1000);
-        if ((work += width + 2) > cap)
+        unsigned top = (5 * word[length - 1]) + carry;
+        unsigned width = 1 + static_cast<unsigned>(top >= 10) +
+                         static_cast<unsigned>(top >= 100) +
+                         static_cast<unsigned>(top >= 1000);
+        work += width + 2;
+        if (work > cap) {
             Py_RETURN_NONE;
+        }
         edges += width;
         word[length - 1] = top % 1000;
-        if (top >= 1000)
-            word[length++] = top / 1000;
-        acc = join_mod(word_action(top, width == 4   ? 1000
-                                        : width == 3 ? 100
-                                        : width == 2 ? 10
-                                                     : 1),
-                       acc, modulus);
-        total = join_mod(total, acc, modulus);
+        if (top >= 1000) {
+            word[length++] = std::uint16_t(top / 1000);
+        }
+        constexpr std::array<unsigned, 4> places{1, 10, 100, 1000};
+        acc = join_mod(word_action(top, places[width - 1]), acc,
+                       unsigned(modulus));
+        total = join_mod(total, acc, unsigned(modulus));
     }
     return Py_BuildValue("(IIIIIIIII)", unsigned(total.a), unsigned(total.b),
                          unsigned(total.c), unsigned(total.d), tiles, misses,
@@ -782,27 +800,47 @@ PyObject *settled_mod25_period(PyObject * /*unused*/, PyObject *args) {
 }
 
 PyMethodDef methods[] = {
-#if defined(__SIZEOF_INT128__)
-    {"mahler_range", mahler_range, METH_VARARGS,
-     "Stream positive Mahler seeds through a finite first-exit bound."},
+#ifdef __SIZEOF_INT128__
+    {
+        "mahler_range",
+        mahler_range,
+        METH_VARARGS,
+        "Stream positive Mahler seeds through a finite first-exit bound.",
+    },
 #endif
-    {"complete_tiles", complete_tiles, METH_VARARGS,
-     "Compose parent-issued three-digit powers of five."},
+    {
+        "complete_tiles",
+        complete_tiles,
+        METH_VARARGS,
+        "Compose parent-issued three-digit powers of five.",
+    },
     {
         "pow5_faces",
         pow5_faces,
         METH_VARARGS,
         "Contract selected Pow5 top-port faces.",
     },
-#if defined(__SIZEOF_INT128__)
-#if defined(NC_CF_VECTOR_SEPARATOR)
-    {"lucas_carry_stream", number_compiler::cf_lucas::carry_stream,
-     METH_VARARGS, "Bounded stack for a contiguous unit carry face."},
+#ifdef __SIZEOF_INT128__
+#ifdef NC_CF_VECTOR_SEPARATOR
+    {
+        "lucas_carry_stream",
+        number_compiler::cf_lucas::carry_stream,
+        METH_VARARGS,
+        "Bounded stack for a contiguous unit carry face.",
+    },
 #endif
-    {"lucas_carry_count", number_compiler::cf_lucas::carry_count,
-     METH_VARARGS, "Exact selected or joint projective defect count."},
-    {"lucas_carry_parity", number_compiler::cf_lucas::carry_parity,
-     METH_VARARGS, "Contract bounded arithmetic carry modes before suffix acquisition."},
+    {
+        "lucas_carry_count",
+        number_compiler::cf_lucas::carry_count,
+        METH_VARARGS,
+        "Exact selected or joint projective defect count.",
+    },
+    {
+        "lucas_carry_parity",
+        number_compiler::cf_lucas::carry_parity,
+        METH_VARARGS,
+        "Contract bounded arithmetic carry modes before suffix acquisition.",
+    },
 #endif
     {
         "settled_mod25_period",
@@ -811,7 +849,7 @@ PyMethodDef methods[] = {
         "Contract an admitted settled half-sheet into a modular period and "
         "prefix.",
     },
-#if defined(__SIZEOF_INT128__)
+#ifdef __SIZEOF_INT128__
     {
         "fractional_batch",
         number_compiler::fractional_batch,
@@ -875,13 +913,14 @@ PyModuleDef module = {
 } // namespace
 extern "C" PyObject *number_compiler_cf_continuant_module_create() {
     PyObject *result = PyModule_Create(&module);
-#if defined(NC_CF_VECTOR_SEPARATOR)
-    if (result && number_compiler::cf_lucas::stream_available() &&
+#ifdef NC_CF_VECTOR_SEPARATOR
+    if ((result != nullptr) && number_compiler::cf_lucas::stream_available() &&
         PyModule_AddIntConstant(result, "LUCAS_STREAM_DEPTH", 23) < 0) {
         Py_DECREF(result);
         return nullptr;
     }
-    if (result && number_compiler::cf_lucas::separator_available() &&
+    if ((result != nullptr) &&
+        number_compiler::cf_lucas::separator_available() &&
         PyModule_AddIntConstant(result, "LUCAS_SEPARATOR_LANES", 64) < 0) {
         Py_DECREF(result);
         return nullptr;

@@ -4,8 +4,11 @@
 #include <Python.h>
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <limits>
+#include <new>
 #include <stdexcept>
 #include <vector>
 
