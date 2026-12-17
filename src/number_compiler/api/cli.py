@@ -24,7 +24,9 @@ from number_compiler.api.query_types import (
 )
 from number_compiler.api.rational_double_reverse_cli import (
     RationalDoubleReverseRequest,
+    SquareRootDoubleReverseRequest,
     execute_rational_double_reverse,
+    execute_square_root_double_reverse,
 )
 from number_compiler.api.registry_adapters import resolve_scalar_value_adapter
 from number_compiler.api.registry_cli import family_listing
@@ -387,6 +389,7 @@ def main(argv: list[str] | None = None, *, shared_cache: bool = True) -> int:
         | OEISRequest
         | CommaEntryRequest
         | RationalDoubleReverseRequest
+        | SquareRootDoubleReverseRequest
         | None
     ) = None
     try:
@@ -398,6 +401,8 @@ def main(argv: list[str] | None = None, *, shared_cache: bool = True) -> int:
             return execute_comma_entry(request, shared_cache=shared_cache)
         if isinstance(request, RationalDoubleReverseRequest):
             return execute_rational_double_reverse(request, shared_cache=shared_cache)
+        if isinstance(request, SquareRootDoubleReverseRequest):
+            return execute_square_root_double_reverse(request)
         from number_compiler.api.json_output import json_integers
 
         if isinstance(request, OEISRequest):

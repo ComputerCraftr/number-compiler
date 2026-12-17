@@ -76,7 +76,7 @@ class OptionValueKind(StrEnum):
     PROJECTIVE_FACE = "projective-face"
     ROTOR_VECTOR = "rotor-vector"
     RATIONAL = "rational"
-    INTEGER_OR_RATIONAL = "integer-or-rational"
+    RADIX_MARKED_SEED = "radix-marked-seed"
     PATH = "path"
     REPEATED_CHOICE = "repeated-choice"
 

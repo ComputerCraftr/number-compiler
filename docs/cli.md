@@ -38,30 +38,50 @@ each control. Shared controls appear once, even when several views consume them.
 
 ## Exact rational `2rev10` seeds
 
-Use an exact decimal or `P/Q` with an even physical `--nth` tick:
+Choose an even physical tick for a fractional seed. These examples
+return `1/5` and `37/65` respectively.
 
 ```sh
-number-compiler 2rev10 --seed 0.5 --nth 2  # 1/5
-number-compiler 2rev10 --seed 1/7 --nth 2  # 37/65
+number-compiler 2rev10 --seed 0.5 --nth 2
+number-compiler 2rev10 --seed 1/7 --nth 2
 ```
 
-A terminating seed `m/10^s` keeps its shortest initial radix scale: evolve
-the integer word `m` for the requested ticks, then divide the result by
-`10^s`. A repeating seed has no terminal carry; each pair applies rightward
-decimal carry and then ordinary doubling, with the radix marker back in its
-original orientation. Both paths give exact reduced fractions, not rounded
-decimals. The Python equivalent is
+A terminating seed `m/10^s` keeps its shortest initial decimal scale.
+The integer evaluator evolves `m` and divides the result by `10^s`.
+For a repeating seed each pair applies rightward decimal carry and then
+ordinary doubling. Both paths return exact reduced fractions.
+The Python equivalent is
 `NumberCompiler().nth_rational_double_reverse(Fraction(1, 7), 2)`.
 
-The terminating route uses the existing integer owner with an explicit radix
-marker. The repeating route constructs a bounded decimal carry prefix and
-period for each pair of ticks. It is an exact bounded evaluator, and does
-not establish a finite future-behavior quotient or a fixed-cut period.
+The repeating route constructs a bounded decimal carry prefix and
+period for each pair of ticks. This bounded evaluation leaves future equivalence and fixed-cut
+periodicity open.
 Integer seeds continue to use the existing integer route and defaults.
 
 Odd ticks and integer-orbit observers are not available on fractional seeds.
 This endpoint is capped by `--max-steps`, `--max-state-bits`, and
-`--max-output-bits`; refusal does not publish a partial value.
+`--max-output-bits`. Refusals publish no partial value.
+
+Use `sqrt(P/Q)` to read a bounded window of an irrational square root.
+
+```sh
+number-compiler 2rev10 --seed 'sqrt(2)' --nth 2 --info spatial.digit-band --spatial-band-start 0 --spatial-band-count 16 --format json
+```
+
+It gives the digits `5656852071294162`, with units at coordinate 0 and
+tenths at 1. Unlike integer digit bands, coordinates increase to the right
+of the radix point and can be negative. This query gives no temporal period
+claim. The corresponding API is `NumberCompiler().sqrt_double_reverse_band(Fraction(2), 2, 0, 16)`.
+
+## Exact nth-root `2rev10` seeds
+
+Use `root(degree,radicand)` with an exact nonnegative integer or fraction.
+Degrees range from 1 to 64. An irrational root supports the same even-tick
+`spatial.digit-band` query as `sqrt(2)`. A perfect rational root uses the
+rational value route, so `--seed 'root(3,1/8)' --nth 2` returns `1/5`.
+The API offers `root_double_reverse_band` for irrational roots and
+`nth_root_double_reverse` for rational perfect roots. Precision and work
+limits can refuse a request. No period claim follows from a digit window.
 
 ## `2rev10` help groups
 

@@ -756,6 +756,75 @@ class NumberCompiler:
         )
         return Fraction(value, scale)
 
+    def sqrt_double_reverse_band(
+        self,
+        radicand: Fraction,
+        ticks: int,
+        start: int,
+        count: int,
+        *,
+        max_steps: int = 4096,
+        max_state_bits: int = 4096,
+        max_work: int = 1_000_000,
+    ) -> tuple[int, ...]:
+        """Read an exact even-tick window for an irrational square-root seed."""
+        from number_compiler.sequences.double_reverse.radix_window import sqrt_even_band
+
+        return sqrt_even_band(
+            radicand,
+            ticks,
+            start,
+            count,
+            max_steps=max_steps,
+            max_state_bits=max_state_bits,
+            max_work=max_work,
+        )
+
+    def nth_root_double_reverse(
+        self,
+        radicand: Fraction,
+        degree: int,
+        ticks: int,
+        *,
+        max_steps: int = 4096,
+        max_state_bits: int = 4096,
+    ) -> Fraction:
+        """Evaluate a rational perfect-root source at an even tick."""
+        from number_compiler.sequences.double_reverse.radix_window import exact_root
+
+        root = exact_root(radicand, degree, max_state_bits)
+        if root is None:
+            raise ValueError("irrational root requires a digit band")
+        return self.nth_rational_double_reverse(
+            root, ticks, max_steps=max_steps, max_state_bits=max_state_bits
+        )
+
+    def root_double_reverse_band(
+        self,
+        radicand: Fraction,
+        degree: int,
+        ticks: int,
+        start: int,
+        count: int,
+        *,
+        max_steps: int = 4096,
+        max_state_bits: int = 4096,
+        max_work: int = 1_000_000,
+    ) -> tuple[int, ...]:
+        """Read a window for an irrational exact nth-root source."""
+        from number_compiler.sequences.double_reverse.radix_window import sqrt_even_band
+
+        return sqrt_even_band(
+            radicand,
+            ticks,
+            start,
+            count,
+            max_steps=max_steps,
+            max_state_bits=max_state_bits,
+            max_work=max_work,
+            degree=degree,
+        )
+
     def nth(self, query: TermQuery, *, max_bits: int = 1_000_000) -> int:
         max_bits = require_integer(max_bits, "output bit cap", 0)
         projected = self.project(query)

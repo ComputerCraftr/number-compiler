@@ -16,7 +16,7 @@ if TYPE_CHECKING:
 @dataclass(frozen=True, slots=True)
 class RationalDoubleReverseRequest:
     seed: Fraction
-    ticks: int
+    index: int
     presentation: PresentationOptions
     max_steps: int
     max_state_bits: int
@@ -39,7 +39,7 @@ def execute_rational_double_reverse(
         max_cached_terms=0, shared_cache=shared_cache
     ).nth_rational_double_reverse(
         request.seed,
-        request.ticks,
+        request.index,
         max_steps=request.max_steps,
         max_state_bits=request.max_state_bits,
     )
@@ -54,7 +54,7 @@ def execute_rational_double_reverse(
     if presentation.format is OutputFormat.JSON:
         packet = query_result(
             family="2rev10",
-            index=request.ticks,
+            index=request.index,
             index_unit=IndexUnit.ITERATIONS.value,
             output_base=presentation.output_base,
             value=rendered,
@@ -63,4 +63,62 @@ def execute_rational_double_reverse(
         print(json.dumps(json_integers(packet), sort_keys=True))
     else:
         print(rendered)
+    return 0
+
+
+@dataclass(frozen=True, slots=True)
+class SquareRootDoubleReverseRequest:
+    radicand: Fraction
+    index: int
+    presentation: PresentationOptions
+    max_steps: int
+    max_state_bits: int
+    start: int
+    count: int
+    degree: int = 2
+
+
+def execute_square_root_double_reverse(
+    request: SquareRootDoubleReverseRequest,
+) -> int:
+    import sys
+
+    from number_compiler.api.json_output import json_integers
+    from number_compiler.api.number_api import NumberCompiler
+    from number_compiler.api.observation_types import IndexUnit, ObservationId
+    from number_compiler.api.output_schema import JsonValue, query_result
+    from number_compiler.resources.budget_exhausted import BudgetExhausted
+
+    if request.presentation.format is OutputFormat.SYMBOLIC:
+        raise ValueError("square-root 2rev10 supports a decimal band or JSON")
+    digits = NumberCompiler().root_double_reverse_band(
+        request.radicand,
+        request.degree,
+        request.index,
+        request.start,
+        request.count,
+        max_steps=request.max_steps,
+        max_state_bits=request.max_state_bits,
+    )
+    if len(digits) * 4 > request.presentation.max_output_bits:
+        raise BudgetExhausted("2rev10 digit band exceeds --max-output-bits")
+    info: dict[str, dict[str, JsonValue]] = {
+        ObservationId.SPATIAL_DIGIT_BAND.value: {
+            "digits": list(digits),
+            "start": request.start,
+            "coordinate": "radix_relative_left_to_right",
+        },
+    }
+    if request.presentation.format is OutputFormat.JSON:
+        packet = query_result(
+            family="2rev10",
+            index=request.index,
+            index_unit=IndexUnit.ITERATIONS.value,
+            output_base=10,
+            value=None,
+            info=info,
+        )
+        print(json.dumps(json_integers(packet), sort_keys=True))
+    else:
+        print(json.dumps(json_integers(info), sort_keys=True), file=sys.stderr)
     return 0

@@ -102,8 +102,8 @@ def double_reverse_spec(
                 OptionSpec(
                     None,
                     (),
-                    value_kind=OptionValueKind.INTEGER_OR_RATIONAL,
-                    help="integer, exact decimal, or P/Q; nonintegers require an even --nth",
+                    value_kind=OptionValueKind.RADIX_MARKED_SEED,
+                    help="integer, exact decimal, P/Q, sqrt(P/Q), or root(degree,P/Q). Fractional and root seeds require even --nth",
                 ),
             ),
             *PHASE_OPTIONS,

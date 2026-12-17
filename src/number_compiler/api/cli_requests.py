@@ -49,7 +49,10 @@ from number_compiler.api.query_types import (
     QueryOptionError,
     ReverseAddTermQuery,
 )
-from number_compiler.api.rational_double_reverse_cli import RationalDoubleReverseRequest
+from number_compiler.api.rational_double_reverse_cli import (
+    RationalDoubleReverseRequest,
+    SquareRootDoubleReverseRequest,
+)
 from number_compiler.api.registry_cli import family_option_groups, presentation_options
 from number_compiler.arithmetic.contracts.family_identity import (
     FamilyId,
@@ -60,6 +63,11 @@ from number_compiler.resources.budget_exhausted import BudgetExhausted
 
 if TYPE_CHECKING:
     from fractions import Fraction
+
+    from number_compiler.sequences.double_reverse.radix_window import (
+        RootSeed,
+        SquareRootSeed,
+    )
 
 
 def cli_index_token(text: str) -> str:
@@ -132,13 +140,33 @@ def cli_rational(text: str) -> Fraction:
     return Fraction(numerator, denominator)
 
 
-def cli_integer_or_rational(text: str) -> int | Fraction:
-    """Parse decimal and P/Q seeds exactly, keeping integer dispatch unchanged."""
-    from fractions import Fraction
+def cli_radix_marked_seed(text: str) -> int | Fraction | SquareRootSeed | RootSeed:
+    """Parse rational and square-root seeds without changing integer dispatch."""
+    if text.startswith("root(") and text.endswith(")"):
+        from number_compiler.sequences.double_reverse.radix_window import RootSeed
 
+        parts = text[5:-1].split(",")
+        if len(parts) != 2:
+            raise argparse.ArgumentTypeError(
+                "root requires degree and rational radicand"
+            )
+        degree = cli_integer(parts[0])
+        if not 1 <= degree <= 64:
+            raise argparse.ArgumentTypeError("root degree must be in 1..64")
+        radicand = parts[1] if "/" in parts[1] else parts[1] + "/1"
+        return RootSeed(degree, cli_rational(radicand))
+    if text.startswith("sqrt(") and text.endswith(")"):
+        from number_compiler.sequences.double_reverse.radix_window import SquareRootSeed
+
+        radicand = text[5:-1]
+        if "/" not in radicand:
+            radicand += "/1"
+        return SquareRootSeed(cli_rational(radicand))
     if "/" in text:
         value = cli_rational(text)
     elif "." in text:
+        from fractions import Fraction
+
         if len(text) > 2475 or text.count(".") != 1:
             raise argparse.ArgumentTypeError("expected a bounded exact decimal")
         whole, fraction = text.split(".")
@@ -423,7 +451,7 @@ def _add_option(
             OptionValueKind.PROJECTIVE_FACE: cli_projective_face,
             OptionValueKind.ROTOR_VECTOR: cli_rotor_vector,
             OptionValueKind.RATIONAL: cli_rational,
-            OptionValueKind.INTEGER_OR_RATIONAL: cli_integer_or_rational,
+            OptionValueKind.RADIX_MARKED_SEED: cli_radix_marked_seed,
             OptionValueKind.PATH: str,
         }[kind]
         add_argument(
@@ -456,7 +484,12 @@ def parse_request(
     *,
     registry: Mapping[FamilyId, FamilySpec] | None = None,
 ) -> (
-    QueryRequest | OEISRequest | CommaEntryRequest | RationalDoubleReverseRequest | None
+    QueryRequest
+    | OEISRequest
+    | CommaEntryRequest
+    | RationalDoubleReverseRequest
+    | SquareRootDoubleReverseRequest
+    | None
 ):
     capabilities = _CAPABILITIES if registry is None else registry
     public_name = argv[0].lower() if argv else None
@@ -503,8 +536,24 @@ def parse_request(
         if demanded_family is FamilyId.DOUBLE_REVERSE and type(args.seed) is not int:
             from fractions import Fraction
 
+            from number_compiler.sequences.double_reverse.radix_window import (
+                RootSeed,
+                SquareRootSeed,
+                exact_root,
+            )
+
             if isinstance(args.seed, Fraction):
                 return _rational_double_reverse_request(args)
+            if isinstance(args.seed, RootSeed):
+                root = exact_root(
+                    args.seed.radicand, args.seed.degree, args.max_state_bits
+                )
+                if root is not None:
+                    args.seed = root
+                    return _rational_double_reverse_request(args)
+                return _square_root_double_reverse_request(args)
+            if isinstance(args.seed, SquareRootSeed):
+                return _square_root_double_reverse_request(args)
         request = _request_from_args(args, capabilities)
         if route is not None and public_name in route.aliases:
             return replace(request, public_name=public_name)
@@ -650,6 +699,46 @@ def _rational_double_reverse_request(
         ),
         args.max_steps,
         args.max_state_bits,
+    )
+
+
+def _square_root_double_reverse_request(
+    args: argparse.Namespace,
+) -> SquareRootDoubleReverseRequest:
+    allowed = {
+        "seed",
+        "nth",
+        "format",
+        "max_output_bits",
+        "max_steps",
+        "max_state_bits",
+        "max_index_bits",
+        "spatial_band_start",
+        "spatial_band_count",
+        "no_value",
+    }
+    if (
+        args.nth is None
+        or args.info != [ObservationId.SPATIAL_DIGIT_BAND.value]
+        or set(getattr(args, "_specified", {})) - allowed
+    ):
+        raise ValueError(
+            "square-root 2rev10 needs even --nth and --info spatial.digit-band"
+        )
+    limit = require_integer(args.max_index_bits, "--max-index-bits", 1)
+    return SquareRootDoubleReverseRequest(
+        args.seed.radicand,
+        bounded_index(args.nth, limit),
+        PresentationOptions(
+            format=OutputFormatId(args.format),
+            max_output_bits=args.max_output_bits,
+            no_value=True,
+        ),
+        args.max_steps,
+        args.max_state_bits,
+        args.spatial_band_start,
+        args.spatial_band_count,
+        getattr(args.seed, "degree", 2),
     )
 
 
