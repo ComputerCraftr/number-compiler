@@ -1,7 +1,10 @@
 #include "c0_diagonal_aperture.hpp"
+#include "diagonal_actions.hpp"
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <exception>
+#include <iostream>
 #include <stdexcept>
 #include <utility>
 
@@ -39,7 +42,7 @@ static std::pair<int, int> literal(int phase, int west, int south) {
     return {right, top};
 }
 
-int main() {
+int main() try {
     const rev10::Table table(4, 2);
     for (int phase = 0; phase < 2; ++phase) {
         for (int west = 0; west < 100; ++west) {
@@ -61,7 +64,7 @@ int main() {
                 }
             }
         }
-        for (std::uint16_t mask = 1; mask < (1U << 14); ++mask) {
+        for (std::uint16_t mask = 1; mask < (1U << 14U); ++mask) {
             const auto face = c0::expand_support(mask, phase);
             if (c0::compact_support(face, phase) != mask) {
                 throw std::runtime_error(
@@ -73,4 +76,7 @@ int main() {
             }
         }
     }
+} catch (const std::exception &error) {
+    std::cerr << error.what() << '\n';
+    return 1;
 }

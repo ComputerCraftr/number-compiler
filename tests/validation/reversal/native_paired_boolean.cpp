@@ -257,7 +257,7 @@ static void first_hit_controls() {
                  ++lower_i) {
                 for (std::size_t lower_j = 0; lower_j < dimension_value;
                      ++lower_j) {
-                    unsigned lower_v = static_cast<unsigned>(rng() % 4U);
+                    unsigned lower_v = (rng() % 4U);
                     if ((lower_v & 1U) != 0) {
                         lower_g.safe.set(lower_i, lower_j);
                     }

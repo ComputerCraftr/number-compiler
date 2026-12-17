@@ -13,6 +13,7 @@
 #include <optional>
 #include <ratio>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #if defined(__aarch64__) || defined(__arm64__)

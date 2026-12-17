@@ -2,7 +2,14 @@
 #define NUMBER_COMPILER_Q19_DEEP_TILE_HPP
 
 #include "causal_add.hpp"
+#include "q19_border_leaves.hpp"
 #include "q19_four_tile.hpp"
+#include <algorithm>
+#include <array>
+#include <bit>
+#include <cstddef>
+#include <cstdint>
+#include <utility>
 
 namespace causal_add::q19_tile::deep {
 // Coordinates outside [lo,hi) have no authority at the receiving cut.
@@ -24,62 +31,73 @@ struct Slot {
 };
 using Memo = std::array<Slot, 16>;
 
-inline Word spread(Word x) {
-    x = (x ^ (x >> 30U)) * 0xbf58476d1ce4e5b9ULL;
-    x = (x ^ (x >> 27U)) * 0x94d049bb133111ebULL;
-    return x ^ (x >> 31U);
+inline Word spread(Word value) {
+    value = (value ^ (value >> 30U)) * 0xbf58476d1ce4e5b9ULL;
+    value = (value ^ (value >> 27U)) * 0x94d049bb133111ebULL;
+    return value ^ (value >> 31U);
 }
 inline Slot &locate(Memo &memo, const Key &key) {
     Word hash = 0;
-    for (auto plane : key.input)
+    for (auto plane : key.input) {
         hash = std::rotl(hash, 7) ^ plane;
+    }
     return memo[spread(hash) % memo.size()];
 }
 inline Key cone(const Field &field, std::size_t start, unsigned clock,
                 unsigned depth, unsigned span) {
-    return {field.source(start),
-            clock,
-            std::uint8_t(depth),
-            std::uint8_t(std::min<std::size_t>(64, field.width - start)),
-            std::uint8_t(span),
-            start == 0};
+    return {
+        field.source(start),
+        clock,
+        std::uint8_t(depth),
+        std::uint8_t(std::min<std::size_t>(64, field.width - start)),
+        std::uint8_t(span),
+        start == 0,
+    };
 }
 // A sample may only choose a kernel. It never authorizes an output.
 inline bool repeated(const Field &field, Memo &memo) {
     const auto cores = (field.width + 31U) / 32U;
     unsigned hits = 0;
-    for (unsigned j = 0; j < 32; ++j) {
-        const auto lo = j * cores / 32, hi = (j + 1) * cores / 32;
-        const auto i = j == 0    ? 0
-                       : j == 31 ? cores - 1
-                                 : lo + spread(field.width + j) % (hi - lo);
-        const auto key = cone(field, i < 2 ? 0 : 16 * i - 24, 0, 16, 16);
+    for (unsigned column = 0; column < 32; ++column) {
+        const auto lo = column * cores / 32, hi = (column + 1) * cores / 32;
+        std::size_t index = 0;
+        if (column == 31) {
+            index = cores - 1;
+        } else if (column != 0) {
+            index = lo + (spread(field.width + column) % (hi - lo));
+        }
+        const auto key =
+            cone(field, index < 2 ? 0 : (16 * index) - 24, 0, 16, 16);
         auto &slot = locate(memo, key);
-        if (slot.used && slot.key == key)
+        if (slot.used && slot.key == key) {
             ++hits;
-        else {
+        } else {
             slot.key = key;
             slot.used = true;
         }
     }
-    for (auto &slot : memo)
+    for (auto &slot : memo) {
         slot.used = false;
+    }
     return hits >= 16;
 }
 inline bool long_equal(const Field &field) {
     unsigned tail = 0;
-    for (std::size_t i = 0; i < field.words.size(); ++i) {
-        const auto n =
-            unsigned(std::min<std::size_t>(64, (field.width + 1) / 2 - 64 * i));
-        const Word equal = border::equal(field.words[i]) & ones(n);
-        if (tail + unsigned(std::countr_one(equal)) >= 32)
+    for (std::size_t index = 0; index < field.words.size(); ++index) {
+        const auto count = unsigned(
+            std::min<std::size_t>(64, ((field.width + 1) / 2) - (64 * index)));
+        const Word equal = border::equal(field.words[index]) & ones(count);
+        if (tail + unsigned(std::countr_one(equal)) >= 32) {
             return true;
+        }
         auto chain = equal;
-        for (unsigned s = 1; s <= 16; s *= 2)
-            chain &= chain >> s;
-        if (chain != 0)
+        for (unsigned shift_value = 1; shift_value <= 16; shift_value *= 2) {
+            chain &= chain >> shift_value;
+        }
+        if (chain != 0) {
             return true;
-        tail = unsigned(std::countl_one(equal << (64 - n)));
+        }
+        tail = unsigned(std::countl_one(equal << (64 - count)));
     }
     return false;
 }
@@ -89,34 +107,40 @@ inline int clock_for(const Field &field, unsigned depth, int issued) {
     unsigned clock = 0;
     Work local{};
     for (unsigned offset = 0; offset < depth; offset += 4) {
-        if (hi < 8)
+        if (hi < 8) {
             return -1;
-        const int code = offset == 0 && issued >= 0
-                             ? issued
-                             : issue_clock(
-                                   [&](std::size_t i) {
-                                       return border::digit(face, unsigned(i));
-                                   },
-                                   local);
-        if (code < 0)
+        }
+        const int code =
+            offset == 0 && issued >= 0
+                ? issued
+                : issue_clock(
+                      [&](std::size_t index) {
+                          return border::digit(face, unsigned(index));
+                      },
+                      local);
+        if (code < 0) {
             return -1;
+        }
         clock |= unsigned(code) << offset;
-        if (offset + 4 == depth)
+        if (offset + 4 == depth) {
             break;
-        for (unsigned j = 0; j < 4; ++j) {
-            face =
-                advance(face, ((unsigned(code) >> j) & 1U) != 0, true, lo, hi);
-            if (lo >= hi)
+        }
+        for (unsigned column = 0; column < 4; ++column) {
+            face = advance(face, ((unsigned(code) >> column) & 1U) != 0, true,
+                           lo, hi);
+            if (lo >= hi) {
                 return -1;
+            }
         }
     }
     return int(clock);
 }
 inline Response evaluate(const Key &key) {
     Response answer{key.input, 0, int(key.hi)};
-    for (unsigned t = 0; t < key.depth && answer.lo < answer.hi; ++t)
-        answer.output = advance(answer.output, ((key.clock >> t) & 1U) != 0,
+    for (unsigned step = 0; step < key.depth && answer.lo < answer.hi; ++step) {
+        answer.output = advance(answer.output, ((key.clock >> step) & 1U) != 0,
                                 key.outer, answer.lo, answer.hi);
+    }
     return answer;
 }
 struct Stats {
@@ -148,27 +172,32 @@ inline bool stage(const Field &input, Field &output, unsigned depth,
     const auto half = (output.width + 1) / 2;
     for (std::size_t offset = 0; offset < half; offset += span) {
         const auto start = offset > halo ? offset - halo : 0;
-        if (start >= (input.width + 1) / 2)
+        if (start >= (input.width + 1) / 2) {
             return false;
+        }
         const auto local = unsigned(offset - start),
-                   n = unsigned(std::min<std::size_t>(span, half - offset));
+                   count = unsigned(std::min<std::size_t>(span, half - offset));
         const auto key = cone(input, start, clock, depth, span);
-        Slot *slot = memo ? &locate(*memo, key) : nullptr;
+        Slot *slot = (memo != nullptr) ? &locate(*memo, key) : nullptr;
         Response response{};
-        if (slot && slot->used && slot->key == key) {
+        if ((slot != nullptr) && slot->used && slot->key == key) {
             response = slot->response;
             ++stats.hits;
         } else {
             response = evaluate(key);
             ++work.tiles;
-            if (slot)
+            if (slot != nullptr) {
                 *slot = {key, response, true};
+            }
         }
-        if (response.lo > int(local) || response.hi < int(local + n))
+        if (response.lo > int(local) || response.hi < int(local + count)) {
             return false;
-        for (unsigned b = 0; b < 5; ++b)
-            output.words[offset / 64][b] |=
-                ((response.output[b] >> local) & ones(n)) << (offset % 64);
+        }
+        for (unsigned second = 0; second < 5; ++second) {
+            output.words[offset / 64][second] |=
+                ((response.output[second] >> local) & ones(count))
+                << (offset % 64);
+        }
     }
     return true;
 }
@@ -188,7 +217,7 @@ inline int attempt(const Field &input, Field &published, int issued, Word cap,
         return clock;
     };
     const Word base =
-        input.words.capacity() * sizeof(Planes) + bytes(input.width + 16);
+        (input.words.capacity() * sizeof(Planes)) + bytes(input.width + 16);
     if (base + sizeof(Memo) <= cap) {
         Memo memo{};
         work.peak_bytes = std::max(work.peak_bytes, base + sizeof(Memo));
@@ -204,8 +233,9 @@ inline int attempt(const Field &input, Field &published, int issued, Word cap,
         }
     }
     const Word short_bytes = base + bytes(input.width + 8);
-    if (short_bytes > cap)
+    if (short_bytes > cap) {
         return -1;
+    }
     work.peak_bytes = std::max(work.peak_bytes, short_bytes);
     Field middle(0);
     const int low = clock_for(input, 8, issued);
@@ -215,7 +245,9 @@ inline int attempt(const Field &input, Field &published, int issued, Word cap,
         if (high >= 0 &&
             stage(middle, output, 8, unsigned(high), nullptr, work, stats)) {
             stats.eight += 2;
-            return publish(low | (high << 8));
+            return publish(
+                static_cast<int>(static_cast<unsigned>(low) |
+                                 (static_cast<unsigned>(high) << 8U)));
         }
     }
     ++stats.refusals;

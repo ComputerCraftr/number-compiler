@@ -3,9 +3,11 @@
 
 #include "../native_common/bitplane_word.hpp"
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <stdexcept>
 #include <string_view>
+#include <utility>
 
 namespace q19_birth64 {
 using Word = std::uint64_t;
