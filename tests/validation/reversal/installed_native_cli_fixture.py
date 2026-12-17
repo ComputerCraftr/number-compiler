@@ -291,11 +291,22 @@ def main() -> int:
             print("DENSE_MACRO_WORK", json.dumps(macro_work), file=sys.stderr)
             print("DENSE_WORK", json.dumps(work), file=sys.stderr)
     if mode in ("q19", "wide"):
-        target = native.add_folded if mode == "q19" else native.multiply
+        targets = (
+            (native.add_folded,)
+            if mode == "q19"
+            else tuple(
+                fn
+                for fn in (
+                    native.multiply,
+                    getattr(native, "multiply_macro_profiled", None),
+                )
+                if fn is not None
+            )
+        )
         calls: list[int] = []
 
         def profile(_frame: object, event: str, fn: object) -> None:
-            if event == "c_call" and fn is target:
+            if event == "c_call" and any(fn is target for target in targets):
                 calls.append(1)
 
         sys.setprofile(profile)
@@ -329,13 +340,20 @@ def main() -> int:
         if args[0] == "2rev10":
             target = import_module("number_compiler.kernels._reflected_multiply")
             assert_owned_module(owned, target)
-        original = target.multiply
+        originals = tuple(
+            fn
+            for fn in (
+                target.multiply,
+                getattr(target, "multiply_macro_profiled", None),
+            )
+            if fn is not None
+        )
         hits: list[int] = []
         translated_tiles = 0
 
         def probe_relative(frame: FrameType, event: str, fn: object) -> None:
             nonlocal translated_tiles
-            if event == "c_call" and fn is original:
+            if event == "c_call" and any(fn is original for original in originals):
                 hits.append(1)
             elif (
                 event == "return"
@@ -353,6 +371,7 @@ def main() -> int:
             print("NATIVE_C_CALLS", len(hits), file=sys.stderr)
     if mode == "five":
         original = native.multiply
+        original_macro = getattr(native, "multiply_macro_profiled", None)
         five_hits: list[int] = []
 
         def measured(*values: object) -> object:
@@ -360,11 +379,21 @@ def main() -> int:
             print("NATIVE_WORK", json.dumps(result[1]), file=sys.stderr)
             return result
 
+        def measured_macro(*values: object) -> object:
+            assert original_macro is not None
+            result = original_macro(*values)
+            print("NATIVE_WORK", json.dumps(result[1]), file=sys.stderr)
+            return result
+
         def probe(_frame: object, event: str, fn: object) -> None:
-            if event == "c_call" and fn is original:
+            if event == "c_call" and (
+                fn is original or (original_macro is not None and fn is original_macro)
+            ):
                 five_hits.append(1)
 
         native.multiply = measured
+        if original_macro is not None:
+            native.multiply_macro_profiled = measured_macro
         sys.setprofile(probe)
         try:
             return int(run(args))

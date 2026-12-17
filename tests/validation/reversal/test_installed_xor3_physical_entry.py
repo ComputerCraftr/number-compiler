@@ -10,7 +10,11 @@ from typing import Literal
 import pytest
 
 from devtools.checks.installed_environment import installed_environment
-from tests.support.installed_wheel_fixture import console_command, installed_interpreter
+from tests.support.installed_wheel_fixture import (
+    assert_budget_refusal,
+    console_command,
+    installed_interpreter,
+)
 
 pytestmark = pytest.mark.validation
 
@@ -143,5 +147,4 @@ def test_installed_physical_entry_and_shrinking_reflection(
             timeout=30,
             check=False,
         )
-        assert refused.returncode == 2
-        assert reason in refused.stderr
+        assert_budget_refusal(refused, reason)

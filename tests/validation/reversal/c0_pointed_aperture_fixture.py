@@ -19,6 +19,7 @@ from number_compiler.api.cli_requests import parse_request
 from number_compiler.api.cli_types import QueryRequest
 from number_compiler.api.number_api import NumberCompiler
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
+from number_compiler.arithmetic.contracts.input_validation import string_keyed_mapping
 from number_compiler.kernels import reflected_multiply_module
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.sequences.double_reverse import c0_pointed_aperture
@@ -34,6 +35,18 @@ class PortableAperture(Protocol):
         *,
         retain_source: bool,
     ) -> tuple[bytes, int, int]: ...
+
+
+def _json_budget_refusal(run: Callable[[list[str]], int], argv: list[str]) -> str:
+    with redirect_stdout(StringIO()) as output, redirect_stderr(StringIO()) as errors:
+        assert run(argv) == 2
+    assert not errors.getvalue()
+    packet = string_keyed_mapping(json.loads(output.getvalue()))
+    assert packet is not None and set(packet) == {"status", "error"}
+    assert packet["status"] == "budget_exhausted"
+    detail = string_keyed_mapping(packet["error"])
+    assert detail is not None and isinstance(detail["message"], str)
+    return detail["message"]
 
 
 def main(expect_native: bool) -> None:
@@ -324,49 +337,39 @@ def main(expect_native: bool) -> None:
     for extended in (zero_extended_seed, zero_extended_168):
         selected = args.copy()
         selected[selected.index("--seed") + 1] = str(extended)
-        with (
-            patch.dict(os.environ, {"NUMBER_COMPILER_ENABLE_REV10_TWO_ENDS": "0"}),
-            redirect_stderr(StringIO()) as errors,
-        ):
-            assert (
-                run(
-                    [
-                        *selected,
-                        "--nth",
-                        "9967",
-                        "--max-state-bits",
-                        "16384",
-                        "--spatial-stencil-position",
-                        "414",
-                    ]
-                )
-                == 2
+        with patch.dict(os.environ, {"NUMBER_COMPILER_ENABLE_REV10_TWO_ENDS": "0"}):
+            message = _json_budget_refusal(
+                run,
+                [
+                    *selected,
+                    "--nth",
+                    "9967",
+                    "--max-state-bits",
+                    "16384",
+                    "--spatial-stencil-position",
+                    "414",
+                ],
             )
-        assert "step budget" in errors.getvalue()
-        assert "C0 " not in errors.getvalue()
+        assert "step budget" in message
+        assert "C0 " not in message
 
     for tick in (9963, 9969):
         default_args = args.copy()
         default_args[default_args.index("--seed") + 1] = "196"
-        with (
-            patch.dict(os.environ, {"NUMBER_COMPILER_ENABLE_REV10_TWO_ENDS": "0"}),
-            redirect_stderr(StringIO()) as errors,
-        ):
-            assert (
-                run(
-                    [
-                        *default_args,
-                        "--nth",
-                        str(tick),
-                        "--max-state-bits",
-                        "16384",
-                        "--spatial-stencil-position",
-                        "414",
-                    ]
-                )
-                == 2
+        with patch.dict(os.environ, {"NUMBER_COMPILER_ENABLE_REV10_TWO_ENDS": "0"}):
+            message = _json_budget_refusal(
+                run,
+                [
+                    *default_args,
+                    "--nth",
+                    str(tick),
+                    "--max-state-bits",
+                    "16384",
+                    "--spatial-stencil-position",
+                    "414",
+                ],
             )
-        assert "step budget" in errors.getvalue()
+        assert "step budget" in message
     for limits in (
         ("--max-state-bits", "15495"),
         ("--max-state-bits", "16384", "--max-steps", "3800"),
@@ -376,21 +379,18 @@ def main(expect_native: bool) -> None:
         before_native, before_portable = rail_calls, portable_calls
         with ExitStack() as stack:
             trace_rail_execution(stack)
-            errors = stack.enter_context(redirect_stderr(StringIO()))
-            assert (
-                run(
-                    [
-                        *selected,
-                        "--nth",
-                        "9963",
-                        "--spatial-stencil-position",
-                        "414",
-                        *limits,
-                    ]
-                )
-                == 2
+            message = _json_budget_refusal(
+                run,
+                [
+                    *selected,
+                    "--nth",
+                    "9963",
+                    "--spatial-stencil-position",
+                    "414",
+                    *limits,
+                ],
             )
-            assert "step budget" in errors.getvalue()
+            assert "step budget" in message
         assert (rail_calls, portable_calls) == (before_native, before_portable)
     for rejected_seed, state_cap, counter, detail in (
         (
@@ -412,24 +412,21 @@ def main(expect_native: bool) -> None:
         with (
             patch.dict(os.environ, {"NUMBER_COMPILER_ENABLE_REV10_TWO_ENDS": "1"}),
             patch.object(c0_pointed_aperture.C0PointedOwner, "acquire", trace_owner),
-            redirect_stderr(StringIO()) as errors,
         ):
-            assert (
-                run(
-                    [
-                        *selected,
-                        "--nth",
-                        "9967",
-                        "--max-state-bits",
-                        str(state_cap),
-                        "--spatial-stencil-position",
-                        "414",
-                    ]
-                )
-                == 2
+            message = _json_budget_refusal(
+                run,
+                [
+                    *selected,
+                    "--nth",
+                    "9967",
+                    "--max-state-bits",
+                    str(state_cap),
+                    "--spatial-stencil-position",
+                    "414",
+                ],
             )
-        assert "step budget" in errors.getvalue()
-        assert detail in errors.getvalue()
+        assert "step budget" in message
+        assert detail in message
         assert len(owners) > before and owners[-1].ledger.counters[counter] >= 1
 
     for position, options, legacy in (
@@ -439,26 +436,21 @@ def main(expect_native: bool) -> None:
         ("414", ("--max-state-bits", "15495"), True),
         ("414", ("--max-state-bits", "16384", "--max-steps", "3874"), True),
     ):
-        with (
-            patch.dict(
-                os.environ, {"NUMBER_COMPILER_ENABLE_REV10_TWO_ENDS": str(int(legacy))}
-            ),
-            redirect_stderr(StringIO()) as errors,
+        with patch.dict(
+            os.environ, {"NUMBER_COMPILER_ENABLE_REV10_TWO_ENDS": str(int(legacy))}
         ):
-            assert (
-                run(
-                    [
-                        *args,
-                        "--nth",
-                        "9967",
-                        "--spatial-stencil-position",
-                        position,
-                        *options,
-                    ]
-                )
-                == 2
+            message = _json_budget_refusal(
+                run,
+                [
+                    *args,
+                    "--nth",
+                    "9967",
+                    "--spatial-stencil-position",
+                    position,
+                    *options,
+                ],
             )
-        assert "step budget" in errors.getvalue()
+        assert "step budget" in message
 
     # The one-rail responses can disagree at position 415. A checked source
     # aperture may still resolve the public observation at that position.
@@ -566,8 +558,7 @@ def bounded_c0_case(expect_native: bool) -> None:
         assert (point.prefix_steps, point.paired_steps) == (16, 7)
         assert ledger.counters["double_reverse_c0_point_acquisitions"] == 1
         assert ledger.counters["double_reverse_c0_point_publications"] == 1
-        with redirect_stderr(StringIO()) as errors:
-            assert run([*common, "--max-steps", "12"]) == 2
+        refusal_message = _json_budget_refusal(run, [*common, "--max-steps", "12"])
     packet = json.loads(output.getvalue())["info"]["spatial.stencil"]
     assert (packet["digit"], packet["width"]) == (expected, len(text))
     assert packet["scope"] == "source-certified pointed cylinder"
@@ -577,7 +568,7 @@ def bounded_c0_case(expect_native: bool) -> None:
     assert refused_ledger.counters["double_reverse_c0_source_budget_refusals"] >= 1
     assert (
         "C0 physical state, packed width, step or work budget exceeded"
-        in errors.getvalue()
+        in refusal_message
     )
 
 

@@ -86,18 +86,23 @@ def installed_five_fibre_work_and_short_fallback() -> None:
     native: Any = import_module("number_compiler.kernels._reverse_quotients")
 
     source = "17" + "1" * 1800 + "88"
-    kernel = native.multiply
+    kernel_name = (
+        "multiply_macro_profiled"
+        if hasattr(native, "multiply_macro_profiled")
+        else "multiply"
+    )
+    kernel = getattr(native, kernel_name)
     counters: list[Any] = []
 
     def measured(*args: object) -> object:
-        digits, work = kernel(*args)
-        counters.append(work)
-        return digits, work
+        result = kernel(*args)
+        counters.append(result[1])
+        return result
 
     for ticks in (144, 16):
         counters.clear()
         output = io.StringIO()
-        with patch.object(native, "multiply", measured), redirect_stdout(output):
+        with patch.object(native, kernel_name, measured), redirect_stdout(output):
             status = main(
                 [
                     "5rev10",

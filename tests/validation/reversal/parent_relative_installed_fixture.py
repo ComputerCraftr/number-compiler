@@ -6,6 +6,7 @@ import contextlib
 import io
 import json
 import os
+import platform
 import sys
 from contextlib import ExitStack, contextmanager
 from dataclasses import replace
@@ -636,7 +637,12 @@ def _selected_bands(mode: str) -> None:
     ) as term:
         with _refusal("issued endpoint"):
             prepare_shared_band_parent(term)
-        before = _endpoint_budget(term, mode)
+        work_key = (
+            NATIVE_DIAGONAL_TILES
+            if platform.machine().lower() in {"arm64", "aarch64"}
+            else keys.DOUBLE_REVERSE_NATIVE_DENSE_ENDPOINTS
+        )
+        before = _endpoint_budget(term, mode, work_key)
         ledger = term.resource_ledger
         with _refusal("edge budget"):
             prepare_shared_band_parent(term, max_edges=1)

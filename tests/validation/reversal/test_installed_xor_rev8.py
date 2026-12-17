@@ -10,6 +10,7 @@ import pytest
 from devtools.checks.installed_environment import installed_environment
 from tests.sequences.xor_rev8.literal import xor_oct_step
 from tests.support.installed_wheel_fixture import (
+    assert_budget_refusal,
     console_command,
     fixture_command,
     installed_interpreter,
@@ -353,8 +354,7 @@ def test_installed_adjacent_movers_refuse_or_take_exact_fallback(
         timeout=10,
         check=False,
     )
-    assert refusal.returncode == 2
-    assert "max-fallback-steps" in refusal.stderr
+    assert_budget_refusal(refusal, "max-fallback-steps")
     completed = subprocess.run(
         console_command(python, *command, "--max-fallback-steps", str(tick)),
         env=installed_environment(),
@@ -650,8 +650,7 @@ def test_installed_hermite_trim_and_dense_refusal(
         timeout=10,
         check=False,
     )
-    assert refused.returncode == 2
-    assert "no source-issued spatial action" in refused.stderr
+    assert_budget_refusal(refused, "no source-issued spatial action")
 
 
 @pytest.mark.validation

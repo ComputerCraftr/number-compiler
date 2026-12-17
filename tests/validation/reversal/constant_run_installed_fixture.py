@@ -71,8 +71,11 @@ def main_fixture() -> None:
     assert counters["double_reverse_spatial_transducer_applications"] == 1
 
     tight = "9" * 64
-    status, _, error, counters = _call(tight, int(tight).bit_length())
-    assert status != 0 and "budget" in error.lower()
+    status, output, error, counters = _call(tight, int(tight).bit_length())
+    refusal = json.loads(output)
+    assert status == 2 and not error
+    assert refusal["status"] == "budget_exhausted"
+    assert "budget" in refusal["error"]["message"].lower()
     assert counters.get("double_reverse_constant_run_applications", 0) == 0
 
 

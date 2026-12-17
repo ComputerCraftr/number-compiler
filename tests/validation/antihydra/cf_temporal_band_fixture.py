@@ -185,7 +185,7 @@ def main() -> None:
     # The settled cut-four source owns its inlet and alternating suffix.
     with patch.object(
         temporal,
-        "_fold_rows",
+        "fold_temporal_rows",
         side_effect=AssertionError("admitted cut-four action opened rows"),
     ):
         for modulus in (5, 25):

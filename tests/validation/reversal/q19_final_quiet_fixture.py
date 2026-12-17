@@ -72,4 +72,8 @@ else:
 # The existing output bit limit remains enforced on a value demand.
 with_value = [argument for argument in args if argument != "--no-value"]
 status, output, error = run(True, [*with_value, "--max-output-bits", "8"])
-assert status == 2 and not output and "exceeds --max-output-bits" in error
+refusal = cast(dict[str, object], json.loads(output))
+refusal_error = cast(dict[str, object], refusal["error"])
+assert status == 2 and not error
+assert refusal["status"] == "budget_exhausted"
+assert "exceeds --max-output-bits" in str(refusal_error["message"])

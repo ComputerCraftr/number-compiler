@@ -137,7 +137,9 @@ def test_installed_root_dispatch_and_optout(
 def test_installed_root_keeps_state_bit_refusal() -> None:
     code, packet = _run(196, 4096, 4096, True)
     assert code == 2
-    assert isinstance(packet, str) and "state-bit budget" in packet
+    assert isinstance(packet, dict)
+    assert packet["status"] == "budget_exhausted"
+    assert "state-bit budget" in packet["error"]["message"]
 
 
 def test_installed_pure_wheel_keeps_exact_fallback() -> None:

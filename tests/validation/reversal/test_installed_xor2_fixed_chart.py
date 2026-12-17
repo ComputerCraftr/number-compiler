@@ -8,7 +8,11 @@ import pytest
 
 from devtools.checks.installed_environment import installed_environment
 from tests.sequences.xor_rev8.literal import xor_oct_step
-from tests.support.installed_wheel_fixture import console_command, installed_interpreter
+from tests.support.installed_wheel_fixture import (
+    assert_budget_refusal,
+    console_command,
+    installed_interpreter,
+)
 from tests.support.xor_rev8_packets import assert_xor_band_work
 
 
@@ -68,8 +72,7 @@ def test_installed_fixed_chart_and_unsettled_refusal(
         timeout=10,
         check=False,
     )
-    assert rejected.returncode != 0
-    assert "max-fallback-steps" in rejected.stderr
+    assert_budget_refusal(rejected, "max-fallback-steps")
 
 
 @pytest.mark.validation
