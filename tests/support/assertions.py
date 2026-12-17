@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable, Iterable, Mapping
 from typing import Never, TypeVar
 
 import pytest
 
+from number_compiler.arithmetic.contracts.input_validation import string_keyed_mapping
 from number_compiler.resources.ledger import LedgerSnapshot, ResourceLedger
 from number_compiler.resources.metric_records import LedgerMetrics
 
@@ -127,3 +129,20 @@ def assert_clean_payloads(ledger: ResourceLedger) -> None:
 def forbid_explicit_lowering(*args: object, **kwargs: object) -> Never:
     """Poison crossing from a point/width observer to explicit lowering."""
     raise AssertionError("point/width crossed an explicit lowering boundary")
+
+
+def assert_json_budget_refusal(
+    capsys: pytest.CaptureFixture[str], message: str = "budget"
+) -> str:
+    """Verify a JSON-mode CLI budget refusal writes only the refusal packet to stdout."""
+    captured = capsys.readouterr()
+    assert not captured.err
+    refusal = string_keyed_mapping(json.loads(captured.out))
+    assert refusal is not None
+    assert set(refusal) == {"status", "error"}
+    assert refusal["status"] == "budget_exhausted"
+    error = string_keyed_mapping(refusal["error"])
+    assert error is not None
+    actual = error["message"]
+    assert isinstance(actual, str) and message in actual
+    return actual

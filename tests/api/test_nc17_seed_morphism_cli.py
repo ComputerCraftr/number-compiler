@@ -16,6 +16,7 @@ from number_compiler.sequences.double_reverse.temporal_seed_cli import (
 from tests.sequences.reverse_add.support.reverse_add_source_data import (
     iterate_double_reverse as literal,
 )
+from tests.support.assertions import assert_json_budget_refusal
 from tests.support.observation_views import view_value
 
 
@@ -190,11 +191,9 @@ def test_huge_power10_seed_query_refuses_without_expanding_index(
         )
         == 2
     )
-    captured = capsys.readouterr()
-    assert "generation exceeds its step budget" in captured.err
-    assert captured.out == ""
-    assert len(captured.err) < 200
-    assert "1" + "0" * 100 not in captured.err
+    message = assert_json_budget_refusal(capsys, "generation exceeds its step budget")
+    assert len(message) < 200
+    assert "1" + "0" * 100 not in message
 
 
 @pytest.mark.parametrize("seed", [1, 196])

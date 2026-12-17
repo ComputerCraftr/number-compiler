@@ -27,6 +27,7 @@ from number_compiler.sequences.antihydra.support import (
     tape_hasse,
     tape_intervals,
 )
+from tests.support.assertions import assert_json_budget_refusal
 
 
 def test_cli_physical_receipt_requires_no_arithmetic_term(
@@ -467,4 +468,4 @@ def test_raw_suffix_admission_precedes_term_and_output_work(
         forbidden,
     )
     assert main([*args, "--max-output-bits", "127"]) == 2
-    assert "--max-output-bits" in capsys.readouterr().err
+    assert_json_budget_refusal(capsys, "--max-output-bits")

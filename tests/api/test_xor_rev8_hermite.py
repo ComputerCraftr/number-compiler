@@ -9,6 +9,7 @@ from number_compiler.api.cli import main
 from number_compiler.sequences.xor_rev8.spatial_rows import SpatialOctalWord
 from number_compiler.sequences.xor_rev8.term import XorRev8Term
 from tests.sequences.xor_rev8.literal import xor_oct_step
+from tests.support.assertions import assert_json_budget_refusal
 
 
 def _literal_jet(value: int, start: int, count: int) -> list[int]:
@@ -92,13 +93,12 @@ def test_cli_padded_or_uncertified_fallback_is_explicit(
             "json",
         ]
     )
-    captured = capsys.readouterr()
     if multiplier == 3:
         assert result == 2
-        assert "no source-issued spatial action" in captured.err
+        assert_json_budget_refusal(capsys, "no source-issued spatial action")
     else:
         assert result == 0
-        row = json.loads(captured.out)["info"]["spatial.hermite"]
+        row = json.loads(capsys.readouterr().out)["info"]["spatial.hermite"]
         value = seed
         for _ in range(index):
             value = xor_oct_step(value, multiplier)

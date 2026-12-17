@@ -12,6 +12,7 @@ from number_compiler.api.cli_requests import parse_request
 from number_compiler.api.cli_types import QueryRequest
 from number_compiler.api.number_api import NumberCompiler
 from number_compiler.api.query_types import FiveReverseTermQuery
+from tests.support.assertions import assert_json_budget_refusal
 from tests.support.observation_views import view_value
 
 
@@ -57,7 +58,7 @@ def test_five_reverse_cli_band_is_decimal_and_zero_extended(
     band = report["info"]["spatial.digit-band"]
     assert (band["radix"], band["order"], band["digits"]) == (10, "units-first", "0620")
     assert main([*args, "--max-output-bits", "15"]) == 2
-    assert "--max-output-bits" in capsys.readouterr().err
+    assert_json_budget_refusal(capsys, "--max-output-bits")
 
 
 def test_five_reverse_modular_only_has_no_execution_owner(

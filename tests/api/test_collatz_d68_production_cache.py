@@ -34,6 +34,7 @@ from number_compiler.sequences.collatz.execution import (
     temporal_mixed_execution,
     temporal_run_executor,
 )
+from tests.support.assertions import assert_json_budget_refusal
 from tests.support.reference_arithmetic import collatz_literal
 
 _D68_SEED = (1 << 160) + 48_233_076_155_686_138_603
@@ -377,4 +378,7 @@ def test_mixed_route_failures_are_not_treated_as_selector_misses(
         )
         == 2
     )
-    assert capsys.readouterr().err.strip() == f"number-compiler: {expected_message}"
+    if failure_site == "selector":
+        assert assert_json_budget_refusal(capsys, expected_message) == expected_message
+    else:
+        assert capsys.readouterr().err.strip() == f"number-compiler: {expected_message}"

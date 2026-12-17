@@ -179,7 +179,8 @@ def test_collatz_help_distinguishes_term_and_event_information(
     with pytest.raises(SystemExit) as stopped:
         command.parse_args(["collatz", "--help"])
     assert stopped.value.code == 0
-    help_text = re.sub(r"\s+", " ", capsys.readouterr().out)
+    raw_help = capsys.readouterr().out
+    help_text = re.sub(r"\s+", " ", re.sub(r"(?<=[A-Za-z0-9])-\n\s+", "-", raw_help))
     spec = CAPABILITIES[FamilyId.COLLATZ]
     assert f"--nth: {', '.join(spec.nth_info)}" in help_text
     assert f"--events: {', '.join(spec.event_info)}" in help_text

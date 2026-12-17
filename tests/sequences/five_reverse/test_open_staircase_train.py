@@ -10,6 +10,7 @@ from number_compiler.arithmetic.automata.padded_front import PaddedFrontLaw
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.sequences.five_reverse.padded_edge import five_padded_cell
 from number_compiler.sequences.five_reverse.term import FiveReverseTerm
+from tests.support.assertions import assert_json_budget_refusal
 
 
 def _forbid(*args: object, **kwargs: object) -> Never:
@@ -246,7 +247,7 @@ def test_cli_front_hermite_reads_only_the_issued_physical_band(
         "units-first",
     )
     assert main([*args, "--max-output-bits", "7"]) == 2
-    assert "--max-output-bits" in capsys.readouterr().err
+    assert_json_budget_refusal(capsys, "--max-output-bits")
 
 
 def test_cli_front_hermite_refuses_uncertified_source_without_endpoint(

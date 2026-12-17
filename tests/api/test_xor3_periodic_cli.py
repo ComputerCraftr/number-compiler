@@ -7,6 +7,7 @@ import pytest
 
 from number_compiler.api.cli import main
 from number_compiler.sequences.xor_rev8.term import XorRev8Term
+from tests.support.assertions import assert_json_budget_refusal
 
 
 @pytest.mark.parametrize("word", ("122353", "1223530", "122025253353"))
@@ -74,4 +75,4 @@ def test_cli_periodic_width_respects_intermediate_state_limit(
         ]
     )
     assert code == 2
-    assert "max-fallback-steps" in capsys.readouterr().err
+    assert_json_budget_refusal(capsys, "max-fallback-steps")

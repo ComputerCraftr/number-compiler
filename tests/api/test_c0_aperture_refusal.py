@@ -9,6 +9,7 @@ from number_compiler.sequences.double_reverse.c0_pointed_aperture import (
     C0PointedDemand,
     C0PointedOwner,
 )
+from tests.support.assertions import assert_json_budget_refusal
 
 # This bounded seed-1 query reaches the C0 acquisition before the step fallback.
 _C0_APERTURE_TICK = 9_967
@@ -72,6 +73,5 @@ def test_stale_refusal_counter_does_not_label_a_new_fallback(
         )
         == 2
     )
-    error = capsys.readouterr().err
-    assert "step budget" in error
+    error = assert_json_budget_refusal(capsys, "step budget")
     assert "source guard" not in error
