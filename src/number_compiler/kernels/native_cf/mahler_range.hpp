@@ -5,8 +5,11 @@
 #include <algorithm>
 #include <array>
 #include <bit>
+#include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <limits>
+#include <new>
 #include <stdexcept>
 #include <vector>
 
@@ -18,31 +21,36 @@ struct Limit : std::runtime_error {
     using std::runtime_error::runtime_error;
 };
 struct A192 {
-    Word a, b, c;
-    explicit A192(U q) : a(Word(q)), b(Word(q >> 64)), c(0) {}
+    Word low, middle, high;
+    explicit A192(U initial)
+        : low(Word(initial)), middle(Word(initial >> 64U)), high(0) {}
     bool advance8(unsigned correction) {
-        U x = 6561 * U(a) + correction;
-        U y = 6561 * U(b) + (x >> 64);
-        U z = 6561 * U(c) + (y >> 64);
-        if (z >> 72)
+        U low_sum = (6561 * U(low)) + correction;
+        U middle_sum = (6561 * U(middle)) + (low_sum >> 64U);
+        U high_sum = (6561 * U(high)) + (middle_sum >> 64U);
+        if ((high_sum >> 72U) != 0U) {
             return false;
-        a = (Word(x) >> 8) | (Word(y) << 56);
-        b = (Word(y) >> 8) | (Word(z) << 56);
-        c = Word(z >> 8);
+        }
+        low = (Word(low_sum) >> 8U) | (Word(middle_sum) << 56U);
+        middle = (Word(middle_sum) >> 8U) | (Word(high_sum) << 56U);
+        high = Word(high_sum >> 8U);
         return true;
     }
     bool step(unsigned bit) {
-        Word l = (a >> 1) | (b << 63), m = (b >> 1) | (c << 63), h = c >> 1;
-        U x = 3 * U(l) + 2 * bit, y = 3 * U(m) + (x >> 64),
-          z = 3 * U(h) + (y >> 64);
-        a = Word(x);
-        b = Word(y);
-        c = Word(z);
-        return (z >> 64) == 0;
+        Word low_half = (low >> 1U) | (middle << 63U),
+             middle_half = (middle >> 1U) | (high << 63U),
+             high_half = high >> 1U;
+        U low_sum = (3 * U(low_half)) + (U(2) * bit),
+          middle_sum = (3 * U(middle_half)) + (low_sum >> 64U),
+          high_sum = (3 * U(high_half)) + (middle_sum >> 64U);
+        low = Word(low_sum);
+        middle = Word(middle_sum);
+        high = Word(high_sum);
+        return (high_sum >> 64U) == 0;
     }
 };
 struct Solver {
-    unsigned bits, depth, exit_limit, k, r;
+    unsigned bits, depth, exit_limit, left_bits, right_bits;
     Word max_work, work = 0, positive = 0, raw = 0, left = 0, right = 0,
                    first = 0, last = 0, last_seed = 0, unresolved = 0;
     U mask, il, ir, pk, pr;
@@ -62,245 +70,313 @@ struct Solver {
     bool use_kneading = false;
     std::vector<U> ranks, thresholds;
     std::vector<Word> table;
-    void charge(Word n = 1) {
-        if (n > max_work - work)
+    void charge(Word amount = 1) {
+        if (amount > max_work - work) {
             throw Limit("Mahler range work budget exceeded");
-        work += n;
+        }
+        work += amount;
     }
-    static U pow3(unsigned n) {
-        U x = 1;
-        while (n--)
-            x *= 3;
-        return x;
+    static U pow3(unsigned amount) {
+        U power = 1;
+        while ((amount--) != 0U) {
+            power *= 3;
+        }
+        return power;
     }
     // Newton inversion deliberately wraps modulo 2^128. Only the low depth bits
     // are used.
-    static U inv3(unsigned n) {
-        U x = 1, p = pow3(n);
-        for (int i = 0; i < 7; ++i)
-            x *= 2 - p * x;
-        return x;
-    }
-    template <class F> void walk(unsigned i, unsigned stop, U c, U u, F &emit) {
-        if (i == stop) {
-            emit(c, u);
-            return;
+    static U inv3(unsigned amount) {
+        U power = 1, position = pow3(amount);
+        for (int index = 0; index < 7; ++index) {
+            power *= 2 - (position * power);
         }
-        U d = U(1) << (i + 1), v = 3 * u;
-        charge();
-        walk(i + 1, stop, 3 * c, std::min(v, d), emit);
-        charge();
-        if (v > d)
-            walk(i + 1, stop, 3 * c + (U(1) << i), v - d, emit);
+        return power;
     }
     // State d represents the upper bound knead_num[d] / 2^d.
     // A smaller bit resets to one. A matching bit advances the state.
-    void setup_kneading(unsigned f, const std::vector<U> &outlets) {
-        const unsigned n = std::max(k, f);
+    void setup_kneading(unsigned prefix_bits, const std::vector<U> &outlets) {
+        const unsigned amount = std::max(left_bits, prefix_bits);
         knead_num[0] = 1;
-        for (unsigned j = 0; j < n; ++j) {
+        for (unsigned slot = 0; slot < amount; ++slot) {
             charge();
             ++kneading_setup;
-            U v = 3 * knead_num[j], bound = U(1) << (j + 1);
-            if (v == bound)
+            U scaled = 3 * knead_num[slot], bound = U(1) << (slot + 1);
+            if (scaled == bound) {
                 throw std::logic_error("ambiguous kneading boundary");
-            knead_flag[j] = v > bound;
-            knead_num[j + 1] = v - (knead_flag[j] ? bound : 0);
+            }
+            knead_flag[slot] = scaled > bound;
+            knead_num[slot + 1] = scaled - (knead_flag[slot] ? bound : 0);
         }
-        for (unsigned j = 0; j <= n; ++j) {
+        for (unsigned slot = 0; slot <= amount; ++slot) {
             charge();
             ++kneading_setup;
-            if (j <= k) {
-                left_outlets[j] = knead_num[j] << (k - j);
+            if (slot <= left_bits) {
+                left_outlets[slot] = knead_num[slot] << (left_bits - slot);
                 auto it = std::lower_bound(ranks.begin(), ranks.end(),
-                                           left_outlets[j]);
-                if (it == ranks.end() || *it != left_outlets[j])
+                                           left_outlets[slot]);
+                if (it == ranks.end() || *it != left_outlets[slot]) {
                     throw std::logic_error("foreign left kneading outlet");
-                left_rank[j] = unsigned(it - ranks.begin());
+                }
+                left_rank[slot] = unsigned(it - ranks.begin());
             }
-            if (j <= f) {
-                right_outlets[j] = knead_num[j] << (f - j);
+            if (slot <= prefix_bits) {
+                right_outlets[slot] = knead_num[slot] << (prefix_bits - slot);
                 auto it = std::lower_bound(outlets.begin(), outlets.end(),
-                                           right_outlets[j]);
-                if (it == outlets.end() || *it != right_outlets[j])
+                                           right_outlets[slot]);
+                if (it == outlets.end() || *it != right_outlets[slot]) {
                     throw std::logic_error("foreign right kneading outlet");
-                right_rank[j] = unsigned(it - outlets.begin());
+                }
+                right_rank[slot] = unsigned(it - outlets.begin());
             }
         }
     }
-    template <class F>
-    void walk_kneading(unsigned i, unsigned stop, U c, unsigned state,
-                       const std::array<U, 46> &outlets, F &emit) {
-        if (i == stop) {
-            emit(c, outlets[state], state);
-            return;
+
+    // Both split widths are at most 45 after removing the masked suffix.
+    // Save deferred right branches, including their charge on a failed cut.
+    template <bool Kneading, class F>
+    void visit(unsigned stop, const std::array<U, 46> &outlets, F &emit) {
+        struct Branch {
+            U coefficient, cutoff;
+            unsigned state;
+            bool admitted;
+        };
+        std::array<Branch, 45> pending;
+        unsigned level = 0;
+        Branch current{0, 1, 0, true};
+        for (;;) {
+            while (level < stop) {
+                charge();
+                const U bound = U(1) << (level + 1);
+                const U triple = 3 * current.cutoff;
+                const bool admit =
+                    Kneading ? knead_flag[current.state] : triple > bound;
+                const U base = 3 * current.coefficient;
+                pending[level] = {
+                    base + (U(1) << level),
+                    !Kneading && admit ? triple - bound : 0,
+                    current.state + 1,
+                    admit,
+                };
+                ++level;
+                current = {
+                    base,
+                    Kneading ? 0 : std::min(triple, bound),
+                    admit ? 0 : current.state + 1,
+                    true,
+                };
+            }
+            if constexpr (Kneading) {
+                emit(current.coefficient, outlets[current.state],
+                     current.state);
+            } else {
+                emit(current.coefficient, current.cutoff);
+            }
+            for (;;) {
+                if (level == 0) {
+                    return;
+                }
+                --level;
+                // A deferred right branch always has positive state. Zero marks
+                // a completed branch.
+                if (pending[level].state == 0) {
+                    continue;
+                }
+                charge();
+                if (pending[level].admitted) {
+                    current = pending[level];
+                    pending[level].state = 0;
+                    ++level;
+                    break;
+                }
+            }
         }
-        charge();
-        walk_kneading(i + 1, stop, 3 * c, knead_flag[state] ? 0 : state + 1,
-                      outlets, emit);
-        charge();
-        if (knead_flag[state])
-            walk_kneading(i + 1, stop, 3 * c + (U(1) << i), state + 1, outlets,
-                          emit);
     }
     template <class F>
     void walk_masked(unsigned stop, const std::array<U, 46> &outlets, F &emit) {
-        if (use_kneading)
-            walk_kneading(0, stop, 0, 0, outlets, emit);
-        else {
-            auto rational = [&](U c, U u) { emit(c, u, 0U); };
-            walk(0, stop, 0, 1, rational);
+        if (use_kneading) {
+            visit<true>(stop, outlets, emit);
+        } else {
+            auto rational = [&](U coefficient, U numerator) {
+                emit(coefficient, numerator, 0U);
+            };
+            visit<false>(stop, outlets, rational);
         }
     }
     void build_atlas() {
         charge(2048);
         atlas_setup = 2048;
-        for (unsigned r = 0; r < 256; ++r) {
-            unsigned a = r, c = 0, u = 1;
-            for (unsigned i = 0; i < 8; ++i) {
-                const unsigned bit = a & 1;
-                c = 3 * c + (bit << i);
-                a = (3 * a + bit) >> 1;
-                if (u) {
-                    const unsigned den = 1U << (i + 1), v = 3 * u;
-                    u = bit && v <= den ? 0 : std::min(den, v - bit * den);
+        for (unsigned residue = 0; residue < 256; ++residue) {
+            unsigned cursor = residue, coefficient = 0, numerator = 1;
+            for (unsigned index = 0; index < 8; ++index) {
+                const unsigned bit = cursor & 1U;
+                coefficient = (3 * coefficient) + (bit << index);
+                cursor = ((3 * cursor) + bit) >> 1U;
+                if (numerator != 0U) {
+                    const unsigned den = 1U << (index + 1),
+                                   scaled = 3 * numerator;
+                    numerator = (bit != 0U) && scaled <= den
+                                    ? 0
+                                    : std::min(den, scaled - (bit * den));
                 }
             }
-            atlas[r] = {c, u};
+            atlas[residue] = {coefficient, numerator};
         }
     }
-    unsigned exit_at(U inlet, U u) {
-        A192 a(inlet);
-        unsigned d = k, z = k + 1;
+    unsigned exit_at(U inlet, U numerator) {
+        A192 integer(inlet);
+        unsigned denominator = left_bits, tick = left_bits + 1;
         // Keep short windows scalar. Selection is independent of the work cap.
-        if (!atlas_setup && scalar_steps >= 16384 && r >= 8)
+        if ((atlas_setup == 0U) && scalar_steps >= 16384 && right_bits >= 8) {
             build_atlas();
-        while (atlas_setup && d + 16 < 125 && z + 7 <= exit_limit) {
+        }
+        while ((atlas_setup != 0U) && denominator + 16 < 125 &&
+               tick + 7 <= exit_limit) {
             charge();
             ++atlas_probes;
-            const auto entry = atlas[a.a & 255];
+            const auto entry = atlas[integer.low & 255U];
             // The fractional coordinate is twice the physical fraction.
-            U raw = 6561 * u, debt = U(entry.correction) << (d + 1);
+            U scaled_inlet = 6561 * numerator, debt = U(entry.correction)
+                                                      << (denominator + 1);
             // Localize the first exit from the unchanged inlet on rejection.
-            if (!entry.cap || raw <= debt)
+            if ((entry.cap == 0U) || scaled_inlet <= debt) {
                 break;
-            U v = raw - debt, top = U(entry.cap) << d;
-            if (v >= top) {
-                u = entry.cap;
-                d = 8;
+            }
+            U scaled = scaled_inlet - debt, top = U(entry.cap) << denominator;
+            if (scaled >= top) {
+                numerator = entry.cap;
+                denominator = 8;
             } else {
-                u = v;
-                d += 8;
+                numerator = scaled;
+                denominator += 8;
             }
-            while (d && !(u & 1)) {
-                u >>= 1;
-                --d;
+            while ((denominator != 0U) && ((numerator & 1U) == 0U)) {
+                numerator >>= 1U;
+                --denominator;
             }
-            if (!a.advance8(entry.correction))
+            if (!integer.advance8(entry.correction)) {
                 throw std::overflow_error(
                     "Mahler integer continuation overflow");
+            }
             ++atlas_jumps;
-            z += 8;
+            tick += 8;
         }
-        while (z <= exit_limit) {
+        while (tick <= exit_limit) {
             charge();
             ++scalar_steps;
-            if (d >= 125)
+            if (denominator >= 125) {
                 throw std::overflow_error(
                     "Mahler fractional precision overflow");
-            U lim = U(1) << (d + 1);
-            unsigned bit = unsigned(a.a & 1);
-            U v = 3 * u;
-            if (bit && v <= lim)
-                return z;
-            if (bit)
-                v -= lim;
-            if (v >= lim) {
-                u = 1;
-                d = 0;
-            } else {
-                u = v;
-                ++d;
             }
-            if (!a.step(bit))
+            U lim = U(1) << (denominator + 1);
+            unsigned bit = unsigned(integer.low & 1U);
+            U scaled = 3 * numerator;
+            if ((bit != 0U) && scaled <= lim) {
+                return tick;
+            }
+            if (bit != 0U) {
+                scaled -= lim;
+            }
+            if (scaled >= lim) {
+                numerator = 1;
+                denominator = 0;
+            } else {
+                numerator = scaled;
+                ++denominator;
+            }
+            if (!integer.step(bit)) {
                 throw std::overflow_error(
                     "Mahler integer continuation overflow");
-            ++z;
+            }
+            ++tick;
         }
         return 0;
     }
-    Solver(unsigned b, unsigned h, unsigned e, Word cap, bool masked = false)
-        : bits(b), depth(h), exit_limit(e), k(masked ? (h - 6) / 2 : h / 2),
-          r(h - k), max_work(cap), mask((U(1) << h) - 1), il(inv3(k)),
-          ir(inv3(h)), pk(pow3(k)), pr(pow3(r)), R(Word(1) << r),
-          Q(Word(1) << (b - k)) {}
+    Solver(unsigned width, unsigned height, unsigned stop, Word cap,
+           bool masked = false)
+        : bits(width), depth(height), exit_limit(stop),
+          left_bits(masked ? (height - 6) / 2 : height / 2),
+          right_bits(height - left_bits), max_work(cap),
+          mask((U(1) << height) - 1), il(inv3(left_bits)), ir(inv3(height)),
+          pk(pow3(left_bits)), pr(pow3(right_bits)), R(Word(1) << right_bits),
+          Q(Word(1) << (width - left_bits)) {}
     static std::vector<U> greedy_ladder(unsigned width) {
         std::vector<U> out{U(1) << width};
-        U u = 1;
-        for (unsigned j = 1; j <= width; ++j) {
-            U d = U(1) << j;
-            u *= 3;
-            if (u > d)
-                u -= d;
-            out.push_back(u << (width - j));
+        U numerator = 1;
+        for (unsigned slot = 1; slot <= width; ++slot) {
+            U denominator = U(1) << slot;
+            numerator *= 3;
+            if (numerator > denominator) {
+                numerator -= denominator;
+            }
+            out.push_back(numerator << (width - slot));
         }
         std::sort(out.begin(), out.end());
         out.erase(std::unique(out.begin(), out.end()), out.end());
         return out;
     }
     void prepare_ranks() {
-        ranks = greedy_ladder(k);
-        if (ranks.size() > 256)
+        ranks = greedy_ladder(left_bits);
+        if (ranks.size() > 256) {
             throw std::overflow_error("Mahler rank overflow");
-        for (U v : ranks)
-            thresholds.push_back((pr * v - 1) >> (k + 1));
+        }
+        for (U scaled : ranks) {
+            thresholds.push_back(((pr * scaled) - 1) >> (left_bits + 1));
+        }
     }
-    Word pack(U c) const {
-        Word key = Word(ir * c) & (R - 1);
-        auto rank = std::lower_bound(thresholds.begin(), thresholds.end(), c) -
+    Word pack(U coefficient) const {
+        Word key = Word(ir * coefficient) & (R - 1);
+        auto rank = std::lower_bound(thresholds.begin(), thresholds.end(),
+                                     coefficient) -
                     thresholds.begin();
-        if (std::size_t(rank) >= ranks.size())
+        if (std::size_t(rank) >= ranks.size()) {
             throw std::logic_error("right cutoff outside rank domain");
-        return (key << 8) | Word(rank);
+        }
+        return (key << 8U) | Word(rank);
     }
     Word rank_for(U cutoff) const {
         auto it = std::lower_bound(ranks.begin(), ranks.end(), cutoff);
-        if (it == ranks.end() || *it != cutoff)
+        if (it == ranks.end() || *it != cutoff) {
             throw std::logic_error("foreign left cutoff");
+        }
         return Word(it - ranks.begin());
     }
-    void accept(Word entry, Word rank, U X, U c, U u0) {
+    void accept(Word entry, Word rank, U residue, U coefficient, U u0) {
         ++raw;
-        if ((entry & 255) > rank)
+        if ((entry & 255U) > rank) {
             return;
-        U seed = (X - (U(entry >> 8) << k)) & mask;
-        if (!seed)
+        }
+        U seed = (residue - (U(entry >> 8U) << left_bits)) & mask;
+        if (seed == 0U) {
             return;
-        if (seed >= (U(1) << bits))
+        }
+        if (seed >= (U(1) << bits)) {
             throw std::logic_error("seed range mismatch");
+        }
         ++positive;
-        U t = (pk * seed + c) >> k;
-        unsigned out = exit_at(t, u0);
-        if (!out) {
+        U next_inlet = ((pk * seed) + coefficient) >> left_bits;
+        unsigned out = exit_at(next_inlet, u0);
+        if (out == 0U) {
             ++unresolved;
             return;
         }
-        if (out <= depth)
+        if (out <= depth) {
             throw std::logic_error("early first exit");
-        if (!first || out < first)
+        }
+        if ((first == 0U) || out < first) {
             first = out;
+        }
         if (out > last || (out == last && Word(seed) < last_seed)) {
             last = out;
             last_seed = Word(seed);
         }
     }
-    Word count_words(unsigned n) {
+    Word count_words(unsigned amount) {
         std::array<Word, 46> sizes{};
         std::array<unsigned, 46> resets{};
         unsigned count = 0;
         U upper = 1;
         sizes[0] = 1;
-        for (unsigned step = 1; step <= n; ++step) {
+        for (unsigned step = 1; step <= amount; ++step) {
             charge();
             upper *= 3;
             U scale = U(1) << step;
@@ -309,255 +385,283 @@ struct Solver {
                 upper -= scale;
             }
             Word total = 1;
-            for (unsigned i = 0; i < count; ++i) {
+            for (unsigned index = 0; index < count; ++index) {
                 charge();
-                const Word term = sizes[step - resets[i]];
-                if (term > max_work - total)
+                const Word term = sizes[step - resets[index]];
+                if (term > max_work - total) {
                     throw Limit("right prefix count exceeds budget");
+                }
                 total += term;
             }
             sizes[step] = total;
         }
-        return sizes[n];
+        return sizes[amount];
     }
     void run_masked(Word expected) {
-        const unsigned f = r - 6, lowbits = bits - k, g = depth - bits - 6;
-        const Word slab = (Word(1) << g) - 1,
+        const unsigned prefix_bits = right_bits - 6, lowbits = bits - left_bits,
+                       slab_bits = depth - bits - 6;
+        const Word slab = (Word(1) << slab_bits) - 1,
                    pmask = (Word(1) << (depth - bits)) - 1;
-        const std::size_t slabs = std::size_t(1) << g;
-        if (!expected || expected > max_work || slabs > max_work)
+        const std::size_t slabs = std::size_t(1) << slab_bits;
+        if ((expected == 0U) || expected > max_work || slabs > max_work) {
             throw Limit("masked range workspace exceeds budget");
-        if (count_words(f) != expected)
+        }
+        if (count_words(prefix_bits) != expected) {
             throw std::invalid_argument("incorrect right prefix count");
+        }
         prepare_ranks();
-        charge(3 * slabs + 1);
+        charge((3 * slabs) + 1);
         std::vector<Word> left_mask(slabs, 0), hit_mask(slabs, 0);
         std::vector<std::uint32_t> prefix(slabs + 1, 0);
-        auto mark = [&](U c, U, unsigned) {
+        auto mark = [&](U coefficient, U, unsigned) {
             charge(2);
-            U X = (-il * c) & mask;
-            Word p = Word(X >> bits);
-            left_mask[p & slab] |= Word(1) << (p >> g);
-            p = (p - 1) & pmask;
-            left_mask[p & slab] |= Word(1) << (p >> g);
+            U residue = (-il * coefficient) & mask;
+            Word position = Word(residue >> bits);
+            left_mask[position & slab] |= Word(1) << (position >> slab_bits);
+            position = (position - 1) & pmask;
+            left_mask[position & slab] |= Word(1) << (position >> slab_bits);
         };
-        charge(2 * (f + 1));
-        auto outlets = greedy_ladder(f);
+        charge(2ULL * (prefix_bits + 1));
+        auto outlets = greedy_ladder(prefix_bits);
         use_kneading = expected >= 1000;
-        if (use_kneading)
-            setup_kneading(f, outlets);
-        walk_masked(k, left_outlets, mark);
+        if (use_kneading) {
+            setup_kneading(prefix_bits, outlets);
+        }
+        walk_masked(left_bits, left_outlets, mark);
         std::vector<Word> suffix_masks(outlets.size(), 0);
         std::array<U, 64> suffix{};
         Word seen = 0;
         unsigned suffix_count = 0;
-        auto six = [&](U c, U) {
-            Word delta = Word(ir * c) & 63;
-            if (seen & (Word(1) << delta))
+        auto six = [&](U coefficient, U) {
+            Word delta = Word(ir * coefficient) & 63U;
+            if (seen & (Word(1) << delta)) {
                 throw std::logic_error("duplicate suffix");
+            }
             seen |= Word(1) << delta;
-            suffix[delta] = c;
+            suffix[delta] = coefficient;
             ++suffix_count;
-            for (std::size_t i = 0; i < outlets.size(); ++i) {
+            for (std::size_t index = 0; index < outlets.size(); ++index) {
                 charge();
-                if ((c << (f + 1)) < 729 * outlets[i])
-                    suffix_masks[i] |= Word(1) << delta;
+                if ((coefficient << (prefix_bits + 1)) < 729 * outlets[index]) {
+                    suffix_masks[index] |= Word(1) << delta;
+                }
             }
         };
-        walk(0, 6, 0, 1, six);
+        visit<false>(6, left_outlets, six);
         const std::size_t capacity = expected > max_work / suffix_count
                                          ? max_work
                                          : expected * suffix_count;
         charge();
         table.reserve(capacity);
-        auto add_prefix = [&](U c, U u0, unsigned state) {
+        auto add_prefix = [&](U coefficient, U u0, unsigned state) {
             charge();
-            if (++right_prefixes > expected)
+            if (++right_prefixes > expected) {
                 throw std::invalid_argument("incorrect right prefix count");
+            }
             std::size_t outlet_index;
-            if (use_kneading)
+            if (use_kneading) {
                 outlet_index = right_rank[state];
-            else {
+            } else {
                 const auto oi =
                     std::lower_bound(outlets.begin(), outlets.end(), u0);
-                if (oi == outlets.end() || *oi != u0)
+                if (oi == outlets.end() || *oi != u0) {
                     throw std::logic_error("foreign right cutoff");
+                }
                 outlet_index = std::size_t(oi - outlets.begin());
             }
-            U c0 = 729 * c;
+            U c0 = 729 * coefficient;
             Word base = Word(ir * c0) & (R - 1),
-                 bucket = (base >> lowbits) & slab, top = base >> f;
+                 bucket = (base >> lowbits) & slab, top = base >> prefix_bits;
             Word live = left_mask[bucket] &
                         std::rotl(suffix_masks[outlet_index], int(top));
             hit_mask[bucket] |= live;
             while (live) {
                 charge();
-                unsigned target = std::countr_zero(live);
+                unsigned target = unsigned(std::countr_zero(live));
                 live &= live - 1;
-                unsigned delta = (target - top) & 63;
-                U full = c0 + (suffix[delta] << f);
+                unsigned delta = (target - top) & 63U;
+                U full = c0 + (suffix[delta] << prefix_bits);
                 Word key = Word(ir * full) & (R - 1);
-                if ((key >> f) != target)
+                if ((key >> prefix_bits) != target) {
                     throw std::logic_error("suffix phase mismatch");
-                if (table.size() >= capacity)
+                }
+                if (table.size() >= capacity) {
                     throw Limit("masked record capacity exceeded");
+                }
                 table.push_back(pack(full));
                 ++right;
             }
         };
-        walk_masked(f, right_outlets, add_prefix);
-        if (right_prefixes != expected)
+        walk_masked(prefix_bits, right_outlets, add_prefix);
+        if (right_prefixes != expected) {
             throw std::invalid_argument("incorrect right prefix count");
-        for (std::size_t i = 0; i < slabs; ++i) {
+        }
+        for (std::size_t index = 0; index < slabs; ++index) {
             charge();
-            prefix[i + 1] = prefix[i] + std::popcount(hit_mask[i]);
+            prefix[index + 1] =
+                prefix[index] + unsigned(std::popcount(hit_mask[index]));
         }
         occupied_buckets = prefix.back();
         const auto none = std::numeric_limits<std::uint32_t>::max();
         charge(occupied_buckets + table.size());
         std::vector<std::uint32_t> head(occupied_buckets, none),
             next(table.size(), none);
-        auto address = [&](Word p) {
-            Word b = p & slab;
-            unsigned top = unsigned(p >> g);
+        auto address = [&](Word position) {
+            Word bucket_index = position & slab;
+            unsigned top = unsigned(position >> slab_bits);
             Word lower = top ? ((Word(1) << top) - 1) : 0;
-            return prefix[b] + std::popcount(hit_mask[b] & lower);
+            return prefix[bucket_index] +
+                   unsigned(std::popcount(hit_mask[bucket_index] & lower));
         };
-        for (std::size_t i = 0; i < table.size(); ++i) {
+        for (std::size_t index = 0; index < table.size(); ++index) {
             charge();
-            Word p = (table[i] >> 8) >> lowbits;
-            auto j = address(p);
-            if (j >= head.size())
+            Word position = (table[index] >> 8U) >> lowbits;
+            auto slot = address(position);
+            if (slot >= head.size()) {
                 throw std::logic_error("foreign bucket");
-            next[i] = head[j];
-            head[j] = std::uint32_t(i);
+            }
+            next[index] = head[slot];
+            head[slot] = std::uint32_t(index);
         }
         // Include unused reserved record capacity and the fixed suffix array.
-        scratch_bytes = Word(
-            2 * slabs * sizeof(Word) + (slabs + 1) * sizeof(std::uint32_t) +
-            table.capacity() * sizeof(Word) +
-            head.capacity() * sizeof(std::uint32_t) +
-            next.capacity() * sizeof(std::uint32_t) + sizeof(suffix) +
+        scratch_bytes =
+            (2 * slabs * sizeof(Word)) + ((slabs + 1) * sizeof(std::uint32_t)) +
+            (table.capacity() * sizeof(Word)) +
+            (head.capacity() * sizeof(std::uint32_t)) +
+            (next.capacity() * sizeof(std::uint32_t)) + sizeof(suffix) +
             (use_kneading ? sizeof(knead_num) + sizeof(knead_flag) +
                                 sizeof(left_outlets) + sizeof(right_outlets) +
                                 sizeof(left_rank) + sizeof(right_rank)
                           : 0) +
-            outlets.capacity() * sizeof(U) +
-            suffix_masks.capacity() * sizeof(Word));
-        auto consume = [&](U c, U u0, unsigned state) {
+            (outlets.capacity() * sizeof(U)) +
+            (suffix_masks.capacity() * sizeof(Word));
+        auto consume = [&](U coefficient, U u0, unsigned state) {
             ++left;
             Word rank = use_kneading ? left_rank[state] : rank_for(u0);
-            U X = (-il * c) & mask;
-            Word h = Word(X >> k), s = (h - Q + 1) & (R - 1);
+            U residue = (-il * coefficient) & mask;
+            Word upper_key = Word(residue >> left_bits),
+                 lower_key = (upper_key - Q + 1) & (R - 1);
             auto range = [&](Word lo, Word hi) {
-                for (Word p = lo >> lowbits; p <= hi >> lowbits; ++p) {
+                for (Word position = lo >> lowbits; position <= hi >> lowbits;
+                     ++position) {
                     charge();
-                    Word b = p & slab;
-                    unsigned top = unsigned(p >> g);
-                    if (!(hit_mask[b] & (Word(1) << top)))
+                    Word bucket_index = position & slab;
+                    unsigned top = unsigned(position >> slab_bits);
+                    if (!(hit_mask[bucket_index] & (Word(1) << top))) {
                         continue;
-                    for (auto i = head[address(p)]; i != none; i = next[i]) {
+                    }
+                    for (auto index = head[address(position)]; index != none;
+                         index = next[index]) {
                         charge();
                         ++inspections;
-                        Word v = table[i], key = v >> 8;
-                        if (key < lo || key > hi)
+                        Word scaled = table[index], key = scaled >> 8U;
+                        if (key < lo || key > hi) {
                             continue;
-                        accept(v, rank, X, c, u0);
+                        }
+                        accept(scaled, rank, residue, coefficient, u0);
                     }
                 }
             };
-            if (s <= h)
-                range(s, h);
-            else {
-                range(s, R - 1);
-                range(0, h);
+            if (lower_key <= upper_key) {
+                range(lower_key, upper_key);
+            } else {
+                range(lower_key, R - 1);
+                range(0, upper_key);
             }
         };
-        walk_masked(k, left_outlets, consume);
+        walk_masked(left_bits, left_outlets, consume);
     }
     void run(Word expected) {
         prepare_ranks();
         // Capacity is preflighted by the greedy cylinder recurrence. Verify
         // both bounds while filling, without walking the right tree twice.
-        if (!expected || expected > max_work)
+        if ((expected == 0U) || expected > max_work) {
             throw std::invalid_argument("invalid right capacity");
+        }
         table.reserve(expected);
-        auto add = [&](U c, U) {
-            if (right >= expected)
+        auto add = [&](U coefficient, U) {
+            if (right >= expected) {
                 throw std::invalid_argument("incorrect right word count");
+            }
             ++right;
-            table.push_back(pack(c));
+            table.push_back(pack(coefficient));
         };
-        walk(0, r, 0, 1, add);
-        if (right != expected)
+        visit<false>(right_bits, left_outlets, add);
+        if (right != expected) {
             throw std::invalid_argument("incorrect right word count");
+        }
         std::sort(table.begin(), table.end());
         // A high-byte directory narrows binary search on larger sorted windows.
         std::array<unsigned, 257> start{};
         const bool bucket = right >= 4096;
-        const unsigned shift = r > 8 ? r - 8 : 0;
+        const unsigned shift = right_bits > 8 ? right_bits - 8 : 0;
         if (bucket) {
             unsigned cursor = 0;
-            for (unsigned i = 0; i < 256; ++i) {
+            for (unsigned index = 0; index < 256; ++index) {
                 charge();
-                while (cursor < right && (table[cursor] >> (shift + 8)) < i)
+                while (cursor < right &&
+                       (table[cursor] >> (shift + 8)) < index) {
                     ++cursor;
-                start[i] = cursor;
+                }
+                start[index] = cursor;
             }
             start[256] = unsigned(right);
         }
         auto bound = [&](Word key) {
-            if (key == R)
+            if (key == R) {
                 return table.end();
+            }
             auto begin = table.begin(), end = table.end();
             if (bucket) {
-                unsigned i = unsigned(key >> shift);
-                begin += start[i];
-                end = table.begin() + start[i + 1];
+                unsigned index = unsigned(key >> shift);
+                begin += start[index];
+                end = table.begin() + start[index + 1];
             }
-            return std::lower_bound(begin, end, key << 8);
+            return std::lower_bound(begin, end, key << 8U);
         };
-        auto consume = [&](U c, U u0) {
+        auto consume = [&](U coefficient, U u0) {
             ++left;
             Word rank = rank_for(u0);
-            U X = (-il * c) & mask;
-            Word h = Word(X >> k), s = (h - Q + 1) & (R - 1);
+            U residue = (-il * coefficient) & mask;
+            Word upper_key = Word(residue >> left_bits),
+                 lower_key = (upper_key - Q + 1) & (R - 1);
             auto range = [&](Word lo, Word hi) {
                 charge();
-                auto a = bound(lo), b = bound(hi + 1);
-                for (; a != b; ++a) {
+                auto cursor = bound(lo), finish = bound(hi + 1);
+                for (; cursor != finish; ++cursor) {
                     charge();
-                    accept(*a, rank, X, c, u0);
+                    accept(*cursor, rank, residue, coefficient, u0);
                 }
             };
-            if (s <= h)
-                range(s, h);
-            else {
-                range(s, R - 1);
-                range(0, h);
+            if (lower_key <= upper_key) {
+                range(lower_key, upper_key);
+            } else {
+                range(lower_key, R - 1);
+                range(0, upper_key);
             }
         };
-        walk(0, k, 0, 1, consume);
+        visit<false>(left_bits, left_outlets, consume);
     }
 };
 } // namespace mahler_range_detail
-static PyObject *mahler_range(PyObject *, PyObject *args) {
+static PyObject *mahler_range(PyObject * /*unused*/, PyObject *args) {
     if (PyTuple_GET_SIZE(args) != 5 && PyTuple_GET_SIZE(args) != 6) {
         PyErr_SetString(PyExc_TypeError,
                         "expected five bounds and optional mask width");
         return nullptr;
     }
     unsigned long bounds[5];
-    for (int i = 0; i < 5; ++i) {
-        PyObject *item = PyTuple_GET_ITEM(args, i);
+    for (int index = 0; index < 5; ++index) {
+        PyObject *item = PyTuple_GET_ITEM(args, index);
         if (!PyLong_CheckExact(item)) {
             PyErr_SetString(PyExc_TypeError, "expected exact integer bounds");
             return nullptr;
         }
-        bounds[i] = PyLong_AsUnsignedLong(item);
-        if (PyErr_Occurred())
+        bounds[index] = PyLong_AsUnsignedLong(item);
+        if (PyErr_Occurred() != nullptr) {
             return nullptr;
-        if (bounds[i] > 1000000) {
+        }
+        if (bounds[index] > 1000000) {
             PyErr_SetString(PyExc_ValueError, "Mahler bound out of range");
             return nullptr;
         }
@@ -566,9 +670,10 @@ static PyObject *mahler_range(PyObject *, PyObject *args) {
     if (masked) {
         PyObject *item = PyTuple_GET_ITEM(args, 5);
         if (!PyLong_CheckExact(item) || PyLong_AsLong(item) != 6 ||
-            PyErr_Occurred()) {
-            if (!PyErr_Occurred())
+            (PyErr_Occurred() != nullptr)) {
+            if (PyErr_Occurred() == nullptr) {
                 PyErr_SetString(PyExc_ValueError, "mask width must be six");
+            }
             return nullptr;
         }
     }
@@ -576,7 +681,7 @@ static PyObject *mahler_range(PyObject *, PyObject *args) {
     const unsigned long long max_work = bounds[3], right_count = bounds[4];
     const unsigned split = masked && depth >= 6 ? (depth - 6) / 2 : depth / 2;
     if (depth < 2 || depth > 90 || bits < split || bits > depth || bits > 56 ||
-        exit_limit > 190 || !max_work || exit_limit < depth ||
+        exit_limit > 190 || (max_work == 0U) || exit_limit < depth ||
         right_count > max_work || depth - split >= 64 ||
         right_count > (1ULL << (depth - split)) ||
         (masked && (depth < 8 || depth < bits + 6 || depth - bits - 6 > 22 ||
@@ -585,23 +690,28 @@ static PyObject *mahler_range(PyObject *, PyObject *args) {
         return nullptr;
     }
     try {
-        mahler_range_detail::Solver s(bits, depth, exit_limit, max_work,
-                                      masked);
-        if (masked)
-            s.run_masked(right_count);
-        else
-            s.run(right_count);
-        if (masked)
+        mahler_range_detail::Solver solver(bits, depth, exit_limit, max_work,
+                                           masked);
+        if (masked) {
+            solver.run_masked(right_count);
+        } else {
+            solver.run(right_count);
+        }
+        if (masked) {
             return Py_BuildValue(
-                "(KKKKKKKKKKKKKKKKKK)", s.positive, s.raw, s.left, s.right,
-                s.first, s.last, s.last_seed, s.unresolved, s.work,
-                s.atlas_setup, s.atlas_probes, s.atlas_jumps, s.scalar_steps,
-                s.right_prefixes, s.inspections, s.occupied_buckets,
-                s.scratch_bytes, s.kneading_setup);
-        return Py_BuildValue("(KKKKKKKKKKKKK)", s.positive, s.raw, s.left,
-                             s.right, s.first, s.last, s.last_seed,
-                             s.unresolved, s.work, s.atlas_setup,
-                             s.atlas_probes, s.atlas_jumps, s.scalar_steps);
+                "(KKKKKKKKKKKKKKKKKK)", solver.positive, solver.raw,
+                solver.left, solver.right, solver.first, solver.last,
+                solver.last_seed, solver.unresolved, solver.work,
+                solver.atlas_setup, solver.atlas_probes, solver.atlas_jumps,
+                solver.scalar_steps, solver.right_prefixes, solver.inspections,
+                solver.occupied_buckets, solver.scratch_bytes,
+                solver.kneading_setup);
+        }
+        return Py_BuildValue(
+            "(KKKKKKKKKKKKK)", solver.positive, solver.raw, solver.left,
+            solver.right, solver.first, solver.last, solver.last_seed,
+            solver.unresolved, solver.work, solver.atlas_setup,
+            solver.atlas_probes, solver.atlas_jumps, solver.scalar_steps);
     } catch (const mahler_range_detail::Limit &error) {
         // Resolve the public exception only on refusal. Invalid input and
         // arithmetic overflow keep their distinct Python exception types.
@@ -616,12 +726,12 @@ static PyObject *mahler_range(PyObject *, PyObject *args) {
             PyErr_SetString(limit, error.what());
             Py_DECREF(limit);
         }
-    } catch (const std::overflow_error &e) {
-        PyErr_SetString(PyExc_OverflowError, e.what());
+    } catch (const std::overflow_error &error) {
+        PyErr_SetString(PyExc_OverflowError, error.what());
     } catch (const std::bad_alloc &) {
         PyErr_NoMemory();
-    } catch (const std::exception &e) {
-        PyErr_SetString(PyExc_ValueError, e.what());
+    } catch (const std::exception &error) {
+        PyErr_SetString(PyExc_ValueError, error.what());
     }
     return nullptr;
 }
