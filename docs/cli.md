@@ -53,6 +53,12 @@ original orientation. Both paths give exact reduced fractions, not rounded
 decimals. The Python equivalent is
 `NumberCompiler().nth_rational_double_reverse(Fraction(1, 7), 2)`.
 
+The terminating route uses the existing integer owner with an explicit radix
+marker. The repeating route constructs a bounded decimal carry prefix and
+period for each pair of ticks. It is an exact bounded evaluator, and does
+not establish a finite future-behavior quotient or a fixed-cut period.
+Integer seeds continue to use the existing integer route and defaults.
+
 Odd ticks and integer-orbit observers are not available on fractional seeds.
 This endpoint is capped by `--max-steps`, `--max-state-bits`, and
 `--max-output-bits`; refusal does not publish a partial value.
