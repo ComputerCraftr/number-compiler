@@ -4,7 +4,15 @@
 // A finite contraction for nine adjacent closing columns with six free low
 // bits and three zero high bits. Its two interfaces each have 5^5 values.
 // It is an arithmetic face, not an array indexed by physical source time.
-#if (defined(__x86_64__) || defined(__aarch64__)) &&                           \
+#include "lucas_domain.hpp"
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <stdexcept>
+#include <utility>
+#if defined(__SIZEOF_INT128__) &&                                              \
+    (defined(__x86_64__) || defined(__aarch64__)) &&                           \
     (defined(__GNUC__) || defined(__clang__)) && !defined(_MSC_VER)
 #ifdef __x86_64__
 #include <immintrin.h>

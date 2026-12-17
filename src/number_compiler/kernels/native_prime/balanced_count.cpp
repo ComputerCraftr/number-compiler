@@ -840,8 +840,12 @@ PyObject *hex_histogram([[maybe_unused]] PyObject *module, PyObject *args) {
     return result;
 }
 PyMethodDef methods[] = {
-    {"phase_lane_batch", phase_lane::batch, METH_VARARGS,
-     "Bounded consecutive phase lane."},
+    {
+        "phase_lane_batch",
+        phase_lane::batch,
+        METH_VARARGS,
+        "Bounded consecutive phase lane.",
+    },
     {"create", create, METH_VARARGS, "Create a request-owned profile."},
     {
         "count",
