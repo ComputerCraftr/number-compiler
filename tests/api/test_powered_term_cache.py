@@ -126,3 +126,48 @@ def test_changed_source_parameters_cannot_poison_a_cached_request() -> None:
     assert isinstance(replacement.payload, PoweredReverseAddTermPayload)
     assert replacement.payload.term is not old.payload.term
     assert replacement.materialize() == 196
+
+
+def test_projection_cache_rejects_mismatched_shared_cache_or_limits(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.api.query_types import Xor2Rev8TermQuery
+    from number_compiler.api.reverse_payloads import XorRev8TermPayload
+    from number_compiler.sequences.double_reverse.c0_pointed_aperture import (
+        C0PointedDemand,
+        C0PointedOwner,
+    )
+
+    compiler = NumberCompiler(
+        max_context_nodes=1024, max_cache_entries=2048, shared_cache=False
+    )
+    rev = compiler.project(ReverseAddTermQuery(0, seed=196))
+    assert isinstance(rev.payload, PoweredReverseAddTermPayload)
+    assert rev.payload.term.shared_cache is False
+
+    def _always_true(_self: object) -> bool:
+        return True
+
+    monkeypatch.setattr(ReverseAddPoweredTerm, "shared_cache", property(_always_true))
+    rebuilt_rev = compiler.project(ReverseAddTermQuery(0, seed=196))
+    assert isinstance(rebuilt_rev.payload, PoweredReverseAddTermPayload)
+    assert rebuilt_rev.payload.term is not rev.payload.term
+    monkeypatch.undo()
+
+    xor = compiler.project(Xor2Rev8TermQuery(2, seed=5))
+    assert isinstance(xor.payload, XorRev8TermPayload)
+    xor.payload.term.resource_ledger = ResourceLedger(512, 2048)
+    rebuilt_xor = compiler.project(Xor2Rev8TermQuery(2, seed=5))
+    assert isinstance(rebuilt_xor.payload, XorRev8TermPayload)
+    assert rebuilt_xor.payload.term is not xor.payload.term
+
+    demand = C0PointedDemand(1, 9967, 414, 4096, 16384)
+    monkeypatch.setenv("NUMBER_COMPILER_ENABLE_REFLECTED_MULTIPLY", "1")
+    monkeypatch.setenv("NUMBER_COMPILER_ENABLE_REV10_TWO_ENDS", "1")
+    owner = C0PointedOwner(demand, max_nodes=4096, max_cache_entries=4096)
+    assert owner.matches(demand, 4096, 4096)
+    monkeypatch.setenv("NUMBER_COMPILER_ENABLE_REFLECTED_MULTIPLY", "0")
+    assert not owner.matches(demand, 4096, 4096)
+    monkeypatch.setenv("NUMBER_COMPILER_ENABLE_REFLECTED_MULTIPLY", "1")
+    monkeypatch.setenv("NUMBER_COMPILER_ENABLE_REV10_TWO_ENDS", "0")
+    assert not owner.matches(demand, 4096, 4096)

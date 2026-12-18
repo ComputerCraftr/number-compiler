@@ -329,6 +329,13 @@ def _audit_point(ledger: object, root: object) -> PayloadAuditContribution:
     return root.audit_payloads()
 
 
+def _c0_native_policy() -> tuple[str | None, str | None]:
+    return (
+        os.environ.get("NUMBER_COMPILER_ENABLE_REFLECTED_MULTIPLY"),
+        os.environ.get("NUMBER_COMPILER_ENABLE_REV10_TWO_ENDS"),
+    )
+
+
 class C0PointedOwner:
     """Retain a completed source-bound observation in the compiler's LRU."""
 
@@ -340,6 +347,7 @@ class C0PointedOwner:
         max_cache_entries: int | None,
     ) -> None:
         self.demand = demand
+        self._native_policy = _c0_native_policy()
         self._demand_snapshot = (
             demand.seed,
             demand.generation,
@@ -672,6 +680,7 @@ class C0PointedOwner:
         """Bind the current receiving source and both storage limits."""
         return (
             self.demand == demand
+            and self._native_policy == _c0_native_policy()
             and self.ledger.max_nodes == max_nodes
             and self.ledger.max_cache_entries == max_cache_entries
         )

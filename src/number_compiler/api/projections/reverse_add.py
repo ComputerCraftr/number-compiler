@@ -34,6 +34,7 @@ def project(
                 query.index,
                 query.base,
             )
+            and owner.shared_cache is compiler.shared_cache
             and owner.resource_ledger.max_nodes == compiler.max_context_nodes
             and owner.resource_ledger.max_cache_entries == compiler.max_cache_entries
         )

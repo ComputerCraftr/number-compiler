@@ -24,7 +24,11 @@ def project(
         lambda: XorRev8Term(
             query, compiler.max_context_nodes, compiler.max_cache_entries
         ),
-        lambda owner: owner.query == query,
+        lambda owner: (
+            owner.query == query
+            and owner.resource_ledger.max_nodes == compiler.max_context_nodes
+            and owner.resource_ledger.max_cache_entries == compiler.max_cache_entries
+        ),
     )
     family = query.family
     return ProjectedNumberTerm(

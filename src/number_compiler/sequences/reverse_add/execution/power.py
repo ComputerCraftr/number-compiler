@@ -288,6 +288,10 @@ class ReverseAddPoweredTerm:
         return self._ledger
 
     @property
+    def shared_cache(self) -> bool:
+        return self._share_continuations
+
+    @property
     def published_workspace(self) -> ReverseSourceImageWorkspace | None:
         """Return the source image only when a demand has already published it."""
         return self._workspace
