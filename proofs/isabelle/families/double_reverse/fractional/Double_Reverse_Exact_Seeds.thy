@@ -1,5 +1,5 @@
 theory Double_Reverse_Exact_Seeds
-  imports Complex_Main
+  imports Main
 begin
 
 text \<open>The integer root is taken after integer division. Scaling the
@@ -10,29 +10,27 @@ text \<open>In the repeating branch, a carry at place w removes 10w and
 adds w/10. The geometric mask is a finite prefix and one cyclic word.\<close>
 
 lemma rational_carry_field:
-  fixes x a b s c :: real
-  assumes "s > 0" "c > 1"
+  fixes x a b s c :: "'a :: field_char_0"
+  assumes "s \<noteq> 0" "c \<noteq> 1"
   shows "2 * (2*x - 10*((a*(c-1)+b)/(s*(c-1))) +
     ((a*(c-1)+b)/(s*(c-1)))/10) =
     2 * (2*x - (99/10)*(a/s + b/(s*(c-1))))"
 proof -
-
+  have nz: "c - 1 \<noteq> 0" using assms(2) by simp
   have mask: "(a*(c-1)+b)/(s*(c-1)) = a/s + b/(s*(c-1))"
-    using assms by (auto simp: add_divide_distrib)
-  have coeff: "\<And>z::real. 2*(2*x - 10*z + z/10) = 2*(2*x - (99/10)*z)"
-    by (simp add: field_simps; algebra)
+    using assms(1) nz by (simp add: field_simps)
+  have coeff: "\<And>z::'a. 2*(2*x - 10*z + z/10) = 2*(2*x - (99/10)*z)"
+    by (simp add: field_simps)
   show ?thesis by (simp only: mask coeff)
 qed
 
 lemma repeating_mask:
-  fixes b c :: real
-  assumes "c > 1"
+  fixes b c :: "'a :: field_char_0"
+  assumes "c \<noteq> 1" "c \<noteq> 0"
   shows "b/(c-1) = (b + b/(c-1))/c"
 proof -
-  have nz: "c-1 \<noteq> 0" "c \<noteq> 0" using assms by linarith+
-  have h: "b/(c-1)*(c-1) = b" using assms by simp
-  have k: "b/(c-1)*c = b + b/(c-1)" using h[unfolded right_diff_distrib mult_1_right diff_eq_eq] .
-  show ?thesis using k assms by (simp add: field_simps)
+  have nz: "c - 1 \<noteq> 0" using assms(1) by simp
+  show ?thesis using nz assms(2) by (simp add: field_simps)
 qed
 
 lemma root_prefix_bounds:
@@ -55,12 +53,53 @@ lemma exact_power_branch:
   shows "(p * 10^k)^n div q^n = (p^n * 10^(k*n)) div q^n"
   by (simp add: power_mult_distrib power_mult)
 
-lemma finite_scale_tenths:
+lemma decimal_shift_digit:
+  fixes k m s :: nat
+  shows "(10^k * m div 10^(k + s)) mod 10 = (m div 10^s) mod 10"
+  by (simp add: power_add)
+
+corollary finite_scale_tenths:
   fixes m s :: nat
   shows "(10*m div 10^(Suc s)) mod 10 = (m div 10^s) mod 10"
-  by (simp add: power_Suc)
+  using decimal_shift_digit[of 1 m s] by simp
 
-lemma even_cut_662:
+lemma shifted_even_cut_periodic:
+  fixes orbit :: "nat \<Rightarrow> nat" and start_t period cut k :: nat
+  assumes guard: "\<And>t. start_t \<le> t \<Longrightarrow>
+        (orbit (t + 2 * period) div 10^cut) mod 10 = (orbit t div 10^cut) mod 10"
+      and start: "start_t \<le> 2 * k"
+  shows "(10 * orbit (2 * (k + period)) div 10^(Suc cut)) mod 10 =
+         (10 * orbit (2 * k) div 10^(Suc cut)) mod 10"
+  using guard[OF start] by (simp add: finite_scale_tenths distrib_left)
+
+lemma block_aligned_periodic:
+  fixes f :: "nat \<Rightarrow> 'a" and base width blocks t :: nat
+  assumes pos: "0 < width"
+      and blocks: "\<And>b phase. phase < width \<Longrightarrow>
+        f (base + width * (b + blocks) + phase) = f (base + width * b + phase)"
+  shows "f (base + t + width * blocks) = f (base + t)"
+proof -
+  have a: "base + t + width * blocks = base + width * (t div width + blocks) + t mod width"
+    by (simp add: distrib_left add_ac)
+  have b: "base + t = base + width * (t div width) + t mod width"
+    by (simp add: add_ac)
+  show ?thesis by (subst a, subst b, rule blocks[OF mod_less_divisor[OF pos]])
+qed
+
+lemma pair_common_period:
+  fixes f :: "nat \<Rightarrow> nat \<Rightarrow> 'a" and pa pb P x y :: nat
+  assumes d1: "pa dvd P" and d2: "pb dvd P"
+      and red: "\<And>u v. f (u mod pa) (v mod pb) = f u v"
+  shows "f (x + P) (y + P) = f x y"
+proof -
+  have m1: "(x + P) mod pa = x mod pa"
+    using d1 by (metis dvd_eq_mod_eq_0 mod_add_right_eq add.right_neutral)
+  have m2: "(y + P) mod pb = y mod pb"
+    using d2 by (metis dvd_eq_mod_eq_0 mod_add_right_eq add.right_neutral)
+  show ?thesis by (metis red m1 m2)
+qed
+
+corollary even_cut_662:
   fixes orbit :: "nat \<Rightarrow> nat"
   assumes guard: "\<And>t. 16445 \<le> t \<Longrightarrow>
     (orbit (t+1728) div 10^661) mod 10 = (orbit t div 10^661) mod 10"
@@ -68,35 +107,31 @@ lemma even_cut_662:
   shows "(10*orbit (2*(k+864)) div 10^662) mod 10 =
          (10*orbit (2*k) div 10^662) mod 10"
 proof -
-  have h: "16445 \<le> 2*k" using start by linarith
-  have d: "\<And>x::nat. (10*x div 10^662) mod 10 = (x div 10^661) mod 10"
-    proof -
-      have h: "(662::nat) = Suc 661" by simp
-      show "\<And>x::nat. (10*x div 10^662) mod 10 = (x div 10^661) mod 10"
-        by (simp only: h finite_scale_tenths)
-    qed
-  have eq: "2*(k+864) = 2*k+1728" by (simp add: distrib_left)
-  show ?thesis by (simp only: d eq guard[OF h])
+  have p: "(2 :: nat) * 864 = 1728" and s: "(Suc 661 :: nat) = 662" by simp_all
+  have t0: "16445 \<le> 2 * k" using start by simp
+  have g: "\<And>t. 16445 \<le> t \<Longrightarrow>
+    (orbit (t + 2 * 864) div 10 ^ 661) mod 10 = (orbit t div 10 ^ 661) mod 10"
+    using guard by (simp only: p)
+  have h: "(10 * orbit (2 * (k + 864)) div 10 ^ Suc 661) mod 10 =
+           (10 * orbit (2 * k) div 10 ^ Suc 661) mod 10"
+    by (rule shifted_even_cut_periodic[where orbit=orbit and start_t=16445 and period=864 and cut=661 and k=k, OF g t0])
+  show ?thesis using h by (simp only: s)
 qed
 
 text \<open>Four alternating rail phases are grouped in one block.
 The executable guard supplies the premise for seed 196 at cut 5631.\<close>
-lemma aligned_rail_196:
+corollary aligned_rail_196:
   fixes rail :: "nat \<Rightarrow> nat"
   assumes blocks: "\<And>b phase. phase < 4 \<Longrightarrow>
     rail (180000 + 4*(b+576) + phase) = rail (180000 + 4*b + phase)"
   shows "rail (180000 + t + 2304) = rail (180000 + t)"
-proof -
-  have a: "180000 + t + 2304 = 180000 + 4*(t div 4+576) + t mod 4"
-    by (simp add: algebra_simps)
-  have b: "180000 + t = 180000 + 4*(t div 4) + t mod 4"
-    by (simp add: add.assoc)
-  show ?thesis by (subst a, subst b, rule blocks, simp)
-qed
+  using block_aligned_periodic[where f=rail and base=180000 and width=4 and blocks=576 and t=t]
+    blocks by simp
 
 ML \<open>
-  val results = @{thms rational_carry_field repeating_mask root_prefix_bounds scaled_root_prefix exact_power_branch
-    finite_scale_tenths even_cut_662 aligned_rail_196};
+  val results = @{thms rational_carry_field repeating_mask root_prefix_bounds scaled_root_prefix
+    exact_power_branch decimal_shift_digit finite_scale_tenths shifted_even_cut_periodic
+    block_aligned_periodic pair_common_period even_cut_662 aligned_rail_196};
   val _ = if null (Thm_Deps.all_oracles results) andalso not (Thm_Deps.has_skip_proof results)
     then ()
     else error "Untrusted exact seed proof";

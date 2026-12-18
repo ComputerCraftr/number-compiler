@@ -1,34 +1,25 @@
 theory Double_Reverse_Seventh
-  imports Main
+  imports Double_Reverse_Temporal_Refinement.Double_Reverse_Temporal_Refinement
+    Double_Reverse_Exact_Seeds
 begin
 
 text \<open>The open-tail rule reads the left neighbor on the first pass and
-the right neighbor on the second. Coordinates run from units toward tenths.\<close>
-
-definition twice_port :: "nat \<Rightarrow> nat \<Rightarrow> nat" where
-  "twice_port x y = (2*x + (if y \<ge> 5 then 1 else 0)) mod 10"
-
-definition pair_port :: "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat" where
-  "pair_port l m r = twice_port (twice_port m l) (twice_port r m)"
-
-lemma port_reduction:
-  "twice_port x y = 2*(x mod 5) + (if y \<ge> 5 then 1 else 0)"
-proof -
-  let ?b = "if y \<ge> 5 then (1::nat) else 0"
-  have lt: "2*(x mod 5) + ?b < 10"
-    using mod_less_divisor[of "5::nat" x] by (split if_splits; simp; linarith)
-  have eq: "(2*x) mod 10 = 2*(x mod 5)"
-    using mod_mult_mult1[of "2::nat" x 5] by simp
-  show ?thesis unfolding twice_port_def
-    by (subst mod_add_left_eq[symmetric], subst eq, rule mod_less[OF lt])
-qed
+the right neighbor on the second. Coordinates run from units toward tenths.
+This theory reuses the shared local two-pass digit rule from
+\<open>Double_Reverse_Temporal_Refinement\<close>.\<close>
 
 theorem two_tick_digit_stencil:
-  "pair_port l m r =
-    (4*(m mod 5) + 2*(if l \<ge> 5 then 1 else 0) +
-      (if 2*(r mod 5) + (if m \<ge> 5 then 1 else 0) \<ge> 5 then 1 else 0)) mod 10"
-  unfolding pair_port_def
-  by (subst twice_port_def, simp only: port_reduction distrib_left mult.assoc[symmetric], simp)
+  "double_reverse_two_pass_cell l m r = double_reverse_t2_digit l m r"
+proof -
+  have prod: "\<And>a :: nat. (2 * (a mod 10)) mod 10 = (2 * a) mod 10"
+    by (rule mod_mult_right_eq)
+  have shift: "\<And>a b :: nat. (2 * (a mod 10) + b) mod 10 = (2 * a + b) mod 10"
+    by (rule mod_add_cong[OF prod refl])
+  show ?thesis
+    unfolding double_reverse_two_pass_cell_def double_reverse_first_pass_cell_def
+      double_reverse_t2_digit_def threshold5_digit_def
+    by (simp only: shift distrib_left mult.assoc[symmetric], simp)
+qed
 
 definition seventh_rows :: "nat list list" where
   "seventh_rows = [[1,4,2,8,5,7],[7,6,9,2,3,0],[8,7,9,1,2,0],
@@ -45,14 +36,14 @@ lemma source_seventh:
 
 lemma ring_check:
   "list_all (\<lambda>t. list_all (\<lambda>i. bulk (t+1) i =
-    pair_port (bulk t (i+5)) (bulk t i) (bulk t (i+1))) [0..<6]) [0..<13]"
+    double_reverse_two_pass_cell (bulk t (i+5)) (bulk t i) (bulk t (i+1))) [0..<6]) [0..<13]"
   by code_simp
 
 lemma bulk_step:
-  "bulk (t+1) i = pair_port (bulk t (i+5)) (bulk t i) (bulk t (i+1))"
+  "bulk (t+1) i = double_reverse_two_pass_cell (bulk t (i+5)) (bulk t i) (bulk t (i+1))"
 proof -
   have h: "bulk (t mod 13+1) (i mod 6) =
-    pair_port (bulk (t mod 13) (i mod 6+5)) (bulk (t mod 13) (i mod 6))
+    double_reverse_two_pass_cell (bulk (t mod 13) (i mod 6+5)) (bulk (t mod 13) (i mod 6))
       (bulk (t mod 13) (i mod 6+1))"
   proof -
     have a: "t mod 13 \<in> set [0..<13]" by simp
@@ -68,7 +59,7 @@ theorem cone_alignment:
   fixes read :: "nat \<Rightarrow> nat \<Rightarrow> nat"
   assumes seed: "\<And>i. read 0 i = bulk 0 i"
       and step: "\<And>t i. read (Suc t) (Suc i) =
-        pair_port (read t i) (read t (Suc i)) (read t (Suc (Suc i)))"
+        double_reverse_two_pass_cell (read t i) (read t (Suc i)) (read t (Suc (Suc i)))"
       and "t \<le> i"
   shows "read t i = bulk t i"
   using assms(3)
@@ -90,17 +81,14 @@ lemma seventh_periods:
   "bulk (t+78) (t+78) = bulk t t"
 proof -
   show "bulk (t+13) i = bulk t i" by (simp add: bulk_def)
-  have a: "(t+78) mod 13 = t mod 13"
-    by (subst mod_add_right_eq[symmetric]) simp
-  have b: "(t+78) mod 6 = t mod 6"
-    by (subst mod_add_right_eq[symmetric]) simp
-  show "bulk (t+78) (t+78) = bulk t t" by (simp add: bulk_def a b)
+  show "bulk (t+78) (t+78) = bulk t t"
+    by (rule pair_common_period[where pa=13 and pb=6]) (simp_all add: bulk_def)
 qed
 
 lemma seventh_splits:
   "bulk 0 0 \<noteq> bulk 1 0 \<and> bulk 0 0 \<noteq> bulk 39 39 \<and>
    bulk 0 0 \<noteq> bulk 26 26 \<and> bulk 0 0 \<noteq> bulk 6 6 \<and>
-   pair_port 0 (bulk 0 0) (bulk 0 1) = 5 \<and> bulk 1 0 = 7"
+   double_reverse_two_pass_cell 0 (bulk 0 0) (bulk 0 1) = 5 \<and> bulk 1 0 = 7"
   by code_simp
 
 ML \<open>
