@@ -146,3 +146,43 @@ def test_sqrt_cli_reduces_perfect_square_and_forwards_cache_isolation(
         == 0
     )
     assert observed == [(0, False)]
+
+
+def test_root_band_index_budget_source_work_and_integer_dispatch(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    for start in ("100", "-100"):
+        assert (
+            main(
+                [
+                    "2rev10",
+                    "--seed",
+                    "sqrt(2)",
+                    "--nth",
+                    "0",
+                    "--format",
+                    "json",
+                    "--info",
+                    "spatial.digit-band",
+                    "--spatial-band-start",
+                    start,
+                    "--spatial-band-count",
+                    "1",
+                    "--max-index-bits",
+                    "1",
+                ]
+            )
+            == 2
+        )
+        assert json.loads(capsys.readouterr().out)["status"] == "budget_exhausted"
+
+    compiler = NumberCompiler(shared_cache=False)
+    with pytest.raises(BudgetExhausted, match="work limit"):
+        compiler.sqrt_double_reverse_band(Fraction(2), 0, 100, 1, max_work=1)
+    with pytest.raises(BudgetExhausted, match="work limit"):
+        compiler.sqrt_double_reverse_band(Fraction(2), 0, 100, 1, max_work=100)
+    assert compiler.sqrt_double_reverse_band(Fraction(2), 0, 100, 1) == (7,)
+
+    for seed in ("2", "2.0", "2/1", "sqrt(4)", "root(1,2)", "root(3,8)"):
+        assert main(["2rev10", "--seed", seed, "--nth", "1"]) == 0
+        assert capsys.readouterr().out.strip() == "4"

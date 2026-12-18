@@ -27,6 +27,23 @@ _BAND_OPTIONS = (
 )
 
 
+def admit_bounds(
+    start: int,
+    count: int,
+    max_index_bits: int,
+    *,
+    label: str = "digit band",
+    max_output_bits: int | None = None,
+    bits_per_digit: int = 4,
+) -> None:
+    """Admit signed or unsigned band endpoints against the index and output caps."""
+    end = start + count - 1
+    if max(abs(start), abs(end)).bit_length() > max_index_bits:
+        raise BudgetExhausted(f"{label} coordinate exceeds --max-index-bits")
+    if max_output_bits is not None and bits_per_digit * count > max_output_bits:
+        raise BudgetExhausted(f"{label} exceeds --max-output-bits")
+
+
 def admit(context: QueryContext) -> None:
     request = context.request
     options = request.observations
@@ -34,22 +51,19 @@ def admit(context: QueryContext) -> None:
         return
     if not isinstance(options, _BAND_OPTIONS):
         raise TypeError("expected spatial band observation options")
-    end = options.spatial_band_start + options.spatial_band_count - 1
-    if end.bit_length() > request.max_index_bits:
-        raise BudgetExhausted("digit band coordinate exceeds --max-index-bits")
     bits_per_digit = 3 if isinstance(options, XorRev8ObservationOptions) else 4
-    if (
-        bits_per_digit * options.spatial_band_count
-        > request.presentation.max_output_bits
-    ):
-        raise BudgetExhausted("digit band exceeds --max-output-bits")
+    admit_bounds(
+        options.spatial_band_start,
+        options.spatial_band_count,
+        request.max_index_bits,
+        max_output_bits=request.presentation.max_output_bits,
+        bits_per_digit=bits_per_digit,
+    )
 
 
 def admit_hermite(context: QueryContext, start: int, count: int) -> None:
     """Admit coordinates and the fixed two-nibble output before acquisition."""
-    end = start + count - 1
-    if end.bit_length() > context.request.max_index_bits:
-        raise BudgetExhausted("Hermite band coordinate exceeds --max-index-bits")
+    admit_bounds(start, count, context.request.max_index_bits, label="Hermite band")
     if context.request.presentation.max_output_bits < 8:
         raise BudgetExhausted("Hermite coefficient pair exceeds --max-output-bits")
 

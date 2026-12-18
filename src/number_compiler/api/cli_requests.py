@@ -545,9 +545,11 @@ def parse_request(
                     args.seed.radicand, args.seed.degree, args.max_state_bits
                 )
                 if root is not None:
-                    args.seed = root
-                    return _rational_double_reverse_request(args)
-                return _square_root_double_reverse_request(args)
+                    args.seed = root.numerator if root.denominator == 1 else root
+                    if isinstance(args.seed, Fraction):
+                        return _rational_double_reverse_request(args)
+                else:
+                    return _square_root_double_reverse_request(args)
         request = _request_from_args(args, capabilities)
         if route is not None and public_name in route.aliases:
             return replace(request, public_name=public_name)
@@ -719,10 +721,16 @@ def _square_root_double_reverse_request(
         raise ValueError(
             "square-root 2rev10 needs even --nth and --info spatial.digit-band"
         )
+    from number_compiler.api.spatial_band_observation import admit_bounds
+
     limit = require_integer(args.max_index_bits, "--max-index-bits", 1)
+    ticks = bounded_index(args.nth, limit)
+    start = require_integer(args.spatial_band_start, "radix window start")
+    count = require_integer(args.spatial_band_count, "radix window count", 1, 4096)
+    admit_bounds(start, count, limit, max_output_bits=args.max_output_bits)
     return SquareRootDoubleReverseRequest(
         args.seed.radicand,
-        bounded_index(args.nth, limit),
+        ticks,
         PresentationOptions(
             format=OutputFormatId(args.format),
             max_output_bits=args.max_output_bits,
@@ -730,8 +738,8 @@ def _square_root_double_reverse_request(
         ),
         args.max_steps,
         args.max_state_bits,
-        args.spatial_band_start,
-        args.spatial_band_count,
+        start,
+        count,
         args.seed.degree,
     )
 

@@ -82,6 +82,26 @@ def _root_decimal_floor(
     )
 
 
+def _root_work(bit_length: int, degree: int) -> int:
+    if bit_length <= 1 or degree == 1:
+        return 0
+    return ((bit_length + degree - 1) // degree) * degree.bit_length()
+
+
+def _source_work(radicand: Fraction, degree: int, exponent: int) -> int:
+    power = degree * abs(exponent)
+    scale_bits = (power * 10 + 2) // 3
+    scale_work = scale_bits * max(1, power.bit_length()) if power else 0
+    num_bits = radicand.numerator.bit_length()
+    den_bits = radicand.denominator.bit_length()
+    quotient_bits = (
+        max(0, num_bits + scale_bits - den_bits + 1)
+        if exponent >= 0
+        else max(0, num_bits - den_bits - scale_bits + 1)
+    )
+    return scale_work + _root_work(quotient_bits, degree)
+
+
 def sqrt_even_band(
     radicand: Fraction,
     ticks: int,
@@ -95,21 +115,30 @@ def sqrt_even_band(
 ) -> tuple[int, ...]:
     """Read a signed, left-to-right window (units 0, tenths 1) exactly."""
     require_even_inputs(radicand, ticks, max_steps, max_state_bits)
+    require_integer(degree, "root degree", 1, 64)
+    check_fraction_size(
+        radicand, max_state_bits, "2rev10 root seed exceeds --max-state-bits"
+    )
     require_integer(start, "radix window start")
     require_integer(count, "radix window count", 1, 4096)
     require_integer(max_work, "maximum radix-window work", 1)
+    exact_check_work = _root_work(radicand.numerator.bit_length(), degree) + _root_work(
+        radicand.denominator.bit_length(), degree
+    )
+    if exact_check_work > max_work:
+        raise BudgetExhausted("2rev10 root seed exceeds the radix work limit")
     if exact_root(radicand, degree, max_state_bits) is not None:
         kind = "perfect-square" if degree == 2 else "perfect-power"
         raise ValueError(f"{kind} radicands must use the exact rational seed")
     pairs = ticks // 2
     width = count + 2 * pairs
+    exponent = start + count + pairs - 1
     if 4 * width > max_state_bits:
         raise BudgetExhausted("2rev10 dependency window exceeds --max-state-bits")
-    if width + pairs * (count + pairs - 1) > max_work:
+    source_work = exact_check_work + _source_work(radicand, degree, exponent)
+    if width + pairs * (count + pairs - 1) + source_work > max_work:
         raise BudgetExhausted("2rev10 dependency window exceeds the radix work limit")
-    encoded = _root_decimal_floor(
-        radicand, degree, start + count + pairs - 1, max_state_bits
-    )
+    encoded = _root_decimal_floor(radicand, degree, exponent, max_state_bits)
     row = bytearray(width)
     for index in range(width - 1, -1, -1):
         encoded, row[index] = divmod(encoded, 10)
