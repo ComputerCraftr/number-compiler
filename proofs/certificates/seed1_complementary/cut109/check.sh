@@ -9,7 +9,7 @@ output_dir=$(mktemp -d)
 trap 'rm -r "$output_dir"' EXIT HUP INT TERM
 unzip -p "$archive" guard.py > "$output_dir/guard.py"
 unzip -p "$archive" certificate.py > "$output_dir/certificate.py"
-unzip -p "$archive" lrat-check.c > "$output_dir/lrat-check.c"
+sh "$source_dir/../../extract_strict_lrat.sh" "$archive" "$output_dir/lrat-check.c"
 "${CC:-cc}" -O2 "$output_dir/lrat-check.c" -o "$output_dir/lrat-check"
 cd "$output_dir"
 # The pinned exporter hard-coded 80 only in the index header.
