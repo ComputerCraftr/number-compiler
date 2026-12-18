@@ -118,7 +118,7 @@ def tile_arena_metrics() -> dict[str, int]:
         if node.left is None or node.right is None:
             invalid_internal_keys += 1
             continue
-        if key != (id(node.left), id(node.right)):
+        if key != (node.left.node_id, node.right.node_id):
             invalid_internal_keys += 1
     mirror_involution_violations = sum(
         1
@@ -162,7 +162,7 @@ def join(left: DyadicTile, right: DyadicTile) -> DyadicTile:
     global _tile_intern_hits, _tile_intern_misses
     if left.level != right.level:
         raise ValueError((left.level, right.level))
-    key = (id(left), id(right))
+    key = (left.node_id, right.node_id)
     found = _NODES.get(key)
     if found is not None:
         _tile_intern_hits += 1
@@ -188,7 +188,7 @@ def existing_join(left: DyadicTile, right: DyadicTile) -> DyadicTile | None:
         or left.level != right.level
     ):
         raise ValueError("existing parent lookup requires equal-level exact tiles")
-    return _NODES.get((id(left), id(right)))
+    return _NODES.get((left.node_id, right.node_id))
 
 
 @exact_constructor
