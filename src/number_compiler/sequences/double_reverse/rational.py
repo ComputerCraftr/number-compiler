@@ -6,12 +6,16 @@ from number_compiler.arithmetic.contracts.input_validation import require_intege
 from number_compiler.resources.budget_exhausted import BudgetExhausted
 
 
-def _check_size(value: Fraction, max_state_bits: int) -> None:
+def check_fraction_size(
+    value: Fraction,
+    max_state_bits: int,
+    message: str = "rational 2rev10 state exceeds --max-state-bits",
+) -> None:
     if (
         max(value.numerator.bit_length(), value.denominator.bit_length())
         > max_state_bits
     ):
-        raise BudgetExhausted("rational 2rev10 state exceeds --max-state-bits")
+        raise BudgetExhausted(message)
 
 
 def _decimal_factors(denominator: int) -> tuple[int, int]:
@@ -26,7 +30,7 @@ def _decimal_factors(denominator: int) -> tuple[int, int]:
 
 def finite_radix_scale(seed: Fraction, max_state_bits: int) -> int | None:
     """Return the power-of-ten marker for a terminating seed, if it fits."""
-    _check_size(seed, max_state_bits)
+    check_fraction_size(seed, max_state_bits)
     places, tail = _decimal_factors(seed.denominator)
     if tail != 1:
         return None
@@ -85,9 +89,9 @@ def iterate_repeating(seed: Fraction, ticks: int, max_state_bits: int) -> Fracti
     value = seed
     for _ in range(ticks // 2):
         right = _repeating_right_carry(value, max_state_bits)
-        _check_size(right, max_state_bits)
+        check_fraction_size(right, max_state_bits)
         value = 2 * right
-        _check_size(value, max_state_bits)
+        check_fraction_size(value, max_state_bits)
     return value
 
 

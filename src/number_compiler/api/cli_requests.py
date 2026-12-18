@@ -64,10 +64,7 @@ from number_compiler.resources.budget_exhausted import BudgetExhausted
 if TYPE_CHECKING:
     from fractions import Fraction
 
-    from number_compiler.sequences.double_reverse.radix_window import (
-        RootSeed,
-        SquareRootSeed,
-    )
+    from number_compiler.sequences.double_reverse.radix_window import RootSeed
 
 
 def cli_index_token(text: str) -> str:
@@ -140,8 +137,8 @@ def cli_rational(text: str) -> Fraction:
     return Fraction(numerator, denominator)
 
 
-def cli_radix_marked_seed(text: str) -> int | Fraction | SquareRootSeed | RootSeed:
-    """Parse rational and square-root seeds without changing integer dispatch."""
+def cli_radix_marked_seed(text: str) -> int | Fraction | RootSeed:
+    """Parse rational and root seeds without changing integer dispatch."""
     if text.startswith("root(") and text.endswith(")"):
         from number_compiler.sequences.double_reverse.radix_window import RootSeed
 
@@ -156,12 +153,12 @@ def cli_radix_marked_seed(text: str) -> int | Fraction | SquareRootSeed | RootSe
         radicand = parts[1] if "/" in parts[1] else parts[1] + "/1"
         return RootSeed(degree, cli_rational(radicand))
     if text.startswith("sqrt(") and text.endswith(")"):
-        from number_compiler.sequences.double_reverse.radix_window import SquareRootSeed
+        from number_compiler.sequences.double_reverse.radix_window import RootSeed
 
         radicand = text[5:-1]
         if "/" not in radicand:
             radicand += "/1"
-        return SquareRootSeed(cli_rational(radicand))
+        return RootSeed(2, cli_rational(radicand))
     if "/" in text:
         value = cli_rational(text)
     elif "." in text:
@@ -538,7 +535,6 @@ def parse_request(
 
             from number_compiler.sequences.double_reverse.radix_window import (
                 RootSeed,
-                SquareRootSeed,
                 exact_root,
             )
 
@@ -551,8 +547,6 @@ def parse_request(
                 if root is not None:
                     args.seed = root
                     return _rational_double_reverse_request(args)
-                return _square_root_double_reverse_request(args)
-            if isinstance(args.seed, SquareRootSeed):
                 return _square_root_double_reverse_request(args)
         request = _request_from_args(args, capabilities)
         if route is not None and public_name in route.aliases:
@@ -738,7 +732,7 @@ def _square_root_double_reverse_request(
         args.max_state_bits,
         args.spatial_band_start,
         args.spatial_band_count,
-        getattr(args.seed, "degree", 2),
+        args.seed.degree,
     )
 
 

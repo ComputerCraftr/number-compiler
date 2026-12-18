@@ -66,3 +66,83 @@ def test_scaled_root_certificate_and_admission() -> None:
     with pytest.raises(BudgetExhausted):
         compiler.root_double_reverse_band(Fraction(2), 3, 0, 10**20, 1)
     assert compiler.nth_root_double_reverse(Fraction(0), 3, 2) == 0
+
+
+def test_sqrt_cli_reduces_perfect_square_and_forwards_cache_isolation(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["2rev10", "--seed", "sqrt(1/4)", "--nth", "2"]) == 0
+    assert capsys.readouterr().out.strip() == "1/5"
+
+    def forbid_band(*_args: object, **_kwargs: object) -> tuple[int, ...]:
+        raise AssertionError("output-bit refusal should precede root evaluation")
+
+    monkeypatch.setattr(NumberCompiler, "root_double_reverse_band", forbid_band)
+    assert (
+        main(
+            [
+                "2rev10",
+                "--seed",
+                "sqrt(2)",
+                "--nth",
+                "2",
+                "--format",
+                "json",
+                "--info",
+                "spatial.digit-band",
+                "--spatial-band-count",
+                "16",
+                "--max-output-bits",
+                "63",
+            ],
+            shared_cache=False,
+        )
+        == 2
+    )
+    assert json.loads(capsys.readouterr().out)["status"] == "budget_exhausted"
+
+    observed: list[tuple[int, bool]] = []
+    original_init = NumberCompiler.__init__
+
+    def record_init(
+        self: NumberCompiler,
+        *,
+        max_cached_terms: int = 8,
+        max_context_nodes: int | None = None,
+        max_cache_entries: int | None = None,
+        shared_cache: bool = True,
+    ) -> None:
+        observed.append((max_cached_terms, shared_cache))
+        original_init(
+            self,
+            max_cached_terms=max_cached_terms,
+            max_context_nodes=max_context_nodes,
+            max_cache_entries=max_cache_entries,
+            shared_cache=shared_cache,
+        )
+
+    def fake_band(*_args: object, **_kwargs: object) -> tuple[int, ...]:
+        return (1, 4)
+
+    monkeypatch.setattr(NumberCompiler, "__init__", record_init)
+    monkeypatch.setattr(NumberCompiler, "root_double_reverse_band", fake_band)
+    assert (
+        main(
+            [
+                "2rev10",
+                "--seed",
+                "sqrt(2)",
+                "--nth",
+                "0",
+                "--format",
+                "json",
+                "--info",
+                "spatial.digit-band",
+                "--spatial-band-count",
+                "2",
+            ],
+            shared_cache=False,
+        )
+        == 0
+    )
+    assert observed == [(0, False)]

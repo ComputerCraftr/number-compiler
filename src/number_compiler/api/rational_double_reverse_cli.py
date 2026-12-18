@@ -8,6 +8,8 @@ from typing import TYPE_CHECKING
 
 from number_compiler.api.cli_types import PresentationOptions
 from number_compiler.api.observation_types import OutputFormat
+from number_compiler.arithmetic.contracts.family_identity import FamilyId
+from number_compiler.arithmetic.contracts.input_validation import require_integer
 
 if TYPE_CHECKING:
     from fractions import Fraction
@@ -53,7 +55,7 @@ def execute_rational_double_reverse(
         rendered += "/" + radix_string(value.denominator, presentation.output_base)
     if presentation.format is OutputFormat.JSON:
         packet = query_result(
-            family="2rev10",
+            family=FamilyId.DOUBLE_REVERSE.value,
             index=request.index,
             index_unit=IndexUnit.ITERATIONS.value,
             output_base=presentation.output_base,
@@ -79,7 +81,7 @@ class SquareRootDoubleReverseRequest:
 
 
 def execute_square_root_double_reverse(
-    request: SquareRootDoubleReverseRequest,
+    request: SquareRootDoubleReverseRequest, *, shared_cache: bool
 ) -> int:
     import sys
 
@@ -91,17 +93,20 @@ def execute_square_root_double_reverse(
 
     if request.presentation.format is OutputFormat.SYMBOLIC:
         raise ValueError("square-root 2rev10 supports a decimal band or JSON")
-    digits = NumberCompiler().root_double_reverse_band(
+    count = require_integer(request.count, "radix window count", 1, 4096)
+    if count * 4 > request.presentation.max_output_bits:
+        raise BudgetExhausted("2rev10 digit band exceeds --max-output-bits")
+    digits = NumberCompiler(
+        max_cached_terms=0, shared_cache=shared_cache
+    ).root_double_reverse_band(
         request.radicand,
         request.degree,
         request.index,
         request.start,
-        request.count,
+        count,
         max_steps=request.max_steps,
         max_state_bits=request.max_state_bits,
     )
-    if len(digits) * 4 > request.presentation.max_output_bits:
-        raise BudgetExhausted("2rev10 digit band exceeds --max-output-bits")
     info: dict[str, dict[str, JsonValue]] = {
         ObservationId.SPATIAL_DIGIT_BAND.value: {
             "digits": list(digits),
@@ -111,7 +116,7 @@ def execute_square_root_double_reverse(
     }
     if request.presentation.format is OutputFormat.JSON:
         packet = query_result(
-            family="2rev10",
+            family=FamilyId.DOUBLE_REVERSE.value,
             index=request.index,
             index_unit=IndexUnit.ITERATIONS.value,
             output_base=10,

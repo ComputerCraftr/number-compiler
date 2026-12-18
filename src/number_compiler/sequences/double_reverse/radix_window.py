@@ -6,18 +6,19 @@ from math import isqrt
 
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 from number_compiler.resources.budget_exhausted import BudgetExhausted
-from number_compiler.sequences.double_reverse.rational import require_even_inputs
-
-
-@dataclass(frozen=True, slots=True)
-class SquareRootSeed:
-    """An exact algebraic name; no floating-point approximation is accepted."""
-
-    radicand: Fraction
+from number_compiler.sequences.double_reverse.parent_relative_rails import (
+    relative_cell_with_carry,
+)
+from number_compiler.sequences.double_reverse.rational import (
+    check_fraction_size,
+    require_even_inputs,
+)
 
 
 @dataclass(frozen=True, slots=True)
 class RootSeed:
+    """An exact algebraic root; no floating-point approximation is accepted."""
+
     degree: int
     radicand: Fraction
 
@@ -41,11 +42,9 @@ def integer_root(value: int, degree: int) -> int:
 def exact_root(radicand: Fraction, degree: int, max_state_bits: int) -> Fraction | None:
     require_even_inputs(radicand, 0, 0, max_state_bits)
     require_integer(degree, "root degree", 1, 64)
-    if (
-        max(radicand.numerator.bit_length(), radicand.denominator.bit_length())
-        > max_state_bits
-    ):
-        raise BudgetExhausted("2rev10 root seed exceeds --max-state-bits")
+    check_fraction_size(
+        radicand, max_state_bits, "2rev10 root seed exceeds --max-state-bits"
+    )
     a = integer_root(radicand.numerator, degree)
     b = integer_root(radicand.denominator, degree)
     if a**degree == radicand.numerator and b**degree == radicand.denominator:
@@ -83,12 +82,6 @@ def _root_decimal_floor(
     )
 
 
-def _pair_digit(left: int, mid: int, right: int) -> int:
-    rightward_mid = (2 * mid + int(left >= 5)) % 10
-    rightward_right = (2 * right + int(mid >= 5)) % 10
-    return (2 * rightward_mid + int(rightward_right >= 5)) % 10
-
-
 def sqrt_even_band(
     radicand: Fraction,
     ticks: int,
@@ -122,6 +115,7 @@ def sqrt_even_band(
         encoded, row[index] = divmod(encoded, 10)
     for _ in range(pairs):
         row = bytearray(
-            _pair_digit(a, b, c) for a, b, c in zip(row, row[1:], row[2:], strict=False)
+            relative_cell_with_carry(c, b, int(a >= 5))
+            for a, b, c in zip(row, row[1:], row[2:], strict=False)
         )
     return tuple(row)

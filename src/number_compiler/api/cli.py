@@ -402,7 +402,9 @@ def main(argv: list[str] | None = None, *, shared_cache: bool = True) -> int:
         if isinstance(request, RationalDoubleReverseRequest):
             return execute_rational_double_reverse(request, shared_cache=shared_cache)
         if isinstance(request, SquareRootDoubleReverseRequest):
-            return execute_square_root_double_reverse(request)
+            return execute_square_root_double_reverse(
+                request, shared_cache=shared_cache
+            )
         from number_compiler.api.json_output import json_integers
 
         if isinstance(request, OEISRequest):
