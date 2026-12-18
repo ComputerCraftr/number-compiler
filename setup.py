@@ -139,6 +139,7 @@ if "_cf_continuant" in requested:
                 "src/number_compiler/kernels/native_cf/fractional_batch.hpp",
                 "src/number_compiler/kernels/native_cf/fractional_section.hpp",
                 "src/number_compiler/kernels/native_cf/lucas_carry.hpp",
+                "src/number_compiler/kernels/native_cf/lucas_domain.hpp",
                 "src/number_compiler/kernels/native_cf/lucas_separator.hpp",
                 "src/number_compiler/kernels/native_cf/mahler_range.hpp",
                 "src/number_compiler/kernels/native_cf/pow5_faces.hpp",
