@@ -40,6 +40,8 @@ from number_compiler.sequences.collatz.execution.root_germs import (
 )
 
 COLLATZ_GERM_FIXED_TAG: Final[str] = "collatz-germ-fixed-v2"
+EVENT_ENGINE_LIMIT: Final[int] = 16
+EVENT_JUMP_LIMIT: Final[int] = 256
 
 
 @dataclass(frozen=True, slots=True)
@@ -169,7 +171,12 @@ class CollatzGermTransitionCache:
                 ReferenceType[CollatzEventArena],
                 BinaryLiftEngine[CollatzAffineSuffixGerm, CollatzEventNode],
             ],
-        ] = OwnedMemo(ledger, self._engine_owner)
+        ] = OwnedMemo(
+            ledger,
+            self._engine_owner,
+            nodes_per_entry=EVENT_JUMP_LIMIT + 1,
+            evictable=True,
+        )
         ledger.register_execution_root(self)
 
     @property
@@ -448,7 +455,10 @@ class CollatzGermTransitionCache:
             key=lambda germ: germ.algebraic_key,
             identity_weight=arena.identity,
             combine_weight=combine,
+            jump_cache_limit=EVENT_JUMP_LIMIT,
         )
+        if len(self._event_power_engines) >= EVENT_ENGINE_LIMIT:
+            del self._event_power_engines[next(iter(self._event_power_engines))]
         self._event_power_engines[key] = (arena_ref, engine)
         return engine
 
@@ -492,6 +502,9 @@ class CollatzGermTransitionCache:
             "algebraic_compression_ratio": self.algebraic_compression_ratio,
             "power_jump_hits": 0 if direct_lift is None else direct_lift.jump_hits,
             "event_power_jump_hits": sum(metric.jump_hits for metric in event_lifts),
+            "event_power_engines": len(self._event_power_engines),
+            "event_power_engine_limit": EVENT_ENGINE_LIMIT,
+            "event_power_jump_limit": EVENT_JUMP_LIMIT,
             "power_jump_entries": (
                 (0 if direct_lift is None else direct_lift.jump_entries)
                 + sum(metric.jump_entries for metric in event_lifts)

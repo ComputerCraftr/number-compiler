@@ -565,3 +565,76 @@ def test_event_power_cache_releases_arena_and_reuses_live_engine() -> None:
     fresh = cache.advance_event_power(germ, 4, arena=replacement)
     assert fresh.root is not first.root
     assert fresh.target == first.target
+
+
+def test_event_engine_capacity_and_owners_remain_bounded() -> None:
+    import gc
+    import weakref
+
+    from number_compiler.arithmetic.automata.program_word import EMPTY
+    from number_compiler.sequences.collatz.carry_boundary.frame import (
+        CollatzAffineSuffixGerm,
+    )
+    from number_compiler.sequences.collatz.carry_boundary.power import CollatzEventArena
+    from number_compiler.sequences.collatz.execution.germ_cache import (
+        EVENT_ENGINE_LIMIT,
+        EVENT_JUMP_LIMIT,
+        CollatzGermTransitionCache,
+    )
+
+    cache = CollatzGermTransitionCache()
+    germ = CollatzAffineSuffixGerm(0, 1, EMPTY)
+    arenas = [CollatzEventArena() for _ in range(EVENT_ENGINE_LIMIT + 2)]
+    first = cache.advance_event_power(germ, 12, arena=arenas[0])
+    warm = cache.advance_event_power(germ, 12, arena=arenas[0])
+    assert warm.lift_metrics.jump_hits > first.lift_metrics.jump_hits
+    for index in range(1, len(arenas)):
+        result = cache.advance_event_power(germ, 12, arena=arenas[index])
+        assert arenas[index].apply_exact(result.root, 1) == 1
+        assert result.lift_metrics.jump_entries <= EVENT_JUMP_LIMIT
+    assert cache.metrics()["event_power_engines"] == EVENT_ENGINE_LIMIT
+    assert cache.resource_ledger.nodes == EVENT_ENGINE_LIMIT * (EVENT_JUMP_LIMIT + 1)
+    result = warm
+    for value in range(1, 2 * (EVENT_JUMP_LIMIT + 20), 2):
+        result = cache.advance_event_power(
+            CollatzAffineSuffixGerm(0, value, EMPTY), 1, arena=arenas[-1]
+        )
+        assert result.lift_metrics.jump_entries <= EVENT_JUMP_LIMIT
+    assert result.lift_metrics.jump_evictions > 0
+    replay = cache.advance_event_power(germ, 12, arena=arenas[0])
+    assert arenas[0].apply_exact(replay.root, 1) == 1
+    assert cache.metrics()["event_power_engines"] == EVENT_ENGINE_LIMIT
+    last = weakref.ref(arenas[-1])
+    arenas.pop()
+    gc.collect()
+    assert last() is None
+    assert cache.metrics()["event_power_engines"] == EVENT_ENGINE_LIMIT - 1
+    assert cache.resource_ledger.nodes == (EVENT_ENGINE_LIMIT - 1) * (
+        EVENT_JUMP_LIMIT + 1
+    )
+
+
+def test_event_engine_capacity_refusal_keeps_accounting_exact() -> None:
+    import pytest
+
+    from number_compiler.arithmetic.automata.program_word import EMPTY
+    from number_compiler.arithmetic.contracts.block_effect import (
+        BlockContextBudgetExceeded,
+    )
+    from number_compiler.sequences.collatz.carry_boundary.frame import (
+        CollatzAffineSuffixGerm,
+    )
+    from number_compiler.sequences.collatz.carry_boundary.power import CollatzEventArena
+    from number_compiler.sequences.collatz.execution.germ_cache import (
+        CollatzGermTransitionCache,
+    )
+
+    cache = CollatzGermTransitionCache()
+    ledger = cache.resource_ledger
+    ledger.tighten_limits(max_nodes=0, max_cache_entries=None)
+    with pytest.raises(BlockContextBudgetExceeded):
+        cache.advance_event_power(
+            CollatzAffineSuffixGerm(0, 1, EMPTY), 1, arena=CollatzEventArena()
+        )
+    assert cache.metrics()["event_power_engines"] == 0
+    assert ledger.nodes == 0
