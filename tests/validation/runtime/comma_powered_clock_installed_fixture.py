@@ -76,11 +76,6 @@ def _run_arguments(
             if poison_legacy:
                 with (
                     patch.object(
-                        weighted_index_locator,
-                        "build_weighted_clock",
-                        side_effect=AssertionError("legacy weighted-clock builder"),
-                    ),
-                    patch.object(
                         indexed_source_cycle,
                         "source20_cycle_cut_from_blocks",
                         side_effect=AssertionError("legacy source-clock visitor"),
@@ -198,7 +193,6 @@ def _same_owner_value(
         )
         if powered:
             for module, name in (
-                (weighted_index_locator, "build_weighted_clock"),
                 (indexed_source_cycle, "source20_cycle_cut_from_blocks"),
                 (source_clock_observation, "read_legacy_clock"),
             ):

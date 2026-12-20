@@ -30,7 +30,6 @@ from number_compiler.sequences.comma import (
     source_clock_cache,
     source_clock_observation,
     source_cycle_store,
-    weighted_index_locator,
 )
 
 FIRST_FORK = 412_987_859
@@ -124,7 +123,6 @@ def run_query(request: dict[str, object]) -> dict[str, object]:
             os.environ["NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX"] = "0"
         if poison:
             for module, name in (
-                (weighted_index_locator, "build_weighted_clock"),
                 (indexed_source_cycle, "source20_cycle_cut_from_blocks"),
                 (indexed_source_cycle, "parse_source_cycle_candidate"),
                 (source_cycle_store, "decode_source_cycle_release"),

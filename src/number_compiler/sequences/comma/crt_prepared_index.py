@@ -143,8 +143,12 @@ def load_prepared_clock(
                     "prepared CRT index digest differs from admission"
                 )
 
-    with source.clock_workspace(nodes=(size + PREPARED_RAW_LIMIT + 7) // 8):
+    with source.clock_scratch() as workspace:
+        envelope_nodes = (size + PREPARED_RAW_LIMIT + 7) // 8
+        workspace.reserve(nodes=envelope_nodes)
         raw = prepared_payload(wire)
+        del wire
+        workspace.release(nodes=envelope_nodes - (len(raw) + 7) // 8)
         work(1 + (len(raw) + 65535) // 65536)
         if len(raw) <= _HEADER.size:
             raise PermissionError("prepared CRT index has a foreign section directory")
@@ -160,23 +164,28 @@ def load_prepared_clock(
         if schema != PREPARED_SCHEMA or asset != source.artifact_sha256:
             raise PermissionError("prepared CRT index has a different source binding")
         starts, graph, den, group_sizes, cover, wrap = data_raw
-        view = memoryview(raw)
-        nodes = _decode_nodes(view[metadata_end:node_end])
-        terms = _decode_terms(view[node_end:term_end], tuple(group_sizes))
-        arcs = PackedSectorArcs(raw[term_end:])
-        # The authenticated deterministic index generator fixes this schema.
-        # The arrays below are guard and action classes, not occurrence rows.
+        # Reserve the published guard and action classes before decoding or
+        # copying them. The digest above authenticates the finite section schema.
+        term_count = sum(group_sizes)
+        arc_bytes = len(raw) - term_end
+        arc_count = PackedSectorArcs.rows_for_size(arc_bytes)
         cost = (
             16
-            + 2 * (len(nodes) - 2)
-            + 7 * arcs.count_rows()
+            + 2 * (node_size // _NODE.size)
+            + 7 * arc_count
             + 2 * len(starts)
             + 2 * len(graph)
-            + 8 * sum(len(group) for group in terms)
+            + 8 * term_count
             + sum(len(group) for group in cover)
         )
         retain(cost)
-        work(len(nodes) + sum(len(group) for group in terms))
+        work(2 + node_size // _NODE.size + term_count)
+        view = memoryview(raw)
+        nodes = _decode_nodes(view[metadata_end:node_end])
+        terms = _decode_terms(view[node_end:term_end], tuple(group_sizes))
+        # The constructor briefly overlaps the input slice and packed result.
+        with source.clock_workspace(nodes=(arc_bytes + 7) // 8):
+            arcs = PackedSectorArcs(raw[term_end:])
         geometry = GuardedCycle(
             nodes,
             arcs,

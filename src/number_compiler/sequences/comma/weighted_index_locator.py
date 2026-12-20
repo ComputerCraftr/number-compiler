@@ -1,37 +1,23 @@
-"""Inverse weighted source clock, with no traversal of completed phase wraps.
-
-Only the live indexed v4 lease may supply the round recipes.  The affine
-weights are derived from those authenticated recipes, not from a new release
-registry or a table of physical occurrence counts.  A finite tree represents
-one ordered cycle; its power is the geometric elapsed-time equation.
-"""
+"""Shared affine clock coordinates and authenticated CRT index readouts."""
 
 from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
 from fractions import Fraction
-from math import gcd, lcm
-from os import environ
+from math import gcd
 from types import ModuleType
 from typing import TYPE_CHECKING, Protocol, cast
 
 from number_compiler.arithmetic.contracts.input_validation import is_object_tuple
-from number_compiler.resources.metric_keys import comma as keys
 from number_compiler.sequences.comma.arithmetic import decimal_sector
 from number_compiler.sequences.comma.entry_decimal import floor_decimal_scale
 from number_compiler.sequences.comma.rational_entry_readout import admit_rational_entry
 from number_compiler.sequences.comma.source_clock_locator import (
-    check_fork,
-    clock_sector,
     clock_sector_preflight,
-    fold_round_clock,
 )
 from number_compiler.sequences.comma.source_descriptor_candidate import (
     DescriptorStep,
-    Position,
-    SectorKey,
-    validated_descriptor_sectors,
 )
 from number_compiler.sequences.comma.source_sector_candidate import (
     EntrySector,
@@ -170,201 +156,6 @@ class ClockAction:
 
 
 @dataclass(frozen=True, slots=True)
-class ClockNode:
-    action: ClockAction
-    key: SectorKey | None = None
-    left: ClockNode | None = None
-    right: ClockNode | None = None
-
-
-@dataclass(frozen=True, slots=True)
-class WeightedClock:
-    root: ClockNode
-    denominator: int
-    geometric: Fraction
-    lower_digits: int
-    upper_digits: int
-    rounds: int
-
-    def origin(
-        self, h: int, scale: Fraction = Fraction(0), constant: Fraction = Fraction(0)
-    ) -> RationalOrigin:
-        d = self.denominator
-        a = (self.geometric + scale) * d
-        c = (
-            ORIGIN_INDEX
-            - self.geometric * 10**ORIGIN_EXPONENT
-            + self.root.action.constant * h
-            + constant
-        ) * d
-        if a.denominator != 1 or c.denominator != 1:
-            raise ArithmeticError("weighted source denominator did not close")
-        return RationalOrigin(a.numerator, ORIGIN_EXPONENT + PERIOD * h, c.numerator, d)
-
-    def locate_round(
-        self, query: IndexQuery, report: Callable[[str, int], None]
-    ) -> tuple[int, ClockNode, ClockAction]:
-        # Bound h by the index length before evaluating any full-scale power.
-        # For h>=1, 10**(lower+924*(h-1)) <= I(h) <=
-        # 10**(upper+924*h), proved from the positive geometric clock below.
-        n = query.length
-        lo = max(0, (n - 1 - self.upper_digits) // PERIOD)
-        hi = max(0, 1 + (n - 1 - self.lower_digits) // PERIOD)
-        if hi < lo:
-            raise ArithmeticError("source-cycle length bracket is empty")
-
-        def reached(
-            h: int, scale: Fraction = Fraction(0), constant: Fraction = Fraction(0)
-        ) -> bool:
-            report("comma_weighted_locator_comparisons", 1)
-            return query.ge(self.origin(h, scale, constant))
-
-        while lo < hi:
-            middle = (lo + hi + 1) // 2
-            if reached(middle):
-                lo = middle
-            else:
-                hi = middle - 1
-        h = lo
-        if not reached(h) or reached(h + 1):
-            raise ArithmeticError("weighted cycle inverse failed its exact interval")
-        report("comma_weighted_locator_queries", 1)
-        prefix = ClockAction(Fraction(0), Fraction(0), 0)
-        node = self.root
-        while node.key is None:
-            left, right = node.left, node.right
-            if left is None or right is None:
-                raise ArithmeticError("weighted clock branch lost its ordered children")
-            middle_action = prefix.then(left.action)
-            report("comma_weighted_locator_tree_visits", 1)
-            if reached(h, middle_action.scale, middle_action.constant):
-                prefix, node = middle_action, right
-            else:
-                node = left
-        if not reached(h, prefix.scale, prefix.constant):
-            raise ArithmeticError("weighted round starts after its query")
-        end = prefix.then(node.action)
-        if reached(h, end.scale, end.constant):
-            raise ArithmeticError("weighted round ends before its query")
-        return h, node, prefix
-
-
-def build_weighted_clock(
-    source: IndexedSourceCycle,
-    work: Charge,
-    bits: Charge,
-    retain: Callable[[int], None],
-) -> WeightedClock:
-    """Authenticate each distinct source-cycle round once; keep only actions.
-
-    The caller supplies a transaction reservation and checks file revision and
-    the release lease before publishing the resulting tree. No per-wrap nodes.
-    """
-    cycle = source.clock_cycle(work)
-    leaves: list[ClockNode] = []
-    exponent = ORIGIN_EXPONENT
-    denominator = 1
-    # The cycle origin is supplied by the registered source theorem. Each
-    # following chart is checked against the ordered source export.
-    for row in cycle.rows:
-        if row.phase != exponent % PERIOD:
-            raise PermissionError("weighted clock row has wrong receiving phase")
-        pos: Position = (
-            ("Near", row.digit - 1, 0, 1)
-            if row.kind == "N"
-            else ("Entry", row.digit, 0, 0)
-        )
-        for number in range(row.crossings + 1):
-            key: SectorKey = (exponent % PERIOD, pos)
-            with source.clock_recipe(key, work) as recipe:
-                steps, programs = recipe
-                crossing = number < row.crossings
-                if (
-                    not steps
-                    or steps[0].source != pos
-                    or steps[-1].action != ("Cross" if crossing else "Stop")
-                ):
-                    raise PermissionError(
-                        "weighted clock recipe has wrong ordered source"
-                    )
-                scale, constant, terminal = fold_round_clock(
-                    steps,
-                    programs,
-                    exponent,
-                    charge_work=work,
-                    charge_bits=bits,
-                    check_cycle=True,
-                )
-                if crossing:
-                    successor = steps[-1].successor
-                    if successor is None or successor[:3] != ("Entry", 1, 1):
-                        raise PermissionError(
-                            "weighted clock crossing has wrong target"
-                        )
-                    pos = ("Entry", 1, 0, successor[3])
-                else:
-                    check_fork(terminal, exponent, row, work)
-                    constant += 1  # exact selected fork edge
-                action = ClockAction(scale, constant, int(crossing))
-                if scale < 0 or scale * 10**exponent + constant <= 0:
-                    raise PermissionError(
-                        "weighted clock action must have positive duration"
-                    )
-                denominator = lcm(denominator, scale.denominator, constant.denominator)
-                retain(action.words + 8)
-                leaves.append(ClockNode(action, key))
-                source.ledger.bump(keys.COMMA_WEIGHTED_CLOCK_ROUNDS)
-                exponent += int(crossing)
-    if exponent != ORIGIN_EXPONENT + PERIOD or not leaves:
-        raise PermissionError(
-            "weighted clock does not return through its certified period"
-        )
-    count = len(leaves)
-
-    # A depth-first postorder keeps only one pending sibling at each level.
-    # Reserve both the traversal frames and completed sibling references.
-    with source.clock_workspace(nodes=8 * (count.bit_length() + 1)):
-        pending = [(0, count, False)]
-        completed: dict[tuple[int, int], ClockNode] = {}
-        while pending:
-            lo, hi, finish = pending.pop()
-            if hi - lo == 1:
-                completed[lo, hi] = leaves[lo]
-                continue
-            mid = (lo + hi) // 2
-            if not finish:
-                pending.extend(((lo, hi, True), (mid, hi, False), (lo, mid, False)))
-                continue
-            left = completed.pop((lo, mid))
-            right = completed.pop((mid, hi))
-            work(1)
-            action = left.action.then(right.action)
-            bits(64 * action.words)
-            retain(action.words + 4)
-            completed[lo, hi] = ClockNode(action, left=left, right=right)
-        root = completed[0, count]
-    if (
-        root.action.advance != PERIOD
-        or root.action.scale <= 0
-        or root.action.constant < 0
-    ):
-        raise PermissionError("weighted cycle has an unsupported elapsed clock")
-    geom = root.action.scale / (10**PERIOD - 1)
-    denominator = lcm(denominator, geom.denominator)
-    # A = first completed cycle's scaled part. For h>=1,
-    # A*10**(924*(h-1)) <= I(h) and
-    # I(h) <= (I0+A+beta)*10**(924*h) (h<=10**(924*h)).
-    a = root.action.scale * 10**ORIGIN_EXPONENT
-    upper = Fraction(ORIGIN_INDEX) + a + root.action.constant
-    lower_digits = max(0, len(str(a.numerator)) - len(str(a.denominator)) - 1)
-    upper_digits = max(0, len(str(upper.numerator)) - len(str(upper.denominator)) + 2)
-    if a < 10**lower_digits or upper > 10**upper_digits:
-        raise ArithmeticError("weighted cycle length bound failed")
-    retain(16 + clock_words(denominator, geom.numerator, geom.denominator))
-    return WeightedClock(root, denominator, geom, lower_digits, upper_digits, count)
-
-
-@dataclass(frozen=True, slots=True)
 class LocatedEntry:
     sector: EntrySector
     exponent: int
@@ -490,86 +281,19 @@ def native_sector_clock(
 
 
 def locate_source(
-    clock: WeightedClock | CRTWeightedClock,
+    clock: CRTWeightedClock,
     source: IndexedSourceCycle,
     query: IndexQuery,
     work: Charge,
     bits: Charge,
 ) -> LocatedEntry | SignedSourceCut:
-    """Select a guarded sector; the Entry result retains an absolute origin."""
-    if not isinstance(clock, WeightedClock):
-        from number_compiler.sequences.comma.crt_selection import locate_crt_source
-        from number_compiler.sequences.comma.crt_weighted_clock import CRTWeightedClock
+    """Select a guarded sector from the single admitted CRT owner."""
+    from number_compiler.sequences.comma.crt_selection import locate_crt_source
+    from number_compiler.sequences.comma.crt_weighted_clock import CRTWeightedClock
 
-        if type(clock) is not CRTWeightedClock:
-            raise PermissionError("weighted clock has a foreign receipt type")
-        return locate_crt_source(clock, source, query, work, bits)
-    source.require_active()
-    native: WeightedArc | None = None
-    if environ.get("NUMBER_COMPILER_ENABLE_COMMA_WEIGHTED_ARC") == "1":
-        from number_compiler.sequences.comma.native_tile_receiver import (
-            native_decimal_kernel,
-        )
-
-        native = weighted_arc_callable(native_decimal_kernel())
-    h, node, prefix = clock.locate_round(query, source.ledger.bump)
-    if node.key is None:
-        raise ArithmeticError("weighted clock has no selected source")
-    exponent = ORIGIN_EXPONENT + PERIOD * h + prefix.advance
-    # Only the selected round is decoded again. Its sector durations are
-    # checked relative to the same rational prefix, including strict seams.
-    base_delta = prefix.advance
-    scale = prefix.scale
-    constant = prefix.constant
-    factor = 10**base_delta
-    steps, programs = source.clock_round(node.key, work)
-    for step, sector in validated_descriptor_sectors(steps, programs, exponent, work):
-        if native is None:
-            a, b = clock_sector(sector, exponent, work, bits)
-        else:
-            a, b = native_sector_clock(native, step, sector, exponent, work, bits)
-            source.ledger.bump(keys.COMMA_WEIGHTED_NATIVE_ARCS)
-        after_scale = scale + a * factor
-        after_constant = constant + b + 1
-        end = clock.origin(h, after_scale, after_constant)
-        source.ledger.bump(keys.COMMA_WEIGHTED_LOCATOR_SECTOR_CHECKS)
-        if query.ge(end):
-            scale, constant = after_scale, after_constant
-            continue
-        origin = clock.origin(h, scale, constant)
-        if not query.ge(origin):
-            raise ArithmeticError("weighted sector begins after the query")
-        physical = exponent + sector.delta
-        if isinstance(sector, EntrySector):
-            germ_scale = after_scale
-            germ_constant = after_constant - sector.germ_duration - 1
-            germ = clock.origin(h, germ_scale, germ_constant)
-            # The complete-cycle prefix includes its exact endpoint.
-            if not query.ge(clock.origin(h, germ_scale, germ_constant + 1)):
-                multiplier, remainder = divmod(sector.period, sector.cycle_length)
-                if remainder:
-                    raise PermissionError("weighted Entry multiplier is not integral")
-                phase = (query.band(0, 1) - origin.residue(10)) % sector.cycle_length
-                beta = (
-                    sector.offset
-                    + sector.entry_displacement[phase]
-                    - multiplier * phase
-                )
-                return LocatedEntry(sector, physical, origin, multiplier, beta)
-            origin = germ
-        # A finite germ cut is recovered from a bounded residue, not by
-        # constructing n-I. The exact interval above authenticates the lift.
-        count = len(str(sector.germ_duration + 1))
-        radix: int = 10**count
-        offset = (query.band(0, count) - origin.residue(radix)) % radix
-        if not 0 <= offset <= sector.germ_duration:
-            raise ArithmeticError("weighted finite germ offset escaped its guard")
-        return SignedSourceCut(
-            sector.leading + 1,
-            physical,
-            -max(0, sector.headroom - sector.germ_displacement[offset]),
-        )
-    raise ArithmeticError("weighted locator did not select a sector")
+    if type(clock) is not CRTWeightedClock:
+        raise PermissionError("weighted clock has a foreign receipt type")
+    return locate_crt_source(clock, source, query, work, bits)
 
 
 def literal_cut(

@@ -11,11 +11,11 @@ from number_compiler.sequences.comma.compressed_index_source import (
     CarryMap,
     GrammarIndexQuery,
 )
+from number_compiler.sequences.comma.crt_weighted_clock import CRTWeightedClock
 from number_compiler.sequences.comma.grammar_entry_issuer import GrammarEntryCut
 from number_compiler.sequences.comma.indexed_source_cycle import IndexedSourceCycle
 from number_compiler.sequences.comma.rankfree_query_owner import RankFreeCommaTerm
 from number_compiler.sequences.comma.source_cycle_store import SourceCycleLease
-from number_compiler.sequences.comma.weighted_index_locator import WeightedClock
 
 
 def lease(owner: RankFreeCommaTerm) -> SourceCycleLease:
@@ -58,7 +58,9 @@ def carry_maps(query: GrammarIndexQuery) -> OwnedMemo[int, CarryMap]:
     return cast(OwnedMemo[int, CarryMap], value)
 
 
-def set_source_clock(source: IndexedSourceCycle, value: WeightedClock | None) -> None:
+def set_source_clock(
+    source: IndexedSourceCycle, value: CRTWeightedClock | None
+) -> None:
     object.__setattr__(source, "_weighted_clock", value)
 
 
@@ -82,6 +84,12 @@ def source_reservation(source: IndexedSourceCycle) -> LedgerReservation:
     return value
 
 
-def set_cut_clock(cut: GrammarEntryCut, value: WeightedClock) -> None:
+def set_cut_clock(cut: GrammarEntryCut, value: CRTWeightedClock) -> None:
     issuer: object = object.__getattribute__(cut, "_issuer")
     object.__setattr__(issuer, "clock", value)
+
+
+def clock_seal(
+    source: IndexedSourceCycle, clock: CRTWeightedClock
+) -> tuple[object, ...]:
+    return source._clock_seal(clock)

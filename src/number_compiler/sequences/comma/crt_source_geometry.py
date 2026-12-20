@@ -96,9 +96,16 @@ class PackedSectorArcs(bytes):
     __slots__ = ()
 
     def __new__(cls, wire: bytes) -> PackedSectorArcs:
-        if type(wire) is not bytes or not wire or len(wire) % _ARC_WIRE.size:
-            raise PermissionError("packed CRT arc section has an invalid size")
+        if type(wire) is not bytes:
+            raise PermissionError("packed CRT arc section needs immutable bytes")
+        cls.rows_for_size(len(wire))
         return super().__new__(cls, wire)
+
+    @staticmethod
+    def rows_for_size(size: int) -> int:
+        if size <= 0 or size % _ARC_WIRE.size:
+            raise PermissionError("packed CRT arc section has an invalid size")
+        return size // _ARC_WIRE.size
 
     @classmethod
     def pack(cls, arcs: Iterable[tuple[SectorArc, int]]) -> PackedSectorArcs:

@@ -63,7 +63,7 @@ def test_graph_forks_match_every_checked_cycle_row() -> None:
     try:
         owner.require_certified_public_prefix()
         with lease(owner).checked_index() as source:
-            clock = source.weighted_clock(_ignore, _ignore, contracted_only=True)
+            clock = source.weighted_clock(_ignore, _ignore)
             assert isinstance(clock, CRTWeightedClock)
             expected = source.clock_cycle(_ignore).rows
             assert (
@@ -342,7 +342,7 @@ def test_default_consumers_reuse_a_preissued_clock(
         owner.require_certified_public_prefix()
         source_lease = lease(owner)
         with source_lease.checked_index() as source:
-            issued = source.weighted_clock(_ignore, _ignore, contracted_only=True)
+            issued = source.weighted_clock(_ignore, _ignore)
         monkeypatch.delenv(powered_index, raising=False)
         for path in (
             "crt_weighted_clock.build_crt_weighted_clock",
@@ -402,11 +402,7 @@ def test_clock_default_requires_receipt_and_opt_out_still_refuses_it(
         owner.require_certified_public_prefix()
         source_lease = lease(owner)
         with source_lease.checked_index() as source:
-            prior = (
-                source.weighted_clock(_ignore, _ignore, contracted_only=True)
-                if preissued
-                else None
-            )
+            prior = source.weighted_clock(_ignore, _ignore) if preissued else None
         if preissued:
             monkeypatch.setenv(powered_index, "0")
         else:

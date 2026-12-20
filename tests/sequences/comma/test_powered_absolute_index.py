@@ -18,6 +18,7 @@ from number_compiler.sequences.comma.compressed_index_source import (
     CarryMap,
     GrammarIndexQuery,
 )
+from number_compiler.sequences.comma.crt_weighted_clock import CRTWeightedClock
 from number_compiler.sequences.comma.rankfree_query_owner import RankFreeCommaTerm
 from number_compiler.sequences.comma.rational_entry_readout import RationalEntryCut
 from number_compiler.sequences.comma.source_cycle_store import SourceCycleLease
@@ -26,7 +27,6 @@ from number_compiler.sequences.comma.source_descriptor_candidate import (
 )
 from number_compiler.sequences.comma.weighted_index_locator import (
     RationalOrigin,
-    WeightedClock,
 )
 from tests.sequences.comma.support import powered_index_access as access
 from tests.sequences.comma.support.powered_index_cases import (
@@ -95,14 +95,17 @@ def test_powered_absolute_wraps_no_occurrence_walk(
                     assert access.unmaterialized(owner)
                     counts.append(owner.ledger.counters["comma_index_round_decodes"])
                     assert owner.ledger.counters.get("comma_index_round_hits", 0) == 0
+                    assert owner.ledger.counters["comma_crt_selected_phases"] == 1
                     assert (
-                        owner.ledger.counters["comma_weighted_locator_tree_visits"]
-                        <= 11
+                        owner.ledger.counters.get(
+                            "comma_weighted_locator_tree_visits", 0
+                        )
+                        == 0
                     )
                 finally:
                     owner.close()
             assert owner.ledger.nodes == owner.ledger.entries == 0
-        assert counts == [1239] * 4
+        assert counts == [1] * 4
     finally:
         fixture.close()
 
@@ -292,7 +295,7 @@ def test_nonperiodic_absolute_index_without_materialization() -> None:
                 first = owner.read_digit_band(start, 16)
                 assert first[1:] == owner.read_digit_band(start + 1, 15)
             assert owner.ledger.peak_nodes <= 131072
-            assert owner.ledger.counters["comma_index_round_decodes"] == 1239
+            assert owner.ledger.counters["comma_index_round_decodes"] == 1
             assert access.unmaterialized(owner)
             with pytest.raises((ValueError, RuntimeError)):
                 owner.materialize()
@@ -311,7 +314,7 @@ def test_astronomical_repeat_absolute_index() -> None:
             assert owner.read_digit_band(start, 16)[1:] == owner.read_digit_band(
                 start + 1, 15
             )
-        assert owner.ledger.counters["comma_index_round_decodes"] == 1239
+        assert owner.ledger.counters["comma_index_round_decodes"] == 1
         assert access.unmaterialized(owner)
     finally:
         owner.close()
@@ -375,17 +378,16 @@ def test_weighted_publication_reuse_and_faults() -> None:
         with pytest.raises(PermissionError):
             foreign_lease.grammar_cut(query, charge_work=ignore, charge_bits=ignore)
         with owner_lease.checked_index() as source:
-            # This mutation test exercises the legacy tree receipt. Pin its
-            # issuer mode so ambient opt-in configuration cannot return the
-            # distinct CRT receipt type.
+            # Disabling optional literal acceleration must not open a second
+            # clock for the already-issued compressed-index receipt.
             with patch.dict(
                 "os.environ", {"NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX": "0"}
             ):
                 first = source.weighted_clock(ignore, ignore)
-            assert isinstance(first, WeightedClock)
+            assert type(first) is CRTWeightedClock
             count = owner.ledger.counters["comma_index_round_decodes"]
             assert source.weighted_clock(ignore, ignore) is first
-            assert owner.ledger.counters["comma_index_round_decodes"] == count == 1239
+            assert owner.ledger.counters["comma_index_round_decodes"] == count == 1
             with patch(
                 "number_compiler.sequences.comma.indexed_source_cycle.file_revision",
                 return_value=None,
@@ -394,13 +396,15 @@ def test_weighted_publication_reuse_and_faults() -> None:
                     source.weighted_clock(ignore, ignore)
                 with pytest.raises(PermissionError):
                     owner.read_digit_band(0, 16)
-            access.set_source_clock(source, replace(first, rounds=first.rounds + 1))
+            access.set_source_clock(
+                source, replace(first, upper_digits=first.upper_digits + 1)
+            )
             with pytest.raises(PermissionError):
                 source.weighted_clock(ignore, ignore)
             access.set_source_clock(source, first)
             assert source.weighted_clock(ignore, ignore) is first
             with patch(
-                "number_compiler.sequences.comma.weighted_index_locator.build_weighted_clock",
+                "number_compiler.sequences.comma.crt_prepared_index.load_prepared_clock",
                 side_effect=AssertionError("rebuilt source clock during a read"),
             ):
                 access.set_source_clock(source, None)
@@ -413,19 +417,7 @@ def test_weighted_publication_reuse_and_faults() -> None:
             substitute = replace(first)
             original_seal = access.source_seal(source)
             access.set_source_clock(source, substitute)
-            access.set_source_seal(
-                source,
-                (
-                    id(substitute),
-                    id(substitute.root),
-                    substitute.root.action,
-                    substitute.denominator,
-                    substitute.geometric,
-                    substitute.lower_digits,
-                    substitute.upper_digits,
-                    substitute.rounds,
-                ),
-            )
+            access.set_source_seal(source, access.clock_seal(source, substitute))
             try:
                 with pytest.raises(PermissionError, match="lost its issued clock"):
                     owner.read_digit_band(0, 16)
@@ -582,10 +574,6 @@ def test_opt_in_literal_origin_uses_authenticated_source_boundary(
                     "number_compiler.sequences.comma.indexed_source_cycle.source20_cycle_cut_from_blocks",
                     side_effect=AssertionError("legacy source walk"),
                 ),
-                patch(
-                    "number_compiler.sequences.comma.weighted_index_locator.build_weighted_clock",
-                    side_effect=AssertionError("legacy weighted clock"),
-                ),
             ):
                 assert owner.materialize() == value
             assert owner.ledger.counters["comma_crt_selected_phases"] == 1
@@ -614,10 +602,6 @@ def test_opt_in_plain_value_below_first_wrap_never_opens_legacy_builders(
                 "number_compiler.sequences.comma.indexed_source_cycle.source20_cycle_cut_from_blocks",
                 side_effect=AssertionError("legacy source walk"),
             ),
-            patch(
-                "number_compiler.sequences.comma.weighted_index_locator.build_weighted_clock",
-                side_effect=AssertionError("legacy weighted clock"),
-            ),
         ):
             value = owner.materialize()
         assert sha256(str(value).encode()).hexdigest() == (
@@ -641,10 +625,6 @@ def test_refused_contracted_clock_uses_exact_source_fallback_without_legacy_cloc
                 "number_compiler.sequences.comma.crt_prepared_index.load_prepared_clock",
                 side_effect=BlockContextBudgetExceeded("clock reservation refused"),
             ),
-            patch(
-                "number_compiler.sequences.comma.weighted_index_locator.build_weighted_clock",
-                side_effect=AssertionError("legacy weighted clock"),
-            ),
         ):
             assert owner.materialize() == 19_999_999_999
         with access.lease(owner).checked_index() as source:
@@ -665,11 +645,7 @@ def test_literal_locator_failure_retires_only_its_new_clock(
         owner.require_certified_public_prefix()
         lease = access.lease(owner)
         with lease.checked_index() as source:
-            existing = (
-                source.weighted_clock(ignore, ignore, contracted_only=True)
-                if preissued
-                else None
-            )
+            existing = source.weighted_clock(ignore, ignore) if preissued else None
         with patch(
             "number_compiler.sequences.comma.weighted_index_locator.locate_source",
             side_effect=BlockContextBudgetExceeded("selected cut refused"),
