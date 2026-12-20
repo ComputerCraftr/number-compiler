@@ -124,6 +124,16 @@ def test_mixed_cylinder_matches_literal_endpoint_and_all_widths(
     assert ledger.entries == ledger.nodes == 0
 
 
+def _issued_mixed_macro(
+    memo: BoundaryActionTemplateMemo,
+) -> tuple[DyadicTerminalFieldAction, MixedClockMacro]:
+    action = memo.get(MixedParityMotif((1, 0, 0)), 8)[0]
+    seed = action.source_residue + (5 << action.steps)
+    macro = select_mixed_clock_macro(seed, 32, templates=memo)
+    assert macro is not None and macro.source == seed
+    return action, macro
+
+
 def test_mixed_authority_and_short_requests() -> None:
     with pytest.raises(TypeError):
         MixedClockMacro()
@@ -131,14 +141,11 @@ def test_mixed_authority_and_short_requests() -> None:
         validate_mixed_clock_macro(object.__new__(MixedClockMacro))
     with BoundaryActionTemplateMemo(ResourceLedger()) as memo:
         assert select_mixed_clock_macro(27, 15, templates=memo) is None
-        action = memo.get(MixedParityMotif((1, 0, 0)), 8)[0]
-        seed = action.source_residue + (5 << action.steps)
-        macro = select_mixed_clock_macro(seed, 32, templates=memo)
-        assert macro is not None
+        _, macro = _issued_mixed_macro(memo)
         forged = object.__new__(MixedClockMacro)
         for item in fields(macro):
             object.__setattr__(forged, item.name, getattr(macro, item.name))
-        object.__setattr__(forged, "source", seed + 1)
+        object.__setattr__(forged, "source", macro.source + 1)
         with pytest.raises(ValueError, match="changed"):
             validate_mixed_clock_macro(forged)
 
@@ -152,10 +159,8 @@ def test_mixed_issuer_rejects_foreign_owner_and_mutated_width() -> None:
         validate_mixed_clock_macro(cast(MixedClockMacro, ForeignMacro()))
 
     with BoundaryActionTemplateMemo(ResourceLedger()) as memo:
-        action = memo.get(MixedParityMotif((1, 0, 0)), 8)[0]
-        seed = action.source_residue + (5 << action.steps)
-        macro = select_mixed_clock_macro(seed, 32, templates=memo)
-        assert macro is not None and macro.width_blank is not None
+        _, macro = _issued_mixed_macro(memo)
+        assert macro.width_blank is not None
         payload = mixed_clock_macros.mixed_cache_payload(macro)
         assert len(payload) == 17
         assert payload[14:] == macro.width_blank.as_tuple()
@@ -172,9 +177,8 @@ def test_warm_mixed_guard_does_not_recompute_modular_inverse(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     with BoundaryActionTemplateMemo(ResourceLedger()) as memo:
-        action = memo.get(MixedParityMotif((1, 0, 0)), 8)[0]
-        seed = action.source_residue + (5 << action.steps)
-        assert select_mixed_clock_macro(seed, 32, templates=memo) is not None
+        action, macro = _issued_mixed_macro(memo)
+        seed = macro.source
 
         def forbidden(_self: DyadicTerminalFieldAction) -> int:
             raise AssertionError("warm guard recomputed its modular inverse")
