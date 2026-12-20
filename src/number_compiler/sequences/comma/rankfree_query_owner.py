@@ -6,6 +6,7 @@ from collections.abc import Generator
 from os import environ
 from threading import RLock
 from typing import TYPE_CHECKING, cast
+from weakref import ref
 
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.contracts.input_validation import require_integer
@@ -111,9 +112,9 @@ class RankFreeCommaTerm(GrammarEntryIssuer, PackedEntryBandReceiver):
         if max_cache_entries is not None:
             require_integer(max_cache_entries, "comma cache entries", 1)
         self.shared_cache = shared_cache
-        self._cache_generation = (
-            get_process_cache().generation if shared_cache else None
-        )
+        cache = get_process_cache() if shared_cache else None
+        self._cache_issuer = ref(cache) if cache is not None else None
+        self._cache_generation = cache.generation if cache is not None else None
         self.ledger = ResourceLedger(
             max_nodes=min(max_states, max_context_nodes or max_states),
             max_cache_entries=min(max_states, max_cache_entries or max_states),
@@ -199,9 +200,14 @@ class RankFreeCommaTerm(GrammarEntryIssuer, PackedEntryBandReceiver):
             raise RuntimeError("comma query owner is closed")
 
     def cache_generation_matches(self) -> bool:
+        """Check exact cache authority, generation, and owner lifetime."""
+        if self._closed:
+            return False
+        if self._cache_issuer is None:
+            return True
+        cache = get_process_cache()
         return (
-            self._cache_generation is None
-            or get_process_cache().generation == self._cache_generation
+            self._cache_issuer() is cache and cache.generation == self._cache_generation
         )
 
     def _charge(self, amount: int = 1) -> None:
@@ -347,6 +353,10 @@ class RankFreeCommaTerm(GrammarEntryIssuer, PackedEntryBandReceiver):
         with self._lock:
             self._require_open()
             admission = registered_source_cycle_release()
+            if not self.cache_generation_matches():
+                raise PermissionError(
+                    "stale comma query owner after cache reset or replacement"
+                )
             if self._lease is not None:
                 self._lease.require_active()
             if admission is None:
@@ -387,8 +397,6 @@ class RankFreeCommaTerm(GrammarEntryIssuer, PackedEntryBandReceiver):
                     "rank-free-release-unregistered",
                     "no kernel-admitted global comma future is registered",
                 )
-            if not self.cache_generation_matches():
-                raise PermissionError("stale comma query owner after cache reset")
             store = SourceCycleStore(self.ledger, shared_cache=self.shared_cache)
             try:
                 lease = store.load_registered(charge_work=self._charge)
@@ -848,15 +856,13 @@ class RankFreeCommaTerm(GrammarEntryIssuer, PackedEntryBandReceiver):
             return sector_tropical(decimal_sector(value))
 
     def iter_digits(self) -> Generator[int, None, None]:
-        """Stream LSD-first and revoke the stream on process-cache reset."""
+        """Stream LSD-first under the owner's shared cache authority."""
 
         def source() -> Generator[int, None, None]:
             with self._lock:
                 self._require_open()
                 initialize_output_stream_metrics(self.ledger, "comma_stream")
                 view = self._decimal_readout(rational=True)
-                cache = get_process_cache() if self.shared_cache else None
-                generation = cache.generation if cache is not None else None
 
                 def workspace(slots: int, bits: int) -> None:
                     for name, current in (
@@ -933,7 +939,7 @@ class RankFreeCommaTerm(GrammarEntryIssuer, PackedEntryBandReceiver):
                             raise PermissionError(
                                 "rank-free comma admission disappeared"
                             )
-                        if cache is not None and cache.generation != generation:
+                        if not self.cache_generation_matches():
                             raise ValueError(
                                 "stale comma stream admission after cache reset"
                             )

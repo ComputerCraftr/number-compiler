@@ -57,3 +57,32 @@ def test_stock_parser_reuses_bounded_schema_without_request_state() -> None:
     gc.collect()
     assert reference() is None
     assert stock_parser.cache_info().currsize == 0
+
+
+def test_comma_owner_reuse_requires_exact_shared_cache_and_live_owner() -> None:
+    from number_compiler.api.comma_term import CommaTermPayload
+    from number_compiler.api.query_types import CommaTermQuery
+    from number_compiler.resources.process_cache import (
+        ProcessCache,
+        temporary_process_cache,
+    )
+
+    compiler = NumberCompiler(max_cached_terms=1)
+    query = CommaTermQuery(1)
+    with temporary_process_cache(ProcessCache()) as first_cache:
+        first = compiler.project(query).payload
+        assert isinstance(first, CommaTermPayload)
+        warm = compiler.project(query).payload
+        assert isinstance(warm, CommaTermPayload)
+        assert warm.term is first.term
+        with temporary_process_cache(ProcessCache()) as second_cache:
+            assert first_cache is not None and second_cache is not None
+            assert first_cache.generation == second_cache.generation
+            second = compiler.project(query).payload
+            assert isinstance(second, CommaTermPayload)
+            assert second.term is not first.term
+            second.term.close()
+            replacement = compiler.project(query).payload
+            assert isinstance(replacement, CommaTermPayload)
+            assert replacement.term is not second.term
+            assert compiler.powered_cache_info()["retained_terms"] == 1
