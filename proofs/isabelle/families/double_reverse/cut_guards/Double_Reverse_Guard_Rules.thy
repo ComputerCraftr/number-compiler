@@ -154,7 +154,7 @@ proof -
   have b0: "?body ! 0 = (2 * last ?q) mod 10"
   proof -
     have n0: "rev ?q ! 0 = last ?q" using hd_conv_nth[of "rev ?q"] q_ne' by (simp add: hd_rev)
-    show ?thesis using decimal_block_run_nth[of "rev ?q" 0 0] q_dec q_ne' n0
+    show ?thesis using decimal_block_run_nth[of "rev ?q" 0 False] q_dec q_ne' n0
       by (simp add: list_all_iff)
   qed
   have b0_pos: "?body ! 0 \<noteq> 0"
@@ -425,19 +425,19 @@ definition ng_rows_ok :: "nat list \<Rightarrow> nat list list \<Rightarrow> nat
     length g' = length g \<and>
     (\<forall>i < length g. \<forall>t \<in> set (g ! i). t < 1000 \<and>
       (\<forall>p \<in> set (if i = 0 then prev else g ! (i - 1)).
-        p < 1000 \<longrightarrow> p mod 100 = t div 10 \<longrightarrow> ng_step (t_carry (t_d0 p)) t \<in> set (g' ! i)))"
+        p < 1000 \<longrightarrow> p mod 100 = t div 10 \<longrightarrow> ng_step (decimal_double_bit (t_d0 p)) t \<in> set (g' ! i)))"
 
 lemma ng_rows_nil: "ng_rows_ok prev [] []" unfolding ng_rows_ok_def by simp
 lemma ng_rows_cons:
   assumes head: "\<forall>t \<in> set b. t < 1000 \<and>
-      (\<forall>p \<in> set prev. p < 1000 \<longrightarrow> p mod 100 = t div 10 \<longrightarrow> ng_step (t_carry (t_d0 p)) t \<in> set b')"
+      (\<forall>p \<in> set prev. p < 1000 \<longrightarrow> p mod 100 = t div 10 \<longrightarrow> ng_step (decimal_double_bit (t_d0 p)) t \<in> set b')"
     and tail: "ng_rows_ok b g g'"
   shows "ng_rows_ok prev (b # g) (b' # g')"
   using head tail unfolding ng_rows_ok_def
   by (simp add: All_less_Suc2 nth_Cons')
 
 lemma guard_ng_from_rows:
-  assumes head: "\<forall>t \<in> set b. t < 1000 \<and> ng_step 0 t \<in> set b'"
+  assumes head: "\<forall>t \<in> set b. t < 1000 \<and> ng_step False t \<in> set b'"
     and tail: "ng_rows_ok b g g'"
   shows "guard_ng_sound (b # g) (b' # g')"
   using head tail unfolding guard_ng_sound_def ng_rows_ok_def
@@ -449,18 +449,18 @@ definition gr_rows_ok :: "nat list list \<Rightarrow> nat list list \<Rightarrow
     (\<forall>j < length g. \<forall>t \<in> set (g ! j). t < 1000 \<and>
       (if Suc j < length g then
          \<forall>q \<in> set (g ! Suc j). q < 1000 \<longrightarrow> q div 10 = t mod 100 \<longrightarrow>
-           gr_step t (t_carry (t_d2 q)) \<in> set (g' ! j)
-       else gr_step t 0 \<in> set (g' ! j) \<and> gr_step t 1 \<in> set (g' ! j)))"
+           gr_step t (decimal_double_bit (t_d2 q)) \<in> set (g' ! j)
+       else gr_step t False \<in> set (g' ! j) \<and> gr_step t True \<in> set (g' ! j)))"
 
 lemma gr_rows_nil: "gr_rows_ok [] []" unfolding gr_rows_ok_def by simp
 lemma gr_rows_single:
-  "(\<forall>t \<in> set b. t < 1000 \<and> gr_step t 0 \<in> set b' \<and> gr_step t 1 \<in> set b') \<Longrightarrow>
+  "(\<forall>t \<in> set b. t < 1000 \<and> gr_step t False \<in> set b' \<and> gr_step t True \<in> set b') \<Longrightarrow>
     gr_rows_ok [b] [b']"
   unfolding gr_rows_ok_def by (simp add: All_less_Suc2)
 
 lemma gr_rows_cons2:
   assumes head: "\<forall>t \<in> set b0. t < 1000 \<and>
-      (\<forall>q \<in> set b1. q < 1000 \<longrightarrow> q div 10 = t mod 100 \<longrightarrow> gr_step t (t_carry (t_d2 q)) \<in> set b0')"
+      (\<forall>q \<in> set b1. q < 1000 \<longrightarrow> q div 10 = t mod 100 \<longrightarrow> gr_step t (decimal_double_bit (t_d2 q)) \<in> set b0')"
     and tail: "gr_rows_ok (b1 # g) g'"
   shows "gr_rows_ok (b0 # b1 # g) (b0' # g')"
   using head tail unfolding gr_rows_ok_def by (auto simp: All_less_Suc2)
@@ -476,12 +476,12 @@ definition gr1_rows_ok :: "nat list list \<Rightarrow> nat list list \<Rightarro
     length g' + 1 = length g \<and>
     (\<forall>j < length g'. \<forall>t \<in> set (g ! j). t < 1000 \<and>
       (\<forall>q \<in> set (g ! Suc j). q < 1000 \<longrightarrow> q div 10 = t mod 100 \<longrightarrow>
-        gr_step t (t_carry (t_d2 q)) \<in> set (g' ! j)))"
+        gr_step t (decimal_double_bit (t_d2 q)) \<in> set (g' ! j)))"
 
 lemma gr1_rows_single: "gr1_rows_ok [b] []" unfolding gr1_rows_ok_def by simp
 lemma gr1_rows_cons2:
   assumes head: "\<forall>t \<in> set b0. t < 1000 \<and>
-      (\<forall>q \<in> set b1. q < 1000 \<longrightarrow> q div 10 = t mod 100 \<longrightarrow> gr_step t (t_carry (t_d2 q)) \<in> set b0')"
+      (\<forall>q \<in> set b1. q < 1000 \<longrightarrow> q div 10 = t mod 100 \<longrightarrow> gr_step t (decimal_double_bit (t_d2 q)) \<in> set b0')"
     and tail: "gr1_rows_ok (b1 # g) g'"
   shows "gr1_rows_ok (b0 # b1 # g) (b0' # g')"
   using head tail unfolding gr1_rows_ok_def by (auto simp: All_less_Suc2)
@@ -514,22 +514,22 @@ lemma admit_cons:
 
 lemma ng_pair_skip:
   "p mod 100 = m1 \<Longrightarrow> t div 10 = m2 \<Longrightarrow> m1 \<noteq> m2 \<Longrightarrow>
-    p < 1000 \<longrightarrow> p mod 100 = t div 10 \<longrightarrow> ng_step (t_carry (t_d0 p)) t \<in> set b'"
+    p < 1000 \<longrightarrow> p mod 100 = t div 10 \<longrightarrow> ng_step (decimal_double_bit (t_d0 p)) t \<in> set b'"
   by simp
 
 lemma ng_pair_hit:
-  "t_carry (t_d0 p) = c \<Longrightarrow> ng_step c t = t' \<Longrightarrow> t' \<in> set b' \<Longrightarrow>
-    p < 1000 \<longrightarrow> p mod 100 = t div 10 \<longrightarrow> ng_step (t_carry (t_d0 p)) t \<in> set b'"
+  "decimal_double_bit (t_d0 p) = c \<Longrightarrow> ng_step c t = t' \<Longrightarrow> t' \<in> set b' \<Longrightarrow>
+    p < 1000 \<longrightarrow> p mod 100 = t div 10 \<longrightarrow> ng_step (decimal_double_bit (t_d0 p)) t \<in> set b'"
   by simp
 
 lemma gr_pair_skip:
   "q div 10 = m1 \<Longrightarrow> t mod 100 = m2 \<Longrightarrow> m1 \<noteq> m2 \<Longrightarrow>
-    q < 1000 \<longrightarrow> q div 10 = t mod 100 \<longrightarrow> gr_step t (t_carry (t_d2 q)) \<in> set b'"
+    q < 1000 \<longrightarrow> q div 10 = t mod 100 \<longrightarrow> gr_step t (decimal_double_bit (t_d2 q)) \<in> set b'"
   by simp
 
 lemma gr_pair_hit:
-  "t_carry (t_d2 q) = c \<Longrightarrow> gr_step t c = t' \<Longrightarrow> t' \<in> set b' \<Longrightarrow>
-    q < 1000 \<longrightarrow> q div 10 = t mod 100 \<longrightarrow> gr_step t (t_carry (t_d2 q)) \<in> set b'"
+  "decimal_double_bit (t_d2 q) = c \<Longrightarrow> gr_step t c = t' \<Longrightarrow> t' \<in> set b' \<Longrightarrow>
+    q < 1000 \<longrightarrow> q div 10 = t mod 100 \<longrightarrow> gr_step t (decimal_double_bit (t_d2 q)) \<in> set b'"
   by simp
 
 lemma conjI3: "A \<Longrightarrow> B \<Longrightarrow> C \<Longrightarrow> A \<and> B \<and> C" by blast

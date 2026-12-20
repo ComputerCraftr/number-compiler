@@ -348,19 +348,19 @@ definition t_d2 :: "nat \<Rightarrow> nat" where "t_d2 t = t mod 10"
 definition t_pack :: "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat" where
   "t_pack a b c = 100 * a + 10 * b + c"
 definition t_carry :: "nat \<Rightarrow> nat" where
-  "t_carry d = (if d < 5 then 0 else 1)"
+  "t_carry d = (if decimal_double_bit d then 1 else 0)"
 
-definition ng_step :: "nat \<Rightarrow> nat \<Rightarrow> nat" where
+definition ng_step :: "bool \<Rightarrow> nat \<Rightarrow> nat" where
   "ng_step c t = t_pack
-    ((2 * t_d0 t + c) mod 10)
+    ((2 * t_d0 t + (if c then 1 else 0)) mod 10)
     ((2 * t_d1 t + t_carry (t_d0 t)) mod 10)
     ((2 * t_d2 t + t_carry (t_d1 t)) mod 10)"
 
-definition gr_step :: "nat \<Rightarrow> nat \<Rightarrow> nat" where
+definition gr_step :: "nat \<Rightarrow> bool \<Rightarrow> nat" where
   "gr_step t c = t_pack
     ((2 * t_d0 t + t_carry (t_d1 t)) mod 10)
     ((2 * t_d1 t + t_carry (t_d2 t)) mod 10)
-    ((2 * t_d2 t + c) mod 10)"
+    ((2 * t_d2 t + (if c then 1 else 0)) mod 10)"
 
 definition gr_birth :: "nat \<Rightarrow> nat" where
   "gr_birth t = t_pack 1
@@ -380,9 +380,9 @@ definition guard_ng_sound :: "nat list list \<Rightarrow> nat list list \<Righta
     length g' = length g \<and>
     (\<forall>i < length g. \<forall>t \<in> set (g ! i).
       t < 1000 \<and>
-      (if i = 0 then ng_step 0 t \<in> set (g' ! 0)
+      (if i = 0 then ng_step False t \<in> set (g' ! 0)
        else \<forall>p \<in> set (g ! (i - 1)). p < 1000 \<longrightarrow> p mod 100 = t div 10 \<longrightarrow>
-         ng_step (t_carry (t_d0 p)) t \<in> set (g' ! i)))"
+         ng_step (decimal_double_bit (t_d0 p)) t \<in> set (g' ! i)))"
 
 definition guard_gr_sound :: "nat \<Rightarrow> nat list list \<Rightarrow> nat list list \<Rightarrow> bool" where
   "guard_gr_sound birth g g' \<longleftrightarrow>
@@ -393,9 +393,9 @@ definition guard_gr_sound :: "nat \<Rightarrow> nat list list \<Rightarrow> nat 
       t < 1000 \<and>
       (if Suc j < length g then
          \<forall>q \<in> set (g ! Suc j). q < 1000 \<longrightarrow> q div 10 = t mod 100 \<longrightarrow>
-           gr_step t (t_carry (t_d2 q)) \<in> set (g' ! (j + birth))
-       else gr_step t 0 \<in> set (g' ! (j + birth)) \<and>
-            gr_step t 1 \<in> set (g' ! (j + birth))))"
+           gr_step t (decimal_double_bit (t_d2 q)) \<in> set (g' ! (j + birth))
+       else gr_step t False \<in> set (g' ! (j + birth)) \<and>
+            gr_step t True \<in> set (g' ! (j + birth))))"
 
 definition guard_subset :: "nat list list \<Rightarrow> nat list list \<Rightarrow> bool" where
   "guard_subset g1 g2 \<longleftrightarrow>
@@ -405,75 +405,52 @@ definition guard_reads_digit :: "nat list list \<Rightarrow> nat \<Rightarrow> n
   "guard_reads_digit g idx d \<longleftrightarrow>
     idx < length g \<and> (\<forall>t \<in> set (g ! idx). t_d0 t = d)"
 
-lemma t_carry_div10:
-  assumes "x < 10" "c < 2"
-  shows "(2 * x + c) div 10 = t_carry x" "(2 * x + c) div 10 < 2"
-proof -
-  have "2 * x + c < 20" using assms by linarith
-  show "(2 * x + c) div 10 = t_carry x"
-  proof (cases "x < 5")
-    case True
-    then have "2 * x + c < 10" using assms(2) by linarith
-    then show ?thesis using True unfolding t_carry_def by (simp add: div_nat_eqI)
-  next
-    case False
-    then have "10 \<le> 2 * x + c" by linarith
-    then show ?thesis using False \<open>2 * x + c < 20\<close> unfolding t_carry_def
-      by (auto intro!: div_nat_eqI)
-  qed
-  then show "(2 * x + c) div 10 < 2" unfolding t_carry_def by simp
-qed
-
 lemma decimal_block_run_nth:
-  assumes dec: "reflected_decimal xs" and c: "c < 2" and i: "i < length xs"
-  shows "fst (decimal_block_run 2 xs c) ! i =
-    (2 * xs ! i + (if i = 0 then c else t_carry (xs ! (i - 1)))) mod 10"
-  using dec c i
+  assumes dec: "reflected_decimal xs" and i: "i < length xs"
+  shows "fst (decimal_block_run 2 xs (if c then 1 else 0)) ! i =
+    (2 * xs ! i + (if i = 0 then (if c then 1 else 0) else t_carry (xs ! (i - 1)))) mod 10"
+  using dec i
 proof (induction xs arbitrary: c i)
   case Nil
   then show ?case by simp
 next
   case (Cons x xs)
   have hx: "x < 10" and hxs: "reflected_decimal xs" using Cons.prems(1) by simp_all
-  have nc: "(2 * x + c) div 10 = t_carry x"
-    by (rule t_carry_div10(1)[OF hx Cons.prems(2)])
+  have nc: "(2 * x + (if c then 1 else 0)) div 10 = t_carry x"
+    unfolding t_carry_def by (rule decimal_double_digit_quotient[OF hx]) simp
   show ?case
   proof (cases i)
     case 0
     then show ?thesis by (simp add: decimal_block_run_def Let_def split: prod.splits)
   next
     case (Suc k)
-    have hk: "k < length xs" using Cons.prems(3) Suc by simp
-    have nc_lt: "(2 * x + c) div 10 < 2"
-      by (rule t_carry_div10(2)[OF hx Cons.prems(2)])
-    show ?thesis using Cons.IH[OF hxs nc_lt hk] Suc nc
-      by (auto simp: decimal_block_run_def Let_def split: prod.splits nat.splits)
+    have hk: "k < length xs" using Cons.prems(2) Suc by simp
+    show ?thesis using Cons.IH[OF hxs hk, of "decimal_double_bit x"] Suc nc
+      by (auto simp: t_carry_def decimal_block_run_def Let_def split: prod.splits nat.splits)
   qed
 qed
 
 lemma decimal_block_run_snd:
-  assumes dec: "reflected_decimal xs" and c: "c < 2" and ne: "xs \<noteq> []"
-  shows "snd (decimal_block_run 2 xs c) = t_carry (last xs)"
-  using dec c ne
+  assumes dec: "reflected_decimal xs" and ne: "xs \<noteq> []"
+  shows "snd (decimal_block_run 2 xs (if c then 1 else 0)) = t_carry (last xs)"
+  using dec ne
 proof (induction xs arbitrary: c)
   case Nil
   then show ?case by simp
 next
   case (Cons x xs)
   have hx: "x < 10" and hxs: "reflected_decimal xs" using Cons.prems(1) by simp_all
-  have nc: "(2 * x + c) div 10 = t_carry x"
-    by (rule t_carry_div10(1)[OF hx Cons.prems(2)])
+  have nc: "(2 * x + (if c then 1 else 0)) div 10 = t_carry x"
+    unfolding t_carry_def by (rule decimal_double_digit_quotient[OF hx]) simp
   show ?case
   proof (cases xs)
     case Nil
     then show ?thesis using nc by (simp add: decimal_block_run_def Let_def)
   next
     case (Cons y ys)
-    have nc_lt: "(2 * x + c) div 10 < 2"
-      by (rule t_carry_div10(2)[OF hx Cons.prems(2)])
     have ne_xs: "xs \<noteq> []" using Cons by simp
-    show ?thesis using Cons.IH[OF hxs nc_lt ne_xs] ne_xs
-      by (auto simp: decimal_block_run_def Let_def split: prod.splits)
+    show ?thesis using Cons.IH[OF hxs ne_xs, of "decimal_double_bit x"] ne_xs nc
+      by (auto simp: t_carry_def decimal_block_run_def Let_def split: prod.splits)
   qed
 qed
 
@@ -559,17 +536,17 @@ proof -
     using t0_prop word_triple_unpack(2)[OF d0_lt d1_lt d2_lt]
     unfolding word_triple_def by (simp add: numeral_2_eq_2)
   have out_eq: "?out = birth"
-    using decimal_block_run_snd[OF rdec _ rne, of 0] w0_carry
+    using decimal_block_run_snd[OF rdec rne, of False] w0_carry
     by (simp add: last_rev hd_conv_nth[OF ne])
   have w'_eq: "?w' = (if birth = 0 then ?body else ?body @ [1])"
   proof (cases "birth = 0")
     case True
-    have w0_small: "w ! 0 < 5" using w0_carry True unfolding t_carry_def by (simp split: if_splits)
+    have w0_small: "w ! 0 < 5" using w0_carry True unfolding t_carry_def decimal_double_bit_def by (simp split: if_splits)
     have idx: "length w - 1 < length ?rw" using ne by simp
     have rw_last: "?rw ! (length w - 1) = w ! 0" using ne by (simp add: rev_nth)
     have eq: "?body ! (length w - 1) =
         (2 * w ! 0 + (if length w - 1 = 0 then 0 else t_carry (?rw ! (length w - 2)))) mod 10"
-      using decimal_block_run_nth[OF rdec _ idx, of 0] rw_last by (simp add: numeral_2_eq_2)
+      using decimal_block_run_nth[OF rdec idx, of False] rw_last by (simp add: numeral_2_eq_2)
     let ?cv = "if length w - 1 = 0 then 0 else t_carry (?rw ! (length w - 2))"
     have c_lt: "?cv < 2" unfolding t_carry_def by simp
     have sum_pos: "0 < 2 * w ! 0 + ?cv" and sum_lt: "2 * w ! 0 + ?cv < 10"
@@ -610,7 +587,7 @@ proof -
     fix k assume hk: "k < length w"
     have "?w' ! k = ?body ! k" using w'_eq blen hk by (simp add: nth_append)
     also have "... = (2 * ?rw ! k + (if k = 0 then 0 else t_carry (?rw ! (k - 1)))) mod 10"
-      by (rule decimal_block_run_nth[OF rdec _ ]) (use hk in simp_all)
+      using decimal_block_run_nth[OF rdec, of k False] hk by simp
     finally show "?w' ! k =
         (2 * ?rw ! k + (if k = 0 then 0 else t_carry (?rw ! (k - 1)))) mod 10" .
   qed
@@ -631,10 +608,10 @@ proof -
     show "word_triple ?w' i \<in> set (g_ng' ! i)"
     proof (cases "i = 0")
       case True
-      have wt: "word_triple ?w' 0 = ng_step 0 ?t"
+      have wt: "word_triple ?w' 0 = ng_step False ?t"
         using w'_nth_body[of 0] w'_nth_body[of 1] w'_nth_body[of 2] hi_w ne True up
-        unfolding word_triple_def ng_step_def by (simp add: numeral_2_eq_2)
-      have ng0: "ng_step 0 ?t \<in> set (g_ng' ! 0)"
+        unfolding word_triple_def ng_step_def t_carry_def by (simp add: numeral_2_eq_2)
+      have ng0: "ng_step False ?t \<in> set (g_ng' ! 0)"
         using snd_ng[unfolded guard_ng_sound_def, THEN conjunct2, rule_format, OF hi0 ht_in] True
         by simp
       show ?thesis using True wt ng0 by simp
@@ -649,12 +626,12 @@ proof -
       note upp = word_triple_unpack[OF ap0 ap1 ap2]
       have ov: "?p mod 100 = ?t div 10"
         using upp(6) up(5) ik unfolding word_triple_def by (simp add: numeral_2_eq_2)
-      have wt: "word_triple ?w' i = ng_step (t_carry (t_d0 ?p)) ?t"
+      have wt: "word_triple ?w' i = ng_step (decimal_double_bit (t_d0 ?p)) ?t"
         using w'_nth_body[of i] w'_nth_body[of "i + 1"] w'_nth_body[of "i + 2"]
           hi_w ik up upp(2)
-        unfolding word_triple_def ng_step_def by (simp add: numeral_2_eq_2)
+        unfolding word_triple_def ng_step_def t_carry_def by (simp add: numeral_2_eq_2)
       have hp_lt: "?p < 1000" using upp(1) unfolding word_triple_def by simp
-      have pin: "ng_step (t_carry (t_d0 ?p)) ?t \<in> set (g_ng' ! i)"
+      have pin: "ng_step (decimal_double_bit (t_d0 ?p)) ?t \<in> set (g_ng' ! i)"
         using snd_ng[unfolded guard_ng_sound_def, THEN conjunct2, rule_format, OF hi0 ht_in]
           False ik hp_in hp_lt ov by simp
       show ?thesis using wt pin by simp
@@ -721,10 +698,10 @@ proof -
       have a0: "w ! j < 10" and a1: "w ! (j + 1) < 10" and a2: "w ! (j + 2) < 10"
         using dec_nth3[OF dec] hj_w by simp_all
       note up = word_triple_unpack[OF a0 a1 a2]
-      let ?c = "if j + 3 < length w then t_carry (w ! (j + 3)) else 0"
+      let ?c = "if j + 3 < length w then decimal_double_bit (w ! (j + 3)) else False"
       have wt: "word_triple (rev ?w') (j + birth) = gr_step ?t ?c"
         using rw'_nth[of j] rw'_nth[of "j + 1"] rw'_nth[of "j + 2"] hj_w up
-        unfolding word_triple_def gr_step_def by (simp add: numeral_2_eq_2 numeral_3_eq_3)
+        unfolding word_triple_def gr_step_def t_carry_def by (simp add: numeral_2_eq_2 numeral_3_eq_3 split: if_splits)
       show ?thesis
       proof (cases "Suc j < length g_gr")
         case True
@@ -736,22 +713,21 @@ proof -
         note upq = word_triple_unpack[OF aq0 aq1 aq2]
         have ov: "?q div 10 = ?t mod 100"
           using upq(5) up(6) unfolding word_triple_def by (simp add: numeral_2_eq_2)
-        have ceq: "?c = t_carry (t_d2 ?q)" using hj3 upq(4) unfolding word_triple_def by (simp add: numeral_2_eq_2 numeral_3_eq_3)
+        have ceq: "?c = decimal_double_bit (t_d2 ?q)" using hj3 upq(4) unfolding word_triple_def by (simp add: numeral_2_eq_2 numeral_3_eq_3)
         have hq_lt: "?q < 1000" using upq(1) unfolding word_triple_def by simp
-        have gin: "gr_step ?t (t_carry (t_d2 ?q)) \<in> set (g_gr' ! (j + birth))"
+        have gin: "gr_step ?t (decimal_double_bit (t_d2 ?q)) \<in> set (g_gr' ! (j + birth))"
           using snd_gr[unfolded guard_gr_sound_def, THEN conjunct2, THEN conjunct2, THEN conjunct2,
               THEN conjunct2, THEN conjunct2, rule_format, OF hj0 ht_in]
             True hq_in hq_lt ov by simp
         show ?thesis using ij wt ceq gin by simp
       next
         case False
-        have c01: "?c = 0 \<or> ?c = 1" unfolding t_carry_def by simp
-        have gin: "gr_step ?t 0 \<in> set (g_gr' ! (j + birth)) \<and>
-            gr_step ?t 1 \<in> set (g_gr' ! (j + birth))"
+        have gin: "gr_step ?t False \<in> set (g_gr' ! (j + birth)) \<and>
+            gr_step ?t True \<in> set (g_gr' ! (j + birth))"
           using snd_gr[unfolded guard_gr_sound_def, THEN conjunct2, THEN conjunct2, THEN conjunct2,
               THEN conjunct2, THEN conjunct2, rule_format, OF hj0 ht_in]
             False by simp
-        show ?thesis using ij wt c01 gin by auto
+        show ?thesis using ij wt gin by (cases "?c") auto
       qed
     qed
   qed
