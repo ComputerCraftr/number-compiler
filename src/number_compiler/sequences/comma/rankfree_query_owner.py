@@ -37,9 +37,7 @@ from number_compiler.sequences.comma.entry_decimal import EntryOffsetCut
 from number_compiler.sequences.comma.grammar_entry_issuer import (
     GrammarEntryCut,
     GrammarEntryIssuer,
-)
-from number_compiler.sequences.comma.grammar_entry_issuer import (
-    decimal_coordinates as _decimal_coordinates,
+    decimal_coordinates,
 )
 from number_compiler.sequences.comma.native_tile_receiver import (
     NativeTileScratchRefusal,
@@ -201,10 +199,8 @@ class RankFreeCommaTerm(GrammarEntryIssuer, PackedEntryBandReceiver):
 
     def cache_generation_matches(self) -> bool:
         """Check exact cache authority, generation, and owner lifetime."""
-        if self._closed:
-            return False
-        if self._cache_issuer is None:
-            return True
+        if self._closed or self._cache_issuer is None:
+            return not self._closed
         cache = get_process_cache()
         return (
             self._cache_issuer() is cache and cache.generation == self._cache_generation
@@ -234,9 +230,9 @@ class RankFreeCommaTerm(GrammarEntryIssuer, PackedEntryBandReceiver):
                 lease,
                 self._index,
                 id(cut),
-                _decimal_coordinates(cut),
+                decimal_coordinates(cut),
                 id(view),
-                _decimal_coordinates(view) if view is not None else (),
+                decimal_coordinates(view) if view is not None else (),
             )
         ):
             raise PermissionError("comma decimal cut lost its source binding")
@@ -333,9 +329,9 @@ class RankFreeCommaTerm(GrammarEntryIssuer, PackedEntryBandReceiver):
             lease,
             self._index,
             id(cut),
-            _decimal_coordinates(cut),
+            decimal_coordinates(cut),
             id(view),
-            _decimal_coordinates(view) if view is not None else (),
+            decimal_coordinates(view) if view is not None else (),
         )
         self._decimal_reservation, self._decimal_cut, self._decimal_view = (
             reservation,
@@ -354,9 +350,7 @@ class RankFreeCommaTerm(GrammarEntryIssuer, PackedEntryBandReceiver):
             self._require_open()
             admission = registered_source_cycle_release()
             if not self.cache_generation_matches():
-                raise PermissionError(
-                    "stale comma query owner after cache reset or replacement"
-                )
+                raise PermissionError("stale comma query owner after cache reset")
             if self._lease is not None:
                 self._lease.require_active()
             if admission is None:

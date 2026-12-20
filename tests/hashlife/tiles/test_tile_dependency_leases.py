@@ -745,12 +745,9 @@ def test_application_pin_delete_failure_restores_binding_for_retry(
 
 
 def test_unclosed_application_shutdown_emits_no_weakref_cleanup_error() -> None:
-    script = str(
-        Path(__file__).resolve().parents[3]
-        / "tests/support/subprocess_probes/unclosed_application_shutdown_emits_no_weakref_cleanup_error.py"
-    )
+    script = "tests.support.subprocess_probes.unclosed_application_shutdown_emits_no_weakref_cleanup_error"
     observed = subprocess.run(
-        [sys.executable, script],
+        [sys.executable, "-m", script],
         cwd=Path(__file__).parents[3],
         check=False,
         capture_output=True,

@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from contextlib import closing
 
 from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
 from number_compiler.arithmetic.automata.slp import SLPNode, canonical_repeat_key
+from number_compiler.arithmetic.automata.slp_walks import iter_symbols
+from number_compiler.resources.ledger import ResourceLedger
 
 
 def _valid_decimal_node(arena: LedgerSLPArena, node_id: int) -> bool:
@@ -184,4 +187,37 @@ def existing_part(arena: LedgerSLPArena, root: int, begin: int, end: int) -> int
     return _existing_concat_many(arena, fragments)
 
 
-__all__ = ["existing_concat", "existing_part", "existingsymbol_at"]
+def physical_palindrome_at(
+    arena: LedgerSLPArena, root: int, ledger: ResourceLedger, owner: int
+) -> bool:
+    width = arena.nodes[root].length
+    with (
+        closing(
+            iter_symbols(
+                arena,
+                root,
+                end=width // 2,
+                ledger=ledger,
+                owner=owner,
+            )
+        ) as leading,
+        closing(
+            iter_symbols(
+                arena,
+                root,
+                begin=(width + 1) // 2,
+                reverse=True,
+                ledger=ledger,
+                owner=owner,
+            )
+        ) as trailing,
+    ):
+        return all(left == right for left, right in zip(leading, trailing, strict=True))
+
+
+__all__ = [
+    "physical_palindrome_at",
+    "existing_concat",
+    "existing_part",
+    "existingsymbol_at",
+]

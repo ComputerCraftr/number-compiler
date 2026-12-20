@@ -1,9 +1,6 @@
-import sys
-from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 import importlib.abc
 import json
+import sys
 
 forbidden = {
     "number_compiler.resources.metric_records",

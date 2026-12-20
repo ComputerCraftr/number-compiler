@@ -159,8 +159,8 @@ def test_production_reads_share_clipped_walks() -> None:
 
     from number_compiler.arithmetic.automata.slp_walks import iter_symbols
     from number_compiler.sequences.double_reverse import (
-        temporal_hashlife,
         temporal_hashlife_pointed,
+        temporal_hashlife_slp,
     )
 
     with DoubleReverseTerm(173488, 0, max_steps=8) as term:
@@ -184,7 +184,7 @@ def test_production_reads_share_clipped_walks() -> None:
 
     with DoubleReverseTerm(11, 0, max_steps=1) as term:
         with patch.object(
-            temporal_hashlife, "iter_symbols", wraps=iter_symbols
+            temporal_hashlife_slp, "iter_symbols", wraps=iter_symbols
         ) as walk:
             assert term.first_palindrome_within(1) == 1
             assert walk.call_count == 2

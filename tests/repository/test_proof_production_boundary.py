@@ -59,10 +59,10 @@ def test_dependency_gate_rejects_local_alias_and_dynamic_oracle_imports(
 
 @pytest.mark.validation  # Isolated public cold/warm workload through reverse N=64.
 def test_package_import_and_cold_warm_queries_work_with_proof_imports_blocked() -> None:
-    script = str(ROOT / "tests/support/subprocess_probes/production_proof_firewall.py")
+    script = "tests.support.subprocess_probes.production_proof_firewall"
     env = dict(os.environ)
     result = subprocess.run(
-        [sys.executable, script],
+        [sys.executable, "-m", script],
         cwd=ROOT,
         env=env,
         capture_output=True,

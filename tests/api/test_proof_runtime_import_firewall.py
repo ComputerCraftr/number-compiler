@@ -5,16 +5,12 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
-from pathlib import Path
 
 
 def test_public_family_queries_leave_proof_and_legacy_executors_unloaded() -> None:
-    program = (
-        Path(__file__).resolve().parents[2]
-        / "tests/support/subprocess_probes/public_family_queries_leave_proof_and_legacy_executors_unloaded.py"
-    )
+    program = "tests.support.subprocess_probes.public_family_queries_leave_proof_and_legacy_executors_unloaded"
     completed = subprocess.run(
-        [sys.executable, str(program)],
+        [sys.executable, "-m", program],
         check=True,
         capture_output=True,
         text=True,
@@ -25,11 +21,8 @@ def test_public_family_queries_leave_proof_and_legacy_executors_unloaded() -> No
 
 
 def test_composed_effect_requires_an_explicit_developer_import() -> None:
-    program = (
-        Path(__file__).resolve().parents[2]
-        / "tests/support/subprocess_probes/composed_effect_requires_an_explicit_developer_import.py"
-    )
+    program = "tests.support.subprocess_probes.composed_effect_requires_an_explicit_developer_import"
     completed = subprocess.run(
-        [sys.executable, str(program)], check=True, capture_output=True, text=True
+        [sys.executable, "-m", program], check=True, capture_output=True, text=True
     )
     assert json.loads(completed.stdout) == [False, False, "ComposedBlockEffect", True]

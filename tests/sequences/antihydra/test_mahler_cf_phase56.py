@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -44,7 +45,11 @@ def test_short_settled_selection_does_not_import_phase56() -> None:
         Path(__file__).resolve().parents[3]
         / "tests/support/subprocess_probes/short_settled_selection_does_not_import_phase56.py"
     )
-    subprocess.run([sys.executable, "-I", str(program), str(source)], check=True)
+    subprocess.run(
+        [sys.executable, "-S", str(program)],
+        env={**os.environ, "PYTHONPATH": str(source)},
+        check=True,
+    )
 
 
 def test_reciprocal_physical_suffix_is_selected_before_digit_read(

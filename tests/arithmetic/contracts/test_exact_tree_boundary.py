@@ -216,15 +216,11 @@ def test_public_explicit_lowering_releases_q19_output_arena_in_fresh_process() -
     import os
     import subprocess
     import sys
-    from pathlib import Path
 
     root = repository_root()
-    script = str(
-        Path(__file__).resolve().parents[3]
-        / "tests/support/subprocess_probes/public_explicit_lowering_releases_q19_output_arena_in_fresh_process.py"
-    )
+    script = "tests.support.subprocess_probes.public_explicit_lowering_releases_q19_output_arena_in_fresh_process"
     result = subprocess.run(
-        [sys.executable, script],
+        [sys.executable, "-m", script],
         cwd=root,
         env=dict(os.environ),
         capture_output=True,

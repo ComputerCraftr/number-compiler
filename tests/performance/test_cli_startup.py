@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
-from pathlib import Path
 
 import pytest
 
@@ -29,12 +28,9 @@ import pytest
 def test_cold_cli_does_not_import_unrequested_runtime_work(
     arguments: list[str],
 ) -> None:
-    script = str(
-        Path(__file__).resolve().parents[2]
-        / "tests/support/subprocess_probes/cold_cli_does_not_import_unrequested_runtime_work.py"
-    )
+    script = "tests.support.subprocess_probes.cold_cli_does_not_import_unrequested_runtime_work"
     completed = subprocess.run(
-        [sys.executable, script, json.dumps(arguments)],
+        [sys.executable, "-m", script, json.dumps(arguments)],
         capture_output=True,
         text=True,
         check=False,
@@ -43,12 +39,9 @@ def test_cold_cli_does_not_import_unrequested_runtime_work(
 
 
 def test_public_facades_keep_export_identity_without_eager_resolution() -> None:
-    script = str(
-        Path(__file__).resolve().parents[2]
-        / "tests/support/subprocess_probes/public_facades_keep_export_identity_without_eager_resolution.py"
-    )
+    script = "tests.support.subprocess_probes.public_facades_keep_export_identity_without_eager_resolution"
     completed = subprocess.run(
-        [sys.executable, script],
+        [sys.executable, "-m", script],
         capture_output=True,
         text=True,
         check=False,

@@ -17,8 +17,11 @@ def main() -> None:
     elif mode == "environment":
         print(os.environ[sys.argv[2]])
     elif mode == "generation":
-        sys.path.insert(0, sys.argv[2])
-        __import__("sample")
+        from importlib.util import module_from_spec, spec_from_file_location
+
+        spec = spec_from_file_location("sample", Path(sys.argv[2]) / "sample.py")
+        assert spec is not None and spec.loader is not None
+        spec.loader.exec_module(module_from_spec(spec))
         print(os.environ["NUMBER_COMPILER_PROOF_GENERATION"])
     elif mode == "sleep":
         time.sleep(30)
@@ -94,13 +97,17 @@ def main() -> None:
     elif mode == "exit99":
         raise SystemExit(99)
     elif mode == "guard_context":
-        sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
         from devtools.checks.process_guard import guard_context_is_live
 
         print(guard_context_is_live(os.environ))
     elif mode == "grandchild":
         result = subprocess.run(
-            [sys.executable, __file__, "guard_context"],
+            [
+                sys.executable,
+                "-m",
+                "tests.support.subprocess_probes.guard_child",
+                "guard_context",
+            ],
             check=True,
             capture_output=True,
             text=True,

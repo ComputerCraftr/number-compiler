@@ -16,6 +16,7 @@ from number_compiler.arithmetic.fields.causal_domain import (
     reverse_pair_codec,
 )
 from number_compiler.arithmetic.fields.dyadic_tile import (
+    DyadicTile,
     mirror_span,
     prefix_domain_span,
     source_span,
@@ -187,18 +188,23 @@ def test_collatz_physical_time_field_matches_scalar_and_weights_odd_events() -> 
             assert local.metrics().primitive_physical_steps <= steps
 
 
+def _canonical_tile_fixture() -> tuple[CanonicalDomainArena, DyadicTile]:
+    arena = CanonicalDomainArena(reverse_pair_codec(10))
+    source = source_span((2, 5, 11, 17), blank=0, logical_length=4)
+    tile = source.chunks[0].tile
+    return arena, tile
+
+
 def test_domain_arena_does_not_keep_tiles_alive() -> None:
     import gc
     import weakref
 
-    arena = CanonicalDomainArena(reverse_pair_codec(10))
-    source = source_span((2, 5, 11, 17), blank=0, logical_length=4)
-    tile = source.chunks[0].tile
+    arena, tile = _canonical_tile_fixture()
     observed = weakref.ref(tile)
     arena.mirror(tile)
     arena.conjugate(tile)
     arena.canonical_ref(tile)
-    del tile, source
+    del tile
     gc.collect()
     assert observed() is None
 
@@ -207,13 +213,11 @@ def test_canonical_domain_reference_survives_source_collection() -> None:
     import gc
     import weakref
 
-    arena = CanonicalDomainArena(reverse_pair_codec(10))
-    source = source_span((2, 5, 11, 17), blank=0, logical_length=4)
-    tile = source.chunks[0].tile
+    arena, tile = _canonical_tile_fixture()
     reference = arena.canonical_ref(tile)
     representative = weakref.ref(reference.tile)
     key = arena.structural_key(reference.tile)
-    del tile, source
+    del tile
     gc.collect()
     assert representative() is reference.tile
     assert arena.structural_key(reference.tile) == key
