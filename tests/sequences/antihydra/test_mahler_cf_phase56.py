@@ -40,15 +40,11 @@ def test_five_six_phase_actions_are_complete_ordered_operators(width: int) -> No
 
 def test_short_settled_selection_does_not_import_phase56() -> None:
     source = Path(__file__).resolve().parents[3] / "src"
-    program = """\
-import sys
-sys.path.insert(0, sys.argv[1])
-from number_compiler.sequences.antihydra.mahler_cf_low_period import settled_low_action
-settled_low_action(3,2)
-settled_low_action(7,4)
-assert 'number_compiler.sequences.antihydra.mahler_cf_low_phase56' not in sys.modules
-"""
-    subprocess.run([sys.executable, "-I", "-c", program, str(source)], check=True)
+    program = (
+        Path(__file__).resolve().parents[3]
+        / "tests/support/subprocess_probes/short_settled_selection_does_not_import_phase56.py"
+    )
+    subprocess.run([sys.executable, "-I", str(program), str(source)], check=True)
 
 
 def test_reciprocal_physical_suffix_is_selected_before_digit_read(

@@ -217,9 +217,14 @@ def test_guarded_cli_uses_run_local_proof_generation(
     assert evidence["child_returncode"] == int(child_outcome != "completed")
 
 
+_GUARD_CHILD = str(
+    Path(__file__).resolve().parents[1] / "support/subprocess_probes/guard_child.py"
+)
+
+
 def test_completed_child_has_real_footprint_and_log(tmp_path: Path) -> None:
     result = process_guard.run_guarded(
-        (sys.executable, "-c", "import time; print('done'); time.sleep(.15)"),
+        (sys.executable, _GUARD_CHILD, "done"),
         output=tmp_path / "worker.log",
         lock_path=tmp_path / "lock",
     )
@@ -258,11 +263,8 @@ def test_proof_generation_reaches_child_without_writing_bytecode(
             str(report),
             "--",
             sys.executable,
-            "-c",
-            (
-                "import os, sys; sys.path.insert(0, sys.argv[1]); import sample; "
-                "print(os.environ['NUMBER_COMPILER_PROOF_GENERATION'])"
-            ),
+            _GUARD_CHILD,
+            "generation",
             str(source),
         ],
     )
@@ -280,8 +282,8 @@ def test_worker_uses_explicit_working_directory(tmp_path: Path) -> None:
     result = process_guard.run_guarded(
         (
             sys.executable,
-            "-c",
-            "import pathlib; print(pathlib.Path.cwd())",
+            _GUARD_CHILD,
+            "cwd",
         ),
         output=tmp_path / "worker.log",
         cwd=working,
@@ -306,8 +308,9 @@ def test_nested_guard_cannot_raise_parent_deadline_or_memory(
     result = process_guard.run_guarded(
         (
             sys.executable,
-            "-c",
-            "import os; print(os.environ['NUMBER_COMPILER_DEADLINE_MONOTONIC'])",
+            _GUARD_CHILD,
+            "environment",
+            "NUMBER_COMPILER_DEADLINE_MONOTONIC",
         ),
         output=tmp_path / "nested.log",
         timeout=120,
@@ -335,19 +338,9 @@ def test_nested_guard_lease_requires_a_valid_supervisor_ancestor() -> None:
 
 
 def test_propagated_guard_lease_allows_authenticated_grandchild(tmp_path: Path) -> None:
-    grandchild = (
-        "from devtools.checks.process_guard import guard_context_is_live; "
-        "import os; print(guard_context_is_live(os.environ))"
-    )
-    worker = (
-        "import subprocess,sys; "
-        f"child=subprocess.run([sys.executable,'-c',{grandchild!r}],"
-        "check=True,capture_output=True,text=True); "
-        "print(child.stdout.strip())"
-    )
     output = tmp_path / "guarded-grandchild.log"
     result = process_guard.run_guarded(
-        (sys.executable, "-c", worker),
+        (sys.executable, _GUARD_CHILD, "grandchild"),
         output=output,
         cwd=repository_root(),
         timeout=10,
@@ -376,8 +369,8 @@ def test_timeout_reaps_worker(tmp_path: Path) -> None:
     result = process_guard.run_guarded(
         (
             sys.executable,
-            "-c",
-            "import os,time; print(os.getpid(), flush=True); time.sleep(30)",
+            _GUARD_CHILD,
+            "pid_sleep",
         ),
         output=log,
         timeout=0.5,
@@ -433,7 +426,7 @@ def test_active_test_deadline_reaps_stalled_pytest_child(tmp_path: Path) -> None
     )
     log = tmp_path / "worker.log"
     result = process_guard.run_guarded(
-        (sys.executable, "-c", "import time; time.sleep(30)"),
+        (sys.executable, _GUARD_CHILD, "sleep"),
         output=log,
         timeout=10,
         active_test_path=marker,
@@ -449,7 +442,7 @@ def test_malformed_active_test_marker_fails_closed(tmp_path: Path) -> None:
     marker = tmp_path / "active-test.json"
     marker.write_text("not-json")
     result = process_guard.run_guarded(
-        (sys.executable, "-c", "import time; time.sleep(30)"),
+        (sys.executable, _GUARD_CHILD, "sleep"),
         output=tmp_path / "worker.log",
         timeout=10,
         active_test_path=marker,
@@ -897,7 +890,7 @@ def test_memory_rejection_does_not_need_a_large_allocation(
         partial(_fixed_memory_reader, 100),
     )
     result = process_guard.run_guarded(
-        (sys.executable, "-c", "import time; time.sleep(30)"),
+        (sys.executable, _GUARD_CHILD, "sleep"),
         output=tmp_path / "worker.log",
         memory_bytes=1,
         lock_path=tmp_path / "lock",
@@ -923,7 +916,7 @@ def test_measurement_failure_terminates_group(
         lambda: ("test", unavailable),
     )
     result = process_guard.run_guarded(
-        (sys.executable, "-c", "import time; time.sleep(30)"),
+        (sys.executable, _GUARD_CHILD, "sleep"),
         output=tmp_path / "worker.log",
         lock_path=tmp_path / "lock",
     )
