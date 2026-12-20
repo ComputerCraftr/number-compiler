@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import re
 import shlex
 from collections.abc import Callable, Mapping
 from pathlib import Path
@@ -226,7 +227,9 @@ def inline_programs(module: ast.Module) -> tuple[int, ...]:
     lines: set[int] = set()
     for node in ast.walk(module):
         if isinstance(node, ast.Constant) and isinstance(node.value, str):
-            if "#include" in node.value and "main(" in node.value.replace(" ", ""):
+            if re.search(r"(?m)^\s*#\s*include\b", node.value) and re.search(
+                r"\bmain\s*\(", node.value
+            ):
                 lines.add(node.lineno)
         if not isinstance(node, (ast.Tuple, ast.List)) or not node.elts:
             continue

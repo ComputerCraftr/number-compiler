@@ -265,9 +265,12 @@ def test_api_rejects_invalid_root_degree(degree: object) -> None:
 def test_cli_rejects_negative_tick(
     seed: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    with pytest.raises(SystemExit):
-        main(["2rev10", "--seed", seed, "--nth", "-1"])
-    capsys.readouterr()
+    args = ["2rev10", "--seed", seed, "--nth", "-1"]
+    if seed.startswith(("sqrt(", "root(")):
+        args.extend(["--info", "spatial.digit-band", "--spatial-band-count", "1"])
+    assert main(args) == 2
+    captured = capsys.readouterr()
+    assert not captured.out and ">= 0" in captured.err
 
 
 def test_root_aliases_use_identical_signed_windows_and_refusals() -> None:
