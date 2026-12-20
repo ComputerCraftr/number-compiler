@@ -28,7 +28,10 @@ from dataclasses import dataclass
 from enum import Enum
 
 from number_compiler.arithmetic.automata.symmetry_powering import ActionTransform
-from number_compiler.arithmetic.contracts.input_validation import is_object_tuple
+from number_compiler.arithmetic.contracts.input_validation import (
+    is_object_tuple,
+    require_integer,
+)
 from number_compiler.arithmetic.fields.dyadic_tile import (
     DyadicSpan,
     DyadicTile,
@@ -184,7 +187,7 @@ class CanonicalDomainArena:
         "_canonical_hits",
         "_conjugate",
         "_conjugate_hits",
-        "_keys",
+        "_capacity",
         "_mirror",
         "_mirror_hits",
         "_refs",
@@ -192,142 +195,86 @@ class CanonicalDomainArena:
         "codec",
     )
 
-    def __init__(self, codec: DomainCellCodec) -> None:
+    def __init__(self, codec: DomainCellCodec, *, capacity: int = 4096) -> None:
         self.codec = codec
         self.carry_direction = CarryDirection.TOWARD_MSD
-        self._mirror: weakref.WeakValueDictionary[int, DyadicTile] = (
-            weakref.WeakValueDictionary()
-        )
-        self._conjugate: weakref.WeakValueDictionary[int, DyadicTile] = (
-            weakref.WeakValueDictionary()
-        )
+        self._capacity = require_integer(capacity, "domain cache capacity", 0)
+        self._mirror: weakref.WeakKeyDictionary[
+            DyadicTile, weakref.ReferenceType[DyadicTile]
+        ] = weakref.WeakKeyDictionary()
+        self._conjugate: weakref.WeakKeyDictionary[
+            DyadicTile, weakref.ReferenceType[DyadicTile]
+        ] = weakref.WeakKeyDictionary()
         self._refs: weakref.WeakKeyDictionary[
             DyadicTile, tuple[weakref.ReferenceType[DyadicTile], ActionTransform]
         ] = weakref.WeakKeyDictionary()
-        self._keys: weakref.WeakKeyDictionary[DyadicTile, tuple[object, ...]] = (
-            weakref.WeakKeyDictionary()
-        )
         self._mirror_hits = self._conjugate_hits = self._canonical_hits = 0
 
     def structural_key(self, tile: DyadicTile) -> tuple[object, ...]:
-        found = self._keys.get(tile)
-        if found is not None:
-            return found
+        """Build shared subkeys only for this comparison, never pin a DAG."""
         built: dict[DyadicTile, tuple[object, ...]] = {}
-        stack: list[tuple[DyadicTile, bool]] = [(tile, False)]
+        stack = [(tile, False)]
         while stack:
             node, ready = stack.pop()
-            cached = self._keys.get(node)
-            if cached is not None:
-                built[node] = cached
+            if node in built:
                 continue
             if node.level == 0:
                 if node.symbol is None:
                     raise AssertionError(node)
-                key: tuple[object, ...] = (0, int(node.symbol))
-                self._keys[node] = key
-                built[node] = key
-                continue
-            if node.left is None or node.right is None:
+                built[node] = (0, int(node.symbol))
+            elif node.left is None or node.right is None:
                 raise AssertionError(node)
-            if not ready:
-                stack.append((node, True))
-                if node.right not in built and node.right not in self._keys:
-                    stack.append((node.right, False))
-                if node.left not in built and node.left not in self._keys:
-                    stack.append((node.left, False))
+            elif not ready:
+                stack.extend(((node, True), (node.right, False), (node.left, False)))
+            else:
+                built[node] = (node.level, built[node.left], built[node.right])
+        return built[tile]
+
+    def _involution(self, tile: DyadicTile, *, mirror: bool) -> DyadicTile:
+        cache = self._mirror if mirror else self._conjugate
+        # Pin dependencies in the traversal only. Eviction or a weak value
+        # expiring between siblings cannot invalidate an in-flight result.
+        built: dict[DyadicTile, DyadicTile] = {}
+        stack = [(tile, False)]
+        while stack:
+            node, ready = stack.pop()
+            if node in built:
                 continue
-            lk = self._keys.get(node.left, built.get(node.left))
-            rk = self._keys.get(node.right, built.get(node.right))
-            if lk is None or rk is None:
+            reference = cache.get(node)
+            if reference is not None and (cached := reference()) is not None:
+                built[node] = cached
+                if node is tile:
+                    if mirror:
+                        self._mirror_hits += 1
+                    else:
+                        self._conjugate_hits += 1
+                continue
+            if node.level == 0:
+                if node.symbol is None:
+                    raise AssertionError(node)
+                symbol = int(node.symbol)
+                out = leaf(symbol if mirror else self.codec.conjugate_symbol(symbol))
+            elif node.left is None or node.right is None:
                 raise AssertionError(node)
-            key = (node.level, lk, rk)
-            self._keys[node] = key
-            built[node] = key
-        return self._keys[tile]
+            elif not ready:
+                stack.extend(((node, True), (node.right, False), (node.left, False)))
+                continue
+            else:
+                left, right = built[node.left], built[node.right]
+                out = join(right, left) if mirror else join(left, right)
+            built[node] = out
+            if self._capacity:
+                for source, result in ((out, node), (node, out)):
+                    if source not in cache and len(cache) >= self._capacity:
+                        del cache[next(iter(cache))]
+                    cache[source] = weakref.ref(result)
+        return built[tile]
 
     def mirror(self, tile: DyadicTile) -> DyadicTile:
-        found = self._mirror.get(tile.node_id)
-        if found is not None:
-            self._mirror_hits += 1
-            return found
-        built: dict[DyadicTile, DyadicTile] = {}
-        stack: list[tuple[DyadicTile, bool]] = [(tile, False)]
-        while stack:
-            node, ready = stack.pop()
-            cached = self._mirror.get(node.node_id)
-            if cached is not None:
-                built[node] = cached
-                continue
-            if node.level == 0:
-                if node.symbol is None:
-                    raise AssertionError(node)
-                out = leaf(int(node.symbol))
-                self._mirror[node.node_id] = out
-                self._mirror[out.node_id] = node
-                built[node] = out
-                continue
-            if node.left is None or node.right is None:
-                raise AssertionError(node)
-            if not ready:
-                stack.append((node, True))
-                if node.left not in built and node.left.node_id not in self._mirror:
-                    stack.append((node.left, False))
-                if node.right not in built and node.right.node_id not in self._mirror:
-                    stack.append((node.right, False))
-                continue
-            ml = self._mirror.get(node.left.node_id, built.get(node.left))
-            mr = self._mirror.get(node.right.node_id, built.get(node.right))
-            if ml is None or mr is None:
-                raise AssertionError(node)
-            out = join(mr, ml)
-            self._mirror[node.node_id] = out
-            self._mirror[out.node_id] = node
-            built[node] = out
-        return built[tile]
+        return self._involution(tile, mirror=True)
 
     def conjugate(self, tile: DyadicTile) -> DyadicTile:
-        found = self._conjugate.get(tile.node_id)
-        if found is not None:
-            self._conjugate_hits += 1
-            return found
-        built: dict[DyadicTile, DyadicTile] = {}
-        stack: list[tuple[DyadicTile, bool]] = [(tile, False)]
-        while stack:
-            node, ready = stack.pop()
-            cached = self._conjugate.get(node.node_id)
-            if cached is not None:
-                built[node] = cached
-                continue
-            if node.level == 0:
-                if node.symbol is None:
-                    raise AssertionError(node)
-                out = leaf(self.codec.conjugate_symbol(int(node.symbol)))
-                self._conjugate[node.node_id] = out
-                self._conjugate[out.node_id] = node
-                built[node] = out
-                continue
-            if node.left is None or node.right is None:
-                raise AssertionError(node)
-            if not ready:
-                stack.append((node, True))
-                if (
-                    node.right not in built
-                    and node.right.node_id not in self._conjugate
-                ):
-                    stack.append((node.right, False))
-                if node.left not in built and node.left.node_id not in self._conjugate:
-                    stack.append((node.left, False))
-                continue
-            left = self._conjugate.get(node.left.node_id, built.get(node.left))
-            right = self._conjugate.get(node.right.node_id, built.get(node.right))
-            if left is None or right is None:
-                raise AssertionError(node)
-            out = join(left, right)
-            self._conjugate[node.node_id] = out
-            self._conjugate[out.node_id] = node
-            built[node] = out
-        return built[tile]
+        return self._involution(tile, mirror=False)
 
     def transformed(self, tile: DyadicTile, transform: ActionTransform) -> DyadicTile:
         out = tile
@@ -356,11 +303,15 @@ class CanonicalDomainArena:
             candidates, key=lambda item: (self.structural_key(item[0]), int(item[1]))
         )
         ref = CanonicalDomainRef(representative, transform)
-        self._refs[tile] = (weakref.ref(representative), transform)
+        if self._capacity:
+            if tile not in self._refs and len(self._refs) >= self._capacity:
+                del self._refs[next(iter(self._refs))]
+            self._refs[tile] = (weakref.ref(representative), transform)
         return ref
 
     def metrics(self) -> dict[str, int | str]:
         return {
+            "capacity_per_table": self._capacity,
             "canonical_refs": len(self._refs),
             "mirror_cache": len(self._mirror),
             "conjugate_cache": len(self._conjugate),

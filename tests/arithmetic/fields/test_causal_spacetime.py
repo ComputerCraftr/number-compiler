@@ -218,3 +218,34 @@ def test_canonical_domain_reference_survives_source_collection() -> None:
     assert representative() is reference.tile
     assert arena.structural_key(reference.tile) == key
     assert arena.canonical_ref(reference.tile).tile is reference.tile
+
+
+@pytest.mark.parametrize("capacity", [0, 1, 7])
+def test_canonical_domain_live_pressure_and_retirement(capacity: int) -> None:
+    import gc
+    import weakref
+
+    from number_compiler.arithmetic.fields.dyadic_tile import join, leaf
+
+    arena = CanonicalDomainArena(reverse_pair_codec(), capacity=capacity)
+    live = [join(leaf(i // 10), leaf(i % 10)) for i in range(100)]
+    mirrors = [arena.mirror(tile) for tile in live]
+    complements = [arena.conjugate(tile) for tile in live]
+    references = [arena.canonical_ref(tile) for tile in live]
+    for name in ("canonical_refs", "mirror_cache", "conjugate_cache"):
+        assert int(arena.metrics()[name]) <= capacity
+    for index in (99, 0):
+        assert arena.mirror(live[index]) is mirrors[index]
+        assert arena.conjugate(live[index]) is complements[index]
+        assert arena.canonical_ref(live[index]) == references[index]
+        before = int(arena.metrics()["canonical_hits"])
+        assert arena.canonical_ref(live[index]) == references[index]
+        assert int(arena.metrics()["canonical_hits"]) == before + int(capacity > 0)
+    old = weakref.ref(live[0])
+    generation = live[0].node_id
+    del live, mirrors, complements, references
+    gc.collect()
+    assert old() is None
+    replacement = join(leaf(0), leaf(0))
+    assert replacement.node_id > generation
+    assert arena.mirror(replacement) is replacement
