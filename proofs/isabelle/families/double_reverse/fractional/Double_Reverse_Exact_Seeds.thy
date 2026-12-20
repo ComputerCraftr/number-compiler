@@ -99,6 +99,10 @@ proof -
   show ?thesis by (metis red m1 m2)
 qed
 
+text \<open>Conditional transfer lemma: assumes the integer seed-1 cut-662
+guard as a premise (the all-future cut-662 guard is not yet discharged
+in Isabelle). Seven finite witness ticks (16,444--18,174) are checked
+in the tracked validation tests.\<close>
 corollary even_cut_662:
   fixes orbit :: "nat \<Rightarrow> nat"
   assumes guard: "\<And>t. 16445 \<le> t \<Longrightarrow>
@@ -118,8 +122,10 @@ proof -
   show ?thesis using h by (simp only: s)
 qed
 
-text \<open>Four alternating rail phases are grouped in one block.
-The executable guard supplies the premise for seed 196 at cut 5631.\<close>
+text \<open>Conditional transfer lemma: four alternating rail phases are grouped
+in one block. Assumes the 576-block return at cut 5,631 as a premise;
+the literal seed-196 entry to tick 180,000 is not yet discharged in
+Isabelle (see \<open>devtools/verification/check_seed196_cut5631.py\<close>).\<close>
 corollary aligned_rail_196:
   fixes rail :: "nat \<Rightarrow> nat"
   assumes blocks: "\<And>b phase. phase < 4 \<Longrightarrow>

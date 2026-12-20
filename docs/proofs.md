@@ -67,22 +67,42 @@ recurrence and the 78-pair moving read with its shorter-period witnesses.
 The cone theorem assumes the source digits and the interior transition.
 
 The [exact seed theory](../proofs/isabelle/families/double_reverse/fractional/Double_Reverse_Exact_Seeds.thy)
-checks carry-mask arithmetic, the integer inequalities used for root
-windows and fixed-scale digit transport. The `10^-662` tenths return
-uses the [separate integer guard](../proofs/certificates/2rev10_fractional/INTEGRATION.md).
-The [seed 196 executable guard](../proofs/certificates/seed196_cut5631/README.md)
-covers the alternating rail at cut 5,631. Its 576 blocks correspond to
-2,304 physical ticks. Both guards remain external premises in Isabelle.
-The [root evaluator](../src/number_compiler/sequences/double_reverse/radix_window.py)
-and [rational evaluator](../src/number_compiler/sequences/double_reverse/rational.py)
-have executable tests. The kernel results do not verify the Python programs end to end.
+checks carry arithmetic, root bounds and fixed decimal scales. The
+[alignment tests](../tests/api/test_fractional_certificate_alignment.py)
+compare the rational evaluator with all 1,000 three-digit neighborhoods
+and two moving cycles. The [square-root tests](../tests/api/test_sqrt_double_reverse.py)
+check a 17-digit read after two ticks.
 
-For seed 1 the [cut-109 LRAT replay](../proofs/certificates/seed1_complementary/cut109/README.md)
-checks a 576-tick return from tick 2,224 on the complementary rail.
-The [free-right graph checks](../proofs/certificates/seed1_complementary/graphs/README.md)
-keep the full left interface fixed. Their one-bit selectors determine the
-output even though many internal histories remain possible. These checks
-are separate from the seed-196 guard and the Isabelle session.
+### What a finite check establishes
+
+For `10^-662`, tenths at an even tick reads the 662nd digit from the
+units end of the seed-1 integer orbit. The [seven witnesses](../tests/validation/reversal/test_seed1_cut662_witnesses.py)
+include a mismatch at tick 16,444 and a match at 16,446 after a shift of
+1,728 ticks. The theorem `even_cut_662` transfers an assumed integer
+return to this readout. The witnesses leave that all-future premise open.
+
+For seed 1 at cut 109, the [selector test](../tests/validation/reversal/test_seed1_cut109_selector.py)
+holds the left boundary fixed and lets the right carry vary. A path can
+return to the same sheet at width 13. At width 14 the selector must
+switch sheets. This checks behavior that a single orbit misses. Proving
+that the seed enters the guard and stays there remains a separate
+obligation. No packaged lookup relies on this test.
+
+For seed 196 at cut 5,631, run the [development replay](../devtools/verification/check_seed196_cut5631.py)
+with `python -m devtools.verification.check_seed196_cut5631` and a C11
+compiler. The replay starts at the seed and reaches tick 180,000. It
+checks 576 four-tick blocks on the rail that reads from the units end
+on even ticks and the leading end on odd ticks. The Isabelle lemma
+`aligned_rail_196` assumes the block return. A kernel proof of entry
+and closure is still needed for a certified runtime read.
+
+### Reproducing proofs from a clone
+
+Use the tracked theories, test sources and declared toolchain. Proof
+checks must run without downloaded archives, local research files or
+previous exports. This applies even to archives with pinned hashes.
+Build temporary outputs from the checked-out sources. Ordinary wheel
+building and inspection remain part of distribution verification.
 
 The [`Double_Reverse_Temporal_Refinement`](../proofs/isabelle/families/double_reverse/ROOT) session checks reflected SLP seams,
 normalization, block construction, emission and endpoints. Its endpoint theory
