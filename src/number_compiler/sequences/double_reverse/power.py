@@ -538,9 +538,9 @@ class DoubleReverseTerm(DoubleReverseBankMixin):
         except UncertifiedPointedStencilError:
             root = self.endpoint_root()
             return self._arena.nodes[root].length
-        return self._pointed_shape(entry)[3]
+        return self.pointed_shape(entry)[3]
 
-    def _pointed_shape(
+    def pointed_shape(
         self, entry: DoubleReverseSourcePrefix
     ) -> tuple[int, int, int, int]:
         """Resolve and budget the one exact source prefix plus F growth law."""
@@ -588,7 +588,7 @@ class DoubleReverseTerm(DoubleReverseBankMixin):
             max_prefix=min(32, self.generation - 2),
             require_even_remainder=True,
         )
-        root, phase, f_steps, width = self._pointed_shape(entry)
+        root, phase, f_steps, width = self.pointed_shape(entry)
         if not 0 <= position < width:
             raise IndexError(position)
         point = self._adapter.temporal_hashlife.pointed_stencil(
@@ -670,7 +670,7 @@ class DoubleReverseTerm(DoubleReverseBankMixin):
         )
         if entry.certified_phase is None:
             raise AssertionError("admitted temporal bank lacks its certified phase")
-        root, phase, steps, _width = self._pointed_shape(entry)
+        root, phase, steps, _width = self.pointed_shape(entry)
         return protected_periodic_bank(
             self._arena,
             root,
@@ -722,7 +722,7 @@ class DoubleReverseTerm(DoubleReverseBankMixin):
         )
         if entry.certified_phase is None:
             raise AssertionError("authenticated bank lacks its boundary phase")
-        root, phase, steps, _width = self._pointed_shape(entry)
+        root, phase, steps, _width = self.pointed_shape(entry)
         try:
             return joint_radix25_temporal_bank(
                 self._arena,

@@ -36,6 +36,7 @@ from number_compiler.sequences.double_reverse.temporal_hashlife_borders import (
 )
 from number_compiler.sequences.double_reverse.temporal_hashlife_types import (
     PointedDigitStencil,
+    UncertifiedPointedStencilError,
 )
 
 if TYPE_CHECKING:
@@ -352,7 +353,46 @@ def read_digit_band(term: DoubleReverseTerm, start: int, count: int) -> tuple[in
     result = translated_band(term, start, count)
     if result is not None:
         return result
+    result = _shared_pointed_band(term, start, count)
+    if result is not None:
+        return result
     return tuple(_iter_fallback_band(term, start, count))
+
+
+def _shared_pointed_band(
+    term: DoubleReverseTerm, start: int, count: int
+) -> tuple[int, ...] | None:
+    """Use the existing short pointed cone before independent cell reads."""
+    ledger = term.resource_ledger
+    if (
+        not 2 <= count <= 18
+        or term.generation < 6
+        or term.source_record.has_guarded_band
+        or (term.seed == 196 and start < 4)
+        or ledger.max_nodes is not None
+        or ledger.max_cache_entries is not None
+        or term.issued_completed_endpoint_root() is not None
+    ):
+        return None
+    adapter = term.source_adapter
+    try:
+        entry = adapter.certified_prefix_entry(
+            term.generation,
+            max_prefix=min(32, term.generation - 2),
+            require_even_remainder=True,
+        )
+    except UncertifiedPointedStencilError:
+        return None
+    root, phase, steps, width = term.pointed_shape(entry)
+    # Leave the existing four-tick digit action in charge of these cells.
+    if steps == 2:
+        return None
+    stop = start + count
+    if stop > width:
+        raise IndexError(max(start, width))
+    return adapter.temporal_hashlife.pointed_window(
+        root, steps, phase, width - stop, count
+    )[::-1]
 
 
 def _iter_fallback_band(

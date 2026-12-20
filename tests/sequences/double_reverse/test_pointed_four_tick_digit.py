@@ -222,3 +222,51 @@ def test_public_fallback_band_walks_completed_endpoint_once(
             with pytest.raises(IndexError, match=str(len(expected))):
                 term.read_digit_band(len(expected) - 1, 2)
             assert walk.call_count == 2
+
+
+def test_cold_public_short_band_shares_one_certified_cone() -> None:
+    from unittest.mock import patch
+
+    from number_compiler.api.reverse_payloads import DoubleReverseTermPayload
+    from number_compiler.sequences.double_reverse import temporal_hashlife_pointed
+    from number_compiler.sequences.double_reverse.source_adapter import (
+        DoubleReverseSourceAdapter,
+    )
+
+    query = DoubleReverseTermQuery(32, seed=1)
+    literal = tuple(map(int, reversed(str(iterate_double_reverse(1, 32)))))
+    projected = NumberCompiler().project(query)
+    assert isinstance(projected.payload, DoubleReverseTermPayload)
+    with (
+        patch.object(
+            DoubleReverseSourceAdapter,
+            "certified_prefix_entry",
+            autospec=True,
+            side_effect=DoubleReverseSourceAdapter.certified_prefix_entry,
+        ) as prefix,
+        patch.object(
+            temporal_hashlife_pointed,
+            "_pointed_causal_window",
+            wraps=temporal_hashlife_pointed._pointed_causal_window,
+        ) as window,
+    ):
+        assert projected.read_digit_band(0, 3) == literal[:3]
+        assert prefix.call_count == window.call_count == 1
+        assert window.call_args.args[-1] == 3
+        assert projected.payload.term.issued_completed_endpoint_root() is None
+        with pytest.raises(IndexError, match=str(len(literal))):
+            projected.read_digit_band(len(literal) - 1, 2)
+        assert prefix.call_count == 2
+        assert window.call_count == 1
+
+
+def test_public_short_band_prefix_refusal_keeps_exact_endpoint_fallback() -> None:
+    from number_compiler.api.reverse_payloads import DoubleReverseTermPayload
+
+    # The short seed has not entered a supported border class early enough
+    # for a two-tick pointed step at generation 6.
+    projected = NumberCompiler().project(DoubleReverseTermQuery(6, seed=1))
+    assert isinstance(projected.payload, DoubleReverseTermPayload)
+    assert projected.payload.term.issued_completed_endpoint_root() is None
+    assert projected.read_digit_band(0, 2) == (2, 4)
+    assert projected.payload.term.issued_completed_endpoint_root() is not None
