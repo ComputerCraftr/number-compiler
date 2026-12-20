@@ -433,13 +433,15 @@ lemma ng_rows_cons:
       (\<forall>p \<in> set prev. p < 1000 \<longrightarrow> p mod 100 = t div 10 \<longrightarrow> ng_step (t_carry (t_d0 p)) t \<in> set b')"
     and tail: "ng_rows_ok b g g'"
   shows "ng_rows_ok prev (b # g) (b' # g')"
-  using head tail unfolding ng_rows_ok_def by (auto split: nat.split)
+  using head tail unfolding ng_rows_ok_def
+  by (simp add: All_less_Suc2 nth_Cons')
 
 lemma guard_ng_from_rows:
   assumes head: "\<forall>t \<in> set b. t < 1000 \<and> ng_step 0 t \<in> set b'"
     and tail: "ng_rows_ok b g g'"
   shows "guard_ng_sound (b # g) (b' # g')"
-  using head tail unfolding guard_ng_sound_def ng_rows_ok_def by (auto split: nat.split)
+  using head tail unfolding guard_ng_sound_def ng_rows_ok_def
+  by (simp add: All_less_Suc2 nth_Cons')
 
 definition gr_rows_ok :: "nat list list \<Rightarrow> nat list list \<Rightarrow> bool" where
   "gr_rows_ok g g' \<longleftrightarrow>
@@ -454,14 +456,14 @@ lemma gr_rows_nil: "gr_rows_ok [] []" unfolding gr_rows_ok_def by simp
 lemma gr_rows_single:
   "(\<forall>t \<in> set b. t < 1000 \<and> gr_step t 0 \<in> set b' \<and> gr_step t 1 \<in> set b') \<Longrightarrow>
     gr_rows_ok [b] [b']"
-  unfolding gr_rows_ok_def by auto
+  unfolding gr_rows_ok_def by (simp add: All_less_Suc2)
 
 lemma gr_rows_cons2:
   assumes head: "\<forall>t \<in> set b0. t < 1000 \<and>
       (\<forall>q \<in> set b1. q < 1000 \<longrightarrow> q div 10 = t mod 100 \<longrightarrow> gr_step t (t_carry (t_d2 q)) \<in> set b0')"
     and tail: "gr_rows_ok (b1 # g) g'"
   shows "gr_rows_ok (b0 # b1 # g) (b0' # g')"
-  using head tail unfolding gr_rows_ok_def by (auto split: nat.split)
+  using head tail unfolding gr_rows_ok_def by (auto simp: All_less_Suc2)
 
 lemma guard_gr0_from_rows:
   assumes hd0: "\<forall>t \<in> set b0. 100 \<le> t \<and> t < 1000 \<and> t_carry (t_d0 t) = 0"
@@ -482,7 +484,7 @@ lemma gr1_rows_cons2:
       (\<forall>q \<in> set b1. q < 1000 \<longrightarrow> q div 10 = t mod 100 \<longrightarrow> gr_step t (t_carry (t_d2 q)) \<in> set b0')"
     and tail: "gr1_rows_ok (b1 # g) g'"
   shows "gr1_rows_ok (b0 # b1 # g) (b0' # g')"
-  using head tail unfolding gr1_rows_ok_def by (auto split: nat.split)
+  using head tail unfolding gr1_rows_ok_def by (auto simp: All_less_Suc2)
 
 lemma guard_gr1_from_rows:
   assumes hd0: "\<forall>t \<in> set b0. 100 \<le> t \<and> t < 1000 \<and> t_carry (t_d0 t) = 1"
@@ -508,7 +510,7 @@ lemma admit_nil: "2 \<le> length xs \<Longrightarrow> guard_admits xs []"
 lemma admit_cons:
   "t_pack a b c \<in> set bk \<Longrightarrow> guard_admits (b # c # xs) g \<Longrightarrow>
     guard_admits (a # b # c # xs) (bk # g)"
-  unfolding guard_admits_def word_triple_def by (auto split: nat.split)
+  unfolding guard_admits_def word_triple_def by (auto simp: All_less_Suc2)
 
 lemma ng_pair_skip:
   "p mod 100 = m1 \<Longrightarrow> t div 10 = m2 \<Longrightarrow> m1 \<noteq> m2 \<Longrightarrow>
