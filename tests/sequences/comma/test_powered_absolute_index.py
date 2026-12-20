@@ -696,3 +696,34 @@ def test_grammar_binding_rejects_replaced_equal_node_storage() -> None:
             query.require_active()
     finally:
         query.close()
+
+
+def test_identical_grammar_rebinding_gets_fresh_cut_authority() -> None:
+    from tests.validation.runtime.comma_decimal_source_cases import N
+
+    bindings: list[tuple[int, int, int]] = []
+    old_cut = None
+    for _ in range(4):
+        arena, root = grammar(N + 1230)
+        owner = RankFreeCommaTerm.from_index_grammar(arena, root, shared_cache=False)
+        try:
+            assert owner.read_digit_band(0, 8) == band(10**929 + 3 + 46 * 1230, 0, 8)
+            query = access.grammar_query(owner)
+            binding = query.source_binding()
+            assert binding not in bindings
+            if bindings:
+                assert binding[1:] == bindings[0][1:]
+            bindings.append(binding)
+            current = access.grammar_cut(owner)
+            current.require_active()
+            if old_cut is not None:
+                with pytest.raises((PermissionError, ValueError)):
+                    old_cut.require_active()
+            old_cut = current
+            assert owner.read_digit_band(0, 8) == band(10**929 + 3 + 46 * 1230, 0, 8)
+        finally:
+            owner.close()
+        assert owner.ledger.nodes == owner.ledger.entries == 0
+    assert old_cut is not None
+    with pytest.raises((PermissionError, ValueError)):
+        old_cut.require_active()

@@ -302,3 +302,26 @@ def test_completed_endpoint_keeps_precedence_over_new_pointed_work() -> None:
         assert after.get(
             "double_reverse_pointed_stencil_publications", 0
         ) == before.get("double_reverse_pointed_stencil_publications", 0)
+
+
+def test_recreated_source_prefix_never_accepts_prior_owner_cursor() -> None:
+    old = None
+    bindings: list[tuple[int | str | None, ...]] = []
+    for _ in range(4):
+        with DoubleReverseTerm(196, 64, max_steps=128) as term:
+            term.temporal_border_bank()
+            engine = term.temporal_engine
+            entry = engine.source_prefix()
+            assert entry is not None
+            binding = source_prefix_binding(entry)
+            assert binding not in bindings
+            if bindings:
+                assert binding[1:4] == bindings[0][1:4]
+                assert binding[5:8] == bindings[0][5:8]
+            bindings.append(binding)
+            assert engine.source_prefix() == entry
+            assert engine.validate_source_prefix(entry) is entry
+            if old is not None:
+                with pytest.raises(ValueError):
+                    engine.validate_source_prefix(old)
+            old = entry

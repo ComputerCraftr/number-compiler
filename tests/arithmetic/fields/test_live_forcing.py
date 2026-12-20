@@ -193,3 +193,22 @@ def test_construction_workspace_is_not_retained_by_empty_view() -> None:
     with LiveForcingProjection(arena, expression) as view:
         assert tuple(view.packets()) == ()
         assert (ledger.entries, ledger.nodes) == retained
+
+
+def test_recreated_innovation_arena_rejects_same_local_foreign_id() -> None:
+    identity = SemanticIdentity("", ("recreated",))
+    retired = None
+    for _ in range(8):
+        ledger = ResourceLedger(max_nodes=256, max_cache_entries=64)
+        arena = SymbolicInnovationArena(ledger)
+        current = arena.atom(identity)
+        assert arena.atom(identity) == current
+        assert arena.resolve(current) is not None
+        if retired is not None:
+            assert current.local_id == retired.local_id
+            assert current.owner.serial != retired.owner.serial
+            with pytest.raises(ValueError):
+                arena.resolve(retired)
+        retired = current
+        arena.close()
+        assert ledger.nodes == ledger.entries == 0
