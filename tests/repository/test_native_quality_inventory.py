@@ -547,3 +547,27 @@ def test_c_warning_probe_keeps_supported_pedantic() -> None:
     compiler = shutil.which("clang++")
     assert compiler is not None, "clang++ is required by the native quality gate"
     assert "-Wpedantic" in quality.portable_warnings(compiler, "c")
+
+
+def test_replay_and_native_oracles_are_quality_units() -> None:
+    units, _ = quality.tracked_sources()
+    assert {
+        Path("devtools/verification/seed196_cut5631.cpp"),
+        Path("tests/validation/reversal/native_relative_cells.cpp"),
+        Path("tests/validation/reversal/native_periodic_identity.cpp"),
+    } <= set(units)
+
+
+def test_inline_executable_fixtures_fail_source_policy() -> None:
+    import ast
+
+    from devtools.checks.validation_entrypoints import inline_programs
+
+    python = 'args = [sys.executable, "-I", "-c", source]'
+    native = 'program = "#include <cstdio>\\nint main() {}"'
+    assert inline_programs(ast.parse(python)) == (1,)
+    assert inline_programs(ast.parse(native)) == (1,)
+    assert inline_programs(ast.parse('args = ["git", "-c", "color.ui=false"]')) == ()
+    assert (
+        inline_programs(ast.parse('args = [python, "-m", "pytest", "-c", path]')) == ()
+    )

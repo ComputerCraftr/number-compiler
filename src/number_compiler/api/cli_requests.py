@@ -465,7 +465,7 @@ _CANONICAL_PARSER = parser
 
 
 @lru_cache(maxsize=32)
-def _stock_parser(
+def stock_parser(
     demanded_family: FamilyId | None, demanded_oeis: str | None
 ) -> argparse.ArgumentParser:
     return _CANONICAL_PARSER(
@@ -499,7 +499,7 @@ def parse_request(
         if candidate in capabilities:
             demanded_family = candidate
     if registry is None and parser is _CANONICAL_PARSER:
-        command = _stock_parser(
+        command = stock_parser(
             demanded_family, None if route is None else route.identifier
         )
     elif route is not None:

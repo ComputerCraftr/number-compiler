@@ -166,6 +166,11 @@ def validation_entrypoint_violations(
 
     for path, module in sources.items():
         relative = path.relative_to(root)
+        if relative.parts[0] in ("tests", "devtools"):
+            for line in inline_programs(module):
+                violations.append(
+                    f"{relative.as_posix()}:{line}: move executable fixture into tracked source"
+                )
         if not any(relative.is_relative_to(directory) for directory in owned_roots):
             continue
         if relative in orchestration:
@@ -214,3 +219,31 @@ def validation_entrypoint_violations(
                     f"{relative.as_posix()}:{node.lineno}: pytest must be launched by the shared release runner"
                 )
     return tuple(sorted(violations))
+
+
+def inline_programs(module: ast.Module) -> tuple[int, ...]:
+    """Flag embedded executables while allowing Git and pytest configuration."""
+    lines: set[int] = set()
+    for node in ast.walk(module):
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            if "#include" in node.value and "main(" in node.value.replace(" ", ""):
+                lines.add(node.lineno)
+        if not isinstance(node, (ast.Tuple, ast.List)) or not node.elts:
+            continue
+        launcher = node.elts[0]
+        if isinstance(launcher, ast.Constant) and isinstance(launcher.value, str):
+            if not Path(launcher.value).name.startswith(("python", "pypy")):
+                continue
+        elif not (
+            isinstance(launcher, ast.Attribute)
+            and launcher.attr == "executable"
+            or isinstance(launcher, ast.Name)
+            and launcher.id in {"python", "interpreter", "installed"}
+        ):
+            continue
+        for item in node.elts[1:]:
+            if isinstance(item, ast.Constant) and item.value == "-m":
+                break
+            if isinstance(item, ast.Constant) and item.value == "-c":
+                lines.add(node.lineno)
+    return tuple(sorted(lines))

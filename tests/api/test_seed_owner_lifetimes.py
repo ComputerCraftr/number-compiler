@@ -4,7 +4,9 @@ import gc
 import weakref
 
 from number_compiler import DoubleReverseTermQuery, NumberCompiler
-from number_compiler.api.cli_requests import _stock_parser  # pyright: ignore[reportPrivateUsage]
+from number_compiler.api.cli_oeis import OEIS_COMMANDS
+from number_compiler.api.cli_requests import stock_parser
+from number_compiler.api.family_registry import CAPABILITIES
 from number_compiler.api.reverse_payloads import DoubleReverseTermPayload
 from number_compiler.arithmetic.contracts.family_identity import FamilyId
 
@@ -38,10 +40,20 @@ def test_seed_owners_evict_and_release_without_aliasing() -> None:
 
 
 def test_stock_parser_reuses_bounded_schema_without_request_state() -> None:
-    _stock_parser.cache_clear()
-    parser = _stock_parser(FamilyId.DOUBLE_REVERSE, None)
-    assert _stock_parser(FamilyId.DOUBLE_REVERSE, None) is parser
-    info = _stock_parser.cache_info()
+    stock_parser.cache_clear()
+    parser = stock_parser(FamilyId.DOUBLE_REVERSE, None)
+    assert stock_parser(FamilyId.DOUBLE_REVERSE, None) is parser
+    info = stock_parser.cache_info()
     assert info.hits == 1 and info.currsize == 1 and info.maxsize == 32
-    _stock_parser.cache_clear()
-    assert _stock_parser.cache_info().currsize == 0
+    reference = weakref.ref(parser)
+    for family in CAPABILITIES:
+        stock_parser(family, None)
+    for route in OEIS_COMMANDS:
+        stock_parser(None, route)
+    assert stock_parser.cache_info().currsize == len(CAPABILITIES) + len(OEIS_COMMANDS)
+    assert stock_parser(FamilyId.DOUBLE_REVERSE, None) is parser
+    del parser
+    stock_parser.cache_clear()
+    gc.collect()
+    assert reference() is None
+    assert stock_parser.cache_info().currsize == 0
