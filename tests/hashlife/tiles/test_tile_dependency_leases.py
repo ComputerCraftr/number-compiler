@@ -745,21 +745,12 @@ def test_application_pin_delete_failure_restores_binding_for_retry(
 
 
 def test_unclosed_application_shutdown_emits_no_weakref_cleanup_error() -> None:
-    script = """
-from number_compiler.arithmetic.contracts.block_kernel import BaseBlockEffect
-from tests.support.tile_kernel import make_tile_runtime, make_tile_from_symbols
-
-_ledger, tiles, adapter, action, scheduler = make_tile_runtime(BaseBlockEffect(3))
-source = make_tile_from_symbols(tiles, adapter, action, (0, 0, 0, 1))
-application = scheduler.application(
-    action,
-    source.tile,
-    adapter.initial_ports(action),
-    adapter.wiring(action),
-)
-"""
+    script = str(
+        Path(__file__).resolve().parents[3]
+        / "tests/support/subprocess_probes/unclosed_application_shutdown_emits_no_weakref_cleanup_error.py"
+    )
     observed = subprocess.run(
-        [sys.executable, "-c", script],
+        [sys.executable, script],
         cwd=Path(__file__).parents[3],
         check=False,
         capture_output=True,

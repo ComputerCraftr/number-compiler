@@ -852,16 +852,13 @@ def test_negative_conditional_memo_is_exact_horizon_scoped() -> None:
 def test_common_collatz_import_does_not_load_conditional_graph() -> None:
     import subprocess
     import sys
+    from pathlib import Path
 
-    code = (
-        "import sys; "
-        "import number_compiler.sequences.collatz.execution.temporal_run_executor; "
-        "assert 'number_compiler.sequences.collatz.carry_boundary.conditional_border_moore' "
-        "not in sys.modules; "
-        "assert 'number_compiler.sequences.collatz.execution.conditional_scheduler_adapter' "
-        "not in sys.modules"
+    code = str(
+        Path(__file__).resolve().parents[4]
+        / "tests/support/subprocess_probes/common_collatz_import_does_not_load_conditional_graph.py"
     )
-    subprocess.run([sys.executable, "-c", code], check=True, timeout=10)
+    subprocess.run([sys.executable, code], check=True, timeout=10)
 
 
 def test_pointed_fast_refusal_makes_no_large_discovery_reservation() -> None:

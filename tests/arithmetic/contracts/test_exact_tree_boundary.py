@@ -216,41 +216,15 @@ def test_public_explicit_lowering_releases_q19_output_arena_in_fresh_process() -
     import os
     import subprocess
     import sys
+    from pathlib import Path
 
     root = repository_root()
-    script = """
-import gc
-from number_compiler import ReverseAddPoweredTerm
-from number_compiler.arithmetic.fields.dyadic_tile import tile_arena_metrics
-from number_compiler.sequences.reverse_add.admission.source_images import ReverseImagePayload
-assert tile_arena_metrics()['canonical_nodes'] == 0
-term = ReverseAddPoweredTerm(196, 16)
-output = term.digits()
-assert output
-workspace = term._workspace
-assert workspace is not None
-owner = workspace.adapter._q19_owner
-assert owner is not None
-image = workspace._image
-assert image is not None
-payload = workspace.scheduler.source_image_core().view(image).payload
-assert isinstance(payload, ReverseImagePayload)
-assert payload.pair_output is not None
-owner.validate(payload.pair_output)
-assert payload.pair_output.output_width == len(output)
-assert any(
-    item.role == 'reverse_pair_output_grammar' and item.entries > 0
-    for item in term._ledger.inventory()
-)
-assert tile_arena_metrics()['canonical_nodes'] == 0
-workspace.dispose()
-assert term._ledger.entries == term._ledger.nodes == 0
-del output, owner, workspace, term
-gc.collect()
-assert tile_arena_metrics()['canonical_nodes'] == 0
-"""
+    script = str(
+        Path(__file__).resolve().parents[3]
+        / "tests/support/subprocess_probes/public_explicit_lowering_releases_q19_output_arena_in_fresh_process.py"
+    )
     result = subprocess.run(
-        [sys.executable, "-c", script],
+        [sys.executable, script],
         cwd=root,
         env=dict(os.environ),
         capture_output=True,

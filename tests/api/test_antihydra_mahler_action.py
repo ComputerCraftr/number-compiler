@@ -4,6 +4,7 @@ import subprocess
 import sys
 from dataclasses import fields
 from fractions import Fraction
+from pathlib import Path
 from typing import cast
 
 import pytest
@@ -32,14 +33,12 @@ from tests.support.report_values import object_record
 
 @pytest.mark.parametrize("kind", ("temporal.clock", "arithmetic.hensel"))
 def test_unrequested_mahler_module_is_not_imported(kind: str) -> None:
-    code = """
-import sys
-sys.modules['number_compiler.sequences.antihydra.mahler_action'] = None
-from number_compiler.api.cli import main
-raise SystemExit(main(sys.argv[1:]))
-"""
+    code = str(
+        Path(__file__).resolve().parents[2]
+        / "tests/support/subprocess_probes/unrequested_mahler_module_is_not_imported.py"
+    )
     result = subprocess.run(
-        [sys.executable, "-c", code, "antihydra", "--nth", "2", "--info", kind],
+        [sys.executable, code, "antihydra", "--nth", "2", "--info", kind],
         capture_output=True,
         text=True,
         check=False,
