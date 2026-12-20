@@ -87,9 +87,3 @@ def source_reservation(source: IndexedSourceCycle) -> LedgerReservation:
 def set_cut_clock(cut: GrammarEntryCut, value: CRTWeightedClock) -> None:
     issuer: object = object.__getattribute__(cut, "_issuer")
     object.__setattr__(issuer, "clock", value)
-
-
-def clock_seal(
-    source: IndexedSourceCycle, clock: CRTWeightedClock
-) -> tuple[object, ...]:
-    return source._clock_seal(clock)

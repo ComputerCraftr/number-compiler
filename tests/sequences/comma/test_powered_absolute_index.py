@@ -417,7 +417,8 @@ def test_weighted_publication_reuse_and_faults() -> None:
             substitute = replace(first)
             original_seal = access.source_seal(source)
             access.set_source_clock(source, substitute)
-            access.set_source_seal(source, access.clock_seal(source, substitute))
+            assert original_seal is not None and original_seal[0] == id(first)
+            access.set_source_seal(source, (id(substitute), *original_seal[1:]))
             try:
                 with pytest.raises(PermissionError, match="lost its issued clock"):
                     owner.read_digit_band(0, 16)
