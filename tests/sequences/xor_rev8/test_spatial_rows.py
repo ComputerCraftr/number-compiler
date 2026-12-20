@@ -471,3 +471,61 @@ def test_interval_native_invalid_receipt_refuses(
         action.dispose()
         arena.dispose()
     assert ledger.nodes == ledger.entries == 0
+
+
+@pytest.mark.parametrize("width", (128, 256, 512))
+def test_spatial_band_visits_skewed_row_once(
+    width: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from collections.abc import Generator
+
+    from number_compiler.sequences.xor_rev8 import spatial_rows
+
+    ledger = ResourceLedger()
+    scratch = ledger.register("octal-band-test", "temporary_work")
+    arena = LedgerSLPArena(ledger, "octal-test", "test")
+    action = OctalSpatialAction(arena, 3)
+    symbols = tuple(i % 7 + 1 for i in range(width))
+    root = arena.empty()
+    for digit in symbols:
+        root = arena.concat(root, arena.terminal(digit))
+    tasks = 0
+
+    def count_task(_node: bool) -> None:
+        nonlocal tasks
+        tasks += 1
+
+    walk = spatial_rows.iter_symbols
+
+    def measured(
+        source: LedgerSLPArena,
+        node: int,
+        *,
+        begin: int,
+        end: int,
+        ledger: ResourceLedger,
+        owner: int,
+    ) -> Generator[int, None, None]:
+        return walk(
+            source,
+            node,
+            begin=begin,
+            end=end,
+            ledger=ledger,
+            owner=owner,
+            on_task=count_task,
+        )
+
+    monkeypatch.setattr(spatial_rows, "iter_symbols", measured)
+    try:
+        word = SpatialOctalWord(arena, action, root, scratch)
+        assert word.band(0, width + 3) == (*symbols, 0, 0, 0)
+        assert tasks == 2 * width - 1
+        assert word.band(width + 10**30, 2) == (0, 0)
+        assert tasks == 2 * width - 1
+        assert word.band(width - 2, 4) == (*symbols[-2:], 0, 0)
+        assert tasks == 2 * width + 3
+    finally:
+        action.dispose()
+        arena.dispose()
+    assert ledger.nodes == ledger.entries == 0

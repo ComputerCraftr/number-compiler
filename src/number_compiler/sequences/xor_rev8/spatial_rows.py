@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from itertools import chain, repeat
 
 from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
 from number_compiler.arithmetic.automata.slp import SLPNode
@@ -143,10 +144,20 @@ class SpatialOctalWord:
         self._check_root()
         width = self.arena.nodes[self.root].length
         self.arena.ledger.bump(_BAND_DIGITS, count)
-        return tuple(
-            symbol_at(self.arena, self.root, i) if i < width else 0
-            for i in range(start, start + count)
-        )
+        if start >= width:
+            return (0,) * count
+        take = min(count, width - start)
+        with closing_output_stream(
+            iter_symbols(
+                self.arena,
+                self.root,
+                begin=start,
+                end=start + take,
+                ledger=self.arena.ledger,
+                owner=self.scratch,
+            )
+        ) as digits:
+            return tuple(chain(digits, repeat(0, count - take)))
 
     def value(self) -> int:
         self._check_root()
