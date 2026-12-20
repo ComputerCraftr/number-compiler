@@ -9,6 +9,7 @@ import pytest
 from devtools.checks import source_discovery
 from devtools.checks.ownership_policy import ownership_policy_violations
 from devtools.checks.policy_report_handoff import load_policy_report
+from devtools.checks.proof_source_policy import proof_source_violations
 from devtools.checks.python_clones import duplicate_bodies
 from devtools.checks.repository_policy import (
     MAX_SOURCE_LINES,
@@ -63,6 +64,20 @@ def test_all_source_files_stay_at_or_below_the_single_global_line_cap(
             policy_report,
             "source_line_violations",
             lambda: source_line_violations(ROOT),
+        )
+        == ()
+    )
+
+
+@pytest.mark.validation
+def test_proof_inputs_are_clone_local(
+    policy_report: Mapping[str, object] | None,
+) -> None:
+    assert (
+        _policy_gate(
+            policy_report,
+            "proof_source_violations",
+            lambda: proof_source_violations(ROOT),
         )
         == ()
     )
