@@ -104,6 +104,8 @@ previous exports. This applies even to archives with pinned hashes.
 Build temporary outputs from the checked-out sources. Ordinary wheel
 building and inspection remain part of distribution verification.
 
+The [`Double_Reverse_Temporal_Core`](../proofs/isabelle/families/double_reverse/ROOT) session owns the shared decimal arithmetic and reflected physical stencil. Narrow guard and fractional consumers can reuse that session without rebuilding the SLP and endpoint theories.
+
 The [`Double_Reverse_Temporal_Refinement`](../proofs/isabelle/families/double_reverse/ROOT) session checks reflected SLP seams,
 normalization, block construction, emission and endpoints. Its endpoint theory
 derives odd and even physical values for `2rev10` and `5rev10` from admitted

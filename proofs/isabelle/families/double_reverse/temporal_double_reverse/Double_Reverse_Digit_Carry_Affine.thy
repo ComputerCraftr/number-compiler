@@ -1,5 +1,5 @@
 theory Double_Reverse_Digit_Carry_Affine
-  imports Double_Reverse_Periodic_Ring_Action
+  imports Double_Reverse_Temporal_Core.Double_Reverse_Periodic_Ring_Action
 begin
 
 text \<open>A finite, source-driven affine action on the center residue modulo five.

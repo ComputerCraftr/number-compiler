@@ -1,5 +1,5 @@
 theory Double_Reverse_C0_Physical_Palindrome
-  imports Double_Reverse_Mixed_Adic_Quotient Double_Reverse_Periodic_Ring_Action
+  imports Double_Reverse_Mixed_Adic_Quotient Double_Reverse_Temporal_Core.Double_Reverse_Periodic_Ring_Action
 begin
 
 text \<open>The mixed-adic physical run theorem obtains each successor from the

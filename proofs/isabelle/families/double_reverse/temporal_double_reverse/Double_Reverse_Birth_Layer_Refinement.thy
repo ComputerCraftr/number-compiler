@@ -1,5 +1,5 @@
 theory Double_Reverse_Birth_Layer_Refinement
-  imports Double_Reverse_Periodic_Ring_Action
+  imports Double_Reverse_Temporal_Core.Double_Reverse_Periodic_Ring_Action
 begin
 
 text \<open>A birth-layer state stores equal-length strips at the current

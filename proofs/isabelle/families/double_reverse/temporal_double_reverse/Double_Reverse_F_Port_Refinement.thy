@@ -1,5 +1,5 @@
 theory Double_Reverse_F_Port_Refinement
-  imports Double_Reverse_Periodic_Ring_Action
+  imports Double_Reverse_Temporal_Core.Double_Reverse_Periodic_Ring_Action
 begin
 
 definition double_reverse_f_port_digit :: "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat" where

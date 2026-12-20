@@ -1,5 +1,5 @@
 theory Double_Reverse_Seventh
-  imports Double_Reverse_Temporal_Refinement.Double_Reverse_Temporal_Refinement
+  imports Double_Reverse_Temporal_Core.Double_Reverse_Temporal_Refinement
     Double_Reverse_Exact_Seeds
 begin
 

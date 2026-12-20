@@ -1,5 +1,5 @@
 theory Double_Reverse_Powered_Border_Transfer
-  imports Double_Reverse_Temporal_Refinement
+  imports Double_Reverse_Temporal_Core.Double_Reverse_Temporal_Refinement
     Shared_Carry_Dynamics.Checked_Border_Transfer
 begin
 

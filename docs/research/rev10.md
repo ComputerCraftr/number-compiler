@@ -377,9 +377,9 @@ and connects the two-pass row to the decimal stencil. The escaping carry term
 remains in the finite-cut equation. A finite-quotient carry polynomial requires
 the source seam and inlet word to determine subsequent digits. The refinement
 is stated in
-[`Double_Reverse_Group_Ring_Carry_Cut`](../../proofs/isabelle/families/double_reverse/temporal_double_reverse/Double_Reverse_Group_Ring_Carry_Cut.thy)
+[`Double_Reverse_Group_Ring_Carry_Cut`](../../proofs/isabelle/families/double_reverse/temporal_core/Double_Reverse_Group_Ring_Carry_Cut.thy)
 and
-[`Double_Reverse_Group_Ring_Four_Port`](../../proofs/isabelle/families/double_reverse/temporal_double_reverse/Double_Reverse_Group_Ring_Four_Port.thy).
+[`Double_Reverse_Group_Ring_Four_Port`](../../proofs/isabelle/families/double_reverse/temporal_core/Double_Reverse_Group_Ring_Four_Port.thy).
 
 The two-bit outer port quotient uses canonical representatives `0/3` and
 `0/5` for unshielded ports. A birth shields the corresponding port. Outer

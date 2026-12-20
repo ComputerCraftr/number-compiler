@@ -1,5 +1,5 @@
 theory Double_Reverse_Birth_Low_Collar
-  imports Double_Reverse_Temporal_Refinement.Double_Reverse_Four_Port_Numeric_Refinement
+  imports Double_Reverse_Temporal_Core.Double_Reverse_Four_Port_Numeric_Refinement
 begin
 
 lemma double_reverse_t2_stencil_word_length:

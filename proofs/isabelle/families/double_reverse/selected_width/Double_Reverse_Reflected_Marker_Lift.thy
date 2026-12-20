@@ -1,6 +1,6 @@
 theory Double_Reverse_Reflected_Marker_Lift
   imports Double_Reverse_Selected_Width
-    Double_Reverse_Temporal_Refinement.Double_Reverse_Reflected_Physical
+    Double_Reverse_Temporal_Core.Double_Reverse_Reflected_Physical
     Double_Reverse_Temporal_Refinement.Double_Reverse_Parent_Relative_Border
 begin
 

@@ -1,5 +1,5 @@
 theory Double_Reverse_Source_Slice_Refinement
-  imports Double_Reverse_Source_Window_Refinement
+  imports Double_Reverse_Temporal_Core.Double_Reverse_Source_Window_Refinement
 begin
 
 text \<open>The runtime `DoubleReverseTemporalEngine.part` routine drains an

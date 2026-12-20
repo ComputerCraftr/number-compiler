@@ -1,5 +1,5 @@
 theory Double_Reverse_Reflected_Writer
-  imports Double_Reverse_Source_Window_Refinement Double_Reverse_Reflected_Physical
+  imports Double_Reverse_Temporal_Core.Double_Reverse_Source_Window_Refinement Double_Reverse_Temporal_Core.Double_Reverse_Reflected_Physical
     Shared_Carry_Dynamics.Reflected_Compiled_Word
 begin
 

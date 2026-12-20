@@ -1,5 +1,5 @@
 theory Double_Reverse_Outer_Port_Quotient
-  imports Double_Reverse_Periodic_Ring_Action
+  imports Double_Reverse_Temporal_Core.Double_Reverse_Periodic_Ring_Action
     Double_Reverse_Birth_Seam_Quotient
 begin
 

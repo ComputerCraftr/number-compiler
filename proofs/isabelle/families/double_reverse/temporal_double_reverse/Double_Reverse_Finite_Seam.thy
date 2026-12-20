@@ -1,5 +1,5 @@
 theory Double_Reverse_Finite_Seam
-  imports Double_Reverse_Temporal_Refinement
+  imports Double_Reverse_Temporal_Core.Double_Reverse_Temporal_Refinement
 begin
 
 text \<open>Ordered radius-one acceptance is compositional only after the two

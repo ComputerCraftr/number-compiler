@@ -1,5 +1,5 @@
 theory Double_Reverse_Three_Phase_Return
-  imports Double_Reverse_Periodic_Ring_Action
+  imports Double_Reverse_Temporal_Core.Double_Reverse_Periodic_Ring_Action
 begin
 
 text \<open>A three-step translating ring is usable at a physical coordinate only

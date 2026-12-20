@@ -1,6 +1,6 @@
 theory Double_Reverse_Mixed_Adic_Quotient
   imports Double_Reverse_Powered_Border_Transfer
-    Double_Reverse_Four_Port_Numeric_Refinement
+    Double_Reverse_Temporal_Core.Double_Reverse_Four_Port_Numeric_Refinement
 begin
 
 declare decimal_reverse.simps[simp del]

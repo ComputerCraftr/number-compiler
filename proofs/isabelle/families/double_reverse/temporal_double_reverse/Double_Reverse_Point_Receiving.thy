@@ -1,6 +1,6 @@
 theory Double_Reverse_Point_Receiving
   imports Double_Reverse_Birth_Low_Collar Double_Reverse_Mixed_Adic_Quotient
-    Double_Reverse_Source_Window_Refinement
+    Double_Reverse_Temporal_Core.Double_Reverse_Source_Window_Refinement
 begin
 
 definition rev10_f_word :: "nat list \<Rightarrow> nat list" where

@@ -1,5 +1,5 @@
 theory Double_Reverse_Four_Port_Defect_Refinement
-  imports Double_Reverse_Four_Port_Numeric_Refinement Shared_Carry_Dynamics.Reflected_Annulus_Return
+  imports Double_Reverse_Temporal_Core.Double_Reverse_Four_Port_Numeric_Refinement Shared_Carry_Dynamics.Reflected_Annulus_Return
 begin
 
 text \<open>This theory proves the concrete source-carry refinement for the

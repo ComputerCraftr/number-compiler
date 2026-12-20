@@ -1,5 +1,5 @@
 theory Double_Reverse_Spacetime_Carry_Square
-  imports Double_Reverse_Periodic_Ring_Action
+  imports Double_Reverse_Temporal_Core.Double_Reverse_Periodic_Ring_Action
 begin
 
 text \<open>A finite causal T-squared cone.  One update consumes a three-digit

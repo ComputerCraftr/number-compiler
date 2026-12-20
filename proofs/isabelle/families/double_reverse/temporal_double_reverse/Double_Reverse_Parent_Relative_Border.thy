@@ -1,5 +1,5 @@
 theory Double_Reverse_Parent_Relative_Border
-  imports Double_Reverse_Temporal_Refinement Shared_Carry_Dynamics.Ordered_Hermite_Word
+  imports Double_Reverse_Temporal_Core.Double_Reverse_Temporal_Refinement Shared_Carry_Dynamics.Ordered_Hermite_Word
 begin
 
 text \<open>A parent-relative seam retains the threshold of the child's next

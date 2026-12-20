@@ -1,6 +1,6 @@
 theory Double_Reverse_Centered_Harmonic_Action
   imports Double_Reverse_F5_Action_Power
-    Double_Reverse_Source_Window_Refinement
+    Double_Reverse_Temporal_Core.Double_Reverse_Source_Window_Refinement
     Double_Reverse_Centered_Half_Mod11
 begin
 

@@ -1,5 +1,5 @@
 theory Double_Reverse_Odd_Border
-  imports Double_Reverse_Temporal_Refinement
+  imports Double_Reverse_Temporal_Core.Double_Reverse_Temporal_Refinement
 begin
 
 definition double_reverse_border_low_pair ::

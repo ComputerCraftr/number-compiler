@@ -1,5 +1,5 @@
 theory Double_Reverse_Four_Port_SLP_Repeat
-  imports Double_Reverse_Group_Ring_Four_Port
+  imports Double_Reverse_Temporal_Core.Double_Reverse_Group_Ring_Four_Port
 begin
 
 text \<open>This bridge gives the existing EMPTY/TERM/CONCAT/REPEAT source grammar

@@ -1,5 +1,5 @@
 theory Double_Reverse_Source_Word_Weight
-  imports Double_Reverse_Four_Port_Numeric_Refinement
+  imports Double_Reverse_Temporal_Core.Double_Reverse_Four_Port_Numeric_Refinement
 begin
 
 text \<open>The weight is the scalar decimal value of the exact source word.

@@ -1,5 +1,5 @@
 theory Double_Reverse_Mod90_CRT_Refinement
-  imports Double_Reverse_Four_Port_Numeric_Refinement
+  imports Double_Reverse_Temporal_Core.Double_Reverse_Four_Port_Numeric_Refinement
     Shared_S_Arithmetic.CRT_Predicate
 begin
 
