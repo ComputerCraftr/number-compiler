@@ -263,7 +263,7 @@ def _certificate(packet: dict[str, object]) -> dict[str, object]:
     return dict(value)
 
 
-def _second_wrap_index() -> int:
+def _entry_origin() -> tuple[Fraction, Fraction, Fraction]:
     store = SourceCycleStore(ResourceLedger(), shared_cache=False)
     try:
         # The expected coordinate comes from the existing relative Entry
@@ -290,14 +290,51 @@ def _second_wrap_index() -> int:
                 base.numerator_scale * 10**exponent + base.numerator_offset,
                 base.denominator,
             )
-            second = first + scale * 10**1853 + constant
-            if second.denominator != 1:
-                raise AssertionError(
-                    "second-wrap absolute source index is not integral"
-                )
-            return second.numerator + 1230
+            return first, scale, constant
     finally:
         store.close()
+
+
+def _second_wrap_index() -> int:
+    first, scale, constant = _entry_origin()
+    second = first + scale * 10**1853 + constant
+    if second.denominator != 1:
+        raise AssertionError("second-wrap absolute source index is not integral")
+    return second.numerator + 1230
+
+
+def _run_compressed_checks(first_wrap: int) -> list[int]:
+    """Exercise compressed addresses independently of literal clock admission."""
+    from number_compiler.arithmetic.automata.slp import SLPArena
+
+    first, scale, constant = _entry_origin()
+    assert first == first_wrap
+    peaks: list[int] = []
+    index = first
+    for wrap in range(4):
+        exponent = 929 + 924 * wrap
+        if wrap:
+            index += scale * 10**exponent + constant
+        assert index.denominator == 1
+        arena = SLPArena()
+        root = arena.word(tuple(map(int, reversed(str(index.numerator + 1230)))))
+        owner = rankfree_query_owner.RankFreeCommaTerm.from_index_grammar(
+            arena, root, shared_cache=False
+        )
+        try:
+            expected = 10**exponent + 3 + 46 * 1230
+            for start in (0, exponent - 7):
+                assert owner.read_digit_band(start, 16) == tuple(
+                    expected // 10**i % 10 for i in range(start, start + 16)
+                )
+            assert owner.ledger.counters["comma_index_round_decodes"] == 1
+            assert owner.ledger.counters["comma_crt_selected_phases"] == 1
+            assert owner.ledger.peak_nodes <= 131_072
+            peaks.append(owner.ledger.peak_nodes)
+        finally:
+            owner.close()
+        assert owner.ledger.nodes == owner.ledger.entries == 0
+    return peaks
 
 
 def _run_value_checks(first_wrap: int, *, native: bool) -> dict[str, object]:
@@ -505,6 +542,9 @@ def main() -> None:
         )
     first_wrap = int(first_wrap_token)
     native = mode == "native"
+    if payload is not None and payload.get("scope") == "compressed":
+        print(json.dumps({"peak_nodes": _run_compressed_checks(first_wrap)}))
+        return
     if payload is not None and payload.get("scope") == "seed20":
         print(json.dumps(_run_seed20_port_order_checks(native=native), sort_keys=True))
         return

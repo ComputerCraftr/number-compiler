@@ -170,3 +170,25 @@ def test_installed_seed20_port_selection_survives_shared_cache_order(
         bank["cross_exponent_prefix_arc_compositions_avoided"] > 0
         for bank in summary["banks"]
     )
+
+
+@pytest.mark.parametrize("mode", ("native", "pure"))
+def test_installed_compressed_wraps_fit_default_budget(
+    mode: Literal["native", "pure"], tmp_path: Path
+) -> None:
+    fixture = Path(__file__).with_name("comma_powered_clock_installed_fixture.py")
+    result = subprocess.run(
+        fixture_command(installed_interpreter(mode), fixture),
+        input=json.dumps(
+            {"first_wrap_index": str(N), "mode": mode, "scope": "compressed"}
+        ),
+        cwd=tmp_path,
+        env=installed_environment(),
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    peaks = json.loads(result.stdout)["peak_nodes"]
+    assert len(peaks) == 4 and max(peaks) <= 131_072

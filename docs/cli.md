@@ -1542,9 +1542,11 @@ When admitted, it uses the source-cycle graph and normalized sector actions
 to locate the cut and its surrounding fork. The clock packet and its value
 use the same source receipt. Queries before that boundary and requests outside
 the guarded resource scope retain the existing exact path or refusal.
-With the setting unset, an existing source owner can reuse its authenticated
-CRT clock for value, clock, and relative Entry queries. Cold CRT construction
-still requires `1`. Use `0` to disable this reuse.
+With the setting unset, literal queries can build the prepared CRT clock
+starting at the first query after the checked fork, index `143710993553`.
+An existing source owner can reuse the clock for value, clock, and relative
+Entry queries. Set `0` to disable optional literal acceleration. Compressed
+index grammars use the same prepared clock under their own resource limits.
 
 ### Compressed Entry cuts
 
