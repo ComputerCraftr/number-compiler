@@ -202,7 +202,11 @@ def test_public_fallback_band_walks_completed_endpoint_once(
     # The initial row is exact without a translated strip or time advance.
     seed_text = "1734881234567890" * 16
     expected = tuple(map(int, reversed(seed_text)))
-    monkeypatch.setattr(translated_source, "translated_band", lambda *_: None)
+
+    def no_translation(*_args: object) -> None:
+        return None
+
+    monkeypatch.setattr(translated_source, "translated_band", no_translation)
     with DoubleReverseTerm(int(seed_text), 0, max_steps=1) as term:
         assert term.issued_completed_endpoint_root() is None
         with patch.object(
