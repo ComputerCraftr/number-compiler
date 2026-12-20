@@ -15,6 +15,7 @@ from typing import Literal, cast
 from number_compiler.arithmetic.contracts.input_validation import is_exact_object_tuple
 from number_compiler.resources.immutable_signature import (
     ScalarSignature,
+    make_scalar_signature,
     matches_scalar_signature,
 )
 from number_compiler.sequences.comma.arithmetic import phase_prefix_displacement
@@ -201,7 +202,7 @@ class SectorFragment:
 
 
 @dataclass(frozen=True, slots=True)
-class MacroTemplate:
+class _MacroHeader:
     source: BoundaryState
     outcome: Literal["fork", "landmine"]
     exponent_delta: int
@@ -209,11 +210,6 @@ class MacroTemplate:
     weight: AffineWeight
     endpoint: AffineWeight
     ordered_children: tuple[BoundaryState, ...]
-    sector_fragments: tuple[SectorFragment, ...]
-    prefix_weights: tuple[AffineWeight, ...]
-    prefix_displacements: tuple[AffineWeight, ...]
-    chart_segments: tuple[ChartSegment, ...]
-    terminal_chart: BoundaryChart
     _component_seal: tuple[object, ...] | None = field(
         init=False,
         default=None,
@@ -221,6 +217,15 @@ class MacroTemplate:
         compare=False,
         hash=False,
     )
+
+
+@dataclass(frozen=True, slots=True)
+class MacroTemplate(_MacroHeader):
+    sector_fragments: tuple[SectorFragment, ...]
+    prefix_weights: tuple[AffineWeight, ...]
+    prefix_displacements: tuple[AffineWeight, ...]
+    chart_segments: tuple[ChartSegment, ...]
+    terminal_chart: BoundaryChart
 
     def owns_component_seal(self, expected: object) -> bool:
         """Check seal identity without exposing the issuer-owned tuple."""
@@ -456,27 +461,74 @@ def chart_segment_signature(segment: ChartSegment) -> tuple[object, ...]:
     )
 
 
+def macro_return_header(
+    completed: MacroTemplate | CompletedMacroReturn,
+) -> ScalarSignature:
+    if type(completed) not in (MacroTemplate, CompletedMacroReturn):
+        raise ValueError(_TEMPLATE_PUBLICATION_ERROR)
+    source = boundary_state_signature(completed.source)
+    children = completed.ordered_children
+    outcome = completed.outcome
+    destination = completed.destination_a
+    if (
+        type(outcome) is not str
+        or outcome not in ("fork", "landmine")
+        or type(completed.exponent_delta) is not int
+        or completed.exponent_delta < 0
+        or (destination is not None and type(destination) is not int)
+        or type(children) is not tuple
+    ):
+        raise ValueError("comma completed return has a malformed header")
+    child_signatures: list[object] = []
+    child_fields: list[tuple[str, int]] = []
+    for child in children:
+        signature = boundary_state_signature(child)
+        if (
+            child.exponent_residue
+            != (completed.source.exponent_residue + completed.exponent_delta) % PERIOD
+        ):
+            raise ValueError(_TEMPLATE_PUBLICATION_ERROR)
+        child_signatures.extend((id(child), *signature))
+        child_fields.append((signature[0], signature[1]))
+    if outcome == "landmine":
+        if destination is not None or children:
+            raise ValueError("comma landmine return carries fork payload")
+    elif (
+        destination is None
+        or not 2 <= destination <= 9
+        or len(children) != 2
+        or tuple(fields[0] for fields in child_fields) != ("N", "Z")
+        or any(fields[1] != destination for fields in child_fields)
+    ):
+        raise ValueError("comma fork return has malformed ordered children")
+    return make_scalar_signature(
+        (
+            id(completed),
+            id(completed.source),
+            *source,
+            outcome,
+            completed.exponent_delta,
+            destination,
+            *affine_component_signature(completed.weight),
+            *affine_component_signature(completed.endpoint),
+            id(children),
+            len(children),
+            *child_signatures,
+        )
+    )
+
+
 def macro_template_header(template: MacroTemplate) -> tuple[object, ...]:
     if type(template) is not MacroTemplate:
         raise ValueError(_TEMPLATE_PUBLICATION_ERROR)
-    source = boundary_state_signature(template.source)
-    children = template.ordered_children
+    header = macro_return_header(template)
     fragments = template.sector_fragments
     weights = template.prefix_weights
     displacements = template.prefix_displacements
     chart_segments = template.chart_segments
     terminal_chart = template.terminal_chart
     if (
-        type(template.outcome) is not str
-        or template.outcome not in ("fork", "landmine")
-        or type(template.exponent_delta) is not int
-        or template.exponent_delta < 0
-        or (
-            template.destination_a is not None
-            and type(template.destination_a) is not int
-        )
-        or type(children) is not tuple
-        or type(fragments) is not tuple
+        type(fragments) is not tuple
         or type(weights) is not tuple
         or type(displacements) is not tuple
         or type(chart_segments) is not tuple
@@ -486,18 +538,6 @@ def macro_template_header(template: MacroTemplate) -> tuple[object, ...]:
         or len(chart_segments) != len(fragments)
     ):
         raise ValueError(_TEMPLATE_PUBLICATION_ERROR)
-    if (template.outcome == "fork" and len(children) != 2) or (
-        template.outcome == "landmine" and children
-    ):
-        raise ValueError(_TEMPLATE_PUBLICATION_ERROR)
-    expected_child_residue = (
-        template.source.exponent_residue + template.exponent_delta
-    ) % PERIOD
-    if any(child.exponent_residue != expected_child_residue for child in children):
-        raise ValueError(_TEMPLATE_PUBLICATION_ERROR)
-    child_signatures: list[object] = []
-    for child in children:
-        child_signatures.extend((id(child), *boundary_state_signature(child)))
     if terminal_chart.kind != "near" or terminal_chart.delta != template.exponent_delta:
         raise ValueError(_TEMPLATE_PUBLICATION_ERROR)
     # The issuer authenticates the terminal classification once when it
@@ -505,17 +545,7 @@ def macro_template_header(template: MacroTemplate) -> tuple[object, ...]:
     # but do not replay the terminal chart transition on every warm read.
     validate_chart(template.source.exponent_residue, terminal_chart)
     return (
-        id(template),
-        id(template.source),
-        *source,
-        template.outcome,
-        template.exponent_delta,
-        template.destination_a,
-        *affine_component_signature(template.weight),
-        *affine_component_signature(template.endpoint),
-        id(children),
-        len(children),
-        *child_signatures,
+        *header,
         id(fragments),
         id(weights),
         id(displacements),
@@ -743,23 +773,8 @@ def macro_template_component_seal(
 
 
 @dataclass(frozen=True, slots=True)
-class CompletedMacroReturn:
+class CompletedMacroReturn(_MacroHeader):
     """Sealed terminal header without fragment or prefix-index storage."""
-
-    source: BoundaryState
-    outcome: Literal["fork", "landmine"]
-    exponent_delta: int
-    destination_a: int | None
-    weight: AffineWeight
-    endpoint: AffineWeight
-    ordered_children: tuple[BoundaryState, ...]
-    _component_seal: tuple[object, ...] | None = field(
-        init=False,
-        default=None,
-        repr=False,
-        compare=False,
-        hash=False,
-    )
 
     def validate_component_header(self, header: ScalarSignature) -> None:
         """Validate a compact return against its owner-held sealed header."""

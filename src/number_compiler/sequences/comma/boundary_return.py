@@ -19,10 +19,6 @@ from number_compiler.arithmetic.fields.consumer_pullback import (
     ZERO as _Q_ZERO,
 )
 from number_compiler.arithmetic.fields.consumer_pullback import ExactRational
-from number_compiler.resources.immutable_signature import (
-    ScalarSignature,
-    make_scalar_signature,
-)
 from number_compiler.sequences.comma.arithmetic import (
     phase_prefix_displacement,
     sector_child_increments,
@@ -45,8 +41,8 @@ from number_compiler.sequences.comma.boundary_quotient import (
     MacroTemplate,
     SectorFragment,
     affine_component_signature,
-    boundary_state_signature,
     chart_segment_signature,
+    macro_return_header,
     macro_template_header,
     sector_fragment_signature,
 )
@@ -340,61 +336,11 @@ class _MacroPublisher(Protocol[_MacroResult_co]):
     ) -> _MacroResult_co: ...
 
 
-def _completed_return_header(
-    completed: CompletedMacroReturn,
-) -> ScalarSignature:
-    if type(completed) is not CompletedMacroReturn:
-        raise ValueError("comma completed return publication was altered")
-    source = boundary_state_signature(completed.source)
-    children = completed.ordered_children
-    outcome = completed.outcome
-    destination = completed.destination_a
-    if (
-        type(outcome) is not str
-        or outcome not in ("fork", "landmine")
-        or type(completed.exponent_delta) is not int
-        or completed.exponent_delta < 0
-        or (destination is not None and type(destination) is not int)
-        or type(children) is not tuple
-    ):
-        raise ValueError("comma completed return has a malformed header")
-    child_signatures: list[object] = []
-    child_fields: list[tuple[str, int]] = []
-    for child in children:
-        signature = boundary_state_signature(child)
-        child_signatures.extend((id(child), *signature))
-        child_fields.append((signature[0], signature[1]))
-    if outcome == "landmine":
-        if destination is not None or children:
-            raise ValueError("comma landmine return carries fork payload")
-    elif (
-        destination is None
-        or not 2 <= destination <= 9
-        or len(children) != 2
-        or tuple(fields[0] for fields in child_fields) != ("N", "Z")
-        or any(fields[1] != destination for fields in child_fields)
-    ):
-        raise ValueError("comma fork return has malformed ordered children")
-    return make_scalar_signature(
-        (
-            id(completed),
-            id(completed.source),
-            *source,
-            outcome,
-            completed.exponent_delta,
-            destination,
-            *affine_component_signature(completed.weight),
-            *affine_component_signature(completed.endpoint),
-            id(children),
-            len(children),
-            *child_signatures,
-        )
-    )
-
-
 def validate_completed_macro_return(completed: CompletedMacroReturn) -> None:
     """Check a compact return through its owner-held immutable seal."""
-    completed.validate_component_header(_completed_return_header(completed))
+    if type(completed) is not CompletedMacroReturn:
+        raise ValueError("comma completed return publication was altered")
+    completed.validate_component_header(macro_return_header(completed))
 
 
 def _publish_completed_return(
@@ -418,7 +364,7 @@ def _publish_completed_return(
     object.__setattr__(
         completed,
         "_component_seal",
-        (_completed_return_header(completed),),
+        (macro_return_header(completed),),
     )
     return completed
 
