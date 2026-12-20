@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
-from number_compiler.arithmetic.automata.slp_walks import symbol_at
+from number_compiler.arithmetic.automata.slp_walks import iter_symbols, symbol_at
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.metric_keys import (
     double_reverse as _double_reverse_keys,
@@ -141,7 +141,14 @@ def _pointed_causal_window(
         raise IndexError("pointed temporal row outside the normalized output")
     if steps == 0:
         values = tuple(
-            symbol_at(engine.arena, root, msd_start + i) for i in range(count)
+            iter_symbols(
+                engine.arena,
+                root,
+                begin=msd_start,
+                end=msd_start + count,
+                ledger=engine.ledger,
+                owner=engine.scratch_owner,
+            )
         )
     else:
         # The centered input cone for an even row contains one surplus
@@ -164,7 +171,14 @@ def _pointed_causal_window(
         if engine.arena.nodes[window].length != count + left_padding:
             raise AssertionError("pointed causal cone lost its complete row")
         values = tuple(
-            symbol_at(engine.arena, window, left_padding + i) for i in range(count)
+            iter_symbols(
+                engine.arena,
+                window,
+                begin=left_padding,
+                end=left_padding + count,
+                ledger=engine.ledger,
+                owner=engine.scratch_owner,
+            )
         )
     engine.ledger.bump(
         _double_reverse_keys.DOUBLE_REVERSE_POINTED_STENCIL_PUBLICATIONS,

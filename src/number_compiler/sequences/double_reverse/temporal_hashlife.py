@@ -10,10 +10,11 @@ clock alone.
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator
+from contextlib import closing
 from typing import cast
 
 from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
-from number_compiler.arithmetic.automata.slp_walks import symbol_at
+from number_compiler.arithmetic.automata.slp_walks import iter_symbols, symbol_at
 from number_compiler.arithmetic.contracts.scoped_handles import ArenaToken
 from number_compiler.resources.ledger import OwnedMemo, ResourceLedger
 from number_compiler.resources.metric_keys import (
@@ -295,12 +296,30 @@ class DoubleReverseTemporalHashlife(TemporalHashlifeActions):
 
     def _physical_palindrome_at(self, root: int) -> bool:
         width = self.arena.nodes[root].length
-        for offset in range(width // 2):
-            if symbol_at(self.arena, root, offset) != symbol_at(
-                self.arena, root, width - offset - 1
-            ):
-                return False
-        return True
+        with (
+            closing(
+                iter_symbols(
+                    self.arena,
+                    root,
+                    end=width // 2,
+                    ledger=self.ledger,
+                    owner=self.scratch_owner,
+                )
+            ) as leading,
+            closing(
+                iter_symbols(
+                    self.arena,
+                    root,
+                    begin=(width + 1) // 2,
+                    reverse=True,
+                    ledger=self.ledger,
+                    owner=self.scratch_owner,
+                )
+            ) as trailing,
+        ):
+            return all(
+                left == right for left, right in zip(leading, trailing, strict=True)
+            )
 
     def _initial_source_prefix(
         self, *, track_palindrome: bool

@@ -6,6 +6,7 @@ import pytest
 
 from number_compiler.arithmetic.automata.slp import SLPArena, SLPNode
 from number_compiler.arithmetic.automata.slp_walks import iter_symbols
+from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.resources.ledger import ResourceLedger
 
 
@@ -211,4 +212,75 @@ def test_failed_slp_walk_clears_charged_pending_tasks_from_traceback() -> None:
     assert walk_locals["tasks"] == []
     assert walk_locals["retained"] == 0
     assert reserve_count == release_count
+    assert ledger.entries == ledger.nodes == 0
+
+
+@pytest.mark.parametrize("skew", ("left", "right"))
+@pytest.mark.parametrize("reverse", (False, True))
+def test_interval_stream_visits_skewed_words_once(skew: str, reverse: bool) -> None:
+    arena = SLPArena()
+    word = tuple((i * 7 + i // 3) % 10 for i in range(512))
+    nodes = [arena.terminal(digit) for digit in word]
+    root = nodes[0] if skew == "left" else nodes[-1]
+    if skew == "left":
+        for node in nodes[1:]:
+            root = arena.concat(root, node)
+    else:
+        for node in reversed(nodes[:-1]):
+            root = arena.concat(node, root)
+    ledger = ResourceLedger()
+    owner = ledger.register("walk-skew", "slp_walk_workspace")
+    visits: list[bool] = []
+    begin, end = 11, 501
+    observed = tuple(
+        iter_symbols(
+            arena,
+            root,
+            begin=begin,
+            end=end,
+            reverse=reverse,
+            on_task=visits.append,
+            ledger=ledger,
+            owner=owner,
+        )
+    )
+    desired = word[begin:end]
+    assert observed == (desired[::-1] if reverse else desired)
+    assert visits.count(True) <= 2 * len(word) - 1
+    assert ledger.entries == ledger.nodes == 0
+
+
+@pytest.mark.parametrize("reverse", (False, True))
+def test_interval_stream_skips_repeated_prefix_and_suffix(reverse: bool) -> None:
+    arena = SLPArena()
+    root = arena.repeat(arena.word((1, 2, 3)), 10**30)
+    ledger = ResourceLedger()
+    owner = ledger.register("walk-repeat", "slp_walk_workspace")
+    begin = 10**30 + 1
+    visited: list[bool] = []
+    result = tuple(
+        iter_symbols(
+            arena,
+            root,
+            begin=begin,
+            end=begin + 5,
+            reverse=reverse,
+            on_task=visited.append,
+            ledger=ledger,
+            owner=owner,
+        )
+    )
+    assert result == ((1, 3, 2, 1, 3) if reverse else (3, 1, 2, 3, 1))
+    assert len(visited) == 14
+    assert ledger.entries == ledger.nodes == 0
+
+
+def test_interval_stream_checks_bounds_and_releases_failed_reservation() -> None:
+    arena, root, _, _ = _pending_walk_fixture()
+    ledger = ResourceLedger(max_nodes=1)
+    owner = ledger.register("walk-limited", "slp_walk_workspace")
+    with pytest.raises(IndexError):
+        next(iter_symbols(arena, root, begin=-1, end=2, ledger=ledger, owner=owner))
+    with pytest.raises(BlockContextBudgetExceeded, match="node budget exceeded"):
+        next(iter_symbols(arena, root, begin=1, end=3, ledger=ledger, owner=owner))
     assert ledger.entries == ledger.nodes == 0
