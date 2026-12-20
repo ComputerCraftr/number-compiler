@@ -473,7 +473,9 @@ class ProjectedNumberTerm:
 
 # Soft per-owner limits in ledger units for cached 2rev10 execution. These are
 # retention limits, not allocation limits on a caller's live computation.
-_DOUBLE_REVERSE_RETENTION = (100_000, 20_000)
+# A 400-digit, 256-step warm control peaks at about 46k entries. Keep room
+# for that working set while preventing oversized owners from staying cached.
+_DOUBLE_REVERSE_RETENTION = (100_000, 50_000)
 
 
 class NumberCompiler:
@@ -492,7 +494,10 @@ class NumberCompiler:
     Like the underlying mutable execution owners, this compiler is intended
     for serial use. The compiler also releases its own reference to 2rev10
     owners that grow past the cache's ledger watermark; their callers can
-    still use them under the original request limits.
+    still use them under the original request limits. At the default eight
+    owner slots, cached 2rev10 owners together hold at most 800,000 node
+    units and 400,000 entries. A transient crossing can also retire the
+    cache reference, even if the eventual result would fit.
     """
 
     def __init__(

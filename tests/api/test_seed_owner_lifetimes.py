@@ -149,3 +149,39 @@ def test_double_reverse_retention_counts_uncompressed_source(
     admitted = compiler.project(query).payload
     assert compiler.project(query).payload == admitted
     assert compiler.powered_cache_info()["retained_terms"] == 1
+
+
+def test_wide_double_reverse_preserves_warm_owner_under_default_limits() -> None:
+    from random import Random
+
+    rng = Random(512)
+    seed = int("2" + "".join(str(rng.randrange(10)) for _ in range(399)))
+    compiler = NumberCompiler()
+    query = DoubleReverseTermQuery(256, seed=seed)
+    first = compiler.project(query)
+    assert isinstance(first.payload, DoubleReverseTermPayload)
+    value = first.materialize()
+    second = compiler.project(query)
+    assert isinstance(second.payload, DoubleReverseTermPayload)
+    assert second.payload.term is first.payload.term
+    assert second.materialize() == value
+
+
+def test_double_reverse_default_retention_does_not_refuse_large_request() -> None:
+    from random import Random
+
+    rng = Random(512)
+    seed = int("2" + "".join(str(rng.randrange(10)) for _ in range(799)))
+    compiler = NumberCompiler()
+    query = DoubleReverseTermQuery(256, seed=seed)
+    first = compiler.project(query)
+    assert isinstance(first.payload, DoubleReverseTermPayload)
+    value = first.materialize()
+    ledger = first.payload.term.resource_ledger
+    assert ledger.max_nodes is None and ledger.max_cache_entries is None
+    assert compiler.powered_cache_info()["retained_terms"] == 0
+    assert first.materialize() == value
+    second = compiler.project(query)
+    assert isinstance(second.payload, DoubleReverseTermPayload)
+    assert second.payload.term is not first.payload.term
+    assert second.materialize() == value
