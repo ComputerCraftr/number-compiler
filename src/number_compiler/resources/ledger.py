@@ -63,6 +63,8 @@ class ResourceLedger(PayloadContractRegistry):
     have exactly one account even when multiple roots refer to it.
     """
 
+    retention_watch: tuple[int, int, Callable[[], None]] | None = None
+
     def __init__(
         self, max_nodes: int | None = None, max_cache_entries: int | None = None
     ) -> None:
@@ -380,10 +382,6 @@ class ResourceLedger(PayloadContractRegistry):
         return self._accounts[owner]
 
     def reserve(self, owner: int, entries: int = 0, nodes: int = 0) -> None:
-        # Most publications charge exactly one owner. Keep this path free of
-        # the batch staging list while preserving reserve_many's validation
-        # order for the single tuple: limits, owner, disposal, quantities,
-        # then capacity.
         self._validate_limits(self.max_nodes, self.max_cache_entries)
         account = self._account(owner)
         if account.disposed:
@@ -606,8 +604,6 @@ class ResourceLedger(PayloadContractRegistry):
             nodes += node_count
         next_entries = self.entries + entries
         next_nodes = self.nodes + nodes
-        # Keep the public validation pass after iteration: arbitrary iterables
-        # may tighten or corrupt mutable ledger limits while yielding items.
         self.check_capacity(entries=entries, nodes=nodes)
         for account, _, _ in pending:
             if account.disposed:
@@ -622,6 +618,11 @@ class ResourceLedger(PayloadContractRegistry):
         self.nodes = nodes
         self.peak_entries = max(self.peak_entries, entries)
         self.peak_nodes = max(self.peak_nodes, nodes)
+        if (watch := self.retention_watch) is not None and (
+            nodes > watch[0] or entries > watch[1]
+        ):
+            self.retention_watch = None
+            watch[2]()
 
     def reassign_many(
         self,
@@ -649,8 +650,7 @@ class ResourceLedger(PayloadContractRegistry):
                 entries = entry_count + (0 if previous is None else previous[1])
                 nodes = node_count + (0 if previous is None else previous[2])
                 target[owner] = account, entries, nodes
-        # These iterables can execute arbitrary code while yielding. Recheck
-        # mutable budgets and every staged owner before changing any account.
+        # Recheck mutable budgets and owners after iteration.
         self._validate_limits(self.max_nodes, self.max_cache_entries)
         disposed_release = any(account.disposed for account, _, _ in released.values())
         disposed_reservation = any(

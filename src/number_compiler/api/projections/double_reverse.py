@@ -32,6 +32,21 @@ def project(
             max_cache_entries=compiler.max_cache_entries,
         ),
         lambda owner: matches_bounded_query(owner, query, compiler),
+        # The source tuple is retained in addition to the (possibly compressed)
+        # arena word. Include it and variable-width qualification integers.
+        double_reverse_retention=lambda owner: (
+            owner.resource_ledger,
+            len(owner.source_digits)
+            + sum(
+                max(1, (value.bit_length() + 63) // 64)
+                for value in (
+                    query.seed,
+                    query.index,
+                    query.max_steps,
+                    query.max_state_bits,
+                )
+            ),
+        ),
     )
     return ProjectedNumberTerm(
         FamilyId.DOUBLE_REVERSE,

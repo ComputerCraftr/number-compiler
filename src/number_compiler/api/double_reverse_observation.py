@@ -66,6 +66,7 @@ def _packed_read(
             issue,
             lambda checked: checked.matches(source, *limits),
             retain=lambda checked: checked.has_result,
+            double_reverse_retention=lambda checked: (checked.ledger, 0),
         )
         if result is None and owner.has_result:
             result = receive(owner)
@@ -318,6 +319,7 @@ def _observe(context: QueryContext, name: ObservationId, view: View | None) -> P
                 context.compiler.max_cache_entries,
             ),
             retain=lambda value: value.has_result,
+            double_reverse_retention=lambda value: (value.ledger, 0),
         )
         if point is None and owner.has_result:
             point = read(owner)

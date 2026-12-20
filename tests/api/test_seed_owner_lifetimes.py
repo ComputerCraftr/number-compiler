@@ -3,6 +3,8 @@
 import gc
 import weakref
 
+from pytest import MonkeyPatch
+
 from number_compiler import DoubleReverseTermQuery, NumberCompiler
 from number_compiler.api.cli_oeis import OEIS_COMMANDS
 from number_compiler.api.cli_requests import stock_parser
@@ -86,3 +88,64 @@ def test_comma_owner_reuse_requires_exact_shared_cache_and_live_owner() -> None:
             assert isinstance(replacement, CommaTermPayload)
             assert replacement.term is not second.term
             assert compiler.powered_cache_info()["retained_terms"] == 1
+
+
+def test_double_reverse_large_live_dag_drops_cache_not_caller(
+    monkeypatch: MonkeyPatch,
+) -> None:
+    from number_compiler.api import number_api
+
+    monkeypatch.setattr(
+        number_api, "_DOUBLE_REVERSE_RETENTION", (100, 100), raising=False
+    )
+    compiler = NumberCompiler()
+    warm_query = DoubleReverseTermQuery(0, seed=7)
+    warm = compiler.project(warm_query).payload
+    assert isinstance(warm, DoubleReverseTermPayload)
+    query = DoubleReverseTermQuery(32, seed=196)
+    term = compiler.project(query)
+    assert isinstance(term.payload, DoubleReverseTermPayload)
+    owner = term.payload.term
+    ref = weakref.ref(owner)
+    assert owner.resource_ledger.nodes < 100
+    assert compiler.powered_cache_info()["retained_terms"] == 2
+    expected = NumberCompiler(max_cached_terms=0).project(query).materialize()
+    assert term.materialize() == expected
+    assert owner.resource_ledger.nodes > 100
+    assert owner.resource_ledger.max_nodes is None
+    assert compiler.powered_cache_info()["retained_terms"] == 1
+    assert term.materialize() == expected
+    assert compiler.project(warm_query).payload == warm
+    del owner, term
+    gc.collect()
+    assert ref() is None
+
+
+def test_double_reverse_retention_counts_uncompressed_source(
+    monkeypatch: MonkeyPatch,
+) -> None:
+    from number_compiler.api import number_api
+
+    compiler = NumberCompiler()
+    # This seed has a very small grammar but the owner still holds the
+    # uncompressed source tuple and all of the request's qualification data.
+    seed = int("1" * 128)
+    query = DoubleReverseTermQuery(0, seed=seed)
+    cold = NumberCompiler(max_cached_terms=0).project(query).payload
+    assert isinstance(cold, DoubleReverseTermPayload)
+    nodes = cold.term.resource_ledger.nodes
+    entries = cold.term.resource_ledger.entries
+    fixed = 128 + (seed.bit_length() + 63) // 64 + 3
+    monkeypatch.setattr(
+        number_api, "_DOUBLE_REVERSE_RETENTION", (nodes + fixed - 1, entries)
+    )
+    first = compiler.project(query)
+    assert first.materialize() == seed
+    assert compiler.powered_cache_info()["retained_terms"] == 0
+
+    monkeypatch.setattr(
+        number_api, "_DOUBLE_REVERSE_RETENTION", (nodes + fixed, entries)
+    )
+    admitted = compiler.project(query).payload
+    assert compiler.project(query).payload == admitted
+    assert compiler.powered_cache_info()["retained_terms"] == 1

@@ -7,6 +7,7 @@ from collections.abc import Callable, Hashable, Iterator
 from dataclasses import dataclass, replace
 from math import ceil, log2
 from typing import TYPE_CHECKING, TypeVar
+from weakref import ref
 
 from number_compiler.api.comma_term import CommaTermPayload
 from number_compiler.api.elementary_payloads import (
@@ -470,6 +471,11 @@ class ProjectedNumberTerm:
         raise TypeError(f"{self.family} term has no source-radix digit projection")
 
 
+# Soft per-owner limits in ledger units for cached 2rev10 execution. These are
+# retention limits, not allocation limits on a caller's live computation.
+_DOUBLE_REVERSE_RETENTION = (100_000, 20_000)
+
+
 class NumberCompiler:
     """Project and materialize exact nth terms without family-specific frontends.
 
@@ -484,7 +490,9 @@ class NumberCompiler:
     Collatz radix views share their existing binary term owner. Set
     ``max_cached_terms=0`` for independent cold requests.
     Like the underlying mutable execution owners, this compiler is intended
-    for serial use. The limit bounds cached terms, not the size of their DAGs.
+    for serial use. The compiler also releases its own reference to 2rev10
+    owners that grow past the cache's ledger watermark; their callers can
+    still use them under the original request limits.
     """
 
     def __init__(
@@ -558,6 +566,8 @@ class NumberCompiler:
         is_valid: Callable[[_PoweredOwner], bool],
         *,
         retain: Callable[[_PoweredOwner], bool] | None = None,
+        double_reverse_retention: Callable[[_PoweredOwner], tuple[ResourceLedger, int]]
+        | None = None,
     ) -> _PoweredOwner:
         """Reuse one family-admitted owner without knowing family semantics.
 
@@ -580,11 +590,29 @@ class NumberCompiler:
         term = create()
         if type(term) is not expected_type:
             raise TypeError("powered owner factory returned a foreign owner")
-        if self._max_cached_terms and (retain is None or retain(term)):
-            if len(self._powered_terms) == self._max_cached_terms:
-                self._powered_terms.popitem(last=False)
-                self._powered_evictions += 1
-            self._powered_terms[key] = term
+        if not self._max_cached_terms or (retain is not None and not retain(term)):
+            return term
+        if double_reverse_retention is not None:
+            ledger, fixed_nodes = double_reverse_retention(term)
+            total_nodes, entries = _DOUBLE_REVERSE_RETENTION
+            nodes = total_nodes - fixed_nodes
+            if ledger.nodes > nodes or ledger.entries > entries:
+                return term
+            compiler_ref, owner_ref = ref(self), ref(term)
+
+            def retire() -> None:
+                compiler = compiler_ref()
+                owner = owner_ref()
+                if compiler is not None and owner is not None:
+                    if compiler._powered_terms.get(key) is owner:
+                        del compiler._powered_terms[key]
+                        compiler._powered_evictions += 1
+
+            ledger.retention_watch = (nodes, entries, retire)
+        if len(self._powered_terms) == self._max_cached_terms:
+            self._powered_terms.popitem(last=False)
+            self._powered_evictions += 1
+        self._powered_terms[key] = term
         return term
 
     def project(self, query: TermQuery) -> ProjectedNumberTerm:
