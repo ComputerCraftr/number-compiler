@@ -201,3 +201,20 @@ def test_domain_arena_does_not_keep_tiles_alive() -> None:
     del tile, source
     gc.collect()
     assert observed() is None
+
+
+def test_canonical_domain_reference_survives_source_collection() -> None:
+    import gc
+    import weakref
+
+    arena = CanonicalDomainArena(reverse_pair_codec(10))
+    source = source_span((2, 5, 11, 17), blank=0, logical_length=4)
+    tile = source.chunks[0].tile
+    reference = arena.canonical_ref(tile)
+    representative = weakref.ref(reference.tile)
+    key = arena.structural_key(reference.tile)
+    del tile, source
+    gc.collect()
+    assert representative() is reference.tile
+    assert arena.structural_key(reference.tile) == key
+    assert arena.canonical_ref(reference.tile).tile is reference.tile

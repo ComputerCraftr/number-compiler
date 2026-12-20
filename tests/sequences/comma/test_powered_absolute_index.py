@@ -683,3 +683,16 @@ def test_literal_locator_failure_retires_only_its_new_clock(
     finally:
         owner.close()
     assert owner.ledger.nodes == owner.ledger.entries == 0
+
+
+def test_grammar_binding_rejects_replaced_equal_node_storage() -> None:
+    arena, root = grammar(12345)
+    query = GrammarIndexQuery(arena, root, ResourceLedger(), ignore, ignore)
+    try:
+        original = query.nodes
+        query.nodes = tuple(list(original))
+        assert query.nodes == original and query.nodes is not original
+        with pytest.raises(PermissionError, match="owner binding"):
+            query.require_active()
+    finally:
+        query.close()

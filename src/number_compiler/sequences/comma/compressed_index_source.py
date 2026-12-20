@@ -179,6 +179,7 @@ class GrammarIndexQuery:
             if arena.node_storage_poisoned or arena.node_id_generation != generation:
                 raise PermissionError("decimal index grammar changed during binding")
             self.nodes = tuple(rows)
+            self._bound_nodes: tuple[DigitNode, ...] | None = self.nodes
             self.root = copied[root]
             self._length = nonzero[self.root]
             if not self._length:
@@ -205,7 +206,11 @@ class GrammarIndexQuery:
         return self._length
 
     def require_active(self) -> None:
-        if self._closed or self._seal != (id(self.nodes), self.root, self._length):
+        if (
+            self._closed
+            or self.nodes is not self._bound_nodes
+            or self._seal != (id(self.nodes), self.root, self._length)
+        ):
             raise PermissionError("decimal index grammar lost its owner binding")
 
     def source_binding(self) -> tuple[int, int, int]:
@@ -572,4 +577,5 @@ class GrammarIndexQuery:
             self._maps.dispose()
             self._maps = None
         self._reservation.close()
+        self._bound_nodes = None
         self._closed = True
