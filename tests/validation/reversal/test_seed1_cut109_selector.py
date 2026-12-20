@@ -12,7 +12,8 @@ This regression verifies:
 3. At width 14 (the closing width), the recurrent graph has 852 states across
    the 72 blocks, zero one-sheet closed paths (every return switches sheet),
    and the earliest toggling threshold bit uniquely determines all four-phase
-   cut-109 digits on both recurrent graph sheets.
+   cut-109 digits on both recurrent graph sheets. The two words match the
+   finite literal seed-1 sheets, without asserting how the selector labels them.
 """
 
 from __future__ import annotations
@@ -233,3 +234,20 @@ def test_seed1_cut109_free_right_selector_closes_at_width_14() -> None:
     assert all(
         len(words) == 1 for phases in words_by_sheet.values() for words in phases
     )
+
+    graph_words = {
+        tuple(next(iter(words)) for words in phases)
+        for phases in words_by_sheet.values()
+    }
+    assert len(graph_words) == 2
+    literal_words = {
+        tuple(
+            tuple(
+                _complementary_digit(rows[tick + phase], tick + phase, _PORT_COLUMN + 1)
+                for phase in range(4)
+            )
+            for tick in range(start, start + 4 * _PORT_PERIOD, 4)
+        )
+        for start in (_ANCHOR, _ANCHOR + 4 * _PORT_PERIOD)
+    }
+    assert graph_words == literal_words
