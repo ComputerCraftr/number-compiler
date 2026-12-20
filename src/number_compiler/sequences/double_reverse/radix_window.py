@@ -11,7 +11,9 @@ from number_compiler.sequences.double_reverse.parent_relative_rails import (
 )
 from number_compiler.sequences.double_reverse.rational import (
     check_fraction_size,
+    decimal_scale,
     require_even_inputs,
+    scale_product,
 )
 
 
@@ -53,31 +55,14 @@ def exact_root(radicand: Fraction, degree: int, max_state_bits: int) -> Fraction
     return None
 
 
-def _scale_product(left: int, right: int, limit: int) -> int:
-    bits = left.bit_length() + right.bit_length()
-    if bits - 1 > limit or (bits > limit and left > ((1 << limit) - 1) // right):
-        raise BudgetExhausted("2rev10 scaled root exceeds --max-state-bits")
-    return left * right
-
-
 def _root_decimal_floor(
     radicand: Fraction, degree: int, exponent: int, max_state_bits: int
 ) -> int:
     power = degree * abs(exponent)
-    if power * 3 >= max_state_bits:
-        raise BudgetExhausted("2rev10 root precision exceeds --max-state-bits")
-    # Bound every scale product before allocation, even near the cap.
-    scale = 1
-    factor = 10
-    while power:
-        if power & 1:
-            scale = _scale_product(scale, factor, max_state_bits)
-        power >>= 1
-        if power:
-            factor = _scale_product(factor, factor, max_state_bits)
+    scale = decimal_scale(power, max_state_bits)
     numerator, denominator = radicand.numerator, radicand.denominator
     target = numerator if exponent >= 0 else denominator
-    target = _scale_product(target, scale, max_state_bits)
+    target = scale_product(target, scale, max_state_bits)
     return integer_root(
         target // denominator if exponent >= 0 else numerator // target, degree
     )
@@ -103,7 +88,7 @@ def _source_work(radicand: Fraction, degree: int, exponent: int) -> int:
     return scale_work + _root_work(quotient_bits, degree)
 
 
-def sqrt_even_band(
+def root_even_band(
     radicand: Fraction,
     ticks: int,
     start: int,

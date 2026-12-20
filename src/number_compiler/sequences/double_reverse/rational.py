@@ -28,18 +28,44 @@ def _decimal_factors(denominator: int) -> tuple[int, int]:
     return max(twos, fives), denominator
 
 
+def scale_product(left: int, right: int, limit: int) -> int:
+    require_integer(left, "scale multiplicand", 0)
+    require_integer(right, "scale factor", 0)
+    require_integer(limit, "maximum 2rev10 state bits", 1)
+    if not left or not right:
+        return 0
+    bits = left.bit_length() + right.bit_length()
+    if bits - 1 > limit or (bits > limit and left > ((1 << limit) - 1) // right):
+        raise BudgetExhausted("2rev10 scaled value exceeds --max-state-bits")
+    return left * right
+
+
+def decimal_scale(power: int, max_state_bits: int) -> int:
+    """Construct a decimal scale without first allocating an over-budget power."""
+    require_integer(power, "decimal places", 0)
+    require_integer(max_state_bits, "maximum 2rev10 state bits", 1)
+    if power * 3 >= max_state_bits:
+        raise BudgetExhausted("2rev10 decimal scale exceeds --max-state-bits")
+    # Bound every scale product before allocation, even near the cap.
+    scale = 1
+    factor = 10
+    while power:
+        if power & 1:
+            scale = scale_product(scale, factor, max_state_bits)
+        power >>= 1
+        if power:
+            factor = scale_product(factor, factor, max_state_bits)
+    return scale
+
+
 def finite_radix_scale(seed: Fraction, max_state_bits: int) -> int | None:
     """Return the power-of-ten marker for a terminating seed, if it fits."""
+    require_even_inputs(seed, 0, 0, max_state_bits)
     check_fraction_size(seed, max_state_bits)
     places, tail = _decimal_factors(seed.denominator)
     if tail != 1:
         return None
-    if 3 * places >= max_state_bits:
-        raise BudgetExhausted("rational 2rev10 radix marker exceeds --max-state-bits")
-    scale: int = 10**places
-    if scale.bit_length() > max_state_bits:
-        raise BudgetExhausted("rational 2rev10 radix marker exceeds --max-state-bits")
-    return scale
+    return decimal_scale(places, max_state_bits)
 
 
 def _cut_prefix(remainder: int, denominator: int, extent: int) -> tuple[int, int]:
@@ -86,6 +112,8 @@ def _repeating_right_carry(value: Fraction, max_state_bits: int) -> Fraction:
 
 def iterate_repeating(seed: Fraction, ticks: int, max_state_bits: int) -> Fraction:
     """Evaluate physical pairs in the original double-after-reverse orientation."""
+    require_even_inputs(seed, ticks, ticks, max_state_bits)
+    check_fraction_size(seed, max_state_bits)
     value = seed
     for _ in range(ticks // 2):
         right = _repeating_right_carry(value, max_state_bits)

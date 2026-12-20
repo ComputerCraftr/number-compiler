@@ -737,6 +737,7 @@ class NumberCompiler:
             finite_radix_scale,
             iterate_repeating,
             require_even_inputs,
+            scale_product,
         )
 
         require_even_inputs(seed, ticks, max_steps, max_state_bits)
@@ -748,7 +749,9 @@ class NumberCompiler:
         value = self.nth(
             DoubleReverseTermQuery(
                 ticks,
-                seed=seed.numerator * (scale // seed.denominator),
+                seed=scale_product(
+                    seed.numerator, scale // seed.denominator, max_state_bits
+                ),
                 max_steps=max_steps,
                 max_state_bits=max_state_bits,
             ),
@@ -768,10 +771,9 @@ class NumberCompiler:
         max_work: int = 1_000_000,
     ) -> tuple[int, ...]:
         """Read an exact even-tick window for an irrational square-root seed."""
-        from number_compiler.sequences.double_reverse.radix_window import sqrt_even_band
-
-        return sqrt_even_band(
+        return self.root_double_reverse_band(
             radicand,
+            2,
             ticks,
             start,
             count,
@@ -791,7 +793,11 @@ class NumberCompiler:
     ) -> Fraction:
         """Evaluate a rational perfect-root source at an even tick."""
         from number_compiler.sequences.double_reverse.radix_window import exact_root
+        from number_compiler.sequences.double_reverse.rational import (
+            require_even_inputs,
+        )
 
+        require_even_inputs(radicand, ticks, max_steps, max_state_bits)
         root = exact_root(radicand, degree, max_state_bits)
         if root is None:
             raise ValueError("irrational root requires a digit band")
@@ -812,9 +818,9 @@ class NumberCompiler:
         max_work: int = 1_000_000,
     ) -> tuple[int, ...]:
         """Read a window for an irrational exact nth-root source."""
-        from number_compiler.sequences.double_reverse.radix_window import sqrt_even_band
+        from number_compiler.sequences.double_reverse.radix_window import root_even_band
 
-        return sqrt_even_band(
+        return root_even_band(
             radicand,
             ticks,
             start,

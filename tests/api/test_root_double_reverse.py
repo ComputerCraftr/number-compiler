@@ -268,3 +268,15 @@ def test_cli_rejects_negative_tick(
     with pytest.raises(SystemExit):
         main(["2rev10", "--seed", seed, "--nth", "-1"])
     capsys.readouterr()
+
+
+def test_root_aliases_use_identical_signed_windows_and_refusals() -> None:
+    compiler = NumberCompiler(shared_cache=False)
+    for start in (-2, 0, 3):
+        assert compiler.sqrt_double_reverse_band(Fraction(2), 4, start, 7) == (
+            compiler.root_double_reverse_band(Fraction(2), 2, 4, start, 7)
+        )
+    with pytest.raises(ValueError, match="physical tick"):
+        compiler.nth_root_double_reverse(Fraction(2), 3, -1)
+    with pytest.raises(BudgetExhausted):
+        compiler.nth_rational_double_reverse(Fraction(127, 2), 2, max_state_bits=7)

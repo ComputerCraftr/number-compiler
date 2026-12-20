@@ -139,26 +139,23 @@ def cli_rational(text: str) -> Fraction:
 
 def cli_radix_marked_seed(text: str) -> int | Fraction | RootSeed:
     """Parse rational and root seeds without changing integer dispatch."""
-    if text.startswith("root(") and text.endswith(")"):
-        from number_compiler.sequences.double_reverse.radix_window import RootSeed
-
-        parts = text[5:-1].split(",")
-        if len(parts) != 2:
-            raise argparse.ArgumentTypeError(
-                "root requires degree and rational radicand"
-            )
-        degree = cli_integer(parts[0])
-        if not 1 <= degree <= 64:
-            raise argparse.ArgumentTypeError("root degree must be in 1..64")
-        radicand = parts[1] if "/" in parts[1] else parts[1] + "/1"
-        return RootSeed(degree, cli_rational(radicand))
-    if text.startswith("sqrt(") and text.endswith(")"):
+    if text.startswith(("root(", "sqrt(")) and text.endswith(")"):
         from number_compiler.sequences.double_reverse.radix_window import RootSeed
 
         radicand = text[5:-1]
+        degree = 2
+        if text.startswith("root("):
+            degree_text, separator, radicand = radicand.partition(",")
+            if not separator or "," in radicand:
+                raise argparse.ArgumentTypeError(
+                    "root requires degree and rational radicand"
+                )
+            degree = cli_integer(degree_text)
+            if not 1 <= degree <= 64:
+                raise argparse.ArgumentTypeError("root degree must be in 1..64")
         if "/" not in radicand:
             radicand += "/1"
-        return RootSeed(2, cli_rational(radicand))
+        return RootSeed(degree, cli_rational(radicand))
     if "/" in text:
         value = cli_rational(text)
     elif "." in text:
