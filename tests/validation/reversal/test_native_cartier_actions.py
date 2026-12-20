@@ -143,40 +143,13 @@ def test_native_and_python_periodic_identity_share_phase_contract(
     tmp_path: Path,
 ) -> None:
     """Check the executing native chart and Python owner on the same words."""
-    import os
     import random
-    import shutil
     import subprocess
 
     from number_compiler.arithmetic.automata.cyclic_word_power import canonical_ring
+    from tests.validation.reversal.native_probe import compile_probe
 
-    compiler = shutil.which(os.environ.get("CXX", "c++"))
-    if compiler is None:
-        pytest.skip("requires a C++20 compiler")
-    header = (
-        Path(__file__).resolve().parents[3]
-        / "src/number_compiler/kernels/native_reverse"
-    )
-    source = tmp_path / "periodic_identity.cpp"
-    executable = tmp_path / "periodic_identity"
-    source.write_text(
-        '#include "cartier_lie_ring.hpp"\n'
-        "#include <iostream>\n"
-        "#include <string>\n"
-        "int main() {\n"
-        "  std::string word;\n"
-        "  while (std::cin >> word) {\n"
-        "    auto result = rev10::cartier::canonical(word);\n"
-        "    std::cout << result.word << ' ' << result.phase << '\\n';\n"
-        "  }\n"
-        "}\n"
-    )
-    subprocess.run(
-        [compiler, "-std=c++20", "-I", str(header), str(source), "-o", str(executable)],
-        check=True,
-        capture_output=True,
-        timeout=60,
-    )
+    executable = compile_probe("periodic_identity", tmp_path)
     rng = random.Random(421)
     words = ["7", "222", "41584158", "31313", "808080", "121121"]
     words.extend(
