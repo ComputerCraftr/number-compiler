@@ -128,7 +128,18 @@ lemma reverse_q19_carry_conversion:
   shows "reverse_q19_bounded_carries (carry = 1) (map Pair_Sum lanes) =
     reverse_q19_native_carries carry lanes"
   using valid inlet
-  by (induction lanes arbitrary: carry) (auto simp: pair_sum_raw_roundtrip; arith)
+proof (induction lanes arbitrary: carry)
+  case Nil
+  then show ?case by simp
+next
+  case (Cons d ds)
+  have digit: "d < 19" and tail: "\<forall>x \<in> set ds. x < 19"
+    using Cons.prems by auto
+  have port: "(if carry = 1 then 1 else 0) = carry" using Cons.prems(2) by arith
+  have bound: "(if 10 \<le> d + carry then 1 else 0::nat) < 2" by simp
+  show ?case using Cons.IH[OF tail bound]
+    by (simp add: digit port)
+qed
 
 theorem reverse_q19_bounded_carry_scan:
   fixes lanes :: "decimal_pair_sum list" and carry :: bool
