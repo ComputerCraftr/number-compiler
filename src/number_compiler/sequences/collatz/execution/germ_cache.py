@@ -40,6 +40,8 @@ from number_compiler.sequences.collatz.execution.root_germs import (
 )
 
 COLLATZ_GERM_FIXED_TAG: Final[str] = "collatz-germ-fixed-v2"
+GERM_TRANSITION_LIMIT: Final[int] = 4096
+DIRECT_JUMP_LIMIT: Final[int] = 16384
 EVENT_ENGINE_LIMIT: Final[int] = 16
 EVENT_JUMP_LIMIT: Final[int] = 256
 
@@ -87,7 +89,13 @@ class _OwnedKeySet:
     def __init__(self, memo: OwnedMemo[tuple[object, ...], None]) -> None:
         self._memo = memo
 
-    def add(self, key: tuple[object, ...]) -> None:
+    def add(self, key: tuple[object, ...], *, capacity: int | None = None) -> None:
+        if (
+            capacity is not None
+            and key not in self._memo
+            and len(self._memo) >= capacity
+        ):
+            del self._memo[next(iter(self._memo))]
         self._memo[key] = None
 
     def __contains__(self, key: object) -> bool:
@@ -105,7 +113,9 @@ class CollatzGermTransitionCache:
     gauge action.  Their only retained effect is a valuation offset.  Thus two
     sources that differ only by an arbitrarily long matching frame share the
     same expensive boundary transition instead of first emitting different
-    valuations and meeting later in ``CollatzEventArena``.
+    valuations and meeting later in ``CollatzEventArena``. Standalone callers
+    use a bounded working set; request-local callers use their supplied ledger
+    budget and do not evict the transition records of their admission trace.
     """
 
     @property
@@ -119,7 +129,8 @@ class CollatzGermTransitionCache:
         "_engine_owner",
         "_event_power_engines",
         "_ledger",
-        "_power_engine",
+        "_power_engines",
+        "_transition_capacity",
         "_raw_keys",
         "_raw_owner",
         "_value_owner",
@@ -144,6 +155,7 @@ class CollatzGermTransitionCache:
         ledger = ledger if ledger is not None else ResourceLedger()
         self._ledger = ledger
         self._allow_power = allow_power
+        self._transition_capacity = None if supplied_ledger else GERM_TRANSITION_LIMIT
         prefix = f"collatz-germ-{len(ledger.inventory())}"
         self._raw_owner = ledger.register(
             prefix + "-raw-states", "runtime_query_state_memo"
@@ -162,9 +174,14 @@ class CollatzGermTransitionCache:
         self.hits = 0
         self.misses = 0
         self.normalized_quarters = 0
-        self._power_engine: (
-            BinaryLiftEngine[CollatzAffineSuffixGerm, tuple[int, int]] | None
-        ) = None
+        direct_owner = ledger.register(
+            prefix + "-direct-power-engine", "runtime_query_state_memo"
+        )
+        self._power_engines: OwnedMemo[
+            int, BinaryLiftEngine[CollatzAffineSuffixGerm, tuple[int, int]]
+        ] = OwnedMemo(
+            ledger, direct_owner, nodes_per_entry=DIRECT_JUMP_LIMIT + 1, evictable=True
+        )
         self._event_power_engines: MutableMapping[
             int,
             tuple[
@@ -324,13 +341,18 @@ class CollatzGermTransitionCache:
             missing = True
         else:
             self.hits += 1
+        cap = self._transition_capacity
+        raw_new = raw_key not in self._raw_keys
         self._ledger.check_capacity(
-            entries=int(raw_key not in self._raw_keys) + int(missing)
+            entries=int(raw_new and (cap is None or len(self._raw_keys) < cap))
+            + int(missing and (cap is None or len(self._values) < cap))
         )
         if missing:
+            if cap is not None and len(self._values) >= cap:
+                del self._values[next(iter(self._values))]
             self._values[key] = payload
             self.misses += 1
-        self._raw_keys.add(raw_key)
+        self._raw_keys.add(raw_key, capacity=cap)
         self.normalized_quarters += normalized_added
         return self._transport(payload, action)
 
@@ -348,7 +370,7 @@ class CollatzGermTransitionCache:
     ) -> BinaryLiftEngine[CollatzAffineSuffixGerm, tuple[int, int]]:
         if not self._allow_power:
             raise RuntimeError("this Collatz germ cache admits only single transitions")
-        found = self._power_engine
+        found = self._power_engines.get(0)
         if found is not None:
             return found
 
@@ -364,8 +386,9 @@ class CollatzGermTransitionCache:
             key=lambda germ: germ.algebraic_key,
             identity_weight=(0, 0),
             combine_weight=lambda a, b: (int(a[0]) + int(b[0]), int(a[1]) + int(b[1])),
+            jump_cache_limit=DIRECT_JUMP_LIMIT,
         )
-        self._power_engine = out
+        self._power_engines[0] = out
         return out
 
     @staticmethod
@@ -391,7 +414,8 @@ class CollatzGermTransitionCache:
         events = self._admit_event_count(germ, events)
         start_steps = int(germ.logical_steps)
         algebraic = self._algebraic_state(germ)
-        target, weight = self._lift_engine().advance(algebraic, events)
+        engine = self._lift_engine()
+        target, weight = engine.advance(algebraic, events)
         counted_events, valuation_sum = map(int, weight)
         if counted_events != events:
             raise AssertionError((counted_events, events))
@@ -405,7 +429,7 @@ class CollatzGermTransitionCache:
             restored,
             events,
             valuation_sum,
-            self._lift_engine().metrics(),
+            engine.metrics(),
         )
 
     def _event_lift_engine(
@@ -486,9 +510,8 @@ class CollatzGermTransitionCache:
         return CollatzGermEventPowerAdvance(restored, events, root, engine.metrics())
 
     def metrics(self) -> dict[str, int | float]:
-        direct_lift = (
-            None if self._power_engine is None else self._power_engine.metrics()
-        )
+        direct = self._power_engines.get(0)
+        direct_lift = None if direct is None else direct.metrics()
         event_lifts = [
             engine.metrics() for _arena, engine in self._event_power_engines.values()
         ]

@@ -638,3 +638,56 @@ def test_event_engine_capacity_refusal_keeps_accounting_exact() -> None:
         )
     assert cache.metrics()["event_power_engines"] == 0
     assert ledger.nodes == 0
+
+
+def test_standalone_transition_working_set_is_bounded_and_keeps_warm_hits() -> None:
+    from number_compiler.arithmetic.automata.program_word import EMPTY
+    from number_compiler.sequences.collatz.carry_boundary.frame import (
+        CollatzAffineSuffixGerm,
+    )
+    from number_compiler.sequences.collatz.execution.germ_cache import (
+        GERM_TRANSITION_LIMIT,
+        CollatzGermTransitionCache,
+    )
+
+    cache = CollatzGermTransitionCache()
+    recent = CollatzAffineSuffixGerm(0, 1, EMPTY)
+    for index in range(GERM_TRANSITION_LIMIT + 4):
+        recent = CollatzAffineSuffixGerm(0, 2 * index + 1, EMPTY)
+        actual = cache.advance(recent)
+        assert actual.target.offset == accelerated_odd_collatz(recent.offset).target
+    assert cache.raw_state_count == cache.canonical_state_count == GERM_TRANSITION_LIMIT
+    assert cache.resource_ledger.entries == 2 * GERM_TRANSITION_LIMIT
+    hits = cache.hits
+    assert cache.advance(recent) == actual
+    assert cache.hits == hits + 1
+    misses = cache.misses
+    assert cache.advance(CollatzAffineSuffixGerm(0, 1, EMPTY)).target.offset == 1
+    assert cache.misses == misses + 1
+
+
+def test_direct_power_cache_is_charged_and_can_restore_after_eviction() -> None:
+    from number_compiler.arithmetic.automata.program_word import EMPTY
+    from number_compiler.sequences.collatz.carry_boundary.frame import (
+        CollatzAffineSuffixGerm,
+    )
+    from number_compiler.sequences.collatz.execution.germ_cache import (
+        DIRECT_JUMP_LIMIT,
+        CollatzGermTransitionCache,
+    )
+
+    cache = CollatzGermTransitionCache()
+    germ = CollatzAffineSuffixGerm(0, 1, EMPTY)
+    first = cache.advance_many(germ, 8)
+    assert cache.resource_ledger.nodes == DIRECT_JUMP_LIMIT + 1
+    assert 0 < first.lift_metrics.jump_entries <= DIRECT_JUMP_LIMIT
+    warm = cache.advance_many(germ, 8)
+    assert warm.lift_metrics.jump_hits > first.lift_metrics.jump_hits
+
+    assert cache.resource_ledger.evict_query_memos()
+    assert cache.resource_ledger.nodes == 0
+    assert cache.metrics()["power_jump_entries"] == 0
+    fresh = cache.advance_many(germ, 8)
+    assert fresh.target == first.target
+    assert fresh.valuation_sum == first.valuation_sum
+    assert cache.resource_ledger.nodes == DIRECT_JUMP_LIMIT + 1
