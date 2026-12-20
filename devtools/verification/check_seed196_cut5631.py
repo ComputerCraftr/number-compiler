@@ -21,6 +21,7 @@ from collections.abc import Iterator
 from functools import cache
 from pathlib import Path
 
+from devtools.runs import run_reported
 from number_compiler.sequences.double_reverse.parent_relative_rails import (
     relative_cell_with_carry,
 )
@@ -318,4 +319,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(run_reported(main))
