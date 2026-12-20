@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import closing
 from typing import TYPE_CHECKING
 
 from number_compiler.arithmetic.automata.padded_contacts import background_end
@@ -9,6 +11,7 @@ from number_compiler.arithmetic.automata.reflected_translation import (
     analyze_translating_strip,
     translated_source_range,
 )
+from number_compiler.arithmetic.automata.slp_walks import iter_symbols
 from number_compiler.arithmetic.automata.staircase_ring import (
     admit_staircase_slice,
     staircase_band,
@@ -349,4 +352,39 @@ def read_digit_band(term: DoubleReverseTerm, start: int, count: int) -> tuple[in
     result = translated_band(term, start, count)
     if result is not None:
         return result
-    return tuple(term.digit(start + offset) for offset in range(count))
+    return tuple(_iter_fallback_band(term, start, count))
+
+
+def _iter_fallback_band(
+    term: DoubleReverseTerm, start: int, count: int
+) -> Iterator[int]:
+    """Preserve exact point fallbacks until an authenticated image is ready."""
+    stop = start + count
+    for position in range(start, stop):
+        # Preserve the dedicated seed-196 low-digit projection.
+        root = (
+            None
+            if term.seed == 196 and position < 4
+            else term.issued_completed_endpoint_root()
+        )
+        if root is None:
+            yield term.digit(position)
+            continue
+        arena = term.source_adapter.arena
+        width = arena.nodes[root].length
+        if stop > width:
+            raise IndexError(max(position, width))
+        with closing(
+            iter_symbols(
+                arena,
+                root,
+                begin=width - stop,
+                end=width - position,
+                reverse=True,
+                ledger=term.resource_ledger,
+                owner=term.scratch_owner,
+                check_open=term.check_open,
+            )
+        ) as digits:
+            yield from digits
+        return

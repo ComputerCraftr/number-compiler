@@ -189,3 +189,32 @@ def test_production_reads_share_clipped_walks() -> None:
             assert term.first_palindrome_within(1) == 1
             assert walk.call_count == 2
             assert walk.call_args_list[1].kwargs["reverse"] is True
+
+
+def test_public_fallback_band_walks_completed_endpoint_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from unittest.mock import patch
+
+    from number_compiler.arithmetic.automata.slp_walks import iter_symbols
+    from number_compiler.sequences.double_reverse import translated_source
+
+    # The initial row is exact without a translated strip or time advance.
+    seed_text = "1734881234567890" * 16
+    expected = tuple(map(int, reversed(seed_text)))
+    monkeypatch.setattr(translated_source, "translated_band", lambda *_: None)
+    with DoubleReverseTerm(int(seed_text), 0, max_steps=1) as term:
+        assert term.issued_completed_endpoint_root() is None
+        with patch.object(
+            translated_source, "iter_symbols", wraps=iter_symbols
+        ) as walk:
+            assert term.read_digit_band(0, len(expected)) == expected
+            assert walk.call_count == 1
+            assert walk.call_args.kwargs["end"] == len(expected) - 1
+            assert walk.call_args.kwargs["reverse"] is True
+            assert term.read_digit_band(3, 18) == expected[3:21]
+            assert walk.call_count == 2
+            assert walk.call_args.kwargs["end"] == len(expected) - 3
+            with pytest.raises(IndexError, match=str(len(expected))):
+                term.read_digit_band(len(expected) - 1, 2)
+            assert walk.call_count == 2
