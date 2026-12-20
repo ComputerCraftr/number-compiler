@@ -9,11 +9,14 @@ from pathlib import Path
 
 import pytest
 
+from number_compiler.kernels._native_build import CXX_STANDARD
+
 
 def run_cpp_control(
     source: Path,
     executable: Path,
     *,
+    input_text: str | None = None,
     includes: tuple[Path, ...] = (),
     defines: tuple[str, ...] = (),
     linked_sources: tuple[Path, ...] = (),
@@ -24,7 +27,7 @@ def run_cpp_control(
     subprocess.run(
         [
             compiler,
-            "-std=c++20",
+            CXX_STANDARD,
             "-O2",
             *(f"-D{define}" for define in defines),
             *(option for directory in includes for option in ("-I", str(directory))),
@@ -39,5 +42,10 @@ def run_cpp_control(
         timeout=60,
     )
     return subprocess.run(
-        [str(executable)], check=True, capture_output=True, text=True, timeout=60
+        [str(executable)],
+        input=input_text,
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=60,
     ).stdout

@@ -32,15 +32,15 @@ def test_native_relative_gate_matches_python_and_physical_arithmetic(
     tmp_path: Path,
 ) -> None:
     """Check the executing C++ miter over all ordered decimal inlets."""
-    import subprocess
 
     from number_compiler.sequences.double_reverse.stencil_moore import stencil_cell
-    from tests.validation.reversal.native_probe import compile_probe
+    from tests.support.native_cpp import run_cpp_control
 
-    executable = compile_probe("relative_cells", tmp_path)
-    actual = subprocess.run(
-        [str(executable)], check=True, capture_output=True, timeout=60
-    ).stdout
+    source = Path(__file__).with_name("native_relative_cells.cpp")
+    native = source.resolve().parents[3] / "src/number_compiler/kernels/native_reverse"
+    actual = run_cpp_control(source, tmp_path / source.stem, includes=(native,)).encode(
+        "ascii"
+    )
     assert len(actual) == 2000
     index = 0
     for multiplier in (2, 5):

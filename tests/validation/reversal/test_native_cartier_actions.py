@@ -144,27 +144,24 @@ def test_native_and_python_periodic_identity_share_phase_contract(
 ) -> None:
     """Check the executing native chart and Python owner on the same words."""
     import random
-    import subprocess
 
     from number_compiler.arithmetic.automata.cyclic_word_power import canonical_ring
-    from tests.validation.reversal.native_probe import compile_probe
+    from tests.support.native_cpp import run_cpp_control
 
-    executable = compile_probe("periodic_identity", tmp_path)
+    source = Path(__file__).with_name("native_periodic_identity.cpp")
+    native = source.resolve().parents[3] / "src/number_compiler/kernels/native_reverse"
     rng = random.Random(421)
     words = ["7", "222", "41584158", "31313", "808080", "121121"]
     words.extend(
         "".join(str(rng.randrange(10)) for _ in range(rng.randrange(1, 33)))
         for _ in range(256)
     )
-    process = subprocess.run(
-        [str(executable)],
-        input="\n".join(words) + "\n",
-        text=True,
-        check=True,
-        capture_output=True,
-        timeout=60,
-    )
-    output = process.stdout.splitlines()
+    output = run_cpp_control(
+        source,
+        tmp_path / source.stem,
+        includes=(native,),
+        input_text="\n".join(words) + "\n",
+    ).splitlines()
     assert len(output) == len(words)
     for word, row in zip(words, output, strict=True):
         native_word, native_phase = row.split()
