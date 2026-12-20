@@ -139,22 +139,12 @@ def test_guarded_timeout_retains_incomplete_scope(tmp_path: Path) -> None:
         )
     )
     late = event(5, "fail", **entered) + event(6, "fail", stage="guarded-row")
-    script = "\n".join(
-        (
-            "import pathlib, signal, time",
-            f"path = pathlib.Path({str(sidecar)!r})",
-            "def terminate(_signal, _frame):",
-            "    with path.open('ab') as stream:",
-            f"        stream.write({late!r})",
-            "    raise SystemExit(0)",
-            "signal.signal(signal.SIGTERM, terminate)",
-            f"path.write_bytes({records!r})",
-            "print('Building Target', flush=True)",
-            "time.sleep(5)",
-        )
+    probe = (
+        Path(__file__).resolve().parents[1]
+        / "support/subprocess_probes/proof_progress_timeout.py"
     )
     result = run_guarded(
-        (sys.executable, "-c", script),
+        (sys.executable, str(probe), str(sidecar), records.hex(), late.hex()),
         output=tmp_path / "timeout.log",
         timeout=5,
         interval=0.05,

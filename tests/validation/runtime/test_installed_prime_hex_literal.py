@@ -45,8 +45,10 @@ def test_installed_native_prime_exports_initializer(tmp_path: Path) -> None:
         [
             interpreter,
             "-I",
-            "-c",
-            "import number_compiler.kernels._prime_count as m; print(m.__file__)",
+            str(
+                Path(__file__).resolve().parents[2]
+                / "support/subprocess_probes/installed_prime_extension.py"
+            ),
         ],
         env=installed_environment(),
         cwd=tmp_path,

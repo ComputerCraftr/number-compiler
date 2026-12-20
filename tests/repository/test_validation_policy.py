@@ -531,8 +531,11 @@ def test_parent_watchdog_kills_native_gil_stall_before_pytest_thread_timeout(
     result = process_guard.run_guarded(
         (
             sys.executable,
-            "-c",
-            "import ctypes; ctypes.PyDLL(None).sleep(3)",
+            str(
+                Path(__file__).resolve().parents[1]
+                / "support/subprocess_probes/guard_child.py"
+            ),
+            "gil_sleep",
         ),
         output=output,
         cwd=repository_root(),

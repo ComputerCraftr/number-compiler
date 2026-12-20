@@ -5,6 +5,7 @@ import subprocess
 import sys
 from collections.abc import Hashable
 from dataclasses import replace
+from pathlib import Path
 from random import Random
 from typing import cast
 from weakref import ref
@@ -62,12 +63,9 @@ def test_empty_fragment_cache_does_not_import_observation_executor() -> None:
         [
             sys.executable,
             "-I",
-            "-c",
-            (
-                "import sys\n"
-                "import number_compiler.sequences.antihydra.projection_fragments\n"
-                "assert 'number_compiler.hashlife.execution.source_bound_images' "
-                "not in sys.modules\n"
+            str(
+                Path(__file__).resolve().parents[1]
+                / "support/subprocess_probes/projection_import.py"
             ),
         ],
         check=True,

@@ -87,6 +87,10 @@ def main() -> None:
             child.wait()
     elif mode == "short_sleep":
         time.sleep(3)
+    elif mode == "gil_sleep":
+        import ctypes
+
+        ctypes.PyDLL(None).sleep(3)
     elif mode == "exit99":
         raise SystemExit(99)
     elif mode == "guard_context":
