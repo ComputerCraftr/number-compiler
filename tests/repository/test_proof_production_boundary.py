@@ -3,7 +3,6 @@
 import os
 import subprocess
 import sys
-import textwrap
 from typing import cast
 
 import pytest
@@ -60,42 +59,10 @@ def test_dependency_gate_rejects_local_alias_and_dynamic_oracle_imports(
 
 @pytest.mark.validation  # Isolated public cold/warm workload through reverse N=64.
 def test_package_import_and_cold_warm_queries_work_with_proof_imports_blocked() -> None:
-    script = textwrap.dedent("""
-        import importlib.abc
-        import sys
-        class ForbidProof(importlib.abc.MetaPathFinder):
-            def find_spec(self, fullname, path=None, target=None):
-                if fullname == "devtools" or fullname.startswith("devtools."):
-                    raise AssertionError("production imported exact oracle: " + fullname)
-                return None
-        sys.meta_path.insert(0, ForbidProof())
-        import number_compiler
-        from number_compiler import ReverseAddPoweredTerm, PoweredCollatzTerm
-        for generations in (0, 1, 20, 64):
-            term = ReverseAddPoweredTerm(196, generations)
-            scalar = 196
-            for _ in range(generations):
-                scalar += int(str(scalar)[::-1])
-            expected = str(scalar)
-            for _ in range(2):
-                assert term.digit(0) == int(expected[-1])
-                assert term.width() == len(expected)
-            assert term.metrics().exact_endpoint_nodes == 0
-        from number_compiler import CanonicalSequenceCompiler, ReverseAddSequenceSpec
-        diagnostic = CanonicalSequenceCompiler().compile_diagnostic(ReverseAddSequenceSpec(196, 10, 24))
-        assert not hasattr(diagnostic, "live_rows_average")
-        assert not hasattr(diagnostic, "live_rows_max")
-        assert not hasattr(diagnostic, "carry_reset_max_bits")
-        collatz = PoweredCollatzTerm(27, 16)
-        assert collatz.digit(0) == collatz.digit(0)
-        assert collatz.width() == collatz.width()
-        assert not any(name == "devtools" or name.startswith("devtools.") for name in sys.modules)
-        for name in ("ReverseAddCarrySlab", "ReverseAddCarryCutState", "ReverseAddForcingMorphismArena", "ReverseAddAffineActionArena", "CarryPortAction"):
-            assert not hasattr(number_compiler, name), name
-    """)
+    script = str(ROOT / "tests/support/subprocess_probes/production_proof_firewall.py")
     env = dict(os.environ)
     result = subprocess.run(
-        [sys.executable, "-c", script],
+        [sys.executable, script],
         cwd=ROOT,
         env=env,
         capture_output=True,
