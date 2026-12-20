@@ -196,3 +196,75 @@ def test_integer_root_rejects_invalid_radicands(value: object) -> None:
 
     with pytest.raises((TypeError, ValueError)):
         integer_root(cast(int, value), 3)
+
+
+@pytest.mark.parametrize("seed", ["-1", "-1/2", "sqrt(-2)", "root(3,-2)"])
+def test_cli_rejects_negative_seeds(
+    seed: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["2rev10", "--seed", seed, "--nth", "0"]) == 2
+    capsys.readouterr()
+
+
+@pytest.mark.parametrize(
+    "seed", ["root(0,2)", "root(65,2)", "root(3,)", "sqrt(2/0)", "1/0", "1.2.3"]
+)
+def test_cli_rejects_invalid_seed_syntax(seed: str) -> None:
+    with pytest.raises(SystemExit):
+        main(["2rev10", "--seed", seed, "--nth", "0"])
+
+
+@pytest.mark.parametrize("value", [-1, True, 1.5])
+def test_api_rejects_invalid_ticks_and_counts(value: object) -> None:
+    from typing import cast
+
+    compiler = NumberCompiler(shared_cache=False)
+    invalid = cast(int, value)
+    with pytest.raises((TypeError, ValueError)):
+        compiler.nth_rational_double_reverse(Fraction(1, 7), invalid)
+    with pytest.raises((TypeError, ValueError)):
+        compiler.root_double_reverse_band(Fraction(2), 3, invalid, 0, 1)
+    with pytest.raises((TypeError, ValueError)):
+        compiler.sqrt_double_reverse_band(Fraction(2), 0, 0, invalid)
+
+
+@pytest.mark.parametrize("value", [True, 1.5])
+def test_root_band_rejects_noninteger_start(value: object) -> None:
+    from typing import cast
+
+    with pytest.raises((TypeError, ValueError)):
+        NumberCompiler(shared_cache=False).root_double_reverse_band(
+            Fraction(2), 3, 0, cast(int, value), 1
+        )
+
+
+@pytest.mark.parametrize("seed", [Fraction(-1, 7), -1, True, 0.5])
+def test_api_rejects_invalid_fraction_and_root_seeds(seed: object) -> None:
+    from typing import cast
+
+    compiler = NumberCompiler(shared_cache=False)
+    source = cast(Fraction, seed)
+    with pytest.raises((TypeError, ValueError)):
+        compiler.nth_rational_double_reverse(source, 0)
+    with pytest.raises((TypeError, ValueError)):
+        compiler.root_double_reverse_band(source, 3, 0, 0, 1)
+
+
+@pytest.mark.parametrize("degree", [0, -1, 65, True, 1.5])
+def test_api_rejects_invalid_root_degree(degree: object) -> None:
+    from typing import cast
+
+    compiler = NumberCompiler(shared_cache=False)
+    with pytest.raises((TypeError, ValueError)):
+        compiler.root_double_reverse_band(Fraction(2), cast(int, degree), 0, 0, 1)
+    with pytest.raises((TypeError, ValueError)):
+        compiler.nth_root_double_reverse(Fraction(8), cast(int, degree), 0)
+
+
+@pytest.mark.parametrize("seed", ["2", "1/7", "sqrt(2)", "root(3,2)"])
+def test_cli_rejects_negative_tick(
+    seed: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(SystemExit):
+        main(["2rev10", "--seed", seed, "--nth", "-1"])
+    capsys.readouterr()
