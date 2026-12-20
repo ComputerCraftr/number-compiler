@@ -107,3 +107,18 @@ def test_carry_helpers_share_only_immutable_kernels_and_require_explicit_owner()
         reverse_add_carry_word_action(
             (1, 2, 3), arena=collatz_mul3_carry_action_arena()
         )
+
+
+@pytest.mark.parametrize(
+    "factory", (reverse_add_carry_action_arena, collatz_mul3_carry_action_arena)
+)
+def test_custom_radix_tables_remain_caller_owned(
+    factory: Callable[[int], OrientedFiniteActionArena],
+) -> None:
+    small = factory(36)
+    for base in range(37, 101):
+        first = factory(base)
+        second = factory(base)
+        assert first.kernel == second.kernel
+        assert first.kernel is not second.kernel
+    assert factory(36).kernel is small.kernel

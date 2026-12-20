@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import cache
+from typing import Final
 
 from number_compiler.arithmetic.automata.symmetry_powering import (
     ActionTransform,
@@ -13,6 +14,10 @@ from number_compiler.arithmetic.automata.symmetry_powering import (
     OrientedFiniteActionArena,
 )
 from number_compiler.arithmetic.carry.carry_monoid import apply_carry_fn, value_carry_fn
+
+# The ordinary digit alphabet supports radices through 36. Larger exact
+# integer radices remain supported, but their O(base) tables are caller-owned.
+_MAX_SHARED_RADIX: Final = 36
 
 
 @dataclass(frozen=True, slots=True)
@@ -29,11 +34,7 @@ class CarryWordAction:
         return self.ref.transform
 
 
-@cache
-def reverse_add_carry_kernel(base: int = 10) -> FiniteKernel:
-    base = int(base)
-    if base < 2:
-        raise ValueError(base)
+def _reverse_add_carry_kernel(base: int) -> FiniteKernel:
     blank = 2 * base - 1
 
     def transition(carry: int, symbol: int) -> int:
@@ -56,11 +57,7 @@ def reverse_add_carry_kernel(base: int = 10) -> FiniteKernel:
     )
 
 
-@cache
-def collatz_mul3_carry_kernel(base: int = 10) -> FiniteKernel:
-    base = int(base)
-    if base < 3:
-        raise ValueError(base)
+def _collatz_mul3_carry_kernel(base: int) -> FiniteKernel:
 
     def transition(carry: int, digit: int) -> int:
         carry, digit = int(carry), int(digit)
@@ -77,6 +74,40 @@ def collatz_mul3_carry_kernel(base: int = 10) -> FiniteKernel:
         symbol_conjugate=tuple(base - 1 - d for d in range(base)),
         name=f"collatz-mul3-carry-b{base}",
     )
+
+
+@cache
+def _shared_reverse_add_kernel(base: int) -> FiniteKernel:
+    if not 2 <= base <= _MAX_SHARED_RADIX:
+        raise ValueError(base)
+    return _reverse_add_carry_kernel(base)
+
+
+@cache
+def _shared_mul3_kernel(base: int) -> FiniteKernel:
+    if not 3 <= base <= _MAX_SHARED_RADIX:
+        raise ValueError(base)
+    return _collatz_mul3_carry_kernel(base)
+
+
+def reverse_add_carry_kernel(base: int = 10) -> FiniteKernel:
+    """Share small canonical radix tables without keeping custom tables alive."""
+    base = int(base)
+    if base < 2:
+        raise ValueError(base)
+    if base <= _MAX_SHARED_RADIX:
+        return _shared_reverse_add_kernel(base)
+    return _reverse_add_carry_kernel(base)
+
+
+def collatz_mul3_carry_kernel(base: int = 10) -> FiniteKernel:
+    """Share small canonical radix tables without keeping custom tables alive."""
+    base = int(base)
+    if base < 3:
+        raise ValueError(base)
+    if base <= _MAX_SHARED_RADIX:
+        return _shared_mul3_kernel(base)
+    return _collatz_mul3_carry_kernel(base)
 
 
 def reverse_add_carry_action_arena(base: int = 10) -> OrientedFiniteActionArena:
