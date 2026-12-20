@@ -395,14 +395,14 @@ def test_standalone_guard_report_records_command_and_effective_policy(
             str(report),
             "--",
             sys.executable,
-            "-c",
+            _GUARD_CHILD,
             "pass",
         ],
     )
     assert process_guard.main() == 0
     observed = json.loads(report.read_text(encoding="utf-8"))
     assert observed["policy_version"] == POLICY_VERSION
-    assert observed["command"] == [sys.executable, "-c", "pass"]
+    assert observed["command"] == [sys.executable, _GUARD_CHILD, "pass"]
     assert observed["cwd"] == str(Path.cwd())
     assert observed["timeout_seconds"] == PYTHON_COMMAND_SECONDS
     assert (
@@ -459,13 +459,8 @@ def test_timeout_reaps_descendant_that_detaches_its_session(tmp_path: Path) -> N
     result = process_guard.run_guarded(
         (
             sys.executable,
-            "-c",
-            (
-                "import os,subprocess,sys,time; "
-                "p=subprocess.Popen([sys.executable,'-c',"
-                '"import os,time; os.setsid(); time.sleep(30)"]); '
-                "print(p.pid, flush=True); time.sleep(30)"
-            ),
+            _GUARD_CHILD,
+            "launch_detached",
         ),
         output=log,
         timeout=0.5,
@@ -475,18 +470,9 @@ def test_timeout_reaps_descendant_that_detaches_its_session(tmp_path: Path) -> N
 
 
 def test_timeout_reaps_late_child_of_detached_descendant(tmp_path: Path) -> None:
-    detached_code = (
-        "import os,subprocess,sys,time; os.setsid(); time.sleep(.2); "
-        f"p=subprocess.Popen({(sys.executable, '-c', 'import time; time.sleep(30)')!r}); "
-        "print(p.pid, flush=True); time.sleep(30)"
-    )
-    worker_code = (
-        f"import subprocess,time; p=subprocess.Popen({(sys.executable, '-c', detached_code)!r}); "
-        "print(p.pid, flush=True); time.sleep(30)"
-    )
     log = tmp_path / "worker.log"
     result = process_guard.run_guarded(
-        (sys.executable, "-c", worker_code),
+        (sys.executable, _GUARD_CHILD, "launch_late"),
         output=log,
         timeout=0.8,
         lock_path=tmp_path / "lock",
@@ -866,12 +852,8 @@ def test_detached_descendant_counts_toward_memory_limit(
     result = process_guard.run_guarded(
         (
             sys.executable,
-            "-c",
-            (
-                "import subprocess,sys,time; "
-                "subprocess.Popen([sys.executable,'-c',"
-                '"import os,time; os.setsid(); time.sleep(30)"]); time.sleep(30)'
-            ),
+            _GUARD_CHILD,
+            "launch_detached_quiet",
         ),
         output=tmp_path / "worker.log",
         memory_bytes=1500,
@@ -930,7 +912,7 @@ def test_lock_rejects_another_worker_before_start(tmp_path: Path) -> None:
         fcntl.flock(lease, fcntl.LOCK_EX | fcntl.LOCK_NB)
         with pytest.raises(process_guard.GuardLockBusy):
             process_guard.run_guarded(
-                (sys.executable, "-c", "raise AssertionError('must not start')"),
+                (sys.executable, _GUARD_CHILD, "fail"),
                 output=tmp_path / "worker.log",
                 lock_path=lock,
             )
@@ -942,12 +924,8 @@ def test_group_retirement_kills_descendant_after_leader_exit(tmp_path: Path) -> 
     child = subprocess.Popen(
         [
             sys.executable,
-            "-c",
-            (
-                "import subprocess,sys,time; "
-                "p=subprocess.Popen([sys.executable,'-c','import time; time.sleep(30)'], "
-                "stdout=subprocess.DEVNULL); print(p.pid, flush=True); time.sleep(1)"
-            ),
+            _GUARD_CHILD,
+            "orphan",
         ],
         stdout=subprocess.PIPE,
         start_new_session=True,

@@ -27,6 +27,29 @@ def main() -> None:
         time.sleep(30)
     elif mode == "pass":
         return
+    elif mode == "detached":
+        os.setsid()
+        time.sleep(30)
+    elif mode == "detached_late":
+        os.setsid()
+        time.sleep(0.2)
+        child = subprocess.Popen([sys.executable, __file__, "sleep"])
+        print(child.pid, flush=True)
+        time.sleep(30)
+    elif mode in {"launch_detached", "launch_detached_quiet", "launch_late"}:
+        child_mode = "detached_late" if mode == "launch_late" else "detached"
+        child = subprocess.Popen([sys.executable, __file__, child_mode])
+        if mode != "launch_detached_quiet":
+            print(child.pid, flush=True)
+        time.sleep(30)
+    elif mode == "orphan":
+        child = subprocess.Popen(
+            [sys.executable, __file__, "sleep"], stdout=subprocess.DEVNULL
+        )
+        print(child.pid, flush=True)
+        time.sleep(1)
+    elif mode == "fail":
+        raise AssertionError("must not start")
     elif mode == "guard_context":
         sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
         from devtools.checks.process_guard import guard_context_is_live
