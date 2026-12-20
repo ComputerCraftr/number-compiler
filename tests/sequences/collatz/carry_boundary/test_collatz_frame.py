@@ -533,3 +533,28 @@ def test_event_projection_uses_shared_binary_lift_weight_without_valuation_repla
     assert metrics["operator_nodes"] <= events.bit_length()
     assert metrics["cocycle_materializations"] == 0
     assert cache.metrics()["event_power_jump_hits"] > 0
+
+
+def test_event_power_cache_releases_arena_and_reuses_live_engine() -> None:
+    import gc
+    import weakref
+
+    from number_compiler.sequences.collatz.carry_boundary.power import CollatzEventArena
+    from number_compiler.sequences.collatz.execution.germ_cache import (
+        CollatzGermTransitionCache,
+    )
+
+    cache = CollatzGermTransitionCache()
+    arena = CollatzEventArena()
+    witness = weakref.ref(arena)
+    node = arena.event(3)
+    engine = cache._event_lift_engine(arena)
+    assert cache._event_lift_engine(arena) is engine
+    assert len(cache._event_power_engines) == 1
+    del arena
+    gc.collect()
+    assert witness() is None
+    assert len(cache._event_power_engines) == 0
+    assert node.valuation == 3
+    replacement = CollatzEventArena()
+    assert cache._event_lift_engine(replacement) is not engine

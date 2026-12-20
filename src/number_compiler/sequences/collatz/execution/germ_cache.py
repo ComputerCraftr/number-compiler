@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections.abc import MutableMapping
 from dataclasses import dataclass
 from typing import Final
+from weakref import ReferenceType, ref
 
 from number_compiler.arithmetic.automata.program_word import (
     EMPTY,
@@ -28,7 +29,10 @@ from number_compiler.sequences.collatz.carry_boundary.frame import (
     CollatzAffineSuffixAdvance,
     CollatzAffineSuffixGerm,
 )
-from number_compiler.sequences.collatz.carry_boundary.power import CollatzEventNode
+from number_compiler.sequences.collatz.carry_boundary.power import (
+    CollatzEventArena,
+    CollatzEventNode,
+)
 from number_compiler.sequences.collatz.execution.root_germs import (
     PadicAngularBoundaryGerm,
     RationalPadicRootGerm,
@@ -161,7 +165,10 @@ class CollatzGermTransitionCache:
         ) = None
         self._event_power_engines: MutableMapping[
             int,
-            tuple[object, BinaryLiftEngine[CollatzAffineSuffixGerm, CollatzEventNode]],
+            tuple[
+                ReferenceType[CollatzEventArena],
+                BinaryLiftEngine[CollatzAffineSuffixGerm, CollatzEventNode],
+            ],
         ] = OwnedMemo(ledger, self._engine_owner)
         ledger.register_execution_root(self)
 
@@ -400,30 +407,49 @@ class CollatzGermTransitionCache:
         """Return the shared lift specialized to one lazy event-monoid arena."""
         if not self._allow_power:
             raise RuntimeError("this Collatz germ cache admits only single transitions")
-        key = id(arena)
-        found = self._event_power_engines.get(key)
-        if found is not None and found[0] is arena:
-            return found[1]
-        from number_compiler.sequences.collatz.carry_boundary.power import (
-            CollatzEventArena,
-        )
-
         if not isinstance(arena, CollatzEventArena):
             raise TypeError(type(arena))
+        key = id(arena)
+        found = self._event_power_engines.get(key)
+        if found is not None and found[0]() is arena:
+            return found[1]
+        owner = ref(self)
+
+        def release_arena(dead: ReferenceType[CollatzEventArena]) -> None:
+            cache = owner()
+            if cache is not None:
+                entry = cache._event_power_engines.get(key)
+                if entry is not None and entry[0] is dead:
+                    del cache._event_power_engines[key]
+
+        arena_ref = ref(arena, release_arena)
+
+        def live_arena() -> CollatzEventArena:
+            live = arena_ref()
+            if live is None:
+                raise RuntimeError("Collatz event arena has been released")
+            return live
 
         def step(
             germ: CollatzAffineSuffixGerm,
         ) -> tuple[CollatzAffineSuffixGerm, CollatzEventNode]:
             advance = self.advance(germ)
-            return self._algebraic_state(advance.target), arena.event(advance.valuation)
+            return self._algebraic_state(advance.target), live_arena().event(
+                advance.valuation
+            )
+
+        def combine(
+            left: CollatzEventNode, right: CollatzEventNode
+        ) -> CollatzEventNode:
+            return live_arena().concat(left, right)
 
         engine = BinaryLiftEngine(
             step=step,
             key=lambda germ: germ.algebraic_key,
             identity_weight=arena.identity,
-            combine_weight=arena.concat,
+            combine_weight=combine,
         )
-        self._event_power_engines[key] = (arena, engine)
+        self._event_power_engines[key] = (arena_ref, engine)
         return engine
 
     def advance_event_power(
