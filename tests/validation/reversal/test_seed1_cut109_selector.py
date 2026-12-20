@@ -26,6 +26,9 @@ from number_compiler.sequences.double_reverse.packed_c0_aperture import (
 from number_compiler.sequences.double_reverse.parent_relative_rails import (
     relative_cell_with_carry,
 )
+from number_compiler.sequences.double_reverse.temporal_hashlife_borders import (
+    edge_phase_of_integer,
+)
 
 pytestmark = pytest.mark.validation
 
@@ -128,9 +131,21 @@ def test_shared_carry_matches_single_pass_composition() -> None:
 def test_seed1_cut109_free_right_selector_closes_at_width_14() -> None:
     row: tuple[int, ...] = (1,)
     rows: list[tuple[int, ...]] = [row]
-    for _ in range(_ANCHOR + 576):
+    for _ in range(_ANCHOR + 4 * 576):
         row = reverse_double_digits(row)
         rows.append(row)
+
+    # Numeric C0 first occurs one tick before the width-five issuer.
+    initial = [sum(d * 10**i for i, d in enumerate(r)) for r in rows[:10]]
+    assert [edge_phase_of_integer(x) for x in initial] == [None] * 8 + [0, 1]
+    assert initial[8:] == [1768, 17342]
+    cut = [
+        _complementary_digit(r, t, _PORT_COLUMN + 1)
+        for t, r in enumerate(rows)
+        if t >= _ANCHOR - 1
+    ]
+    assert cut[0] != cut[576]
+    assert cut[1:-576] == cut[577:]
 
     ports_two_sheets = [
         (
@@ -251,3 +266,28 @@ def test_seed1_cut109_free_right_selector_closes_at_width_14() -> None:
         for start in (_ANCHOR, _ANCHOR + 4 * _PORT_PERIOD)
     }
     assert graph_words == literal_words
+
+    # The digit starts repeating before the entire width-14 aperture
+    # enters the recurrent graph. Check the actual hidden state separately.
+    def literal_state(tick: int) -> int:
+        return sum(
+            _complementary_digit(rows[tick], tick, _PORT_COLUMN + 1 + offset)
+            * 10**offset
+            for offset in range(14)
+        )
+
+    graph = graphs[14]
+    membership = [
+        literal_state(_ANCHOR + 4 * block) in graph[block % _PORT_PERIOD]
+        for block in range(576)
+    ]
+    assert membership == [False] * 36 + [True] * (576 - 36)
+    assert literal_state(2224) == 62101672214641
+    assert literal_state(2512) == 11159906944641
+    assert literal_state(2512) in graph[0]
+    for block, bucket in enumerate(graph):
+        following = graph[(block + 1) % _PORT_PERIOD]
+        for state in bucket:
+            successors = _step_aperture(state, 14, ports[block])
+            assert successors is not None
+            assert successors[0] in following and successors[1] in following
