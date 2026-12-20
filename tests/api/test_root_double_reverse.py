@@ -186,3 +186,13 @@ def test_root_band_index_budget_source_work_and_integer_dispatch(
     for seed in ("2", "2.0", "2/1", "sqrt(4)", "root(1,2)", "root(3,8)"):
         assert main(["2rev10", "--seed", seed, "--nth", "1"]) == 0
         assert capsys.readouterr().out.strip() == "4"
+
+
+@pytest.mark.parametrize("value", [-1, -8, True, 1.5])
+def test_integer_root_rejects_invalid_radicands(value: object) -> None:
+    from typing import cast
+
+    from number_compiler.sequences.double_reverse.radix_window import integer_root
+
+    with pytest.raises((TypeError, ValueError)):
+        integer_root(cast(int, value), 3)

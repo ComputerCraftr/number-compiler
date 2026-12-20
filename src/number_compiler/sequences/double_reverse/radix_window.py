@@ -24,6 +24,7 @@ class RootSeed:
 
 
 def integer_root(value: int, degree: int) -> int:
+    require_integer(value, "integer root radicand", 0)
     require_integer(degree, "root degree", 1, 64)
     if value < 2 or degree == 1:
         return value
