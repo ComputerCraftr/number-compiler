@@ -1,0 +1,133 @@
+"""Exercise public seed dispatch from an isolated native or pure installation."""
+
+import argparse
+import json
+import subprocess
+import sys
+from fractions import Fraction
+from importlib.resources import files
+from importlib.util import find_spec
+
+from number_compiler import DoubleReverseTermQuery, NumberCompiler
+
+
+def _cli(*args: str, expected: int = 0) -> subprocess.CompletedProcess[str]:
+    result = subprocess.run(
+        [sys.executable, "-I", "-m", "number_compiler", "2rev10", *args],
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert result.returncode == expected, result
+    return result
+
+
+def _budget(*args: str) -> None:
+    packet = json.loads(_cli(*args, expected=2).stdout)
+    assert packet["status"] == "budget_exhausted"
+    assert "value" not in packet and "info" not in packet
+
+
+def _seeds(compiler: NumberCompiler) -> None:
+    for seed, value in (
+        ("1/7", "37/65"),
+        ("1/3", "4/3"),
+        ("13/11", "249/55"),
+        ("1/2", "1/5"),
+    ):
+        assert compiler.nth_rational_double_reverse(Fraction(seed), 2) == Fraction(
+            value
+        )
+        result = _cli("--seed", seed, "--nth", "2", "--format", "json")
+        assert json.loads(result.stdout)["value"] == value
+    for flag, bound in (
+        ("--max-state-bits", "23"),
+        ("--max-steps", "1"),
+        ("--max-output-bits", "1"),
+    ):
+        _budget("--seed", "1/7", "--nth", "2", "--format", "json", flag, bound)
+    assert _cli("--seed", "25", "--nth", "1").stdout.strip() == "104"
+    assert _cli("--seed", "root(3,1/8)", "--nth", "2").stdout.strip() == "1/5"
+    assert "requires --seed" in _cli("--nth", "1", expected=2).stderr
+    _cli("--seed", "root(0,2)", "--nth", "0", expected=2)
+    for source, degree, radicand, tick, digits in (
+        ("sqrt(2)", 2, Fraction(2), 2, "56568520712941623"),
+        ("root(3,2)", 3, Fraction(2), 0, "125992104989"),
+        ("root(3,1/7)", 3, Fraction(1, 7), 0, "052275795857"),
+    ):
+        count = len(digits)
+        expected = tuple(map(int, digits))
+        band = (
+            "--format",
+            "json",
+            "--info",
+            "spatial.digit-band",
+            "--spatial-band-start",
+            "0",
+            "--spatial-band-count",
+            str(count),
+        )
+        args = ("--seed", source, "--nth", str(tick), *band)
+        packet = json.loads(_cli(*args).stdout)
+        assert packet["info"]["spatial.digit-band"]["digits"] == list(expected)
+        assert (
+            compiler.root_double_reverse_band(radicand, degree, tick, 0, count)
+            == expected
+        )
+        if degree == 2:
+            assert (
+                compiler.sqrt_double_reverse_band(radicand, tick, 0, count) == expected
+            )
+        _budget(*args, "--max-output-bits", "1")
+        _budget(*args, "--max-state-bits", "8")
+        assert (
+            "even physical tick"
+            in _cli("--seed", source, "--nth", "1", *band, expected=2).stderr
+        )
+    assert (
+        "even physical tick" in _cli("--seed", "1/7", "--nth", "1", expected=2).stderr
+    )
+
+
+def _cut_windows(compiler: NumberCompiler) -> None:
+    assert (
+        not files("number_compiler.kernels")
+        .joinpath("double_reverse_seed1_cut109_v1.json")
+        .is_file()
+    )
+    assert (
+        find_spec("number_compiler.sequences.double_reverse.certified_rail_guard")
+        is None
+    )
+    # Independent decimal oracle within the interpreter's integer string limit.
+    value = 1
+    for tick in range(2801):
+        decimal = str(value)
+        if tick in (2223, 2224, 2225, 2226, 2227, 2368, 2416, 2512, 2799, 2800):
+            term = compiler.project(
+                DoubleReverseTermQuery(
+                    tick, seed=1, max_steps=3000, max_state_bits=100000
+                )
+            )
+            position = 108 if tick % 2 else len(decimal) - 109
+            expected = tuple(map(int, decimal[::-1][position - 1 : position + 2]))
+            assert term.digit(position) == expected[1]
+            assert tuple(term.read_digit_band(position - 1, 3)) == expected
+        value = 2 * int(decimal[::-1])
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("mode", choices=("native", "pure"))
+    mode = parser.parse_args().mode
+    assert (find_spec("number_compiler.kernels._reflected_multiply") is not None) == (
+        mode == "native"
+    )
+    compiler = NumberCompiler(shared_cache=False)
+    _seeds(compiler)
+    _cut_windows(compiler)
+    print(f"Passed {mode} exact seed API, CLI, refusals and cut windows")
+
+
+if __name__ == "__main__":
+    main()

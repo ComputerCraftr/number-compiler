@@ -107,3 +107,19 @@ def proof_source_violations(
         ):
             problems.append(f"{name}: external proof input mechanism")
     return tuple(problems)
+
+
+def main() -> int:
+    """Check proof sources independently from a clean checkout."""
+    from devtools.paths import repository_root
+
+    violations = proof_source_violations(repository_root())
+    for problem in violations:
+        print(problem)
+    return int(bool(violations))
+
+
+if __name__ == "__main__":
+    from devtools.runs import run_reported
+
+    raise SystemExit(run_reported(main))
