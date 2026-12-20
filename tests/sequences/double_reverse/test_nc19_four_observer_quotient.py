@@ -292,3 +292,45 @@ def test_narrow_boundary_precision_is_not_silently_saturated() -> None:
     # even when the *local suffix* and border phase are otherwise equal.
     with __import__("pytest").raises(ValueError):
         FourObserverEmission.from_source(defect, phase=2, source_width=3)
+
+
+def test_shared_affine_action_keeps_noncommutative_lane_order_and_power() -> None:
+    from number_compiler.arithmetic.automata.affine_port_action import (
+        AffinePortAction,
+        power_affine_coefficients,
+    )
+    from number_compiler.arithmetic.fields.morphism_core import (
+        binary_power_composition_count,
+    )
+
+    a = FourObserverAffineClock(2, 3, 7, -3, 4, 11, -18)
+    b = FourObserverAffineClock(2, 5, 13, 22, -9, 17, 3)
+    a_lanes = (-3, 4, 11, -18)
+    b_lanes = (22, -9, 17, 3)
+    joined = a.then(b)
+    assert joined != b.then(a)
+    forcing = tuple(
+        (13 * first + second) % 200
+        for first, second in zip(a_lanes, b_lanes, strict=True)
+    )
+    assert joined == FourObserverAffineClock(2, 8, 91, *forcing)
+    assert DefectAffineClock(2, 3, 7, -3).then(
+        DefectAffineClock(2, 5, 13, 22)
+    ) == DefectAffineClock(2, 8, 91, forcing[0])
+
+    literal: tuple[int, ...] = (0, 0, 0, 0)
+    port = AffinePortAction.reduced(200, 7, -3)
+    scalar = DefectAffineClock(2, 3, 7, -3)
+    for count in range(24):
+        powered = a.power(count)
+        shared = power_affine_coefficients((7, a_lanes), count, 200, (0, 0, 0, 0))
+        assert shared.value == (pow(7, count, 200), literal)
+        assert shared.compositions == binary_power_composition_count(count)
+        assert powered == FourObserverAffineClock(
+            2, 3 * count, pow(7, count, 200), *literal
+        )
+        assert scalar.power(count).apply(139) == port.power(count).apply(139)
+        literal = tuple(
+            (7 * value + offset) % 200
+            for value, offset in zip(literal, a_lanes, strict=True)
+        )

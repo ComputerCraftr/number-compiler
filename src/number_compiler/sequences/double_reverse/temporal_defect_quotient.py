@@ -19,6 +19,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from number_compiler.arithmetic.automata.affine_port_action import (
+    compose_affine_coefficients,
+    power_affine_coefficients,
+)
 from number_compiler.arithmetic.fields.morphism_core import binary_power
 
 from .temporal_alternating_carry import normalized_t_squared_suffix_trace
@@ -351,23 +355,30 @@ class DefectAffineClock:
     def then(self, later: DefectAffineClock) -> DefectAffineClock:
         if type(later) is not DefectAffineClock or later.width != self.width:
             raise ValueError("cannot compose incompatible defect clocks")
-        m = self.modulus
+        multiplier, forcing = compose_affine_coefficients(
+            (self.multiplier, self.forcing),
+            (later.multiplier, later.forcing),
+            self.modulus,
+        )
         return DefectAffineClock(
-            self.width,
-            self.steps + later.steps,
-            (later.multiplier * self.multiplier) % m,
-            (later.multiplier * self.forcing + later.forcing) % m,
+            self.width, self.steps + later.steps, multiplier, forcing
         )
 
     def power(self, repetitions: int) -> DefectAffineClock:
         if type(repetitions) is not int or repetitions < 0:
             raise ValueError("invalid temporal repeat count")
-        return binary_power(
-            self,
+        identity = self.identity(self.width)
+        if not repetitions:
+            return identity
+        multiplier, forcing = power_affine_coefficients(
+            (self.multiplier, self.forcing),
             repetitions,
-            identity=DefectAffineClock.identity(self.width),
-            compose=lambda first, second: first.then(second),
+            identity.modulus,
+            identity.forcing,
         ).value
+        return DefectAffineClock(
+            self.width, self.steps * repetitions, multiplier, forcing
+        )
 
     def apply(self, source: int) -> int:
         if type(source) is not int or source < 0:

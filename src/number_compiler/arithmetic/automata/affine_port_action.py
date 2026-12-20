@@ -4,9 +4,69 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from functools import lru_cache
-from typing import Self
+from typing import Self, TypeVar
 
-from number_compiler.arithmetic.fields.morphism_core import binary_power
+from number_compiler.arithmetic.fields.morphism_core import (
+    BinaryPowerResult,
+    binary_power,
+)
+
+_Forcing = TypeVar("_Forcing", int, tuple[int, ...])
+
+
+def compose_affine_coefficients(
+    first: tuple[int, _Forcing],
+    following: tuple[int, _Forcing],
+    modulus: int | None,
+) -> tuple[int, _Forcing]:
+    """Compose two same-shape responses; one gain scales every forcing lane."""
+    first_gain, first_forcing = first
+    later_gain, later_forcing = following
+    if isinstance(first_forcing, int) and isinstance(later_forcing, int):
+        return _compose_scalar_coefficients(
+            first_gain, first_forcing, later_gain, later_forcing, modulus
+        )
+    if isinstance(first_forcing, tuple) and isinstance(later_forcing, tuple):
+        gain = later_gain * first_gain
+        forcings = (
+            later_gain * earlier + later
+            for earlier, later in zip(first_forcing, later_forcing, strict=True)
+        )
+        if modulus is None:
+            return gain, tuple(forcings)
+        return gain % modulus, tuple(forcing % modulus for forcing in forcings)
+    raise TypeError("affine ports require the same forcing shape")
+
+
+def _compose_scalar_coefficients(
+    first_gain: int,
+    first_forcing: int,
+    later_gain: int,
+    later_forcing: int,
+    modulus: int | None,
+) -> tuple[int, int]:
+    gain = later_gain * first_gain
+    forcing = later_gain * first_forcing + later_forcing
+    if modulus is None:
+        return gain, forcing
+    return gain % modulus, forcing % modulus
+
+
+def power_affine_coefficients(
+    base: tuple[int, _Forcing],
+    count: int,
+    modulus: int,
+    zero: _Forcing,
+) -> BinaryPowerResult[tuple[int, _Forcing]]:
+    """Power an affine response with the caller's scalar or lane-wise zero."""
+    return binary_power(
+        base,
+        count,
+        identity=(1 % modulus, zero),
+        compose=lambda first, following: compose_affine_coefficients(
+            first, following, modulus
+        ),
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,11 +103,10 @@ class AffinePortAction:
         """Apply the following response after this one."""
         if self.modulus != following.modulus:
             raise ValueError("affine ports use different coefficient rings")
-        gain = following.gain * self.gain
-        carry = following.gain * self.carry + following.carry
-        if self.modulus is None:
-            return AffinePortAction(None, gain, carry)
-        return AffinePortAction.reduced(self.modulus, gain, carry)
+        gain, carry = _compose_scalar_coefficients(
+            self.gain, self.carry, following.gain, following.carry, self.modulus
+        )
+        return AffinePortAction(self.modulus, gain, carry)
 
     def power(self, count: int) -> AffinePortAction:
         """Power the complete ordered response in its existing coefficient ring."""
@@ -60,7 +119,10 @@ class AffinePortAction:
                 self.modulus, pow(self.gain, count, self.modulus), 0
             )
         else:
-            identity = AffinePortAction.reduced(self.modulus, 1, 0)
+            gain, carry = power_affine_coefficients(
+                (self.gain, self.carry), count, self.modulus, 0
+            ).value
+            return AffinePortAction(self.modulus, gain, carry)
         return binary_power(
             self, count, identity=identity, compose=AffinePortAction.then
         ).value

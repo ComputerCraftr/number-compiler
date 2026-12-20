@@ -17,7 +17,10 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from number_compiler.arithmetic.fields.morphism_core import binary_power
+from number_compiler.arithmetic.automata.affine_port_action import (
+    compose_affine_coefficients,
+    power_affine_coefficients,
+)
 
 from .temporal_defect_quotient import FourSymbolDefect, defect_modulus
 from .temporal_hashlife import PHYSICAL_GROWTH_CYCLES
@@ -364,35 +367,49 @@ class FourObserverAffineClock:
     def then(self, later: FourObserverAffineClock) -> FourObserverAffineClock:
         if type(later) is not FourObserverAffineClock or self.width != later.width:
             raise ValueError("incompatible four-observer temporal join")
-        m = self.modulus
+        multiplier, forcings = compose_affine_coefficients(
+            (self.multiplier, self._forcings()),
+            (later.multiplier, later._forcings()),
+            self.modulus,
+        )
+        right, left, right_overflow, left_overflow = forcings
         return FourObserverAffineClock(
             self.width,
             self.steps + later.steps,
-            later.multiplier * self.multiplier % m,
-            (later.multiplier * self.right_forcing + later.right_forcing) % m,
-            (later.multiplier * self.left_forcing + later.left_forcing) % m,
-            (
-                later.multiplier * self.right_overflow_forcing
-                + later.right_overflow_forcing
-            )
-            % m,
-            (
-                later.multiplier * self.mirrored_left_overflow_forcing
-                + later.mirrored_left_overflow_forcing
-            )
-            % m,
+            multiplier,
+            right,
+            left,
+            right_overflow,
+            left_overflow,
+        )
+
+    def _forcings(self) -> tuple[int, int, int, int]:
+        return (
+            self.right_forcing,
+            self.left_forcing,
+            self.right_overflow_forcing,
+            self.mirrored_left_overflow_forcing,
         )
 
     def power(self, repetitions: int) -> FourObserverAffineClock:
         """Repeat this supplied affine action algebraically, without source authority."""
         if type(repetitions) is not int or repetitions < 0:
             raise ValueError("invalid four-observer repetition")
-        return binary_power(
-            self,
-            repetitions,
-            identity=self.identity(self.width),
-            compose=lambda first, second: first.then(second),
+        if not repetitions:
+            return self.identity(self.width)
+        multiplier, forcings = power_affine_coefficients(
+            (self.multiplier, self._forcings()), repetitions, self.modulus, (0, 0, 0, 0)
         ).value
+        right, left, right_overflow, left_overflow = forcings
+        return FourObserverAffineClock(
+            self.width,
+            self.steps * repetitions,
+            multiplier,
+            right,
+            left,
+            right_overflow,
+            left_overflow,
+        )
 
     @property
     def directional_contrast(self) -> int:
