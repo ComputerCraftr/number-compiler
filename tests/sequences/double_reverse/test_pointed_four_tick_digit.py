@@ -152,3 +152,40 @@ def test_public_digit_demand_skips_temporal_cone(
     compiler = NumberCompiler()
     query = DoubleReverseTermQuery(4, seed=173488, max_steps=128)
     assert compiler.project_digit(query, position) == int(str(value)[-position - 1])
+
+
+def test_production_reads_share_clipped_walks() -> None:
+    from unittest.mock import patch
+
+    from number_compiler.arithmetic.automata.slp_walks import iter_symbols
+    from number_compiler.sequences.double_reverse import (
+        temporal_hashlife,
+        temporal_hashlife_pointed,
+    )
+
+    with DoubleReverseTerm(173488, 0, max_steps=8) as term:
+        engine = term.temporal_engine
+        phase = engine.certify(term.source_root)
+        assert phase is not None
+        with patch.object(
+            temporal_hashlife_pointed, "iter_symbols", wraps=iter_symbols
+        ) as walk:
+            assert engine.pointed_window(term.source_root, 0, phase, 1, 4) == (
+                7,
+                3,
+                4,
+                8,
+            )
+            assert walk.call_count == 1
+            assert (walk.call_args.kwargs["begin"], walk.call_args.kwargs["end"]) == (
+                1,
+                5,
+            )
+
+    with DoubleReverseTerm(11, 0, max_steps=1) as term:
+        with patch.object(
+            temporal_hashlife, "iter_symbols", wraps=iter_symbols
+        ) as walk:
+            assert term.first_palindrome_within(1) == 1
+            assert walk.call_count == 2
+            assert walk.call_args_list[1].kwargs["reverse"] is True

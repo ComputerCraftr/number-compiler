@@ -74,7 +74,11 @@ def test_package_import_and_cold_warm_queries_work_with_proof_imports_blocked() 
 
 def test_current_compiler_audit_uses_semantic_scoped_ids_and_lazy_outputs() -> None:
     from devtools.checks.lazy_compiler_audit import current_lazy_compiler_checks
+    from number_compiler.arithmetic.contracts.scoped_handles import ArenaToken
 
+    # Large serials are identity metadata even after many owners have retired.
+    for _ in range(512):
+        ArenaToken()
     checks = current_lazy_compiler_checks()
     assert len(checks) == 4
     assert all(checks.values()), checks

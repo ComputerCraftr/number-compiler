@@ -57,7 +57,7 @@ def geometry_field_policy() -> dict[type[object], frozenset[str]]:
         ArenaHandle: frozenset(("local_id",)),
         ActionProgramID: frozenset(("local_id",)),
         TransferSummaryID: frozenset(("local_id",)),
-        ArenaToken: frozenset(),
+        ArenaToken: frozenset(("serial",)),
         FrameTransform: frozenset(("shift",)),
         LoweringCapability: frozenset(),
         BaseLeftState: frozenset(),
