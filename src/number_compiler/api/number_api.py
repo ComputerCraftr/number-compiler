@@ -478,6 +478,13 @@ class ProjectedNumberTerm:
 _DOUBLE_REVERSE_RETENTION = (100_000, 50_000)
 
 
+@dataclass(slots=True, weakref_slot=True)
+class _RetentionSlot:
+    """A single revocable cache reference, independent of the compiler LRU."""
+
+    owner: object | None
+
+
 class NumberCompiler:
     """Project and materialize exact nth terms without family-specific frontends.
 
@@ -524,7 +531,7 @@ class NumberCompiler:
             if max_cache_entries is None
             else require_integer(max_cache_entries, "cache entry budget", 0)
         )
-        self._powered_terms: OrderedDict[Hashable, object] = OrderedDict()
+        self._powered_terms: OrderedDict[Hashable, _RetentionSlot] = OrderedDict()
         self._powered_hits = self._powered_misses = self._powered_evictions = 0
 
     @property
@@ -542,8 +549,17 @@ class NumberCompiler:
         """Memo budget supplied to family projection adapters."""
         return self._max_cache_entries
 
+    def _discard_retired_slots(self) -> None:
+        retired = [
+            key for key, slot in self._powered_terms.items() if slot.owner is None
+        ]
+        for key in retired:
+            del self._powered_terms[key]
+        self._powered_evictions += len(retired)
+
     def powered_cache_info(self) -> dict[str, int]:
         """Report API-owner reuse separately from each term's runtime ledger."""
+        self._discard_retired_slots()
         return {
             "capacity": self._max_cached_terms,
             "retained_terms": len(self._powered_terms),
@@ -582,8 +598,10 @@ class NumberCompiler:
         A retention predicate may reject an incomplete or unretained result
         without evicting an existing owner.
         """
-        found = self._powered_terms.get(key)
-        if found is not None:
+        self._discard_retired_slots()
+        cached = self._powered_terms.get(key)
+        if cached is not None:
+            found = cached.owner
             if type(found) is expected_type and is_valid(found):
                 self._powered_terms.move_to_end(key)
                 self._powered_hits += 1
@@ -597,27 +615,28 @@ class NumberCompiler:
             raise TypeError("powered owner factory returned a foreign owner")
         if not self._max_cached_terms or (retain is not None and not retain(term)):
             return term
+        slot = _RetentionSlot(term)
         if double_reverse_retention is not None:
             ledger, fixed_nodes = double_reverse_retention(term)
             total_nodes, entries = _DOUBLE_REVERSE_RETENTION
             nodes = total_nodes - fixed_nodes
             if ledger.nodes > nodes or ledger.entries > entries:
                 return term
-            compiler_ref, owner_ref = ref(self), ref(term)
+            # The execution ledger may reach its own slot, never the compiler
+            # dictionary or a foreign owner. Eviction destroys the slot, so an
+            # old callback cannot evict a later owner with the same key.
+            slot_ref = ref(slot)
 
             def retire() -> None:
-                compiler = compiler_ref()
-                owner = owner_ref()
-                if compiler is not None and owner is not None:
-                    if compiler._powered_terms.get(key) is owner:
-                        del compiler._powered_terms[key]
-                        compiler._powered_evictions += 1
+                if (current := slot_ref()) is not None:
+                    current.owner = None
 
             ledger.retention_watch = (nodes, entries, retire)
+            ledger.note_store_mutation()
         if len(self._powered_terms) == self._max_cached_terms:
             self._powered_terms.popitem(last=False)
             self._powered_evictions += 1
-        self._powered_terms[key] = term
+        self._powered_terms[key] = slot
         return term
 
     def project(self, query: TermQuery) -> ProjectedNumberTerm:

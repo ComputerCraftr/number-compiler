@@ -185,3 +185,31 @@ def test_double_reverse_default_retention_does_not_refuse_large_request() -> Non
     assert isinstance(second.payload, DoubleReverseTermPayload)
     assert second.payload.term is not first.payload.term
     assert second.materialize() == value
+
+
+def test_retired_owner_cannot_revoke_replacement_or_reach_compiler_cache(
+    monkeypatch: MonkeyPatch,
+) -> None:
+    from number_compiler.api import number_api
+    from number_compiler.resources.ownership import audit_execution_ownership
+
+    monkeypatch.setattr(number_api, "_DOUBLE_REVERSE_RETENTION", (100, 100))
+    compiler = NumberCompiler(max_cached_terms=1)
+    query = DoubleReverseTermQuery(32, seed=196)
+    original = compiler.project(query)
+    compiler.clear_powered_cache()
+    replacement = compiler.project(query)
+    assert isinstance(original.payload, DoubleReverseTermPayload)
+    assert isinstance(replacement.payload, DoubleReverseTermPayload)
+    assert replacement.payload.term is not original.payload.term
+    ledger = replacement.payload.term.resource_ledger
+    assert not audit_execution_ownership(ledger).violations
+    original.materialize()
+    assert original.payload.term.resource_ledger.nodes > 100
+    assert compiler.project(query).payload == replacement.payload
+    assert compiler.powered_cache_info()["evictions"] == 0
+    reference = weakref.ref(compiler)
+    del compiler
+    gc.collect()
+    assert reference() is None
+    assert replacement.materialize() == original.materialize()
