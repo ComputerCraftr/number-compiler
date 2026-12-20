@@ -2,7 +2,7 @@
 
 NOT seed-entry authority and NOT a runtime release export. This script replays
 literal ``2 * reverse_10`` evolution from seed 196 to tick 180,000 + 8 * 576
-using a small inline C11 helper compiled in a temporary directory, then checks:
+using the adjacent C++20 source, then checks:
 - the 9-state edge-graph closure (births ``1, 0, 0, 1``, no edge trimming),
 - the 576-block fixed-prefix + overlapping triple guard through index 5,639,
 - the maximal-divisor period splits at 192 and 288 blocks at index 5,630
@@ -22,6 +22,7 @@ from functools import cache
 from pathlib import Path
 
 from devtools.runs import run_reported
+from number_compiler.kernels._native_build import CXX_STANDARD
 from number_compiler.sequences.double_reverse.parent_relative_rails import (
     relative_cell_with_carry,
 )
@@ -31,59 +32,6 @@ _START = 180_000
 _BLOCKS = 576
 _LEFT = 5626
 _RIGHT = 5664
-
-_REPLAY_C = r"""
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-
-enum { CAP = 100000, W = 5670, START = 180000 };
-
-int main(int argc, char **argv) {
-    if (argc != 3) return 2;
-    const int blocks = atoi(argv[1]);
-    FILE *out = fopen(argv[2], "wb");
-    if (!out || blocks < 1) return 2;
-    unsigned char *a = calloc(CAP, 1);
-    unsigned char *b = calloc(CAP, 1);
-    if (!a || !b) return 3;
-    a[0] = 6; a[1] = 9; a[2] = 1;
-    int width = 3;
-    const int limit = START + 4 * blocks;
-    unsigned char slice[W];
-    for (int t = 0; t < limit; ++t) {
-        if (t == START) {
-            fprintf(stderr, "anchor=%d width=%d low=%d%d high=%d%d\n",
-                    t, width, a[0], a[1], a[width - 1], a[width - 2]);
-        }
-        if (t >= START) {
-            if (width < W) return 4;
-            if ((t - START) % 2 == 0) {
-                memcpy(slice, a, W);
-            } else {
-                for (int i = 0; i < W; ++i) slice[i] = a[width - 1 - i];
-            }
-            if (fwrite(slice, 1, W, out) != W) return 5;
-        }
-        int carry = 0;
-        for (int i = 0; i < width; ++i) {
-            int val = 2 * a[width - 1 - i] + carry;
-            b[i] = (unsigned char)(val % 10);
-            carry = val / 10;
-        }
-        if (carry) {
-            if (width >= CAP) return 6;
-            b[width++] = (unsigned char)carry;
-        }
-        while (width > 1 && b[width - 1] == 0) --width;
-        unsigned char *tmp = a; a = b; b = tmp;
-    }
-    fclose(out);
-    free(a);
-    free(b);
-    return 0;
-}
-"""
 
 
 def _carry(digit: int, inlet: int) -> int:
@@ -185,20 +133,19 @@ def _check_edge_graph(anchor_line: str) -> None:
     print(f"universal edge graph: {len(seen)} states; anchor={edge}", flush=True)
 
 
-def run_check(*, cc: str | None = None) -> None:
-    compiler = cc or os.environ.get("CC") or shutil.which("cc")
+def run_check(*, cxx: str | None = None) -> None:
+    compiler = cxx or os.environ.get("CXX") or shutil.which("c++")
     if not compiler:
-        raise RuntimeError("a C compiler is required for the seed-196 replay check")
+        raise RuntimeError("a C++20 compiler is required for the seed-196 replay check")
     with tempfile.TemporaryDirectory() as scratch:
         root = Path(scratch)
-        source = root / "replay.c"
+        source = Path(__file__).with_name("seed196_cut5631.cpp")
         binary = root / "replay"
         trace = root / "trace.bin"
-        source.write_text(_REPLAY_C, encoding="ascii")
         subprocess.run(
             [
                 compiler,
-                "-std=c11",
+                CXX_STANDARD,
                 "-O3",
                 "-Wall",
                 "-Wextra",
@@ -210,7 +157,7 @@ def run_check(*, cc: str | None = None) -> None:
             check=True,
         )
         completed = subprocess.run(
-            [str(binary), str(2 * _BLOCKS), str(trace)],
+            [str(binary), str(trace)],
             check=True,
             capture_output=True,
             text=True,
@@ -313,9 +260,9 @@ def run_check(*, cc: str | None = None) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--cc", default=None, help="C compiler path")
+    parser.add_argument("--cxx", "--cc", default=None, help="C++20 compiler path")
     args = parser.parse_args()
-    run_check(cc=args.cc)
+    run_check(cxx=args.cxx)
 
 
 if __name__ == "__main__":

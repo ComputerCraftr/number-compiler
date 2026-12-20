@@ -89,8 +89,8 @@ that the seed enters the guard and stays there remains a separate
 obligation. No packaged lookup relies on this test.
 
 For seed 196 at cut 5,631, run the [development replay](../devtools/verification/check_seed196_cut5631.py)
-with `python -m devtools.verification.check_seed196_cut5631` and a C11
-compiler. The replay starts at the seed and reaches tick 180,000. It
+with `python -m devtools.verification.check_seed196_cut5631` and a C++20
+compiler for the [literal orbit](../devtools/verification/seed196_cut5631.cpp). The replay starts at the seed and reaches tick 180,000. It
 checks 576 four-tick blocks on the rail that reads from the units end
 on even ticks and the leading end on odd ticks. The Isabelle lemma
 `aligned_rail_196` assumes the block return. A kernel proof of entry
