@@ -253,3 +253,24 @@ def test_canonical_domain_live_pressure_and_retirement(capacity: int) -> None:
     replacement = join(leaf(0), leaf(0))
     assert replacement.node_id > generation
     assert arena.mirror(replacement) is replacement
+
+
+def test_canonical_comparison_handles_shared_equal_subgraphs() -> None:
+    from number_compiler.arithmetic.automata.symmetry_powering import ActionTransform
+    from number_compiler.arithmetic.fields.causal_domain import DomainCellCodec
+
+    class Alternatives(CanonicalDomainArena):
+        def transformed(
+            self, tile: DyadicTile, transform: ActionTransform
+        ) -> DyadicTile:
+            return tile if transform == ActionTransform.IDENTITY else other
+
+    left = DyadicTile(100000001, 0, symbol=1)
+    other = DyadicTile(100000002, 0, symbol=1)
+    for level in range(1, 35):
+        left = DyadicTile(100000002 + 2 * level, level, left=left, right=left)
+        other = DyadicTile(100000003 + 2 * level, level, left=other, right=other)
+    arena = Alternatives(DomainCellCodec("test"))
+    result = arena.canonical_ref(left)
+    assert result.tile is left
+    assert result.transform == ActionTransform.IDENTITY

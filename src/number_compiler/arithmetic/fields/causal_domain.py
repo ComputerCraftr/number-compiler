@@ -299,9 +299,39 @@ class CanonicalDomainArena:
                 ActionTransform.MIRROR | ActionTransform.CONJUGATE,
             )
         candidates = [(self.transformed(tile, t), t) for t in transforms]
-        representative, transform = min(
-            candidates, key=lambda item: (self.structural_key(item[0]), int(item[1]))
-        )
+
+        def compare(left: DyadicTile, right: DyadicTile) -> int:
+            # Each pair of shared nodes is compared at most once.
+            pending = [(left, right)]
+            seen: set[tuple[DyadicTile, DyadicTile]] = set()
+            while pending:
+                a, b = pending.pop()
+                if a is b or (a, b) in seen:
+                    continue
+                seen.add((a, b))
+                if a.level != b.level:
+                    return -1 if a.level < b.level else 1
+                if a.level == 0:
+                    if a.symbol is None or b.symbol is None:
+                        raise AssertionError("missing domain symbol")
+                    if a.symbol != b.symbol:
+                        return -1 if a.symbol < b.symbol else 1
+                else:
+                    if (
+                        a.left is None
+                        or a.right is None
+                        or b.left is None
+                        or b.right is None
+                    ):
+                        raise AssertionError("missing domain children")
+                    pending.extend(((a.right, b.right), (a.left, b.left)))
+            return 0
+
+        representative, transform = candidates[0]
+        for candidate, action in candidates[1:]:
+            order = compare(candidate, representative)
+            if order < 0 or (order == 0 and int(action) < int(transform)):
+                representative, transform = candidate, action
         ref = CanonicalDomainRef(representative, transform)
         if self._capacity:
             if tile not in self._refs and len(self._refs) >= self._capacity:
