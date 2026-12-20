@@ -820,6 +820,7 @@ def repository_policy_report(root: Path) -> dict[str, object]:
     from devtools.checks.border_registry_policy import border_registry_violations
     from devtools.checks.ownership_policy import ownership_policy_violations
     from devtools.checks.package_contracts import package_violations
+    from devtools.checks.proof_source_policy import proof_source_violations
     from devtools.checks.python_clones import (
         MIN_CLONE_NODES,
         MIN_CLONE_STATEMENTS,
@@ -886,6 +887,9 @@ def repository_policy_report(root: Path) -> dict[str, object]:
         "clone_minimum_statements": MIN_CLONE_STATEMENTS,
         "clone_minimum_single_statement_operations": MIN_SINGLE_STATEMENT_OPERATIONS,
         "source_line_violations": line_violations,
+        "proof_source_violations": proof_source_violations(
+            root, sources=snapshot.authored_files
+        ),
         "isabelle_session_option_violations": session_violations,
         "ownership_violations": ownership_violations,
         "validation_entrypoint_violations": entrypoint_violations,
@@ -920,7 +924,8 @@ def main() -> int:
     print(json.dumps(report, indent=2))
     return int(
         bool(
-            report["source_line_violations"]
+            report["proof_source_violations"]
+            or report["source_line_violations"]
             or report["isabelle_session_option_violations"]
             or report["ownership_violations"]
             or report["validation_entrypoint_violations"]

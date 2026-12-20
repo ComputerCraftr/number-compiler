@@ -32,6 +32,7 @@ _LIMITS = (
 )
 _GATES = (
     "source_line_violations",
+    "proof_source_violations",
     "isabelle_session_option_violations",
     "ownership_violations",
     "validation_entrypoint_violations",

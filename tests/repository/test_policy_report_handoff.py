@@ -31,6 +31,7 @@ def _policy_report() -> dict[str, object]:
         "clone_minimum_statements": 3,
         "clone_minimum_single_statement_operations": 3,
         "source_line_violations": [],
+        "proof_source_violations": [],
         "isabelle_session_option_violations": [],
         "ownership_violations": [],
         "validation_entrypoint_violations": [],
