@@ -547,14 +547,21 @@ def test_event_power_cache_releases_arena_and_reuses_live_engine() -> None:
     cache = CollatzGermTransitionCache()
     arena = CollatzEventArena()
     witness = weakref.ref(arena)
-    node = arena.event(3)
-    engine = cache._event_lift_engine(arena)
-    assert cache._event_lift_engine(arena) is engine
-    assert len(cache._event_power_engines) == 1
+    from number_compiler.sequences.collatz.carry_boundary.frame import (
+        CollatzAffineSuffixGerm,
+    )
+
+    germ = CollatzAffineSuffixGerm.from_word(from_values((1,)))
+    first = cache.advance_event_power(germ, 4, arena=arena)
+    second = cache.advance_event_power(germ, 4, arena=arena)
+    assert first.root is second.root
+    assert second.lift_metrics.jump_hits > first.lift_metrics.jump_hits
+    assert cache.metrics()["power_jump_entries"] > 0
     del arena
     gc.collect()
     assert witness() is None
-    assert len(cache._event_power_engines) == 0
-    assert node.valuation == 3
+    assert cache.metrics()["power_jump_entries"] == 0
     replacement = CollatzEventArena()
-    assert cache._event_lift_engine(replacement) is not engine
+    fresh = cache.advance_event_power(germ, 4, arena=replacement)
+    assert fresh.root is not first.root
+    assert fresh.target == first.target
