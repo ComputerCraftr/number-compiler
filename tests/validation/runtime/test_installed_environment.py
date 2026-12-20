@@ -42,14 +42,9 @@ def test_poisoned_python_environment_cannot_replace_installed_package(
         )
         assert run.stdout.strip() == "2"
 
-    fixture = tmp_path / "check_installed.py"
-    fixture.write_text(
-        "from importlib.metadata import distribution\n"
-        "from pathlib import Path\n"
-        "import number_compiler\n"
-        "dist = distribution('number-compiler')\n"
-        "owned = {Path(dist.locate_file(p)).resolve() for p in dist.files}\n"
-        "assert Path(number_compiler.__file__).resolve() in owned\n"
+    fixture = (
+        Path(__file__).resolve().parents[2]
+        / "support/subprocess_probes/installed_package_owner.py"
     )
     subprocess.run(
         fixture_command(interpreter, fixture),
