@@ -131,6 +131,17 @@ a closed source relation that supplies those neighbors at each return.
 The [cut-415 control](sprints/week-of-2026-12-13/native-actions.md#december-14-signed-cut-control)
 shows why checking only the current carries is insufficient.
 
+Two decimal digits can sum to 18, but adding them passes just one bit
+to the next column. The [Q19 packed scan](../proofs/isabelle/families/reverse_add/reverse_growth/Reverse_Q19_Packed_Lanes.thy)
+therefore takes a Boolean carry and a list of
+[bounded sums](../proofs/isabelle/shared/arithmetic/carry_dynamics/Shared_Carry_Tape.thy).
+Doubling also passes a single bit. Its [overlap guard](../proofs/isabelle/families/double_reverse/cut_guards/Double_Reverse_Overlap_Guard.thy)
+uses the [shared decimal balance law](../proofs/isabelle/shared/arithmetic/carry_dynamics/Shared_Carry_Domain.thy)
+to compute that bit. Multiplication by five passes a value from zero
+through four. The [packed consumer](../proofs/isabelle/families/five_reverse/five_reverse/Five_Reverse_Packed_Consumer.thy)
+proves the conversion once for the word and sheet proofs. The raw
+conversion laws require valid input bounds.
+
 The [`Five_Reverse`](../proofs/isabelle/families/five_reverse/ROOT) session includes packed-word and budget consumers for the
 two-step action, BCD validity, width bounds and first refusal. The executable
 lexicographic prefix comparison has differential coverage. A direct refinement
