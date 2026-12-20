@@ -195,15 +195,15 @@ class CanonicalDomainArena:
     def __init__(self, codec: DomainCellCodec) -> None:
         self.codec = codec
         self.carry_direction = CarryDirection.TOWARD_MSD
-        self._mirror: weakref.WeakKeyDictionary[DyadicTile, DyadicTile] = (
-            weakref.WeakKeyDictionary()
+        self._mirror: weakref.WeakValueDictionary[int, DyadicTile] = (
+            weakref.WeakValueDictionary()
         )
-        self._conjugate: weakref.WeakKeyDictionary[DyadicTile, DyadicTile] = (
-            weakref.WeakKeyDictionary()
+        self._conjugate: weakref.WeakValueDictionary[int, DyadicTile] = (
+            weakref.WeakValueDictionary()
         )
-        self._refs: weakref.WeakKeyDictionary[DyadicTile, CanonicalDomainRef] = (
-            weakref.WeakKeyDictionary()
-        )
+        self._refs: weakref.WeakKeyDictionary[
+            DyadicTile, tuple[weakref.ReferenceType[DyadicTile], ActionTransform]
+        ] = weakref.WeakKeyDictionary()
         self._keys: weakref.WeakKeyDictionary[DyadicTile, tuple[object, ...]] = (
             weakref.WeakKeyDictionary()
         )
@@ -247,7 +247,7 @@ class CanonicalDomainArena:
         return self._keys[tile]
 
     def mirror(self, tile: DyadicTile) -> DyadicTile:
-        found = self._mirror.get(tile)
+        found = self._mirror.get(tile.node_id)
         if found is not None:
             self._mirror_hits += 1
             return found
@@ -255,7 +255,7 @@ class CanonicalDomainArena:
         stack: list[tuple[DyadicTile, bool]] = [(tile, False)]
         while stack:
             node, ready = stack.pop()
-            cached = self._mirror.get(node)
+            cached = self._mirror.get(node.node_id)
             if cached is not None:
                 built[node] = cached
                 continue
@@ -263,31 +263,31 @@ class CanonicalDomainArena:
                 if node.symbol is None:
                     raise AssertionError(node)
                 out = leaf(int(node.symbol))
-                self._mirror[node] = out
-                self._mirror[out] = node
+                self._mirror[node.node_id] = out
+                self._mirror[out.node_id] = node
                 built[node] = out
                 continue
             if node.left is None or node.right is None:
                 raise AssertionError(node)
             if not ready:
                 stack.append((node, True))
-                if node.left not in built and node.left not in self._mirror:
+                if node.left not in built and node.left.node_id not in self._mirror:
                     stack.append((node.left, False))
-                if node.right not in built and node.right not in self._mirror:
+                if node.right not in built and node.right.node_id not in self._mirror:
                     stack.append((node.right, False))
                 continue
-            ml = self._mirror.get(node.left, built.get(node.left))
-            mr = self._mirror.get(node.right, built.get(node.right))
+            ml = self._mirror.get(node.left.node_id, built.get(node.left))
+            mr = self._mirror.get(node.right.node_id, built.get(node.right))
             if ml is None or mr is None:
                 raise AssertionError(node)
             out = join(mr, ml)
-            self._mirror[node] = out
-            self._mirror[out] = node
+            self._mirror[node.node_id] = out
+            self._mirror[out.node_id] = node
             built[node] = out
-        return self._mirror[tile]
+        return built[tile]
 
     def conjugate(self, tile: DyadicTile) -> DyadicTile:
-        found = self._conjugate.get(tile)
+        found = self._conjugate.get(tile.node_id)
         if found is not None:
             self._conjugate_hits += 1
             return found
@@ -295,7 +295,7 @@ class CanonicalDomainArena:
         stack: list[tuple[DyadicTile, bool]] = [(tile, False)]
         while stack:
             node, ready = stack.pop()
-            cached = self._conjugate.get(node)
+            cached = self._conjugate.get(node.node_id)
             if cached is not None:
                 built[node] = cached
                 continue
@@ -303,28 +303,31 @@ class CanonicalDomainArena:
                 if node.symbol is None:
                     raise AssertionError(node)
                 out = leaf(self.codec.conjugate_symbol(int(node.symbol)))
-                self._conjugate[node] = out
-                self._conjugate[out] = node
+                self._conjugate[node.node_id] = out
+                self._conjugate[out.node_id] = node
                 built[node] = out
                 continue
             if node.left is None or node.right is None:
                 raise AssertionError(node)
             if not ready:
                 stack.append((node, True))
-                if node.right not in built and node.right not in self._conjugate:
+                if (
+                    node.right not in built
+                    and node.right.node_id not in self._conjugate
+                ):
                     stack.append((node.right, False))
-                if node.left not in built and node.left not in self._conjugate:
+                if node.left not in built and node.left.node_id not in self._conjugate:
                     stack.append((node.left, False))
                 continue
-            left = self._conjugate.get(node.left, built.get(node.left))
-            right = self._conjugate.get(node.right, built.get(node.right))
+            left = self._conjugate.get(node.left.node_id, built.get(node.left))
+            right = self._conjugate.get(node.right.node_id, built.get(node.right))
             if left is None or right is None:
                 raise AssertionError(node)
             out = join(left, right)
-            self._conjugate[node] = out
-            self._conjugate[out] = node
+            self._conjugate[node.node_id] = out
+            self._conjugate[out.node_id] = node
             built[node] = out
-        return self._conjugate[tile]
+        return built[tile]
 
     def transformed(self, tile: DyadicTile, transform: ActionTransform) -> DyadicTile:
         out = tile
@@ -336,9 +339,9 @@ class CanonicalDomainArena:
 
     def canonical_ref(self, tile: DyadicTile) -> CanonicalDomainRef:
         found = self._refs.get(tile)
-        if found is not None:
+        if found is not None and (representative := found[0]()) is not None:
             self._canonical_hits += 1
-            return found
+            return CanonicalDomainRef(representative, found[1])
         transforms: tuple[ActionTransform, ...] = (
             ActionTransform.IDENTITY,
             ActionTransform.MIRROR,
@@ -353,7 +356,7 @@ class CanonicalDomainArena:
             candidates, key=lambda item: (self.structural_key(item[0]), int(item[1]))
         )
         ref = CanonicalDomainRef(representative, transform)
-        self._refs[tile] = ref
+        self._refs[tile] = (weakref.ref(representative), transform)
         return ref
 
     def metrics(self) -> dict[str, int | str]:

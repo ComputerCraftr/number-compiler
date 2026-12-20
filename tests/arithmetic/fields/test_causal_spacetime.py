@@ -185,3 +185,19 @@ def test_collatz_physical_time_field_matches_scalar_and_weights_odd_events() -> 
             assert weight == (steps, odd)
             assert local.metrics().primitive_field_steps == 0
             assert local.metrics().primitive_physical_steps <= steps
+
+
+def test_domain_arena_does_not_keep_tiles_alive() -> None:
+    import gc
+    import weakref
+
+    arena = CanonicalDomainArena(reverse_pair_codec(10))
+    source = source_span((2, 5, 11, 17), blank=0, logical_length=4)
+    tile = source.chunks[0].tile
+    observed = weakref.ref(tile)
+    arena.mirror(tile)
+    arena.conjugate(tile)
+    arena.canonical_ref(tile)
+    del tile, source
+    gc.collect()
+    assert observed() is None
