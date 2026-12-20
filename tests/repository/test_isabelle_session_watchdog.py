@@ -12,6 +12,10 @@ import pytest
 from devtools.checks.isabelle_session_watchdog import IsabelleSessionWatchdog
 from devtools.checks.process_guard import DEADLINE_ENV, process_snapshot, run_guarded
 
+_GUARD_CHILD = str(
+    Path(__file__).resolve().parents[1] / "support/subprocess_probes/guard_child.py"
+)
+
 
 def test_watchdog_buffers_split_and_unterminated_event_lines() -> None:
     watchdog = IsabelleSessionWatchdog(("Target",), 10)
@@ -132,9 +136,8 @@ def test_native_failure_line_does_not_mask_nonzero_child_exit(
     result = run_guarded(
         (
             sys.executable,
-            "-c",
-            "import sys; print('Building Problem', flush=True); "
-            "print('Problem FAILED', flush=True); sys.exit(7)",
+            _GUARD_CHILD,
+            "problem",
         ),
         output=tmp_path / "failed-session.log",
         timeout=5,
@@ -161,15 +164,8 @@ def test_live_session_timeout_reaps_the_worker_tree(tmp_path: Path) -> None:
     result = run_guarded(
         (
             sys.executable,
-            "-c",
-            (
-                "import os,subprocess,sys,time; "
-                "p=subprocess.Popen([sys.executable,'-c',"
-                "'import time; time.sleep(30)'], stdout=subprocess.DEVNULL); "
-                "print('Running Slow', flush=True); "
-                "print(os.getpid(), flush=True); print(p.pid, flush=True); "
-                "time.sleep(30)"
-            ),
+            _GUARD_CHILD,
+            "slow_tree",
         ),
         output=output,
         timeout=5,
@@ -198,8 +194,8 @@ def test_outer_deadline_wins_when_it_expires_before_session_limit(
     result = run_guarded(
         (
             sys.executable,
-            "-c",
-            "import time; print('Running Slow', flush=True); time.sleep(30)",
+            _GUARD_CHILD,
+            "slow",
         ),
         output=tmp_path / "outer-deadline.log",
         timeout=10,
@@ -223,8 +219,8 @@ def test_cancellation_during_watchdog_check_still_cleans_up(tmp_path: Path) -> N
     result = run_guarded(
         (
             sys.executable,
-            "-c",
-            "import time; print('Running Slow', flush=True); time.sleep(30)",
+            _GUARD_CHILD,
+            "slow",
         ),
         output=tmp_path / "cancelled.log",
         timeout=5,

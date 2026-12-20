@@ -52,6 +52,11 @@ def _live(pid: int) -> bool:
     return record is not None and not record.state.startswith("Z")
 
 
+_GUARD_CHILD = str(
+    Path(__file__).resolve().parents[1] / "support/subprocess_probes/guard_child.py"
+)
+
+
 def test_registered_sequential_workers_preserve_output_and_release_anchors(
     tmp_path: Path,
     fake_isabelle: tuple[tuple[str, ...], dict[str, str]],
@@ -229,7 +234,7 @@ def test_unsupported_containment_refuses_before_starting_a_worker(
     tmp_path: Path,
 ) -> None:
     result = process_guard.run_guarded(
-        (sys.executable, "-c", "raise SystemExit(99)"),
+        (sys.executable, _GUARD_CHILD, "exit99"),
         output=tmp_path / "unsupported.log",
         timeout=3,
         lock_path=tmp_path / "guard.lock",

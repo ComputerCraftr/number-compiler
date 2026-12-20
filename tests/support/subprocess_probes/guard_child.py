@@ -50,6 +50,45 @@ def main() -> None:
         time.sleep(1)
     elif mode == "fail":
         raise AssertionError("must not start")
+    elif mode == "slow":
+        print("Running Slow", flush=True)
+        time.sleep(30)
+    elif mode == "slow_tree":
+        child = subprocess.Popen(
+            [sys.executable, __file__, "sleep"], stdout=subprocess.DEVNULL
+        )
+        print("Running Slow", flush=True)
+        print(os.getpid(), flush=True)
+        print(child.pid, flush=True)
+        time.sleep(30)
+    elif mode == "problem":
+        print("Building Problem", flush=True)
+        print("Problem FAILED", flush=True)
+        raise SystemExit(7)
+    elif mode == "large_output":
+        print("x" * 4096)
+    elif mode == "small_output":
+        print("small")
+    elif mode == "ready":
+        print("ready", flush=True)
+        time.sleep(30)
+    elif mode == "background":
+        child = subprocess.Popen([sys.executable, __file__, "sleep"])
+        print(child.pid, flush=True)
+    elif mode == "tmpdir":
+        print(os.environ["TMPDIR"])
+        raise SystemExit(int(sys.argv[2]))
+    elif mode == "wait_children":
+        children = [
+            subprocess.Popen([sys.executable, __file__, "short_sleep"])
+            for _ in range(2)
+        ]
+        for child in children:
+            child.wait()
+    elif mode == "short_sleep":
+        time.sleep(3)
+    elif mode == "exit99":
+        raise SystemExit(99)
     elif mode == "guard_context":
         sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
         from devtools.checks.process_guard import guard_context_is_live

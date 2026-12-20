@@ -14,11 +14,11 @@ assert tile_arena_metrics()["canonical_nodes"] == 0
 term = ReverseAddPoweredTerm(196, 16)
 output = term.digits()
 assert output
-workspace = term._workspace
+workspace = term.published_workspace
 assert workspace is not None
-owner = workspace.adapter._q19_owner
+owner = workspace.adapter.audit_snapshot().q19_owner
 assert owner is not None
-image = workspace._image
+image = workspace.audit_snapshot().image
 assert image is not None
 payload = workspace.scheduler.source_image_core().view(image).payload
 assert isinstance(payload, ReverseImagePayload)
@@ -27,11 +27,11 @@ owner.validate(payload.pair_output)
 assert payload.pair_output.output_width == len(output)
 assert any(
     item.role == "reverse_pair_output_grammar" and item.entries > 0
-    for item in term._ledger.inventory()
+    for item in term.resource_ledger.inventory()
 )
 assert tile_arena_metrics()["canonical_nodes"] == 0
 workspace.dispose()
-assert term._ledger.entries == term._ledger.nodes == 0
+assert term.resource_ledger.entries == term.resource_ledger.nodes == 0
 del output, owner, workspace, term
 gc.collect()
 assert tile_arena_metrics()["canonical_nodes"] == 0

@@ -11,10 +11,14 @@ import pytest
 from devtools.checks import process_guard
 from tests.support.process_guard import zero_memory_reader
 
+_GUARD_CHILD = str(
+    Path(__file__).resolve().parents[1] / "support/subprocess_probes/guard_child.py"
+)
+
 
 def test_output_is_capped_even_if_child_exits_between_samples(tmp_path: Path) -> None:
     result = process_guard.run_guarded(
-        (sys.executable, "-c", "print('x' * 4096)"),
+        (sys.executable, _GUARD_CHILD, "large_output"),
         output=tmp_path / "worker.log",
         output_bytes=128,
         lock_path=tmp_path / "lock",
@@ -30,12 +34,8 @@ def test_leader_success_with_background_worker_is_not_completion(
     result = process_guard.run_guarded(
         (
             sys.executable,
-            "-c",
-            (
-                "import subprocess,sys; "
-                "p=subprocess.Popen([sys.executable,'-c','import time; time.sleep(30)']); "
-                "print(p.pid, flush=True)"
-            ),
+            _GUARD_CHILD,
+            "background",
         ),
         output=tmp_path / "worker.log",
         timeout=2,
@@ -59,7 +59,7 @@ def test_missing_memory_samples_are_unavailable_not_zero(
 ) -> None:
     monkeypatch.setattr(process_guard, "memory_reader", zero_memory_reader)
     result = process_guard.run_guarded(
-        (sys.executable, "-c", "print('small')"),
+        (sys.executable, _GUARD_CHILD, "small_output"),
         output=tmp_path / "worker.log",
         lock_path=tmp_path / "lock",
     )

@@ -27,6 +27,11 @@ def _bytecode(directory: Path, name: str = "module") -> Path:
     return result
 
 
+_GUARD_CHILD = str(
+    Path(__file__).resolve().parents[1] / "support/subprocess_probes/guard_child.py"
+)
+
+
 def test_candidates_keep_unverifiable_content_and_running_evidence(
     tmp_path: Path,
 ) -> None:
@@ -143,8 +148,8 @@ def test_real_process_blocks_cleanup_until_exit(
     alias.symlink_to(run, target_is_directory=True)
     command = [
         sys.executable,
-        "-c",
-        "import time; print('ready', flush=True); time.sleep(30)",
+        _GUARD_CHILD,
+        "ready",
     ]
     if evidence == "argv":
         command.append(f"--output={alias.name}")

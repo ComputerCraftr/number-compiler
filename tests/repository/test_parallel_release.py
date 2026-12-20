@@ -26,6 +26,10 @@ from devtools.checks.validation_policy import PYTHON_MEMORY_BYTES
 from devtools.git_source import git_source
 from tests.support.release_evidence import EvidenceReport, save
 
+_GUARD_CHILD = str(
+    Path(__file__).resolve().parents[1] / "support/subprocess_probes/guard_child.py"
+)
+
 
 def test_partition_keeps_files_and_serial_order() -> None:
     nodes = (
@@ -299,8 +303,8 @@ def test_worker_cap_uses_cpu_and_shared_memory(monkeypatch: pytest.MonkeyPatch) 
 def test_worker_outputs_and_temporary_directories_are_private(tmp_path: Path) -> None:
     command = (
         sys.executable,
-        "-c",
-        "import os,sys; print(os.environ['TMPDIR']); sys.exit(int(sys.argv[1]))",
+        _GUARD_CHILD,
+        "tmpdir",
     )
     jobs = tuple(
         release_workers.Job(
@@ -444,14 +448,8 @@ def test_one_guard_measures_the_workers_together(
         return "fixture", memory
 
     monkeypatch.setattr(process_guard, "memory_reader", memory_reader)
-    script = (
-        "import subprocess,sys; "
-        "children=[subprocess.Popen([sys.executable,'-c','import time; time.sleep(3)']) "
-        "for _ in range(2)]; "
-        "[child.wait() for child in children]"
-    )
     result = process_guard.run_guarded(
-        (sys.executable, "-c", script),
+        (sys.executable, _GUARD_CHILD, "wait_children"),
         output=tmp_path / "aggregate.log",
         memory_bytes=25,
         timeout=5,

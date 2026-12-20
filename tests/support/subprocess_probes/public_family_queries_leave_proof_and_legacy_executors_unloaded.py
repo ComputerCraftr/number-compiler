@@ -1,5 +1,6 @@
 import json
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
@@ -12,8 +13,8 @@ from number_compiler import (
 )
 from number_compiler.hashlife.actions.lazy_compiler import UnsupportedInterfaceError
 
-rejected = []
-queries = (
+rejected: list[str] = []
+queries: tuple[Callable[[], int], ...] = (
     lambda: ReverseAddPoweredTerm(196, 2).digit(0),
     lambda: ReverseAddPoweredTerm(196, 2).width(),
     lambda: PoweredCollatzTerm(27, 2).digit(0),
