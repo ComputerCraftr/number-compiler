@@ -401,7 +401,10 @@ proof -
   have pow_eq: "(reflected_physical_word 2 ^^ k) w0 = (reflected_physical_word 2 ^^ ?r) ?wc"
     by (subst k_eq, simp only: funpow_add comp_apply)
   have par_eq: "even k = even ?r" using even_mod_even[OF p_even, of k] by simp
-  show ?thesis using st cyc pow_eq par_eq unfolding rail_digit_def by (simp add: Let_def)
+  show ?thesis
+    unfolding rail_digit_def
+    by (simp only: pow_eq par_eq st[THEN conjunct1] cyc_d(5)
+          st[THEN conjunct2, unfolded rail_digit_def])
 qed
 
 section \<open>Recursive list helpers for fast ML verification\<close>
@@ -414,7 +417,8 @@ lemma sub_cons: "x \<in> set ys \<Longrightarrow> set xs \<subseteq> set ys \<Lo
 lemma guard_subset_nil: "guard_subset [] []" unfolding guard_subset_def by simp
 lemma guard_subset_cons:
   "set b1 \<subseteq> set b2 \<Longrightarrow> guard_subset g1 g2 \<Longrightarrow> guard_subset (b1 # g1) (b2 # g2)"
-  unfolding guard_subset_def by (auto simp: less_Suc_eq_0_disj)
+  unfolding guard_subset_def
+  by (auto simp: less_Suc_eq_0_disj; blast)
 
 definition ng_rows_ok :: "nat list \<Rightarrow> nat list list \<Rightarrow> nat list list \<Rightarrow> bool" where
   "ng_rows_ok prev g g' \<longleftrightarrow>
