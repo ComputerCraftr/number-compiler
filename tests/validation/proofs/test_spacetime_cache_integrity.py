@@ -7,6 +7,7 @@ from devtools.verification.block_composed import ComposedBlockEffect
 from number_compiler.arithmetic.contracts.block_effect import BoundarySide
 from number_compiler.arithmetic.fields.dyadic_tile import (
     DyadicTile,
+    existing_join,
     join,
     leaf,
     mirror_tile,
@@ -172,9 +173,12 @@ def test_unowned_global_source_tiles_are_reclaimable() -> None:
         join(leaf(symbols[2]), leaf(symbols[3])),
     )
     old = weakref.ref(tile)
+    assert tile.left is not None and tile.right is not None
+    children = weakref.ref(tile.left), weakref.ref(tile.right)
     del tile
     gc.collect()
     assert old() is None
+    assert all(child() is None for child in children)
     rebuilt = join(
         join(leaf(symbols[0]), leaf(symbols[1])),
         join(leaf(symbols[2]), leaf(symbols[3])),
@@ -417,7 +421,11 @@ def test_core_hashlife_semantics_do_not_trust_construction_order_tile_ids() -> N
     other_left = DyadicTile(10_000_001, 0, symbol=3)
     other_right = DyadicTile(10_000_002, 0, symbol=4)
     first_parent = join(left, right)
+    assert existing_join(other_left, other_right) is None
     second_parent = join(other_left, other_right)
+    assert existing_join(left, right) is first_parent
+    assert existing_join(other_left, other_right) is second_parent
+    assert join(left, right) is first_parent
     assert first_parent is not second_parent
     assert first_parent.left is not None
     assert first_parent.right is not None

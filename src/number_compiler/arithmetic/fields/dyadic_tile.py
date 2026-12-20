@@ -85,10 +85,11 @@ class DyadicSpan:
 
 # Immutable exact nodes are structurally shared without ownership. Live roots
 # (original sources or explicitly lowered endpoints) pin their children; weak
-# interning cannot keep a discarded field alive. IDs are monotone and never
-# recycled, so collection cannot alias a stale integer identity.
+# interning cannot keep a discarded field alive. Child object identity also
+# distinguishes non-interned tiles that share diagnostic node numbers.
 _LEAVES: WeakValueDictionary[int, DyadicTile] = WeakValueDictionary()
-_NODES: WeakValueDictionary[tuple[int, int], DyadicTile] = WeakValueDictionary()
+_ChildPair = tuple[ReferenceType[DyadicTile], ReferenceType[DyadicTile]]
+_NODES: WeakValueDictionary[_ChildPair, DyadicTile] = WeakValueDictionary()
 _UNIFORM: WeakValueDictionary[tuple[int, int], DyadicTile] = WeakValueDictionary()
 _MIRRORS: WeakKeyDictionary[DyadicTile, ReferenceType[DyadicTile]] = WeakKeyDictionary()
 
@@ -118,7 +119,7 @@ def tile_arena_metrics() -> dict[str, int]:
         if node.left is None or node.right is None:
             invalid_internal_keys += 1
             continue
-        if key != (node.left.node_id, node.right.node_id):
+        if key[0]() is not node.left or key[1]() is not node.right:
             invalid_internal_keys += 1
     mirror_involution_violations = sum(
         1
@@ -162,7 +163,7 @@ def join(left: DyadicTile, right: DyadicTile) -> DyadicTile:
     global _tile_intern_hits, _tile_intern_misses
     if left.level != right.level:
         raise ValueError((left.level, right.level))
-    key = (left.node_id, right.node_id)
+    key = (ref(left), ref(right))
     found = _NODES.get(key)
     if found is not None:
         _tile_intern_hits += 1
@@ -188,7 +189,7 @@ def existing_join(left: DyadicTile, right: DyadicTile) -> DyadicTile | None:
         or left.level != right.level
     ):
         raise ValueError("existing parent lookup requires equal-level exact tiles")
-    return _NODES.get((left.node_id, right.node_id))
+    return _NODES.get((ref(left), ref(right)))
 
 
 @exact_constructor
