@@ -1,5 +1,5 @@
 theory Reverse_Q19_Packed_Lanes
-  imports Reverse_Palindrome_Growth_Iff "HOL.Bit_Operations"
+  imports Reverse_Palindrome_Growth_Iff "Shared_Carry_Dynamics.Shared_Carry_Tape" "HOL.Bit_Operations"
 begin
 
 unbundle bit_operations_syntax
@@ -18,10 +18,24 @@ fun reverse_q19_unpack :: "nat \<Rightarrow> nat \<Rightarrow> nat list" where
 | "reverse_q19_unpack (Suc n) packed =
     (packed mod 64) # reverse_q19_unpack n (packed div 64)"
 
+definition reverse_q19_pack_bounded :: "decimal_pair_sum list \<Rightarrow> nat" where
+  "reverse_q19_pack_bounded lanes = reverse_q19_pack (map pair_sum_value lanes)"
+
 lemma reverse_q19_unpack_pack:
   assumes "list_all (\<lambda>d. d < 64) lanes"
   shows "reverse_q19_unpack (length lanes) (reverse_q19_pack lanes) = lanes"
   using assms by (induction lanes) simp_all
+
+lemma reverse_q19_bounded_unpack:
+  "reverse_q19_unpack (length lanes) (reverse_q19_pack_bounded lanes) =
+   map pair_sum_value lanes"
+proof -
+  have bound: "pair_sum_value d < 64" for d using pair_sum_value_bound[of d] by arith
+  have valid: "list_all (\<lambda>d. d < 64) (map pair_sum_value lanes)"
+    by (simp add: list_all_iff bound)
+  show ?thesis using reverse_q19_unpack_pack[OF valid]
+    by (simp add: reverse_q19_pack_bounded_def)
+qed
 
 lemma reverse_q19_pack_bias:
   "reverse_q19_pack (map (\<lambda>d. d + bias) lanes) =
@@ -50,22 +64,44 @@ lemma reverse_q19_biased_lane_bound:
   shows "d + 22 < 64"
   using assms by arith
 
+lemma reverse_q19_native_carry_bounded:
+  fixes lane :: decimal_pair_sum and carry :: bool
+  shows "(pair_sum_value lane + 54 + (if carry then 1 else 0)) div 64 =
+      (if 10 \<le> pair_sum_value lane + (if carry then 1 else 0) then 1 else 0)"
+    and "bit ((pair_sum_value lane + 54 + (if carry then 1 else 0)) mod 64) 5 \<longleftrightarrow>
+      pair_sum_value lane + (if carry then 1 else 0) < 10"
+proof -
+  have cases: "pair_sum_value lane = 0 \<or> pair_sum_value lane = 1 \<or>
+      pair_sum_value lane = 2 \<or> pair_sum_value lane = 3 \<or>
+      pair_sum_value lane = 4 \<or> pair_sum_value lane = 5 \<or>
+      pair_sum_value lane = 6 \<or> pair_sum_value lane = 7 \<or>
+      pair_sum_value lane = 8 \<or> pair_sum_value lane = 9 \<or>
+      pair_sum_value lane = 10 \<or> pair_sum_value lane = 11 \<or>
+      pair_sum_value lane = 12 \<or> pair_sum_value lane = 13 \<or>
+      pair_sum_value lane = 14 \<or> pair_sum_value lane = 15 \<or>
+      pair_sum_value lane = 16 \<or> pair_sum_value lane = 17 \<or> pair_sum_value lane = 18"
+    using pair_sum_value_bound[of lane] by (rule nat_less_nineteen_cases)
+  show "(pair_sum_value lane + 54 + (if carry then 1 else 0)) div 64 =
+      (if 10 \<le> pair_sum_value lane + (if carry then 1 else 0) then 1 else 0)"
+    using cases by (cases carry; elim disjE; simp)
+  show "bit ((pair_sum_value lane + 54 + (if carry then 1 else 0)) mod 64) 5 \<longleftrightarrow>
+      pair_sum_value lane + (if carry then 1 else 0) < 10"
+    using cases by (cases carry; elim disjE; simp add: bit_iff_odd)
+qed
+
 lemma reverse_q19_native_carry_lane:
   fixes d carry :: nat
   assumes digit: "d < 19" and inlet: "carry < 2"
   shows "(d + 54 + carry) div 64 = (if 10 \<le> d + carry then 1 else 0)"
     and "bit ((d + 54 + carry) mod 64) 5 \<longleftrightarrow> d + carry < 10"
 proof -
-  have cases: "d = 0 \<or> d = 1 \<or> d = 2 \<or> d = 3 \<or> d = 4 \<or>
-      d = 5 \<or> d = 6 \<or> d = 7 \<or> d = 8 \<or> d = 9 \<or>
-      d = 10 \<or> d = 11 \<or> d = 12 \<or> d = 13 \<or> d = 14 \<or>
-      d = 15 \<or> d = 16 \<or> d = 17 \<or> d = 18"
-    using digit by (rule nat_less_nineteen_cases)
-  have inlets: "carry = 0 \<or> carry = 1" using inlet by arith
+  have ports: "carry = 0 \<or> carry = 1" using inlet by arith
   show "(d + 54 + carry) div 64 = (if 10 \<le> d + carry then 1 else 0)"
-    using cases inlets by (elim disjE; simp)
+    using ports reverse_q19_native_carry_bounded(1)[of "Pair_Sum d" "carry = 1"]
+    by (elim disjE; simp add: digit)
   show "bit ((d + 54 + carry) mod 64) 5 \<longleftrightarrow> d + carry < 10"
-    using cases inlets by (elim disjE; simp add: bit_iff_odd)
+    using ports reverse_q19_native_carry_bounded(2)[of "Pair_Sum d" "carry = 1"]
+    by (elim disjE; simp add: digit)
 qed
 
 fun reverse_q19_native_carries :: "nat \<Rightarrow> nat list \<Rightarrow> nat list" where
@@ -81,44 +117,52 @@ corollary reverse_q19_unpacked_next_carries:
     reverse_q19_native_carries carry lanes"
   using reverse_q19_unpack_pack[OF assms] by simp
 
-theorem reverse_q19_native_carry_word:
-  assumes valid: "\<forall>d \<in> set lanes. d < 19"
-    and inlet: "carry < 2"
-    and index: "i < length lanes"
-  shows "bit (reverse_q19_pack (map (\<lambda>d. d + 54) lanes) + carry)
-        (6 * i + 5) \<longleftrightarrow>
-      reverse_q19_native_carries carry lanes ! i = 0"
-  using valid inlet index
+fun reverse_q19_bounded_carries :: "bool \<Rightarrow> decimal_pair_sum list \<Rightarrow> nat list" where
+  "reverse_q19_bounded_carries carry [] = []"
+| "reverse_q19_bounded_carries carry (d # ds) =
+    (if 10 \<le> pair_sum_value d + (if carry then 1 else 0) then 1 else 0) #
+    reverse_q19_bounded_carries (10 \<le> pair_sum_value d + (if carry then 1 else 0)) ds"
+
+lemma reverse_q19_carry_conversion:
+  assumes valid: "\<forall>d \<in> set lanes. d < 19" and inlet: "carry < 2"
+  shows "reverse_q19_bounded_carries (carry = 1) (map Pair_Sum lanes) =
+    reverse_q19_native_carries carry lanes"
+  using valid inlet
+  by (induction lanes arbitrary: carry) (auto simp: pair_sum_raw_roundtrip; arith)
+
+theorem reverse_q19_bounded_carry_scan:
+  fixes lanes :: "decimal_pair_sum list" and carry :: bool
+  assumes index: "i < length lanes"
+  shows "bit (reverse_q19_pack (map (\<lambda>d. pair_sum_value d + 54) lanes) +
+      (if carry then 1 else 0)) (6 * i + 5) \<longleftrightarrow>
+    reverse_q19_bounded_carries carry lanes ! i = 0"
+  using index
 proof (induction lanes arbitrary: carry i)
   case Nil
   then show ?case by simp
 next
   case (Cons d ds)
-  define next_carry :: nat where
-    "next_carry = (if 10 \<le> d + carry then 1 else 0)"
+  define c :: nat where "c = (if carry then 1 else 0)"
+  define outlet where "outlet = (10 \<le> pair_sum_value d + c)"
   define word where
-    "word = reverse_q19_pack (map (\<lambda>d. d + 54) (d # ds)) + carry"
-  have digit: "d < 19" and tail: "\<forall>d \<in> set ds. d < 19"
-    using Cons.prems by auto
-  have inlet: "carry < 2" using Cons.prems by simp
-  have bounded: "next_carry < 2" by (simp add: next_carry_def)
-  have div_lane: "(d + 54 + carry) div 64 = next_carry"
-    using reverse_q19_native_carry_lane(1)[OF digit inlet] by (simp add: next_carry_def)
+    "word = reverse_q19_pack (map (\<lambda>d. pair_sum_value d + 54) (d # ds)) + c"
+  have div_lane: "(pair_sum_value d + 54 + c) div 64 = (if outlet then 1 else 0)"
+    using reverse_q19_native_carry_bounded(1)[of d carry] by (simp add: c_def outlet_def)
   have word_split:
-    "word = (d + 54 + carry) + 64 * reverse_q19_pack (map (\<lambda>d. d + 54) ds)"
+    "word = (pair_sum_value d + 54 + c) + 64 * reverse_q19_pack (map (\<lambda>d. pair_sum_value d + 54) ds)"
     by (simp add: word_def algebra_simps)
-  have mod_word: "word mod 64 = (d + 54 + carry) mod 64"
+  have mod_word: "word mod 64 = (pair_sum_value d + 54 + c) mod 64"
     by (simp add: word_split)
   have div_word:
-    "word div 64 = reverse_q19_pack (map (\<lambda>d. d + 54) ds) + next_carry"
+    "word div 64 = reverse_q19_pack (map (\<lambda>d. pair_sum_value d + 54) ds) + (if outlet then 1 else 0)"
     using div_lane by (simp add: word_split add.commute)
   show ?case
   proof (cases i)
     case 0
     have local_bit: "bit word 5 \<longleftrightarrow> bit (word mod 64) 5"
       using bit_take_bit_iff[of 6 word 5] by (simp add: take_bit_eq_mod)
-    show ?thesis using local_bit mod_word reverse_q19_native_carry_lane(2)[OF digit inlet]
-      by (simp add: 0 word_def next_carry_def)
+    show ?thesis using local_bit mod_word reverse_q19_native_carry_bounded(2)[of d carry]
+      by (simp add: 0 word_def c_def outlet_def)
   next
     case (Suc j)
     have index: "j < length ds" using Cons.prems Suc by simp
@@ -126,11 +170,27 @@ next
       using fun_cong[OF bit_drop_bit_eq[of 6 word], of "6 * j + 5"]
       by (simp add: drop_bit_eq_div algebra_simps)
     have tail_bit:
-      "bit (reverse_q19_pack (map (\<lambda>d. d + 54) ds) + next_carry)
-        (6 * j + 5) \<longleftrightarrow> reverse_q19_native_carries next_carry ds ! j = 0"
-      by (rule Cons.IH[OF tail bounded index])
-    show ?thesis using shifted div_word tail_bit by (simp add: Suc word_def next_carry_def)
+      "bit (reverse_q19_pack (map (\<lambda>d. pair_sum_value d + 54) ds) + (if outlet then 1 else 0))
+        (6 * j + 5) \<longleftrightarrow> reverse_q19_bounded_carries outlet ds ! j = 0"
+      by (rule Cons.IH[OF index])
+    show ?thesis using shifted div_word tail_bit by (simp add: Suc word_def c_def outlet_def)
   qed
+qed
+
+theorem reverse_q19_native_carry_word:
+  assumes valid: "\<forall>d \<in> set lanes. d < 19"
+    and inlet: "carry < 2" and index: "i < length lanes"
+  shows "bit (reverse_q19_pack (map (\<lambda>d. d + 54) lanes) + carry)
+        (6 * i + 5) \<longleftrightarrow> reverse_q19_native_carries carry lanes ! i = 0"
+proof -
+  have index': "i < length (map Pair_Sum lanes)" using index by simp
+  note exact = reverse_q19_bounded_carry_scan[OF index', of "carry = 1"]
+  note raw = reverse_q19_carry_conversion[OF valid inlet]
+  have ports: "(if carry = 1 then 1 else 0) = carry" using inlet by auto
+  have mapped: "map (\<lambda>d. pair_sum_value d + 54) (map Pair_Sum lanes) =
+      map (\<lambda>d. d + 54) lanes"
+    using valid by (auto simp: map_map intro: map_cong)
+  show ?thesis using exact by (simp only: raw mapped ports)
 qed
 
 corollary reverse_q19_native_carry_production:
@@ -144,6 +204,20 @@ proof -
   note exact = reverse_q19_native_carry_word[OF valid inlet index]
   show ?thesis using exact
     by (simp only: reverse_q19_pack_bias add_0_right reverse_q19_lane_ones)
+qed
+
+corollary reverse_q19_bounded_carry_word:
+  fixes lanes :: "decimal_pair_sum list"
+  assumes index: "i < length lanes"
+  shows "bit (reverse_q19_pack_bounded lanes +
+      54 * ((64 ^ length lanes - 1) div 63)) (6 * i + 5) \<longleftrightarrow>
+    reverse_q19_bounded_carries False lanes ! i = 0"
+proof -
+  have mapped: "map (\<lambda>d. pair_sum_value d + 54) lanes =
+      map (\<lambda>d. d + 54) (map pair_sum_value lanes)" by simp
+  show ?thesis using reverse_q19_bounded_carry_scan[OF index, of False]
+    by (simp only: mapped reverse_q19_pack_bounded_def reverse_q19_pack_bias
+        reverse_q19_lane_ones length_map if_False add_0_right)
 qed
 
 lemma reverse_q19_first_lane:
@@ -377,7 +451,9 @@ proof -
 qed
 
 ML \<open>
-  val _ = if null (Thm_Deps.all_oracles @{thms reverse_q19_unpack_pack reverse_q19_unpacked_next_carries reverse_q19_pack_bias
+  val _ = if null (Thm_Deps.all_oracles @{thms reverse_q19_unpack_pack reverse_q19_bounded_unpack reverse_q19_unpacked_next_carries reverse_q19_pack_bias
+    reverse_q19_native_carry_bounded reverse_q19_carry_conversion
+    reverse_q19_bounded_carry_scan reverse_q19_bounded_carry_word
     reverse_q19_native_carry_lane reverse_q19_native_carry_word
     reverse_q19_native_carry_production
     reverse_q19_biased_lane_bound reverse_q19_first_lane reverse_q19_remaining_lanes
