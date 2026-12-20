@@ -1,6 +1,7 @@
 """Powered mixed words retain exact cylinders and physical width extrema."""
 
 from dataclasses import fields
+from typing import cast
 
 import pytest
 
@@ -140,6 +141,31 @@ def test_mixed_authority_and_short_requests() -> None:
         object.__setattr__(forged, "source", seed + 1)
         with pytest.raises(ValueError, match="changed"):
             validate_mixed_clock_macro(forged)
+
+
+def test_mixed_issuer_rejects_foreign_owner_and_mutated_width() -> None:
+    class ForeignMacro:
+        def validate_issued(self) -> None:
+            raise AssertionError("validation dispatched to a foreign receiver")
+
+    with pytest.raises(ValueError, match="no producer authority"):
+        validate_mixed_clock_macro(cast(MixedClockMacro, ForeignMacro()))
+
+    with BoundaryActionTemplateMemo(ResourceLedger()) as memo:
+        action = memo.get(MixedParityMotif((1, 0, 0)), 8)[0]
+        seed = action.source_residue + (5 << action.steps)
+        macro = select_mixed_clock_macro(seed, 32, templates=memo)
+        assert macro is not None and macro.width_blank is not None
+        payload = mixed_clock_macros.mixed_cache_payload(macro)
+        assert len(payload) == 17
+        assert payload[14:] == macro.width_blank.as_tuple()
+
+        # The snapshot must not compare the mutable-through-object.__setattr__
+        # ledger object to itself. No cache payload may leave the owner.
+        width = macro.width_blank
+        object.__setattr__(width, "maximum", width.maximum + 1)
+        with pytest.raises(ValueError, match="payload changed"):
+            mixed_clock_macros.mixed_cache_payload(macro)
 
 
 def test_warm_mixed_guard_does_not_recompute_modular_inverse(

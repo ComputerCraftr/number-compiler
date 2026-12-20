@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from typing import Self, TypeAlias
 
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
+from number_compiler.arithmetic.fields.blank_ledger import BlankLedger
 from number_compiler.hashlife.interfaces.border_macros import BorderWireValue
 from number_compiler.resources.construction_scope import RuntimeConstruction
 from number_compiler.resources.ledger import (
@@ -54,6 +55,69 @@ _BOUNDARY_ID_BY_WIRE = {
 _BOUNDARY_DECLARATIONS = tuple(
     (identity, identity.structural_key()) for identity in BOUNDARY_SELECTOR_IDENTITIES
 )
+
+
+@dataclass(frozen=True, slots=True)
+class MacroActionPayload:
+    """Authority-free value snapshot shared by the two macro issuers."""
+
+    source: int
+    repetitions: int
+    endpoint: int
+    coefficients: tuple[int, ...]
+    width: tuple[int, int, int] | None
+
+    @classmethod
+    def capture(
+        cls,
+        source: int,
+        repetitions: int,
+        endpoint: int,
+        fields: DyadicTerminalFieldAction,
+        width: BlankLedger | None,
+    ) -> MacroActionPayload:
+        return cls(
+            source,
+            repetitions,
+            endpoint,
+            fields.coefficient_snapshot(),
+            None if width is None else width.as_tuple(),
+        )
+
+
+def issued_macro_action_shape(
+    source: int,
+    repetitions: int,
+    endpoint: int,
+    fields: DyadicTerminalFieldAction,
+    width: BlankLedger | None,
+) -> bool:
+    """Validate the common issued action, not the family-specific admission."""
+    try:
+        return (
+            type(source) is int
+            and source > 0
+            and type(repetitions) is int
+            and repetitions > 0
+            and type(endpoint) is int
+            and endpoint > 0
+            and type(fields) is DyadicTerminalFieldAction
+            and fields.producer_issued
+            and (
+                width is None
+                or (
+                    type(width) is BlankLedger
+                    and all(type(value) is int for value in width.as_tuple())
+                )
+            )
+        )
+    except AttributeError:
+        return False
+
+
+def macro_physical_ticks(normalized_symbols: int, odd_symbols: int) -> int:
+    """An odd normalized symbol includes one extra physical step."""
+    return normalized_symbols + odd_symbols
 
 
 def _template_identity_key(identity: BoundaryTemplateIdentity) -> BorderWireValue:
@@ -147,7 +211,7 @@ def build_boundary_action_template(
             )
         fields = fields.power(repetitions)
         odd = sum(identity.bits) * repetitions
-        ticks = fields.steps + odd
+        ticks = macro_physical_ticks(fields.steps, odd)
     elif identity == ENTRY_421:
         motif = DyadicTerminalFieldAction.one_run(1).then(
             DyadicTerminalFieldAction.zero_run(1)
@@ -195,7 +259,7 @@ def build_boundary_action_template(
         ticks = 2 * repetitions
     else:
         raise ValueError("unknown source-certified boundary action")
-    if fields.steps + odd != ticks:
+    if macro_physical_ticks(fields.steps, odd) != ticks:
         raise AssertionError("guarded template lost its physical tick clock")
     return fields, odd, ticks, fields.source_residue
 
@@ -400,7 +464,7 @@ class BoundaryActionTemplateMemo:
             )
             if (
                 fields.steps <= 0
-                or fields.steps + odd != ticks
+                or macro_physical_ticks(fields.steps, odd) != ticks
                 or not 0 <= guard < fields.source_modulus
                 or (fields.gain * guard + fields.offset) % fields.source_modulus != 0
             ):

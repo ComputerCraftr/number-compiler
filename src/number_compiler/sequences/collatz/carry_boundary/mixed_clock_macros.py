@@ -18,6 +18,9 @@ from number_compiler.sequences.collatz.carry_boundary.border_identity import (
 )
 from number_compiler.sequences.collatz.carry_boundary.boundary_templates import (
     BoundaryActionTemplateMemo,
+    MacroActionPayload,
+    issued_macro_action_shape,
+    macro_physical_ticks,
 )
 from number_compiler.sequences.collatz.carry_boundary.dyadic_terminal_cocycle import (
     DyadicTerminalFieldAction,
@@ -52,7 +55,9 @@ class MixedClockMacro:
     endpoint: int
     width_blank: BlankLedger | None
     _issuer: object = field(repr=False, compare=False)
-    _binding: tuple[object, ...] = field(repr=False, compare=False)
+    _binding: tuple[tuple[int, ...], MacroActionPayload] = field(
+        repr=False, compare=False
+    )
 
     def __init__(self) -> None:
         raise TypeError("mixed clock macros require exact cylinder admission")
@@ -67,7 +72,7 @@ class MixedClockMacro:
 
     @property
     def physical_ticks(self) -> int:
-        return self.normalized_symbols + self.odd_symbols
+        return macro_physical_ticks(self.normalized_symbols, self.odd_symbols)
 
     def validate_issued(self) -> None:
         """Check this macro's issuer seal and unchanged payload in its owner."""
@@ -77,27 +82,38 @@ class MixedClockMacro:
         ):
             raise ValueError("mixed clock macro has no producer authority")
         if (
-            self._binding
-            != (
+            not issued_macro_action_shape(
                 self.source,
-                self.motif,
                 self.repetitions,
-                self.fields,
                 self.endpoint,
+                self.fields,
                 self.width_blank,
             )
-            or not self.fields.producer_issued
-            or (
-                self.width_blank is not None
-                and type(self.width_blank) is not BlankLedger
-            )
+            or type(self.motif) is not tuple
+            or any(type(bit) is not int for bit in self.motif)
+            or getattr(self, "_binding", None) != _mixed_macro_binding(self)
         ):
             raise ValueError("mixed clock macro payload changed after admission")
 
 
 def validate_mixed_clock_macro(macro: MixedClockMacro) -> None:
     """Check the producer seal and unchanged complete payload, without replay."""
-    macro.validate_issued()
+    MixedClockMacro.validate_issued(macro)
+
+
+def _mixed_macro_binding(
+    macro: MixedClockMacro,
+) -> tuple[tuple[int, ...], MacroActionPayload]:
+    return (
+        macro.motif,
+        MacroActionPayload.capture(
+            macro.source,
+            macro.repetitions,
+            macro.endpoint,
+            macro.fields,
+            macro.width_blank,
+        ),
+    )
 
 
 def read_mixed_action_cache_bucket(lease: CacheLease) -> object:
@@ -139,7 +155,7 @@ def _issue_macro(
     ):
         object.__setattr__(macro, name, value)
     object.__setattr__(macro, "_issuer", _ISSUER)
-    object.__setattr__(macro, "_binding", values)
+    object.__setattr__(macro, "_binding", _mixed_macro_binding(macro))
     return macro
 
 
@@ -159,12 +175,7 @@ def mixed_cache_payload(macro: MixedClockMacro) -> tuple[int, ...]:
     return (
         fields.steps,
         source_residue,
-        fields.gain,
-        fields.offset,
-        fields.sum_gain,
-        fields.sum_offset,
-        fields.previous_gain,
-        fields.previous_offset,
+        *fields.coefficient_snapshot()[1:],
         macro.odd_symbols,
         len(macro.motif),
         motif_code,
@@ -370,7 +381,7 @@ def _candidate_motifs(
         motif = preview[:length]
         if not 0 < sum(motif) < length:
             continue
-        ticks_per_copy = length + sum(motif)
+        ticks_per_copy = macro_physical_ticks(length, sum(motif))
         repeats = min(
             available_physical_ticks // ticks_per_copy,
             MAX_MIXED_ACTION_SYMBOLS // length,
@@ -534,7 +545,7 @@ def select_mixed_clock_macro(
                     continue
                 tested.add(motif)
                 length = len(motif)
-                ticks = length + sum(motif)
+                ticks = macro_physical_ticks(length, sum(motif))
                 limit = min(
                     available_physical_ticks // ticks,
                     MAX_MIXED_ACTION_SYMBOLS // length,

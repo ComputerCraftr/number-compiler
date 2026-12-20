@@ -37,8 +37,11 @@ from number_compiler.sequences.collatz.carry_boundary.boundary_templates import 
     BoundaryActionTemplateMemo as _BoundaryActionTemplateMemo,
 )
 from number_compiler.sequences.collatz.carry_boundary.boundary_templates import (
+    MacroActionPayload,
     boundary_macro_26847_phase,
     build_boundary_action_template,
+    issued_macro_action_shape,
+    macro_physical_ticks,
 )
 from number_compiler.sequences.collatz.carry_boundary.dyadic_terminal_cocycle import (
     DyadicTerminalFieldAction,
@@ -78,14 +81,10 @@ class _BoundaryMacroIssuance:
     """Complete immutable payload captured by the boundary selector."""
 
     identity: BorderWireValue
-    source: int
-    repetitions: int
     maximum_repetitions: int
     physical_ticks: int
     odd_symbols: int
-    endpoint: int
-    fields: tuple[int, ...]
-    width_blank: tuple[int, int, int]
+    action: MacroActionPayload
 
 
 def boundary_metric_suffix(identity: BoundaryActionIdentity) -> str:
@@ -197,13 +196,7 @@ class CollatzBoundaryMacro:
             self.physical_ticks,
             self.odd_symbols,
             self.endpoint,
-            fields.steps,
-            fields.gain,
-            fields.offset,
-            fields.sum_gain,
-            fields.sum_offset,
-            fields.previous_gain,
-            fields.previous_offset,
+            *fields.coefficient_snapshot(),
             *self.width_blank.as_tuple(),
         )
 
@@ -323,14 +316,16 @@ def _boundary_macro_issuance_snapshot(
     """Capture the complete payload used by both issuance and validation."""
     return _BoundaryMacroIssuance(
         macro.identity.structural_key(),
-        macro.source,
-        macro.repetitions,
         macro.maximum_repetitions,
         macro.physical_ticks,
         macro.odd_symbols,
-        macro.endpoint,
-        macro.fields.coefficient_snapshot(),
-        macro.width_blank.as_tuple(),
+        MacroActionPayload.capture(
+            macro.source,
+            macro.repetitions,
+            macro.endpoint,
+            macro.fields,
+            macro.width_blank,
+        ),
     )
 
 
@@ -542,17 +537,17 @@ def validate_boundary_macro(macro: CollatzBoundaryMacro) -> None:
         raise ValueError("Collatz boundary macro has no producer authority")
     if (
         macro.identity not in _BOUNDARY_PLAN_IDENTITIES
-        or type(macro.source) is not int
-        or macro.source <= 0
-        or type(macro.repetitions) is not int
-        or macro.repetitions <= 0
+        or not issued_macro_action_shape(
+            macro.source,
+            macro.repetitions,
+            macro.endpoint,
+            macro.fields,
+            macro.width_blank,
+        )
         or type(macro.maximum_repetitions) is not int
         or macro.maximum_repetitions < macro.repetitions
         or type(macro.physical_ticks) is not int
         or type(macro.odd_symbols) is not int
-        or type(macro.endpoint) is not int
-        or type(macro.fields) is not DyadicTerminalFieldAction
-        or not macro.fields.producer_issued
         or type(macro.width_blank) is not BlankLedger
     ):
         raise ValueError("Collatz boundary macro fields are malformed")
@@ -626,7 +621,7 @@ def validate_boundary_macro(macro: CollatzBoundaryMacro) -> None:
         or macro.fields.steps != normalized
         or macro.odd_symbols != odd
         or macro.physical_ticks != ticks
-        or macro.fields.steps + odd != ticks
+        or macro_physical_ticks(macro.fields.steps, odd) != ticks
         or not macro.fields.certifies(source)
         or remainder != 0
         or endpoint <= 0
@@ -685,7 +680,10 @@ def select_admitted_boundary_macro(
     # Recheck the exact source cylinder without reconstructing the action.
     denominator = 1 << fields.steps
     source = plan.source
-    if source % denominator != guard or fields.steps + odd != ticks:
+    if (
+        source % denominator != guard
+        or macro_physical_ticks(fields.steps, odd) != ticks
+    ):
         raise AssertionError("guarded Collatz boundary word lost its source cylinder")
     if ticks > plan.available_physical_ticks:
         raise AssertionError("guarded Collatz boundary exceeds its admitted clock")
