@@ -195,6 +195,8 @@ class DoubleReverseTemporalHashlife(TemporalHashlifeActions):
         """Retire issuer validation before the associated action memo closes."""
         self.ledger.remove_payload_audit_contract(self, "double_reverse")
         self._source_advancer = None
+        self._prefix_issued = None
+        self._prefix_binding_snapshot = None
 
     def _refresh_node_memos(self) -> None:
         """Retire integer-keyed results before any recycled node ID can hit."""

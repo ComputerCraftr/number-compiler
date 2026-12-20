@@ -727,3 +727,22 @@ def test_identical_grammar_rebinding_gets_fresh_cut_authority() -> None:
     assert old_cut is not None
     with pytest.raises((PermissionError, ValueError)):
         old_cut.require_active()
+
+
+def test_live_grammar_snapshot_budget_and_retirement() -> None:
+    arena, root = grammar(12345)
+    ledger = ResourceLedger(max_nodes=512)
+    query = GrammarIndexQuery(arena, root, ledger, ignore, ignore)
+    try:
+        before = ledger.nodes
+        for start in range(25):
+            assert query.band(start, 3) == 12345 // 10**start % 1000
+            assert ledger.nodes == before
+    finally:
+        query.close()
+    assert not query.nodes
+    assert ledger.entries == ledger.nodes == 0
+    tiny = ResourceLedger(max_nodes=15)
+    with pytest.raises(BlockContextBudgetExceeded):
+        GrammarIndexQuery(arena, root, tiny, ignore, ignore)
+    assert tiny.entries == tiny.nodes == 0

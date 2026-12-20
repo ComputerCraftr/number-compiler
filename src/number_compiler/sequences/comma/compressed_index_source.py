@@ -580,4 +580,7 @@ class GrammarIndexQuery:
             self._maps = None
         self._reservation.close()
         self._bound_nodes = None
+        self.nodes = ()
+        self._coefficient = None
+        self._coefficient_words = 0
         self._closed = True

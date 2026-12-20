@@ -652,7 +652,8 @@ def test_standalone_transition_working_set_is_bounded_and_keeps_warm_hits() -> N
 
     cache = CollatzGermTransitionCache()
     recent = CollatzAffineSuffixGerm(0, 1, EMPTY)
-    for index in range(GERM_TRANSITION_LIMIT + 4):
+    actual = cache.advance(recent)
+    for index in range(1, GERM_TRANSITION_LIMIT + 4):
         recent = CollatzAffineSuffixGerm(0, 2 * index + 1, EMPTY)
         actual = cache.advance(recent)
         assert actual.target.offset == accelerated_odd_collatz(recent.offset).target
@@ -683,6 +684,11 @@ def test_direct_power_cache_is_charged_and_can_restore_after_eviction() -> None:
     assert 0 < first.lift_metrics.jump_entries <= DIRECT_JUMP_LIMIT
     warm = cache.advance_many(germ, 8)
     assert warm.lift_metrics.jump_hits > first.lift_metrics.jump_hits
+    latest = warm
+    for index in range(1, DIRECT_JUMP_LIMIT + 2):
+        latest = cache.advance_many(CollatzAffineSuffixGerm(0, 2 * index + 1, EMPTY), 1)
+        assert latest.lift_metrics.jump_entries <= DIRECT_JUMP_LIMIT
+    assert latest.lift_metrics.jump_evictions > 0
 
     assert cache.resource_ledger.evict_query_memos()
     assert cache.resource_ledger.nodes == 0

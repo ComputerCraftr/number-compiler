@@ -325,3 +325,24 @@ def test_recreated_source_prefix_never_accepts_prior_owner_cursor() -> None:
                 with pytest.raises(ValueError):
                     engine.validate_source_prefix(old)
             old = entry
+
+
+def test_source_cursor_replacement_retains_only_one_live_entry() -> None:
+    with DoubleReverseTerm(196, 64, max_steps=128) as term:
+        engine = term.temporal_engine
+        previous = engine.advance_source_prefix()
+        rows = [
+            row
+            for row in engine.ledger.inventory()
+            if row.name.endswith("-temporal-source-prefix")
+        ]
+        assert len(rows) == 1
+        owner = rows[0].owner
+        for _ in range(20):
+            current = engine.advance_source_prefix()
+            assert engine.source_prefix() is current
+            with pytest.raises(ValueError):
+                engine.validate_source_prefix(previous)
+            previous = current
+            assert engine.ledger.inventory_owner(owner).entries == 1
+    assert engine.ledger.inventory_owner(owner).entries == 0
