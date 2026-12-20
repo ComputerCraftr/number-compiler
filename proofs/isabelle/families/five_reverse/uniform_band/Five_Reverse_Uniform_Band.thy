@@ -37,7 +37,7 @@ lemma five_band_stable_inlet:
   shows "five_band_word (replicate n d @ tail) (d div 2) =
     replicate n ((5*d+d div 2) mod 10) @ five_band_word tail (d div 2)"
 proof -
-  have "d div 2 < 5" using assms by arith
+  have "d div 2 < 5" by (rule five_digit_carry_bound[OF assms])
   note carry = five_bcd_lane_carries(1)[OF assms this]
   show ?thesis by (induction n) (simp_all add: carry)
 qed

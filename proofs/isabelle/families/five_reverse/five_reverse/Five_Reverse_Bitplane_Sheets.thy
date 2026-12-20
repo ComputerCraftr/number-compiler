@@ -62,29 +62,39 @@ proof -
       five_plane_add5_exact five_plane_bit_def odd_digit)
 qed
 
-lemma five_plane_multiply_nth:
-  assumes "list_all (\<lambda>d. d < 10) digits" "carry < 5" "i < length digits"
-  shows "five_plane_multiply digits carry ! i =
-    5 * (digits ! i mod 2) + (if i = 0 then carry else digits ! (i - 1) div 2)"
+lemma five_plane_multiply_typed_nth:
+  assumes "list_all (\<lambda>d. d < 10) digits" "i < length digits"
+  shows "five_plane_multiply_typed digits carry ! i =
+    5 * (digits ! i mod 2) +
+      (if i = 0 then five_carry_value carry else digits ! (i - 1) div 2)"
   using assms
 proof (induction digits arbitrary: i carry)
   case Nil
   then show ?case by simp
 next
   case (Cons d ds)
-  have d: "d < 10" and ds: "list_all (\<lambda>d. d < 10) ds" and c: "carry < 5"
+  have d: "d < 10" and ds: "list_all (\<lambda>d. d < 10) ds"
     using Cons.prems by simp_all
-  have carry: "d div 2 < 5" using d by (simp add: div_less_iff_less_mult)
   show ?case
   proof (cases i)
     case 0
-    then show ?thesis using five_plane_scalar_split[OF c] by simp
+    then show ?thesis using five_plane_scalar_split[OF five_carry_value_bound] by simp
   next
     case (Suc j)
     have bound: "j < length ds" using Cons.prems Suc by simp
-    show ?thesis using Cons.IH[OF ds carry bound] Suc by (cases j) simp_all
+    show ?thesis using Cons.IH[OF ds bound, of "five_carry_of_nat (d div 2)"]
+      five_digit_carry_roundtrip[OF d] Suc by (cases j) simp_all
   qed
 qed
+
+lemma five_plane_multiply_nth:
+  assumes digits: "list_all (\<lambda>d. d < 10) digits" and carry: "carry < 5"
+    and bound: "i < length digits"
+  shows "five_plane_multiply digits carry ! i =
+    5 * (digits ! i mod 2) + (if i = 0 then carry else digits ! (i - 1) div 2)"
+  using five_plane_multiply_typed_nth[OF digits bound, of "five_carry_of_nat carry"]
+    five_plane_multiply_typed_agrees[of digits "five_carry_of_nat carry"]
+    five_carry_roundtrip[OF carry] by simp
 
 theorem five_plane_second_sheet_exact_digits:
   assumes source: "five_plane_encodes p a b c digits"
@@ -96,18 +106,36 @@ theorem five_plane_second_sheet_exact_digits:
   using five_plane_second_sheet_source_digit[OF source bound]
     five_plane_multiply_nth[OF decimal, of 0 i] bound by simp
 
+lemma five_plane_multiply_typed_length:
+  "length (five_plane_multiply_typed digits carry) = Suc (length digits)"
+  by (induction digits arbitrary: carry) simp_all
+
 lemma five_plane_multiply_length:
   "length (five_plane_multiply digits carry) = Suc (length digits)"
-  by (induction digits arbitrary: carry) simp_all
+  by (simp add: five_plane_multiply_def five_plane_multiply_typed_length)
+
+lemma five_plane_multiply_typed_nonempty [simp]:
+  "five_plane_multiply_typed digits carry \<noteq> []"
+  using five_plane_multiply_typed_length[of digits carry] by (metis Suc_neq_Zero length_0_conv)
 
 lemma five_plane_multiply_nonempty [simp]:
   "five_plane_multiply digits carry \<noteq> []"
-  using five_plane_multiply_length[of digits carry] by (metis Suc_neq_Zero length_0_conv)
+  by (simp add: five_plane_multiply_def)
+
+lemma five_plane_multiply_typed_last:
+  assumes "list_all (\<lambda>d. d < 10) digits"
+  shows "last (five_plane_multiply_typed digits carry) =
+    (if digits = [] then five_carry_value carry else last digits div 2)"
+  using assms
+  by (induction digits arbitrary: carry)
+     (auto simp: five_plane_multiply_typed_length five_digit_carry_roundtrip)
 
 lemma five_plane_multiply_last:
-  "last (five_plane_multiply digits carry) =
+  assumes "list_all (\<lambda>d. d < 10) digits" "carry < 5"
+  shows "last (five_plane_multiply digits carry) =
     (if digits = [] then carry else last digits div 2)"
-  by (induction digits arbitrary: carry) (simp_all add: five_plane_multiply_length)
+  using five_plane_multiply_typed_last[OF assms(1), of "five_carry_of_nat carry"]
+    five_carry_roundtrip[OF assms(2)] by (simp add: five_plane_multiply_def)
 
 definition five_plane_second_sheet_digits where
   "five_plane_second_sheet_digits p a b c digits =
@@ -138,7 +166,7 @@ next
     have last: "five_plane_multiply digits 0 ! length digits = last (five_plane_multiply digits 0)"
       using five_plane_multiply_nonempty[of digits 0]
       by (simp add: last_conv_nth five_plane_multiply_length)
-    show ?thesis using five_plane_multiply_last[of digits 0] index last
+    show ?thesis using five_plane_multiply_last[OF decimal, of 0] index last
       by (simp add: five_plane_second_sheet_digits_def nth_append)
   qed
 qed
@@ -375,7 +403,7 @@ next
   case (Cons d ds)
   have d: "d < 10" and ds: "list_all (\<lambda>d. d < 10) ds" and p: "previous < 2"
     using Cons.prems by simp_all
-  have half: "d div 2 < 5" using d by (simp add: div_less_iff_less_mult)
+  have half: "d div 2 < 5" by (rule five_digit_carry_bound[OF d])
   have bit: "d mod 2 < 2" by simp
   show ?case using Cons.IH[OF ds bit] half p by (simp; arith)
 qed
@@ -756,7 +784,9 @@ proof -
 qed
 
 ML \<open>
-  val checked = @{thms five_plane_second_sheet_exact_digits
+  val checked = @{thms five_plane_multiply_typed_nth five_plane_multiply_nth
+    five_plane_multiply_typed_length five_plane_multiply_typed_nonempty
+    five_plane_multiply_typed_last five_plane_multiply_last five_plane_second_sheet_exact_digits
     five_plane_second_sheet_exact_word five_plane_second_sheet_terminal_digit
     five_plane_second_sheet_physical_value five_plane_first_sheet_physical_value
     five_plane_first_sheet_trimmed_value

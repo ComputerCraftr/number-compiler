@@ -4,6 +4,44 @@ begin
 
 unbundle bit_operations_syntax
 
+datatype five_carry = Carry0 | Carry1 | Carry2 | Carry3 | Carry4
+
+fun five_carry_value :: "five_carry \<Rightarrow> nat" where
+  "five_carry_value Carry0 = 0"
+| "five_carry_value Carry1 = 1"
+| "five_carry_value Carry2 = 2"
+| "five_carry_value Carry3 = 3"
+| "five_carry_value Carry4 = 4"
+
+definition five_carry_of_nat :: "nat \<Rightarrow> five_carry" where
+  "five_carry_of_nat n = (if n = 0 then Carry0 else if n = 1 then Carry1
+    else if n = 2 then Carry2 else if n = 3 then Carry3 else Carry4)"
+
+lemma five_carry_value_bound [simp]: "five_carry_value c < 5"
+  by (cases c) simp_all
+
+lemma five_carry_roundtrip:
+  fixes n :: nat
+  assumes "n < 5"
+  shows "five_carry_value (five_carry_of_nat n) = n"
+  using assms unfolding five_carry_of_nat_def by auto
+
+lemma five_carry_of_value [simp]:
+  "five_carry_of_nat (five_carry_value carry) = carry"
+  by (cases carry) (simp_all add: five_carry_of_nat_def)
+
+lemma five_digit_carry_bound:
+  fixes d :: nat
+  assumes "d < 10"
+  shows "d div 2 < 5"
+  using assms by (simp add: div_less_iff_less_mult)
+
+lemma five_digit_carry_roundtrip:
+  fixes d :: nat
+  assumes "d < 10"
+  shows "five_carry_value (five_carry_of_nat (d div 2)) = d div 2"
+  by (rule five_carry_roundtrip[OF five_digit_carry_bound[OF assms]])
+
 text \<open>Local packed BCD lanes and physical two-step admission.  The word-level
 mask compiler and its correspondence to these lanes remain a separate
 obligation: these statements do not assume that a supplied packed word has
@@ -213,7 +251,9 @@ ML \<open>
     five_bcd_reflected_lane five_bcd_low_lane_no_spill five_bcd_lane_carries
     five_physical_bounded_pair_exact five_physical_bounded_pair_first_refusal
     five_physical_bounded_pair_six_rejects_middle
-    five_decimal_prefix_accept five_decimal_prefix_refuse};
+    five_decimal_prefix_accept five_decimal_prefix_refuse
+    five_carry_value_bound five_carry_roundtrip
+    five_carry_of_value five_digit_carry_bound five_digit_carry_roundtrip};
   val _ = if null (Thm_Deps.all_oracles checked) then ()
     else error "Packed five-reverse consumer depends on an oracle";
   val _ = if Thm_Deps.has_skip_proof checked then

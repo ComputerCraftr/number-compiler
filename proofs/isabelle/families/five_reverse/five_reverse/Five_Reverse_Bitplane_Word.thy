@@ -28,15 +28,25 @@ fun five_plane_decimal :: "nat list \<Rightarrow> nat" where
   "five_plane_decimal [] = 0"
 | "five_plane_decimal (d # ds) = d + 10 * five_plane_decimal ds"
 
-fun five_plane_multiply :: "nat list \<Rightarrow> nat \<Rightarrow> nat list" where
-  "five_plane_multiply [] carry = [carry]"
-| "five_plane_multiply (d # ds) carry =
-    five_plane_scalar d carry # five_plane_multiply ds (d div 2)"
+fun five_plane_multiply_typed :: "nat list \<Rightarrow> five_carry \<Rightarrow> nat list" where
+  "five_plane_multiply_typed [] carry = [five_carry_value carry]"
+| "five_plane_multiply_typed (d # ds) carry =
+    five_plane_scalar d (five_carry_value carry) #
+      five_plane_multiply_typed ds (five_carry_of_nat (d div 2))"
 
-theorem five_plane_multiply_value:
-  assumes "list_all (\<lambda>d. d < 10) digits" "carry < 5"
-  shows "five_plane_decimal (five_plane_multiply digits carry) =
-    5 * five_plane_decimal digits + carry"
+definition five_plane_multiply :: "nat list \<Rightarrow> nat \<Rightarrow> nat list" where
+  "five_plane_multiply digits carry =
+    five_plane_multiply_typed digits (five_carry_of_nat carry)"
+
+lemma five_plane_multiply_typed_agrees:
+  "five_plane_multiply_typed digits carry =
+    five_plane_multiply digits (five_carry_value carry)"
+  by (simp add: five_plane_multiply_def)
+
+theorem five_plane_multiply_typed_value:
+  assumes "list_all (\<lambda>d. d < 10) digits"
+  shows "five_plane_decimal (five_plane_multiply_typed digits carry) =
+    5 * five_plane_decimal digits + five_carry_value carry"
   using assms
 proof (induction digits arbitrary: carry)
   case Nil
@@ -45,17 +55,26 @@ next
   case (Cons d ds)
   have digit: "d < 10" and tail: "list_all (\<lambda>d. d < 10) ds"
     using Cons.prems by simp_all
-  have inlet: "carry < 5" using Cons.prems by simp
-  have outlet: "d div 2 < 5" using digit by (simp add: div_less_iff_less_mult)
-  have quotient: "(5 * d + carry) div 10 = d div 2"
-    by (rule five_bcd_lane_carries(1)[OF digit inlet])
-  have lane: "five_plane_scalar d carry = (5 * d + carry) mod 10"
-    by (rule five_plane_scalar_digit[OF digit inlet])
-  have split: "(5*d+carry) mod 10 + 10 * (d div 2) = 5*d+carry"
-    using div_mult_mod_eq[of "5*d+carry" 10] quotient by arith
-  show ?case using Cons.IH[OF tail outlet] lane split
-    by (simp only: five_plane_multiply.simps five_plane_decimal.simps; arith)
+  have quotient: "(5 * d + five_carry_value carry) div 10 = d div 2"
+    by (rule five_bcd_lane_carries(1)[OF digit five_carry_value_bound])
+  have lane: "five_plane_scalar d (five_carry_value carry) =
+      (5 * d + five_carry_value carry) mod 10"
+    by (rule five_plane_scalar_digit[OF digit five_carry_value_bound])
+  have split: "(5*d+five_carry_value carry) mod 10 + 10 * (d div 2) =
+      5*d+five_carry_value carry"
+    using div_mult_mod_eq[of "5*d+five_carry_value carry" 10] quotient by arith
+  show ?case using Cons.IH[OF tail, of "five_carry_of_nat (d div 2)"]
+      five_digit_carry_roundtrip[OF digit] lane split
+    by (simp only: five_plane_multiply_typed.simps five_plane_decimal.simps; arith)
 qed
+
+theorem five_plane_multiply_value:
+  assumes digits: "list_all (\<lambda>d. d < 10) digits" and bound: "carry < 5"
+  shows "five_plane_decimal (five_plane_multiply digits carry) =
+    5 * five_plane_decimal digits + carry"
+  using five_plane_multiply_typed_value[OF digits, of "five_carry_of_nat carry"]
+    five_plane_multiply_typed_agrees[of digits "five_carry_of_nat carry"]
+    five_carry_roundtrip[OF bound] by simp
 
 theorem five_plane_source_step:
   assumes "list_all (\<lambda>d. d < 10) digits"
@@ -130,7 +149,8 @@ proof -
 qed
 
 ML \<open>
-  val checked = @{thms five_plane_scalar_digit five_plane_multiply_value
+  val checked = @{thms five_plane_scalar_digit five_plane_multiply_typed_agrees
+    five_plane_multiply_typed_value five_plane_multiply_value
     five_plane_source_step five_plane_first_sheet_source_digit};
   val _ = if null (Thm_Deps.all_oracles checked) then ()
     else error "Bitplane word theorem depends on an oracle";

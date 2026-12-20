@@ -411,7 +411,7 @@ next
   case (Suc k)
   have digit: "packed mod 16 < 10" using assms Suc by simp
   have half: "(packed mod 16) div 2 < 5"
-    using digit by (simp add: div_less_iff_less_mult)
+    by (rule five_digit_carry_bound[OF digit])
   note recurrence = five_bcd_E_word_recursion[OF digit, of k]
   have bound: "(packed mod 16) div 2 < 16" using half by arith
   have projected:
@@ -454,7 +454,7 @@ next
   let ?word = "five_bcd_M n ?tail"
   have digit: "?d < 10" using Suc.prems by simp
   have valid: "five_bcd_valid n ?tail" using Suc.prems by simp
-  have half: "?q < 5" using digit by (simp add: div_less_iff_less_mult)
+  have half: "?q < 5" by (rule five_digit_carry_bound[OF digit])
   have parity_bound: "?b < 2" by simp
   have parity: "?b = 0 \<or> ?b = 1" using parity_bound by arith
   have low: "?word mod 16 = 0 \<or> ?word mod 16 = 5"
@@ -508,7 +508,7 @@ next
   let ?word = "five_bcd_E n ?tail"
   have digit: "?d < 10" using Suc.prems by simp
   have valid: "five_bcd_valid n ?tail" using Suc.prems by simp
-  have half: "?q < 5" using digit by (simp add: div_less_iff_less_mult)
+  have half: "?q < 5" by (rule five_digit_carry_bound[OF digit])
   have parity_bound: "?b < 2" by simp
   have parity: "?b = 0 \<or> ?b = 1" using parity_bound by arith
   have low: "?word mod 16 < 5" by (rule five_bcd_E_low_bound[OF valid])
@@ -628,7 +628,7 @@ next
   let ?word = "five_bcd_E n ?tail"
   have digit: "?d < 10" using Suc.prems by simp
   have valid: "five_bcd_valid n ?tail" using Suc.prems by simp
-  have half: "?q < 5" using digit by (simp add: div_less_iff_less_mult)
+  have half: "?q < 5" by (rule five_digit_carry_bound[OF digit])
   have parity_bound: "?b < 2" by simp
   have parity: "?b = 0 \<or> ?b = 1" using parity_bound by arith
   have low: "?word mod 16 < 5" by (rule five_bcd_E_low_bound[OF valid])
