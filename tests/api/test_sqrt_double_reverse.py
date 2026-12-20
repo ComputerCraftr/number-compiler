@@ -77,6 +77,9 @@ def test_sqrt_exact_cli_and_budget(capsys: pytest.CaptureFixture[str]) -> None:
     assert "".join(map(str, band["digits"])) == "5656852071294162"
     assert main([*argv, "--max-output-bits", "1"]) == 2
     assert json.loads(capsys.readouterr().out)["status"] == "budget_exhausted"
+    assert NumberCompiler(shared_cache=False).sqrt_double_reverse_band(
+        Fraction(2), 2, 0, 17
+    ) == tuple(map(int, "56568520712941623"))
 
 
 def test_sqrt_window_refuses_square_odd_tick_or_too_much_work() -> None:
