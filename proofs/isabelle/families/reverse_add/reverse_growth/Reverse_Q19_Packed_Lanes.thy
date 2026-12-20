@@ -137,8 +137,10 @@ next
     using Cons.prems by auto
   have port: "(if carry = 1 then 1 else 0) = carry" using Cons.prems(2) by arith
   have bound: "(if 10 \<le> d + carry then 1 else 0::nat) < 2" by simp
+  have emitted: "((if 10 \<le> d + carry then 1 else 0::nat) = 1) = (10 \<le> d + carry)" by simp
   show ?case using Cons.IH[OF tail bound]
-    by (simp add: digit port)
+    by (simp only: list.map reverse_q19_bounded_carries.simps reverse_q19_native_carries.simps
+        pair_sum_raw_roundtrip[OF digit] port emitted)
 qed
 
 theorem reverse_q19_bounded_carry_scan:
