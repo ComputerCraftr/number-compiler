@@ -374,24 +374,19 @@ def _shared_pointed_band(
         or term.issued_completed_endpoint_root() is not None
     ):
         return None
-    adapter = term.source_adapter
     try:
-        entry = adapter.certified_prefix_entry(
-            term.generation,
-            max_prefix=min(32, term.generation - 2),
-            require_even_remainder=True,
-        )
+        _, source = term.prepare_bank_source(max_prefix=min(32, term.generation - 2))
     except UncertifiedPointedStencilError:
         return None
-    root, phase, steps, width = term.pointed_shape(entry)
+    steps, width = source.f_steps, source.width_out
     # Leave the existing four-tick digit action in charge of these cells.
     if steps == 2:
         return None
     stop = start + count
     if stop > width:
         raise IndexError(max(start, width))
-    return adapter.temporal_hashlife.pointed_window(
-        root, steps, phase, width - stop, count
+    return source.engine.pointed_window(
+        source.root, steps, source.phase, width - stop, count
     )[::-1]
 
 

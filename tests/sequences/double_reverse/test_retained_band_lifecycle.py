@@ -9,6 +9,7 @@ import pytest
 from number_compiler import DoubleReverseTermQuery, NumberCompiler
 from number_compiler.api import number_api
 from number_compiler.api.reverse_payloads import DoubleReverseTermPayload
+from number_compiler.arithmetic.automata.slp_walks import iter_symbols
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.sequences.double_reverse import translated_source
 
@@ -39,7 +40,7 @@ def test_evicted_compiler_owner_keeps_live_cursor_and_reacquires_exactly(
         # Read via a cold owner, then verify the complete old and new owners
         # both answer a warm subinterval using one clipped walk each.
         with patch.object(
-            translated_source, "iter_symbols", wraps=translated_source.iter_symbols
+            translated_source, "iter_symbols", wraps=iter_symbols
         ) as walk:
             assert reacquired.read_digit_band(0, 200) == _LITERAL[:200]
             assert walk.call_count == 1
