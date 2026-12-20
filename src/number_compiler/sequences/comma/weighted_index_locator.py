@@ -90,6 +90,7 @@ class IndexQuery(Protocol):
 
     @property
     def length(self) -> int: ...
+    def prepare_clock_workspace(self, nodes: int) -> None: ...
     def ge(self, origin: RationalOrigin) -> bool: ...
     def band(self, start: int, count: int) -> int: ...
 
@@ -111,6 +112,9 @@ class LiteralIndexQuery:
             self.bits(3 * self.index.bit_length())
             self._length = decimal_sector(self.index).exponent + 1
         return self._length
+
+    def prepare_clock_workspace(self, nodes: int) -> None:
+        """Literal comparisons have no ledger-owned carry memo to retire."""
 
     def ge(self, origin: RationalOrigin) -> bool:
         self.work(1)

@@ -190,6 +190,8 @@ def locate_crt_selection(
     upper = min(PERIOD, len(str(2 + 99 * (high + 1))) - 1)
     if lower > upper:
         raise ArithmeticError("CRT physical phase bracket is empty")
+    if contraction is None:
+        query.prepare_clock_workspace(24_576)
     workspace = (
         source.clock_workspace(nodes=24_576) if contraction is None else nullcontext()
     )

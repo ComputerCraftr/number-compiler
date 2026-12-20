@@ -271,12 +271,22 @@ class GrammarIndexQuery:
             return 0
         self.work(1)
         self.bits(4 * count + start.bit_length())
+
         # The callers demand either an output word or a word bounded by the
         # fixed coefficient/collar bit size. Reserve that workspace first.
-        with self.ledger.reservation(
-            self._scratch, nodes=16 + 4 * ((4 * count + 63) // 64)
-        ):
-            return self._band(start, count)
+        def read() -> int:
+            with self.ledger.reservation(
+                self._scratch, nodes=16 + 4 * ((4 * count + 63) // 64)
+            ):
+                return self._band(start, count)
+
+        try:
+            return read()
+        except BlockContextBudgetExceeded:
+            if self._maps is None or not self._maps:
+                raise
+            self._drop_comparison_memos()
+            return read()
 
     def _band(self, start: int, count: int) -> int:
         # A range's full nodes each have length <= count, even if the source
@@ -449,6 +459,22 @@ class GrammarIndexQuery:
                     if references[child] == 0:
                         del memo[child]
         return memo[node]
+
+    def prepare_clock_workspace(self, nodes: int) -> None:
+        """Retire comparison summaries only when the next CRT phase needs room."""
+        self.require_active()
+        try:
+            self.ledger.check_capacity(nodes=nodes)
+        except BlockContextBudgetExceeded:
+            self._drop_comparison_memos()
+
+    def _drop_comparison_memos(self) -> None:
+        if self._maps is not None:
+            self._maps.clear()
+        if self._coefficient_words:
+            self._reservation.release(nodes=self._coefficient_words)
+            self._coefficient_words = 0
+        self._coefficient = None
 
     def _full(self, node: int, m: int) -> CarryMap:
         if self._maps is None:

@@ -168,11 +168,12 @@ def load_prepared_clock(
         # copying them. The digest above authenticates the finite section schema.
         term_count = sum(group_sizes)
         arc_bytes = len(raw) - term_end
-        arc_count = PackedSectorArcs.rows_for_size(arc_bytes)
+        PackedSectorArcs.rows_for_size(arc_bytes)
         cost = (
             16
             + 2 * (node_size // _NODE.size)
-            + 7 * arc_count
+            + 1
+            + (arc_bytes + 7) // 8
             + 2 * len(starts)
             + 2 * len(graph)
             + 8 * term_count
