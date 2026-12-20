@@ -88,15 +88,15 @@ def _snapshot_key(key: DirectedTransferKey) -> _KeySnapshot:
         raise TypeError("directed transfer wiring requires exact integers")
     return (
         id(key),
-        id(action.owner),
+        action.owner.serial,
         action.kind,
         action.local_id,
-        id(tile.owner),
+        tile.owner.serial,
         tile.kind,
         tile.local_id,
         key.side,
         key.incoming_state,
-        id(signature.owner),
+        signature.owner.serial,
         signature.kind,
         signature.local_id,
         wiring.orientation,
@@ -214,11 +214,11 @@ def _admission_snapshot(
         raise TypeError("directed transfer admission requires exact integers")
     return (
         id(action),
-        id(action.owner),
+        action.owner.serial,
         action.kind,
         action.local_id,
         id(wiring),
-        id(wiring.signature.owner),
+        wiring.signature.owner.serial,
         wiring.signature.kind,
         wiring.signature.local_id,
         wiring.orientation,

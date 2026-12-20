@@ -144,3 +144,10 @@ def test_lazy_source_and_lowering_purpose_reject_python_alias_sorts() -> None:
         )
     with pytest.raises(ValueError, match="purpose"):
         LoweringCapability(owner, cast("str", True))
+
+
+def test_arena_serials_increase_after_the_previous_owner_is_gone() -> None:
+    first = ArenaToken("same").serial
+    second = ArenaToken("same")
+    assert second.serial > first
+    assert ArenaToken("same").serial > second.serial

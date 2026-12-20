@@ -226,7 +226,7 @@ def _valid_f5_memo(
         row is None
         or row.disposed
         or row.role != "query_memo"
-        or row.name != f"innovation-F5-{id(root.owner):x}-{memo.owner}"
+        or row.name != f"innovation-F5-{root.owner.serial:x}-{memo.owner}"
         or not row.evictable
         or row.accounting_delta != 0
         or dict(ledger.iter_containers()).get(memo.owner) is not memo_store
@@ -270,7 +270,7 @@ def _valid_handle(
         and type(reference.local_id) is int
         and reference.local_id == expected
         and type(reference.seal) is str
-        and reference.seal == f"{id(root.owner):x}:{expected}"
+        and reference.seal == f"{root.owner.serial:x}:{expected}"
     )
 
 

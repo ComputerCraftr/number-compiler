@@ -409,7 +409,7 @@ class CollatzGermTransitionCache:
             raise RuntimeError("this Collatz germ cache admits only single transitions")
         if not isinstance(arena, CollatzEventArena):
             raise TypeError(type(arena))
-        key = id(arena)
+        key = arena.token.serial
         found = self._event_power_engines.get(key)
         if found is not None and found[0]() is arena:
             return found[1]

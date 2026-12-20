@@ -28,6 +28,7 @@ from number_compiler.arithmetic.contracts.iterative_queries import (
     defer_dependencies,
     push_binary_children,
 )
+from number_compiler.arithmetic.contracts.scoped_handles import ArenaToken
 from number_compiler.arithmetic.fields.morphism_core import (
     DyadicAffineCocycle,
     InternedEffectNode,
@@ -382,6 +383,7 @@ class CollatzEventArena:
 
     __slots__ = (
         "__weakref__",
+        "token",
         "_by_key",
         "_cocycle_cache",
         "_cocycle_owner",
@@ -404,6 +406,7 @@ class CollatzEventArena:
     def __init__(self, *, ledger: ResourceLedger | None = None) -> None:
         ledger = ledger if ledger is not None else ResourceLedger()
         self._ledger = ledger
+        self.token = ArenaToken("collatz-event")
         prefix = f"collatz-event-{len(ledger.inventory())}"
         self._node_owner = ledger.register(prefix + "-nodes", "action_program")
         self._key_owner = ledger.register(prefix + "-keys", "field_transfer_interner")

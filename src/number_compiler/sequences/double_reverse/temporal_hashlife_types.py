@@ -133,11 +133,11 @@ def source_prefix_binding(
 ) -> tuple[int | str | None, ...]:
     """Snapshot source and target handle fields without using portable IDs."""
     return (
-        id(entry.source.owner),
+        entry.source.owner.serial,
         entry.source.kind,
         entry.source.local_id,
         entry.source.birth_generation,
-        id(entry.target.owner),
+        entry.target.owner.serial,
         entry.target.kind,
         entry.target.local_id,
         entry.target.birth_generation,

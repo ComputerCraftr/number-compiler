@@ -64,7 +64,7 @@ _ACTION_ADMISSION_NODES = 1 + ACTION_ADMISSION_SNAPSHOT_SIZE
 
 
 def _handle_snapshot(handle: ArenaHandle) -> tuple[object, object, object]:
-    return id(handle.owner), handle.kind, handle.local_id
+    return handle.owner.serial, handle.kind, handle.local_id
 
 
 def action_admission_snapshot(

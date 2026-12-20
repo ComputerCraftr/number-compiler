@@ -149,7 +149,7 @@ class SymbolicInnovationArena:
             self.ledger.bump(_fields_keys.SYMBOLIC_INNOVATION_F5_MEMO_RESIZES)
         if memo is None:
             owner = self.ledger.register(
-                f"innovation-F5-{id(self.owner):x}-{self.ledger.owner_count}",
+                f"innovation-F5-{self.owner.serial:x}-{self.ledger.owner_count}",
                 "query_memo",
             )
             memo = OwnedMemo[tuple[InnovationID, InnovationID, int, int], InnovationID](
@@ -222,7 +222,7 @@ class SymbolicInnovationArena:
             self.owner,
             self._KIND,
             local_id,
-            f"{id(self.owner):x}:{local_id}",
+            f"{self.owner.serial:x}:{local_id}",
         )
 
     @staticmethod
@@ -241,7 +241,7 @@ class SymbolicInnovationArena:
         if type(reference) is not InnovationID:
             raise TypeError("expected a symbolic innovation ID")
         reference.validate(self.owner, self._KIND, size=len(self._nodes))
-        if reference.seal != f"{id(self.owner):x}:{reference.local_id}":
+        if reference.seal != f"{self.owner.serial:x}:{reference.local_id}":
             raise ValueError("symbolic innovation handle seal does not match its node")
         node = self._nodes[reference.local_id]
         interned = self._keys.get(node)

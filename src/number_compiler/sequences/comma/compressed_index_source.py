@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from number_compiler.arithmetic.automata.slp import SLPArena, SLPNode
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.contracts.input_validation import require_integer
+from number_compiler.arithmetic.contracts.scoped_handles import ArenaToken
 from number_compiler.resources.ledger import (
     LedgerReservation,
     OwnedMemo,
@@ -184,7 +185,8 @@ class GrammarIndexQuery:
             self._length = nonzero[self.root]
             if not self._length:
                 raise ValueError("A367620 index must be positive")
-            self._seal = (id(self.nodes), self.root, self._length)
+            self._generation = ArenaToken("comma-index").serial
+            self._seal = (self._generation, self.root, self._length)
             self._maps = OwnedMemo(
                 ledger,
                 ledger.register("comma-index-carry-maps", "query_memo"),
@@ -209,7 +211,7 @@ class GrammarIndexQuery:
         if (
             self._closed
             or self.nodes is not self._bound_nodes
-            or self._seal != (id(self.nodes), self.root, self._length)
+            or self._seal != (self._generation, self.root, self._length)
         ):
             raise PermissionError("decimal index grammar lost its owner binding")
 

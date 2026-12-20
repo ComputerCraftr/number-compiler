@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from itertools import count
 from typing import Self, TypeAlias
+
+_ARENA_IDS = count(1)
 
 
 @dataclass(frozen=True, slots=True, eq=False)
@@ -11,6 +14,9 @@ class ArenaToken:
     """Identity of one arena lifetime; equal labels never imply equal owners."""
 
     label: str = ""
+    # A process-local diagnostic and cache coordinate. Handles must still
+    # authenticate the exact owner object before resolving any local ID.
+    serial: int = field(default_factory=_ARENA_IDS.__next__, init=False, repr=False)
 
     def __post_init__(self) -> None:
         if type(self.label) is not str:

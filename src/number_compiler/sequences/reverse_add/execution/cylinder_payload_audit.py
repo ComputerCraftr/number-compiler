@@ -394,7 +394,7 @@ def _valid_handle(reference: object, arena: SymbolicInnovationArena) -> bool:
         and reference.kind == "symbolic-innovation"
         and type(reference.local_id) is int
         and 0 <= reference.local_id < len(snapshot.nodes)
-        and reference.seal == f"{id(snapshot.owner):x}:{reference.local_id}"
+        and reference.seal == f"{snapshot.owner.serial:x}:{reference.local_id}"
     )
 
 
