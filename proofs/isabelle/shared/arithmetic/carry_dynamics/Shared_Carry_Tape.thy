@@ -6,6 +6,33 @@ text \<open>Family-independent finite carry and phase actions over ordered domai
 words.  Recurrence-specific thresholds and interpretation remain with each
 family.\<close>
 
+text \<open>A decimal pair sum is a source field, while the incoming carry
+is Boolean.  Raw publisher lanes are admitted only after the bound check.\<close>
+
+typedef decimal_pair_sum = "{n::nat. n < 19}"
+  morphisms pair_sum_value Pair_Sum
+  by (rule exI[of _ 0]) simp
+
+lemma pair_sum_value_bound [simp]: "pair_sum_value s < 19"
+  using pair_sum_value[of s] by simp
+
+lemma pair_sum_raw_roundtrip [simp]:
+  "n < 19 \<Longrightarrow> pair_sum_value (Pair_Sum n) = n"
+  by (simp add: Pair_Sum_inverse)
+
+lemma pair_sum_typed_roundtrip [simp]: "Pair_Sum (pair_sum_value s) = s"
+  by (rule pair_sum_value_inverse)
+
+lemma pair_sum_digits_bound:
+  fixes a b :: nat
+  shows "a < 10 \<Longrightarrow> b < 10 \<Longrightarrow> a + b < 19"
+  by arith
+
+lemma pair_sum_from_digits [simp]:
+  "a < 10 \<Longrightarrow> b < 10 \<Longrightarrow>
+   pair_sum_value (Pair_Sum (a + b)) = a + b"
+  by (simp add: pair_sum_digits_bound)
+
 fun carry_finish :: "bool \<Rightarrow> carry_domain list \<Rightarrow> bool" where
   "carry_finish c [] = c"
 | "carry_finish c (d # ds) = carry_finish (carry_apply d c) ds"
@@ -467,23 +494,6 @@ proof -
 qed
 
 
-lemma decimal_double_digit_carry:
-  fixes a carry :: nat
-  assumes digit: "a < 10" and carry: "carry \<le> 1"
-  shows "2*a + carry = (2*a + carry) mod 10 +
-    10*(if 5 \<le> a then 1 else 0)"
-proof (cases "5 \<le> a")
-  case True
-  have small: "2*(a-5) + carry < 10" using digit carry True by arith
-  have expanded: "2*a + carry = 10 + (2*(a-5) + carry)"
-    using True by arith
-  show ?thesis using True small by (simp add: expanded)
-next
-  case False
-  have small: "2*a + carry < 10" using digit carry False by arith
-  show ?thesis using False small by simp
-qed
-
 lemma decimal_double_three_digits:
   fixes a b c :: nat
   assumes ab: "a < 10" and bb: "b < 10"
@@ -740,6 +750,8 @@ ML \<open>
     domain_prefix_carry_composition all_equal_prefix_preserves_incoming
     last_decisive_domain_determines_prefix_carry
     last_below_resets_prefix_carry last_above_sets_prefix_carry
+    pair_sum_value_bound pair_sum_raw_roundtrip pair_sum_typed_roundtrip
+    pair_sum_digits_bound pair_sum_from_digits
     three_reachable_carry_ports valid_wires_stay_reachable valid_wires_compose
     carry_projection_spatial_composition
     emitting_action_projects_to_carry_composition emitting_projection_application
@@ -761,6 +773,8 @@ ML \<open>
     dyadic_affine_upper_port_reduction};
   val _ = if null (Thm_Deps.all_oracles checked) then ()
     else error "Shared carry-tape proof depends on an oracle";
+  val _ = if Thm_Deps.has_skip_proof checked
+    then error "Skipped shared carry-tape proof" else ();
 \<close>
 
 end
