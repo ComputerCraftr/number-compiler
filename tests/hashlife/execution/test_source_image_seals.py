@@ -38,6 +38,7 @@ class _Envelope:
 @dataclass(frozen=True, slots=True, eq=False)
 class _CompatibleToken:
     label: str = ""
+    serial: int = 0
 
 
 @dataclass(frozen=True, slots=True)
