@@ -8,6 +8,7 @@ import pytest
 
 from number_compiler import NumberCompiler, Xor2Rev8TermQuery, Xor3Rev8TermQuery
 from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
+from number_compiler.arithmetic.automata.slp_walks import iter_symbols
 from number_compiler.arithmetic.carry.octal_spatial_action import OctalSpatialAction
 from number_compiler.arithmetic.contracts.input_validation import is_object_tuple
 from number_compiler.resources.ledger import OwnedMemo, ResourceLedger
@@ -495,8 +496,6 @@ def test_spatial_band_visits_skewed_row_once(
         nonlocal tasks
         tasks += 1
 
-    walk = spatial_rows.iter_symbols
-
     def measured(
         source: LedgerSLPArena,
         node: int,
@@ -506,7 +505,7 @@ def test_spatial_band_visits_skewed_row_once(
         ledger: ResourceLedger,
         owner: int,
     ) -> Generator[int, None, None]:
-        return walk(
+        return iter_symbols(
             source,
             node,
             begin=begin,
