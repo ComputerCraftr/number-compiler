@@ -40,16 +40,8 @@ def test_unrelated_resource_audit_does_not_load_innovation_machinery() -> None:
     subprocess.run(
         [
             sys.executable,
-            "-c",
-            (
-                "import sys\n"
-                "from number_compiler.resources.ledger import ResourceLedger\n"
-                "from number_compiler.resources.payload_audit import audit_registered_payloads\n"
-                "name = 'number_compiler.arithmetic.fields.symbolic_innovation'\n"
-                "assert name not in sys.modules\n"
-                "audit_registered_payloads(ResourceLedger())\n"
-                "assert name not in sys.modules\n"
-            ),
+            "-m",
+            "tests.resources.innovation_import_probe",
         ],
         check=True,
         capture_output=True,
