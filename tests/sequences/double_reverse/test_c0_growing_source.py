@@ -93,3 +93,46 @@ def test_failed_continuation_publication_keeps_first_receipt() -> None:
     assert owner._checked_cached() is first
     assert owner.acquire_rail(213, 10_000, window=(0, 7)) is not None
     assert owner.acquire_rail(225, 10_000, window=(0, 7)) is not None
+
+
+def test_growing_work_limits_and_reuse() -> None:
+    from number_compiler.sequences.double_reverse.c0_pointed_aperture import (
+        C0PointedOwner,
+    )
+
+    demand = C0PointedDemand(1, 16, 0, 16, 64)
+    owner = C0PointedOwner(demand, max_nodes=10000, max_cache_entries=20000)
+    assert owner.acquire_rail(213, 344, window=(0, 7)) is None
+    assert owner._checked_cached() is None
+    assert owner.acquire_rail(213, 345, window=(0, 7)) is not None
+    first = owner._checked_cached()
+    assert first is not None
+    assert owner.acquire_rail(225, 52, window=(0, 7)) is None
+    assert owner._checked_cached() is first
+    assert owner.acquire_rail(225, 53, window=(0, 7)) is not None
+    assert owner.acquire_rail(225, 1, window=(2, 7)) is not None
+    assert owner.ledger.counters["double_reverse_c0_growing_edge_actions"] == 2
+    assert not owner.ledger.audit_payload_contracts().invalid
+
+
+def test_continuation_rejects_in_place_source_and_exit_changes() -> None:
+    import pytest
+
+    from number_compiler.sequences.double_reverse.c0_pointed_aperture import (
+        C0PointedOwner,
+        GrowingEdgePoint,
+    )
+
+    demand = C0PointedDemand(1, 16, 0, 16, 64)
+    for field, value in (
+        ("tick", 215),
+        ("edge", -52),
+        ("states", frozenset((bytes(8),))),
+    ):
+        owner = C0PointedOwner(demand, max_nodes=10000, max_cache_entries=20000)
+        assert owner.acquire_rail(213, 345, window=(0, 7)) is not None
+        receipt = owner._checked_cached()
+        assert type(receipt) is GrowingEdgePoint
+        object.__setattr__(receipt.first, field, value)
+        with pytest.raises(ValueError, match="altered"):
+            owner.acquire_rail(225, 53, window=(0, 7))
