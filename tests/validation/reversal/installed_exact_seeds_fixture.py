@@ -47,19 +47,17 @@ def _seeds(compiler: NumberCompiler) -> None:
         ("--max-output-bits", "1"),
     ):
         _budget("--seed", "1/7", "--nth", "2", "--format", "json", flag, bound)
+    from unittest.mock import patch
+
     from number_compiler.sequences.double_reverse import rational
 
-    original = rational._decimal_step_proposal
-    rational._decimal_step_proposal = lambda *_: (9, 0)
-    try:
+    with patch.object(rational, "_decimal_step_proposal", return_value=(9, 0)):
         try:
             compiler.nth_rational_double_reverse(Fraction(1, 7), 2)
         except ValueError as error:
             assert "source digit" in str(error)
         else:
             raise AssertionError("malformed rational source proposal was accepted")
-    finally:
-        rational._decimal_step_proposal = original
     assert compiler.nth_rational_double_reverse(Fraction(9, 9), 0) == 1
     assert compiler.nth_rational_double_reverse(
         Fraction(127, 2), 0, max_state_bits=7
