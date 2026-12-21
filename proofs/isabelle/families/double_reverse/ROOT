@@ -74,13 +74,32 @@ session Double_Reverse_Fractional_Carry in fractional = Double_Reverse_Temporal_
   theories
     Double_Reverse_Exact_Seeds
     Double_Reverse_Seventh
-    Double_Reverse_Open_Tail
 
 session Double_Reverse_Cut_Guards in cut_guards = Double_Reverse_Temporal_Core +
   options [document = false, quick_and_dirty = false]
   theories
     Double_Reverse_Overlap_Guard
     Double_Reverse_Guard_Rules
+    Double_Reverse_Seed1_Entry
+
+session Double_Reverse_Seed1_Slices in seed1_slices = Double_Reverse_Cut_Guards +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Double_Reverse_Seed1_Slices
+
+session Double_Reverse_Seed1_Closure in seed1_closure = Double_Reverse_Cut_Guards +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Double_Reverse_Seed1_Closure
+
+session Double_Reverse_Seed1_Readout in seed1_readout = Double_Reverse_Seed1_Closure +
+  options [document = false, quick_and_dirty = false]
+  sessions Double_Reverse_Seed1_Sharpness
+  theories Double_Reverse_Seed1_Readout
+
+session Double_Reverse_Seed1_Sharpness in seed1_sharpness = Double_Reverse_Seed1_Slices +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Seed1_Sharpness
 
 session Double_Reverse_Remainder in rational_preservation = Double_Reverse_Fractional_Carry +
   options [document = false, quick_and_dirty = false]

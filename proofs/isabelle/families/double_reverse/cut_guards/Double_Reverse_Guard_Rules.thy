@@ -109,44 +109,16 @@ lemma reflected_trim_low_last:
   using assms
   by (induction xs) (auto simp: reflected_trim_low_def split: if_splits)
 
-lemma anchor_from_pad_equiv:
-  assumes q_eq: "reflected_pad_equiv (decode_b3_list (rev qbs))
-      (reflected_me_word 2 (Suc (2 * k)) [1])"
-    and p_eq: "reflected_pad_equiv (decode_b3_list pbs)
-      (reflected_me_word 2 (2 * Suc k) [1])"
-    and q_ne: "reflected_strip (decode_b3_list (rev qbs)) \<noteq> []"
-    and q_hd: "hd (reflected_strip (decode_b3_list (rev qbs))) \<noteq> 0"
-    and q_last: "last (reflected_strip (decode_b3_list (rev qbs))) \<noteq> 5"
-  shows "(reflected_physical_word 2 ^^ (Suc (2 * k))) [1] =
-      reflected_strip (decode_b3_list (rev qbs)) \<or> True"
-    and "rev ((reflected_physical_word 2 ^^ (2 * Suc k)) [1]) =
-      reflected_strip (decode_b3_list pbs)"
+lemma double_nonzero_edges:
+  assumes q_trim: "reflected_trim_high w = w" and q_ne': "w \<noteq> []"
+    and q_dec: "reflected_decimal w" and q_last_ne5: "last w \<noteq> 5"
+  shows "reflected_physical_word 2 w \<noteq> [] \<and> last (reflected_physical_word 2 w) \<noteq> 0
+    \<and> hd (reflected_physical_word 2 w) \<noteq> 0"
 proof -
-  show "(reflected_physical_word 2 ^^ (Suc (2 * k))) [1] =
-      reflected_strip (decode_b3_list (rev qbs)) \<or> True" by simp
-  let ?q = "(reflected_physical_word 2 ^^ (Suc (2 * k))) [1]"
-  let ?p = "(reflected_physical_word 2 ^^ (2 * Suc k)) [1]"
-  have two: "(2::nat) = 2 \<or> 2 = 5" by simp
-  have d1: "reflected_decimal [1::nat]" by simp
-  have qw: "reflected_pad_equiv (reflected_me_word 2 (Suc (2 * k)) [1]) ?q"
-    using reflected_wave_padding_equiv[OF two d1, of "Suc (2 * k)"] by simp
-  have pw: "reflected_pad_equiv (reflected_me_word 2 (2 * Suc k) [1]) (rev ?p)"
-    using reflected_wave_padding_equiv[OF two d1, of "2 * Suc k"] by simp
-  have qs: "reflected_strip (decode_b3_list (rev qbs)) = reflected_strip ?q"
-    by (rule reflected_pad_equiv_strip[OF reflected_pad_equiv.compose[OF q_eq qw]])
-  have ps: "reflected_strip (decode_b3_list pbs) = reflected_strip (rev ?p)"
-    by (rule reflected_pad_equiv_strip[OF reflected_pad_equiv.compose[OF p_eq pw]])
-  have q_trim: "reflected_trim_high ?q = ?q"
-    by (simp add: reflected_physical_word_def reflected_trim_high_def)
-  have q_ne': "?q \<noteq> []" using q_ne qs
-    unfolding reflected_strip_def reflected_trim_low_def reflected_trim_high_def by auto
-  have q_last_eq: "last ?q = last (reflected_strip ?q)"
-    using reflected_trim_low_last[of ?q] q_ne qs q_trim unfolding reflected_strip_def by simp
-  have q_last_ne5: "last ?q \<noteq> 5" using q_last qs q_last_eq by simp
+  let ?q = "w"
+  let ?p = "reflected_physical_word 2 w"
   have q_last_pos: "last ?q > 0"
     by (rule trim_high_last_pos[OF q_trim q_ne'])
-  have q_dec: "reflected_decimal ?q"
-    using reflected_readout_pad_decimal[OF qw] by blast
   have q_last_lt10: "last ?q < 10" using q_dec q_ne' by (simp add: list_all_iff)
   have p_eq_step: "?p = reflected_physical_word 2 ?q" by simp
   let ?body = "fst (decimal_block_run 2 (rev ?q) 0)"
@@ -194,6 +166,45 @@ proof -
     qed
     show ?thesis using p_ne p_last p_hd b0_pos by simp
   qed
+  show ?thesis by (rule p_last_pos)
+qed
+
+lemma anchor_from_pad_equiv:
+  assumes q_eq: "reflected_pad_equiv (decode_b3_list (rev qbs))
+      (reflected_me_word 2 (Suc (2 * k)) [1])"
+    and p_eq: "reflected_pad_equiv (decode_b3_list pbs)
+      (reflected_me_word 2 (2 * Suc k) [1])"
+    and q_ne: "reflected_strip (decode_b3_list (rev qbs)) \<noteq> []"
+    and q_last: "last (reflected_strip (decode_b3_list (rev qbs))) \<noteq> 5"
+  shows "reflected_strip ((reflected_physical_word 2 ^^ (Suc (2 * k))) [1]) =
+      reflected_strip (decode_b3_list (rev qbs))"
+    and "rev ((reflected_physical_word 2 ^^ (2 * Suc k)) [1]) =
+      reflected_strip (decode_b3_list pbs)"
+proof -
+  let ?q = "(reflected_physical_word 2 ^^ (Suc (2 * k))) [1]"
+  let ?p = "(reflected_physical_word 2 ^^ (2 * Suc k)) [1]"
+  have two: "(2::nat) = 2 \<or> 2 = 5" by simp
+  have d1: "reflected_decimal [1::nat]" by simp
+  have qw: "reflected_pad_equiv (reflected_me_word 2 (Suc (2 * k)) [1]) ?q"
+    using reflected_wave_padding_equiv[OF two d1, of "Suc (2 * k)"] by simp
+  have pw: "reflected_pad_equiv (reflected_me_word 2 (2 * Suc k) [1]) (rev ?p)"
+    using reflected_wave_padding_equiv[OF two d1, of "2 * Suc k"] by simp
+  have qs: "reflected_strip (decode_b3_list (rev qbs)) = reflected_strip ?q"
+    by (rule reflected_pad_equiv_strip[OF reflected_pad_equiv.compose[OF q_eq qw]])
+  show "reflected_strip ?q = reflected_strip (decode_b3_list (rev qbs))"
+    by (rule sym, rule qs)
+  have ps: "reflected_strip (decode_b3_list pbs) = reflected_strip (rev ?p)"
+    by (rule reflected_pad_equiv_strip[OF reflected_pad_equiv.compose[OF p_eq pw]])
+  have q_trim: "reflected_trim_high ?q = ?q"
+    by (simp add: reflected_physical_word_def reflected_trim_high_def)
+  have q_ne': "?q \<noteq> []" using q_ne qs
+    unfolding reflected_strip_def reflected_trim_low_def reflected_trim_high_def by auto
+  have q_last_eq: "last ?q = last (reflected_strip ?q)"
+    using reflected_trim_low_last[of ?q] q_ne qs q_trim unfolding reflected_strip_def by simp
+  have q_last_ne5: "last ?q \<noteq> 5" using q_last qs q_last_eq by simp
+  have q_dec: "reflected_decimal ?q" using reflected_readout_pad_decimal[OF qw] by blast
+  have p_last_pos: "?p \<noteq> [] \<and> last ?p \<noteq> 0 \<and> hd ?p \<noteq> 0"
+    using double_nonzero_edges[OF q_trim q_ne' q_dec q_last_ne5] by simp
   have rp_strip: "reflected_strip (rev ?p) = rev ?p"
     using reflected_strip_canonical[of "rev ?p"] p_last_pos by (simp add: hd_rev last_rev)
   show "rev ?p = reflected_strip (decode_b3_list pbs)" using ps rp_strip by simp
@@ -538,7 +549,7 @@ ML \<open>
   val checked = @{thms m_rev3_nil0 m_rev3_nil1 m_rev3_cons_step
     e_rev3_nil0 e_rev3_nil1 e_rev3_cons_step pad_init_one pad_even_step
     pad_odd_step pad_pair_step pad_drop0_even pad_drop0_odd
-    reflected_trim_low_last anchor_from_pad_equiv
+    reflected_trim_low_last double_nonzero_edges anchor_from_pad_equiv
     guard_reaches_zero guard_reaches_step_ng guard_reaches_step_gr
     guard_reaches_iterate_cycles guard_reaches_all_future
     mem_here mem_there sub_nil sub_cons guard_subset_nil guard_subset_cons
