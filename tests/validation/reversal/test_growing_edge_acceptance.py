@@ -15,12 +15,12 @@ from number_compiler.sequences.double_reverse.c0_pointed_aperture import (
 pytestmark = pytest.mark.validation
 
 
-def _literal_rows(ticks: set[int]) -> dict[int, str]:
+def _literal_rows(ticks: set[int], *, seed: int = 1) -> dict[int, str]:
     """Compute canonical physical rows using integer reversal and multiplication."""
     old_limit = sys.get_int_max_str_digits()
     sys.set_int_max_str_digits(0)
     try:
-        value = 1
+        value = seed
         rows: dict[int, str] = {}
         for tick in range(max(ticks) + 1):
             text = str(value)
@@ -143,7 +143,9 @@ def test_foreign_source_demand_does_not_issue_growing_edge_action(
     assert owner.ledger.counters.get("double_reverse_c0_growing_edge_actions", 0) == 0
     if result is not None:
         assert result.intact()
-        assert result.current == _lsd_prefix(_literal_rows({213})[213], 7)
+        row = _literal_rows({213}, seed=demand.seed)[213]
+        digits = _lsd_prefix(row, result.current_start + len(result.current))
+        assert result.current == digits[result.current_start :]
 
 
 def test_unsupported_window_does_not_use_shielded_action() -> None:
