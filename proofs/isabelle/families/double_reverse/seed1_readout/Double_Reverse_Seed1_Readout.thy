@@ -178,7 +178,9 @@ qed
 ML \<open>
   val authorities = @{thms seed1_cut109_future cut_period cut109_primitive seed1_cut109_sharp seed1_cut109_least_start};
   val _ = if null (Thm_Deps.all_oracles authorities) andalso
-      not (Thm_Deps.has_skip_proof authorities) andalso
+      not (Thm_Deps.has_skip_proof authorities)
+    then () else error "Untrusted cut readout";
+  val _ = if
       forall (fn th => Thm.nprems_of th = 0) @{thms seed1_cut109_future cut_period}
     then () else error "Unverified cut authority";
   val (_, args) = strip_comb (HOLogic.dest_Trueprop (Thm.concl_of @{thm cut109_chain}));
