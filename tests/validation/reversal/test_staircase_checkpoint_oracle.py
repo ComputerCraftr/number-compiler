@@ -128,4 +128,46 @@ def test_checkpoint_terminal_against_independent_integer_orbit(tmp_path: Path) -
         for index, word in (line.split() for line in result.stdout.splitlines())
     }
     for tick in TICKS:
-        assert _checkpoint_terminal(tick) == ticks_reference[tick % (2 * H)], tick
+        tick_ledger = ResourceLedger()
+        assert (
+            _checkpoint_terminal(tick, tick_ledger) == ticks_reference[tick % (2 * H)]
+        ), tick
+        phase = tick % H
+        lower = phase // 4000 * 4000
+        upper = min(lower + 4000, H)
+        expected_steps = min(phase - lower, upper - phase)
+        assert (
+            tick_ledger.counters.get("reflected_strip_staircase_local_sheets", 0)
+            == expected_steps
+        )
+
+
+def test_corrupt_or_missing_table_falls_back(monkeypatch: pytest.MonkeyPatch) -> None:
+    from number_compiler.arithmetic.automata import staircase_ring as ring
+
+    ring._checkpoint_data.cache_clear()
+    data = ring._checkpoint_data()
+    assert data is not None
+
+    class FakeResource:
+        def __init__(self, payload: bytes | None) -> None:
+            self.payload = payload
+
+        def joinpath(self, *_parts: str) -> FakeResource:
+            return self
+
+        def read_bytes(self) -> bytes:
+            if self.payload is None:
+                raise OSError("resource missing")
+            return self.payload
+
+    try:
+        for payload in (data[:25] + bytes((data[25] ^ 1,)) + data[26:], None):
+            with monkeypatch.context() as patch:
+                patch.setattr(ring, "files", lambda _name, p=payload: FakeResource(p))
+                ring._checkpoint_data.cache_clear()
+                assert ring._checkpoint_data() is None
+                assert ring.bounded_ring_terminal(1000) is None
+                assert ring.bounded_ring_terminal(1) is not None
+    finally:
+        ring._checkpoint_data.cache_clear()
