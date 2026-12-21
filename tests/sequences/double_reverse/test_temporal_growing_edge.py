@@ -24,7 +24,6 @@ def test_seed1_hops_keep_compact_streams_and_exact_relation() -> None:
     assert first.common_prefix() == digits("2435394")
     assert bits(first.left) == "01" * 49
     assert bits(first.right) == "011101" * 16 + "011"
-    assert bits(first.odd_tap) == "000001" * 16 + "00"
     assert first.envelope_verified
     assert first.certified_periods == 15
     assert first.local_steps < 197
@@ -41,3 +40,31 @@ def test_work_refusal_and_bad_digit_validation() -> None:
         finite_growing_edge(frozenset((digits("17781568"),)), 16, -4, 1, max_work=0)
     with pytest.raises(ValueError, match="invalid"):
         finite_growing_edge(frozenset((b"invalid!",)), 16, -4, 1, max_work=5000)
+
+
+def test_checked_envelope_is_strict_and_previous_face_is_shielded() -> None:
+    entry = frozenset((digits("17781568"),))
+    transient = finite_growing_edge(entry, 16, -4, 12, max_work=5000)
+    assert transient.edge == -7
+    assert transient.states == frozenset(map(digits, ("17781674", "17781675")))
+    assert transient.common_prefix() == digits("1778167")
+    envelope = transient.states | frozenset(map(digits, ("17781670", "17781671")))
+    period = finite_growing_edge(envelope, 28, -7, 12, max_work=5000)
+    assert period.states < envelope and len(period.states) == 3
+    assert period.edge == -10
+    before = finite_growing_edge(entry, 16, -4, 196, max_work=5000)
+    assert before.common_prefix() == digits("1767642")
+    first = finite_growing_edge(entry, 16, -4, 197, max_work=5000)
+    assert first.previous_states == before.states
+    assert any(run.count > 1 for run in first.right.runs)
+    with pytest.raises(ValueError, match="work budget"):
+        finite_growing_edge(entry, 16, -4, 197, max_work=first.work_units - 1)
+    assert finite_growing_edge(entry, 16, -4, 197, max_work=first.work_units) == first
+
+
+def test_free_exterior_invalidates_narrow_tap() -> None:
+    entry = frozenset((digits("177815"),))
+    prior = finite_growing_edge(entry, 16, -4, 14, tap=5, max_work=5000)
+    assert {row[5] >= 5 for row in prior.states} == {False, True}
+    with pytest.raises(ValueError, match="ambiguous"):
+        finite_growing_edge(entry, 16, -4, 15, tap=5, max_work=5000)

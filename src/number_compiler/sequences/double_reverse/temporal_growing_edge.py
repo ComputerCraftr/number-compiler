@@ -52,7 +52,6 @@ class GrowingEdgeResult:
     previous_states: frozenset[bytes]
     left: CarryStream
     right: CarryStream
-    odd_tap: CarryStream
     local_steps: int
     work_units: int
     envelope_verified: bool
@@ -70,11 +69,10 @@ class GrowingEdgeResult:
 
 def _advance(
     states: frozenset[bytes], tick: int, tap: int
-) -> tuple[frozenset[bytes], int, int, int]:
+) -> tuple[frozenset[bytes], int, int]:
     successors: set[bytes] = set()
     outputs: set[int] = set()
     births: set[int] = set()
-    taps: set[int] = set()
     for row in states:
         if tick % 2 == 0:
             outputs.add(int(row[tap] >= 5))
@@ -88,7 +86,6 @@ def _advance(
         else:
             birth = int(row[0] >= 5)
             outputs.add(birth)
-            taps.add(int(row[tap] >= 5))
             births.add(birth)
             for exterior in (0, 1):
                 future = bytes(
@@ -97,13 +94,12 @@ def _advance(
                     for i, digit in enumerate(row)
                 )
                 successors.add(bytes((1,)) + future[:-1] if birth else future)
-    if len(outputs) != 1 or len(births) != 1 or len(taps) > 1:
+    if len(outputs) != 1 or len(births) != 1:
         raise ValueError("moving-edge observation or birth is ambiguous")
     return (
         frozenset(successors),
         next(iter(outputs)),
         next(iter(births)),
-        next(iter(taps), 0),
     )
 
 
@@ -151,10 +147,8 @@ def finite_growing_edge(
     end = tick + steps
     left = bytearray()
     right = bytearray()
-    odd_tap = bytearray()
     left_runs: list[CarryRun] = []
     right_runs: list[CarryRun] = []
-    odd_tap_runs: list[CarryRun] = []
     previous = states
     local_steps = 0
     work_units = 0
@@ -163,26 +157,23 @@ def finite_growing_edge(
 
     def checked_period(
         initial_states: frozenset[bytes],
-    ) -> tuple[frozenset[bytes], bytes, bytes, bytes, int]:
+    ) -> tuple[frozenset[bytes], bytes, bytes, int]:
         nonlocal work_units
         current = initial_states
         lbits = bytearray()
         rbits = bytearray()
-        tbits = bytearray()
         births = 0
         for phase in range(28, 40):
             charge = len(current) * (1 if phase % 2 == 0 else 2)
             if work_units + charge > max_work:
                 raise ValueError("moving-edge relation exceeds its work budget")
             work_units += charge
-            current, bit, birth, tap_bit = _advance(current, phase, tap)
+            current, bit, birth = _advance(current, phase, tap)
             if len(current) > max_states:
                 raise ValueError("moving-edge relation exceeds its state budget")
             (rbits if phase % 2 == 0 else lbits).append(bit)
-            if phase % 2:
-                tbits.append(tap_bit)
             births += birth
-        return current, bytes(lbits), bytes(rbits), bytes(tbits), births
+        return current, bytes(lbits), bytes(rbits), births
 
     while tick < end:
         if tick == 28 and tap == 4 and end - tick >= 24:
@@ -195,7 +186,7 @@ def finite_growing_edge(
                     closure[0] <= envelope
                     and entry == closure
                     and fixed == closure
-                    and closure[4] == 3
+                    and closure[3] == 3
                 ):
                     raise ValueError("moving-edge envelope failed closure")
                 envelope_verified = True
@@ -208,16 +199,12 @@ def finite_growing_edge(
                         left_runs.append(CarryRun.from_bits(bytes(left), 1))
                     if right:
                         right_runs.append(CarryRun.from_bits(bytes(right), 1))
-                    if odd_tap:
-                        odd_tap_runs.append(CarryRun.from_bits(bytes(odd_tap), 1))
                     left_runs.append(CarryRun.from_bits(closure[1], repetitions))
                     right_runs.append(CarryRun.from_bits(closure[2], repetitions))
-                    odd_tap_runs.append(CarryRun.from_bits(closure[3], repetitions))
                     left.clear()
                     right.clear()
-                    odd_tap.clear()
                     states = closure[0]
-                    edge -= closure[4] * repetitions
+                    edge -= closure[3] * repetitions
                     tick += 12 * repetitions
                     continue
         if local_steps >= 512:
@@ -227,12 +214,10 @@ def finite_growing_edge(
             raise ValueError("moving-edge relation exceeds its work budget")
         work_units += charge
         previous = states
-        states, bit, birth, tap_bit = _advance(states, tick, tap)
+        states, bit, birth = _advance(states, tick, tap)
         if len(states) > max_states:
             raise ValueError("moving-edge relation exceeds its state budget")
         (right if tick % 2 == 0 else left).append(bit)
-        if tick % 2:
-            odd_tap.append(tap_bit)
         edge -= birth
         tick += 1
         local_steps += 1
@@ -240,8 +225,6 @@ def finite_growing_edge(
         left_runs.append(CarryRun.from_bits(bytes(left), 1))
     if right:
         right_runs.append(CarryRun.from_bits(bytes(right), 1))
-    if odd_tap:
-        odd_tap_runs.append(CarryRun.from_bits(bytes(odd_tap), 1))
     return GrowingEdgeResult(
         initial + steps,
         edge,
@@ -249,7 +232,6 @@ def finite_growing_edge(
         previous,
         CarryStream(tuple(left_runs)),
         CarryStream(tuple(right_runs)),
-        CarryStream(tuple(odd_tap_runs)),
         local_steps,
         work_units,
         envelope_verified,
