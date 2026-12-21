@@ -59,3 +59,27 @@ def test_zero_strip_flag_preserves_default_cli(
         counts = json.loads(raw)
         print(multiplier, enabled, counts)
         assert counts and not any(counts), counts
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize("mode", ("native", "pure"))
+@pytest.mark.parametrize("multiplier", (2, 5))
+@pytest.mark.parametrize("enabled", ("0", "1"))
+def test_caller_selected_six_side_on_installed_wheel(
+    mode: str, multiplier: int, enabled: str, tmp_path: Path
+) -> None:
+    python = installed_interpreter(mode)  # type: ignore[arg-type]
+    fixture = Path(__file__).with_name("installed_zero_strip_owner_fixture.py")
+    result = subprocess.run(
+        fixture_command(python, fixture, mode, str(multiplier), enabled),
+        cwd=tmp_path,
+        env={**installed_environment(), "NUMBER_COMPILER_ENABLE_ZERO_STRIP": enabled},
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=True,
+    )
+    packet = json.loads(result.stdout)
+    assert packet["value"] == literal_reverse_multiply(19673482, multiplier, 512)
+    assert packet["admitted"] == (mode == "native")
+    assert (packet["reset_actions"] > 0) == (mode == "native" and enabled == "1")
