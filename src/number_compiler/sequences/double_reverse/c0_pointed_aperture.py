@@ -20,6 +20,11 @@ from number_compiler.resources.payload_contracts import (
     PayloadAuditStoreBinding,
 )
 
+from .c0_demand import C0_CELL_CAP as C0_CELL_CAP
+from .c0_demand import C0PointedDemand as C0PointedDemand
+from .c0_growing_rail import GrowingEdgePoint as GrowingEdgePoint
+from .c0_growing_rail import acquire_growing_rail, growing_cost
+from .c0_growing_rail import growing_edge_source_demand as growing_edge_source_demand
 from .packed_c0_aperture import reverse_double_digits
 from .pointed_four_tick_digit import four_tick_source_digit, four_tick_source_responses
 from .stencil_moore import DIGIT_STENCIL_MOORE
@@ -28,13 +33,10 @@ from .temporal_hashlife_borders import PHYSICAL_GROWTH_CYCLES, edge_phase
 from .temporal_mixed_adic_consumer import source_entry_word
 
 if TYPE_CHECKING:
-    from .c0_growing_source import GrowingSourceAnchor
     from .joined_cut_source import RailRead
     from .packed_c0_aperture import PackedC0Aperture
     from .suffix_return_miter import SuffixReturnCheck
-    from .temporal_growing_edge import GrowingEdgeResult
 
-C0_CELL_CAP = 8 * 1024 * 1024
 _LITERAL_CAP = 4096
 _SUFFIX_PERIOD = 576
 
@@ -209,22 +211,10 @@ class C0PointedAperture:
         }
 
 
-@dataclass(frozen=True, slots=True)
-class C0PointedDemand:
-    """A physical point and its receiving policy, distinct from action IDs."""
-
-    seed: int
-    generation: int
-    position: int
-    max_steps: int
-    max_state_bits: int
-
-
 def packed_c0_source_demand(demand: C0PointedDemand) -> C0PointedDemand | None:
     """Map an eligible physical suffix point to its common source owner."""
     if (
-        type(demand) is not C0PointedDemand
-        or any(type(getattr(demand, field.name)) is not int for field in fields(demand))
+        not C0PointedDemand.exact(demand)
         or demand.seed != 1
         or not 0 <= demand.generation <= 2 * C0_CELL_CAP
         or (shape := _suffix_geometry(demand.generation)) is None
@@ -234,24 +224,6 @@ def packed_c0_source_demand(demand: C0PointedDemand) -> C0PointedDemand | None:
     return C0PointedDemand(
         demand.seed, shape.anchor, 0, demand.max_steps, demand.max_state_bits
     )
-
-
-def growing_edge_source_demand(
-    demand: C0PointedDemand, count: int
-) -> C0PointedDemand | None:
-    """Select the checked seed-1 source for an eligible shielded low band."""
-    if (
-        type(demand) is not C0PointedDemand
-        or any(type(getattr(demand, field.name)) is not int for field in fields(demand))
-        or type(count) is not int
-        or demand.seed != 1
-        or demand.generation not in (213, 225)
-        or not 0 <= demand.position < demand.position + count <= 7
-        or demand.max_steps < 16
-        or demand.max_state_bits < 64
-    ):
-        return None
-    return C0PointedDemand(1, 16, 0, demand.max_steps, demand.max_state_bits)
 
 
 def fits_seed_one_legacy_aperture(demand: C0PointedDemand) -> bool:
@@ -300,37 +272,6 @@ class PackedC0Point:
             aperture.mask_evaluations - aperture.source_cells,
             False,
         )
-
-
-@dataclass(frozen=True, slots=True)
-class GrowingEdgePoint:
-    """Owner-bound continuation; both source hops remain jointly retained."""
-
-    anchor: GrowingSourceAnchor
-    first: GrowingEdgeResult
-    second: GrowingEdgeResult | None
-
-    def snapshot(self) -> tuple[object, ...]:
-        return (
-            astuple(self.anchor),
-            astuple(self.first),
-            None if self.second is None else astuple(self.second),
-        )
-
-
-def _growing_cost(point: GrowingEdgePoint) -> int:
-    # Each explicit state, compact carry run, and fixed record is charged.
-    cost = 128 + len(point.anchor.digits)
-    for result in (point.first, point.second):
-        if result is None:
-            continue
-        cost += 32 + sum(8 + len(row) for row in result.states)
-        cost += sum(8 + len(row) for row in result.previous_states)
-        for stream in (result.left, result.right):
-            cost += 8 + sum(
-                24 + (run.word.bit_length() + 7) // 8 for run in stream.runs
-            )
-    return cost
 
 
 def _result_snapshot(
@@ -427,7 +368,7 @@ class C0PointedOwner:
             _key: int, point: C0PointedAperture | PackedC0Point | GrowingEdgePoint
         ) -> int:
             if type(point) is GrowingEdgePoint:
-                return _growing_cost(point) + demand_limbs
+                return growing_cost(point) + demand_limbs
             if type(point) is PackedC0Point:
                 # Fixed records and seals, plus the actual packed digit payload.
                 payload = len(point.aperture.packed_digits)
@@ -564,7 +505,7 @@ class C0PointedOwner:
         from .joined_cut_source import select_rail
 
         if self.demand.generation == 16:
-            return self._acquire_growing_rail(target, max_cells, window)
+            return acquire_growing_rail(self, target, max_cells, window)
 
         shape = EVEN_CUT if self.demand.generation == EVEN_CUT.anchor else ODD_CUT
         if window is not None and (
@@ -608,145 +549,6 @@ class C0PointedOwner:
             or self._checked_cached() is not receipt
         ):
             raise ValueError("foreign or revoked growing-edge continuation")
-
-    def _acquire_growing_rail(
-        self, target: int, max_cells: int, window: tuple[int, int] | None
-    ) -> RailRead | None:
-        from .c0_growing_source import checked_seed1_growing_anchor
-        from .joined_cut_source import RailRead
-        from .temporal_growing_edge import finite_growing_edge
-        from .temporal_hashlife_borders import outer_digits
-
-        if (
-            type(self.demand) is not C0PointedDemand
-            or any(
-                type(getattr(self.demand, field.name)) is not int
-                for field in fields(self.demand)
-            )
-            or type(target) is not int
-            or type(max_cells) is not int
-            or not 0 < max_cells <= C0_CELL_CAP
-            or type(window) is not tuple
-            or len(window) != 2
-            or any(type(value) is not int for value in window)
-            or not 0 <= window[0] < window[1] <= 7
-        ):
-            return None
-        query = replace(self.demand, generation=target, position=window[0])
-        if growing_edge_source_demand(query, window[1] - window[0]) != self.demand:
-            return None
-        # Every finite action retains 8-byte decimal windows; a narrower
-        # per-state limit is an exact refusal, not permission to truncate.
-        if self.demand.max_state_bits < 64:
-            return None
-        self.ledger.check_capacity(nodes=0, entries=0)
-        cached = self._checked_cached()
-        if cached is not None and type(cached) is not GrowingEdgePoint:
-            raise ValueError("growing-edge source has a foreign receipt")
-        used = 0
-        if cached is None:
-            anchor = checked_seed1_growing_anchor()
-            if (
-                anchor.peak_bits > self.demand.max_state_bits
-                or anchor.source_cells >= max_cells
-            ):
-                return None
-            used = anchor.source_cells
-        else:
-            self.validate_growing_continuation(cached)
-            anchor = cached.anchor
-
-        def advance(
-            states: frozenset[bytes], tick: int, edge: int, steps: int
-        ) -> GrowingEdgeResult | None:
-            nonlocal used
-            if self._growing_scratch_owner is None:
-                self._growing_scratch_owner = self.ledger.register(
-                    "C0-growing-edge-scratch", "observer-scratch"
-                )
-            try:
-                with LedgerReservation(
-                    self.ledger, self._growing_scratch_owner
-                ) as scratch:
-                    # The action enforces at most six states and 512 local
-                    # steps. Include copies, temporary outputs and packed runs.
-                    scratch.reserve(nodes=2048, entries=1)
-                    result = finite_growing_edge(
-                        states,
-                        tick,
-                        edge,
-                        steps,
-                        max_work=max_cells - used,
-                        max_states=6,
-                    )
-            except BlockContextBudgetExceeded:
-                return None
-            except ValueError as exc:
-                if str(exc) == "moving-edge relation exceeds its work budget":
-                    return None
-                raise
-            used += result.work_units
-            self.ledger.bump(_keys.DOUBLE_REVERSE_C0_GROWING_EDGE_ACTIONS)
-            return result
-
-        if cached is None:
-            first = advance(frozenset((anchor.digits,)), anchor.tick, anchor.edge, 197)
-            if first is None:
-                return None
-            if (
-                first.tick != 213
-                or first.edge != -53
-                or not first.envelope_verified
-                or first.certified_periods != 15
-                or first.left.length != 98
-                or first.right.length != 99
-            ):
-                raise ValueError("growing-edge first action lost its source contract")
-            cached = GrowingEdgePoint(anchor, first, None)
-            self._publish(cached)
-        if target == 225 and cached.second is None:
-            second = advance(
-                cached.first.states, cached.first.tick, cached.first.edge, 12
-            )
-            if second is None:
-                return None
-            if (
-                second.tick != 225
-                or second.edge != -56
-                or second.states != cached.first.states
-                or second.left.length != 6
-                or second.right.length != 6
-            ):
-                raise ValueError("growing-edge continuation lost its source contract")
-            cached = GrowingEdgePoint(cached.anchor, cached.first, second)
-            self._publish(cached)
-        result = cached.first if target == 213 else cached.second
-        if result is None:
-            raise ValueError("growing-edge continuation was not issued")
-        digits = result.common_prefix()
-        if len(digits) < window[1]:
-            return None
-        current = digits[window[0] : window[1]]
-        units = digits[0]
-        # The even-tick previous face is edge-oriented, not units-oriented;
-        # this low-band route does not consume or advertise that face.
-        previous = b""
-        start = window[0]
-        prior_units = outer_digits((anchor.phase + target - 1 - anchor.tick) % 4)[1]
-        binding = (target, current, previous, start, 0, units, prior_units)
-        return RailRead(
-            target,
-            current,
-            previous,
-            used,
-            len(result.states),
-            result.work_units,
-            start,
-            0,
-            units,
-            prior_units,
-            binding,
-        )
 
     def _issue_packed(
         self, shape: SuffixGeometry, capture: int | None, max_cells: int
