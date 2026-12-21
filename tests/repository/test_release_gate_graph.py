@@ -35,27 +35,15 @@ def _committed_source(root: Path) -> None:
 
 
 def _patch_native_exports(monkeypatch: pytest.MonkeyPatch, called: list[str]) -> None:
-    from devtools.checks import (
-        antihydra_arithmetic_export,
-        antihydra_physical_export,
-        fermat_source_exports,
-    )
+    from devtools.checks.native_proof_exports import NativeProofExport
 
-    class Export:
-        session = "Required"
+    def record_export(
+        self: NativeProofExport, *_args: object, **_kwargs: object
+    ) -> bool:
+        called.append(self.name)
+        return True
 
-        def check(self, *_args: object, **_kwargs: object) -> bool:
-            called.append("export")
-            return True
-
-    monkeypatch.setattr(fermat_source_exports, "fermat_four_native_export", Export)
-    monkeypatch.setattr(fermat_source_exports, "fermat_tripling_native_export", Export)
-    monkeypatch.setattr(
-        antihydra_arithmetic_export, "antihydra_arithmetic_native_export", Export
-    )
-    monkeypatch.setattr(
-        antihydra_physical_export, "antihydra_physical_native_export", Export
-    )
+    monkeypatch.setattr(NativeProofExport, "check", record_export)
 
 
 @pytest.mark.parametrize(
@@ -171,7 +159,16 @@ def test_release_gate_runs_the_selected_lanes(
     if suite in ("all", "proof-release"):
         expected.append("proofs")
         if proof_passed:
-            expected.extend(("export",) * 4 + ("comma-export",))
+            expected.extend(
+                (
+                    "fermat-four",
+                    "fermat-tripling",
+                    "antihydra-arithmetic",
+                    "antihydra-physical",
+                    "seed1-cut109",
+                    "comma-export",
+                )
+            )
         passed = proof_passed and passed
     if passed and suite in ("python", "proof-release"):
         expected.append("seal-python" if suite == "python" else "seal-proofs")
