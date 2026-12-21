@@ -479,3 +479,5 @@ DOUBLE_REVERSE_C0_RESIDUAL_DIAGONAL_VISITS: Final = (
 DOUBLE_REVERSE_C0_RESIDUAL_DIAGONAL_WORK: Final = (
     "double_reverse_c0_residual_diagonal_work"
 )
+
+DOUBLE_REVERSE_C0_GROWING_EDGE_ACTIONS: Final = "double_reverse_c0_growing_edge_actions"

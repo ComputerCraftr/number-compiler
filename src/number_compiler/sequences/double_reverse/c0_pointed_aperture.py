@@ -234,6 +234,24 @@ def packed_c0_source_demand(demand: C0PointedDemand) -> C0PointedDemand | None:
     )
 
 
+def growing_edge_source_demand(
+    demand: C0PointedDemand, count: int
+) -> C0PointedDemand | None:
+    """Select the checked seed-1 source for an eligible shielded low band."""
+    if (
+        type(demand) is not C0PointedDemand
+        or any(type(getattr(demand, field.name)) is not int for field in fields(demand))
+        or type(count) is not int
+        or demand.seed != 1
+        or demand.generation not in (213, 225)
+        or not 0 <= demand.position < demand.position + count <= 7
+        or demand.max_steps < 16
+        or demand.max_state_bits < 25
+    ):
+        return None
+    return C0PointedDemand(1, 16, 0, demand.max_steps, demand.max_state_bits)
+
+
 def fits_seed_one_legacy_aperture(demand: C0PointedDemand) -> bool:
     """Keep the existing one-rail path when its prefix and storage fit."""
     if demand.seed != 1 or demand.position < 3 or demand.generation <= demand.max_steps:
