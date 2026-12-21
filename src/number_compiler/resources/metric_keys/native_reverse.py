@@ -120,3 +120,5 @@ NATIVE_MACRO_COMMITTED_BLOCKS: Final = "native_macro_committed_blocks"
 NATIVE_MACRO_RESUMED_BLOCKS: Final = "native_macro_resumed_blocks"
 NATIVE_MACRO_NUMERIC_MATERIALIZATIONS: Final = "native_macro_numeric_materializations"
 NATIVE_MACRO_TEXT_PUBLICATIONS: Final = "native_macro_text_publications"
+
+NATIVE_ZERO_STRIP_ACTIONS: Final = "native_zero_strip_actions"

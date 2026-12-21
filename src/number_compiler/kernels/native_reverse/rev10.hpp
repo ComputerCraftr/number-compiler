@@ -38,6 +38,7 @@ struct Stats {
     std::uint64_t macro_committed_blocks = 0, macro_resumed_blocks = 0,
                   macro_numeric_materializations = 0,
                   macro_text_publications = 0;
+    std::uint64_t zero_strip_actions = 0;
     SpatialWork spatial;
     double setup_ms = 0, eval_ms = 0;
 };

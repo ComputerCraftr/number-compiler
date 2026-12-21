@@ -51,7 +51,12 @@ _NATIVE_SPATIAL_KEYS = (
     _keys.NATIVE_SPATIAL_REFUSALS,
     _keys.NATIVE_SPATIAL_BYTES,
 )
-_NATIVE_MACRO_LENGTHS = (17, 21, 21 + len(_NATIVE_SPATIAL_KEYS))
+_NATIVE_MACRO_LENGTHS = (
+    17,
+    21,
+    21 + len(_NATIVE_SPATIAL_KEYS),
+    22 + len(_NATIVE_SPATIAL_KEYS),
+)
 
 
 def rev10_scratch_slots(width: int, steps: int, side: int) -> int:
@@ -123,7 +128,8 @@ def record_macro_work(
     ) = counts[:11]
     states, cells, regions, digits, ports, band_words = counts[11:17]
     extra = counts[17:21]
-    spatial = counts[21:]
+    spatial = counts[21:30]
+    zero_strip = counts[30:]
     if extra:
         committed, resumed, materializations, publications = extra
         if (
@@ -177,6 +183,8 @@ def record_macro_work(
         or (ports and not states)
     ):
         raise RuntimeError("invalid native macro action accounting")
+    if zero_strip and zero_strip[0]:
+        ledger.bump(_keys.NATIVE_ZERO_STRIP_ACTIONS, zero_strip[0])
     for key, value in zip(_NATIVE_MACRO_KEYS, counts[:17], strict=True):
         if value:
             ledger.bump(key, value)

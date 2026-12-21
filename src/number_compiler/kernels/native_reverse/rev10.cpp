@@ -246,6 +246,16 @@ static string wave_raw(const Table &tile_value, const string &seed,
                 if (spatial_bank) {
                     for (int offset_value = begin; offset_value <= end;
                          ++offset_value) {
+                        if (tile_side == 6 && phase_value == 1 &&
+                            ew[std::size_t(offset_value)] == 0) {
+                            const auto [east, north] = direct_square(
+                                tile_side, tile_value.multiplier_value,
+                                phase_value, 0, sn[std::size_t(offset_value)]);
+                            ne[std::size_t(offset_value) + 1] = east;
+                            nn[std::size_t(offset_value)] = north;
+                            ++st.zero_strip_actions;
+                            continue;
+                        }
                         const auto response = spatial_bank->square(
                             tile_side, tile_value.multiplier_value, phase_value,
                             ew[std::size_t(offset_value)],
@@ -257,6 +267,10 @@ static string wave_raw(const Table &tile_value, const string &seed,
                 } else if (tile_side > 4) {
                     for (int offset_value = begin; offset_value <= end;
                          ++offset_value) {
+                        if (tile_side == 6 && phase_value == 1 &&
+                            ew[std::size_t(offset_value)] == 0) {
+                            ++st.zero_strip_actions;
+                        }
                         const auto [east, north] = direct_square(
                             tile_side, tile_value.multiplier_value, phase_value,
                             ew[std::size_t(offset_value)],

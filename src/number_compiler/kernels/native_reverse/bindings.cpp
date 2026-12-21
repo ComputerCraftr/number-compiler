@@ -96,7 +96,7 @@ PyObject *multiply_impl(PyObject *args, int report_front) {
             }
             const auto &spatial = work.spatial;
             PyObject *extra = Py_BuildValue(
-                "(KKKKKKKKK)", static_cast<unsigned long long>(spatial.roots),
+                "(KKKKKKKKKK)", static_cast<unsigned long long>(spatial.roots),
                 static_cast<unsigned long long>(spatial.root_hits),
                 static_cast<unsigned long long>(spatial.hits),
                 static_cast<unsigned long long>(spatial.joins),
@@ -104,7 +104,8 @@ PyObject *multiply_impl(PyObject *args, int report_front) {
                 static_cast<unsigned long long>(spatial.owners),
                 static_cast<unsigned long long>(spatial.aliases),
                 static_cast<unsigned long long>(spatial.refusals),
-                static_cast<unsigned long long>(spatial.bytes));
+                static_cast<unsigned long long>(spatial.bytes),
+                static_cast<unsigned long long>(work.zero_strip_actions));
             if (extra == nullptr) {
                 Py_DECREF(receipt);
                 return nullptr;

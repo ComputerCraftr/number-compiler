@@ -203,7 +203,15 @@ def diagonal_endpoint(
     if native is None:
         return None
 
-    side = tile_side if tile_side is not None else (3 if steps < 8192 else 4)
+    side = (
+        tile_side
+        if tile_side is not None
+        else (
+            6
+            if os.environ.get("NUMBER_COMPILER_ENABLE_ZERO_STRIP") == "1"
+            else (3 if steps < 8192 else 4)
+        )
+    )
     slots = rev10_scratch_slots(width, steps, side)
     if slots > _SCRATCH_CAP:
         return None
