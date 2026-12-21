@@ -76,38 +76,121 @@ def _cut_prefix(remainder: int, denominator: int, extent: int) -> tuple[int, int
     return carry_mask, remainder
 
 
+def _decimal_step_proposal(remainder: int, denominator: int) -> tuple[int, int]:
+    """Propose the next source digit and remainder for the checked boundary."""
+    return divmod(10 * remainder, denominator)
+
+
+def _checked_decimal_step(remainder: int, denominator: int) -> tuple[int, int]:
+    digit, following = _decimal_step_proposal(remainder, denominator)
+    if (
+        type(digit) is not int
+        or type(following) is not int
+        or not 0 <= digit < 10
+        or not 0 <= following < denominator
+        or digit * denominator + following != 10 * remainder
+    ):
+        raise ValueError("invalid rational source digit proposal")
+    return digit, following
+
+
+def _checked_pair_value(
+    value: Fraction,
+    whole_mask: int,
+    prefix_mask: int,
+    period_mask: int,
+    cycle: int,
+    scale: int,
+    proposed: Fraction,
+) -> Fraction:
+    """Check the returned pair against the exact finite-prefix cycle formula."""
+    mask_num = whole_mask * scale + prefix_mask * cycle + period_mask
+    # Cross multiplication checks the result without a second digit traversal.
+    if (
+        type(proposed) is not Fraction
+        or proposed * (10 * scale) != 40 * scale * value - 198 * mask_num
+    ):
+        raise ValueError("invalid rational pair response")
+    return proposed
+
+
+def _pair_proposal(value: Fraction, carry_field: Fraction) -> Fraction:
+    return 2 * (2 * value - Fraction(99, 10) * carry_field)
+
+
 def _repeating_right_carry(value: Fraction, max_state_bits: int) -> Fraction:
-    """Compute B(x)=2x-(99/10)C, with C the outgoing carry digit field."""
+    """Produce a checked pair response from source digits and a returned cycle."""
     whole, remainder = divmod(value.numerator, value.denominator)
     prefix, tail = _decimal_factors(value.denominator)
     if tail == 1:
         raise AssertionError("repeating 2rev10 source became terminating")
-    # Four bits per decimal position conservatively bounds the exact place
-    # values constructed to recover the rational carry field.
     digit_cap = max_state_bits // 4
     if prefix >= digit_cap:
         raise BudgetExhausted("rational 2rev10 carry word exceeds --max-state-bits")
-    carry_mask, boundary = _cut_prefix(remainder, value.denominator, prefix)
-    period_mask, period, remainder = 0, 0, boundary
+    prefix_mask = 0
+    for _ in range(prefix):
+        digit, remainder = _checked_decimal_step(remainder, value.denominator)
+        prefix_mask = 10 * prefix_mask + int(digit >= 5)
+    boundary = remainder
+    if boundary == 0:
+        raise ValueError("noncanonical terminating decimal source")
+    period_mask, period = 0, 0
     while True:
         if prefix + period >= digit_cap:
             raise BudgetExhausted("rational 2rev10 carry word exceeds --max-state-bits")
-        digit, remainder = divmod(10 * remainder, value.denominator)
+        digit, remainder = _checked_decimal_step(remainder, value.denominator)
         period_mask = 10 * period_mask + int(digit >= 5)
         period += 1
+        if remainder == 0:
+            raise ValueError("noncanonical terminating decimal source")
         if remainder == boundary:
             break
-    integral_mask = 0
-    position = 1
+    whole_mask, position = 0, 1
     while whole:
         whole, digit = divmod(whole, 10)
-        integral_mask += int(digit >= 5) * position
+        whole_mask += int(digit >= 5) * position
         position *= 10
     cycle = 10**period - 1
-    carry_field = integral_mask + Fraction(
-        carry_mask * cycle + period_mask, 10**prefix * cycle
+    scale = 10**prefix * cycle
+    carry_field = whole_mask + Fraction(prefix_mask * cycle + period_mask, scale)
+    response = _pair_proposal(value, carry_field)
+    checked = _checked_pair_value(
+        value, whole_mask, prefix_mask, period_mask, cycle, scale, response
     )
-    return 2 * value - Fraction(99, 10) * carry_field
+    return checked / 2
+
+
+def validate_finite_scale(seed: Fraction, scale: int, max_state_bits: int) -> None:
+    """Check the canonical source scale without constructing its marked integer."""
+    require_even_inputs(seed, 0, 0, max_state_bits)
+    check_fraction_size(seed, max_state_bits)
+    places, tail = _decimal_factors(seed.denominator)
+    if (
+        type(scale) is not int
+        or tail != 1
+        or scale != decimal_scale(places, max_state_bits)
+        or scale % seed.denominator
+    ):
+        raise ValueError("invalid finite radix marker")
+
+
+def checked_finite_marker(seed: Fraction, scale: int, max_state_bits: int) -> int:
+    """Check the source's fixed radix marker before opening the integer owner."""
+    validate_finite_scale(seed, scale, max_state_bits)
+    integer = scale_product(seed.numerator, scale // seed.denominator, max_state_bits)
+    if integer * seed.denominator != seed.numerator * scale:
+        raise ValueError("finite radix marker differs from source")
+    return integer
+
+
+def checked_finite_readout(integer: int, scale: int) -> Fraction:
+    """Check and publish the integer owner's fixed-scale value."""
+    if type(integer) is not int or integer < 0 or type(scale) is not int or scale <= 0:
+        raise ValueError("invalid finite radix response")
+    response = Fraction(integer, scale)
+    if response.numerator * scale != integer * response.denominator:
+        raise ValueError("finite radix response differs from integer owner")
+    return response
 
 
 def iterate_repeating(seed: Fraction, ticks: int, max_state_bits: int) -> Fraction:

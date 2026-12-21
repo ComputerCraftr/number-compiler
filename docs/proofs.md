@@ -759,3 +759,10 @@ The earlier cache audit is preserved in the
 
 The earlier return-induction work is preserved in the
 [curated research archive](archive/research/superseded-approaches.md#comma-return-induction-without-rank-tables).
+
+The 2rev10 rational evaluator checks each proposed decimal digit against its
+source remainder before using it. Repeating values use the first returning
+remainder, and terminating values keep their original decimal scale. Isabelle
+checks the associated arithmetic and periodic-field results. The executable
+checks and API tests provide evidence connecting those results to Python. They
+are not an Isabelle proof of the Python program.

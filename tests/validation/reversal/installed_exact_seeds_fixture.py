@@ -31,6 +31,7 @@ def _budget(*args: str) -> None:
 def _seeds(compiler: NumberCompiler) -> None:
     for seed, value in (
         ("1/7", "37/65"),
+        ("1/6", "67/150"),
         ("1/3", "4/3"),
         ("13/11", "249/55"),
         ("1/2", "1/5"),
@@ -46,6 +47,27 @@ def _seeds(compiler: NumberCompiler) -> None:
         ("--max-output-bits", "1"),
     ):
         _budget("--seed", "1/7", "--nth", "2", "--format", "json", flag, bound)
+    from number_compiler.sequences.double_reverse import rational
+
+    original = rational._decimal_step_proposal
+    rational._decimal_step_proposal = lambda *_: (9, 0)
+    try:
+        try:
+            compiler.nth_rational_double_reverse(Fraction(1, 7), 2)
+        except ValueError as error:
+            assert "source digit" in str(error)
+        else:
+            raise AssertionError("malformed rational source proposal was accepted")
+    finally:
+        rational._decimal_step_proposal = original
+    assert compiler.nth_rational_double_reverse(Fraction(9, 9), 0) == 1
+    assert compiler.nth_rational_double_reverse(
+        Fraction(127, 2), 0, max_state_bits=7
+    ) == Fraction(127, 2)
+    assert (
+        _cli("--seed", "127/2", "--nth", "0", "--max-state-bits", "7").stdout.strip()
+        == "127/2"
+    )
     assert _cli("--seed", "25", "--nth", "1").stdout.strip() == "104"
     assert _cli("--seed", "root(3,1/8)", "--nth", "2").stdout.strip() == "1/5"
     assert "requires --seed" in _cli("--nth", "1", expected=2).stderr

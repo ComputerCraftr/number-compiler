@@ -782,14 +782,14 @@ class NumberCompiler:
         A terminating seed retains its initial decimal scale. A repeating
         seed uses an open infinite tail: right carry, then ordinary doubling.
         """
-        from fractions import Fraction
-
         from number_compiler.api.query_types import DoubleReverseTermQuery
         from number_compiler.sequences.double_reverse.rational import (
+            checked_finite_marker,
+            checked_finite_readout,
             finite_radix_scale,
             iterate_repeating,
             require_even_inputs,
-            scale_product,
+            validate_finite_scale,
         )
 
         require_even_inputs(seed, ticks, max_steps, max_state_bits)
@@ -797,19 +797,19 @@ class NumberCompiler:
         if scale is None:
             return iterate_repeating(seed, ticks, max_state_bits)
         if not ticks:
+            validate_finite_scale(seed, scale, max_state_bits)
             return seed
+        source_integer = checked_finite_marker(seed, scale, max_state_bits)
         value = self.nth(
             DoubleReverseTermQuery(
                 ticks,
-                seed=scale_product(
-                    seed.numerator, scale // seed.denominator, max_state_bits
-                ),
+                seed=source_integer,
                 max_steps=max_steps,
                 max_state_bits=max_state_bits,
             ),
             max_bits=max_state_bits,
         )
-        return Fraction(value, scale)
+        return checked_finite_readout(value, scale)
 
     def sqrt_double_reverse_band(
         self,

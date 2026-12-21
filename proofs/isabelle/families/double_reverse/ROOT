@@ -74,9 +74,14 @@ session Double_Reverse_Fractional_Carry in fractional = Double_Reverse_Temporal_
   theories
     Double_Reverse_Exact_Seeds
     Double_Reverse_Seventh
+    Double_Reverse_Open_Tail
 
 session Double_Reverse_Cut_Guards in cut_guards = Double_Reverse_Temporal_Core +
   options [document = false, quick_and_dirty = false]
   theories
     Double_Reverse_Overlap_Guard
     Double_Reverse_Guard_Rules
+
+session Double_Reverse_Remainder in rational_preservation = Double_Reverse_Fractional_Carry +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Remainder Double_Reverse_Terminating
