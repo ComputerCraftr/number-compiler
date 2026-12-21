@@ -13,14 +13,15 @@ from number_compiler.sequences.double_reverse.c0_pointed_aperture import (
 
 def test_growing_anchor_is_checked_and_reused() -> None:
     first = checked_seed1_growing_anchor()
-    assert first is checked_seed1_growing_anchor()
+    assert first == checked_seed1_growing_anchor()
+    assert first is not checked_seed1_growing_anchor()
     assert (first.tick, first.width, first.phase, first.edge) == (16, 8, 0, -4)
     assert first.digits == bytes((1, 7, 7, 8, 1, 5, 6, 8))
     assert first.peak_bits == 25
 
 
 def test_growing_demand_checks_exact_projection_and_limits() -> None:
-    demand = C0PointedDemand(1, 213, 0, 16, 25)
+    demand = C0PointedDemand(1, 213, 0, 16, 64)
     assert growing_edge_source_demand(demand, 7) == replace(demand, generation=16)
     assert growing_edge_source_demand(replace(demand, generation=225, position=6), 1)
     for bad, count in (
@@ -28,8 +29,67 @@ def test_growing_demand_checks_exact_projection_and_limits() -> None:
         (replace(demand, generation=214), 1),
         (replace(demand, position=6), 2),
         (replace(demand, max_steps=15), 1),
-        (replace(demand, max_state_bits=24), 1),
+        (replace(demand, max_state_bits=63), 1),
         (demand, 0),
         (demand, True),
     ):
         assert growing_edge_source_demand(bad, count) is None
+
+
+def test_owner_source_binding_and_continuation_guards() -> None:
+    import pytest
+
+    from number_compiler.sequences.double_reverse.c0_pointed_aperture import (
+        C0PointedOwner,
+        GrowingEdgePoint,
+    )
+
+    demand = C0PointedDemand(1, 16, 0, 4096, 4096)
+    owner = C0PointedOwner(demand, max_nodes=None, max_cache_entries=None)
+    first = owner.acquire_rail(213, 10_000, window=(0, 7))
+    assert first is not None and first.current == bytes((2, 4, 3, 5, 3, 9, 4))
+    receipt = owner._checked_cached()
+    assert type(receipt) is GrowingEdgePoint
+    owner.validate_growing_continuation(receipt)
+    with pytest.raises(ValueError, match="foreign"):
+        owner.validate_growing_continuation(
+            replace(receipt, first=replace(receipt.first, edge=-52))
+        )
+    foreign = C0PointedOwner(demand, max_nodes=None, max_cache_entries=None)
+    with pytest.raises(ValueError, match="foreign"):
+        foreign.validate_growing_continuation(receipt)
+    assert not owner.audit_payloads().invalid
+    object.__setattr__(receipt.anchor, "edge", 0)
+    with pytest.raises(ValueError, match="altered"):
+        owner.validate_growing_continuation(receipt)
+    assert checked_seed1_growing_anchor().edge == -4
+    assert foreign.acquire_rail(213, 10_000, window=(0, 7)) is not None
+
+
+def test_failed_continuation_publication_keeps_first_receipt() -> None:
+    from unittest.mock import patch
+
+    from number_compiler.arithmetic.contracts.block_effect import (
+        BlockContextBudgetExceeded,
+    )
+    from number_compiler.sequences.double_reverse.c0_pointed_aperture import (
+        C0PointedOwner,
+    )
+
+    owner = C0PointedOwner(
+        C0PointedDemand(1, 16, 0, 4096, 4096), max_nodes=None, max_cache_entries=None
+    )
+    assert owner.acquire_rail(213, 10_000, window=(0, 7)) is not None
+    first = owner._checked_cached()
+    reserve = owner.ledger.reserve
+
+    def refuse_result(owner_id: int, entries: int = 0, nodes: int = 0) -> None:
+        if owner_id == owner._result.owner:
+            raise BlockContextBudgetExceeded("injected publication refusal")
+        reserve(owner_id, entries=entries, nodes=nodes)
+
+    with patch.object(owner.ledger, "reserve", side_effect=refuse_result):
+        assert owner.acquire_rail(225, 10_000, window=(0, 7)) is not None
+    assert owner._checked_cached() is first
+    assert owner.acquire_rail(213, 10_000, window=(0, 7)) is not None
+    assert owner.acquire_rail(225, 10_000, window=(0, 7)) is not None

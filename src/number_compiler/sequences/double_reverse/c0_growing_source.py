@@ -25,7 +25,7 @@ class GrowingSourceAnchor:
 
 
 @lru_cache(maxsize=1)
-def checked_seed1_growing_anchor() -> GrowingSourceAnchor:
+def _checked_seed1_growing_anchor_data() -> tuple[int, int, int, int, bytes, int, int]:
     """Check the constant-size source prefix once, never on each demand."""
     certified_edge_action()
     source = source_entry_word(1, 9, max_state_bits=4096)
@@ -55,4 +55,9 @@ def checked_seed1_growing_anchor() -> GrowingSourceAnchor:
     digits = bytes(reversed(row))
     if phase != 0 or digits != bytes((1, 7, 7, 8, 1, 5, 6, 8)):
         raise ValueError("seed-1 growing anchor mismatch")
-    return GrowingSourceAnchor(16, len(row), phase, -4, digits, work, peak)
+    return (16, len(row), phase, -4, digits, work, peak)
+
+
+def checked_seed1_growing_anchor() -> GrowingSourceAnchor:
+    """Issue a fresh immutable wrapper around the checked constant data."""
+    return GrowingSourceAnchor(*_checked_seed1_growing_anchor_data())
