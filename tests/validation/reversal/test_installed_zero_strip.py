@@ -80,6 +80,25 @@ def test_caller_selected_six_side_on_installed_wheel(
         check=True,
     )
     packet = json.loads(result.stdout)
-    assert packet["value"] == literal_reverse_multiply(19673482, multiplier, 512)
+    expected = literal_reverse_multiply(19673482, multiplier, 512)
+    if mode == "pure":
+        assert packet["value"] is None
+        fallback = subprocess.run(
+            console_command(
+                python, f"{multiplier}rev10", "--seed", "19673482", "--nth", "512"
+            ),
+            cwd=tmp_path,
+            env={
+                **installed_environment(),
+                "NUMBER_COMPILER_ENABLE_ZERO_STRIP": enabled,
+            },
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=True,
+        )
+        assert fallback.stdout.strip() == expected
+    else:
+        assert packet["value"] == expected
     assert packet["admitted"] == (mode == "native")
     assert (packet["reset_actions"] > 0) == (mode == "native" and enabled == "1")
