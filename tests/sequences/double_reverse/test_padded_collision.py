@@ -157,18 +157,23 @@ def test_admitted_band_requires_the_owned_inlet_snapshot() -> None:
 
 
 @pytest.mark.parametrize("rotation", (0, 3, 9))
+@pytest.mark.parametrize("tick", (46, 66))
 def test_staircase_receiver_preserves_rotation_and_physical_orientation(
     rotation: int,
+    tick: int,
 ) -> None:
     reversed_anchor = "9876543210"
     tiled = reversed_anchor[rotation:] + reversed_anchor[:rotation]
     seed = int(("2433" + tiled * 38 + "3371")[::-1])
     compiler = NumberCompiler(shared_cache=False)
     try:
-        issued = compiler.project(DoubleReverseTermQuery(46, seed=seed))
-        assert issued.read_digit_band(100, 25) == _literal(seed, 46)[100:125]
+        issued = compiler.project(DoubleReverseTermQuery(tick, seed=seed))
+        assert issued.read_digit_band(100, 25) == _literal(seed, tick)[100:125]
         metrics = issued.execution_metrics()
         assert metrics is not None
+        work = dict(metrics.construction.reflected_strip_work or ())
+        assert work.get("staircase_checkpoint_hits", 0) == int(tick > 64)
+        assert work["staircase_local_sheets"] == tick
         assert (
             dict(metrics.construction.reflected_strip_work or ())["staircase_band_hits"]
             == 1

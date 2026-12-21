@@ -118,7 +118,7 @@ def test_checkpoint_terminal_against_independent_integer_orbit(tmp_path: Path) -
     from number_compiler.arithmetic.automata.staircase_ring import _checkpoint_terminal
 
     result = subprocess.run(
-        [str(binary), "--ticks", *(str(tick) for tick in TICKS)],
+        [str(binary), "--ticks", *(str(tick) for tick in (*TICKS, *range(0, H, 4000)))],
         capture_output=True,
         text=True,
         check=True,
@@ -128,6 +128,15 @@ def test_checkpoint_terminal_against_independent_integer_orbit(tmp_path: Path) -
         int(index): bytes(int(digit) for digit in word)
         for index, word in (line.split() for line in result.stdout.splitlines())
     }
+    from number_compiler.arithmetic.automata.staircase_ring import _checkpoint_data
+
+    packed = _checkpoint_data()
+    assert packed is not None
+    for index, tick in enumerate((*range(0, H, 4000), H)):
+        chunk = packed[5 * index : 5 * index + 5]
+        assert (
+            bytes(d for b in chunk for d in (b >> 4, b & 15)) == ticks_reference[tick]
+        )
     # The physical numeral is the reverse of the internal word.
     assert ticks_reference[H][::-1] == bytes((8, 7, 6, 5, 4, 3, 2, 1, 0, 9))
     for tick in TICKS:
