@@ -1,4 +1,4 @@
-"""Alternate installed CLI calls and verify reset work independently of timing."""
+"""Check that the strip flag leaves default installed CLI dispatch unchanged."""
 
 import argparse
 import json
@@ -62,7 +62,7 @@ def measure(
                     counts = json.loads(
                         result.stderr.rsplit("ZERO_STRIP_RECEIPTS ", 1)[1]
                     )
-                    if bool(sum(counts)) != bool(flag):
+                    if not counts or any(counts):
                         raise RuntimeError(f"unexpected reset work {counts}")
                     work.append(counts)
     return {

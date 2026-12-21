@@ -1,4 +1,4 @@
-"""Observe the unmodified installed CLI and its validated native strip receipts."""
+"""Observe the installed CLI and its native strip receipts without forcing geometry."""
 
 from __future__ import annotations
 

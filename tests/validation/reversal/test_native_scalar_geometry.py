@@ -9,6 +9,9 @@ from number_compiler.arithmetic.carry.native_reverse_actions import (
     diagonal_endpoint,
 )
 from number_compiler.resources.ledger import ResourceLedger
+from number_compiler.resources.metric_keys.native_reverse import (
+    NATIVE_ZERO_STRIP_ACTIONS,
+)
 from tests.sequences.reverse_add.support.reverse_add_source_data import (
     literal_reverse_multiply as literal,
 )
@@ -86,3 +89,42 @@ def test_invalid_geometry_is_rejected() -> None:
                 )
     finally:
         ledger.mark_disposed(owner)
+
+
+@pytest.mark.parametrize("side", (None, 6))
+@pytest.mark.parametrize(("multiplier", "steps"), ((2, 4096), (5, 1024)))
+def test_strip_reset_only_for_selected_six_side(
+    monkeypatch: pytest.MonkeyPatch, multiplier: int, steps: int, side: int | None
+) -> None:
+    pytest.importorskip("number_compiler.kernels._reverse_quotients")
+    seed = 19673482
+    expected = literal(seed, multiplier, steps)
+
+    def receive(digits: str, work: DiagonalWork) -> str:
+        assert (work.table_bytes == 0) == (side == 6)
+        return digits
+
+    for enabled in ("0", "1"):
+        monkeypatch.setenv("NUMBER_COMPILER_ENABLE_ZERO_STRIP", enabled)
+        ledger = ResourceLedger()
+        owner = ledger.register("strip geometry test", "scratch")
+        try:
+            assert (
+                diagonal_endpoint(
+                    ledger,
+                    owner,
+                    seed,
+                    multiplier,
+                    steps,
+                    32768,
+                    receive,
+                    tile_side=side,
+                )
+                == expected
+            )
+            counters = ledger.snapshot().counters
+            assert (counters.get(NATIVE_ZERO_STRIP_ACTIONS, 0) > 0) == (
+                side == 6 and enabled == "1"
+            )
+        finally:
+            ledger.mark_disposed(owner)

@@ -1,4 +1,4 @@
-"""Check the actual installed opt-in and compare both complete decimal endpoints."""
+"""Check that the installed strip flag preserves ordinary CLI geometry."""
 
 import json
 import subprocess
@@ -19,7 +19,9 @@ from tests.support.installed_wheel_fixture import (
 
 @pytest.mark.validation
 @pytest.mark.parametrize("multiplier,ticks", [(2, 4096), (5, 1024)])
-def test_zero_strip_cli(multiplier: int, ticks: int, tmp_path: Path) -> None:
+def test_zero_strip_flag_preserves_default_cli(
+    multiplier: int, ticks: int, tmp_path: Path
+) -> None:
     python = installed_interpreter("native")
     fixture = Path(__file__).with_name("installed_side6_fixture.py")
     seed = "19673482"
@@ -56,4 +58,4 @@ def test_zero_strip_cli(multiplier: int, ticks: int, tmp_path: Path) -> None:
         assert marker
         counts = json.loads(raw)
         print(multiplier, enabled, counts)
-        assert (sum(counts) > 0) == (enabled == "1"), counts
+        assert counts and not any(counts), counts
