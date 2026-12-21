@@ -149,6 +149,16 @@ def test_conditional_action_stream_matches_literal_moving_tap() -> None:
     assert second.common_prefix() == _lsd_prefix(rows[225], 7)
 
 
+def test_six_digit_outer_tap_cannot_claim_the_shielded_action() -> None:
+    from number_compiler.sequences.double_reverse.temporal_growing_edge import (
+        finite_growing_edge,
+    )
+
+    source = bytes(int(digit) for digit in _literal_rows({16})[16][:6])
+    with pytest.raises(ValueError, match="ambiguous"):
+        finite_growing_edge(frozenset((source,)), 16, -4, 14, tap=5, max_work=5000)
+
+
 @pytest.mark.parametrize(
     "demand",
     [
