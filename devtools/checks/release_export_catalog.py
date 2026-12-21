@@ -2,11 +2,27 @@
 
 from __future__ import annotations
 
-from devtools.checks.native_proof_exports import NativeProofExport
+from pathlib import Path
+
+from devtools.checks.native_proof_exports import NativeProofExport, exact_native_payload
+
+
+def verify_seed1_cut109(export_root: Path, packaged_asset: Path) -> str:
+    """Require both byte equality and the runtime's registered digest."""
+    from number_compiler.sequences.double_reverse.certified_rail_guard import (
+        CUT109_SHA256,
+        decode_export,
+    )
+
+    payload, digest = exact_native_payload(
+        export_root, packaged_asset, "seed1-cut109-v1.json", "seed 1 cut 109"
+    )
+    decode_export(payload, CUT109_SHA256)
+    return digest
 
 
 def family_release_exports() -> tuple[NativeProofExport, ...]:
-    """Return the four family source/physical proof exports."""
+    """Return the family source/physical proof exports."""
     from devtools.checks.antihydra_arithmetic_export import (
         antihydra_arithmetic_native_export,
     )
@@ -23,6 +39,14 @@ def family_release_exports() -> tuple[NativeProofExport, ...]:
         fermat_tripling_native_export(),
         antihydra_arithmetic_native_export(),
         antihydra_physical_native_export(),
+        NativeProofExport(
+            "seed1-cut109",
+            "Double_Reverse_Seed1_Readout",
+            "Double_Reverse_Seed1_Readout.seed1_cut109_future",
+            "seed1-cut109-v1.json",
+            "kernels/double_reverse_seed1_cut109_v1.json",
+            verify_seed1_cut109,
+        ),
     )
 
 

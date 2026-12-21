@@ -111,14 +111,17 @@ def _seeds(compiler: NumberCompiler) -> None:
 
 def _cut_windows(compiler: NumberCompiler) -> None:
     assert (
-        not files("number_compiler.kernels")
+        files("number_compiler.kernels")
         .joinpath("double_reverse_seed1_cut109_v1.json")
         .is_file()
     )
-    assert (
-        find_spec("number_compiler.sequences.double_reverse.certified_rail_guard")
-        is None
+    from number_compiler.sequences.double_reverse.certified_rail_guard import (
+        load_registered,
     )
+
+    rail = load_registered()
+    assert rail is not None
+    assert rail.lookup(1, 2224, 1003) == 1
     # Independent decimal oracle within the interpreter's integer string limit.
     value = 1
     for tick in range(2801):

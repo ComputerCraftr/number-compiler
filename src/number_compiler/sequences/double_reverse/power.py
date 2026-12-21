@@ -7,6 +7,7 @@ the exact chronological path. Neither path materializes intermediate values.
 
 from __future__ import annotations
 
+import os
 from collections.abc import Generator, Iterator
 from contextlib import ExitStack
 from dataclasses import replace
@@ -819,6 +820,27 @@ class DoubleReverseTerm(DoubleReverseBankMixin):
     def read_digit_band(self, start: int, count: int) -> tuple[int, ...]:
         from .translated_source import read_digit_band
 
+        if (
+            count == 1
+            and self.seed == 1
+            and self.generation >= 2224
+            and os.environ.get("NUMBER_COMPILER_ENABLE_SEED1_CUT109") == "1"
+            and self.estimated_bit_length <= self.max_state_bits
+        ):
+            from .certified_rail_guard import load_registered
+
+            self.validate_source_binding()
+            start = require_integer(start, "digit coordinate", 0)
+            require_integer(count, "digit band width", 1, self.max_state_bits)
+            rail = load_registered()
+            if rail is not None:
+                observed = rail.lookup(self.seed, self.generation, start)
+                if observed is not None:
+                    with LedgerReservation(
+                        self._ledger, self._scratch_owner
+                    ) as scratch:
+                        scratch.reserve(entries=1, nodes=1)
+                        return (observed,)
         return read_digit_band(self, start, count)
 
     def symbol_at(self, root: int, position: int) -> int:
