@@ -133,7 +133,7 @@ def test_conditional_action_stream_matches_literal_moving_tap() -> None:
         finite_growing_edge,
     )
 
-    rows = _literal_rows(set(range(16, 226, 2)))
+    rows = _literal_rows(set(range(16, 226, 2)) | {213, 225})
     source = bytes(int(digit) for digit in rows[16])
     first = finite_growing_edge(frozenset((source,)), 16, -4, 197, max_work=5000)
     second = finite_growing_edge(first.states, 213, first.edge, 12, max_work=5000)
