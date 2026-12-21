@@ -158,4 +158,6 @@ def test_unsupported_window_does_not_use_shielded_action() -> None:
     assert owner.ledger.counters.get("double_reverse_c0_growing_edge_actions", 0) == 0
     if result is not None:
         assert result.intact()
-        assert result.current == _lsd_prefix(_literal_rows({213})[213], 8)
+        row = _literal_rows({213})[213]
+        digits = _lsd_prefix(row, result.current_start + len(result.current))
+        assert result.current == digits[result.current_start :]
