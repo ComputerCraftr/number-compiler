@@ -64,13 +64,15 @@ inline constexpr auto ZERO_WEST_FIVE = zero_west_strip_table(5);
 
 // The same exact cell law describes both the finite table and its scalar
 // oracle. Boundary ranks use least-significant mixed-radix digits first.
-static constexpr std::pair<int, int>
-direct_square(int side, int multiplier, int phase, int west, int south) {
+static constexpr std::pair<int, int> direct_square(int side, int multiplier,
+                                                   int phase, int west,
+                                                   int south,
+                                                   bool allow_reset = false) {
     if (side < 1 || side > MAX_SIDE || (multiplier != 2 && multiplier != 5)) {
         throw std::runtime_error("invalid diagonal square");
     }
     const int base = 10 / multiplier;
-    const bool zero_strip = side == 6 && phase == 1 && west == 0;
+    const bool zero_strip = allow_reset && side == 6 && phase == 1 && west == 0;
     int west_radix[MAX_SIDE]{}, south_radix[MAX_SIDE]{};
     int inlet[MAX_SIDE]{}, row[MAX_SIDE]{}, east[MAX_SIDE]{};
     for (int port = 0; port < side; ++port) {
@@ -81,9 +83,8 @@ direct_square(int side, int multiplier, int phase, int west, int south) {
         row[port] = south % south_radix[port];
         south /= south_radix[port];
     }
-    const bool all_west_zero = zero_strip;
     std::array<int, 8> strip{};
-    if (all_west_zero) {
+    if (zero_strip) {
         const int rank = row[0] + base * row[1];
         strip = multiplier == 2 ? ZERO_WEST_DOUBLE[std::size_t(rank)]
                                 : ZERO_WEST_FIVE[std::size_t(rank)];
@@ -92,8 +93,8 @@ direct_square(int side, int multiplier, int phase, int west, int south) {
     }
     for (int row_index = 0; row_index < side; ++row_index) {
         int carry =
-            all_west_zero ? strip[std::size_t(row_index)] : inlet[row_index];
-        for (int column_index = all_west_zero ? 2 : 0; column_index < side;
+            zero_strip ? strip[std::size_t(row_index)] : inlet[row_index];
+        for (int column_index = zero_strip ? 2 : 0; column_index < side;
              ++column_index) {
             const auto out =
                 gate(multiplier, base,

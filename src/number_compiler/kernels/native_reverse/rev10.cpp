@@ -196,6 +196,9 @@ static string wave_raw(const Table &tile_value, const string &seed,
     require(output_end <= I(numeric_limits<int>::max()) - MAX_SIDE,
             "coordinate range exceeded");
     const int qmax = int(output_end / tile_side);
+    const auto *option = std::getenv("NUMBER_COMPILER_ENABLE_ZERO_STRIP");
+    const bool strip_enabled =
+        tile_side == 6 && option && string_view(option) == "1";
     string out(size_t(output_end + 1), '0');
     if (macros != nullptr) {
         macros->publish(out, tick_count);
@@ -246,11 +249,12 @@ static string wave_raw(const Table &tile_value, const string &seed,
                 if (spatial_bank) {
                     for (int offset_value = begin; offset_value <= end;
                          ++offset_value) {
-                        if (tile_side == 6 && phase_value == 1 &&
+                        if (strip_enabled && phase_value == 1 &&
                             ew[std::size_t(offset_value)] == 0) {
                             const auto [east, north] = direct_square(
                                 tile_side, tile_value.multiplier_value,
-                                phase_value, 0, sn[std::size_t(offset_value)]);
+                                phase_value, 0, sn[std::size_t(offset_value)],
+                                true);
                             ne[std::size_t(offset_value) + 1] = east;
                             nn[std::size_t(offset_value)] = north;
                             ++st.zero_strip_actions;
@@ -267,14 +271,14 @@ static string wave_raw(const Table &tile_value, const string &seed,
                 } else if (tile_side > 4) {
                     for (int offset_value = begin; offset_value <= end;
                          ++offset_value) {
-                        if (tile_side == 6 && phase_value == 1 &&
+                        if (strip_enabled && phase_value == 1 &&
                             ew[std::size_t(offset_value)] == 0) {
                             ++st.zero_strip_actions;
                         }
                         const auto [east, north] = direct_square(
                             tile_side, tile_value.multiplier_value, phase_value,
                             ew[std::size_t(offset_value)],
-                            sn[std::size_t(offset_value)]);
+                            sn[std::size_t(offset_value)], strip_enabled);
                         ne[std::size_t(offset_value) + 1] = east;
                         nn[std::size_t(offset_value)] = north;
                     }
