@@ -70,7 +70,7 @@ def growing_cost(point: GrowingEdgePoint) -> int:
 def acquire_growing_rail(
     owner: C0PointedOwner, target: int, max_cells: int, window: tuple[int, int] | None
 ) -> RailRead | None:
-    from .c0_growing_source import checked_seed1_growing_anchor
+    from .c0_growing_source import GROWING_ANCHOR_CELLS, checked_seed1_growing_anchor
     from .joined_cut_source import RailRead
     from .temporal_growing_edge import finite_growing_edge
     from .temporal_hashlife_borders import outer_digits
@@ -99,6 +99,8 @@ def acquire_growing_rail(
         raise ValueError("growing-edge source has a foreign receipt")
     used = 0
     if cached is None:
+        if max_cells <= GROWING_ANCHOR_CELLS:
+            return None
         anchor = checked_seed1_growing_anchor()
         if (
             anchor.peak_bits > owner.demand.max_state_bits

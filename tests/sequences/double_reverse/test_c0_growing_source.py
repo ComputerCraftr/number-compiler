@@ -136,3 +136,24 @@ def test_continuation_rejects_in_place_source_and_exit_changes() -> None:
         object.__setattr__(receipt.first, field, value)
         with pytest.raises(ValueError, match="altered"):
             owner.acquire_rail(225, 53, window=(0, 7))
+
+
+def test_unfunded_source_is_never_opened() -> None:
+    from unittest.mock import patch
+
+    from number_compiler.sequences.double_reverse import c0_growing_source
+    from number_compiler.sequences.double_reverse.c0_pointed_aperture import (
+        C0PointedOwner,
+    )
+
+    owner = C0PointedOwner(
+        C0PointedDemand(1, 16, 0, 16, 64), max_nodes=10000, max_cache_entries=20000
+    )
+    with patch.object(
+        c0_growing_source,
+        "checked_seed1_growing_anchor",
+        side_effect=AssertionError("unfunded source was opened"),
+    ):
+        for cap in (1, 60, 61):
+            assert owner.acquire_rail(213, cap, window=(0, 7)) is None
+        assert owner._checked_cached() is None
