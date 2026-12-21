@@ -71,7 +71,7 @@ TICKS = (
 
 
 def test_checkpoint_terminal_against_independent_integer_orbit(tmp_path: Path) -> None:
-    source = Path(__file__).with_name("staircase_checkpoint_oracle.cpp")
+    oracle_path = Path(__file__).with_name("staircase_checkpoint_oracle.cpp")
     binary = tmp_path / "staircase-checkpoint-oracle"
     subprocess.run(
         [
@@ -81,7 +81,7 @@ def test_checkpoint_terminal_against_independent_integer_orbit(tmp_path: Path) -
             "-Wall",
             "-Wextra",
             "-Werror",
-            str(source),
+            str(oracle_path),
             "-o",
             str(binary),
         ],
