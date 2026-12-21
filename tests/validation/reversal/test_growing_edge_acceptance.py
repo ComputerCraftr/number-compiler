@@ -125,3 +125,35 @@ def test_equal_edge_coordinate_does_not_bind_a_foreign_phase() -> None:
     assert 28 % 2 == 30 % 2 == 0
     assert rows[28].startswith("17781675")
     assert rows[30].startswith("49146503")
+
+
+@pytest.mark.parametrize(
+    "demand",
+    [
+        C0PointedDemand(2, 16, 0, 4096, 32768),
+        C0PointedDemand(1, 16, 1, 4096, 32768),
+        C0PointedDemand(1, 30, 0, 4096, 32768),
+    ],
+)
+def test_foreign_source_demand_does_not_issue_growing_edge_action(
+    demand: C0PointedDemand,
+) -> None:
+    owner = C0PointedOwner(demand, max_nodes=10000, max_cache_entries=20000)
+    result = owner.acquire_rail(213, C0_CELL_CAP, window=(0, 7))
+    assert owner.ledger.counters.get("double_reverse_c0_growing_edge_actions", 0) == 0
+    if result is not None:
+        assert result.intact()
+        assert result.current == _lsd_prefix(_literal_rows({213})[213], 7)
+
+
+def test_unsupported_window_does_not_use_shielded_action() -> None:
+    owner = C0PointedOwner(
+        C0PointedDemand(1, 16, 0, 4096, 32768),
+        max_nodes=10000,
+        max_cache_entries=20000,
+    )
+    result = owner.acquire_rail(213, C0_CELL_CAP, window=(0, 8))
+    assert owner.ledger.counters.get("double_reverse_c0_growing_edge_actions", 0) == 0
+    if result is not None:
+        assert result.intact()
+        assert result.current == _lsd_prefix(_literal_rows({213})[213], 8)
