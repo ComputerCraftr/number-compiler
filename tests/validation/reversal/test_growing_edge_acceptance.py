@@ -94,3 +94,34 @@ def test_two_physical_hops_use_the_growing_edge_action(
         current = owner.ledger.counters.get(counter, 0)
         assert current > previous, f"growing-edge action was not exercised at {target}"
         previous = current
+
+
+def test_moving_tap_is_not_a_frozen_coordinate() -> None:
+    rows = _literal_rows(set(range(16, 226, 2)))
+
+    def moving_bit(tick: int) -> int:
+        return int(int(rows[tick][4]) >= 5)
+
+    def fixed_bit(tick: int, coordinate: int) -> int:
+        left_edge = -(tick // 4)
+        return int(int(rows[tick][coordinate - left_edge]) >= 5)
+
+    first = tuple(moving_bit(tick) for tick in range(16, 214, 2))
+    fixed_first = tuple(fixed_bit(tick, 0) for tick in range(16, 214, 2))
+    assert "".join(map(str, first)) == "011101" * 16 + "011"
+    assert sum(a != b for a, b in zip(first, fixed_first, strict=True)) == 53
+    assert (moving_bit(20), fixed_bit(20, 0)) == (1, 0)
+
+    second = tuple(moving_bit(tick) for tick in range(214, 226, 2))
+    fixed_second = tuple(fixed_bit(tick, -49) for tick in range(214, 226, 2))
+    assert "".join(map(str, second)) == "101011"
+    assert sum(a != b for a, b in zip(second, fixed_second, strict=True)) == 4
+    assert (moving_bit(216), fixed_bit(216, -49)) == (0, 1)
+
+
+def test_equal_edge_coordinate_does_not_bind_a_foreign_phase() -> None:
+    rows = _literal_rows({28, 30})
+    assert -(28 // 4) == -(30 // 4) == -7
+    assert 28 % 2 == 30 % 2 == 0
+    assert rows[28].startswith("17781675")
+    assert rows[30].startswith("49146503")
