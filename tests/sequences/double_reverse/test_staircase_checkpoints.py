@@ -1,0 +1,38 @@
+"""Integrity and exact local carry checks for the packaged staircase table."""
+
+from pathlib import Path
+
+from pytest import MonkeyPatch
+
+from number_compiler.arithmetic.automata import staircase_ring as ring
+
+
+def test_cyclic_single_tick_inverse_for_both_phases() -> None:
+    words = (bytes(range(10)), bytes((4, 8, 2, 7, 5, 0, 0, 9, 1, 3)))
+    for tick in (0, 1):
+        for word in words:
+            assert (
+                ring._single_tick(
+                    ring._single_tick(word, tick, inverse=False), tick, inverse=True
+                )
+                == word
+            )
+
+
+def test_tampered_checkpoint_refuses_and_signed_route_remains_available(
+    monkeypatch: MonkeyPatch, tmp_path: Path
+) -> None:
+    data = ring._checkpoint_data()
+    assert data is not None
+    altered = bytearray(data)
+    altered[100] ^= 1
+    (tmp_path / "kernels").mkdir()
+    (tmp_path / "kernels" / "staircase_ring_checkpoints_v1.bin").write_bytes(altered)
+    monkeypatch.setattr(ring, "files", lambda _: tmp_path)
+    ring._checkpoint_data.cache_clear()
+    try:
+        assert ring._checkpoint_terminal(66) is None
+        assert ring.bounded_ring_terminal(33) is None
+        assert ring.bounded_ring_terminal(1) is not None
+    finally:
+        ring._checkpoint_data.cache_clear()

@@ -177,11 +177,11 @@ def test_staircase_receiver_preserves_rotation_and_physical_orientation(
         compiler.clear_powered_cache()
 
 
-def test_bounded_ring_terminals_preserve_digits_and_refuse_unproved_phase() -> None:
+def test_bounded_ring_terminals_preserve_digits_and_decode_checkpoint_phase() -> None:
     assert bounded_ring_terminal(1 << 754131) == bytes((8, 0, 2, 4, 6, 9, 1, 3, 5, 7))
     assert bounded_ring_terminal(1 << 96158) == bytes((4, 4, 1, 9, 8, 0, 1, 6, 2, 1))
     assert bounded_ring_terminal(39_591_935) == bytes(range(10))
-    assert bounded_ring_terminal(33) is None
+    assert bounded_ring_terminal(33) == bytes((7, 2, 6, 2, 7, 9, 1, 8, 1, 2))
 
 
 def test_cyclic_inlet_does_not_authenticate_the_open_train_seam() -> None:

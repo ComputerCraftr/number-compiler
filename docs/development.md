@@ -596,6 +596,18 @@ Select `Comma_CRT_All_Representatives` in the guarded proof command. The
 summary gives the crossing count and terminal event. Physical writer weight
 has its own checked source path.
 
+The fixed ten-column staircase decoder stores a checkpoint every 4,000 physical
+ticks plus the half-orbit endpoint. It verifies the packaged data digest and
+replays at most 2,000 phase-tagged carry steps from the nearest checkpoint.
+Missing or altered data refuse this route, leaving the existing open-seam
+fallback available. The decoder applies only after the existing staircase
+source admission; its table does not certify a physical inlet or seam.
+Regenerate the table by compiling the tracked
+[`generate_staircase_checkpoints.cpp`](../devtools/verification/generate_staircase_checkpoints.cpp)
+and passing its output path as the only argument. Compare the resulting file
+byte for byte with `src/number_compiler/kernels/staircase_ring_checkpoints_v1.bin`.
+Its 49,495 bytes cover the checked finite orbit, not arbitrary digit rings.
+
 The optional `Comma_CRT_Ordered_Real_Future` audit checks a pair of source
 contexts whose current outcomes agree and whose ordered successor classes
 differ. Generate its untrusted XML components with
