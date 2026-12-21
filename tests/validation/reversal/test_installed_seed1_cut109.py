@@ -26,7 +26,7 @@ def test_installed_seed1_cut109_exact_baseline(
     mode: Literal["native", "pure"], tmp_path: Path
 ) -> None:
     python = installed_interpreter(mode)
-    row = (1,)
+    row: tuple[int, ...] = (1,)
     ticks = (2223, 2224, 2512, 2799, 2800)
     witnesses: dict[int, int] = {}
     for tick in range(1, max(ticks) + 1):
