@@ -3,6 +3,7 @@
 import json
 from dataclasses import replace
 from fractions import Fraction
+from typing import cast
 
 import pytest
 
@@ -63,13 +64,13 @@ def test_exact_digit_budget_and_prefix_mask_validation(
     assert check_repeating_pair(Fraction(1, 7), witness, max_state_bits=24) == Fraction(
         37, 65
     )
-    from number_compiler.sequences.double_reverse.rational import _cut_prefix
+    from number_compiler.sequences.double_reverse.rational import cut_prefix
 
     def wrong_mask(remainder: int, denominator: int, extent: int) -> tuple[int, int]:
-        mask, boundary = _cut_prefix(remainder, denominator, extent)
+        mask, boundary = cut_prefix(remainder, denominator, extent)
         return mask + 1, boundary
 
-    monkeypatch.setattr(bridge, "_cut_prefix", wrong_mask)
+    monkeypatch.setattr(bridge, "cut_prefix", wrong_mask)
     with pytest.raises(AssertionError, match="prefix mask"):
         check_repeating_pair(
             Fraction(1, 6), RepeatingWitness(0, "1", "6", 4), max_state_bits=24
@@ -82,5 +83,5 @@ def test_invalid_budget(limit: object) -> None:
         check_repeating_pair(
             Fraction(1, 7),
             RepeatingWitness(0, "", "142857", 1),
-            max_state_bits=limit,  # type: ignore[arg-type]
+            max_state_bits=cast(int, limit),
         )

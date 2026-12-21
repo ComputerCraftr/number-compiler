@@ -13,7 +13,10 @@ from number_compiler.sequences.double_reverse import rational
 def test_repeating_source_rejects_bad_step(
     proposal: tuple[int, int], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(rational, "_decimal_step_proposal", lambda *_: proposal)
+    def invalid_step(*_: object) -> tuple[int, int]:
+        return proposal
+
+    monkeypatch.setattr(rational, "_decimal_step_proposal", invalid_step)
     with pytest.raises(ValueError, match="source digit"):
         NumberCompiler(shared_cache=False).nth_rational_double_reverse(
             Fraction(1, 7), 2
@@ -21,7 +24,10 @@ def test_repeating_source_rejects_bad_step(
 
 
 def test_pair_checker_refuses_wrong_producer(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(rational, "_pair_proposal", lambda *_: Fraction(1))
+    def invalid_pair(*_: object) -> Fraction:
+        return Fraction(1)
+
+    monkeypatch.setattr(rational, "_pair_proposal", invalid_pair)
     with pytest.raises(ValueError, match="pair response"):
         NumberCompiler(shared_cache=False).nth_rational_double_reverse(
             Fraction(1, 6), 2
@@ -44,7 +50,7 @@ def test_decimal_nines_are_not_a_canonical_repeating_source() -> None:
     value = Fraction(9, 9)
     assert rational.finite_radix_scale(value, 100) == 1
     with pytest.raises(AssertionError, match="terminating"):
-        rational._repeating_right_carry(value, 100)
+        rational.repeating_right_carry(value, 100)
     assert NumberCompiler(shared_cache=False).nth_rational_double_reverse(value, 0) == 1
 
 

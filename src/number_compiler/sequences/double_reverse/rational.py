@@ -18,7 +18,7 @@ def check_fraction_size(
         raise BudgetExhausted(message)
 
 
-def _decimal_factors(denominator: int) -> tuple[int, int]:
+def decimal_factors(denominator: int) -> tuple[int, int]:
     twos = (denominator & -denominator).bit_length() - 1
     denominator >>= twos
     fives = 0
@@ -62,16 +62,16 @@ def finite_radix_scale(seed: Fraction, max_state_bits: int) -> int | None:
     """Return the power-of-ten marker for a terminating seed, if it fits."""
     require_even_inputs(seed, 0, 0, max_state_bits)
     check_fraction_size(seed, max_state_bits)
-    places, tail = _decimal_factors(seed.denominator)
+    places, tail = decimal_factors(seed.denominator)
     if tail != 1:
         return None
     return decimal_scale(places, max_state_bits)
 
 
-def _cut_prefix(remainder: int, denominator: int, extent: int) -> tuple[int, int]:
+def cut_prefix(remainder: int, denominator: int, extent: int) -> tuple[int, int]:
     carry_mask = 0
     for _ in range(extent):
-        digit, remainder = divmod(10 * remainder, denominator)
+        digit, remainder = _checked_decimal_step(remainder, denominator)
         carry_mask = 10 * carry_mask + int(digit >= 5)
     return carry_mask, remainder
 
@@ -118,19 +118,16 @@ def _pair_proposal(value: Fraction, carry_field: Fraction) -> Fraction:
     return 2 * (2 * value - Fraction(99, 10) * carry_field)
 
 
-def _repeating_right_carry(value: Fraction, max_state_bits: int) -> Fraction:
+def repeating_right_carry(value: Fraction, max_state_bits: int) -> Fraction:
     """Produce a checked pair response from source digits and a returned cycle."""
     whole, remainder = divmod(value.numerator, value.denominator)
-    prefix, tail = _decimal_factors(value.denominator)
+    prefix, tail = decimal_factors(value.denominator)
     if tail == 1:
         raise AssertionError("repeating 2rev10 source became terminating")
     digit_cap = max_state_bits // 4
     if prefix >= digit_cap:
         raise BudgetExhausted("rational 2rev10 carry word exceeds --max-state-bits")
-    prefix_mask = 0
-    for _ in range(prefix):
-        digit, remainder = _checked_decimal_step(remainder, value.denominator)
-        prefix_mask = 10 * prefix_mask + int(digit >= 5)
+    prefix_mask, remainder = cut_prefix(remainder, value.denominator, prefix)
     boundary = remainder
     if boundary == 0:
         raise ValueError("noncanonical terminating decimal source")
@@ -164,7 +161,7 @@ def validate_finite_scale(seed: Fraction, scale: int, max_state_bits: int) -> No
     """Check the canonical source scale without constructing its marked integer."""
     require_even_inputs(seed, 0, 0, max_state_bits)
     check_fraction_size(seed, max_state_bits)
-    places, tail = _decimal_factors(seed.denominator)
+    places, tail = decimal_factors(seed.denominator)
     if (
         type(scale) is not int
         or tail != 1
@@ -199,7 +196,7 @@ def iterate_repeating(seed: Fraction, ticks: int, max_state_bits: int) -> Fracti
     check_fraction_size(seed, max_state_bits)
     value = seed
     for _ in range(ticks // 2):
-        right = _repeating_right_carry(value, max_state_bits)
+        right = repeating_right_carry(value, max_state_bits)
         check_fraction_size(right, max_state_bits)
         value = 2 * right
         check_fraction_size(value, max_state_bits)

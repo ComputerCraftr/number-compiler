@@ -8,11 +8,11 @@ from dataclasses import dataclass
 from fractions import Fraction
 
 from number_compiler.sequences.double_reverse.rational import (
-    _cut_prefix,
-    _decimal_factors,
-    _repeating_right_carry,
     check_fraction_size,
+    cut_prefix,
+    decimal_factors,
     finite_radix_scale,
+    repeating_right_carry,
     require_even_inputs,
 )
 
@@ -39,7 +39,7 @@ def check_repeating_pair(
         c not in "0123456789" for c in witness.prefix + witness.period
     ):
         raise ValueError("invalid decimal witness")
-    prefix_length, tail = _decimal_factors(value.denominator)
+    prefix_length, tail = decimal_factors(value.denominator)
     if tail == 1 or len(witness.prefix) != prefix_length:
         raise ValueError("wrong repeating branch or prefix length")
     if len(witness.prefix) + len(witness.period) > max_state_bits // 4:
@@ -47,7 +47,7 @@ def check_repeating_pair(
     whole, remainder = divmod(value.numerator, value.denominator)
     if whole != witness.whole:
         raise ValueError("wrong whole part")
-    prefix_mask, boundary = _cut_prefix(remainder, value.denominator, prefix_length)
+    prefix_mask, boundary = cut_prefix(remainder, value.denominator, prefix_length)
     derived_prefix_mask = 0
     for ch in witness.prefix:
         digit, remainder = divmod(10 * remainder, value.denominator)
@@ -78,7 +78,7 @@ def check_repeating_pair(
         prefix_mask * cycle + period_mask, 10**prefix_length * cycle
     )
     expected = 2 * (2 * value - Fraction(99, 10) * field)
-    actual = 2 * _repeating_right_carry(value, max_state_bits)
+    actual = 2 * repeating_right_carry(value, max_state_bits)
     if actual != expected:
         raise AssertionError("production carry differs from checked source witness")
     return actual
