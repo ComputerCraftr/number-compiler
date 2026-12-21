@@ -130,7 +130,9 @@ def observe(context: QueryContext, name: ObservationId) -> Packet:
             and context.request.presentation.no_value
         ):
             from number_compiler.sequences.double_reverse.c0_pointed_aperture import (
+                C0_CELL_CAP,
                 C0PointedDemand,
+                growing_edge_source_demand,
                 packed_c0_source_demand,
             )
 
@@ -138,6 +140,24 @@ def observe(context: QueryContext, name: ObservationId) -> Packet:
             incoming = C0PointedDemand(
                 query.seed, query.index, start, query.max_steps, query.max_state_bits
             )
+            edge = growing_edge_source_demand(incoming, count)
+            if edge is not None:
+                rail = _packed_read(
+                    context,
+                    edge,
+                    lambda owner: owner.acquire_rail(
+                        query.index, C0_CELL_CAP, window=(start, start + count)
+                    ),
+                )
+                if rail is not None:
+                    if (
+                        not rail.intact()
+                        or rail.tick != query.index
+                        or rail.current_start != start
+                        or len(rail.current) != count
+                    ):
+                        raise ValueError("misaligned growing-edge readout")
+                    return publish_band(context, name, start, count, 10, rail.current)
             source = packed_c0_source_demand(incoming)
             if (
                 source is not None
