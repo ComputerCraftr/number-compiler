@@ -228,3 +228,27 @@ def test_padded_h_longer_dyadic_windows(multiplier: int, generation: int) -> Non
     assert ledger.counters[carry_keys.REFLECTED_H_PRIMITIVE_TRANSITIONS] > 0
     assert ledger.counters[carry_keys.REFLECTED_H_COMPUTED_CONES] > 0
     assert ledger.counters[carry_keys.REFLECTED_H_REUSED_CONES] > 0
+
+
+@pytest.mark.parametrize("multiplier", (2, 5))
+@pytest.mark.parametrize("seed", (1000000001, 1000100010, 2222222222))
+def test_padded_h_zero_and_intermittent_source_controls(
+    multiplier: int, seed: int
+) -> None:
+    """Every source column and the full endpoint remain observable."""
+    ledger = ResourceLedger()
+    owner = ledger.register("padded-h-control", "scratch")
+    expected = seed
+    for generation in range(33):
+        actual = padded_h_endpoint(
+            seed,
+            generation,
+            multiplier,
+            ledger=ledger,
+            scratch_owner=owner,
+            max_state_bits=1024,
+        )
+        assert actual == expected
+        assert ledger.account_usage(owner) == (0, 0)
+        expected = multiplier * int(str(expected)[::-1])
+    ledger.mark_disposed(owner)
