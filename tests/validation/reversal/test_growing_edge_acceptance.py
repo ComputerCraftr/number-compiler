@@ -91,6 +91,8 @@ def test_two_physical_hops_use_the_growing_edge_action(
         assert result is not None and result.intact()
         assert result.tick == target and result.current_start == 0
         assert result.current == _lsd_prefix(rows[target], 7)
+        assert result.prior_units == int(rows[target - 1][-1])
+        assert result.units == int(rows[target][-1])
         current = owner.ledger.counters.get(counter, 0)
         assert current > previous, f"growing-edge action was not exercised at {target}"
         previous = current

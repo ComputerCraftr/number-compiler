@@ -615,6 +615,7 @@ class C0PointedOwner:
         from .c0_growing_source import checked_seed1_growing_anchor
         from .joined_cut_source import RailRead
         from .temporal_growing_edge import finite_growing_edge
+        from .temporal_hashlife_borders import outer_digits
 
         if (
             type(self.demand) is not C0PointedDemand
@@ -731,7 +732,8 @@ class C0PointedOwner:
         # this low-band route does not consume or advertise that face.
         previous = b""
         start = window[0]
-        binding = (target, current, previous, start, 0, units, 0)
+        prior_units = outer_digits((anchor.phase + target - 1 - anchor.tick) % 4)[1]
+        binding = (target, current, previous, start, 0, units, prior_units)
         return RailRead(
             target,
             current,
@@ -742,7 +744,7 @@ class C0PointedOwner:
             start,
             0,
             units,
-            0,
+            prior_units,
             binding,
         )
 
