@@ -139,6 +139,66 @@ def _cut_windows(compiler: NumberCompiler) -> None:
         value = 2 * int(decimal[::-1])
 
 
+def _growing_edge() -> None:
+    from unittest.mock import patch
+
+    from number_compiler.sequences.double_reverse import (
+        diagonal_c0_aperture,
+        packed_c0_aperture,
+    )
+    from number_compiler.sequences.double_reverse.c0_pointed_aperture import (
+        C0_CELL_CAP,
+        C0PointedDemand,
+        C0PointedOwner,
+    )
+
+    owner = C0PointedOwner(
+        C0PointedDemand(1, 16, 0, 4096, 32768), max_nodes=10000, max_cache_entries=20000
+    )
+    value = 1
+    for tick in range(226):
+        if tick in (213, 225):
+            digits = str(value)[::-1]
+            with (
+                patch.object(
+                    diagonal_c0_aperture,
+                    "issue_diagonal_inlet",
+                    side_effect=AssertionError,
+                ),
+                patch.object(
+                    packed_c0_aperture,
+                    "issue_packed_c0_aperture",
+                    side_effect=AssertionError,
+                ),
+            ):
+                result = owner.acquire_rail(tick, C0_CELL_CAP, window=(0, 7))
+            assert result is not None and result.intact()
+            assert result.current == bytes(map(int, digits[:7]))
+            assert owner.ledger.counters["double_reverse_c0_growing_edge_actions"] == (
+                1 if tick == 213 else 2
+            )
+            for count in (7, 8):
+                packet = json.loads(
+                    _cli(
+                        "--seed",
+                        "1",
+                        "--nth",
+                        str(tick),
+                        "--no-value",
+                        "--info",
+                        "spatial.digit-band",
+                        "--spatial-band-count",
+                        str(count),
+                        "--spatial-band-start",
+                        "0",
+                        "--format",
+                        "json",
+                    ).stdout
+                )
+                assert packet["info"]["spatial.digit-band"]["digits"] == digits[:count]
+        value = 2 * int(str(value)[::-1])
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=("native", "pure"))
@@ -149,6 +209,7 @@ def main() -> None:
     compiler = NumberCompiler(shared_cache=False)
     _seeds(compiler)
     _cut_windows(compiler)
+    _growing_edge()
     print(f"Passed {mode} exact seed API, CLI, refusals and cut windows")
 
 

@@ -10,7 +10,6 @@ from .packed_c0_aperture import reverse_double_digits
 from .temporal_hashlife_borders import PHYSICAL_GROWTH_CYCLES, edge_phase
 from .temporal_mixed_adic_consumer import certified_edge_action, source_entry_word
 
-
 # Total source widths charged through the fixed tick-16 anchor.
 GROWING_ANCHOR_CELLS = 61
 
