@@ -11,7 +11,7 @@ from devtools.verification.rational_source_bridge import (
     check_finite_marker,
     check_repeating_pair,
 )
-from number_compiler import DoubleReverseTermQuery, NumberCompiler
+from number_compiler import NumberCompiler
 from number_compiler.api.cli import main
 
 
@@ -43,25 +43,6 @@ def test_repeating_witness_matches_public_api_and_cli(
     ):
         with pytest.raises(ValueError):
             check_repeating_pair(source, invalid, max_state_bits=4096)
-
-
-@pytest.mark.parametrize("literal", ["0", "0.5", "0.0500", "1.250", "12.0005"])
-def test_fixed_marker_matches_actual_public_integer_owner(
-    literal: str, capsys: pytest.CaptureFixture[str]
-) -> None:
-    source = Fraction(literal)
-    integer, scale = check_finite_marker(source, max_state_bits=4096)
-    compiler = NumberCompiler(shared_cache=False)
-    for tick in (0, 2, 4, 6):
-        expected = Fraction(
-            compiler.nth(DoubleReverseTermQuery(tick, seed=integer)), scale
-        )
-        assert compiler.nth_rational_double_reverse(source, tick) == expected
-        assert (
-            main(["2rev10", "--seed", literal, "--nth", str(tick), "--format", "json"])
-            == 0
-        )
-        assert Fraction(str(json.loads(capsys.readouterr().out)["value"])) == expected
 
 
 def test_wrong_branch_refuses() -> None:

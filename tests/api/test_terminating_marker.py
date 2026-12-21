@@ -5,6 +5,7 @@ from fractions import Fraction
 
 import pytest
 
+from devtools.verification.rational_source_bridge import check_finite_marker
 from number_compiler import DoubleReverseTermQuery, NumberCompiler
 from number_compiler.api.cli import main
 
@@ -20,6 +21,7 @@ def test_cli_finite_marker_orbit(
         places += 1
     scale = 10**places
     integer = seed.numerator * (scale // denominator)
+    assert check_finite_marker(seed, max_state_bits=4096) == (integer, scale)
     compiler = NumberCompiler(shared_cache=False)
     for tick in (0, 2, 4, 6):
         expected = Fraction(
