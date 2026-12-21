@@ -37,6 +37,31 @@ static constexpr std::pair<int, int> gate(int multiplier, int base, bool odd,
                : std::pair{combined / base, combined % base};
 }
 
+// Exact responses of the first two columns to three zero-west blocks.
+// Each table entry records all six east ports and both final north ports.
+constexpr auto zero_west_strip_table(int multiplier) {
+    std::array<std::array<int, 8>, 10> table{};
+    const int base = 10 / multiplier;
+    for (int south = 0; south < 10; ++south) {
+        int row[2]{south % base, south / base};
+        for (int i = 0; i < 6; ++i) {
+            int carry = 0;
+            for (int j = 0; j < 2; ++j) {
+                const auto result =
+                    gate(multiplier, base, (1 + i + j) % 2 != 0, carry, row[j]);
+                carry = result.first;
+                row[j] = result.second;
+            }
+            table[std::size_t(south)][std::size_t(i)] = carry;
+        }
+        table[std::size_t(south)][6] = row[0];
+        table[std::size_t(south)][7] = row[1];
+    }
+    return table;
+}
+inline constexpr auto ZERO_WEST_DOUBLE = zero_west_strip_table(2);
+inline constexpr auto ZERO_WEST_FIVE = zero_west_strip_table(5);
+
 // The same exact cell law describes both the finite table and its scalar
 // oracle. Boundary ranks use least-significant mixed-radix digits first.
 static constexpr std::pair<int, int>
@@ -45,6 +70,7 @@ direct_square(int side, int multiplier, int phase, int west, int south) {
         throw std::runtime_error("invalid diagonal square");
     }
     const int base = 10 / multiplier;
+    const bool zero_strip = side == 6 && phase == 1 && west == 0;
     int west_radix[MAX_SIDE]{}, south_radix[MAX_SIDE]{};
     int inlet[MAX_SIDE]{}, row[MAX_SIDE]{}, east[MAX_SIDE]{};
     for (int port = 0; port < side; ++port) {
@@ -55,9 +81,20 @@ direct_square(int side, int multiplier, int phase, int west, int south) {
         row[port] = south % south_radix[port];
         south /= south_radix[port];
     }
+    const bool all_west_zero = zero_strip;
+    std::array<int, 8> strip{};
+    if (all_west_zero) {
+        const int rank = row[0] + base * row[1];
+        strip = multiplier == 2 ? ZERO_WEST_DOUBLE[std::size_t(rank)]
+                                : ZERO_WEST_FIVE[std::size_t(rank)];
+        row[0] = strip[6];
+        row[1] = strip[7];
+    }
     for (int row_index = 0; row_index < side; ++row_index) {
-        int carry = inlet[row_index];
-        for (int column_index = 0; column_index < side; ++column_index) {
+        int carry =
+            all_west_zero ? strip[std::size_t(row_index)] : inlet[row_index];
+        for (int column_index = all_west_zero ? 2 : 0; column_index < side;
+             ++column_index) {
             const auto out =
                 gate(multiplier, base,
                      phase_at(phase + column_index + row_index) != 0, carry,
