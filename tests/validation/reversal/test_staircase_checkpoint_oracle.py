@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import subprocess
 from pathlib import Path
+from random import Random
 
 import pytest
 
@@ -45,7 +46,7 @@ PAIRS = (
     2 * H,
     2 * H + 1,
     123456789012345678901234567890,
-)
+) + tuple(Random(20261221 + i).randrange(2 * H) for i in range(12))
 TICKS = (
     0,
     1,
@@ -66,7 +67,7 @@ TICKS = (
     2 * H,
     2 * H + 1,
     123456789012345678901234567891,
-)
+) + tuple(Random(20261321 + i).randrange(2 * H) for i in range(12))
 
 
 def test_checkpoint_terminal_against_independent_integer_orbit(tmp_path: Path) -> None:
