@@ -15,6 +15,8 @@ import tempfile
 import time
 from pathlib import Path
 
+from devtools.runs import run_reported
+
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
@@ -99,4 +101,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(run_reported(main))

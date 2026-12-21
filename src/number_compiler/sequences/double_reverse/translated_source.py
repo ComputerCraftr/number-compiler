@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import Iterator
 from contextlib import closing
 from typing import TYPE_CHECKING
@@ -18,6 +19,7 @@ from number_compiler.arithmetic.automata.staircase_ring import (
 )
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.contracts.input_validation import require_integer
+from number_compiler.resources.ledger import LedgerReservation
 from number_compiler.resources.metric_keys import arithmetic_automata as _policy_keys
 from number_compiler.resources.metric_keys import double_reverse as keys
 from number_compiler.sequences.double_reverse.open_staircase import (
@@ -423,3 +425,29 @@ def _iter_fallback_band(
         ) as digits:
             yield from digits
         return
+
+
+def dispatch_digit_band(
+    term: DoubleReverseTerm, start: int, count: int, scratch_owner: int
+) -> tuple[int, ...]:
+    """Use the certified cut only for a funded single-digit request."""
+    if (
+        count == 1
+        and term.seed == 1
+        and term.generation >= 2224
+        and os.environ.get("NUMBER_COMPILER_ENABLE_SEED1_CUT109") == "1"
+        and term.estimated_bit_length <= term.max_state_bits
+    ):
+        from .certified_rail_guard import load_registered
+
+        term.validate_source_binding()
+        start = require_integer(start, "digit coordinate", 0)
+        require_integer(count, "digit band width", 1, term.max_state_bits)
+        rail = load_registered()
+        if rail is not None:
+            observed = rail.lookup(term.seed, term.generation, start)
+            if observed is not None:
+                with LedgerReservation(term.resource_ledger, scratch_owner) as scratch:
+                    scratch.reserve(entries=1, nodes=1)
+                    return (observed,)
+    return read_digit_band(term, start, count)
