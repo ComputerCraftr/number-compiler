@@ -127,6 +127,28 @@ def test_equal_edge_coordinate_does_not_bind_a_foreign_phase() -> None:
     assert rows[30].startswith("49146503")
 
 
+def test_conditional_action_stream_matches_literal_moving_tap() -> None:
+    """Compare action output with physical rows, without trusting its fixture."""
+    from number_compiler.sequences.double_reverse.temporal_growing_edge import (
+        finite_growing_edge,
+    )
+
+    rows = _literal_rows(set(range(16, 226, 2)))
+    source = bytes(int(digit) for digit in rows[16])
+    first = finite_growing_edge(frozenset((source,)), 16, -4, 197, max_work=5000)
+    second = finite_growing_edge(first.states, 213, first.edge, 12, max_work=5000)
+    for action, ticks in (
+        (first, range(16, 214, 2)),
+        (second, range(214, 226, 2)),
+    ):
+        expected = tuple(int(int(rows[tick][4]) >= 5) for tick in ticks)
+        observed = tuple(action.right.bit(i) for i in range(action.right.length))
+        assert observed == expected
+    assert first.edge == -53 and second.edge == -56
+    assert first.common_prefix() == _lsd_prefix(rows[213], 7)
+    assert second.common_prefix() == _lsd_prefix(rows[225], 7)
+
+
 @pytest.mark.parametrize(
     "demand",
     [
