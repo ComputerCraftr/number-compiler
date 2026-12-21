@@ -46,6 +46,27 @@ PAIRS = (
     2 * H + 1,
     123456789012345678901234567890,
 )
+TICKS = (
+    0,
+    1,
+    1999,
+    2000,
+    2001,
+    3999,
+    4000,
+    4001,
+    5999,
+    6000,
+    6001,
+    8_634_447,
+    H - 1,
+    H,
+    H + 1,
+    2 * H - 1,
+    2 * H,
+    2 * H + 1,
+    123456789012345678901234567891,
+)
 
 
 def test_checkpoint_terminal_against_independent_integer_orbit(tmp_path: Path) -> None:
@@ -92,3 +113,19 @@ def test_checkpoint_terminal_against_independent_integer_orbit(tmp_path: Path) -
                 first = start - pair - 4 + rotation
                 expected = tuple(ring[(first + j) % 10] for j in range(13))
                 assert staircase_band(source, pair, start, 13, ledger) == expected
+
+    from number_compiler.arithmetic.automata.staircase_ring import _checkpoint_terminal
+
+    result = subprocess.run(
+        [str(binary), "--ticks", *(str(tick) for tick in TICKS)],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=15,
+    )
+    ticks_reference = {
+        int(index): bytes(int(digit) for digit in word)
+        for index, word in (line.split() for line in result.stdout.splitlines())
+    }
+    for tick in TICKS:
+        assert _checkpoint_terminal(tick) == ticks_reference[tick % (2 * H)], tick

@@ -24,7 +24,7 @@ Word reverse10(Word value) {
 
 Word sheet(Word value) { return reverse10((2 * value) % modulus); }
 
-Word index_mod_period(const std::string &text) {
+Word index_mod_period(const std::string &text, Word index_period) {
     Word result = 0;
     if (text.empty()) {
         throw std::invalid_argument("empty index");
@@ -33,7 +33,7 @@ Word index_mod_period(const std::string &text) {
         if (ch < '0' || ch > '9') {
             throw std::invalid_argument("invalid index");
         }
-        result = (10 * result + static_cast<Word>(ch - '0')) % period;
+        result = (10 * result + static_cast<Word>(ch - '0')) % index_period;
     }
     return result;
 }
@@ -41,20 +41,26 @@ Word index_mod_period(const std::string &text) {
 
 int main(int argc, char **argv) {
     std::vector<Word> indices;
-    for (int i = 1; i < argc; ++i) {
-        indices.push_back(index_mod_period(argv[i]));
+    const bool ticks = argc > 1 && std::string(argv[1]) == "--ticks";
+    for (int i = ticks ? 2 : 1; i < argc; ++i) {
+        indices.push_back(
+            index_mod_period(argv[i], ticks ? 2 * period : period));
     }
     std::sort(indices.begin(), indices.end());
     indices.erase(std::unique(indices.begin(), indices.end()), indices.end());
     Word current = 9'876'543'210ULL;
     Word phase = 0;
     for (const Word index : indices) {
-        while (phase < index) {
+        const Word pair = ticks ? index / 2 : index;
+        while (phase < pair) {
             current = sheet(sheet(current));
             ++phase;
         }
         // Internal staircase words use the reverse of the physical numeral.
+        const Word output = ticks && index % 2 != 0
+                                ? (10 * (modulus - sheet(current))) % modulus
+                                : current;
         std::cout << index << ' ' << std::setfill('0') << std::setw(10)
-                  << reverse10(current) << '\n';
+                  << reverse10(output) << '\n';
     }
 }
