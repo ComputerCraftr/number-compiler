@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from hashlib import sha256
 from importlib.resources import files
-from typing import Final
+from typing import Final, cast
 
 _EXPORT: Final = "double_reverse_seed1_cut109_v1.json"
 CUT109_SHA256: Final = (
@@ -39,7 +39,7 @@ def decode_export(payload: bytes, registered_sha256: str) -> CertifiedRail:
     if sha256(payload).hexdigest() != registered_sha256:
         raise ValueError("unregistered seed 1 cut 109 export")
     try:
-        data = json.loads(payload)
+        raw: object = json.loads(payload)
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ValueError("invalid seed 1 cut 109 export") from exc
     constants = {
@@ -53,7 +53,10 @@ def decode_export(payload: bytes, registered_sha256: str) -> CertifiedRail:
         "width": 1112,
         "period": 576,
     }
-    if type(data) is not dict or set(data) != {*constants, "births", "digits"}:
+    if type(raw) is not dict:
+        raise ValueError("invalid seed 1 cut 109 export fields")
+    data = cast(dict[str, object], raw)
+    if set(data) != {*constants, "births", "digits"}:
         raise ValueError("invalid seed 1 cut 109 export fields")
     if any(type(data[k]) is not type(v) or data[k] != v for k, v in constants.items()):
         raise ValueError("invalid seed 1 cut 109 export metadata")
