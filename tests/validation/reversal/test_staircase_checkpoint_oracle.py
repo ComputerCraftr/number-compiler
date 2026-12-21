@@ -127,6 +127,8 @@ def test_checkpoint_terminal_against_independent_integer_orbit(tmp_path: Path) -
         int(index): bytes(int(digit) for digit in word)
         for index, word in (line.split() for line in result.stdout.splitlines())
     }
+    # The physical numeral is the reverse of the internal word.
+    assert ticks_reference[H][::-1] == bytes((8, 7, 6, 5, 4, 3, 2, 1, 0, 9))
     for tick in TICKS:
         tick_ledger = ResourceLedger()
         assert (

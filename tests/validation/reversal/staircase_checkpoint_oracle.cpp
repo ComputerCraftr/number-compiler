@@ -57,9 +57,8 @@ int main(int argc, char **argv) {
             ++phase;
         }
         // Internal staircase words use the reverse of the physical numeral.
-        const Word output = ticks && index % 2 != 0
-                                ? (10 * (modulus - sheet(current))) % modulus
-                                : current;
+        const Word output =
+            ticks && index % 2 != 0 ? (2 * current) % modulus : current;
         std::cout << index << ' ' << std::setfill('0') << std::setw(10)
                   << reverse10(output) << '\n';
     }
