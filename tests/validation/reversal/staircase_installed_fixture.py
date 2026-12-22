@@ -8,6 +8,7 @@ import sys
 import tempfile
 from importlib.util import find_spec
 from pathlib import Path
+from unittest.mock import patch
 
 from number_compiler import DoubleReverseTermQuery, NumberCompiler
 from number_compiler.arithmetic.automata import staircase_ring as ring
@@ -86,15 +87,13 @@ def main() -> None:
         fake = temp / "corrupt" / "kernels"
         fake.mkdir(parents=True)
         (fake / "staircase_ring_checkpoints_v1.bin").write_bytes(packed + b"x")
-        original_files = ring.files
-        ring.files = lambda _name: fake.parent
-        ring._checkpoint_data.cache_clear()
-        try:
-            assert ring.bounded_ring_terminal(-65, inverse_checkpoint=True) is None
-            assert ring.bounded_ring_terminal(1) is not None
-        finally:
-            ring.files = original_files
+        with patch.object(ring, "files", return_value=fake.parent):
             ring._checkpoint_data.cache_clear()
+            try:
+                assert ring.bounded_ring_terminal(-65, inverse_checkpoint=True) is None
+                assert ring.bounded_ring_terminal(1) is not None
+            finally:
+                ring._checkpoint_data.cache_clear()
         result = subprocess.run(
             [str(physical)], capture_output=True, text=True, check=True, timeout=15
         )

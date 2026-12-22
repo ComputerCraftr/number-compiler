@@ -42,12 +42,12 @@ def test_tampered_checkpoint_refuses_and_signed_route_remains_available(
 
 
 def test_oversized_checkpoint_read_is_bounded(monkeypatch: MonkeyPatch) -> None:
-    requests: list[int] = []
+    requests: list[int | None] = []
 
     class TrackedStream(BytesIO):
-        def read(self, size: int = -1) -> bytes:
+        def read(self, size: int | None = -1) -> bytes:
             requests.append(size)
-            return super().read(size)
+            return super().read() if size is None else super().read(size)
 
     class OversizedResource:
         def joinpath(self, *_parts: str) -> OversizedResource:
