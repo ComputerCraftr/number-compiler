@@ -99,6 +99,11 @@ class Job:
         )
 
 
+def identity(path: Path) -> tuple[Path, int, int]:
+    info = path.stat()
+    return path.resolve(strict=True), info.st_dev, info.st_ino
+
+
 def frontier(job: Job, stale: tuple[str, ...]) -> Job:
     """Select one stale heap whose local parent chain is otherwise warm."""
     sessions, selected, _ = select_proof_sessions(
@@ -109,7 +114,9 @@ def frontier(job: Job, stale: tuple[str, ...]) -> Job:
     if not candidates or not candidates <= parents:
         raise ValueError("unknown or external stale session")
     for s in sessions:
-        if s.name in candidates and s.parent not in candidates:
+        if s.name in candidates and candidates.intersection(
+            session_dependency_closure(sessions, (s.name,))
+        ) == {s.name}:
             return replace(job, roots=(s.name,), release=False)
     raise ValueError("no ready heap")
 
@@ -119,6 +126,24 @@ def run_turn(job: Job, lock: Path, logs: Path, *, slot: int = 480) -> str:
     if type(slot) is not int or not ISABELLE_SESSION_SECONDS + 90 <= slot <= 1200:
         raise ValueError("invalid turn budget")
     initial = job.cold()
+    bound = (
+        job.cwd,
+        job.executable,
+        job.cache,
+        job.cache / "home",
+        job.cache / "owner.json",
+    )
+    stamp = tuple(map(identity, bound))
+
+    def verify() -> None:
+        job.check()
+        if tuple(map(identity, bound)) != stamp:
+            raise ValueError("checkout, executable or cache replaced")
+        if any(
+            os.path.lexists(job.cache / item) for item in ("active.json", "worktree")
+        ):
+            raise RuntimeError("cache retirement unconfirmed")
+
     logs.mkdir(parents=True, exist_ok=False)
     quarantine = lock.with_name(lock.name + ".quarantine")
     with lock.open("a+b") as lease:
@@ -130,7 +155,7 @@ def run_turn(job: Job, lock: Path, logs: Path, *, slot: int = 480) -> str:
         def invoke(
             target: Job, label: str, probe: bool
         ) -> tuple[Path, tuple[str, ...]]:
-            target.check()
+            verify()
             remaining = end - time.monotonic()
             if remaining < (15 if probe else ISABELLE_SESSION_SECONDS + 30):
                 raise TimeoutError("insufficient remaining turn budget")
@@ -144,6 +169,7 @@ def run_turn(job: Job, lock: Path, logs: Path, *, slot: int = 480) -> str:
                     memory_bytes=ISABELLE_MEMORY_BYTES,
                     environment={**os.environ, "PYTHONPATH": str(target.cwd / "src")},
                 )
+                verify()
                 if not result.cleanup_confirmed:
                     raise RuntimeError("unverified process retirement")
             except BaseException:
