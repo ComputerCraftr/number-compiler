@@ -17,7 +17,6 @@ from number_compiler.sequences.double_reverse import (
     suffix_return_miter,
 )
 from number_compiler.sequences.double_reverse.power import DoubleReverseTerm
-from tests.support.private_attributes import private_test_attribute
 from tests.validation.reversal.test_reflected_boundary_closure import literal_snapshots
 
 if TYPE_CHECKING:
@@ -113,9 +112,9 @@ def test_packed_band_uses_one_source_receipt_for_distinct_ticks(
         assert owner.acquire_packed_band(rejected, count) is None
     assert owner.ledger.snapshot() == before
 
-    checked = private_test_attribute(owner, "_checked_cached")
-    assert callable(checked)
-    aperture = private_test_attribute(checked(), "aperture")
+    receipt = owner.checked_receipt()
+    assert isinstance(receipt, c0_pointed_aperture.PackedC0Point)
+    aperture = receipt.aperture
     assert isinstance(aperture, packed_c0_aperture.PackedC0Aperture)
     object.__setattr__(aperture, "phase", 1)
     try:

@@ -1,8 +1,6 @@
 """Only the checked even rail may lend its packed inlet to the clipped atlas."""
 
-from collections.abc import Callable
 from importlib import import_module
-from typing import cast
 
 import pytest
 
@@ -13,7 +11,6 @@ from number_compiler.sequences.double_reverse.c0_pointed_aperture import (
     C0PointedOwner,
     PackedC0Point,
 )
-from tests.support.private_attributes import private_test_attribute
 
 pytestmark = pytest.mark.validation
 
@@ -29,10 +26,8 @@ def test_clipped_owner_budget_and_publication(monkeypatch: pytest.MonkeyPatch) -
     )
     window = (412, 416)
     assert source.acquire_rail(9968, C0_CELL_CAP, window=window) is not None
-    get = cast(
-        Callable[[], PackedC0Point], private_test_attribute(source, "_checked_cached")
-    )
-    point = get()
+    point = source.checked_receipt()
+    assert isinstance(point, PackedC0Point)
     checked = point.returned
     assert checked is not None
     ledger = source.ledger

@@ -197,8 +197,7 @@ def main() -> None:
             else:
                 raise AssertionError("altered physical seam was accepted")
         for owner in owners.values():
-            checked_method = "_checked_cached"
-            cached = getattr(owner, checked_method)()
+            cached = owner.checked_receipt()
             assert isinstance(cached, c0_pointed_aperture.PackedC0Point)
             aperture = cached.aperture
             phase = aperture.phase

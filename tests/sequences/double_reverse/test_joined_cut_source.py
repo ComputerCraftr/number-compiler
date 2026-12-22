@@ -17,7 +17,6 @@ from number_compiler.sequences.double_reverse.joined_cut_source import (
     joined_band,
     joined_projection,
 )
-from tests.support.private_attributes import private_test_attribute
 from tests.validation.reversal.test_reflected_boundary_closure import literal_snapshots
 
 
@@ -68,9 +67,7 @@ def test_physical_ports_and_cost_across_distinct_returns() -> None:
         assert (
             metrics.resource_audit_complete and metrics.forbidden_future_payloads == 0
         )
-        cached = private_test_attribute(owner, "_checked_cached")
-        assert callable(cached)
-        receipt = cached()
+        receipt = owner.checked_receipt()
         assert isinstance(receipt, PackedC0Point)
         assert receipt.returned is not None and receipt.returned.selection is not None
         object.__setattr__(receipt.returned.selection, "offset", 42)
