@@ -201,6 +201,7 @@ def test_corrupt_or_missing_table_falls_back(monkeypatch: pytest.MonkeyPatch) ->
                 ring._checkpoint_data.cache_clear()
                 assert ring._checkpoint_data() is None
                 assert ring.bounded_ring_terminal(1000) is None
+                assert ring.bounded_ring_terminal(-65, inverse_checkpoint=True) is None
                 assert ring.bounded_ring_terminal(1) is not None
     finally:
         ring._checkpoint_data.cache_clear()
