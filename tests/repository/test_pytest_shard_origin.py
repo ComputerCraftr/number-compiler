@@ -6,7 +6,7 @@ import json
 import sysconfig
 import xml.etree.ElementTree as ET
 import zipfile
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from pathlib import Path
 from typing import cast
 
@@ -96,11 +96,7 @@ def _fixture(
         "NUMBER_COMPILER_INSTALLED_PYTHON": str(roots["native"] / "bin/python"),
         "NUMBER_COMPILER_INSTALLED_PURE_PYTHON": str(roots["pure"] / "bin/python"),
     }
-    make_environment = cast(
-        Callable[[Path, Mapping[str, str]], dict[str, str]],
-        private_test_attribute(execution, "_environment"),
-    )
-    environment = make_environment(repo, supplied)
+    environment = execution.turn_environment(repo, supplied)
     ctx = origin.capture_origin_context(
         repo,
         run,
@@ -269,3 +265,37 @@ def test_failed_collection_cannot_issue_origin(
             ctx, ctx.run_root / "collection", environment=env
         )
     assert not (ctx.run_root / "shard-origins/collection.json").exists()
+
+
+def test_installed_wheel_rejects_extra_and_forged_bytecode(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import py_compile
+
+    ctx, _ = _fixture(tmp_path, monkeypatch)
+    wheel = Path(str(ctx.wheels[1]["path"]))
+    environment = tmp_path / "pure"
+    package = environment / "lib/python3.15/site-packages/number_compiler"
+    check = cast(
+        Callable[[Path, Path], None], private_test_attribute(origin, "_wheel_installed")
+    )
+    source = package / "__init__.py"
+    cache = Path(cast(str, py_compile.compile(str(source), doraise=True)))
+    check(wheel, environment)
+    valid = cache.read_bytes()
+    other = tmp_path / "other.py"
+    other.write_text("VALUE = 2\n")
+    forged = Path(cast(str, py_compile.compile(str(other), doraise=True))).read_bytes()
+    cache.write_bytes(valid[:16] + forged[16:])
+    with pytest.raises(ValueError, match="bytecode"):
+        check(wheel, environment)
+    cache.write_bytes(valid + b"extra")
+    with pytest.raises(ValueError, match="bytecode"):
+        check(wheel, environment)
+    cache.write_bytes(valid)
+    extra = package / "injected.py"
+    extra.write_text("VALUE = 3\n")
+    with pytest.raises(ValueError, match="bytecode"):
+        check(wheel, environment)
+    extra.unlink()
+    check(wheel, environment)

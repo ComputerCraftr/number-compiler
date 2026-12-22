@@ -9,10 +9,13 @@ wheel and proof join gates.
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
+import marshal
 import os
 import stat
 import sys
+import types
 import zipfile
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass
@@ -176,10 +179,63 @@ def _runner_roots() -> tuple[Path, Path]:
     )
 
 
+def _check_bytecode(path: Path, package: Path, sources: Mapping[str, bytes]) -> None:
+    """Accept interpreter-generated caches only when they compile the wheel source."""
+    try:
+        source = Path(importlib.util.source_from_cache(str(path)))
+        relative = source.relative_to(package.parent).as_posix()
+        data = sources[relative]
+        choices = {
+            Path(importlib.util.cache_from_source(str(source), optimization="")): 0,
+            Path(importlib.util.cache_from_source(str(source), optimization="1")): 1,
+            Path(importlib.util.cache_from_source(str(source), optimization="2")): 2,
+        }
+        optimization = choices[path]
+        if path.stat().st_size > max(1_000_000, 16 * len(data) + 65_536):
+            raise ValueError("oversized bytecode")
+        raw = path.read_bytes()
+        if len(raw) < 16 or raw[:4] != importlib.util.MAGIC_NUMBER:
+            raise ValueError("invalid bytecode header")
+        flags = int.from_bytes(raw[4:8], "little")
+        if flags == 0:
+            if (
+                int.from_bytes(raw[8:12], "little")
+                != int(source.stat().st_mtime) & 0xFFFFFFFF
+                or int.from_bytes(raw[12:16], "little") != len(data) & 0xFFFFFFFF
+            ):
+                raise ValueError("stale bytecode")
+        elif flags in (1, 3):
+            if raw[8:16] != importlib.util.source_hash(data):
+                raise ValueError("stale bytecode")
+        else:
+            raise ValueError("invalid bytecode flags")
+        code = marshal.loads(raw[16:])
+        if not isinstance(code, types.CodeType):
+            raise ValueError("invalid bytecode payload")
+        expected = compile(
+            data, code.co_filename, "exec", dont_inherit=True, optimize=optimization
+        )
+        if marshal.dumps(expected) != raw[16:]:
+            raise ValueError("bytecode differs from wheel source")
+    except (
+        KeyError,
+        OSError,
+        ValueError,
+        TypeError,
+        EOFError,
+        SyntaxError,
+        OverflowError,
+    ) as exc:
+        raise ValueError(f"invalid installed package bytecode: {path}") from exc
+
+
 def _wheel_installed(wheel: Path, environment: Path) -> None:
     sites = tuple((environment / "lib").glob("python*/site-packages"))
     if len(sites) != 1 or sites[0].is_symlink():
         raise ValueError("installed wheel environment has no unique site-packages")
+    package = sites[0] / "number_compiler"
+    if package.is_symlink() or not package.is_dir():
+        raise ValueError("installed package is not an ordinary directory")
     with zipfile.ZipFile(wheel) as archive:
         members = [
             name
@@ -188,14 +244,41 @@ def _wheel_installed(wheel: Path, environment: Path) -> None:
         ]
         if not members or len(set(members)) != len(members):
             raise ValueError("wheel package contents are absent or duplicated")
+        sources: dict[str, bytes] = {}
         for name in members:
+            if ".." in Path(name).parts:
+                raise ValueError("invalid wheel package path")
             path = sites[0] / name
-            if (
-                path.is_symlink()
-                or not path.is_file()
-                or path.read_bytes() != archive.read(name)
-            ):
+            data = archive.read(name)
+            sources[name] = data
+            if path.is_symlink() or not path.is_file() or path.read_bytes() != data:
                 raise ValueError("installed package differs from wheel")
+        allowed_dirs = {package}
+        for name in members:
+            parent = (sites[0] / name).parent
+            while parent != package:
+                allowed_dirs.add(parent)
+                parent = parent.parent
+
+        def fail(error: OSError) -> None:
+            raise error
+
+        for directory, names, files in os.walk(
+            package, followlinks=False, onerror=fail
+        ):
+            base = Path(directory)
+            for name in names:
+                child = base / name
+                if child.is_symlink() or (
+                    child not in allowed_dirs and name != "__pycache__"
+                ):
+                    raise ValueError("unexpected installed package directory")
+            for name in files:
+                path = base / name
+                if path.is_symlink():
+                    raise ValueError("installed package contains a link")
+                if path.relative_to(sites[0]).as_posix() not in sources:
+                    _check_bytecode(path, package, sources)
 
 
 @dataclass(frozen=True)
