@@ -9,7 +9,7 @@ import subprocess
 import sys
 import time
 from collections import deque
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TypeVar
@@ -19,10 +19,11 @@ from devtools.checks.isabelle_syntax import (
     session_dependency_closure,
     session_parent_closure,
 )
-from devtools.checks.process_guard import run_guarded
+from devtools.checks.process_guard import GuardLockBusy, run_guarded
 from devtools.checks.validation_policy import (
     ISABELLE_MEMORY_BYTES,
     ISABELLE_SESSION_SECONDS,
+    PYTHON_MEMORY_BYTES,
 )
 
 T = TypeVar("T")
@@ -121,6 +122,87 @@ def frontier(job: Job, stale: tuple[str, ...]) -> Job:
     raise ValueError("no ready heap")
 
 
+class TurnTimedOut(TimeoutError):
+    """A turn expired and its worker/cache retirement was verified."""
+
+
+class TurnQuarantined(RuntimeError):
+    """A turn cannot safely release the queue to another worker."""
+
+
+def checked_receipt(
+    result_outcome: str,
+    cleanup_confirmed: bool,
+    output: Path,
+    quarantine: Path,
+    *,
+    extra_retired: Callable[[], bool] | None = None,
+) -> None:
+    """Classify before any timeout can be requeued."""
+    try:
+        verified = cleanup_confirmed and (extra_retired is None or extra_retired())
+    except Exception as error:
+        quarantine.write_text(str(output))
+        raise TurnQuarantined("retirement check failed") from error
+    if not verified:
+        quarantine.write_text(str(output))
+        raise TurnQuarantined("unverified worker retirement")
+    if result_outcome in {"timeout", "session_timeout", "test_timeout"}:
+        raise TurnTimedOut(f"bounded turn expired: {result_outcome}")
+
+
+def run_short_turn(
+    argv: tuple[str, ...],
+    cwd: Path,
+    lock: Path,
+    output: Path,
+    *,
+    slot: float = 900,
+    external: bool = False,
+    extra_retired: Callable[[], bool] | None = None,
+    guard_lock: Path | None = None,
+) -> int:
+    """Bound a known local release gate; external VM jobs need separate fencing.
+
+    The caller must limit argv to reviewed gates. This is not proof admission.
+    An external worker needs a verified extra_retired callback before reuse.
+    """
+    if not argv or not 0 < slot <= 1200:
+        raise ValueError("invalid short-turn command or duration")
+    if external and extra_retired is None:
+        raise ValueError("external worker needs a retirement fence")
+    quarantine = lock.with_name(lock.name + ".quarantine")
+    with lock.open("a+b") as lease:
+        fcntl.flock(lease, fcntl.LOCK_EX)
+        if quarantine.exists():
+            raise TurnQuarantined("validation slot quarantined")
+        try:
+            result = run_guarded(
+                argv,
+                output=output,
+                cwd=cwd,
+                timeout=slot - min(5.0, slot / 4),
+                memory_bytes=PYTHON_MEMORY_BYTES,
+                lock_path=guard_lock,
+            )
+        except GuardLockBusy:
+            # The lower guard did not start a worker; no retirement needed.
+            raise
+        except BaseException as error:
+            quarantine.write_text(str(output))
+            raise TurnQuarantined("short-turn retirement not confirmed") from error
+        checked_receipt(
+            result.outcome,
+            result.cleanup_confirmed,
+            output,
+            quarantine,
+            extra_retired=extra_retired,
+        )
+        if result.outcome not in {"completed", "child_failed"}:
+            raise RuntimeError(f"short turn failed: {result.outcome}")
+        return result.child_returncode
+
+
 def run_turn(job: Job, lock: Path, logs: Path, *, slot: int = 480) -> str:
     """Re-probe under the lease. A cold turn can build at most one heap."""
     if type(slot) is not int or not ISABELLE_SESSION_SECONDS + 90 <= slot <= 1200:
@@ -170,11 +252,14 @@ def run_turn(job: Job, lock: Path, logs: Path, *, slot: int = 480) -> str:
                     environment={**os.environ, "PYTHONPATH": str(target.cwd / "src")},
                 )
                 verify()
-                if not result.cleanup_confirmed:
-                    raise RuntimeError("unverified process retirement")
-            except BaseException:
-                quarantine.write_text(str(output))
+            except GuardLockBusy:
                 raise
+            except BaseException as error:
+                quarantine.write_text(str(output))
+                raise TurnQuarantined("proof/cache retirement not confirmed") from error
+            checked_receipt(
+                result.outcome, result.cleanup_confirmed, output, quarantine
+            )
             target.check()
             if result.outcome != "completed" and not (
                 probe
