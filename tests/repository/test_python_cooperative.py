@@ -14,6 +14,19 @@ from devtools.checks.python_cooperative import PythonTurn
 from devtools.runs import EvidenceRun
 
 
+@pytest.fixture
+def coordinator_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Model the unleased controller for socket-only checks within guarded pytest."""
+    from devtools.checks.process_guard import (
+        GUARDED_COMMAND_ENV,
+        GUARDED_PARENT_PID_ENV,
+    )
+
+    monkeypatch.delenv(GUARDED_COMMAND_ENV, raising=False)
+    monkeypatch.delenv(GUARDED_PARENT_PID_ENV, raising=False)
+
+
+@pytest.mark.usefixtures("coordinator_environment")
 def test_python_turn_handshake_and_drift(monkeypatch: pytest.MonkeyPatch) -> None:
     current = [1]
 
@@ -43,6 +56,7 @@ def test_python_turn_handshake_and_drift(monkeypatch: pytest.MonkeyPatch) -> Non
             thread.join()
 
 
+@pytest.mark.usefixtures("coordinator_environment")
 def test_python_turn_refuses_closed_controller(monkeypatch: pytest.MonkeyPatch) -> None:
     def snapshot(*_args: object) -> tuple[int]:
         return (1,)
@@ -120,6 +134,7 @@ def test_python_release_entry_routes_only_quality_turns(
     ]
 
 
+@pytest.mark.usefixtures("coordinator_environment")
 def test_python_turn_detects_real_evidence_mutation(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -157,6 +172,7 @@ def test_python_turn_detects_real_evidence_mutation(
         thread.join()
 
 
+@pytest.mark.usefixtures("coordinator_environment")
 def test_python_turn_rejects_inherited_or_stale_guard(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
