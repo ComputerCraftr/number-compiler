@@ -9,7 +9,9 @@ from devtools.checks.proof_turn import TurnQuarantined, TurnTimedOut
 
 
 def test_fast_landing_finishes_before_next_candidate() -> None:
-    events = list(drain_landing(("a", "b"), (), lambda *_: "accepted"))
+    events = list(
+        drain_landing(("a", "b"), (), lambda _item, _lane, _attempt: "accepted")
+    )
     assert [(e.item, e.lane, e.outcome) for e in events] == [
         ("a", "landing", "accepted"),
         ("b", "landing", "accepted"),
@@ -69,15 +71,17 @@ def test_timeout_retries_without_discard_and_stops_when_exhausted() -> None:
 
 
 def test_failed_and_incomplete_landing_do_not_advance() -> None:
-    drain = drain_landing(("bad", "later"), (), lambda *_: "failed")
+    drain = drain_landing(("bad", "later"), (), lambda _item, _lane, _attempt: "failed")
     event = next(drain)
     assert (event.item, event.outcome) == ("bad", "failed")
     with pytest.raises(DrainBlocked) as blocked:
         next(drain)
     assert blocked.value.landing == (("bad", 1, 0), ("later", 0, 0))
     with pytest.raises(ValueError, match="accepted receipt"):
-        list(drain_landing(("bad",), (), lambda *_: "completed"))
-    drain = drain_landing(("slow", "later"), (), lambda *_: "prebuilt", max_turns=2)
+        list(drain_landing(("bad",), (), lambda _item, _lane, _attempt: "completed"))
+    drain = drain_landing(
+        ("slow", "later"), (), lambda _item, _lane, _attempt: "prebuilt", max_turns=2
+    )
     events = [next(drain), next(drain)]
     assert [(e.item, e.retrying) for e in events] == [("slow", True), ("slow", False)]
     with pytest.raises(DrainBlocked) as blocked:
@@ -124,8 +128,12 @@ def test_invalid_limits_and_unknown_outcome_are_refused() -> None:
         {"landing_turns_per_research": 5},
     ):
         with pytest.raises(ValueError, match="limits"):
-            list(drain_landing(("x",), (), lambda *_: "accepted", **kwargs))
+            list(
+                drain_landing(
+                    ("x",), (), lambda _item, _lane, _attempt: "accepted", **kwargs
+                )
+            )
     with pytest.raises(ValueError, match="unknown"):
-        list(drain_landing(("x",), (), lambda *_: "green"))
+        list(drain_landing(("x",), (), lambda _item, _lane, _attempt: "green"))
     with pytest.raises(ValueError, match="job limit"):
-        list(drain_landing(repeat("x"), (), lambda *_: "accepted"))
+        list(drain_landing(repeat("x"), (), lambda _item, _lane, _attempt: "accepted"))

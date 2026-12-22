@@ -681,7 +681,7 @@ def comma_release_export(run: EvidenceRun, executable: str) -> bool:
     )
 
 
-def _run(
+def run_release(
     root: Path,
     repository: Path,
     options: argparse.Namespace,
@@ -892,7 +892,9 @@ def main() -> int:
         if options.acceptance or options.comma_stage in ("kernel", "export", "release"):
             if options.isabelle_cache is None:
                 with acceptance_checkout(repository) as checkout:
-                    status, acceptance_run = _run(checkout, repository, options, True)
+                    status, acceptance_run = run_release(
+                        checkout, repository, options, True
+                    )
             else:
                 from devtools.checks.isabelle_cache import isabelle_cache
 
@@ -914,7 +916,7 @@ def main() -> int:
                                 raise ValueError(
                                     "Isabelle cache source changed before validation"
                                 )
-                            status, acceptance_run = _run(
+                            status, acceptance_run = run_release(
                                 checkout, repository, options, True
                             )
                     finally:
@@ -945,7 +947,7 @@ def main() -> int:
                 elif options.suite == "proof-release":
                     issue_lane_origin(repository, acceptance_run.path, "proofs")
             return status
-        status, _run_evidence = _run(repository, repository, options, False)
+        status, _run_evidence = run_release(repository, repository, options, False)
         return status
     except (RuntimeError, ValueError, OSError) as error:
         if options.acceptance and acceptance_run is not None:

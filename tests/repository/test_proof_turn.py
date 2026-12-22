@@ -55,7 +55,7 @@ def test_timeout_resumes_behind_short_turn_and_preserves_first_batch() -> None:
     ]
     with pytest.raises(TurnQuarantined):
         list(serve(["bad", "short"], worker))
-    assert list(serve(["cold"], lambda *_: "prebuilt", max_turns=2)) == [
+    assert list(serve(["cold"], lambda _item, _attempt: "prebuilt", max_turns=2)) == [
         ("cold", "prebuilt"),
         ("cold", "exhausted"),
     ]

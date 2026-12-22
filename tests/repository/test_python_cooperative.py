@@ -16,7 +16,11 @@ from devtools.runs import EvidenceRun
 
 def test_python_turn_handshake_and_drift(monkeypatch: pytest.MonkeyPatch) -> None:
     current = [1]
-    monkeypatch.setattr(python_cooperative, "_snapshot", lambda *_: (current[0],))
+
+    def snapshot(*_args: object) -> tuple[int]:
+        return (current[0],)
+
+    monkeypatch.setattr(python_cooperative, "_snapshot", snapshot)
     run = cast(EvidenceRun, object())
     for drift in (False, True):
         client, controller = socket.socketpair()
@@ -40,7 +44,10 @@ def test_python_turn_handshake_and_drift(monkeypatch: pytest.MonkeyPatch) -> Non
 
 
 def test_python_turn_refuses_closed_controller(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(python_cooperative, "_snapshot", lambda *_: (1,))
+    def snapshot(*_args: object) -> tuple[int]:
+        return (1,)
+
+    monkeypatch.setattr(python_cooperative, "_snapshot", snapshot)
     client, controller = socket.socketpair()
     with closing(client), closing(controller):
         controller.shutdown(socket.SHUT_WR)
@@ -88,7 +95,11 @@ def test_python_release_entry_routes_only_quality_turns(
     monkeypatch.setattr(python_cooperative, "PythonTurn", Hook)
     monkeypatch.setattr(release, "quality", fake_quality)
     monkeypatch.setattr(release, "acceptance_native", fake_native)
-    monkeypatch.setattr(release, "pytest_suite", lambda *_a, **_k: True)
+
+    def fake_suite(*_args: object, **_kwargs: object) -> bool:
+        return True
+
+    monkeypatch.setattr(release, "pytest_suite", fake_suite)
     options = Namespace(
         output_dir=tmp_path / "run",
         suite="python",
@@ -99,7 +110,7 @@ def test_python_release_entry_routes_only_quality_turns(
         unit_only=False,
         python_turn_fd=9,
     )
-    status, _run = release._run(root, root, options, True)
+    status, _run = release.run_release(root, root, options, True)
     assert status == 0
     assert events == [
         "pyright-0001",
@@ -125,10 +136,12 @@ def test_python_turn_detects_real_evidence_mutation(
     report = evidence / "quality.log"
     report.write_text("passed\n")
     run = cast(EvidenceRun, SimpleNamespace(root=root, path=evidence))
+
+    def missing(_name: str) -> None:
+        return None
+
     monkeypatch.setattr(python_cooperative, "node_executable", lambda: None)
-    monkeypatch.setattr(
-        "devtools.checks.python_cooperative.shutil.which", lambda _name: None
-    )
+    monkeypatch.setattr("devtools.checks.python_cooperative.shutil.which", missing)
     client, controller = socket.socketpair()
     with closing(client), closing(controller):
 
@@ -170,7 +183,11 @@ def test_native_turns_stop_after_failure(monkeypatch: pytest.MonkeyPatch) -> Non
     run = cast(
         EvidenceRun, SimpleNamespace(root=Path("."), path=Path("."), record=rows.append)
     )
-    monkeypatch.setattr(native, "verify_native_quality_shards", lambda *_args: None)
+
+    def verify(*_args: object) -> None:
+        return None
+
+    monkeypatch.setattr(native, "verify_native_quality_shards", verify)
     calls: list[str] = []
 
     def execute(_run: object, name: str, *_args: object, **_kwargs: object) -> bool:

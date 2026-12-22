@@ -159,7 +159,7 @@ def test_release_scopes_home_and_quarantines_unconfirmed_cleanup(
         )
         return 0, evidence
 
-    monkeypatch.setattr(release, "_run", run)
+    monkeypatch.setattr(release, "run_release", run)
     assert release.main() == (0 if reusable else 1)
     assert os.environ["USER_HOME"] == "original-home"
     assert not (cache_path / "worktree").exists()
@@ -184,7 +184,7 @@ def test_release_refuses_source_moved_after_cache_admission(
     def unexpected_run(*_args: object) -> None:
         pytest.fail("must not run")
 
-    monkeypatch.setattr(release, "_run", unexpected_run)
+    monkeypatch.setattr(release, "run_release", unexpected_run)
     assert release.main() == 1
     assert (cache_path / "active.json").exists()
 
