@@ -98,7 +98,26 @@ def run_pyright_quality(
     execute: ExecuteCommand,
     acceptance: bool = False,
 ) -> bool:
-    """Check every discovered source in deterministic guarded batches."""
+    """Consume the cooperative batch iterator without changing release coverage."""
+    iterator = iter_pyright_quality(run, execute=execute, acceptance=acceptance)
+    while True:
+        try:
+            next(iterator)
+        except StopIteration as finished:
+            return bool(finished.value)
+
+
+def iter_pyright_quality(
+    run: EvidenceRun,
+    *,
+    execute: ExecuteCommand,
+    acceptance: bool = False,
+) -> Generator[str, None, bool]:
+    """Yield only after a batch has archived its validated diagnostic evidence.
+
+    A paused iterator is not an acceptance receipt. Its owner must keep the
+    original checkout, guard context and EvidenceRun alive until it completes.
+    """
     root = run.root
     sources = pyright_sources(root)
     batches = pyright_batches(sources)
@@ -276,6 +295,7 @@ def run_pyright_quality(
                 "batches": batch_records,
             },
         )
+        yield name
 
     expected = {path.relative_to(root).as_posix() for path in sources}
     files_assigned_complete = (
