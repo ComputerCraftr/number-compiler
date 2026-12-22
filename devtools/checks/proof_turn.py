@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import fcntl
+import hashlib
 import json
 import os
 import subprocess
@@ -14,6 +15,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TypeVar
 
+from devtools.checks.isabelle_preflight import proof_build_command
 from devtools.checks.isabelle_registry import select_proof_sessions
 from devtools.checks.isabelle_syntax import (
     session_dependency_closure,
@@ -203,6 +205,65 @@ def run_short_turn(
         return result.child_returncode
 
 
+def settings_digest(job: Job) -> str:
+    """Bind tool and cache settings, including newly created user overrides."""
+    base = job.executable.resolve(strict=True).parents[1]
+    files = [
+        job.executable,
+        job.cache / "owner.json",
+        base / "etc/settings",
+        base / "etc/options",
+        base / "etc/components",
+    ]
+    for home in sorted((job.cache / "home/.isabelle").glob("*")):
+        files.extend(
+            home / "etc" / n
+            for n in ("settings", "preferences", "components", "options")
+        )
+    h = hashlib.sha256()
+    for path in files:
+        if path.exists():
+            h.update(os.fsencode(path.resolve()))
+            h.update(hashlib.sha256(path.read_bytes()).digest())
+    h.update(repr(proof_build_command(str(job.executable), job.roots)).encode())
+    h.update(
+        repr(
+            sorted(
+                (k, v)
+                for k, v in os.environ.items()
+                if k.startswith(("ISABELLE_", "ML_", "JAVA_"))
+            )
+        ).encode()
+    )
+    return h.hexdigest()
+
+
+def serve(
+    jobs: Iterable[T],
+    execute: Callable[[T, int], str],
+    *,
+    retries: int = 1,
+    max_turns: int = 256,
+) -> Iterator[tuple[T, str]]:
+    """Retry only clean timeouts at the tail. Bound total resumptions per job."""
+    if retries < 0 or max_turns < 1:
+        raise ValueError("invalid turn limits")
+    queue = deque((j, 0, 0) for j in jobs)
+    while queue:
+        item, attempt, failures = queue.popleft()
+        try:
+            status = execute(item, attempt)
+        except TurnTimedOut:
+            failures += 1
+            status = "timeout"
+        if status == "prebuilt" or (status == "timeout" and failures <= retries):
+            if attempt + 1 >= max_turns:
+                status = "exhausted"
+            else:
+                queue.append((item, attempt + 1, failures))
+        yield item, status
+
+
 def run_turn(job: Job, lock: Path, logs: Path, *, slot: int = 480) -> str:
     """Re-probe under the lease. A cold turn can build at most one heap."""
     if type(slot) is not int or not ISABELLE_SESSION_SECONDS + 90 <= slot <= 1200:
@@ -216,10 +277,12 @@ def run_turn(job: Job, lock: Path, logs: Path, *, slot: int = 480) -> str:
         job.cache / "owner.json",
     )
     stamp = tuple(map(identity, bound))
+    settings = settings_digest(job)
+    versions = set[str]()
 
     def verify() -> None:
         job.check()
-        if tuple(map(identity, bound)) != stamp:
+        if tuple(map(identity, bound)) != stamp or settings_digest(job) != settings:
             raise ValueError("checkout, executable or cache replaced")
         if any(
             os.path.lexists(job.cache / item) for item in ("active.json", "worktree")
@@ -273,6 +336,10 @@ def run_turn(job: Job, lock: Path, logs: Path, *, slot: int = 480) -> str:
             manifest = json.loads((receipt / "manifest.json").read_text())
             if manifest["git_source_before"]["git_commit"] != target.revision:
                 raise ValueError("wrong revision")
+            version = (receipt / "isabelle-version.log").read_text().strip()
+            versions.add(version)
+            if not version or len(versions) != 1:
+                raise ValueError("Isabelle version drift")
             if not probe:
                 if (
                     manifest["acceptance_verified"] is not True
@@ -307,6 +374,10 @@ def run_turn(job: Job, lock: Path, logs: Path, *, slot: int = 480) -> str:
             if pending != target.roots:
                 raise ValueError("slice freshness changed")
         receipt, _ = invoke(target, "acceptance", False)
+        if target != job:
+            _, left = invoke(job, "verify", True)
+            if not set(left) < set(stale) or set(left).intersection(target.roots):
+                raise ValueError("prebuilt heap did not survive verification")
         outcome = "accepted" if target == job else "prebuilt"
         (logs / "turn.json").write_text(
             json.dumps(
@@ -314,6 +385,8 @@ def run_turn(job: Job, lock: Path, logs: Path, *, slot: int = 480) -> str:
                     outcome=outcome,
                     receipt=str(receipt),
                     revision=job.revision,
+                    settings=settings,
+                    version=next(iter(versions)),
                     stale=stale,
                     roots=target.roots,
                     seconds=slot - 10 + time.monotonic() - end,

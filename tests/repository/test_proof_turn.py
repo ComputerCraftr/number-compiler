@@ -36,3 +36,26 @@ def test_one_cold_root_cannot_authorize_its_whole_closure() -> None:
         replace(job, release=True).check()
     with pytest.raises(ValueError, match="stale"):
         job.check()
+
+
+def test_timeout_resumes_behind_short_turn_and_preserves_first_batch() -> None:
+    from devtools.checks.proof_turn import TurnQuarantined, TurnTimedOut, serve
+
+    def worker(name: str, attempt: int) -> str:
+        if name == "long" and attempt == 0:
+            raise TurnTimedOut
+        if name == "bad":
+            raise TurnQuarantined
+        return "accepted"
+
+    assert list(serve(["long", "short"], worker)) == [
+        ("long", "timeout"),
+        ("short", "accepted"),
+        ("long", "accepted"),
+    ]
+    with pytest.raises(TurnQuarantined):
+        list(serve(["bad", "short"], worker))
+    assert list(serve(["cold"], lambda *_: "prebuilt", max_turns=2)) == [
+        ("cold", "prebuilt"),
+        ("cold", "exhausted"),
+    ]
