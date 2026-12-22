@@ -48,7 +48,7 @@ def test_owner_source_binding_and_continuation_guards() -> None:
     owner = C0PointedOwner(demand, max_nodes=None, max_cache_entries=None)
     first = owner.acquire_rail(213, 10_000, window=(0, 7))
     assert first is not None and first.current == bytes((2, 4, 3, 5, 3, 9, 4))
-    receipt = owner._checked_cached()
+    receipt = owner.checked_receipt()
     assert type(receipt) is GrowingEdgePoint
     owner.validate_growing_continuation(receipt)
     with pytest.raises(ValueError, match="foreign"):
@@ -80,17 +80,18 @@ def test_failed_continuation_publication_keeps_first_receipt() -> None:
         C0PointedDemand(1, 16, 0, 4096, 4096), max_nodes=None, max_cache_entries=None
     )
     assert owner.acquire_rail(213, 10_000, window=(0, 7)) is not None
-    first = owner._checked_cached()
+    first = owner.checked_receipt()
     reserve = owner.ledger.reserve
+    result_owner = owner.audit_payloads().approved[0].owner
 
     def refuse_result(owner_id: int, entries: int = 0, nodes: int = 0) -> None:
-        if owner_id == owner._result.owner:
+        if owner_id == result_owner:
             raise BlockContextBudgetExceeded("injected publication refusal")
         reserve(owner_id, entries=entries, nodes=nodes)
 
     with patch.object(owner.ledger, "reserve", side_effect=refuse_result):
         assert owner.acquire_rail(225, 10_000, window=(0, 7)) is not None
-    assert owner._checked_cached() is first
+    assert owner.checked_receipt() is first
     assert owner.acquire_rail(213, 10_000, window=(0, 7)) is not None
     assert owner.acquire_rail(225, 10_000, window=(0, 7)) is not None
 
@@ -103,12 +104,12 @@ def test_growing_work_limits_and_reuse() -> None:
     demand = C0PointedDemand(1, 16, 0, 16, 64)
     owner = C0PointedOwner(demand, max_nodes=10000, max_cache_entries=20000)
     assert owner.acquire_rail(213, 344, window=(0, 7)) is None
-    assert owner._checked_cached() is None
+    assert owner.checked_receipt() is None
     assert owner.acquire_rail(213, 345, window=(0, 7)) is not None
-    first = owner._checked_cached()
+    first = owner.checked_receipt()
     assert first is not None
     assert owner.acquire_rail(225, 52, window=(0, 7)) is None
-    assert owner._checked_cached() is first
+    assert owner.checked_receipt() is first
     assert owner.acquire_rail(225, 53, window=(0, 7)) is not None
     assert owner.acquire_rail(225, 1, window=(2, 7)) is not None
     assert owner.ledger.counters["double_reverse_c0_growing_edge_actions"] == 2
@@ -131,7 +132,7 @@ def test_continuation_rejects_in_place_source_and_exit_changes() -> None:
     ):
         owner = C0PointedOwner(demand, max_nodes=10000, max_cache_entries=20000)
         assert owner.acquire_rail(213, 345, window=(0, 7)) is not None
-        receipt = owner._checked_cached()
+        receipt = owner.checked_receipt()
         assert type(receipt) is GrowingEdgePoint
         object.__setattr__(receipt.first, field, value)
         with pytest.raises(ValueError, match="altered"):
@@ -156,4 +157,4 @@ def test_unfunded_source_is_never_opened() -> None:
     ):
         for cap in (1, 60, 61):
             assert owner.acquire_rail(213, cap, window=(0, 7)) is None
-        assert owner._checked_cached() is None
+        assert owner.checked_receipt() is None

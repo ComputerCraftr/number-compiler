@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import astuple, dataclass, replace
 from typing import TYPE_CHECKING
 
@@ -68,7 +69,12 @@ def growing_cost(point: GrowingEdgePoint) -> int:
 
 
 def acquire_growing_rail(
-    owner: C0PointedOwner, target: int, max_cells: int, window: tuple[int, int] | None
+    owner: C0PointedOwner,
+    target: int,
+    max_cells: int,
+    window: tuple[int, int] | None,
+    scratch_owner: int,
+    publish: Callable[[GrowingEdgePoint], None],
 ) -> RailRead | None:
     from .c0_growing_source import GROWING_ANCHOR_CELLS, checked_seed1_growing_anchor
     from .joined_cut_source import RailRead
@@ -94,7 +100,7 @@ def acquire_growing_rail(
     if owner.demand.max_state_bits < 64:
         return None
     owner.ledger.check_capacity(nodes=0, entries=0)
-    cached = owner._checked_cached()
+    cached = owner.checked_receipt()
     if cached is not None and type(cached) is not GrowingEdgePoint:
         raise ValueError("growing-edge source has a foreign receipt")
     used = 0
@@ -116,14 +122,8 @@ def acquire_growing_rail(
         states: frozenset[bytes], tick: int, edge: int, steps: int
     ) -> GrowingEdgeResult | None:
         nonlocal used
-        if owner._growing_scratch_owner is None:
-            owner._growing_scratch_owner = owner.ledger.register(
-                "C0-growing-edge-scratch", "observer-scratch"
-            )
         try:
-            with LedgerReservation(
-                owner.ledger, owner._growing_scratch_owner
-            ) as scratch:
+            with LedgerReservation(owner.ledger, scratch_owner) as scratch:
                 # The action enforces at most six states and 512 local
                 # steps. Include copies, temporary outputs and packed runs.
                 scratch.reserve(nodes=2048, entries=1)
@@ -159,7 +159,7 @@ def acquire_growing_rail(
         ):
             raise ValueError("growing-edge first action lost its source contract")
         cached = GrowingEdgePoint(anchor, first, None)
-        owner._publish(cached)
+        publish(cached)
     if target == 225 and cached.second is None:
         second = advance(cached.first.states, cached.first.tick, cached.first.edge, 12)
         if second is None:
@@ -173,7 +173,7 @@ def acquire_growing_rail(
         ):
             raise ValueError("growing-edge continuation lost its source contract")
         cached = GrowingEdgePoint(cached.anchor, cached.first, second)
-        owner._publish(cached)
+        publish(cached)
     result = cached.first if target == 213 else cached.second
     if result is None:
         raise ValueError("growing-edge continuation was not issued")

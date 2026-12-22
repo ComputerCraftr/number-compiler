@@ -45,7 +45,7 @@ def _checked_seed1_growing_anchor_data() -> tuple[int, int, int, int, bytes, int
         row = reverse_double_digits(row)
         while len(row) > 1 and row[-1] == 0:
             row = row[:-1]
-        if len(row) != width + PHYSICAL_GROWTH_CYCLES[phase][0]:
+        if len(row) < 2 or len(row) != width + PHYSICAL_GROWTH_CYCLES[phase][0]:
             raise ValueError("seed-1 C0 growth mismatch")
         phase = (phase + 1) % 4
         edge = (row[-1], row[-2], row[1], row[0])

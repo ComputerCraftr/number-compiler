@@ -392,7 +392,7 @@ class C0PointedOwner:
             node_cost=point_cost,
         )
         self._issued: tuple[object, ...] | None = None
-        self._growing_scratch_owner: int | None = None
+        self._edge_scratch: int | None = None
         self._audit_result = self._result.audit_snapshot().container
         self.ledger.register_execution_root(self)
         self.ledger.register_payload_audit_contract(
@@ -439,7 +439,7 @@ class C0PointedOwner:
             (approved if valid else invalid).extend(entries)
         return PayloadAuditContribution(tuple(approved), tuple(invalid))
 
-    def _checked_cached(
+    def checked_receipt(
         self,
     ) -> C0PointedAperture | PackedC0Point | GrowingEdgePoint | None:
         if self._demand_snapshot != (
@@ -457,7 +457,7 @@ class C0PointedOwner:
 
     def validate_retained_rail(self, receipt: PackedC0Point) -> None:
         """The published snapshot binds packed bytes and miter as one receipt."""
-        if self._checked_cached() is not receipt:
+        if self.checked_receipt() is not receipt:
             raise ValueError("foreign or revoked C0 rail")
 
     def _publish(
@@ -476,7 +476,7 @@ class C0PointedOwner:
         """Read only an issued suffix point in the authenticated return chart."""
         if packed_c0_source_demand(demand) != self.demand:
             return None
-        cached = self._checked_cached()
+        cached = self.checked_receipt()
         if cached is not None:
             if type(cached) is not PackedC0Point:
                 raise ValueError("packed C0 point requires its source binding")
@@ -505,7 +505,13 @@ class C0PointedOwner:
         from .joined_cut_source import select_rail
 
         if self.demand.generation == 16:
-            return acquire_growing_rail(self, target, max_cells, window)
+            if self._edge_scratch is None:
+                self._edge_scratch = self.ledger.register(
+                    "C0-growing-edge-scratch", "observer-scratch"
+                )
+            return acquire_growing_rail(
+                self, target, max_cells, window, self._edge_scratch, self._publish
+            )
 
         shape = EVEN_CUT if self.demand.generation == EVEN_CUT.anchor else ODD_CUT
         if window is not None and (
@@ -527,7 +533,7 @@ class C0PointedOwner:
         ):
             return None
         self.ledger.check_capacity(nodes=0, entries=0)
-        cached = self._checked_cached()
+        cached = self.checked_receipt()
         if cached is None:
             offset = (target - shape.anchor) % shape.period
             cached = self._issue_packed(shape, offset, max_cells)
@@ -546,7 +552,7 @@ class C0PointedOwner:
         """Accept only this owner's retained and unchanged action receipt."""
         if (
             type(receipt) is not GrowingEdgePoint
-            or self._checked_cached() is not receipt
+            or self.checked_receipt() is not receipt
         ):
             raise ValueError("foreign or revoked growing-edge continuation")
 
@@ -627,7 +633,7 @@ class C0PointedOwner:
         point = self.acquire_packed(demand)
         if point is None:
             return None
-        receipt = self._checked_cached()
+        receipt = self.checked_receipt()
         if type(receipt) is not PackedC0Point:
             # The current resource policy did not retain the source receipt.
             return None
@@ -728,7 +734,7 @@ class C0PointedOwner:
             or demand != self.demand
         ):
             raise ValueError("C0 point requires its original source and guards")
-        point = self._checked_cached()
+        point = self.checked_receipt()
         if point is not None and type(point) is not C0PointedAperture:
             raise ValueError("physical C0 rail requires its exact point binding")
         if point is not None and (not retain_source or point.source_low):
@@ -801,7 +807,7 @@ class C0PointedOwner:
         views = self.paired_source_views(demand, source_width)
         if views is None:
             return None
-        point = self._checked_cached()
+        point = self.checked_receipt()
         if type(point) is not C0PointedAperture or not point.source_low:
             return None
         if point.source_next_low:
