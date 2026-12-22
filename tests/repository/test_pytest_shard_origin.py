@@ -87,7 +87,9 @@ def _fixture(
         "_runner_roots",
         lambda: (roots["runner"].resolve(), roots["toolchain"].resolve()),
     )
+    monkeypatch.setenv("NUMBER_COMPILER_INSTALLED_COLLATZ_PYTHON", "/foreign/python")
     supplied = {
+        "NUMBER_COMPILER_INSTALLED_COLLATZ_PYTHON": str(roots["native"] / "bin/python"),
         "NUMBER_COMPILER_INSTALLED_PYTHON": str(roots["native"] / "bin/python"),
         "NUMBER_COMPILER_INSTALLED_PURE_PYTHON": str(roots["pure"] / "bin/python"),
     }
@@ -334,6 +336,11 @@ def test_installed_resume_rechecks_new_venv_and_binds_wheel_kind(
             base_environment=execution.turn_environment(ctx.repository, settings),
         )
 
+    with pytest.raises(ValueError, match="installed wheel pair"):
+        capture(moved, (native, pure))
+    moved["NUMBER_COMPILER_INSTALLED_COLLATZ_PYTHON"] = moved[
+        "NUMBER_COMPILER_INSTALLED_PYTHON"
+    ]
     refreshed = capture(moved, (native, pure))
     origin.verify_shard_origin(refreshed, attempt, shard)
     with pytest.raises(ValueError, match="context"):
