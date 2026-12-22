@@ -611,6 +611,13 @@ and dirty status. They cannot certify a commit or supply reusable release eviden
 worktree for the selected run, checking Git cleanliness before and after execution.
 The runner never stages, commits or discards user work. Generated output stays
 ignored and separate. Changed acceptance sources invalidate the evidence.
+Keep separate writable Isabelle homes for landing and research. The first clean
+admission reserves a cache for its lane. A full `proof-release` reserves the
+landing lane automatically. Use `--landing-cache` on its preflight and bounded
+dependency builds. Omit the flag and select a different directory for research,
+even if both branches use the same session names. Never hardlink writable
+heap or session database files between caches.
+
 For repeated proof acceptance runs, `--isabelle-cache` can name an exclusive
 directory outside the repository. The runner uses a stable detached checkout
 path and a dedicated Isabelle home there, while Isabelle checks heap freshness

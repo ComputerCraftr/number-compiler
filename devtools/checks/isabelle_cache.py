@@ -47,7 +47,7 @@ def active_isabelle_cache() -> IsabelleCache | None:
 
 @contextlib.contextmanager
 def isabelle_cache(
-    repository: Path, requested: Path
+    repository: Path, requested: Path, *, landing: bool = False
 ) -> Generator[IsabelleCache, None, None]:
     """Reserve a dedicated cache until all work and the checkout have retired.
 
@@ -126,6 +126,24 @@ def isabelle_cache(
             or worktree.is_symlink()
         ):
             raise AcceptanceCheckoutError("Isabelle cache has an unresolved prior run")
+        # Reserve a stable writable namespace independently of session names.
+        # Existing homes acquire a lane only after exclusive, clean admission.
+        lane = root / "lane"
+        wanted = "landing" if landing else "research"
+        if lane.is_symlink():
+            raise AcceptanceCheckoutError("invalid Isabelle cache lane link")
+        if lane.exists():
+            saved_lane = lane.lstat()
+            if (
+                not stat.S_ISREG(saved_lane.st_mode)
+                or saved_lane.st_nlink != 1
+                or saved_lane.st_uid != os.getuid()
+                or lane.read_text(encoding="ascii") != wanted
+            ):
+                raise AcceptanceCheckoutError("Isabelle cache belongs to another lane")
+        else:
+            with lane.open("x", encoding="ascii") as stream:
+                stream.write(wanted)
         home = root / "home"
         if home.is_symlink():
             raise AcceptanceCheckoutError("Isabelle cache home must not be a symlink")

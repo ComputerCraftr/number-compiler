@@ -52,6 +52,7 @@ class Job:
     cache: Path
     roots: tuple[str, ...] = ()
     release: bool = False
+    landing_slice: bool = False
 
     def check(self) -> None:
         if self.release == bool(self.roots) or not self.cwd.is_absolute():
@@ -83,6 +84,7 @@ class Job:
             "--suite",
             suite,
             "--acceptance",
+            *(("--landing-cache",) if self.release or self.landing_slice else ()),
             "--isabelle-cache",
             str(self.cache),
             "--isabelle",
@@ -120,7 +122,12 @@ def frontier(job: Job, stale: tuple[str, ...]) -> Job:
         if s.name in candidates and candidates.intersection(
             session_dependency_closure(sessions, (s.name,))
         ) == {s.name}:
-            return replace(job, roots=(s.name,), release=False)
+            return replace(
+                job,
+                roots=(s.name,),
+                release=False,
+                landing_slice=job.release or job.landing_slice,
+            )
     raise ValueError("no ready heap")
 
 

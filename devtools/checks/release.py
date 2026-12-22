@@ -900,6 +900,11 @@ def main() -> int:
         help="require this exact version of the invoking Python interpreter",
     )
     parser.add_argument(
+        "--landing-cache",
+        action="store_true",
+        help="reserve stable release heaps for release preflight and slices",
+    )
+    parser.add_argument(
         "--isabelle-cache",
         type=Path,
         help="dedicated persistent Isabelle home and stable acceptance checkout",
@@ -932,6 +937,11 @@ def main() -> int:
                 f"expected Python {options.expect_python}, got {actual_python} "
                 f"from {sys.executable}"
             )
+    if options.landing_cache and (
+        options.isabelle_cache is None
+        or options.suite not in ("proofs", "proof-preflight", "proof-release")
+    ):
+        parser.error("--landing-cache requires a cached proof gate")
     if options.isabelle_cache is not None and not options.acceptance:
         parser.error("--isabelle-cache requires --acceptance")
     if options.worker_plan is not None:
@@ -965,7 +975,11 @@ def main() -> int:
             else:
                 from devtools.checks.isabelle_cache import isabelle_cache
 
-                with isabelle_cache(repository, options.isabelle_cache) as cache:
+                with isabelle_cache(
+                    repository,
+                    options.isabelle_cache,
+                    landing=options.landing_cache or options.suite == "proof-release",
+                ) as cache:
                     previous_home = os.environ.get("USER_HOME")
                     os.environ["USER_HOME"] = str(cache.home)
                     try:

@@ -224,3 +224,22 @@ def test_rejected_registration_retires_proof_cache(
     } in steps
     assert not (cache_path / "active.json").exists()
     assert not (cache_path / "worktree").exists()
+
+
+def test_research_cannot_reuse_landing_parent(tmp_path: Path) -> None:
+    repository = _repository(tmp_path / "source")
+    landing = tmp_path / "release"
+    with isabelle_cache(repository, landing, landing=True) as owner:
+        parent = owner.home / "Parent"
+        parent.write_bytes(b"release heap")
+        owner.retire()
+    (repository / "theory.thy").write_text("theory Initial imports ChangedParent\n")
+    commit_fixture(repository, "divergent same-named parent")
+    with pytest.raises(AcceptanceCheckoutError, match="another lane"):
+        with isabelle_cache(repository, landing):
+            pytest.fail("research received a release heap")
+    assert not (landing / "active.json").exists()
+    with isabelle_cache(repository, tmp_path / "research") as owner:
+        (owner.home / "Parent").write_bytes(b"research heap")
+        owner.retire()
+    assert parent.read_bytes() == b"release heap"
