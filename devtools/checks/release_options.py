@@ -9,6 +9,13 @@ from devtools.checks.pytest_policy import forbidden_environment_overrides
 
 
 def validate_release_options(parser: ArgumentParser, options: Namespace) -> None:
+    turn_fd = getattr(options, "python_turn_fd", None)
+    if turn_fd is not None and (
+        options.suite != "python" or not options.acceptance or turn_fd < 3
+    ):
+        parser.error(
+            "--python-turn-fd requires --suite python --acceptance and FD >= 3"
+        )
     if options.junitxml is not None:
         parser.error("--junitxml is reserved for the worker plan")
     if options.workers is not None and options.suite not in (

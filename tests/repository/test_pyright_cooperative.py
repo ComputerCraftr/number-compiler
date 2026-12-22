@@ -30,7 +30,9 @@ def test_cooperative_sweep_matches_synchronous_receipt(tmp_path: Path) -> None:
         patch.object(runner, "pinned_pyright_version", return_value="1"),
         patch.object(runner, "pyright_entrypoint", return_value="/pyright"),
         patch.object(runner, "pyright_command", return_value=("/node",)),
-        patch.object(runner, "capture_batch_diagnostics", return_value=({}, True, None)),
+        patch.object(
+            runner, "capture_batch_diagnostics", return_value=({}, True, None)
+        ),
         patch.object(runner, "validate_pyright_output", return_value=({}, None)),
         patch.object(runner, "file_sha256", return_value="test-digest"),
         patch.object(runner, "diagnostics_are_clean", return_value=True),

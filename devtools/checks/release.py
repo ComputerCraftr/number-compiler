@@ -10,7 +10,7 @@ import shutil
 import signal
 import sys
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from contextlib import nullcontext
 from dataclasses import asdict
 from pathlib import Path
@@ -262,7 +262,11 @@ def execute(
 
 
 def quality(
-    run: EvidenceRun, *, acceptance: bool = False, workers: int | None = None
+    run: EvidenceRun,
+    *,
+    acceptance: bool = False,
+    workers: int | None = None,
+    on_turn: Callable[[str], None] | None = None,
 ) -> bool:
     from devtools.checks.native_quality_stages import native_quality_stages
 
@@ -312,6 +316,8 @@ def quality(
                 execute(run, "pyright-locked-install", install_command, acceptance=True)
                 and passed
             )
+            if passed and on_turn is not None:
+                on_turn("pyright-locked-install")
     if workers is not None:
         from devtools.checks.quality_workers import (
             INDEPENDENT_QUALITY,
@@ -327,11 +333,15 @@ def quality(
             )
             and passed
         )
+        if passed and on_turn is not None:
+            on_turn("quality-independent")
         commands = tuple(
             command for command in commands if command[0] not in INDEPENDENT_QUALITY
         )
     for name, command in commands:
         passed = execute(run, name, command, acceptance=acceptance) and passed
+        if passed and on_turn is not None:
+            on_turn(name)
         if name == "mypy":
             with (
                 acceptance_pyright_environment(run.root)
@@ -339,10 +349,17 @@ def quality(
                 else nullcontext()
             ):
                 passed = (
-                    run_pyright_quality(run, execute=execute, acceptance=acceptance)
+                    run_pyright_quality(
+                        run,
+                        execute=execute,
+                        acceptance=acceptance,
+                        **({"on_batch": on_turn} if passed and on_turn else {}),
+                    )
                     and passed
                 )
     passed = native_quality_stages(run, execute, acceptance=acceptance) and passed
+    if passed and on_turn is not None:
+        on_turn("native-quality")
     package = (
         sys.executable,
         "-m",
@@ -683,6 +700,12 @@ def _run(
         evidence_mode="acceptance" if acceptance else "development",
     ) as run:
         passed = True
+        turn_fd = getattr(options, "python_turn_fd", None)
+        on_turn = None
+        if turn_fd is not None:
+            from devtools.checks.python_cooperative import PythonTurn
+
+            on_turn = PythonTurn(run, repository, turn_fd)
         if acceptance and lane == "python":
             from devtools.checks.pytest_commands import RELEASE_MARK
 
@@ -734,7 +757,15 @@ def _run(
             workers = getattr(options, "workers", None)
             if full_python and workers is None:
                 workers = MAX_WORKERS
-            passed = quality(run, acceptance=acceptance, workers=workers) and passed
+            passed = (
+                quality(
+                    run,
+                    acceptance=acceptance,
+                    workers=workers,
+                    **({"on_turn": on_turn} if on_turn is not None else {}),
+                )
+                and passed
+            )
         if lane == "proof-preflight":
             from devtools.checks.isabelle_preflight import proof_cache_preflight
 
@@ -880,6 +911,11 @@ def main() -> int:
     parser.add_argument("--session", action="append", default=[])
     parser.add_argument("--python-receipt", type=Path)
     parser.add_argument("--proof-receipt", type=Path)
+    parser.add_argument(
+        "--python-turn-fd",
+        type=int,
+        help="duplex coordinator FD for opt-in pre-wheel Python quality turns",
+    )
     options = parser.parse_args()
     if options.expect_python is not None:
         actual_python = platform.python_version()

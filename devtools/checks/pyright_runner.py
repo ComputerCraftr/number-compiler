@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import sys
-from collections.abc import Generator, Mapping
+from collections.abc import Callable, Generator, Mapping
 from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
@@ -97,12 +97,15 @@ def run_pyright_quality(
     *,
     execute: ExecuteCommand,
     acceptance: bool = False,
+    on_batch: Callable[[str], None] | None = None,
 ) -> bool:
     """Consume the cooperative batch iterator without changing release coverage."""
     iterator = iter_pyright_quality(run, execute=execute, acceptance=acceptance)
     while True:
         try:
-            next(iterator)
+            name = next(iterator)
+            if on_batch is not None:
+                on_batch(name)
         except StopIteration as finished:
             return bool(finished.value)
 
@@ -295,7 +298,8 @@ def iter_pyright_quality(
                 "batches": batch_records,
             },
         )
-        yield name
+        if passed:
+            yield name
 
     expected = {path.relative_to(root).as_posix() for path in sources}
     files_assigned_complete = (
