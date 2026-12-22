@@ -424,3 +424,20 @@ def test_lane_output_must_be_a_fresh_run_store_child(tmp_path: Path) -> None:
     candidate.mkdir()
     with pytest.raises(ValueError, match="fresh"):
         lanes.validate_lane_output_path(candidate, tmp_path)
+
+
+def test_bounded_origin_refuses_manifest_without_runner(tmp_path: Path) -> None:
+    _committed_repository(tmp_path)
+    directory = tmp_path / "results" / "runs" / "unowned"
+    with EvidenceRun(
+        root=tmp_path,
+        output_dir=directory,
+        limits=evidence_limits(),
+        evidence_mode="acceptance",
+    ) as run:
+        lanes.record_lane_contract(
+            run, "python", details={"scope": "full", "pytest_mode": "bounded"}
+        )
+    run.mark_acceptance_complete()
+    with pytest.raises(ValueError, match="live runner"):
+        lanes.issue_lane_origin(tmp_path, directory, "python")

@@ -1,4 +1,4 @@
-"""Opt-in, in-process pauses before the Python acceptance wheel pair exists."""
+"""Opt-in, in-process pauses throughout Python acceptance."""
 
 from __future__ import annotations
 
@@ -42,12 +42,42 @@ def _file_signature(path: Path) -> tuple[int, int, int, int, int, str]:
     return (*identity, digest.hexdigest())
 
 
+def evidence_signature(directory: Path, path: Path) -> tuple[object, ...]:
+    """Bind installed venv launcher links and their base interpreter."""
+    if not path.is_symlink():
+        return _file_signature(path)
+    allowed = {
+        directory / f"package-{kind}/checks/package_release/installed/environment/bin"
+        for kind in ("native", "pure")
+    }
+    base = Path(sys.executable).resolve(strict=True)
+    names = {"python", "python3", f"python3.{sys.version_info.minor}"}
+    if (
+        path.parent not in allowed
+        or path.name not in names
+        or path.resolve(strict=True) != base
+    ):
+        raise ValueError("unexpected cooperative evidence link")
+    info = path.lstat()
+    return (
+        info.st_dev,
+        info.st_ino,
+        info.st_ctime_ns,
+        os.readlink(path),
+        _file_signature(base),
+    )
+
+
 def _snapshot(run: EvidenceRun, repository: Path) -> tuple[object, ...]:
     sources = (git_source(run.root), git_source(repository))
     if any(source.dirty for source in sources) or sources[0] != sources[1]:
         raise ValueError("cooperative source is dirty or differs from repository")
-    paths = sorted(path for path in run.path.rglob("*") if path.is_file())
-    evidence = tuple((str(p.relative_to(run.path)), _file_signature(p)) for p in paths)
+    paths = sorted(
+        path for path in run.path.rglob("*") if path.is_file() or path.is_symlink()
+    )
+    evidence = tuple(
+        (str(p.relative_to(run.path)), evidence_signature(run.path, p)) for p in paths
+    )
     tools: list[tuple[str, tuple[int, int, int, int, int, str]]] = []
     for executable in (sys.executable, node_executable(), shutil.which("npm")):
         if executable is not None:

@@ -231,6 +231,36 @@ def test_guarded_origins_bind_collection_plan_shard_and_reject_tamper(
         origin.verify_shard_origin(ctx, attempt, shard)
 
 
+def test_verified_shard_rejects_different_source_tree(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ctx, _env, attempt, shard = _verified_attempt(tmp_path, monkeypatch)
+    changed = GitSource(SOURCE.commit, "c" * 40, SOURCE.object_format, False)
+
+    def changed_source(_root: Path) -> GitSource:
+        return changed
+
+    monkeypatch.setattr(origin, "git_source", changed_source)
+    with pytest.raises(ValueError, match="source changed"):
+        origin.verify_shard_origin(ctx, attempt, shard)
+
+
+def test_successful_exit_without_retirement_cannot_issue_origin(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ctx, env = _fixture(tmp_path, monkeypatch)
+    _guard(monkeypatch)
+    collection = _collected(ctx, env)
+    plan, shard = _plan(ctx, collection)
+    _guard(monkeypatch, cleanup=False)
+    attempt = ctx.run_root / "attempt"
+    with pytest.raises((ValueError, PreserveAcceptanceCheckoutError)):
+        origin.run_shard_with_origin(
+            ctx, attempt, shard, environment=env, collection=collection, plan=plan
+        )
+    assert not (ctx.run_root / "shard-origins/attempt.json").exists()
+
+
 @pytest.mark.parametrize(
     "case", ("guard", "cleanup", "selection", "wheel", "environment")
 )

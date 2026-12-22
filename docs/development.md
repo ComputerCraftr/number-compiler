@@ -847,6 +847,14 @@ python -m devtools.checks.release --suite join --acceptance \
   --proof-receipt results/runs/PROOF_RUN
 ```
 
+For a long Python suite, add `--bounded-shards` to the Python command. It
+collects the full suite once and runs each group under a 120-second watchdog.
+The 60-second limit on each test still applies. Use `--timings` with a prior
+run directory to guide grouping. Timings never select which tests run.
+The runner checks every group against the collection and both installed wheels
+before issuing a receipt. Missing groups or unconfirmed cleanup block the join.
+A diagnostic coverage report alone cannot be joined.
+
 The Python lane runs quality and the full guarded pytest selection, including
 installed native and pure wheels and the serial partition. `--workers` controls
 the worker plan. The proof lane builds the registered release roots and verifies

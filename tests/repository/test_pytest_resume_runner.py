@@ -9,6 +9,10 @@ from typing import cast
 import pytest
 
 from devtools.checks import pytest_resume_runner as runner
+from devtools.checks.bounded_release_evidence import (
+    seal_bounded_release,
+    validate_bounded_release,
+)
 from devtools.checks.pytest_plan import Shard, read_nodes
 from devtools.checks.pytest_resume_plan import bounded_shards
 from devtools.checks.pytest_shard_completion import CoverageReport
@@ -152,3 +156,107 @@ def test_real_origin_and_coverage_resume_with_guard_double(
         runner.run_resumable_coverage(
             context, environment=environment, weights={node: 1}
         )
+
+
+@pytest.mark.parametrize(
+    "mutation", ("none", "tree", "wheel", "kind", "missing", "retirement", "seal")
+)
+def test_release_seal_checks_source_wheels_and_every_guarded_shard(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mutation: str
+) -> None:
+    from tests.repository import test_pytest_shard_origin
+    from tests.support.private_attributes import private_test_attribute
+
+    fixture = cast(
+        Callable[[Path, pytest.MonkeyPatch], tuple[OriginContext, dict[str, str]]],
+        private_test_attribute(test_pytest_shard_origin, "_fixture"),
+    )
+    guard = cast(
+        Callable[[pytest.MonkeyPatch], None],
+        private_test_attribute(test_pytest_shard_origin, "_guard"),
+    )
+    context, environment = fixture(tmp_path, monkeypatch)
+    guard(monkeypatch)
+    runner.run_resumable_coverage(
+        context, environment=environment, weights={test_pytest_shard_origin.NODE: 1}
+    )
+    step = seal_bounded_release(context)
+    source = dict(context.source)
+    wheels = {
+        kind: dict(wheel)
+        for kind, wheel in zip(("native", "pure"), context.wheels, strict=True)
+    }
+    if mutation == "tree":
+        source["git_tree"] = "c" * 40
+    elif mutation == "wheel":
+        wheels["native"]["sha256"] = "0" * 64
+    elif mutation == "kind":
+        wheels["native"], wheels["pure"] = wheels["pure"], wheels["native"]
+    elif mutation == "missing":
+        (context.run_root / "worker-0001-attempt" / "all.xml").unlink()
+    elif mutation == "retirement":
+        (context.run_root / "worker-0001-attempt" / "guard.json").write_text("{}")
+    elif mutation == "seal":
+        (context.run_root / "release-seal.json").write_text("{}")
+    if mutation == "none":
+        checked, _paths = validate_bounded_release(
+            context.run_root.parent, step, source, wheels
+        )
+        assert checked["tests"] == 1
+    else:
+        with pytest.raises((ValueError, FileNotFoundError)):
+            validate_bounded_release(context.run_root.parent, step, source, wheels)
+
+
+@pytest.mark.parametrize(
+    "args", (("--suite", "unit", "--acceptance"), ("--suite", "python"))
+)
+def test_bounded_option_requires_python_acceptance(args: tuple[str, ...]) -> None:
+    from devtools.checks.release_options import release_parser, validate_release_options
+
+    parser = release_parser(None)
+    options = parser.parse_args([*args, "--bounded-shards"])
+    with pytest.raises(SystemExit):
+        validate_release_options(parser, options)
+
+
+def test_python_acceptance_dispatches_bounded_lane(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from devtools.checks import pytest_installed_turns, release
+    from devtools.checks.release_options import release_parser
+    from tests.support.git_repositories import commit_fixture
+
+    root = tmp_path / "repo"
+    root.mkdir()
+    (root / "source.txt").write_text("fixture\n")
+    commit_fixture(root)
+    options = release_parser(None).parse_args(
+        [
+            "--suite",
+            "python",
+            "--acceptance",
+            "--bounded-shards",
+            "--output-dir",
+            str(tmp_path / "run"),
+        ]
+    )
+    calls: list[str] = []
+
+    def quality(*_args: object, **_kwargs: object) -> bool:
+        calls.append("quality")
+        return True
+
+    def bounded(*_args: object, **_kwargs: object) -> bool:
+        calls.append("bounded")
+        return True
+
+    def aggregate(*_args: object, **_kwargs: object) -> bool:
+        raise AssertionError("legacy aggregate was called")
+
+    monkeypatch.setattr(release, "quality", quality)
+    monkeypatch.setattr(release, "pytest_suite", aggregate)
+    monkeypatch.setattr(pytest_installed_turns, "bounded_python_lane", bounded)
+    status, _run = release.run_release(root, root, options, True)
+    assert status == 0
+    assert calls == ["quality", "bounded"]

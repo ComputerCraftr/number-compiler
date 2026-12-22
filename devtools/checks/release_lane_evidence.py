@@ -234,6 +234,9 @@ def _safe_relative_file(root: Path, relative: object) -> Path:
     return candidate
 
 
+safe_relative_file = _safe_relative_file
+
+
 def artifact_record(run: Path, path: Path) -> dict[str, object]:
     """Bind a run-owned artifact to its file identity and contents."""
     if not path.is_relative_to(run):
@@ -429,8 +432,6 @@ def _validate_python(
         "package-pure": "completed",
         "native-source-stage": "completed",
         "installed-wheel-pair": "completed",
-        "all": "completed",
-        "all-evidence": "validated",
     }
     for name, outcome in required.items():
         if _one_step(steps, name).get("outcome") != outcome:
@@ -489,17 +490,36 @@ def _validate_python(
     ]
     if not diagnostics or any(row.get("outcome") != "clean" for row in diagnostics):
         raise ValueError("Python receipt has incomplete Pyright batch coverage")
+    bounded = contract.get("pytest_mode") == "bounded"
+    bounded_artifacts: list[Path] = []
     junit = directory / "all.xml"
-    report = validate_parallel_release(
-        junit,
-        repository,
-        full=True,
-        require_acceptance=True,
-        require_acceptance_verified=True,
-    )
     request_path = directory / "all-request.json"
-    all_request = string_keyed_mapping(json.loads(request_path.read_text()))
-    validate_python_worker_plan(configured_workers, all_request, report)
+    if bounded:
+        from devtools.checks.bounded_release_evidence import validate_bounded_release
+
+        coverage_step = _one_step(steps, "bounded-shard-coverage")
+        if coverage_step.get("outcome") != "verified":
+            raise ValueError("bounded coverage was not verified")
+        wheels, wheel_artifacts = _wheel_pair(directory, steps, source)
+        report, bounded_artifacts = validate_bounded_release(
+            directory, coverage_step, source, wheels
+        )
+    else:
+        for name in ("all", "all-evidence"):
+            expected = "completed" if name == "all" else "validated"
+            if _one_step(steps, name).get("outcome") != expected:
+                raise ValueError(f"Python receipt did not pass {name}")
+        junit = directory / "all.xml"
+        report = validate_parallel_release(
+            junit,
+            repository,
+            full=True,
+            require_acceptance=True,
+            require_acceptance_verified=True,
+        )
+        request_path = directory / "all-request.json"
+        all_request = string_keyed_mapping(json.loads(request_path.read_text()))
+        validate_python_worker_plan(configured_workers, all_request, report)
     pyright_path = directory / "pyright-diagnostics.json"
     pyright_report = string_keyed_mapping(json.loads(pyright_path.read_bytes()))
     coverage = _one_step(steps, "pyright-coverage")
@@ -516,20 +536,7 @@ def _validate_python(
         raise ValueError(
             "Python Pyright report does not establish complete source coverage"
         )
-    workers = directory / "all-workers"
-    shards = report.get("shards")
-    if not is_object_list(shards):
-        raise ValueError("Python worker report has no shard inventory")
     artifact_paths = [
-        junit,
-        request_path,
-        workers / "summary.json",
-        workers / "outcomes.json",
-        workers / "weights.json",
-        workers / "schedule.json",
-        workers / "parallel-outcome.json",
-        workers / "serial-outcome.json",
-        workers / "collection" / "nodes.json",
         directory / "quality-request.json",
         directory / "quality-workers" / "outcomes.json",
         pyright_path,
@@ -540,19 +547,43 @@ def _validate_python(
         / "package_release"
         / "verification.json",
     ]
-    for shard in shards:
-        data = string_keyed_mapping(shard)
-        shard_name = data.get("name") if data is not None else None
-        if (
-            type(shard_name) is not str
-            or "/" in shard_name
-            or shard_name in {".", ".."}
-        ):
-            raise ValueError("Python worker report has an invalid shard name")
-        child = workers / shard_name
+    if bounded:
+        artifact_paths.extend(bounded_artifacts)
+    else:
+        workers = directory / "all-workers"
+        shards = report.get("shards")
+        if not is_object_list(shards):
+            raise ValueError("Python worker report has no shard inventory")
         artifact_paths.extend(
-            (child / "all.xml", child / "all.phases.jsonl", child / "selection.json")
+            [
+                junit,
+                request_path,
+                workers / "summary.json",
+                workers / "outcomes.json",
+                workers / "weights.json",
+                workers / "schedule.json",
+                workers / "parallel-outcome.json",
+                workers / "serial-outcome.json",
+                workers / "collection" / "nodes.json",
+            ]
         )
+        for shard in shards:
+            data = string_keyed_mapping(shard)
+            shard_name = data.get("name") if data is not None else None
+            if (
+                type(shard_name) is not str
+                or "/" in shard_name
+                or shard_name in {".", ".."}
+            ):
+                raise ValueError("Python worker report has an invalid shard name")
+            child = workers / shard_name
+            artifact_paths.extend(
+                (
+                    child / "all.xml",
+                    child / "all.phases.jsonl",
+                    child / "selection.json",
+                )
+            )
     for row in diagnostics:
         diagnostics_name = row.get("diagnostics_file")
         if type(diagnostics_name) is str:
@@ -721,13 +752,30 @@ def _write_origin(repository: Path, run: Path, origin: Mapping[str, object]) -> 
         temporary.unlink(missing_ok=True)
 
 
-def issue_lane_origin(repository: Path, run_directory: Path, lane: str) -> None:
+def issue_lane_origin(
+    repository: Path,
+    run_directory: Path,
+    lane: str,
+    *,
+    owner: EvidenceRun | None = None,
+) -> None:
     """Seal a complete receipt only after its detached acceptance checkout retired."""
     if lane not in {"python", "proofs"}:
         raise ValueError("unknown release lane")
     repo = repository.resolve(strict=True)
     directory = _trusted_run_directory(run_directory, repo)
     manifest_bytes, manifest = _read_manifest(directory)
+    if lane == "python" and (
+        owner is not None or _contract(manifest, lane).get("pytest_mode") == "bounded"
+    ):
+        if (
+            owner is None
+            or not owner.closed
+            or owner.path != directory
+            or owner.evidence_mode != "acceptance"
+            or manifest_bytes != (json.dumps(owner.manifest, indent=2) + "\n").encode()
+        ):
+            raise ValueError("bounded acceptance must match the live runner manifest")
     source = _clean_source(manifest, repo)
     validation = (
         _validate_python(directory, repo, manifest)

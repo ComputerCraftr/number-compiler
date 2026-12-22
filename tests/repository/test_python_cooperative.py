@@ -213,3 +213,26 @@ def test_native_turns_stop_after_failure(monkeypatch: pytest.MonkeyPatch) -> Non
         run, execute, acceptance=True, on_shard=calls.append
     )
     assert calls == ["native-quality-0", "native-quality-1", "native-quality-2"]
+
+
+@pytest.mark.parametrize("kind", ["native", "pure"])
+def test_installed_turn_binds_only_base_python_links(tmp_path: Path, kind: str) -> None:
+    import sys
+
+    folder = (
+        tmp_path / f"package-{kind}/checks/package_release/installed/environment/bin"
+    )
+    folder.mkdir(parents=True)
+    link = folder / "python"
+    link.symlink_to(sys.executable)
+    assert python_cooperative.evidence_signature(tmp_path, link)
+    unexpected = tmp_path / "report"
+    unexpected.symlink_to(sys.executable)
+    with pytest.raises(ValueError, match="unexpected"):
+        python_cooperative.evidence_signature(tmp_path, unexpected)
+    link.unlink()
+    other = tmp_path / "substitute"
+    other.write_bytes(b"")
+    link.symlink_to(other)
+    with pytest.raises(ValueError, match="unexpected"):
+        python_cooperative.evidence_signature(tmp_path, link)

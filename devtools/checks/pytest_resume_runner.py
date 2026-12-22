@@ -1,7 +1,6 @@
 """Run or reuse individually authenticated bounded pytest attempts.
 
-This orchestrator emits diagnostic coverage only. It is not a release lane;
-its results do not satisfy the ordinary full-suite aggregate guard.
+Only the installed acceptance owner can seal coverage for a bounded lane.
 """
 
 from __future__ import annotations
@@ -11,7 +10,7 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from uuid import uuid4
 
-from devtools.checks.pytest_plan import read_nodes
+from devtools.checks.pytest_plan import Shard, read_nodes
 from devtools.checks.pytest_resume_execution import persist_turn_json
 from devtools.checks.pytest_resume_plan import plan_payload
 from devtools.checks.pytest_shard_completion import CoverageReport, validate_and_merge
@@ -26,19 +25,18 @@ from devtools.checks.pytest_shard_origin import (
 )
 
 
-def run_resumable_coverage(
+def run_bounded_attempts(
     context: OriginContext,
     *,
     environment: Mapping[str, str],
-    weights: Mapping[str, int],
+    weights: Mapping[str, int] | Callable[[set[str]], Mapping[str, int]],
     on_turn: Callable[[str], None] | None = None,
-) -> tuple[Path, CoverageReport]:
+) -> tuple[tuple[Shard, ...], tuple[Path, ...]]:
     """Resume only origin-verified artifacts from the same durable context.
 
     A directory without a valid origin is a refusal, including a timeout with
     no sealed retirement. Never assume it is safe to retry after a restart.
     """
-    root = context.repository
     run = context.run_root
     collection_attempt = run / "collection"
     collection = collection_attempt / "nodes.json"
@@ -51,7 +49,9 @@ def run_resumable_coverage(
             on_turn("collection")
             verify_collection_origin(context, collection)
 
-    payload = plan_payload(read_nodes(collection), weights)
+    nodes = read_nodes(collection)
+    measured = weights({name for name, _ in nodes}) if callable(weights) else weights
+    payload = plan_payload(nodes, measured)
     plan = run / "plan.json"
     if plan.exists() or plan.is_symlink():
         planned = verify_plan_origin(context, collection, plan)
@@ -82,6 +82,23 @@ def run_resumable_coverage(
                 verify_shard_origin(context, attempt, shard)
         attempts.append(attempt)
 
+    return planned, tuple(attempts)
+
+
+def run_resumable_coverage(
+    context: OriginContext,
+    *,
+    environment: Mapping[str, str],
+    weights: Mapping[str, int] | Callable[[set[str]], Mapping[str, int]],
+    on_turn: Callable[[str], None] | None = None,
+) -> tuple[Path, CoverageReport]:
+    """Produce a diagnostic report without issuing a release seal."""
+    planned, attempts = run_bounded_attempts(
+        context, environment=environment, weights=weights, on_turn=on_turn
+    )
+    run = context.run_root
+    root = context.repository
+    collection = run / "collection" / "nodes.json"
     output = run / f"bounded-coverage-{uuid4().hex}.xml"
     report = validate_and_merge(
         root,

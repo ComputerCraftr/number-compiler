@@ -1,0 +1,134 @@
+"""Seal completed bounded coverage while the authenticated runtime is live."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Mapping
+from dataclasses import asdict
+from pathlib import Path
+
+from devtools.checks.pytest_shard_completion import validate_and_merge
+from devtools.checks.pytest_shard_origin import (
+    OriginContext,
+    check_origin_current,
+    origin_context_digest,
+    origin_path,
+    verify_collection_origin,
+    verify_plan_origin,
+    verify_shard_origin,
+)
+from devtools.checks.release_lane_evidence import artifact_record, safe_relative_file
+from devtools.checks.test_run_evidence import file_sha256
+from devtools.checks.validation_policy import evidence_limits
+from number_compiler.arithmetic.contracts.input_validation import (
+    is_object_list,
+    string_keyed_mapping,
+)
+
+
+def seal_bounded_release(context: OriginContext) -> dict[str, object]:
+    """Bind the already validated merge to every authenticated input."""
+    root = context.run_root
+    run = root.parent
+    collection = root / "collection" / "nodes.json"
+    plan = root / "plan.json"
+    verify_collection_origin(context, collection)
+    shards = verify_plan_origin(context, collection, plan)
+    checked_output = root / "release-verified-coverage.xml"
+    report = validate_and_merge(
+        context.repository,
+        collection,
+        shards,
+        tuple(root / f"{shard.name}-attempt" for shard in shards),
+        checked_output,
+        verify_collection=lambda path: verify_collection_origin(context, path),
+        verify_origin=lambda path, shard: verify_shard_origin(context, path, shard),
+    )
+    output = checked_output
+    paths = [
+        collection,
+        plan,
+        output,
+        origin_path(context, collection.parent),
+        root / "shard-origins" / "plan-plan.json.json",
+    ]
+    for shard in shards:
+        attempt = root / f"{shard.name}-attempt"
+        verify_shard_origin(context, attempt, shard)
+        paths.extend(
+            [
+                origin_path(context, attempt),
+                *(
+                    attempt / name
+                    for name in (
+                        "guard.json",
+                        "all.log",
+                        "selection.json",
+                        "all.xml",
+                        "all.phases.jsonl",
+                    )
+                ),
+            ]
+        )
+    paths.extend((collection.parent / "guard.json", collection.parent / "all.log"))
+    check_origin_current(context)
+    seal = {
+        "source": dict(context.source),
+        "policy": dict(context.policy),
+        "context": origin_context_digest(context),
+        "wheels": {
+            kind: row["sha256"]
+            for kind, row in zip(("native", "pure"), context.wheels, strict=True)
+        },
+        "report": asdict(report),
+        "artifacts": [artifact_record(run, p) for p in paths],
+    }
+    target = root / "release-seal.json"
+    with target.open("x", encoding="utf-8") as stream:
+        json.dump(seal, stream, sort_keys=True)
+    return {
+        "name": "bounded-shard-coverage",
+        "outcome": "verified",
+        "path": str(output.relative_to(run)),
+        "seal": str(target.relative_to(run)),
+        "seal_sha256": file_sha256(target),
+        **asdict(report),
+    }
+
+
+def validate_bounded_release(
+    run: Path,
+    step: Mapping[str, object],
+    source: Mapping[str, object],
+    wheels: Mapping[str, object],
+) -> tuple[dict[str, object], list[Path]]:
+    seal_path = safe_relative_file(run, step.get("seal"))
+    if step.get("seal_sha256") != file_sha256(seal_path):
+        raise ValueError("bounded seal changed")
+    seal = string_keyed_mapping(json.loads(seal_path.read_text(encoding="utf-8")))
+    if seal is None or seal.get("policy") != evidence_limits():
+        raise ValueError("bounded policy changed")
+    wheel_digests = {}
+    for kind in ("native", "pure"):
+        wheel = string_keyed_mapping(wheels.get(kind))
+        if wheel is None or type(wheel.get("sha256")) is not str:
+            raise ValueError("invalid bounded wheel")
+        wheel_digests[kind] = wheel["sha256"]
+    if seal.get("source") != dict(source) or seal.get("wheels") != wheel_digests:
+        raise ValueError("bounded coverage source or wheel changed")
+    report = string_keyed_mapping(seal.get("report"))
+    if report is None or any(step.get(key) != value for key, value in report.items()):
+        raise ValueError("bounded coverage report changed")
+    paths = [seal_path]
+    artifacts = seal.get("artifacts")
+    if not is_object_list(artifacts) or not artifacts:
+        raise ValueError("missing bounded artifacts")
+    for value in artifacts:
+        entry = string_keyed_mapping(value)
+        if entry is None:
+            raise ValueError("invalid bounded artifact")
+        path = safe_relative_file(run, entry.get("path"))
+        if artifact_record(run, path) != entry:
+            raise ValueError("bounded artifact changed")
+        paths.append(path)
+    return dict(report), paths

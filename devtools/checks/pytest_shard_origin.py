@@ -901,3 +901,9 @@ def run_shard_with_origin(
     if len(tickets) != 1:
         raise ValueError("shard prelaunch was not uniquely bound")
     return result, _finish_origin(tickets[0], result)
+
+
+# Public entry points for the release seal owner.
+origin_context_digest = _context_digest
+check_origin_current = _current
+origin_path = _origin_path

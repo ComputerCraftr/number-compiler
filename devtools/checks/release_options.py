@@ -13,6 +13,10 @@ from devtools.checks.release_workers import MAX_WORKERS
 
 
 def validate_release_options(parser: ArgumentParser, options: Namespace) -> None:
+    if getattr(options, "bounded_shards", False) and (
+        options.suite != "python" or not options.acceptance
+    ):
+        parser.error("--bounded-shards requires --suite python --acceptance")
     turn_fd = getattr(options, "python_turn_fd", None)
     if turn_fd is not None and (
         options.suite != "python" or not options.acceptance or turn_fd < 3
@@ -143,6 +147,11 @@ def release_parser(description: str | None) -> ArgumentParser:
         action="append",
         default=[],
         help="prior guarded run directory for worker scheduling hints",
+    )
+    parser.add_argument(
+        "--bounded-shards",
+        action="store_true",
+        help="Run the full installed Python lane in independently guarded groups",
     )
     parser.add_argument("--output-dir", type=Path)
     parser.add_argument("--select", action="append", default=[])

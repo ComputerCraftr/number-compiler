@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 import sys
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
 
 from devtools.checks.pytest_resume_execution import (
@@ -137,3 +137,45 @@ def run_installed_probe(run: EvidenceRun, weights: Mapping[str, int]) -> None:
     ) as ready:
         if not ready:
             raise ValueError("failed to prepare installed wheel pair")
+
+
+def bounded_python_lane(
+    run: EvidenceRun,
+    execute: Callable[..., bool],
+    timings: tuple[Path, ...],
+    on_turn: Callable[[str], None] | None,
+) -> bool:
+    """Keep both installations live until every planned result has been sealed."""
+    from devtools.checks.acceptance_native import acceptance_native
+    from devtools.checks.bounded_release_evidence import seal_bounded_release
+    from devtools.checks.pytest_resume_runner import run_bounded_attempts
+    from devtools.checks.pytest_weights import load_weights
+
+    def weights(selected: set[str]) -> Mapping[str, int]:
+        measured, inputs = load_weights(
+            run.path, selected, timings, prefer_release=True
+        )
+        run.record(
+            {"name": "bounded-scheduling", "outcome": "planned", "inputs": inputs}
+        )
+        return measured
+
+    def boundary(name: str) -> None:
+        run.record({"name": name, "outcome": "verified"})
+        print(f"{name}: verified", flush=True)
+        if on_turn is not None:
+            on_turn(name)
+
+    def check(wheels: tuple[Path, Path]) -> None:
+        directory = run.path / "bounded"
+        directory.mkdir(mode=0o700)
+        context = installed_context(run, wheels, directory=directory)
+        run_bounded_attempts(context, environment={}, weights=weights, on_turn=boundary)
+        run.record(seal_bounded_release(context))
+
+    if on_turn is not None:
+        on_turn("package")
+    with acceptance_native(
+        run, execute, enabled=True, installed_pair=True, on_installed=check
+    ) as ready:
+        return ready

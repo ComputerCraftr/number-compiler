@@ -698,6 +698,7 @@ def run_release(
         raise ValueError("acceptance output must be outside its temporary worktree")
     comma_stage = getattr(options, "comma_stage", None)
     lane = options.suite
+    bounded = getattr(options, "bounded_shards", False)
     full_python = lane in ("all", "python")
     with EvidenceRun(
         root=root,
@@ -722,6 +723,7 @@ def run_release(
                 details={
                     "scope": "full",
                     "policy_inputs": {"limits": evidence_limits()},
+                    **({"pytest_mode": "bounded"} if bounded else {}),
                     "pytest_suite": "all",
                     "pytest_selectors": ["tests"],
                     "pytest_mark": RELEASE_MARK,
@@ -785,7 +787,15 @@ def run_release(
             passed = (
                 native_quality_stages(run, execute, acceptance=acceptance) and passed
             )
-        if full_python or lane in ("unit", "p0", "exhaustive", "serial-baseline"):
+        if bounded:
+            from devtools.checks.pytest_installed_turns import bounded_python_lane
+
+            if not acceptance or lane != "python":
+                raise ValueError("bounded shards require the Python acceptance lane")
+            passed = passed and bounded_python_lane(
+                run, execute, tuple(options.timings), on_turn
+            )
+        elif full_python or lane in ("unit", "p0", "exhaustive", "serial-baseline"):
             with acceptance_native(
                 run,
                 execute,
@@ -943,7 +953,15 @@ def main() -> int:
             ):
                 acceptance_run.mark_acceptance_complete()
                 if options.suite == "python":
-                    issue_lane_origin(repository, acceptance_run.path, "python")
+                    if options.bounded_shards:
+                        issue_lane_origin(
+                            repository,
+                            acceptance_run.path,
+                            "python",
+                            owner=acceptance_run,
+                        )
+                    else:
+                        issue_lane_origin(repository, acceptance_run.path, "python")
                 elif options.suite == "proof-release":
                     issue_lane_origin(repository, acceptance_run.path, "proofs")
             return status
