@@ -142,8 +142,9 @@ def checked_receipt(
 ) -> None:
     """Classify before any timeout can be requeued."""
     try:
-        verified = cleanup_confirmed and (extra_retired is None or extra_retired())
-    except Exception as error:
+        external_retired = extra_retired is None or extra_retired()
+        verified = cleanup_confirmed and external_retired
+    except BaseException as error:
         quarantine.write_text(str(output))
         raise TurnQuarantined("retirement check failed") from error
     if not verified:
@@ -163,6 +164,7 @@ def run_short_turn(
     external: bool = False,
     extra_retired: Callable[[], bool] | None = None,
     guard_lock: Path | None = None,
+    before_launch: Callable[[], None] | None = None,
 ) -> int:
     """Bound a known local release gate; external VM jobs need separate fencing.
 
@@ -178,6 +180,8 @@ def run_short_turn(
         fcntl.flock(lease, fcntl.LOCK_EX)
         if quarantine.exists():
             raise TurnQuarantined("validation slot quarantined")
+        if before_launch is not None:
+            before_launch()
         try:
             result = run_guarded(
                 argv,

@@ -80,3 +80,19 @@ def test_external_gate_needs_fence_before_launch(tmp_path: Path) -> None:
             external=True,
         )
     assert not (tmp_path / "lease").exists()
+
+
+def test_interrupted_external_retirement_quarantines(tmp_path: Path) -> None:
+    def interrupted() -> bool:
+        raise KeyboardInterrupt()
+
+    quarantine = tmp_path / "lease.quarantine"
+    with pytest.raises(TurnQuarantined):
+        checked_receipt(
+            "completed",
+            True,
+            tmp_path / "worker.log",
+            quarantine,
+            extra_retired=interrupted,
+        )
+    assert quarantine.exists()

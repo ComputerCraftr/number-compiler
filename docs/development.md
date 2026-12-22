@@ -33,6 +33,13 @@ and Git metadata onto the VM filesystem, use a Linux virtual environment, and ru
 the same `python -m devtools.checks.release --suite unit` command. Preserve its
 evidence directory; do not substitute direct pytest or increase its deadlines.
 
+For a bounded Colima validation turn, use `ColimaFence.prepare` and
+`run_colima_turn` from `devtools.checks.colima_retirement`. The fence assigns
+one container name, label and CID file, pins the Docker context and daemon,
+and keeps the shared turn lease until that container is retired. A missing
+CID, inaccessible daemon, or identity mismatch quarantines the lease for
+inspection. Keep the CID directory until retirement is confirmed.
+
 The constraints file includes transitive dependencies; it is generated from a
 clean resolution of the declared extras. Other validation platforms need their
 own clean resolution. The package still supports Python 3.11 and newer, checked
