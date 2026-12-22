@@ -848,7 +848,9 @@ python -m devtools.checks.release --suite join --acceptance \
 ```
 
 For a long Python suite, add `--bounded-shards` to the Python command. It
-collects the full suite once and runs each group under a 120-second watchdog.
+runs all unit tests under one 300-second watchdog, including collection.
+It then runs validation and ordinary exhaustive tests in separate groups under
+120-second watchdogs. Explicit-only sweeps stay in the exhaustive command.
 The 60-second limit on each test still applies. Use `--timings` with a prior
 run directory to guide grouping. Timings never select which tests run.
 The runner checks every group against the collection and both installed wheels

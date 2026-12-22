@@ -109,7 +109,7 @@ def test_unconfirmed_retirement_persists_refusal(
 def test_collection_uses_exact_full_release_selection(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from devtools.checks.pytest_commands import RELEASE_MARK
+    from devtools.checks.pytest_commands import VALIDATION_MARK
 
     root = _root(tmp_path)
     attempt = tmp_path / "collection"
@@ -124,7 +124,7 @@ def test_collection_uses_exact_full_release_selection(
     execution.run_collection_turn(root, attempt, environment={})
     command = observed[0]
     assert command.count("tests") == 1
-    assert command[command.index("-m", 3) + 1] == RELEASE_MARK
+    assert command[command.index("-m", 3) + 1] == VALIDATION_MARK
     assert "--collect-only" in command
     assert command[command.index("--release-collection") + 1] == str(
         attempt.resolve() / "nodes.json"

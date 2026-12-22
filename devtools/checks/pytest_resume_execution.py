@@ -17,7 +17,7 @@ from uuid import uuid4
 
 from devtools.checks.guard_output import GuardResult
 from devtools.checks.process_guard import GuardLockBusy, run_guarded
-from devtools.checks.pytest_commands import RELEASE_MARK, pytest_command
+from devtools.checks.pytest_commands import VALIDATION_MARK, pytest_command
 from devtools.checks.pytest_partition import (
     COLLECTION_OPTION,
     SHARD_MODE_ENV,
@@ -199,7 +199,7 @@ def run_collection_turn(
         raise ValueError("pytest attempt must be outside the checkout")
     attempt.mkdir(parents=True, exist_ok=False)
     command = (
-        *pytest_command(attempt, "all", ("tests",), RELEASE_MARK),
+        *pytest_command(attempt, "all", ("tests",), VALIDATION_MARK),
         "-p",
         PARTITION_PLUGIN,
         "-o",
@@ -240,7 +240,7 @@ def run_shard_turn(
     active_test = attempt / "active-test"
     env.update({ACTIVE_TEST_ENV: str(active_test), SHARD_MODE_ENV: shard.mode})
     command = (
-        *pytest_command(attempt, "all", files, RELEASE_MARK),
+        *pytest_command(attempt, "all", files, VALIDATION_MARK),
         "-p",
         PARTITION_PLUGIN,
         "-o",

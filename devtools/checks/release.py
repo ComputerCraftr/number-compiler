@@ -793,7 +793,11 @@ def run_release(
             if not acceptance or lane != "python":
                 raise ValueError("bounded shards require the Python acceptance lane")
             passed = passed and bounded_python_lane(
-                run, execute, tuple(options.timings), on_turn
+                run,
+                execute,
+                options.workers or MAX_WORKERS,
+                tuple(options.timings),
+                on_turn,
             )
         elif full_python or lane in ("unit", "p0", "exhaustive", "serial-baseline"):
             with acceptance_native(

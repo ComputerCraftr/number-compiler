@@ -10,6 +10,7 @@ from devtools.checks.validation_policy import PYTHON_TEST_SECONDS
 UNIT_MARK = "not validation and not exhaustive"
 EXHAUSTIVE_MARK = "exhaustive"
 RELEASE_MARK = "not explicit_exhaustive"
+VALIDATION_MARK = f"({RELEASE_MARK}) and (validation or exhaustive)"
 
 
 def pytest_command(

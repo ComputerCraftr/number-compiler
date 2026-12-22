@@ -107,6 +107,7 @@ def test_release_partition_contract() -> None:
     from devtools.checks.pytest_commands import (
         EXHAUSTIVE_MARK,
         RELEASE_MARK,
+        VALIDATION_MARK,
         pytest_command,
     )
 
@@ -118,6 +119,7 @@ def test_release_partition_contract() -> None:
     assert UNIT_MARK == "not validation and not exhaustive"
     assert EXHAUSTIVE_MARK == "exhaustive"
     assert RELEASE_MARK == "not explicit_exhaustive"
+    assert VALIDATION_MARK == "(not explicit_exhaustive) and (validation or exhaustive)"
     for suite, mark in (
         ("unit", UNIT_MARK),
         ("all", RELEASE_MARK),

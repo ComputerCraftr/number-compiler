@@ -29,7 +29,7 @@ from devtools.checks.installed_distribution import (
     validate_wheel_contents,
     wheel_package_bytes,
 )
-from devtools.checks.pytest_commands import RELEASE_MARK, pytest_command
+from devtools.checks.pytest_commands import VALIDATION_MARK, pytest_command
 from devtools.checks.pytest_partition import (
     COLLECTION_OPTION,
     SHARD_MODE_ENV,
@@ -419,7 +419,7 @@ def _command(attempt: Path, shard: Shard | None) -> tuple[str, ...]:
         else (SHARD_OPTION, str(attempt / "selection.json"))
     )
     return (
-        *pytest_command(attempt, "all", files, RELEASE_MARK),
+        *pytest_command(attempt, "all", files, VALIDATION_MARK),
         "-p",
         PARTITION_PLUGIN,
         "-o",

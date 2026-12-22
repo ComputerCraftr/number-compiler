@@ -495,7 +495,10 @@ def _validate_python(
     junit = directory / "all.xml"
     request_path = directory / "all-request.json"
     if bounded:
-        from devtools.checks.bounded_release_evidence import validate_bounded_release
+        from devtools.checks.bounded_release_evidence import (
+            validate_bounded_release,
+            validate_unit_partition,
+        )
 
         coverage_step = _one_step(steps, "bounded-shard-coverage")
         if coverage_step.get("outcome") != "verified":
@@ -504,6 +507,12 @@ def _validate_python(
         report, bounded_artifacts = validate_bounded_release(
             directory, coverage_step, source, wheels
         )
+        if _one_step(steps, "unit-evidence").get("outcome") != "validated":
+            raise ValueError("unit evidence was not verified")
+        report, unit_paths = validate_unit_partition(
+            directory, repository, _one_step(steps, "unit"), report, configured_workers
+        )
+        bounded_artifacts.extend(unit_paths)
     else:
         for name in ("all", "all-evidence"):
             expected = "completed" if name == "all" else "validated"

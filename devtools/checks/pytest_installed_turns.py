@@ -142,14 +142,18 @@ def run_installed_probe(run: EvidenceRun, weights: Mapping[str, int]) -> None:
 def bounded_python_lane(
     run: EvidenceRun,
     execute: Callable[..., bool],
+    workers: int,
     timings: tuple[Path, ...],
     on_turn: Callable[[str], None] | None,
 ) -> bool:
     """Keep both installations live until every planned result has been sealed."""
     from devtools.checks.acceptance_native import acceptance_native
     from devtools.checks.bounded_release_evidence import seal_bounded_release
+    from devtools.checks.pytest_commands import UNIT_MARK
+    from devtools.checks.pytest_plan import run_pytest_workers
     from devtools.checks.pytest_resume_runner import run_bounded_attempts
     from devtools.checks.pytest_weights import load_weights
+    from devtools.checks.validation_policy import PYTHON_SUITE
 
     def weights(selected: set[str]) -> Mapping[str, int]:
         measured, inputs = load_weights(
@@ -170,6 +174,20 @@ def bounded_python_lane(
         directory = run.path / "bounded"
         directory.mkdir(mode=0o700)
         context = installed_context(run, wheels, directory=directory)
+        if not run_pytest_workers(
+            run,
+            "unit",
+            ("tests",),
+            UNIT_MARK,
+            workers,
+            PYTHON_SUITE,
+            True,
+            execute=execute,
+            timings=timings,
+        ):
+            raise ValueError("aggregate unit gate failed")
+        if on_turn is not None:
+            on_turn("unit")
         run_bounded_attempts(context, environment={}, weights=weights, on_turn=boundary)
         run.record(seal_bounded_release(context))
 
