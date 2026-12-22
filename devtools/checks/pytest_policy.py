@@ -159,8 +159,15 @@ def _verify_acceptance_imports(root: Path) -> None:
         )
 
 
+@pytest.hookimpl(tryfirst=True)
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
     """Reject test-level timeout markers that weaken or replace the policy."""
+    for item in items:
+        if (
+            item.get_closest_marker("explicit_exhaustive") is not None
+            and item.get_closest_marker("exhaustive") is None
+        ):
+            raise pytest.UsageError("explicit_exhaustive requires exhaustive")
     if any(item.get_closest_marker("timeout") is not None for item in items):
         raise pytest.UsageError("per-test timeout markers are forbidden")
 

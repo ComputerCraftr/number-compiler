@@ -799,7 +799,8 @@ def run_release(
             with acceptance_native(
                 run,
                 execute,
-                enabled=acceptance and full_python,
+                enabled=acceptance
+                and (full_python or (lane == "unit" and not options.select)),
                 installed_pair=lane == "python",
             ) as native_ready:
                 passed = native_ready and passed

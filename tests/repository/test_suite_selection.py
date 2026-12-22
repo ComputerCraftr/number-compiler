@@ -99,3 +99,42 @@ def test_execution_mode_classifies_release_and_validation_partitions(
         )
         == expected
     )
+
+
+def test_release_partition_contract() -> None:
+    import tomllib
+
+    from devtools.checks.pytest_commands import (
+        EXHAUSTIVE_MARK,
+        RELEASE_MARK,
+        pytest_command,
+    )
+
+    config = tomllib.loads((ROOT / "pyproject.toml").read_text())["tool"]["pytest"][
+        "ini_options"
+    ]
+    registered = {str(row).split(":", 1)[0] for row in config["markers"]}
+    assert {"validation", "exhaustive", "explicit_exhaustive"} <= registered
+    assert UNIT_MARK == "not validation and not exhaustive"
+    assert EXHAUSTIVE_MARK == "exhaustive"
+    assert RELEASE_MARK == "not explicit_exhaustive"
+    for suite, mark in (
+        ("unit", UNIT_MARK),
+        ("all", RELEASE_MARK),
+        ("exhaustive", EXHAUSTIVE_MARK),
+    ):
+        command = pytest_command(ROOT, suite, ("tests",), mark)
+        assert "--strict-markers" in command
+        assert command[command.index("-m", command.index("pytest")) + 1] == mark
+        assert ("--ignore" in command) == (suite == "unit")
+
+
+def test_explicit_only_must_remain_in_exhaustive_selection() -> None:
+    from devtools.checks import pytest_policy
+
+    class ExplicitOnly:
+        def get_closest_marker(self, name: str) -> object | None:
+            return True if name == "explicit_exhaustive" else None
+
+    with pytest.raises(pytest.UsageError, match="requires exhaustive"):
+        pytest_policy.pytest_collection_modifyitems([cast(pytest.Item, ExplicitOnly())])
