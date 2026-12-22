@@ -49,23 +49,21 @@ def _backward(word: bytes) -> bytes:
 _CHECKPOINT_SPACING = 4000
 _CHECKPOINT_DIGEST = "4c1ee5eb21710184fb143cb88a775d7a078394d6350ff930f2611987bc244416"
 _CHECKPOINT_COUNT = _PERIOD // _CHECKPOINT_SPACING + 2
+_CHECKPOINT_BYTES = 5 * _CHECKPOINT_COUNT
 
 
 @lru_cache(maxsize=1)
 def _checkpoint_data() -> bytes | None:
     """Load the bounded fixed-orbit table; never accept partial or changed data."""
     try:
-        data = (
-            files("number_compiler")
-            .joinpath("kernels/staircase_ring_checkpoints_v1.bin")
-            .read_bytes()
+        resource = files("number_compiler").joinpath(
+            "kernels/staircase_ring_checkpoints_v1.bin"
         )
+        with resource.open("rb") as stream:
+            data = stream.read(_CHECKPOINT_BYTES + 1)
     except (OSError, ModuleNotFoundError):
         return None
-    if (
-        len(data) != 5 * _CHECKPOINT_COUNT
-        or sha256(data).hexdigest() != _CHECKPOINT_DIGEST
-    ):
+    if len(data) != _CHECKPOINT_BYTES or sha256(data).hexdigest() != _CHECKPOINT_DIGEST:
         return None
     if data[:5] != bytes.fromhex("0123456789") or data[-5:] != bytes.fromhex(
         "9012345678"

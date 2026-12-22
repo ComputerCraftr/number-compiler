@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import subprocess
+from io import BytesIO
 from pathlib import Path
 from random import Random
 
@@ -189,10 +190,11 @@ def test_corrupt_or_missing_table_falls_back(monkeypatch: pytest.MonkeyPatch) ->
         def joinpath(self, *_parts: str) -> FakeResource:
             return self
 
-        def read_bytes(self) -> bytes:
+        def open(self, mode: str) -> BytesIO:
+            assert mode == "rb"
             if self.payload is None:
                 raise OSError("resource missing")
-            return self.payload
+            return BytesIO(self.payload)
 
     try:
         for payload in (data[:25] + bytes((data[25] ^ 1,)) + data[26:], None):

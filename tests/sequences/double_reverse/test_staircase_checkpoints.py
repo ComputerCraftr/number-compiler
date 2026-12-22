@@ -1,5 +1,8 @@
 """Integrity and exact local carry checks for the packaged staircase table."""
 
+from __future__ import annotations
+
+from io import BytesIO
 from pathlib import Path
 
 from pytest import MonkeyPatch
@@ -32,6 +35,33 @@ def test_tampered_checkpoint_refuses_and_signed_route_remains_available(
     ring._checkpoint_data.cache_clear()
     try:
         assert ring._checkpoint_terminal(66) is None
+        assert ring.bounded_ring_terminal(33) is None
+        assert ring.bounded_ring_terminal(1) is not None
+    finally:
+        ring._checkpoint_data.cache_clear()
+
+
+def test_oversized_checkpoint_read_is_bounded(monkeypatch: MonkeyPatch) -> None:
+    requests: list[int] = []
+
+    class TrackedStream(BytesIO):
+        def read(self, size: int = -1) -> bytes:
+            requests.append(size)
+            return super().read(size)
+
+    class OversizedResource:
+        def joinpath(self, *_parts: str) -> OversizedResource:
+            return self
+
+        def open(self, mode: str) -> TrackedStream:
+            assert mode == "rb"
+            return TrackedStream(b"0" * (ring._CHECKPOINT_BYTES + 100))
+
+    monkeypatch.setattr(ring, "files", lambda _: OversizedResource())
+    ring._checkpoint_data.cache_clear()
+    try:
+        assert ring._checkpoint_data() is None
+        assert requests == [ring._CHECKPOINT_BYTES + 1]
         assert ring.bounded_ring_terminal(33) is None
         assert ring.bounded_ring_terminal(1) is not None
     finally:
