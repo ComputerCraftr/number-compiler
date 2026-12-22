@@ -13,8 +13,10 @@ import importlib.util
 import json
 import marshal
 import os
+import platform
 import stat
 import sys
+import sysconfig
 import types
 import zipfile
 from collections.abc import Mapping
@@ -78,9 +80,28 @@ def _digest(value: object) -> str:
     ).hexdigest()
 
 
+_INSTALLED = {
+    "NUMBER_COMPILER_INSTALLED_PYTHON": "native",
+    "NUMBER_COMPILER_INSTALLED_COLLATZ_PYTHON": "native",
+    "NUMBER_COMPILER_INSTALLED_PURE_PYTHON": "pure",
+}
+
+
 def _base_environment(environment: Mapping[str, str]) -> str:
     ephemeral = {ACTIVE_TEST_ENV, SHARD_MODE_ENV, PYTEST_RUNNER_ENV}
-    return _digest({k: v for k, v in environment.items() if k not in ephemeral})
+    return _digest(
+        {k: _INSTALLED.get(k, v) for k, v in environment.items() if k not in ephemeral}
+    )
+
+
+def _check_interpreters(
+    environment: Mapping[str, str], roots: Mapping[str, Path]
+) -> None:
+    for key, kind in _INSTALLED.items():
+        if key == "NUMBER_COMPILER_INSTALLED_COLLATZ_PYTHON" and key not in environment:
+            continue
+        if environment.get(key) != str(roots[kind] / "bin/python"):
+            raise ValueError("worker environment differs from installed wheel pair")
 
 
 def _ordinary(path: Path) -> dict[str, object]:
@@ -316,6 +337,7 @@ def capture_origin_context(
         raise ValueError("origin requires a clean exact source")
     if set(runtime_roots) != {"runner", "native", "pure", "toolchain"}:
         raise ValueError("runner, native, pure and toolchain roots are required")
+    _check_interpreters(base_environment, runtime_roots)
     actual_runner, actual_toolchain = _runner_roots()
     if (
         runtime_roots["runner"].resolve(strict=True) != actual_runner
@@ -472,12 +494,7 @@ def begin_origin(
         context.repository / "src"
     ) or environment.get("NUMBER_COMPILER_ACCEPTANCE_ROOT") != str(context.repository):
         raise ValueError("worker environment is not bound to source")
-    if environment.get("NUMBER_COMPILER_INSTALLED_PYTHON") != str(
-        dict((k, p) for k, p, _ in context.runtime_roots)["native"] / "bin/python"
-    ) or environment.get("NUMBER_COMPILER_INSTALLED_PURE_PYTHON") != str(
-        dict((k, p) for k, p, _ in context.runtime_roots)["pure"] / "bin/python"
-    ):
-        raise ValueError("worker environment differs from installed wheel pair")
+    _check_interpreters(environment, {k: p for k, p, _ in context.runtime_roots})
     selection = None
     bound_collection = None
     bound_plan = None
@@ -519,10 +536,20 @@ def _context_digest(context: OriginContext) -> str:
         {
             "source": context.source,
             "policy": context.policy,
-            "wheels": context.wheels,
+            "platform": [
+                sys.platform,
+                platform.machine(),
+                sysconfig.get_platform(),
+                sys.implementation.cache_tag,
+            ],
+            "wheels": [
+                {"kind": kind, "sha256": wheel["sha256"]}
+                for kind, wheel in zip(("native", "pure"), context.wheels, strict=True)
+            ],
             "runtime_roots": [
                 (name, str(path), digest)
                 for name, path, digest in context.runtime_roots
+                if name in {"runner", "toolchain"}
             ],
             "versions": context.tool_versions,
             "base_environment": context.base_environment_digest,

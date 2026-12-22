@@ -299,3 +299,62 @@ def test_installed_wheel_rejects_extra_and_forged_bytecode(
         check(wheel, environment)
     extra.unlink()
     check(wheel, environment)
+
+
+def test_installed_resume_rechecks_new_venv_and_binds_wheel_kind(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import shutil
+    from dataclasses import replace
+
+    ctx, env = _fixture(tmp_path, monkeypatch)
+    _guard(monkeypatch)
+    collection = _collected(ctx, env)
+    plan, shard = _plan(ctx, collection)
+    attempt = ctx.run_root / "attempt"
+    origin.run_shard_with_origin(
+        ctx, attempt, shard, environment=env, collection=collection, plan=plan
+    )
+    roots = {name: path for name, path, _ in ctx.runtime_roots}
+    moved = dict(env)
+    for kind, key in (
+        ("native", "NUMBER_COMPILER_INSTALLED_PYTHON"),
+        ("pure", "NUMBER_COMPILER_INSTALLED_PURE_PYTHON"),
+    ):
+        roots[kind] = shutil.copytree(
+            roots[kind], tmp_path / ("fresh-" + kind), symlinks=True
+        )
+        moved[key] = str(roots[kind] / "bin/python")
+    native, pure = (Path(str(w["path"])) for w in ctx.wheels)
+
+    def capture(
+        settings: dict[str, str], pair: tuple[Path, Path]
+    ) -> origin.OriginContext:
+        return origin.capture_origin_context(
+            ctx.repository,
+            ctx.run_root,
+            wheels=pair,
+            runtime_roots=roots,
+            tool_versions=dict(ctx.tool_versions),
+            base_environment=execution.turn_environment(ctx.repository, settings),
+        )
+
+    refreshed = capture(moved, (native, pure))
+    origin.verify_shard_origin(refreshed, attempt, shard)
+    with pytest.raises(ValueError, match="context"):
+        origin.verify_shard_origin(
+            replace(refreshed, wheels=refreshed.wheels[::-1]), attempt, shard
+        )
+    with pytest.raises(ValueError):
+        capture(moved, (pure, native))
+    with pytest.raises(ValueError, match="installed wheel pair"):
+        capture({}, (native, pure))
+    with pytest.raises(ValueError, match="installed wheel pair"):
+        capture(env, (native, pure))
+    other = tmp_path / "other.whl"
+    shutil.copyfile(native, other)
+    with zipfile.ZipFile(other, "a") as archive:
+        archive.comment = b"changed archive digest"
+    changed = capture(moved, (other, pure))
+    with pytest.raises(ValueError, match="context"):
+        origin.verify_shard_origin(changed, attempt, shard)
