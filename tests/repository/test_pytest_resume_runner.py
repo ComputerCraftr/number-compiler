@@ -109,3 +109,33 @@ def test_resume_rejects_unsealed_attempt(
     with pytest.raises(ValueError, match="unsealed attempt"):
         runner.run_resumable_coverage(context, environment={}, weights=weights)
     assert calls == ["collection"]
+
+
+def test_real_origin_and_coverage_resume_with_guard_double(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from devtools.checks import pytest_resume_execution as execution
+    from tests.repository.test_pytest_shard_origin import NODE, _fixture, _guard
+
+    context, environment = _fixture(tmp_path, monkeypatch)
+    _guard(monkeypatch)
+    output, report = runner.run_resumable_coverage(
+        context, environment=environment, weights={NODE: 1}
+    )
+    assert output.is_file()
+    assert 'name="bounded-shard-coverage"' in output.read_text()
+    assert report.tests == 1 and report.shards == 1
+
+    def unexpected(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("resumption reran a sealed guard")
+
+    monkeypatch.setattr(execution, "run_guarded", unexpected)
+    second, replayed = runner.run_resumable_coverage(
+        context, environment=environment, weights={NODE: 1}
+    )
+    assert second != output
+    assert replayed.collection_sha256 == report.collection_sha256
+    assert replayed.tests == report.tests
+    (context.run_root / "worker-0001-attempt" / "all.xml").write_text("tampered")
+    with pytest.raises(ValueError, match="artifact changed"):
+        runner.run_resumable_coverage(context, environment=environment, weights={NODE: 1})
