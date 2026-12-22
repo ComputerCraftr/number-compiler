@@ -6,6 +6,7 @@ import json
 import sysconfig
 import xml.etree.ElementTree as ET
 import zipfile
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import cast
 
@@ -33,6 +34,7 @@ from devtools.checks.test_run_evidence import (
 from devtools.checks.validation_policy import PYTHON_MEMORY_BYTES
 from devtools.git_source import GitSource, PreserveAcceptanceCheckoutError
 from number_compiler.kernels._native_build import EXTENSION_FLAGS
+from tests.support.private_attributes import private_test_attribute
 
 NODE = "tests/a.py::test_one"
 SOURCE = GitSource("a" * 40, "b" * 40, "sha1", False)
@@ -54,7 +56,7 @@ def _fixture(
     for name in ("native", "pure"):
         (roots[name] / "pyvenv.cfg").write_text("home = fixture\n")
     (roots["native"] / "lib64").symlink_to("lib", target_is_directory=True)
-    wheels = []
+    wheels: list[Path] = []
     suffix = cast(str, sysconfig.get_config_var("EXT_SUFFIX"))
     for mode in ("native", "pure"):
         wheel = tmp_path / (mode + ".whl")
@@ -74,14 +76,17 @@ def _fixture(
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(data)
         wheels.append(wheel)
-    monkeypatch.setattr(origin, "git_source", lambda _root: SOURCE)
-    monkeypatch.setattr(execution, "git_source", lambda _root: SOURCE)
-    monkeypatch.setattr(
-        "devtools.checks.test_run_evidence.git_source", lambda _root: SOURCE
-    )
-    monkeypatch.setattr(
-        origin, "observe_tool_versions", lambda _root: {"python": "fixture"}
-    )
+
+    def source(_root: Path) -> GitSource:
+        return SOURCE
+
+    def versions(_root: Path) -> dict[str, str]:
+        return {"python": "fixture"}
+
+    monkeypatch.setattr(origin, "git_source", source)
+    monkeypatch.setattr(execution, "git_source", source)
+    monkeypatch.setattr("devtools.checks.test_run_evidence.git_source", source)
+    monkeypatch.setattr(origin, "observe_tool_versions", versions)
     monkeypatch.setattr(
         origin,
         "_runner_roots",
@@ -91,7 +96,11 @@ def _fixture(
         "NUMBER_COMPILER_INSTALLED_PYTHON": str(roots["native"] / "bin/python"),
         "NUMBER_COMPILER_INSTALLED_PURE_PYTHON": str(roots["pure"] / "bin/python"),
     }
-    environment = execution._environment(repo, supplied)
+    make_environment = cast(
+        Callable[[Path, Mapping[str, str]], dict[str, str]],
+        private_test_attribute(execution, "_environment"),
+    )
+    environment = make_environment(repo, supplied)
     ctx = origin.capture_origin_context(
         repo,
         run,

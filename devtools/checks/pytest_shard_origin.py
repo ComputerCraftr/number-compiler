@@ -49,6 +49,10 @@ from devtools.checks.validation_policy import (
 )
 from devtools.git_source import git_source
 from devtools.runs import tool_versions as observe_tool_versions
+from number_compiler.arithmetic.contracts.input_validation import (
+    is_object_list,
+    string_keyed_mapping,
+)
 from number_compiler.kernels._native_build import EXTENSION_FLAGS
 
 
@@ -467,8 +471,11 @@ def _write_origin(path: Path, value: Mapping[str, object]) -> None:
 
 
 def _guard(ticket: OriginTicket, turn: CompletedTurn) -> dict[str, object]:
-    record = json.loads((ticket.attempt / "guard.json").read_text(encoding="utf-8"))
-    if not isinstance(record, dict) or record != dict(turn.record):
+    payload: object = json.loads(
+        (ticket.attempt / "guard.json").read_text(encoding="utf-8")
+    )
+    record = string_keyed_mapping(payload)
+    if record is None or record != dict(turn.record):
         raise ValueError("persisted guard differs from executed turn")
     actual = asdict(turn.guard)
     if (
@@ -490,7 +497,7 @@ def _guard(ticket: OriginTicket, turn: CompletedTurn) -> dict[str, object]:
         or _digest(dict(turn.environment)) != ticket.environment_digest
     ):
         raise ValueError("guard result is incomplete, stale or unsuccessful")
-    return record
+    return dict(record)
 
 
 def _finish_origin(ticket: OriginTicket, turn: CompletedTurn) -> Path:
@@ -576,10 +583,11 @@ def _load_origin(context: OriginContext, attempt: Path, kind: str) -> dict[str, 
         or info.st_nlink != 1
     ):
         raise ValueError("missing or unsafe runner origin")
-    record = json.loads(path.read_text(encoding="utf-8"))
+    payload: object = json.loads(path.read_text(encoding="utf-8"))
+    record = string_keyed_mapping(payload)
     identity = [attempt.stat().st_dev, attempt.stat().st_ino]
     if (
-        not isinstance(record, dict)
+        record is None
         or record.get("schema") != 1
         or record.get("kind") != kind
         or record.get("authority") != "bounded-execution-only"
@@ -589,7 +597,7 @@ def _load_origin(context: OriginContext, attempt: Path, kind: str) -> dict[str, 
     ):
         raise ValueError("runner origin context or attempt changed")
     artifacts = record.get("artifacts")
-    if not isinstance(artifacts, list) or not artifacts:
+    if not is_object_list(artifacts) or not artifacts:
         raise ValueError("runner origin has no artifacts")
     expected_names = (
         {"guard.json", "all.log", "nodes.json"}
@@ -597,17 +605,21 @@ def _load_origin(context: OriginContext, attempt: Path, kind: str) -> dict[str, 
         else {"guard.json", "all.log", "selection.json", "all.xml", "all.phases.jsonl"}
     )
     names: set[str] = set()
-    for artifact in artifacts:
-        if not isinstance(artifact, dict) or type(artifact.get("path")) is not str:
+    for raw_artifact in artifacts:
+        artifact = string_keyed_mapping(raw_artifact)
+        if artifact is None:
             raise ValueError("invalid runner origin artifact")
-        path = Path(artifact["path"])
+        artifact_path = artifact.get("path")
+        if not isinstance(artifact_path, str):
+            raise ValueError("invalid runner origin artifact")
+        path = Path(artifact_path)
         if path.parent != attempt or _ordinary(path) != artifact:
             raise ValueError("runner origin artifact changed")
         names.add(path.name)
     if len(artifacts) != len(names) or names != expected_names:
         raise ValueError("runner origin artifact set differs")
     _current(context)
-    return record
+    return dict(record)
 
 
 def verify_collection_origin(context: OriginContext, collection: Path) -> None:
@@ -621,16 +633,18 @@ def verify_collection_origin(context: OriginContext, collection: Path) -> None:
 
 
 def _plan_shards(collection: Path, plan: Path) -> tuple[Shard, ...]:
-    payload = json.loads(plan.read_text(encoding="utf-8"))
-    if (
-        not isinstance(payload, dict)
-        or set(payload) != {"weights", "shards"}
-        or not isinstance(payload["weights"], dict)
-    ):
+    raw: object = json.loads(plan.read_text(encoding="utf-8"))
+    payload = string_keyed_mapping(raw)
+    if payload is None or set(payload) != {"weights", "shards"}:
         raise ValueError("invalid bounded plan")
-    weights = payload["weights"]
-    if any(type(k) is not str or type(v) is not int for k, v in weights.items()):
+    raw_weights = string_keyed_mapping(payload["weights"])
+    if raw_weights is None:
         raise ValueError("invalid bounded plan weights")
+    weights: dict[str, int] = {}
+    for key, value in raw_weights.items():
+        if type(value) is not int:
+            raise ValueError("invalid bounded plan weights")
+        weights[key] = value
     shards = bounded_shards(read_nodes(collection), weights)
     expected = [
         {
@@ -708,17 +722,21 @@ def verify_shard_origin(context: OriginContext, attempt: Path, shard: Shard) -> 
         raise ValueError("shard origin differs from expected selection")
     if read_nodes(attempt / "selection.json") != shard.nodes:
         raise ValueError("shard selection changed")
-    collection = record.get("collection")
-    if not isinstance(collection, dict) or type(collection.get("path")) is not str:
+    collection = string_keyed_mapping(record.get("collection"))
+    if collection is None or not isinstance(collection.get("path"), str):
         raise ValueError("shard has no bound collection")
-    collection_path = Path(collection["path"])
+    collection_name = collection["path"]
+    assert isinstance(collection_name, str)
+    collection_path = Path(collection_name)
     verify_collection_origin(context, collection_path)
     if _ordinary(collection_path) != collection:
         raise ValueError("shard collection changed")
-    plan = record.get("plan")
-    if not isinstance(plan, dict) or type(plan.get("path")) is not str:
+    plan = string_keyed_mapping(record.get("plan"))
+    if plan is None or not isinstance(plan.get("path"), str):
         raise ValueError("shard has no bound plan")
-    plan_path = Path(plan["path"])
+    plan_name = plan["path"]
+    assert isinstance(plan_name, str)
+    plan_path = Path(plan_name)
     if _ordinary(plan_path) != plan or shard not in verify_plan_origin(
         context, collection_path, plan_path
     ):
