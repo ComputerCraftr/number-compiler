@@ -260,6 +260,52 @@ def _unique_artifacts(run: Path, paths: list[Path]) -> list[dict[str, object]]:
     return artifacts
 
 
+def validate_package_guard(
+    run: Path, kind: str, step: Mapping[str, object], source: Mapping[str, object]
+) -> None:
+    """Require the actual retained installation build before accepting its wheel."""
+    from devtools.checks.validation_policy import (
+        POLICY_VERSION,
+        PYTHON_MEMORY_BYTES,
+        PYTHON_TEST_SECONDS,
+    )
+
+    flag = {"native": "--all-native-extensions", "pure": "--pure-python"}[kind]
+    command = step.get("command")
+    name = f"package-{kind}"
+    if (
+        step.get("name") != name
+        or not is_object_list(command)
+        or not command
+        or not isinstance(command[0], str)
+        or not Path(command[0]).is_absolute()
+        or command[1:]
+        != [
+            "-m",
+            "devtools.checks.package_release",
+            flag,
+            "--retain-installation",
+            "--output-dir",
+            str(run / name),
+        ]
+        or step.get("policy_version") != POLICY_VERSION
+        or step.get("timeout_seconds") != PYTHON_TEST_SECONDS
+        or step.get("memory_bytes") != PYTHON_MEMORY_BYTES
+        or step.get("evidence_mode") != "acceptance"
+        or step.get("outcome") != "completed"
+        or step.get("process_outcome") != "completed"
+        or type(step.get("child_returncode")) is not int
+        or step.get("child_returncode") != 0
+        or step.get("cleanup_confirmed") is not True
+        or step.get("git_state_stable_for_mode") is not True
+        or step.get("git_revision_stable") is not True
+        or source.get("git_dirty") is not False
+        or step.get("git_source_before") != source
+        or step.get("git_source_after") != source
+    ):
+        raise ValueError(f"{kind} package lacks a matching successful build guard")
+
+
 def _wheel_pair(
     run: Path, steps: tuple[Mapping[str, object], ...], source: Mapping[str, object]
 ) -> tuple[dict[str, object], list[Path]]:
@@ -274,10 +320,13 @@ def _wheel_pair(
     wheels: dict[str, object] = {}
     paths: list[Path] = []
     for kind in ("native", "pure"):
+        validate_package_guard(run, kind, _one_step(steps, f"package-{kind}"), source)
         record = string_keyed_mapping(row.get(f"{kind}_wheel"))
         if record is None:
             raise ValueError("installed wheel pair is malformed")
         path = _safe_relative_file(run, record.get("path"))
+        if path.parent != run / f"package-{kind}" / "checks" / "package_release":
+            raise ValueError("tested wheel is outside its guarded build output")
         digest = record.get("sha256")
         raw_extensions = record.get("extensions")
         identity = record.get("file_identity")
