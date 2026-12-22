@@ -24,7 +24,7 @@ from devtools.checks.pytest_partition import (
     SHARD_OPTION,
 )
 from devtools.checks.pytest_plan import PARTITION_PLUGIN, Shard
-from devtools.checks.pytest_policy import ACTIVE_TEST_ENV
+from devtools.checks.pytest_policy import ACTIVE_TEST_ENV, FORBIDDEN_OVERRIDE_ENV
 from devtools.checks.test_run_evidence import PROVENANCE_MODE_ENV, pytest_environment
 from devtools.checks.validation_policy import (
     POLICY_VERSION,
@@ -65,7 +65,7 @@ def _environment(root: Path, supplied: Mapping[str, str]) -> dict[str, str]:
     env = pytest_environment()
     env.update(supplied)
     # The caller cannot weaken the collection, plugin, or provenance policy.
-    for key in ("PYTEST_ADDOPTS", "PYTEST_PLUGINS"):
+    for key in FORBIDDEN_OVERRIDE_ENV:
         env.pop(key, None)
     env.update(
         {

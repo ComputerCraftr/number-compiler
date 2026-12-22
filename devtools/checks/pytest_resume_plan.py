@@ -89,3 +89,21 @@ def bounded_shards(
         )
         for index, (serial, items, _cost) in enumerate(groups)
     )
+
+
+def plan_payload(
+    nodes: tuple[CollectedNode, ...], measured_microseconds: Mapping[str, int]
+) -> dict[str, object]:
+    """Represent the deterministic plan for an independent origin check."""
+    shards = bounded_shards(nodes, measured_microseconds)
+    return {
+        "weights": dict(sorted(measured_microseconds.items())),
+        "shards": [
+            {
+                "name": shard.name,
+                "mode": shard.mode,
+                "nodes": [[node, serial] for node, serial in shard.nodes],
+            }
+            for shard in shards
+        ],
+    }

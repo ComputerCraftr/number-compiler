@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from devtools.checks.pytest_plan import PARALLEL_SHARD, SERIAL_SHARD
-from devtools.checks.pytest_resume_plan import bounded_shards
+from devtools.checks.pytest_resume_plan import bounded_shards, plan_payload
 
 
 def test_bounded_plan_preserves_keys_lanes_and_coverage() -> None:
@@ -23,6 +23,16 @@ def test_bounded_plan_preserves_keys_lanes_and_coverage() -> None:
         node for node, _ in nodes
     }
     assert sum(len(shard.nodes) for shard in shards) == len(nodes)
+    payload = plan_payload(nodes, weights)
+    assert payload["weights"] == dict(sorted(weights.items()))
+    assert payload["shards"] == [
+        {
+            "name": shard.name,
+            "mode": shard.mode,
+            "nodes": [[node, serial] for node, serial in shard.nodes],
+        }
+        for shard in shards
+    ]
 
 
 def test_plan_rejects_missing_duplicate_and_overlarge_inputs() -> None:
