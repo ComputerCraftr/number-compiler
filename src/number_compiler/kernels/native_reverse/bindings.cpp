@@ -96,7 +96,7 @@ PyObject *multiply_impl(PyObject *args, int report_front) {
             }
             const auto &spatial = work.spatial;
             PyObject *extra = Py_BuildValue(
-                work.zero_strip_actions ? "(KKKKKKKKKK)" : "(KKKKKKKKK)",
+                work.zero_strip_actions != 0 ? "(KKKKKKKKKK)" : "(KKKKKKKKK)",
                 static_cast<unsigned long long>(spatial.roots),
                 static_cast<unsigned long long>(spatial.root_hits),
                 static_cast<unsigned long long>(spatial.hits),

@@ -44,15 +44,16 @@ constexpr auto zero_west_strip_table(int multiplier) {
     const int base = 10 / multiplier;
     for (int south = 0; south < 10; ++south) {
         int row[2]{south % base, south / base};
-        for (int i = 0; i < 6; ++i) {
+        for (int step = 0; step < 6; ++step) {
             int carry = 0;
-            for (int j = 0; j < 2; ++j) {
+            for (int column = 0; column < 2; ++column) {
                 const auto result =
-                    gate(multiplier, base, (1 + i + j) % 2 != 0, carry, row[j]);
+                    gate(multiplier, base, (1 + step + column) % 2 != 0, carry,
+                         row[column]);
                 carry = result.first;
-                row[j] = result.second;
+                row[column] = result.second;
             }
-            table[std::size_t(south)][std::size_t(i)] = carry;
+            table[std::size_t(south)][std::size_t(step)] = carry;
         }
         table[std::size_t(south)][6] = row[0];
         table[std::size_t(south)][7] = row[1];
@@ -85,7 +86,7 @@ static constexpr std::pair<int, int> direct_square(int side, int multiplier,
     }
     std::array<int, 8> strip{};
     if (zero_strip) {
-        const int rank = row[0] + base * row[1];
+        const int rank = row[0] + (base * row[1]);
         strip = multiplier == 2 ? ZERO_WEST_DOUBLE[std::size_t(rank)]
                                 : ZERO_WEST_FIVE[std::size_t(rank)];
         row[0] = strip[6];

@@ -39,7 +39,7 @@ using Clock = chrono::steady_clock;
 // outgoing faces against the scalar route in small constant-evaluation batches.
 template <int Multiplier, int Hundreds> constexpr bool strip_matches_scalar() {
     for (int low = 0; low < 100; ++low) {
-        const int south = 100 * Hundreds + low;
+        const int south = (100 * Hundreds) + low;
         if (direct_square(6, Multiplier, 1, 0, south, true) !=
             direct_square(6, Multiplier, 1, 0, south, false)) {
             return false;
@@ -52,7 +52,8 @@ template <int Multiplier, int Batch>
 inline constexpr bool strip_checked = strip_matches_scalar<Multiplier, Batch>();
 
 template <int... Batches>
-constexpr bool check_zero_strip(integer_sequence<int, Batches...>) {
+constexpr bool check_zero_strip(integer_sequence<int, Batches...> batches) {
+    static_assert(batches.size() == 10);
     static_assert((strip_checked<2, Batches> && ...));
     static_assert((strip_checked<5, Batches> && ...));
     return true;
@@ -222,7 +223,7 @@ static string wave_raw(const Table &tile_value, const string &seed,
     const int qmax = int(output_end / tile_side);
     const auto *option = std::getenv("NUMBER_COMPILER_ENABLE_ZERO_STRIP");
     const bool strip_enabled =
-        tile_side == 6 && option && string_view(option) == "1";
+        tile_side == 6 && option != nullptr && string_view(option) == "1";
     string out(size_t(output_end + 1), '0');
     if (macros != nullptr) {
         macros->publish(out, tick_count);

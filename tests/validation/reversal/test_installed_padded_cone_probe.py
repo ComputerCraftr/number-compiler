@@ -38,7 +38,7 @@ def test_installed_padded_cone_probe(
         )
 
     normal = invoke(console_command(python, *args))
-    fixture = Path(__file__).with_name("installed_padded_cone_fixture.py")
+    fixture = Path(__file__).with_name("installed_zero_strip_owner_fixture.py")
     observed = invoke(fixture_command(python, fixture, *args))
     assert json.loads(observed.stdout) == json.loads(normal.stdout)
     _, marker, raw = observed.stderr.rpartition("PADDED_CONE_WORK ")
