@@ -80,6 +80,29 @@ def test_c0_installed_modes_are_separate_without_splitting_other_cases() -> None
     assert tuple(shard.nodes for shard in shards) == tuple((node,) for node in nodes)
 
 
+@pytest.mark.parametrize(
+    ("path", "case"),
+    (
+        (
+            "tests/validation/reversal/test_installed_double_packed_band.py",
+            "test_installed_packed_suffix_band",
+        ),
+        (
+            "tests/validation/reversal/test_installed_native_residual_conformance.py",
+            "test_installed_joined_residuals_cover_all_odd_phases",
+        ),
+    ),
+)
+def test_independent_installed_reverse_cases_keep_other_cases_grouped(
+    path: str, case: str
+) -> None:
+    nodes = tuple((f"{path}::{case}[{mode}]", False) for mode in ("native", "pure"))
+    assert all(assignment_key(node) == node for node, _ in nodes)
+    assert assignment_key(f"{path}::test_other") == path
+    shards = pytest_plan.partition_nodes(nodes, 2)
+    assert tuple(shard.nodes for shard in shards) == tuple((node,) for node in nodes)
+
+
 def test_reverse_power_radices_are_independent_while_other_cases_share_a_file() -> None:
     path = "tests/arithmetic/fields/test_reverse_powered_term.py"
     original = (

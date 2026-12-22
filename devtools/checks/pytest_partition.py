@@ -59,6 +59,16 @@ _INDEPENDENT_C0_INSTALLED = (
     "test_installed_c0_pointed_aperture["
 )
 
+# These parametrizations launch a fresh installed interpreter per case and
+# use only per-test temporary directories. Keep future cases in their files
+# grouped until they have been reviewed separately.
+_INDEPENDENT_INSTALLED_REVERSE = (
+    "tests/validation/reversal/test_installed_double_packed_band.py::"
+    "test_installed_packed_suffix_band[",
+    "tests/validation/reversal/test_installed_native_residual_conformance.py::"
+    "test_installed_joined_residuals_cover_all_odd_phases[",
+)
+
 _INDEPENDENT_REVERSE_POWER = (
     "tests/arithmetic/fields/test_reverse_powered_term.py::"
     "test_binary_powered_term_is_exact_across_small_radices_and_seeds"
@@ -91,6 +101,7 @@ def assignment_key(node: str) -> str:
     if (
         file in INDEPENDENT_CASE_FILES
         or node.startswith(_INDEPENDENT_C0_INSTALLED)
+        or node.startswith(_INDEPENDENT_INSTALLED_REVERSE)
         or node == _INDEPENDENT_REVERSE_POWER
         or node.startswith(_INDEPENDENT_REVERSE_POWER_REMAINDER)
         or node in _INDEPENDENT_SYMMETRY_NODES
