@@ -7,12 +7,12 @@ its results do not satisfy the ordinary full-suite aggregate guard.
 from __future__ import annotations
 
 import json
-import os
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from uuid import uuid4
 
 from devtools.checks.pytest_plan import read_nodes
+from devtools.checks.pytest_resume_execution import persist_turn_json
 from devtools.checks.pytest_resume_plan import plan_payload
 from devtools.checks.pytest_shard_completion import CoverageReport, validate_and_merge
 from devtools.checks.pytest_shard_origin import (
@@ -24,19 +24,6 @@ from devtools.checks.pytest_shard_origin import (
     verify_plan_origin,
     verify_shard_origin,
 )
-
-
-def _save_plan(path: Path, payload: dict[str, object]) -> None:
-    with path.open("x", encoding="utf-8") as stream:
-        json.dump(payload, stream, sort_keys=True, separators=(",", ":"))
-        stream.write("\n")
-        stream.flush()
-        os.fsync(stream.fileno())
-    fd = os.open(path.parent, os.O_RDONLY)
-    try:
-        os.fsync(fd)
-    finally:
-        os.close(fd)
 
 
 def run_resumable_coverage(
@@ -71,7 +58,7 @@ def run_resumable_coverage(
         if json.loads(plan.read_text(encoding="utf-8")) != payload:
             raise ValueError("resume weights differ from the authenticated plan")
     else:
-        _save_plan(plan, payload)
+        persist_turn_json(plan, payload)
         issue_plan_origin(context, collection, plan)
         planned = verify_plan_origin(context, collection, plan)
 

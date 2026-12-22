@@ -18,7 +18,6 @@ import stat
 import sys
 import sysconfig
 import types
-import zipfile
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -26,7 +25,10 @@ from typing import Protocol
 from uuid import UUID
 
 from devtools.checks.guard_output import GuardResult
-from devtools.checks.installed_distribution import validate_wheel_contents
+from devtools.checks.installed_distribution import (
+    validate_wheel_contents,
+    wheel_package_bytes,
+)
 from devtools.checks.pytest_commands import RELEASE_MARK, pytest_command
 from devtools.checks.pytest_partition import (
     COLLECTION_OPTION,
@@ -259,49 +261,35 @@ def _wheel_installed(wheel: Path, environment: Path) -> None:
     package = sites[0] / "number_compiler"
     if package.is_symlink() or not package.is_dir():
         raise ValueError("installed package is not an ordinary directory")
-    with zipfile.ZipFile(wheel) as archive:
-        members = [
-            name
-            for name in archive.namelist()
-            if name.startswith("number_compiler/") and not name.endswith("/")
-        ]
-        if not members or len(set(members)) != len(members):
-            raise ValueError("wheel package contents are absent or duplicated")
-        sources: dict[str, bytes] = {}
-        for name in members:
-            if ".." in Path(name).parts:
-                raise ValueError("invalid wheel package path")
-            path = sites[0] / name
-            data = archive.read(name)
-            sources[name] = data
-            if path.is_symlink() or not path.is_file() or path.read_bytes() != data:
-                raise ValueError("installed package differs from wheel")
-        allowed_dirs = {package}
-        for name in members:
-            parent = (sites[0] / name).parent
-            while parent != package:
-                allowed_dirs.add(parent)
-                parent = parent.parent
+    sources = wheel_package_bytes(wheel)
+    for name, data in sources.items():
+        path = sites[0] / name
+        if path.is_symlink() or not path.is_file() or path.read_bytes() != data:
+            raise ValueError("installed package differs from wheel")
+    allowed_dirs = {package}
+    for name in sources:
+        parent = (sites[0] / name).parent
+        while parent != package:
+            allowed_dirs.add(parent)
+            parent = parent.parent
 
-        def fail(error: OSError) -> None:
-            raise error
+    def fail(error: OSError) -> None:
+        raise error
 
-        for directory, names, files in os.walk(
-            package, followlinks=False, onerror=fail
-        ):
-            base = Path(directory)
-            for name in names:
-                child = base / name
-                if child.is_symlink() or (
-                    child not in allowed_dirs and name != "__pycache__"
-                ):
-                    raise ValueError("unexpected installed package directory")
-            for name in files:
-                path = base / name
-                if path.is_symlink():
-                    raise ValueError("installed package contains a link")
-                if path.relative_to(sites[0]).as_posix() not in sources:
-                    _check_bytecode(path, package, sources)
+    for directory, names, files in os.walk(package, followlinks=False, onerror=fail):
+        base = Path(directory)
+        for name in names:
+            child = base / name
+            if child.is_symlink() or (
+                child not in allowed_dirs and name != "__pycache__"
+            ):
+                raise ValueError("unexpected installed package directory")
+        for name in files:
+            path = base / name
+            if path.is_symlink():
+                raise ValueError("installed package contains a link")
+            if path.relative_to(sites[0]).as_posix() not in sources:
+                _check_bytecode(path, package, sources)
 
 
 @dataclass(frozen=True)

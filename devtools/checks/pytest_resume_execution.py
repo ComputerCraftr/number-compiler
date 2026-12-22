@@ -48,7 +48,7 @@ class TurnResult:
 Prelaunch = Callable[[Path, tuple[str, ...], Mapping[str, str]], None]
 
 
-def _persist(path: Path, value: object) -> None:
+def persist_turn_json(path: Path, value: object) -> None:
     with path.open("x", encoding="utf-8") as stream:
         json.dump(value, stream, sort_keys=True, separators=(",", ":"))
         stream.write("\n")
@@ -132,7 +132,7 @@ def _guarded_turn(
             started = False
     except BaseException as error:
         # Do not resume or seal an attempt whose process retirement is unknown.
-        _persist(
+        persist_turn_json(
             attempt / "guard.json",
             {
                 "outcome": "interrupted",
@@ -146,7 +146,7 @@ def _guarded_turn(
     try:
         after = git_source(root)
     except (OSError, RuntimeError, ValueError) as error:
-        _persist(
+        persist_turn_json(
             attempt / "guard.json",
             {
                 "result": asdict(result),
@@ -175,7 +175,7 @@ def _guarded_turn(
         "environment_sha256": environment_digest,
         "policy": evidence_limits(),
     }
-    _persist(attempt / "guard.json", record)
+    persist_turn_json(attempt / "guard.json", record)
     if result.cleanup_confirmed is not True:
         raise PreserveAcceptanceCheckoutError(
             "pytest turn descendants are not confirmed retired"
@@ -234,7 +234,7 @@ def run_shard_turn(
     if attempt.is_relative_to(root):
         raise ValueError("pytest attempt must be outside the checkout")
     attempt.mkdir(parents=True, exist_ok=False)
-    _persist(attempt / "selection.json", shard.nodes)
+    persist_turn_json(attempt / "selection.json", shard.nodes)
     files = tuple(dict.fromkeys(node.partition("::")[0] for node, _ in shard.nodes))
     env = turn_environment(root, environment)
     active_test = attempt / "active-test"

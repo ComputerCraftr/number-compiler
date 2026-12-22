@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 import sysconfig
 import xml.etree.ElementTree as ET
-import zipfile
 from collections.abc import Callable
 from pathlib import Path
 from typing import cast
@@ -34,6 +33,7 @@ from devtools.checks.test_run_evidence import (
 from devtools.checks.validation_policy import PYTHON_MEMORY_BYTES
 from devtools.git_source import GitSource, PreserveAcceptanceCheckoutError
 from number_compiler.kernels._native_build import EXTENSION_FLAGS
+from tests.repository.test_installed_contents import write_installed_fixture
 from tests.support.private_attributes import private_test_attribute
 
 NODE = "tests/a.py::test_one"
@@ -69,12 +69,7 @@ def _fixture(
                 }
             )
         site = roots[mode] / "lib/python3.15/site-packages"
-        with zipfile.ZipFile(wheel, "w") as archive:
-            for name, data in members.items():
-                archive.writestr(name, data)
-                path = site / name
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_bytes(data)
+        write_installed_fixture(wheel, site, members)
         wheels.append(wheel)
 
     def source(_root: Path) -> GitSource:
@@ -210,9 +205,9 @@ def _plan(ctx: origin.OriginContext, collection: Path) -> tuple[Path, Shard]:
     return plan, shards[0]
 
 
-def test_guarded_origins_bind_collection_plan_shard_and_reject_tamper(
+def _verified_attempt(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+) -> tuple[origin.OriginContext, dict[str, str], Path, Shard]:
     ctx, env = _fixture(tmp_path, monkeypatch)
     _guard(monkeypatch)
     collection = _collected(ctx, env)
@@ -221,6 +216,13 @@ def test_guarded_origins_bind_collection_plan_shard_and_reject_tamper(
     origin.run_shard_with_origin(
         ctx, attempt, shard, environment=env, collection=collection, plan=plan
     )
+    return ctx, env, attempt, shard
+
+
+def test_guarded_origins_bind_collection_plan_shard_and_reject_tamper(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ctx, _env, attempt, shard = _verified_attempt(tmp_path, monkeypatch)
     origin.verify_shard_origin(ctx, attempt, shard)
     (attempt / "all.xml").write_text("replacement")
     with pytest.raises(ValueError, match="artifact changed"):
@@ -307,14 +309,7 @@ def test_installed_resume_rechecks_new_venv_and_binds_wheel_kind(
     import shutil
     from dataclasses import replace
 
-    ctx, env = _fixture(tmp_path, monkeypatch)
-    _guard(monkeypatch)
-    collection = _collected(ctx, env)
-    plan, shard = _plan(ctx, collection)
-    attempt = ctx.run_root / "attempt"
-    origin.run_shard_with_origin(
-        ctx, attempt, shard, environment=env, collection=collection, plan=plan
-    )
+    ctx, env, attempt, shard = _verified_attempt(tmp_path, monkeypatch)
     roots = {name: path for name, path, _ in ctx.runtime_roots}
     moved = dict(env)
     for kind, key in (
@@ -353,8 +348,8 @@ def test_installed_resume_rechecks_new_venv_and_binds_wheel_kind(
         capture(env, (native, pure))
     other = tmp_path / "other.whl"
     shutil.copyfile(native, other)
-    with zipfile.ZipFile(other, "a") as archive:
-        archive.comment = b"changed archive digest"
+    with other.open("ab") as stream:
+        stream.write(b"changed archive digest")
     changed = capture(moved, (other, pure))
     with pytest.raises(ValueError, match="context"):
         origin.verify_shard_origin(changed, attempt, shard)

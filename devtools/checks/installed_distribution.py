@@ -104,6 +104,24 @@ def _report_stage(stage: str) -> None:
     print(f"package-stage: {stage}", file=sys.stderr, flush=True)
 
 
+def wheel_package_bytes(wheel: Path) -> dict[str, bytes]:
+    """Read only canonical package paths for checking an installed wheel."""
+    if wheel.suffix != ".whl":
+        raise ValueError("expected a wheel")
+    with zipfile.ZipFile(wheel) as archive:
+        result: dict[str, bytes] = {}
+        for name in archive.namelist():
+            if not name.startswith("number_compiler/") or name.endswith("/"):
+                continue
+            member = Path(name)
+            if name in result or ".." in member.parts or member.as_posix() != name:
+                raise ValueError("invalid or duplicate wheel package member")
+            result[name] = archive.read(name)
+        if not result:
+            raise ValueError("empty wheel package")
+        return result
+
+
 def validate_wheel_contents(
     wheel: Path, source: Path, *, extensions: tuple[str, ...] = ()
 ) -> list[str]:

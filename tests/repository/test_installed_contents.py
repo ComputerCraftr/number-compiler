@@ -23,6 +23,16 @@ from devtools.checks.native_proof_exports import NativeProofExport, exact_native
 from devtools.paths import repository_root
 
 
+def write_installed_fixture(wheel: Path, site: Path, members: dict[str, bytes]) -> None:
+    """Write a wheel and its matching isolated installation for verifier tests."""
+    with ZipFile(wheel, "w") as archive:
+        for name, data in members.items():
+            archive.writestr(name, data)
+            path = site / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+
+
 @pytest.mark.parametrize("fault", ["extra", "missing", "stale", "proofs", "none"])
 def test_wheel_rejects_obsolete_build_products(tmp_path: Path, fault: str) -> None:
     source = tmp_path / "src"
