@@ -6,7 +6,6 @@ import argparse
 import json
 import os
 import platform
-import shutil
 import signal
 import sys
 import time
@@ -59,7 +58,7 @@ from devtools.checks.release_lane_evidence import (
     record_lane_contract,
     validate_lane_output_path,
 )
-from devtools.checks.release_options import validate_release_options
+from devtools.checks.release_options import release_parser, validate_release_options
 from devtools.checks.release_workers import MAX_WORKERS
 from devtools.checks.test_run_evidence import (
     PROVENANCE_MODE_ENV,
@@ -850,85 +849,7 @@ def interrupted(number: int, frame: FrameType | None) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    mode = parser.add_mutually_exclusive_group(required=True)
-    mode.add_argument(
-        "--suite",
-        choices=(
-            "quality",
-            "native-quality",
-            "unit",
-            "proofs",
-            "proof-release",
-            "proof-preflight",
-            "python",
-            "join",
-            "p0",
-            "all",
-            "exhaustive",
-            "serial-baseline",
-        ),
-    )
-    mode.add_argument("--worker-plan", type=Path, help=argparse.SUPPRESS)
-    parser.add_argument("--junitxml", type=Path, help=argparse.SUPPRESS)
-    parser.add_argument(
-        "--workers",
-        type=int,
-        choices=range(1, MAX_WORKERS + 1),
-        help="maximum workers for guarded independent checks",
-    )
-    mode.add_argument(
-        "--comma-stage", choices=("source", "kernel", "export", "installed", "release")
-    )
-    parser.add_argument(
-        "--timings",
-        type=Path,
-        action="append",
-        default=[],
-        help="prior guarded run directory for worker scheduling hints",
-    )
-    parser.add_argument("--output-dir", type=Path)
-    parser.add_argument("--select", action="append", default=[])
-    parser.add_argument(
-        "--unit-only",
-        action="store_true",
-        help="Exclude validation-marked cases from selected unit runs",
-    )
-    parser.add_argument("--acceptance", action="store_true")
-    parser.add_argument(
-        "--expect-python",
-        help="require this exact version of the invoking Python interpreter",
-    )
-    parser.add_argument(
-        "--landing-cache",
-        action="store_true",
-        help="reserve stable release heaps for release preflight and slices",
-    )
-    parser.add_argument(
-        "--isabelle-cache",
-        type=Path,
-        help="dedicated persistent Isabelle home and stable acceptance checkout",
-    )
-    parser.add_argument(
-        "--profile",
-        action="store_true",
-        help="Profile Python calls or collect detailed Comma proof work",
-    )
-    parser.add_argument(
-        "--isabelle",
-        default=os.environ.get(
-            "ISABELLE",
-            shutil.which("isabelle") or "/Applications/Isabelle2026.app/bin/isabelle",
-        ),
-    )
-    parser.add_argument("--session", action="append", default=[])
-    parser.add_argument("--python-receipt", type=Path)
-    parser.add_argument("--proof-receipt", type=Path)
-    parser.add_argument(
-        "--python-turn-fd",
-        type=int,
-        help="duplex coordinator FD for opt-in pre-wheel Python quality turns",
-    )
+    parser = release_parser(__doc__)
     options = parser.parse_args()
     if options.expect_python is not None:
         actual_python = platform.python_version()
