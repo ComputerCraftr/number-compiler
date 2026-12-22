@@ -116,10 +116,9 @@ def test_resume_rejects_unsealed_attempt(
     assert calls == ["collection"]
 
 
-def test_real_origin_and_coverage_resume_with_guard_double(
+def _installed_fixture(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    from devtools.checks import pytest_resume_execution as execution
+) -> tuple[OriginContext, dict[str, str], str]:
     from tests.repository import test_pytest_shard_origin
     from tests.support.private_attributes import private_test_attribute
 
@@ -134,6 +133,15 @@ def test_real_origin_and_coverage_resume_with_guard_double(
     node = test_pytest_shard_origin.NODE
     context, environment = fixture(tmp_path, monkeypatch)
     guard(monkeypatch)
+    return context, environment, node
+
+
+def test_real_origin_and_coverage_resume_with_guard_double(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from devtools.checks import pytest_resume_execution as execution
+
+    context, environment, node = _installed_fixture(tmp_path, monkeypatch)
     output, report = runner.run_resumable_coverage(
         context, environment=environment, weights={node: 1}
     )
@@ -164,22 +172,8 @@ def test_real_origin_and_coverage_resume_with_guard_double(
 def test_release_seal_checks_source_wheels_and_every_guarded_shard(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mutation: str
 ) -> None:
-    from tests.repository import test_pytest_shard_origin
-    from tests.support.private_attributes import private_test_attribute
-
-    fixture = cast(
-        Callable[[Path, pytest.MonkeyPatch], tuple[OriginContext, dict[str, str]]],
-        private_test_attribute(test_pytest_shard_origin, "_fixture"),
-    )
-    guard = cast(
-        Callable[[pytest.MonkeyPatch], None],
-        private_test_attribute(test_pytest_shard_origin, "_guard"),
-    )
-    context, environment = fixture(tmp_path, monkeypatch)
-    guard(monkeypatch)
-    runner.run_resumable_coverage(
-        context, environment=environment, weights={test_pytest_shard_origin.NODE: 1}
-    )
+    context, environment, node = _installed_fixture(tmp_path, monkeypatch)
+    runner.run_bounded_attempts(context, environment=environment, weights={node: 1})
     step = seal_bounded_release(context)
     source = dict(context.source)
     wheels = {

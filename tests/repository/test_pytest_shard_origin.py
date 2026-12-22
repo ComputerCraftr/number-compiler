@@ -245,24 +245,16 @@ def test_verified_shard_rejects_different_source_tree(
         origin.verify_shard_origin(ctx, attempt, shard)
 
 
-def test_successful_exit_without_retirement_cannot_issue_origin(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    ctx, env = _fixture(tmp_path, monkeypatch)
-    _guard(monkeypatch)
-    collection = _collected(ctx, env)
-    plan, shard = _plan(ctx, collection)
-    _guard(monkeypatch, cleanup=False)
-    attempt = ctx.run_root / "attempt"
-    with pytest.raises((ValueError, PreserveAcceptanceCheckoutError)):
-        origin.run_shard_with_origin(
-            ctx, attempt, shard, environment=env, collection=collection, plan=plan
-        )
-    assert not (ctx.run_root / "shard-origins/attempt.json").exists()
-
-
 @pytest.mark.parametrize(
-    "case", ("guard", "cleanup", "selection", "wheel", "environment")
+    "case",
+    (
+        "guard",
+        "cleanup",
+        "success_without_cleanup",
+        "selection",
+        "wheel",
+        "environment",
+    ),
 )
 def test_untrusted_turn_never_issues_shard_origin(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, case: str
@@ -275,6 +267,8 @@ def test_untrusted_turn_never_issues_shard_origin(
         _guard(monkeypatch, outcome="timeout")
     elif case == "cleanup":
         _guard(monkeypatch, outcome="timeout", cleanup=False)
+    elif case == "success_without_cleanup":
+        _guard(monkeypatch, cleanup=False)
     elif case == "selection":
         _guard(monkeypatch, tamper=True)
     elif case == "wheel":
