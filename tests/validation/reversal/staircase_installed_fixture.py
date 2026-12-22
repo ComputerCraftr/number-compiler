@@ -74,7 +74,7 @@ def main() -> None:
             int(k): bytes(map(int, v))
             for k, v in (line.split() for line in run.stdout.splitlines())
         }
-        packed = ring._checkpoint_data()
+        packed = ring.checkpoint_data()
         assert packed is not None
         for i, tick in enumerate(ticks):
             chunk = packed[5 * i : 5 * i + 5]
@@ -83,17 +83,17 @@ def main() -> None:
                 == oracle[tick]
             )
         for tick in controls:
-            assert ring._checkpoint_terminal(tick) == oracle[tick]
+            assert ring.checkpoint_terminal(tick) == oracle[tick]
         fake = temp / "corrupt" / "kernels"
         fake.mkdir(parents=True)
         (fake / "staircase_ring_checkpoints_v1.bin").write_bytes(packed + b"x")
         with patch.object(ring, "files", return_value=fake.parent):
-            ring._checkpoint_data.cache_clear()
+            ring.checkpoint_data.cache_clear()
             try:
                 assert ring.bounded_ring_terminal(-65, inverse_checkpoint=True) is None
                 assert ring.bounded_ring_terminal(1) is not None
             finally:
-                ring._checkpoint_data.cache_clear()
+                ring.checkpoint_data.cache_clear()
         result = subprocess.run(
             [str(physical)], capture_output=True, text=True, check=True, timeout=15
         )

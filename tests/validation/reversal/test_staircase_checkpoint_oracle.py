@@ -7,6 +7,7 @@ import subprocess
 from io import BytesIO
 from pathlib import Path
 from random import Random
+from unittest.mock import Mock
 
 import pytest
 
@@ -137,7 +138,7 @@ def test_checkpoint_terminal_against_independent_integer_orbit(tmp_path: Path) -
                 expected = tuple(ring[(first + j) % 10] for j in range(13))
                 assert staircase_band(source, pair, start, 13, ledger) == expected
 
-    from number_compiler.arithmetic.automata.staircase_ring import _checkpoint_terminal
+    from number_compiler.arithmetic.automata.staircase_ring import checkpoint_terminal
 
     result = subprocess.run(
         [str(binary), "--ticks", *(str(tick) for tick in (*TICKS, *range(0, H, 4000)))],
@@ -150,9 +151,9 @@ def test_checkpoint_terminal_against_independent_integer_orbit(tmp_path: Path) -
         int(index): bytes(int(digit) for digit in word)
         for index, word in (line.split() for line in result.stdout.splitlines())
     }
-    from number_compiler.arithmetic.automata.staircase_ring import _checkpoint_data
+    from number_compiler.arithmetic.automata.staircase_ring import checkpoint_data
 
-    packed = _checkpoint_data()
+    packed = checkpoint_data()
     assert packed is not None
     for index, tick in enumerate((*range(0, H, 4000), H)):
         chunk = packed[5 * index : 5 * index + 5]
@@ -164,7 +165,7 @@ def test_checkpoint_terminal_against_independent_integer_orbit(tmp_path: Path) -
     for tick in TICKS:
         tick_ledger = ResourceLedger()
         assert (
-            _checkpoint_terminal(tick, tick_ledger) == ticks_reference[tick % (2 * H)]
+            checkpoint_terminal(tick, tick_ledger) == ticks_reference[tick % (2 * H)]
         ), tick
         phase = tick % H
         lower = phase // 4000 * 4000
@@ -179,8 +180,8 @@ def test_checkpoint_terminal_against_independent_integer_orbit(tmp_path: Path) -
 def test_corrupt_or_missing_table_falls_back(monkeypatch: pytest.MonkeyPatch) -> None:
     from number_compiler.arithmetic.automata import staircase_ring as ring
 
-    ring._checkpoint_data.cache_clear()
-    data = ring._checkpoint_data()
+    ring.checkpoint_data.cache_clear()
+    data = ring.checkpoint_data()
     assert data is not None
 
     class FakeResource:
@@ -199,11 +200,11 @@ def test_corrupt_or_missing_table_falls_back(monkeypatch: pytest.MonkeyPatch) ->
     try:
         for payload in (data[:25] + bytes((data[25] ^ 1,)) + data[26:], None):
             with monkeypatch.context() as patch:
-                patch.setattr(ring, "files", lambda _name, p=payload: FakeResource(p))
-                ring._checkpoint_data.cache_clear()
-                assert ring._checkpoint_data() is None
+                patch.setattr(ring, "files", Mock(return_value=FakeResource(payload)))
+                ring.checkpoint_data.cache_clear()
+                assert ring.checkpoint_data() is None
                 assert ring.bounded_ring_terminal(1000) is None
                 assert ring.bounded_ring_terminal(-65, inverse_checkpoint=True) is None
                 assert ring.bounded_ring_terminal(1) is not None
     finally:
-        ring._checkpoint_data.cache_clear()
+        ring.checkpoint_data.cache_clear()

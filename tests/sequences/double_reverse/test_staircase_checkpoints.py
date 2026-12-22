@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from io import BytesIO
 from pathlib import Path
+from unittest.mock import Mock
 
 from pytest import MonkeyPatch
 
@@ -15,8 +16,10 @@ def test_cyclic_single_tick_inverse_for_both_phases() -> None:
     for tick in (0, 1):
         for word in words:
             assert (
-                ring._single_tick(
-                    ring._single_tick(word, tick, inverse=False), tick, inverse=True
+                ring.cyclic_single_tick(
+                    ring.cyclic_single_tick(word, tick, inverse=False),
+                    tick,
+                    inverse=True,
                 )
                 == word
             )
@@ -25,20 +28,20 @@ def test_cyclic_single_tick_inverse_for_both_phases() -> None:
 def test_tampered_checkpoint_refuses_and_signed_route_remains_available(
     monkeypatch: MonkeyPatch, tmp_path: Path
 ) -> None:
-    data = ring._checkpoint_data()
+    data = ring.checkpoint_data()
     assert data is not None
     altered = bytearray(data)
     altered[100] ^= 1
     (tmp_path / "kernels").mkdir()
     (tmp_path / "kernels" / "staircase_ring_checkpoints_v1.bin").write_bytes(altered)
-    monkeypatch.setattr(ring, "files", lambda _: tmp_path)
-    ring._checkpoint_data.cache_clear()
+    monkeypatch.setattr(ring, "files", Mock(return_value=tmp_path))
+    ring.checkpoint_data.cache_clear()
     try:
-        assert ring._checkpoint_terminal(66) is None
+        assert ring.checkpoint_terminal(66) is None
         assert ring.bounded_ring_terminal(33) is None
         assert ring.bounded_ring_terminal(1) is not None
     finally:
-        ring._checkpoint_data.cache_clear()
+        ring.checkpoint_data.cache_clear()
 
 
 def test_oversized_checkpoint_read_is_bounded(monkeypatch: MonkeyPatch) -> None:
@@ -55,14 +58,14 @@ def test_oversized_checkpoint_read_is_bounded(monkeypatch: MonkeyPatch) -> None:
 
         def open(self, mode: str) -> TrackedStream:
             assert mode == "rb"
-            return TrackedStream(b"0" * (ring._CHECKPOINT_BYTES + 100))
+            return TrackedStream(b"0" * (ring.CHECKPOINT_BYTES + 100))
 
-    monkeypatch.setattr(ring, "files", lambda _: OversizedResource())
-    ring._checkpoint_data.cache_clear()
+    monkeypatch.setattr(ring, "files", Mock(return_value=OversizedResource()))
+    ring.checkpoint_data.cache_clear()
     try:
-        assert ring._checkpoint_data() is None
-        assert requests == [ring._CHECKPOINT_BYTES + 1]
+        assert ring.checkpoint_data() is None
+        assert requests == [ring.CHECKPOINT_BYTES + 1]
         assert ring.bounded_ring_terminal(33) is None
         assert ring.bounded_ring_terminal(1) is not None
     finally:
-        ring._checkpoint_data.cache_clear()
+        ring.checkpoint_data.cache_clear()

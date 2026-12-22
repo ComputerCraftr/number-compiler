@@ -49,21 +49,21 @@ def _backward(word: bytes) -> bytes:
 _CHECKPOINT_SPACING = 4000
 _CHECKPOINT_DIGEST = "4c1ee5eb21710184fb143cb88a775d7a078394d6350ff930f2611987bc244416"
 _CHECKPOINT_COUNT = _PERIOD // _CHECKPOINT_SPACING + 2
-_CHECKPOINT_BYTES = 5 * _CHECKPOINT_COUNT
+CHECKPOINT_BYTES = 5 * _CHECKPOINT_COUNT
 
 
 @lru_cache(maxsize=1)
-def _checkpoint_data() -> bytes | None:
+def checkpoint_data() -> bytes | None:
     """Load the bounded fixed-orbit table; never accept partial or changed data."""
     try:
         resource = files("number_compiler").joinpath(
             "kernels/staircase_ring_checkpoints_v1.bin"
         )
         with resource.open("rb") as stream:
-            data = stream.read(_CHECKPOINT_BYTES + 1)
+            data = stream.read(CHECKPOINT_BYTES + 1)
     except (OSError, ModuleNotFoundError):
         return None
-    if len(data) != _CHECKPOINT_BYTES or sha256(data).hexdigest() != _CHECKPOINT_DIGEST:
+    if len(data) != CHECKPOINT_BYTES or sha256(data).hexdigest() != _CHECKPOINT_DIGEST:
         return None
     if data[:5] != bytes.fromhex("0123456789") or data[-5:] != bytes.fromhex(
         "9012345678"
@@ -72,7 +72,7 @@ def _checkpoint_data() -> bytes | None:
     return data
 
 
-def _single_tick(word: bytes, tick: int, *, inverse: bool) -> bytes:
+def cyclic_single_tick(word: bytes, tick: int, *, inverse: bool) -> bytes:
     """Phase-tagged cyclic doubling or its exact inverse."""
     direction = -1 if tick % 2 == 0 else 1
     if inverse:
@@ -90,13 +90,13 @@ def _half_symmetry(word: bytes) -> bytes:
     return bytes(9 - word[(-i) % 10] for i in range(10))
 
 
-def _checkpoint_terminal(
+def checkpoint_terminal(
     physical_ticks: int, ledger: ResourceLedger | None = None
 ) -> bytes | None:
     """Fixed orbit lookup, at most 2000 exact phase-tagged local ticks."""
     if type(physical_ticks) is not int or physical_ticks < 0:
         raise ValueError("physical ticks must be a nonnegative integer")
-    data = _checkpoint_data()
+    data = checkpoint_data()
     if data is None:
         return None
     phase = physical_ticks % (2 * _PERIOD)
@@ -115,10 +115,10 @@ def _checkpoint_terminal(
         return None
     if anchor <= phase:
         for tick in range(anchor, phase):
-            word = _single_tick(word, tick, inverse=False)
+            word = cyclic_single_tick(word, tick, inverse=False)
     else:
         for tick in range(anchor - 1, phase - 1, -1):
-            word = _single_tick(word, tick, inverse=True)
+            word = cyclic_single_tick(word, tick, inverse=True)
     if half:
         word = _half_symmetry(word)
     if ledger is not None:
@@ -150,7 +150,7 @@ def bounded_ring_terminal(
     if abs(signed) > _MAX_SHEETS:
         # Five-reversal uses inverse powers. Normalize those signed powers at
         # this boundary; the physical-tick decoder itself remains nonnegative.
-        return _checkpoint_terminal((2 * pairs) % (2 * _PERIOD), ledger)
+        return checkpoint_terminal((2 * pairs) % (2 * _PERIOD), ledger)
     advance = _forward if signed >= 0 else _backward
     for _ in range(abs(signed)):
         word = advance(word)

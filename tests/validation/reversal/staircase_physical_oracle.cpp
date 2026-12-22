@@ -1,10 +1,9 @@
 // Literal physical double-reversal orbit; digits are stored units first.
-#include <algorithm>
 #include <cstddef>
 #include <iostream>
 #include <vector>
 
-int main() {
+int main() try {
     constexpr std::size_t source_tick = 18'272;
     constexpr std::size_t target_tick = 18'294;
     constexpr std::size_t target_position = 4'189;
@@ -14,8 +13,8 @@ int main() {
     row[0] = 1;
     for (std::size_t tick = 0; tick <= target_tick; ++tick) {
         if (tick == source_tick) {
-            for (std::size_t i = 0; i < width; ++i) {
-                std::cout << static_cast<char>('0' + row[i]);
+            for (std::size_t column = 0; column < width; ++column) {
+                std::cout << static_cast<char>('0' + row[column]);
             }
             std::cout << '\n';
         }
@@ -27,9 +26,9 @@ int main() {
             break;
         }
         int carry = 0;
-        for (std::size_t i = 0; i < width; ++i) {
-            const int value = 2 * row[width - 1 - i] + carry;
-            next[i] = static_cast<unsigned char>(value % 10);
+        for (std::size_t column = 0; column < width; ++column) {
+            const int value = (2 * row[width - 1 - column]) + carry;
+            next[column] = static_cast<unsigned char>(value % 10);
             carry = value / 10;
         }
         if (carry != 0) {
@@ -40,4 +39,6 @@ int main() {
         }
         row.swap(next);
     }
+} catch (...) {
+    return 2;
 }

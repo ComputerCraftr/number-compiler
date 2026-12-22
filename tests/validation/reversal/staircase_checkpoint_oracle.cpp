@@ -15,8 +15,8 @@ constexpr Word period = 39'591'935ULL;
 
 Word reverse10(Word value) {
     Word result = 0;
-    for (int i = 0; i < 10; ++i) {
-        result = result * 10 + value % 10;
+    for (int column = 0; column < 10; ++column) {
+        result = (result * 10) + (value % 10);
         value /= 10;
     }
     return result;
@@ -33,18 +33,18 @@ Word index_mod_period(const std::string &text, Word index_period) {
         if (ch < '0' || ch > '9') {
             throw std::invalid_argument("invalid index");
         }
-        result = (10 * result + static_cast<Word>(ch - '0')) % index_period;
+        result = ((10 * result) + static_cast<Word>(ch - '0')) % index_period;
     }
     return result;
 }
 } // namespace
 
-int main(int argc, char **argv) {
+int main(int argc, char **argv) try {
     std::vector<Word> indices;
     const bool ticks = argc > 1 && std::string(argv[1]) == "--ticks";
-    for (int i = ticks ? 2 : 1; i < argc; ++i) {
+    for (int column = ticks ? 2 : 1; column < argc; ++column) {
         indices.push_back(
-            index_mod_period(argv[i], ticks ? 2 * period : period));
+            index_mod_period(argv[column], ticks ? 2 * period : period));
     }
     std::sort(indices.begin(), indices.end());
     indices.erase(std::unique(indices.begin(), indices.end()), indices.end());
@@ -62,4 +62,6 @@ int main(int argc, char **argv) {
         std::cout << index << ' ' << std::setfill('0') << std::setw(10)
                   << reverse10(output) << '\n';
     }
+} catch (...) {
+    return 2;
 }
