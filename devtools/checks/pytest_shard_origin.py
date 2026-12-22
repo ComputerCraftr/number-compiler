@@ -174,8 +174,10 @@ def _private_directory(path: Path) -> None:
 
 
 def _runner_roots() -> tuple[Path, Path]:
-    return Path(sys.prefix).resolve(strict=True), Path(sys.base_prefix).resolve(
-        strict=True
+    from devtools.checks.pytest_resume_execution import python_installation_root
+
+    return Path(sys.prefix).resolve(strict=True), python_installation_root(
+        Path(sys.base_prefix)
     )
 
 

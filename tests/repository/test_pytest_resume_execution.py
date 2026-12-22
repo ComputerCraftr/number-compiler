@@ -130,3 +130,11 @@ def test_collection_uses_exact_full_release_selection(
         attempt.resolve() / "nodes.json"
     )
     assert json.loads((attempt / "guard.json").read_text())["cleanup_confirmed"] is True
+
+
+def test_versioned_framework_binds_sibling_site_packages(tmp_path: Path) -> None:
+    version = tmp_path / "Cellar" / "python@3.15" / "3.15.3"
+    framework = version / "Frameworks" / "Python.framework" / "Versions" / "3.15"
+    framework.mkdir(parents=True)
+    assert execution.python_installation_root(framework) == version.resolve()
+    assert execution.python_installation_root(tmp_path) == tmp_path.resolve()
