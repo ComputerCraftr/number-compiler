@@ -112,6 +112,8 @@ def _tree(path: Path) -> str:
 
     for directory, names, files in os.walk(path, followlinks=False, onerror=fail):
         base = Path(directory)
+        names.sort()
+        files.sort()
         info = base.lstat()
         directories.append((base, info))
         rows.append(

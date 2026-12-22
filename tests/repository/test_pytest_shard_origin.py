@@ -31,7 +31,7 @@ from devtools.checks.test_run_evidence import (
     PROVENANCE_MODE,
 )
 from devtools.checks.validation_policy import PYTHON_MEMORY_BYTES
-from devtools.git_source import GitSource
+from devtools.git_source import GitSource, PreserveAcceptanceCheckoutError
 from number_compiler.kernels._native_build import EXTENSION_FLAGS
 
 NODE = "tests/a.py::test_one"
@@ -139,7 +139,11 @@ def _junit(attempt: Path) -> None:
 
 
 def _guard(
-    monkeypatch: pytest.MonkeyPatch, *, outcome: str = "completed", tamper: bool = False
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    outcome: str = "completed",
+    tamper: bool = False,
+    cleanup: bool = True,
 ) -> None:
     def fake(
         command: tuple[str, ...], *, output: Path, **_kwargs: object
@@ -164,7 +168,7 @@ def _guard(
             1,
             0,
             "",
-            True,
+            cleanup,
         )
 
     monkeypatch.setattr(execution, "run_guarded", fake)
@@ -218,7 +222,9 @@ def test_guarded_origins_bind_collection_plan_shard_and_reject_tamper(
         origin.verify_shard_origin(ctx, attempt, shard)
 
 
-@pytest.mark.parametrize("case", ("guard", "selection", "wheel", "environment"))
+@pytest.mark.parametrize(
+    "case", ("guard", "cleanup", "selection", "wheel", "environment")
+)
 def test_untrusted_turn_never_issues_shard_origin(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, case: str
 ) -> None:
@@ -228,6 +234,8 @@ def test_untrusted_turn_never_issues_shard_origin(
     plan, shard = _plan(ctx, collection)
     if case == "guard":
         _guard(monkeypatch, outcome="timeout")
+    elif case == "cleanup":
+        _guard(monkeypatch, outcome="timeout", cleanup=False)
     elif case == "selection":
         _guard(monkeypatch, tamper=True)
     elif case == "wheel":
@@ -235,8 +243,20 @@ def test_untrusted_turn_never_issues_shard_origin(
     else:
         env = {**env, "ADDED_SETTING": "changed"}
     attempt = ctx.run_root / "attempt"
-    with pytest.raises(ValueError):
+    with pytest.raises((ValueError, PreserveAcceptanceCheckoutError)):
         origin.run_shard_with_origin(
             ctx, attempt, shard, environment=env, collection=collection, plan=plan
         )
     assert not (ctx.run_root / "shard-origins/attempt.json").exists()
+
+
+def test_failed_collection_cannot_issue_origin(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ctx, env = _fixture(tmp_path, monkeypatch)
+    _guard(monkeypatch, outcome="timeout")
+    with pytest.raises(ValueError, match="unsuccessful"):
+        origin.run_collection_with_origin(
+            ctx, ctx.run_root / "collection", environment=env
+        )
+    assert not (ctx.run_root / "shard-origins/collection.json").exists()
