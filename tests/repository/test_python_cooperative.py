@@ -142,3 +142,41 @@ def test_python_turn_detects_real_evidence_mutation(
         with pytest.raises(ValueError, match="changed"):
             PythonTurn(run, root, client.fileno())("mypy")
         thread.join()
+
+
+def test_python_turn_rejects_inherited_or_stale_guard(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from devtools.checks.process_guard import (
+        GUARDED_COMMAND_ENV,
+        GUARDED_PARENT_PID_ENV,
+    )
+
+    client, controller = socket.socketpair()
+    with closing(client), closing(controller):
+        for key in (GUARDED_COMMAND_ENV, GUARDED_PARENT_PID_ENV):
+            with monkeypatch.context() as patch:
+                patch.setenv(key, "stale-or-live")
+                with pytest.raises(ValueError, match="inherited guard lease"):
+                    PythonTurn(cast(EvidenceRun, object()), Path("."), client.fileno())
+
+
+def test_native_turns_stop_after_failure(monkeypatch: pytest.MonkeyPatch) -> None:
+    from types import SimpleNamespace
+
+    from devtools.checks import native_quality_stages as native
+
+    rows: list[dict[str, object]] = []
+    run = cast(
+        EvidenceRun, SimpleNamespace(root=Path("."), path=Path("."), record=rows.append)
+    )
+    monkeypatch.setattr(native, "verify_native_quality_shards", lambda *_args: None)
+    calls: list[str] = []
+
+    def execute(_run: object, name: str, *_args: object, **_kwargs: object) -> bool:
+        return name != "native-quality-3"
+
+    assert not native.native_quality_stages(
+        run, execute, acceptance=True, on_shard=calls.append
+    )
+    assert calls == ["native-quality-0", "native-quality-1", "native-quality-2"]

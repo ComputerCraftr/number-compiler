@@ -357,7 +357,15 @@ def quality(
                     )
                     and passed
                 )
-    passed = native_quality_stages(run, execute, acceptance=acceptance) and passed
+    passed = (
+        native_quality_stages(
+            run,
+            execute,
+            acceptance=acceptance,
+            **({"on_shard": on_turn} if passed and on_turn else {}),
+        )
+        and passed
+    )
     if passed and on_turn is not None:
         on_turn("native-quality")
     package = (

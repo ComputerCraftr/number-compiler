@@ -9,6 +9,7 @@ import sys
 from hashlib import sha256
 from pathlib import Path
 
+from devtools.checks.process_guard import GUARDED_COMMAND_ENV, GUARDED_PARENT_PID_ENV
 from devtools.checks.pyright_policy import node_executable, pyright_entrypoint
 from devtools.git_source import git_source
 from devtools.runs import EvidenceRun
@@ -81,15 +82,27 @@ class PythonTurn:
             raise ValueError("cooperative control requires a nonstandard duplex FD")
         if not stat.S_ISSOCK(os.fstat(fd).st_mode):
             raise ValueError("cooperative control requires a socket FD")
+        self._require_unleased()
         self.run, self.repository, self.fd = run, repository, fd
         self.pid = os.getpid()
+
+    @staticmethod
+    def _require_unleased() -> None:
+        # A long-lived outer guard owns the exclusive heavy lease throughout
+        # the pause. Refuse stale tokens as well as live inherited leases.
+        if GUARDED_COMMAND_ENV in os.environ or GUARDED_PARENT_PID_ENV in os.environ:
+            raise ValueError(
+                "cooperative Python turns require no inherited guard lease"
+            )
 
     def __call__(self, boundary: str) -> None:
         if os.getpid() != self.pid or not boundary.isascii() or "\n" in boundary:
             raise ValueError("invalid cooperative boundary")
+        self._require_unleased()
         before = _snapshot(self.run, self.repository)
         message = (boundary + "\n").encode("ascii")
         if os.write(self.fd, message) != len(message) or os.read(self.fd, 1) != b"C":
             raise ValueError("cooperative controller closed or refused continuation")
+        self._require_unleased()
         if _snapshot(self.run, self.repository) != before:
             raise ValueError("acceptance inputs changed during cooperative yield")

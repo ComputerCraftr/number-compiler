@@ -161,7 +161,11 @@ def verify_native_quality_shards(root: Path, directories: list[Path]) -> None:
 
 
 def native_quality_stages(
-    run: EvidenceRun, execute: Callable[..., bool], *, acceptance: bool
+    run: EvidenceRun,
+    execute: Callable[..., bool],
+    *,
+    acceptance: bool,
+    on_shard: Callable[[str], None] | None = None,
 ) -> bool:
     directories = [
         run.path / f"native-quality-shard-{index}" for index in range(SHARDS)
@@ -187,6 +191,8 @@ def native_quality_stages(
             )
             and passed
         )
+        if passed and on_shard is not None:
+            on_shard(f"native-quality-{index}")
     try:
         verify_native_quality_shards(run.root, directories)
     except (OSError, ValueError, TypeError, KeyError, json.JSONDecodeError) as error:
