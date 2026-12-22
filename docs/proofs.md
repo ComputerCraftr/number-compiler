@@ -96,6 +96,23 @@ on even ticks and the leading end on odd ticks. The Isabelle lemma
 `aligned_rail_196` assumes the block return. A kernel proof of entry
 and closure is still needed for a certified runtime read.
 
+### Adjacent cuts for seeds 196 and 89
+
+Read seed 196 from the leading end on even ticks and the units end on
+odd ticks. Cut 151 repeats after 384 ticks from tick 3,005. The next
+digit needs two turns of that driver. Cut 152 has least period 768
+from tick 3,016, and that return fails one tick earlier.
+
+The overlap checker follows both edges until their sets fit inside the
+starting sets with the same orientation. It checks each distinct edge
+transition and requires one readout for every admitted row. Cut 152
+uses the resulting driver and a four-step action over sets of windows
+with either exterior carry. Returning the whole literal window is
+unnecessary. The [seed 89 transfer](../proofs/isabelle/families/double_reverse/seed89_transfer/Double_Reverse_Seed89_Transfer.thy)
+uses the fact that reversing 89 and doubling gives 196. Switch the
+reading ends and add one tick to each start. These single-digit results
+give no additional runtime lookup or guarantee at cut 5,631.
+
 ### Reproducing proofs from a clone
 
 Use the tracked theories, test sources and declared toolchain. Proof

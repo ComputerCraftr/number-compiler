@@ -2,28 +2,6 @@ theory Double_Reverse_Seed1_Sharpness
   imports Double_Reverse_Seed1_Slices.Double_Reverse_Seed1_Slices
 begin
 
-lemma physical_last_from_strip:
-  assumes trim: "reflected_trim_high w = w"
-    and stripped: "reflected_strip (rev w) = d # ds"
-  shows "w \<noteq> []" "last w = d"
-proof -
-  have ne: "w \<noteq> []" using stripped
-    by (auto simp: reflected_strip_def reflected_trim_high_def reflected_trim_low_def)
-  have nz: "last w > 0" by (rule trim_high_last_pos[OF trim ne])
-  have low: "reflected_trim_low w \<noteq> []"
-    using stripped by (cases "dropWhile ((=) 0) w") (auto simp: reflected_strip_def reflected_trim_high_def reflected_trim_low_def)
-  have h: "hd (rev (reflected_trim_low w)) = last w"
-    by (simp add: hd_rev low reflected_trim_low_last[OF low])
-  have eq: "reflected_trim_high (rev w) = rev (reflected_trim_low w)"
-    by (simp add: reflected_trim_high_def reflected_trim_low_def)
-  have rg: "reflected_trim_low (rev (reflected_trim_low w)) = rev (reflected_trim_low w)"
-    using low h nz by (cases "rev (reflected_trim_low w)") (auto simp: reflected_trim_low_def)
-  have "hd (reflected_strip (rev w)) = last w"
-    unfolding reflected_strip_def by (simp only: eq rg h)
-  then show "last w = d" using stripped by simp
-  show "w \<noteq> []" by (rule ne)
-qed
-
 lemma show_tick: "(2222::nat) = Suc 2221" by simp
 lemma show_odd: "(2223::nat) = Suc 2222" by simp
 
@@ -33,11 +11,11 @@ proof -
   let ?w = "(reflected_physical_word 2 ^^ 2222) [1]"
   have split: "\<exists>xs. seed1_pair_blocks 1111 = 494 # xs @ [2]"
     by (subst seed1_tick_2222_literal, rule exI[where x="take 369 (tl (seed1_pair_blocks 1111))"],
-      simp add: seed1_tick_2222_literal)
+      simp add: seed1_tick_2222_literal[simplified])
   then obtain xs where eq: "seed1_pair_blocks 1111 = 494 # xs @ [2]" by blast
   have digits: "reflected_strip (decode_b3_list (seed1_pair_blocks 1111)) =
       4 # 9 # 4 # decode_b3_list xs @ [2]"
-    by (simp add: eq decode_b3_list_def decode_b3_def reflected_strip_def
+    by (subst eq, simp add: decode_b3_list_def decode_b3_def reflected_strip_def
         reflected_trim_low_def reflected_trim_high_def)
   have p: "reflected_pad_equiv (decode_b3_list (seed1_pair_blocks 1111))
       (reflected_me_word 2 2222 [1])"
@@ -80,14 +58,14 @@ lemma half_edge_index:
 proof -
   have edge: "(reflected_physical_word 2 ^^ 2223) [1] =
       [8,8,9] @ decode_b3_list (rev front) @ [7,3,2] @ decode_b3_list (rev middle) @ [4]"
-    by (subst seed1_half_physical, simp add: split decode_b3_list_def decode_b3_def
+    by (subst seed1_half_physical, subst split, simp add: decode_b3_list_def decode_b3_def
           reflected_strip_def reflected_trim_high_def reflected_trim_low_def)
   show ?thesis by (subst edge, simp add: nth_append decode_b3_list_length len)
 qed
 
 local_setup \<open>fn lthy =>
   let val ctxt = Local_Theory.target_of lthy
-      val literal = @{thm seed1_tick_2223_half_step}
+      val literal = @{thm seed1_tick_2223_half_step[simplified]}
       val (_, rhs) = HOLogic.dest_eq (HOLogic.dest_Trueprop (Thm.concl_of literal))
       val blocks = HOLogic.dest_list rhs
       val front = take 35 (drop 335 blocks)

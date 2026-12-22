@@ -33,33 +33,27 @@ struct
          else maps (next (j-birth)) (at (j-birth)))
     in (map bucket (0 upto (n-1)), birth) end
 
-  fun close growing_first edge =
+  (* Find an inductive entry cover without retaining intermediate frames. *)
+  fun close_period period growing_first edge =
     let
+      fun advance 0 _ g = g
+        | advance n grow g = advance (n-1) (not grow) (fst (step grow g))
       fun loop 0 _ = error "No overlap closure"
         | loop rounds entry =
-          let
-            fun advance i (all as g :: _, bs) =
-                  let val (next, b) = step (growing_first = (i mod 2 = 0)) g
-                  in (next :: all, b :: bs) end
-              | advance _ _ = error "Missing guard phase"
-            val (trace, births) = fold advance (0 upto 575) ([entry], [])
-            val widened = map2 (fn a => fn b => sort_distinct int_ord (a @ b)) entry (hd trace)
-          in if widened = entry then (rev trace, rev births)
-             else loop (rounds-1) widened end
+            let val final = advance period growing_first entry
+                val widened = map2 (fn a => fn b => sort_distinct int_ord (a @ b)) entry final
+            in if widened = entry then entry else loop (rounds-1) widened end
     in loop 12 (windows edge) end
 
-  fun from_literal literal =
+  fun from_literal_config period growing_first odd near_width far_width literal =
     let
       val rhs = Thm.concl_of literal |> HOLogic.dest_Trueprop |> HOLogic.dest_eq |> snd
       fun unpack b = let val t = snd (HOLogic.dest_number b)
         in [t mod 10, t div 10 mod 10, t div 100] end
-      val blocks = HOLogic.dest_list rhs
-      val near_digits = take 122 (drop_prefix (fn d => d=0) (maps unpack (take 42 blocks)))
-      val far_digits = take 12 (drop_prefix (fn d => d=0) (maps (rev o unpack) (take 5 (rev blocks))))
-      val (near, nb) = close false near_digits
-      val (far, fb) = close true far_digits
-      val births = map2 (fn x => fn y => x+y) nb fb
-      fun read g = (case sort_distinct int_ord (map (fn t => t div 100) (nth g 108)) of
-          [d] => d | _ => error "Ambiguous cut readout")
-    in (near, far, births, map read (take 576 near)) end
+      val near_unpack = if odd then rev o unpack else unpack
+      val blocks = (if growing_first then rev else I) (HOLogic.dest_list rhs)
+      val near_digits = take near_width (drop_prefix (fn d => d=0) (maps near_unpack (take (near_width div 3 + 2) blocks)))
+      val far_digits = take far_width (drop_prefix (fn d => d=0) (maps (rev o near_unpack) (take (far_width div 3 + 2) (rev blocks))))
+    in (close_period period growing_first near_digits,
+        close_period period (not growing_first) far_digits) end
 end

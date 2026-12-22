@@ -1,6 +1,7 @@
 theory Double_Reverse_Seed1_Readout
   imports Double_Reverse_Seed1_Closure.Double_Reverse_Seed1_Closure
     Double_Reverse_Seed1_Sharpness.Double_Reverse_Seed1_Sharpness
+    Double_Reverse_Readout_Period.Double_Reverse_Readout_Period
 begin
 
 abbreviation anchor_word where
@@ -69,35 +70,6 @@ definition cut_stream :: "nat \<Rightarrow> nat" where
 
 lemma cut_period: "cut_stream (k+576) = cut_stream k"
   unfolding cut_stream_def by (simp only: seed1_cut109_future[THEN conjunct2] mod_add_self2)
-
-lemma period_multiple:
-  fixes f :: "nat \<Rightarrow> nat"
-  assumes p: "\<And>i. f (i+p) = f i" and d: "p dvd m"
-  shows "f (k+m) = f k"
-proof -
-  obtain n where "m = p*n" using d by (auto simp: dvd_def)
-  moreover have "f (k+p*n) = f k" by (induction n) (simp_all only: mult_0_right mult_Suc_right add.commute[of p "p * _"] add_0_right add.assoc[symmetric] p)
-  ultimately show ?thesis by simp
-qed
-
-lemma period_gcd:
-  fixes f :: "nat \<Rightarrow> nat"
-  assumes "\<And>i. f (i+p) = f i" "\<And>i. f (i+q) = f i"
-  shows "\<And>i. f (i+gcd p q) = f i"
-  using assms
-proof (induction p q rule: gcd_nat_induct)
-  case (base m)
-  then show ?case by simp
-next
-  case (step m n)
-  have rem: "f (j+m mod n) = f j" for j
-  proof -
-    have "f (j+m mod n+n*(m div n)) = f (j+m mod n)"
-      by (rule period_multiple[where f=f and p=n, OF step.prems(2)]) simp
-    then show ?thesis by (simp add: add.assoc mod_mult_div_eq step.prems)
-  qed
-  show ?case using step.IH[OF step.prems(2) rem] step.hyps(1) by (simp add: gcd_non_0_nat)
-qed
 
 lemma proper_factor_576:
   assumes "d dvd (576::nat)" "d < 576"
@@ -178,9 +150,7 @@ qed
 ML \<open>
   val authorities = @{thms seed1_cut109_future cut_period cut109_primitive seed1_cut109_sharp seed1_cut109_least_start};
   val _ = if null (Thm_Deps.all_oracles authorities) andalso
-      not (Thm_Deps.has_skip_proof authorities)
-    then () else error "Untrusted cut readout";
-  val _ = if
+      not (Thm_Deps.has_skip_proof authorities) andalso
       forall (fn th => Thm.nprems_of th = 0) @{thms seed1_cut109_future cut_period}
     then () else error "Unverified cut authority";
   val (_, args) = strip_comb (HOLogic.dest_Trueprop (Thm.concl_of @{thm cut109_chain}));

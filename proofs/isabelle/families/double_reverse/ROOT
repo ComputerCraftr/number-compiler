@@ -81,26 +81,174 @@ session Double_Reverse_Cut_Guards in cut_guards = Double_Reverse_Temporal_Core +
   theories
     Double_Reverse_Overlap_Guard
     Double_Reverse_Guard_Rules
+    Double_Reverse_Chunk_Entry
+    Double_Reverse_Chunk_Driver
+
+session Double_Reverse_Seed1_Entry in seed1_entry = Double_Reverse_Cut_Guards +
+  options [document = false, quick_and_dirty = false]
+  theories
     Double_Reverse_Seed1_Entry
 
-session Double_Reverse_Seed1_Slices in seed1_slices = Double_Reverse_Cut_Guards +
+session Double_Reverse_Seed196_Slices in seed196_slices = Double_Reverse_Cut_Guards +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Seed196_Slices
+
+session Double_Reverse_Overlap_Checker in overlap_checker = Double_Reverse_Cut_Guards +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Overlap_Checker
+
+session Double_Reverse_Seed1_Slices in seed1_slices = Double_Reverse_Seed1_Entry +
   options [document = false, quick_and_dirty = false]
   theories
     Double_Reverse_Seed1_Slices
 
-session Double_Reverse_Seed1_Closure in seed1_closure = Double_Reverse_Cut_Guards +
+session Double_Reverse_Seed1_Closure in seed1_closure = Double_Reverse_Seed1_Entry +
   options [document = false, quick_and_dirty = false]
+  sessions Double_Reverse_Overlap_Checker
   theories
     Double_Reverse_Seed1_Closure
 
 session Double_Reverse_Seed1_Readout in seed1_readout = Double_Reverse_Seed1_Closure +
   options [document = false, quick_and_dirty = false]
-  sessions Double_Reverse_Seed1_Sharpness
+  sessions Double_Reverse_Seed1_Sharpness Double_Reverse_Readout_Period
   theories Double_Reverse_Seed1_Readout
 
 session Double_Reverse_Seed1_Sharpness in seed1_sharpness = Double_Reverse_Seed1_Slices +
   options [document = false, quick_and_dirty = false]
   theories Double_Reverse_Seed1_Sharpness
+
+session Double_Reverse_Seed196_Nested_Entry in seed196_nested_entry = Double_Reverse_Cut_Guards +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Seed196_Nested_Entry
+
+session Double_Reverse_Seed196_Nested_Guard in seed196_nested_guard = Double_Reverse_Seed196_Nested_Entry +
+  options [document = false, quick_and_dirty = false]
+  sessions Double_Reverse_Overlap_Checker
+  theories Double_Reverse_Seed196_Nested_Guard
+
+session Double_Reverse_Seed196_Nested_Binding in seed196_nested_binding = Double_Reverse_Seed196_Nested_Guard +
+  options [document = false, quick_and_dirty = false]
+  sessions Double_Reverse_Seed196_Slices
+  theories Double_Reverse_Seed196_Nested_Binding
+
+session Double_Reverse_Seed196_Nested_Period in seed196_nested_period = Double_Reverse_Seed196_Nested_Binding +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Seed196_Nested_Period
+
+session Double_Reverse_Seed196_Aperture in seed196_aperture = Double_Reverse_Seed196_Nested_Period +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Seed196_Aperture
+
+session Double_Reverse_Seed196_Aperture_Check in seed196_aperture_check = Double_Reverse_Seed196_Aperture +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Seed196_Aperture_Check
+
+session Double_Reverse_Seed196_3016_Entry in seed196_3016_entry = Double_Reverse_Seed196_Nested_Entry +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Seed196_3016_Entry
+
+session Double_Reverse_Seed196_3016_Binding in seed196_3016_binding = Double_Reverse_Seed196_Aperture +
+  options [document = false, quick_and_dirty = false]
+  sessions Double_Reverse_Seed196_3016_Entry
+  theories Double_Reverse_Seed196_3016_Binding
+
+session Double_Reverse_Seed196_Physical_Refinement in seed196_physical_refinement = Double_Reverse_Seed196_Aperture_Check +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Seed196_Physical_Refinement
+
+session Double_Reverse_Seed196_Physical_Admission in seed196_physical_admission = Double_Reverse_Seed196_Physical_Refinement +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Seed196_Physical_Admission
+
+session Double_Reverse_Seed196_Physical_Growth in seed196_physical_growth = Double_Reverse_Seed196_Physical_Admission +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Seed196_Physical_Growth
+
+session Double_Reverse_Seed196_Block_Binding in seed196_block_binding = Double_Reverse_Seed196_Physical_Growth +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Seed196_Block_Binding
+
+session Double_Reverse_Seed196_Physical_Graph in seed196_physical_graph = Double_Reverse_Seed196_Block_Binding +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Seed196_Physical_Graph
+
+session Double_Reverse_Seed196_Onset_Witnesses in seed196_onset_witnesses = Double_Reverse_Seed196_Samples +
+  options [document = false, quick_and_dirty = false]
+  sessions Double_Reverse_Seed196_3015_Witness Double_Reverse_Readout_Period
+  theories Double_Reverse_Seed196_Onset_Witnesses
+
+session Double_Reverse_Seed196_3015_Witness in seed196_3015_witness = Double_Reverse_Seed196_3016_Binding +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Seed196_3015_Witness
+
+session Double_Reverse_Seed196_Symbolic_Interface in seed196_symbolic_interface = Double_Reverse_Seed196_Physical_Graph +
+  options [document = false, quick_and_dirty = false]
+  sessions Double_Reverse_Seed196_3016_Binding
+  theories Double_Reverse_Seed196_Symbolic_Interface
+
+session Double_Reverse_Seed196_Projection in seed196_projection = Double_Reverse_Seed196_Symbolic_Interface +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Seed196_Projection
+
+session Double_Reverse_Seed196_Cover in seed196_cover = Double_Reverse_Seed196_Projection +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Seed196_Cover
+
+session Double_Reverse_Seed196_Windows in seed196_windows = Double_Reverse_Seed196_Cover +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Seed196_Windows
+
+session Double_Reverse_Seed196_Image in seed196_image = Double_Reverse_Seed196_Windows +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Seed196_Image
+
+session Double_Reverse_Seed196_Iteration in seed196_iteration = Double_Reverse_Seed196_Image +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Seed196_Iteration
+
+session Double_Reverse_Seed196_Lists in seed196_lists = Double_Reverse_Seed196_Iteration +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Seed196_Lists
+
+session Double_Reverse_Seed196_Port in seed196_port = Double_Reverse_Seed196_Lists +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Seed196_Port
+
+session Double_Reverse_Seed196_Check in seed196_check = Double_Reverse_Seed196_Port +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Seed196_Check
+
+session Double_Reverse_Seed196_Run in seed196_run = Double_Reverse_Seed196_Check +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Seed196_Run
+
+session Double_Reverse_Seed196_Reduction in seed196_reduction = Double_Reverse_Seed196_Run +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Seed196_Reduction
+
+session Double_Reverse_Seed196_Half in seed196_half = Double_Reverse_Seed196_Reduction +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Seed196_Half
+
+session Double_Reverse_Seed196_Full in seed196_full = Double_Reverse_Seed196_Half +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Seed196_Full
+
+session Double_Reverse_Seed196_Observe in seed196_observe = Double_Reverse_Seed196_Full +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Seed196_Observe
+
+session Double_Reverse_Seed196_Samples in seed196_samples = Double_Reverse_Seed196_Observe +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Seed196_Samples
+
+session Double_Reverse_Readout_Period in readout_period = HOL +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Readout_Period
+
+session Double_Reverse_Seed89_Transfer in seed89_transfer = Double_Reverse_Seed196_Onset_Witnesses +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Seed89_Transfer
 
 session Double_Reverse_Remainder in rational_preservation = Double_Reverse_Fractional_Carry +
   options [document = false, quick_and_dirty = false]
