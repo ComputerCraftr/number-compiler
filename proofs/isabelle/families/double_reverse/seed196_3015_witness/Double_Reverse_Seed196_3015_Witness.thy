@@ -2,13 +2,6 @@ theory Double_Reverse_Seed196_3015_Witness
   imports Double_Reverse_Seed196_3016_Binding.Double_Reverse_Seed196_3016_Binding
 begin
 
-text \<open>Reconstruct this predecessor independently of the accepted 3016
-entry session, so its checkpoint and all existing descendants remain unchanged.\<close>
-
-local_setup \<open>Chunk_Entry.run_from [691] 1502 1508 "seed196_3015_independent"
-  [(1508,"seed196_tick_3015")]
-  (SOME @{thm seed196_tick_3005_half_step_previous})\<close>
-
 text \<open>The predecessor edge and cut are read from the retained checked
 half-step and preceding even checkpoint. Only the boundary chunks and the
 single relevant interior chunk are decoded.\<close>
@@ -105,5 +98,11 @@ local_setup \<open>fn lthy =>
       then () else error "Untrusted predecessor digit"
     val (_,next) = Local_Theory.note ((@{binding seed196_3015_cut152}, []), [result]) lthy
   in next end
+\<close>
+
+ML \<open>
+  val checked = @{thms seed196_3015_cut152};
+  val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
+    then () else error "Untrusted Seed196_3015_Witness facts";
 \<close>
 end

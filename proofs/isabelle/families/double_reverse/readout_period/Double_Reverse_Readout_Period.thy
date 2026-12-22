@@ -30,4 +30,9 @@ next
   show ?case using step.IH[OF step.prems(2) rem] step.hyps(1) by (simp add: gcd_non_0_nat)
 qed
 
+ML \<open>
+  val checked = @{thms period_multiple period_gcd};
+  val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
+    then () else error "Untrusted Readout_Period facts";
+\<close>
 end

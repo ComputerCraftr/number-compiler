@@ -63,4 +63,9 @@ proof -
     using physical_last_from_strip[OF trim stripped] by auto
 qed
 
+ML \<open>
+  val checked = @{thms seed196_odd_strip seed196_odd_physical_bridge even_edge_196};
+  val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
+    then () else error "Untrusted Seed196_Slices facts";
+\<close>
 end

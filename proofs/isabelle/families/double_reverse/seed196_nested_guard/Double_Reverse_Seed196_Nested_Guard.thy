@@ -16,4 +16,10 @@ local_setup \<open>fn lthy =>
     val (_, l3) = Local_Theory.note ((@{binding cut151_far_closes}, []), [right]) l2
   in l3 end
 \<close>
+
+ML \<open>
+  val checked = @{thms cut151_chain cut151_near_closes cut151_far_closes};
+  val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
+    then () else error "Untrusted Seed196_Nested_Guard facts";
+\<close>
 end

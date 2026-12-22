@@ -16,4 +16,10 @@ local_setup \<open>fn lthy =>
       then () else error "Untrusted midpoint"
   in snd (Local_Theory.note ((@{binding rail4_midpoint}, []), [fact]) lthy) end
 \<close>
+
+ML \<open>
+  val checked = @{thms rail4_midpoint};
+  val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
+    then () else error "Untrusted Seed196_Half facts";
+\<close>
 end

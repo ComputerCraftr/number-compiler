@@ -65,4 +65,9 @@ proof -
   show ?thesis using assms width unfolding guard_admits_def by (auto simp: eq)
 qed
 
+ML \<open>
+  val checked = @{thms packed_guard_facts ng_unpack_step gr_unpack_step left_inlet_fact right_inlet_fact ng_packed_single gr_packed_single edge_member admit_from_take};
+  val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
+    then () else error "Untrusted Overlap_Checker facts";
+\<close>
 end

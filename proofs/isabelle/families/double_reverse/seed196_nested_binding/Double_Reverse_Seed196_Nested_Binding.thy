@@ -117,4 +117,9 @@ local_setup \<open>fn lthy =>
   in result end
 \<close>
 
+ML \<open>
+  val checked = @{thms nested_boundaries nested_width anchor_future seed196_cut151_future};
+  val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
+    then () else error "Untrusted Seed196_Nested_Binding facts";
+\<close>
 end

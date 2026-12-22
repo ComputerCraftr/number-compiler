@@ -13,4 +13,10 @@ lemma chunk_half_link:
   by simp
 
 ML_file "chunk_entry.ML"
+
+ML \<open>
+  val checked = @{thms chunk_link chunk_half_link};
+  val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
+    then () else error "Untrusted Chunk_Driver facts";
+\<close>
 end
