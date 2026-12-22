@@ -138,4 +138,6 @@ def test_real_origin_and_coverage_resume_with_guard_double(
     assert replayed.tests == report.tests
     (context.run_root / "worker-0001-attempt" / "all.xml").write_text("tampered")
     with pytest.raises(ValueError, match="artifact changed"):
-        runner.run_resumable_coverage(context, environment=environment, weights={NODE: 1})
+        runner.run_resumable_coverage(
+            context, environment=environment, weights={NODE: 1}
+        )
