@@ -1,0 +1,242 @@
+"""Individual shard origins fail closed on stale or unretired evidence."""
+
+from __future__ import annotations
+
+import json
+import sysconfig
+import xml.etree.ElementTree as ET
+import zipfile
+from pathlib import Path
+from typing import cast
+
+import pytest
+
+from devtools.checks import pytest_resume_execution as execution
+from devtools.checks import pytest_shard_origin as origin
+from devtools.checks.guard_output import GuardResult
+from devtools.checks.pytest_plan import Shard
+from devtools.checks.pytest_resume_plan import bounded_shards
+from devtools.checks.test_run_evidence import (
+    EXECUTION_MODE,
+    GIT_COMMIT_AFTER,
+    GIT_COMMIT_BEFORE,
+    GIT_DIRTY_AFTER,
+    GIT_DIRTY_BEFORE,
+    GIT_OBJECT_FORMAT_AFTER,
+    GIT_OBJECT_FORMAT_BEFORE,
+    GIT_TREE_AFTER,
+    GIT_TREE_BEFORE,
+    MANIFEST,
+    NODE_ID,
+    PROVENANCE_MODE,
+)
+from devtools.checks.validation_policy import PYTHON_MEMORY_BYTES
+from devtools.git_source import GitSource
+from number_compiler.kernels._native_build import EXTENSION_FLAGS
+
+NODE = "tests/a.py::test_one"
+SOURCE = GitSource("a" * 40, "b" * 40, "sha1", False)
+
+
+def _fixture(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> tuple[origin.OriginContext, dict[str, str]]:
+    repo, run = tmp_path / "source", tmp_path / "run"
+    (repo / "src/number_compiler").mkdir(parents=True)
+    (repo / "src/number_compiler/__init__.py").write_text("VALUE = 1\n")
+    run.mkdir()
+    roots = {
+        name: tmp_path / name for name in ("runner", "native", "pure", "toolchain")
+    }
+    for path in roots.values():
+        (path / "bin").mkdir(parents=True)
+        (path / "bin/python").write_text("test interpreter")
+    for name in ("native", "pure"):
+        (roots[name] / "pyvenv.cfg").write_text("home = fixture\n")
+    (roots["native"] / "lib64").symlink_to("lib", target_is_directory=True)
+    wheels = []
+    suffix = cast(str, sysconfig.get_config_var("EXT_SUFFIX"))
+    for mode in ("native", "pure"):
+        wheel = tmp_path / (mode + ".whl")
+        members = {"number_compiler/__init__.py": b"VALUE = 1\n"}
+        if mode == "native":
+            members.update(
+                {
+                    f"number_compiler/kernels/{name}{suffix}": name.encode()
+                    for name in EXTENSION_FLAGS
+                }
+            )
+        site = roots[mode] / "lib/python3.15/site-packages"
+        with zipfile.ZipFile(wheel, "w") as archive:
+            for name, data in members.items():
+                archive.writestr(name, data)
+                path = site / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(data)
+        wheels.append(wheel)
+    monkeypatch.setattr(origin, "git_source", lambda _root: SOURCE)
+    monkeypatch.setattr(execution, "git_source", lambda _root: SOURCE)
+    monkeypatch.setattr(
+        "devtools.checks.test_run_evidence.git_source", lambda _root: SOURCE
+    )
+    monkeypatch.setattr(
+        origin, "observe_tool_versions", lambda _root: {"python": "fixture"}
+    )
+    monkeypatch.setattr(
+        origin,
+        "_runner_roots",
+        lambda: (roots["runner"].resolve(), roots["toolchain"].resolve()),
+    )
+    supplied = {
+        "NUMBER_COMPILER_INSTALLED_PYTHON": str(roots["native"] / "bin/python"),
+        "NUMBER_COMPILER_INSTALLED_PURE_PYTHON": str(roots["pure"] / "bin/python"),
+    }
+    environment = execution._environment(repo, supplied)
+    ctx = origin.capture_origin_context(
+        repo,
+        run,
+        wheels=(wheels[0], wheels[1]),
+        runtime_roots=roots,
+        tool_versions={"python": "fixture"},
+        base_environment=environment,
+    )
+    return ctx, supplied
+
+
+def _junit(attempt: Path) -> None:
+    root = ET.Element("testsuites")
+    suite = ET.SubElement(
+        root, "testsuite", tests="1", failures="0", errors="0", skipped="0"
+    )
+    properties = ET.SubElement(suite, "properties")
+    for name, value in (
+        (GIT_COMMIT_BEFORE, SOURCE.commit),
+        (GIT_COMMIT_AFTER, SOURCE.commit),
+        (GIT_TREE_BEFORE, SOURCE.tree),
+        (GIT_TREE_AFTER, SOURCE.tree),
+        (GIT_OBJECT_FORMAT_BEFORE, SOURCE.object_format),
+        (GIT_OBJECT_FORMAT_AFTER, SOURCE.object_format),
+        (GIT_DIRTY_BEFORE, "false"),
+        (GIT_DIRTY_AFTER, "false"),
+        (PROVENANCE_MODE, "acceptance"),
+        (MANIFEST, json.dumps([NODE])),
+        (EXECUTION_MODE, "parallel-worker"),
+    ):
+        ET.SubElement(properties, "property", name=name, value=value)
+    case = ET.SubElement(suite, "testcase", time="0.1")
+    props = ET.SubElement(case, "properties")
+    ET.SubElement(props, "property", name=NODE_ID, value=NODE)
+    ET.ElementTree(root).write(attempt / "all.xml")
+    rows = [{"phase": "collection", "selected_items": 1}]
+    rows += [
+        {"nodeid": NODE, "phase": phase, "outcome": "passed"}
+        for phase in ("setup", "call", "teardown")
+    ]
+    rows.append({"status": "finished", "exitstatus": 0, "truncated": False})
+    (attempt / "all.phases.jsonl").write_text(
+        "".join(json.dumps(row) + "\n" for row in rows)
+    )
+
+
+def _guard(
+    monkeypatch: pytest.MonkeyPatch, *, outcome: str = "completed", tamper: bool = False
+) -> None:
+    def fake(
+        command: tuple[str, ...], *, output: Path, **_kwargs: object
+    ) -> GuardResult:
+        attempt = output.parent
+        output.write_text("guarded output")
+        if "--collect-only" in command:
+            (attempt / "nodes.json").write_text(json.dumps([[NODE, False]]))
+        else:
+            _junit(attempt)
+            if tamper:
+                (attempt / "selection.json").write_text(json.dumps([[NODE, False]]))
+        return GuardResult(
+            1,
+            outcome,
+            0 if outcome == "completed" else 1,
+            1,
+            100,
+            PYTHON_MEMORY_BYTES,
+            "fixture",
+            0.1,
+            1,
+            0,
+            "",
+            True,
+        )
+
+    monkeypatch.setattr(execution, "run_guarded", fake)
+
+
+def _collected(ctx: origin.OriginContext, env: dict[str, str]) -> Path:
+    attempt = ctx.run_root / "collection"
+    origin.run_collection_with_origin(ctx, attempt, environment=env)
+    collection = attempt / "nodes.json"
+    origin.verify_collection_origin(ctx, collection)
+    return collection
+
+
+def _plan(ctx: origin.OriginContext, collection: Path) -> tuple[Path, Shard]:
+    weights = {NODE: 1}
+    shards = bounded_shards(((NODE, False),), weights)
+    plan = ctx.run_root / "plan.json"
+    plan.write_text(
+        json.dumps(
+            {
+                "weights": weights,
+                "shards": [
+                    {
+                        "name": s.name,
+                        "mode": s.mode,
+                        "nodes": [list(n) for n in s.nodes],
+                    }
+                    for s in shards
+                ],
+            }
+        )
+    )
+    origin.issue_plan_origin(ctx, collection, plan)
+    return plan, shards[0]
+
+
+def test_guarded_origins_bind_collection_plan_shard_and_reject_tamper(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ctx, env = _fixture(tmp_path, monkeypatch)
+    _guard(monkeypatch)
+    collection = _collected(ctx, env)
+    plan, shard = _plan(ctx, collection)
+    attempt = ctx.run_root / "attempt"
+    origin.run_shard_with_origin(
+        ctx, attempt, shard, environment=env, collection=collection, plan=plan
+    )
+    origin.verify_shard_origin(ctx, attempt, shard)
+    (attempt / "all.xml").write_text("replacement")
+    with pytest.raises(ValueError, match="artifact changed"):
+        origin.verify_shard_origin(ctx, attempt, shard)
+
+
+@pytest.mark.parametrize("case", ("guard", "selection", "wheel", "environment"))
+def test_untrusted_turn_never_issues_shard_origin(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, case: str
+) -> None:
+    ctx, env = _fixture(tmp_path, monkeypatch)
+    _guard(monkeypatch)
+    collection = _collected(ctx, env)
+    plan, shard = _plan(ctx, collection)
+    if case == "guard":
+        _guard(monkeypatch, outcome="timeout")
+    elif case == "selection":
+        _guard(monkeypatch, tamper=True)
+    elif case == "wheel":
+        Path(str(ctx.wheels[0]["path"])).write_bytes(b"changed")
+    else:
+        env = {**env, "ADDED_SETTING": "changed"}
+    attempt = ctx.run_root / "attempt"
+    with pytest.raises(ValueError):
+        origin.run_shard_with_origin(
+            ctx, attempt, shard, environment=env, collection=collection, plan=plan
+        )
+    assert not (ctx.run_root / "shard-origins/attempt.json").exists()
