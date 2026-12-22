@@ -14,10 +14,12 @@ from devtools.checks.pytest_plan import (
     CollectedNode,
     Shard,
 )
+from devtools.checks.pytest_weights import estimates
 
 _MICROSECONDS = 1_000_000
 DEFAULT_GROUP_MICROSECONDS = 105 * _MICROSECONDS
 MAX_GROUP_MICROSECONDS = 120 * _MICROSECONDS
+_DEFAULT_NODE_MICROSECONDS = _MICROSECONDS
 
 
 def bounded_shards(
@@ -27,7 +29,7 @@ def bounded_shards(
     target: int = DEFAULT_GROUP_MICROSECONDS,
     maximum: int = MAX_GROUP_MICROSECONDS,
 ) -> tuple[Shard, ...]:
-    """Keep collection order and indivisible keys, and refuse unknown costs.
+    """Keep collection order and indivisible keys, using historical hints.
 
     Cost is a scheduling estimate, not an execution-time guarantee. A real
     runner must still use its standard hard guard and verify each retirement.
@@ -54,20 +56,22 @@ def bounded_shards(
             raise ValueError("invalid or duplicate authoritative node")
         seen.add(node)
         order[node] = len(order)
-        cost = measured_microseconds.get(node)
-        if type(cost) is not int or cost <= 0:
-            raise ValueError(f"missing valid cost for {node}")
         key = assignment_key(node)
         previous = key_lanes.setdefault(key, serial)
         if previous != serial:
             raise ValueError("an indivisible assignment key crosses isolation lanes")
         grouped.setdefault((serial, key), []).append((node, serial))
-    if set(measured_microseconds) != seen:
-        raise ValueError("timing map does not match the authoritative collection")
+    if not set(measured_microseconds) <= seen or any(
+        type(cost) is not int or cost <= 0 for cost in measured_microseconds.values()
+    ):
+        raise ValueError("invalid timing map for the authoritative collection")
+    estimated = estimates(tuple(node for node, _ in nodes), measured_microseconds)
+    if not measured_microseconds:
+        estimated = dict.fromkeys(seen, _DEFAULT_NODE_MICROSECONDS)
 
     groups: list[tuple[bool, list[CollectedNode], int]] = []
     for (serial, _key), items in grouped.items():
-        cost = sum(measured_microseconds[node] for node, _ in items)
+        cost = sum(estimated[node] for node, _ in items)
         if cost > maximum:
             raise ValueError("indivisible assignment exceeds the group cap")
         if groups and groups[-1][0] == serial and groups[-1][2] + cost <= target:

@@ -27,13 +27,14 @@ def test_bounded_plan_preserves_keys_lanes_and_coverage() -> None:
 
 def test_plan_rejects_missing_duplicate_and_overlarge_inputs() -> None:
     node = ("tests/a.py::test_one", False)
-    with pytest.raises(ValueError, match="missing"):
-        bounded_shards((node,), {})
+    assert bounded_shards((node,), {})[0].nodes == (node,)
+    with pytest.raises(ValueError, match="timing"):
+        bounded_shards((node,), {node[0]: 0})
     with pytest.raises(ValueError, match="duplicate"):
         bounded_shards((node, node), {node[0]: 1})
     with pytest.raises(ValueError, match="exceeds"):
         bounded_shards((node,), {node[0]: 120_000_001})
-    with pytest.raises(ValueError, match="match"):
+    with pytest.raises(ValueError, match="timing"):
         bounded_shards((node,), {node[0]: 1, "tests/x.py::test": 1})
     with pytest.raises(ValueError, match="isolation"):
         bounded_shards(
