@@ -6,7 +6,7 @@ import json
 import sys
 from importlib.metadata import distribution
 from pathlib import Path
-from types import FrameType
+from types import FrameType, FunctionType
 
 
 def main() -> int:
@@ -21,9 +21,16 @@ def main() -> int:
     assert Path(number_compiler.__file__).resolve() in owned
     (entry,) = dist.entry_points.select(group="console_scripts", name="number-compiler")
     run = entry.load()
+
+    def probe(name: str) -> FunctionType:
+        fn = vars(reflected_h_power)[name]
+        if not isinstance(fn, FunctionType):
+            raise TypeError(f"missing installed probe target {name}")
+        return fn
+
     codes = {
-        "padded_slp": reflected_h_power._padded_h_execute_slp.__code__,
-        "padded_scalar": reflected_h_power._padded_h_execute.__code__,
+        "padded_slp": probe("_padded_h_execute_slp").__code__,
+        "padded_scalar": probe("_padded_h_execute").__code__,
         "advance_blocks": CarrySpacetimePower.advance_blocks_slp.__code__,
     }
     counts = dict.fromkeys(codes, 0)

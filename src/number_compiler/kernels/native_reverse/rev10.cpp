@@ -35,6 +35,30 @@ using u64 = uint64_t;
 using I = int64_t;
 using Clock = chrono::steady_clock;
 
+// Three mixed-radix pairs give 1,000 legal south ranks. Check both
+// outgoing faces against the scalar route in small constant-evaluation batches.
+template <int Multiplier, int Hundreds> constexpr bool strip_matches_scalar() {
+    for (int low = 0; low < 100; ++low) {
+        const int south = 100 * Hundreds + low;
+        if (direct_square(6, Multiplier, 1, 0, south, true) !=
+            direct_square(6, Multiplier, 1, 0, south, false)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+template <int Multiplier, int Batch>
+inline constexpr bool strip_checked = strip_matches_scalar<Multiplier, Batch>();
+
+template <int... Batches>
+constexpr bool check_zero_strip(integer_sequence<int, Batches...>) {
+    static_assert((strip_checked<2, Batches> && ...));
+    static_assert((strip_checked<5, Batches> && ...));
+    return true;
+}
+static_assert(check_zero_strip(make_integer_sequence<int, 10>{}));
+
 ClippedReflectedResult clipped_reflected(std::string_view packed,
                                          std::size_t offset, int start,
                                          std::uint64_t cap) {

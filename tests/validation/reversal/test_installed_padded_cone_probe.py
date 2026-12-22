@@ -25,18 +25,21 @@ def test_installed_padded_cone_probe(
 ) -> None:
     python = installed_interpreter(mode)
     args = (family, "--seed", "196", "--nth", "128", "--format", "json")
-    options = dict(
-        cwd=tmp_path,
-        env=installed_environment(),
-        capture_output=True,
-        text=True,
-        timeout=60,
-    )
-    normal = subprocess.run(console_command(python, *args), check=True, **options)
+
+    def invoke(command: list[str]) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            command,
+            check=True,
+            cwd=tmp_path,
+            env=installed_environment(),
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+
+    normal = invoke(console_command(python, *args))
     fixture = Path(__file__).with_name("installed_padded_cone_fixture.py")
-    observed = subprocess.run(
-        fixture_command(python, fixture, *args), check=True, **options
-    )
+    observed = invoke(fixture_command(python, fixture, *args))
     assert json.loads(observed.stdout) == json.loads(normal.stdout)
     _, marker, raw = observed.stderr.rpartition("PADDED_CONE_WORK ")
     assert marker
