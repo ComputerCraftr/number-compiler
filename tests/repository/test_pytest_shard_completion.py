@@ -70,7 +70,11 @@ def sample(
     Callable[[Path, Shard], None],
 ]:
     source = GitSource("commit", "tree", "sha1", False)
-    monkeypatch.setattr(evidence, "git_source", lambda _root: source)
+
+    def fixture_source(_root: Path) -> GitSource:
+        return source
+
+    monkeypatch.setattr(evidence, "git_source", fixture_source)
     rows = (
         ("tests/a.py::test_1", False),
         ("tests/b.py::test_1", True),
@@ -134,7 +138,7 @@ def test_complete_coverage_keeps_authoritative_order_and_is_not_release(
     assert suite is not None and suite.get("time") is None
     mode = suite.find(f"./properties/property[@name='{evidence.EXECUTION_MODE}']")
     assert mode is not None and mode.get("value") == COVERAGE_MODE
-    observed = []
+    observed: list[str | None] = []
     for case in suite.findall("testcase"):
         node = case.find(f"./properties/property[@name='{evidence.NODE_ID}']")
         assert node is not None

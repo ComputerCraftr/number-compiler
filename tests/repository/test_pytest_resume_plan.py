@@ -1,6 +1,8 @@
 """Resumable planning never treats estimates as acceptance evidence."""
 
+from collections.abc import Callable
 from pathlib import Path
+from typing import cast
 
 import pytest
 
@@ -62,11 +64,10 @@ def test_green_junit_never_overrides_failed_guard(
 ) -> None:
     import json
 
-    from devtools.checks.test_run_evidence import (
-        PLAN_FULL,
-        _validate_acceptance_manifest,
-    )
+    from devtools.checks import test_run_evidence
+    from devtools.checks.test_run_evidence import PLAN_FULL
     from devtools.git_source import GitSource
+    from tests.support.private_attributes import private_test_attribute
 
     junit = tmp_path / "all.xml"
     junit.write_text(
@@ -95,5 +96,9 @@ def test_green_junit_never_overrides_failed_guard(
         "steps": [guard],
     }
     (tmp_path / "manifest.json").write_text(json.dumps(manifest))
+    validate = cast(
+        Callable[[Path, GitSource, str | None], None],
+        private_test_attribute(test_run_evidence, "_validate_acceptance_manifest"),
+    )
     with pytest.raises(ValueError, match="unsuccessful aggregate worker guard"):
-        _validate_acceptance_manifest(junit, source, PLAN_FULL)
+        validate(junit, source, PLAN_FULL)

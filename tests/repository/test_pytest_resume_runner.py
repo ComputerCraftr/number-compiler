@@ -1,6 +1,7 @@
 """Offline resumption refuses unsealed artifacts and never skips plan rows."""
 
 import json
+from collections.abc import Callable
 from pathlib import Path
 from types import SimpleNamespace
 from typing import cast
@@ -115,12 +116,22 @@ def test_real_origin_and_coverage_resume_with_guard_double(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from devtools.checks import pytest_resume_execution as execution
-    from tests.repository.test_pytest_shard_origin import NODE, _fixture, _guard
+    from tests.repository import test_pytest_shard_origin
+    from tests.support.private_attributes import private_test_attribute
 
-    context, environment = _fixture(tmp_path, monkeypatch)
-    _guard(monkeypatch)
+    fixture = cast(
+        Callable[[Path, pytest.MonkeyPatch], tuple[OriginContext, dict[str, str]]],
+        private_test_attribute(test_pytest_shard_origin, "_fixture"),
+    )
+    guard = cast(
+        Callable[[pytest.MonkeyPatch], None],
+        private_test_attribute(test_pytest_shard_origin, "_guard"),
+    )
+    node = test_pytest_shard_origin.NODE
+    context, environment = fixture(tmp_path, monkeypatch)
+    guard(monkeypatch)
     output, report = runner.run_resumable_coverage(
-        context, environment=environment, weights={NODE: 1}
+        context, environment=environment, weights={node: 1}
     )
     assert output.is_file()
     assert 'name="bounded-shard-coverage"' in output.read_text()
@@ -131,7 +142,7 @@ def test_real_origin_and_coverage_resume_with_guard_double(
 
     monkeypatch.setattr(execution, "run_guarded", unexpected)
     second, replayed = runner.run_resumable_coverage(
-        context, environment=environment, weights={NODE: 1}
+        context, environment=environment, weights={node: 1}
     )
     assert second != output
     assert replayed.collection_sha256 == report.collection_sha256
@@ -139,5 +150,5 @@ def test_real_origin_and_coverage_resume_with_guard_double(
     (context.run_root / "worker-0001-attempt" / "all.xml").write_text("tampered")
     with pytest.raises(ValueError, match="artifact changed"):
         runner.run_resumable_coverage(
-            context, environment=environment, weights={NODE: 1}
+            context, environment=environment, weights={node: 1}
         )

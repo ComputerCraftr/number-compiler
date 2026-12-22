@@ -1,7 +1,7 @@
 """Bounded pytest turns retain honest process retirement records."""
 
 import json
-from collections.abc import Mapping
+from collections.abc import Mapping, MutableMapping
 from pathlib import Path
 from typing import cast
 
@@ -85,7 +85,7 @@ def test_shard_turn_persists_exact_guard(
         ["tests/test_a.py::test_a", False]
     ]
     with pytest.raises(TypeError):
-        turn.environment["injected"] = "no"  # type: ignore[index]
+        cast(MutableMapping[str, str], turn.environment)["injected"] = "no"
 
 
 def test_unconfirmed_retirement_persists_refusal(
@@ -93,9 +93,11 @@ def test_unconfirmed_retirement_persists_refusal(
 ) -> None:
     root = _root(tmp_path)
     attempt = tmp_path / "attempt"
-    monkeypatch.setattr(
-        execution, "run_guarded", lambda *_a, **_k: _guard("timeout", False)
-    )
+
+    def unretired(*_args: object, **_kwargs: object) -> GuardResult:
+        return _guard("timeout", False)
+
+    monkeypatch.setattr(execution, "run_guarded", unretired)
     shard = Shard("worker-0001", (("tests/test_a.py::test_a", False),), PARALLEL_SHARD)
     with pytest.raises(PreserveAcceptanceCheckoutError, match="not confirmed"):
         execution.run_shard_turn(root, attempt, shard, environment={})
