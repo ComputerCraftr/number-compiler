@@ -19,34 +19,50 @@ from number_compiler.resources.ledger import ResourceLedger
 pytestmark = pytest.mark.validation
 
 H = 39_591_935
+SIGNED_PAIRS = (
+    -33,
+    -64,
+    -65,
+    -66,
+    -1999,
+    -2001,
+    -H,
+    -H - 1,
+    -2 * H + 1,
+    -123456789012345678901234567890,
+)
 # Pairs: include both directions of nearby checkpoints, half/full-orbit
 # boundaries, distant points, and arbitrarily large nonnegative inputs.
 PAIRS = (
-    0,
-    1,
-    999,
-    1000,
-    1001,
-    1999,
-    2000,
-    2001,
-    2999,
-    3000,
-    3001,
-    1_323_123,
-    4_317_223,
-    9_876_543,
-    19_795_967,
-    19_795_968,
-    24_113_190,
-    H - 1,
-    H,
-    H + 1,
-    2 * H - 1,
-    2 * H,
-    2 * H + 1,
-    123456789012345678901234567890,
-) + tuple(Random(20261221 + i).randrange(2 * H) for i in range(12))
+    (
+        0,
+        1,
+        999,
+        1000,
+        1001,
+        1999,
+        2000,
+        2001,
+        2999,
+        3000,
+        3001,
+        1_323_123,
+        4_317_223,
+        9_876_543,
+        19_795_967,
+        19_795_968,
+        24_113_190,
+        H - 1,
+        H,
+        H + 1,
+        2 * H - 1,
+        2 * H,
+        2 * H + 1,
+        123456789012345678901234567890,
+    )
+    + tuple(Random(20261221 + i).randrange(2 * H) for i in range(12))
+    + tuple(p % H for p in SIGNED_PAIRS)
+)
 TICKS = (
     0,
     1,
@@ -102,6 +118,11 @@ def test_checkpoint_terminal_against_independent_integer_orbit(tmp_path: Path) -
     assert reference[0] == bytes(range(10))
     for pair in PAIRS:
         assert bounded_ring_terminal(pair) == reference[pair % H], pair
+    for pair in SIGNED_PAIRS:
+        assert bounded_ring_terminal(pair) == reference[pair % H], pair
+        assert (
+            bounded_ring_terminal(pair, inverse_checkpoint=True) == reference[pair % H]
+        ), pair
     ledger = ResourceLedger()
     for rotation in (0, 3, 9):
         physical = tuple(range(9, -1, -1))

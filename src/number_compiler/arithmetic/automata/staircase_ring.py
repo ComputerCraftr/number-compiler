@@ -150,7 +150,9 @@ def bounded_ring_terminal(
         word = _INVERSE_CHECKPOINT
         from_checkpoint = True
     if abs(signed) > _MAX_SHEETS:
-        return _checkpoint_terminal(2 * pairs, ledger)
+        # Five-reversal uses inverse powers. Normalize those signed powers at
+        # this boundary; the physical-tick decoder itself remains nonnegative.
+        return _checkpoint_terminal((2 * pairs) % (2 * _PERIOD), ledger)
     advance = _forward if signed >= 0 else _backward
     for _ in range(abs(signed)):
         word = advance(word)

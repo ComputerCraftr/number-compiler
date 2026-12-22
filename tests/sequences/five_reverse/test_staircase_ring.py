@@ -62,9 +62,9 @@ def test_reflected_inverse_and_signed_cutoff() -> None:
             five_padded_cell(raw[(i - 2) % 10], raw[(i - 1) % 10], raw[i])
             for i in range(10)
         )
-    assert bounded_ring_terminal(-33) is None
+    assert bounded_ring_terminal(-33) is not None
     assert bounded_ring_terminal(-33, inverse_checkpoint=True) is not None
-    assert bounded_ring_terminal(-65, inverse_checkpoint=True) is None
+    assert bounded_ring_terminal(-65, inverse_checkpoint=True) is not None
 
 
 def test_checkpoint_uses_only_the_uncovered_local_sheets(
@@ -83,7 +83,7 @@ def test_checkpoint_uses_only_the_uncovered_local_sheets(
     monkeypatch.setattr(staircase_ring, "_backward", counted)
     assert bounded_ring_terminal(-33, inverse_checkpoint=True) is not None
     assert calls == 2
-    assert bounded_ring_terminal(-65, inverse_checkpoint=True) is None
+    assert bounded_ring_terminal(-65, inverse_checkpoint=True) is not None
     assert calls == 2
 
 
@@ -111,9 +111,9 @@ def test_nonperiodic_phase_and_boundary_cuts_preserve_fallback() -> None:
             assert term.read_digit_band(start, 8) == tuple(
                 map(int, expected[start : start + 8])
             )
-            assert not term.resource_ledger.counters.get(
-                "reflected_strip_staircase_band_hits"
-            )
+            assert bool(
+                term.resource_ledger.counters.get("reflected_strip_staircase_band_hits")
+            ) == (ticks == 130)
 
 
 def test_front_hermite_does_not_open_a_different_issued_staircase(
