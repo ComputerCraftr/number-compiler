@@ -46,13 +46,36 @@ def test_plan_rejects_missing_duplicate_and_overlarge_inputs() -> None:
         bounded_shards((node, node), {node[0]: 1})
     with pytest.raises(ValueError, match="exceeds"):
         bounded_shards((node,), {node[0]: 120_000_001})
-    with pytest.raises(ValueError, match="timing"):
-        bounded_shards((node,), {node[0]: 1, "tests/x.py::test": 1})
+    assert bounded_shards((node,), {node[0]: 1, "tests/x.py::test": 1})[0].nodes == (
+        node,
+    )
+    assert plan_payload((node,), {node[0]: 1, "tests/x.py::test": 1})["weights"] == {
+        node[0]: 1
+    }
     with pytest.raises(ValueError, match="isolation"):
         bounded_shards(
             (("tests/a.py::test_one", False), ("tests/a.py::test_two", True)),
             {"tests/a.py::test_one": 1, "tests/a.py::test_two": 1},
         )
+
+
+def test_interleaved_lanes_pack_together_and_keep_serial_files_intact() -> None:
+    serial_file = "tests/validation/proofs/test_block_power.py"
+    nodes = (
+        ("tests/a.py::test_one", False),
+        (f"{serial_file}::test_case[1]", True),
+        ("tests/b.py::test_one", False),
+        (f"{serial_file}::test_case[2]", True),
+    )
+    weights = {node: 20_000_000 for node, _ in nodes}
+    shards = bounded_shards(nodes, weights, target=50_000_000)
+    assert len(shards) == 2
+    assert shards[0].nodes == (nodes[0], nodes[2])
+    assert shards[1].nodes == (nodes[1], nodes[3])
+    weights[nodes[1][0]] = 65_000_000
+    weights[nodes[3][0]] = 60_000_000
+    with pytest.raises(ValueError, match="exceeds"):
+        bounded_shards(nodes, weights)
 
 
 @pytest.mark.parametrize(

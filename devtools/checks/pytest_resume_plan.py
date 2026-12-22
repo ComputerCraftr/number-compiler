@@ -45,6 +45,7 @@ def bounded_shards(
     order: dict[str, int] = {}
     grouped: dict[tuple[bool, str], list[CollectedNode]] = {}
     key_lanes: dict[str, bool] = {}
+    file_lanes: dict[str, bool] = {}
     for node, serial in nodes:
         if (
             type(node) is not str
@@ -56,30 +57,41 @@ def bounded_shards(
             raise ValueError("invalid or duplicate authoritative node")
         seen.add(node)
         order[node] = len(order)
-        key = assignment_key(node)
+        file = node.partition("::")[0]
+        if file_lanes.setdefault(file, serial) != serial:
+            raise ValueError("a test file crosses isolation lanes")
+        # Serial fixtures remain in one process even when the corresponding
+        # case would otherwise be independently schedulable.
+        key = file if serial else assignment_key(node)
         previous = key_lanes.setdefault(key, serial)
         if previous != serial:
             raise ValueError("an indivisible assignment key crosses isolation lanes")
         grouped.setdefault((serial, key), []).append((node, serial))
-    if not set(measured_microseconds) <= seen or any(
+    if any(
         type(cost) is not int or cost <= 0 for cost in measured_microseconds.values()
     ):
         raise ValueError("invalid timing map for the authoritative collection")
-    estimated = estimates(tuple(node for node, _ in nodes), measured_microseconds)
-    if not measured_microseconds:
+    matched = {
+        node: cost for node, cost in measured_microseconds.items() if node in seen
+    }
+    estimated = estimates(tuple(node for node, _ in nodes), matched)
+    if not matched:
         estimated = dict.fromkeys(seen, _DEFAULT_NODE_MICROSECONDS)
 
     groups: list[tuple[bool, list[CollectedNode], int]] = []
-    for (serial, _key), items in grouped.items():
-        cost = sum(estimated[node] for node, _ in items)
-        if cost > maximum:
-            raise ValueError("indivisible assignment exceeds the group cap")
-        if groups and groups[-1][0] == serial and groups[-1][2] + cost <= target:
-            lane, prior, total = groups[-1]
-            prior.extend(items)
-            groups[-1] = lane, prior, total + cost
-        else:
-            groups.append((serial, list(items), cost))
+    for selected_lane in (False, True):
+        for (serial, _key), items in grouped.items():
+            if serial != selected_lane:
+                continue
+            cost = sum(estimated[node] for node, _ in items)
+            if cost > maximum:
+                raise ValueError("indivisible assignment exceeds the group cap")
+            if groups and groups[-1][0] == serial and groups[-1][2] + cost <= target:
+                lane, prior, total = groups[-1]
+                prior.extend(items)
+                groups[-1] = lane, prior, total + cost
+            else:
+                groups.append((serial, list(items), cost))
 
     return tuple(
         Shard(
@@ -96,8 +108,15 @@ def plan_payload(
 ) -> dict[str, object]:
     """Represent the deterministic plan for an independent origin check."""
     shards = bounded_shards(nodes, measured_microseconds)
+    known_nodes = {node for node, _ in nodes}
     return {
-        "weights": dict(sorted(measured_microseconds.items())),
+        "weights": dict(
+            sorted(
+                (node, cost)
+                for node, cost in measured_microseconds.items()
+                if node in known_nodes
+            )
+        ),
         "shards": [
             {
                 "name": shard.name,
