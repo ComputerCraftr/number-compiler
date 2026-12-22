@@ -61,7 +61,21 @@ def _persist(path: Path, value: object) -> None:
         os.close(descriptor)
 
 
-def _environment(root: Path, supplied: Mapping[str, str]) -> dict[str, str]:
+def python_installation_root(prefix: Path) -> Path:
+    """Include a versioned Homebrew installation's linked site-packages."""
+    base = prefix.resolve(strict=True)
+    if (
+        base.parent.name == "Versions"
+        and base.parent.parent.name == "Python.framework"
+        and base.parent.parent.parent.name == "Frameworks"
+        and base.parents[3].parent.name.startswith("python@")
+        and base.parents[3].parent.parent.name == "Cellar"
+    ):
+        return base.parents[3]
+    return base
+
+
+def turn_environment(root: Path, supplied: Mapping[str, str]) -> dict[str, str]:
     env = pytest_environment()
     env.update(supplied)
     # The caller cannot weaken the collection, plugin, or provenance policy.
@@ -198,7 +212,7 @@ def run_collection_turn(
         root,
         attempt,
         command,
-        _environment(root, environment),
+        turn_environment(root, environment),
         active_test=None,
         prelaunch=prelaunch,
     )
@@ -222,7 +236,7 @@ def run_shard_turn(
     attempt.mkdir(parents=True, exist_ok=False)
     _persist(attempt / "selection.json", shard.nodes)
     files = tuple(dict.fromkeys(node.partition("::")[0] for node, _ in shard.nodes))
-    env = _environment(root, environment)
+    env = turn_environment(root, environment)
     active_test = attempt / "active-test"
     env.update({ACTIVE_TEST_ENV: str(active_test), SHARD_MODE_ENV: shard.mode})
     command = (

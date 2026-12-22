@@ -1,0 +1,139 @@
+"""Bind bounded pytest attempts to both builds in one live acceptance run."""
+
+from __future__ import annotations
+
+import os
+import sys
+from collections.abc import Mapping
+from pathlib import Path
+
+from devtools.checks.pytest_resume_execution import (
+    python_installation_root,
+    turn_environment,
+)
+from devtools.checks.pytest_shard_origin import OriginContext, capture_origin_context
+from devtools.checks.release_lane_evidence import validate_package_guard
+from devtools.git_source import git_source
+from devtools.runs import EvidenceRun, tool_versions
+from number_compiler.arithmetic.contracts.input_validation import (
+    is_object_list,
+    string_keyed_mapping,
+)
+
+
+def package_guard_steps(run: EvidenceRun) -> tuple[Mapping[str, object], ...]:
+    if run.closed or run.evidence_mode != "acceptance":
+        raise ValueError("bounded turns require an active acceptance run")
+    source = git_source(run.root).as_dict()
+    steps = run.manifest["steps"]
+    if not is_object_list(steps) or source != run.manifest["git_source_before"]:
+        raise ValueError("acceptance source or step inventory changed")
+    rows: list[Mapping[str, object]] = []
+    for kind in ("native", "pure"):
+        matches = [
+            row
+            for item in steps
+            if (row := string_keyed_mapping(item)) is not None
+            and row.get("name") == f"package-{kind}"
+        ]
+        if len(matches) != 1:
+            raise ValueError(f"expected one successful {kind} package build")
+        validate_package_guard(run.path, kind, matches[0], source)
+        rows.append(matches[0])
+    return tuple(rows)
+
+
+def installed_context(
+    run: EvidenceRun, wheels: tuple[Path, Path], *, directory: Path
+) -> OriginContext:
+    """Called by the verified wheel owner while native staging is active."""
+    package_guard_steps(run)
+    roots = {
+        "runner": Path(sys.prefix).resolve(strict=True),
+        "toolchain": python_installation_root(Path(sys.base_prefix)),
+    }
+    for kind, wheel, key in zip(
+        ("native", "pure"),
+        wheels,
+        ("NUMBER_COMPILER_INSTALLED_PYTHON", "NUMBER_COMPILER_INSTALLED_PURE_PYTHON"),
+        strict=True,
+    ):
+        package = run.path / f"package-{kind}" / "checks" / "package_release"
+        roots[kind] = package / "installed" / "environment"
+        if wheel.parent != package or os.environ.get(key) != str(
+            roots[kind] / "bin/python"
+        ):
+            raise ValueError(f"foreign {kind} installation")
+    if os.environ.get("NUMBER_COMPILER_INSTALLED_COLLATZ_PYTHON") != os.environ.get(
+        "NUMBER_COMPILER_INSTALLED_PYTHON"
+    ):
+        raise ValueError("foreign Collatz interpreter")
+    return capture_origin_context(
+        run.root,
+        directory,
+        wheels=wheels,
+        runtime_roots=roots,
+        tool_versions=tool_versions(run.root),
+        base_environment=turn_environment(run.root, {}),
+    )
+
+
+def run_installed_probe(run: EvidenceRun, weights: Mapping[str, int]) -> None:
+    """Exercise collection, a real assigned shard and a warm verified resume.
+
+    The runner deliberately stops before the second shard. This checks the
+    installed handoff and cannot produce a full Python lane receipt.
+    """
+    from devtools.checks.acceptance_native import acceptance_native
+    from devtools.checks.pytest_resume_runner import run_resumable_coverage
+    from devtools.checks.release import execute
+
+    class BoundaryReached(Exception):
+        pass
+
+    def check(wheels: tuple[Path, Path]) -> None:
+        directory = run.path / "bounded"
+        directory.mkdir(mode=0o700)
+        context = installed_context(run, wheels, directory=directory)
+        completed: list[str] = []
+
+        def stop(name: str) -> None:
+            completed.append(name)
+            run.record({"name": name, "outcome": "verified"})
+            if name != "collection":
+                raise BoundaryReached
+
+        try:
+            run_resumable_coverage(
+                context, environment={}, weights=weights, on_turn=stop
+            )
+        except BoundaryReached:
+            pass
+        if len(completed) != 2 or completed[0] != "collection":
+            raise ValueError("expected one collection and one bounded worker")
+        from devtools.checks.pytest_shard_origin import (
+            verify_collection_origin,
+            verify_plan_origin,
+            verify_shard_origin,
+        )
+
+        context = installed_context(run, wheels, directory=directory)
+        nodes = directory / "collection" / "nodes.json"
+        verify_collection_origin(context, nodes)
+        plan = verify_plan_origin(context, nodes, directory / "plan.json")
+        if plan[0].name != completed[1]:
+            raise ValueError("warm resume selected a different worker")
+        verify_shard_origin(context, directory / (completed[1] + "-attempt"), plan[0])
+        run.record(
+            {
+                "name": "warm-origin-check",
+                "outcome": "verified",
+                "count": len(plan[0].nodes),
+            }
+        )
+
+    with acceptance_native(
+        run, execute, enabled=True, installed_pair=True, on_installed=check
+    ) as ready:
+        if not ready:
+            raise ValueError("failed to prepare installed wheel pair")

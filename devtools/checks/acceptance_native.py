@@ -201,8 +201,11 @@ def acceptance_native(
     *,
     enabled: bool,
     installed_pair: bool = False,
+    on_installed: Callable[[tuple[Path, Path]], None] | None = None,
 ) -> Generator[bool, None, None]:
     """Stage the verified native wheel and optionally own both installed test lanes."""
+    if on_installed is not None and not installed_pair:
+        raise ValueError("installed callback requires both verified wheels")
     if not enabled:
         if installed_pair:
             raise ValueError("installed wheel pairing requires acceptance staging")
@@ -239,6 +242,12 @@ def acceptance_native(
             yield True
         else:
             with _installed_test_pair(native, pure):
+                if on_installed is not None:
+                    native.check_current()
+                    pure.check_current()
+                    on_installed((native.path, pure.path))
+                    native.check_current()
+                    pure.check_current()
                 yield True
     if pure is not None:
         run.record(
