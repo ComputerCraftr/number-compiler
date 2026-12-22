@@ -1,5 +1,7 @@
 """Resumable planning never treats estimates as acceptance evidence."""
 
+from pathlib import Path
+
 import pytest
 
 from devtools.checks.pytest_plan import PARALLEL_SHARD, SERIAL_SHARD
@@ -38,3 +40,49 @@ def test_plan_rejects_missing_duplicate_and_overlarge_inputs() -> None:
             (("tests/a.py::test_one", False), ("tests/a.py::test_two", True)),
             {"tests/a.py::test_one": 1, "tests/a.py::test_two": 1},
         )
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    ({"process_outcome": "timeout"}, {"cleanup_confirmed": False}),
+)
+def test_green_junit_never_overrides_failed_guard(
+    tmp_path: Path, overrides: dict[str, object]
+) -> None:
+    import json
+
+    from devtools.checks.test_run_evidence import (
+        PLAN_FULL,
+        _validate_acceptance_manifest,
+    )
+    from devtools.git_source import GitSource
+
+    junit = tmp_path / "all.xml"
+    junit.write_text(
+        '<testsuite tests="1" failures="0"><testcase name="a"/></testsuite>'
+    )
+    source = GitSource("commit", "tree", "sha1", False)
+    identity = source.as_dict()
+    guard: dict[str, object] = {
+        "command": [f"--junitxml={junit.resolve()}", "--worker-plan"],
+        "outcome": "completed",
+        "process_outcome": "completed",
+        "child_returncode": 0,
+        "cleanup_confirmed": True,
+        "git_source_before": identity,
+        "git_source_after": identity,
+        **overrides,
+    }
+    manifest = {
+        "evidence_mode": "acceptance",
+        "outcome": "completed",
+        "acceptance_verified": True,
+        "cacheable": True,
+        "reusable": True,
+        "git_source_before": identity,
+        "git_source_after": identity,
+        "steps": [guard],
+    }
+    (tmp_path / "manifest.json").write_text(json.dumps(manifest))
+    with pytest.raises(ValueError, match="unsuccessful aggregate worker guard"):
+        _validate_acceptance_manifest(junit, source, PLAN_FULL)
