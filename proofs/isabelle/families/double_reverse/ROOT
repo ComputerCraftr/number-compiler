@@ -254,7 +254,11 @@ session Double_Reverse_Remainder in rational_preservation = Double_Reverse_Fract
   options [document = false, quick_and_dirty = false]
   theories Double_Reverse_Remainder Double_Reverse_Terminating
 
-session Double_Reverse_Seed196_Trace in seed196_trace = Double_Reverse_Seed89_Transfer +
+session Double_Reverse_Seed196_Trace_Half in seed196_trace_half = Double_Reverse_Seed89_Transfer +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Seed196_Trace_Half
+
+session Double_Reverse_Seed196_Trace in seed196_trace = Double_Reverse_Seed196_Trace_Half +
   options [document = false, quick_and_dirty = false]
   theories Double_Reverse_Seed196_Trace
 
