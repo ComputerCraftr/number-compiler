@@ -210,7 +210,6 @@ def bounded_python_lane(
     """Keep both installations live until every planned result has been sealed."""
     from devtools.checks.acceptance_native import acceptance_native
     from devtools.checks.bounded_release_evidence import (
-        seal_bounded_release,
         validate_bounded_release,
     )
     from devtools.checks.pytest_commands import UNIT_MARK
@@ -266,9 +265,7 @@ def bounded_python_lane(
                 }
             )
 
-        step = supervised_seal(
-            lambda: seal_bounded_release(context), on_retry=record_retry
-        )
+        step = supervised_seal(context, on_retry=record_retry)
         check_origin_current(context)
         validate_bounded_release(
             run.path,

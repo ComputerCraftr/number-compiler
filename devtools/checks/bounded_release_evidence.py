@@ -9,10 +9,10 @@ from dataclasses import asdict
 from hashlib import sha256
 from pathlib import Path
 
+from devtools.checks.pytest_plan import Shard
 from devtools.checks.pytest_shard_completion import validate_and_merge
 from devtools.checks.pytest_shard_origin import (
     OriginContext,
-    check_origin_current,
     origin_context_digest,
     origin_path,
     verified_origin_batch,
@@ -39,64 +39,115 @@ def publish_identical_seal_artifact(
         verify_promoted_artifact(path.parent, path.name, sha256(payload).hexdigest())
 
 
-def seal_bounded_release(context: OriginContext) -> dict[str, object]:
-    """Bind the already validated merge to every authenticated input."""
-    if not context.durable:
-        raise ValueError("bounded release requires a durable receipt context")
-    from devtools.checks.durable_receipts import require_durable_receipt_root
-
-    require_durable_receipt_root(context.run_root, context.repository)
+def _source_paths(context: OriginContext, shards: tuple[Shard, ...]) -> list[Path]:
     root = context.run_root
-    run = root.parent
     collection = root / "collection" / "nodes.json"
-    plan = root / "plan.json"
-    checked_output = root / "release-verified-coverage.xml"
-    with tempfile.TemporaryDirectory(prefix="number-compiler-seal-") as scratch:
-        staged = Path(scratch) / checked_output.name
-        with verified_origin_batch(context) as checks:
-            shards = checks.plan(collection, plan)
-            report = validate_and_merge(
-                context.repository,
-                collection,
-                shards,
-                tuple(root / f"{shard.name}-attempt" for shard in shards),
-                staged,
-                verify_collection=checks.collection,
-                verify_origin=checks.shard,
-            )
-        payload = staged.read_bytes()
-        if sha256(payload).hexdigest() != report.output_sha256:
-            raise ValueError("staged coverage changed during publication")
-        publish_identical_seal_artifact(checked_output, payload, context.repository)
-    output = checked_output
     paths = [
         collection,
-        plan,
-        output,
+        root / "plan.json",
         origin_path(context, collection.parent),
         root / "shard-origins" / "plan-plan.json.json",
     ]
-    with verified_origin_batch(context) as checks:
-        for shard in shards:
-            attempt = root / f"{shard.name}-attempt"
-            checks.shard(attempt, shard)
-            paths.extend(
-                [
-                    origin_path(context, attempt),
-                    *(
-                        attempt / name
-                        for name in (
-                            "guard.json",
-                            "all.log",
-                            "selection.json",
-                            "all.xml",
-                            "all.phases.jsonl",
-                        )
-                    ),
-                ]
-            )
+    for shard in shards:
+        attempt = root / f"{shard.name}-attempt"
+        paths.extend(
+            [
+                origin_path(context, attempt),
+                *(
+                    attempt / name
+                    for name in (
+                        "guard.json",
+                        "all.log",
+                        "selection.json",
+                        "all.xml",
+                        "all.phases.jsonl",
+                    )
+                ),
+            ]
+        )
     paths.extend((collection.parent / "guard.json", collection.parent / "all.log"))
-    check_origin_current(context)
+    return paths
+
+
+def verify_bounded_coverage(context: OriginContext, output: Path) -> dict[str, object]:
+    """Verify every shard and write a non-authorizing scratch coverage result."""
+    if not context.durable:
+        raise ValueError("bounded release requires a durable receipt context")
+    root = context.run_root
+    collection, plan = root / "collection" / "nodes.json", root / "plan.json"
+    with verified_origin_batch(context) as checks:
+        shards = checks.plan(collection, plan)
+        report = validate_and_merge(
+            context.repository,
+            collection,
+            shards,
+            tuple(root / f"{shard.name}-attempt" for shard in shards),
+            output,
+            verify_collection=checks.collection,
+            verify_origin=checks.shard,
+        )
+        for shard in shards:
+            checks.shard(root / f"{shard.name}-attempt", shard)
+        artifacts = [
+            artifact_record(root.parent, path)
+            for path in _source_paths(context, shards)
+        ]
+    return {
+        "context": origin_context_digest(context),
+        "report": asdict(report),
+        "artifacts": artifacts,
+    }
+
+
+def publish_verified_coverage(
+    context: OriginContext, verified: dict[str, object], payload: bytes
+) -> dict[str, object]:
+    """Recheck child output and publish it with the still-live original owner."""
+    if not context.durable or context.durable_run is None or context.durable_run.closed:
+        raise ValueError("a live durable owner is required")
+    report = string_keyed_mapping(verified.get("report"))
+    if report is None or set(report) != {
+        "tests",
+        "shards",
+        "collection_sha256",
+        "output_sha256",
+    }:
+        raise ValueError("invalid coverage report")
+    for key in ("tests", "shards"):
+        count = report[key]
+        if type(count) is not int or count <= 0:
+            raise ValueError("invalid coverage counts")
+    if (
+        verified.get("context") != origin_context_digest(context)
+        or report.get("output_sha256") != sha256(payload).hexdigest()
+    ):
+        raise ValueError("verified coverage context or bytes changed")
+    root, run = context.run_root, context.run_root.parent
+    collection, plan = root / "collection" / "nodes.json", root / "plan.json"
+    with verified_origin_batch(context) as checks:
+        shards = checks.plan(collection, plan)
+        expected = [
+            artifact_record(run, path) for path in _source_paths(context, shards)
+        ]
+        if (
+            len(shards) != report["shards"]
+            or sum(len(shard.nodes) for shard in shards) != report["tests"]
+            or expected != verified.get("artifacts")
+            or report.get("collection_sha256") != file_sha256(collection)
+        ):
+            raise ValueError("verified coverage inputs changed")
+    output = root / "release-verified-coverage.xml"
+    publish_identical_seal_artifact(output, payload, context.repository)
+    with verified_origin_batch(context) as checks:
+        shards = checks.plan(collection, plan)
+        if [
+            artifact_record(run, path) for path in _source_paths(context, shards)
+        ] != expected:
+            raise ValueError("verified coverage inputs changed during publication")
+    output_record = artifact_record(run, output)
+    if output_record["sha256"] != report["output_sha256"]:
+        raise ValueError("published coverage changed")
+    artifacts = expected[:2] + [output_record] + expected[2:]
     seal = {
         "source": dict(context.source),
         "policy": dict(context.policy),
@@ -105,8 +156,8 @@ def seal_bounded_release(context: OriginContext) -> dict[str, object]:
             kind: row["sha256"]
             for kind, row in zip(("native", "pure"), context.wheels, strict=True)
         },
-        "report": asdict(report),
-        "artifacts": [artifact_record(run, p) for p in paths],
+        "report": report,
+        "artifacts": artifacts,
     }
     target = root / "release-seal.json"
     publish_identical_seal_artifact(
@@ -118,8 +169,16 @@ def seal_bounded_release(context: OriginContext) -> dict[str, object]:
         "path": str(output.relative_to(run)),
         "seal": str(target.relative_to(run)),
         "seal_sha256": file_sha256(target),
-        **asdict(report),
+        **report,
     }
+
+
+def seal_bounded_release(context: OriginContext) -> dict[str, object]:
+    """Verify and publish a complete bounded seal through the same owner."""
+    with tempfile.TemporaryDirectory(prefix="number-compiler-seal-") as scratch:
+        output = Path(scratch) / "coverage.xml"
+        verified = verify_bounded_coverage(context, output)
+        return publish_verified_coverage(context, verified, output.read_bytes())
 
 
 def validate_bounded_release(

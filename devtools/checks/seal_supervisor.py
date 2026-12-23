@@ -1,136 +1,37 @@
-"""Run a bounded seal child while the authenticated owner remains alive."""
+"""Supervise an exec-only coverage verifier while the release owner stays live."""
 
 from __future__ import annotations
 
 import json
 import os
+import shutil
 import signal
-import subprocess
+import sys
+import tempfile
 import time
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
-from devtools.checks.process_guard import (
-    ProcessIdentity,
-    authorized_descendants,
-    process_snapshot,
-    retire_process,
-)
+from devtools.checks.bounded_release_evidence import publish_verified_coverage
+from devtools.checks.durable_receipts import read_validated_scratch
+from devtools.checks.process_guard import run_guarded
+from devtools.checks.pytest_shard_origin import OriginContext
+from devtools.checks.seal_verification import context_payload
+from devtools.checks.validation_policy import PYTHON_MEMORY_BYTES
 from devtools.git_source import PreserveAcceptanceCheckoutError
-
-
-class _Child:
-    def __init__(self, pid: int) -> None:
-        self.pid = pid
-        self.returncode: int | None = None
-
-    def wait(self, timeout: float | None = None) -> int:
-        deadline = time.monotonic() + (timeout if timeout is not None else 1e9)
-        while self.returncode is None:
-            pid, status = os.waitpid(self.pid, os.WNOHANG)
-            if pid:
-                self.returncode = os.waitstatus_to_exitcode(status)
-                break
-            if time.monotonic() >= deadline:
-                raise subprocess.TimeoutExpired("seal child", timeout or 1e9)
-            time.sleep(0.02)
-        return self.returncode
-
-
-def _one_attempt(
-    action: Callable[[], dict[str, Any]], timeout: float
-) -> tuple[int, dict[str, Any] | None]:
-    deadline = time.monotonic() + timeout
-    ready_read, ready_write = os.pipe()
-    go_read, go_write = os.pipe()
-    result_read, result_write = os.pipe()
-    pid = os.fork()
-    if pid == 0:
-        os.close(ready_read)
-        os.close(go_write)
-        os.close(result_read)
-        try:
-            os.setsid()
-            os.write(ready_write, b"1")
-            os.close(ready_write)
-            if os.read(go_read, 1) != b"1":
-                os._exit(1)
-            os.close(go_read)
-            payload = json.dumps(action(), sort_keys=True).encode()
-            if len(payload) > 4096:
-                os._exit(1)
-            os.write(result_write, payload)
-            os.close(result_write)
-            os._exit(0)
-        except BaseException:
-            os._exit(1)
-    os.close(ready_write)
-    os.close(go_read)
-    os.close(result_write)
-    child = _Child(pid)
-    tracked: dict[int, ProcessIdentity] = {}
-    identity: ProcessIdentity | None = None
-    retired = False
-    try:
-        # The child publishes readiness before it can spawn any descendants.
-        import select
-
-        if (
-            not select.select([ready_read], [], [], min(timeout, 5))[0]
-            or os.read(ready_read, 1) != b"1"
-        ):
-            raise TimeoutError("seal child did not establish a new session")
-        identity = process_snapshot().get(pid)
-        if identity is None or identity.pgid != pid:
-            raise RuntimeError("seal child identity was not established")
-        os.write(go_write, b"1")
-        os.close(go_write)
-        go_write = -1
-        while True:
-            snapshot = process_snapshot()
-            for descendant in authorized_descendants(identity, tracked, snapshot):
-                tracked[descendant.pid] = descendant
-            result = os.waitid(os.P_PID, pid, os.WEXITED | os.WNOHANG | os.WNOWAIT)
-            if result is not None:
-                break
-            if time.monotonic() >= deadline:
-                raise TimeoutError("seal child timed out")
-            time.sleep(0.05)
-        code = retire_process(child, tracked, identity)
-        retired = True
-        if code != 0:
-            return code, None
-        os.set_blocking(result_read, False)
-        data = os.read(result_read, 4097)
-        if len(data) > 4096:
-            raise ValueError("oversized seal result")
-        value = json.loads(data)
-        if not isinstance(value, dict):
-            raise ValueError("invalid seal result")
-        return code, value
-    except BaseException:
-        if not retired:
-            try:
-                retire_process(child, tracked, identity)
-            except (OSError, RuntimeError, subprocess.TimeoutExpired) as error:
-                raise PreserveAcceptanceCheckoutError(
-                    "seal child retirement is unconfirmed"
-                ) from error
-        raise
-    finally:
-        os.close(ready_read)
-        os.close(result_read)
-        if go_write >= 0:
-            os.close(go_write)
+from number_compiler.arithmetic.contracts.input_validation import string_keyed_mapping
 
 
 def supervised_seal(
-    action: Callable[[], dict[str, Any]],
+    context: OriginContext,
     *,
     timeout: float = 1200,
     on_retry: Callable[[int], None] | None = None,
 ) -> dict[str, Any]:
-    """Retry one signal-killed child while retaining the original live owner."""
+    """Verify in a guarded child, then publish only from the live owner."""
+    if not context.durable or context.durable_run is None or context.durable_run.closed:
+        raise ValueError("a live durable owner is required")
     if not 0 < timeout <= 1200:
         raise ValueError("invalid seal timeout")
     deadline = time.monotonic() + timeout
@@ -138,11 +39,61 @@ def supervised_seal(
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             raise TimeoutError("seal deadline expired")
-        code, result = _one_attempt(action, remaining)
-        if code == 0 and result is not None:
-            return result
-        if attempt or code >= 0 or -code not in (signal.SIGKILL, signal.SIGTERM):
-            raise RuntimeError(f"seal child failed with exit {code}")
-        if on_retry is not None:
-            on_retry(code)
+        scratch = Path(tempfile.mkdtemp(prefix="number-compiler-seal-attempt-"))
+        retired = False
+        try:
+            source = scratch / "input.json"
+            source.write_text(json.dumps(context_payload(context), sort_keys=True))
+            source.chmod(0o600)
+            xml = scratch / "coverage.xml"
+            result = scratch / "verification.json"
+            command = (
+                sys.executable,
+                "-B",
+                "-m",
+                "devtools.checks.release",
+                "seal-verify",
+                str(source),
+                str(xml),
+                str(result),
+            )
+            guard = run_guarded(
+                command,
+                cwd=context.repository,
+                output=scratch / "guard.log",
+                timeout=remaining,
+                memory_bytes=PYTHON_MEMORY_BYTES,
+                environment={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
+            )
+            if not guard.cleanup_confirmed:
+                raise PreserveAcceptanceCheckoutError(
+                    "seal verifier retirement unconfirmed"
+                )
+            retired = True
+            if guard.outcome != "completed" or guard.child_returncode != 0:
+                if (
+                    guard.outcome == "child_failed"
+                    and attempt == 0
+                    and guard.child_returncode
+                    in (
+                        -signal.SIGKILL,
+                        -signal.SIGTERM,
+                    )
+                ):
+                    if on_retry is not None:
+                        on_retry(guard.child_returncode)
+                    continue
+                raise RuntimeError(
+                    f"seal verifier failed: {guard.outcome} ({guard.child_returncode})"
+                )
+            payload, _ = read_validated_scratch(result, 2 * 1024**2)
+            value = string_keyed_mapping(json.loads(payload))
+            if value is None:
+                raise ValueError("invalid seal verification report")
+            data, _ = read_validated_scratch(xml, 256 * 1024**2)
+            return publish_verified_coverage(context, dict(value), data)
+
+        finally:
+            if retired:
+                shutil.rmtree(scratch)
     raise AssertionError("unreachable")

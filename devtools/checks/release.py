@@ -775,6 +775,12 @@ def interrupted(number: int, frame: FrameType | None) -> None:
 
 def main() -> int:
     started = time.monotonic()
+    if sys.argv[1:2] == ["seal-verify"]:
+        from devtools.checks.seal_verification import main as verify_seal
+
+        if not guard_context_is_live(os.environ):
+            raise ValueError("seal verification requires a live process guard")
+        return verify_seal(sys.argv[2:])
     if sys.argv[1:2] == ["detached"]:
         from devtools.checks.detached_release import main as detached
 

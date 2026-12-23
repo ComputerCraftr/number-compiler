@@ -11,7 +11,6 @@ import time
 from pathlib import Path
 
 from devtools.checks.bounded_release_evidence import (
-    seal_bounded_release,
     validate_bounded_release,
 )
 from devtools.checks.durable_receipts import ensure_private_run_store
@@ -25,6 +24,7 @@ from devtools.checks.pytest_resume_runner import run_bounded_attempts
 from devtools.checks.pytest_shard_origin import capture_origin_context
 from devtools.checks.release import execute
 from devtools.checks.release_budget import landing_slot, release_scratch, wall_budget
+from devtools.checks.seal_supervisor import supervised_seal
 from devtools.checks.test_run_evidence import PLAN_SELECTED, validate_worker_guards
 from devtools.checks.validation_policy import PYTHON_SUITE, evidence_limits
 from devtools.git_source import git_source
@@ -161,7 +161,7 @@ def main(arguments: list[str]) -> None:
                     raise ValueError("expected one validation shard")
                 attempts_seconds = time.monotonic() - attempts_start
                 seal_start = time.monotonic()
-                step = seal_bounded_release(context)
+                step = supervised_seal(context, timeout=60)
                 seal_seconds = time.monotonic() - seal_start
                 validate_start = time.monotonic()
                 report, _ = validate_bounded_release(
