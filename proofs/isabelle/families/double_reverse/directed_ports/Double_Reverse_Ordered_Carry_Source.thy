@@ -114,7 +114,8 @@ proof -
     using assms by arith
   have same: "((a+(4*duration-b)) + b*2) mod 2 = ((a+b) + (2*duration)*2) mod 2"
     by (simp only: eq)
-  show ?thesis using same by simp
+  have even: "\<And>x y::nat. (x+y*2) mod 2 = x mod 2" by simp
+  show ?thesis using same by (simp only: even)
 qed
 
 fun ordered_port_xor :: "bool list \<Rightarrow> bool" where
