@@ -884,7 +884,9 @@ class _OriginBatch:
 
 
 @contextmanager
-def verified_origin_batch(context: OriginContext) -> Generator[_OriginBatch, None, None]:
+def verified_origin_batch(
+    context: OriginContext,
+) -> Generator[_OriginBatch, None, None]:
     """Check runtime around one read-only merge. Publish only after this exits."""
     _current(context)
     checks = _OriginBatch(context)
