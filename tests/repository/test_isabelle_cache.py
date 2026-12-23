@@ -142,6 +142,7 @@ def test_release_scopes_home_and_quarantines_unconfirmed_cleanup(
     repository, cache_path = cached_proof_cli
     monkeypatch.setenv("USER_HOME", "original-home")
     certified: list[bool] = []
+    closed: list[bool] = []
     failed: list[str] = []
 
     def run(
@@ -156,6 +157,7 @@ def test_release_scopes_home_and_quarantines_unconfirmed_cleanup(
             manifest={"steps": steps},
             mark_acceptance_complete=lambda: certified.append(True),
             mark_acceptance_failed=failed.append,
+            close_durable=lambda: closed.append(True),
         )
         return 0, evidence
 
@@ -166,6 +168,7 @@ def test_release_scopes_home_and_quarantines_unconfirmed_cleanup(
     assert (cache_path / "active.json").exists() is not reusable
     assert bool(certified) is reusable
     assert bool(failed) is not reusable
+    assert closed == [True]
 
 
 def test_release_refuses_source_moved_after_cache_admission(

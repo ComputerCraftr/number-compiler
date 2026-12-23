@@ -95,7 +95,10 @@ def test_native_stage_rejects_wrong_extensions_and_abi(tmp_path: Path) -> None:
 def test_native_acceptance_never_stages_an_unverified_package(
     tmp_path: Path,
 ) -> None:
+    from tests.support.private_attributes import set_private_test_attribute
+
     run = EvidenceRun.__new__(EvidenceRun)
+    set_private_test_attribute(run, "_durable", None)
     run.path = tmp_path
     calls: list[tuple[str, tuple[str, ...], bool]] = []
 

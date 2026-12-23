@@ -6,6 +6,7 @@ import fcntl
 import hashlib
 import json
 import os
+import stat
 import subprocess
 import sys
 import time
@@ -296,6 +297,36 @@ def serve(
         yield item, status
 
 
+def turn_receipt_path(target: Job, probe: bool, output: Path) -> Path:
+    """Admit the lane's own receipt location without broadening probe paths."""
+    if target.release and not probe:
+        from devtools.checks.durable_receipts import (
+            durable_receipt_root,
+            require_durable_receipt_root,
+            require_private_store,
+        )
+
+        if not output.is_absolute() or output.is_symlink():
+            raise ValueError("foreign receipt")
+        store = require_private_store(durable_receipt_root(target.cwd), target.cwd)
+        runs = require_private_store(store / "runs", target.cwd)
+        candidate = require_durable_receipt_root(output, target.cwd)
+        if candidate != output or candidate.parent != runs:
+            raise ValueError("foreign receipt")
+        info = candidate.lstat()
+        if (
+            not stat.S_ISDIR(info.st_mode)
+            or info.st_uid != os.geteuid()
+            or stat.S_IMODE(info.st_mode) != 0o700
+        ):
+            raise ValueError("release receipt must be an owned private directory")
+        return candidate
+    receipt = output.resolve(strict=True)
+    if not receipt.is_relative_to((target.cwd / "results" / "runs").resolve()):
+        raise ValueError("foreign receipt")
+    return receipt
+
+
 def run_turn(job: Job, lock: Path, logs: Path, *, slot: int = 480) -> str:
     """Re-probe under the lease. A cold turn can build at most one heap."""
     if type(slot) is not int or not ISABELLE_SESSION_SECONDS + 90 <= slot <= 1200:
@@ -362,9 +393,9 @@ def run_turn(job: Job, lock: Path, logs: Path, *, slot: int = 480) -> str:
                 and result.child_returncode == 1
             ):
                 raise RuntimeError(f"{label} failed: {result.outcome}")
-            receipt = Path(output.read_text().splitlines()[-1]).resolve(strict=True)
-            if not receipt.is_relative_to((target.cwd / "results" / "runs").resolve()):
-                raise ValueError("foreign receipt")
+            receipt = turn_receipt_path(
+                target, probe, Path(output.read_text().splitlines()[-1])
+            )
             manifest = json.loads((receipt / "manifest.json").read_text())
             if manifest["git_source_before"]["git_commit"] != target.revision:
                 raise ValueError("wrong revision")

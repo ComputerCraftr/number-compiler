@@ -406,8 +406,8 @@ def test_receipt_paths_cannot_escape_or_follow_symlinks(
 ) -> None:
     _committed_repository(tmp_path)
     receipt = _receipt(tmp_path, "python", monkeypatch)
-    outside = tmp_path.parent / f"{tmp_path.name}-outside"
-    with pytest.raises(ValueError, match="temporary"):
+    outside = durable_receipt_root(tmp_path) / f"{tmp_path.name}-outside"
+    with pytest.raises(ValueError, match="direct child"):
         lanes.load_lane_receipt(outside, tmp_path, "python")
     alias = durable_receipt_root(tmp_path) / "runs" / "receipt-alias"
     alias.symlink_to(receipt, target_is_directory=True)
@@ -433,7 +433,7 @@ def test_lane_output_must_be_a_fresh_run_store_child(tmp_path: Path) -> None:
     runs.mkdir(parents=True, mode=0o700)
     candidate = runs / "new-run"
     lanes.validate_lane_output_path(candidate, tmp_path)
-    with pytest.raises(ValueError, match="temporary"):
+    with pytest.raises(ValueError, match="temporary|worktree"):
         lanes.validate_lane_output_path(tmp_path / "evidence", tmp_path)
     candidate.mkdir()
     with pytest.raises(ValueError, match="fresh"):
