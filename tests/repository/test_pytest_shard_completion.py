@@ -75,6 +75,9 @@ def sample(
         return source
 
     monkeypatch.setattr(evidence, "git_source", fixture_source)
+    monkeypatch.setattr(
+        "devtools.checks.pytest_shard_completion.git_source", fixture_source
+    )
     rows = (
         ("tests/a.py::test_1", False),
         ("tests/b.py::test_1", True),

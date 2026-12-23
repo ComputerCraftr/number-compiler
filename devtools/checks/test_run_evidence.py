@@ -195,6 +195,7 @@ def validate_worker_junit(
     *,
     execution_mode: str,
     provenance_mode: str,
+    verified_source: GitSource | None = None,
 ) -> tuple[ET.Element, dict[str, ET.Element]]:
     """Return the exact validated XML elements for in-flight worker merging."""
     tree, suite = _read_junit_suite(path)
@@ -213,6 +214,7 @@ def validate_worker_junit(
         require_acceptance=provenance_mode == "acceptance",
         require_acceptance_verified=False,
         case_elements=cases,
+        verified_source=verified_source,
     )
     if (
         snapshot.execution_mode != execution_mode
@@ -234,6 +236,7 @@ def _validate_junit_suite(
     require_acceptance: bool,
     require_acceptance_verified: bool | None,
     case_elements: dict[str, ET.Element] | None = None,
+    verified_source: GitSource | None = None,
 ) -> _EvidenceSnapshot:
     # An entirely skipped selection may never enter the session evidence
     # fixture. Report the JUnit outcomes before checking provenance for reuse.
@@ -251,6 +254,15 @@ def _validate_junit_suite(
             raise ValueError("duplicate evidence property")
         properties[key] = prop.get("value", "")
     live = git_source(root)
+    if verified_source is not None:
+        if (
+            live.dirty
+            or verified_source.dirty
+            or live.tree != verified_source.tree
+            or live.object_format != verified_source.object_format
+        ):
+            raise ValueError("historical source tree differs")
+        live = verified_source
     before = (
         properties.get(GIT_COMMIT_BEFORE),
         properties.get(GIT_TREE_BEFORE),

@@ -206,6 +206,7 @@ def bounded_python_lane(
     workers: int,
     timings: tuple[Path, ...],
     on_turn: Callable[[str], None] | None,
+    prior_runs: tuple[Path, ...] = (),
 ) -> bool:
     """Keep both installations live until every planned result has been sealed."""
     from devtools.checks.acceptance_native import acceptance_native
@@ -253,7 +254,13 @@ def bounded_python_lane(
             raise ValueError("aggregate unit gate failed")
         if on_turn is not None:
             on_turn("unit")
-        run_bounded_attempts(context, environment={}, weights=weights, on_turn=boundary)
+        run_bounded_attempts(
+            context,
+            environment={},
+            weights=weights,
+            on_turn=boundary,
+            prior_runs=prior_runs,
+        )
 
         def record_retry(code: int) -> None:
             run.record(
@@ -265,6 +272,9 @@ def bounded_python_lane(
                 }
             )
 
+        from devtools.checks.shard_reuse_inputs import prepare_shard_inputs
+
+        prepare_shard_inputs(context)
         step = supervised_seal(context, on_retry=record_retry)
         check_origin_current(context)
         validate_bounded_release(
@@ -272,6 +282,7 @@ def bounded_python_lane(
             step,
             context.source,
             {"native": context.wheels[0], "pure": context.wheels[1]},
+            repository=context.repository,
         )
         run.record(step)
 

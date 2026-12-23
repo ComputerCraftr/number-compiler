@@ -706,6 +706,7 @@ def run_release(
                 options.workers or MAX_WORKERS,
                 tuple(options.timings),
                 on_turn,
+                tuple(getattr(options, "reuse_python", ())),
             )
         elif full_python or lane in ("unit", "p0", "exhaustive", "serial-baseline"):
             with acceptance_native(

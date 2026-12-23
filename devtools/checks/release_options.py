@@ -13,6 +13,10 @@ from devtools.checks.release_workers import MAX_WORKERS
 
 
 def validate_release_options(parser: ArgumentParser, options: Namespace) -> None:
+    if getattr(options, "reuse_python", ()) and not getattr(
+        options, "bounded_shards", False
+    ):
+        parser.error("--reuse-python requires --bounded-shards")
     if getattr(options, "bounded_shards", False) and (
         options.suite != "python" or not options.acceptance
     ):
@@ -160,6 +164,13 @@ def release_parser(description: str | None) -> ArgumentParser:
         "--bounded-shards",
         action="store_true",
         help="Run the full installed Python lane in independently guarded groups",
+    )
+    parser.add_argument(
+        "--reuse-python",
+        type=Path,
+        action="append",
+        default=[],
+        help="Try a previously sealed Python lane for matching installed shards",
     )
     parser.add_argument(
         "--landing-lock",

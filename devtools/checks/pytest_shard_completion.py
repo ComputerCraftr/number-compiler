@@ -24,10 +24,19 @@ from devtools.checks.pytest_plan import (
 )
 from devtools.checks.test_run_evidence import (
     EXECUTION_MODE,
+    GIT_COMMIT_AFTER,
+    GIT_COMMIT_BEFORE,
+    GIT_DIRTY_AFTER,
+    GIT_DIRTY_BEFORE,
+    GIT_OBJECT_FORMAT_AFTER,
+    GIT_OBJECT_FORMAT_BEFORE,
+    GIT_TREE_AFTER,
+    GIT_TREE_BEFORE,
     MANIFEST,
     file_sha256,
     validate_worker_junit,
 )
+from devtools.git_source import GitSource, git_source
 
 COVERAGE_MODE = "bounded-shard-coverage"
 
@@ -90,7 +99,7 @@ def validate_and_merge(
     output: Path,
     *,
     verify_collection: Callable[[Path], None],
-    verify_origin: Callable[[Path, Shard], None],
+    verify_origin: Callable[[Path, Shard], GitSource | None],
 ) -> CoverageReport:
     """Validate exact ordered results from separately authenticated attempts.
 
@@ -118,7 +127,7 @@ def validate_and_merge(
     for shard, directory in zip(shards, attempts, strict=True):
         if directory.is_symlink() or not directory.is_dir():
             raise ValueError("invalid shard attempt directory")
-        verify_origin(directory, shard)
+        historical_source = verify_origin(directory, shard)
         if read_nodes(directory / "selection.json") != shard.nodes:
             raise ValueError("shard selection differs from its plan")
         expected = tuple(node for node, _ in shard.nodes)
@@ -128,6 +137,7 @@ def validate_and_merge(
             expected,
             execution_mode=shard.mode,
             provenance_mode="acceptance",
+            verified_source=historical_source,
         )
         raw_manifest = [
             p.get("value")
@@ -154,7 +164,20 @@ def validate_and_merge(
         raise ValueError("authoritative collection changed during validation")
     for shard, directory in zip(shards, attempts, strict=True):
         verify_origin(directory, shard)
+    live = git_source(root)
+    derived = {
+        GIT_COMMIT_BEFORE: live.commit,
+        GIT_COMMIT_AFTER: live.commit,
+        GIT_TREE_BEFORE: live.tree,
+        GIT_TREE_AFTER: live.tree,
+        GIT_OBJECT_FORMAT_BEFORE: live.object_format,
+        GIT_OBJECT_FORMAT_AFTER: live.object_format,
+        GIT_DIRTY_BEFORE: str(live.dirty).lower(),
+        GIT_DIRTY_AFTER: str(live.dirty).lower(),
+    }
     for prop in properties.findall("property"):
+        if prop.get("name") in derived:
+            prop.set("value", derived[str(prop.get("name"))])
         if prop.get("name") == MANIFEST:
             prop.set("value", json.dumps([node for node, _ in nodes]))
         elif prop.get("name") == EXECUTION_MODE:

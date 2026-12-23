@@ -161,6 +161,7 @@ class OriginContext:
     base_environment_digest: str
     durable: bool = False
     durable_run: EvidenceRun | None = None
+    portable_environment_digest: str = ""
 
 
 def capture_origin_context(
@@ -228,6 +229,8 @@ def capture_origin_context(
     )
     if git_source(repository) != source:
         raise ValueError("source changed while binding runtime")
+    from devtools.checks.shard_reuse_inputs import portable_environment
+
     return OriginContext(
         repository,
         run_root,
@@ -239,6 +242,7 @@ def capture_origin_context(
         _base_environment(base_environment),
         durable,
         durable_run,
+        portable_environment(base_environment, repository),
     )
 
 
@@ -990,3 +994,6 @@ def run_shard_with_origin(
 origin_context_digest = _context_digest
 check_origin_current = _current
 origin_path = _origin_path
+base_environment_digest = _base_environment
+installed_roles = _INSTALLED
+canonical_digest = _digest

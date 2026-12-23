@@ -7,9 +7,11 @@ from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from typing import cast
+from unittest.mock import Mock
 
 import pytest
 
+from devtools.checks import pytest_resume_execution as execution
 from devtools.checks import pytest_resume_runner as runner
 from devtools.checks.bounded_release_evidence import (
     seal_bounded_release,
@@ -193,7 +195,18 @@ def test_real_origin_and_coverage_resume_with_guard_double(
 
 
 @pytest.mark.parametrize(
-    "mutation", ("none", "tree", "wheel", "kind", "missing", "retirement", "seal")
+    "mutation",
+    (
+        "none",
+        "tree",
+        "wheel",
+        "kind",
+        "missing",
+        "retirement",
+        "seal",
+        "inputs",
+        "unsupported",
+    ),
 )
 def test_release_seal_checks_source_wheels_and_every_guarded_shard(
     durable_fixture_path: Path, monkeypatch: pytest.MonkeyPatch, mutation: str
@@ -212,7 +225,19 @@ def test_release_seal_checks_source_wheels_and_every_guarded_shard(
         return {"python": "fixture"}
 
     monkeypatch.setattr(git_source_module, "git_source", fixture_source)
+    monkeypatch.setattr(
+        "devtools.checks.pytest_shard_completion.git_source", fixture_source
+    )
     monkeypatch.setattr(runs, "tool_versions", fixture_versions)
+    from devtools.checks import shard_reuse_inputs
+
+    monkeypatch.setattr(shard_reuse_inputs, "git_source", fixture_source)
+    monkeypatch.setattr(
+        shard_reuse_inputs,
+        "turn_environment",
+        Mock(return_value=execution.turn_environment(context.repository, environment)),
+    )
+    monkeypatch.setattr(shard_reuse_inputs, "_tree", Mock(return_value=SOURCE.tree))
     owner = runs.EvidenceRun(
         root=context.repository,
         output_dir=durable_fixture_path / "owner",
@@ -224,6 +249,14 @@ def test_release_seal_checks_source_wheels_and_every_guarded_shard(
         context, run_root=owner.path / "bounded", durable=True, durable_run=owner
     )
     runner.run_bounded_attempts(context, environment=environment, weights={node: 1})
+    if mutation == "unsupported":
+
+        def unsupported(*_args: object, **_kwargs: object) -> None:
+            raise ValueError("unrepresentable portable inputs")
+
+        monkeypatch.setattr(
+            shard_reuse_inputs, "collect_shard_inputs_batch", unsupported
+        )
     step = seal_bounded_release(context)
     source = dict(context.source)
     wheels = {
@@ -240,11 +273,18 @@ def test_release_seal_checks_source_wheels_and_every_guarded_shard(
         (context.run_root / "worker-0001-attempt" / "all.xml").unlink()
     elif mutation == "retirement":
         (context.run_root / "worker-0001-attempt" / "guard.json").write_text("{}")
+    elif mutation == "inputs":
+        (context.run_root / "shard-inputs.json").write_text("[]")
     elif mutation == "seal":
         (context.run_root / "release-seal.json").write_text("{}")
         with pytest.raises(ValueError):
             seal_bounded_release(context)
-    if mutation == "none":
+    if mutation in ("none", "unsupported"):
+        if mutation == "unsupported":
+            checked, _paths = validate_bounded_release(
+                context.run_root.parent, step, source, wheels
+            )
+            assert checked["tests"] == 1
         # A lost caller may leave either publication behind.
         target = context.run_root / "release-seal.json"
         original = target.read_bytes()
@@ -323,3 +363,267 @@ def test_python_acceptance_dispatches_bounded_lane(
     status, _run = release.run_release(root, root, options, True)
     assert status == 0
     assert calls == ["quality", "bounded"]
+
+
+def test_forward_shard_reuse_checks_origin_and_inputs(
+    durable_fixture_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import hashlib
+
+    from devtools import git_source as git_source_module
+    from devtools import runs
+    from devtools.checks import release_lane_evidence, shard_reuse_inputs
+    from devtools.checks.pytest_shard_origin import verify_plan_origin
+    from devtools.checks.release_lane_evidence import artifact_record
+    from devtools.git_source import GitSource
+    from tests.repository.test_pytest_shard_origin import SOURCE
+
+    context, environment, node = _installed_fixture(durable_fixture_path, monkeypatch)
+
+    def source(_root: Path) -> GitSource:
+        return SOURCE
+
+    monkeypatch.setattr(git_source_module, "git_source", source)
+    monkeypatch.setattr("devtools.checks.pytest_shard_completion.git_source", source)
+    monkeypatch.setattr(shard_reuse_inputs, "git_source", source)
+    monkeypatch.setattr(release_lane_evidence, "git_source", source)
+    monkeypatch.setattr(
+        shard_reuse_inputs,
+        "turn_environment",
+        Mock(return_value=execution.turn_environment(context.repository, environment)),
+    )
+    monkeypatch.setattr(shard_reuse_inputs, "_tree", Mock(return_value=SOURCE.tree))
+    monkeypatch.setattr(
+        shard_reuse_inputs, "same_committed_tree", Mock(return_value=True)
+    )
+    monkeypatch.setattr(runs, "tool_versions", Mock(return_value={"python": "fixture"}))
+    owner = runs.EvidenceRun(
+        root=context.repository,
+        output_dir=durable_fixture_path / "reuse-owner",
+        durable_repository=context.repository,
+        evidence_mode="acceptance",
+    )
+    owner.ensure_durable_directory("bounded")
+    context = replace(
+        context, run_root=owner.path / "bounded", durable=True, durable_run=owner
+    )
+    runner.run_bounded_attempts(context, environment=environment, weights={node: 1})
+    step = seal_bounded_release(context)
+    wheels = {
+        kind: dict(wheel)
+        for kind, wheel in zip(("native", "pure"), context.wheels, strict=True)
+    }
+    _report, paths = validate_bounded_release(
+        owner.path, step, SOURCE.as_dict(), wheels
+    )
+    manifest = {
+        "git_source_before": SOURCE.as_dict(),
+        "git_source_after": SOURCE.as_dict(),
+        "git_identity_unchanged": True,
+        "acceptance_verified": True,
+        "outcome": "completed",
+        "evidence_mode": "acceptance",
+        "steps": [step],
+    }
+    manifest_bytes = json.dumps(manifest).encode()
+    origin = {
+        "schema": 1,
+        "lane": "python",
+        "run_directory": owner.path.name,
+        "manifest_sha256": hashlib.sha256(manifest_bytes).hexdigest(),
+        "source": SOURCE.as_dict(),
+        "validation": {
+            "source": SOURCE.as_dict(),
+            "wheels": wheels,
+            "artifacts": [artifact_record(owner.path, path) for path in paths],
+        },
+    }
+    store = durable_fixture_path / "origins"
+    store.mkdir(mode=0o700)
+    origin_path = store / f"{owner.path.name}.json"
+    origin_path.write_text(json.dumps(origin))
+    origin_path.chmod(0o600)
+    monkeypatch.setattr(
+        release_lane_evidence, "_origin_store", Mock(return_value=store)
+    )
+    monkeypatch.setattr(
+        release_lane_evidence, "_trusted_run_directory", Mock(return_value=owner.path)
+    )
+    monkeypatch.setattr(
+        release_lane_evidence,
+        "_read_manifest",
+        Mock(return_value=(manifest_bytes, manifest)),
+    )
+    monkeypatch.setattr(
+        release_lane_evidence,
+        "_contract",
+        Mock(return_value={"pytest_mode": "bounded"}),
+    )
+    plan = verify_plan_origin(
+        context,
+        context.run_root / "collection/nodes.json",
+        context.run_root / "plan.json",
+    )
+    assert (
+        shard_reuse_inputs.verify_prior_shard(context, owner.path, plan[0])[
+            "reused_from_commit"
+        ]
+        == SOURCE.commit
+    )
+    monkeypatch.setattr(
+        release_lane_evidence, "_run_store", Mock(return_value=owner.path.parent)
+    )
+    second = runs.EvidenceRun(
+        root=context.repository,
+        output_dir=durable_fixture_path / "new-owner",
+        durable_repository=context.repository,
+        evidence_mode="acceptance",
+    )
+    second.ensure_durable_directory("bounded")
+    next_context = replace(
+        context, run_root=second.path / "bounded", durable_run=second
+    )
+    _shards, attempts = runner.run_bounded_attempts(
+        next_context,
+        environment=environment,
+        weights={node: 1},
+        prior_runs=(owner.path,),
+    )
+    assert attempts == (owner.path / "bounded/worker-0001-attempt",)
+    assert not (next_context.run_root / "worker-0001-attempt").exists()
+    from devtools.checks import test_run_evidence
+    from devtools.checks.test_run_evidence import validate_worker_junit
+
+    current_source = GitSource("c" * 40, SOURCE.tree, SOURCE.object_format, False)
+    monkeypatch.setattr(
+        test_run_evidence, "git_source", Mock(return_value=current_source)
+    )
+    original_xml = attempts[0] / "all.xml"
+    validate_worker_junit(
+        original_xml,
+        context.repository,
+        (node,),
+        execution_mode=plan[0].mode,
+        provenance_mode="acceptance",
+        verified_source=SOURCE,
+    )
+    with pytest.raises(ValueError, match="historical source tree differs"):
+        validate_worker_junit(
+            original_xml,
+            context.repository,
+            (node,),
+            execution_mode=plan[0].mode,
+            provenance_mode="acceptance",
+            verified_source=GitSource(
+                SOURCE.commit, "d" * 40, SOURCE.object_format, False
+            ),
+        )
+    monkeypatch.setattr(test_run_evidence, "git_source", source)
+    from devtools.checks.seal_verification import context_payload
+    from devtools.checks.seal_verification import verify as verify_child
+    from devtools.checks.shard_reuse_inputs import prepare_shard_inputs
+
+    prepare_shard_inputs(next_context)
+    child_output = durable_fixture_path / "child-output.xml"
+    child = verify_child(context_payload(next_context), child_output)
+    assert cast(dict[str, object], child["report"])["tests"] == 1
+    next_step = seal_bounded_release(next_context)
+    verified, _next_paths = validate_bounded_release(
+        second.path, next_step, SOURCE.as_dict(), wheels, repository=context.repository
+    )
+    assert verified["tests"] == 1
+    edge_path = next_context.run_root / "shard-origins/reused-worker-0001.json"
+    edge_path.write_text("{}")
+    with pytest.raises(ValueError, match="artifact changed"):
+        validate_bounded_release(
+            second.path,
+            next_step,
+            SOURCE.as_dict(),
+            wheels,
+            repository=context.repository,
+        )
+    second.finish("completed")
+    second.close_durable()
+    original_origin_data = origin_path.read_bytes()
+    altered_origin = dict(origin, manifest_sha256="0" * 64)
+    origin_path.write_text(json.dumps(altered_origin))
+    third = runs.EvidenceRun(
+        root=context.repository,
+        output_dir=durable_fixture_path / "fallback-owner",
+        durable_repository=context.repository,
+        evidence_mode="acceptance",
+    )
+    third.ensure_durable_directory("bounded")
+    fallback_context = replace(
+        context, run_root=third.path / "bounded", durable_run=third
+    )
+    _fallback_shards, fallback = runner.run_bounded_attempts(
+        fallback_context,
+        environment=environment,
+        weights={node: 1},
+        prior_runs=(owner.path,),
+    )
+    assert fallback == (fallback_context.run_root / "worker-0001-attempt",)
+    assert not (
+        fallback_context.run_root / "shard-origins/reused-worker-0001.json"
+    ).exists()
+    third.finish("completed")
+    third.close_durable()
+    origin_path.write_bytes(original_origin_data)
+    reuse_origin = shard_reuse_inputs.issue_reused_shard_origin(
+        context, owner.path, plan[0]
+    )
+    assert (
+        shard_reuse_inputs.verify_reused_shard_origin(context, reuse_origin, plan[0])[
+            "reused_from_commit"
+        ]
+        == SOURCE.commit
+    )
+    original_prior_origin = origin_path.read_bytes()
+    origin_path.write_bytes(original_prior_origin + b" ")
+    with pytest.raises(ValueError, match="prior origin"):
+        shard_reuse_inputs.verify_reused_shard_origin(context, reuse_origin, plan[0])
+    origin_path.write_bytes(original_prior_origin)
+    changed = replace(context, base_environment_digest="f" * 64)
+    with pytest.raises(
+        ValueError, match="context or attempt|inputs differ|environment changed"
+    ):
+        shard_reuse_inputs.verify_prior_shard(changed, owner.path, plan[0])
+    inputs_path = context.run_root / "shard-inputs.json"
+    original_inputs = inputs_path.read_bytes()
+    inputs_path.write_text("[]")
+    with pytest.raises(ValueError, match="artifact changed"):
+        shard_reuse_inputs.verify_prior_shard(context, owner.path, plan[0])
+    inputs_path.write_bytes(original_inputs)
+    # Restoring bytes cannot restore original inode timestamps. Rebind the
+    # fixture origin just as a newly issued original record would be bound.
+    cast(dict[str, object], origin["validation"])["artifacts"] = [
+        artifact_record(owner.path, path) for path in paths
+    ]
+    origin_path.write_text(json.dumps(origin))
+    old = origin_path.read_text()
+    origin["manifest_sha256"] = "0" * 64
+    origin_path.write_text(json.dumps(origin))
+    assert (
+        shard_reuse_inputs.try_issue_reused_shard_origin(context, owner.path, plan[0])
+        is None
+    )
+    with pytest.raises(ValueError, match="origin"):
+        shard_reuse_inputs.verify_prior_shard(context, owner.path, plan[0])
+    origin_path.write_text(old)
+    monkeypatch.setattr(
+        shard_reuse_inputs, "same_committed_tree", Mock(return_value=False)
+    )
+    with pytest.raises(ValueError, match="source"):
+        shard_reuse_inputs.verify_prior_shard(context, owner.path, plan[0])
+    owner.finish("completed")
+    owner.close_durable()
+
+
+def test_reuse_option_requires_bounded_lane() -> None:
+    from devtools.checks.release_options import release_parser, validate_release_options
+
+    parser = release_parser("fixture")
+    options = parser.parse_args(["--suite", "unit", "--reuse-python", "/some/run"])
+    with pytest.raises(SystemExit):
+        validate_release_options(parser, options)

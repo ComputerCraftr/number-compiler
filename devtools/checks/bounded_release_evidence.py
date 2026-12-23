@@ -50,6 +50,12 @@ def _source_paths(context: OriginContext, shards: tuple[Shard, ...]) -> list[Pat
     ]
     for shard in shards:
         attempt = root / f"{shard.name}-attempt"
+        reused = root / "shard-origins" / f"reused-{shard.name}.json"
+        if reused.exists() or reused.is_symlink():
+            if attempt.exists() or attempt.is_symlink():
+                raise ValueError("both local and reused shard origins exist")
+            paths.append(reused)
+            continue
         paths.extend(
             [
                 origin_path(context, attempt),
@@ -66,6 +72,9 @@ def _source_paths(context: OriginContext, shards: tuple[Shard, ...]) -> list[Pat
             ]
         )
     paths.extend((collection.parent / "guard.json", collection.parent / "all.log"))
+    inputs = root / "shard-inputs.json"
+    if inputs.exists() or inputs.is_symlink():
+        paths.append(inputs)
     return paths
 
 
@@ -77,17 +86,32 @@ def verify_bounded_coverage(context: OriginContext, output: Path) -> dict[str, o
     collection, plan = root / "collection" / "nodes.json", root / "plan.json"
     with verified_origin_batch(context) as checks:
         shards = checks.plan(collection, plan)
+        from devtools.checks.shard_reuse_inputs import recorded_reuse_attempt
+        from devtools.git_source import GitSource
+
+        attempts = tuple(recorded_reuse_attempt(context, shard)[0] for shard in shards)
+
+        def verify_attempt(path: Path, shard: Shard) -> GitSource | None:
+            original = root / f"{shard.name}-attempt"
+            if path == original:
+                checks.shard(path, shard)
+                return None
+            result = recorded_reuse_attempt(context, shard)
+            if result[0] != path:
+                raise ValueError("historical shard attempt differs")
+            return result[1]
+
         report = validate_and_merge(
             context.repository,
             collection,
             shards,
-            tuple(root / f"{shard.name}-attempt" for shard in shards),
+            attempts,
             output,
             verify_collection=checks.collection,
-            verify_origin=checks.shard,
+            verify_origin=verify_attempt,
         )
-        for shard in shards:
-            checks.shard(root / f"{shard.name}-attempt", shard)
+        for shard, attempt in zip(shards, attempts, strict=True):
+            verify_attempt(attempt, shard)
         artifacts = [
             artifact_record(root.parent, path)
             for path in _source_paths(context, shards)
@@ -129,6 +153,15 @@ def publish_verified_coverage(
         expected = [
             artifact_record(run, path) for path in _source_paths(context, shards)
         ]
+        from devtools.checks.shard_reuse_inputs import (
+            verify_live_shard_inputs,
+            verify_recorded_reuses,
+        )
+
+        verify_live_shard_inputs(context, shards)
+        reuse_edges = verify_recorded_reuses(
+            context, shards, _source_paths(context, shards)
+        )
         if (
             len(shards) != report["shards"]
             or sum(len(shard.nodes) for shard in shards) != report["tests"]
@@ -140,9 +173,12 @@ def publish_verified_coverage(
     publish_identical_seal_artifact(output, payload, context.repository)
     with verified_origin_batch(context) as checks:
         shards = checks.plan(collection, plan)
+        verify_live_shard_inputs(context, shards)
         if [
             artifact_record(run, path) for path in _source_paths(context, shards)
-        ] != expected:
+        ] != expected or verify_recorded_reuses(
+            context, shards, _source_paths(context, shards)
+        ) != reuse_edges:
             raise ValueError("verified coverage inputs changed during publication")
     output_record = artifact_record(run, output)
     if output_record["sha256"] != report["output_sha256"]:
@@ -157,6 +193,8 @@ def publish_verified_coverage(
             for kind, row in zip(("native", "pure"), context.wheels, strict=True)
         },
         "report": report,
+        "shard_inputs_schema": 1 if (root / "shard-inputs.json").is_file() else None,
+        "reuse_edges": reuse_edges,
         "artifacts": artifacts,
     }
     target = root / "release-seal.json"
@@ -175,6 +213,9 @@ def publish_verified_coverage(
 
 def seal_bounded_release(context: OriginContext) -> dict[str, object]:
     """Verify and publish a complete bounded seal through the same owner."""
+    from devtools.checks.shard_reuse_inputs import prepare_shard_inputs
+
+    prepare_shard_inputs(context)
     with tempfile.TemporaryDirectory(prefix="number-compiler-seal-") as scratch:
         output = Path(scratch) / "coverage.xml"
         verified = verify_bounded_coverage(context, output)
@@ -186,6 +227,8 @@ def validate_bounded_release(
     step: Mapping[str, object],
     source: Mapping[str, object],
     wheels: Mapping[str, object],
+    *,
+    repository: Path | None = None,
 ) -> tuple[dict[str, object], list[Path]]:
     seal_path = safe_relative_file(run, step.get("seal"))
     if step.get("seal_sha256") != file_sha256(seal_path):
@@ -193,12 +236,13 @@ def validate_bounded_release(
     seal = string_keyed_mapping(json.loads(seal_path.read_text(encoding="utf-8")))
     if seal is None or seal.get("policy") != evidence_limits():
         raise ValueError("bounded policy changed")
-    wheel_digests = {}
+    wheel_digests: dict[str, str] = {}
     for kind in ("native", "pure"):
         wheel = string_keyed_mapping(wheels.get(kind))
-        if wheel is None or type(wheel.get("sha256")) is not str:
+        wheel_sha = wheel.get("sha256") if wheel is not None else None
+        if not isinstance(wheel_sha, str):
             raise ValueError("invalid bounded wheel")
-        wheel_digests[kind] = wheel["sha256"]
+        wheel_digests[kind] = wheel_sha
     if seal.get("source") != dict(source) or seal.get("wheels") != wheel_digests:
         raise ValueError("bounded coverage source or wheel changed")
     report = string_keyed_mapping(seal.get("report"))
@@ -216,6 +260,28 @@ def validate_bounded_release(
         if artifact_record(run, path) != entry:
             raise ValueError("bounded artifact changed")
         paths.append(path)
+    schema = seal.get("shard_inputs_schema")
+    if schema not in (None, 1):
+        raise ValueError("unsupported shard inputs schema")
+    if schema == 1:
+        from devtools.checks.shard_reuse_inputs import (
+            validate_sealed_reuse_edges,
+            validate_sealed_shard_inputs,
+        )
+
+        inputs = run / "bounded/shard-inputs.json"
+        if inputs not in paths:
+            raise ValueError("shard input record is not bound by the seal")
+        validate_sealed_shard_inputs(inputs, run, source, wheel_digests)
+        edges = seal.get("reuse_edges", [])
+        if not is_object_list(edges):
+            raise ValueError("invalid reuse edge inventory")
+        if edges and repository is None:
+            raise ValueError("historical reuse needs the owning repository")
+        if repository is not None:
+            validate_sealed_reuse_edges(run, repository, source, edges, paths)
+    elif seal.get("reuse_edges"):
+        raise ValueError("reuse edges require input records")
     return dict(report), paths
 
 

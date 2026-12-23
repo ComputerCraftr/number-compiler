@@ -482,6 +482,36 @@ def test_installed_resume_rechecks_new_venv_and_binds_wheel_kind(
         origin.verify_shard_origin(changed, attempt, shard)
 
 
+def test_portable_environment_binds_flags_and_normalizes_owner_paths(
+    tmp_path: Path,
+) -> None:
+    from devtools.checks.shard_reuse_inputs import portable_environment
+
+    first = tmp_path / "first"
+    second = tmp_path / "second"
+    first.mkdir()
+    second.mkdir()
+
+    def env(root: Path) -> dict[str, str]:
+        root = root.resolve()
+        return {
+            "NUMBER_COMPILER_ACCEPTANCE_ROOT": str(root),
+            "PYTHONPATH": str(root / "src"),
+            "NUMBER_COMPILER_INSTALLED_PYTHON": str(root / "native/bin/python"),
+            "EXTRA_FLAG": "enabled",
+        }
+
+    before = portable_environment(env(first), first)
+    assert portable_environment(env(second), second) == before
+    changed = env(second)
+    changed["EXTRA_FLAG"] = "disabled"
+    assert portable_environment(changed, second) != before
+    changed = env(second)
+    changed["PYTHONPATH"] = "/foreign"
+    with pytest.raises(ValueError, match="foreign"):
+        portable_environment(changed, second)
+
+
 def test_shard_runtime_checks_bracket_nested_validation(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -199,7 +199,7 @@ def _contract(manifest: Mapping[str, object], lane: str) -> Mapping[str, object]
 
 
 def _clean_source(
-    manifest: Mapping[str, object], repository: Path
+    manifest: Mapping[str, object], repository: Path, *, historical: bool = False
 ) -> Mapping[str, object]:
     before = string_keyed_mapping(manifest.get("git_source_before"))
     after = string_keyed_mapping(manifest.get("git_source_after"))
@@ -212,7 +212,11 @@ def _clean_source(
         or after.get("git_dirty") is not False
         or current.get("git_dirty") is not False
         or any(before.get(key) != after.get(key) for key in keys)
-        or any(before.get(key) != current.get(key) for key in keys)
+        or any(
+            before.get(key) != current.get(key)
+            for key in keys
+            if not historical or key != "git_commit"
+        )
         or manifest.get("git_identity_unchanged") is not True
         or manifest.get("acceptance_verified") is not True
         or manifest.get("outcome") != "completed"
@@ -221,6 +225,14 @@ def _clean_source(
         raise ValueError(
             "receipt is stale or lacks a clean completed acceptance source"
         )
+    if historical:
+        from devtools.checks.shard_reuse_inputs import same_committed_tree
+
+        old_commit = before.get("git_commit")
+        if not isinstance(old_commit, str) or not same_committed_tree(
+            repository, old_commit
+        ):
+            raise ValueError("historical source tree differs")
     return before
 
 
@@ -440,7 +452,7 @@ def _validate_python(
             directory, steps, source, durable=manifest.get("durable_receipts") is True
         )
         report, bounded_artifacts = validate_bounded_release(
-            directory, coverage_step, source, wheels
+            directory, coverage_step, source, wheels, repository=repository
         )
         if _one_step(steps, "unit-evidence").get("outcome") != "validated":
             raise ValueError("unit evidence was not verified")
@@ -778,6 +790,34 @@ def issue_lane_origin(
 
 def load_lane_receipt(directory: Path, repository: Path, lane: str) -> _Receipt:
     """Read a receipt only after checking its origin, inputs and artifacts."""
+    return _read_lane(directory, repository, lane, historical=False)
+
+
+def load_historical_python(
+    directory: Path, repository: Path
+) -> tuple[_Receipt, Mapping[str, object]]:
+    """Allow a different commit only for sealed Python shards on the same tree."""
+    receipt = _read_lane(directory, repository, "python", historical=True)
+    if _contract(receipt.manifest, "python").get("pytest_mode") != "bounded":
+        raise ValueError("historical lane is not bounded")
+    return receipt, _one_step(_steps(receipt.manifest), "bounded-shard-coverage")
+
+
+def trusted_run_directory(directory: Path, repository: Path) -> Path:
+    return _trusted_run_directory(directory, repository)
+
+
+def run_store(repository: Path) -> Path:
+    return _run_store(repository)
+
+
+def origin_store(repository: Path, *, create: bool) -> Path:
+    return _origin_store(repository, create=create)
+
+
+def _read_lane(
+    directory: Path, repository: Path, lane: str, *, historical: bool
+) -> _Receipt:
     repo = repository.resolve(strict=True)
     run = _trusted_run_directory(directory, repo)
     store = _origin_store(repo, create=False)
@@ -786,6 +826,7 @@ def load_lane_receipt(directory: Path, repository: Path, lane: str) -> _Receipt:
     if (
         not stat.S_ISREG(info.st_mode)
         or info.st_uid != os.geteuid()
+        or info.st_nlink != 1
         or stat.S_IMODE(info.st_mode) != _FILE_MODE
     ):
         raise ValueError("runner-owned lane origin is missing or unsafe")
@@ -794,7 +835,7 @@ def load_lane_receipt(directory: Path, repository: Path, lane: str) -> _Receipt:
     if origin is None:
         raise ValueError("runner-owned lane origin is malformed")
     manifest_bytes, manifest = _read_manifest(run)
-    source = _clean_source(manifest, repo)
+    source = _clean_source(manifest, repo, historical=historical)
     validation = string_keyed_mapping(origin.get("validation"))
     if (
         origin.get("schema") != _ORIGIN_SCHEMA

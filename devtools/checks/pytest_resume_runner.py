@@ -31,6 +31,7 @@ def run_bounded_attempts(
     environment: Mapping[str, str],
     weights: Mapping[str, int] | Callable[[set[str]], Mapping[str, int]],
     on_turn: Callable[[str], None] | None = None,
+    prior_runs: tuple[Path, ...] = (),
 ) -> tuple[tuple[Shard, ...], tuple[Path, ...]]:
     """Resume only origin-verified artifacts from the same durable context.
 
@@ -76,6 +77,27 @@ def run_bounded_attempts(
         if attempt.exists() or attempt.is_symlink():
             verify_shard_origin(context, attempt, shard)
         else:
+            from devtools.checks.shard_reuse_inputs import (
+                resolve_reused_attempt,
+                try_issue_reused_shard_origin,
+            )
+
+            existing_origin = run / "shard-origins" / f"reused-{shard.name}.json"
+            reused = (
+                resolve_reused_attempt(context, existing_origin, shard)
+                if existing_origin.exists() or existing_origin.is_symlink()
+                else None
+            )
+            for prior in () if reused is not None else prior_runs:
+                issued = try_issue_reused_shard_origin(context, prior, shard)
+                if issued is not None:
+                    reused = resolve_reused_attempt(context, issued, shard)
+                    break
+            if reused is not None:
+                attempts.append(reused)
+                if on_turn is not None:
+                    on_turn(shard.name)
+                continue
             run_shard_with_origin(
                 context,
                 attempt,
