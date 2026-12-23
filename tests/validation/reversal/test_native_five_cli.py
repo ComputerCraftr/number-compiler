@@ -65,7 +65,7 @@ def test_installed_five_reverse_native_and_refused_paths() -> None:
             env["NUMBER_COMPILER_ENABLE_NATIVE_REVERSE"] = "0"
         command = [
             installed or sys.executable,
-            *(["-I"] if installed else []),
+            *(["-B", "-I"] if installed else []),
             str(fixture),
             "five" if installed else "five-source",
             "5rev10",

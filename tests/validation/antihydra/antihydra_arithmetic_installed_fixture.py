@@ -44,7 +44,7 @@ def check_installed_contract(rows: list[list[int]]) -> None:
     }
     environment = os.environ.copy()
     commands = (
-        [sys.executable, "-I", "-m", "number_compiler"],
+        [sys.executable, "-B", "-I", "-m", "number_compiler"],
         [str(Path(sys.executable).with_name("number-compiler"))],
     )
     for index, source in rows:

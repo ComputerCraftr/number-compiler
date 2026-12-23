@@ -255,7 +255,7 @@ def test_same_installed_cli_opt_in_and_fallback_have_exact_output() -> None:
             env["NUMBER_COMPILER_ENABLE_REFLECTED_MULTIPLY"] = enabled
         command = [
             installed_python or sys.executable,
-            *(["-I"] if installed_python is not None else []),
+            *(["-B", "-I"] if installed_python is not None else []),
             str(fixture),
             "reflected" if installed_python is not None else "reflected-source",
             "2rev10",

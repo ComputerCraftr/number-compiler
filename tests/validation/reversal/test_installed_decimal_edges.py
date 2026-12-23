@@ -15,7 +15,12 @@ def test_installed_decimal_edges() -> None:
     if not installed:
         pytest.skip("requires a native wheel")
     subprocess.run(
-        [installed, "-I", str(Path(__file__).with_name("decimal_edges_fixture.py"))],
+        [
+            installed,
+            "-B",
+            "-I",
+            str(Path(__file__).with_name("decimal_edges_fixture.py")),
+        ],
         check=True,
         env=installed_environment(),
     )

@@ -50,6 +50,7 @@ def _installed_cli(
     result = subprocess.run(
         [
             python,
+            "-B",
             "-I",
             str(Path(__file__).with_name("installed_native_cli_fixture.py")),
             "dense",
@@ -189,6 +190,7 @@ def test_installed_reflected_cartier_suffix_exact() -> None:
     result = subprocess.run(
         [
             python,
+            "-B",
             "-I",
             str(Path(__file__).with_name("installed_native_cli_fixture.py")),
             "cartier-suffix",

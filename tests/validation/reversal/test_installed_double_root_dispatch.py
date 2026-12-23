@@ -167,6 +167,7 @@ def test_installed_mixed_adic_can_refuse_from_two_terminal_cones() -> None:
         answer = subprocess.run(
             [
                 python,
+                "-B",
                 "-I",
                 str(fixture),
                 "c0-terminal",

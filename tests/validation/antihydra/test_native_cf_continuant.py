@@ -30,7 +30,7 @@ def test_installed_irregular_head_crosses_into_settled_suffix() -> None:
         pytest.skip("requires an installed native continuant wheel")
     fixture = Path(__file__).with_name("native_cf_irregular_fixture.py")
     subprocess.run(
-        (installed, "-I", str(fixture)), env=installed_environment(), check=True
+        (installed, "-B", "-I", str(fixture)), env=installed_environment(), check=True
     )
 
 
@@ -132,7 +132,7 @@ def test_installed_paired_cylinder_cap(cap: int, status: str) -> None:
         pytest.importorskip("number_compiler.kernels._cf_continuant")
     args = [
         installed or sys.executable,
-        *(["-I"] if installed else []),
+        *(["-B", "-I"] if installed else []),
         "-m",
         "number_compiler",
         "antihydra",

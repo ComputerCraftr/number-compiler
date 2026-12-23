@@ -55,7 +55,7 @@ def cli(*args: str, legacy: bool = False) -> subprocess.CompletedProcess[str]:
     if legacy:
         environment["NUMBER_COMPILER_ENABLE_COMMA_POWERED_INDEX"] = "0"
     return subprocess.run(
-        [sys.executable, "-I", "-m", "number_compiler", "a367620", *args],
+        [sys.executable, "-B", "-I", "-m", "number_compiler", "a367620", *args],
         capture_output=True,
         text=True,
         check=False,

@@ -131,6 +131,7 @@ def main() -> None:
     cli = subprocess.run(
         [
             sys.executable,
+            "-B",
             "-I",
             "-m",
             "number_compiler",

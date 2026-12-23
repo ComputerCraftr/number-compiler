@@ -39,6 +39,7 @@ def test_installed_wide_diagonal(
     proc = subprocess.run(
         [
             python,
+            "-B",
             "-I",
             str(Path(__file__).with_name("installed_native_cli_fixture.py")),
             "wide",

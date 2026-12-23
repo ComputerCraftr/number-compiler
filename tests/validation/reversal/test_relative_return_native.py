@@ -75,6 +75,7 @@ def test_installed_cli_consumes_the_checked_relative_endpoint(
     result = subprocess.run(
         [
             python,
+            "-B",
             "-I",
             str(fixture),
             "relative",

@@ -39,12 +39,12 @@ def console_command(interpreter: str, *args: str) -> list[str]:
 
 def module_command(interpreter: str, *args: str) -> list[str]:
     """Run the package's module entry point in isolated interpreter mode."""
-    return [interpreter, "-I", "-m", "number_compiler", *args]
+    return [interpreter, "-B", "-I", "-m", "number_compiler", *args]
 
 
 def fixture_command(interpreter: str, fixture: Path, *args: str) -> list[str]:
     """Run a fixture in isolated interpreter mode against the selected wheel."""
-    return [interpreter, "-I", str(fixture), *args]
+    return [interpreter, "-B", "-I", str(fixture), *args]
 
 
 def run_installed_wheel_fixture(

@@ -139,6 +139,7 @@ def test_installed_high_cut_and_public_carry_action() -> None:
     completed = subprocess.run(
         [
             python,
+            "-B",
             "-I",
             str(Path(__file__).with_name("installed_centered_subgroup_fixture.py")),
         ],

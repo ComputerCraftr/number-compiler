@@ -44,6 +44,7 @@ def test_installed_native_prime_exports_initializer(tmp_path: Path) -> None:
     resolved = subprocess.run(
         [
             interpreter,
+            "-B",
             "-I",
             str(
                 Path(__file__).resolve().parents[2]

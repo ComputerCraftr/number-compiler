@@ -49,6 +49,7 @@ def verify_installed_oeis(
     oeis_fixture = subprocess.run(
         [
             str(python),
+            "-B",
             "-I",
             str(
                 repository_root()
@@ -69,16 +70,20 @@ def verify_installed_oeis(
     )
     for command, expected in (
         (
-            [str(python), "-I", "-m", "number_compiler", "A000040", "--nth", "1"],
+            [str(python), "-B", "-I", "-m", "number_compiler", "A000040", "--nth", "1"],
             "2",
         ),
         ([str(console), "a000225", "--nth", "0"], "0"),
         ([str(console), "A006577", "--nth", "27", "--info", "metrics"], "111"),
-        ([str(python), "-I", "-m", "number_compiler", "a006577", "--nth", "1"], "0"),
+        (
+            [str(python), "-B", "-I", "-m", "number_compiler", "a006577", "--nth", "1"],
+            "0",
+        ),
         ([str(console), "a000351", "--nth", "0"], "1"),
         (
             [
                 str(python),
+                "-B",
                 "-I",
                 "-m",
                 "number_compiler",

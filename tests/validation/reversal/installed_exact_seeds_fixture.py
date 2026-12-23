@@ -13,7 +13,7 @@ from number_compiler import DoubleReverseTermQuery, NumberCompiler
 
 def _cli(*args: str, expected: int = 0) -> subprocess.CompletedProcess[str]:
     result = subprocess.run(
-        [sys.executable, "-I", "-m", "number_compiler", "2rev10", *args],
+        [sys.executable, "-B", "-I", "-m", "number_compiler", "2rev10", *args],
         capture_output=True,
         text=True,
         timeout=30,

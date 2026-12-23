@@ -23,6 +23,7 @@ def _point_packet(
     run = subprocess.run(
         [
             python,
+            "-B",
             "-I",
             str(runner),
             str(source),

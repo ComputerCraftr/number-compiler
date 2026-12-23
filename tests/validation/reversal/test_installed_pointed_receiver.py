@@ -45,6 +45,7 @@ def test_installed_receiving_route(
     seed = 173488
     command = [
         installed,
+        "-B",
         "-I",
         str(fixture),
         "pointed",
@@ -91,6 +92,7 @@ def test_installed_four_cell_source_guard_skips_the_fifth_read() -> None:
     result = subprocess.run(
         [
             installed,
+            "-B",
             "-I",
             str(fixture),
             "pointed",
@@ -233,6 +235,7 @@ def test_seed_one_cut415_requires_a_source_owned_aperture(
     result = subprocess.run(
         [
             installed,
+            "-B",
             "-I",
             str(fixture),
             "pointed",
