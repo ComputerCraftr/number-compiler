@@ -103,16 +103,11 @@ def _ordinary_directory(path: Path, *, mode: int | None = None) -> os.stat_resul
 
 def _run_store(repository: Path) -> Path:
     from devtools.checks.durable_receipts import (
-        durable_receipt_root,
-        require_private_store,
+        ensure_private_run_store,
     )
 
-    root = durable_receipt_root(repository)
-    root.mkdir(parents=True, exist_ok=True, mode=0o700)
-    require_private_store(root, repository)
-    _ordinary_directory(root)
-    runs = root / "runs"
-    runs.mkdir(exist_ok=True, mode=0o700)
+    runs = ensure_private_run_store(repository)
+    _ordinary_directory(runs.parent, mode=0o700)
     _ordinary_directory(runs, mode=0o700)
     return runs
 

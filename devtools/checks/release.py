@@ -726,15 +726,11 @@ def run_release(
     )
     if durable_lane:
         from devtools.checks.durable_receipts import (
-            durable_receipt_root,
+            ensure_private_run_store,
             require_durable_receipt_root,
-            require_private_store,
         )
 
-        store = durable_receipt_root(repository) / "runs"
-        store.mkdir(parents=True, exist_ok=True, mode=0o700)
-        require_private_store(store.parent, repository)
-        require_private_store(store, repository)
+        store = ensure_private_run_store(repository)
         output_dir = require_durable_receipt_root(
             output_dir
             if output_dir is not None

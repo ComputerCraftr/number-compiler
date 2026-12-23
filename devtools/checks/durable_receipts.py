@@ -115,6 +115,69 @@ def durable_receipt_root(repository: Path) -> Path:
     return require_durable_receipt_root(root, repository)
 
 
+def ensure_private_run_store(repository: Path) -> Path:
+    """Create a first-use store without relaxing existing permissions or links."""
+    root = durable_receipt_root(repository)
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    descriptor = os.open("/", flags)
+    current = Path("/")
+    try:
+        for component in root.parts[1:]:
+            try:
+                os.mkdir(component, 0o700, dir_fd=descriptor)
+            except FileExistsError:
+                pass
+            child = os.open(component, flags, dir_fd=descriptor)
+            try:
+                opened = os.fstat(child)
+                visible = os.stat(component, dir_fd=descriptor, follow_symlinks=False)
+                if (
+                    not stat.S_ISDIR(visible.st_mode)
+                    or (opened.st_dev, opened.st_ino)
+                    != (visible.st_dev, visible.st_ino)
+                    or opened.st_uid not in (0, os.geteuid())
+                    or opened.st_mode & 0o022
+                ):
+                    raise ValueError("unsafe durable store ancestor")
+                current /= component
+                if current == root and (
+                    opened.st_uid != os.geteuid()
+                    or stat.S_IMODE(opened.st_mode) != 0o700
+                ):
+                    raise ValueError(
+                        "durable receipt store must be owned and mode 0700"
+                    )
+            except BaseException:
+                os.close(child)
+                raise
+            os.close(descriptor)
+            descriptor = child
+        try:
+            os.mkdir("runs", 0o700, dir_fd=descriptor)
+        except FileExistsError:
+            pass
+        runs_fd = os.open("runs", flags, dir_fd=descriptor)
+        try:
+            opened = os.fstat(runs_fd)
+            visible = os.stat("runs", dir_fd=descriptor, follow_symlinks=False)
+            if (
+                not stat.S_ISDIR(visible.st_mode)
+                or (opened.st_dev, opened.st_ino) != (visible.st_dev, visible.st_ino)
+                or opened.st_uid != os.geteuid()
+                or stat.S_IMODE(opened.st_mode) != 0o700
+            ):
+                raise ValueError("durable run store must be owned and mode 0700")
+            _check_directory_identity(descriptor, root, repository)
+            _check_directory_identity(runs_fd, root / "runs", repository)
+            os.fsync(descriptor)
+        finally:
+            os.close(runs_fd)
+    finally:
+        os.close(descriptor)
+    require_private_store(root, repository)
+    return require_private_store(root / "runs", repository)
+
+
 def _open_directory(path: Path) -> int:
     """Open a directory by a no-follow descriptor chain."""
     flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW

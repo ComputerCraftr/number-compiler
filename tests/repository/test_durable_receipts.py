@@ -1,10 +1,59 @@
 """New release receipts must survive cleanup of temporary worktrees."""
 
+import os
+import stat
+import tempfile
 from pathlib import Path
 
 import pytest
 
 from devtools.checks import durable_receipts
+
+
+def test_first_use_store_is_private_and_existing_unsafe_root_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    parent = Path.home() / ".local/share/number-compiler/test-receipts"
+    parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    monkeypatch.setattr(
+        durable_receipts, "_git", lambda *_args: b"worktree /example/worktree\0"
+    )
+    with tempfile.TemporaryDirectory(prefix="store-", dir=parent) as name:
+        base = Path(name)
+        root = base / "new" / "nested" / "repo-key"
+        monkeypatch.setenv("NUMBER_COMPILER_RECEIPT_ROOT", str(root))
+        previous = os.umask(0o027)
+        try:
+            runs = durable_receipts.ensure_private_run_store(Path("/example/worktree"))
+        finally:
+            os.umask(previous)
+        assert runs == root / "runs"
+        assert stat.S_IMODE(root.stat().st_mode) == 0o700
+        assert stat.S_IMODE(runs.stat().st_mode) == 0o700
+        assert (
+            durable_receipts.ensure_private_run_store(Path("/example/worktree")) == runs
+        )
+
+        unsafe = base / "unsafe"
+        unsafe.mkdir(mode=0o750)
+        unsafe.chmod(0o750)
+        monkeypatch.setenv("NUMBER_COMPILER_RECEIPT_ROOT", str(unsafe))
+        with pytest.raises(ValueError, match="mode 0700"):
+            durable_receipts.ensure_private_run_store(Path("/example/worktree"))
+        assert stat.S_IMODE(unsafe.stat().st_mode) == 0o750
+        assert not (unsafe / "runs").exists()
+
+        (runs).chmod(0o750)
+        monkeypatch.setenv("NUMBER_COMPILER_RECEIPT_ROOT", str(root))
+        with pytest.raises(ValueError, match="mode 0700"):
+            durable_receipts.ensure_private_run_store(Path("/example/worktree"))
+        assert stat.S_IMODE(runs.stat().st_mode) == 0o750
+
+        alias = base / "alias"
+        alias.symlink_to(root, target_is_directory=True)
+        monkeypatch.setenv("NUMBER_COMPILER_RECEIPT_ROOT", str(alias))
+        with pytest.raises((OSError, ValueError)):
+            durable_receipts.ensure_private_run_store(Path("/example/worktree"))
 
 
 def test_reject_temporary_roots_and_symlink_alias(
