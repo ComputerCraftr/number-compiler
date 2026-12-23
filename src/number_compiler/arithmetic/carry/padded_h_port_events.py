@@ -23,7 +23,22 @@ class PaddedHPortEvent:
 
     def token(self) -> int:
         """Pack the four bounded values without dropping ×5 carry planes."""
+        if any(
+            type(value) is not int or not 0 <= value < 5
+            for value in (self.c1, self.c2, self.r1, self.r2)
+        ):
+            raise ValueError("padded H event channel is outside 0..4")
         return ((self.c1 * 5 + self.c2) * 5 + self.r1) * 5 + self.r2
+
+    @classmethod
+    def from_token(cls, token: int) -> PaddedHPortEvent:
+        """Recover all four channels from a stored nonnegative event token."""
+        if type(token) is not int or not 0 <= token < 5**4:
+            raise ValueError("invalid padded H event token")
+        remaining, r2 = divmod(token, 5)
+        remaining, r1 = divmod(remaining, 5)
+        c1, c2 = divmod(remaining, 5)
+        return cls(c1, c2, r1, r2)
 
 
 def padded_h_pair_ports(

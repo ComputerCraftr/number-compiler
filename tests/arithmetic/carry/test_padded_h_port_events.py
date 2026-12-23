@@ -5,6 +5,7 @@ import pytest
 from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
 from number_compiler.arithmetic.automata.slp_walks import symbol_at
 from number_compiler.arithmetic.carry.padded_h_port_events import (
+    PaddedHPortEvent,
     padded_h_pair_ports,
     padded_h_port_emitter,
 )
@@ -26,6 +27,7 @@ def test_port_outputs_and_complements_match_every_cell(multiplier: int) -> None:
             ) == padded_h_cell(previous, current, multiplier)
             complement = padded_h_pair_ports(99 - previous, 99 - current, multiplier)
             for actual, transformed in zip((first, second), complement, strict=True):
+                assert PaddedHPortEvent.from_token(actual.token()) == actual
                 assert transformed.c1 == multiplier - 1 - actual.c1
                 assert transformed.c2 == multiplier - 1 - actual.c2
                 assert transformed.r1 == divisor - 1 - actual.r1
@@ -79,3 +81,7 @@ def test_port_input_checks_and_five_high_plane() -> None:
         padded_h_pair_ports(0, 100, 5)
     with pytest.raises(ValueError):
         padded_h_pair_ports(0, 0, 3)
+    with pytest.raises(ValueError):
+        PaddedHPortEvent.from_token(True)
+    with pytest.raises(ValueError):
+        PaddedHPortEvent(5, 0, 0, 0).token()
