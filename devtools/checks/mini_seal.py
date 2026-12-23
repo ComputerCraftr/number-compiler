@@ -10,6 +10,7 @@ import tempfile
 import time
 from pathlib import Path
 
+from devtools.checks.acceptance_native import installed_test_paths
 from devtools.checks.bounded_release_evidence import (
     validate_bounded_release,
 )
@@ -98,21 +99,21 @@ def main(arguments: list[str]) -> None:
                 check=True,
                 timeout=15,
             )
-        supplied = {
-            "NUMBER_COMPILER_INSTALLED_PYTHON": str(home / "native/bin/python"),
-            "NUMBER_COMPILER_INSTALLED_PURE_PYTHON": str(home / "pure/bin/python"),
-            "NUMBER_COMPILER_INSTALLED_COLLATZ_PYTHON": str(home / "native/bin/python"),
-        }
         install_seconds = time.monotonic() - started
         run = None
         try:
-            with EvidenceRun(
-                root=root,
-                output_dir=output,
-                limits=evidence_limits(),
-                evidence_mode="acceptance",
-                durable_repository=root,
-            ) as run:
+            with (
+                installed_test_paths(
+                    home / "native/bin/python", home / "pure/bin/python"
+                ),
+                EvidenceRun(
+                    root=root,
+                    output_dir=output,
+                    limits=evidence_limits(),
+                    evidence_mode="acceptance",
+                    durable_repository=root,
+                ) as run,
+            ):
                 unit_start = time.monotonic()
                 if not run_pytest_workers(
                     run,
@@ -141,7 +142,7 @@ def main(arguments: list[str]) -> None:
                     "native": home / "native",
                     "pure": home / "pure",
                 }
-                env = turn_environment(root, supplied)
+                env = turn_environment(root, {})
                 context = capture_origin_context(
                     root,
                     directory,
@@ -155,12 +156,17 @@ def main(arguments: list[str]) -> None:
                 context_seconds = time.monotonic() - context_start
                 attempts_start = time.monotonic()
                 plan, attempts = run_bounded_attempts(
-                    context, environment=supplied, weights={}
+                    context, environment={}, weights={}
                 )
                 if len(plan) != 1 or len(attempts) != 1:
                     raise ValueError("expected one validation shard")
                 attempts_seconds = time.monotonic() - attempts_start
                 seal_start = time.monotonic()
+                from devtools.checks.shard_reuse_inputs import prepare_shard_inputs
+
+                prepare_shard_inputs(context)
+                if not (directory / "shard-inputs.json").is_file():
+                    raise ValueError("missing diagnostic shard inputs")
                 step = supervised_seal(context, timeout=60)
                 seal_seconds = time.monotonic() - seal_start
                 validate_start = time.monotonic()

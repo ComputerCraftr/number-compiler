@@ -241,11 +241,18 @@ def _installed_test_pair(
 ) -> Generator[None, None, None]:
     if native.installed_python is None or pure.installed_python is None:
         raise ValueError("installed tests require both verified interpreters")
-    native_python = str(native.installed_python)
+    with installed_test_paths(native.installed_python, pure.installed_python):
+        yield
+
+
+@contextmanager
+def installed_test_paths(native: Path, pure: Path) -> Generator[None, None, None]:
+    """Scope installed interpreter roles to the running checks."""
+    native_python = str(native)
     values = {
         "NUMBER_COMPILER_INSTALLED_PYTHON": native_python,
         "NUMBER_COMPILER_INSTALLED_COLLATZ_PYTHON": native_python,
-        "NUMBER_COMPILER_INSTALLED_PURE_PYTHON": str(pure.installed_python),
+        "NUMBER_COMPILER_INSTALLED_PURE_PYTHON": str(pure),
     }
     previous = {key: os.environ.get(key) for key in values}
     os.environ.update(values)
