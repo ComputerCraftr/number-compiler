@@ -67,17 +67,28 @@ theorem double_reverse_ordered_source_carries:
     map double_reverse_directed_carries (double_reverse_ring_ordered_triples steps motif i)"
   using double_reverse_ordered_source_triples[OF assms] by simp
 
+lemma ordered_threshold_quotient:
+  fixes d :: nat
+  assumes digit: "d < 10"
+  shows "d div 5 = threshold5_digit d"
+proof -
+  have scale: "2*d div 10 = d div 5"
+    using div_mult_mult1[of "2::nat" d 5] by simp
+  show ?thesis using decimal_double_digit_quotient[OF digit, of 0]
+    by (simp add: scale threshold5_digit_def decimal_double_bit_def)
+qed
+
 lemma double_reverse_second_carry_from_two_pass:
   fixes center right :: nat
   assumes "center < 10"
   shows "((2*right + center div 5) mod 10) div 5 =
     threshold5_digit ((2*right + threshold5_digit center) mod 10)"
-  using assms by (auto simp: threshold5_digit_def; presburger)
+  by (simp only: ordered_threshold_quotient[OF assms]; rule ordered_threshold_quotient; simp)
 
 lemma double_reverse_first_carry_from_cut:
   assumes "i < length source" "source ! i < 10"
   shows "double_reverse_cut_carry source i = source ! i div 5"
-  using assms by (auto simp: double_reverse_cut_carry_def threshold5_digit_def; presburger)
+  by (simp add: double_reverse_cut_carry_def assms(1) ordered_threshold_quotient[OF assms(2)])
 
 text \<open>When a complemented return frame is composed with a later block,
 its parity observer must retain the later block's duration. A channel with
@@ -106,7 +117,7 @@ lemma ordered_port_xor_append:
   by (induction xs) auto
 
 ML \<open>
-  val checked = @{thms double_reverse_ordered_source_triples
+  val checked = @{thms ordered_threshold_quotient double_reverse_ordered_source_triples
     double_reverse_ordered_source_carries double_reverse_second_carry_from_two_pass
     double_reverse_first_carry_from_cut ordered_port_one_ceiling_twist
     ordered_port_four_ceiling_twist ordered_port_xor_append};
