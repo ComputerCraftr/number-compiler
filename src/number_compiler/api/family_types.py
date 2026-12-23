@@ -22,6 +22,7 @@ from number_compiler.api.cli_types import (
     CommaObservationOptions,
     DoubleReverseObservationOptions,
     FiveReverseObservationOptions,
+    InformationOptions,
     NoObservations,
     ObservationOptions,
     PrimeObservationOptions,
@@ -70,6 +71,7 @@ _OBSERVATION_OPTION_TYPES = (
     CollatzEventObservationOptions,
     AntihydraObservationOptions,
     CommaObservationOptions,
+    InformationOptions,
     PrimeObservationOptions,
     SpecialObservationOptions,
 )

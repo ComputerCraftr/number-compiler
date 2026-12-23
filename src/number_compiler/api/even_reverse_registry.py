@@ -1,9 +1,11 @@
 """Registry declarations for bounded ordinary even-radix reversal."""
 
+from number_compiler.api.cli_types import InformationOptions
 from number_compiler.api.family_types import (
     AdapterBinding,
     FamilyCapability,
     FamilySpec,
+    ObservationValueBinding,
 )
 from number_compiler.api.observation_types import (
     IndexUnit,
@@ -35,6 +37,7 @@ def specs() -> tuple[FamilySpec, FamilySpec, FamilySpec]:
                 "admit_noop",
                 "observe_noop",
             ),
+            term_observation=ObservationValueBinding(InformationOptions),
         )
 
     return (

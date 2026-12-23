@@ -621,11 +621,16 @@ class AntihydraObservationOptions:
 
 
 @dataclass(frozen=True, slots=True)
-class CommaObservationOptions:
+class InformationOptions:
     info: tuple[ObservationId, ...] = ()
 
     def __post_init__(self) -> None:
         validate_info_names(self.info)
+
+
+@dataclass(frozen=True, slots=True)
+class CommaObservationOptions(InformationOptions):
+    """Keep the Comma observation type distinct from generic metrics."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -704,7 +709,7 @@ ObservationOptions: TypeAlias = (
     | CollatzTermObservationOptions
     | CollatzEventObservationOptions
     | AntihydraObservationOptions
-    | CommaObservationOptions
+    | InformationOptions
     | PrimeObservationOptions
     | SpecialObservationOptions
 )
@@ -901,6 +906,7 @@ __all__ = [
     "CollatzEventObservationOptions",
     "CollatzTermObservationOptions",
     "CommaObservationOptions",
+    "InformationOptions",
     "DoubleReverseObservationOptions",
     "FiveReverseObservationOptions",
     "XorRev8ObservationOptions",
