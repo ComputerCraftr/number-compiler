@@ -124,10 +124,12 @@ def validate_and_merge(
         raise ValueError("coverage output overlaps input evidence")
     cases: dict[str, ET.Element] = {}
     properties: ET.Element | None = None
+    reused = False
     for shard, directory in zip(shards, attempts, strict=True):
         if directory.is_symlink() or not directory.is_dir():
             raise ValueError("invalid shard attempt directory")
         historical_source = verify_origin(directory, shard)
+        reused |= historical_source is not None
         if read_nodes(directory / "selection.json") != shard.nodes:
             raise ValueError("shard selection differs from its plan")
         expected = tuple(node for node, _ in shard.nodes)
@@ -164,17 +166,19 @@ def validate_and_merge(
         raise ValueError("authoritative collection changed during validation")
     for shard, directory in zip(shards, attempts, strict=True):
         verify_origin(directory, shard)
-    live = git_source(root)
-    derived = {
-        GIT_COMMIT_BEFORE: live.commit,
-        GIT_COMMIT_AFTER: live.commit,
-        GIT_TREE_BEFORE: live.tree,
-        GIT_TREE_AFTER: live.tree,
-        GIT_OBJECT_FORMAT_BEFORE: live.object_format,
-        GIT_OBJECT_FORMAT_AFTER: live.object_format,
-        GIT_DIRTY_BEFORE: str(live.dirty).lower(),
-        GIT_DIRTY_AFTER: str(live.dirty).lower(),
-    }
+    derived: dict[str, str] = {}
+    if reused:
+        live = git_source(root)
+        derived = {
+            GIT_COMMIT_BEFORE: live.commit,
+            GIT_COMMIT_AFTER: live.commit,
+            GIT_TREE_BEFORE: live.tree,
+            GIT_TREE_AFTER: live.tree,
+            GIT_OBJECT_FORMAT_BEFORE: live.object_format,
+            GIT_OBJECT_FORMAT_AFTER: live.object_format,
+            GIT_DIRTY_BEFORE: str(live.dirty).lower(),
+            GIT_DIRTY_AFTER: str(live.dirty).lower(),
+        }
     for prop in properties.findall("property"):
         if prop.get("name") in derived:
             prop.set("value", derived[str(prop.get("name"))])
