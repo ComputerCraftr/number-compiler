@@ -121,14 +121,18 @@ def advance_periodic_blocks_slp(
             charge = 4 * (left_len + right_len + span + motif_length)
             if scratch.try_acquire(charge, charge):
                 try:
-                    left = bytes(symbol_at(arena, root, i) for i in range(left_len))
-                    right = bytes(
+                    left_cells = bytes(
+                        symbol_at(arena, root, i) for i in range(left_len)
+                    )
+                    right_cells = bytes(
                         symbol_at(arena, root, i) for i in range(right_start, cells)
                     )
                     word = tuple(
                         symbol_at(arena, motif, i) for i in range(motif_length)
                     )
-                    left_out, right_out = cyclic_power.edges(left, right, span)
+                    left_out, right_out = cyclic_power.edges(
+                        left_cells, right_cells, span
+                    )
                     if len(left_out) != left_len or len(right_out) != right_len:
                         raise ValueError("invalid native periodic edge response")
                     target, phase = cyclic_power.power(
@@ -136,12 +140,14 @@ def advance_periodic_blocks_slp(
                     )
                     pointed = rotate_ring(target, phase)
                     turns, tail = divmod(run_length - span, len(pointed))
-                    middle = arena.repeat(arena.word(pointed), turns)
+                    middle_root = arena.repeat(arena.word(pointed), turns)
                     if tail:
-                        middle = arena.concat(middle, arena.word(pointed[:tail]))
+                        middle_root = arena.concat(
+                            middle_root, arena.word(pointed[:tail])
+                        )
                     cyclic_power.local_cells += span * (left_len + right_len + span)
                     return arena.concat_many(
-                        (arena.word(left_out), middle, arena.word(right_out))
+                        (arena.word(left_out), middle_root, arena.word(right_out))
                     )
                 finally:
                     scratch.release(charge, charge)
