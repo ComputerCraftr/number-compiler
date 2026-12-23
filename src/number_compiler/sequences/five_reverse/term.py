@@ -369,7 +369,7 @@ class FiveReverseTerm(FiveSelectedWidthMixin):
                 raise accounting_error from error
             raise
 
-    def padded_source_value(self, steps: int) -> int:
+    def padded_source_value(self, steps: int, *, native_selected: bool = False) -> int:
         """Compile an exact padded candidate from this term's bound source."""
         from number_compiler.arithmetic.carry.reflected_h_power import padded_h_endpoint
 
@@ -385,6 +385,7 @@ class FiveReverseTerm(FiveSelectedWidthMixin):
             ledger=self.resource_ledger,
             scratch_owner=self._scratch_owner,
             max_state_bits=self.max_state_bits,
+            use_slp_power=native_selected,
         )
 
     def publish_padded_source(self, arena: LedgerSLPArena, steps: int) -> int:

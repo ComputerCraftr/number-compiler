@@ -457,6 +457,23 @@ class FiveReverseSourceAdapter:
         self.validate_action(action)
         self._validate_view_source(source)
         exact = cast(FiveReverseAction, action)
+        from number_compiler.arithmetic.carry.reflected_h_power import (
+            native_periodic_source_enabled,
+        )
+
+        if (
+            source.binding.action == FiveReverseAction(0)
+            and source.payload == self.source.seed
+            and native_periodic_source_enabled(
+                self.source.seed,
+                exact.steps,
+                5,
+                self.term.max_state_bits,
+                self.ledger,
+                self.term._scratch_owner,
+            )
+        ):
+            return self.padded_source_candidate(exact, source, native_selected=True)
         cumulative = self.compose_actions(source.binding.action, exact)
         return self._candidate(
             self.apply_steps(cast(int, source.payload), exact.steps), cumulative
@@ -484,7 +501,11 @@ class FiveReverseSourceAdapter:
         return value
 
     def padded_source_candidate(
-        self, action: Hashable, source: SourceImageView
+        self,
+        action: Hashable,
+        source: SourceImageView,
+        *,
+        native_selected: bool = False,
     ) -> SourceImageCandidate:
         """Compile an explicit candidate from this owner's initial source."""
         self.validate_action(action)
@@ -495,7 +516,10 @@ class FiveReverseSourceAdapter:
         ):
             raise ValueError("padded action requires its original source image")
         exact = cast(FiveReverseAction, action)
-        return self._candidate(self.term.padded_source_value(exact.steps), exact)
+        return self._candidate(
+            self.term.padded_source_value(exact.steps, native_selected=native_selected),
+            exact,
+        )
 
     def _candidate(self, value: int, action: FiveReverseAction) -> SourceImageCandidate:
         self.validate_payload(value)

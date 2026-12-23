@@ -676,6 +676,27 @@ class DoubleReverseSourceAdapter:
         exact_action = cast(DoubleReverseAction, action)
         result: int | None = None
         powered_action: DoubleReversePortAction | None = None
+        # The periodic receiver is admitted only for this source's issued
+        # initial view and its conservative physical halo and bit budget.
+        from number_compiler.arithmetic.carry.reflected_h_power import (
+            native_periodic_source_enabled,
+        )
+
+        if (
+            prior.action.steps == 0
+            and prior.root == self.source.root
+            and native_periodic_source_enabled(
+                self.source.seed,
+                exact_action.steps,
+                2,
+                self.max_state_bits,
+                self.ledger,
+                self.scratch_owner,
+            )
+        ):
+            return self.padded_source_candidate(
+                exact_action, source, native_selected=True
+            )
         if (
             prior.action.steps == 0
             and prior.root == self.source.root
@@ -774,7 +795,7 @@ class DoubleReverseSourceAdapter:
         )
 
     def padded_source_candidate(
-        self, action: object, source: SourceImageView
+        self, action: object, source: SourceImageView, *, native_selected: bool = False
     ) -> SourceImageCandidate:
         """Compile a padded candidate from this adapter's exact source image.
 
@@ -795,6 +816,7 @@ class DoubleReverseSourceAdapter:
             arena=self.arena,
             scratch_owner=self.scratch_owner,
             max_state_bits=self.max_state_bits,
+            use_slp_power=native_selected,
         )
         payload = DoubleReverseImage(
             self.issuer, self._image_source, exact_action, result

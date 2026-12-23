@@ -50,6 +50,7 @@ class TemporalSquareStats:
     cyclic_action_hits: int = 0
     cyclic_local_cells: int = 0
     cyclic_cone_shortcuts: int = 0
+    cyclic_native_batches: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -112,6 +113,8 @@ class CarrySpacetimePower:
         four_cell_action: Callable[[int, int, int, int], tuple[int, int]] | None = None,
         eight_cell_action: Callable[[tuple[int, ...]], tuple[int, int, int, int]]
         | None = None,
+        ring_batch: Callable[[bytes, int], tuple[bytes, int, int]] | None = None,
+        ring_edges: Callable[[bytes, bytes, int], tuple[bytes, bytes]] | None = None,
     ) -> None:
         if (cell_action is None) == (four_cell_action is None):
             raise ValueError("a temporal cone requires exactly one local action")
@@ -148,6 +151,8 @@ class CarrySpacetimePower:
                 ),
                 scratch.acquire,
                 scratch.release,
+                batch=ring_batch,
+                edges=ring_edges,
             )
         )
 
@@ -174,6 +179,11 @@ class CarrySpacetimePower:
             ),
             cyclic_local_cells=(
                 0 if self._cyclic_power is None else self._cyclic_power.local_cells
+            ),
+            cyclic_native_batches=(
+                0
+                if self._cyclic_power is None
+                else self._cyclic_power.native_batch_hits
             ),
             cyclic_cone_shortcuts=(
                 0 if self._ring_tiles is None else self._ring_tiles.shortcuts

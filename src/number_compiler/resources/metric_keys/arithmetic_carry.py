@@ -21,3 +21,5 @@ REVERSE_PORT_PREDICATE_STATE_EVALUATIONS: Final = (
 REVERSE_PORT_PRIMITIVE_OUTPUT_EVALUATIONS: Final = (
     "reverse_port_primitive_output_evaluations"
 )
+
+REFLECTED_H_CYCLIC_NATIVE_BATCHES: Final = "reflected_h_cyclic_native_batches"

@@ -47,10 +47,15 @@ class CyclicWordPower:
         step: Callable[[Ring], Ring],
         reserve: Callable[[int, int], None] | None = None,
         release: Callable[[int, int], None] | None = None,
+        batch: Callable[[bytes, int], tuple[bytes, int, int]] | None = None,
+        edges: Callable[[bytes, bytes, int], tuple[bytes, bytes]] | None = None,
     ) -> None:
         if (reserve is None) != (release is None):
             raise ValueError("incomplete cyclic action resource handles")
         self._step = step
+        self._batch = batch
+        self.edges = edges
+        self.native_batch_hits = 0
         self._reserve = reserve
         self._release = release
         self._memo: dict[RingKey, RingAction] = {}
@@ -155,6 +160,27 @@ class CyclicWordPower:
             return first_target, (
                 entry + first_shift * pow(2, depth, len(first_target))
             ) % len(first_target)
+        # A bounded direct batch executes only the requested action. It is a
+        # periodic interior action, with its halo authenticated by the caller.
+        if self._batch is not None and 1 <= depth <= 10 and len(canonical) <= 32:
+            charge = 4 * len(canonical)
+            if self._reserve is not None:
+                self._reserve(charge, charge)
+            try:
+                result, executed, skipped = self._batch(bytes(canonical), 1 << depth)
+                if executed < 1 or skipped < 0 or executed + skipped != 1 << depth:
+                    raise ValueError("invalid native cyclic action accounting")
+                if len(result) != len(canonical) or any(
+                    value >= 100 for value in result
+                ):
+                    raise ValueError("invalid native cyclic action result")
+                target, shift = canonical_ring(tuple(result))
+                self.native_batch_hits += 1
+                self.local_cells += len(canonical) * executed
+                return target, (entry + shift) % len(target)
+            finally:
+                if self._release is not None:
+                    self._release(charge, charge)
         if depth >= 7:
             try:
                 closed = self._closed_orbit_power(canonical, depth)

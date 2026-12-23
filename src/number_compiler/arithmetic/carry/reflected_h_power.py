@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import Callable
 from contextlib import closing
 from dataclasses import dataclass
@@ -36,6 +37,83 @@ def padded_h_workload(seed: int, steps: int, max_state_bits: int) -> bool:
         return False
     width_bound = (bits * 30103 + 99999) // 100000
     return (3322 * (width_bound + steps + 1) + 999) // 1000 <= max_state_bits
+
+
+def native_periodic_source_enabled(
+    seed: int,
+    steps: int,
+    multiplier: int,
+    max_state_bits: int,
+    ledger: ResourceLedger,
+    owner: int,
+) -> bool:
+    """Check the finite source and conservative halo before constructing an SLP."""
+    if os.environ.get("NUMBER_COMPILER_ENABLE_PERIODIC_NATIVE") != "1":
+        return False
+    if (
+        multiplier == 5
+        and os.environ.get("NUMBER_COMPILER_ENABLE_PERIODIC_NATIVE_X5") != "1"
+    ):
+        return False
+    if multiplier not in (2, 5) or not padded_h_workload(seed, steps, max_state_bits):
+        return False
+    from number_compiler.kernels import native_reverse_enabled
+
+    if (
+        not native_reverse_enabled()
+        or _native_periodic_batch(multiplier) is None
+        or _native_periodic_edges(multiplier) is None
+    ):
+        return False
+    width = (seed.bit_length() * 30103 + 99999) // 100000 + 1
+    try:
+        with ledger.reservation(owner, entries=4 * (width + 4), nodes=4 * (width + 4)):
+            cells, _ = _admit_padded_h_inlet(seed, steps, multiplier, max_state_bits)
+            return _periodic_cell_parts(cells) is not None
+    except BlockContextBudgetExceeded:
+        return False
+
+
+def _native_periodic_batch(
+    multiplier: int,
+) -> Callable[[bytes, int], tuple[bytes, int, int]] | None:
+    from number_compiler.kernels import (
+        native_reverse_enabled,
+        reflected_multiply_module,
+    )
+
+    if not native_reverse_enabled():
+        return None
+    kernel = getattr(reflected_multiply_module(), "periodic_h_batch", None)
+    if not callable(kernel):
+        return None
+
+    def run(word: bytes, steps: int) -> tuple[bytes, int, int]:
+        result: tuple[bytes, int, int] = kernel(word, multiplier, steps)
+        return result
+
+    return run
+
+
+def _native_periodic_edges(
+    multiplier: int,
+) -> Callable[[bytes, bytes, int], tuple[bytes, bytes]] | None:
+    from number_compiler.kernels import (
+        native_reverse_enabled,
+        reflected_multiply_module,
+    )
+
+    if not native_reverse_enabled():
+        return None
+    kernel = getattr(reflected_multiply_module(), "periodic_h_edges", None)
+    if not callable(kernel):
+        return None
+
+    def run(left: bytes, right: bytes, steps: int) -> tuple[bytes, bytes]:
+        result: tuple[bytes, bytes] = kernel(left, right, multiplier, steps)
+        return result
+
+    return run
 
 
 def padded_h_cell(previous: int, current: int, multiplier: int) -> int:
@@ -390,18 +468,11 @@ def _decimal_slp_from_cells(
             rows.clear()
 
 
-def _exact_periodic_cell_source(arena: LedgerSLPArena, cells: tuple[int, ...]) -> int:
-    """Compile an *authenticated finite* periodic cell source before H work.
-
-    The source has already been decoded at the inlet. Check actual equality
-    against candidate periods (including at most two exceptional cells at
-    either physical end) before issuing any REPEAT node. This is not temporal
-    cycle discovery: it never extends the given finite word or replays H.
-    Small/dense inputs use the original word constructor unchanged.
-    """
+def _periodic_cell_parts(cells: tuple[int, ...]) -> tuple[int, int, int] | None:
+    """Check the finite source, including both exceptional boundary fringes."""
     size = len(cells)
     if size < 128:
-        return arena.word(cells)
+        return None
     comparisons_left = 4 * size
     for period in range(1, min(16, size // 4) + 1):
         for total_fringe in range(5):
@@ -414,25 +485,32 @@ def _exact_periodic_cell_source(arena: LedgerSLPArena, cells: tuple[int, ...]) -
                     continue
                 for index in range(left + period, size - right):
                     if comparisons_left == 0:
-                        return arena.word(cells)
+                        return None
                     comparisons_left -= 1
                     if cells[index] != cells[left + (index - left) % period]:
                         break
                 else:
-                    center = arena.repeat(
-                        arena.word(cells[left : left + period]),
-                        length // period,
-                    )
-                    return arena.concat_many(
-                        (
-                            arena.word(cells[:left]),
-                            center,
-                            arena.word(cells[size - right :])
-                            if right
-                            else arena.empty_id,
-                        )
-                    )
-    return arena.word(cells)
+                    return left, right, period
+    return None
+
+
+def _exact_periodic_cell_source(arena: LedgerSLPArena, cells: tuple[int, ...]) -> int:
+    """Compile a checked finite source without extending its fringe."""
+    parts = _periodic_cell_parts(cells)
+    if parts is None:
+        return arena.word(cells)
+    left, right, period = parts
+    size = len(cells)
+    center = arena.repeat(
+        arena.word(cells[left : left + period]), (size - left - right) // period
+    )
+    return arena.concat_many(
+        (
+            arena.word(cells[:left]),
+            center,
+            arena.word(cells[size - right :]) if right else arena.empty_id,
+        )
+    )
 
 
 def _padded_h_inlet(
@@ -476,6 +554,9 @@ def _retire_padded_h_power(
         stats = bank.stats
         ledger.bump(carry_keys.REFLECTED_H_PRIMITIVE_TRANSITIONS, transitions)
         ledger.bump(carry_keys.REFLECTED_H_COMPUTED_CONES, stats.temporal_cones)
+        ledger.bump(
+            carry_keys.REFLECTED_H_CYCLIC_NATIVE_BATCHES, stats.cyclic_native_batches
+        )
         ledger.bump(carry_keys.REFLECTED_H_REUSED_CONES, stats.reused_cones)
         ledger.bump(
             carry_keys.REFLECTED_H_CYCLIC_ACTION_MISSES, stats.cyclic_action_misses
@@ -554,7 +635,28 @@ def _padded_h_execute_slp(
                 scratch_owner,
             )
             with TemporalSquareScratchReservation(reservation) as scratch:
-                bank = CarrySpacetimePower(scratch, None, None, cell_action=transition)
+                bank = CarrySpacetimePower(
+                    scratch,
+                    None,
+                    None,
+                    cell_action=transition,
+                    ring_batch=_native_periodic_batch(multiplier)
+                    if os.environ.get("NUMBER_COMPILER_ENABLE_PERIODIC_NATIVE") == "1"
+                    and (
+                        multiplier == 2
+                        or os.environ.get("NUMBER_COMPILER_ENABLE_PERIODIC_NATIVE_X5")
+                        == "1"
+                    )
+                    else None,
+                    ring_edges=_native_periodic_edges(multiplier)
+                    if os.environ.get("NUMBER_COMPILER_ENABLE_PERIODIC_NATIVE") == "1"
+                    and (
+                        multiplier == 2
+                        or os.environ.get("NUMBER_COMPILER_ENABLE_PERIODIC_NATIVE_X5")
+                        == "1"
+                    )
+                    else None,
+                )
                 try:
                     for bit in range(steps.bit_length() - 1, -1, -1):
                         if steps & (1 << bit):

@@ -1,0 +1,71 @@
+"""Finite source seams agree with the literal H action for both families."""
+
+import pytest
+
+from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
+from number_compiler.arithmetic.automata.temporal_cone import (
+    CarrySpacetimePower,
+    TemporalSquareScratchReservation,
+)
+from number_compiler.arithmetic.carry.reflected_h_power import padded_h_cell
+from number_compiler.resources.ledger import ResourceLedger
+from number_compiler.resources.owned_memo import LedgerReservation
+
+
+@pytest.mark.parametrize("multiplier", (2, 5))
+@pytest.mark.parametrize("span", (1, 2, 4, 8, 16))
+@pytest.mark.parametrize("fringe", (((), ()), ((7, 3), (9, 0))))
+def test_native_seam_interface_matches_literal(
+    multiplier: int, span: int, fringe: tuple[tuple[int, ...], tuple[int, ...]]
+) -> None:
+    def action(left: int, right: int) -> int:
+        return padded_h_cell(left, right, multiplier)
+
+    def batch(word: bytes, steps: int) -> tuple[bytes, int, int]:
+        row = list(word)
+        for _ in range(steps):
+            row = [action(row[i - 1], value) for i, value in enumerate(row)]
+        return bytes(row), steps, 0
+
+    def edges(left: bytes, right: bytes, steps: int) -> tuple[bytes, bytes]:
+        a = list(left)
+        b = list(right) + [0] * steps
+        for _ in range(steps):
+            a = [action(a[i - 1] if i else 0, value) for i, value in enumerate(a)]
+            b = [action(b[i - 1] if i else 0, value) for i, value in enumerate(b)]
+        return bytes(a), bytes(b[steps:])
+
+    ledger = ResourceLedger()
+    owner = ledger.register("native-periodic-test", "scratch")
+    arena = LedgerSLPArena(ledger, "native-periodic-test", "grammar")
+    prefix, suffix = fringe
+    motif = (11, 64, 27)
+    source = prefix + motif * 32 + suffix
+    try:
+        root = arena.concat_many(
+            (
+                arena.word(prefix),
+                arena.repeat(arena.word(motif), 32),
+                arena.word(suffix),
+            )
+        )
+        with TemporalSquareScratchReservation(
+            LedgerReservation(ledger, owner)
+        ) as scratch:
+            bank = CarrySpacetimePower(
+                scratch,
+                None,
+                None,
+                cell_action=action,
+                ring_batch=batch,
+                ring_edges=edges,
+            )
+            try:
+                output = bank.advance_blocks_slp(arena, root, span)
+                assert arena.materialize(output) == bank.advance_blocks(source, span)
+            finally:
+                bank.release_temporary_storage()
+        assert ledger.account_usage(owner) == (0, 0)
+    finally:
+        arena.dispose()
+        ledger.mark_disposed(owner)

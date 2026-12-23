@@ -55,10 +55,6 @@ def advance_periodic_blocks_slp(
     """
     cells = arena.nodes[root].length
     blocks = (cells + span - 1) // span
-    # A short word is cheaper through the original exact tile kernel.
-    # Do not pay for source quotient discovery when it cannot amortize.
-    if blocks <= 32:
-        return None
     # Find a complete REPEAT subtree and its exact offset without ever
     # descending into the subtree's physical occurrences. Bound this
     # search by DAG structure, not by the requested temporal horizon.
@@ -102,6 +98,55 @@ def advance_periodic_blocks_slp(
     offset, motif, run_length = selected
     motif_length = arena.nodes[motif].length
     if not motif_length:
+        return None
+    # An authenticated repeated middle can be advanced as one circular
+    # action. The finite seams remain exact and are swept separately.
+    if (
+        cyclic_power is not None
+        and cyclic_power.edges is not None
+        and span <= 1024
+        and motif_length <= 32
+        and run_length > span
+    ):
+        left_len = offset + span
+        right_start = offset + run_length - span
+        right_len = cells - right_start
+        if (
+            left_len <= 2048
+            and right_len >= span
+            and right_len + span <= 4096
+            and right_start >= 0
+            and left_len <= cells
+        ):
+            charge = 4 * (left_len + right_len + span + motif_length)
+            if scratch.try_acquire(charge, charge):
+                try:
+                    left = bytes(symbol_at(arena, root, i) for i in range(left_len))
+                    right = bytes(
+                        symbol_at(arena, root, i) for i in range(right_start, cells)
+                    )
+                    word = tuple(
+                        symbol_at(arena, motif, i) for i in range(motif_length)
+                    )
+                    left_out, right_out = cyclic_power.edges(left, right, span)
+                    if len(left_out) != left_len or len(right_out) != right_len:
+                        raise ValueError("invalid native periodic edge response")
+                    target, phase = cyclic_power.power(
+                        word, span % motif_length, span.bit_length() - 1
+                    )
+                    pointed = rotate_ring(target, phase)
+                    turns, tail = divmod(run_length - span, len(pointed))
+                    middle = arena.repeat(arena.word(pointed), turns)
+                    if tail:
+                        middle = arena.concat(middle, arena.word(pointed[:tail]))
+                    cyclic_power.local_cells += span * (left_len + right_len + span)
+                    return arena.concat_many(
+                        (arena.word(left_out), middle, arena.word(right_out))
+                    )
+                finally:
+                    scratch.release(charge, charge)
+    # Keep the existing packed incumbent for short non-admitted inputs.
+    if blocks <= 32:
         return None
     # Preserve the cheaper existing aligned large-unit compiler.
     if (

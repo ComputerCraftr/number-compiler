@@ -17,6 +17,159 @@
 #include <string_view>
 
 namespace {
+// Exact circular base-100 H action. The input is a packed byte ring.
+PyObject *periodic_h_batch(PyObject * /*unused*/, PyObject *args) {
+    const char *data = nullptr;
+    Py_ssize_t size = 0;
+    int multiplier = 0;
+    int steps = 0;
+    if (PyArg_ParseTuple(args, "y#ii:periodic_h_batch", &data, &size,
+                         &multiplier, &steps) == 0) {
+        return nullptr;
+    }
+    if (size < 1 || size > 32 || (multiplier != 2 && multiplier != 5) ||
+        steps < 0 || steps > 1024) {
+        PyErr_SetString(PyExc_ValueError, "invalid periodic H batch geometry");
+        return nullptr;
+    }
+    std::array<std::uint8_t, 32> current{};
+    std::array<std::uint8_t, 32> next{};
+    for (Py_ssize_t i = 0; i < size; ++i) {
+        current[static_cast<std::size_t>(i)] =
+            static_cast<std::uint8_t>(data[i]);
+        if (current[static_cast<std::size_t>(i)] >= 100) {
+            PyErr_SetString(PyExc_ValueError, "invalid periodic H cell");
+            return nullptr;
+        }
+    }
+    const auto initial = current;
+    const int divisor = 10 / multiplier;
+    int executed = 0;
+    int skipped = 0;
+    bool searched = true;
+    for (int step = 0; step < steps; ++step) {
+        for (Py_ssize_t i = 0; i < size; ++i) {
+            const auto idx = static_cast<std::size_t>(i);
+            const int previous =
+                current[static_cast<std::size_t>((i + size - 1) % size)];
+            const int value = current[idx];
+            const int low_previous = previous % 10;
+            const int high_previous = previous / 10;
+            const int low = value % 10;
+            const int high = value / 10;
+            const int before =
+                multiplier * (high_previous % divisor) + low_previous / divisor;
+            const int first =
+                multiplier * (low % divisor) + high_previous / divisor;
+            const int second = multiplier * (high % divisor) + low / divisor;
+            next[idx] = static_cast<std::uint8_t>(
+                first / divisor + multiplier * (before % divisor) +
+                10 * (second / divisor + multiplier * (first % divisor)));
+        }
+        current.swap(next);
+        ++executed;
+        if (searched) {
+            for (Py_ssize_t shift = 0; shift < size; ++shift) {
+                bool match = true;
+                for (Py_ssize_t i = 0; i < size; ++i) {
+                    if (current[static_cast<std::size_t>(i)] !=
+                        initial[static_cast<std::size_t>((i + shift) % size)]) {
+                        match = false;
+                        break;
+                    }
+                }
+                if (match) {
+                    const int period = step + 1;
+                    const int turns = (steps - period) / period;
+                    const auto offset = static_cast<Py_ssize_t>(
+                        (static_cast<long long>(turns) * shift) % size);
+                    for (Py_ssize_t i = 0; i < size; ++i) {
+                        next[static_cast<std::size_t>(i)] =
+                            current[static_cast<std::size_t>((i + offset) %
+                                                             size)];
+                    }
+                    current.swap(next);
+                    skipped = turns * period;
+                    step += skipped;
+                    searched = false;
+                    break;
+                }
+            }
+        }
+        if ((executed & 127) == 0 && PyErr_CheckSignals() < 0) {
+            return nullptr;
+        }
+    }
+    auto *output = PyBytes_FromStringAndSize(
+        reinterpret_cast<const char *>(current.data()), size);
+    if (output == nullptr) {
+        return nullptr;
+    }
+    return Py_BuildValue("Nii", output, executed, skipped);
+}
+PyObject *periodic_h_edges(PyObject * /*unused*/, PyObject *args) {
+    const char *left = nullptr;
+    const char *right = nullptr;
+    Py_ssize_t left_size = 0, right_size = 0;
+    int multiplier = 0, steps = 0;
+    if (PyArg_ParseTuple(args, "y#y#ii:periodic_h_edges", &left, &left_size,
+                         &right, &right_size, &multiplier, &steps) == 0) {
+        return nullptr;
+    }
+    if (steps < 1 || steps > 1024 || left_size < steps || right_size < steps ||
+        left_size > 2048 || right_size + steps > 4096 ||
+        (multiplier != 2 && multiplier != 5)) {
+        PyErr_SetString(PyExc_ValueError, "invalid periodic H edge geometry");
+        return nullptr;
+    }
+    std::array<std::uint8_t, 4096> a{}, b{}, c{}, d{};
+    for (Py_ssize_t i = 0; i < left_size; ++i) {
+        a[static_cast<std::size_t>(i)] = static_cast<std::uint8_t>(left[i]);
+        if (a[static_cast<std::size_t>(i)] >= 100) {
+            PyErr_SetString(PyExc_ValueError, "invalid periodic H edge cell");
+            return nullptr;
+        }
+    }
+    for (Py_ssize_t i = 0; i < right_size; ++i) {
+        c[static_cast<std::size_t>(i)] = static_cast<std::uint8_t>(right[i]);
+        if (c[static_cast<std::size_t>(i)] >= 100) {
+            PyErr_SetString(PyExc_ValueError, "invalid periodic H edge cell");
+            return nullptr;
+        }
+    }
+    const auto transition = [multiplier](int previous, int value) {
+        const int divisor = 10 / multiplier;
+        const int before = multiplier * ((previous / 10) % divisor) +
+                           (previous % 10) / divisor;
+        const int first =
+            multiplier * ((value % 10) % divisor) + (previous / 10) / divisor;
+        const int second =
+            multiplier * ((value / 10) % divisor) + (value % 10) / divisor;
+        return static_cast<std::uint8_t>(
+            first / divisor + multiplier * (before % divisor) +
+            10 * (second / divisor + multiplier * (first % divisor)));
+    };
+    for (int step = 0; step < steps; ++step) {
+        for (Py_ssize_t i = 0; i < left_size; ++i) {
+            b[static_cast<std::size_t>(i)] =
+                transition(i == 0 ? 0 : a[static_cast<std::size_t>(i - 1)],
+                           a[static_cast<std::size_t>(i)]);
+        }
+        for (Py_ssize_t i = 0; i < right_size + steps; ++i) {
+            d[static_cast<std::size_t>(i)] =
+                transition(i == 0 ? 0 : c[static_cast<std::size_t>(i - 1)],
+                           c[static_cast<std::size_t>(i)]);
+        }
+        a.swap(b);
+        c.swap(d);
+        if ((step & 127) == 127 && PyErr_CheckSignals() < 0) {
+            return nullptr;
+        }
+    }
+    return Py_BuildValue(
+        "y#y#", reinterpret_cast<const char *>(a.data()), left_size,
+        reinterpret_cast<const char *>(c.data() + steps), right_size);
+}
 PyObject *multiply_impl(PyObject *args, int report_work) {
     const char *data = nullptr;
     Py_ssize_t size = 0;
@@ -583,6 +736,10 @@ PyMethodDef methods[] = {
         METH_VARARGS,
         "Bounded reflected multiply with dense word work.",
     },
+    {"periodic_h_edges", periodic_h_edges, METH_VARARGS,
+     "Advance two bounded periodic H boundary seams."},
+    {"periodic_h_batch", periodic_h_batch, METH_VARARGS,
+     "Advance a bounded packed periodic H ring."},
     {"multiply", multiply, METH_VARARGS, "Bounded reflected multiply."},
     {nullptr, nullptr, 0, nullptr},
 };
