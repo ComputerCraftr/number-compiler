@@ -19,15 +19,15 @@
 namespace {
 constexpr std::uint8_t periodic_cell(int previous, int value, int multiplier) {
     const int divisor = 10 / multiplier;
-    const int before =
-        multiplier * ((previous / 10) % divisor) + (previous % 10) / divisor;
+    const int before = (multiplier * ((previous / 10) % divisor)) +
+                       ((previous % 10) / divisor);
     const int first =
-        multiplier * ((value % 10) % divisor) + (previous / 10) / divisor;
+        (multiplier * ((value % 10) % divisor)) + ((previous / 10) / divisor);
     const int second =
-        multiplier * ((value / 10) % divisor) + (value % 10) / divisor;
+        (multiplier * ((value / 10) % divisor)) + ((value % 10) / divisor);
     return static_cast<std::uint8_t>(
-        first / divisor + multiplier * (before % divisor) +
-        10 * (second / divisor + multiplier * (first % divisor)));
+        (first / divisor) + (multiplier * (before % divisor)) +
+        (10 * ((second / divisor) + (multiplier * (first % divisor)))));
 }
 // Exact circular base-100 H action. The input is a packed byte ring.
 PyObject *periodic_h_batch(PyObject * /*unused*/, PyObject *args) {
@@ -97,7 +97,7 @@ PyObject *periodic_h_batch(PyObject * /*unused*/, PyObject *args) {
                 }
             }
         }
-        if ((executed & 127) == 0 && PyErr_CheckSignals() < 0) {
+        if ((executed % 128) == 0 && PyErr_CheckSignals() < 0) {
             return nullptr;
         }
     }
@@ -151,7 +151,7 @@ PyObject *periodic_h_edges(PyObject * /*unused*/, PyObject *args) {
         // Descending updates read the predecessor before it is overwritten.
         sweep(left_input, left_size);
         sweep(right_input, right_size + step + 1);
-        if ((step & 127) == 127 && PyErr_CheckSignals() < 0) {
+        if ((step % 128) == 127 && PyErr_CheckSignals() < 0) {
             return nullptr;
         }
     }
@@ -725,10 +725,18 @@ PyMethodDef methods[] = {
         METH_VARARGS,
         "Bounded reflected multiply with dense word work.",
     },
-    {"periodic_h_edges", periodic_h_edges, METH_VARARGS,
-     "Advance two bounded periodic H boundary seams."},
-    {"periodic_h_batch", periodic_h_batch, METH_VARARGS,
-     "Advance a bounded packed periodic H ring."},
+    {
+        "periodic_h_edges",
+        periodic_h_edges,
+        METH_VARARGS,
+        "Advance two bounded periodic H boundary seams.",
+    },
+    {
+        "periodic_h_batch",
+        periodic_h_batch,
+        METH_VARARGS,
+        "Advance a bounded packed periodic H ring.",
+    },
     {"multiply", multiply, METH_VARARGS, "Bounded reflected multiply."},
     {nullptr, nullptr, 0, nullptr},
 };

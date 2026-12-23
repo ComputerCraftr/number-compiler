@@ -43,7 +43,7 @@ int main(int argc, char **argv) try {
         next.clear();
         int carry = 0;
         for (auto digit = old.rbegin(); digit != old.rend(); ++digit) {
-            const int value = multiplier * *digit + carry;
+            const int value = (multiplier * *digit) + carry;
             next.push_back(static_cast<unsigned char>(value % 10));
             carry = value / 10;
         }
