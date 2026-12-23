@@ -9,9 +9,11 @@ from number_compiler.arithmetic.automata.hasse_phase import (
     SelectedWidth,
     WidthChannel,
 )
+from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 from number_compiler.resources.ledger import ResourceLedger
 
+from .prefix_guard import MAX_PREFIX_DIGITS, PrefixGuardResult, source_prefix_after_two
 from .spatial_hermite import FiveSpatialHermiteMixin
 
 
@@ -33,6 +35,20 @@ class FiveSelectedWidthMixin(FiveSpatialHermiteMixin):
         return self.resource_ledger.reservation(
             self._scratch_owner, entries=entries, nodes=nodes
         )
+
+    def source_prefix_after_two(self, width: int) -> PrefixGuardResult | None:
+        """Observe an original-source prefix only under the finite two-tick guard."""
+        self.check_open()
+        self._adapter.validate_source(self._source)
+        width = require_integer(width, "source prefix width", 2, MAX_PREFIX_DIGITS)
+        if self.max_steps < 2:
+            raise BlockContextBudgetExceeded("prefix observer exceeds its step budget")
+        width_bound = max(1, (self.seed.bit_length() * 30103 + 99999) // 100000)
+        scratch = 4 * (width_bound + width + 2)
+        with self.reserve_scratch(entries=scratch, nodes=scratch):
+            return source_prefix_after_two(
+                self.seed, width, max_state_bits=self.max_state_bits
+            )
 
     def selected_pair_width(
         self, demand: LucasPhaseDemand, channel: WidthChannel
