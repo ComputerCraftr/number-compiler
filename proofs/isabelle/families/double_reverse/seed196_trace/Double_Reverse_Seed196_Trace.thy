@@ -45,7 +45,7 @@ next
       using map_add_upt[where n="4*k" and m=4]
       by (simp add: numeral_eq_Suc add.commute)
     show ?thesis using seed196_sparse_observation[OF Suc.prems(1) agree]
-      by (simp only: four map.simps read add_0_right)
+      by (simp only: four list.map read add_0_right)
   qed
   have next: "rail4_run (Suc k) 0 rail4_initial = Some (rail4_next k U)"
     using rail4_run_split[of k 1 0 rail4_initial] by (simp only: Suc.prems(1) add_0_left One_nat_def add_Suc add_0_right Option.bind.simps, simp add: ok)
