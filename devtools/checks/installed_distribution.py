@@ -318,12 +318,19 @@ def verify_wheel(
     if retained_installation is not None:
         retained_installation.mkdir(mode=0o700)
     with (
-        nullcontext(str(retained_installation))
-        if retained_installation is not None
-        else tempfile.TemporaryDirectory(prefix="number-compiler-wheel-check-")
-    ) as directory:
+        tempfile.TemporaryDirectory(prefix="number-compiler-cli-cache-") as cache,
+        (
+            nullcontext(str(retained_installation))
+            if retained_installation is not None
+            else tempfile.TemporaryDirectory(prefix="number-compiler-wheel-check-")
+        ) as directory,
+    ):
         work = Path(directory)
         venv = work / "environment"
+        # Fresh interpreters may share compiled imports during this smoke only.
+        # The installed runtime stays immutable for subsequent shard verification.
+        isolated = ("-I", "-X", f"pycache_prefix={cache}")
+        environment["PYTHONPYCACHEPREFIX"] = cache
         _report_stage("venv-create:start")
         subprocess.run(
             [
@@ -366,8 +373,7 @@ def verify_wheel(
         subprocess.run(
             [
                 str(python),
-                "-B",
-                "-I",
+                *isolated,
                 str(
                     repository_root()
                     / "tests/validation/runtime/collatz_tile_installed_fixture.py"
@@ -383,8 +389,7 @@ def verify_wheel(
             subprocess.run(
                 [
                     str(python),
-                    "-B",
-                    "-I",
+                    *isolated,
                     str(
                         repository_root()
                         / "tests/validation/runtime/installed_extensions_fixture.py"
@@ -408,6 +413,7 @@ def verify_wheel(
         )
         verify_installed_oeis(
             python,
+            isolated,
             venv,
             work,
             environment,
@@ -418,8 +424,7 @@ def verify_wheel(
         smoke = subprocess.run(
             [
                 str(python),
-                "-B",
-                "-I",
+                *isolated,
                 str(
                     repository_root()
                     / "tests/validation/runtime/installed_distribution_smoke_fixture.py"
@@ -441,7 +446,7 @@ def verify_wheel(
             repository_root()
             / "tests/validation/runtime/comma_source_cycle_installed_fixture.py"
         )
-        fixture_arguments = [str(python), "-B", "-I", str(fixture)]
+        fixture_arguments = [str(python), *isolated, str(fixture)]
         if source_cycle_native_export is not None:
             fixture_arguments.append(
                 str(source_cycle_native_export.resolve(strict=True))
@@ -463,7 +468,7 @@ def verify_wheel(
                 / f"antihydra_{contract}_installed_fixture.py"
             )
             subprocess.run(
-                [str(python), "-B", "-I", str(antihydra_fixture)],
+                [str(python), *isolated, str(antihydra_fixture)],
                 input=json.dumps(oeis_cases["A386792"])
                 if contract == "arithmetic"
                 else None,
@@ -478,8 +483,7 @@ def verify_wheel(
         cli = subprocess.run(
             [
                 str(python),
-                "-B",
-                "-I",
+                *isolated,
                 "-m",
                 "number_compiler",
                 "prime",
@@ -501,8 +505,7 @@ def verify_wheel(
         factor_cli = subprocess.run(
             [
                 str(python),
-                "-B",
-                "-I",
+                *isolated,
                 "-m",
                 "number_compiler",
                 "mersenne",
@@ -744,7 +747,7 @@ def verify_wheel(
             )
             started = perf_counter()
             observed = subprocess.run(
-                [str(python), "-B", "-I", "-m", "number_compiler", *arguments],
+                [str(python), *isolated, "-m", "number_compiler", *arguments],
                 cwd=work,
                 env=environment,
                 capture_output=True,

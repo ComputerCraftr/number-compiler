@@ -40,6 +40,7 @@ def oeis_installed_reference_cases(
 
 def verify_installed_oeis(
     python: Path,
+    isolated: tuple[str, ...],
     environment_root: Path,
     work: Path,
     process_environment: dict[str, str],
@@ -49,8 +50,7 @@ def verify_installed_oeis(
     oeis_fixture = subprocess.run(
         [
             str(python),
-            "-B",
-            "-I",
+            *isolated,
             str(
                 repository_root()
                 / "tests/validation/runtime/oeis_cli_installed_fixture.py"
@@ -70,21 +70,20 @@ def verify_installed_oeis(
     )
     for command, expected in (
         (
-            [str(python), "-B", "-I", "-m", "number_compiler", "A000040", "--nth", "1"],
+            [str(python), *isolated, "-m", "number_compiler", "A000040", "--nth", "1"],
             "2",
         ),
         ([str(console), "a000225", "--nth", "0"], "0"),
         ([str(console), "A006577", "--nth", "27", "--info", "metrics"], "111"),
         (
-            [str(python), "-B", "-I", "-m", "number_compiler", "a006577", "--nth", "1"],
+            [str(python), *isolated, "-m", "number_compiler", "a006577", "--nth", "1"],
             "0",
         ),
         ([str(console), "a000351", "--nth", "0"], "1"),
         (
             [
                 str(python),
-                "-B",
-                "-I",
+                *isolated,
                 "-m",
                 "number_compiler",
                 "A000351",
