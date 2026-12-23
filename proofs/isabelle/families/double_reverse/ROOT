@@ -253,3 +253,11 @@ session Double_Reverse_Seed89_Transfer in seed89_transfer = Double_Reverse_Seed1
 session Double_Reverse_Remainder in rational_preservation = Double_Reverse_Fractional_Carry +
   options [document = false, quick_and_dirty = false]
   theories Double_Reverse_Remainder Double_Reverse_Terminating
+
+session Double_Reverse_Seed196_Trace in seed196_trace = Double_Reverse_Seed89_Transfer +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Seed196_Trace
+
+session Double_Reverse_Seed196_Export in seed196_export = Double_Reverse_Seed196_Trace +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Seed196_Export
