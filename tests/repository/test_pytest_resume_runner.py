@@ -11,6 +11,7 @@ from unittest.mock import Mock
 
 import pytest
 
+from devtools import runs
 from devtools.checks import pytest_resume_execution as execution
 from devtools.checks import pytest_resume_runner as runner
 from devtools.checks.bounded_release_evidence import (
@@ -21,6 +22,23 @@ from devtools.checks.pytest_plan import Shard, read_nodes
 from devtools.checks.pytest_resume_plan import bounded_shards
 from devtools.checks.pytest_shard_completion import CoverageReport
 from devtools.checks.pytest_shard_origin import OriginContext
+
+
+def _run_owner(
+    owner: runs.EvidenceRun,
+    context: OriginContext,
+    environment: dict[str, str],
+    node: str,
+    prior: tuple[Path, ...] = (),
+) -> tuple[OriginContext, tuple[Path, ...]]:
+    owner.ensure_durable_directory("bounded")
+    current = replace(
+        context, run_root=owner.path / "bounded", durable=True, durable_run=owner
+    )
+    _, attempts = runner.run_bounded_attempts(
+        current, environment=environment, weights={node: 1}, prior_runs=prior
+    )
+    return current, attempts
 
 
 @pytest.fixture
@@ -167,7 +185,6 @@ def _installed_fixture(
 def test_real_origin_and_coverage_resume_with_guard_double(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from devtools.checks import pytest_resume_execution as execution
 
     context, environment, node = _installed_fixture(tmp_path, monkeypatch)
     output, report = runner.run_resumable_coverage(
@@ -212,7 +229,6 @@ def test_release_seal_checks_source_wheels_and_every_guarded_shard(
     durable_fixture_path: Path, monkeypatch: pytest.MonkeyPatch, mutation: str
 ) -> None:
     from devtools import git_source as git_source_module
-    from devtools import runs
     from devtools.git_source import GitSource
     from tests.repository.test_pytest_shard_origin import SOURCE
 
@@ -244,11 +260,7 @@ def test_release_seal_checks_source_wheels_and_every_guarded_shard(
         durable_repository=context.repository,
         evidence_mode="acceptance",
     )
-    owner.ensure_durable_directory("bounded")
-    context = replace(
-        context, run_root=owner.path / "bounded", durable=True, durable_run=owner
-    )
-    runner.run_bounded_attempts(context, environment=environment, weights={node: 1})
+    context, _ = _run_owner(owner, context, environment, node)
     if mutation == "unsupported":
 
         def unsupported(*_args: object, **_kwargs: object) -> None:
@@ -371,7 +383,6 @@ def test_forward_shard_reuse_checks_origin_and_inputs(
     import hashlib
 
     from devtools import git_source as git_source_module
-    from devtools import runs
     from devtools.checks import release_lane_evidence, shard_reuse_inputs
     from devtools.checks.pytest_shard_origin import verify_plan_origin
     from devtools.checks.release_lane_evidence import artifact_record
@@ -403,11 +414,7 @@ def test_forward_shard_reuse_checks_origin_and_inputs(
         durable_repository=context.repository,
         evidence_mode="acceptance",
     )
-    owner.ensure_durable_directory("bounded")
-    context = replace(
-        context, run_root=owner.path / "bounded", durable=True, durable_run=owner
-    )
-    runner.run_bounded_attempts(context, environment=environment, weights={node: 1})
+    context, _ = _run_owner(owner, context, environment, node)
     step = seal_bounded_release(context)
     wheels = {
         kind: dict(wheel)
@@ -479,15 +486,8 @@ def test_forward_shard_reuse_checks_origin_and_inputs(
         durable_repository=context.repository,
         evidence_mode="acceptance",
     )
-    second.ensure_durable_directory("bounded")
-    next_context = replace(
-        context, run_root=second.path / "bounded", durable_run=second
-    )
-    _shards, attempts = runner.run_bounded_attempts(
-        next_context,
-        environment=environment,
-        weights={node: 1},
-        prior_runs=(owner.path,),
+    next_context, attempts = _run_owner(
+        second, context, environment, node, (owner.path,)
     )
     assert attempts == (owner.path / "bounded/worker-0001-attempt",)
     assert not (next_context.run_root / "worker-0001-attempt").exists()
@@ -553,15 +553,8 @@ def test_forward_shard_reuse_checks_origin_and_inputs(
         durable_repository=context.repository,
         evidence_mode="acceptance",
     )
-    third.ensure_durable_directory("bounded")
-    fallback_context = replace(
-        context, run_root=third.path / "bounded", durable_run=third
-    )
-    _fallback_shards, fallback = runner.run_bounded_attempts(
-        fallback_context,
-        environment=environment,
-        weights={node: 1},
-        prior_runs=(owner.path,),
+    fallback_context, fallback = _run_owner(
+        third, context, environment, node, (owner.path,)
     )
     assert fallback == (fallback_context.run_root / "worker-0001-attempt",)
     assert not (

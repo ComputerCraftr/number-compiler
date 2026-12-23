@@ -25,7 +25,7 @@ from devtools.checks.pytest_resume_execution import turn_environment
 from devtools.checks.pytest_shard_origin import (
     base_environment_digest,
     check_origin_current,
-    verify_plan_origin,
+    verified_origin_batch,
 )
 from devtools.checks.test_run_evidence import file_sha256
 from devtools.git_source import git_source
@@ -259,7 +259,15 @@ def collect_shard_inputs_batch(
         or not context.durable_run.durable
     ):
         raise ValueError("live durable owner required")
-    check_origin_current(context)
+    with verified_origin_batch(context) as checks:
+        root = context.run_root
+        plan = checks.plan(root / "collection/nodes.json", root / "plan.json")
+        return _observed_inputs(context, shards, plan)
+
+
+def _observed_inputs(
+    context: OriginContext, shards: tuple[Shard, ...], plan_shards: tuple[Shard, ...]
+) -> list[dict[str, object]]:
     live_environment = turn_environment(context.repository, {})
     if (
         base_environment_digest(live_environment) != context.base_environment_digest
@@ -272,7 +280,6 @@ def collect_shard_inputs_batch(
         raise ValueError("source identity changed")
     collection = context.run_root / "collection" / "nodes.json"
     plan = context.run_root / "plan.json"
-    plan_shards = verify_plan_origin(context, collection, plan)
     if len(set(shards)) != len(shards) or any(
         shard not in plan_shards for shard in shards
     ):
@@ -313,7 +320,6 @@ def collect_shard_inputs_batch(
         ).encode()
         record["input_digest"] = hashlib.sha256(encoded).hexdigest()
         result.append(record)
-    check_origin_current(context)
     return result
 
 
@@ -402,7 +408,7 @@ def _verified_prior_records(
     repository: Path, prior_run: Path, shard: Shard
 ) -> tuple[str, list[object]]:
     """Use the lane owner to revalidate historical authority and artifacts."""
-    from devtools.checks.bounded_release_evidence import validate_bounded_release
+    from devtools.checks.bounded_release_evidence import validate_original_coverage
     from devtools.checks.release_lane_evidence import (
         load_historical_python,
         safe_relative_file,
@@ -428,7 +434,7 @@ def _verified_prior_records(
         raise ValueError("historical receipt has no shard input schema")
     if seal.get("reuse_edges"):
         raise ValueError("transitive reused shards are not yet supported")
-    validate_bounded_release(receipt.directory, prior_step, source, wheels)
+    validate_original_coverage(receipt.directory, prior_step, source, wheels)
     input_path = safe_relative_file(receipt.directory, "bounded/shard-inputs.json")
     records: object = json.loads(input_path.read_bytes())
     if not is_object_list(records):
@@ -790,9 +796,8 @@ def prepare_shard_inputs(context: OriginContext) -> None:
     if context.durable_run is None or context.durable_run.closed:
         raise ValueError("live durable owner required")
     root = context.run_root
-    shards = verify_plan_origin(
-        context, root / "collection/nodes.json", root / "plan.json"
-    )
+    with verified_origin_batch(context) as checks:
+        shards = checks.plan(root / "collection/nodes.json", root / "plan.json")
     try:
         records = collect_shard_inputs_batch(context, shards)
     except ValueError:
@@ -826,6 +831,6 @@ def verify_live_shard_inputs(context: OriginContext, shards: tuple[Shard, ...]) 
     if inputs.is_symlink() or not inputs.is_file():
         raise ValueError("unsafe parent shard inputs")
     previous: object = json.loads(inputs.read_bytes())
-    current = collect_shard_inputs_batch(context, shards)
+    current = _observed_inputs(context, shards, shards)
     if previous != current:
         raise ValueError("live shard inputs changed during child verification")

@@ -230,6 +230,37 @@ def validate_bounded_release(
     *,
     repository: Path | None = None,
 ) -> tuple[dict[str, object], list[Path]]:
+    report, paths, edges = _bounded_artifacts(run, step, source, wheels)
+    if edges and repository is None:
+        raise ValueError("historical reuse needs the owning repository")
+    if edges and repository is not None:
+        from devtools.checks.shard_reuse_inputs import validate_sealed_reuse_edges
+
+        validate_sealed_reuse_edges(run, repository, source, edges, paths)
+    return report, paths
+
+
+def validate_original_coverage(
+    run: Path,
+    step: Mapping[str, object],
+    source: Mapping[str, object],
+    wheels: Mapping[str, object],
+) -> None:
+    """Only original, fully executed shards may supply historical results."""
+    _, paths, edges = _bounded_artifacts(run, step, source, wheels)
+    if edges or any(
+        path.parent.name == "shard-origins" and path.name.startswith("reused-")
+        for path in paths
+    ):
+        raise ValueError("transitive reuse is not supported")
+
+
+def _bounded_artifacts(
+    run: Path,
+    step: Mapping[str, object],
+    source: Mapping[str, object],
+    wheels: Mapping[str, object],
+) -> tuple[dict[str, object], list[Path], list[object]]:
     seal_path = safe_relative_file(run, step.get("seal"))
     if step.get("seal_sha256") != file_sha256(seal_path):
         raise ValueError("bounded seal changed")
@@ -260,12 +291,12 @@ def validate_bounded_release(
         if artifact_record(run, path) != entry:
             raise ValueError("bounded artifact changed")
         paths.append(path)
+    edges: list[object] = []
     schema = seal.get("shard_inputs_schema")
     if schema not in (None, 1):
         raise ValueError("unsupported shard inputs schema")
     if schema == 1:
         from devtools.checks.shard_reuse_inputs import (
-            validate_sealed_reuse_edges,
             validate_sealed_shard_inputs,
         )
 
@@ -273,16 +304,13 @@ def validate_bounded_release(
         if inputs not in paths:
             raise ValueError("shard input record is not bound by the seal")
         validate_sealed_shard_inputs(inputs, run, source, wheel_digests)
-        edges = seal.get("reuse_edges", [])
-        if not is_object_list(edges):
+        raw_edges = seal.get("reuse_edges", [])
+        if not is_object_list(raw_edges):
             raise ValueError("invalid reuse edge inventory")
-        if edges and repository is None:
-            raise ValueError("historical reuse needs the owning repository")
-        if repository is not None:
-            validate_sealed_reuse_edges(run, repository, source, edges, paths)
+        edges = raw_edges
     elif seal.get("reuse_edges"):
         raise ValueError("reuse edges require input records")
-    return dict(report), paths
+    return dict(report), paths, edges
 
 
 def _unit_gate(
