@@ -539,3 +539,17 @@ def test_shard_rejects_wheel_changed_during_nested_validation(
     monkeypatch.setattr(origin, "_verify_plan_origin", tampering_plan)
     with pytest.raises(ValueError, match="wheel changed"):
         origin.verify_shard_origin(ctx, attempt, shard)
+
+
+def test_merge_batch_expires_and_detects_runtime_change(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ctx, _env, attempt, shard = _verified_attempt(tmp_path, monkeypatch)
+    with pytest.raises(ValueError, match="environment or toolchain changed"):
+        with origin.verified_origin_batch(ctx) as checks:
+            checks.shard(attempt, shard)
+            (ctx.runtime_roots[0][1] / "timer.pyc").write_bytes(b"unexpected")
+    with origin.verified_origin_batch(_verified_attempt(tmp_path / "other", monkeypatch)[0]) as expired:
+        pass
+    with pytest.raises(ValueError, match="expired origin batch"):
+        expired.shard(attempt, shard)

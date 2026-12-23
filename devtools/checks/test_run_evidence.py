@@ -355,8 +355,18 @@ def _validate_acceptance_manifest(
         or before.get("git_dirty") is not False
     ):
         raise ValueError("run manifest Git source is not clean and current")
+    validate_worker_guards(path, expected, execution_mode, manifest.get("steps"))
+
+
+def validate_worker_guards(
+    path: Path,
+    expected: Mapping[str, object],
+    execution_mode: str | None,
+    raw_steps: object,
+) -> None:
+    """Check promotion, guard, and result binding without granting lane authority."""
     expected_xml = str(path.resolve())
-    steps = _json_object_list(manifest.get("steps"))
+    steps = _json_object_list(raw_steps)
     if steps is None:
         raise ValueError("run manifest does not bind this JUnit selection")
     guards = [

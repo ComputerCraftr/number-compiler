@@ -16,7 +16,8 @@ import stat
 import sys
 import sysconfig
 import tempfile
-from collections.abc import Mapping
+from collections.abc import Generator, Mapping
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
@@ -824,6 +825,11 @@ def _verify_plan_origin(
 def verify_shard_origin(context: OriginContext, attempt: Path, shard: Shard) -> None:
     # Bind the entire read-only validation, including its plan and collection.
     _current(context)
+    _verify_shard_origin(context, attempt, shard)
+    _current(context)
+
+
+def _verify_shard_origin(context: OriginContext, attempt: Path, shard: Shard) -> None:
     attempt = _attempt(context, attempt)
     record = _load_origin(context, attempt, "bounded-shard")
     expected = {
@@ -856,6 +862,36 @@ def verify_shard_origin(context: OriginContext, attempt: Path, shard: Shard) -> 
         context, collection_path, plan_path
     ):
         raise ValueError("shard plan changed")
+
+
+class _OriginBatch:
+    def __init__(self, context: OriginContext) -> None:
+        self.context: OriginContext | None = context
+
+    def _live(self) -> OriginContext:
+        if self.context is None:
+            raise ValueError("expired origin batch")
+        return self.context
+
+    def collection(self, path: Path) -> None:
+        _verify_collection_origin(self._live(), path)
+
+    def plan(self, collection: Path, path: Path) -> tuple[Shard, ...]:
+        return _verify_plan_origin(self._live(), collection, path)
+
+    def shard(self, path: Path, shard: Shard) -> None:
+        _verify_shard_origin(self._live(), path, shard)
+
+
+@contextmanager
+def verified_origin_batch(context: OriginContext) -> Generator[_OriginBatch, None, None]:
+    """Check runtime around one read-only merge. Publish only after this exits."""
+    _current(context)
+    checks = _OriginBatch(context)
+    try:
+        yield checks
+    finally:
+        checks.context = None
     _current(context)
 
 

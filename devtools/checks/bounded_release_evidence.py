@@ -15,9 +15,7 @@ from devtools.checks.pytest_shard_origin import (
     check_origin_current,
     origin_context_digest,
     origin_path,
-    verify_collection_origin,
-    verify_plan_origin,
-    verify_shard_origin,
+    verified_origin_batch,
 )
 from devtools.checks.release_lane_evidence import artifact_record, safe_relative_file
 from devtools.checks.test_run_evidence import file_sha256
@@ -52,20 +50,20 @@ def seal_bounded_release(context: OriginContext) -> dict[str, object]:
     run = root.parent
     collection = root / "collection" / "nodes.json"
     plan = root / "plan.json"
-    verify_collection_origin(context, collection)
-    shards = verify_plan_origin(context, collection, plan)
     checked_output = root / "release-verified-coverage.xml"
     with tempfile.TemporaryDirectory(prefix="number-compiler-seal-") as scratch:
         staged = Path(scratch) / checked_output.name
-        report = validate_and_merge(
-            context.repository,
-            collection,
-            shards,
-            tuple(root / f"{shard.name}-attempt" for shard in shards),
-            staged,
-            verify_collection=lambda path: verify_collection_origin(context, path),
-            verify_origin=lambda path, shard: verify_shard_origin(context, path, shard),
-        )
+        with verified_origin_batch(context) as checks:
+            shards = checks.plan(collection, plan)
+            report = validate_and_merge(
+                context.repository,
+                collection,
+                shards,
+                tuple(root / f"{shard.name}-attempt" for shard in shards),
+                staged,
+                verify_collection=checks.collection,
+                verify_origin=checks.shard,
+            )
         payload = staged.read_bytes()
         if sha256(payload).hexdigest() != report.output_sha256:
             raise ValueError("staged coverage changed during publication")
@@ -78,24 +76,25 @@ def seal_bounded_release(context: OriginContext) -> dict[str, object]:
         origin_path(context, collection.parent),
         root / "shard-origins" / "plan-plan.json.json",
     ]
-    for shard in shards:
-        attempt = root / f"{shard.name}-attempt"
-        verify_shard_origin(context, attempt, shard)
-        paths.extend(
-            [
-                origin_path(context, attempt),
-                *(
-                    attempt / name
-                    for name in (
-                        "guard.json",
-                        "all.log",
-                        "selection.json",
-                        "all.xml",
-                        "all.phases.jsonl",
-                    )
-                ),
-            ]
-        )
+    with verified_origin_batch(context) as checks:
+        for shard in shards:
+            attempt = root / f"{shard.name}-attempt"
+            checks.shard(attempt, shard)
+            paths.extend(
+                [
+                    origin_path(context, attempt),
+                    *(
+                        attempt / name
+                        for name in (
+                            "guard.json",
+                            "all.log",
+                            "selection.json",
+                            "all.xml",
+                            "all.phases.jsonl",
+                        )
+                    ),
+                ]
+            )
     paths.extend((collection.parent / "guard.json", collection.parent / "all.log"))
     check_origin_current(context)
     seal = {

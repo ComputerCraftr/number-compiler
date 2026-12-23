@@ -25,6 +25,7 @@ from devtools.checks.pytest_resume_runner import run_bounded_attempts
 from devtools.checks.pytest_shard_origin import capture_origin_context
 from devtools.checks.release import execute
 from devtools.checks.release_budget import landing_slot, release_scratch, wall_budget
+from devtools.checks.test_run_evidence import PLAN_SELECTED, validate_worker_guards
 from devtools.checks.validation_policy import PYTHON_SUITE, evidence_limits
 from devtools.git_source import git_source
 from devtools.runs import EvidenceRun, tool_versions
@@ -124,6 +125,12 @@ def main() -> None:
                     execute=execute,
                 ):
                     raise ValueError("unit failed")
+                validate_worker_guards(
+                    run.path / "unit.xml",
+                    git_source(root).as_dict(),
+                    PLAN_SELECTED,
+                    run.manifest["steps"],
+                )
                 unit_seconds = time.monotonic() - unit_start
                 context_start = time.monotonic()
                 run.ensure_durable_directory("bounded")
