@@ -676,30 +676,25 @@ class DoubleReverseSourceAdapter:
         exact_action = cast(DoubleReverseAction, action)
         result: int | None = None
         powered_action: DoubleReversePortAction | None = None
-        # The periodic receiver is admitted only for this source's issued
-        # initial view and its conservative physical halo and bit budget.
         from number_compiler.arithmetic.carry.reflected_h_power import (
             native_periodic_source_enabled,
+            padded_h_workload,
         )
 
-        if (
-            prior.action.steps == 0
-            and prior.root == self.source.root
-            and native_periodic_source_enabled(
-                self.source.seed,
-                exact_action.steps,
-                2,
-                self.max_state_bits,
-                self.ledger,
-                self.scratch_owner,
-            )
+        initial = prior.action.steps == 0 and prior.root == self.source.root
+        if initial and native_periodic_source_enabled(
+            self.source.seed,
+            exact_action.steps,
+            2,
+            self.max_state_bits,
+            self.ledger,
+            self.scratch_owner,
         ):
             return self.padded_source_candidate(
                 exact_action, source, native_selected=True
             )
         if (
-            prior.action.steps == 0
-            and prior.root == self.source.root
+            initial
             and exact_action.steps >= 512
             and not (
                 self.source.translating_phase is not None
@@ -712,13 +707,8 @@ class DoubleReverseSourceAdapter:
             result is None
             and exact_action.steps >= 256
             and self.source.seed.bit_length() >= 425
-            and prior.action.steps == 0
-            and prior.root == self.source.root
+            and initial
         ):
-            from number_compiler.arithmetic.carry.reflected_h_power import (
-                padded_h_workload,
-            )
-
             if padded_h_workload(
                 self.source.seed, exact_action.steps, self.max_state_bits
             ):

@@ -79,12 +79,10 @@ def native_periodic_source_enabled(
 
 
 def padded_h_cell(previous: int, current: int, multiplier: int) -> int:
-    low_previous, high_previous = previous % 10, previous // 10
-    low, high = current % 10, current // 10
+    from .padded_h_port_events import h_stages
+
     divisor = 10 // multiplier
-    before = multiplier * (high_previous % divisor) + low_previous // divisor
-    first = multiplier * (low % divisor) + high_previous // divisor
-    second = multiplier * (high % divisor) + low // divisor
+    before, first, second = h_stages(previous, current, multiplier)
     return (
         first // divisor
         + multiplier * (before % divisor)

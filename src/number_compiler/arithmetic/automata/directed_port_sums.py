@@ -60,14 +60,17 @@ class DirectedPortSums:
         remainder = 10 // self.multiplier - 1
         return carry, carry, remainder, remainder
 
-    def then(self, other: DirectedPortSums) -> DirectedPortSums:
-        """Compose chronological frames, transporting the later observer."""
+    def _check_domain(self, other: DirectedPortSums) -> None:
         if type(other) is not DirectedPortSums:
             raise TypeError("a directed port observer is required")
         if self.multiplier != other.multiplier or len(self.channels[0]) != len(
             other.channels[0]
         ):
             raise ValueError("directed port observer domain mismatch")
+
+    def then(self, other: DirectedPortSums) -> DirectedPortSums:
+        """Compose chronological frames, transporting the later observer."""
+        self._check_domain(other)
         result: list[PortVector] = []
         for left, right, limit in zip(
             self.channels, other.channels, self.ceilings, strict=True
@@ -95,12 +98,7 @@ class DirectedPortSums:
 
     def then_parity(self, other: DirectedPortSums) -> PortChannels:
         """Compose the F2 observer with the complement-duration twist."""
-        if type(other) is not DirectedPortSums:
-            raise TypeError("a directed port observer is required")
-        if self.multiplier != other.multiplier or len(self.channels[0]) != len(
-            other.channels[0]
-        ):
-            raise ValueError("directed port observer domain mismatch")
+        self._check_domain(other)
         result: list[PortVector] = []
         for left, right, limit in zip(
             self.channels, other.channels, self.ceilings, strict=True

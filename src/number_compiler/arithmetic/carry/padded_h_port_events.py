@@ -42,6 +42,17 @@ class PaddedHPortEvent:
         return cls(c1, c2, r1, r2)
 
 
+def h_stages(previous: int, current: int, multiplier: int) -> tuple[int, int, int]:
+    """Shared first pass for the H endpoint and its ordered carry ports."""
+    divisor = 10 // multiplier
+    low_previous, high_previous = previous % 10, previous // 10
+    low, high = current % 10, current // 10
+    before = multiplier * (high_previous % divisor) + low_previous // divisor
+    first = multiplier * (low % divisor) + high_previous // divisor
+    second = multiplier * (high % divisor) + low // divisor
+    return before, first, second
+
+
 def padded_h_pair_ports(
     previous: int, current: int, multiplier: int
 ) -> tuple[PaddedHPortEvent, PaddedHPortEvent]:
@@ -53,11 +64,8 @@ def padded_h_pair_ports(
     if type(current) is not int or not 0 <= current < 100:
         raise ValueError("invalid current padded H cell")
     divisor = 10 // multiplier
-    low_previous, high_previous = previous % 10, previous // 10
-    low, high = current % 10, current // 10
-    before = multiplier * (high_previous % divisor) + low_previous // divisor
-    first = multiplier * (low % divisor) + high_previous // divisor
-    second = multiplier * (high % divisor) + low // divisor
+    high_previous, low = previous // 10, current % 10
+    before, first, second = h_stages(previous, current, multiplier)
     return (
         PaddedHPortEvent(
             high_previous // divisor,
