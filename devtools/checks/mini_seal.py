@@ -31,7 +31,7 @@ from devtools.git_source import git_source
 from devtools.runs import EvidenceRun, tool_versions
 
 
-def main() -> None:
+def main(arguments: list[str]) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     for name in (
         "repository",
@@ -44,7 +44,7 @@ def main() -> None:
         "pure-sha256",
     ):
         parser.add_argument("--" + name, required=True)
-    args = parser.parse_args()
+    args = parser.parse_args(arguments)
     started = time.monotonic()
     root = Path(args.repository).resolve()
     if Path.cwd().resolve() != root.resolve():
@@ -196,7 +196,3 @@ def main() -> None:
         finally:
             if run is not None:
                 run.close_durable()
-
-
-if __name__ == "__main__":
-    main()

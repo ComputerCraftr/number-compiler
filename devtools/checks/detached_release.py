@@ -132,7 +132,8 @@ def submit(repository: Path, workers: int, timings: Path, lock: Path) -> str:
         sys.executable,
         "-B",
         "-m",
-        "devtools.checks.detached_release",
+        "devtools.checks.release",
+        "detached",
         "_run",
         "--job",
         name,
@@ -271,7 +272,7 @@ def poll(repository: Path, name: str) -> dict[str, object]:
     return {"state": "running" if active else "lost", **started}
 
 
-def main() -> int:
+def main(arguments: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("submit", "poll", "_run"))
     parser.add_argument("--job")
@@ -279,7 +280,7 @@ def main() -> int:
     parser.add_argument("--workers", type=int, default=8)
     parser.add_argument("--timings", type=Path)
     parser.add_argument("--lock", type=Path)
-    args = parser.parse_args()
+    args = parser.parse_args(arguments)
     repo = Path.cwd().resolve(strict=True)
     if args.action == "poll":
         if args.job is None:
@@ -296,7 +297,3 @@ def main() -> int:
     return supervise(
         repo, args.job, args.revision, args.workers, args.timings, args.lock
     )
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())

@@ -775,6 +775,15 @@ def interrupted(number: int, frame: FrameType | None) -> None:
 
 def main() -> int:
     started = time.monotonic()
+    if sys.argv[1:2] == ["detached"]:
+        from devtools.checks.detached_release import main as detached
+
+        return detached(sys.argv[2:])
+    if sys.argv[1:2] == ["mini-seal"]:
+        from devtools.checks.mini_seal import main as mini_seal
+
+        mini_seal(sys.argv[2:])
+        return 0
     if sys.argv[1:2] == ["linux-smoke"]:
         from devtools.checks.linux_release_smoke import main as linux_smoke
 
