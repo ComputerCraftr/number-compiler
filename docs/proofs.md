@@ -91,6 +91,23 @@ contains the successor for either exterior carry. Applying this to a
 permanent orbit still requires a physical entry, a continuing boundary
 driver and a closed sequence of covers.
 
+### Checking finite relations for the four √2 masks
+
+The [integer checker](../devtools/verification/check_2rev10_height.py)
+tests whether a nonzero integer combination of 1, √2 and one carry mask
+can vanish when every coefficient has magnitude at most 10^332.
+It checks four [witnesses](../devtools/verification/data/2rev10-height.json)
+using 999 fractional digits. Here the first mask bit has weight 1/100.
+Run `python -m devtools.verification.check_2rev10_height` from the checkout.
+
+The [height bound](../proofs/isabelle/families/double_reverse/height_split/Double_Reverse_Height_Bound.thy)
+proves that a relation would give a vector with squared length below
+7 times the squared height, contradicting the checked Gram inequalities.
+The [determinant identity](../proofs/isabelle/families/double_reverse/height_split/Double_Reverse_Height_Determinant.thy)
+bounds the third minor using the scale and a unimodular basis change.
+These are general HOL implications. The Python run checks the concrete
+inputs separately and gives no conclusion at larger heights.
+
 ### What a finite check establishes
 
 For `10^-662`, tenths at an even tick reads the 662nd digit from the

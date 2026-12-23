@@ -76,6 +76,12 @@ session Double_Reverse_Fractional_Carry in fractional = Double_Reverse_Temporal_
     Double_Reverse_Seventh
     Double_Reverse_Open_Tail
 
+session Double_Reverse_Height_Split_Check in height_split = Double_Reverse_Fractional_Carry +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Double_Reverse_Height_Bound
+    Double_Reverse_Height_Determinant
+
 session Double_Reverse_Cut_Guards in cut_guards = Double_Reverse_Temporal_Core +
   options [document = false, quick_and_dirty = false]
   theories
