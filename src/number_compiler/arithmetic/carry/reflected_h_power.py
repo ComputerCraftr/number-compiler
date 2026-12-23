@@ -124,7 +124,7 @@ def padded_h_kernel(multiplier: int) -> Callable[[int, int], int]:
     return transition
 
 
-def _normalize(source: tuple[int, ...]) -> tuple[int, ...]:
+def normalize_h_cells(source: tuple[int, ...]) -> tuple[int, ...]:
     end = len(source)
     while end and source[end - 1] == 0:
         end -= 1
@@ -168,7 +168,7 @@ def _cell_interval(arena: LedgerSLPArena, root: int, start: int, end: int) -> in
     )
 
 
-def _adjacent_cell_summary(
+def adjacent_cell_summary(
     source: LedgerSLPArena,
     root: int,
     emit_pair: Callable[[int, int], int],
@@ -337,7 +337,7 @@ def normalize_reflected_cell_slp(
         return root
     # A one-decimal-digit shift is a radius-one action on base-100 cells.
     # Pair actions commute with SLP concatenation modulo the seam digit.
-    summary = _adjacent_cell_summary(
+    summary = adjacent_cell_summary(
         arena,
         root,
         lambda left, right: arena.terminal(left // 10 + 10 * (right % 10)),
@@ -368,7 +368,7 @@ def _decimal_slp_from_cells(
     def two_digits(cell: int) -> int:
         return output.word((cell // 10, cell % 10))
 
-    summary = _adjacent_cell_summary(
+    summary = adjacent_cell_summary(
         cells,
         root,
         lambda left, right: two_digits(multiplier * right % 100 + left // divisor),
@@ -517,7 +517,7 @@ def _retire_padded_h_power(
         bank.release_temporary_storage()
 
 
-def _padded_h_execute_slp(
+def padded_h_execute_slp(
     seed: int,
     generation: int,
     multiplier: int,
@@ -740,7 +740,7 @@ def _padded_h_execute(
                 scratch_owner=scratch_owner,
                 emit=emit,
             )
-        source = _normalize(source)
+        source = normalize_h_cells(source)
         reservation = LedgerReservation(ledger, scratch_owner)
         transitions = 0
         kernel: Callable[[int, int], int] | None = None
@@ -767,7 +767,9 @@ def _padded_h_execute(
             try:
                 for bit in range(steps.bit_length() - 1, -1, -1):
                     if steps & (1 << bit):
-                        source = _normalize(bank.advance_blocks(source, 1 << bit))
+                        source = normalize_h_cells(
+                            bank.advance_blocks(source, 1 << bit)
+                        )
                 carry = 0
                 output: list[int] = []
                 for cell in source:
@@ -829,7 +831,7 @@ def padded_h_endpoint(
                 return multiplier * reflected
             return number
 
-        return _padded_h_execute_slp(
+        return padded_h_execute_slp(
             seed,
             generation,
             multiplier,
@@ -881,7 +883,7 @@ def padded_h_publish(
     # Explicit source-SLP consumers select the compressed intermediate path.
     if use_slp_power and generation >= 128:
         try:
-            return _padded_h_execute_slp(
+            return padded_h_execute_slp(
                 seed,
                 generation,
                 multiplier,

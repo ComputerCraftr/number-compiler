@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Callable
+from typing import cast
 
 
 def periodic_kernels(
@@ -39,11 +40,11 @@ def periodic_kernels(
         return None
 
     def advance_ring(word: bytes, steps: int) -> tuple[bytes, int, int]:
-        result: tuple[bytes, int, int] = batch(word, multiplier, steps)
+        result = cast(tuple[bytes, int, int], batch(word, multiplier, steps))
         return result
 
     def advance_edges(left: bytes, right: bytes, steps: int) -> tuple[bytes, bytes]:
-        result: tuple[bytes, bytes] = edges(left, right, multiplier, steps)
+        result = cast(tuple[bytes, bytes], edges(left, right, multiplier, steps))
         return result
 
     return advance_ring, advance_edges

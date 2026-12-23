@@ -68,7 +68,7 @@ class DirectedPortSums:
             other.channels[0]
         ):
             raise ValueError("directed port observer domain mismatch")
-        result = []
+        result: list[PortVector] = []
         for left, right, limit in zip(
             self.channels, other.channels, self.ceilings, strict=True
         ):
@@ -101,7 +101,7 @@ class DirectedPortSums:
             other.channels[0]
         ):
             raise ValueError("directed port observer domain mismatch")
-        result = []
+        result: list[PortVector] = []
         for left, right, limit in zip(
             self.channels, other.channels, self.ceilings, strict=True
         ):

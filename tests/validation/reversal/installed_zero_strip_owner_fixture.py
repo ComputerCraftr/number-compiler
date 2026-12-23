@@ -23,7 +23,7 @@ def profile_cli(dist: Distribution) -> int:
         return fn
 
     codes = {
-        "padded_slp": probe("_padded_h_execute_slp").__code__,
+        "padded_slp": probe("padded_h_execute_slp").__code__,
         "padded_scalar": probe("_padded_h_execute").__code__,
         "advance_blocks": CarrySpacetimePower.advance_blocks_slp.__code__,
     }

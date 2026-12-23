@@ -364,6 +364,11 @@ class FiveReverseTerm(FiveSelectedWidthMixin):
                 raise accounting_error from error
             raise
 
+    @property
+    def source_scratch_owner(self) -> int:
+        self.check_open()
+        return self._scratch_owner
+
     def padded_source_value(self, steps: int, *, native_selected: bool = False) -> int:
         """Compile an exact padded candidate from this term's bound source."""
         from number_compiler.arithmetic.carry.reflected_h_power import padded_h_endpoint

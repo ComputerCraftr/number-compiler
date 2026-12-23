@@ -14,10 +14,10 @@ from number_compiler.arithmetic.carry.padded_h_port_events import (
     padded_h_port_emitter,
 )
 from number_compiler.arithmetic.carry.reflected_h_power import (
-    _adjacent_cell_summary,
-    _normalize,
-    _padded_h_execute_slp,
+    adjacent_cell_summary,
+    normalize_h_cells,
     padded_h_cell,
+    padded_h_execute_slp,
 )
 from number_compiler.resources.ledger import ResourceLedger
 
@@ -50,7 +50,7 @@ def test_ordered_slp_receiver_keeps_repeats_and_fringe(multiplier: int) -> None:
         motif = (7, 23, 41)
         copies = 10**9
         root = source.repeat(source.word(motif), copies)
-        summary = _adjacent_cell_summary(
+        summary = adjacent_cell_summary(
             source,
             root,
             padded_h_port_emitter(output, multiplier),
@@ -117,7 +117,7 @@ def test_typed_demand_uses_admitted_h_source_and_both_seams(
             return arena.nodes[root].length
 
         def run(generation: int, request: PaddedHFirstPortDemand | None) -> int:
-            return _padded_h_execute_slp(
+            return padded_h_execute_slp(
                 123456789,
                 generation,
                 multiplier,
@@ -151,7 +151,7 @@ def test_typed_demand_uses_admitted_h_source_and_both_seams(
             + 10 * (multiplier * events[i + 1].r2 + events[i + 1].c2)
             for i in range(0, len(events), 2)
         )
-        assert _normalize(rebuilt) == endpoints[-1] == endpoints[0]
+        assert normalize_h_cells(rebuilt) == endpoints[-1] == endpoints[0]
         with pytest.raises(ValueError, match="already fulfilled"):
             run(generation, demand)
         refused_output = LedgerSLPArena(ledger, "h-port-refused", "arithmetic")
@@ -189,7 +189,7 @@ def test_demand_preflight_refuses_before_source_or_endpoint_work() -> None:
         ):
             for arena in (used, wrong, closed):
                 with pytest.raises((ValueError, RuntimeError)):
-                    _padded_h_execute_slp(
+                    padded_h_execute_slp(
                         201,
                         3,
                         2,
@@ -200,7 +200,7 @@ def test_demand_preflight_refuses_before_source_or_endpoint_work() -> None:
                         port_demand=PaddedHFirstPortDemand(arena),
                     )
             with pytest.raises(RuntimeError, match="disposed"):
-                _padded_h_execute_slp(
+                padded_h_execute_slp(
                     201,
                     3,
                     2,
@@ -211,7 +211,7 @@ def test_demand_preflight_refuses_before_source_or_endpoint_work() -> None:
                     port_demand=PaddedHFirstPortDemand(fresh),
                 )
             with pytest.raises(ValueError, match="exactly one"):
-                _padded_h_execute_slp(
+                padded_h_execute_slp(
                     201,
                     7,
                     2,
@@ -253,7 +253,7 @@ def test_demand_failed_emission_rolls_back_its_dedicated_arena() -> None:
             side_effect=failing_emitter,
         ):
             with pytest.raises(RuntimeError, match="injected"):
-                _padded_h_execute_slp(
+                padded_h_execute_slp(
                     123456789,
                     3,
                     5,
@@ -289,7 +289,7 @@ def test_demand_is_withdrawn_if_issuer_retirement_fails() -> None:
     try:
         with patch.object(LedgerSLPArena, "dispose", dispose_then_fail):
             with pytest.raises(RuntimeError, match="retirement failure"):
-                _padded_h_execute_slp(
+                padded_h_execute_slp(
                     123456789,
                     3,
                     2,

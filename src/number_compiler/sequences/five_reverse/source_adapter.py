@@ -470,7 +470,7 @@ class FiveReverseSourceAdapter:
                 5,
                 self.term.max_state_bits,
                 self.ledger,
-                self.term._scratch_owner,
+                self.term.source_scratch_owner,
             )
         ):
             return self.padded_source_candidate(exact, source, native_selected=True)

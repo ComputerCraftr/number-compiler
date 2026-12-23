@@ -135,7 +135,7 @@ class PaddedHFirstPortDemand:
     ) -> None:
         """Receive only the current authenticated finite inlet from its owner."""
         from number_compiler.arithmetic.carry.reflected_h_power import (
-            _adjacent_cell_summary,
+            adjacent_cell_summary,
         )
 
         self.preflight(ledger, scratch_owner)
@@ -154,7 +154,7 @@ class PaddedHFirstPortDemand:
         checkpoint = len(self.output.nodes)
         try:
             emit = padded_h_port_emitter(self.output, multiplier)
-            summary = _adjacent_cell_summary(
+            summary = adjacent_cell_summary(
                 source, source_root, emit, self.output, ledger, scratch_owner
             )
             if summary.first is None or summary.last is None:

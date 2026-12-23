@@ -14,6 +14,10 @@ from types import FrameType
 
 import number_compiler
 from number_compiler import DoubleReverseTermQuery, FiveReverseTermQuery, NumberCompiler
+from number_compiler.api.reverse_payloads import (
+    DoubleReverseTermPayload,
+    FiveReverseTermPayload,
+)
 
 
 def main() -> None:
@@ -86,16 +90,16 @@ def main() -> None:
         finally:
             sys.setprofile(None)
         elapsed = time.perf_counter() - start
-        counters = dict(term.payload.term.resource_ledger.counters)
+        payload = term.payload
+        if not isinstance(payload, (DoubleReverseTermPayload, FiveReverseTermPayload)):
+            raise ValueError("unexpected installed reversal owner")
+        counters = dict(payload.term.resource_ledger.counters)
         start = time.perf_counter()
         if term.materialize(max_bits=500_000) != endpoint:
             raise ValueError("warm owner differs")
         warm = time.perf_counter() - start
         text = str(endpoint)
-        if hasattr(term.payload.term, "close"):
-            term.payload.term.close()
-        else:
-            term.payload.term.dispose()
+        payload.term.dispose()
         compiler.clear_powered_cache()
     else:
         if args.cache != "fresh":
