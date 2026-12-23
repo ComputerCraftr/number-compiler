@@ -7,6 +7,8 @@ from dataclasses import replace
 from types import MappingProxyType
 from typing import Final
 
+from number_compiler.api.even_reverse_registry import specs as even_reverse_specs
+
 from number_compiler.api.antihydra_registry import antihydra_spec
 from number_compiler.api.cli_types import (
     CollatzEventObservationOptions,
@@ -308,6 +310,9 @@ _CAPABILITY_ENTRIES: dict[FamilyId, FamilySpec] = {
             ordered_kinds=(MatrixKind.DIGIT_BAND,),
         ),
     ),
+    FamilyId.TWO_REVERSE_SIX: even_reverse_specs()[0],
+    FamilyId.THREE_REVERSE_SIX: even_reverse_specs()[1],
+    FamilyId.TWO_REVERSE_FOURTEEN: even_reverse_specs()[2],
     FamilyId.DOUBLE_REVERSE: double_reverse_spec(
         _DYADIC_BITS, _COMMON_OBSERVER_OPTIONS
     ),

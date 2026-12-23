@@ -248,10 +248,51 @@ class MersenneTermQuery:
         require_query_integer(self.index, "index", 1, name="Mersenne exponent/index")
 
 
+@dataclass(frozen=True, slots=True)
+class _EvenReverseTermQuery:
+    index: int
+    seed: int = field(kw_only=True)
+    max_steps: int = 4096
+    max_state_bits: int = 4096
+    selector: ClassVar[SelectorId] = SelectorId.NTH
+    radix: ClassVar[int]
+    multiplier: ClassVar[int]
+
+    def __post_init__(self) -> None:
+        require_query_integer(self.index, "index", 0)
+        require_query_integer(self.seed, "seed", 0)
+        require_query_integer(self.max_steps, "max_steps", 0)
+        require_query_integer(self.max_state_bits, "max_state_bits", 1)
+
+
+@dataclass(frozen=True, slots=True)
+class TwoReverseSixTermQuery(_EvenReverseTermQuery):
+    family: ClassVar[FamilyId] = FamilyId.TWO_REVERSE_SIX
+    radix: ClassVar[int] = 6
+    multiplier: ClassVar[int] = 2
+
+
+@dataclass(frozen=True, slots=True)
+class ThreeReverseSixTermQuery(_EvenReverseTermQuery):
+    family: ClassVar[FamilyId] = FamilyId.THREE_REVERSE_SIX
+    radix: ClassVar[int] = 6
+    multiplier: ClassVar[int] = 3
+
+
+@dataclass(frozen=True, slots=True)
+class TwoReverseFourteenTermQuery(_EvenReverseTermQuery):
+    family: ClassVar[FamilyId] = FamilyId.TWO_REVERSE_FOURTEEN
+    radix: ClassVar[int] = 14
+    multiplier: ClassVar[int] = 2
+
+
 TermQuery: TypeAlias = (
     ReverseAddTermQuery
     | DoubleReverseTermQuery
     | FiveReverseTermQuery
+    | TwoReverseSixTermQuery
+    | ThreeReverseSixTermQuery
+    | TwoReverseFourteenTermQuery
     | Xor2Rev8TermQuery
     | Xor3Rev8TermQuery
     | CollatzTermQuery
@@ -344,6 +385,9 @@ _TERM_QUERY_TYPES = (
     ReverseAddTermQuery,
     DoubleReverseTermQuery,
     FiveReverseTermQuery,
+    TwoReverseSixTermQuery,
+    ThreeReverseSixTermQuery,
+    TwoReverseFourteenTermQuery,
     Xor2Rev8TermQuery,
     Xor3Rev8TermQuery,
     CollatzTermQuery,

@@ -1,0 +1,59 @@
+"""Exact bounded ordinary reversal followed by multiplication in an even radix."""
+
+from number_compiler.arithmetic.contracts.input_validation import require_integer
+from number_compiler.arithmetic.fields.radix import iter_digits_lsd
+from number_compiler.resources.budget_exhausted import BudgetExhausted
+
+
+def _family(radix: int, multiplier: int) -> None:
+    require_integer(radix, "radix", 4)
+    require_integer(multiplier, "multiplier", 2)
+    if radix % 2 or radix % multiplier:
+        raise ValueError("radix must be even and divisible by the multiplier")
+
+
+def _bounded_product(left: int, right: int, addend: int, max_bits: int) -> int:
+    """Check a lower bit bound before allocating the exact product."""
+    if left and right and left.bit_length() + right.bit_length() - 1 > max_bits:
+        raise BudgetExhausted("state bit budget exceeded")
+    result = left * right + addend
+    if result.bit_length() > max_bits:
+        raise BudgetExhausted("state bit budget exceeded")
+    return result
+
+
+def _bounded_step(value: int, radix: int, multiplier: int, max_bits: int) -> int:
+    """Refuse before allocating a product that is certainly over budget."""
+    reverse = 0
+    for digit in iter_digits_lsd(value, radix):
+        reverse = _bounded_product(reverse, radix, digit, max_bits)
+    return _bounded_product(multiplier, reverse, 0, max_bits)
+
+
+def step(value: int, radix: int, multiplier: int, *, max_bits: int) -> int:
+    """Apply one physical step with an exact output bit budget."""
+    require_integer(value, "value", 0)
+    require_integer(max_bits, "max bits", 1)
+    _family(radix, multiplier)
+    if value.bit_length() > max_bits:
+        raise BudgetExhausted("state bit budget exceeded")
+    return _bounded_step(value, radix, multiplier, max_bits)
+
+
+def nth(
+    seed: int, index: int, radix: int, multiplier: int, *, max_steps: int, max_bits: int
+) -> int:
+    """Evaluate exactly under explicit physical-step and state-bit limits."""
+    require_integer(seed, "seed", 0)
+    require_integer(index, "index", 0)
+    require_integer(max_steps, "max steps", 0)
+    require_integer(max_bits, "max bits", 1)
+    _family(radix, multiplier)
+    if index > max_steps:
+        raise BudgetExhausted("step budget exceeded")
+    if seed.bit_length() > max_bits:
+        raise BudgetExhausted("state bit budget exceeded")
+    value = seed
+    for _ in range(index):
+        value = _bounded_step(value, radix, multiplier, max_bits)
+    return value
