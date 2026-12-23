@@ -100,13 +100,22 @@ lemma ordered_port_one_ceiling_twist:
   fixes a b duration :: nat
   assumes "b \<le> duration"
   shows "(a + (duration-b)) mod 2 = (a+b+duration) mod 2"
-  using assms by presburger
+proof -
+  have eq: "a+b+duration = (a+(duration-b)) + b*2" using assms by arith
+  show ?thesis by (simp only: eq; simp)
+qed
 
 lemma ordered_port_four_ceiling_twist:
   fixes a b duration :: nat
   assumes "b \<le> 4*duration"
   shows "(a + (4*duration-b)) mod 2 = (a+b) mod 2"
-  using assms by presburger
+proof -
+  have eq: "(a+(4*duration-b)) + b*2 = (a+b) + (2*duration)*2"
+    using assms by arith
+  have same: "((a+(4*duration-b)) + b*2) mod 2 = ((a+b) + (2*duration)*2) mod 2"
+    by (simp only: eq)
+  show ?thesis using same by simp
+qed
 
 fun ordered_port_xor :: "bool list \<Rightarrow> bool" where
   "ordered_port_xor [] = False"
