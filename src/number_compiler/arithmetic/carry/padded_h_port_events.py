@@ -7,7 +7,7 @@ cyclic return. A caller must use its own live source-bound padded-H admission.
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
 from number_compiler.resources.ledger import ResourceLedger
@@ -96,12 +96,34 @@ def padded_h_port_emitter(
 class PaddedHFirstPortDemand:
     """One issued H-step port stream, including both finite zero seams.
 
-    The caller owns `output` and must retire it. The root is an observation,
-    not a source handle or authorization for a further physical action.
+    The caller dedicates a fresh `output` exclusively to this demand and must
+    retire it. The root is an observation, not authorization for another action.
     """
 
     output: LedgerSLPArena
-    root: int | None = None
+    root: int | None = field(default=None, init=False)
+
+    def preflight(self, ledger: ResourceLedger, scratch_owner: int) -> None:
+        """Reject a stale, foreign, reused or non-dedicated arena before work."""
+        if self.root is not None:
+            raise ValueError("padded H port demand was already fulfilled")
+        if (
+            type(ledger) is not ResourceLedger
+            or type(self.output) is not LedgerSLPArena
+        ):
+            raise TypeError("padded H port demand requires a ledgered output")
+        if self.output.ledger is not ledger:
+            raise ValueError("padded H port output belongs to another ledger")
+        self.output.empty()
+        if len(self.output.nodes) != 1 or self.output.node_id_generation != 0:
+            raise ValueError("padded H port output must be a fresh dedicated arena")
+        ledger.reserve(scratch_owner, entries=0, nodes=0)
+
+    def rollback(self) -> None:
+        """Withdraw this demand if the source owner fails during retirement."""
+        if self.root is not None:
+            self.output.rollback_unpublished_suffix(1)
+            self.root = None
 
     def capture(
         self,
@@ -116,14 +138,11 @@ class PaddedHFirstPortDemand:
             _adjacent_cell_summary,
         )
 
-        if self.root is not None:
-            raise ValueError("padded H port demand was already fulfilled")
+        self.preflight(ledger, scratch_owner)
         if (
             type(source) is not LedgerSLPArena
-            or type(self.output) is not LedgerSLPArena
             or source is self.output
             or source.ledger is not ledger
-            or self.output.ledger is not ledger
         ):
             raise ValueError("padded H port demand requires one live source ledger")
         if type(source_root) is not int or not 0 <= source_root < len(source.nodes):

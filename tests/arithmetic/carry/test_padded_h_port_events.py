@@ -1,5 +1,6 @@
 """Ordered port events use the same finite cell action and ledger owner."""
 
+from collections.abc import Callable
 from unittest.mock import patch
 
 import pytest
@@ -153,12 +154,154 @@ def test_typed_demand_uses_admitted_h_source_and_both_seams(
         assert _normalize(rebuilt) == endpoints[-1] == endpoints[0]
         with pytest.raises(ValueError, match="already fulfilled"):
             run(generation, demand)
-        refused = PaddedHFirstPortDemand(output)
-        before_refusal = len(endpoints)
-        with pytest.raises(ValueError, match="exactly one"):
-            run(7, refused)
-        assert refused.root is None
-        assert len(endpoints) == before_refusal
+        refused_output = LedgerSLPArena(ledger, "h-port-refused", "arithmetic")
+        try:
+            refused = PaddedHFirstPortDemand(refused_output)
+            before_refusal = len(endpoints)
+            with pytest.raises(ValueError, match="exactly one"):
+                run(7, refused)
+            assert refused.root is None
+            assert len(endpoints) == before_refusal
+        finally:
+            refused_output.dispose()
+    finally:
+        output.dispose()
+        ledger.mark_disposed(scratch)
+    assert ledger.nodes == ledger.entries == 0
+
+
+def test_demand_preflight_refuses_before_source_or_endpoint_work() -> None:
+    ledger = ResourceLedger()
+    foreign = ResourceLedger()
+    scratch = ledger.register("h-port-preflight", "workspace")
+    dead_scratch = ledger.register("h-port-dead-scratch", "workspace")
+    ledger.mark_disposed(dead_scratch)
+    used = LedgerSLPArena(ledger, "h-port-used", "arithmetic")
+    wrong = LedgerSLPArena(foreign, "h-port-foreign", "arithmetic")
+    closed = LedgerSLPArena(ledger, "h-port-closed", "arithmetic")
+    used.terminal(7)
+    closed.dispose()
+    fresh = LedgerSLPArena(ledger, "h-port-fresh", "arithmetic")
+    try:
+        with patch(
+            "number_compiler.arithmetic.carry.reflected_h_power._admit_padded_h_inlet",
+            side_effect=AssertionError("source work must not start"),
+        ):
+            for arena in (used, wrong, closed):
+                with pytest.raises((ValueError, RuntimeError)):
+                    _padded_h_execute_slp(
+                        201,
+                        3,
+                        2,
+                        ledger=ledger,
+                        scratch_owner=scratch,
+                        max_state_bits=64,
+                        emit=lambda _arena, _root, _even: 0,
+                        port_demand=PaddedHFirstPortDemand(arena),
+                    )
+            with pytest.raises(RuntimeError, match="disposed"):
+                _padded_h_execute_slp(
+                    201,
+                    3,
+                    2,
+                    ledger=ledger,
+                    scratch_owner=dead_scratch,
+                    max_state_bits=64,
+                    emit=lambda _arena, _root, _even: 0,
+                    port_demand=PaddedHFirstPortDemand(fresh),
+                )
+            with pytest.raises(ValueError, match="exactly one"):
+                _padded_h_execute_slp(
+                    201,
+                    7,
+                    2,
+                    ledger=ledger,
+                    scratch_owner=scratch,
+                    max_state_bits=64,
+                    emit=lambda _arena, _root, _even: 0,
+                    port_demand=PaddedHFirstPortDemand(fresh),
+                )
+    finally:
+        fresh.dispose()
+        used.dispose()
+        wrong.dispose()
+        ledger.mark_disposed(scratch)
+    assert ledger.nodes == ledger.entries == 0
+    assert foreign.nodes == foreign.entries == 0
+
+
+def test_demand_failed_emission_rolls_back_its_dedicated_arena() -> None:
+    ledger = ResourceLedger()
+    scratch = ledger.register("h-port-rollback", "workspace")
+    output = LedgerSLPArena(ledger, "h-port-rollback-output", "arithmetic")
+    demand = PaddedHFirstPortDemand(output)
+    try:
+
+        def failing_emitter(
+            arena: LedgerSLPArena, multiplier: int
+        ) -> Callable[[int, int], int]:
+            actual = padded_h_port_emitter(arena, multiplier)
+
+            def fail_after_allocation(previous: int, current: int) -> int:
+                actual(previous, current)
+                raise RuntimeError("injected port emission failure")
+
+            return fail_after_allocation
+
+        with patch(
+            "number_compiler.arithmetic.carry.padded_h_port_events.padded_h_port_emitter",
+            side_effect=failing_emitter,
+        ):
+            with pytest.raises(RuntimeError, match="injected"):
+                _padded_h_execute_slp(
+                    123456789,
+                    3,
+                    5,
+                    ledger=ledger,
+                    scratch_owner=scratch,
+                    max_state_bits=256,
+                    emit=lambda _arena, _root, _even: 0,
+                    port_demand=demand,
+                )
+        assert demand.root is None
+        assert len(output.nodes) == 1
+        assert ledger.account_usage(scratch) == (0, 0)
+        with pytest.raises(ValueError, match="fresh dedicated"):
+            demand.preflight(ledger, scratch)
+    finally:
+        output.dispose()
+        ledger.mark_disposed(scratch)
+    assert ledger.nodes == ledger.entries == 0
+
+
+def test_demand_is_withdrawn_if_issuer_retirement_fails() -> None:
+    ledger = ResourceLedger()
+    scratch = ledger.register("h-port-retirement", "workspace")
+    output = LedgerSLPArena(ledger, "h-port-retirement-output", "arithmetic")
+    demand = PaddedHFirstPortDemand(output)
+    original = LedgerSLPArena.dispose
+
+    def dispose_then_fail(arena: LedgerSLPArena) -> None:
+        original(arena)
+        if arena is not output:
+            raise RuntimeError("injected source retirement failure")
+
+    try:
+        with patch.object(LedgerSLPArena, "dispose", dispose_then_fail):
+            with pytest.raises(RuntimeError, match="retirement failure"):
+                _padded_h_execute_slp(
+                    123456789,
+                    3,
+                    2,
+                    ledger=ledger,
+                    scratch_owner=scratch,
+                    max_state_bits=256,
+                    emit=lambda _arena, _root, _even: 0,
+                    port_demand=demand,
+                )
+        assert demand.root is None
+        assert len(output.nodes) == 1
+        assert ledger.account_usage(scratch) == (0, 0)
     finally:
         output.dispose()
         ledger.mark_disposed(scratch)

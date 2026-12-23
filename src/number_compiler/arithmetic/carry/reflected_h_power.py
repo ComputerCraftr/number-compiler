@@ -537,9 +537,15 @@ def _padded_h_execute_slp(
         raise ValueError("invalid reflected source, generation or budget")
     if seed.bit_length() > max_state_bits:
         raise BlockContextBudgetExceeded("reflected source exceeds state-bit budget")
+    if port_demand is not None:
+        from .padded_h_port_events import PaddedHFirstPortDemand
+
+        if type(port_demand) is not PaddedHFirstPortDemand:
+            raise TypeError("ordered H ports require a typed demand")
+        port_demand.preflight(ledger, scratch_owner)
+        if seed == 0 or generation not in (3, 4):
+            raise ValueError("ordered H ports currently require exactly one H step")
     width_bound = (seed.bit_length() * 30103 + 99999) // 100000 + 1
-    if port_demand is not None and (seed == 0 or generation == 0):
-        raise ValueError("ordered H ports require one admitted H step")
     if seed == 0 or generation == 0:
         return _padded_h_execute(
             seed,
@@ -582,11 +588,6 @@ def _padded_h_execute_slp(
                 scratch_owner,
             )
             source_root = cell_root
-            if port_demand is not None:
-                from .padded_h_port_events import PaddedHFirstPortDemand
-
-                if type(port_demand) is not PaddedHFirstPortDemand:
-                    raise TypeError("ordered H ports require a typed demand")
             with TemporalSquareScratchReservation(reservation) as scratch:
                 kernels = periodic_kernels(multiplier)
                 bank = CarrySpacetimePower(
@@ -621,7 +622,15 @@ def _padded_h_execute_slp(
                 )
             return result
         finally:
-            cell_arena.dispose()
+            try:
+                cell_arena.dispose()
+            except BaseException as error:
+                if port_demand is not None:
+                    try:
+                        port_demand.rollback()
+                    except BaseException as cleanup_error:
+                        raise error from cleanup_error
+                raise
 
 
 def _single_cell_slp_emit(
