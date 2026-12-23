@@ -33,6 +33,7 @@ def test_synthetic_join_refuses_tampering(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     import io
+    import shutil
     import zipfile
 
     import devtools.checks.portable_release_join as verifier
@@ -139,6 +140,24 @@ def test_synthetic_join_refuses_tampering(
     put("runs/j/manifest.json", join)
     arguments = (tmp_path, "runs/j/manifest.json", digest(join), pins["p"], pins["q"])
     assert verifier.verify(*arguments)["source"] == source
+    relocated = tmp_path / "relocated"
+    for directory in ("runs", "origins"):
+        shutil.copytree(tmp_path / directory, relocated / directory)
+    assert (
+        verifier.verify(
+            relocated, "runs/j/manifest.json", digest(join), pins["p"], pins["q"]
+        )["source"]
+        == source
+    )
+    (relocated / "runs/p/w.whl").unlink()
+    assert (tmp_path / "runs/p/w.whl").read_bytes() == wheel_bytes
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(ValueError, match="missing evidence"):
+        verifier.verify(
+            relocated, "runs/j/manifest.json", digest(join), pins["p"], pins["q"]
+        )
+    assert verifier.verify(*arguments)["source"] == source
+
     altered = json.loads(join)
     altered["steps"][0]["proof_exports"] = []
     altered_bytes = encoded(altered)
