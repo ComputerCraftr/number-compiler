@@ -23,4 +23,10 @@ local_setup \<open>fn lthy =>
      null (Thm_Deps.all_oracles [fact]) andalso not (Thm_Deps.has_skip_proof [fact])
      then () else error "Missing checked cut 152 export word"
  in snd (Local_Theory.note ((@{binding seed196_cut152_export_word}, []), [fact]) lthy) end\<close>
+
+ML \<open>
+  val checked = @{thms seed196_cut152_export_word};
+  val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
+    then () else error "Untrusted seed 196 rail authority";
+\<close>
 end

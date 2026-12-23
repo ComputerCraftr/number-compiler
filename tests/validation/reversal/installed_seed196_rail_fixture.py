@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
+import runpy
 import sys
 from importlib.metadata import distribution
 from pathlib import Path
 
-import number_compiler
 from number_compiler.sequences.double_reverse import translated_source
 
 
@@ -15,10 +15,12 @@ def reject_fallback(*_args: object, **_kwargs: object) -> object:
 
 
 def main() -> int:
+    owner = (
+        Path(__file__).resolve().parents[2]
+        / "support/subprocess_probes/installed_package_owner.py"
+    )
+    runpy.run_path(str(owner))
     dist = distribution("number-compiler")
-    assert dist.files is not None and number_compiler.__file__ is not None
-    owned = {Path(str(dist.locate_file(item))).resolve() for item in dist.files}
-    assert Path(number_compiler.__file__).resolve() in owned
     translated_source.read_digit_band = reject_fallback  # type: ignore[assignment]
     (entry,) = dist.entry_points.select(group="console_scripts", name="number-compiler")
     return int(entry.load()())

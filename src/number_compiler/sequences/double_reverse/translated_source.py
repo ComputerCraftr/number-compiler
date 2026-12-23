@@ -431,45 +431,47 @@ def dispatch_digit_band(
     term: DoubleReverseTerm, start: int, count: int, scratch_owner: int
 ) -> tuple[int, ...]:
     """Use a registered certified cut for a funded single-digit request."""
+    seed = term.seed
     if (
         count == 1
-        and term.seed in (89, 196)
-        and term.generation >= (3005 if term.seed == 196 else 3006)
-        and os.environ.get("NUMBER_COMPILER_ENABLE_SEED196_RAIL") == "1"
+        and (
+            (
+                seed == 1
+                and term.generation >= 2224
+                and os.environ.get("NUMBER_COMPILER_ENABLE_SEED1_CUT109") == "1"
+            )
+            or (
+                seed in (89, 196)
+                and term.generation >= (3005 if seed == 196 else 3006)
+                and os.environ.get("NUMBER_COMPILER_ENABLE_SEED196_RAIL") == "1"
+            )
+        )
         and term.estimated_bit_length <= term.max_state_bits
     ):
-        from .certified_seed196_rail import load_registered as load_seed196_rail
-
         term.validate_source_binding()
         start = require_integer(start, "digit coordinate", 0)
         require_integer(count, "digit band width", 1, term.max_state_bits)
-        for cut in (151, 152):
-            seed_rail = load_seed196_rail(cut)
-            if seed_rail is not None:
-                observed = seed_rail.lookup(term.seed, term.generation, start)
-                if observed is not None:
-                    with LedgerReservation(
-                        term.resource_ledger, scratch_owner
-                    ) as scratch:
-                        scratch.reserve(entries=1, nodes=1)
-                        return (observed,)
-    if (
-        count == 1
-        and term.seed == 1
-        and term.generation >= 2224
-        and os.environ.get("NUMBER_COMPILER_ENABLE_SEED1_CUT109") == "1"
-        and term.estimated_bit_length <= term.max_state_bits
-    ):
+        observed = _registered_digit(seed, term.generation, start)
+        if observed is not None:
+            with LedgerReservation(term.resource_ledger, scratch_owner) as scratch:
+                scratch.reserve(entries=1, nodes=1)
+                return (observed,)
+    return read_digit_band(term, start, count)
+
+
+def _registered_digit(seed: int, tick: int, position: int) -> int | None:
+    if seed == 1:
         from .certified_rail_guard import load_registered
 
-        term.validate_source_binding()
-        start = require_integer(start, "digit coordinate", 0)
-        require_integer(count, "digit band width", 1, term.max_state_bits)
-        rail = load_registered()
+        first = load_registered()
+        return None if first is None else first.lookup(seed, tick, position)
+
+    from .certified_seed196_rail import load_registered as load_seed196_rail
+
+    for cut in (151, 152):
+        rail = load_seed196_rail(cut)
         if rail is not None:
-            observed = rail.lookup(term.seed, term.generation, start)
-            if observed is not None:
-                with LedgerReservation(term.resource_ledger, scratch_owner) as scratch:
-                    scratch.reserve(entries=1, nodes=1)
-                    return (observed,)
-    return read_digit_band(term, start, count)
+            digit = rail.lookup(seed, tick, position)
+            if digit is not None:
+                return digit
+    return None

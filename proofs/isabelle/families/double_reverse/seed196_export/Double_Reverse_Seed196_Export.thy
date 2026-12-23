@@ -64,4 +64,10 @@ ML \<open>
   val _ = emit 151 3005 384 first;
   val _ = emit 152 3016 768 second;
 \<close>
+
+ML \<open>
+  val checked = @{thms cyclic_birth_count_twice seed196_certified_growth seed196_cut151_future seed196_cut151_period384 seed196_cut152_export_word seed196_cut152_stream_period seed89_cut151 seed89_cut152};
+  val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
+    then () else error "Untrusted seed 196 rail authority";
+\<close>
 end

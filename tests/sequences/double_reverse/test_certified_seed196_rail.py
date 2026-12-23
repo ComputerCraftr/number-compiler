@@ -16,7 +16,7 @@ from number_compiler.sequences.double_reverse.packed_c0_aperture import (
 
 def literal_rows() -> dict[int, tuple[int, ...]]:
     row: tuple[int, ...] = (6, 9, 1)
-    result = {}
+    result: dict[int, tuple[int, ...]] = {}
     for tick in range(3785):
         if tick >= 3005:
             result[tick] = row
@@ -78,7 +78,11 @@ def test_missing_export_never_admits(
     import number_compiler.sequences.double_reverse.certified_seed196_rail as guard
 
     assert isinstance(tmp_path, Path)
-    monkeypatch.setattr(guard, "files", lambda _package: tmp_path)
+
+    def missing_package(_package: str) -> Path:
+        return tmp_path
+
+    monkeypatch.setattr(guard, "files", missing_package)
     load_registered.cache_clear()
     assert load_registered(151) is None
     assert load_registered(152) is None
