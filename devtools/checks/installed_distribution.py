@@ -123,10 +123,26 @@ def wheel_package_bytes(wheel: Path) -> dict[str, bytes]:
 
 
 def validate_wheel_contents(
-    wheel: Path, source: Path, *, extensions: tuple[str, ...] = ()
+    wheel: Path,
+    source: Path,
+    *,
+    extensions: tuple[str, ...] = (),
+    extension_suffix: str | None = None,
 ) -> list[str]:
     """Reject stale build products and missing or changed package resources."""
-    suffix = sysconfig.get_config_var("EXT_SUFFIX")
+    suffix = (
+        extension_suffix
+        if extension_suffix is not None
+        else sysconfig.get_config_var("EXT_SUFFIX")
+    )
+    if extension_suffix is not None and (
+        not extension_suffix.startswith(".")
+        or not extension_suffix.endswith(".so")
+        or "/" in extension_suffix
+        or "\\" in extension_suffix
+        or ".." in extension_suffix
+    ):
+        raise ValueError("invalid explicit extension suffix")
     if not set(extensions) <= EXTENSION_FLAGS.keys():
         raise ValueError("unknown native extension requested")
     binaries = {(_NATIVE_ROOT / (name + str(suffix))).as_posix() for name in extensions}

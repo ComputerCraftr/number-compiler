@@ -1,9 +1,11 @@
 import sys
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
+from devtools.checks import proof_turn
 from devtools.checks.proof_turn import (
     TurnQuarantined,
     TurnTimedOut,
@@ -12,6 +14,49 @@ from devtools.checks.proof_turn import (
 )
 
 WORKER = str(Path(__file__).with_name("proof_turn_worker.py"))
+
+
+def test_short_turn_rejects_replaced_lease_before_start(tmp_path: Path) -> None:
+    lock = tmp_path / "lease"
+    lock.touch()
+    info = lock.stat()
+    lock.rename(tmp_path / "old-lease")
+    lock.touch()
+    with pytest.raises(ValueError, match="before launch"):
+        run_short_turn(
+            ("unused",),
+            tmp_path,
+            lock,
+            tmp_path / "log",
+            expected_lock_identity=(info.st_dev, info.st_ino),
+        )
+    assert not (tmp_path / "log").exists()
+
+
+def test_short_turn_quarantines_lease_replaced_during_timeout(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lock = tmp_path / "lease"
+    lock.touch()
+    info = lock.stat()
+
+    def fake_guard(*_args: object, **_kwargs: object) -> SimpleNamespace:
+        lock.rename(tmp_path / "old-lease")
+        lock.touch()
+        return SimpleNamespace(
+            outcome="timeout", cleanup_confirmed=True, child_returncode=0
+        )
+
+    monkeypatch.setattr(proof_turn, "run_guarded", fake_guard)
+    with pytest.raises(TurnQuarantined, match="identity changed"):
+        run_short_turn(
+            ("unused",),
+            tmp_path,
+            lock,
+            tmp_path / "log",
+            expected_lock_identity=(info.st_dev, info.st_ino),
+        )
+    assert (tmp_path / "lease.quarantine").is_file()
 
 
 def test_clean_timeout_does_not_quarantine(tmp_path: Path) -> None:

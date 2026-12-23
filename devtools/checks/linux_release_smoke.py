@@ -1,0 +1,559 @@
+"""Run a fenced, offline Linux installed-wheel smoke with durable evidence.
+
+This is a platform smoke, not a release-lane receipt. Source checkouts, build
+inputs, and virtual environments stay in scratch; only verified outputs are
+promoted into a fresh private run directory after guest retirement.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+import tomllib
+from pathlib import Path
+from uuid import uuid4
+
+from devtools.checks.artifact_promotion import (
+    PromotionEvidence,
+    promote_artifacts,
+    snapshot_selected,
+)
+from devtools.checks.colima_retirement import ColimaFence, run_colima_turn
+from devtools.checks.durable_receipts import (
+    AnchoredRun,
+    durable_receipt_root,
+    ensure_private_run_store,
+    read_validated_scratch,
+)
+from devtools.checks.installed_distribution import validate_wheel_contents
+from devtools.checks.validation_policy import evidence_limits
+from devtools.git_source import git_source
+from number_compiler.kernels._native_build import EXTENSION_FLAGS
+
+_IMAGE = re.compile(r"[^\s@]+@sha256:[0-9a-f]{64}\Z")
+_SHA = re.compile(r"[0-9a-f]{64}\Z")
+_REVISION = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?\Z")
+_CHECKERS = (
+    "pyproject.toml",
+    "devtools/verification/linux_release_guest.sh",
+    "devtools/verification/linux_installed_check.sh",
+    "devtools/verification/linux_native_inventory.py",
+    "tests/validation/runtime/comma_decimal_source_cases.py",
+    "tests/validation/runtime/comma_powered_clock_installed_fixture.py",
+    "tests/validation/runtime/collatz_tile_installed_fixture.py",
+    "tests/validation/reversal/installed_exact_seeds_fixture.py",
+)
+_OPTIONAL = (
+    "tests/validation/reversal/installed_zero_strip_owner_fixture.py",
+    "tests/validation/reversal/staircase_installed_fixture.py",
+    "tests/validation/reversal/installed_seed196_rail_fixture.py",
+)
+
+
+def _git(repo: Path, *args: str) -> str:
+    return subprocess.check_output(
+        ("git", "--no-optional-locks", "-C", str(repo), *args), text=True
+    ).strip()
+
+
+def check_source(repo: Path, revision: str) -> dict[str, str | bool]:
+    if not _REVISION.fullmatch(revision):
+        raise ValueError("expected a full lowercase Git commit ID")
+    source = git_source(repo)
+    if source.dirty or source.commit != revision:
+        raise ValueError("source must be clean at the exact requested revision")
+    return source.as_dict()
+
+
+def checker_inventory(repo: Path) -> dict[str, str]:
+    result: dict[str, str] = {}
+    for name in (*_CHECKERS, *_OPTIONAL):
+        path = repo / name
+        if name in _OPTIONAL and not path.exists():
+            continue
+        if path.is_symlink() or not path.is_file():
+            raise ValueError(f"missing or unsafe checker: {name}")
+        _git(repo, "ls-files", "--error-unmatch", "--", name)
+        data, digest = read_validated_scratch(path, 8 * 1024**2)
+        if not data:
+            raise ValueError(f"empty checker: {name}")
+        result[name] = digest
+    return result
+
+
+def copy_wheelhouse(
+    repo: Path, wheelhouse: Path, expected: str, target: Path
+) -> dict[str, str]:
+    if (
+        wheelhouse.is_symlink()
+        or not wheelhouse.is_dir()
+        or not _SHA.fullmatch(expected)
+    ):
+        raise ValueError("invalid wheelhouse or build-wheel digest")
+    files = list(wheelhouse.iterdir())
+    build = tomllib.loads((repo / "pyproject.toml").read_text())["build-system"][
+        "requires"
+    ]
+    if (
+        len(build) != 1
+        or not isinstance(build[0], str)
+        or not build[0].startswith("setuptools==")
+    ):
+        raise ValueError("unsupported build dependency lock")
+    prefix = "setuptools-" + build[0].removeprefix("setuptools==") + "-"
+    if (
+        len(files) != 1
+        or not files[0].name.startswith(prefix)
+        or not files[0].name.endswith(".whl")
+    ):
+        raise ValueError("wheelhouse does not match the tracked build lock")
+    data, digest = read_validated_scratch(files[0], 64 * 1024**2)
+    if digest != expected:
+        raise ValueError("build wheel digest differs")
+    target.mkdir(mode=0o700)
+    (target / files[0].name).write_bytes(data)
+    return {files[0].name: digest}
+
+
+def image_identity(context: str, image: str) -> str:
+    if not _IMAGE.fullmatch(image):
+        raise ValueError("container image must use an explicit sha256 digest")
+    payload = subprocess.check_output(
+        ("docker", "--context", context, "image", "inspect", image),
+        text=True,
+        timeout=15,
+    )
+    rows = json.loads(payload)
+    if not isinstance(rows, list) or len(rows) != 1 or not isinstance(rows[0], dict):
+        raise ValueError("local image inspection failed")
+    identity, tags = rows[0].get("Id"), rows[0].get("RepoDigests")
+    if (
+        not isinstance(identity, str)
+        or not re.fullmatch(r"sha256:[0-9a-f]{64}", identity)
+        or not isinstance(tags, list)
+        or not any(
+            isinstance(tag, str) and tag.rpartition("@")[2] == image.rpartition("@")[2]
+            for tag in tags
+        )
+    ):
+        raise ValueError("local image identity does not match its pinned digest")
+    return identity
+
+
+def tool_identity(name: str) -> dict[str, str]:
+    selected = shutil.which(name)
+    if selected is None:
+        raise ValueError(f"required tool is unavailable: {name}")
+    path = Path(selected).resolve(strict=True)
+    descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+    try:
+        before = os.fstat(descriptor)
+        if not stat.S_ISREG(before.st_mode) or before.st_uid not in (0, os.geteuid()):
+            raise ValueError(f"required tool is not a trusted regular file: {name}")
+        digest = hashlib.sha256()
+        with os.fdopen(descriptor, "rb", closefd=False) as stream:
+            for block in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(block)
+        after = os.fstat(descriptor)
+        visible = path.lstat()
+        if (
+            not before.st_size
+            or (
+                before.st_dev,
+                before.st_ino,
+                before.st_size,
+                before.st_mtime_ns,
+                before.st_ctime_ns,
+            )
+            != (
+                after.st_dev,
+                after.st_ino,
+                after.st_size,
+                after.st_mtime_ns,
+                after.st_ctime_ns,
+            )
+            or (visible.st_dev, visible.st_ino) != (after.st_dev, after.st_ino)
+        ):
+            raise ValueError(f"required tool changed while hashing: {name}")
+    finally:
+        os.close(descriptor)
+    version = subprocess.check_output(
+        (str(path), "--version"), text=True, timeout=15
+    ).strip()
+    return {"path": str(path), "sha256": digest.hexdigest(), "version": version}
+
+
+def lock_identity(path: Path) -> tuple[int, int]:
+    if not path.is_absolute() or path.is_symlink():
+        raise ValueError("lease path must be an absolute non-symlink")
+    descriptor = os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    try:
+        info = os.fstat(descriptor)
+        visible = path.lstat()
+        if (
+            not stat.S_ISREG(info.st_mode)
+            or info.st_uid != os.geteuid()
+            or info.st_mode & 0o022
+            or info.st_nlink != 1
+            or (info.st_dev, info.st_ino) != (visible.st_dev, visible.st_ino)
+        ):
+            raise ValueError("lease file is not a stable owned regular file")
+        return info.st_dev, info.st_ino
+    finally:
+        os.close(descriptor)
+
+
+def check_scratch_parent(parent: Path, repo: Path) -> Path:
+    """Require a private, explicitly configured Colima-shared scratch parent."""
+    if (
+        not parent.is_absolute()
+        or parent.is_symlink()
+        or parent.resolve(strict=True) != parent
+    ):
+        raise ValueError("scratch parent must be an absolute non-symlink path")
+    info = parent.lstat()
+    if (
+        not stat.S_ISDIR(info.st_mode)
+        or info.st_uid != os.geteuid()
+        or stat.S_IMODE(info.st_mode) != 0o700
+    ):
+        raise ValueError("scratch parent must be owned and mode 0700")
+    forbidden = [repo, durable_receipt_root(repo)]
+    worktrees = _git(repo, "worktree", "list", "--porcelain").splitlines()
+    forbidden.extend(
+        Path(line[9:]).resolve() for line in worktrees if line.startswith("worktree ")
+    )
+    if any(
+        parent == item or parent.is_relative_to(item) or item.is_relative_to(parent)
+        for item in forbidden
+    ):
+        raise ValueError("scratch parent overlaps a worktree or durable store")
+    return parent
+
+
+def validate_outputs(
+    root: Path,
+    repo: Path,
+    checkers: dict[str, str],
+    architecture: str,
+    python_minor: str,
+) -> tuple[str, ...]:
+    allowed = re.compile(
+        r"(?:native|pure)/[^/]+\.whl|(?:native|pure)-(?:entry\.json|inventory\.json|[25]-[01]\.band)|system\.txt|architecture\.txt|python-version\.txt\Z"
+    )
+    files: list[str] = []
+    for path in root.rglob("*"):
+        if path.is_symlink():
+            raise ValueError("output contains a symlink")
+        if path.is_dir():
+            continue
+        relative = path.relative_to(root).as_posix()
+        if not path.is_file() or not allowed.fullmatch(relative):
+            raise ValueError(f"unexpected output: {relative}")
+        files.append(relative)
+    required = {"system.txt", "architecture.txt", "python-version.txt"}
+    guest_suffix: str | None = None
+    for mode in ("native", "pure"):
+        wheels = [
+            name
+            for name in files
+            if name.startswith(mode + "/") and name.endswith(".whl")
+        ]
+        if len(wheels) != 1:
+            raise ValueError(f"expected exactly one {mode} wheel")
+        required.update({f"{mode}-entry.json", f"{mode}-inventory.json"})
+        report = json.loads((root / f"{mode}-inventory.json").read_text())
+        expected_modules = {name: mode == "native" for name in sorted(EXTENSION_FLAGS)}
+        suffix = report.get("extension_suffix") if isinstance(report, dict) else None
+        expected_suffix = (
+            f".cpython-{python_minor.replace('.', '')}-{architecture}-linux-gnu.so"
+        )
+        if not isinstance(suffix, str) or suffix != expected_suffix:
+            raise ValueError("guest extension suffix is not a supported Linux ABI")
+        if guest_suffix is not None and guest_suffix != suffix:
+            raise ValueError("native and pure guest ABIs differ")
+        guest_suffix = suffix
+        if (
+            not isinstance(report, dict)
+            or type(report.get("native_calls")) is not int
+            or not isinstance(report.get("extensions"), dict)
+            or any(type(value) is not bool for value in report["extensions"].values())
+            or len(expected_modules) != 7
+            or report
+            != {
+                "mode": mode,
+                "extensions": expected_modules,
+                "native_calls": 1 if mode == "native" else 0,
+                "extension_suffix": suffix,
+            }
+        ):
+            raise ValueError(f"{mode} installed inventory or dispatch differs")
+        validate_wheel_contents(
+            root / wheels[0],
+            repo / "src",
+            extensions=tuple(EXTENSION_FLAGS) if mode == "native" else (),
+            extension_suffix=suffix,
+        )
+        if _OPTIONAL[0] in checkers:
+            for factor in (2, 5):
+                first = root / f"{mode}-{factor}-0.band"
+                second = root / f"{mode}-{factor}-1.band"
+                required.update({first.name, second.name})
+                if not first.is_file() or first.read_bytes() != second.read_bytes():
+                    raise ValueError("zero-strip control outputs differ")
+    if not required <= set(files):
+        raise ValueError("required installed outputs are missing")
+    native_entry = json.loads((root / "native-entry.json").read_text())
+    pure_entry = json.loads((root / "pure-entry.json").read_text())
+    try:
+        native_band = native_entry["info"]["spatial.decimal-band"]
+        pure_band = pure_entry["info"]["spatial.decimal-band"]
+    except (KeyError, TypeError) as error:
+        raise ValueError("installed Entry outputs lack a decimal band") from error
+    if native_band != pure_band or not isinstance(native_band, dict):
+        raise ValueError("native and pure installed Entry bands differ")
+    if (
+        (root / "system.txt").read_text().strip() != "Linux"
+        or (root / "architecture.txt").read_text().strip() != architecture
+        or not re.fullmatch(
+            r"Python " + re.escape(python_minor) + r"\.[0-9]+",
+            (root / "python-version.txt").read_text().strip(),
+        )
+    ):
+        raise ValueError("guest platform identity is missing")
+    return tuple(sorted(files))
+
+
+def run(
+    repo: Path,
+    revision: str,
+    wheelhouse: Path,
+    wheel_sha: str,
+    image: str,
+    lock: Path,
+    context: str,
+    scratch_parent: Path,
+    architecture: str,
+    python_minor: str,
+) -> Path:
+    repo = repo.resolve(strict=True)
+    if not re.fullmatch(r"[a-z0-9_]+", architecture) or not re.fullmatch(
+        r"3\.[0-9]+", python_minor
+    ):
+        raise ValueError("invalid expected guest architecture or Python minor")
+    scratch_parent = check_scratch_parent(scratch_parent, repo)
+    parent_info = scratch_parent.stat()
+    parent_identity = (parent_info.st_dev, parent_info.st_ino)
+    source = check_source(repo, revision)
+    checkers = checker_inventory(repo)
+    resolved_image = image_identity(context, image)
+    tools = {name: tool_identity(name) for name in ("git", "docker", sys.executable)}
+    lease = lock_identity(lock)
+    scratch = Path(
+        tempfile.mkdtemp(prefix="number-compiler-linux-smoke-", dir=scratch_parent)
+    )
+    scratch_info = scratch.lstat()
+
+    def check_scratch_binding() -> None:
+        current_parent = check_scratch_parent(scratch_parent, repo).stat()
+        current = scratch.lstat()
+        if (
+            (current_parent.st_dev, current_parent.st_ino) != parent_identity
+            or scratch.is_symlink()
+            or scratch.resolve(strict=True).parent != scratch_parent
+            or (current.st_dev, current.st_ino)
+            != (scratch_info.st_dev, scratch_info.st_ino)
+            or current.st_uid != os.geteuid()
+            or stat.S_IMODE(current.st_mode) != 0o700
+        ):
+            raise ValueError("scratch directory or parent changed")
+
+    completed = False
+    try:
+        check_scratch_binding()
+        clone, deps, artifacts = (
+            scratch / "source",
+            scratch / "deps",
+            scratch / "artifacts",
+        )
+        pinned_wheel = copy_wheelhouse(repo, wheelhouse, wheel_sha, deps)
+        subprocess.run(
+            (
+                "git",
+                "clone",
+                "--quiet",
+                "--no-local",
+                "--no-checkout",
+                str(repo),
+                str(clone),
+            ),
+            check=True,
+        )
+        subprocess.run(
+            ("git", "-C", str(clone), "checkout", "--quiet", "--detach", revision),
+            check=True,
+        )
+        if (
+            check_source(clone, revision) != source
+            or checker_inventory(clone) != checkers
+        ):
+            raise ValueError("scratch source differs from the pinned source")
+        if (clone / "proofs/certificates").exists():
+            raise ValueError("external certificate input is not allowed")
+        artifacts.mkdir(mode=0o700)
+        for mode in ("native", "pure"):
+            (artifacts / mode).mkdir(mode=0o700)
+        fence = ColimaFence.prepare(context, scratch)
+        command = (
+            "sh",
+            "/source/devtools/verification/linux_release_guest.sh",
+            revision,
+        )
+        mounts = (
+            (clone, "/source", True),
+            (deps, "/deps", True),
+            (artifacts, "/evidence", False),
+        )
+        argv = fence.argv(resolved_image, command, mounts=mounts)
+        check_source(repo, revision)
+        check_scratch_binding()
+        code = run_colima_turn(
+            fence,
+            resolved_image,
+            command,
+            repo,
+            lock,
+            scratch / "linux.log",
+            mounts=mounts,
+            slot=600,
+            expected_lock_identity=lease,
+        )
+        if (
+            code != 0
+            or check_source(repo, revision) != source
+            or check_source(clone, revision) != source
+            or lock_identity(lock) != lease
+            or checker_inventory(repo) != checkers
+            or checker_inventory(clone) != checkers
+            or {name: tool_identity(name) for name in tools} != tools
+        ):
+            raise ValueError("guest failed or pinned source, checker, or lease changed")
+        check_scratch_binding()
+        container_bytes, _ = read_validated_scratch(fence.cidfile, 1024)
+        container_id = container_bytes.decode("ascii").strip()
+        if not re.fullmatch(r"[0-9a-f]{64}", container_id):
+            raise ValueError("retired guest has an invalid container identity")
+        names = validate_outputs(artifacts, repo, checkers, architecture, python_minor)
+        with tempfile.TemporaryDirectory(
+            prefix="number-compiler-linux-validated-"
+        ) as temporary:
+            snapshot = Path(temporary)
+            selected = tuple(f"artifacts/{name}" for name in names) + ("linux.log",)
+            inventory = snapshot_selected(scratch, snapshot, selected)
+            check_scratch_binding()
+            validate_outputs(
+                snapshot / "artifacts", repo, checkers, architecture, python_minor
+            )
+            run_root = ensure_private_run_store(repo) / ("linux-smoke-" + uuid4().hex)
+            owner = AnchoredRun(run_root, repo)
+            try:
+                facts = PromotionEvidence(argv, source, source, "completed", 0, True)
+                promotion = promote_artifacts(snapshot, owner, inventory, facts)
+                if (
+                    check_source(repo, revision) != source
+                    or lock_identity(lock) != lease
+                ):
+                    raise ValueError(
+                        "source or lease changed during evidence promotion"
+                    )
+                check_scratch_binding()
+                receipt = {
+                    "schema": 1,
+                    "scope": "installed-linux-smoke-only",
+                    "source": source,
+                    "image": image,
+                    "image_id": resolved_image,
+                    "context": context,
+                    "guest_architecture": architecture,
+                    "guest_python_minor": python_minor,
+                    "docker_endpoint": fence.endpoint,
+                    "docker_daemon_id": fence.daemon_id,
+                    "container_name": fence.name,
+                    "container_id": container_id,
+                    "fence_nonce": fence.nonce,
+                    "wheelhouse": pinned_wheel,
+                    "checker_inventory": checkers,
+                    "optional_checks": {
+                        "zero_strip": _OPTIONAL[0] in checkers,
+                        "staircase": _OPTIONAL[1] in checkers,
+                        "seed196_rail": _OPTIONAL[2] in checkers,
+                    },
+                    "lease_path": str(lock),
+                    "lease_identity": list(lease),
+                    "host_python": sys.version,
+                    "tools": tools,
+                    "policy": evidence_limits(),
+                    "guest_retired": True,
+                    "exit_code": code,
+                    "slot_seconds": 600,
+                    "promotion": promotion,
+                }
+                owner.write(
+                    "receipt.json",
+                    (json.dumps(receipt, sort_keys=True, indent=2) + "\n").encode(),
+                    replace=False,
+                )
+            finally:
+                owner.close()
+        completed = True
+        return run_root
+    finally:
+        if completed:
+            shutil.rmtree(scratch)
+        else:
+            print(
+                f"Linux smoke not completed; scratch retained at {scratch}",
+                file=sys.stderr,
+                flush=True,
+            )
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--repo", type=Path, default=Path.cwd())
+    parser.add_argument("--revision", required=True)
+    parser.add_argument("--wheelhouse", type=Path, required=True)
+    parser.add_argument("--build-wheel-sha256", required=True)
+    parser.add_argument("--image", required=True)
+    parser.add_argument("--lock", type=Path, required=True)
+    parser.add_argument("--context", default="colima")
+    parser.add_argument("--scratch-parent", type=Path, required=True)
+    parser.add_argument("--architecture", required=True)
+    parser.add_argument("--python-minor", required=True)
+    args = parser.parse_args()
+    print(
+        run(
+            args.repo,
+            args.revision,
+            args.wheelhouse,
+            args.build_wheel_sha256,
+            args.image,
+            args.lock,
+            args.context,
+            args.scratch_parent,
+            args.architecture,
+            args.python_minor,
+        )
+    )
+
+
+if __name__ == "__main__":
+    main()

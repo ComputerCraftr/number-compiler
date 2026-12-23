@@ -1,0 +1,205 @@
+"""Offline checks for the fenced Linux smoke's admission and evidence gates."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import subprocess
+import tempfile
+from pathlib import Path
+
+import pytest
+
+from devtools.checks import linux_release_smoke as smoke
+from devtools.checks.colima_retirement import ColimaFence
+from number_compiler.kernels._native_build import EXTENSION_FLAGS
+
+
+def _outputs(root: Path) -> None:
+    (root / "native").mkdir(parents=True)
+    (root / "pure").mkdir()
+    (root / "system.txt").write_text("Linux\n")
+    (root / "architecture.txt").write_text("aarch64\n")
+    (root / "python-version.txt").write_text("Python 3.12.0\n")
+    for mode in ("native", "pure"):
+        (root / mode / f"{mode}.whl").write_bytes(b"wheel")
+        report = {
+            "mode": mode,
+            "extensions": {name: mode == "native" for name in sorted(EXTENSION_FLAGS)},
+            "native_calls": 1 if mode == "native" else 0,
+            "extension_suffix": ".cpython-312-aarch64-linux-gnu.so",
+        }
+        (root / f"{mode}-inventory.json").write_text(json.dumps(report))
+        (root / f"{mode}-entry.json").write_text(
+            json.dumps({"info": {"spatial.decimal-band": {"digits": [1, 2]}}})
+        )
+
+
+def test_output_validation_refuses_missing_and_mismatched_inventory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "outputs"
+    _outputs(root)
+    monkeypatch.setattr(
+        smoke, "validate_wheel_contents", lambda *_args, **_kwargs: None
+    )
+    names = smoke.validate_outputs(root, tmp_path, {}, "aarch64", "3.12")
+    assert "native-inventory.json" in names and "pure/pure.whl" in names
+    with pytest.raises(ValueError, match="Linux ABI"):
+        smoke.validate_outputs(root, tmp_path, {}, "x86_64", "3.12")
+    with pytest.raises(ValueError, match="Linux ABI"):
+        smoke.validate_outputs(root, tmp_path, {}, "aarch64", "3.13")
+    pure = root / "pure-inventory.json"
+    original = pure.read_text()
+    report = json.loads(original)
+    report["extensions"][next(iter(EXTENSION_FLAGS))] = True
+    pure.write_text(json.dumps(report))
+    with pytest.raises(ValueError, match="inventory or dispatch"):
+        smoke.validate_outputs(root, tmp_path, {}, "aarch64", "3.12")
+    pure.write_text(original)
+    (root / "pure-entry.json").write_text(
+        json.dumps({"info": {"spatial.decimal-band": {"digits": [9]}}})
+    )
+    with pytest.raises(ValueError, match="Entry bands differ"):
+        smoke.validate_outputs(root, tmp_path, {}, "aarch64", "3.12")
+    (root / "pure-entry.json").unlink()
+    with pytest.raises(ValueError):
+        smoke.validate_outputs(root, tmp_path, {}, "aarch64", "3.12")
+
+
+def test_wheelhouse_pins_tracked_lock_and_digest(tmp_path: Path) -> None:
+    (tmp_path / "pyproject.toml").write_text(
+        '[build-system]\nrequires = ["setuptools==84.2.1"]\n'
+    )
+    wheelhouse = tmp_path / "wheelhouse"
+    wheelhouse.mkdir()
+    wheel = wheelhouse / "setuptools-84.2.1-py3-none-any.whl"
+    wheel.write_bytes(b"wheel")
+    digest = hashlib.sha256(b"wheel").hexdigest()
+    assert smoke.copy_wheelhouse(tmp_path, wheelhouse, digest, tmp_path / "copy") == {
+        wheel.name: digest
+    }
+    with pytest.raises(ValueError, match="digest"):
+        smoke.copy_wheelhouse(tmp_path, wheelhouse, "0" * 64, tmp_path / "wrong")
+    wheel.unlink()
+    wheel.symlink_to(tmp_path / "copy" / wheel.name)
+    with pytest.raises(OSError):
+        smoke.copy_wheelhouse(tmp_path, wheelhouse, digest, tmp_path / "link")
+
+
+def test_image_requires_local_matching_digest(monkeypatch: pytest.MonkeyPatch) -> None:
+    digest = "a" * 64
+    image = "python:3.12-bookworm@sha256:" + digest
+    identity = "sha256:" + "b" * 64
+    monkeypatch.setattr(
+        subprocess,
+        "check_output",
+        lambda *_args, **_kwargs: json.dumps(
+            [{"Id": identity, "RepoDigests": ["python@sha256:" + digest]}]
+        ),
+    )
+    assert smoke.image_identity("colima", image) == identity
+    with pytest.raises(ValueError, match="explicit"):
+        smoke.image_identity("colima", "python:latest")
+    with pytest.raises(ValueError, match="identity"):
+        smoke.image_identity("colima", "python@sha256:" + "c" * 64)
+
+
+def test_scratch_parent_refuses_links_and_nonprivate_directories(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    base = tmp_path.resolve()
+    repo = base / "repo"
+    repo.mkdir(mode=0o700)
+    scratch = base / "scratch-parent"
+    scratch.mkdir(mode=0o700)
+    monkeypatch.setattr(smoke, "durable_receipt_root", lambda _repo: base / "durable")
+    monkeypatch.setattr(smoke, "_git", lambda *_args: f"worktree {repo}\n")
+    assert smoke.check_scratch_parent(scratch, repo) == scratch
+    scratch.chmod(0o750)
+    with pytest.raises(ValueError, match="mode 0700"):
+        smoke.check_scratch_parent(scratch, repo)
+    alias = base / "alias"
+    alias.symlink_to(scratch, target_is_directory=True)
+    with pytest.raises(ValueError, match="non-symlink"):
+        smoke.check_scratch_parent(alias, repo)
+    with pytest.raises(ValueError, match="overlaps"):
+        smoke.check_scratch_parent(repo, repo)
+
+
+@pytest.mark.parametrize("failure", ("unretired", "clone-changed", "scratch-changed"))
+def test_failed_guest_never_promotes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failure: str
+) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    scratch = tmp_path / "scratch"
+    scratch.mkdir(mode=0o700)
+    source: dict[str, str | bool] = {
+        "git_commit": "a" * 40,
+        "git_tree": "b" * 40,
+        "git_object_format": "sha1",
+        "git_dirty": False,
+    }
+    clone_reads = 0
+
+    def read_source(path: Path, _revision: str) -> dict[str, str | bool]:
+        nonlocal clone_reads
+        if path.name == "source":
+            clone_reads += 1
+            if failure == "clone-changed" and clone_reads > 1:
+                return {**source, "git_tree": "c" * 40}
+        return source
+
+    monkeypatch.setattr(smoke, "check_source", read_source)
+    monkeypatch.setattr(smoke, "check_scratch_parent", lambda path, _repo: path)
+    monkeypatch.setattr(smoke, "checker_inventory", lambda *_: {"fixture": "a" * 64})
+    monkeypatch.setattr(smoke, "image_identity", lambda *_: "sha256:" + "c" * 64)
+    monkeypatch.setattr(
+        smoke,
+        "tool_identity",
+        lambda name: {"path": name, "sha256": "d" * 64, "version": "test"},
+    )
+    monkeypatch.setattr(smoke, "lock_identity", lambda *_: (1, 2))
+    monkeypatch.setattr(tempfile, "mkdtemp", lambda **_kwargs: str(scratch))
+    monkeypatch.setattr(smoke, "copy_wheelhouse", lambda *_: {"wheel": "e" * 64})
+    monkeypatch.setattr(subprocess, "run", lambda *_args, **_kwargs: None)
+
+    class Fence:
+        endpoint = "test"
+        daemon_id = "test"
+
+        def argv(self, *_args: object, **_kwargs: object) -> tuple[str, ...]:
+            return ("docker", "run")
+
+    monkeypatch.setattr(ColimaFence, "prepare", lambda *_args: Fence())
+
+    def execute(*_args: object, **_kwargs: object) -> int:
+        if failure == "unretired":
+            raise RuntimeError("guest retirement unconfirmed")
+        if failure == "scratch-changed":
+            scratch.rename(tmp_path / "retired-scratch")
+            scratch.mkdir(mode=0o700)
+        return 0
+
+    monkeypatch.setattr(smoke, "run_colima_turn", execute)
+    monkeypatch.setattr(
+        smoke, "AnchoredRun", lambda *_args: pytest.fail("unretired guest promoted")
+    )
+    with pytest.raises(
+        (RuntimeError, ValueError),
+        match="retirement unconfirmed|source, checker, or lease changed|scratch directory or parent changed",
+    ):
+        smoke.run(
+            repo,
+            "a" * 40,
+            tmp_path,
+            "e" * 64,
+            "image",
+            tmp_path / "lease",
+            "colima",
+            tmp_path.resolve(),
+            "aarch64",
+            "3.12",
+        )
+    assert scratch.is_dir()

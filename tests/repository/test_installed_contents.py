@@ -86,6 +86,54 @@ def test_comma_wheel_rejects_duplicate_resource_even_if_last_copy_matches(
     assert name in str(duplicate.value)
 
 
+def test_foreign_linux_wheel_uses_explicit_checked_extension_suffix(
+    tmp_path: Path,
+) -> None:
+    source = tmp_path / "src"
+    kernels = source / "number_compiler" / "kernels"
+    kernels.mkdir(parents=True)
+    (kernels / "__init__.py").write_text("")
+    suffix = ".cpython-312-aarch64-linux-gnu.so"
+    native_name = f"number_compiler/kernels/_reverse_quotients{suffix}"
+    wheel = tmp_path / "package.whl"
+    with ZipFile(wheel, "w") as archive:
+        archive.writestr("number_compiler/kernels/__init__.py", "")
+        archive.writestr(native_name, b"binary")
+    assert native_name in validate_wheel_contents(
+        wheel, source, extensions=("_reverse_quotients",), extension_suffix=suffix
+    )
+    with pytest.raises(ValueError, match="invalid explicit extension suffix"):
+        validate_wheel_contents(
+            wheel,
+            source,
+            extensions=("_reverse_quotients",),
+            extension_suffix="/bad.so",
+        )
+
+
+def test_foreign_linux_wheel_rejects_one_missing_native_extension(
+    tmp_path: Path,
+) -> None:
+    from number_compiler.kernels._native_build import EXTENSION_FLAGS
+
+    source = tmp_path / "src"
+    kernels = source / "number_compiler" / "kernels"
+    kernels.mkdir(parents=True)
+    (kernels / "__init__.py").write_text("")
+    suffix = ".cpython-312-aarch64-linux-gnu.so"
+    names = tuple(EXTENSION_FLAGS)
+    assert len(names) == 7
+    wheel = tmp_path / "package.whl"
+    with ZipFile(wheel, "w") as archive:
+        archive.writestr("number_compiler/kernels/__init__.py", "")
+        for name in names[:-1]:
+            archive.writestr(f"number_compiler/kernels/{name}{suffix}", b"binary")
+    with pytest.raises(ValueError, match="missing_package_files"):
+        validate_wheel_contents(
+            wheel, source, extensions=names, extension_suffix=suffix
+        )
+
+
 @pytest.mark.parametrize(
     "shape", ["pure", "native", "unrequested", "missing", "wrong-abi", "source-leak"]
 )

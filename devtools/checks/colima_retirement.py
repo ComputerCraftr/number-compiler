@@ -204,6 +204,7 @@ def run_colima_turn(
     slot: float = 900,
     mounts: tuple[tuple[Path, str, bool], ...] = (),
     guard_lock: Path | None = None,
+    expected_lock_identity: tuple[int, int] | None = None,
 ) -> int:
     """Run one offline guest and retain the lease until its container retires."""
     return run_short_turn(
@@ -216,4 +217,5 @@ def run_colima_turn(
         extra_retired=fence.retired,
         before_launch=fence.check_ready,
         guard_lock=guard_lock,
+        expected_lock_identity=expected_lock_identity,
     )

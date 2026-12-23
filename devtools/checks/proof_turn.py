@@ -172,6 +172,7 @@ def run_short_turn(
     extra_retired: Callable[[], bool] | None = None,
     guard_lock: Path | None = None,
     before_launch: Callable[[], None] | None = None,
+    expected_lock_identity: tuple[int, int] | None = None,
 ) -> int:
     """Bound a known local release gate; external VM jobs need separate fencing.
 
@@ -185,6 +186,21 @@ def run_short_turn(
     quarantine = lock.with_name(lock.name + ".quarantine")
     with lock.open("a+b") as lease:
         fcntl.flock(lease, fcntl.LOCK_EX)
+
+        def lock_unchanged() -> bool:
+            if expected_lock_identity is None:
+                return True
+            try:
+                held, visible = os.fstat(lease.fileno()), lock.lstat()
+                return not lock.is_symlink() and (
+                    held.st_dev,
+                    held.st_ino,
+                ) == expected_lock_identity == (visible.st_dev, visible.st_ino)
+            except OSError:
+                return False
+
+        if not lock_unchanged():
+            raise ValueError("validation lease identity changed before launch")
         if quarantine.exists():
             raise TurnQuarantined("validation slot quarantined")
         if before_launch is not None:
@@ -204,13 +220,18 @@ def run_short_turn(
         except BaseException as error:
             quarantine.write_text(str(output))
             raise TurnQuarantined("short-turn retirement not confirmed") from error
-        checked_receipt(
-            result.outcome,
-            result.cleanup_confirmed,
-            output,
-            quarantine,
-            extra_retired=extra_retired,
-        )
+        try:
+            checked_receipt(
+                result.outcome,
+                result.cleanup_confirmed,
+                output,
+                quarantine,
+                extra_retired=extra_retired,
+            )
+        finally:
+            if not lock_unchanged():
+                quarantine.write_text(str(output))
+                raise TurnQuarantined("validation lease identity changed during turn")
         if result.outcome not in {"completed", "child_failed"}:
             raise RuntimeError(f"short turn failed: {result.outcome}")
         return result.child_returncode
