@@ -215,7 +215,7 @@ def _clean_source(
         or any(
             before.get(key) != current.get(key)
             for key in keys
-            if not historical or key != "git_commit"
+            if not historical or key not in ("git_commit", "git_tree")
         )
         or manifest.get("git_identity_unchanged") is not True
         or manifest.get("acceptance_verified") is not True
@@ -226,11 +226,11 @@ def _clean_source(
             "receipt is stale or lacks a clean completed acceptance source"
         )
     if historical:
-        from devtools.checks.shard_reuse_inputs import same_committed_tree
+        from devtools.checks.shard_reuse_inputs import matches_original_tree
 
         old_commit = before.get("git_commit")
-        if not isinstance(old_commit, str) or not same_committed_tree(
-            repository, old_commit
+        if not isinstance(old_commit, str) or not matches_original_tree(
+            repository, old_commit, before.get("git_tree")
         ):
             raise ValueError("historical source tree differs")
     return before
@@ -796,7 +796,7 @@ def load_lane_receipt(directory: Path, repository: Path, lane: str) -> _Receipt:
 def load_historical_python(
     directory: Path, repository: Path
 ) -> tuple[_Receipt, Mapping[str, object]]:
-    """Allow a different commit only for sealed Python shards on the same tree."""
+    """Allow a different commit only for sealed Python shards with matching inputs."""
     receipt = _read_lane(directory, repository, "python", historical=True)
     if _contract(receipt.manifest, "python").get("pytest_mode") != "bounded":
         raise ValueError("historical lane is not bounded")

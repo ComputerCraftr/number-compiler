@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from collections.abc import Mapping
 from pathlib import Path
 
 from devtools.checks.installed_distribution import (
@@ -23,6 +24,16 @@ from number_compiler.kernels._native_build import EXTENSION_FLAGS
 def _report_stage(stage: str) -> None:
     """Expose the current packaging phase to the standard command guard."""
     print(f"package-stage: {stage}", file=sys.stderr, flush=True)
+
+
+def reproducible_wheel_environment(
+    base: Mapping[str, str], overrides: Mapping[str, str], *, platform: str
+) -> dict[str, str]:
+    """Normalize wheel timestamps and omit nondeterministic Darwin debug maps."""
+    environment = {**base, **overrides, "SOURCE_DATE_EPOCH": "315532800"}
+    if platform == "darwin":
+        environment["LDFLAGS"] = (environment.get("LDFLAGS", "") + " -Wl,-S").strip()
+    return environment
 
 
 def main() -> int:
@@ -52,7 +63,9 @@ def main() -> int:
     else:
         extensions = requested_extensions()
         overrides = {}
-    environment = {**os.environ, **overrides} if overrides else None
+    environment = reproducible_wheel_environment(
+        os.environ, overrides, platform=sys.platform
+    )
     root = repository_root()
     output = report_directory("devtools.checks.package_release")
     with tempfile.TemporaryDirectory(prefix="number-compiler-package-") as directory:

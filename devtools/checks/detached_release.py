@@ -117,12 +117,34 @@ def _read(path: Path, repository: Path) -> dict[str, object]:
     return dict(value)
 
 
+def supervisor_environment() -> dict[str, str]:
+    """Keep launch-specific IPC and shell state out of every real worker."""
+    transient = {
+        "CODEX_TOOL_CALL_ID",
+        "CODEX_MCP_PARENT_PID",
+        "CODEX_MCP_PARENT_BINDING",
+        "BROWSER_USE_ACCESS_EXECUTOR_ID",
+        "BROWSER_USE_ACCESS_PIPE_PATH",
+        "BROWSER_USE_ACCESS_VERIFYING_IDENTITY",
+        "CODEX_APP_TOOLS_PIPE_PATH",
+        "SHLVL",
+        "_",
+        "OLDPWD",
+    }
+    return {
+        **{k: v for k, v in os.environ.items() if k not in transient},
+        "PYTHONDONTWRITEBYTECODE": "1",
+    }
+
+
 def submit(
     repository: Path,
     workers: int,
     timings: Path,
     lock: Path,
     reuse: tuple[Path, ...] = (),
+    *,
+    auto_reuse: bool = True,
 ) -> str:
     repository = repository.resolve(strict=True)
     source = git_source(repository)
@@ -152,7 +174,9 @@ def submit(
         "--lock",
         str(lock),
     ]
-    for prior in reuse:
+    from devtools.checks.shard_candidates import original_candidate
+
+    for prior in reuse or (original_candidate(repository) if auto_reuse else ()):
         command.extend(("--reuse-python", str(prior.absolute())))
     child = subprocess.Popen(
         command,
@@ -161,7 +185,7 @@ def submit(
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
-        env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
+        env=supervisor_environment(),
     )
     deadline = time.monotonic() + 20
     while time.monotonic() < deadline:
@@ -297,7 +321,10 @@ def main(arguments: list[str]) -> int:
     parser.add_argument("--timings", type=Path)
     parser.add_argument("--lock", type=Path)
     parser.add_argument("--reuse-python", action="append", type=Path, default=[])
+    parser.add_argument("--no-reuse-python", action="store_true")
     args = parser.parse_args(arguments)
+    if args.no_reuse_python and (args.reuse_python or args.action != "submit"):
+        parser.error("--no-reuse-python requires submit without explicit receipts")
     repo = Path.cwd().resolve(strict=True)
     if args.action == "poll":
         if args.reuse_python:
@@ -311,7 +338,12 @@ def main(arguments: list[str]) -> int:
     if args.action == "submit":
         print(
             submit(
-                repo, args.workers, args.timings, args.lock, tuple(args.reuse_python)
+                repo,
+                args.workers,
+                args.timings,
+                args.lock,
+                tuple(args.reuse_python),
+                auto_reuse=not args.no_reuse_python,
             )
         )
         return 0

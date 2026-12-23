@@ -226,7 +226,13 @@ def bounded_python_lane(
             run.path, selected, timings, prefer_release=True
         )
         run.record(
-            {"name": "bounded-scheduling", "outcome": "planned", "inputs": inputs}
+            {
+                "name": "bounded-scheduling",
+                "outcome": "planned",
+                "inputs": inputs,
+                "reuse_enabled": bool(prior_runs),
+                "candidate_count": len(prior_runs),
+            }
         )
         return measured
 

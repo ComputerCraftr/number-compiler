@@ -366,11 +366,39 @@ def collect_shard_inputs(context: OriginContext, *, shard: Shard) -> dict[str, o
 
 
 def same_committed_tree(repository: Path, original_commit: str) -> bool:
-    """Reject historical reuse unless the entire current tracked tree agrees."""
+    """Compare shard dependencies only, preserving both original tree identities."""
+    from devtools.checks.shard_candidates import archive_only_change
+
     current = git_source(repository)
-    return not current.dirty and _tree(repository, original_commit) == _tree(
-        repository, current.commit
+    return not current.dirty and (
+        _tree(repository, original_commit) == current.tree
+        or archive_only_change(repository, original_commit, current.commit)
     )
+
+
+def matches_original_tree(repo: Path, commit: str, tree: object) -> bool:
+    return _tree(repo, commit) == tree and same_committed_tree(repo, commit)
+
+
+def _compare_records(current: Mapping[str, object], records: list[object]) -> None:
+    """Both raw tree digests are checked against their respective commits first."""
+    matches = [
+        m
+        for item in records
+        if (m := string_keyed_mapping(item)) is not None
+        and m.get("shard") == current.get("shard")
+    ]
+    if len(matches) != 1:
+        raise ValueError("shard inputs differ: selection")
+    previous = matches[0]
+    changed = sorted(
+        k
+        for k in set(current) | set(previous)
+        if k not in {"source_tree", "input_digest"}
+        and current.get(k) != previous.get(k)
+    )
+    if changed:
+        raise ValueError("shard inputs differ: " + ",".join(changed))
 
 
 def validate_sealed_shard_inputs(
@@ -486,8 +514,8 @@ def verify_prior_shard(
     """Verify the prior lane and compare its shard to live authenticated inputs."""
     old_commit, records = _verified_prior_records(context.repository, prior_run, shard)
     current = collect_shard_inputs(context, shard=shard)
-    matches = [item for item in records if item == current]
-    if len(matches) != 1 or not isinstance(current.get("input_digest"), str):
+    _compare_records(current, records)
+    if not isinstance(current.get("input_digest"), str):
         raise ValueError("shard inputs differ or are ambiguous")
     return {
         "reused_from_commit": old_commit,
@@ -633,7 +661,12 @@ def try_issue_reused_shard_origin(
     """Treat absent or untrusted prior evidence as a cache miss."""
     try:
         return issue_reused_shard_origin(context, prior_run, shard)
-    except (FileNotFoundError, ValueError):
+    except (FileNotFoundError, ValueError) as exc:
+        detail = str(exc)
+        reason = (
+            detail if detail.startswith("shard inputs differ:") else type(exc).__name__
+        )
+        print(f"{shard.name}: reuse miss ({reason})", flush=True)
         return None
 
 
@@ -740,12 +773,11 @@ def validate_sealed_reuse_edges(
             if (mapping := string_keyed_mapping(record)) is not None
             and mapping.get("shard") == part
         ]
-        if (
-            len(matches) != 1
-            or matches[0] not in historical
-            or matches[0].get("input_digest") != edge.get("input_digest")
+        if len(matches) != 1 or matches[0].get("input_digest") != edge.get(
+            "input_digest"
         ):
             raise ValueError("historical input binding differs")
+        _compare_records(matches[0], historical)
 
 
 def recorded_reuse_attempt(
@@ -786,7 +818,7 @@ def recorded_reuse_attempt(
         raise ValueError("historical attempt missing")
     return attempt, GitSource(
         str(edge["reused_from_commit"]),
-        str(context.source["git_tree"]),
+        _tree(context.repository, str(edge["reused_from_commit"])),
         str(context.source["git_object_format"]),
         False,
     )

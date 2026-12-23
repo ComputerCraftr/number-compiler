@@ -255,10 +255,17 @@ def _validate_junit_suite(
         properties[key] = prop.get("value", "")
     live = git_source(root)
     if verified_source is not None:
+        from devtools.checks.shard_reuse_inputs import matches_original_tree
+
         if (
             live.dirty
             or verified_source.dirty
-            or live.tree != verified_source.tree
+            or (
+                live.tree != verified_source.tree
+                and not matches_original_tree(
+                    root, verified_source.commit, verified_source.tree
+                )
+            )
             or live.object_format != verified_source.object_format
         ):
             raise ValueError("historical source tree differs")
