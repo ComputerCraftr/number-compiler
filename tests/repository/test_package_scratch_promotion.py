@@ -22,7 +22,14 @@ from devtools.checks.validation_policy import (
 from devtools.runs import EvidenceRun
 
 
-def test_package_scratch_promotion(tmp_path: Path) -> None:
+def test_package_scratch_promotion(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+    alias = tmp_path / "alias"
+    alias.symlink_to(scratch, target_is_directory=True)
+    monkeypatch.setattr(acceptance_native.tempfile, "tempdir", str(alias))
     output = tmp_path.resolve() / "durable"
     output.mkdir(mode=0o700)
     source = {"git_dirty": False, "git_tree": "fixture"}
@@ -64,7 +71,7 @@ def test_package_scratch_promotion(tmp_path: Path) -> None:
         _run: EvidenceRun, name: str, command: tuple[str, ...], **_kwargs: object
     ) -> bool:
         destination = (
-            Path(command[command.index("--output-dir") + 1])
+            Path(command[command.index("--output-dir") + 1]).resolve()
             / "checks"
             / "package_release"
         )

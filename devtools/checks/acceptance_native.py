@@ -126,12 +126,27 @@ def _build_verified_wheel(
     *,
     retain_installation: bool,
 ) -> _VerifiedWheel | None:
+    with ExitStack() as cleanup:
+        scratch = None
+        if run.durable:
+            scratch = Path(tempfile.mkdtemp(prefix="number-compiler-package-")).resolve(
+                strict=True
+            )
+            cleanup.callback(shutil.rmtree, scratch)
+        wheel = _verify_package(run, execute, kind, retain_installation, scratch)
+        if wheel is not None:
+            cleanup.pop_all()
+        return wheel
+
+
+def _verify_package(
+    run: EvidenceRun,
+    execute: Callable[..., bool],
+    kind: str,
+    retain_installation: bool,
+    scratch_root: Path | None,
+) -> _VerifiedWheel | None:
     step = f"package-{kind}"
-    scratch_root = (
-        Path(tempfile.mkdtemp(prefix="number-compiler-package-"))
-        if run.durable
-        else None
-    )
     destination = (scratch_root or run.path) / step
     mode = "--all-native-extensions" if kind == "native" else "--pure-python"
     command = (
