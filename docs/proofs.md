@@ -87,9 +87,11 @@ The equivalence leaves the transcendence conjecture open.
 The [Seed 37 cover theorem](../proofs/isabelle/families/double_reverse/seed37_five_cover/Double_Reverse_Seed37_Five_Cover.thy)
 tracks a 21-digit window using 17 overlapping groups of five digits.
 Given a covered input and the phase and boundary digit, the next cover
-contains the successor for either exterior carry. Applying this to a
-permanent orbit still requires a physical entry, a continuing boundary
-driver and a closed sequence of covers.
+contains the successor for either exterior carry. The [physical entry](../proofs/isabelle/families/double_reverse/seed37_physical_cover_entry/Double_Reverse_Seed37_Physical_Cover_Entry.thy)
+binds this cover to the actual reflected digits at positions 188 through 208
+at tick 3,181. They read `957178453121627004889`. Proving a permanent
+return still requires a continuing boundary driver and a closed sequence
+of covers.
 
 ### Checking finite relations for the four √2 masks
 
