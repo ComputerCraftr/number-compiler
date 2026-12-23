@@ -649,14 +649,12 @@ def _padded_h_execute_slp(
                 ledger,
                 scratch_owner,
             )
+            source_root = cell_root
             if port_demand is not None:
                 from .padded_h_port_events import PaddedHFirstPortDemand
 
                 if type(port_demand) is not PaddedHFirstPortDemand:
                     raise TypeError("ordered H ports require a typed demand")
-                port_demand.capture(
-                    cell_arena, cell_root, multiplier, ledger, scratch_owner
-                )
             with TemporalSquareScratchReservation(reservation) as scratch:
                 bank = CarrySpacetimePower(
                     scratch,
@@ -691,13 +689,18 @@ def _padded_h_execute_slp(
                                 ledger,
                                 scratch_owner,
                             )
-                    return emit(
+                    result = emit(
                         cell_arena,
                         cell_root,
                         multiplier == 2 and generation % 2 == 0,
                     )
                 finally:
                     _retire_padded_h_power(bank, ledger, transitions)
+            if port_demand is not None:
+                port_demand.capture(
+                    cell_arena, source_root, multiplier, ledger, scratch_owner
+                )
+            return result
         finally:
             cell_arena.dispose()
 

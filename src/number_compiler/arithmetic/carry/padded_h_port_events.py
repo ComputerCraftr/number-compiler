@@ -10,6 +10,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
+from number_compiler.resources.ledger import ResourceLedger
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,3 +90,60 @@ def padded_h_port_emitter(
         return output.word((first.token(), second.token()))
 
     return emit
+
+
+@dataclass(slots=True)
+class PaddedHFirstPortDemand:
+    """One issued H-step port stream, including both finite zero seams.
+
+    The caller owns `output` and must retire it. The root is an observation,
+    not a source handle or authorization for a further physical action.
+    """
+
+    output: LedgerSLPArena
+    root: int | None = None
+
+    def capture(
+        self,
+        source: LedgerSLPArena,
+        source_root: int,
+        multiplier: int,
+        ledger: ResourceLedger,
+        scratch_owner: int,
+    ) -> None:
+        """Receive only the current authenticated finite inlet from its owner."""
+        from number_compiler.arithmetic.carry.reflected_h_power import (
+            _adjacent_cell_summary,
+        )
+
+        if self.root is not None:
+            raise ValueError("padded H port demand was already fulfilled")
+        if (
+            type(source) is not LedgerSLPArena
+            or type(self.output) is not LedgerSLPArena
+            or source is self.output
+            or source.ledger is not ledger
+            or self.output.ledger is not ledger
+        ):
+            raise ValueError("padded H port demand requires one live source ledger")
+        if type(source_root) is not int or not 0 <= source_root < len(source.nodes):
+            raise ValueError("invalid padded H source root")
+        source.empty()
+        self.output.empty()
+        if not source.nodes[source_root].length:
+            raise ValueError("padded H source must not be empty")
+        checkpoint = len(self.output.nodes)
+        try:
+            emit = padded_h_port_emitter(self.output, multiplier)
+            summary = _adjacent_cell_summary(
+                source, source_root, emit, self.output, ledger, scratch_owner
+            )
+            if summary.first is None or summary.last is None:
+                raise ValueError("padded H source omitted its finite seams")
+            left = emit(0, summary.first)
+            right = emit(summary.last, 0)
+            root = self.output.concat_many((left, summary.internal, right))
+        except BaseException:
+            self.output.rollback_unpublished_suffix(checkpoint)
+            raise
+        self.root = root

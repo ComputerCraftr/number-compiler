@@ -5,12 +5,15 @@ import pytest
 from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
 from number_compiler.arithmetic.automata.slp_walks import symbol_at
 from number_compiler.arithmetic.carry.padded_h_port_events import (
+    PaddedHFirstPortDemand,
     PaddedHPortEvent,
     padded_h_pair_ports,
     padded_h_port_emitter,
 )
 from number_compiler.arithmetic.carry.reflected_h_power import (
     _adjacent_cell_summary,
+    _normalize,
+    _padded_h_execute_slp,
     padded_h_cell,
 )
 from number_compiler.resources.ledger import ResourceLedger
@@ -85,3 +88,60 @@ def test_port_input_checks_and_five_high_plane() -> None:
         PaddedHPortEvent.from_token(True)
     with pytest.raises(ValueError):
         PaddedHPortEvent(5, 0, 0, 0).token()
+
+
+@pytest.mark.parametrize("multiplier", [2, 5])
+def test_typed_demand_uses_admitted_h_source_and_both_seams(multiplier: int) -> None:
+    ledger = ResourceLedger()
+    scratch = ledger.register("h-port-demand-scratch", "workspace")
+    output = LedgerSLPArena(ledger, "h-port-demand-output", "arithmetic")
+    demand = PaddedHFirstPortDemand(output)
+    try:
+        endpoints: list[tuple[int, ...]] = []
+
+        def endpoint_length(arena: LedgerSLPArena, root: int, _even: bool) -> int:
+            endpoints.append(arena.materialize(root))
+            return arena.nodes[root].length
+
+        def run(generation: int, request: PaddedHFirstPortDemand | None) -> int:
+            return _padded_h_execute_slp(
+                123456789,
+                generation,
+                multiplier,
+                ledger=ledger,
+                scratch_owner=scratch,
+                max_state_bits=256,
+                emit=endpoint_length,
+                port_demand=request,
+            )
+
+        expected_result = run(3, None)
+        assert run(3, demand) == expected_result
+        assert demand.root is not None
+        actual = output.materialize(demand.root)
+        source = (21, 43, 65, 87, 9)
+        pairs = tuple(zip((0, *source), (*source, 0), strict=True))
+        expected = tuple(
+            event.token()
+            for left, right in pairs
+            for event in padded_h_pair_ports(left, right, multiplier)
+        )
+        assert actual == expected
+        events = tuple(PaddedHPortEvent.from_token(token) for token in actual)
+        rebuilt = tuple(
+            multiplier * events[i].r2
+            + events[i].c2
+            + 10 * (multiplier * events[i + 1].r2 + events[i + 1].c2)
+            for i in range(0, len(events), 2)
+        )
+        assert _normalize(rebuilt) == endpoints[-1] == endpoints[0]
+        with pytest.raises(ValueError, match="already fulfilled"):
+            run(3, demand)
+        refused = PaddedHFirstPortDemand(output)
+        with pytest.raises(ValueError, match="exactly one"):
+            run(7, refused)
+        assert refused.root is None
+    finally:
+        output.dispose()
+        ledger.mark_disposed(scratch)
+    assert ledger.nodes == ledger.entries == 0
