@@ -90,8 +90,18 @@ def test_port_input_checks_and_five_high_plane() -> None:
         PaddedHPortEvent(5, 0, 0, 0).token()
 
 
-@pytest.mark.parametrize("multiplier", [2, 5])
-def test_typed_demand_uses_admitted_h_source_and_both_seams(multiplier: int) -> None:
+@pytest.mark.parametrize(
+    ("multiplier", "generation", "source"),
+    [
+        (2, 3, (21, 43, 65, 87, 9)),
+        (2, 4, (21, 43, 65, 87, 9)),
+        (5, 3, (21, 43, 65, 87, 9)),
+        (5, 4, (94, 83, 72, 61, 50)),
+    ],
+)
+def test_typed_demand_uses_admitted_h_source_and_both_seams(
+    multiplier: int, generation: int, source: tuple[int, ...]
+) -> None:
     ledger = ResourceLedger()
     scratch = ledger.register("h-port-demand-scratch", "workspace")
     output = LedgerSLPArena(ledger, "h-port-demand-output", "arithmetic")
@@ -115,11 +125,10 @@ def test_typed_demand_uses_admitted_h_source_and_both_seams(multiplier: int) -> 
                 port_demand=request,
             )
 
-        expected_result = run(3, None)
-        assert run(3, demand) == expected_result
+        expected_result = run(generation, None)
+        assert run(generation, demand) == expected_result
         assert demand.root is not None
         actual = output.materialize(demand.root)
-        source = (21, 43, 65, 87, 9)
         pairs = tuple(zip((0, *source), (*source, 0), strict=True))
         expected = tuple(
             event.token()
@@ -136,7 +145,7 @@ def test_typed_demand_uses_admitted_h_source_and_both_seams(multiplier: int) -> 
         )
         assert _normalize(rebuilt) == endpoints[-1] == endpoints[0]
         with pytest.raises(ValueError, match="already fulfilled"):
-            run(3, demand)
+            run(generation, demand)
         refused = PaddedHFirstPortDemand(output)
         with pytest.raises(ValueError, match="exactly one"):
             run(7, refused)
