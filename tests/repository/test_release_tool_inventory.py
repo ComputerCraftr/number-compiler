@@ -14,7 +14,7 @@ def test_node_probe_distinguishes_contention_from_a_changed_tool(
     busy: int, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     probe = Mock()
-    monkeypatch.setattr(runs, "pyright_version", lambda _: "installed")
+    monkeypatch.setattr(runs, "pyright_version", Mock(return_value="installed"))
     monkeypatch.setattr(runs, "node_executable", lambda: Path("/node"))
     monkeypatch.setattr(runs, "run_guarded", probe)
 
