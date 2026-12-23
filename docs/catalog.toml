@@ -726,3 +726,19 @@ kind = "sprint-topic"
 topic = "native-actions"
 status = "current"
 week_start = "2026-12-13"
+
+[[document]]
+id = "sprint-2026-12-20-readme"
+path = "docs/sprints/week-of-2026-12-20/README.md"
+kind = "sprint"
+topic = "readme"
+status = "current"
+week_start = "2026-12-20"
+
+[[document]]
+id = "sprint-2026-12-20-release-carry"
+path = "docs/sprints/week-of-2026-12-20/release-carry.md"
+kind = "sprint-topic"
+topic = "release-carry"
+status = "current"
+week_start = "2026-12-20"

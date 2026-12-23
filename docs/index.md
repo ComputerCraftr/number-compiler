@@ -56,6 +56,7 @@ its scope, and a route to the mathematics. [Documentation placement](development
 Weeks run **Sunday–Saturday**, named by their Sunday start date. Each weekly
 index links to categorized implementation and validation records.
 
+- [December 20–26](sprints/week-of-2026-12-20/README.md)
 - [December 13–19](sprints/week-of-2026-12-13/README.md)
 - [December 6–12](sprints/week-of-2026-12-06/README.md)
 - [November 29–December 5](sprints/week-of-2026-11-29/README.md)

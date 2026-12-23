@@ -300,14 +300,22 @@ quality commands retain their 60-second limits. Each Pyright batch uses the same
 The source unit plan has one 300-second clock, including collection. A failed stage
 cannot authorize wheel builds. The installed unit plan must cover the same
 nodes plus all explicitly marked `requires_native` unit cases, followed by independently guarded validation and exhaustive shards.
-To request reuse of installed validation shards, pass `--reuse-python RUN_DIRECTORY`
-to this command or to `python -m devtools.checks.release detached submit`.
-Each source must be a sealed Python run in the same private receipt store.
-The runner checks the committed tree, both wheels and installed environments,
-tools, policy, collection, and ordered shard plan. It records the original
-commit and input digest for each reused shard. Older runs without input records
-and runs that already reused shards cannot supply evidence. The aggregate
-unit gate still runs on the current checkout.
+Detached submission automatically looks for a prior original sealed Python run
+in the same private receipt store. To force a fresh installed validation, add
+`--no-reuse-python` to `python -m devtools.checks.release detached submit`.
+Alternatively, pass `--reuse-python RUN_DIRECTORY` to select a source explicitly;
+the opt-out and explicit selection cannot be combined. The ordinary Python
+acceptance command uses explicit `--reuse-python` selection.
+
+A candidate is only a hint. The verifier checks the original seal, committed
+source, both wheels and installed environments, tools, policy, collection and
+ordered shard plan. A source must be original: a run that already reused shards
+cannot supply another reuse. The source trees must match, except that changes
+limited to existing regular Markdown files under `docs/archive/` may be
+accepted. Additions, deletions, renames and other source changes miss this
+exception. The runner records the original commit and input digest for each
+reused shard. Older runs without the required input records cannot supply
+evidence. The aggregate unit gate still runs on the current checkout.
 
 Strict mypy and strict Pyright check `src`, `tests`, and `devtools`.
 The quality runner invokes the repository-private Pyright installation in

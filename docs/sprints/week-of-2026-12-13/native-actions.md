@@ -840,3 +840,17 @@ These checks establish finite implementation agreement only.
 
 No unrestricted temporal return follows from these finite contractions.
 The arithmetic gain checks do not resolve source-seven halting.
+
+
+## December 17–19: exact seeds and proof inputs
+
+The exact 2rev10 seed interface gained even-tick rational reads and bounded
+root digit windows. Perfect powers follow the rational path; unsupported
+inputs and requests beyond their budgets refuse instead of using floating-point
+approximations (`2a29a08e4`, `274f7e477`, `3fbde1030`).
+
+The local proof work separated conditional guard rules from finite replay.
+The Seed 196 development replay moved to tracked native source, and the source
+policy rejects external proof archives (`5ffbe8122`, `a164cdfda`,
+`1a5264855`). The replay is a development check, not a kernel proof or
+runtime export authority.
