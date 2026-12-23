@@ -3,11 +3,14 @@
 import os
 import stat
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
+from typing import cast
 
 import pytest
 
 from devtools.checks import durable_receipts
+from tests.support.private_attributes import private_test_attribute
 
 
 def test_first_use_store_is_private_and_existing_unsafe_root_is_refused(
@@ -145,20 +148,18 @@ def test_descriptor_publication_rejects_replaced_parent(
         assert not list((base / "retired").iterdir())
 
 
+def _archive_test_context() -> tuple[Path, Callable[..., bytes]]:
+    parent = Path.home() / ".local/share/number-compiler/test-receipts"
+    parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    return parent, cast(
+        Callable[..., bytes], private_test_attribute(durable_receipts, "_git")
+    )
+
+
 def test_archive_checks_worktrees_at_seal_not_per_object(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import tempfile
-    from collections.abc import Callable
-    from typing import cast
-
-    from tests.support.private_attributes import private_test_attribute
-
-    parent = Path.home() / ".local/share/number-compiler/test-receipts"
-    parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    original = cast(
-        Callable[..., bytes], private_test_attribute(durable_receipts, "_git")
-    )
+    parent, original = _archive_test_context()
     count = 0
 
     def counted(repository: Path, *args: str) -> bytes:
@@ -184,17 +185,7 @@ def test_archive_checks_worktrees_at_seal_not_per_object(
 def test_archive_rejects_changed_worktrees_before_index(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import tempfile
-    from collections.abc import Callable
-    from typing import cast
-
-    from tests.support.private_attributes import private_test_attribute
-
-    parent = Path.home() / ".local/share/number-compiler/test-receipts"
-    parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    original = cast(
-        Callable[..., bytes], private_test_attribute(durable_receipts, "_git")
-    )
+    parent, original = _archive_test_context()
     with tempfile.TemporaryDirectory(prefix="archive-", dir=parent) as name:
         root = Path(name) / "archive"
         with durable_receipts.DurableArchive(root, Path.cwd()) as archive:

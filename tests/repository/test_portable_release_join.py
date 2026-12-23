@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from devtools.checks.portable_release_join import pinned_json, read_safe
+from tests.repository.test_installed_contents import fixture_wheel_bytes
 
 
 def test_refuses_traversal_and_symlinks(tmp_path: Path) -> None:
@@ -33,18 +34,15 @@ def test_pinned_manifest_rejects_modified_bytes(tmp_path: Path) -> None:
 def test_synthetic_join_refuses_tampering(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import io
     import shutil
-    import zipfile
 
     import devtools.checks.portable_release_join as verifier
 
     source = {"git_commit": "synthetic", "git_dirty": False}
     proof_bytes = b"kernel export fixture"
-    memory = io.BytesIO()
-    with zipfile.ZipFile(memory, "w") as archive:
-        archive.writestr("number_compiler/kernels/proof.json", proof_bytes)
-    wheel_bytes = memory.getvalue()
+    wheel_bytes = fixture_wheel_bytes(
+        {"number_compiler/kernels/proof.json": proof_bytes}
+    )
 
     def digest(value: bytes) -> str:
         return hashlib.sha256(value).hexdigest()

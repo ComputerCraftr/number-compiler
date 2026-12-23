@@ -12,12 +12,19 @@ import stat
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Protocol
 from uuid import uuid4
 
 from devtools.checks.durable_receipts import AnchoredRun
 
 _LIMIT = 256 * 1024**2
 _FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+
+
+class _DirectoryEntries(Protocol):
+    def __next__(self) -> os.DirEntry[str]: ...
+
+    def close(self) -> None: ...
 
 
 @dataclass(frozen=True)
@@ -42,6 +49,13 @@ class PromotionEvidence:
             or self.cleanup_confirmed is not True
         ):
             raise ValueError("artifact promotion has incomplete guard or source facts")
+
+
+def _write_snapshot_bytes(fd: int, data: bytes) -> None:
+    with os.fdopen(fd, "wb", closefd=False) as stream:
+        stream.write(data)
+        stream.flush()
+        os.fsync(stream.fileno())
 
 
 def _parts(relative: str) -> tuple[str, ...]:
@@ -88,14 +102,16 @@ def _unchanged(root: int, parts: tuple[str, ...], expected: int) -> None:
         os.close(current)
 
 
-def _snapshot(parent: int, name: str, digest: str | None) -> bytes:
+def _snapshot(
+    parent: int, name: str, digest: str | None, maximum: int = _LIMIT
+) -> bytes:
     fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent)
     try:
         before = os.fstat(fd)
         if not stat.S_ISREG(before.st_mode) or before.st_uid != os.geteuid():
             raise ValueError("artifact is not an owned ordinary file")
         with os.fdopen(fd, "rb", closefd=False) as stream:
-            data = stream.read(_LIMIT + 1)
+            data = stream.read(maximum + 1)
         after = os.fstat(fd)
         visible = os.stat(name, dir_fd=parent, follow_symlinks=False)
 
@@ -103,7 +119,7 @@ def _snapshot(parent: int, name: str, digest: str | None) -> bytes:
             return (x.st_dev, x.st_ino, x.st_size, x.st_mtime_ns, x.st_ctime_ns)
 
         if (
-            len(data) > _LIMIT
+            len(data) > maximum
             or identity(before) != identity(after)
             or identity(after) != identity(visible)
             or (digest is not None and hashlib.sha256(data).hexdigest() != digest)
@@ -191,10 +207,7 @@ def promote_artifacts(
                     dir_fd=dest,
                 )
                 try:
-                    with os.fdopen(out, "wb", closefd=False) as stream:
-                        stream.write(data)
-                        stream.flush()
-                        os.fsync(stream.fileno())
+                    _write_snapshot_bytes(out, data)
                 finally:
                     os.close(out)
                 run.check()
@@ -243,8 +256,23 @@ def snapshot_tree(source: Path, target: Path) -> dict[str, str]:
         _check_scratch_root(src, source)
         _check_scratch_root(dst, target)
 
-        def visit(source_fd: int, dest_fd: int, prefix: tuple[str, ...]) -> None:
-            for entry in os.scandir(source_fd):
+        stack: list[tuple[int, int, tuple[str, ...], _DirectoryEntries]] = [
+            (src, dst, (), os.scandir(src))
+        ]
+        try:
+            while stack:
+                source_fd, dest_fd, prefix, entries = stack[-1]
+                try:
+                    entry = next(entries)
+                except StopIteration:
+                    if prefix:
+                        _unchanged(src, prefix, source_fd)
+                    stack.pop()
+                    entries.close()
+                    if prefix:
+                        os.close(source_fd)
+                        os.close(dest_fd)
+                    continue
                 if entry.name in {"pytest-cache", "__pycache__"}:
                     continue
                 components = (*prefix, entry.name)
@@ -256,12 +284,14 @@ def snapshot_tree(source: Path, target: Path) -> dict[str, str]:
                         os.mkdir(entry.name, 0o700, dir_fd=dest_fd)
                         target_fd = _open_child(dest_fd, entry.name, create=False)
                         try:
-                            visit(child, target_fd, components)
-                            _unchanged(src, components, child)
-                        finally:
+                            child_entries = os.scandir(child)
+                        except BaseException:
                             os.close(target_fd)
-                    finally:
+                            raise
+                    except BaseException:
                         os.close(child)
+                        raise
+                    stack.append((child, target_fd, components, child_entries))
                 elif stat.S_ISREG(info.st_mode):
                     data = _snapshot(source_fd, entry.name, None)
                     if len(result) >= 50000:
@@ -273,17 +303,19 @@ def snapshot_tree(source: Path, target: Path) -> dict[str, str]:
                         dir_fd=dest_fd,
                     )
                     try:
-                        with os.fdopen(out, "wb", closefd=False) as stream:
-                            stream.write(data)
-                            stream.flush()
-                            os.fsync(stream.fileno())
+                        _write_snapshot_bytes(out, data)
                     finally:
                         os.close(out)
                     result["/".join(components)] = hashlib.sha256(data).hexdigest()
                 else:
                     raise ValueError("artifact snapshot contains non-regular input")
-
-        visit(src, dst, ())
+        finally:
+            while stack:
+                source_fd, dest_fd, prefix, entries = stack.pop()
+                entries.close()
+                if prefix:
+                    os.close(source_fd)
+                    os.close(dest_fd)
         _check_scratch_root(src, source)
         _check_scratch_root(dst, target)
         return result
@@ -293,7 +325,13 @@ def snapshot_tree(source: Path, target: Path) -> dict[str, str]:
 
 
 def snapshot_selected(
-    source: Path, target: Path, names: tuple[str, ...]
+    source: Path,
+    target: Path,
+    names: tuple[str, ...],
+    *,
+    max_files: int | None = None,
+    max_file_bytes: int = _LIMIT,
+    max_total_bytes: int | None = None,
 ) -> dict[str, str]:
     """Capture only selected regular files without traversing unrelated outputs."""
     src = os.open(source, _FLAGS)
@@ -302,14 +340,35 @@ def snapshot_selected(
     try:
         _check_scratch_root(src, source)
         _check_scratch_root(dst, target)
-        if not names or len(set(names)) != len(names):
+        if (
+            not names
+            or len(set(names)) != len(names)
+            or type(max_file_bytes) is not int
+            or not 0 < max_file_bytes <= _LIMIT
+            or (
+                max_files is not None
+                and (
+                    type(max_files) is not int
+                    or max_files <= 0
+                    or len(names) > max_files
+                )
+            )
+            or (
+                max_total_bytes is not None
+                and (type(max_total_bytes) is not int or max_total_bytes <= 0)
+            )
+        ):
             raise ValueError("empty or duplicate snapshot selection")
+        total = 0
         for name in names:
             parts = _parts(name)
             source_parent = _descend(src, parts[:-1], create=False)
             target_parent = _descend(dst, parts[:-1], create=True)
             try:
-                data = _snapshot(source_parent, parts[-1], None)
+                data = _snapshot(source_parent, parts[-1], None, max_file_bytes)
+                total += len(data)
+                if max_total_bytes is not None and total > max_total_bytes:
+                    raise ValueError("snapshot exceeds total byte budget")
                 _unchanged(src, parts[:-1], source_parent)
                 out = os.open(
                     parts[-1],
@@ -318,10 +377,7 @@ def snapshot_selected(
                     dir_fd=target_parent,
                 )
                 try:
-                    with os.fdopen(out, "wb", closefd=False) as stream:
-                        stream.write(data)
-                        stream.flush()
-                        os.fsync(stream.fileno())
+                    _write_snapshot_bytes(out, data)
                 finally:
                     os.close(out)
                 result[name] = hashlib.sha256(data).hexdigest()

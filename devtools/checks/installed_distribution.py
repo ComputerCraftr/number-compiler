@@ -15,6 +15,7 @@ from collections import Counter
 from collections.abc import Mapping
 from contextlib import nullcontext
 from hashlib import sha256
+from io import BytesIO
 from pathlib import Path
 from time import perf_counter
 
@@ -204,12 +205,16 @@ def validate_wheel_contents(
     return members
 
 
-def verify_wheel_proof_payloads(wheel: Path, expected: Mapping[str, str]) -> None:
+def verify_wheel_proof_payloads(
+    wheel: Path | bytes, expected: Mapping[str, str]
+) -> None:
     """Match the tested archive's proof payloads to checked export digests."""
     if not expected:
         raise ValueError("wheel proof verification requires checked exports")
     try:
-        with zipfile.ZipFile(wheel) as archive:
+        with zipfile.ZipFile(
+            BytesIO(wheel) if isinstance(wheel, bytes) else wheel
+        ) as archive:
             members = Counter(archive.namelist())
             for package_path, digest in expected.items():
                 member = f"number_compiler/{package_path}"

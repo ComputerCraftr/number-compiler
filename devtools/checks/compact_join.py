@@ -16,6 +16,7 @@ from devtools.checks.portable_release_join import digest, origin_path, read_safe
 
 LIMIT = 256 * 1024**2
 TOTAL = 2 * 1024**3
+MAX_OBJECTS = 16384
 
 
 def dump(x: object) -> bytes:
@@ -42,12 +43,17 @@ def pack(
     trees = {p: tree(p) for p in ["src", "devtools", "tests", "proofs"]}
     with DurableArchive(out, repo) as sink:
         written: dict[str, str] = {}
+        total = 0
 
         def put(b: bytes) -> str:
+            nonlocal total
             if len(b) > LIMIT:
                 raise ValueError("oversized artifact")
             ident = digest(b)
             if ident not in written:
+                total += len(b)
+                if total > TOTAL or len(written) >= MAX_OBJECTS:
+                    raise ValueError("archive inventory exceeds budget")
                 buf = gzip.compress(b, compresslevel=6, mtime=0)
                 sink.write("objects/" + ident, buf)
                 written[ident] = digest(buf)
@@ -72,7 +78,7 @@ def pack(
             doc = json.loads(raw)
             if dump(doc) != raw:
                 raise ValueError("unsupported manifest encoding")
-            entries = {}
+            entries: dict[str, str] = {}
             origin_id = None
             if kind != "join":
                 origin_raw = read_safe(root, origin_path(root, name))
@@ -85,7 +91,19 @@ def pack(
                         key in entries
                         or path.suffix
                         not in {".log", ".json", ".jsonl", ".xml", ".whl"}
-                        or {"environment", ".git", "site-packages"} & set(path.parts)
+                        or {
+                            "environment",
+                            ".git",
+                            "site-packages",
+                            "clone",
+                            ".venv",
+                            "venv",
+                            "__pycache__",
+                            ".pytest_cache",
+                            ".ruff_cache",
+                            "node_modules",
+                        }
+                        & set(path.parts)
                         or "manifest.json" == key
                     ):
                         raise ValueError("unclassified artifact " + key)
@@ -114,7 +132,7 @@ def pack(
                     "wheels": {k: v for k, v in entries.items() if k.endswith(".whl")},
                 }
             )
-            ordered = []
+            ordered: list[list[str]] = []
             for step in steps:
                 label = step["name"]
                 log = label + ".log"

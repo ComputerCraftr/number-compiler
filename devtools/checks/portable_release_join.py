@@ -8,14 +8,14 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import io
 import json
 import os
 import stat
-import zipfile
-from collections import Counter
 from pathlib import Path, PurePosixPath
 from typing import Any
+
+from devtools.checks.installed_distribution import verify_wheel_proof_payloads
+from devtools.runs import run_reported
 
 
 def read_safe(root: Path, relative: str) -> bytes:
@@ -179,15 +179,7 @@ def verify(
         payload = read_safe(root, relative)
         if digest(payload) != wheel["sha256"]:
             raise ValueError("wheel digest mismatch")
-        try:
-            with zipfile.ZipFile(io.BytesIO(payload)) as archive:
-                members = Counter(archive.namelist())
-                for package_path, expected in exports.items():
-                    member = f"number_compiler/{package_path}"
-                    if members[member] != 1 or digest(archive.read(member)) != expected:
-                        raise ValueError("wheel proof resource mismatch")
-        except zipfile.BadZipFile as exc:
-            raise ValueError("invalid wheel") from exc
+        verify_wheel_proof_payloads(payload, exports)
 
     return {
         "source": step["source"],
@@ -220,4 +212,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(run_reported(main))

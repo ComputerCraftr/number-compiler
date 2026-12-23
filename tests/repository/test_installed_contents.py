@@ -6,7 +6,7 @@ import sys
 import sysconfig
 from collections.abc import Callable
 from hashlib import sha256
-from io import StringIO
+from io import BytesIO, StringIO
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -21,6 +21,15 @@ from devtools.checks.fermat_source_exports import (
 from devtools.checks.installed_distribution import validate_wheel_contents
 from devtools.checks.native_proof_exports import NativeProofExport, exact_native_payload
 from devtools.paths import repository_root
+
+
+def fixture_wheel_bytes(members: dict[str, bytes]) -> bytes:
+    """Build an in-memory wheel fixture for evidence validation tests."""
+    buffer = BytesIO()
+    with ZipFile(buffer, "w") as archive:
+        for name, payload in members.items():
+            archive.writestr(name, payload)
+    return buffer.getvalue()
 
 
 def write_installed_fixture(wheel: Path, site: Path, members: dict[str, bytes]) -> None:
@@ -467,13 +476,16 @@ def test_tested_wheel_requires_exact_checked_proof_bytes(
         if fault == "duplicate":
             with pytest.warns(UserWarning, match="Duplicate name"):
                 archive.writestr(member, verified_bytes)
-    if fault == "none":
-        installed_distribution.verify_wheel_proof_payloads(wheel, manifest)
-    else:
-        expected_error = (
-            "proof bytes differ from the checked export"
-            if fault == "stale"
-            else "requires exactly one"
-        )
-        with pytest.raises(ValueError, match=expected_error):
-            installed_distribution.verify_wheel_proof_payloads(wheel, manifest)
+    for wheel_input in (wheel, wheel.read_bytes()):
+        if fault == "none":
+            installed_distribution.verify_wheel_proof_payloads(wheel_input, manifest)
+        else:
+            expected_error = (
+                "proof bytes differ from the checked export"
+                if fault == "stale"
+                else "requires exactly one"
+            )
+            with pytest.raises(ValueError, match=expected_error):
+                installed_distribution.verify_wheel_proof_payloads(
+                    wheel_input, manifest
+                )

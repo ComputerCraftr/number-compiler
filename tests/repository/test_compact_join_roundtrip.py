@@ -2,16 +2,15 @@
 
 from __future__ import annotations
 
-import io
 import shutil
 import subprocess
 import tempfile
 import unittest
-import zipfile
 from pathlib import Path
 
 from devtools.checks.compact_join import dump, pack, restore
 from devtools.checks.portable_release_join import digest, verify
+from tests.repository.test_installed_contents import fixture_wheel_bytes
 
 
 class CompactJoinRoundTrip(unittest.TestCase):
@@ -52,10 +51,9 @@ class CompactJoinRoundTrip(unittest.TestCase):
                 target.write_bytes(data)
 
             proof = b"checked fixture export"
-            wheel_buffer = io.BytesIO()
-            with zipfile.ZipFile(wheel_buffer, "w") as wheel:
-                wheel.writestr("number_compiler/kernels/proof.json", proof)
-            wheel_bytes = wheel_buffer.getvalue()
+            wheel_bytes = fixture_wheel_bytes(
+                {"number_compiler/kernels/proof.json": proof}
+            )
             put("runs/p/native.whl", wheel_bytes)
             put("runs/p/pure.whl", wheel_bytes)
             put("runs/p/bounded/release-seal.json", b'{"artifacts":[]}')

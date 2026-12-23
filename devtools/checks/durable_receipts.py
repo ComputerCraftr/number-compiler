@@ -251,6 +251,26 @@ def write_durable_receipt(path: Path, payload: bytes, repository: Path) -> None:
         os.close(fd)
 
 
+def _open_archive_child(parent: int, name: str, *, private: bool) -> int:
+    """Create or open one no-follow archive directory under a held parent."""
+    try:
+        os.mkdir(name, 0o700, dir_fd=parent)
+    except FileExistsError:
+        pass
+    child = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent)
+    try:
+        info = os.fstat(child)
+        if private:
+            if info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) != 0o700:
+                raise ValueError("archive child is not private")
+        elif info.st_uid not in (0, os.geteuid()) or info.st_mode & 0o022:
+            raise ValueError("unsafe archive ancestor")
+        return child
+    except BaseException:
+        os.close(child)
+        raise
+
+
 class DurableArchive:
     """A fresh archive whose writes remain rooted at one held directory inode."""
 
@@ -263,15 +283,7 @@ class DurableArchive:
         parent = os.open("/", flags)
         try:
             for component in self.root.parts[1:-1]:
-                try:
-                    os.mkdir(component, 0o700, dir_fd=parent)
-                except FileExistsError:
-                    pass
-                child = os.open(component, flags, dir_fd=parent)
-                info = os.fstat(child)
-                if info.st_uid not in (0, os.geteuid()) or info.st_mode & 0o022:
-                    os.close(child)
-                    raise ValueError("unsafe archive ancestor")
+                child = _open_archive_child(parent, component, private=False)
                 os.close(parent)
                 parent = child
             _check_directory_identity(parent, self.root.parent, repository)
@@ -344,20 +356,11 @@ class DurableArchive:
             raise ValueError("invalid archive object path")
         self.check()
         fd = os.dup(self.fd)
-        flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
         temporary = f".{parts[-1]}.{uuid4().hex}.tmp"
         published = False
         try:
             for component in parts[:-1]:
-                try:
-                    os.mkdir(component, 0o700, dir_fd=fd)
-                except FileExistsError:
-                    pass
-                child = os.open(component, flags, dir_fd=fd)
-                info = os.fstat(child)
-                if info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) != 0o700:
-                    os.close(child)
-                    raise ValueError("archive child is not private")
+                child = _open_archive_child(fd, component, private=True)
                 os.close(fd)
                 fd = child
             dest = os.open(
