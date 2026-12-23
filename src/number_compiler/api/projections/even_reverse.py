@@ -2,11 +2,10 @@
 
 from typing import TYPE_CHECKING
 
-from number_compiler.sequences.even_reverse.core import nth
-
 from number_compiler.api.elementary_payloads import ScalarTermPayload
 from number_compiler.api.number_api import ProjectedNumberTerm, ProjectionMetrics
 from number_compiler.api.symbolic_terms import SymbolicExpression
+from number_compiler.sequences.even_reverse.core import nth
 
 if TYPE_CHECKING:
     from number_compiler.api.number_api import NumberCompiler

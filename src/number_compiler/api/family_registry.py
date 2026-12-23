@@ -7,8 +7,6 @@ from dataclasses import replace
 from types import MappingProxyType
 from typing import Final
 
-from number_compiler.api.even_reverse_registry import specs as even_reverse_specs
-
 from number_compiler.api.antihydra_registry import antihydra_spec
 from number_compiler.api.cli_types import (
     CollatzEventObservationOptions,
@@ -19,6 +17,7 @@ from number_compiler.api.cli_types import (
     SpecialObservationOptions,
 )
 from number_compiler.api.double_reverse_registry import double_reverse_spec
+from number_compiler.api.even_reverse_registry import specs as even_reverse_specs
 from number_compiler.api.family_observation_views import (
     NORMALIZED_RESIDUE_OPTIONS,
     family_observation_views,
