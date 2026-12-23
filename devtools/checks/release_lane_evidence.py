@@ -10,6 +10,9 @@ from dataclasses import dataclass
 from hashlib import sha256
 from pathlib import Path, PurePosixPath
 
+from devtools.checks.release_interrupt import (
+    record_guard_interruption as record_guard_interruption,
+)
 from devtools.checks.release_wheel_evidence import (
     validate_package_guard as _validate_package_guard,
 )
@@ -20,7 +23,7 @@ from devtools.checks.test_run_evidence import (
     file_sha256,
     validate_parallel_release,
 )
-from devtools.git_source import PreserveAcceptanceCheckoutError, git_source
+from devtools.git_source import git_source
 from devtools.runs import EvidenceRun
 from number_compiler.arithmetic.contracts.input_validation import (
     is_object_list,
@@ -56,37 +59,6 @@ def record_lane_contract(
             **dict(details),
         }
     )
-
-
-def record_guard_interruption(
-    run: EvidenceRun,
-    name: str,
-    source_before: Mapping[str, object],
-    detail: str,
-    *,
-    acceptance: bool,
-) -> None:
-    """Record an escaped interrupt as unverified descendant cleanup."""
-    try:
-        run.record(
-            {
-                "name": name,
-                "outcome": "measurement_failed",
-                "process_outcome": "interrupted",
-                "detail": f"guard cleanup unconfirmed after KeyboardInterrupt: {detail}",
-                "cleanup_confirmed": False,
-                "git_source_before": source_before,
-                "git_source_after": None,
-                "git_state_stable_for_mode": False if acceptance else None,
-            }
-        )
-    except BaseException as error:
-        if acceptance:
-            raise PreserveAcceptanceCheckoutError(
-                f"guard cleanup is unconfirmed and refusal evidence could not be "
-                f"saved; preserving checkout at {run.root}"
-            ) from error
-        raise
 
 
 def _identity(path: Path) -> list[int]:
@@ -199,7 +171,11 @@ def _contract(manifest: Mapping[str, object], lane: str) -> Mapping[str, object]
 
 
 def _clean_source(
-    manifest: Mapping[str, object], repository: Path, *, historical: bool = False
+    manifest: Mapping[str, object],
+    repository: Path,
+    *,
+    historical: bool = False,
+    documents: bool = False,
 ) -> Mapping[str, object]:
     before = string_keyed_mapping(manifest.get("git_source_before"))
     after = string_keyed_mapping(manifest.get("git_source_after"))
@@ -226,10 +202,14 @@ def _clean_source(
             "receipt is stale or lacks a clean completed acceptance source"
         )
     if historical:
-        from devtools.checks.shard_reuse_inputs import matches_original_tree
+        from devtools.checks.shard_reuse_inputs import (
+            matches_document_tree,
+            matches_original_tree,
+        )
 
+        matcher = matches_document_tree if documents else matches_original_tree
         old_commit = before.get("git_commit")
-        if not isinstance(old_commit, str) or not matches_original_tree(
+        if not isinstance(old_commit, str) or not matcher(
             repository, old_commit, before.get("git_tree")
         ):
             raise ValueError("historical source tree differs")
@@ -816,7 +796,12 @@ def origin_store(repository: Path, *, create: bool) -> Path:
 
 
 def _read_lane(
-    directory: Path, repository: Path, lane: str, *, historical: bool
+    directory: Path,
+    repository: Path,
+    lane: str,
+    *,
+    historical: bool,
+    documents: bool = False,
 ) -> _Receipt:
     repo = repository.resolve(strict=True)
     run = _trusted_run_directory(directory, repo)
@@ -835,7 +820,7 @@ def _read_lane(
     if origin is None:
         raise ValueError("runner-owned lane origin is malformed")
     manifest_bytes, manifest = _read_manifest(run)
-    source = _clean_source(manifest, repo, historical=historical)
+    source = _clean_source(manifest, repo, historical=historical, documents=documents)
     validation = string_keyed_mapping(origin.get("validation"))
     if (
         origin.get("schema") != _ORIGIN_SCHEMA
@@ -931,11 +916,28 @@ def join_release_lanes(
     proof_directory: Path,
 ) -> dict[str, object]:
     """Join only two locally issued, complete receipts for the current source."""
-    from devtools.checks.validation_policy import evidence_limits
-
     repo = repository.resolve(strict=True)
     python = load_lane_receipt(python_directory, repo, "python")
     proofs = load_lane_receipt(proof_directory, repo, "proofs")
+    current = git_source(repo).as_dict()
+    if python.validation.get("source") != current:
+        raise ValueError("lane source changed before release join")
+    return record_verified_join(run, repo, python, proofs, current)
+
+
+def document_lane(repo: Path, path: Path, lane: str) -> _Receipt:
+    return _read_lane(path, repo, lane, historical=True, documents=True)
+
+
+def record_verified_join(
+    run: EvidenceRun,
+    repo: Path,
+    python: _Receipt,
+    proofs: _Receipt,
+    target: Mapping[str, object],
+) -> dict[str, object]:
+    from devtools.checks.validation_policy import evidence_limits
+
     left = python.manifest
     right = proofs.manifest
     source_left = string_keyed_mapping(left.get("git_source_before"))
@@ -957,12 +959,12 @@ def join_release_lanes(
         )
     _compare_wheels_to_exports(python, proofs)
     current = git_source(repo).as_dict()
-    if current.get("git_dirty") is not False or source_left != current:
+    if current.get("git_dirty") is not False or target != current:
         raise ValueError("lane source changed before release join")
     result: dict[str, object] = {
         "name": "release-lane-join",
         "outcome": "joined",
-        "source": dict(source_left),
+        "source": dict(target),
         "python_receipt": python.directory.name,
         "proof_receipt": proofs.directory.name,
         "python_manifest_sha256": python.origin["manifest_sha256"],
@@ -975,3 +977,7 @@ def join_release_lanes(
         raise ValueError("lane source changed while finalizing release join")
     run.record(result)
     return result
+
+
+def lane_step(manifest: Mapping[str, object], name: str) -> Mapping[str, object]:
+    return _one_step(_steps(manifest), name)

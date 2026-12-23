@@ -10,6 +10,7 @@ import re
 import stat
 import sys
 import tempfile
+from collections.abc import Mapping
 from pathlib import Path
 
 from devtools.checks.artifact_promotion import verify_promoted_artifact
@@ -216,7 +217,7 @@ def observe_inputs(
 
 
 def _receipt_matches_inputs(
-    receipt: dict[str, object], inputs: dict[str, object]
+    receipt: Mapping[str, object], inputs: Mapping[str, object]
 ) -> None:
     """Require the guest's recorded observations to equal fresh observations."""
     source = string_keyed_mapping(receipt.get("source"))

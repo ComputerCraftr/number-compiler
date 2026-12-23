@@ -1057,9 +1057,20 @@ add `--verify-reuse RUN --native-wheel NATIVE --pure-wheel PURE` to the same
 smoke command. Supply the original absolute run directory and the candidate
 Linux wheel files. This mode prints the original commit and input digest and
 does not launch a guest or issue a new release seal. It requires a clean,
-identical tracked tree, matching tools, environment, image, daemon, lease,
+matching tree or an eligible documentation change, matching tools, environment, image, daemon, lease,
 wheelhouse and both installed wheel digests. Older runs without an origin
 and any mismatches fail closed. Run the normal smoke for changed inputs.
+
+For an edit confined to existing archive Markdown, the development guide,
+the documentation catalog or index, or edits and additions to dated sprint
+Markdown, use `--suite join --acceptance --document-only` with the original
+`--python-receipt`, `--proof-receipt`, landing `--isabelle-cache` and
+`--isabelle` executable. The original lanes must cover the same revision,
+with no inherited test groups. This checks the current documentation,
+repository policy and proof cache, then revalidates the original artifacts,
+toolchain and wheel exports. A stale session or changed input requires fresh
+acceptance. Verify the Linux smoke separately before landing.
+
 Test a failing guest and verify container retirement before reuse. Record
 the file count and bytes of promoted evidence, reject extra clones, virtual
 environments and caches, then verify relocation with the originals absent.

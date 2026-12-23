@@ -991,7 +991,7 @@ def run_shard_with_origin(
     return result, origin
 
 
-# Public entry points for the release seal owner.
+runtime_digest = _tree
 origin_context_digest = _context_digest
 check_origin_current = _current
 origin_path = _origin_path

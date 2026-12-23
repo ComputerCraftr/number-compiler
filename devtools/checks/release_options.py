@@ -104,8 +104,16 @@ def validate_release_options(parser: ArgumentParser, options: Namespace) -> None
         parser.error("full release lanes require --acceptance")
     if options.suite == "proof-preflight" and options.isabelle_cache is None:
         parser.error("--suite proof-preflight requires --isabelle-cache")
-    if options.suite in ("python", "join") and options.isabelle_cache is not None:
+    if (
+        options.suite in ("python", "join")
+        and options.isabelle_cache is not None
+        and not getattr(options, "document_only", False)
+    ):
         parser.error("--isabelle-cache only applies to Isabelle validation")
+    if getattr(options, "document_only", False) and (
+        options.suite != "join" or options.isabelle_cache is None
+    ):
+        parser.error("--document-only requires a cached acceptance join")
     if options.suite == "join":
         if options.python_receipt is None or options.proof_receipt is None:
             parser.error("--suite join requires both lane receipt directories")
@@ -212,6 +220,7 @@ def release_parser(description: str | None) -> ArgumentParser:
         ),
     )
     parser.add_argument("--session", action="append", default=[])
+    parser.add_argument("--document-only", action="store_true")
     parser.add_argument("--python-receipt", type=Path)
     parser.add_argument("--proof-receipt", type=Path)
     parser.add_argument(

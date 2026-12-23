@@ -612,6 +612,12 @@ def run_release(
                     slots.enter_context(landing_slot(lock))
 
             on_turn = acquire_after_policy
+        from devtools.checks.document_acceptance import (
+            check_documents,
+            join_documents,
+            stage_inputs,
+        )
+
         if acceptance and lane == "python":
             from devtools.checks.pytest_commands import RELEASE_MARK
 
@@ -625,6 +631,7 @@ def run_release(
                     "pytest_suite": "all",
                     "pytest_selectors": ["tests"],
                     "pytest_mark": RELEASE_MARK,
+                    "stage_inputs": stage_inputs(root, "python", "") if bounded else {},
                     "quality_workers": options.workers or MAX_WORKERS,
                     "pytest_workers": options.workers or MAX_WORKERS,
                 },
@@ -637,13 +644,25 @@ def run_release(
                     "scope": "full",
                     "policy_inputs": {"limits": evidence_limits()},
                     "session_selection": "all registered release roots",
+                    "stage_inputs": stage_inputs(root, "proofs", options.isabelle),
                 },
             )
         if lane == "join":
             try:
-                join_release_lanes(
-                    run, repository, options.python_receipt, options.proof_receipt
-                )
+                if getattr(options, "document_only", False):
+                    passed = check_documents(run, options.isabelle, execute)
+                    if passed:
+                        join_documents(
+                            run,
+                            repository,
+                            options.python_receipt,
+                            options.proof_receipt,
+                            options.isabelle,
+                        )
+                else:
+                    join_release_lanes(
+                        run, repository, options.python_receipt, options.proof_receipt
+                    )
             except (OSError, RuntimeError, ValueError) as error:
                 run.record(
                     {
@@ -858,7 +877,9 @@ def main() -> int:
                 with isabelle_cache(
                     repository,
                     options.isabelle_cache,
-                    landing=options.landing_cache or options.suite == "proof-release",
+                    landing=options.landing_cache
+                    or options.suite == "proof-release"
+                    or options.document_only,
                 ) as cache:
                     previous_home = os.environ.get("USER_HOME")
                     os.environ["USER_HOME"] = str(cache.home)
