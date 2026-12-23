@@ -334,7 +334,7 @@ def verify_colima_reuse(
     wheel_sha: str,
 ) -> dict[str, str]:
     """Revalidate origin, full artifacts and fresh inputs before a reuse hit."""
-    from devtools.checks.shard_reuse_inputs import same_committed_tree
+    from devtools.checks.shard_reuse_inputs import matches_document_tree
 
     repo = repo.resolve(strict=True)
     prior = _safe_run(repo, prior_run)
@@ -373,12 +373,21 @@ def verify_colima_reuse(
         source is None
         or source != origin.get("source")
         or not isinstance(source.get("git_commit"), str)
-        or not same_committed_tree(repo, str(source["git_commit"]))
+        or not matches_document_tree(
+            repo, str(source["git_commit"]), source.get("git_tree")
+        )
     ):
         raise ValueError("historical Colima source differs")
-    _receipt_matches_inputs(receipt, inputs)
-    if origin.get("inputs") != inputs or origin.get("input_digest") != _json_digest(
-        inputs
+    historical_inputs = string_keyed_mapping(origin.get("inputs"))
+    if historical_inputs is None or origin.get("input_digest") != _json_digest(
+        historical_inputs
+    ):
+        raise ValueError("Colima original inputs differ")
+    _receipt_matches_inputs(receipt, historical_inputs)
+    if set(historical_inputs) != set(inputs) or any(
+        historical_inputs[key] != value
+        for key, value in inputs.items()
+        if key != "tree"
     ):
         raise ValueError("Colima runtime inputs differ")
     if set(candidate_wheels) != {"native", "pure"} or any(

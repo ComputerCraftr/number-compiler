@@ -376,6 +376,17 @@ def same_committed_tree(repository: Path, original_commit: str) -> bool:
     )
 
 
+def matches_document_tree(repo: Path, commit: str, tree: object) -> bool:
+    from devtools.checks.shard_candidates import document_change
+
+    live = git_source(repo)
+    return (
+        not live.dirty
+        and _tree(repo, commit) == tree
+        and (live.tree == tree or document_change(repo, commit, live.commit))
+    )
+
+
 def matches_original_tree(repo: Path, commit: str, tree: object) -> bool:
     return _tree(repo, commit) == tree and same_committed_tree(repo, commit)
 

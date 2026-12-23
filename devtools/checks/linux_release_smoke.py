@@ -676,7 +676,7 @@ def run(
             )
 
 
-def main(argv: list[str]) -> int:
+def _main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", type=Path, default=Path.cwd())
     parser.add_argument("--revision", required=True)
@@ -747,3 +747,18 @@ def main(argv: list[str]) -> int:
         )
     )
     return 0
+
+
+def main(argv: list[str]) -> int:
+    """Run the CLI with the same effective environment as detached owners."""
+    from devtools.checks.detached_release import supervisor_environment
+
+    original = dict(os.environ)
+    effective = supervisor_environment()
+    try:
+        os.environ.clear()
+        os.environ.update(effective)
+        return _main(argv)
+    finally:
+        os.environ.clear()
+        os.environ.update(original)

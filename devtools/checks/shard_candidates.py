@@ -13,6 +13,15 @@ from number_compiler.arithmetic.contracts.input_validation import string_keyed_m
 
 def archive_only_change(repository: Path, old: str, new: str) -> bool:
     """Permit only existing regular archived prose. Reject additions and renames."""
+    return _prose_change(repository, old, new, sprints=False)
+
+
+def document_change(repository: Path, old: str, new: str) -> bool:
+    """Require a fresh docs, catalog and policy check for sprint edits."""
+    return _prose_change(repository, old, new, sprints=True)
+
+
+def _prose_change(repository: Path, old: str, new: str, *, sprints: bool) -> bool:
     if not all(re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", c) for c in (old, new)):
         raise ValueError("invalid revision")
     rows = subprocess.check_output(
@@ -37,6 +46,20 @@ def archive_only_change(repository: Path, old: str, new: str) -> bool:
     if rows.pop() or not rows or len(rows) % 2:
         return False
     for meta, path in zip(rows[::2], rows[1::2], strict=True):
+        if sprints:
+            edit = meta.startswith(b":100644 100644 ") and meta.endswith(b" M")
+            addition = meta.startswith(b":000000 100644 ") and meta.endswith(b" A")
+            if edit and path in {
+                b"docs/development.md",
+                b"docs/index.md",
+                b"docs/catalog.toml",
+            }:
+                continue
+            if (edit or addition) and re.fullmatch(
+                rb"docs/sprints/week-of-[0-9]{4}-[0-9]{2}-[0-9]{2}/[a-zA-Z0-9_-]+\.md",
+                path,
+            ):
+                continue
         if (
             not meta.startswith(b":100644 100644 ")
             or not meta.endswith(b" M")
@@ -60,7 +83,7 @@ def original_candidate(repository: Path) -> tuple[Path, ...]:
         origins.glob("detached-*-evidence.json"),
         key=lambda p: p.lstat().st_mtime_ns,
         reverse=True,
-    )[:16]:
+    ):
         if not re.fullmatch(r"detached-[0-9a-f]{32}-evidence\.json", path.name):
             continue
         try:

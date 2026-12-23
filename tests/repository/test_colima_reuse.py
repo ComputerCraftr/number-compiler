@@ -53,9 +53,8 @@ def test_colima_reuse_rejects_origin_artifact_wheel_and_runtime_changes(
     repo.mkdir()
     source = GitSource("a" * 40, "b" * 40, "sha1", False)
     monkeypatch.setattr(colima_reuse, "git_source", Mock(return_value=source))
-    monkeypatch.setattr(
-        shard_reuse_inputs, "same_committed_tree", Mock(return_value=True)
-    )
+    match_tree = Mock(return_value=True)
+    monkeypatch.setattr(shard_reuse_inputs, "matches_document_tree", match_tree)
     monkeypatch.setattr(
         colima_reuse,
         "validate_outputs",
@@ -200,6 +199,29 @@ def test_colima_reuse_rejects_origin_artifact_wheel_and_runtime_changes(
         ]
         == source.commit
     )
+    match_tree.assert_called_with(repo, source.commit, source.tree)
+    # A verified prose-only descendant may have a different full tree, but
+    # no other observed input may change or disappear.
+    inputs["tree"] = "e" * 40
+    assert (
+        colima_reuse.verify_colima_reuse(run, repo, wheels, **args)[
+            "reused_from_commit"
+        ]
+        == source.commit
+    )
+    match_tree.return_value = False
+    with pytest.raises(ValueError, match="historical Colima source"):
+        colima_reuse.verify_colima_reuse(run, repo, wheels, **args)
+    match_tree.return_value = True
+    inputs["unknown_runtime_input"] = "changed"
+    with pytest.raises(ValueError, match="runtime inputs"):
+        colima_reuse.verify_colima_reuse(run, repo, wheels, **args)
+    del inputs["unknown_runtime_input"]
+    inputs["environment_sha256"] = "9" * 64
+    with pytest.raises(ValueError, match="runtime inputs"):
+        colima_reuse.verify_colima_reuse(run, repo, wheels, **args)
+    inputs["environment_sha256"] = "3" * 64
+    inputs["tree"] = source.tree
     inputs["image_id"] = "sha256:" + "4" * 64
     with pytest.raises(ValueError):
         colima_reuse.verify_colima_reuse(run, repo, wheels, **args)
@@ -274,3 +296,87 @@ def test_guard_callback_requires_success_and_retirement(
             completed_guard=seen.append,
         )
     assert not seen
+
+
+def test_cli_uses_detached_environment_and_restores_caller(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import os
+
+    from devtools.checks import linux_release_smoke
+
+    monkeypatch.setenv("CODEX_TOOL_CALL_ID", "transient")
+    monkeypatch.setenv("SHLVL", "17")
+    monkeypatch.setenv("PYTHONDONTWRITEBYTECODE", "0")
+    monkeypatch.setenv("COLIMA_TEST_CUSTOM_INPUT", "bound")
+    seen: dict[str, str] = {}
+
+    def capture(_argv: list[str]) -> int:
+        seen.update(os.environ)
+        return 0
+
+    monkeypatch.setattr(linux_release_smoke, "_main", capture)
+    assert linux_release_smoke.main([]) == 0
+    assert "CODEX_TOOL_CALL_ID" not in seen
+    assert "SHLVL" not in seen
+    assert seen["PYTHONDONTWRITEBYTECODE"] == "1"
+    assert seen["COLIMA_TEST_CUSTOM_INPUT"] == "bound"
+    assert os.environ["CODEX_TOOL_CALL_ID"] == "transient"
+    assert os.environ["PYTHONDONTWRITEBYTECODE"] == "0"
+
+
+def test_cli_passes_original_artifact_paths_to_reuse_verifier(
+    store: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from devtools.checks import linux_release_smoke
+
+    repo = store / "repo"
+    repo.mkdir()
+    prior = store / "original"
+    native = prior / "artifacts/native/original.whl"
+    pure = prior / "artifacts/pure/original.whl"
+    native.parent.mkdir(parents=True)
+    pure.parent.mkdir(parents=True)
+    native.write_bytes(b"native")
+    pure.write_bytes(b"pure")
+    monkeypatch.setattr(linux_release_smoke, "check_source", Mock(return_value={}))
+    verifier = Mock(
+        return_value={"reused_from_commit": "a" * 40, "input_digest": "b" * 64}
+    )
+    monkeypatch.setattr(colima_reuse, "verify_colima_reuse", verifier)
+    assert (
+        linux_release_smoke.main(
+            [
+                "--repo",
+                str(repo),
+                "--revision",
+                "c" * 40,
+                "--wheelhouse",
+                str(store / "wheelhouse"),
+                "--build-wheel-sha256",
+                "d" * 64,
+                "--image",
+                "image",
+                "--lock",
+                str(store / "lock"),
+                "--scratch-parent",
+                str(store),
+                "--architecture",
+                "aarch64",
+                "--python-minor",
+                "3.12",
+                "--verify-reuse",
+                str(prior),
+                "--native-wheel",
+                str(native),
+                "--pure-wheel",
+                str(pure),
+            ]
+        )
+        == 0
+    )
+    assert verifier.call_args.args[:3] == (
+        prior,
+        repo.resolve(),
+        {"native": native, "pure": pure},
+    )
