@@ -98,7 +98,7 @@ of covers.
 The [integer checker](../devtools/verification/check_2rev10_height.py)
 tests whether a nonzero integer combination of 1, √2 and one carry mask
 can vanish when every coefficient has magnitude at most 10^332.
-It checks four [witnesses](../devtools/verification/data/2rev10-height.json)
+It checks four tracked witnesses in `2rev10-height.json`
 using 999 fractional digits. Here the first mask bit has weight 1/100.
 Run `python -m devtools.verification.check_2rev10_height` from the checkout.
 
