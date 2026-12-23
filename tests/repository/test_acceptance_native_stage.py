@@ -230,12 +230,17 @@ def test_package_release_selects_and_verifies_exact_extensions(
     original = {flag: os.environ.get(flag) for flag in EXTENSION_FLAGS.values()}
     assert package_release.main() == 0
     assert {flag: os.environ.get(flag) for flag in EXTENSION_FLAGS.values()} == original
+    (environment,) = build_environments
+    assert environment is not None
+    assert environment["SOURCE_DATE_EPOCH"] == "315532800"
+    if sys.platform == "darwin":
+        assert environment["LDFLAGS"].endswith("-Wl,-S")
     if mode == "default":
-        assert build_environments == [None]
+        assert {
+            flag: environment.get(flag) for flag in EXTENSION_FLAGS.values()
+        } == original
         assert admitted_extensions == [("_cf_continuant",)]
     else:
-        environment = build_environments[0]
-        assert environment is not None
         expected = "1" if mode == "native" else "0"
         assert all(environment[flag] == expected for flag in EXTENSION_FLAGS.values())
         assert admitted_extensions == [
