@@ -53,7 +53,7 @@ next
   have rest: "map rail4_read [4*Suc k..<4*(Suc k+n)] = ys"
     by (rule Suc.IH[OF advance tail])
   have split: "[4*k..<4*(k+Suc n)] = [4*k..<4*Suc k] @ [4*Suc k..<4*(Suc k+n)]"
-    using upt_add_eq_append[of "4*k" "4*Suc k" "4*n"] by (simp add: distrib_left)
+    using upt_add_eq_append[of "4*k" "4*Suc k" "4*n"] by (simp add: distrib_left add.assoc)
   show ?case by (simp only: split map_append head rest ds)
 qed
 
