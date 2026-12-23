@@ -176,6 +176,30 @@ def run_installed_probe(run: EvidenceRun, weights: Mapping[str, int]) -> None:
             raise ValueError("failed to prepare installed wheel pair")
 
 
+def run_source_unit(
+    run: EvidenceRun,
+    execute: Callable[..., bool],
+    workers: int,
+    timings: tuple[Path, ...],
+) -> bool:
+    """Run the source unit partition under one collection-inclusive guard."""
+    from devtools.checks.pytest_commands import UNIT_MARK
+    from devtools.checks.pytest_plan import run_pytest_workers
+    from devtools.checks.validation_policy import PYTHON_SUITE
+
+    return run_pytest_workers(
+        run,
+        "source-unit",
+        ("tests",),
+        UNIT_MARK,
+        workers,
+        PYTHON_SUITE,
+        True,
+        execute=execute,
+        timings=timings,
+    )
+
+
 def bounded_python_lane(
     run: EvidenceRun,
     execute: Callable[..., bool],

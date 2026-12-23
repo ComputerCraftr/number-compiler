@@ -142,6 +142,80 @@ def validate_bounded_release(
     return dict(report), paths
 
 
+def validate_source_unit(
+    directory: Path,
+    repository: Path,
+    guard: Mapping[str, object],
+    workers: int,
+) -> tuple[set[str], list[Path]]:
+    """Validate the collection-inclusive source unit gate and its selection."""
+    from devtools.checks.pytest_commands import UNIT_MARK
+    from devtools.checks.pytest_plan import read_nodes
+    from devtools.checks.test_run_evidence import validate_parallel_release
+    from devtools.checks.validation_policy import PYTHON_SUITE_SECONDS
+
+    junit = directory / "source-unit.xml"
+    plan = directory / "source-unit-workers"
+    request = directory / "source-unit-request.json"
+    data = string_keyed_mapping(json.loads(request.read_bytes()))
+    seconds = guard.get("elapsed_seconds")
+    if (
+        guard.get("outcome") != "completed"
+        or guard.get("cleanup_confirmed") is not True
+        or guard.get("timeout_seconds") != PYTHON_SUITE_SECONDS
+        or isinstance(seconds, bool)
+        or not isinstance(seconds, (float, int))
+        or not 0 <= seconds < PYTHON_SUITE_SECONDS
+        or data is None
+        or data.get("suite") != "source-unit"
+        or data.get("workers") != workers
+        or data.get("selectors") != ["tests"]
+        or data.get("mark") != UNIT_MARK
+    ):
+        raise ValueError("incomplete or narrowed source unit gate")
+    report = validate_parallel_release(
+        junit,
+        repository,
+        full=False,
+        require_acceptance=True,
+        require_acceptance_verified=True,
+    )
+    collection = plan / "collection/nodes.json"
+    nodes = {name for name, _ in read_nodes(collection)}
+    if (
+        report.get("tests") != len(nodes)
+        or report.get("mark") != UNIT_MARK
+        or report.get("selectors") != ["tests"]
+    ):
+        raise ValueError("source unit collection disagrees with its result")
+    paths = [
+        junit,
+        request,
+        collection,
+        *(
+            plan / name
+            for name in (
+                "summary.json",
+                "outcomes.json",
+                "weights.json",
+                "schedule.json",
+                "collection-outcome.json",
+                "parallel-outcome.json",
+                "serial-outcome.json",
+            )
+        ),
+    ]
+    for selection in sorted(plan.glob("*/selection.json")):
+        paths.extend(
+            [
+                selection,
+                selection.parent / "source-unit.xml",
+                selection.parent / "source-unit.phases.jsonl",
+            ]
+        )
+    return nodes, paths
+
+
 def validate_unit_partition(
     directory: Path,
     repository: Path,

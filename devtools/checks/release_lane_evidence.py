@@ -559,6 +559,7 @@ def _validate_python(
     if bounded:
         from devtools.checks.bounded_release_evidence import (
             validate_bounded_release,
+            validate_source_unit,
             validate_unit_partition,
         )
 
@@ -576,6 +577,26 @@ def _validate_python(
         report, unit_paths = validate_unit_partition(
             directory, repository, _one_step(steps, "unit"), report, configured_workers
         )
+        if _one_step(steps, "source-unit-evidence").get("outcome") != "validated":
+            raise ValueError("source unit evidence was not verified")
+        source_guard = _one_step(steps, "source-unit")
+        if any(
+            steps.index(source_guard) >= steps.index(_one_step(steps, name))
+            for name in ("native-source-stage", "package-native", "package-pure")
+        ):
+            raise ValueError("source unit gate must precede native and wheel builds")
+        source_nodes, source_paths = validate_source_unit(
+            directory, repository, source_guard, configured_workers
+        )
+        from devtools.checks.pytest_plan import read_nodes
+
+        installed_nodes = {
+            name
+            for name, _ in read_nodes(directory / "unit-workers/collection/nodes.json")
+        }
+        if source_nodes != installed_nodes:
+            raise ValueError("source and installed unit selections differ")
+        bounded_artifacts.extend(source_paths)
         bounded_artifacts.extend(unit_paths)
     else:
         for name in ("all", "all-evidence"):

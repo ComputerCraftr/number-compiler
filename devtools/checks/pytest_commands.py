@@ -50,7 +50,11 @@ def pytest_command(
         command.extend(("-m", mark))
     if profile:
         command.extend(("--profile-output", str(output_directory / f"{suite}.pstats")))
-    if suite == "unit" and selectors == ("tests",) and mark == UNIT_MARK:
+    if (
+        suite in ("unit", "source-unit")
+        and selectors == ("tests",)
+        and mark == UNIT_MARK
+    ):
         # The validation tree is already excluded by the unit marker filter.
         # Avoid importing and collecting it.
         command.extend(("--ignore", "tests/validation"))
