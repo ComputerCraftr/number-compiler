@@ -31,7 +31,11 @@ from number_compiler.arithmetic.fields.ordered_matrix import (
     OrderedCovector,
     ordered_decimal_continuant,
 )
-from number_compiler.arithmetic.fields.radix import digits_lsd, value_from_lsd_digits
+from number_compiler.arithmetic.fields.radix import (
+    digits_lsd,
+    radix_width,
+    value_from_lsd_digits,
+)
 from number_compiler.hashlife.execution.source_image_inventory import (
     SourceImageID,
     SourceImageView,
@@ -198,13 +202,7 @@ class FiveReverseTerm(FiveSelectedWidthMixin):
 
     @staticmethod
     def _decimal_width(value: int) -> int:
-        if value == 0:
-            return 1
-        width = 0
-        while value:
-            value //= 10
-            width += 1
-        return width
+        return 1 if value == 0 else radix_width(value, 10)
 
     def _next(self, value: int) -> int:
         self.resource_ledger.bump(_keys.FIVE_REVERSE_PORTABLE_ATTEMPTED_TICKS)

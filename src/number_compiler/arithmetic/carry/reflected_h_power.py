@@ -795,6 +795,17 @@ def padded_h_endpoint(
     if use_slp_power and generation >= 128:
 
         def emit_slp(cells: LedgerSLPArena, root: int, even: bool) -> int:
+            if (
+                multiplier == 5
+                and ledger.max_nodes is None
+                and ledger.max_cache_entries is None
+                and cells.nodes[root].length >= 128
+            ):
+                from .reflected_h_integer import h_cell_integer
+
+                return multiplier * h_cell_integer(
+                    cells, root, scratch_owner, max_state_bits
+                )
             number = 0
             with closing(
                 iter_symbols(

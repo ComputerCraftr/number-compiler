@@ -93,3 +93,25 @@ def test_native_ring_reuses_rotated_batch_without_python_probe() -> None:
         assert power.local_cells == 3
     finally:
         power.close()
+
+
+def test_lsd_cell_fold_preserves_zero_blocks_and_reclaims_children() -> None:
+    from number_compiler.arithmetic.carry.reflected_h_integer import h_cell_integer
+
+    ledger = ResourceLedger()
+    owner = ledger.register("ring-number", "scratch")
+    arena = LedgerSLPArena(ledger, "ring-number", "grammar")
+    try:
+        unit = arena.word((17, 0, 3, 0))
+        copies = arena.repeat(unit, 513)
+        root = arena.concat_many((unit, copies, arena.terminal(8)))
+        expected = 8
+        for _ in range(514):
+            expected = expected * 100**4 + 30017
+        assert h_cell_integer(arena, root, owner, 15000) == expected
+        assert ledger.account_usage(owner) == (0, 0)
+        with pytest.raises(ValueError, match="bit envelope"):
+            h_cell_integer(arena, root, owner, 100)
+    finally:
+        arena.dispose()
+        ledger.mark_disposed(owner)
