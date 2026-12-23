@@ -45,3 +45,7 @@ session Five_Reverse_Physical_Prefix_Bridge in physical_prefix_bridge = Five_Rev
 session Five_Reverse_Physical_Prefix_Width in physical_prefix_width = Five_Reverse_Physical_Prefix_Bridge +
   options [document = false, quick_and_dirty = false]
   theories Five_Reverse_Physical_Prefix_Width
+
+session Five_Reverse_Ordered_Port_Local in directed_ports = Five_Reverse +
+  options [document = false, quick_and_dirty = false]
+  theories Five_Reverse_Ordered_Port_Local
