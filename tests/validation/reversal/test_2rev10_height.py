@@ -52,3 +52,11 @@ def test_complete_witness_set_is_required() -> None:
     for altered in (records[:-1], records[::-1], records[:3] + records[:1], [None] * 4):
         with pytest.raises(ValueError, match="four ordered"):
             verify_witnesses(json.dumps(altered))
+
+
+@pytest.mark.parametrize("bad_matrix", [None, [], [None] * 3, [[1, 2]] * 3])
+def test_malformed_basis_shape_is_rejected(bad_matrix: object) -> None:
+    record = json.loads(DATA.read_text(encoding="utf-8"))[0]
+    record["u"] = bad_matrix
+    with pytest.raises(ValueError, match="transform shape"):
+        check(record)

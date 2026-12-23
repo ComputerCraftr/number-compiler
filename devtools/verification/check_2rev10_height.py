@@ -9,6 +9,8 @@ from math import isqrt
 from pathlib import Path
 from typing import cast
 
+from devtools.runs import run_reported
+
 DATA = Path(__file__).parent / "data" / "2rev10-height.json"
 
 
@@ -41,6 +43,15 @@ def unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
     return result
 
 
+def _triple(value: object) -> list[object]:
+    if type(value) is not list:
+        raise ValueError("invalid transform shape")
+    items = cast(list[object], value)
+    if len(items) != 3:
+        raise ValueError("invalid transform shape")
+    return items
+
+
 def check(record: dict[str, object]) -> None:
     if set(record) != {"i", "N", "cut", "S", "K", "u"}:
         raise ValueError("unexpected certificate fields")
@@ -67,21 +78,7 @@ def check(record: dict[str, object]) -> None:
     k = int("".join("1" if d >= "5" else "0" for d in digits))
     if k != canonical_integer(record["K"]):
         raise ValueError("mask mismatch")
-    raw = record["u"]
-    if type(raw) is not list:
-        raise ValueError("invalid transform shape")
-    raw_rows = cast(list[object], raw)
-    if len(raw_rows) != 3:
-        raise ValueError("invalid transform shape")
-    rows: list[list[object]] = []
-    for row in raw_rows:
-        if type(row) is not list:
-            raise ValueError("invalid transform shape")
-        values = cast(list[object], row)
-        if len(values) != 3:
-            raise ValueError("invalid transform shape")
-        rows.append(values)
-    u = [[canonical_integer(v) for v in row] for row in rows]
+    u = [[canonical_integer(v) for v in _triple(row)] for row in _triple(record["u"])]
     if abs(determinant(u)) != 1:
         raise ValueError("transform is not unimodular")
     basis = [[a, b, d, a * f + b * s + d * k] for a, b, d in u[:2]]
@@ -120,4 +117,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(run_reported(main))
