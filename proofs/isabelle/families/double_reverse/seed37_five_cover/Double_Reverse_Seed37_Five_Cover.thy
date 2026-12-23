@@ -36,8 +36,8 @@ proof -
     next
       case False
       have small: "j < 16" using False ix by arith
-      have both = pair[OF small]
-      have local = seed37_local_pair_transfer[OF src small both[THEN conjunct1]
+      note both = pair[OF small]
+      note local = seed37_local_pair_transfer[OF src small both[THEN conjunct1]
         both[THEN conjunct2, THEN conjunct1] both[THEN conjunct2, THEN conjunct2], of p edge]
       have row: "seed37_five_window (seed37_five_step p edge xs b) j =
           aperture_row (seed37_five_window xs j) (seed37_five_window xs (Suc j) ! 4) True"
@@ -53,28 +53,28 @@ proof -
       show ?thesis
       proof (cases "p mod 4 = 0")
         case True
-        have local = seed37_local_growth_boundary[OF src True source[of 0], of edge]
+        note local = seed37_local_growth_boundary[OF src True source[of 0], of edge]
         show ?thesis using local seed37_growth_first_window[OF True size, of edge b] 0 by simp
       next
         case not0: False
-        have local = seed37_local_left_boundary[OF src not0 not2 source[of 0], of edge]
-        have row = seed37_left_boundary_image[of xs edge]
+        note local = seed37_local_left_boundary[OF src not0 not2 source[of 0], of edge]
+        note row = seed37_left_boundary_image[of xs edge]
         show ?thesis using local row size not0 not2 0 by (simp add: seed37_five_step_def)
       qed
     next
       case (Suc i)
       have small: "i < 16" using ix Suc by arith
-      have both = pair[OF small]
-      have local = seed37_local_pair_transfer[OF src small both[THEN conjunct1]
+      note both = pair[OF small]
+      note local = seed37_local_pair_transfer[OF src small both[THEN conjunct1]
         both[THEN conjunct2, THEN conjunct1] both[THEN conjunct2, THEN conjunct2], of p edge]
       show ?thesis
       proof (cases "p mod 4 = 0")
         case True
-        have row = seed37_growth_interior_window[OF True size, of i edge b]
+        note row = seed37_growth_interior_window[OF True size, of i edge b]
         show ?thesis using row local True not2 Suc ix by simp
       next
         case not0: False
-        have row = seed37_left_overlap_image[of i xs edge]
+        note row = seed37_left_overlap_image[of i xs edge]
         show ?thesis using row local size small not0 not2 Suc by (simp add: seed37_five_step_def)
       qed
     qed
