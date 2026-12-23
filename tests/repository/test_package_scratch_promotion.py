@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import shutil
+import tempfile
 from pathlib import Path
 from typing import Any, cast
 
@@ -29,7 +30,7 @@ def test_package_scratch_promotion(
     scratch.mkdir()
     alias = tmp_path / "alias"
     alias.symlink_to(scratch, target_is_directory=True)
-    monkeypatch.setattr(acceptance_native.tempfile, "tempdir", str(alias))
+    monkeypatch.setattr(tempfile, "tempdir", str(alias))
     output = tmp_path.resolve() / "durable"
     output.mkdir(mode=0o700)
     source = {"git_dirty": False, "git_tree": "fixture"}
