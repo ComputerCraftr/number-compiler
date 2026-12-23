@@ -8,6 +8,7 @@ from pathlib import Path
 from devtools.checks.validation_policy import PYTHON_TEST_SECONDS
 
 UNIT_MARK = "not validation and not exhaustive"
+SOURCE_UNIT_MARK = f"({UNIT_MARK}) and not requires_native"
 EXHAUSTIVE_MARK = "exhaustive"
 RELEASE_MARK = "not explicit_exhaustive"
 VALIDATION_MARK = f"({RELEASE_MARK}) and (validation or exhaustive)"
@@ -53,7 +54,7 @@ def pytest_command(
     if (
         suite in ("unit", "source-unit")
         and selectors == ("tests",)
-        and mark == UNIT_MARK
+        and mark in (UNIT_MARK, SOURCE_UNIT_MARK)
     ):
         # The validation tree is already excluded by the unit marker filter.
         # Avoid importing and collecting it.

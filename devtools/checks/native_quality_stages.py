@@ -191,7 +191,9 @@ def native_quality_stages(
             )
             and passed
         )
-        if passed and on_shard is not None:
+        if not passed:
+            return False
+        if on_shard is not None:
             on_shard(f"native-quality-{index}")
     try:
         verify_native_quality_shards(run.root, directories)

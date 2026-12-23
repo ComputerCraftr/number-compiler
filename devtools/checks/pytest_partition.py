@@ -142,6 +142,16 @@ def pytest_collection_finish(session: pytest.Session) -> None:
             raise pytest.UsageError(
                 "authoritative collection requires collect-only mode"
             )
+        if collection.parent.parent.name == "unit-workers":
+            native = [
+                item.nodeid
+                for item in session.items
+                if item.get_closest_marker("requires_native") is not None
+            ]
+            with collection.with_name("requires-native.json").open(
+                "x", encoding="utf-8"
+            ) as output:
+                json.dump(native, output)
         serial_files = _serial_files(session.items)
         with collection.open("x", encoding="utf-8") as stream:
             json.dump(

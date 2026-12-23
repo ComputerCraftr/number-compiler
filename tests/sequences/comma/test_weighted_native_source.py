@@ -23,6 +23,7 @@ def _ignore(_: int) -> None:
     pass
 
 
+@pytest.mark.requires_native
 def test_native_arc_consumes_source_bound_ordered_sectors() -> None:
     kernel = native_comma_decimal_module()
     arc = weighted_arc_callable(kernel)
@@ -92,6 +93,7 @@ def test_native_arc_consumes_source_bound_ordered_sectors() -> None:
     assert owner.ledger.nodes == owner.ledger.entries == 0
 
 
+@pytest.mark.requires_native
 def test_powered_source_locator_dispatch_matches_portable(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

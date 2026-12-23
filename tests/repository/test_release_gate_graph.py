@@ -5,15 +5,14 @@ from __future__ import annotations
 import json
 import platform
 import sys
-import tempfile
 from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
-from devtools.checks.durable_receipts import durable_receipt_root
 
 from devtools.checks import release
+from devtools.checks.durable_receipts import durable_receipt_root
 from devtools.checks.guard_output import GuardResult
 from devtools.checks.release_workers import MAX_WORKERS
 from devtools.checks.validation_policy import PYTHON_COMMAND
@@ -26,19 +25,10 @@ from number_compiler.arithmetic.contracts.input_validation import (
     is_object_list,
     object_mapping,
 )
+from tests.support.durable_receipts_fixture import (
+    injected_durable_store as injected_durable_store,
+)
 from tests.support.git_repositories import commit_fixture, git
-
-
-@pytest.fixture(autouse=True)
-def injected_durable_store(
-    monkeypatch: pytest.MonkeyPatch,
-) -> Generator[None, None, None]:
-    """Exercise release paths in a private persistent store, not pytest scratch."""
-    parent = Path.home() / ".local/share/number-compiler/test-receipts"
-    parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    with tempfile.TemporaryDirectory(prefix="receipt-", dir=parent) as path:
-        monkeypatch.setenv("NUMBER_COMPILER_RECEIPT_ROOT", path)
-        yield
 
 
 def _committed_source(root: Path) -> None:
@@ -85,7 +75,10 @@ def test_release_gate_runs_the_selected_lanes(
     _committed_source(tmp_path)
     called: list[str] = []
 
-    def quality_gate(_run: EvidenceRun, *, acceptance: bool, workers: int) -> bool:
+    def quality_gate(
+        _run: EvidenceRun, *, acceptance: bool, workers: int, **kwargs: object
+    ) -> bool:
+        assert callable(kwargs["source_unit"])
         assert acceptance
         assert workers == (3 if suite == "python" else MAX_WORKERS)
         called.append("quality")
@@ -168,9 +161,11 @@ def test_release_gate_runs_the_selected_lanes(
     expected: list[str] = []
     passed = True
     if suite in ("all", "python"):
-        expected.extend(("quality", "native", "python"))
+        expected.append("quality")
+        if quality_passed:
+            expected.extend(("native", "python"))
         passed = quality_passed and python_passed
-    if suite in ("all", "proof-release"):
+    if passed and suite in ("all", "proof-release"):
         expected.append("proofs")
         if proof_passed:
             expected.extend(

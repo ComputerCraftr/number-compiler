@@ -96,6 +96,7 @@ def test_direct_masks_against_independent_cauchy_oracle() -> None:
                     assert support.sheets[h - 1][r] == joint
 
 
+@pytest.mark.requires_native
 def test_raw_radix_windows_and_budget() -> None:
     call = getattr(reflected_multiply_module(), "raw_radix_faces", None)
     if not callable(call):
@@ -194,6 +195,7 @@ def test_raw_radix_windows_and_budget() -> None:
             assert stats[0] <= 1_000_000
 
 
+@pytest.mark.requires_native
 def test_admitted_rev10_residual_without_chronological_pairs(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -234,6 +236,7 @@ def test_admitted_rev10_residual_without_chronological_pairs(
         assert owner.ledger.counters[keys.DOUBLE_REVERSE_C0_RESIDUAL_DIAGONAL_WORK] > 0
 
 
+@pytest.mark.requires_native
 def test_inverse_carry_moving_cut_under_existing_budget(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -270,6 +273,7 @@ def test_inverse_carry_moving_cut_under_existing_budget(
         quotients.physical_low_band_from_h(196, 2101, 4, max_digit_actions=400_000)
 
 
+@pytest.mark.requires_native
 @pytest.mark.parametrize("m", (2, 5))
 def test_disjoint_raw_face_dependency_cones(m: int) -> None:
     call = getattr(reflected_multiply_module(), "raw_radix_faces", None)
@@ -299,6 +303,7 @@ def test_disjoint_raw_face_dependency_cones(m: int) -> None:
     assert result[4] and not result[0]
 
 
+@pytest.mark.requires_native
 def test_long_singleton_uses_exact_gate_before_factor_compilation(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

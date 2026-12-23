@@ -17,6 +17,14 @@ def validate_release_options(parser: ArgumentParser, options: Namespace) -> None
         options.suite != "python" or not options.acceptance
     ):
         parser.error("--bounded-shards requires --suite python --acceptance")
+    if getattr(options, "landing_lock", None) is not None and (
+        options.suite != "python"
+        or not options.acceptance
+        or options.python_turn_fd is not None
+    ):
+        parser.error(
+            "--landing-lock requires standalone Python acceptance without an external turn controller"
+        )
     turn_fd = getattr(options, "python_turn_fd", None)
     if turn_fd is not None and (
         options.suite != "python" or not options.acceptance or turn_fd < 3
@@ -152,6 +160,11 @@ def release_parser(description: str | None) -> ArgumentParser:
         "--bounded-shards",
         action="store_true",
         help="Run the full installed Python lane in independently guarded groups",
+    )
+    parser.add_argument(
+        "--landing-lock",
+        type=Path,
+        help="Acquire the shared landing lease after mandatory source policy",
     )
     parser.add_argument("--output-dir", type=Path)
     parser.add_argument("--select", action="append", default=[])

@@ -551,6 +551,11 @@ def retire_process(
     return code
 
 
+_WORKER_LOCK = (
+    Path(tempfile.gettempdir()) / f"number-compiler-worker-{os.getuid()}.lock"
+)
+
+
 def run_guarded(
     command: tuple[str, ...],
     *,
@@ -622,10 +627,7 @@ def run_guarded(
     metric, read_memory = memory_reader()
     # Validate instrumentation before starting potentially expensive work.
     read_memory(os.getpid())
-    lock = (
-        lock_path
-        or Path(tempfile.gettempdir()) / f"number-compiler-worker-{os.getuid()}.lock"
-    )
+    lock = lock_path or _WORKER_LOCK
     lock_lease = contextlib.nullcontext() if nested else lock.open("a+b")
     with lock_lease as lease:
         if lease is not None:

@@ -54,6 +54,7 @@ def _native() -> object:
     return kernel
 
 
+@pytest.mark.requires_native
 def test_diagonal_native_source_and_real_budget_refusal() -> None:
     call = diagonal_kernel()
     if call is None:
@@ -87,6 +88,7 @@ def test_diagonal_native_source_and_real_budget_refusal() -> None:
         call(seed, bad, 9958, 425, C0_CELL_CAP)
 
 
+@pytest.mark.requires_native
 def test_cold_joined_path_uses_compiled_carry_factors(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

@@ -330,6 +330,8 @@ def run_plan(request: Mapping[str, Any], junit: Path) -> int:
             "workers": list(map(asdict, parallel_results)),
         },
     )
+    if any(result.returncode for result in parallel_results):
+        return 1
     serial_started = time.monotonic()
     serial_results = pool.run(serial_jobs, 1)
     serial_seconds = time.monotonic() - serial_started
@@ -481,9 +483,15 @@ def run_pytest_workers(
             {"name": f"{suite}-evidence", "outcome": "validated", "detail": report}
         )
     except (ValueError, OSError) as error:
-        run.record(
-            {"name": f"{suite}-evidence", "outcome": "rejected", "detail": str(error)}
-        )
-        print(f"{suite} evidence rejected: {error}", file=sys.stderr)
-        return False
+        return reject_test_evidence(run, suite, error)
     return True
+
+
+def reject_test_evidence(
+    run: EvidenceRun, suite: str, error: ValueError | OSError
+) -> bool:
+    run.record(
+        {"name": f"{suite}-evidence", "outcome": "rejected", "detail": str(error)}
+    )
+    print(f"{suite} evidence rejected: {error}", file=sys.stderr)
+    return False

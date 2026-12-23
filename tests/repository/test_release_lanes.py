@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 import shutil
 import sys
-import tempfile
 import zipfile
 from collections.abc import Generator
 from contextlib import contextmanager
@@ -13,10 +12,10 @@ from hashlib import sha256
 from pathlib import Path
 
 import pytest
-from devtools.checks.durable_receipts import durable_receipt_root
 
 from devtools.checks import release
 from devtools.checks import release_lane_evidence as lanes
+from devtools.checks.durable_receipts import durable_receipt_root
 from devtools.checks.installed_distribution import wheel_file_identity
 from devtools.checks.pytest_commands import RELEASE_MARK
 from devtools.checks.release_export_catalog import release_exports
@@ -27,6 +26,9 @@ from number_compiler.arithmetic.contracts.input_validation import (
     is_object_dictionary,
     is_object_list,
     string_keyed_mapping,
+)
+from tests.support.durable_receipts_fixture import (
+    injected_durable_store as injected_durable_store,
 )
 from tests.support.git_repositories import commit_fixture, git
 
@@ -50,18 +52,6 @@ def test_full_python_worker_receipt_binds_request_and_allows_host_cap() -> None:
         )
     with pytest.raises(ValueError, match="worker request"):
         lanes.validate_python_worker_plan(12, request, {"workers": 13})
-
-
-@pytest.fixture(autouse=True)
-def injected_durable_store(
-    monkeypatch: pytest.MonkeyPatch,
-) -> Generator[None, None, None]:
-    """Exercise release paths in a private persistent store, not pytest scratch."""
-    parent = Path.home() / ".local/share/number-compiler/test-receipts"
-    parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    with tempfile.TemporaryDirectory(prefix="receipt-", dir=parent) as path:
-        monkeypatch.setenv("NUMBER_COMPILER_RECEIPT_ROOT", path)
-        yield
 
 
 def _committed_repository(root: Path) -> None:

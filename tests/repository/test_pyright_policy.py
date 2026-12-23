@@ -74,10 +74,17 @@ def test_detached_pyright_config_uses_active_environment(tmp_path: Path) -> None
 
 
 def test_pyright_batches_are_sorted_bounded_and_lossless() -> None:
-    paths = tuple(Path(f"src/file-{index:03d}.py") for index in range(51))
+    paths = tuple(
+        Path(f"src/file-{index:03d}.py")
+        for index in range(2 * MAX_PYRIGHT_BATCH_FILES + 1)
+    )
     batches = pyright_batches((*paths, paths[0]))
 
-    assert tuple(map(len, batches)) == (25, 25, 1)
+    assert tuple(map(len, batches)) == (
+        MAX_PYRIGHT_BATCH_FILES,
+        MAX_PYRIGHT_BATCH_FILES,
+        1,
+    )
     assert tuple(path for batch in batches for path in batch) == paths
     with pytest.raises(ValueError, match="batch maximum"):
         pyright_batches(paths, maximum=MAX_PYRIGHT_BATCH_FILES + 1)

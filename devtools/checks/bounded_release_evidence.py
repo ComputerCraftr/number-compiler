@@ -142,21 +142,22 @@ def validate_bounded_release(
     return dict(report), paths
 
 
-def validate_source_unit(
+def _unit_gate(
     directory: Path,
     repository: Path,
     guard: Mapping[str, object],
     workers: int,
-) -> tuple[set[str], list[Path]]:
+    suite: str,
+    mark: str,
+) -> tuple[set[str], list[Path], float]:
     """Validate the collection-inclusive source unit gate and its selection."""
-    from devtools.checks.pytest_commands import UNIT_MARK
     from devtools.checks.pytest_plan import read_nodes
     from devtools.checks.test_run_evidence import validate_parallel_release
     from devtools.checks.validation_policy import PYTHON_SUITE_SECONDS
 
-    junit = directory / "source-unit.xml"
-    plan = directory / "source-unit-workers"
-    request = directory / "source-unit-request.json"
+    junit = directory / f"{suite}.xml"
+    plan = directory / f"{suite}-workers"
+    request = directory / f"{suite}-request.json"
     data = string_keyed_mapping(json.loads(request.read_bytes()))
     seconds = guard.get("elapsed_seconds")
     if (
@@ -167,10 +168,10 @@ def validate_source_unit(
         or not isinstance(seconds, (float, int))
         or not 0 <= seconds < PYTHON_SUITE_SECONDS
         or data is None
-        or data.get("suite") != "source-unit"
+        or data.get("suite") != suite
         or data.get("workers") != workers
         or data.get("selectors") != ["tests"]
-        or data.get("mark") != UNIT_MARK
+        or data.get("mark") != mark
     ):
         raise ValueError("incomplete or narrowed source unit gate")
     report = validate_parallel_release(
@@ -184,7 +185,7 @@ def validate_source_unit(
     nodes = {name for name, _ in read_nodes(collection)}
     if (
         report.get("tests") != len(nodes)
-        or report.get("mark") != UNIT_MARK
+        or report.get("mark") != mark
         or report.get("selectors") != ["tests"]
     ):
         raise ValueError("source unit collection disagrees with its result")
@@ -209,11 +210,42 @@ def validate_source_unit(
         paths.extend(
             [
                 selection,
-                selection.parent / "source-unit.xml",
-                selection.parent / "source-unit.phases.jsonl",
+                selection.parent / f"{suite}.xml",
+                selection.parent / f"{suite}.phases.jsonl",
             ]
         )
+    return nodes, paths, float(seconds)
+
+
+def validate_source_unit(
+    directory: Path, repository: Path, guard: Mapping[str, object], workers: int
+) -> tuple[set[str], list[Path]]:
+    from devtools.checks.pytest_commands import SOURCE_UNIT_MARK
+
+    nodes, paths, _ = _unit_gate(
+        directory, repository, guard, workers, "source-unit", SOURCE_UNIT_MARK
+    )
     return nodes, paths
+
+
+def check_unit_coverage(directory: Path, nodes: set[str]) -> Path:
+    from devtools.checks.pytest_plan import read_nodes
+
+    root = directory / "unit-workers/collection"
+    installed = {node for node, _ in read_nodes(root / "nodes.json")}
+    path = root / "requires-native.json"
+    native: object = json.loads(path.read_bytes())
+    if (
+        not is_object_list(native)
+        or not all(isinstance(item, str) for item in native)
+        or len(set(native)) != len(native)
+        or not set(native) <= installed
+        or installed - set(native) != nodes
+    ):
+        raise ValueError(
+            "installed units do not cover exactly source and native requirements"
+        )
+    return path
 
 
 def validate_unit_partition(
@@ -226,73 +258,15 @@ def validate_unit_partition(
     """Check the independently timed unit selection before adding validation."""
     from devtools.checks.pytest_commands import UNIT_MARK
     from devtools.checks.pytest_plan import read_nodes
-    from devtools.checks.test_run_evidence import validate_parallel_release
-    from devtools.checks.validation_policy import PYTHON_SUITE_SECONDS
 
-    junit = directory / "unit.xml"
-    plan = directory / "unit-workers"
-    request = directory / "unit-request.json"
-    data = string_keyed_mapping(json.loads(request.read_bytes()))
-    seconds = guard.get("elapsed_seconds")
-    if (
-        guard.get("outcome") != "completed"
-        or guard.get("cleanup_confirmed") is not True
-        or guard.get("timeout_seconds") != PYTHON_SUITE_SECONDS
-        or isinstance(seconds, bool)
-        or not isinstance(seconds, (float, int))
-        or not 0 <= seconds < PYTHON_SUITE_SECONDS
-        or data is None
-        or data.get("suite") != "unit"
-        or data.get("workers") != workers
-        or data.get("selectors") != ["tests"]
-        or data.get("mark") != UNIT_MARK
-    ):
-        raise ValueError("incomplete or narrowed unit gate")
-    unit = validate_parallel_release(
-        junit,
-        repository,
-        full=False,
-        require_acceptance=True,
-        require_acceptance_verified=True,
+    units, paths, seconds = _unit_gate(
+        directory, repository, guard, workers, "unit", UNIT_MARK
     )
-    unit_nodes = plan / "collection/nodes.json"
-    units = {name for name, _ in read_nodes(unit_nodes)}
     validation = {
         name for name, _ in read_nodes(directory / "bounded/collection/nodes.json")
     }
-    if (
-        units & validation
-        or unit.get("tests") != len(units)
-        or coverage.get("tests") != len(validation)
-        or unit.get("mark") != UNIT_MARK
-        or unit.get("selectors") != ["tests"]
-    ):
+    if units & validation or coverage.get("tests") != len(validation):
         raise ValueError("unit and validation partitions overlap or disagree")
-    paths = [
-        junit,
-        request,
-        unit_nodes,
-        *(
-            plan / name
-            for name in (
-                "summary.json",
-                "outcomes.json",
-                "weights.json",
-                "schedule.json",
-                "collection-outcome.json",
-                "parallel-outcome.json",
-                "serial-outcome.json",
-            )
-        ),
-    ]
-    for selection in sorted(plan.glob("*/selection.json")):
-        paths.extend(
-            [
-                selection,
-                selection.parent / "unit.xml",
-                selection.parent / "unit.phases.jsonl",
-            ]
-        )
     return {
         **coverage,
         "tests": len(units) + len(validation),

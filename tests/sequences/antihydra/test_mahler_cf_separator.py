@@ -13,10 +13,13 @@ from number_compiler.sequences.antihydra.mahler_pow5_ordered_blocks import (
     Pow5OrderedBlockSource,
 )
 
-pytestmark = pytest.mark.skipif(
-    getattr(native_continuant_module(), "LUCAS_SEPARATOR_LANES", 0) != 64,
-    reason="native 64-lane arithmetic separator unavailable",
-)
+pytestmark = [
+    pytest.mark.requires_native,
+    pytest.mark.skipif(
+        getattr(native_continuant_module(), "LUCAS_SEPARATOR_LANES", 0) != 64,
+        reason="native 64-lane arithmetic separator unavailable",
+    ),
+]
 
 
 @pytest.mark.parametrize(

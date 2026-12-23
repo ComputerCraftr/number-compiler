@@ -183,7 +183,7 @@ def run_source_unit(
     timings: tuple[Path, ...],
 ) -> bool:
     """Run the source unit partition under one collection-inclusive guard."""
-    from devtools.checks.pytest_commands import UNIT_MARK
+    from devtools.checks.pytest_commands import SOURCE_UNIT_MARK
     from devtools.checks.pytest_plan import run_pytest_workers
     from devtools.checks.validation_policy import PYTHON_SUITE
 
@@ -191,7 +191,7 @@ def run_source_unit(
         run,
         "source-unit",
         ("tests",),
-        UNIT_MARK,
+        SOURCE_UNIT_MARK,
         workers,
         PYTHON_SUITE,
         True,

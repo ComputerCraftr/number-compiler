@@ -31,10 +31,14 @@ def durable_fixture_path(
     parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     with tempfile.TemporaryDirectory(prefix="shard-", dir=parent) as name:
         root = Path(name)
+
+        def git_listing(*_args: object) -> bytes:
+            return f"worktree {root / 'source'}\0".encode()
+
         monkeypatch.setattr(
             durable_receipts,
             "_git",
-            lambda *_args: f"worktree {root / 'source'}\0".encode(),
+            git_listing,
         )
         yield root
 
@@ -196,11 +200,19 @@ def test_release_seal_checks_source_wheels_and_every_guarded_shard(
 ) -> None:
     from devtools import git_source as git_source_module
     from devtools import runs
+    from devtools.git_source import GitSource
     from tests.repository.test_pytest_shard_origin import SOURCE
 
     context, environment, node = _installed_fixture(durable_fixture_path, monkeypatch)
-    monkeypatch.setattr(git_source_module, "git_source", lambda _root: SOURCE)
-    monkeypatch.setattr(runs, "tool_versions", lambda _root: {"python": "fixture"})
+
+    def fixture_source(_root: Path) -> GitSource:
+        return SOURCE
+
+    def fixture_versions(_root: Path) -> dict[str, str]:
+        return {"python": "fixture"}
+
+    monkeypatch.setattr(git_source_module, "git_source", fixture_source)
+    monkeypatch.setattr(runs, "tool_versions", fixture_versions)
     owner = runs.EvidenceRun(
         root=context.repository,
         output_dir=durable_fixture_path / "owner",
@@ -268,7 +280,11 @@ def test_python_acceptance_dispatches_bounded_lane(
     store = durable_fixture_path / "store"
     (store / "runs").mkdir(parents=True, mode=0o700)
     store.chmod(0o700)
-    monkeypatch.setattr(durable_receipts, "durable_receipt_root", lambda _root: store)
+
+    def durable_root(_root: Path) -> Path:
+        return store
+
+    monkeypatch.setattr(durable_receipts, "durable_receipt_root", durable_root)
     options = release_parser(None).parse_args(
         [
             "--suite",

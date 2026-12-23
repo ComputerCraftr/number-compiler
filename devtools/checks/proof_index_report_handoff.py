@@ -231,7 +231,11 @@ def configure(
 ) -> None:
     """Pass only this clean run's successful proof-index result to full pytest."""
     environment.pop(PROOF_INDEX_REPORT_ENV, None)
-    if name != "all" or not pytest_context or source.get("git_dirty") is not False:
+    if (
+        name not in ("all", "source-unit")
+        or not pytest_context
+        or source.get("git_dirty") is not False
+    ):
         return
     if source != run.manifest.get("git_source_before"):
         return

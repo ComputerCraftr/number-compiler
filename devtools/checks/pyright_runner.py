@@ -298,8 +298,9 @@ def iter_pyright_quality(
                 "batches": batch_records,
             },
         )
-        if passed:
-            yield name
+        if not passed:
+            return False
+        yield name
 
     expected = {path.relative_to(root).as_posix() for path in sources}
     files_assigned_complete = (

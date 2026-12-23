@@ -290,9 +290,21 @@ python -m devtools.checks.isabelle_proof_index
 python -m devtools.checks.release --suite unit
 ```
 
+The Python release lane stops at the first failed mandatory stage. Run
+`python -m devtools.checks.release --suite python --acceptance --bounded-shards`
+from a clean checkout. The 720-second pre-wheel clock starts before checkout,
+includes scheduler waits and native quality, and ends before packaging.
+The oracle and proof index runs first. Ruff, formatting, documentation,
+dependencies and repository policy must pass before typing starts. Individual
+quality commands retain their 60-second limits. Each Pyright batch uses the same command limit.
+The source unit plan has one 300-second clock, including collection. A failed stage
+cannot authorize wheel builds. The installed unit plan must cover the same
+nodes plus all explicitly marked `requires_native` unit cases, followed by independently guarded validation and exhaustive shards.
+Only complete, verified evidence for the same inputs can be reused.
+
 Strict mypy and strict Pyright check `src`, `tests`, and `devtools`.
 The quality runner invokes the repository-private Pyright installation in
-serial, deterministic batches of at most 25 authored files, including
+serial, deterministic batches of at most 200 authored files, including
 nonignored untracked sources. Each batch has the standard command guard and a
 2-GiB Node heap; incomplete output or a failed batch fails the gate. Imported
 modules remain analyzed. Put Node on PATH or set `NUMBER_COMPILER_NODE` to its
@@ -1019,3 +1031,21 @@ checks. See [development guidance](development.md).
 Fixtures and required kernel assets belong beside their source owners outside
 this output directory. JSON and XML are not globally ignored: legitimate inputs
 remain reviewable.
+
+### Operational checks for release tooling
+
+Changes to the runner, Linux launcher or evidence cleanup require a fault
+test through the actual CLI in disposable scratch. Use a clean independent
+Git repository pinned to the candidate. Commit a broken proof declaration
+there and verify that the proof index rejects it before typing, native
+checks, wheels or Isabelle start. Repeat with an expired child deadline.
+Record elapsed time, cleanup confirmation and the absence of leftover
+checkouts. A missing retirement confirmation must quarantine the lease.
+
+For the Linux smoke use `python -m devtools.checks.release linux-smoke --help`.
+Test a failing guest and verify container retirement before reuse. Record
+the file count and bytes of promoted evidence, reject extra clones, virtual
+environments and caches, then verify relocation with the originals absent.
+The compact archive accepts at most 16,384 distinct objects, 256 MiB per
+object and 2 GiB total before compression. Verify a real successful join
+against the same clean revision before landing.

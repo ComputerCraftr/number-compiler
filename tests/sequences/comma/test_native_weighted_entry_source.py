@@ -23,6 +23,7 @@ def _ignore(_: int) -> None:
     pass
 
 
+@pytest.mark.requires_native
 @pytest.mark.parametrize("wrap", [0, 1])
 def test_z8_fourth_crossing_native_arc_bound_to_source(wrap: int) -> None:
     kernel = native_comma_decimal_module()

@@ -11,7 +11,7 @@ import sys
 import tempfile
 import time
 from collections.abc import Callable, Mapping
-from contextlib import nullcontext
+from contextlib import ExitStack, nullcontext
 from dataclasses import asdict
 from pathlib import Path
 from types import FrameType
@@ -21,18 +21,8 @@ from devtools.benchmarks.pytest_timing import phase_summary
 from devtools.checks import policy_report_handoff as policy_handoff
 from devtools.checks import proof_index_report_handoff as proof_index_handoff
 from devtools.checks.acceptance_native import acceptance_native
-from devtools.checks.isabelle_proof_progress import (
-    ProofProgressFile,
-    profile_log_path,
-    proof_progress_mode,
-)
-from devtools.checks.isabelle_session_inventory import (
-    ISABELLE_TOOL_ENVIRONMENT,
-    check_proof_session_inventories,
-)
 from devtools.checks.isabelle_session_watchdog import (
     IsabelleSessionWatchdog,
-    session_build_summary,
 )
 from devtools.checks.process_guard import (
     DEADLINE_ENV,
@@ -48,7 +38,7 @@ from devtools.checks.pyright_runner import (
     run_pyright_quality,
 )
 from devtools.checks.pytest_commands import pytest_command as pytest_command
-from devtools.checks.pytest_plan import run_pytest_workers
+from devtools.checks.pytest_plan import reject_test_evidence, run_pytest_workers
 from devtools.checks.pytest_policy import ACTIVE_TEST_ENV
 from devtools.checks.pytest_selection import P0 as P0
 from devtools.checks.pytest_selection import pytest_selection as pytest_selection
@@ -69,7 +59,6 @@ from devtools.checks.test_run_evidence import (
 )
 from devtools.checks.toolchain_policy import python_toolchain_violations
 from devtools.checks.validation_policy import (
-    ISABELLE_SESSION_SECONDS,
     POLICY_VERSION,
     PYTEST_RUNNER_ENV,
     PYTHON_COMMAND,
@@ -78,7 +67,6 @@ from devtools.checks.validation_policy import (
     PYTHON_TEST_SECONDS,
     ExecutionPolicy,
     evidence_limits,
-    isabelle_policy,
 )
 from devtools.git_source import (
     PreserveAcceptanceCheckoutError,
@@ -296,8 +284,54 @@ def quality(
     acceptance: bool = False,
     workers: int | None = None,
     on_turn: Callable[[str], None] | None = None,
+    source_unit: Callable[[], bool] | None = None,
+    started: float | None = None,
+) -> bool:
+    from devtools.checks.release_budget import PRE_WHEEL_SECONDS, wall_budget
+
+    start = time.monotonic() if started is None else started
+    with wall_budget(start, PRE_WHEEL_SECONDS):
+        if not _source_checks(
+            run,
+            acceptance=acceptance,
+            workers=workers,
+            on_turn=on_turn,
+            source_unit=source_unit,
+        ):
+            return False
+    run.record(
+        {
+            "name": "pre-wheel-budget",
+            "outcome": "completed",
+            "limit_seconds": PRE_WHEEL_SECONDS,
+            "wall_seconds": time.monotonic() - start,
+        }
+    )
+    return execute(
+        run,
+        "package",
+        (
+            sys.executable,
+            "-m",
+            "devtools.checks.package_release",
+            "--output-dir",
+            str(run.path / "package"),
+        ),
+        acceptance=acceptance,
+    )
+
+
+def _source_checks(
+    run: EvidenceRun,
+    *,
+    acceptance: bool,
+    workers: int | None,
+    on_turn: Callable[[str], None] | None,
+    source_unit: Callable[[], bool] | None,
 ) -> bool:
     from devtools.checks.native_quality_stages import native_quality_stages
+    from devtools.checks.release_budget import wall_budget
+    from devtools.checks.validation_policy import PYTHON_SUITE_SECONDS
 
     violations = python_toolchain_violations(run.root)
     run.record(
@@ -307,18 +341,9 @@ def quality(
             "violations": list(violations),
         }
     )
-    commands = (
-        ("dependency-consistency", (sys.executable, "-m", "pip", "check")),
-        ("mypy", (sys.executable, "-m", "mypy", "--python-executable", sys.executable)),
-        ("ruff", (sys.executable, "-m", "ruff", "check", ".")),
-        ("format", (sys.executable, "-m", "ruff", "format", "--check", ".")),
-        *(
-            (name, (sys.executable, "-m", f"devtools.checks.{module}"))
-            for name, module in (
-                ("policy", "repository_policy"),
-                ("docs", "docs_index"),
-            )
-        ),
+    if violations:
+        return False
+    cheap = (
         (
             "proof-index",
             proof_index_handoff.proof_index_command(
@@ -326,8 +351,33 @@ def quality(
                 require_comma_release_owner=acceptance,
             ),
         ),
+        ("ruff", (sys.executable, "-m", "ruff", "check", ".")),
+        ("format", (sys.executable, "-m", "ruff", "format", "--check", ".")),
+        ("dependency-consistency", (sys.executable, "-m", "pip", "check")),
+        ("docs", (sys.executable, "-m", "devtools.checks.docs_index")),
     )
-    passed = not violations
+    if workers is not None:
+        from devtools.checks.quality_workers import run_quality_workers
+
+        if not run_quality_workers(run, cheap, workers, execute, acceptance=acceptance):
+            return False
+        if on_turn is not None:
+            on_turn("quality-independent")
+    else:
+        for name, command in cheap:
+            if not execute(run, name, command, acceptance=acceptance):
+                return False
+            if on_turn is not None:
+                on_turn(name)
+    if not execute(
+        run,
+        "policy",
+        (sys.executable, "-m", "devtools.checks.repository_policy"),
+        acceptance=acceptance,
+    ):
+        return False
+    if on_turn is not None:
+        on_turn("policy")
     if acceptance:
         try:
             install_command = npm_install_command(run.root)
@@ -339,72 +389,53 @@ def quality(
                     "detail": str(error),
                 }
             )
-            passed = False
-        else:
-            passed = (
-                execute(run, "pyright-locked-install", install_command, acceptance=True)
-                and passed
-            )
-            if passed and on_turn is not None:
-                on_turn("pyright-locked-install")
-    if workers is not None:
-        from devtools.checks.quality_workers import (
-            INDEPENDENT_QUALITY,
-            run_quality_workers,
-        )
-
-        independent = tuple(
-            command for command in commands if command[0] in INDEPENDENT_QUALITY
-        )
-        passed = (
-            run_quality_workers(
-                run, independent, workers, execute, acceptance=acceptance
-            )
-            and passed
-        )
-        if passed and on_turn is not None:
-            on_turn("quality-independent")
-        commands = tuple(
-            command for command in commands if command[0] not in INDEPENDENT_QUALITY
-        )
-    for name, command in commands:
-        passed = execute(run, name, command, acceptance=acceptance) and passed
-        if passed and on_turn is not None:
-            on_turn(name)
-        if name == "mypy":
-            with (
-                acceptance_pyright_environment(run.root)
-                if acceptance
-                else nullcontext()
-            ):
-                passed = (
-                    run_pyright_quality(
-                        run,
-                        execute=execute,
-                        acceptance=acceptance,
-                        **({"on_batch": on_turn} if passed and on_turn else {}),
-                    )
-                    and passed
-                )
-    passed = (
-        native_quality_stages(
+            return False
+        if not execute(run, "pyright-locked-install", install_command, acceptance=True):
+            return False
+        if on_turn is not None:
+            on_turn("pyright-locked-install")
+    if not execute(
+        run,
+        "mypy",
+        (sys.executable, "-m", "mypy", "--python-executable", sys.executable),
+        acceptance=acceptance,
+    ):
+        return False
+    if on_turn is not None:
+        on_turn("mypy")
+    with acceptance_pyright_environment(run.root) if acceptance else nullcontext():
+        if not run_pyright_quality(
             run,
-            execute,
+            execute=execute,
             acceptance=acceptance,
-            **({"on_shard": on_turn} if passed and on_turn else {}),
+            **({"on_batch": on_turn} if on_turn else {}),
+        ):
+            return False
+    stage_start = time.monotonic()
+    with wall_budget(stage_start, PYTHON_SUITE_SECONDS):
+        if source_unit is not None and not source_unit():
+            return False
+    if source_unit is not None:
+        run.record(
+            {
+                "name": "source-admission",
+                "outcome": "completed",
+                "limit_seconds": PYTHON_SUITE_SECONDS,
+                "wall_seconds": time.monotonic() - stage_start,
+            }
         )
-        and passed
-    )
-    if passed and on_turn is not None:
+    if on_turn is not None:
+        on_turn("source-admission")
+    if not native_quality_stages(
+        run,
+        execute,
+        acceptance=acceptance,
+        **({"on_shard": on_turn} if on_turn else {}),
+    ):
+        return False
+    if on_turn is not None:
         on_turn("native-quality")
-    package = (
-        sys.executable,
-        "-m",
-        "devtools.checks.package_release",
-        "--output-dir",
-        str(run.path / "package"),
-    )
-    return execute(run, "package", package, acceptance=acceptance) and passed
+    return True
 
 
 def pytest_suite(
@@ -478,11 +509,7 @@ def pytest_suite(
             }
         )
     except (ValueError, OSError) as error:
-        run.record(
-            {"name": f"{suite}-evidence", "outcome": "rejected", "detail": str(error)}
-        )
-        print(f"{suite} evidence rejected: {error}", file=sys.stderr)
-        return False
+        return reject_test_evidence(run, suite, error)
     return True
 
 
@@ -493,212 +520,16 @@ def proofs(
     *,
     acceptance: bool = False,
 ) -> bool:
-    from devtools.checks.isabelle_preflight import observe_isabelle_version
-    from devtools.checks.isabelle_registry import select_proof_sessions
+    from devtools.checks.release_proofs import check_proofs
 
-    if not observe_isabelle_version(run, executable, execute, acceptance=acceptance):
-        return False
-
-    try:
-        declared, requested, selection = select_proof_sessions(
-            isabelle_root(run.root), sessions
-        )
-    except (OSError, ValueError) as error:
-        run.record(
-            {"name": "proof-registration", "outcome": "rejected", "detail": str(error)}
-        )
-        return False
-    inventories = check_proof_session_inventories(
+    return check_proofs(
         run,
         executable,
-        selection,
-        declared,
-        requested,
+        sessions,
+        acceptance=acceptance,
         execute=execute,
-        acceptance=acceptance,
+        theory_root=isabelle_root(run.root),
     )
-    if inventories is None:
-        return False
-    local_names = {session.name for session in declared}
-    build_inventory = inventories.built
-    # Preserve the active theory in the log even if the external guard must
-    # terminate Poly/ML before Isabelle can write its session database.
-    profile_path, profiling = profile_log_path(
-        run.path, force=os.environ.get("NUMBER_COMPILER_PROOF_PROGRESS") == "detailed"
-    )
-    run.manifest["profile_path"] = profile_path
-    run.record(
-        {
-            "name": "proof-profile-configuration",
-            "outcome": "enabled" if profiling else "disabled",
-            "profile_path": profile_path,
-        }
-    )
-    # Coarse checkpoints use the existing diagnostic sidecar. Detailed proof
-    # timing is still opt-in and the acceptance policy is independent.
-    progress_mode = proof_progress_mode(os.environ)
-    progress: ProofProgressFile | None = None
-    progress_error: str | None = None
-    if progress_mode not in {"off", "coarse", "detailed"}:
-        progress_error = "unknown proof progress mode"
-    elif progress_mode != "off":
-        progress_id = uuid4().hex
-        progress_path = run.path / f"isabelle-progress-{progress_id}.jsonl"
-        try:
-            with progress_path.open("x", encoding="utf-8"):
-                pass
-        except OSError as error:
-            progress_error = str(error)
-        else:
-            progress = ProofProgressFile(
-                progress_path,
-                progress_id,
-                frozenset(requested),
-                frozenset(build_inventory),
-            )
-    run.manifest["proof_progress_mode"] = progress_mode
-    run.manifest["proof_progress_path"] = str(progress.path) if progress else None
-    run.record(
-        {
-            "name": "proof-progress-configuration",
-            "outcome": "observed",
-            "mode": progress_mode,
-            "error": progress_error,
-        }
-    )
-    from devtools.checks.isabelle_preflight import proof_build_command
-
-    build_environment: tuple[str, ...] = ISABELLE_TOOL_ENVIRONMENT
-    if profile_path is not None:
-        build_environment = (
-            *build_environment,
-            f"ISABELLE_PROOF_PROFILE_LOG={profile_path}",
-        )
-    if progress is not None:
-        build_environment = (
-            *build_environment,
-            f"NUMBER_COMPILER_PROOF_PROGRESS={progress_mode}",
-            f"NUMBER_COMPILER_PROOF_PROGRESS_RUN={progress.progress.run_id}",
-            f"NUMBER_COMPILER_PROOF_PROGRESS_PATH={progress.path}",
-        )
-    command = proof_build_command(executable, selection, build_environment)
-    session_watchdog = IsabelleSessionWatchdog(
-        build_inventory, ISABELLE_SESSION_SECONDS, proof_progress=progress
-    )
-    completed = execute(
-        run,
-        "proofs",
-        command,
-        isabelle_policy(len(build_inventory)),
-        acceptance=acceptance,
-        record_fields={
-            "selected_root_sessions": list(requested),
-            "session_import_inventory_count": len(inventories.imported),
-            "session_import_inventory": list(inventories.imported),
-            "project_import_dependency_session_count": inventories.project_import_count,
-            "session_build_inventory_count": len(build_inventory),
-            "session_build_inventory": list(build_inventory),
-            "project_build_dependency_session_count": inventories.project_build_count,
-            # Preserve the existing fields as the inventory of sessions whose
-            # process work is measured by the watchdog.
-            "session_inventory_count": len(build_inventory),
-            "session_inventory": list(build_inventory),
-            "project_dependency_session_count": inventories.project_import_count,
-            "profile_path": profile_path,
-            "profile_enabled": profiling,
-        },
-        progress_watchdog=session_watchdog,
-        proof_generation=progress.progress.run_id if progress is not None else None,
-    )
-    watchdog_report = session_watchdog.report()
-    if progress is not None:
-        started_sessions = watchdog_report["started_sessions"]
-        observed = (
-            [name for name in started_sessions if isinstance(name, str)]
-            if is_object_list_instance(started_sessions)
-            else []
-        )
-        active_sessions = watchdog_report["active_sessions"]
-        active_at_termination = (
-            [name for name in active_sessions if isinstance(name, str)]
-            if is_object_list_instance(active_sessions)
-            else []
-        )
-        run.record(
-            {
-                "name": "proof-progress-summary",
-                "outcome": "observed",
-                "records": [
-                    {
-                        **progress.report(session),
-                        "session_active_at_termination": session
-                        in active_at_termination,
-                    }
-                    for session in sorted(observed)
-                ],
-            }
-        )
-    timed_out_session = watchdog_report["timed_out_session"]
-    if isinstance(timed_out_session, str):
-        run.record(
-            {
-                "name": "proof-session-duration-gate",
-                "outcome": "failed",
-                "session": timed_out_session,
-                "elapsed_seconds": watchdog_report["timed_out_elapsed_seconds"],
-                "limit_seconds": ISABELLE_SESSION_SECONDS,
-                "detail": "A live Isabelle session exceeded its wall-clock limit",
-            }
-        )
-    build_log = run.path / "proofs.log"
-    try:
-        summary = session_build_summary(
-            build_log.read_text(encoding="utf-8"),
-            build_inventory,
-            succeeded=completed,
-        )
-        summary["local_dependency_session_count"] = inventories.project_build_count
-        summary["project_import_dependency_session_count"] = (
-            inventories.project_import_count
-        )
-        summary["project_build_dependency_session_count"] = (
-            inventories.project_build_count
-        )
-        summary["external_session_dependencies"] = [
-            name for name in build_inventory if name not in local_names
-        ]
-        summary["external_import_session_dependencies"] = [
-            name for name in inventories.imported if name not in local_names
-        ]
-        run.record(
-            {
-                "name": "proof-build-session-summary",
-                "outcome": "observed" if completed else "partial",
-                **summary,
-            }
-        )
-        if summary["over_budget_finished_sessions"]:
-            run.record(
-                {
-                    "name": "proof-session-duration-gate",
-                    "outcome": "failed",
-                    "sessions": summary["over_budget_finished_sessions"],
-                    "limit_seconds": ISABELLE_SESSION_SECONDS,
-                    "detail": "Native proof success does not waive reported elapsed limits",
-                }
-            )
-            return False
-    except OSError as error:
-        run.record(
-            {
-                "name": "proof-build-session-summary",
-                "outcome": "unavailable",
-                "detail": str(error),
-                "reused_sessions": None,
-            }
-        )
-        return False
-    return completed and timed_out_session is None
 
 
 def comma_release_export(run: EvidenceRun, executable: str) -> bool:
@@ -751,21 +582,33 @@ def run_release(
     lane = options.suite
     bounded = getattr(options, "bounded_shards", False)
     full_python = lane in ("all", "python")
-    with EvidenceRun(
-        root=root,
-        output_dir=output_dir,
-        command=tuple(sys.orig_argv),
-        limits=evidence_limits(),
-        evidence_mode="acceptance" if acceptance else "development",
-        durable_repository=repository if durable_lane else None,
-    ) as run:
+    with (
+        ExitStack() as slots,
+        EvidenceRun(
+            root=root,
+            output_dir=output_dir,
+            command=tuple(sys.orig_argv),
+            limits=evidence_limits(),
+            evidence_mode="acceptance" if acceptance else "development",
+            durable_repository=repository if durable_lane else None,
+        ) as run,
+    ):
         passed = True
         turn_fd = getattr(options, "python_turn_fd", None)
-        on_turn = None
+        on_turn: Callable[[str], None] | None = None
         if turn_fd is not None:
             from devtools.checks.python_cooperative import PythonTurn
 
             on_turn = PythonTurn(run, repository, turn_fd)
+        lock = getattr(options, "landing_lock", None)
+        if lock is not None:
+            from devtools.checks.release_budget import landing_slot
+
+            def acquire_after_policy(boundary: str) -> None:
+                if boundary == "policy":
+                    slots.enter_context(landing_slot(lock))
+
+            on_turn = acquire_after_policy
         if acceptance and lane == "python":
             from devtools.checks.pytest_commands import RELEASE_MARK
 
@@ -818,15 +661,25 @@ def run_release(
             workers = getattr(options, "workers", None)
             if full_python and workers is None:
                 workers = MAX_WORKERS
-            passed = (
-                quality(
-                    run,
-                    acceptance=acceptance,
-                    workers=workers,
-                    **({"on_turn": on_turn} if on_turn is not None else {}),
+            from devtools.checks.pytest_installed_turns import run_source_unit
+
+            def source_unit() -> bool:
+                return run_source_unit(
+                    run, execute, options.workers or MAX_WORKERS, tuple(options.timings)
                 )
-                and passed
+
+            passed = passed and quality(
+                run,
+                acceptance=acceptance,
+                workers=workers,
+                on_turn=on_turn,
+                started=getattr(options, "release_started", None),
+                source_unit=source_unit if full_python and acceptance else None,
             )
+        if not passed and (full_python or lane == "quality"):
+            run.finish("failed")
+            print(run.path)
+            return 1, run
         if lane == "proof-preflight":
             from devtools.checks.isabelle_preflight import proof_cache_preflight
 
@@ -860,7 +713,7 @@ def run_release(
                 installed_pair=lane == "python",
             ) as native_ready:
                 passed = native_ready and passed
-                passed = (
+                passed = passed and (
                     pytest_suite(
                         run,
                         "all" if full_python else lane,
@@ -873,7 +726,7 @@ def run_release(
                     )
                     and passed
                 )
-        if lane in ("proofs", "proof-release", "all"):
+        if passed and lane in ("proofs", "proof-release", "all"):
             proof_passed = proofs(
                 run,
                 options.isabelle,
@@ -888,6 +741,8 @@ def run_release(
                 )
 
                 for export_receipt in family_release_exports():
+                    if not passed:
+                        break
                     if not options.session or export_receipt.session in options.session:
                         passed = (
                             export_receipt.check(
@@ -896,14 +751,14 @@ def run_release(
                             and passed
                         )
                 entry = comma_entry_export()
-                if options.session and entry.session in options.session:
+                if passed and options.session and entry.session in options.session:
                     passed = (
                         entry.check(
                             run, options.isabelle, execute, acceptance=acceptance
                         )
                         and passed
                     )
-            if proof_passed and acceptance and lane in ("all", "proof-release"):
+            if passed and acceptance and lane in ("all", "proof-release"):
                 passed = comma_release_export(run, options.isabelle) and passed
         run.finish("completed" if passed else "failed")
         print(run.path)
@@ -916,8 +771,14 @@ def interrupted(number: int, frame: FrameType | None) -> None:
 
 
 def main() -> int:
+    started = time.monotonic()
+    if sys.argv[1:2] == ["linux-smoke"]:
+        from devtools.checks.linux_release_smoke import main as linux_smoke
+
+        return linux_smoke(sys.argv[2:])
     parser = release_parser(__doc__)
     options = parser.parse_args()
+    options.release_started = started
     if options.expect_python is not None:
         actual_python = platform.python_version()
         if actual_python != options.expect_python:
@@ -950,12 +811,22 @@ def main() -> int:
             print(f"pytest worker plan failed: {error}", file=sys.stderr)
             return 1
     validate_release_options(parser, options)
+    from devtools.checks.release_budget import release_scratch
+
     previous = signal.signal(signal.SIGTERM, interrupted)
     repository = repository_root().resolve()
     acceptance_run: EvidenceRun | None = None
+    scratch = ExitStack()
     try:
         if options.acceptance and options.suite in ("python", "proof-release"):
             validate_lane_output_path(options.output_dir, repository)
+        if options.acceptance and options.suite in (
+            "python",
+            "all",
+            "proof-release",
+            "join",
+        ):
+            scratch.enter_context(release_scratch(repository))
         if options.acceptance or options.comma_stage in ("kernel", "export", "release"):
             if options.isabelle_cache is None:
                 with acceptance_checkout(repository) as checkout:
@@ -1032,6 +903,7 @@ def main() -> int:
     finally:
         if acceptance_run is not None:
             acceptance_run.close_durable()
+        scratch.close()
         signal.signal(signal.SIGTERM, previous)
 
 

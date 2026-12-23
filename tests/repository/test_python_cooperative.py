@@ -1,6 +1,7 @@
 """Cooperative turns retain one live owner and reject failed handoffs."""
 
 import socket
+import tempfile
 import threading
 from collections.abc import Generator
 from contextlib import closing
@@ -71,18 +72,30 @@ def test_python_turn_refuses_closed_controller(monkeypatch: pytest.MonkeyPatch) 
 
 
 def test_python_release_entry_routes_only_quality_turns(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest
 ) -> None:
     from argparse import Namespace
     from contextlib import contextmanager
 
-    from devtools.checks import release
+    from devtools.checks import durable_receipts, release
     from tests.support.git_repositories import commit_fixture
 
     root = tmp_path / "repo"
     root.mkdir()
     (root / "source.txt").write_text("fixture\n")
     commit_fixture(root)
+    parent = Path.home() / ".local/share/number-compiler/test-receipts"
+    parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    durable = tempfile.TemporaryDirectory(prefix="cooperative-", dir=parent)
+    request.addfinalizer(durable.cleanup)
+    store = Path(durable.name) / "store"
+    store.mkdir(mode=0o700)
+    (store / "runs").mkdir(mode=0o700)
+
+    def durable_root(_root: Path) -> Path:
+        return store
+
+    monkeypatch.setattr(durable_receipts, "durable_receipt_root", durable_root)
     events: list[str] = []
 
     class Hook:
@@ -93,7 +106,12 @@ def test_python_release_entry_routes_only_quality_turns(
             events.append(name)
 
     def fake_quality(
-        _run: object, *, acceptance: bool, workers: int, on_turn: Hook
+        _run: object,
+        *,
+        acceptance: bool,
+        workers: int,
+        on_turn: Hook,
+        **_kwargs: object,
     ) -> bool:
         assert acceptance and workers
         on_turn("pyright-0001")
@@ -115,7 +133,7 @@ def test_python_release_entry_routes_only_quality_turns(
 
     monkeypatch.setattr(release, "pytest_suite", fake_suite)
     options = Namespace(
-        output_dir=tmp_path / "run",
+        output_dir=store / "runs" / "run",
         suite="python",
         workers=1,
         select=[],

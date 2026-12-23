@@ -658,7 +658,7 @@ def test_isabelle_profile_readers_use_shared_name_and_family_labels() -> None:
 
 
 @pytest.mark.parametrize("acceptance", [False, True])
-def test_release_quality_retains_failures_and_attempts_later_checks(
+def test_release_quality_failure_stops_later_checks(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, acceptance: bool
 ) -> None:
     from devtools.checks import release
@@ -691,19 +691,22 @@ def test_release_quality_retains_failures_and_attempts_later_checks(
 
     monkeypatch.setattr(release, "execute", execute)
     monkeypatch.setattr(release, "npm_install_command", npm_install)
+
+    def violations(_root: Path) -> list[str]:
+        return []
+
+    monkeypatch.setattr(release, "python_toolchain_violations", violations)
     with EvidenceRun(root=tmp_path) as run:
         assert not release.quality(run, acceptance=acceptance)
     assert calls == [
-        *(["pyright-locked-install"] if acceptance else []),
-        "dependency-consistency",
-        "mypy",
+        "proof-index",
         "ruff",
         "format",
-        "policy",
+        "dependency-consistency",
         "docs",
-        "proof-index",
-        *(f"native-quality-{index}" for index in range(8)),
-        "package",
+        "policy",
+        *(["pyright-locked-install"] if acceptance else []),
+        "mypy",
     ]
 
 

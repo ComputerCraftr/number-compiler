@@ -60,6 +60,8 @@ def run_quality_workers(
                 "checks": [name for name, _ in commands],
             },
         )
+        if not passed:
+            return False
         outcomes_path = run.path / "quality-workers" / "outcomes.json"
         try:
             value: object = json.loads(outcomes_path.read_text(encoding="utf-8"))
@@ -108,8 +110,20 @@ def run_quality_plan(request: Mapping[str, Any], directory: Path) -> int:
             raise ValueError("quality worker is outside the read-only selection")
         environment = {**os.environ}
         # Ruff lint and formatter must not write their shared default cache.
-        environment["RUFF_CACHE_DIR"] = str(directory / name / "ruff-cache")
+        environment["RUFF_CACHE_DIR"] = str(
+            Path(request["scratch"]) / name / "ruff-cache"
+        )
         jobs.append(Job(directory / name, tuple(command), environment))
-    results = pool.run(jobs, limit)
+    proof_jobs = tuple(job for job in jobs if job.directory.name == "proof-index")
+    if len(proof_jobs) > 1:
+        raise ValueError("duplicate proof-index quality job")
+    results = pool.run(proof_jobs, 1) if proof_jobs else ()
+    if not any(result.returncode for result in results):
+        remaining = tuple(job for job in jobs if job.directory.name != "proof-index")
+        for offset in range(0, len(remaining), limit):
+            batch = pool.run(remaining[offset : offset + limit], limit)
+            results += batch
+            if any(result.returncode for result in batch):
+                break
     write_json(directory / "outcomes.json", [asdict(result) for result in results])
     return int(any(result.returncode for result in results))

@@ -163,7 +163,7 @@ def configure(
     """Pass only this run's recognized report to its all-suite test processes."""
     environment.pop(POLICY_REPORT_ENV, None)
     if (
-        name != "all"
+        name not in ("all", "source-unit")
         or not pytest_run
         or source != run.manifest.get("git_source_before")
     ):

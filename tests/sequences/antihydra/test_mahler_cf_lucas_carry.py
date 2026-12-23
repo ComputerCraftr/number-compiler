@@ -162,6 +162,7 @@ def test_lifted_physical_counts_not_just_parity() -> None:
     assert ledger.nodes == ledger.entries == 0
 
 
+@pytest.mark.requires_native
 def test_native_carry_prefix_matches_portable(monkeypatch: pytest.MonkeyPatch) -> None:
 
     if not callable(getattr(native_continuant_module(), "lucas_carry_parity", None)):
@@ -247,6 +248,7 @@ def test_joint_gauge_and_minimum_witness_before_suffix_acquisition(
     assert ledger.nodes == ledger.entries == 0
 
 
+@pytest.mark.requires_native
 @pytest.mark.parametrize(
     "cut,width,free,selected,joint",
     (

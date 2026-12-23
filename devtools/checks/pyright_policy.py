@@ -17,7 +17,7 @@ from number_compiler.arithmetic.contracts.input_validation import (
     string_keyed_mapping,
 )
 
-MAX_PYRIGHT_BATCH_FILES = 25
+MAX_PYRIGHT_BATCH_FILES = 200
 PYRIGHT_OUTPUT_LIMIT_BYTES = 32 * 1024**2
 NODE_EXECUTABLE_ENV = "NUMBER_COMPILER_NODE"
 NPM_EXECUTABLE_ENV = "NUMBER_COMPILER_NPM"
@@ -193,7 +193,9 @@ def pyright_command(
     if not relative_files:
         raise ValueError("Pyright batch cannot be empty")
     if len(relative_files) > MAX_PYRIGHT_BATCH_FILES:
-        raise ValueError("Pyright batch exceeds the 25-file policy")
+        raise ValueError(
+            f"Pyright batch exceeds the {MAX_PYRIGHT_BATCH_FILES}-file policy"
+        )
     return (
         str(executable),
         "--max-old-space-size=2048",

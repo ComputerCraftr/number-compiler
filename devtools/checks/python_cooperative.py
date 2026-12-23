@@ -3,13 +3,19 @@
 from __future__ import annotations
 
 import os
+import select
 import shutil
 import stat
 import sys
 from hashlib import sha256
 from pathlib import Path
 
-from devtools.checks.process_guard import GUARDED_COMMAND_ENV, GUARDED_PARENT_PID_ENV
+from devtools.checks.process_guard import (
+    DEADLINE_ENV,
+    GUARDED_COMMAND_ENV,
+    GUARDED_PARENT_PID_ENV,
+    remaining_deadline_seconds,
+)
 from devtools.checks.pyright_policy import node_executable, pyright_entrypoint
 from devtools.git_source import git_source
 from devtools.runs import EvidenceRun
@@ -131,7 +137,19 @@ class PythonTurn:
         self._require_unleased()
         before = _snapshot(self.run, self.repository)
         message = (boundary + "\n").encode("ascii")
-        if os.write(self.fd, message) != len(message) or os.read(self.fd, 1) != b"C":
+        if (
+            DEADLINE_ENV in os.environ
+            and not select.select([], [self.fd], [], remaining_deadline_seconds())[1]
+        ):
+            raise TimeoutError("turn notification exceeded admission deadline")
+        if os.write(self.fd, message) != len(message):
+            raise ValueError("incomplete cooperative boundary")
+        if (
+            DEADLINE_ENV in os.environ
+            and not select.select([self.fd], [], [], remaining_deadline_seconds())[0]
+        ):
+            raise TimeoutError("turn wait exceeded admission deadline")
+        if os.read(self.fd, 1) != b"C":
             raise ValueError("cooperative controller closed or refused continuation")
         self._require_unleased()
         if _snapshot(self.run, self.repository) != before:

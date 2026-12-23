@@ -157,12 +157,24 @@ class EvidenceRun:
         self.closed = False
         self._entered = False
         self._steps: list[dict[str, object]] = []
+        invocation = list(command or tuple(sys.orig_argv))
+        if self._durable is not None:
+            from hashlib import sha256
+
+            invocation = [
+                ("sha256:" + sha256(token.encode()).hexdigest())
+                if any(prefix in token for prefix in ("/tmp/", "/var/folders/"))
+                else token
+                for token in invocation
+            ]
         self.manifest: dict[str, object] = {
             "schema_version": EVIDENCE_SCHEMA_VERSION,
             "validation_policy_version": POLICY_VERSION,
             "execution_metrics_schema": METRICS_SCHEMA_VERSION,
-            "command": list(command or tuple(sys.orig_argv)),
-            "cwd": str(Path.cwd()),
+            "command": invocation,
+            "cwd": str(Path.cwd())
+            if self._durable is None
+            else "git:" + self._git_before.commit,
             "source_root": str(self.root),
             "tool_versions": tool_versions(self.root),
             "limits": dict(limits) if limits is not None else {"enforced": False},

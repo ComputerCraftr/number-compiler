@@ -8,12 +8,12 @@ from pathlib import Path
 import pytest
 
 from devtools.checks.bounded_release_evidence import validate_source_unit
-from devtools.checks.pytest_commands import UNIT_MARK, pytest_command
+from devtools.checks.pytest_commands import SOURCE_UNIT_MARK, pytest_command
 
 
 def test_source_unit_command_keeps_unit_partition(tmp_path: Path) -> None:
-    command = pytest_command(tmp_path, "source-unit", ("tests",), UNIT_MARK)
-    assert command[command.index("-m", command.index("pytest")) + 1] == UNIT_MARK
+    command = pytest_command(tmp_path, "source-unit", ("tests",), SOURCE_UNIT_MARK)
+    assert command[command.index("-m", command.index("pytest")) + 1] == SOURCE_UNIT_MARK
     assert command[command.index("--ignore") + 1] == "tests/validation"
     assert "--collect-only" not in command
 
@@ -24,7 +24,7 @@ def test_source_unit_refuses_timeout_and_narrowed_request(tmp_path: Path) -> Non
         "suite": "source-unit",
         "workers": 2,
         "selectors": ["tests"],
-        "mark": UNIT_MARK,
+        "mark": SOURCE_UNIT_MARK,
     }
     request.write_text(json.dumps(data))
     guard = {

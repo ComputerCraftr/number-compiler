@@ -57,6 +57,7 @@ number_compiler = [
 testpaths = ["tests"]
 addopts = "-m 'not validation and not exhaustive' --strict-markers"
 markers = [
+    "requires_native: test requires built native kernels in the installed unit lane",
     "validation: proof checks, research sweeps, and end-to-end release workloads",
     "exhaustive: wide finite sweeps, available through release --suite exhaustive",
     "explicit_exhaustive: extended sweep reserved for the explicit exhaustive suite",
