@@ -1,0 +1,76 @@
+"""Ordered interior carry events for one padded reflected H transition.
+
+This local receiver does not issue a source, validate a halo, or authorize a
+cyclic return. A caller must use its own live source-bound padded-H admission.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+
+from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
+
+
+@dataclass(frozen=True, slots=True)
+class PaddedHPortEvent:
+    """One digit's first/second carry and their corresponding remainders."""
+
+    c1: int
+    c2: int
+    r1: int
+    r2: int
+
+    def token(self) -> int:
+        """Pack the four bounded values without dropping ×5 carry planes."""
+        return ((self.c1 * 5 + self.c2) * 5 + self.r1) * 5 + self.r2
+
+
+def padded_h_pair_ports(
+    previous: int, current: int, multiplier: int
+) -> tuple[PaddedHPortEvent, PaddedHPortEvent]:
+    """Emit the two output-digit events for one exact adjacent cell pair."""
+    if type(multiplier) is not int or multiplier not in (2, 5):
+        raise ValueError("padded H port multiplier must be 2 or 5")
+    if type(previous) is not int or not 0 <= previous < 100:
+        raise ValueError("invalid previous padded H cell")
+    if type(current) is not int or not 0 <= current < 100:
+        raise ValueError("invalid current padded H cell")
+    divisor = 10 // multiplier
+    low_previous, high_previous = previous % 10, previous // 10
+    low, high = current % 10, current // 10
+    before = multiplier * (high_previous % divisor) + low_previous // divisor
+    first = multiplier * (low % divisor) + high_previous // divisor
+    second = multiplier * (high % divisor) + low // divisor
+    return (
+        PaddedHPortEvent(
+            high_previous // divisor,
+            first // divisor,
+            high_previous % divisor,
+            before % divisor,
+        ),
+        PaddedHPortEvent(
+            low // divisor, second // divisor, low % divisor, first % divisor
+        ),
+    )
+
+
+def padded_h_port_emitter(
+    output: LedgerSLPArena, multiplier: int
+) -> Callable[[int, int], int]:
+    """Make an adjacent-pair emitter for an already owned output arena.
+
+    The caller owns and retires the ledgered arena. Feed the returned callback
+    to the existing adjacent-cell SLP fold; the fold preserves finite source
+    order and keeps repeats compressed. It deliberately omits exterior ports.
+    """
+    if type(output) is not LedgerSLPArena:
+        raise TypeError("padded H port emitter requires a ledgered arena")
+    if type(multiplier) is not int or multiplier not in (2, 5):
+        raise ValueError("padded H port multiplier must be 2 or 5")
+
+    def emit(previous: int, current: int) -> int:
+        first, second = padded_h_pair_ports(previous, current, multiplier)
+        return output.word((first.token(), second.token()))
+
+    return emit

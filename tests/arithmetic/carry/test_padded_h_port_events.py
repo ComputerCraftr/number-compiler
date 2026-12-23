@@ -1,0 +1,81 @@
+"""Ordered port events use the same finite cell action and ledger owner."""
+
+import pytest
+
+from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
+from number_compiler.arithmetic.automata.slp_walks import symbol_at
+from number_compiler.arithmetic.carry.padded_h_port_events import (
+    padded_h_pair_ports,
+    padded_h_port_emitter,
+)
+from number_compiler.arithmetic.carry.reflected_h_power import (
+    _adjacent_cell_summary,
+    padded_h_cell,
+)
+from number_compiler.resources.ledger import ResourceLedger
+
+
+@pytest.mark.parametrize("multiplier", [2, 5])
+def test_port_outputs_and_complements_match_every_cell(multiplier: int) -> None:
+    divisor = 10 // multiplier
+    for previous in range(100):
+        for current in range(100):
+            first, second = padded_h_pair_ports(previous, current, multiplier)
+            assert (multiplier * first.r2 + first.c2) + 10 * (
+                multiplier * second.r2 + second.c2
+            ) == padded_h_cell(previous, current, multiplier)
+            complement = padded_h_pair_ports(99 - previous, 99 - current, multiplier)
+            for actual, transformed in zip((first, second), complement, strict=True):
+                assert transformed.c1 == multiplier - 1 - actual.c1
+                assert transformed.c2 == multiplier - 1 - actual.c2
+                assert transformed.r1 == divisor - 1 - actual.r1
+                assert transformed.r2 == divisor - 1 - actual.r2
+
+
+@pytest.mark.parametrize("multiplier", [2, 5])
+def test_ordered_slp_receiver_keeps_repeats_and_fringe(multiplier: int) -> None:
+    ledger = ResourceLedger()
+    scratch = ledger.register("padded-port-scratch", "workspace")
+    source = LedgerSLPArena(ledger, "padded-port-source", "arithmetic")
+    output = LedgerSLPArena(ledger, "padded-port-output", "arithmetic")
+    try:
+        motif = (7, 23, 41)
+        copies = 10**9
+        root = source.repeat(source.word(motif), copies)
+        summary = _adjacent_cell_summary(
+            source,
+            root,
+            padded_h_port_emitter(output, multiplier),
+            output,
+            ledger,
+            scratch,
+        )
+        assert (summary.first, summary.last) == (motif[0], motif[-1])
+        assert output.nodes[summary.internal].length == 2 * (3 * copies - 1)
+        expected = padded_h_pair_ports(7, 23, multiplier)
+        assert tuple(symbol_at(output, summary.internal, i) for i in (0, 1)) == tuple(
+            event.token() for event in expected
+        )
+        final = padded_h_pair_ports(23, 41, multiplier)
+        length = output.nodes[summary.internal].length
+        assert tuple(
+            symbol_at(output, summary.internal, i) for i in (length - 2, length - 1)
+        ) == tuple(event.token() for event in final)
+        assert len(output.nodes) < 50
+        assert ledger.account_usage(scratch) == (0, 0)
+    finally:
+        output.dispose()
+        source.dispose()
+        ledger.mark_disposed(scratch)
+    assert ledger.nodes == ledger.entries == 0
+
+
+def test_port_input_checks_and_five_high_plane() -> None:
+    first, _ = padded_h_pair_ports(99, 99, 5)
+    assert first.c1 == 4 and first.c2 == 4
+    with pytest.raises(ValueError):
+        padded_h_pair_ports(True, 0, 2)
+    with pytest.raises(ValueError):
+        padded_h_pair_ports(0, 100, 5)
+    with pytest.raises(ValueError):
+        padded_h_pair_ports(0, 0, 3)
