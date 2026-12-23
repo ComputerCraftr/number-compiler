@@ -446,21 +446,7 @@ theorem joint_masks_no_period:
   assumes pos: "0 < p" and rep: "\<And>i j. i < 4 \<Longrightarrow> n \<le> j \<Longrightarrow>
     source_mask (sqrt 2) i (j+p) = source_mask (sqrt 2) i j"
   shows False
-proof -
-  have same: "joint_mask (sqrt 2) (j+p) = joint_mask (sqrt 2) j" if "n \<le> j" for j
-    unfolding joint_mask_def by (simp add: rep that)
-  have periodic: "tail_period p n (source_digit (sqrt 2))"
-  proof (unfold tail_period_def, intro allI impI)
-    fix j assume ge: "n \<le> j"
-    have eq: "joint_mask (sqrt 2) (Suc (j+p)) = joint_mask (sqrt 2) (Suc j)"
-      using same[of "Suc j"] ge by simp
-    show "source_digit (sqrt 2) (j+p) = source_digit (sqrt 2) j"
-      using joint_mask_decode[of "sqrt 2" "j+p"] joint_mask_decode[of "sqrt 2" j]
-      by (simp only: same[OF ge] eq; linarith)
-  qed
-  show False using periodic_source_rational[OF periodic pos] root_two_irrational by blast
-qed
-
+  using joint_masks_period_implies_rational[OF pos rep] root_two_irrational by contradiction
 
 definition undo_pass :: "bool \<Rightarrow> digit_stream \<Rightarrow> digit_stream" where
   "undo_pass r y i = (if r then y i div 2 + 5 * (y (Suc i) mod 2)
@@ -934,7 +920,8 @@ proof -
 qed
 
 ML \<open>
-  val checked = @{thms five_mask_target_implies_binary binary_implies_five_mask_target five_mask_binary_equivalence binary_field_decodes aperiodic_mask_realization binary_source_tail_bound irrational_binary_source_tail_strict binary_irrational_mask_fields fractional_field_value binary_tail_masks irrational_has_aperiodic_mask height_mask_source height_mask_999
+  val checked = @{thms rational_source_cycle joint_masks_period_implies_rational
+    five_mask_target_implies_binary binary_implies_five_mask_target five_mask_binary_equivalence binary_field_decodes aperiodic_mask_realization binary_source_tail_bound irrational_binary_source_tail_strict binary_irrational_mask_fields fractional_field_value binary_tail_masks irrational_has_aperiodic_mask height_mask_source height_mask_999
     oriented_affine_field
     paired_tail_inverse tail_period_transfer scaled_root_open_tail
     tail_pair_kernel tail_inverse tail_orbit_period_back

@@ -2,50 +2,6 @@ theory Double_Reverse_Remainder
   imports Double_Reverse_Fractional_Carry.Double_Reverse_Open_Tail
 begin
 
-lemma ratio_fraction:
-  fixes a q :: nat
-  assumes "0 < q"
-  shows "frac (real a / real q) = real (a mod q) / real q"
-proof -
-  have total: "real (a mod q) + real (a div q) * real q = real a"
-    by (simp only: of_nat_mult[symmetric] of_nat_add[symmetric] mod_div_mult_eq)
-  show ?thesis using total assms
-    by (simp add: frac_def floor_divide_of_nat_eq field_simps; linarith)
-qed
-
-lemma rational_source_cycle:
-  fixes a q :: nat
-  assumes pos: "0 < q"
-  shows "\<exists>n p. 0 < p \<and> tail_period p n (source_digit (real a / real q))"
-proof -
-  let ?x = "real a / real q"
-  let ?f = "tail_frac ?x"
-  have finite_range: "finite (range ?f)"
-  proof (rule finite_subset[of _ "(\<lambda>r. real r / real q) ` {..<q}"])
-    show "range ?f \<subseteq> (\<lambda>r. real r / real q) ` {..<q}"
-    proof (intro image_subsetI)
-      fix i
-      have e: "?f i = real ((10^i * a) mod q) / real q"
-        using ratio_fraction[OF pos, of "10^i * a"] by (simp add: tail_frac_def)
-      show "?f i \<in> (\<lambda>r. real r / real q) ` {..<q}"
-        unfolding e by (rule imageI) (simp add: pos)
-    qed
-  qed simp
-  have "\<not> inj ?f" using finite_range by (auto dest: finite_imageD)
-  then obtain b c where ne: "b \<noteq> c" and eq: "?f b = ?f c"
-    unfolding inj_def by blast
-  let ?n = "min b c"
-  let ?p = "max b c - ?n"
-  have positive: "0 < ?p" using ne by arith
-  have start: "?f (?n+?p) = ?f ?n" using eq
-    by (cases "b \<le> c") (simp_all add: min_def max_def)
-  have same: "?f (i+?p) = ?f i" if "?n \<le> i" for i
-    using that by (induction i rule: nat_induct_at_least) (rule start, simp add: tail_shift source_digit_def)
-  have "tail_period ?p ?n (source_digit ?x)"
-    unfolding tail_period_def source_digit_def by (intro allI impI) (simp only: same)
-  then show ?thesis by (intro exI[of _ ?n] exI[of _ ?p] conjI positive)
-qed
-
 definition shifted_digits :: "digit_stream \<Rightarrow> nat \<Rightarrow> digit_stream" where
   "shifted_digits x n = (\<lambda>k. x (n+k))"
 
