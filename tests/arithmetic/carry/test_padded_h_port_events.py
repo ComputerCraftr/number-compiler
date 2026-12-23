@@ -1,5 +1,7 @@
 """Ordered port events use the same finite cell action and ledger owner."""
 
+from unittest.mock import patch
+
 import pytest
 
 from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
@@ -125,7 +127,12 @@ def test_typed_demand_uses_admitted_h_source_and_both_seams(
                 port_demand=request,
             )
 
-        expected_result = run(generation, None)
+        with patch.object(
+            PaddedHFirstPortDemand,
+            "capture",
+            side_effect=AssertionError("unexpected port work"),
+        ):
+            expected_result = run(generation, None)
         assert run(generation, demand) == expected_result
         assert demand.root is not None
         actual = output.materialize(demand.root)
@@ -147,9 +154,11 @@ def test_typed_demand_uses_admitted_h_source_and_both_seams(
         with pytest.raises(ValueError, match="already fulfilled"):
             run(generation, demand)
         refused = PaddedHFirstPortDemand(output)
+        before_refusal = len(endpoints)
         with pytest.raises(ValueError, match="exactly one"):
             run(7, refused)
         assert refused.root is None
+        assert len(endpoints) == before_refusal
     finally:
         output.dispose()
         ledger.mark_disposed(scratch)
