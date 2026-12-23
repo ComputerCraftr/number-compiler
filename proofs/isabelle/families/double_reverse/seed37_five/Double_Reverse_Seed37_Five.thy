@@ -1,18 +1,12 @@
 theory Double_Reverse_Seed37_Five
   imports Double_Reverse_Seed196_Reduction.Double_Reverse_Seed196_Reduction
+    Double_Reverse_Seed37_Anchor.Double_Reverse_Seed37_Anchor
 begin
 
 text \<open>Five-cell overlapping windows for a 21-cell aperture. This
 conditional action constructs a successor cover from all admitted words.
 The example word is not bound to a physical seed here. The theory does not
 assert cover closure or continuation of the sampled driver.\<close>
-
-definition seed37_five_window :: "nat list \<Rightarrow> nat \<Rightarrow> nat list" where
-  "seed37_five_window xs i = take 5 (drop i xs)"
-
-definition seed37_five_admits :: "nat list set list \<Rightarrow> nat list \<Rightarrow> bool" where
-  "seed37_five_admits cover xs \<longleftrightarrow> length cover = 17 \<and> length xs = 21 \<and>
-    (\<forall>i<17. seed37_five_window xs i \<in> cover ! i)"
 
 definition seed37_five_step :: "nat \<Rightarrow> nat \<Rightarrow> nat list \<Rightarrow> bool \<Rightarrow> nat list" where
   "seed37_five_step phase edge xs inlet =
@@ -37,12 +31,6 @@ lemma seed37_five_image_sound:
   using assms seed37_five_step_length[of xs phase edge b]
   unfolding seed37_five_admits_def seed37_five_image_def
   by (auto simp: nth_map nth_upt)
-
-definition seed37_five_initial :: "nat list" where
-  "seed37_five_initial = [9,5,7,1,7,8,4,5,3,1,2,1,6,2,7,0,0,4,8,8,9]"
-
-definition seed37_five_anchor :: "nat list set list" where
-  "seed37_five_anchor = map (\<lambda>i. {seed37_five_window seed37_five_initial i}) [0..<17]"
 
 ML \<open>
   val checked = @{thms seed37_five_step_length seed37_five_image_sound

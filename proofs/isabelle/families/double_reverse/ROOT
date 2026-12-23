@@ -232,8 +232,30 @@ session Double_Reverse_Seed196_Reduction in seed196_reduction = Double_Reverse_S
   options [document = false, quick_and_dirty = false]
   theories Double_Reverse_Seed196_Reduction
 
+session Double_Reverse_Seed37_Anchor in seed37_anchor = Double_Reverse_Cut_Guards +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Seed37_Anchor
+
+session Double_Reverse_Seed37_Entry_720 in seed37_entry_720 = Double_Reverse_Cut_Guards +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Seed37_Entry_720
+
+session Double_Reverse_Seed37_Entry_1591 in seed37_entry_1591 = Double_Reverse_Seed37_Entry_720 +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Seed37_Entry_1591
+
+session Double_Reverse_Seed37_Physical_Entry in seed37_physical_entry = Double_Reverse_Seed37_Entry_1591 +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Seed37_Physical_Entry
+
+session Double_Reverse_Seed37_Physical_Cover_Entry in seed37_physical_cover_entry = Double_Reverse_Seed37_Physical_Entry +
+  options [document = false, quick_and_dirty = false]
+  sessions Double_Reverse_Seed37_Anchor
+  theories Double_Reverse_Seed37_Physical_Cover_Entry
+
 session Double_Reverse_Seed37_Five in seed37_five = Double_Reverse_Seed196_Reduction +
   options [document = false, quick_and_dirty = false]
+  sessions Double_Reverse_Seed37_Anchor
   theories Double_Reverse_Seed37_Five
 
 session Double_Reverse_Seed37_Five_Local in seed37_five_local = Double_Reverse_Seed37_Five +
