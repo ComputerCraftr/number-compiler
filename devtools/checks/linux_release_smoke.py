@@ -34,6 +34,8 @@ from devtools.checks.durable_receipts import (
     read_validated_scratch,
 )
 from devtools.checks.installed_distribution import validate_wheel_contents
+from devtools.checks.process_guard import GuardLockBusy
+from devtools.checks.proof_turn import TurnTimedOut
 from devtools.checks.validation_policy import evidence_limits
 from devtools.git_source import git_source
 from number_compiler.kernels._native_build import EXTENSION_FLAGS
@@ -41,11 +43,14 @@ from number_compiler.kernels._native_build import EXTENSION_FLAGS
 _IMAGE = re.compile(r"[^\s@]+@sha256:[0-9a-f]{64}\Z")
 _SHA = re.compile(r"[0-9a-f]{64}\Z")
 _REVISION = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?\Z")
+_MAX_OUTPUT_FILES = 32
+_MAX_OUTPUT_FILE_BYTES = 64 * 1024**2
+_MAX_OUTPUT_BYTES = 128 * 1024**2
 _CHECKERS = (
     "pyproject.toml",
-    "devtools/verification/linux_release_guest.sh",
-    "devtools/verification/linux_installed_check.sh",
-    "devtools/verification/linux_native_inventory.py",
+    "devtools/checks/linux_release_guest.sh",
+    "devtools/checks/linux_installed_check.sh",
+    "tests/validation/runtime/linux_native_inventory.py",
     "tests/validation/runtime/comma_decimal_source_cases.py",
     "tests/validation/runtime/comma_powered_clock_installed_fixture.py",
     "tests/validation/runtime/collatz_tile_installed_fixture.py",
@@ -211,6 +216,53 @@ def lock_identity(path: Path) -> tuple[int, int]:
         os.close(descriptor)
 
 
+def portable_provenance(
+    promotion: dict[str, object],
+    argv: tuple[str, ...],
+    lock: Path,
+    endpoint: str,
+    tools: dict[str, dict[str, str]],
+) -> dict[str, object]:
+    """Retain bindings without embedding ephemeral host paths in the receipt."""
+    if promotion.get("command") != list(argv):
+        raise ValueError("promotion command does not match the guarded command")
+    return {
+        "promotion": {
+            key: value for key, value in promotion.items() if key != "command"
+        },
+        "command_sha256": hashlib.sha256(
+            json.dumps(argv, separators=(",", ":")).encode()
+        ).hexdigest(),
+        "lease_path_sha256": hashlib.sha256(os.fsencode(lock)).hexdigest(),
+        "docker_endpoint_sha256": hashlib.sha256(endpoint.encode()).hexdigest(),
+        "tools": {
+            name: {
+                "path_sha256": hashlib.sha256(os.fsencode(details["path"])).hexdigest(),
+                "sha256": details["sha256"],
+                "version": details["version"],
+            }
+            for name, details in tools.items()
+        },
+    }
+
+
+def retire_confirmed_scratch(scratch: Path) -> None:
+    """Remove disposable state after retirement, keeping only a bounded log."""
+    for item in scratch.iterdir():
+        if item.name == "linux.log":
+            info = item.lstat()
+            if (
+                stat.S_ISREG(info.st_mode)
+                and info.st_uid == os.geteuid()
+                and info.st_size <= 8 * 1024**2
+            ):
+                continue
+        if item.is_symlink() or not item.is_dir():
+            item.unlink()
+        else:
+            shutil.rmtree(item)
+
+
 def check_scratch_parent(parent: Path, repo: Path) -> Path:
     """Require a private, explicitly configured Colima-shared scratch parent."""
     if (
@@ -246,19 +298,35 @@ def validate_outputs(
     architecture: str,
     python_minor: str,
 ) -> tuple[str, ...]:
+    if not stat.S_ISDIR(root.lstat().st_mode):
+        raise ValueError("guest output root is not an ordinary directory")
     allowed = re.compile(
         r"(?:native|pure)/[^/]+\.whl|(?:native|pure)-(?:entry\.json|inventory\.json|[25]-[01]\.band)|system\.txt|architecture\.txt|python-version\.txt\Z"
     )
     files: list[str] = []
-    for path in root.rglob("*"):
-        if path.is_symlink():
-            raise ValueError("output contains a symlink")
-        if path.is_dir():
-            continue
-        relative = path.relative_to(root).as_posix()
-        if not path.is_file() or not allowed.fullmatch(relative):
-            raise ValueError(f"unexpected output: {relative}")
-        files.append(relative)
+    total = 0
+    pending = [(root, "")]
+    while pending:
+        directory, prefix = pending.pop()
+        with os.scandir(directory) as entries:
+            for entry in entries:
+                relative = prefix + entry.name
+                info = entry.stat(follow_symlinks=False)
+                if stat.S_ISDIR(info.st_mode):
+                    if prefix or entry.name not in {"native", "pure"}:
+                        raise ValueError(f"unexpected output directory: {relative}")
+                    pending.append((Path(entry.path), relative + "/"))
+                    continue
+                if not stat.S_ISREG(info.st_mode) or not allowed.fullmatch(relative):
+                    raise ValueError(f"unexpected output: {relative}")
+                files.append(relative)
+                total += info.st_size
+                if (
+                    len(files) > _MAX_OUTPUT_FILES
+                    or info.st_size > _MAX_OUTPUT_FILE_BYTES
+                    or total > _MAX_OUTPUT_BYTES
+                ):
+                    raise ValueError("guest output exceeds its file or byte budget")
     required = {"system.txt", "architecture.txt", "python-version.txt"}
     guest_suffix: str | None = None
     for mode in ("native", "pure"):
@@ -355,7 +423,14 @@ def run(
     source = check_source(repo, revision)
     checkers = checker_inventory(repo)
     resolved_image = image_identity(context, image)
-    tools = {name: tool_identity(name) for name in ("git", "docker", sys.executable)}
+    tools = {
+        name: tool_identity(binary)
+        for name, binary in (
+            ("git", "git"),
+            ("docker", "docker"),
+            ("python", sys.executable),
+        )
+    }
     lease = lock_identity(lock)
     scratch = Path(
         tempfile.mkdtemp(prefix="number-compiler-linux-smoke-", dir=scratch_parent)
@@ -377,6 +452,7 @@ def run(
             raise ValueError("scratch directory or parent changed")
 
     completed = False
+    retired = False
     try:
         check_scratch_binding()
         clone, deps, artifacts = (
@@ -414,7 +490,7 @@ def run(
         fence = ColimaFence.prepare(context, scratch)
         command = (
             "sh",
-            "/source/devtools/verification/linux_release_guest.sh",
+            "/source/devtools/checks/linux_release_guest.sh",
             revision,
         )
         mounts = (
@@ -425,17 +501,23 @@ def run(
         argv = fence.argv(resolved_image, command, mounts=mounts)
         check_source(repo, revision)
         check_scratch_binding()
-        code = run_colima_turn(
-            fence,
-            resolved_image,
-            command,
-            repo,
-            lock,
-            scratch / "linux.log",
-            mounts=mounts,
-            slot=600,
-            expected_lock_identity=lease,
-        )
+        try:
+            code = run_colima_turn(
+                fence,
+                resolved_image,
+                command,
+                repo,
+                lock,
+                scratch / "linux.log",
+                mounts=mounts,
+                slot=600,
+                expected_lock_identity=lease,
+            )
+        except (GuardLockBusy, TurnTimedOut):
+            # These cases prove no worker started or the fenced guest retired.
+            retired = True
+            raise
+        retired = True
         if (
             code != 0
             or check_source(repo, revision) != source
@@ -443,7 +525,8 @@ def run(
             or lock_identity(lock) != lease
             or checker_inventory(repo) != checkers
             or checker_inventory(clone) != checkers
-            or {name: tool_identity(name) for name in tools} != tools
+            or {name: tool_identity(details["path"]) for name, details in tools.items()}
+            != tools
         ):
             raise ValueError("guest failed or pinned source, checker, or lease changed")
         check_scratch_binding()
@@ -457,7 +540,14 @@ def run(
         ) as temporary:
             snapshot = Path(temporary)
             selected = tuple(f"artifacts/{name}" for name in names) + ("linux.log",)
-            inventory = snapshot_selected(scratch, snapshot, selected)
+            inventory = snapshot_selected(
+                scratch,
+                snapshot,
+                selected,
+                max_files=_MAX_OUTPUT_FILES + 1,
+                max_file_bytes=_MAX_OUTPUT_FILE_BYTES,
+                max_total_bytes=_MAX_OUTPUT_BYTES + 8 * 1024**2,
+            )
             check_scratch_binding()
             validate_outputs(
                 snapshot / "artifacts", repo, checkers, architecture, python_minor
@@ -475,6 +565,9 @@ def run(
                         "source or lease changed during evidence promotion"
                     )
                 check_scratch_binding()
+                provenance = portable_provenance(
+                    promotion, argv, lock, fence.endpoint, tools
+                )
                 receipt = {
                     "schema": 1,
                     "scope": "installed-linux-smoke-only",
@@ -484,7 +577,6 @@ def run(
                     "context": context,
                     "guest_architecture": architecture,
                     "guest_python_minor": python_minor,
-                    "docker_endpoint": fence.endpoint,
                     "docker_daemon_id": fence.daemon_id,
                     "container_name": fence.name,
                     "container_id": container_id,
@@ -496,19 +588,22 @@ def run(
                         "staircase": _OPTIONAL[1] in checkers,
                         "seed196_rail": _OPTIONAL[2] in checkers,
                     },
-                    "lease_path": str(lock),
                     "lease_identity": list(lease),
                     "host_python": sys.version,
-                    "tools": tools,
                     "policy": evidence_limits(),
                     "guest_retired": True,
                     "exit_code": code,
                     "slot_seconds": 600,
-                    "promotion": promotion,
+                    **provenance,
                 }
+                encoded = (
+                    json.dumps(receipt, sort_keys=True, indent=2) + "\n"
+                ).encode()
+                if b"/tmp" in encoded or b"/var/folders" in encoded:
+                    raise ValueError("durable Linux receipt contains an ephemeral path")
                 owner.write(
                     "receipt.json",
-                    (json.dumps(receipt, sort_keys=True, indent=2) + "\n").encode(),
+                    encoded,
                     replace=False,
                 )
             finally:
@@ -517,7 +612,24 @@ def run(
         return run_root
     finally:
         if completed:
+            check_scratch_binding()
             shutil.rmtree(scratch)
+        elif retired:
+            try:
+                check_scratch_binding()
+                retire_confirmed_scratch(scratch)
+                check_scratch_binding()
+                print(
+                    f"Linux smoke failed after retirement; bounded log retained at {scratch}",
+                    file=sys.stderr,
+                    flush=True,
+                )
+            except (OSError, ValueError):
+                print(
+                    f"Linux smoke retired but scratch cleanup could not be verified at {scratch}",
+                    file=sys.stderr,
+                    flush=True,
+                )
         else:
             print(
                 f"Linux smoke not completed; scratch retained at {scratch}",
@@ -526,7 +638,7 @@ def run(
             )
 
 
-def main() -> None:
+def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", type=Path, default=Path.cwd())
     parser.add_argument("--revision", required=True)
@@ -538,7 +650,7 @@ def main() -> None:
     parser.add_argument("--scratch-parent", type=Path, required=True)
     parser.add_argument("--architecture", required=True)
     parser.add_argument("--python-minor", required=True)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     print(
         run(
             args.repo,
@@ -553,7 +665,4 @@ def main() -> None:
             args.python_minor,
         )
     )
-
-
-if __name__ == "__main__":
-    main()
+    return 0

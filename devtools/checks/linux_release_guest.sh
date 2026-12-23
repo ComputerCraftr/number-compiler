@@ -21,6 +21,6 @@ for mode in native pure; do
   python -m venv "/tmp/venv-$mode"
   "/tmp/venv-$mode/bin/python" -m pip install --no-deps /evidence/"$mode"/*.whl
   cd /evidence
-  sh /source/devtools/verification/linux_installed_check.sh "/tmp/venv-$mode/bin" /tmp/source/tests/validation "$mode"
-  NUMBER_COMPILER_ENABLE_NATIVE_POWER_QUOTIENT=1 "/tmp/venv-$mode/bin/python" -I /source/devtools/verification/linux_native_inventory.py "$mode" > "$mode-inventory.json"
+  sh /source/devtools/checks/linux_installed_check.sh "/tmp/venv-$mode/bin" /tmp/source/tests/validation "$mode"
+  NUMBER_COMPILER_ENABLE_NATIVE_POWER_QUOTIENT=1 "/tmp/venv-$mode/bin/python" -I /source/tests/validation/runtime/linux_native_inventory.py "$mode" > "$mode-inventory.json"
 done

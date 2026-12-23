@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from devtools.checks import linux_release_smoke as smoke
+from devtools.checks.artifact_promotion import snapshot_selected
 from devtools.checks.colima_retirement import ColimaFence
 from number_compiler.kernels._native_build import EXTENSION_FLAGS
 
@@ -125,6 +126,83 @@ def test_scratch_parent_refuses_links_and_nonprivate_directories(
         smoke.check_scratch_parent(alias, repo)
     with pytest.raises(ValueError, match="overlaps"):
         smoke.check_scratch_parent(repo, repo)
+
+
+@pytest.mark.parametrize(
+    "case", ("count", "file-size", "total-size", "clone", "venv", "cache")
+)
+def test_output_budget_and_unexpected_directories_fail(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, case: str
+) -> None:
+    root = tmp_path / "outputs"
+    _outputs(root)
+    monkeypatch.setattr(
+        smoke, "validate_wheel_contents", lambda *_args, **_kwargs: None
+    )
+    if case == "count":
+        for index in range(33):
+            (root / "native" / f"extra-{index}.whl").touch()
+    elif case == "file-size":
+        with (root / "native" / "oversize.whl").open("wb") as stream:
+            stream.truncate(64 * 1024**2 + 1)
+    elif case == "total-size":
+        for index in range(3):
+            with (root / "native" / f"large-{index}.whl").open("wb") as stream:
+                stream.truncate(44 * 1024**2)
+    else:
+        (root / case).mkdir()
+    with pytest.raises(ValueError, match="budget|unexpected output directory"):
+        smoke.validate_outputs(root, tmp_path, {}, "aarch64", "3.12")
+
+
+def test_selected_snapshot_enforces_count_and_byte_budgets(tmp_path: Path) -> None:
+    source, target = tmp_path / "source", tmp_path / "target"
+    source.mkdir(mode=0o700)
+    target.mkdir(mode=0o700)
+    (source / "a").write_bytes(b"abc")
+    (source / "b").write_bytes(b"def")
+    with pytest.raises(ValueError):
+        snapshot_selected(source, target, ("a", "b"), max_files=1)
+    with pytest.raises(ValueError):
+        snapshot_selected(source, target, ("a",), max_file_bytes=2)
+    with pytest.raises(ValueError, match="total byte budget"):
+        snapshot_selected(source, target, ("a", "b"), max_total_bytes=4)
+
+
+def test_portable_provenance_redacts_ephemeral_paths() -> None:
+    command = ("docker", "--cidfile", "/tmp/private/cid")
+    promotion: dict[str, object] = {"command": list(command), "artifacts": []}
+    tools = {
+        "python": {
+            "path": "/var/folders/private/python",
+            "sha256": "a" * 64,
+            "version": "Python 3.12",
+        }
+    }
+    result = smoke.portable_provenance(
+        promotion, command, Path("/tmp/lease"), "unix:///tmp/socket", tools
+    )
+    encoded = json.dumps(result)
+    assert "/tmp" not in encoded and "/var/folders" not in encoded
+    with pytest.raises(ValueError, match="command"):
+        smoke.portable_provenance(
+            promotion, ("different",), Path("/tmp/lease"), "unix:///tmp/socket", tools
+        )
+
+
+def test_confirmed_retirement_keeps_only_bounded_log(tmp_path: Path) -> None:
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+    for directory in ("source", "deps", "artifacts"):
+        (scratch / directory).mkdir()
+        (scratch / directory / "payload").write_text("discard")
+    (scratch / "linux.log").write_text("failure")
+    smoke.retire_confirmed_scratch(scratch)
+    assert [path.name for path in scratch.iterdir()] == ["linux.log"]
+    with (scratch / "linux.log").open("wb") as stream:
+        stream.truncate(8 * 1024**2 + 1)
+    smoke.retire_confirmed_scratch(scratch)
+    assert not list(scratch.iterdir())
 
 
 @pytest.mark.parametrize("failure", ("unretired", "clone-changed", "scratch-changed"))
