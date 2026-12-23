@@ -242,7 +242,16 @@ def test_release_seal_checks_source_wheels_and_every_guarded_shard(
         (context.run_root / "worker-0001-attempt" / "guard.json").write_text("{}")
     elif mutation == "seal":
         (context.run_root / "release-seal.json").write_text("{}")
+        with pytest.raises(ValueError):
+            seal_bounded_release(context)
     if mutation == "none":
+        # A lost caller may leave either publication behind.
+        target = context.run_root / "release-seal.json"
+        original = target.read_bytes()
+        target.unlink()
+        assert seal_bounded_release(context) == step
+        assert target.read_bytes() == original
+        assert seal_bounded_release(context) == step
         checked, _paths = validate_bounded_release(
             context.run_root.parent, step, source, wheels
         )

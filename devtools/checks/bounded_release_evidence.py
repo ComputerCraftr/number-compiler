@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import json
+import tempfile
 from collections.abc import Mapping
 from dataclasses import asdict
+from hashlib import sha256
 from pathlib import Path
 
 from devtools.checks.pytest_shard_completion import validate_and_merge
@@ -26,6 +28,17 @@ from number_compiler.arithmetic.contracts.input_validation import (
 )
 
 
+def _publish_identical(path: Path, payload: bytes, repository: Path) -> None:
+    """Create an artifact once or verify an identical previous publication."""
+    from devtools.checks.artifact_promotion import verify_promoted_artifact
+    from devtools.checks.durable_receipts import write_durable_receipt
+
+    try:
+        write_durable_receipt(path, payload, repository)
+    except FileExistsError:
+        verify_promoted_artifact(path.parent, path.name, sha256(payload).hexdigest())
+
+
 def seal_bounded_release(context: OriginContext) -> dict[str, object]:
     """Bind the already validated merge to every authenticated input."""
     if not context.durable:
@@ -40,15 +53,21 @@ def seal_bounded_release(context: OriginContext) -> dict[str, object]:
     verify_collection_origin(context, collection)
     shards = verify_plan_origin(context, collection, plan)
     checked_output = root / "release-verified-coverage.xml"
-    report = validate_and_merge(
-        context.repository,
-        collection,
-        shards,
-        tuple(root / f"{shard.name}-attempt" for shard in shards),
-        checked_output,
-        verify_collection=lambda path: verify_collection_origin(context, path),
-        verify_origin=lambda path, shard: verify_shard_origin(context, path, shard),
-    )
+    with tempfile.TemporaryDirectory(prefix="number-compiler-seal-") as scratch:
+        staged = Path(scratch) / checked_output.name
+        report = validate_and_merge(
+            context.repository,
+            collection,
+            shards,
+            tuple(root / f"{shard.name}-attempt" for shard in shards),
+            staged,
+            verify_collection=lambda path: verify_collection_origin(context, path),
+            verify_origin=lambda path, shard: verify_shard_origin(context, path, shard),
+        )
+        payload = staged.read_bytes()
+        if sha256(payload).hexdigest() != report.output_sha256:
+            raise ValueError("staged coverage changed during publication")
+        _publish_identical(checked_output, payload, context.repository)
     output = checked_output
     paths = [
         collection,
@@ -89,9 +108,7 @@ def seal_bounded_release(context: OriginContext) -> dict[str, object]:
         "artifacts": [artifact_record(run, p) for p in paths],
     }
     target = root / "release-seal.json"
-    from devtools.checks.durable_receipts import write_durable_receipt
-
-    write_durable_receipt(
+    _publish_identical(
         target, json.dumps(seal, sort_keys=True).encode(), context.repository
     )
     return {
