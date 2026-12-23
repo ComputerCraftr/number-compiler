@@ -16,6 +16,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TypeVar
 
+from devtools.checks.guard_output import GuardResult
 from devtools.checks.isabelle_preflight import proof_build_command
 from devtools.checks.isabelle_registry import select_proof_sessions
 from devtools.checks.isabelle_syntax import (
@@ -174,6 +175,7 @@ def run_short_turn(
     guard_lock: Path | None = None,
     before_launch: Callable[[], None] | None = None,
     expected_lock_identity: tuple[int, int] | None = None,
+    completed_guard: Callable[[GuardResult], None] | None = None,
 ) -> int:
     """Bound a known local release gate; external VM jobs need separate fencing.
 
@@ -235,6 +237,9 @@ def run_short_turn(
                 raise TurnQuarantined("validation lease identity changed during turn")
         if result.outcome not in {"completed", "child_failed"}:
             raise RuntimeError(f"short turn failed: {result.outcome}")
+        if result.outcome == "completed" and result.child_returncode == 0:
+            if completed_guard is not None:
+                completed_guard(result)
         return result.child_returncode
 
 

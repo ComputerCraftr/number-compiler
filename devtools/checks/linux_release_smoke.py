@@ -33,6 +33,7 @@ from devtools.checks.durable_receipts import (
     ensure_private_run_store,
     read_validated_scratch,
 )
+from devtools.checks.guard_output import GuardResult
 from devtools.checks.installed_distribution import validate_wheel_contents
 from devtools.checks.process_guard import GuardLockBusy
 from devtools.checks.proof_turn import TurnTimedOut
@@ -435,6 +436,9 @@ def run(
     parent_info = scratch_parent.stat()
     parent_identity = (parent_info.st_dev, parent_info.st_ino)
     source = check_source(repo, revision)
+    started_environment = hashlib.sha256(
+        json.dumps(dict(os.environ), sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
     checkers = checker_inventory(repo)
     resolved_image = image_identity(context, image)
     tools = {
@@ -515,6 +519,7 @@ def run(
         argv = fence.argv(resolved_image, command, mounts=mounts)
         check_source(repo, revision)
         check_scratch_binding()
+        verified_guards: list[GuardResult] = []
         try:
             code = run_colima_turn(
                 fence,
@@ -526,6 +531,7 @@ def run(
                 mounts=mounts,
                 slot=600,
                 expected_lock_identity=lease,
+                completed_guard=verified_guards.append,
             )
         except (GuardLockBusy, TurnTimedOut):
             # These cases prove no worker started or the fenced guest retired.
@@ -620,6 +626,24 @@ def run(
                     encoded,
                     replace=False,
                 )
+                if len(verified_guards) != 1:
+                    raise ValueError("missing successful guarded Colima result")
+                from devtools.checks.colima_reuse import issue_colima_origin
+
+                issue_colima_origin(
+                    owner,
+                    context=context,
+                    image=image,
+                    arch=architecture,
+                    minor=python_minor,
+                    lock=lock,
+                    wheelhouse=wheelhouse,
+                    wheel_sha=wheel_sha,
+                    started_environment_sha256=started_environment,
+                    fence=fence,
+                    argv=argv,
+                    guard=verified_guards[0],
+                )
             finally:
                 owner.close()
         completed = True
@@ -664,7 +688,50 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--scratch-parent", type=Path, required=True)
     parser.add_argument("--architecture", required=True)
     parser.add_argument("--python-minor", required=True)
+    parser.add_argument(
+        "--verify-reuse",
+        type=Path,
+        help="Verify an original smoke without starting a guest",
+    )
+    parser.add_argument("--native-wheel", type=Path)
+    parser.add_argument("--pure-wheel", type=Path)
     args = parser.parse_args(argv)
+    if any(
+        path is not None
+        for path in (args.verify_reuse, args.native_wheel, args.pure_wheel)
+    ):
+        if not all((args.verify_reuse, args.native_wheel, args.pure_wheel)):
+            parser.error("reuse requires an original smoke and both candidate wheels")
+        from devtools.checks.colima_reuse import verify_colima_reuse
+
+        repo = args.repo.resolve(strict=True)
+        source = check_source(repo, args.revision)
+        result = verify_colima_reuse(
+            args.verify_reuse,
+            repo,
+            {"native": args.native_wheel, "pure": args.pure_wheel},
+            context=args.context,
+            image=args.image,
+            arch=args.architecture,
+            minor=args.python_minor,
+            lock=args.lock,
+            wheelhouse=args.wheelhouse,
+            wheel_sha=args.build_wheel_sha256,
+        )
+        if check_source(repo, args.revision) != source:
+            raise ValueError("source changed while verifying Colima evidence")
+        print(
+            json.dumps(
+                {
+                    "scope": "installed-linux-smoke-only",
+                    "revision": args.revision,
+                    "original_run": args.verify_reuse.name,
+                    **result,
+                },
+                sort_keys=True,
+            )
+        )
+        return 0
     print(
         run(
             args.repo,

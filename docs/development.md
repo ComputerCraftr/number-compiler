@@ -1050,6 +1050,16 @@ Record elapsed time, cleanup confirmation and the absence of leftover
 checkouts. A missing retirement confirmation must quarantine the lease.
 
 For the Linux smoke use `python -m devtools.checks.release linux-smoke --help`.
+
+A successful Linux smoke records its original guard, guest retirement and
+artifact identity in the private receipt store. To recheck that evidence,
+add `--verify-reuse RUN --native-wheel NATIVE --pure-wheel PURE` to the same
+smoke command. Supply the original absolute run directory and the candidate
+Linux wheel files. This mode prints the original commit and input digest and
+does not launch a guest or issue a new release seal. It requires a clean,
+identical tracked tree, matching tools, environment, image, daemon, lease,
+wheelhouse and both installed wheel digests. Older runs without an origin
+and any mismatches fail closed. Run the normal smoke for changed inputs.
 Test a failing guest and verify container retirement before reuse. Record
 the file count and bytes of promoted evidence, reject extra clones, virtual
 environments and caches, then verify relocation with the originals absent.
