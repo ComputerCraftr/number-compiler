@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 import pytest
+
 from devtools.checks.portable_release_join import pinned_json, read_safe
 
 
