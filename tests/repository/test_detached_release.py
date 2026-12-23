@@ -97,12 +97,26 @@ if __name__ == "__main__":
     elif action == "owner":
 
         def workload(*_args: object, **_kwargs: object) -> None:
+            assert sys.argv[-4:] == [
+                "--reuse-python",
+                str(root / "old"),
+                "--reuse-python",
+                str(root / "new"),
+            ]
             time.sleep(int(delay))
             if delay == "1":
                 os._exit(17)
 
         root = repository_root().resolve()
         with patch("runpy.run_module", side_effect=workload):
-            detached_release.supervise(root, name, revision, 1, root, Path("/dev/null"))
+            detached_release.supervise(
+                root,
+                name,
+                revision,
+                1,
+                root,
+                Path("/dev/null"),
+                (root / "old", root / "new"),
+            )
     else:
         raise ValueError("unknown test action")

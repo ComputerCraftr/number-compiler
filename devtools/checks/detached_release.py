@@ -117,7 +117,13 @@ def _read(path: Path, repository: Path) -> dict[str, object]:
     return dict(value)
 
 
-def submit(repository: Path, workers: int, timings: Path, lock: Path) -> str:
+def submit(
+    repository: Path,
+    workers: int,
+    timings: Path,
+    lock: Path,
+    reuse: tuple[Path, ...] = (),
+) -> str:
     repository = repository.resolve(strict=True)
     source = git_source(repository)
     if source.dirty or not 1 <= workers <= MAX_WORKERS:
@@ -146,6 +152,8 @@ def submit(repository: Path, workers: int, timings: Path, lock: Path) -> str:
         "--lock",
         str(lock),
     ]
+    for prior in reuse:
+        command.extend(("--reuse-python", str(prior.absolute())))
     child = subprocess.Popen(
         command,
         cwd=repository,
@@ -172,7 +180,13 @@ def submit(repository: Path, workers: int, timings: Path, lock: Path) -> str:
 
 
 def supervise(
-    repository: Path, name: str, revision: str, workers: int, timings: Path, lock: Path
+    repository: Path,
+    name: str,
+    revision: str,
+    workers: int,
+    timings: Path,
+    lock: Path,
+    reuse: tuple[Path, ...] = (),
 ) -> int:
     repository = repository.resolve(strict=True)
     source = git_source(repository)
@@ -223,6 +237,8 @@ def supervise(
                 "--output-dir",
                 str(store / (name + "-evidence")),
             ]
+            for prior in reuse:
+                sys.argv.extend(("--reuse-python", str(prior)))
             try:
                 try:
                     runpy.run_module("devtools.checks.release", run_name="__main__")
@@ -280,9 +296,12 @@ def main(arguments: list[str]) -> int:
     parser.add_argument("--workers", type=int, default=8)
     parser.add_argument("--timings", type=Path)
     parser.add_argument("--lock", type=Path)
+    parser.add_argument("--reuse-python", action="append", type=Path, default=[])
     args = parser.parse_args(arguments)
     repo = Path.cwd().resolve(strict=True)
     if args.action == "poll":
+        if args.reuse_python:
+            parser.error("--reuse-python is only available at submission")
         if args.job is None:
             parser.error("--job is required")
         print(json.dumps(poll(repo, args.job), sort_keys=True))
@@ -290,10 +309,20 @@ def main(arguments: list[str]) -> int:
     if args.timings is None or args.lock is None:
         parser.error("--timings and --lock are required")
     if args.action == "submit":
-        print(submit(repo, args.workers, args.timings, args.lock))
+        print(
+            submit(
+                repo, args.workers, args.timings, args.lock, tuple(args.reuse_python)
+            )
+        )
         return 0
     if args.job is None or args.revision is None:
         parser.error("supervisor job and revision are required")
     return supervise(
-        repo, args.job, args.revision, args.workers, args.timings, args.lock
+        repo,
+        args.job,
+        args.revision,
+        args.workers,
+        args.timings,
+        args.lock,
+        tuple(args.reuse_python),
     )
