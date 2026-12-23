@@ -132,3 +132,17 @@ def release_scratch(repository: Path) -> Generator[None, None, None]:
             os.environ["TMPDIR"] = old_tmp
         if scratch.exists() and not any(scratch.iterdir()):
             scratch.rmdir()
+
+
+@contextmanager
+def retirement_clock() -> Generator[None, None, None]:
+    """Allow only post-failure Git identity checks and checkout retirement."""
+    previous = os.environ.get(DEADLINE_ENV)
+    expired = previous is not None and float(previous) <= time.monotonic()
+    if expired:
+        os.environ[DEADLINE_ENV] = str(time.monotonic() + 10)
+    try:
+        yield
+    finally:
+        if expired and previous is not None:
+            os.environ[DEADLINE_ENV] = previous

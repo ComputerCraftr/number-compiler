@@ -15,8 +15,7 @@ from devtools.checks.validation_policy import (
     ExecutionPolicy,
 )
 from devtools.paths import isabelle_root
-from devtools.runs import EvidenceRun
-from number_compiler.arithmetic.contracts.input_validation import is_object_list
+from devtools.runs import EvidenceRun, promotion_guard
 
 
 class _GuardedExport(Protocol):
@@ -91,22 +90,10 @@ class NativeProofExport:
                         checked,
                         run.root / "src" / "number_compiler" / self.package_path,
                     )
-                    steps = run.manifest["steps"]
-                    if not is_object_list(steps):
-                        raise ValueError("export guard inventory is malformed")
-                    guards = [
-                        row
-                        for row in steps
-                        if isinstance(row, dict) and row.get("name") == step
-                    ]
-                    if len(guards) != 1 or guards[0].get("command") != list(command):
-                        raise ValueError(
-                            "export command does not match guarded execution"
-                        )
                     promotion = run.promote_tree(
                         snapshot,
                         {f"{step}/{name}": value for name, value in inventory.items()},
-                        guards[0],
+                        promotion_guard(run.manifest, step, command),
                     )
                     self.verify(
                         run.path / step,

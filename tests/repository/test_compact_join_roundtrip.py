@@ -68,7 +68,7 @@ class CompactJoinRoundTrip(unittest.TestCase):
                 "path": "proof.json",
                 "sha256": digest(proof),
             }
-            manifest = {
+            manifest: dict[str, object] = {
                 "git_source_before": source,
                 "git_source_after": source,
                 "acceptance_verified": True,
@@ -91,7 +91,7 @@ class CompactJoinRoundTrip(unittest.TestCase):
                 )
             ]
             q_artifacts = [{"path": "proof.json", "sha256": digest(proof)}]
-            origins = {}
+            origins: dict[str, str] = {}
             for name_, lane, data in (
                 ("p", "python", {"wheels": wheel_records, "artifacts": p_artifacts}),
                 ("q", "proofs", {"exports": [export], "artifacts": q_artifacts}),

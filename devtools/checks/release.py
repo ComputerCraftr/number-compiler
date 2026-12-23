@@ -191,7 +191,10 @@ def execute(
                 f"at {run.root}"
             ) from error
         raise
-    after = git_source(run.root).as_dict()
+    from devtools.checks.release_budget import retirement_clock
+
+    with retirement_clock() if result.outcome != "completed" else nullcontext():
+        after = git_source(run.root).as_dict()
     git_revision_stable = _git_revision_stable(before, after)
     git_stable = _git_stable_for_mode(before, after, acceptance=acceptance)
     promoted_log_sha256: str | None = None

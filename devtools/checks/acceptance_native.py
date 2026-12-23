@@ -22,6 +22,7 @@ from devtools.checks.installed_distribution import (
 )
 from devtools.checks.test_run_evidence import file_sha256
 from devtools.git_source import git_source
+from devtools.runs import promotion_guard
 from number_compiler.arithmetic.contracts.input_validation import string_keyed_mapping
 from number_compiler.kernels._native_build import EXTENSION_FLAGS
 
@@ -214,15 +215,9 @@ def _verify_package(
                 or wheel_file_identity(wheel) != original_identity
             ):
                 raise ValueError("package evidence changed before promotion")
-            rows = run.manifest["steps"]
-            if not isinstance(rows, list):
-                raise ValueError("package guard inventory is malformed")
-            guards = [
-                row for row in rows if isinstance(row, dict) and row.get("name") == step
-            ]
-            if len(guards) != 1 or guards[0].get("command") != list(command):
-                raise ValueError("package command does not match guarded execution")
-            promotion = run.promote_tree(snapshot, inventory, guards[0])
+            promotion = run.promote_tree(
+                snapshot, inventory, promotion_guard(run.manifest, step, command)
+            )
         wheel = run.path / relative
         result = _VerifiedWheel(
             wheel, digest, wheel_file_identity(wheel), interpreter, scratch_root

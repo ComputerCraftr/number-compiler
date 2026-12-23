@@ -13,14 +13,16 @@ from devtools.checks import durable_receipts
 from tests.support.private_attributes import private_test_attribute
 
 
+def _example_worktree(*_args: object) -> bytes:
+    return b"worktree /example/worktree\0"
+
+
 def test_first_use_store_is_private_and_existing_unsafe_root_is_refused(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     parent = Path.home() / ".local/share/number-compiler/test-receipts"
     parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    monkeypatch.setattr(
-        durable_receipts, "_git", lambda *_args: b"worktree /example/worktree\0"
-    )
+    monkeypatch.setattr(durable_receipts, "_git", _example_worktree)
     with tempfile.TemporaryDirectory(prefix="store-", dir=parent) as name:
         base = Path(name)
         root = base / "new" / "nested" / "repo-key"
@@ -62,9 +64,7 @@ def test_first_use_store_is_private_and_existing_unsafe_root_is_refused(
 def test_reject_temporary_roots_and_symlink_alias(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    monkeypatch.setattr(
-        durable_receipts, "_git", lambda *_args: b"worktree /example/worktree\0"
-    )
+    monkeypatch.setattr(durable_receipts, "_git", _example_worktree)
     for name in (
         "/tmp/a",
         "/private/tmp/a",
@@ -87,9 +87,11 @@ def test_reject_worktree_and_accept_durable_root(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     worktree = Path.home() / "worktree-example"
-    monkeypatch.setattr(
-        durable_receipts, "_git", lambda *_args: f"worktree {worktree}\0".encode()
-    )
+
+    def worktree_inventory(*_args: object) -> bytes:
+        return f"worktree {worktree}\0".encode()
+
+    monkeypatch.setattr(durable_receipts, "_git", worktree_inventory)
     with pytest.raises(ValueError, match="worktree"):
         durable_receipts.require_durable_receipt_root(worktree / "results", worktree)
     durable = Path.home() / ".local/share/number-compiler/test-receipts"
@@ -100,7 +102,10 @@ def test_reject_worktree_and_accept_durable_root(
 
 
 def test_empty_worktree_inventory_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(durable_receipts, "_git", lambda *_args: b"")
+    def empty_inventory(*_args: object) -> bytes:
+        return b""
+
+    monkeypatch.setattr(durable_receipts, "_git", empty_inventory)
     with pytest.raises(ValueError, match="identify"):
         durable_receipts.require_durable_receipt_root(
             Path.home() / "receipts", Path.home()
@@ -190,13 +195,11 @@ def test_archive_rejects_changed_worktrees_before_index(
         root = Path(name) / "archive"
         with durable_receipts.DurableArchive(root, Path.cwd()) as archive:
             archive.write("objects/a", b"a")
-            monkeypatch.setattr(
-                durable_receipts,
-                "_git",
-                lambda repo, *args: (
-                    original(repo, *args) + b"worktree /new/checkout\0\0"
-                ),
-            )
+
+            def changed_inventory(repo: Path, *args: str) -> bytes:
+                return original(repo, *args) + b"worktree /new/checkout\0\0"
+
+            monkeypatch.setattr(durable_receipts, "_git", changed_inventory)
             with pytest.raises(ValueError, match="inventory changed"):
                 archive.write("index.json", b"index")
             assert not (root / "index.json").exists()

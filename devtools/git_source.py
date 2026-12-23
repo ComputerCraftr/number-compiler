@@ -163,23 +163,26 @@ def acceptance_checkout(
         preserve = True
         raise
     finally:
-        if added and not preserve:
-            after = git_source(checkout)
-            detached = not _git(checkout, "symbolic-ref", "-q", "HEAD", check=False)
-            safe_to_remove = (
-                not after.dirty
-                and after.commit == baseline.commit
-                and detached
-                and _worktree_is_registered(root, checkout)
-            )
-            if safe_to_remove:
-                _git(root, "worktree", "remove", str(checkout))
-                if owns_parent:
-                    parent.rmdir()
-            else:
-                raise AcceptanceCheckoutError(
-                    "acceptance worktree changed and was preserved at "
-                    f"{checkout}; inspect it before cleanup"
+        from devtools.checks.release_budget import retirement_clock
+
+        with retirement_clock():
+            if added and not preserve:
+                after = git_source(checkout)
+                detached = not _git(checkout, "symbolic-ref", "-q", "HEAD", check=False)
+                safe_to_remove = (
+                    not after.dirty
+                    and after.commit == baseline.commit
+                    and detached
+                    and _worktree_is_registered(root, checkout)
                 )
-        elif not added and owns_parent and parent.exists():
-            parent.rmdir()
+                if safe_to_remove:
+                    _git(root, "worktree", "remove", str(checkout))
+                    if owns_parent:
+                        parent.rmdir()
+                else:
+                    raise AcceptanceCheckoutError(
+                        "acceptance worktree changed and was preserved at "
+                        f"{checkout}; inspect it before cleanup"
+                    )
+            elif not added and owns_parent and parent.exists():
+                parent.rmdir()

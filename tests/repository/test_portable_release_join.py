@@ -101,7 +101,7 @@ def test_synthetic_join_refuses_tampering(
             "exports": [export],
         },
     }
-    pins = {}
+    pins: dict[str, str] = {}
     for name, lane in (("p", "python"), ("q", "proofs")):
         origin = encoded(
             {

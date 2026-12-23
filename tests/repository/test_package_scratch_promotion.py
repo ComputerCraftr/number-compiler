@@ -5,6 +5,7 @@ import json
 import os
 import shutil
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, cast
 
@@ -21,6 +22,7 @@ from devtools.checks.validation_policy import (
     PYTHON_TEST_SECONDS,
 )
 from devtools.runs import EvidenceRun
+from tests.support.private_attributes import private_test_attribute
 
 
 def test_package_scratch_promotion(
@@ -114,7 +116,10 @@ def test_package_scratch_promotion(
         return True
 
     try:
-        build = acceptance_native._build_verified_wheel
+        build = cast(
+            Callable[..., Any],
+            private_test_attribute(acceptance_native, "_build_verified_wheel"),
+        )
         result = build(
             cast(EvidenceRun, run), execute, "native", retain_installation=True
         )
@@ -166,4 +171,8 @@ def test_durable_wheel_pair_cannot_omit_promotion(tmp_path: Path) -> None:
         "git_source": source,
     }
     with pytest.raises(ValueError, match="lacks promoted package evidence"):
-        release_lane_evidence._wheel_pair(tmp_path, (pair,), source, durable=True)
+        wheel_pair = cast(
+            Callable[..., Any],
+            private_test_attribute(release_lane_evidence, "_wheel_pair"),
+        )
+        wheel_pair(tmp_path, (pair,), source, durable=True)

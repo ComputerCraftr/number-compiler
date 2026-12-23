@@ -16,6 +16,10 @@ from typing import Any
 
 from devtools.checks.installed_distribution import verify_wheel_proof_payloads
 from devtools.runs import run_reported
+from number_compiler.arithmetic.contracts.input_validation import (
+    is_object_list,
+    string_keyed_mapping,
+)
 
 
 def read_safe(root: Path, relative: str) -> bytes:
@@ -72,10 +76,11 @@ def pinned_json(root: Path, path: str, pin: str) -> dict[str, Any]:
     payload = read_safe(root, path)
     if digest(payload) != pin:
         raise ValueError("evidence digest mismatch")
-    value = json.loads(payload)
-    if type(value) is not dict:
+    value: object = json.loads(payload)
+    result = string_keyed_mapping(value)
+    if result is None:
         raise ValueError("expected object")
-    return value
+    return dict(result)
 
 
 def origin_path(root: Path, name: str) -> str:
@@ -129,18 +134,20 @@ def verify(
             or manifest.get("outcome") != "completed"
         ):
             raise ValueError("lane origin or manifest mismatch")
-        validation = origin.get("validation")
-        if type(validation) is not dict or validation.get("source") != step.get(
-            "source"
-        ):
+        validation = string_keyed_mapping(origin.get("validation"))
+        if validation is None or validation.get("source") != step.get("source"):
             raise ValueError("invalid lane validation")
         artifacts = validation.get("artifacts")
-        if type(artifacts) is not list or not artifacts:
+        if not is_object_list(artifacts) or not artifacts:
             raise ValueError("missing artifact inventory")
         for item in artifacts:
-            if type(item) is not dict or digest(
-                read_safe(root, f"runs/{name}/{item['path']}")
-            ) != item.get("sha256"):
+            artifact = string_keyed_mapping(item)
+            if artifact is None:
+                raise ValueError("relocated artifact digest mismatch")
+            relative = artifact.get("path")
+            if type(relative) is not str or digest(
+                read_safe(root, f"runs/{name}/{relative}")
+            ) != artifact.get("sha256"):
                 raise ValueError("relocated artifact digest mismatch")
         origins[lane] = origin
     python = origins["python"]["validation"]

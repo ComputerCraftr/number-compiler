@@ -38,6 +38,10 @@ from devtools.checks.process_guard import GuardLockBusy
 from devtools.checks.proof_turn import TurnTimedOut
 from devtools.checks.validation_policy import evidence_limits
 from devtools.git_source import git_source
+from number_compiler.arithmetic.contracts.input_validation import (
+    is_object_list,
+    string_keyed_mapping,
+)
 from number_compiler.kernels._native_build import EXTENSION_FLAGS
 
 _IMAGE = re.compile(r"[^\s@]+@sha256:[0-9a-f]{64}\Z")
@@ -136,14 +140,17 @@ def image_identity(context: str, image: str) -> str:
         text=True,
         timeout=15,
     )
-    rows = json.loads(payload)
-    if not isinstance(rows, list) or len(rows) != 1 or not isinstance(rows[0], dict):
+    rows: object = json.loads(payload)
+    if not is_object_list(rows) or len(rows) != 1:
         raise ValueError("local image inspection failed")
-    identity, tags = rows[0].get("Id"), rows[0].get("RepoDigests")
+    row = string_keyed_mapping(rows[0])
+    if row is None:
+        raise ValueError("local image inspection failed")
+    identity, tags = row.get("Id"), row.get("RepoDigests")
     if (
         not isinstance(identity, str)
         or not re.fullmatch(r"sha256:[0-9a-f]{64}", identity)
-        or not isinstance(tags, list)
+        or not is_object_list(tags)
         or not any(
             isinstance(tag, str) and tag.rpartition("@")[2] == image.rpartition("@")[2]
             for tag in tags
@@ -338,9 +345,11 @@ def validate_outputs(
         if len(wheels) != 1:
             raise ValueError(f"expected exactly one {mode} wheel")
         required.update({f"{mode}-entry.json", f"{mode}-inventory.json"})
-        report = json.loads((root / f"{mode}-inventory.json").read_text())
+        report = string_keyed_mapping(
+            json.loads((root / f"{mode}-inventory.json").read_text())
+        )
         expected_modules = {name: mode == "native" for name in sorted(EXTENSION_FLAGS)}
-        suffix = report.get("extension_suffix") if isinstance(report, dict) else None
+        suffix = report.get("extension_suffix") if report is not None else None
         expected_suffix = (
             f".cpython-{python_minor.replace('.', '')}-{architecture}-linux-gnu.so"
         )
@@ -349,11 +358,16 @@ def validate_outputs(
         if guest_suffix is not None and guest_suffix != suffix:
             raise ValueError("native and pure guest ABIs differ")
         guest_suffix = suffix
+        modules = (
+            string_keyed_mapping(report.get("extensions"))
+            if report is not None
+            else None
+        )
         if (
-            not isinstance(report, dict)
+            report is None
             or type(report.get("native_calls")) is not int
-            or not isinstance(report.get("extensions"), dict)
-            or any(type(value) is not bool for value in report["extensions"].values())
+            or modules is None
+            or any(type(value) is not bool for value in modules.values())
             or len(expected_modules) != 7
             or report
             != {

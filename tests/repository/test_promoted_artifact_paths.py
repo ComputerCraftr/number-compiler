@@ -9,6 +9,7 @@ import pytest
 from devtools.checks.artifact_promotion import verify_promoted_artifact
 from devtools.checks.durable_receipts import AnchoredRun
 from devtools.runs import EvidenceRun
+from tests.support.private_attributes import set_private_test_attribute
 
 
 def test_promoted_artifact_rejects_changed_content_and_linked_parent(
@@ -48,7 +49,7 @@ def test_promotion_requires_live_run_source(
 
     run = EvidenceRun.__new__(EvidenceRun)
     run.root = tmp_path
-    run._durable = cast(AnchoredRun, object())
+    set_private_test_attribute(run, "_durable", cast(AnchoredRun, object()))
     run.manifest = {"git_source_before": Source("expected").as_dict()}
     guard = {
         "command": ["test"],
@@ -58,11 +59,22 @@ def test_promotion_requires_live_run_source(
         "child_returncode": 0,
         "cleanup_confirmed": True,
     }
-    monkeypatch.setattr(source_module, "git_source", lambda _: Source("wrong"))
+
+    def wrong_source(_path: Path) -> Source:
+        return Source("wrong")
+
+    monkeypatch.setattr(source_module, "git_source", wrong_source)
     with pytest.raises(ValueError, match="live run source"):
         run.promote_tree(tmp_path, {"x": "0" * 64}, guard)
     snapshots = iter((Source("expected"), Source("wrong")))
-    monkeypatch.setattr(source_module, "git_source", lambda _: next(snapshots))
-    monkeypatch.setattr(artifact_promotion, "promote_artifacts", lambda *_: {})
+
+    def next_source(_path: Path) -> Source:
+        return next(snapshots)
+
+    def empty_promotion(*_args: object) -> dict[str, str]:
+        return {}
+
+    monkeypatch.setattr(source_module, "git_source", next_source)
+    monkeypatch.setattr(artifact_promotion, "promote_artifacts", empty_promotion)
     with pytest.raises(ValueError, match="changed during publication"):
         run.promote_tree(tmp_path, {"x": "0" * 64}, guard)

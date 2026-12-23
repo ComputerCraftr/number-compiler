@@ -238,9 +238,10 @@ def test_durable_turns_promote_only_guarded_scratch(
         path.write_bytes(data)
         path.chmod(0o600)
 
-    monkeypatch.setattr(
-        durable_receipts, "require_durable_receipt_root", lambda *_: None
-    )
+    def accept_root(*_args: object) -> None:
+        return None
+
+    monkeypatch.setattr(durable_receipts, "require_durable_receipt_root", accept_root)
     monkeypatch.setattr(durable_receipts, "write_durable_receipt", write)
     ctx = replace(
         ctx, run_root=bounded, durable=True, durable_run=cast(EvidenceRun, Owner())

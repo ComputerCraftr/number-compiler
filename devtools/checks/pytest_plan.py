@@ -43,7 +43,7 @@ from devtools.checks.test_run_evidence import (
 from devtools.checks.validation_policy import ExecutionPolicy
 from devtools.checks.worktree_evidence import dirty_source_digest
 from devtools.git_source import git_source
-from devtools.runs import EvidenceRun
+from devtools.runs import EvidenceRun, promotion_guard
 from number_compiler.arithmetic.contracts.input_validation import (
     is_object_list,
     string_keyed_mapping,
@@ -447,17 +447,9 @@ def run_pytest_workers(
             require_acceptance_verified=False,
         )
         if snapshot is not None:
-            rows = run.manifest.get("steps")
-            if not isinstance(rows, list):
-                raise ValueError("missing worker guard inventory")
-            guards = [
-                row
-                for row in rows
-                if isinstance(row, dict) and row.get("name") == suite
-            ]
-            if len(guards) != 1 or guards[0].get("command") != list(command):
-                raise ValueError("worker command does not match its guard")
-            promotion = run.promote_tree(snapshot, inventory, guards[0])
+            promotion = run.promote_tree(
+                snapshot, inventory, promotion_guard(run.manifest, suite, command)
+            )
             durable_report = validate_parallel_release(
                 run.path / f"{suite}.xml",
                 run.root,

@@ -117,6 +117,26 @@ def tool_versions(root: Path | None = None) -> dict[str, str]:
     return result
 
 
+def promotion_guard(
+    manifest: Mapping[str, object], step: str, command: tuple[str, ...]
+) -> Mapping[str, object]:
+    """Require one exact launch for a worker, proof export or wheel promotion."""
+    from number_compiler.arithmetic.contracts.input_validation import is_object_list
+
+    rows = manifest.get("steps")
+    if not is_object_list(rows):
+        raise ValueError("guard inventory is malformed")
+    matches = [
+        guard
+        for row in rows
+        if (guard := string_keyed_mapping(row)) is not None
+        and guard.get("name") == step
+    ]
+    if len(matches) != 1 or matches[0].get("command") != list(command):
+        raise ValueError("command does not match guarded execution")
+    return matches[0]
+
+
 class EvidenceRun:
     """One exclusive output directory; unfinished work never becomes a pass."""
 
@@ -236,6 +256,7 @@ class EvidenceRun:
             promote_artifacts,
         )
         from number_compiler.arithmetic.contracts.input_validation import (
+            is_object_list,
             string_keyed_mapping,
         )
 
@@ -245,7 +266,7 @@ class EvidenceRun:
         if (
             before is None
             or after is None
-            or not isinstance(command, list)
+            or not is_object_list(command)
             or any(type(x) is not str for x in command)
         ):
             raise ValueError("guard source or command is malformed")
@@ -260,7 +281,7 @@ class EvidenceRun:
         if type(child_returncode) is not int:
             raise ValueError("guard return code is malformed")
         evidence = PromotionEvidence(
-            tuple(command),
+            tuple(x for x in command if isinstance(x, str)),
             before,
             after,
             str(guard.get("outcome")),
@@ -294,9 +315,11 @@ class EvidenceRun:
     def finish(self, outcome: str) -> None:
         if self.closed:
             raise ValueError("evidence already completed")
+        from devtools.checks.release_budget import retirement_clock
         from devtools.git_source import git_source
 
-        after = git_source(self.root)
+        with retirement_clock() if outcome != "completed" else contextlib.nullcontext():
+            after = git_source(self.root)
         same_identity = (
             after.commit == self._git_before.commit
             and after.tree == self._git_before.tree

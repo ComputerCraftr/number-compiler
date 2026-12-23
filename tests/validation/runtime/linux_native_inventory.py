@@ -44,7 +44,7 @@ def literal_predecessor() -> int:
 
 
 def inventory(mode: str) -> dict[str, object]:
-    if mode not in ("native", "pure") or set(EXTENSION_FLAGS) != _EXPECTED:
+    if mode not in ("native", "pure") or frozenset(EXTENSION_FLAGS) != _EXPECTED:
         raise ValueError("unknown mode or changed extension inventory")
     modules = {
         extension: importlib.util.find_spec("number_compiler.kernels." + extension)
