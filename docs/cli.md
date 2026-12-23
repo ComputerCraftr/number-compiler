@@ -11,7 +11,12 @@ receipt. Use `--no-value` if you only need the information report.
 Reverse/add flips the digits and adds the reversed number to the original.
 For example, one decimal step from 120 gives `120 + 21 = 141`.
 The `2rev10` and `5rev10` operations flip the digits first, then multiply
-by 2 or 5. Collatz divides an even number by 2 or multiplies an odd number
+by 2 or 5. For base 6, use `2rev6` or `3rev6`. For base 14, use `2rev14`.
+For example, `number-compiler 3rev6 --seed 1 --nth 2` prints 9 in decimal.
+Each of these three commands steps through the requested index and refuses
+requests beyond the step or state-bit budget.
+
+Collatz divides an even number by 2 or multiplies an odd number
 by 3 and adds 1. From 6, the first two Collatz steps give 3 and 10.
 
 ```sh
@@ -851,6 +856,9 @@ The ordinary `temporal.open-ring` demand retains its 32-F-step limit.
 | Family | Index unit | Parameters | Term information | Event information |
 | --- | --- | --- | --- | --- |
 | `reverse-add` | `iterations` | `--seed`, `--base` | `temporal`, `metrics`, `spatial.mirror`, `spatial.carry-gram`, `temporal.macro`, `temporal.matrix`, `arithmetic.hasse`, `arithmetic.modular`, `temporal.accumulator`, `temporal.mirrored-diagonal`, `temporal.open-ring`, `temporal.closed-form`, `temporal.stencil`, `spatial.bank-morphism`, `temporal.matrix.trace` | — |
+| `2rev6` | `iterations` | `--seed` | `metrics` | — |
+| `3rev6` | `iterations` | `--seed` | `metrics` | — |
+| `2rev14` | `iterations` | `--seed` | `metrics` | — |
 | `2rev10` | `iterations` | `--seed` | `temporal`, `metrics`, `temporal.matrix`, `temporal.closed-form`, `arithmetic.hasse`, `arithmetic.modular`, `temporal.accumulator`, `temporal.clock`, `temporal.carry-safety`, `spatial.stencil`, `spatial.digit-band`, `spatial.hermite`, `temporal.bank`, `temporal.open-ring`, `temporal.birth-layers`, `spatial.pair-bank`, `spatial.bank-morphism`, `spatial.bank-window`, `temporal.grammar`, `temporal.radix-walsh`, `arithmetic.radix25-shift`, `temporal.matrix.trace` | — |
 | `5rev10` | `iterations` | `--seed` | `temporal`, `metrics`, `temporal.bank`, `arithmetic.modular`, `arithmetic.hasse`, `temporal.closed-form`, `temporal.matrix`, `spatial.digit-band`, `spatial.hermite`, `temporal.matrix.trace` | — |
 | `xor2rev8` | `iterations` | `--seed` | `spatial.digit-band`, `spatial.hermite`, `metrics` | — |
