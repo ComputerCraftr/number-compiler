@@ -44,8 +44,12 @@ def oracle(tmp_path_factory: pytest.TempPathFactory) -> Path:
     (
         "short",
         "route",
-        pytest.param("nonreturn", marks=pytest.mark.explicit_exhaustive),
-        pytest.param("long", marks=pytest.mark.explicit_exhaustive),
+        pytest.param(
+            "nonreturn", marks=(pytest.mark.exhaustive, pytest.mark.explicit_exhaustive)
+        ),
+        pytest.param(
+            "long", marks=(pytest.mark.exhaustive, pytest.mark.explicit_exhaustive)
+        ),
     ),
 )
 @pytest.mark.parametrize("cache", ("fresh", "polluted"))
