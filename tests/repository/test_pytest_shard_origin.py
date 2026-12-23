@@ -480,3 +480,62 @@ def test_installed_resume_rechecks_new_venv_and_binds_wheel_kind(
     changed = capture(moved, (other, pure))
     with pytest.raises(ValueError, match="context"):
         origin.verify_shard_origin(changed, attempt, shard)
+
+
+def test_shard_runtime_checks_bracket_nested_validation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ctx, _env, attempt, shard = _verified_attempt(tmp_path, monkeypatch)
+    actual_tree = cast(Callable[[Path], str], private_test_attribute(origin, "_tree"))
+    seen: list[Path] = []
+
+    def counting_tree(path: Path) -> str:
+        seen.append(path)
+        return actual_tree(path)
+
+    monkeypatch.setattr(origin, "_tree", counting_tree)
+    origin.verify_shard_origin(ctx, attempt, shard)
+    assert len(seen) == 2 * len(ctx.runtime_roots)
+
+    original_plan = cast(
+        Callable[..., tuple[Shard, ...]],
+        private_test_attribute(origin, "_verify_plan_origin"),
+    )
+
+    def tampering_plan(
+        context: origin.OriginContext,
+        collection: Path,
+        plan: Path,
+    ) -> tuple[Shard, ...]:
+        result = original_plan(context, collection, plan)
+        root = ctx.runtime_roots[0][1]
+        (root / "bin/python").write_text("changed interpreter")
+        return result
+
+    monkeypatch.setattr(origin, "_verify_plan_origin", tampering_plan)
+    with pytest.raises(ValueError, match="environment or toolchain changed"):
+        origin.verify_shard_origin(ctx, attempt, shard)
+
+
+def test_shard_rejects_wheel_changed_during_nested_validation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ctx, _env, attempt, shard = _verified_attempt(tmp_path, monkeypatch)
+    original = cast(
+        Callable[..., tuple[Shard, ...]],
+        private_test_attribute(origin, "_verify_plan_origin"),
+    )
+
+    def tampering_plan(
+        context: origin.OriginContext,
+        collection: Path,
+        plan: Path,
+    ) -> tuple[Shard, ...]:
+        result = original(context, collection, plan)
+        wheel = Path(str(ctx.wheels[0]["path"]))
+        wheel.write_bytes(wheel.read_bytes() + b"changed")
+        return result
+
+    monkeypatch.setattr(origin, "_verify_plan_origin", tampering_plan)
+    with pytest.raises(ValueError, match="wheel changed"):
+        origin.verify_shard_origin(ctx, attempt, shard)

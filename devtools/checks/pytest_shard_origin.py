@@ -388,7 +388,6 @@ def begin_origin(
     else:
         if collection is None or plan is None:
             raise ValueError("shard requires a runner-issued collection and plan")
-        verify_collection_origin(context, collection)
         planned = verify_plan_origin(context, collection, plan)
         if shard not in planned:
             raise ValueError("shard is not in the sealed plan")
@@ -515,13 +514,12 @@ def _finish_origin(ticket: OriginTicket, turn: CompletedTurn) -> Path:
         raise ValueError("selection changed during execution")
     if ticket.collection is not None:
         collection = Path(str(ticket.collection["path"]))
-        verify_collection_origin(context, collection)
         if _ordinary(collection) != ticket.collection:
             raise ValueError("collection changed during execution")
         if ticket.plan is None:
             raise ValueError("missing pre-launch plan")
         plan = Path(str(ticket.plan["path"]))
-        if ticket.shard not in verify_plan_origin(context, collection, plan):
+        if ticket.shard not in _verify_plan_origin(context, collection, plan):
             raise ValueError("shard was removed from plan")
         if _ordinary(plan) != ticket.plan:
             raise ValueError("plan changed during execution")
@@ -633,7 +631,6 @@ def _finish_origin(ticket: OriginTicket, turn: CompletedTurn) -> Path:
 
 
 def _load_origin(context: OriginContext, attempt: Path, kind: str) -> dict[str, object]:
-    _current(context)
     attempt = _attempt(context, attempt)
     path = _origin_path(context, attempt)
     info = path.lstat()
@@ -720,11 +717,16 @@ def _load_origin(context: OriginContext, attempt: Path, kind: str) -> dict[str, 
             ]
             if len(matching) != 1:
                 raise ValueError("origin artifact differs from promotion inventory")
-    _current(context)
     return dict(record)
 
 
 def verify_collection_origin(context: OriginContext, collection: Path) -> None:
+    _current(context)
+    _verify_collection_origin(context, collection)
+    _current(context)
+
+
+def _verify_collection_origin(context: OriginContext, collection: Path) -> None:
     attempt = _attempt(context, collection.parent)
     if collection != attempt / "nodes.json":
         raise ValueError("foreign collection path")
@@ -765,7 +767,7 @@ def _plan_shards(collection: Path, plan: Path) -> tuple[Shard, ...]:
 def issue_plan_origin(context: OriginContext, collection: Path, plan: Path) -> Path:
     """Seal a recomputed plan only after authenticating its full collection."""
     _current(context)
-    verify_collection_origin(context, collection)
+    _verify_collection_origin(context, collection)
     if plan.is_symlink() or plan.parent.resolve(strict=True) != context.run_root:
         raise ValueError("plan must be a direct run child")
     _plan_shards(collection, plan)
@@ -786,7 +788,15 @@ def verify_plan_origin(
     context: OriginContext, collection: Path, plan: Path
 ) -> tuple[Shard, ...]:
     _current(context)
-    verify_collection_origin(context, collection)
+    shards = _verify_plan_origin(context, collection, plan)
+    _current(context)
+    return shards
+
+
+def _verify_plan_origin(
+    context: OriginContext, collection: Path, plan: Path
+) -> tuple[Shard, ...]:
+    _verify_collection_origin(context, collection)
     if plan.is_symlink() or plan.parent.resolve(strict=True) != context.run_root:
         raise ValueError("foreign bounded plan")
     path = _store(context) / ("plan-" + plan.name + ".json")
@@ -812,6 +822,8 @@ def verify_plan_origin(
 
 
 def verify_shard_origin(context: OriginContext, attempt: Path, shard: Shard) -> None:
+    # Bind the entire read-only validation, including its plan and collection.
+    _current(context)
     attempt = _attempt(context, attempt)
     record = _load_origin(context, attempt, "bounded-shard")
     expected = {
@@ -832,7 +844,6 @@ def verify_shard_origin(context: OriginContext, attempt: Path, shard: Shard) -> 
     collection_name = collection["path"]
     assert isinstance(collection_name, str)
     collection_path = Path(collection_name)
-    verify_collection_origin(context, collection_path)
     if _ordinary(collection_path) != collection:
         raise ValueError("shard collection changed")
     plan = string_keyed_mapping(record.get("plan"))
@@ -841,10 +852,11 @@ def verify_shard_origin(context: OriginContext, attempt: Path, shard: Shard) -> 
     plan_name = plan["path"]
     assert isinstance(plan_name, str)
     plan_path = Path(plan_name)
-    if _ordinary(plan_path) != plan or shard not in verify_plan_origin(
+    if _ordinary(plan_path) != plan or shard not in _verify_plan_origin(
         context, collection_path, plan_path
     ):
         raise ValueError("shard plan changed")
+    _current(context)
 
 
 def _attempt_paths(context: OriginContext, attempt: Path) -> tuple[Path | None, Path]:
