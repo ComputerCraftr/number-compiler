@@ -28,7 +28,9 @@ from number_compiler.arithmetic.contracts.input_validation import (
 )
 
 
-def _publish_identical(path: Path, payload: bytes, repository: Path) -> None:
+def publish_identical_seal_artifact(
+    path: Path, payload: bytes, repository: Path
+) -> None:
     """Create an artifact once or verify an identical previous publication."""
     from devtools.checks.artifact_promotion import verify_promoted_artifact
     from devtools.checks.durable_receipts import write_durable_receipt
@@ -67,7 +69,7 @@ def seal_bounded_release(context: OriginContext) -> dict[str, object]:
         payload = staged.read_bytes()
         if sha256(payload).hexdigest() != report.output_sha256:
             raise ValueError("staged coverage changed during publication")
-        _publish_identical(checked_output, payload, context.repository)
+        publish_identical_seal_artifact(checked_output, payload, context.repository)
     output = checked_output
     paths = [
         collection,
@@ -108,7 +110,7 @@ def seal_bounded_release(context: OriginContext) -> dict[str, object]:
         "artifacts": [artifact_record(run, p) for p in paths],
     }
     target = root / "release-seal.json"
-    _publish_identical(
+    publish_identical_seal_artifact(
         target, json.dumps(seal, sort_keys=True).encode(), context.repository
     )
     return {

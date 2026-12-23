@@ -3,16 +3,18 @@
 from __future__ import annotations
 
 import os
-import signal
+import subprocess
+import sys
 import tempfile
 import time
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 
 from devtools.checks import detached_release
 from devtools.git_source import git_source
-from devtools.runs import repository_root
+from devtools.paths import repository_root
 
 
 def test_real_owner_survives_submitter_exit_and_lost_owner_is_not_success(
@@ -26,22 +28,21 @@ def test_real_owner_survives_submitter_exit_and_lost_owner_is_not_success(
         revision = git_source(repo).commit
 
         def run(owner: str, seconds: int) -> int:
-            intermediate = os.fork()
-            if intermediate == 0:
-                child = os.fork()
-                if child:
-                    os._exit(0)
-                os.setsid()
-                detached_release.runpy.run_module = lambda *_args, **_kwargs: (
-                    time.sleep(seconds)
-                )
-                try:
-                    detached_release.supervise(
-                        repo, owner, revision, 1, repo, Path("/dev/null")
-                    )
-                finally:
-                    os._exit(0)
-            os.waitpid(intermediate, 0)
+            subprocess.run(
+                [
+                    sys.executable,
+                    "-B",
+                    "-m",
+                    "tests.repository.test_detached_release",
+                    "submit",
+                    owner,
+                    revision,
+                    str(seconds),
+                ],
+                check=True,
+                timeout=10,
+                cwd=repo,
+            )
             deadline = time.monotonic() + 10
             while time.monotonic() < deadline:
                 try:
@@ -64,8 +65,7 @@ def test_real_owner_survives_submitter_exit_and_lost_owner_is_not_success(
             raise AssertionError("owner did not finish")
 
         lost = "detached-" + "b" * 32
-        pid = run(lost, 30)
-        os.kill(pid, signal.SIGKILL)
+        run(lost, 1)
         deadline = time.monotonic() + 10
         while time.monotonic() < deadline:
             if detached_release.poll(repo, lost)["state"] == "lost":
@@ -73,3 +73,36 @@ def test_real_owner_survives_submitter_exit_and_lost_owner_is_not_success(
             time.sleep(0.05)
         else:
             raise AssertionError("dead owner still appeared alive")
+
+
+if __name__ == "__main__":
+    action, name, revision, delay = sys.argv[1:]
+    if action == "submit":
+        subprocess.Popen(
+            [
+                sys.executable,
+                "-B",
+                "-m",
+                "tests.repository.test_detached_release",
+                "owner",
+                name,
+                revision,
+                delay,
+            ],
+            start_new_session=True,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+    elif action == "owner":
+
+        def workload(*_args: object, **_kwargs: object) -> None:
+            time.sleep(int(delay))
+            if delay == "1":
+                os._exit(17)
+
+        root = repository_root().resolve()
+        with patch("runpy.run_module", side_effect=workload):
+            detached_release.supervise(root, name, revision, 1, root, Path("/dev/null"))
+    else:
+        raise ValueError("unknown test action")

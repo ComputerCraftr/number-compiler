@@ -27,6 +27,7 @@ from devtools.checks.durable_receipts import (
 from devtools.checks.process_guard import process_snapshot
 from devtools.checks.release_workers import MAX_WORKERS
 from devtools.git_source import git_source
+from number_compiler.arithmetic.contracts.input_validation import string_keyed_mapping
 
 
 class _BoundedLog(io.TextIOBase):
@@ -110,10 +111,10 @@ def _read(path: Path, repository: Path) -> dict[str, object]:
             raise ValueError("detached job directory changed")
     finally:
         os.close(held)
-    value = json.loads(payload)
-    if not isinstance(value, dict):
+    value = string_keyed_mapping(json.loads(payload))
+    if value is None:
         raise ValueError("invalid detached job record")
-    return value
+    return dict(value)
 
 
 def submit(repository: Path, workers: int, timings: Path, lock: Path) -> str:
