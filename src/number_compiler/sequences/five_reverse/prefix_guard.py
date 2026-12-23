@@ -51,7 +51,9 @@ class PrefixGuardResult:
         return first if all(value == first for value in self.per_carry) else None
 
 
-def prefix_transition(prefix: int, width: int, next_digit: int) -> PrefixGuardResult | None:
+def prefix_transition(
+    prefix: int, width: int, next_digit: int
+) -> PrefixGuardResult | None:
     """Check all possible lower-side carry ports; no source is issued here."""
     if type(width) is not int or not 2 <= width <= MAX_PREFIX_DIGITS:
         raise ValueError("prefix width must be in 2..90")
@@ -89,7 +91,9 @@ def _trailing_decimal_zeros(source: int, length: int) -> int:
     return low
 
 
-def source_prefix_after_two(source: int, width: int, *, max_state_bits: int) -> PrefixGuardResult | None:
+def source_prefix_after_two(
+    source: int, width: int, *, max_state_bits: int
+) -> PrefixGuardResult | None:
     """Observe a prefix only when the finite source proves width/nonoverlap."""
     if type(source) is not int or source < 0:
         raise ValueError("source must be a nonnegative integer")

@@ -172,6 +172,18 @@ physical width and trim bridge is covered by literal controls and remains
 open in Isabelle.
 [Selected pair theory](../proofs/isabelle/families/five_reverse/selected_pair/Five_Reverse_Selected_Pair.thy)
 
+For a five-reversal prefix, the next two steps can shorten the number.
+`FiveReverseTerm.source_prefix_after_two(k)` checks the original seed and
+returns the possible prefixes in incoming carry order from 0 through 4.
+Only a unanimous menu supplies an exact prefix. A refusal leaves the ordinary
+evaluation path unchanged.
+
+The [conditional prefix guard](../proofs/isabelle/families/five_reverse/prefix_guard/Five_Reverse_Prefix_Guard.thy)
+in `Five_Reverse_Prefix_Guard_Check` checks the multiplication split, two-step
+width summary, two shrinking examples and alternation given closed phase sets.
+The 170-prefix graph from 258 is an executable regression. The proof does
+not establish that every physical step stays inside the graph.
+
 The [`Five_Reverse_Uniform_Band_Check`](../proofs/isabelle/families/five_reverse/ROOT) session checks a separate full-endpoint
 action. It proves the exact receiving word for a uniform interior after
 the incoming carry, shows the receiving digit stays nonzero, and checks

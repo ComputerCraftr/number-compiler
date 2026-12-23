@@ -3,12 +3,12 @@
 from collections import deque
 
 import pytest
+
+from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.sequences.five_reverse.prefix_guard import (
     prefix_transition,
     source_prefix_after_two,
 )
-
-from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.sequences.five_reverse.term import FiveReverseTerm
 
 
@@ -39,9 +39,13 @@ def test_bounded_literal_source_menus() -> None:
                 assert observed.second_widths is not None
                 assert len(str(actual)) in observed.second_widths
                 if observed.width_effect is not None:
-                    assert observed.width_effect.delta == len(str(actual)) - len(str(seed))
+                    assert observed.width_effect.delta == len(str(actual)) - len(
+                        str(seed)
+                    )
                     assert observed.width_effect.minimum == min(
-                        0, len(str(first)) - len(str(seed)), len(str(actual)) - len(str(seed))
+                        0,
+                        len(str(first)) - len(str(seed)),
+                        len(str(actual)) - len(str(seed)),
                     )
                 assert len(str(actual)) >= width
                 prefix = int(str(actual)[:width])
@@ -102,3 +106,15 @@ def test_decimal_trailing_width_is_not_binary_valuation() -> None:
     value = 11200
     assert _trailing_decimal_zeros(value, 5) == 2
     assert (value & -value).bit_length() - 1 == 6
+
+
+@pytest.mark.parametrize("bad_inlet", (-1, 2, True))
+def test_invalid_prefix_inlet_refuses(bad_inlet: int) -> None:
+    assert prefix_transition(258, 3, bad_inlet) is None
+
+
+def test_retired_prefix_source_refuses() -> None:
+    with FiveReverseTerm(25801, 0, max_steps=2, max_state_bits=64) as term:
+        assert term.source_prefix_after_two(3) is not None
+    with pytest.raises(ValueError, match="disposed"):
+        term.source_prefix_after_two(3)
