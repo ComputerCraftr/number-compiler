@@ -125,3 +125,83 @@ def test_green_junit_never_overrides_failed_guard(
     )
     with pytest.raises(ValueError, match="unsuccessful aggregate worker guard"):
         validate(junit, source, PLAN_FULL)
+
+
+def test_promoted_plan_requires_one_actual_worker_guard(tmp_path: Path) -> None:
+    import json
+
+    from devtools.checks import test_run_evidence as evidence
+    from devtools.checks.validation_policy import (
+        PYTHON_MEMORY_BYTES,
+        PYTHON_SUITE_SECONDS,
+    )
+    from devtools.git_source import GitSource
+    from tests.support.private_attributes import private_test_attribute
+
+    validate = cast(
+        Callable[[Path, GitSource, str | None], None],
+        private_test_attribute(evidence, "_validate_acceptance_manifest"),
+    )
+    source = GitSource("commit", "tree", "sha1", False)
+    identity = source.as_dict()
+    scratch = tmp_path / "retired"
+    command = [
+        "--worker-plan",
+        str(scratch / "unit-request.json"),
+        f"--junitxml={scratch / 'unit.xml'}",
+    ]
+    artifacts: list[dict[str, str]] = []
+    for name in ("unit.xml", "unit-request.json", "unit-workers/summary.json"):
+        path = tmp_path / name
+        path.parent.mkdir(exist_ok=True, mode=0o700)
+        path.write_text(name)
+        path.chmod(0o600)
+        artifacts.append({"path": name, "sha256": evidence.file_sha256(path)})
+    promotion = dict(
+        name="unit-promotion",
+        outcome="verified",
+        command=command,
+        scratch_root=str(scratch),
+        source=identity,
+        artifacts=artifacts,
+    )
+    guard = dict(
+        name="unit",
+        command=command,
+        outcome="completed",
+        process_outcome="completed",
+        child_returncode=0,
+        cleanup_confirmed=True,
+        git_source_before=identity,
+        git_source_after=identity,
+        timeout_seconds=PYTHON_SUITE_SECONDS,
+        memory_limit_bytes=PYTHON_MEMORY_BYTES,
+    )
+    detail = dict(
+        junit_sha256=artifacts[0]["sha256"],
+        summary_sha256=artifacts[2]["sha256"],
+        execution_mode=evidence.PLAN_SELECTED,
+    )
+    verified = dict(name="unit-evidence", outcome="validated", detail=detail)
+
+    def check(*guards: object) -> None:
+        manifest = dict(
+            evidence_mode="acceptance",
+            outcome="completed",
+            acceptance_verified=True,
+            cacheable=True,
+            reusable=True,
+            git_source_before=identity,
+            git_source_after=identity,
+            steps=[*guards, promotion, verified],
+        )
+        (tmp_path / "manifest.json").write_text(json.dumps(manifest))
+        validate(tmp_path / "unit.xml", source, evidence.PLAN_SELECTED)
+
+    check(guard)
+    with pytest.raises(ValueError, match="does not bind"):
+        check()
+    with pytest.raises(ValueError, match="requires one"):
+        check(guard, guard)
+    with pytest.raises(ValueError, match="unsuccessful"):
+        check({**guard, "cleanup_confirmed": False})

@@ -403,7 +403,8 @@ def _validate_acceptance_manifest(
         guards = [
             step
             for step in steps
-            if step.get("command") == command
+            if step is not promotion
+            and step.get("command") == command
             and _step_runs_command(step, f"--junitxml={scratch_xml}")
             and _step_runs_command(step, scratch_request)
         ]
