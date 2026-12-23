@@ -226,6 +226,26 @@ session Double_Reverse_Seed196_Reduction in seed196_reduction = Double_Reverse_S
   options [document = false, quick_and_dirty = false]
   theories Double_Reverse_Seed196_Reduction
 
+session Double_Reverse_Seed37_Five in seed37_five = Double_Reverse_Seed196_Reduction +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Seed37_Five
+
+session Double_Reverse_Seed37_Five_Local in seed37_five_local = Double_Reverse_Seed37_Five +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Seed37_Five_Local
+
+session Double_Reverse_Seed37_Five_Windows in seed37_five_windows = Double_Reverse_Seed37_Five_Local +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Seed37_Five_Windows
+
+session Double_Reverse_Seed37_Five_Growth in seed37_five_growth = Double_Reverse_Seed37_Five_Windows +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Seed37_Five_Growth
+
+session Double_Reverse_Seed37_Five_Cover in seed37_five_cover = Double_Reverse_Seed37_Five_Growth +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Seed37_Five_Cover
+
 session Double_Reverse_Seed196_Half in seed196_half = Double_Reverse_Seed196_Reduction +
   options [document = false, quick_and_dirty = false]
   theories Double_Reverse_Seed196_Half
