@@ -209,11 +209,16 @@ def bounded_python_lane(
 ) -> bool:
     """Keep both installations live until every planned result has been sealed."""
     from devtools.checks.acceptance_native import acceptance_native
-    from devtools.checks.bounded_release_evidence import seal_bounded_release
+    from devtools.checks.bounded_release_evidence import (
+        seal_bounded_release,
+        validate_bounded_release,
+    )
     from devtools.checks.pytest_commands import UNIT_MARK
     from devtools.checks.pytest_plan import run_pytest_workers
     from devtools.checks.pytest_resume_runner import run_bounded_attempts
+    from devtools.checks.pytest_shard_origin import check_origin_current
     from devtools.checks.pytest_weights import load_weights
+    from devtools.checks.seal_supervisor import supervised_seal
     from devtools.checks.validation_policy import PYTHON_SUITE
 
     def weights(selected: set[str]) -> Mapping[str, int]:
@@ -250,7 +255,28 @@ def bounded_python_lane(
         if on_turn is not None:
             on_turn("unit")
         run_bounded_attempts(context, environment={}, weights=weights, on_turn=boundary)
-        run.record(seal_bounded_release(context))
+
+        def record_retry(code: int) -> None:
+            run.record(
+                {
+                    "name": "bounded-seal-child-retry",
+                    "outcome": "retired",
+                    "child_returncode": code,
+                    "cleanup_confirmed": True,
+                }
+            )
+
+        step = supervised_seal(
+            lambda: seal_bounded_release(context), on_retry=record_retry
+        )
+        check_origin_current(context)
+        validate_bounded_release(
+            run.path,
+            step,
+            context.source,
+            {"native": context.wheels[0], "pure": context.wheels[1]},
+        )
+        run.record(step)
 
     if on_turn is not None:
         on_turn("package")
