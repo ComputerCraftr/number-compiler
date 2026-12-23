@@ -58,7 +58,15 @@ def run_bounded_attempts(
         if json.loads(plan.read_text(encoding="utf-8")) != payload:
             raise ValueError("resume weights differ from the authenticated plan")
     else:
-        persist_turn_json(plan, payload)
+        if context.durable:
+            from devtools.checks.durable_receipts import write_durable_receipt
+
+            encoded = (
+                json.dumps(payload, sort_keys=True, separators=(",", ":")) + "\n"
+            ).encode()
+            write_durable_receipt(plan, encoded, context.repository)
+        else:
+            persist_turn_json(plan, payload)
         issue_plan_origin(context, collection, plan)
         planned = verify_plan_origin(context, collection, plan)
 

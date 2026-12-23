@@ -3,16 +3,19 @@
 from __future__ import annotations
 
 import json
+import os
 import sysconfig
 import xml.etree.ElementTree as ET
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
+from dataclasses import replace
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 import pytest
 
 from devtools.checks import pytest_resume_execution as execution
 from devtools.checks import pytest_shard_origin as origin
+from devtools.checks.durable_receipts import AnchoredRun
 from devtools.checks.guard_output import GuardResult
 from devtools.checks.pytest_plan import Shard
 from devtools.checks.pytest_resume_plan import bounded_shards
@@ -32,6 +35,7 @@ from devtools.checks.test_run_evidence import (
 )
 from devtools.checks.validation_policy import PYTHON_MEMORY_BYTES
 from devtools.git_source import GitSource, PreserveAcceptanceCheckoutError
+from devtools.runs import EvidenceRun
 from number_compiler.kernels._native_build import EXTENSION_FLAGS
 from tests.repository.test_installed_contents import write_installed_fixture
 from tests.support.private_attributes import private_test_attribute
@@ -182,6 +186,97 @@ def _collected(ctx: origin.OriginContext, env: dict[str, str]) -> Path:
     collection = attempt / "nodes.json"
     origin.verify_collection_origin(ctx, collection)
     return collection
+
+
+def test_durable_turns_promote_only_guarded_scratch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from devtools.checks import durable_receipts
+    from devtools.checks.artifact_promotion import PromotionEvidence, promote_artifacts
+
+    ctx, env = _fixture(tmp_path, monkeypatch)
+    _guard(monkeypatch)
+    run = tmp_path.resolve() / "durable-run"
+    run.mkdir(mode=0o700)
+    bounded = run / "bounded"
+    bounded.mkdir(mode=0o700)
+
+    class Anchor:
+        fd = os.open(run, os.O_RDONLY | os.O_DIRECTORY)
+
+        def check(self) -> None:
+            assert os.fstat(self.fd).st_ino == run.stat().st_ino
+
+    anchor = Anchor()
+
+    class Owner:
+        path = run
+        durable = True
+        closed = False
+
+        def ensure_durable_directory(self, relative: str) -> None:
+            from devtools.checks.artifact_promotion import ensure_run_directory
+
+            ensure_run_directory(cast(AnchoredRun, anchor), relative)
+
+        def promote_tree(
+            self, scratch: Path, inventory: Mapping[str, str], guard: Mapping[str, Any]
+        ) -> dict[str, object]:
+            facts = PromotionEvidence(
+                tuple(guard["command"]),
+                guard["source_before"],
+                guard["source_after"],
+                guard["outcome"],
+                guard["child_returncode"],
+                guard["cleanup_confirmed"],
+            )
+            return promote_artifacts(
+                scratch, cast(AnchoredRun, anchor), inventory, facts
+            )
+
+    def write(path: Path, data: bytes, _repo: Path) -> None:
+        path.write_bytes(data)
+        path.chmod(0o600)
+
+    monkeypatch.setattr(
+        durable_receipts, "require_durable_receipt_root", lambda *_: None
+    )
+    monkeypatch.setattr(durable_receipts, "write_durable_receipt", write)
+    ctx = replace(
+        ctx, run_root=bounded, durable=True, durable_run=cast(EvidenceRun, Owner())
+    )
+    try:
+        collection = _collected(ctx, env)
+        plan, shard = _plan(ctx, collection)
+        attempt = bounded / "attempt"
+        origin.run_shard_with_origin(
+            ctx, attempt, shard, environment=env, collection=collection, plan=plan
+        )
+        origin.verify_shard_origin(ctx, attempt, shard)
+        origin_path = origin.origin_path(ctx, attempt)
+        saved = origin_path.read_text()
+        altered = json.loads(saved)
+        altered["promotion"]["command"].append("--wrong")
+        origin_path.write_text(json.dumps(altered))
+        with pytest.raises(ValueError, match="executed guard"):
+            origin.verify_shard_origin(ctx, attempt, shard)
+        origin_path.write_text(saved)
+        _guard(monkeypatch, cleanup=False)
+        with pytest.raises(PreserveAcceptanceCheckoutError):
+            origin.run_shard_with_origin(
+                ctx,
+                bounded / "unretired",
+                shard,
+                environment=env,
+                collection=collection,
+                plan=plan,
+            )
+        assert not (bounded / "unretired").exists()
+        (attempt / "all.xml").write_text("tampered")
+        with pytest.raises(ValueError):
+            origin.verify_shard_origin(ctx, attempt, shard)
+    finally:
+        os.close(anchor.fd)
 
 
 def _plan(ctx: origin.OriginContext, collection: Path) -> tuple[Path, Shard]:

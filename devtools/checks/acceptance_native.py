@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import stat
 import sys
 import sysconfig
+import tempfile
 import zipfile
 from collections.abc import Callable, Generator
 from contextlib import ExitStack, contextmanager
@@ -96,6 +98,7 @@ class _VerifiedWheel:
     sha256: str
     identity: tuple[int, int, int]
     installed_python: Path | None
+    scratch_root: Path | None = None
 
     def check_current(self) -> None:
         if (
@@ -124,7 +127,12 @@ def _build_verified_wheel(
     retain_installation: bool,
 ) -> _VerifiedWheel | None:
     step = f"package-{kind}"
-    destination = run.path / step
+    scratch_root = (
+        Path(tempfile.mkdtemp(prefix="number-compiler-package-"))
+        if run.durable
+        else None
+    )
+    destination = (scratch_root or run.path) / step
     mode = "--all-native-extensions" if kind == "native" else "--pure-python"
     command = (
         sys.executable,
@@ -162,11 +170,58 @@ def _build_verified_wheel(
             or not (venv / "pyvenv.cfg").is_file()
         ):
             raise ValueError(f"{step} has no verified installed interpreter")
-    result = _VerifiedWheel(wheel, digest, wheel_file_identity(wheel), interpreter)
+    original_identity = wheel_file_identity(wheel)
+    result = _VerifiedWheel(wheel, digest, original_identity, interpreter)
     if retain_installation:
         if verification.get("wheel_file_identity") != list(result.identity):
             raise ValueError(f"{step} wheel was replaced after verification")
         result.check_current()
+    if scratch_root is not None:
+        from devtools.checks.artifact_promotion import snapshot_selected
+
+        relative = wheel.relative_to(scratch_root).as_posix()
+        verification_relative = (
+            (artifacts / "verification.json").relative_to(scratch_root).as_posix()
+        )
+        with tempfile.TemporaryDirectory(
+            prefix="number-compiler-package-validated-"
+        ) as temp:
+            snapshot = Path(temp)
+            inventory = snapshot_selected(
+                scratch_root, snapshot, (relative, verification_relative)
+            )
+            if inventory[relative] != digest:
+                raise ValueError("snapshotted wheel differs from tested wheel")
+            checked = json.loads((snapshot / verification_relative).read_text())
+            if (
+                checked != verification
+                or file_sha256(wheel) != digest
+                or wheel_file_identity(wheel) != original_identity
+            ):
+                raise ValueError("package evidence changed before promotion")
+            rows = run.manifest["steps"]
+            if not isinstance(rows, list):
+                raise ValueError("package guard inventory is malformed")
+            guards = [
+                row for row in rows if isinstance(row, dict) and row.get("name") == step
+            ]
+            if len(guards) != 1 or guards[0].get("command") != list(command):
+                raise ValueError("package command does not match guarded execution")
+            promotion = run.promote_tree(snapshot, inventory, guards[0])
+        wheel = run.path / relative
+        result = _VerifiedWheel(
+            wheel, digest, wheel_file_identity(wheel), interpreter, scratch_root
+        )
+        result.check_current()
+        run.record(
+            {
+                "name": f"{step}-promotion",
+                "outcome": "verified",
+                "scratch_destination": str(destination),
+                "source_wheel_identity": list(original_identity),
+                **promotion,
+            }
+        )
     return result
 
 
@@ -211,51 +266,57 @@ def acceptance_native(
             raise ValueError("installed wheel pairing requires acceptance staging")
         yield True
         return
-    native = _build_verified_wheel(
-        run, execute, "native", retain_installation=installed_pair
-    )
-    if native is None:
-        yield False
-        return
-    pure = None
-    if installed_pair:
-        pure = _build_verified_wheel(run, execute, "pure", retain_installation=True)
-        if pure is None:
+    with ExitStack() as cleanup:
+        native = _build_verified_wheel(
+            run, execute, "native", retain_installation=installed_pair
+        )
+        if native is None:
             yield False
             return
-    source = git_source(run.root)
-    if source.dirty or source.as_dict() != run.manifest.get("git_source_before"):
-        raise ValueError("native package source changed before staging")
-    with staged_native_wheel(
-        run.root, native.path, tuple(EXTENSION_FLAGS), verified_sha256=native.sha256
-    ) as digest:
-        run.record(
-            {
-                "name": "native-source-stage",
-                "outcome": "completed",
-                "wheel_sha256": digest,
-                "extensions": list(EXTENSION_FLAGS),
-                "git_source": source.as_dict(),
-            }
-        )
-        if pure is None:
-            yield True
-        else:
-            with _installed_test_pair(native, pure):
-                if on_installed is not None:
-                    native.check_current()
-                    pure.check_current()
-                    on_installed((native.path, pure.path))
-                    native.check_current()
-                    pure.check_current()
+        if native.scratch_root is not None:
+            cleanup.callback(shutil.rmtree, native.scratch_root)
+        pure = None
+        if installed_pair:
+            pure = _build_verified_wheel(run, execute, "pure", retain_installation=True)
+            if pure is None:
+                yield False
+                return
+        if pure is not None and pure.scratch_root is not None:
+            cleanup.callback(shutil.rmtree, pure.scratch_root)
+        source = git_source(run.root)
+        if source.dirty or source.as_dict() != run.manifest.get("git_source_before"):
+            raise ValueError("native package source changed before staging")
+        with staged_native_wheel(
+            run.root, native.path, tuple(EXTENSION_FLAGS), verified_sha256=native.sha256
+        ) as digest:
+            run.record(
+                {
+                    "name": "native-source-stage",
+                    "outcome": "completed",
+                    "wheel_sha256": digest,
+                    "extensions": list(EXTENSION_FLAGS),
+                    "git_source": source.as_dict(),
+                }
+            )
+            if pure is None:
                 yield True
-    if pure is not None:
-        run.record(
-            {
-                "name": "installed-wheel-pair",
-                "outcome": "completed",
-                "git_source": source.as_dict(),
-                "native_wheel": native.receipt(run, tuple(EXTENSION_FLAGS)),
-                "pure_wheel": pure.receipt(run, ()),
-            }
-        )
+            else:
+                with _installed_test_pair(native, pure):
+                    if on_installed is not None:
+                        native.check_current()
+                        pure.check_current()
+                        on_installed((native.path, pure.path))
+                        native.check_current()
+                        pure.check_current()
+                    yield True
+        if pure is not None:
+            run.record(
+                {
+                    "name": "installed-wheel-pair",
+                    "outcome": "completed",
+                    "durable_promotion": run.durable,
+                    "git_source": source.as_dict(),
+                    "native_wheel": native.receipt(run, tuple(EXTENSION_FLAGS)),
+                    "pure_wheel": pure.receipt(run, ()),
+                }
+            )

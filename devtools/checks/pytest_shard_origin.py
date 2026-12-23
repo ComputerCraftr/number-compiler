@@ -17,11 +17,12 @@ import platform
 import stat
 import sys
 import sysconfig
+import tempfile
 import types
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 from uuid import UUID
 
 from devtools.checks.guard_output import GuardResult
@@ -56,6 +57,9 @@ from devtools.checks.validation_policy import (
 )
 from devtools.git_source import git_source
 from devtools.runs import tool_versions as observe_tool_versions
+
+if TYPE_CHECKING:
+    from devtools.runs import EvidenceRun
 from number_compiler.arithmetic.contracts.input_validation import (
     is_object_list,
     string_keyed_mapping,
@@ -302,6 +306,8 @@ class OriginContext:
     runtime_roots: tuple[tuple[str, Path, str], ...]
     tool_versions: tuple[tuple[str, str], ...]
     base_environment_digest: str
+    durable: bool = False
+    durable_run: EvidenceRun | None = None
 
 
 def capture_origin_context(
@@ -312,8 +318,18 @@ def capture_origin_context(
     runtime_roots: Mapping[str, Path],
     tool_versions: Mapping[str, str],
     base_environment: Mapping[str, str],
+    durable: bool = False,
+    durable_run: EvidenceRun | None = None,
 ) -> OriginContext:
     """Snapshot trusted inputs before any collection or shard is launched."""
+    if durable:
+        from devtools.checks.durable_receipts import require_durable_receipt_root
+
+        require_durable_receipt_root(run_root, repository)
+        if durable_run is None or not durable_run.durable:
+            raise ValueError("durable shards require their live run owner")
+        if not run_root.is_relative_to(durable_run.path):
+            raise ValueError("durable shard root is outside its run")
     if run_root.is_symlink():
         raise ValueError("invalid shard run root")
     repository = repository.resolve(strict=True)
@@ -368,10 +384,16 @@ def capture_origin_context(
         roots,
         tuple(sorted(tool_versions.items())),
         _base_environment(base_environment),
+        durable,
+        durable_run,
     )
 
 
 def _current(context: OriginContext) -> None:
+    if context.durable:
+        from devtools.checks.durable_receipts import require_durable_receipt_root
+
+        require_durable_receipt_root(context.run_root, context.repository)
     if (
         git_source(context.repository).as_dict() != context.source
         or context.source.get("git_dirty") is not False
@@ -390,8 +412,17 @@ def _current(context: OriginContext) -> None:
 
 
 def _store(context: OriginContext) -> Path:
+    if context.durable:
+        from devtools.checks.durable_receipts import require_durable_receipt_root
+
+        require_durable_receipt_root(context.run_root, context.repository)
     store = context.run_root / "shard-origins"
-    if not store.exists():
+    if context.durable:
+        owner = context.durable_run
+        if owner is None:
+            raise ValueError("durable origin store has no owner")
+        owner.ensure_durable_directory(store.relative_to(owner.path).as_posix())
+    elif not store.exists():
         store.mkdir(mode=0o700)
     _private_directory(store)
     return store
@@ -449,10 +480,19 @@ def begin_origin(
     shard: Shard | None = None,
     collection: Path | None = None,
     plan: Path | None = None,
+    scratch: bool = False,
 ) -> OriginTicket:
     """Run from the executor's pre-launch hook, after durable selection creation."""
     _current(context)
-    attempt = _attempt(context, attempt)
+    if scratch:
+        if not context.durable or attempt.is_symlink():
+            raise ValueError("scratch attempt requires a durable run")
+        info = attempt.lstat()
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid():
+            raise ValueError("scratch attempt is not an owned directory")
+        os.chmod(attempt, 0o700)
+    else:
+        attempt = _attempt(context, attempt)
     if command != _command(attempt, shard):
         raise ValueError("pytest command differs from canonical selection")
     if _base_environment(environment) != context.base_environment_digest:
@@ -523,6 +563,7 @@ def _context_digest(context: OriginContext) -> str:
     return _digest(
         {
             "source": context.source,
+            **({"durable": True} if context.durable else {}),
             "policy": context.policy,
             "platform": [
                 sys.platform,
@@ -551,7 +592,17 @@ def _origin_path(context: OriginContext, attempt: Path) -> Path:
     return _store(context) / (attempt.name + ".json")
 
 
-def _write_origin(path: Path, value: Mapping[str, object]) -> None:
+def _write_origin(
+    path: Path, value: Mapping[str, object], context: OriginContext
+) -> None:
+    if context.durable:
+        from devtools.checks.durable_receipts import write_durable_receipt
+
+        payload = (
+            json.dumps(value, sort_keys=True, separators=(",", ":")) + "\n"
+        ).encode()
+        write_durable_receipt(path, payload, context.repository)
+        return
     payload = (json.dumps(value, sort_keys=True, separators=(",", ":")) + "\n").encode()
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
     fd = os.open(path, flags, 0o600)
@@ -641,22 +692,80 @@ def _finish_origin(ticket: OriginTicket, turn: CompletedTurn) -> Path:
         validate_phases(ticket.attempt / "all.phases.jsonl", selected)
         names.extend(("selection.json", "all.xml", "all.phases.jsonl"))
         kind = "bounded-shard"
-    artifacts = [_ordinary(ticket.attempt / name) for name in names]
+    execution_attempt = ticket.attempt
+    attempt = ticket.attempt
+    promotion: dict[str, object] | None = None
+    if context.durable:
+        from devtools.checks.artifact_promotion import snapshot_tree
+
+        owner = context.durable_run
+        if owner is None or owner.closed:
+            raise ValueError("durable shard owner is no longer live")
+        relative = context.run_root.relative_to(owner.path) / ticket.attempt.name
+        with tempfile.TemporaryDirectory(
+            prefix="number-compiler-shard-validated-"
+        ) as temp:
+            snapshot = Path(temp)
+            destination = snapshot / relative
+            destination.mkdir(parents=True, mode=0o700)
+            for parent in destination.parents:
+                if parent == snapshot:
+                    break
+                os.chmod(parent, 0o700)
+            inventory = snapshot_tree(ticket.attempt, destination)
+            if not set(names) <= set(inventory):
+                raise ValueError("snapshot lacks required shard evidence")
+            if json.loads((destination / "guard.json").read_text()) != dict(
+                turn.record
+            ):
+                raise ValueError("snapshotted guard differs from executed turn")
+            if ticket.selection is not None and (
+                _ordinary(destination / "selection.json")["sha256"]
+                != ticket.selection["sha256"]
+            ):
+                raise ValueError(
+                    "snapshotted selection differs from launched selection"
+                )
+            if ticket.shard is None:
+                read_nodes(destination / "nodes.json")
+            else:
+                selected = tuple(node for node, _ in ticket.shard.nodes)
+                validate_worker_junit(
+                    destination / "all.xml",
+                    context.repository,
+                    selected,
+                    execution_mode=ticket.shard.mode,
+                    provenance_mode="acceptance",
+                )
+                validate_phases(destination / "all.phases.jsonl", selected)
+            promotion = owner.promote_tree(
+                snapshot,
+                {
+                    (relative / name).as_posix(): digest
+                    for name, digest in inventory.items()
+                },
+                turn.record,
+            )
+        attempt = context.run_root / ticket.attempt.name
+    artifacts = [_ordinary(attempt / name) for name in names]
     record: dict[str, object] = {
         "schema": 1,
         "kind": kind,
         "authority": "bounded-execution-only",
         "context": _context_digest(context),
-        "attempt": str(ticket.attempt),
-        "attempt_identity": list(
-            (ticket.attempt.stat().st_dev, ticket.attempt.stat().st_ino)
-        ),
+        "attempt": str(attempt),
+        "attempt_identity": list((attempt.stat().st_dev, attempt.stat().st_ino)),
         "command": list(ticket.command),
         "environment_sha256": ticket.environment_digest,
         "selection": ticket.selection,
         "collection": ticket.collection,
         "plan": ticket.plan,
         "artifacts": artifacts,
+        **(
+            {"execution_attempt": str(execution_attempt), "promotion": promotion}
+            if promotion
+            else {}
+        ),
         "shard": None
         if ticket.shard is None
         else {
@@ -666,8 +775,8 @@ def _finish_origin(ticket: OriginTicket, turn: CompletedTurn) -> Path:
         },
     }
     _current(context)
-    path = _origin_path(context, ticket.attempt)
-    _write_origin(path, record)
+    path = _origin_path(context, attempt)
+    _write_origin(path, record, context)
     return path
 
 
@@ -718,6 +827,47 @@ def _load_origin(context: OriginContext, attempt: Path, kind: str) -> dict[str, 
         names.add(path.name)
     if len(artifacts) != len(names) or names != expected_names:
         raise ValueError("runner origin artifact set differs")
+    if context.durable:
+        promotion = string_keyed_mapping(record.get("promotion"))
+        execution = record.get("execution_attempt")
+        guard = string_keyed_mapping(json.loads((attempt / "guard.json").read_text()))
+        if (
+            promotion is None
+            or not isinstance(execution, str)
+            or not Path(execution).is_absolute()
+            or guard is None
+            or promotion.get("source") != context.source
+            or promotion.get("command") != record.get("command")
+            or guard.get("command") != record.get("command")
+            or guard.get("source_before") != context.source
+            or guard.get("source_after") != context.source
+            or guard.get("outcome") != "completed"
+            or guard.get("child_returncode") != 0
+            or guard.get("cleanup_confirmed") is not True
+        ):
+            raise ValueError("promoted origin is not bound to the executed guard")
+        promoted = promotion.get("artifacts")
+        if not is_object_list(promoted):
+            raise ValueError("promoted origin has no artifact inventory")
+        prefix = (
+            attempt.relative_to(context.durable_run.path)
+            if context.durable_run
+            else None
+        )
+        for item in artifacts:
+            item = string_keyed_mapping(item)
+            if item is None or prefix is None:
+                raise ValueError("invalid promoted artifact")
+            relative = (prefix / Path(str(item["path"])).name).as_posix()
+            matching = [
+                row
+                for raw in promoted
+                if (row := string_keyed_mapping(raw)) is not None
+                and row.get("path") == relative
+                and row.get("sha256") == item.get("sha256")
+            ]
+            if len(matching) != 1:
+                raise ValueError("origin artifact differs from promotion inventory")
     _current(context)
     return dict(record)
 
@@ -727,7 +877,8 @@ def verify_collection_origin(context: OriginContext, collection: Path) -> None:
     if collection != attempt / "nodes.json":
         raise ValueError("foreign collection path")
     record = _load_origin(context, attempt, "collection")
-    if record.get("command") != list(_command(attempt, None)):
+    execution = Path(str(record.get("execution_attempt", attempt)))
+    if record.get("command") != list(_command(execution, None)):
         raise ValueError("collection command changed")
     read_nodes(collection)
 
@@ -775,7 +926,7 @@ def issue_plan_origin(context: OriginContext, collection: Path, plan: Path) -> P
     }
     _current(context)
     path = _store(context) / ("plan-" + plan.name + ".json")
-    _write_origin(path, value)
+    _write_origin(path, value, context)
     return path
 
 
@@ -816,8 +967,9 @@ def verify_shard_origin(context: OriginContext, attempt: Path, shard: Shard) -> 
         "mode": shard.mode,
         "nodes": [list(node) for node in shard.nodes],
     }
+    execution = Path(str(record.get("execution_attempt", attempt)))
     if record.get("shard") != expected or record.get("command") != list(
-        _command(attempt, shard)
+        _command(execution, shard)
     ):
         raise ValueError("shard origin differs from expected selection")
     if read_nodes(attempt / "selection.json") != shard.nodes:
@@ -852,17 +1004,33 @@ def run_collection_with_origin(
     if attempt.parent.resolve(strict=True) != context.run_root or attempt.is_symlink():
         raise ValueError("collection attempt must be a direct run child")
     attempt = context.run_root / attempt.name
+    scratch_root = (
+        Path(tempfile.mkdtemp(prefix="number-compiler-shard-"))
+        if context.durable
+        else None
+    )
+    execution_attempt = scratch_root / attempt.name if scratch_root else attempt
     tickets: list[OriginTicket] = []
 
     def capture(path: Path, command: tuple[str, ...], env: Mapping[str, str]) -> None:
-        tickets.append(begin_origin(context, path, command, env))
+        tickets.append(
+            begin_origin(context, path, command, env, scratch=context.durable)
+        )
 
     result = run_collection_turn(
-        context.repository, attempt, environment=environment, prelaunch=capture
+        context.repository,
+        execution_attempt,
+        environment=environment,
+        prelaunch=capture,
     )
     if len(tickets) != 1:
         raise ValueError("collection prelaunch was not uniquely bound")
-    return result, _finish_origin(tickets[0], result)
+    origin = _finish_origin(tickets[0], result)
+    if scratch_root is not None:
+        import shutil
+
+        shutil.rmtree(scratch_root)
+    return result, origin
 
 
 def run_shard_with_origin(
@@ -880,6 +1048,12 @@ def run_shard_with_origin(
     if attempt.parent.resolve(strict=True) != context.run_root or attempt.is_symlink():
         raise ValueError("shard attempt must be a direct run child")
     attempt = context.run_root / attempt.name
+    scratch_root = (
+        Path(tempfile.mkdtemp(prefix="number-compiler-shard-"))
+        if context.durable
+        else None
+    )
+    execution_attempt = scratch_root / attempt.name if scratch_root else attempt
     tickets: list[OriginTicket] = []
 
     def capture(path: Path, command: tuple[str, ...], env: Mapping[str, str]) -> None:
@@ -892,15 +1066,25 @@ def run_shard_with_origin(
                 shard=shard,
                 collection=collection,
                 plan=plan,
+                scratch=context.durable,
             )
         )
 
     result = run_shard_turn(
-        context.repository, attempt, shard, environment=environment, prelaunch=capture
+        context.repository,
+        execution_attempt,
+        shard,
+        environment=environment,
+        prelaunch=capture,
     )
     if len(tickets) != 1:
         raise ValueError("shard prelaunch was not uniquely bound")
-    return result, _finish_origin(tickets[0], result)
+    origin = _finish_origin(tickets[0], result)
+    if scratch_root is not None:
+        import shutil
+
+        shutil.rmtree(scratch_root)
+    return result, origin
 
 
 # Public entry points for the release seal owner.

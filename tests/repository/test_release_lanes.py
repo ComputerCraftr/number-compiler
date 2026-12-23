@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import shutil
 import sys
+import tempfile
 import zipfile
 from collections.abc import Generator
 from contextlib import contextmanager
@@ -12,6 +13,7 @@ from hashlib import sha256
 from pathlib import Path
 
 import pytest
+from devtools.checks.durable_receipts import durable_receipt_root
 
 from devtools.checks import release
 from devtools.checks import release_lane_evidence as lanes
@@ -48,6 +50,18 @@ def test_full_python_worker_receipt_binds_request_and_allows_host_cap() -> None:
         )
     with pytest.raises(ValueError, match="worker request"):
         lanes.validate_python_worker_plan(12, request, {"workers": 13})
+
+
+@pytest.fixture(autouse=True)
+def injected_durable_store(
+    monkeypatch: pytest.MonkeyPatch,
+) -> Generator[None, None, None]:
+    """Exercise release paths in a private persistent store, not pytest scratch."""
+    parent = Path.home() / ".local/share/number-compiler/test-receipts"
+    parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with tempfile.TemporaryDirectory(prefix="receipt-", dir=parent) as path:
+        monkeypatch.setenv("NUMBER_COMPILER_RECEIPT_ROOT", path)
+        yield
 
 
 def _committed_repository(root: Path) -> None:
@@ -174,7 +188,9 @@ def _receipt(
 
     monkeypatch.setattr(lanes, "_validate_python", python_validation)
     monkeypatch.setattr(lanes, "_validate_proofs", proof_validation)
-    directory = root / "results" / "runs" / f"receipt-{lane}"
+    runs = durable_receipt_root(root) / "runs"
+    runs.mkdir(mode=0o700, exist_ok=True)
+    directory = runs / f"receipt-{lane}"
     with EvidenceRun(
         root=root,
         output_dir=directory,
@@ -207,9 +223,9 @@ def test_receipt_requires_runner_issued_origin_and_exact_manifest(
     admitted = lanes.load_lane_receipt(receipt, tmp_path, "python")
     assert admitted.directory == receipt
 
-    copied = tmp_path / "results" / "runs" / "copied-receipt"
+    copied = durable_receipt_root(tmp_path) / "runs" / "copied-receipt"
     shutil.copytree(receipt, copied)
-    origin_store = tmp_path / "results" / "lane-origins"
+    origin_store = durable_receipt_root(tmp_path) / "lane-origins"
     shutil.copy2(
         origin_store / f"{receipt.name}.json", origin_store / f"{copied.name}.json"
     )
@@ -233,7 +249,9 @@ def test_join_accepts_matching_full_receipts_in_either_order(
 ) -> None:
     _committed_repository(tmp_path)
     receipts = {lane: _receipt(tmp_path, lane, monkeypatch) for lane in lane_order}
-    with EvidenceRun(root=tmp_path, output_dir=tmp_path / "results/runs/join") as run:
+    with EvidenceRun(
+        root=tmp_path, output_dir=durable_receipt_root(tmp_path) / "runs" / "join"
+    ) as run:
         joined = lanes.join_release_lanes(
             run, tmp_path, receipts["python"], receipts["proofs"]
         )
@@ -248,7 +266,9 @@ def test_join_rejects_stale_proof_bytes_in_either_tested_wheel(
     _committed_repository(tmp_path)
     python = _receipt(tmp_path, "python", monkeypatch, stale_wheel=wheel_kind)
     proof = _receipt(tmp_path, "proofs", monkeypatch)
-    with EvidenceRun(root=tmp_path, output_dir=tmp_path / "results/runs/join") as run:
+    with EvidenceRun(
+        root=tmp_path, output_dir=durable_receipt_root(tmp_path) / "runs" / "join"
+    ) as run:
         with pytest.raises(ValueError, match="proof bytes differ"):
             lanes.join_release_lanes(run, tmp_path, python, proof)
 
@@ -264,7 +284,9 @@ def test_join_rejects_wheel_replacement_even_when_bytes_are_identical(
     replacement = wheel_path.with_suffix(".replacement")
     replacement.write_bytes(wheel_path.read_bytes())
     replacement.replace(wheel_path)
-    with EvidenceRun(root=tmp_path, output_dir=tmp_path / "results/runs/join") as run:
+    with EvidenceRun(
+        root=tmp_path, output_dir=durable_receipt_root(tmp_path) / "runs" / "join"
+    ) as run:
         with pytest.raises(ValueError, match="artifact changed"):
             lanes.join_release_lanes(run, tmp_path, python, proof)
 
@@ -277,7 +299,9 @@ def test_join_rejects_mismatched_source_toolchain(
     proof = _receipt(
         tmp_path, "proofs", monkeypatch, python_version="0.0.0-test-mismatch"
     )
-    with EvidenceRun(root=tmp_path, output_dir=tmp_path / "results/runs/join") as run:
+    with EvidenceRun(
+        root=tmp_path, output_dir=durable_receipt_root(tmp_path) / "runs" / "join"
+    ) as run:
         with pytest.raises(ValueError, match="exact source and policy"):
             lanes.join_release_lanes(run, tmp_path, python, proof)
 
@@ -287,9 +311,9 @@ def test_join_cli_records_malformed_receipts_as_failed_acceptance(
 ) -> None:
     _committed_repository(tmp_path)
     checkout = tmp_path.parent / f"{tmp_path.name}-join-checkout"
-    output = tmp_path.parent / f"{tmp_path.name}-join-output"
+    output = durable_receipt_root(tmp_path) / "runs" / "join-output"
     git(tmp_path, "worktree", "add", "--detach", str(checkout), "HEAD")
-    (tmp_path / "results" / "runs").mkdir(parents=True)
+    (durable_receipt_root(tmp_path) / "runs").mkdir(parents=True, mode=0o700)
 
     @contextmanager
     def acceptance_checkout(_repository: Path) -> Generator[Path, None, None]:
@@ -306,9 +330,9 @@ def test_join_cli_records_malformed_receipts_as_failed_acceptance(
             "join",
             "--acceptance",
             "--python-receipt",
-            str(tmp_path / "results" / "runs" / "missing-python"),
+            str(durable_receipt_root(tmp_path) / "runs" / "missing-python"),
             "--proof-receipt",
-            str(tmp_path / "results" / "runs" / "missing-proofs"),
+            str(durable_receipt_root(tmp_path) / "runs" / "missing-proofs"),
             "--output-dir",
             str(output),
         ],
@@ -393,9 +417,9 @@ def test_receipt_paths_cannot_escape_or_follow_symlinks(
     _committed_repository(tmp_path)
     receipt = _receipt(tmp_path, "python", monkeypatch)
     outside = tmp_path.parent / f"{tmp_path.name}-outside"
-    with pytest.raises(ValueError, match="inside this repository"):
+    with pytest.raises(ValueError, match="temporary"):
         lanes.load_lane_receipt(outside, tmp_path, "python")
-    alias = tmp_path / "results" / "runs" / "receipt-alias"
+    alias = durable_receipt_root(tmp_path) / "runs" / "receipt-alias"
     alias.symlink_to(receipt, target_is_directory=True)
     with pytest.raises(ValueError, match="symlink"):
         lanes.load_lane_receipt(alias, tmp_path, "python")
@@ -415,11 +439,11 @@ def test_lane_receipt_becomes_stale_when_current_source_changes(
 
 def test_lane_output_must_be_a_fresh_run_store_child(tmp_path: Path) -> None:
     _committed_repository(tmp_path)
-    runs = tmp_path / "results" / "runs"
-    runs.mkdir(parents=True)
+    runs = durable_receipt_root(tmp_path) / "runs"
+    runs.mkdir(parents=True, mode=0o700)
     candidate = runs / "new-run"
     lanes.validate_lane_output_path(candidate, tmp_path)
-    with pytest.raises(ValueError, match="results/runs"):
+    with pytest.raises(ValueError, match="temporary"):
         lanes.validate_lane_output_path(tmp_path / "evidence", tmp_path)
     candidate.mkdir()
     with pytest.raises(ValueError, match="fresh"):
@@ -428,7 +452,9 @@ def test_lane_output_must_be_a_fresh_run_store_child(tmp_path: Path) -> None:
 
 def test_bounded_origin_refuses_manifest_without_runner(tmp_path: Path) -> None:
     _committed_repository(tmp_path)
-    directory = tmp_path / "results" / "runs" / "unowned"
+    runs = durable_receipt_root(tmp_path) / "runs"
+    runs.mkdir(mode=0o700, exist_ok=True)
+    directory = runs / "unowned"
     with EvidenceRun(
         root=tmp_path,
         output_dir=directory,

@@ -8,6 +8,7 @@ import os
 import platform
 import signal
 import sys
+import tempfile
 import time
 from collections.abc import Callable, Mapping
 from contextlib import nullcontext
@@ -166,10 +167,20 @@ def execute(
         environment[ACTIVE_TEST_ENV] = str(active_path)
     if acceptance:
         _acceptance_environment(run.root, environment)
+    scratch_log_dir = (
+        Path(tempfile.mkdtemp(prefix="number-compiler-child-log-"))
+        if run.durable
+        else None
+    )
+    scratch_log = (
+        scratch_log_dir / "output.log"
+        if scratch_log_dir is not None
+        else run.path / f"{name}.log"
+    )
     try:
         result = run_guarded(
             command,
-            output=run.path / f"{name}.log",
+            output=scratch_log,
             cwd=run.root,
             timeout=policy.timeout_seconds,
             memory_bytes=memory_bytes,
@@ -195,9 +206,28 @@ def execute(
     after = git_source(run.root).as_dict()
     git_revision_stable = _git_revision_stable(before, after)
     git_stable = _git_stable_for_mode(before, after, acceptance=acceptance)
+    promoted_log_sha256: str | None = None
+    if (
+        scratch_log_dir is not None
+        and result.outcome == "completed"
+        and result.cleanup_confirmed
+        and (not acceptance or git_stable)
+    ):
+        from devtools.checks.durable_receipts import read_validated_scratch
+
+        _data, expected_sha256 = read_validated_scratch(scratch_log, output_limit_bytes)
+        promoted_log_sha256 = run.promote_scratch(
+            f"{name}.log", scratch_log, output_limit_bytes, expected_sha256
+        )
+        scratch_log.unlink()
+        scratch_log_dir.rmdir()
     record: dict[str, object] = {
         **asdict(result),
         "process_outcome": result.outcome,
+        "promoted_log_sha256": promoted_log_sha256,
+        "scratch_log": str(scratch_log)
+        if scratch_log_dir is not None and promoted_log_sha256 is None
+        else None,
         "name": name,
         "command": list(command),
         "policy_version": POLICY_VERSION,
@@ -240,7 +270,7 @@ def execute(
         if result.outcome == "completed" and not instrumentation_ok:
             record["outcome"] = "instrumentation_failed"
             record["detail"] = "pytest phase evidence is incomplete or truncated"
-    (run.path / f"{name}.json").write_text(json.dumps(record, indent=2) + "\n")
+    run.write_record(f"{name}.json", (json.dumps(record, indent=2) + "\n").encode())
     run.record(record)
     print(f"{name}: {record['outcome']}", flush=True)
     if acceptance and not git_stable:
@@ -688,7 +718,32 @@ def run_release(
     acceptance: bool,
 ) -> tuple[int, EvidenceRun]:
     output_dir = options.output_dir
-    if acceptance:
+    durable_lane = acceptance and options.suite in (
+        "all",
+        "python",
+        "proof-release",
+        "join",
+    )
+    if durable_lane:
+        from devtools.checks.durable_receipts import (
+            durable_receipt_root,
+            require_durable_receipt_root,
+            require_private_store,
+        )
+
+        store = durable_receipt_root(repository) / "runs"
+        store.mkdir(parents=True, exist_ok=True, mode=0o700)
+        require_private_store(store.parent, repository)
+        require_private_store(store, repository)
+        output_dir = require_durable_receipt_root(
+            output_dir
+            if output_dir is not None
+            else store / default_evidence_directory(repository).name,
+            repository,
+        )
+        if output_dir.parent != store:
+            raise ValueError("release output must be a direct durable run-store child")
+    elif acceptance:
         output_dir = (
             output_dir.resolve()
             if output_dir is not None
@@ -706,6 +761,7 @@ def run_release(
         command=tuple(sys.orig_argv),
         limits=evidence_limits(),
         evidence_mode="acceptance" if acceptance else "development",
+        durable_repository=repository if durable_lane else None,
     ) as run:
         passed = True
         turn_fd = getattr(options, "python_turn_fd", None)
@@ -978,6 +1034,8 @@ def main() -> int:
         print(f"validation failed: {error}", file=sys.stderr)
         return 1
     finally:
+        if acceptance_run is not None:
+            acceptance_run.close_durable()
         signal.signal(signal.SIGTERM, previous)
 
 

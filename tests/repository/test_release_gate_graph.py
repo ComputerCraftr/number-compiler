@@ -5,11 +5,13 @@ from __future__ import annotations
 import json
 import platform
 import sys
+import tempfile
 from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
+from devtools.checks.durable_receipts import durable_receipt_root
 
 from devtools.checks import release
 from devtools.checks.guard_output import GuardResult
@@ -25,6 +27,18 @@ from number_compiler.arithmetic.contracts.input_validation import (
     object_mapping,
 )
 from tests.support.git_repositories import commit_fixture, git
+
+
+@pytest.fixture(autouse=True)
+def injected_durable_store(
+    monkeypatch: pytest.MonkeyPatch,
+) -> Generator[None, None, None]:
+    """Exercise release paths in a private persistent store, not pytest scratch."""
+    parent = Path.home() / ".local/share/number-compiler/test-receipts"
+    parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with tempfile.TemporaryDirectory(prefix="receipt-", dir=parent) as path:
+        monkeypatch.setenv("NUMBER_COMPILER_RECEIPT_ROOT", path)
+        yield
 
 
 def _committed_source(root: Path) -> None:
@@ -142,8 +156,8 @@ def test_release_gate_runs_the_selected_lanes(
         called.append(f"seal-{lane}")
 
     monkeypatch.setattr(release, "issue_lane_origin", seal_lane)
-    runs = tmp_path / "results" / "runs"
-    runs.mkdir(parents=True)
+    runs = durable_receipt_root(tmp_path) / "runs"
+    runs.mkdir(parents=True, mode=0o700)
     output = runs / "acceptance"
     command = ["release", "--suite", suite, "--acceptance", "--output-dir", str(output)]
     if suite == "python":

@@ -102,11 +102,18 @@ def _ordinary_directory(path: Path, *, mode: int | None = None) -> os.stat_resul
 
 
 def _run_store(repository: Path) -> Path:
-    root = repository.resolve(strict=True)
-    results = root / "results"
-    runs = results / "runs"
-    _ordinary_directory(results)
-    _ordinary_directory(runs)
+    from devtools.checks.durable_receipts import (
+        durable_receipt_root,
+        require_private_store,
+    )
+
+    root = durable_receipt_root(repository)
+    root.mkdir(parents=True, exist_ok=True, mode=0o700)
+    require_private_store(root, repository)
+    _ordinary_directory(root)
+    runs = root / "runs"
+    runs.mkdir(exist_ok=True, mode=0o700)
+    _ordinary_directory(runs, mode=0o700)
     return runs
 
 
@@ -114,11 +121,11 @@ def _trusted_run_directory(directory: Path, repository: Path) -> Path:
     runs = _run_store(repository)
     if directory.is_symlink():
         raise ValueError("receipt run directory cannot be a symlink")
-    candidate = directory.resolve()
+    from devtools.checks.durable_receipts import require_durable_receipt_root
+
+    candidate = require_durable_receipt_root(directory, repository)
     if candidate.parent != runs or candidate == runs:
-        raise ValueError(
-            "receipt must be a direct child inside this repository results/runs"
-        )
+        raise ValueError("receipt must be a direct child inside the durable run store")
     if not candidate.exists():
         raise ValueError("receipt run directory does not exist")
     candidate = candidate.resolve(strict=True)
@@ -133,9 +140,11 @@ def validate_lane_output_path(output: Path | None, repository: Path) -> None:
     runs = _run_store(repository)
     if output.is_symlink():
         raise ValueError("acceptance output cannot be a symlink")
-    candidate = output.resolve()
+    from devtools.checks.durable_receipts import require_durable_receipt_root
+
+    candidate = require_durable_receipt_root(output, repository)
     if candidate.parent != runs:
-        raise ValueError("acceptance output must be a direct results/runs child")
+        raise ValueError("acceptance output must be a direct durable run-store child")
     if candidate.exists():
         raise ValueError("acceptance output must be fresh")
 
@@ -264,7 +273,11 @@ def _unique_artifacts(run: Path, paths: list[Path]) -> list[dict[str, object]]:
 
 
 def validate_package_guard(
-    run: Path, kind: str, step: Mapping[str, object], source: Mapping[str, object]
+    run: Path,
+    kind: str,
+    step: Mapping[str, object],
+    source: Mapping[str, object],
+    promotion: Mapping[str, object] | None = None,
 ) -> None:
     """Require the actual retained installation build before accepting its wheel."""
     from devtools.checks.validation_policy import (
@@ -276,6 +289,18 @@ def validate_package_guard(
     flag = {"native": "--all-native-extensions", "pure": "--pure-python"}[kind]
     command = step.get("command")
     name = f"package-{kind}"
+    destination = str(run / name)
+    if promotion is not None:
+        scratch = promotion.get("scratch_destination")
+        if (
+            not isinstance(scratch, str)
+            or not Path(scratch).is_absolute()
+            or promotion.get("outcome") != "verified"
+            or promotion.get("source") != source
+            or promotion.get("command") != command
+        ):
+            raise ValueError(f"{kind} package promotion has invalid provenance")
+        destination = scratch
     if (
         step.get("name") != name
         or not is_object_list(command)
@@ -289,7 +314,7 @@ def validate_package_guard(
             flag,
             "--retain-installation",
             "--output-dir",
-            str(run / name),
+            destination,
         ]
         or step.get("policy_version") != POLICY_VERSION
         or step.get("timeout_seconds") != PYTHON_TEST_SECONDS
@@ -310,7 +335,11 @@ def validate_package_guard(
 
 
 def _wheel_pair(
-    run: Path, steps: tuple[Mapping[str, object], ...], source: Mapping[str, object]
+    run: Path,
+    steps: tuple[Mapping[str, object], ...],
+    source: Mapping[str, object],
+    *,
+    durable: bool = False,
 ) -> tuple[dict[str, object], list[Path]]:
     from devtools.checks.installed_distribution import wheel_file_identity
     from number_compiler.kernels._native_build import EXTENSION_FLAGS
@@ -320,10 +349,22 @@ def _wheel_pair(
         raise ValueError(
             "Python receipt lacks a completed same-source installed wheel pair"
         )
+    if durable and row.get("durable_promotion") is not True:
+        raise ValueError("durable wheel pair lacks promoted package evidence")
     wheels: dict[str, object] = {}
     paths: list[Path] = []
     for kind in ("native", "pure"):
-        validate_package_guard(run, kind, _one_step(steps, f"package-{kind}"), source)
+        promotions = [
+            item for item in steps if item.get("name") == f"package-{kind}-promotion"
+        ]
+        if len(promotions) > 1:
+            raise ValueError("duplicate package promotion")
+        promotion = promotions[0] if promotions else None
+        if (durable or row.get("durable_promotion") is True) and promotion is None:
+            raise ValueError("durable package has no promotion receipt")
+        validate_package_guard(
+            run, kind, _one_step(steps, f"package-{kind}"), source, promotion
+        )
         record = string_keyed_mapping(row.get(f"{kind}_wheel"))
         if record is None:
             raise ValueError("installed wheel pair is malformed")
@@ -357,11 +398,37 @@ def _wheel_pair(
             verification is None
             or verification.get("wheel") != path.name
             or verification.get("wheel_sha256") != digest
-            or verification.get("wheel_file_identity") != identity
+            or verification.get("wheel_file_identity")
+            != (
+                promotion.get("source_wheel_identity")
+                if promotion is not None
+                else identity
+            )
         ):
             raise ValueError(
                 f"{kind} wheel differs from its package verification report"
             )
+        if promotion is not None:
+            from devtools.checks.artifact_promotion import verify_promoted_artifact
+
+            inventory = promotion.get("artifacts")
+            if not is_object_list(inventory):
+                raise ValueError("package promotion has no artifact inventory")
+            for selected in (path, verification_path):
+                relative = selected.relative_to(run).as_posix()
+                actual = file_sha256(selected)
+                matching = [
+                    item
+                    for raw in inventory
+                    if (item := string_keyed_mapping(raw)) is not None
+                    and item.get("path") == relative
+                    and item.get("sha256") == actual
+                ]
+                if len(matching) != 1:
+                    raise ValueError(
+                        "package artifact differs from promotion inventory"
+                    )
+                verify_promoted_artifact(run, relative, actual)
         wheels[kind] = {
             "path": path.relative_to(run).as_posix(),
             "sha256": digest,
@@ -503,7 +570,9 @@ def _validate_python(
         coverage_step = _one_step(steps, "bounded-shard-coverage")
         if coverage_step.get("outcome") != "verified":
             raise ValueError("bounded coverage was not verified")
-        wheels, wheel_artifacts = _wheel_pair(directory, steps, source)
+        wheels, wheel_artifacts = _wheel_pair(
+            directory, steps, source, durable=manifest.get("durable_receipts") is True
+        )
         report, bounded_artifacts = validate_bounded_release(
             directory, coverage_step, source, wheels
         )
@@ -597,7 +666,9 @@ def _validate_python(
         diagnostics_name = row.get("diagnostics_file")
         if type(diagnostics_name) is str:
             artifact_paths.append(directory / diagnostics_name)
-    wheels, wheel_artifacts = _wheel_pair(directory, steps, source)
+    wheels, wheel_artifacts = _wheel_pair(
+        directory, steps, source, durable=manifest.get("durable_receipts") is True
+    )
     artifact_paths.extend(wheel_artifacts)
     artifacts = _unique_artifacts(directory, artifact_paths)
     return {
@@ -691,6 +762,41 @@ def _validate_proofs(
         exported = matches[0]
         payload = exported.read_bytes()
         digest = sha256(payload).hexdigest()
+        promotions = [
+            row for row in steps if row.get("name") == f"{name}-native-export-promotion"
+        ]
+        if manifest.get("durable_receipts") is True and not promotions:
+            raise ValueError("durable proof export has no promotion receipt")
+        if promotions:
+            from devtools.checks.artifact_promotion import verify_promoted_artifact
+
+            if len(promotions) != 1:
+                raise ValueError("proof export has duplicate promotion receipts")
+            promotion = promotions[0]
+            guard = _one_step(steps, f"{name}-native-export")
+            inventory = promotion.get("artifacts")
+            relative = exported.relative_to(directory).as_posix()
+            if (
+                promotion.get("outcome") != "verified"
+                or promotion.get("source") != source
+                or promotion.get("command") != guard.get("command")
+                or guard.get("outcome") != "completed"
+                or guard.get("child_returncode") != 0
+                or guard.get("cleanup_confirmed") is not True
+                or guard.get("git_source_before") != source
+                or guard.get("git_source_after") != source
+                or not is_object_list(inventory)
+                or sum(
+                    1
+                    for raw in inventory
+                    if (row := string_keyed_mapping(raw)) is not None
+                    and row.get("path") == relative
+                    and row.get("sha256") == digest
+                )
+                != 1
+            ):
+                raise ValueError("proof export promotion does not match its guard")
+            verify_promoted_artifact(directory, relative, digest)
         if payload != package.read_bytes() or identity.get("artifact_sha256") != digest:
             raise ValueError(f"proof export {name} differs from its packaged source")
         export_rows.append(
@@ -724,9 +830,14 @@ def _validate_proofs(
 
 
 def _origin_store(repository: Path, *, create: bool) -> Path:
-    results = repository.resolve(strict=True) / "results"
-    _ordinary_directory(results)
-    path = results / "lane-origins"
+    from devtools.checks.durable_receipts import (
+        durable_receipt_root,
+        require_private_store,
+    )
+
+    root = require_private_store(durable_receipt_root(repository), repository)
+    _ordinary_directory(root)
+    path = root / "lane-origins"
     if create and not path.exists():
         path.mkdir(mode=_STORE_MODE)
     _ordinary_directory(path, mode=_STORE_MODE)
@@ -734,31 +845,13 @@ def _origin_store(repository: Path, *, create: bool) -> Path:
 
 
 def _write_origin(repository: Path, run: Path, origin: Mapping[str, object]) -> None:
+    from devtools.checks.durable_receipts import write_durable_receipt
+
     store = _origin_store(repository, create=True)
-    target = store / f"{run.name}.json"
     payload = (
         json.dumps(dict(origin), sort_keys=True, separators=(",", ":")) + "\n"
     ).encode()
-    temporary = store / f".{run.name}.{os.getpid()}.tmp"
-    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
-    descriptor = os.open(temporary, flags, _FILE_MODE)
-    try:
-        os.fchmod(descriptor, _FILE_MODE)
-        with os.fdopen(descriptor, "wb", closefd=False) as stream:
-            stream.write(payload)
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.link(temporary, target)
-        directory_fd = os.open(store, os.O_RDONLY)
-        try:
-            os.fsync(directory_fd)
-        finally:
-            os.close(directory_fd)
-    except FileExistsError as error:
-        raise ValueError("runner origin already exists for this receipt") from error
-    finally:
-        os.close(descriptor)
-        temporary.unlink(missing_ok=True)
+    write_durable_receipt(store / f"{run.name}.json", payload, repository)
 
 
 def issue_lane_origin(

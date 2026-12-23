@@ -357,16 +357,59 @@ def _validate_acceptance_manifest(
         raise ValueError("run manifest Git source is not clean and current")
     expected_xml = str(path.resolve())
     steps = _json_object_list(manifest.get("steps"))
-    if steps is None or not any(
-        _step_runs_command(step, f"--junitxml={expected_xml}") for step in steps
-    ):
+    if steps is None:
         raise ValueError("run manifest does not bind this JUnit selection")
-    if execution_mode in (PLAN_FULL, PLAN_SELECTED):
+    guards = [
+        step for step in steps if _step_runs_command(step, f"--junitxml={expected_xml}")
+    ]
+    if not guards:
+        from devtools.checks.artifact_promotion import verify_promoted_artifact
+
+        promotions = [
+            step
+            for step in steps
+            if step.get("name") == f"{path.stem}-promotion"
+            and step.get("outcome") == "verified"
+        ]
+        if len(promotions) != 1:
+            raise ValueError("run manifest has no unique JUnit promotion")
+        promotion = promotions[0]
+        scratch = promotion.get("scratch_root")
+        artifacts = _json_object_list(promotion.get("artifacts"))
+        command = promotion.get("command")
+        if (
+            type(scratch) is not str
+            or not Path(scratch).is_absolute()
+            or artifacts is None
+            or promotion.get("source") != expected
+        ):
+            raise ValueError("invalid JUnit promotion origin")
+        names = [item.get("path") for item in artifacts]
+        required = (
+            path.name,
+            f"{path.stem}-request.json",
+            f"{path.stem}-workers/summary.json",
+        )
+        if any(names.count(name) != 1 for name in required):
+            raise ValueError("JUnit promotion is missing required artifacts")
+        for name in required:
+            row = next(item for item in artifacts if item.get("path") == name)
+            digest = row.get("sha256")
+            if not isinstance(digest, str):
+                raise ValueError("JUnit promotion has no artifact digest")
+            verify_promoted_artifact(path.parent, name, digest)
+        scratch_xml = str(Path(scratch) / path.name)
+        scratch_request = str(Path(scratch) / f"{path.stem}-request.json")
         guards = [
             step
             for step in steps
-            if _step_runs_command(step, f"--junitxml={expected_xml}")
+            if step.get("command") == command
+            and _step_runs_command(step, f"--junitxml={scratch_xml}")
+            and _step_runs_command(step, scratch_request)
         ]
+    if not guards:
+        raise ValueError("run manifest does not bind this JUnit selection")
+    if execution_mode in (PLAN_FULL, PLAN_SELECTED):
         if len(guards) != 1:
             raise ValueError("run manifest requires one aggregate worker guard")
         guard = guards[0]

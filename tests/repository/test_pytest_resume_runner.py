@@ -1,7 +1,9 @@
 """Offline resumption refuses unsealed artifacts and never skips plan rows."""
 
 import json
-from collections.abc import Callable
+import tempfile
+from collections.abc import Callable, Generator
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from typing import cast
@@ -17,6 +19,24 @@ from devtools.checks.pytest_plan import Shard, read_nodes
 from devtools.checks.pytest_resume_plan import bounded_shards
 from devtools.checks.pytest_shard_completion import CoverageReport
 from devtools.checks.pytest_shard_origin import OriginContext
+
+
+@pytest.fixture
+def durable_fixture_path(
+    monkeypatch: pytest.MonkeyPatch,
+) -> Generator[Path, None, None]:
+    from devtools.checks import durable_receipts
+
+    parent = Path.home() / ".local/share/number-compiler/test-receipts"
+    parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with tempfile.TemporaryDirectory(prefix="shard-", dir=parent) as name:
+        root = Path(name)
+        monkeypatch.setattr(
+            durable_receipts,
+            "_git",
+            lambda *_args: f"worktree {root / 'source'}\0".encode(),
+        )
+        yield root
 
 
 def _fake_owners(
@@ -170,9 +190,10 @@ def test_real_origin_and_coverage_resume_with_guard_double(
     "mutation", ("none", "tree", "wheel", "kind", "missing", "retirement", "seal")
 )
 def test_release_seal_checks_source_wheels_and_every_guarded_shard(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mutation: str
+    durable_fixture_path: Path, monkeypatch: pytest.MonkeyPatch, mutation: str
 ) -> None:
-    context, environment, node = _installed_fixture(tmp_path, monkeypatch)
+    context, environment, node = _installed_fixture(durable_fixture_path, monkeypatch)
+    context = replace(context, durable=True)
     runner.run_bounded_attempts(context, environment=environment, weights={node: 1})
     step = seal_bounded_release(context)
     source = dict(context.source)

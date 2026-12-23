@@ -28,6 +28,11 @@ from number_compiler.arithmetic.contracts.input_validation import (
 
 def seal_bounded_release(context: OriginContext) -> dict[str, object]:
     """Bind the already validated merge to every authenticated input."""
+    if not context.durable:
+        raise ValueError("bounded release requires a durable receipt context")
+    from devtools.checks.durable_receipts import require_durable_receipt_root
+
+    require_durable_receipt_root(context.run_root, context.repository)
     root = context.run_root
     run = root.parent
     collection = root / "collection" / "nodes.json"
@@ -84,8 +89,11 @@ def seal_bounded_release(context: OriginContext) -> dict[str, object]:
         "artifacts": [artifact_record(run, p) for p in paths],
     }
     target = root / "release-seal.json"
-    with target.open("x", encoding="utf-8") as stream:
-        json.dump(seal, stream, sort_keys=True)
+    from devtools.checks.durable_receipts import write_durable_receipt
+
+    write_durable_receipt(
+        target, json.dumps(seal, sort_keys=True).encode(), context.repository
+    )
     return {
         "name": "bounded-shard-coverage",
         "outcome": "verified",

@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import sys
+import tempfile
 import time
 import xml.etree.ElementTree as ET
 from collections.abc import Callable, Mapping
@@ -386,9 +388,14 @@ def run_pytest_workers(
     execute: Callable[..., bool],
     timings: tuple[Path, ...] = (),
 ) -> bool:
-    junit = run.path / f"{suite}.xml"
-    request = run.path / f"{suite}-request.json"
-    root = run.path / f"{suite}-workers"
+    artifact_root = (
+        Path(tempfile.mkdtemp(prefix="number-compiler-plan-"))
+        if run.durable
+        else run.path
+    )
+    junit = artifact_root / f"{suite}.xml"
+    request = artifact_root / f"{suite}-request.json"
+    root = artifact_root / f"{suite}-workers"
     names = tuple(f"worker-{index + 1}" for index in range(MAX_WORKERS)) + ("serial",)
     with worker_scratch(run.root) as scratch:
         write_json(
@@ -402,34 +409,81 @@ def run_pytest_workers(
                 "scratch": scratch,
             },
         )
+        command = (
+            sys.executable,
+            "-m",
+            "devtools.checks.release",
+            "--worker-plan",
+            str(request),
+            f"--junitxml={junit}",
+        )
         if not execute(
             run,
             suite,
-            (
-                sys.executable,
-                "-m",
-                "devtools.checks.release",
-                "--worker-plan",
-                str(request),
-                f"--junitxml={junit}",
-            ),
+            command,
             policy,
             acceptance=acceptance,
             worker_active_paths=tuple(root / name / "active-test" for name in names),
         ):
             return False
+    snapshot: Path | None = None
     try:
+        inventory: dict[str, str] = {}
+        if run.durable:
+            from devtools.checks.artifact_promotion import snapshot_tree
+
+            snapshot = Path(tempfile.mkdtemp(prefix="number-compiler-plan-validated-"))
+            inventory = snapshot_tree(artifact_root, snapshot)
+            checked_junit = snapshot / f"{suite}.xml"
+        else:
+            checked_junit = junit
         report = validate_parallel_release(
-            junit,
+            checked_junit,
             run.root,
             full=suite == "all",
             require_acceptance=acceptance,
             require_acceptance_verified=False,
         )
+        if snapshot is not None:
+            rows = run.manifest.get("steps")
+            if not isinstance(rows, list):
+                raise ValueError("missing worker guard inventory")
+            guards = [
+                row
+                for row in rows
+                if isinstance(row, dict) and row.get("name") == suite
+            ]
+            if len(guards) != 1 or guards[0].get("command") != list(command):
+                raise ValueError("worker command does not match its guard")
+            promotion = run.promote_tree(snapshot, inventory, guards[0])
+            durable_report = validate_parallel_release(
+                run.path / f"{suite}.xml",
+                run.root,
+                full=suite == "all",
+                require_acceptance=acceptance,
+                require_acceptance_verified=False,
+            )
+            if durable_report != report:
+                raise ValueError(
+                    "promoted worker evidence differs from validated snapshot"
+                )
+            run.record(
+                {
+                    "name": f"{suite}-promotion",
+                    "outcome": "verified",
+                    "scratch_root": str(artifact_root),
+                    **promotion,
+                }
+            )
+            shutil.rmtree(artifact_root)
+            shutil.rmtree(snapshot)
+        run.record(
+            {"name": f"{suite}-evidence", "outcome": "validated", "detail": report}
+        )
     except (ValueError, OSError) as error:
         run.record(
             {"name": f"{suite}-evidence", "outcome": "rejected", "detail": str(error)}
         )
+        print(f"{suite} evidence rejected: {error}", file=sys.stderr)
         return False
-    run.record({"name": f"{suite}-evidence", "outcome": "validated", "detail": report})
     return True

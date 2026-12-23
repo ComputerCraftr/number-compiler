@@ -128,6 +128,7 @@ class EvidenceRun:
         command: tuple[str, ...] | None = None,
         limits: Mapping[str, int | float] | None = None,
         evidence_mode: Literal["development", "acceptance"] = "development",
+        durable_repository: Path | None = None,
     ) -> None:
         from devtools.checks.validation_policy import POLICY_VERSION
         from devtools.git_source import git_source
@@ -143,9 +144,16 @@ class EvidenceRun:
             raise ValueError("acceptance evidence requires a clean committed tree")
         self.evidence_mode = evidence_mode
         self.path = output_dir or default_evidence_directory(self.root)
-        self.path = self.path.resolve()
-        # mkdir itself is the atomic claim, including under timestamp collisions.
-        self.path.mkdir(parents=True, exist_ok=False)
+        self._durable = None
+        if durable_repository is not None:
+            from devtools.checks.durable_receipts import AnchoredRun
+
+            self._durable = AnchoredRun(self.path, durable_repository)
+            self.path = self._durable.root
+        else:
+            self.path = self.path.resolve()
+            # mkdir itself is the atomic claim, including under timestamp collisions.
+            self.path.mkdir(parents=True, exist_ok=False)
         self.closed = False
         self._entered = False
         self._steps: list[dict[str, object]] = []
@@ -160,6 +168,7 @@ class EvidenceRun:
             "limits": dict(limits) if limits is not None else {"enforced": False},
             "git_source_before": self._git_before.as_dict(),
             "evidence_mode": evidence_mode,
+            "durable_receipts": durable_repository is not None,
             "cacheable": False,
             "reusable": False,
             "acceptance_verified": False,
@@ -171,9 +180,98 @@ class EvidenceRun:
         atexit.register(self._unfinished)
 
     def _write(self) -> None:
-        temporary = self.path / f".manifest-{uuid4().hex}.tmp"
-        temporary.write_text(json.dumps(self.manifest, indent=2) + "\n")
-        os.replace(temporary, self.path / "manifest.json")
+        payload = (json.dumps(self.manifest, indent=2) + "\n").encode()
+        if self._durable is not None:
+            self._durable.write("manifest.json", payload, replace=True)
+        else:
+            temporary = self.path / f".manifest-{uuid4().hex}.tmp"
+            temporary.write_bytes(payload)
+            os.replace(temporary, self.path / "manifest.json")
+
+    def write_record(self, name: str, payload: bytes) -> None:
+        """Publish a runner-authored record using the held run directory."""
+        if self._durable is not None:
+            self._durable.write(name, payload, replace=False)
+        else:
+            (self.path / name).write_bytes(payload)
+
+    @property
+    def durable(self) -> bool:
+        return self._durable is not None
+
+    def promote_scratch(
+        self, name: str, path: Path, maximum: int, expected_sha256: str
+    ) -> str:
+        """Copy a validated stable scratch artifact through the held run FD."""
+        if self._durable is None:
+            raise ValueError("scratch promotion requires a durable run")
+        from devtools.checks.durable_receipts import read_validated_scratch
+
+        data, digest = read_validated_scratch(path, maximum)
+        if digest != expected_sha256:
+            raise ValueError("scratch artifact differs from validated digest")
+        self._durable.write(name, data, replace=False)
+        return digest
+
+    def promote_tree(
+        self, scratch: Path, artifacts: Mapping[str, str], guard: Mapping[str, object]
+    ) -> dict[str, object]:
+        """Promote a semantically checked inventory with its executed guard."""
+        if self._durable is None:
+            raise ValueError("tree promotion requires a durable run")
+        from devtools.checks.artifact_promotion import (
+            PromotionEvidence,
+            promote_artifacts,
+        )
+        from number_compiler.arithmetic.contracts.input_validation import (
+            string_keyed_mapping,
+        )
+
+        before = string_keyed_mapping(guard.get("git_source_before"))
+        after = string_keyed_mapping(guard.get("git_source_after"))
+        command = guard.get("command")
+        if (
+            before is None
+            or after is None
+            or not isinstance(command, list)
+            or any(type(x) is not str for x in command)
+        ):
+            raise ValueError("guard source or command is malformed")
+        from devtools.git_source import git_source
+
+        if (
+            before != self.manifest.get("git_source_before")
+            or git_source(self.root).as_dict() != before
+        ):
+            raise ValueError("promotion guard is not bound to the live run source")
+        child_returncode = guard.get("child_returncode")
+        if type(child_returncode) is not int:
+            raise ValueError("guard return code is malformed")
+        evidence = PromotionEvidence(
+            tuple(command),
+            before,
+            after,
+            str(guard.get("outcome")),
+            child_returncode,
+            guard.get("cleanup_confirmed") is True,
+        )
+        result = promote_artifacts(scratch, self._durable, artifacts, evidence)
+        if git_source(self.root).as_dict() != before:
+            raise ValueError("promotion source changed during publication")
+        return result
+
+    def ensure_durable_directory(self, relative: str) -> None:
+        """Create a private descendant of the anchored durable run."""
+        if self._durable is None:
+            raise ValueError("directory requires a durable run")
+        from devtools.checks.artifact_promotion import ensure_run_directory
+
+        ensure_run_directory(self._durable, relative)
+
+    def close_durable(self) -> None:
+        if self._durable is not None:
+            self._durable.close()
+            self._durable = None
 
     def record(self, record: Mapping[str, object]) -> None:
         if self.closed:

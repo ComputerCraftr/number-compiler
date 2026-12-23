@@ -38,13 +38,27 @@ def package_guard_steps(run: EvidenceRun) -> tuple[Mapping[str, object], ...]:
         ]
         if len(matches) != 1:
             raise ValueError(f"expected one successful {kind} package build")
-        validate_package_guard(run.path, kind, matches[0], source)
+        promotions = [
+            row
+            for item in steps
+            if (row := string_keyed_mapping(item)) is not None
+            and row.get("name") == f"package-{kind}-promotion"
+        ]
+        if len(promotions) > 1:
+            raise ValueError(f"duplicate {kind} package promotions")
+        validate_package_guard(
+            run.path, kind, matches[0], source, promotions[0] if promotions else None
+        )
         rows.append(matches[0])
     return tuple(rows)
 
 
 def installed_context(
-    run: EvidenceRun, wheels: tuple[Path, Path], *, directory: Path
+    run: EvidenceRun,
+    wheels: tuple[Path, Path],
+    *,
+    directory: Path,
+    durable: bool = False,
 ) -> OriginContext:
     """Called by the verified wheel owner while native staging is active."""
     package_guard_steps(run)
@@ -60,6 +74,27 @@ def installed_context(
     ):
         package = run.path / f"package-{kind}" / "checks" / "package_release"
         roots[kind] = package / "installed" / "environment"
+        if run.durable:
+            steps = run.manifest["steps"]
+            if not is_object_list(steps):
+                raise ValueError("invalid package step inventory")
+            promotions = [
+                row
+                for item in steps
+                if (row := string_keyed_mapping(item)) is not None
+                and row.get("name") == f"package-{kind}-promotion"
+            ]
+            if len(promotions) != 1 or not isinstance(
+                promotions[0].get("scratch_destination"), str
+            ):
+                raise ValueError(f"missing {kind} scratch package provenance")
+            roots[kind] = (
+                Path(str(promotions[0]["scratch_destination"]))
+                / "checks"
+                / "package_release"
+                / "installed"
+                / "environment"
+            )
         if wheel.parent != package or os.environ.get(key) != str(
             roots[kind] / "bin/python"
         ):
@@ -75,6 +110,8 @@ def installed_context(
         runtime_roots=roots,
         tool_versions=tool_versions(run.root),
         base_environment=turn_environment(run.root, {}),
+        durable=durable,
+        durable_run=run if durable else None,
     )
 
 
@@ -172,8 +209,8 @@ def bounded_python_lane(
 
     def check(wheels: tuple[Path, Path]) -> None:
         directory = run.path / "bounded"
-        directory.mkdir(mode=0o700)
-        context = installed_context(run, wheels, directory=directory)
+        run.ensure_durable_directory("bounded")
+        context = installed_context(run, wheels, directory=directory, durable=True)
         if not run_pytest_workers(
             run,
             "unit",

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass
 from hashlib import sha256
@@ -15,6 +16,7 @@ from devtools.checks.validation_policy import (
 )
 from devtools.paths import isabelle_root
 from devtools.runs import EvidenceRun
+from number_compiler.arithmetic.contracts.input_validation import is_object_list
 
 
 class _GuardedExport(Protocol):
@@ -47,8 +49,14 @@ class NativeProofExport:
         acceptance: bool,
     ) -> bool:
         step = f"{self.name}-native-export"
-        directory = run.path / step
-        directory.mkdir()
+        scratch = (
+            tempfile.TemporaryDirectory(prefix="number-compiler-export-")
+            if run.durable
+            else None
+        )
+        directory = Path(scratch.name) if scratch is not None else run.path / step
+        if scratch is None:
+            directory.mkdir()
         theory = self.theorem.rpartition(".")[0]
         command = (
             executable,
@@ -69,14 +77,59 @@ class NativeProofExport:
             return False
         package_identity = f"{self.name}-native-package-identity"
         try:
-            digest = self.verify(
-                directory, run.root / "src" / "number_compiler" / self.package_path
-            )
+            if scratch is not None:
+                from devtools.checks.artifact_promotion import snapshot_tree
+
+                with tempfile.TemporaryDirectory(
+                    prefix="number-compiler-export-validated-"
+                ) as temp:
+                    snapshot = Path(temp)
+                    checked = snapshot / step
+                    checked.mkdir(mode=0o700)
+                    inventory = snapshot_tree(directory, checked)
+                    digest = self.verify(
+                        checked,
+                        run.root / "src" / "number_compiler" / self.package_path,
+                    )
+                    steps = run.manifest["steps"]
+                    if not is_object_list(steps):
+                        raise ValueError("export guard inventory is malformed")
+                    guards = [
+                        row
+                        for row in steps
+                        if isinstance(row, dict) and row.get("name") == step
+                    ]
+                    if len(guards) != 1 or guards[0].get("command") != list(command):
+                        raise ValueError(
+                            "export command does not match guarded execution"
+                        )
+                    promotion = run.promote_tree(
+                        snapshot,
+                        {f"{step}/{name}": value for name, value in inventory.items()},
+                        guards[0],
+                    )
+                    self.verify(
+                        run.path / step,
+                        run.root / "src" / "number_compiler" / self.package_path,
+                    )
+                    run.record(
+                        {
+                            "name": f"{step}-promotion",
+                            "outcome": "verified",
+                            **promotion,
+                        }
+                    )
+            else:
+                digest = self.verify(
+                    directory, run.root / "src" / "number_compiler" / self.package_path
+                )
         except (OSError, ValueError) as error:
             run.record(
                 {"name": package_identity, "outcome": "rejected", "detail": str(error)}
             )
             return False
+        if scratch is not None:
+            scratch.cleanup()
         run.record(
             {
                 "name": package_identity,
