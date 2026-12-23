@@ -22,4 +22,6 @@ REVERSE_PORT_PRIMITIVE_OUTPUT_EVALUATIONS: Final = (
     "reverse_port_primitive_output_evaluations"
 )
 
+REFLECTED_H_CYCLIC_NATIVE_STEPS: Final = "reflected_h_cyclic_native_steps"
+REFLECTED_H_CYCLIC_NATIVE_SKIPPED: Final = "reflected_h_cyclic_native_skipped"
 REFLECTED_H_CYCLIC_NATIVE_BATCHES: Final = "reflected_h_cyclic_native_batches"

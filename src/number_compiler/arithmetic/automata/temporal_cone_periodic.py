@@ -55,6 +55,8 @@ def advance_periodic_blocks_slp(
     """
     cells = arena.nodes[root].length
     blocks = (cells + span - 1) // span
+    if blocks <= 32 and (cyclic_power is None or cyclic_power.edges is None):
+        return None
     # Find a complete REPEAT subtree and its exact offset without ever
     # descending into the subtree's physical occurrences. Bound this
     # search by DAG structure, not by the requested temporal horizon.
@@ -145,7 +147,9 @@ def advance_periodic_blocks_slp(
                         middle_root = arena.concat(
                             middle_root, arena.word(pointed[:tail])
                         )
-                    cyclic_power.local_cells += span * (left_len + right_len + span)
+                    cyclic_power.local_cells += (
+                        span * (left_len + right_len) + span * (span + 1) // 2
+                    )
                     return arena.concat_many(
                         (arena.word(left_out), middle_root, arena.word(right_out))
                     )

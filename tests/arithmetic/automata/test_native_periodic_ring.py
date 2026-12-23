@@ -69,3 +69,27 @@ def test_native_seam_interface_matches_literal(
     finally:
         arena.dispose()
         ledger.mark_disposed(owner)
+
+
+def test_native_ring_reuses_rotated_batch_without_python_probe() -> None:
+    from number_compiler.arithmetic.automata.cyclic_word_power import (
+        CyclicWordPower,
+        rotate_ring,
+    )
+
+    def unexpected_step(word: tuple[int, ...]) -> tuple[int, ...]:
+        raise AssertionError(word)
+
+    def batch(word: bytes, steps: int) -> tuple[bytes, int, int]:
+        assert word == bytes((1, 2, 3)) and steps == 128
+        return word[2:] + word[:2], 1, 127
+
+    power = CyclicWordPower(unexpected_step, batch=batch)
+    try:
+        assert rotate_ring(*power.power((1, 2, 3), 0, 7)) == (3, 1, 2)
+        assert rotate_ring(*power.power((2, 3, 1), 0, 7)) == (1, 2, 3)
+        assert power.native_batch_hits == power.hits == 1
+        assert (power.native_steps, power.native_skipped) == (1, 127)
+        assert power.local_cells == 3
+    finally:
+        power.close()

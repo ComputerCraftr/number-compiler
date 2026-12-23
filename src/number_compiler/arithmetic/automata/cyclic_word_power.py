@@ -56,6 +56,8 @@ class CyclicWordPower:
         self._batch = batch
         self.edges = edges
         self.native_batch_hits = 0
+        self.native_steps = 0
+        self.native_skipped = 0
         self._reserve = reserve
         self._release = release
         self._memo: dict[RingKey, RingAction] = {}
@@ -151,15 +153,6 @@ class CyclicWordPower:
             self.hits += 1
             target, shift = memo[root]
             return target, (entry + shift) % len(target)
-        first_target, first_shift = self._one(canonical)
-        if not depth or first_target == canonical:
-            # A single certified return to the rotation class gives a true
-            # symbolic power. The requested depth is not a memo identity.
-            if depth:
-                self.closed_rotations += 1
-            return first_target, (
-                entry + first_shift * pow(2, depth, len(first_target))
-            ) % len(first_target)
         # A bounded direct batch executes only the requested action. It is a
         # periodic interior action, with its halo authenticated by the caller.
         if self._batch is not None and 1 <= depth <= 10 and len(canonical) <= 32:
@@ -175,12 +168,24 @@ class CyclicWordPower:
                 ):
                     raise ValueError("invalid native cyclic action result")
                 target, shift = canonical_ring(tuple(result))
+                self._store(root, (target, shift))
                 self.native_batch_hits += 1
+                self.native_steps += executed
+                self.native_skipped += skipped
                 self.local_cells += len(canonical) * executed
                 return target, (entry + shift) % len(target)
             finally:
                 if self._release is not None:
                     self._release(charge, charge)
+        first_target, first_shift = self._one(canonical)
+        if not depth or first_target == canonical:
+            # A single certified return to the rotation class gives a true
+            # symbolic power. The requested depth is not a memo identity.
+            if depth:
+                self.closed_rotations += 1
+            return first_target, (
+                entry + first_shift * pow(2, depth, len(first_target))
+            ) % len(first_target)
         if depth >= 7:
             try:
                 closed = self._closed_orbit_power(canonical, depth)

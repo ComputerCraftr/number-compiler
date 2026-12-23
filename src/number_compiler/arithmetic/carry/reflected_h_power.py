@@ -7,6 +7,7 @@ from collections.abc import Callable
 from contextlib import closing
 from dataclasses import dataclass
 from itertools import count
+from typing import TYPE_CHECKING
 
 from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
 from number_compiler.arithmetic.automata.slp_interval import (
@@ -26,6 +27,9 @@ from number_compiler.arithmetic.fields.radix import (
 )
 from number_compiler.resources.ledger import LedgerReservation, ResourceLedger
 from number_compiler.resources.metric_keys import arithmetic_carry as carry_keys
+
+if TYPE_CHECKING:
+    from .padded_h_port_events import PaddedHFirstPortDemand
 
 _CELL_ARENA_SERIAL = count()
 
@@ -557,6 +561,12 @@ def _retire_padded_h_power(
         ledger.bump(
             carry_keys.REFLECTED_H_CYCLIC_NATIVE_BATCHES, stats.cyclic_native_batches
         )
+        ledger.bump(
+            carry_keys.REFLECTED_H_CYCLIC_NATIVE_STEPS, stats.cyclic_native_steps
+        )
+        ledger.bump(
+            carry_keys.REFLECTED_H_CYCLIC_NATIVE_SKIPPED, stats.cyclic_native_skipped
+        )
         ledger.bump(carry_keys.REFLECTED_H_REUSED_CONES, stats.reused_cones)
         ledger.bump(
             carry_keys.REFLECTED_H_CYCLIC_ACTION_MISSES, stats.cyclic_action_misses
@@ -579,6 +589,7 @@ def _padded_h_execute_slp(
     scratch_owner: int,
     max_state_bits: int,
     emit: Callable[[LedgerSLPArena, int, bool], int],
+    port_demand: PaddedHFirstPortDemand | None = None,
 ) -> int:
     """Execute selected dyadic H powers through a *single* cell-SLP arena."""
     if (
@@ -595,6 +606,8 @@ def _padded_h_execute_slp(
     if seed.bit_length() > max_state_bits:
         raise BlockContextBudgetExceeded("reflected source exceeds state-bit budget")
     width_bound = (seed.bit_length() * 30103 + 99999) // 100000 + 1
+    if port_demand is not None and (seed == 0 or generation == 0):
+        raise ValueError("ordered H ports require one admitted H step")
     if seed == 0 or generation == 0:
         return _padded_h_execute(
             seed,
@@ -615,6 +628,8 @@ def _padded_h_execute_slp(
         source, steps = _admit_padded_h_inlet(
             seed, generation, multiplier, max_state_bits
         )
+        if port_demand is not None and steps != 1:
+            raise ValueError("ordered H ports currently require exactly one H step")
         cell_arena = LedgerSLPArena(
             ledger, f"reflected-h-cell-{next(_CELL_ARENA_SERIAL)}", "reflected_h"
         )
@@ -634,6 +649,14 @@ def _padded_h_execute_slp(
                 ledger,
                 scratch_owner,
             )
+            if port_demand is not None:
+                from .padded_h_port_events import PaddedHFirstPortDemand
+
+                if type(port_demand) is not PaddedHFirstPortDemand:
+                    raise TypeError("ordered H ports require a typed demand")
+                port_demand.capture(
+                    cell_arena, cell_root, multiplier, ledger, scratch_owner
+                )
             with TemporalSquareScratchReservation(reservation) as scratch:
                 bank = CarrySpacetimePower(
                     scratch,

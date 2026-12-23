@@ -51,6 +51,8 @@ class TemporalSquareStats:
     cyclic_local_cells: int = 0
     cyclic_cone_shortcuts: int = 0
     cyclic_native_batches: int = 0
+    cyclic_native_steps: int = 0
+    cyclic_native_skipped: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -180,6 +182,12 @@ class CarrySpacetimePower:
             cyclic_local_cells=(
                 0 if self._cyclic_power is None else self._cyclic_power.local_cells
             ),
+            cyclic_native_steps=0
+            if self._cyclic_power is None
+            else self._cyclic_power.native_steps,
+            cyclic_native_skipped=0
+            if self._cyclic_power is None
+            else self._cyclic_power.native_skipped,
             cyclic_native_batches=(
                 0
                 if self._cyclic_power is None

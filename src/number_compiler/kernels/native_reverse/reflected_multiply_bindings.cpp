@@ -17,6 +17,18 @@
 #include <string_view>
 
 namespace {
+constexpr std::uint8_t periodic_cell(int previous, int value, int multiplier) {
+    const int divisor = 10 / multiplier;
+    const int before =
+        multiplier * ((previous / 10) % divisor) + (previous % 10) / divisor;
+    const int first =
+        multiplier * ((value % 10) % divisor) + (previous / 10) / divisor;
+    const int second =
+        multiplier * ((value / 10) % divisor) + (value % 10) / divisor;
+    return static_cast<std::uint8_t>(
+        first / divisor + multiplier * (before % divisor) +
+        10 * (second / divisor + multiplier * (first % divisor)));
+}
 // Exact circular base-100 H action. The input is a packed byte ring.
 PyObject *periodic_h_batch(PyObject * /*unused*/, PyObject *args) {
     const char *data = nullptr;
@@ -34,46 +46,35 @@ PyObject *periodic_h_batch(PyObject * /*unused*/, PyObject *args) {
     }
     std::array<std::uint8_t, 32> current{};
     std::array<std::uint8_t, 32> next{};
-    for (Py_ssize_t i = 0; i < size; ++i) {
-        current[static_cast<std::size_t>(i)] =
-            static_cast<std::uint8_t>(data[i]);
-        if (current[static_cast<std::size_t>(i)] >= 100) {
+    for (Py_ssize_t index = 0; index < size; ++index) {
+        current[static_cast<std::size_t>(index)] =
+            static_cast<std::uint8_t>(data[index]);
+        if (current[static_cast<std::size_t>(index)] >= 100) {
             PyErr_SetString(PyExc_ValueError, "invalid periodic H cell");
             return nullptr;
         }
     }
     const auto initial = current;
-    const int divisor = 10 / multiplier;
     int executed = 0;
     int skipped = 0;
-    bool searched = true;
+    bool searching = true;
     for (int step = 0; step < steps; ++step) {
-        for (Py_ssize_t i = 0; i < size; ++i) {
-            const auto idx = static_cast<std::size_t>(i);
+        for (Py_ssize_t index = 0; index < size; ++index) {
+            const auto idx = static_cast<std::size_t>(index);
             const int previous =
-                current[static_cast<std::size_t>((i + size - 1) % size)];
+                current[static_cast<std::size_t>((index + size - 1) % size)];
             const int value = current[idx];
-            const int low_previous = previous % 10;
-            const int high_previous = previous / 10;
-            const int low = value % 10;
-            const int high = value / 10;
-            const int before =
-                multiplier * (high_previous % divisor) + low_previous / divisor;
-            const int first =
-                multiplier * (low % divisor) + high_previous / divisor;
-            const int second = multiplier * (high % divisor) + low / divisor;
-            next[idx] = static_cast<std::uint8_t>(
-                first / divisor + multiplier * (before % divisor) +
-                10 * (second / divisor + multiplier * (first % divisor)));
+            next[idx] = periodic_cell(previous, value, multiplier);
         }
         current.swap(next);
         ++executed;
-        if (searched) {
+        if (searching) {
             for (Py_ssize_t shift = 0; shift < size; ++shift) {
                 bool match = true;
-                for (Py_ssize_t i = 0; i < size; ++i) {
-                    if (current[static_cast<std::size_t>(i)] !=
-                        initial[static_cast<std::size_t>((i + shift) % size)]) {
+                for (Py_ssize_t index = 0; index < size; ++index) {
+                    if (current[static_cast<std::size_t>(index)] !=
+                        initial[static_cast<std::size_t>((index + shift) %
+                                                         size)]) {
                         match = false;
                         break;
                     }
@@ -83,15 +84,15 @@ PyObject *periodic_h_batch(PyObject * /*unused*/, PyObject *args) {
                     const int turns = (steps - period) / period;
                     const auto offset = static_cast<Py_ssize_t>(
                         (static_cast<long long>(turns) * shift) % size);
-                    for (Py_ssize_t i = 0; i < size; ++i) {
-                        next[static_cast<std::size_t>(i)] =
-                            current[static_cast<std::size_t>((i + offset) %
+                    for (Py_ssize_t index = 0; index < size; ++index) {
+                        next[static_cast<std::size_t>(index)] =
+                            current[static_cast<std::size_t>((index + offset) %
                                                              size)];
                     }
                     current.swap(next);
                     skipped = turns * period;
                     step += skipped;
-                    searched = false;
+                    searching = false;
                     break;
                 }
             }
@@ -117,58 +118,46 @@ PyObject *periodic_h_edges(PyObject * /*unused*/, PyObject *args) {
         return nullptr;
     }
     if (steps < 1 || steps > 1024 || left_size < steps || right_size < steps ||
-        left_size > 2048 || right_size + steps > 4096 ||
+        left_size > 2048 || right_size > 4096 - steps ||
         (multiplier != 2 && multiplier != 5)) {
         PyErr_SetString(PyExc_ValueError, "invalid periodic H edge geometry");
         return nullptr;
     }
-    std::array<std::uint8_t, 4096> a{}, b{}, c{}, d{};
-    for (Py_ssize_t i = 0; i < left_size; ++i) {
-        a[static_cast<std::size_t>(i)] = static_cast<std::uint8_t>(left[i]);
-        if (a[static_cast<std::size_t>(i)] >= 100) {
+    std::array<std::uint8_t, 4096> left_input{}, right_input{};
+    for (Py_ssize_t index = 0; index < left_size; ++index) {
+        left_input[static_cast<std::size_t>(index)] =
+            static_cast<std::uint8_t>(left[index]);
+        if (left_input[static_cast<std::size_t>(index)] >= 100) {
             PyErr_SetString(PyExc_ValueError, "invalid periodic H edge cell");
             return nullptr;
         }
     }
-    for (Py_ssize_t i = 0; i < right_size; ++i) {
-        c[static_cast<std::size_t>(i)] = static_cast<std::uint8_t>(right[i]);
-        if (c[static_cast<std::size_t>(i)] >= 100) {
+    for (Py_ssize_t index = 0; index < right_size; ++index) {
+        right_input[static_cast<std::size_t>(index)] =
+            static_cast<std::uint8_t>(right[index]);
+        if (right_input[static_cast<std::size_t>(index)] >= 100) {
             PyErr_SetString(PyExc_ValueError, "invalid periodic H edge cell");
             return nullptr;
         }
     }
-    const auto transition = [multiplier](int previous, int value) {
-        const int divisor = 10 / multiplier;
-        const int before = multiplier * ((previous / 10) % divisor) +
-                           (previous % 10) / divisor;
-        const int first =
-            multiplier * ((value % 10) % divisor) + (previous / 10) / divisor;
-        const int second =
-            multiplier * ((value / 10) % divisor) + (value % 10) / divisor;
-        return static_cast<std::uint8_t>(
-            first / divisor + multiplier * (before % divisor) +
-            10 * (second / divisor + multiplier * (first % divisor)));
+    const auto sweep = [multiplier](auto &cells, Py_ssize_t count) {
+        for (auto index = count; index > 0; --index) {
+            const auto pos = static_cast<std::size_t>(index - 1);
+            cells[pos] = periodic_cell(pos == 0 ? 0 : cells[pos - 1],
+                                       cells[pos], multiplier);
+        }
     };
     for (int step = 0; step < steps; ++step) {
-        for (Py_ssize_t i = 0; i < left_size; ++i) {
-            b[static_cast<std::size_t>(i)] =
-                transition(i == 0 ? 0 : a[static_cast<std::size_t>(i - 1)],
-                           a[static_cast<std::size_t>(i)]);
-        }
-        for (Py_ssize_t i = 0; i < right_size + steps; ++i) {
-            d[static_cast<std::size_t>(i)] =
-                transition(i == 0 ? 0 : c[static_cast<std::size_t>(i - 1)],
-                           c[static_cast<std::size_t>(i)]);
-        }
-        a.swap(b);
-        c.swap(d);
+        // Descending updates read the predecessor before it is overwritten.
+        sweep(left_input, left_size);
+        sweep(right_input, right_size + step + 1);
         if ((step & 127) == 127 && PyErr_CheckSignals() < 0) {
             return nullptr;
         }
     }
     return Py_BuildValue(
-        "y#y#", reinterpret_cast<const char *>(a.data()), left_size,
-        reinterpret_cast<const char *>(c.data() + steps), right_size);
+        "y#y#", reinterpret_cast<const char *>(left_input.data()), left_size,
+        reinterpret_cast<const char *>(right_input.data() + steps), right_size);
 }
 PyObject *multiply_impl(PyObject *args, int report_work) {
     const char *data = nullptr;
