@@ -313,3 +313,7 @@ session Double_Reverse_Seed196_Trace in seed196_trace = Double_Reverse_Seed196_T
 session Double_Reverse_Seed196_Export in seed196_export = Double_Reverse_Seed196_Trace +
   options [document = false, quick_and_dirty = false]
   theories Double_Reverse_Seed196_Export
+
+session Double_Reverse_Ordered_Carry_Source in directed_ports = Double_Reverse_Temporal_Core +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Ordered_Carry_Source
