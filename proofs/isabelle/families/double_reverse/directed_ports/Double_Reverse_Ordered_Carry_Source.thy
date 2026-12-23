@@ -79,10 +79,37 @@ lemma double_reverse_first_carry_from_cut:
   shows "double_reverse_cut_carry source i = source ! i div 5"
   using assms by (auto simp: double_reverse_cut_carry_def threshold5_digit_def; presburger)
 
+text \<open>When a complemented return frame is composed with a later block,
+its parity observer must retain the later block's duration. A channel with
+ceiling one has the duration twist; a channel with ceiling four does not.
+These scalar laws do not authenticate a return frame or replace its ordered
+port stream.\<close>
+
+lemma ordered_port_one_ceiling_twist:
+  fixes a b duration :: nat
+  assumes "b \<le> duration"
+  shows "(a + (duration-b)) mod 2 = (a+b+duration) mod 2"
+  using assms by presburger
+
+lemma ordered_port_four_ceiling_twist:
+  fixes a b duration :: nat
+  assumes "b \<le> 4*duration"
+  shows "(a + (4*duration-b)) mod 2 = (a+b) mod 2"
+  using assms by presburger
+
+fun ordered_port_xor :: "bool list \<Rightarrow> bool" where
+  "ordered_port_xor [] = False"
+| "ordered_port_xor (x # xs) = (x \<noteq> ordered_port_xor xs)"
+
+lemma ordered_port_xor_append:
+  "ordered_port_xor (xs @ ys) = (ordered_port_xor xs \<noteq> ordered_port_xor ys)"
+  by (induction xs) auto
+
 ML \<open>
   val checked = @{thms double_reverse_ordered_source_triples
     double_reverse_ordered_source_carries double_reverse_second_carry_from_two_pass
-    double_reverse_first_carry_from_cut};
+    double_reverse_first_carry_from_cut ordered_port_one_ceiling_twist
+    ordered_port_four_ceiling_twist ordered_port_xor_append};
   val _ = if null (Thm_Deps.all_oracles checked) then ()
     else error "Ordered source carry transport depends on an oracle";
   val _ = if Thm_Deps.has_skip_proof checked then error "Skipped ordered source carry proof" else ();
