@@ -65,8 +65,8 @@ def prefix_transition(
     if border >= 10 ** (width + 1):
         return None
     base = 5 * _reverse_fixed(border, width + 1)
-    heads = []
-    widths = []
+    heads: list[int] = []
+    widths: list[int] = []
     for carry in range(5):
         value = base + carry
         digits = _width(value)

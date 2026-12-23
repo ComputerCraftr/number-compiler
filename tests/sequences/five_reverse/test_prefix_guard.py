@@ -99,13 +99,11 @@ def test_invalid_or_narrow_source_refuses() -> None:
 
 
 def test_decimal_trailing_width_is_not_binary_valuation() -> None:
-    from number_compiler.sequences.five_reverse.prefix_guard import (
-        _trailing_decimal_zeros,
-    )
-
-    value = 11200
-    assert _trailing_decimal_zeros(value, 5) == 2
-    assert (value & -value).bit_length() - 1 == 6
+    value = 111200
+    result = source_prefix_after_two(value, 2, max_state_bits=64)
+    assert result is not None
+    assert result.initial_nonoverlap_clearance == 6 - 2 - 3
+    assert (value & -value).bit_length() - 1 != 2
 
 
 @pytest.mark.parametrize("bad_inlet", (-1, 2, True))
