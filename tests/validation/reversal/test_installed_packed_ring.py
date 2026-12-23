@@ -64,7 +64,7 @@ def test_installed_owner_and_cli_against_literal(
     digest = hashlib.sha256(expected).hexdigest()
     fixture = Path(__file__).with_name("installed_packed_ring_fixture.py")
     for mode in ("native", "pure"):
-        python = installed_interpreter(mode)  # type: ignore[arg-type]
+        python = installed_interpreter(mode)
         for surface in ("owner", "cli") if cache == "fresh" else ("owner",):
             for enabled in ("0", "1"):
                 command = fixture_command(
@@ -135,7 +135,7 @@ def test_installed_owner_and_cli_against_literal(
         )
         for mode in ("native", "pure"):
             python = installed_interpreter(mode)  # type: ignore[arg-type]
-            result = subprocess.run(
+            console_result = subprocess.run(
                 console_command(
                     python,
                     f"{multiplier}rev10",
@@ -152,4 +152,4 @@ def test_installed_owner_and_cli_against_literal(
                 check=True,
                 timeout=60,
             )
-            assert hashlib.sha256(result.stdout.strip()).hexdigest() == digest
+            assert hashlib.sha256(console_result.stdout.strip()).hexdigest() == digest
