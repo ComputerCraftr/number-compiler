@@ -44,7 +44,9 @@ def _fake_owners(
 ) -> tuple[OriginContext, list[str]]:
     run = root / "run"
     run.mkdir()
-    context = cast(OriginContext, SimpleNamespace(repository=root, run_root=run))
+    context = cast(
+        OriginContext, SimpleNamespace(repository=root, run_root=run, durable=False)
+    )
     calls: list[str] = []
 
     def collect(_context: OriginContext, attempt: Path, **_kwargs: object) -> None:
@@ -192,8 +194,23 @@ def test_real_origin_and_coverage_resume_with_guard_double(
 def test_release_seal_checks_source_wheels_and_every_guarded_shard(
     durable_fixture_path: Path, monkeypatch: pytest.MonkeyPatch, mutation: str
 ) -> None:
+    from devtools import git_source as git_source_module
+    from devtools import runs
+    from tests.repository.test_pytest_shard_origin import SOURCE
+
     context, environment, node = _installed_fixture(durable_fixture_path, monkeypatch)
-    context = replace(context, durable=True)
+    monkeypatch.setattr(git_source_module, "git_source", lambda _root: SOURCE)
+    monkeypatch.setattr(runs, "tool_versions", lambda _root: {"python": "fixture"})
+    owner = runs.EvidenceRun(
+        root=context.repository,
+        output_dir=durable_fixture_path / "owner",
+        durable_repository=context.repository,
+        evidence_mode="acceptance",
+    )
+    owner.ensure_durable_directory("bounded")
+    context = replace(
+        context, run_root=owner.path / "bounded", durable=True, durable_run=owner
+    )
     runner.run_bounded_attempts(context, environment=environment, weights={node: 1})
     step = seal_bounded_release(context)
     source = dict(context.source)
@@ -221,6 +238,8 @@ def test_release_seal_checks_source_wheels_and_every_guarded_shard(
     else:
         with pytest.raises((ValueError, FileNotFoundError)):
             validate_bounded_release(context.run_root.parent, step, source, wheels)
+    owner.finish("completed")
+    owner.close_durable()
 
 
 @pytest.mark.parametrize(
@@ -236,16 +255,20 @@ def test_bounded_option_requires_python_acceptance(args: tuple[str, ...]) -> Non
 
 
 def test_python_acceptance_dispatches_bounded_lane(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    durable_fixture_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from devtools.checks import pytest_installed_turns, release
+    from devtools.checks import durable_receipts, pytest_installed_turns, release
     from devtools.checks.release_options import release_parser
     from tests.support.git_repositories import commit_fixture
 
-    root = tmp_path / "repo"
+    root = durable_fixture_path / "repo"
     root.mkdir()
     (root / "source.txt").write_text("fixture\n")
     commit_fixture(root)
+    store = durable_fixture_path / "store"
+    (store / "runs").mkdir(parents=True, mode=0o700)
+    store.chmod(0o700)
+    monkeypatch.setattr(durable_receipts, "durable_receipt_root", lambda _root: store)
     options = release_parser(None).parse_args(
         [
             "--suite",
@@ -253,7 +276,7 @@ def test_python_acceptance_dispatches_bounded_lane(
             "--acceptance",
             "--bounded-shards",
             "--output-dir",
-            str(tmp_path / "run"),
+            str(store / "runs" / "run"),
         ]
     )
     calls: list[str] = []
