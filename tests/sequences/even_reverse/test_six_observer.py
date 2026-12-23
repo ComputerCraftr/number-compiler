@@ -1,4 +1,4 @@
-"""Finite regression evidence for the unproved six-radix observer."""
+"""Check the base-six observer against the physical step."""
 
 from number_compiler.arithmetic.automata.slp import SLPArena
 from number_compiler.sequences.even_reverse.core import step
@@ -26,14 +26,14 @@ def test_large_observer_uses_repeat_nodes() -> None:
 
 
 def test_repeated_six_blocks_stabilize_carry() -> None:
-    from number_compiler.sequences.even_reverse.six_observer import _ROWS
+    from number_compiler.sequences.even_reverse.six_observer import SIX_PHASE_ROWS
 
     def carry(word: str, state: int) -> int:
         for digit in word:
             state = (3 * int(digit) + state) // 6
         return state
 
-    for left, middle, right, _suffix in _ROWS:
+    for left, middle, right, _suffix in SIX_PHASE_ROWS:
         initial = carry("1", 0)
         left_state = carry(left, initial)
         assert carry(left, left_state) == left_state

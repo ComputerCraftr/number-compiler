@@ -1,10 +1,10 @@
-"""Unproved compressed observer for the proposed seed-one 3rev6 words."""
+"""Compressed observer for the twelve seed-one 3rev6 phases."""
 
 from number_compiler.arithmetic.automata.slp import SLPArena
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 
-# Each row is L, M, R, S for the proposed word 1 L^j M R^j S.
-_ROWS = (
+# Each row is L, M, R, S for the phase word 1 L^j M R^j S.
+SIX_PHASE_ROWS = (
     ("435120", "43510", "424131", "424133"),
     ("435120", "435120", "054501", "054503"),
     ("325230", "32523", "010545", "01054503"),
@@ -24,7 +24,7 @@ def candidate_word(arena: SLPArena, tick: int) -> int:
     """Build a proposed word with repeat nodes; this is not orbit authority."""
     require_integer(tick, "tick", 12)
     cycle, phase = divmod(tick - 12, 12)
-    left, middle, right, suffix = _ROWS[phase]
+    left, middle, right, suffix = SIX_PHASE_ROWS[phase]
 
     def word(text: str) -> int:
         return arena.word(tuple(int(digit) for digit in text))
