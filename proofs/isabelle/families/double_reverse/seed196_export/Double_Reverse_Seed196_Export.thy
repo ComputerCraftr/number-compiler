@@ -26,7 +26,7 @@ next
       (if n mod 768 < 384 then n mod 768 else n mod 768 - 384)"
       by (subst mod_if[of "n mod 768" 384], simp only: shrink)
     have equal: "(bs @ bs) ! (n mod 768) = bs ! ((n mod 768) mod 384)"
-      by (simp only: nth_append len phase split: if_splits)
+      by (simp only: nth_append len phase split: if_splits; blast)
     show ?thesis by (simp only: equal reduce)
   qed
   have twice: "(384::nat)+384 = 768" by simp
