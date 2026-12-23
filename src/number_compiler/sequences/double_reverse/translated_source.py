@@ -444,9 +444,9 @@ def dispatch_digit_band(
         start = require_integer(start, "digit coordinate", 0)
         require_integer(count, "digit band width", 1, term.max_state_bits)
         for cut in (151, 152):
-            rail = load_seed196_rail(cut)
-            if rail is not None:
-                observed = rail.lookup(term.seed, term.generation, start)
+            seed_rail = load_seed196_rail(cut)
+            if seed_rail is not None:
+                observed = seed_rail.lookup(term.seed, term.generation, start)
                 if observed is not None:
                     with LedgerReservation(
                         term.resource_ledger, scratch_owner

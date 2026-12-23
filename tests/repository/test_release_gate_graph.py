@@ -174,6 +174,8 @@ def test_release_gate_runs_the_selected_lanes(
                     "fermat-tripling",
                     "antihydra-arithmetic",
                     "antihydra-physical",
+                    "seed196-cut151",
+                    "seed196-cut152",
                     "seed1-cut109",
                     "comma-export",
                 )

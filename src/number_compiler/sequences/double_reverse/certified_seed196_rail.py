@@ -25,6 +25,11 @@ _RAILS: Final = {
 }
 
 
+def registered_digest(cut: int) -> str:
+    """Return the proof-export digest pinned for a supported source cut."""
+    return _RAILS[cut][2]
+
+
 @dataclass(frozen=True)
 class Seed196Rail:
     cut: int

@@ -35,6 +35,8 @@ number_compiler = [
     "kernels/comma_source_cycle_v4.crt",
     "kernels/comma_source_entry_v1.json",
     "kernels/double_reverse_seed1_cut109_v1.json",
+    "kernels/double_reverse_seed196_cut151_v1.json",
+    "kernels/double_reverse_seed196_cut152_v1.json",
     "kernels/staircase_ring_checkpoints_v1.bin",
     "kernels/antihydra_arithmetic_v1.json",
     "kernels/antihydra_physical_v1.json",

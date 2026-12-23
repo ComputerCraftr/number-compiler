@@ -15,7 +15,7 @@ from number_compiler.sequences.double_reverse.packed_c0_aperture import (
 
 
 def literal_rows() -> dict[int, tuple[int, ...]]:
-    row = (6, 9, 1)
+    row: tuple[int, ...] = (6, 9, 1)
     result = {}
     for tick in range(3785):
         if tick >= 3005:
@@ -70,7 +70,16 @@ def test_registered_schema_coordinates_and_predecessor(
         decode_export(payload, 152 if cut == 151 else 151, digest)
 
 
-def test_missing_export_never_admits() -> None:
+def test_missing_export_never_admits(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: object
+) -> None:
+    from pathlib import Path
+
+    import number_compiler.sequences.double_reverse.certified_seed196_rail as guard
+
+    assert isinstance(tmp_path, Path)
+    monkeypatch.setattr(guard, "files", lambda _package: tmp_path)
     load_registered.cache_clear()
     assert load_registered(151) is None
     assert load_registered(152) is None
+    load_registered.cache_clear()

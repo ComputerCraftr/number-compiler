@@ -21,6 +21,28 @@ def verify_seed1_cut109(export_root: Path, packaged_asset: Path) -> str:
     return digest
 
 
+def verify_seed196_rail(export_root: Path, packaged_asset: Path, cut: int) -> str:
+    """Bind packaged rail bytes to the Isabelle export and runtime digest."""
+    from number_compiler.sequences.double_reverse.certified_seed196_rail import (
+        decode_export,
+        registered_digest,
+    )
+
+    payload, digest = exact_native_payload(
+        export_root, packaged_asset, f"seed196-cut{cut}-v1.json", f"seed 196 cut {cut}"
+    )
+    decode_export(payload, cut, registered_digest(cut))
+    return digest
+
+
+def verify_seed196_cut151(export_root: Path, packaged_asset: Path) -> str:
+    return verify_seed196_rail(export_root, packaged_asset, 151)
+
+
+def verify_seed196_cut152(export_root: Path, packaged_asset: Path) -> str:
+    return verify_seed196_rail(export_root, packaged_asset, 152)
+
+
 def family_release_exports() -> tuple[NativeProofExport, ...]:
     """Return the family source/physical proof exports."""
     from devtools.checks.antihydra_arithmetic_export import (
@@ -39,6 +61,22 @@ def family_release_exports() -> tuple[NativeProofExport, ...]:
         fermat_tripling_native_export(),
         antihydra_arithmetic_native_export(),
         antihydra_physical_native_export(),
+        NativeProofExport(
+            "seed196-cut151",
+            "Double_Reverse_Seed196_Export",
+            "Double_Reverse_Seed196_Export.seed196_cut151_future",
+            "seed196-cut151-v1.json",
+            "kernels/double_reverse_seed196_cut151_v1.json",
+            verify_seed196_cut151,
+        ),
+        NativeProofExport(
+            "seed196-cut152",
+            "Double_Reverse_Seed196_Export",
+            "Double_Reverse_Seed196_Export.seed196_cut152_export_word",
+            "seed196-cut152-v1.json",
+            "kernels/double_reverse_seed196_cut152_v1.json",
+            verify_seed196_cut152,
+        ),
         NativeProofExport(
             "seed1-cut109",
             "Double_Reverse_Seed1_Readout",
