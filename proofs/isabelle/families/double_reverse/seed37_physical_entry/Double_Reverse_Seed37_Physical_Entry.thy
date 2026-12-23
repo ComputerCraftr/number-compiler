@@ -32,9 +32,9 @@ proof -
 qed
 
 lemma seed37_even_edge:
-  assumes first: "reflected_strip (decode_b3_list (chunk_pairs [73] k)) = 8 # xs"
+  assumes first: "reflected_strip (decode_b3_list (chunk_pairs [73] k)) = 4 # xs"
   shows "(reflected_physical_word 2 ^^ (2*k)) [7,3] \<noteq> []"
-    "last ((reflected_physical_word 2 ^^ (2*k)) [7,3]) = 8"
+    "last ((reflected_physical_word 2 ^^ (2*k)) [7,3]) = 4"
 proof -
   let ?w = "(reflected_physical_word 2 ^^ (2*k)) [7,3]"
   have trim: "reflected_trim_high ?w = ?w"
@@ -43,9 +43,9 @@ proof -
     using reflected_wave_padding_equiv[where m=2 and seed="[7,3]" and t="2*k"] by simp
   note chunk = chunk_pairs_sound[where k=k, OF seed37_chunk_initial[THEN conjunct1]
     seed37_chunk_initial[THEN conjunct2], THEN conjunct2]
-  have stripped: "reflected_strip (rev ?w) = 8 # xs"
+  have stripped: "reflected_strip (rev ?w) = 4 # xs"
     using reflected_pad_equiv_strip[OF reflected_pad_equiv.compose[OF chunk physical]] first by simp
-  show "?w \<noteq> []" "last ?w = 8"
+  show "?w \<noteq> []" "last ?w = 4"
     using physical_last_from_strip[OF trim stripped] by auto
 qed
 
@@ -75,31 +75,31 @@ text \<open>The next source fact must be obtained from the retained checked
 checkpoint seed37_3181_previous, not from an executable replay.\<close>
 
 lemma seed37_3180_edge_from_checkpoint:
-  assumes first: "reflected_strip (decode_b3_list (chunk_pairs [73] 1590)) = 8 # xs"
+  assumes first: "reflected_strip (decode_b3_list (chunk_pairs [73] 1590)) = 4 # xs"
   shows "(reflected_physical_word 2 ^^ 3180) [7,3] \<noteq> []"
-    "last ((reflected_physical_word 2 ^^ 3180) [7,3]) = 8"
+    "last ((reflected_physical_word 2 ^^ 3180) [7,3]) = 4"
   using seed37_even_edge[OF first] by simp_all
 
 lemma seed37_3181_source_from_edge:
-  assumes first: "reflected_strip (decode_b3_list (chunk_pairs [73] 1590)) = 8 # xs"
+  assumes first: "reflected_strip (decode_b3_list (chunk_pairs [73] 1590)) = 4 # xs"
   shows "(reflected_physical_word 2 ^^ 3181) [7,3] =
     reflected_strip (decode_b3_list (rev (m_rev3 0 (chunk_pairs [73] 1590) [])))"
   using seed37_odd_physical_bridge[of 1590]
     seed37_3180_edge_from_checkpoint[OF first] by simp
 
 lemma seed37_3180_blocks:
-  "\<exists>xs. chunk_pairs [73] 1590 = 388 # xs @ [487]"
+  "\<exists>xs. chunk_pairs [73] 1590 = 784 # xs @ [883]"
   by (subst seed37_3181_previous,
       rule exI[where x="tl (butlast (chunk_pairs [73] 1590))"],
       simp add: seed37_3181_previous)
 
 lemma seed37_3180_checked_edge:
-  "\<exists>xs. reflected_strip (decode_b3_list (chunk_pairs [73] 1590)) = 8 # xs"
+  "\<exists>xs. reflected_strip (decode_b3_list (chunk_pairs [73] 1590)) = 4 # xs"
 proof -
-  obtain xs where blocks: "chunk_pairs [73] 1590 = 388 # xs @ [487]"
+  obtain xs where blocks: "chunk_pairs [73] 1590 = 784 # xs @ [883]"
     using seed37_3180_blocks by blast
   have "reflected_strip (decode_b3_list (chunk_pairs [73] 1590)) =
-      8 # (8 # 3 # decode_b3_list xs @ [7,8,4])"
+      4 # (8 # 7 # decode_b3_list xs @ [3,8,8])"
     by (subst blocks, simp add: decode_b3_list_def decode_b3_def reflected_strip_def
       reflected_trim_low_def reflected_trim_high_def)
   then show ?thesis by blast
