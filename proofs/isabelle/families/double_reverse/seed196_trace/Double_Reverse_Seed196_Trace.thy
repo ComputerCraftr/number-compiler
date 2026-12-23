@@ -47,10 +47,11 @@ next
     show ?thesis using seed196_sparse_observation[OF Suc.prems(1) agree]
       by (simp only: four list.map read add_0_right)
   qed
-  have next: "rail4_run (Suc k) 0 rail4_initial = Some (rail4_next k U)"
-    using rail4_run_split[of k 1 0 rail4_initial] by (simp only: Suc.prems(1) add_0_left One_nat_def add_Suc add_0_right Option.bind.simps, simp add: ok)
+  have advance: "rail4_run (Suc k) 0 rail4_initial = Some (rail4_next k U)"
+    using rail4_run_split[of k 1 0 rail4_initial]
+    by (simp add: Suc.prems(1) ok One_nat_def)
   have rest: "map rail4_read [4*Suc k..<4*(Suc k+n)] = ys"
-    by (rule Suc.IH[OF next tail])
+    by (rule Suc.IH[OF advance tail])
   have split: "[4*k..<4*(k+Suc n)] = [4*k..<4*Suc k] @ [4*Suc k..<4*(Suc k+n)]"
     using upt_add_eq_append[of "4*k" "4*Suc k" "4*n"] by (simp add: distrib_left)
   show ?case by (simp only: split map_append head rest ds)
