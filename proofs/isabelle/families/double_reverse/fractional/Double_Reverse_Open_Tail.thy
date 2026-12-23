@@ -399,8 +399,8 @@ proof (rule ccontr)
   show False using joint_masks_period_implies_rational[OF positive rep] irrational by contradiction
 qed
 
-text \<open>The binary-tail bound below is stated explicitly until the
-infinite sum bound from binary digits has been connected to tail_frac. The
+text \<open>The local calculation takes two consecutive tail bounds. The later
+strict bound for irrational binary sources discharges both premises. The
 five normalized fields use the first fractional bit at weight one tenth.\<close>
 
 lemma binary_tail_masks:

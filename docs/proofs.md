@@ -73,6 +73,24 @@ compare the rational evaluator with all 1,000 three-digit neighborhoods
 and two moving cycles. The [square-root tests](../tests/api/test_sqrt_double_reverse.py)
 check a 17-digit read after two ticks.
 
+For an irrational input such as √2, at least one of the first four
+threshold masks never settles into a repeating pattern. Each mask records
+whether a decimal digit of the input scaled by 1, 2, 4 or 8 is at least 5.
+The [open-tail theory](../proofs/isabelle/families/double_reverse/fractional/Double_Reverse_Open_Tail.thy)
+recovers the source digits from adjacent joint masks. It also proves
+`five_mask_binary_equivalence`. For any property false at zero, asking
+whether every irrational input has a normalized mask with that property
+among the first five is equivalent to asking whether every irrational in
+[0, 1) with only decimal digits 0 and 1 has it. The fifth mask uses scale 16.
+The equivalence leaves the transcendence conjecture open.
+
+The [Seed 37 cover theorem](../proofs/isabelle/families/double_reverse/seed37_five_cover/Double_Reverse_Seed37_Five_Cover.thy)
+tracks a 21-digit window using 17 overlapping groups of five digits.
+Given a covered input and the phase and boundary digit, the next cover
+contains the successor for either exterior carry. Applying this to a
+permanent orbit still requires a physical entry, a continuing boundary
+driver and a closed sequence of covers.
+
 ### What a finite check establishes
 
 For `10^-662`, tenths at an even tick reads the 662nd digit from the
