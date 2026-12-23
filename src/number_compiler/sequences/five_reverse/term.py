@@ -33,7 +33,7 @@ from number_compiler.arithmetic.fields.ordered_matrix import (
 )
 from number_compiler.arithmetic.fields.radix import (
     digits_lsd,
-    radix_width,
+    iter_digits_lsd,
     value_from_lsd_digits,
 )
 from number_compiler.hashlife.execution.source_image_inventory import (
@@ -59,6 +59,7 @@ from .ports import (
     reverse_fixed_three,
     source_residue45,
 )
+from .prefix_guard import decimal_width
 from .selected_width import FiveSelectedWidthMixin
 from .source_adapter import (
     FiveReverseAction,
@@ -181,7 +182,7 @@ class FiveReverseTerm(FiveSelectedWidthMixin):
     @property
     def maximum_width(self) -> int:
         self.check_open()
-        return self._decimal_width(self.seed) + self.generation
+        return decimal_width(self.seed) + self.generation
 
     @property
     def estimated_bit_length(self) -> int:
@@ -200,10 +201,6 @@ class FiveReverseTerm(FiveSelectedWidthMixin):
         ):
             raise ValueError("five-reversal source/action binding changed")
 
-    @staticmethod
-    def _decimal_width(value: int) -> int:
-        return 1 if value == 0 else radix_width(value, 10)
-
     def _next(self, value: int) -> int:
         self.resource_ledger.bump(_keys.FIVE_REVERSE_PORTABLE_ATTEMPTED_TICKS)
         width_bound = max(1, (value.bit_length() * 30103 + 99999) // 100000)
@@ -213,7 +210,7 @@ class FiveReverseTerm(FiveSelectedWidthMixin):
         ):
             # A loose decimal-width bound could reject an allocation that
             # fits an explicitly limited ledger under the original contract.
-            width_bound = self._decimal_width(value)
+            width_bound = decimal_width(value)
         scratch = 2 * width_bound + 2
         try:
             # Account for the decimal buffers and both integer accumulators
@@ -227,7 +224,7 @@ class FiveReverseTerm(FiveSelectedWidthMixin):
                 except ValueError:
                     # Python can impose a decimal-conversion limit. Keep the
                     # exact arithmetic fallback without changing that limit.
-                    width = self._decimal_width(value)
+                    width = decimal_width(value)
                     digits = digits_lsd(value, 10)
                     reversed_value = 0
                     for digit in digits:
@@ -480,7 +477,7 @@ class FiveReverseTerm(FiveSelectedWidthMixin):
         return value
 
     def _port(self, value: int) -> FiveBorderPort:
-        width = self._decimal_width(value)
+        width = decimal_width(value)
         digits = min(3, width)
         scratch = max(1, 2 * width + 2)
         with self.resource_ledger.reservation(
@@ -939,12 +936,9 @@ class FiveReverseTerm(FiveSelectedWidthMixin):
 
     def iter_digits(self) -> Iterator[int]:
         value = self._endpoint_value()
-        while True:
+        for digit in iter_digits_lsd(value, 10):
             self.check_open()
-            value, digit = divmod(value, 10)
             yield digit
-            if value == 0:
-                return
 
     def digit(self, index: int) -> int:
         """Return a zero-extended digit in units-first order."""

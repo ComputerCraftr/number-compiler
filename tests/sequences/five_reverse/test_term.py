@@ -489,3 +489,20 @@ def test_digit_band_composes_lsd_first_physical_actions(
     assert packet.trace == tuple(expected_trace)
     assert packet.source_letters_read == steps * digit_width
     assert packet.matrix_multiplications == steps * (digit_width + 1)
+
+
+def test_five_width_and_balanced_output_at_radix_boundaries() -> None:
+    from number_compiler.sequences.five_reverse.prefix_guard import decimal_width
+
+    for power in (1, 32, 4096):
+        pivot = 10**power
+        assert decimal_width(pivot - 1) == power
+        assert decimal_width(pivot) == decimal_width(pivot + 1) == power + 1
+    assert decimal_width(0) == 1
+    with pytest.raises(ValueError):
+        decimal_width(-1)
+    term = FiveReverseTerm(10**4096 + 8, 0, max_state_bits=16000)
+    try:
+        assert tuple(term.iter_digits()) == (8,) + (0,) * 4095 + (1,)
+    finally:
+        term.dispose()

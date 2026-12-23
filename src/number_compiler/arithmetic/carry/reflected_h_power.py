@@ -476,7 +476,12 @@ def _padded_h_inlet(
 def _admit_padded_h_inlet(
     seed: int, generation: int, multiplier: int, max_state_bits: int
 ) -> tuple[tuple[int, ...], int]:
-    digits = digits_lsd(seed, 10)
+    # Use the interpreter's fast conversion only within its configured limit.
+    # The balanced radix fallback also accepts larger exact sources.
+    try:
+        digits = tuple(byte - 48 for byte in reversed(str(seed).encode("ascii")))
+    except ValueError:
+        digits = digits_lsd(seed, 10)
     bound_bits = (3322 * (len(digits) + generation + 1) + 999) // 1000
     if bound_bits > max_state_bits:
         raise BlockContextBudgetExceeded("padded cone exceeds proved width envelope")

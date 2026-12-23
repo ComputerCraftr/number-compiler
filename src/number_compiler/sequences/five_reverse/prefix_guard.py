@@ -17,7 +17,9 @@ def _reverse_fixed(value: int, width: int) -> int:
     return out
 
 
-def _width(value: int) -> int:
+def decimal_width(value: int) -> int:
+    if type(value) is not int or value < 0:
+        raise ValueError("decimal width requires a nonnegative integer")
     if not value:
         return 1
     # Upper decimal estimate is corrected by exact integer comparisons.
@@ -69,7 +71,7 @@ def prefix_transition(
     widths: list[int] = []
     for carry in range(5):
         value = base + carry
-        digits = _width(value)
+        digits = decimal_width(value)
         if digits < width:
             return None
         heads.append(value // 10 ** (digits - width))
@@ -103,7 +105,7 @@ def source_prefix_after_two(
         raise ValueError("source exceeds state-bit budget")
     if type(width) is not int or not 2 <= width <= MAX_PREFIX_DIGITS:
         raise ValueError("prefix width must be in 2..90")
-    length = _width(source)
+    length = decimal_width(source)
     # Each reflected multiplication grows the decimal width by at most one.
     # Refuse rather than bypass the owner's intermediate state-bit limit.
     if (3322 * (length + 2) + 999) // 1000 > max_state_bits:
