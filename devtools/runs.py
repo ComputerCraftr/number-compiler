@@ -19,7 +19,7 @@ from types import TracebackType
 from typing import Literal, Self, TextIO
 from uuid import uuid4
 
-from devtools.checks.process_guard import run_guarded
+from devtools.checks.process_guard import GuardLockBusy, run_guarded
 from devtools.checks.pyright_policy import node_executable, pyright_version
 from devtools.paths import repository_root
 from number_compiler.arithmetic.contracts.input_validation import string_keyed_mapping
@@ -49,9 +49,19 @@ def _node_version(root: Path) -> str:
             prefix="number-compiler-node-version-"
         ) as directory:
             output = Path(directory) / "node-version.log"
-            result = run_guarded(
-                (str(executable), "--version"), output=output, cwd=root
-            )
+            # A busy guard has not launched a child. Never retry a started probe.
+            remaining = 5
+            while True:
+                try:
+                    result = run_guarded(
+                        (str(executable), "--version"), output=output, cwd=root
+                    )
+                    break
+                except GuardLockBusy:
+                    if not remaining:
+                        raise
+                    remaining -= 1
+                    time.sleep(0.1)
             if result.outcome != "completed":
                 return "unavailable"
             return output.read_text(encoding="utf-8").strip() or "unavailable"
@@ -115,6 +125,18 @@ def tool_versions(root: Path | None = None) -> dict[str, str]:
     result["node"] = _node_version(source_root)
     result["pylance_extension"] = _pylance_versions()
     return result
+
+
+def check_runner_versions(
+    expected: Mapping[str, str], observed: Mapping[str, str]
+) -> None:
+    if expected != observed:
+        changed = sorted(
+            key
+            for key in expected.keys() | observed.keys()
+            if expected.get(key) != observed.get(key)
+        )
+        raise ValueError("runner tool versions changed: " + ", ".join(changed))
 
 
 def promotion_guard(

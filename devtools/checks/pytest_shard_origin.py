@@ -67,6 +67,7 @@ from devtools.checks.validation_policy import (
     evidence_limits,
 )
 from devtools.git_source import git_source
+from devtools.runs import check_runner_versions
 from devtools.runs import tool_versions as observe_tool_versions
 
 if TYPE_CHECKING:
@@ -212,8 +213,7 @@ def capture_origin_context(
         or any(not k or not v for k, v in tool_versions.items())
     ):
         raise ValueError("missing tool versions or worker environment")
-    if dict(tool_versions) != observe_tool_versions(repository):
-        raise ValueError("tool version observations do not match the runner")
+    check_runner_versions(tool_versions, observe_tool_versions(repository))
     validate_wheel_contents(
         wheels[0], repository / "src", extensions=tuple(EXTENSION_FLAGS)
     )
@@ -258,8 +258,9 @@ def _current(context: OriginContext) -> None:
         raise ValueError("origin source changed")
     if context.policy != evidence_limits():
         raise ValueError("origin policy changed")
-    if dict(context.tool_versions) != observe_tool_versions(context.repository):
-        raise ValueError("runner tool versions changed")
+    check_runner_versions(
+        dict(context.tool_versions), observe_tool_versions(context.repository)
+    )
     for wheel in context.wheels:
         if _ordinary(Path(str(wheel["path"]))) != wheel:
             raise ValueError("origin wheel changed")
