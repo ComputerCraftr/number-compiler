@@ -45,6 +45,7 @@ def portable_environment(environment: Mapping[str, str], repository: Path) -> st
     from devtools.checks.pytest_partition import SHARD_MODE_ENV
     from devtools.checks.pytest_policy import ACTIVE_TEST_ENV
     from devtools.checks.pytest_shard_origin import canonical_digest, installed_roles
+    from devtools.checks.release_budget import owned_scratch
     from devtools.checks.validation_policy import PYTEST_RUNNER_ENV
 
     ephemeral = {ACTIVE_TEST_ENV, SHARD_MODE_ENV, PYTEST_RUNNER_ENV}
@@ -60,6 +61,10 @@ def portable_environment(environment: Mapping[str, str], repository: Path) -> st
         raise ValueError("foreign Python source path")
     canonical["NUMBER_COMPILER_ACCEPTANCE_ROOT"] = "<acceptance-root>"
     canonical["PYTHONPATH"] = "<acceptance-root>/src"
+    if owned_scratch(canonical.get("TMPDIR", "")):
+        canonical["TMPDIR"] = "<owned-private-scratch>"
+    elif canonical.get("TMPDIR") == "<owned-private-scratch>":
+        raise ValueError("reserved scratch identifier")
     return canonical_digest(canonical)
 
 
@@ -159,7 +164,31 @@ def _portable_record(
     return json.dumps(names, separators=(",", ":")).encode()
 
 
-def portable_venv_digest(root: Path) -> str:
+def _local_wheel_origin(payload: bytes, wheel_sha256: str) -> bytes:
+    """Keep the verified installed archive identity without its staging directory."""
+    from urllib.parse import urlsplit
+
+    data = string_keyed_mapping(json.loads(payload))
+    if data is None or not isinstance(data.get("url"), str):
+        raise ValueError("invalid wheel URL record")
+    url = urlsplit(str(data["url"]))
+    info = string_keyed_mapping(data.get("archive_info"))
+    if (
+        url.scheme != "file"
+        or url.netloc
+        or url.query
+        or url.fragment
+        or not url.path.startswith("/")
+        or not url.path.endswith(".whl")
+        or info is None
+        or info.get("hashes") != {"sha256": wheel_sha256}
+        or info.get("hash", "sha256=" + wheel_sha256) != "sha256=" + wheel_sha256
+    ):
+        raise ValueError("installed archive identity differs from the wheel")
+    return json.dumps(dict(data, url=Path(url.path).name), sort_keys=True).encode()
+
+
+def portable_venv_digest(root: Path, *, wheel_sha256: str | None = None) -> str:
     """Hash each environment file without binding its temporary root name."""
     if root.is_symlink() or not root.is_dir():
         raise ValueError("invalid installed environment")
@@ -202,6 +231,12 @@ def portable_venv_digest(root: Path) -> str:
                 rows.append((rel, "symlink", target))
             elif stat.S_ISREG(before.st_mode):
                 raw = path.read_bytes()
+                if (
+                    wheel_sha256
+                    and path.name == "direct_url.json"
+                    and path.parent.name.endswith(".dist-info")
+                ):
+                    raw = _local_wheel_origin(raw, wheel_sha256)
                 if path.suffix == ".pyc":
                     raw = _verified_bytecode(path, root)
                 if path.name == "RECORD" and path.parent.name.endswith(".dist-info"):
@@ -250,7 +285,7 @@ def portable_venv_digest(root: Path) -> str:
 
 
 def collect_shard_inputs_batch(
-    context: OriginContext, shards: tuple[Shard, ...]
+    context: OriginContext, shards: tuple[Shard, ...] | None
 ) -> list[dict[str, object]]:
     """Observe live authenticated owner inputs and bind exact selection."""
     if (
@@ -262,7 +297,7 @@ def collect_shard_inputs_batch(
     with verified_origin_batch(context) as checks:
         root = context.run_root
         plan = checks.plan(root / "collection/nodes.json", root / "plan.json")
-        return _observed_inputs(context, shards, plan)
+        return _observed_inputs(context, plan if shards is None else shards, plan)
 
 
 def _observed_inputs(
@@ -286,6 +321,10 @@ def _observed_inputs(
         raise ValueError("shard is not in the authenticated plan")
     collection_sha256 = file_sha256(collection)
     plan_sha256 = file_sha256(plan)
+    wheels = {
+        kind: str(row["sha256"])
+        for kind, row in zip(("native", "pure"), context.wheels, strict=True)
+    }
     common: dict[str, object] = {
         "schema": 1,
         "domain": "wheel-shard",
@@ -297,13 +336,12 @@ def _observed_inputs(
         "tools": dict(context.tool_versions),
         "environment_sha256": context.portable_environment_digest,
         "runtimes": {
-            name: portable_venv_digest(path) if name in ("native", "pure") else digest
+            name: portable_venv_digest(path, wheel_sha256=wheels[name])
+            if name in wheels
+            else digest
             for name, path, digest in context.runtime_roots
         },
-        "wheels": {
-            kind: row["sha256"]
-            for kind, row in zip(("native", "pure"), context.wheels, strict=True)
-        },
+        "wheels": wheels,
         "collection_sha256": collection_sha256,
         "plan_sha256": plan_sha256,
     }
@@ -796,20 +834,14 @@ def prepare_shard_inputs(context: OriginContext) -> None:
     if context.durable_run is None or context.durable_run.closed:
         raise ValueError("live durable owner required")
     root = context.run_root
-    with verified_origin_batch(context) as checks:
-        shards = checks.plan(root / "collection/nodes.json", root / "plan.json")
     try:
-        records = collect_shard_inputs_batch(context, shards)
+        records = collect_shard_inputs_batch(context, None)
     except ValueError:
         check_origin_current(context)
         if (
             (root / "shard-inputs.json").exists()
             or (root / "shard-inputs.json").is_symlink()
-            or any(
-                (path := root / "shard-origins" / f"reused-{shard.name}.json").exists()
-                or path.is_symlink()
-                for shard in shards
-            )
+            or any((root / "shard-origins").glob("reused-*.json"))
         ):
             raise
         return

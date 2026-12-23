@@ -8,12 +8,31 @@ import os
 import time
 from collections.abc import Generator, Mapping, Sequence
 from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 
 from devtools.checks.process_guard import DEADLINE_ENV, remaining_deadline_seconds
 from devtools.checks.validation_policy import PYTHON_SUITE_SECONDS
 
 PRE_WHEEL_SECONDS = 720
+_SCRATCH: ContextVar[tuple[Path, int, int] | None] = ContextVar(
+    "release_scratch", default=None
+)
+
+
+def owned_scratch(value: str) -> bool:
+    """Recognize only the private temporary root allocated by this runner."""
+    token = _SCRATCH.get()
+    if token is None or str(token[0]) != value:
+        return False
+    root, device, inode = token
+    info = root.lstat()
+    return (
+        (info.st_dev, info.st_ino) == (device, inode)
+        and root.resolve(strict=True) == root
+        and info.st_uid == os.geteuid()
+        and info.st_mode & 0o077 == 0
+    )
 
 
 @contextmanager
@@ -120,11 +139,14 @@ def release_scratch(repository: Path) -> Generator[None, None, None]:
     previous = tempfile.tempdir
     old_tmp = os.environ.get("TMPDIR")
     scratch = Path(tempfile.mkdtemp(dir=store.parent, prefix="release-scratch-"))
+    info = scratch.lstat()
+    token = _SCRATCH.set((scratch, info.st_dev, info.st_ino))
     try:
         tempfile.tempdir = str(scratch)
         os.environ["TMPDIR"] = str(scratch)
         yield
     finally:
+        _SCRATCH.reset(token)
         tempfile.tempdir = previous
         if old_tmp is None:
             os.environ.pop("TMPDIR", None)
