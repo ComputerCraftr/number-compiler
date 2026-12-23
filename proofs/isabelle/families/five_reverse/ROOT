@@ -32,3 +32,8 @@ session Five_Reverse_Selected_Pair_Check in selected_pair = Five_Reverse +
 session Five_Reverse_Uniform_Band_Check in uniform_band = Five_Reverse +
   options [document = false, quick_and_dirty = false]
   theories Five_Reverse_Uniform_Band
+
+session Five_Reverse_Prefix_Guard_Check in prefix_guard = Five_Reverse +
+  options [document = false, quick_and_dirty = false]
+  sessions Prefix_Effect_Core
+  theories Five_Reverse_Prefix_Guard

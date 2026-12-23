@@ -11,7 +11,7 @@ from collections.abc import Callable, Iterator
 from contextlib import ExitStack
 from dataclasses import dataclass
 from threading import RLock
-from typing import Self
+from typing import TYPE_CHECKING, Self
 
 from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
@@ -66,6 +66,9 @@ from .source_window import (
     FiveFiniteSourceWindow,
     validates_seed196_source_window,
 )
+
+if TYPE_CHECKING:
+    from .prefix_guard import PrefixGuardResult
 
 _GUARDED_WINDOW_ENTRIES = 1
 _GUARDED_WINDOW_NODES = 8
@@ -368,6 +371,24 @@ class FiveReverseTerm(FiveSelectedWidthMixin):
             except BaseException as accounting_error:
                 raise accounting_error from error
             raise
+
+    def source_prefix_after_two(self, width: int) -> PrefixGuardResult | None:
+        """Observe an original-source prefix only under the finite two-tick guard."""
+        from .prefix_guard import MAX_PREFIX_DIGITS, source_prefix_after_two
+
+        self.check_open()
+        self._adapter.validate_source(self._source)
+        width = require_integer(width, "source prefix width", 2, MAX_PREFIX_DIGITS)
+        if self.max_steps < 2:
+            raise BlockContextBudgetExceeded("prefix observer exceeds its step budget")
+        width_bound = max(1, (self.seed.bit_length() * 30103 + 99999) // 100000)
+        scratch = 4 * (width_bound + width + 2)
+        with self.resource_ledger.reservation(
+            self._scratch_owner, entries=scratch, nodes=scratch
+        ):
+            return source_prefix_after_two(
+                self.seed, width, max_state_bits=self.max_state_bits
+            )
 
     def padded_source_value(self, steps: int) -> int:
         """Compile an exact padded candidate from this term's bound source."""
