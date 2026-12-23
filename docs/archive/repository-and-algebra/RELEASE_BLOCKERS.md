@@ -1,4 +1,6 @@
-# Current release blockers
+# Release blockers at the September 2026 checkpoint
+
+For current requirements, see [Current release gates](../../release-status.md).
 
 ## Checkpoint status (2026-09-03)
 
