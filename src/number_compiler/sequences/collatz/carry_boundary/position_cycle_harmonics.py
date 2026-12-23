@@ -28,6 +28,9 @@ from number_compiler.arithmetic.functions.finite_observer import (
 from number_compiler.sequences.collatz.carry_boundary.dyadic_terminal_cocycle import (
     DyadicTerminalFieldAction,
 )
+from number_compiler.sequences.collatz.carry_boundary.three_border_source import (
+    is_three_border_source,
+)
 
 if TYPE_CHECKING:
     from number_compiler.arithmetic.fields.homogeneous_growth import (
@@ -617,7 +620,7 @@ class ZeroTailFree6305Orbit(CenteredMotifPositionOrbit):
             DyadicTerminalFieldAction,
         )
 
-        if type(source) is not int or source <= 0 or source % 10 != 3:
+        if not is_three_border_source(source):
             raise ValueError("6305 orbit requires a positive 3-ending source")
         odd_pair = DyadicTerminalFieldAction.one_run(2)
         super().__init__(source, repetitions, odd_pair, 2)

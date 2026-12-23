@@ -16,6 +16,10 @@ from number_compiler.arithmetic.fields.homogeneous_growth import (
     HomogeneousGrowthScale,
 )
 from number_compiler.arithmetic.fields.two_adic import v2_positive
+from number_compiler.sequences.collatz.carry_boundary.three_border_source import (
+    is_three_border_source,
+    three_border_upper_numerator,
+)
 
 if TYPE_CHECKING:
     from number_compiler.sequences.collatz.carry_boundary.position_cycle_harmonics import (
@@ -44,9 +48,9 @@ class Border6305CarryCylinder:
 
     @classmethod
     def from_three_digit(cls, source: int) -> Border6305CarryCylinder:
-        if type(source) is not int or source <= 0 or source % 10 != 3:
+        if not is_three_border_source(source):
             raise ValueError("6305 carry requires an admitted three-ending source")
-        return cls(3 * ((source - 3) // 10) + 1)
+        return cls(three_border_upper_numerator(source))
 
     @property
     def zero_tail(self) -> int:

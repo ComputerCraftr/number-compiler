@@ -30,6 +30,11 @@ from number_compiler.sequences.collatz.carry_boundary.joint_harmonic_band import
     TWO_ODD_HARMONIC_BAND,
     TwoOddHarmonicPoint,
 )
+from number_compiler.sequences.collatz.carry_boundary.three_border_source import (
+    is_three_border_source,
+    three_border_upper_numerator,
+    zero_tail_return_capacity,
+)
 
 if TYPE_CHECKING:
     from number_compiler.arithmetic.fields.homogeneous_growth import (
@@ -109,17 +114,17 @@ class ZeroTailFreeBorderRing:
 
     @classmethod
     def from_source(cls, source: int) -> ZeroTailFreeBorderRing:
-        if type(source) is not int or source <= 0 or source % 10 != 3:
+        if not is_three_border_source(source):
             raise ValueError("6305 harmonic ring requires a positive 3-ending source")
-        return cls(source, (v2_positive(source + 1) - 1) // 2)
+        return cls(source, zero_tail_return_capacity(source))
 
     def __post_init__(self) -> None:
-        if type(self.source) is not int or self.source <= 0 or self.source % 10 != 3:
+        if not is_three_border_source(self.source):
             raise ValueError("foreign 6305 source")
         if (
             type(self.return_capacity) is not int
             or self.return_capacity < 0
-            or self.return_capacity != (v2_positive(self.source + 1) - 1) // 2
+            or self.return_capacity != zero_tail_return_capacity(self.source)
         ):
             raise ValueError("ring capacity disagrees with the 2-adic cylinder")
 
@@ -250,9 +255,9 @@ class ConstantTail6305Ring:
 
     @classmethod
     def from_source(cls, source: int) -> ConstantTail6305Ring:
-        if type(source) is not int or source <= 0 or source % 10 != 3:
+        if not is_three_border_source(source):
             raise ValueError("constant-tail ring requires a 3-ending source")
-        tail = v2_positive(3 * ((source - 3) // 10) + 1)
+        tail = v2_positive(three_border_upper_numerator(source))
         d = tail + 2
         defect = ((1 << d) - 9) * source - (3 + (1 << (tail + 1)))
         if defect == 0:
@@ -260,13 +265,13 @@ class ConstantTail6305Ring:
         return cls(source, tail, max(0, (v2_positive(abs(defect)) - 1) // d))
 
     def __post_init__(self) -> None:
-        if type(self.source) is not int or self.source <= 0 or self.source % 10 != 3:
+        if not is_three_border_source(self.source):
             raise ValueError("ring source is not a three-border state")
         if type(self.tail) is not int or self.tail < 0:
             raise ValueError("tail must be a nonnegative integer")
         if type(self.return_capacity) is not int or self.return_capacity < 0:
             raise ValueError("invalid ring capacity")
-        numerator = 3 * ((self.source - 3) // 10) + 1
+        numerator = three_border_upper_numerator(self.source)
         if v2_positive(numerator) != self.tail:
             raise ValueError("tail is not source certified")
         defect = self.defect
@@ -509,12 +514,12 @@ class PeriodicTail6305Ring:
     def __post_init__(self) -> None:
         # Do not allow callers to forge source authorization by constructing
         # a dataclass with an arbitrary capacity or affine coefficient.
-        if type(self.source) is not int or self.source <= 0 or self.source % 10 != 3:
+        if not is_three_border_source(self.source):
             raise ValueError("periodic ring has no positive 3-border source")
         gain, offset, steps = _periodic_tail_coefficients(self.motif)
         if (self.gain, self.offset, self.steps) != (gain, offset, steps):
             raise ValueError("periodic ring coefficients do not match its motif")
-        upper = 3 * ((self.source - 3) // 10) + 1
+        upper = three_border_upper_numerator(self.source)
         for j in self.motif:
             if v2_positive(upper) != j:
                 raise ValueError("periodic ring has an unauthenticated zero tail")
@@ -544,11 +549,11 @@ class PeriodicTail6305Ring:
 
     @classmethod
     def from_source(cls, source: int, motif: tuple[int, ...]) -> PeriodicTail6305Ring:
-        if type(source) is not int or source <= 0 or source % 10 != 3:
+        if not is_three_border_source(source):
             raise ValueError("periodic ring requires a positive 3-ending source")
         gain, offset, steps = _periodic_tail_coefficients(motif)
         # Authenticate *every* member of the first named border motif.
-        upper = 3 * ((source - 3) // 10) + 1
+        upper = three_border_upper_numerator(source)
         for j in motif:
             if v2_positive(upper) != j:
                 raise ValueError("motif disagrees with its exact upper carry")

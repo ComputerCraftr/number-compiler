@@ -39,6 +39,10 @@ from number_compiler.sequences.collatz.carry_boundary.source_closed_port_action 
     SourceClosedPortAction,
     SourceCongruence,
 )
+from number_compiler.sequences.collatz.carry_boundary.three_border_source import (
+    is_three_border_source,
+    three_border_upper_numerator,
+)
 
 _PAIR_MODULUS = 100
 _ALL_PAIRS = (1 << _PAIR_MODULUS) - 1
@@ -360,9 +364,9 @@ class UpperNumeratorF5Matrix:
 
 def upper_numerator_f5(source: int) -> int:
     """Numerator s=3*((x-3)/10)+1, defined only on a 3-border."""
-    if type(source) is not int or source <= 0 or source % 10 != 3:
+    if not is_three_border_source(source):
         raise ValueError("upper numerator phase requires a 3-ending source")
-    return (3 * ((source - 3) // 10) + 1) % 5
+    return three_border_upper_numerator(source) % 5
 
 
 def mul3_two_digit_carries(pair: int, *, inlet: int = 1) -> tuple[int, int]:
