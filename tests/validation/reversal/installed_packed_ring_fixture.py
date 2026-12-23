@@ -54,11 +54,11 @@ def main() -> None:
         nonlocal calls
         if (
             event == "call"
-            and frame.f_code.co_name == "run"
+            and frame.f_code.co_name == "advance_ring"
             and frame.f_code.co_filename.endswith(
-                "/arithmetic/carry/reflected_h_power.py"
+                "/arithmetic/carry/reflected_h_periodic.py"
             )
-            and "_native_periodic_batch" in frame.f_code.co_qualname
+            and "periodic_kernels" in frame.f_code.co_qualname
         ):
             calls += 1
 

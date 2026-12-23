@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 from collections.abc import Callable
 from contextlib import closing
 from dataclasses import dataclass
@@ -20,6 +19,10 @@ from number_compiler.arithmetic.automata.temporal_cone import (
     TemporalSquareScratchReservation,
 )
 from number_compiler.arithmetic.carry.decimal_slp_action import multiply_decimal_slp
+from number_compiler.arithmetic.carry.reflected_h_periodic import (
+    periodic_cell_parts,
+    periodic_kernels,
+)
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.fields.radix import (
     digits_lsd,
@@ -52,72 +55,27 @@ def native_periodic_source_enabled(
     owner: int,
 ) -> bool:
     """Check the finite source and conservative halo before constructing an SLP."""
-    if os.environ.get("NUMBER_COMPILER_ENABLE_PERIODIC_NATIVE") != "1":
-        return False
     if (
-        multiplier == 5
-        and os.environ.get("NUMBER_COMPILER_ENABLE_PERIODIC_NATIVE_X5") != "1"
-    ):
-        return False
-    if multiplier not in (2, 5) or not padded_h_workload(seed, steps, max_state_bits):
-        return False
-    from number_compiler.kernels import native_reverse_enabled
-
-    if (
-        not native_reverse_enabled()
-        or _native_periodic_batch(multiplier) is None
-        or _native_periodic_edges(multiplier) is None
+        not padded_h_workload(seed, steps, max_state_bits)
+        or steps > 2049
+        or ledger.max_nodes is not None
+        or ledger.max_cache_entries is not None
+        or periodic_kernels(multiplier) is None
     ):
         return False
     width = (seed.bit_length() * 30103 + 99999) // 100000 + 1
+    # A nonempty periodic interior must remain after the causal seam.
+    if width <= steps:
+        return False
     try:
         with ledger.reservation(owner, entries=4 * (width + 4), nodes=4 * (width + 4)):
-            cells, _ = _admit_padded_h_inlet(seed, steps, multiplier, max_state_bits)
-            return _periodic_cell_parts(cells) is not None
+            cells, horizon = _admit_padded_h_inlet(
+                seed, steps, multiplier, max_state_bits
+            )
+            parts = periodic_cell_parts(cells)
+            return parts is not None and len(cells) - parts[0] - parts[1] > horizon
     except BlockContextBudgetExceeded:
         return False
-
-
-def _native_periodic_batch(
-    multiplier: int,
-) -> Callable[[bytes, int], tuple[bytes, int, int]] | None:
-    from number_compiler.kernels import (
-        native_reverse_enabled,
-        reflected_multiply_module,
-    )
-
-    if not native_reverse_enabled():
-        return None
-    kernel = getattr(reflected_multiply_module(), "periodic_h_batch", None)
-    if not callable(kernel):
-        return None
-
-    def run(word: bytes, steps: int) -> tuple[bytes, int, int]:
-        result: tuple[bytes, int, int] = kernel(word, multiplier, steps)
-        return result
-
-    return run
-
-
-def _native_periodic_edges(
-    multiplier: int,
-) -> Callable[[bytes, bytes, int], tuple[bytes, bytes]] | None:
-    from number_compiler.kernels import (
-        native_reverse_enabled,
-        reflected_multiply_module,
-    )
-
-    if not native_reverse_enabled():
-        return None
-    kernel = getattr(reflected_multiply_module(), "periodic_h_edges", None)
-    if not callable(kernel):
-        return None
-
-    def run(left: bytes, right: bytes, steps: int) -> tuple[bytes, bytes]:
-        result: tuple[bytes, bytes] = kernel(left, right, multiplier, steps)
-        return result
-
-    return run
 
 
 def padded_h_cell(previous: int, current: int, multiplier: int) -> int:
@@ -472,35 +430,9 @@ def _decimal_slp_from_cells(
             rows.clear()
 
 
-def _periodic_cell_parts(cells: tuple[int, ...]) -> tuple[int, int, int] | None:
-    """Check the finite source, including both exceptional boundary fringes."""
-    size = len(cells)
-    if size < 128:
-        return None
-    comparisons_left = 4 * size
-    for period in range(1, min(16, size // 4) + 1):
-        for total_fringe in range(5):
-            for left in range(min(2, total_fringe) + 1):
-                right = total_fringe - left
-                if right > 2:
-                    continue
-                length = size - left - right
-                if length < 4 * period or length % period:
-                    continue
-                for index in range(left + period, size - right):
-                    if comparisons_left == 0:
-                        return None
-                    comparisons_left -= 1
-                    if cells[index] != cells[left + (index - left) % period]:
-                        break
-                else:
-                    return left, right, period
-    return None
-
-
 def _exact_periodic_cell_source(arena: LedgerSLPArena, cells: tuple[int, ...]) -> int:
     """Compile a checked finite source without extending its fringe."""
-    parts = _periodic_cell_parts(cells)
+    parts = periodic_cell_parts(cells)
     if parts is None:
         return arena.word(cells)
     left, right, period = parts
@@ -656,27 +588,14 @@ def _padded_h_execute_slp(
                 if type(port_demand) is not PaddedHFirstPortDemand:
                     raise TypeError("ordered H ports require a typed demand")
             with TemporalSquareScratchReservation(reservation) as scratch:
+                kernels = periodic_kernels(multiplier)
                 bank = CarrySpacetimePower(
                     scratch,
                     None,
                     None,
                     cell_action=transition,
-                    ring_batch=_native_periodic_batch(multiplier)
-                    if os.environ.get("NUMBER_COMPILER_ENABLE_PERIODIC_NATIVE") == "1"
-                    and (
-                        multiplier == 2
-                        or os.environ.get("NUMBER_COMPILER_ENABLE_PERIODIC_NATIVE_X5")
-                        == "1"
-                    )
-                    else None,
-                    ring_edges=_native_periodic_edges(multiplier)
-                    if os.environ.get("NUMBER_COMPILER_ENABLE_PERIODIC_NATIVE") == "1"
-                    and (
-                        multiplier == 2
-                        or os.environ.get("NUMBER_COMPILER_ENABLE_PERIODIC_NATIVE_X5")
-                        == "1"
-                    )
-                    else None,
+                    ring_batch=kernels[0] if kernels else None,
+                    ring_edges=kernels[1] if kernels else None,
                 )
                 try:
                     for bit in range(steps.bit_length() - 1, -1, -1):
