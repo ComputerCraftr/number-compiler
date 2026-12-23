@@ -39,14 +39,22 @@ def oracle(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 @pytest.mark.validation
 @pytest.mark.parametrize("multiplier", (2, 5))
-@pytest.mark.parametrize("case", ("short", "nonreturn", "long"))
+@pytest.mark.parametrize(
+    "case",
+    (
+        "short",
+        "route",
+        pytest.param("nonreturn", marks=pytest.mark.explicit_exhaustive),
+        pytest.param("long", marks=pytest.mark.explicit_exhaustive),
+    ),
+)
 @pytest.mark.parametrize("cache", ("fresh", "polluted"))
 def test_installed_owner_and_cli_against_literal(
     oracle: Path, multiplier: int, case: str, cache: str, tmp_path: Path
 ) -> None:
     denominator = 73 if case == "nonreturn" else 137
-    repeats = 64 if case == "short" else 16385
-    ticks = 128 if case == "short" else 2049
+    repeats = 64 if case in ("short", "route") else 16385
+    ticks = {"short": 128, "route": 257}.get(case, 2049)
     expected = subprocess.run(
         [str(oracle), str(multiplier), str(ticks), str(denominator), str(repeats)],
         check=True,
@@ -93,7 +101,7 @@ def test_installed_owner_and_cli_against_literal(
                     )
                 if mode == "pure" or enabled == "0" or case == "short":
                     assert packet["native_calls"] == 0
-                if mode == "native" and enabled == "1" and case == "long":
+                if mode == "native" and enabled == "1" and case in ("route", "long"):
                     assert packet["native_calls"] > 0
                     if surface == "owner":
                         assert (
@@ -121,7 +129,7 @@ def test_installed_owner_and_cli_against_literal(
     # This additionally invokes the actual console-script executable.  The long
     # seed exceeds Linux's per-argument limit, so it is tested via the same
     # installed entry point above without claiming an OS argv launch.
-    if case == "short" and cache == "fresh":
+    if case in ("short", "route") and cache == "fresh":
         seed = str(
             ((10**8 - 1) // denominator) * ((10 ** (8 * repeats) - 1) // (10**8 - 1))
         )

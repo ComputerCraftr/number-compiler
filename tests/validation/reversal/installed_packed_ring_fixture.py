@@ -19,7 +19,9 @@ from number_compiler import DoubleReverseTermQuery, FiveReverseTermQuery, Number
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--multiplier", type=int, choices=(2, 5), required=True)
-    parser.add_argument("--case", choices=("short", "nonreturn", "long"), required=True)
+    parser.add_argument(
+        "--case", choices=("short", "route", "nonreturn", "long"), required=True
+    )
     parser.add_argument("--cache", choices=("fresh", "polluted"), required=True)
     parser.add_argument("--surface", choices=("owner", "cli"), required=True)
     parser.add_argument("--enabled", choices=("0", "1"), required=True)
@@ -38,8 +40,8 @@ def main() -> None:
     sys.set_int_max_str_digits(0)
     start = time.perf_counter()
     denominator = 73 if args.case == "nonreturn" else 137
-    repeats = 64 if args.case == "short" else 16385
-    ticks = 128 if args.case == "short" else 2049
+    repeats = 64 if args.case in ("short", "route") else 16385
+    ticks = {"short": 128, "route": 257}.get(args.case, 2049)
     unit = (10**8 - 1) // denominator
     seed = unit * ((10 ** (8 * repeats) - 1) // (10**8 - 1))
     acquisition = time.perf_counter() - start
