@@ -56,7 +56,7 @@ qed
 lemma seed196_3005_stable:
   "length (reflected_physical_word 2 nested_origin) = length nested_origin"
   using seed196_certified_growth[of 0]
-  by (simp only: add_0 mod_0 nth_Cons_0 add.right_neutral add_Suc_right funpow_Suc_right comp_apply)
+  by (simp only: add_0 mod_0 nth_Cons_0 add.right_neutral add_Suc_right funpow.simps(2) comp_apply)
 
 lemma seed196_3005_prefix_feedback:
   "take 150 (rev (reflected_physical_word 2 nested_origin)) =
@@ -78,8 +78,14 @@ lemma seed196_3005_joined_windows:
   shows "take 5 (drop (150+i) (rev (reflected_physical_word 2 nested_origin))) =
     aperture_row (take 5 (drop (150+i) nested_origin))
       ((take 5 (drop (Suc (150+i)) nested_origin)) ! 4) True"
-  by (rule rail_right_joined_window[OF anchor_decimal _ _ seed196_3005_stable])
-    (use assms in \<open>simp_all only: nested_width; arith\<close>)
+proof -
+  have room: "150+i+5 < length nested_origin"
+    using assms by (simp only: nested_width; arith)
+  have pos: "0 < (5::nat)" by simp
+  have last: "(5::nat)-1 = 4" by simp
+  show ?thesis
+    by (rule rail_right_joined_window[OF anchor_decimal room pos seed196_3005_stable, unfolded last])
+qed
 
 lemma seed196_3005_free_window:
   "take 5 (drop 155 (rev (reflected_physical_word 2 nested_origin))) \<in>
