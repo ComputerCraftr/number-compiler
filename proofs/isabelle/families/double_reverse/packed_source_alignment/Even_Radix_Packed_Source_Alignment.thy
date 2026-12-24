@@ -23,6 +23,7 @@ lemma even_packed_first_extended_length:
   by (simp add: even_packed_forward_length even_unpack_cells_width)
 
 lemma even_packed_raw_and_trimmed_width:
+  fixes m d :: nat and cells :: "nat list"
   defines "raw \<equiv> even_h_pair_trace m d (0,0) (even_packed_pairs (m*d) cells)"
   defines "low \<equiv> snd (even_low_trim raw)"
   shows "2 * length cells + 2 = fst (even_low_trim raw) +
