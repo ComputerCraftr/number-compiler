@@ -101,4 +101,4 @@ session Radix_Ordered_Affine in "arithmetic/ordered_affine" = HOL +
 
 session Rail_RUP_Soundness in "arithmetic/rail_rup" = HOL +
   options [document = false, quick_and_dirty = false]
-  theories Rail_RUP_Soundness Rail_RUP_Selector
+  theories Rail_RUP_Soundness Rail_RUP_Selector Rail_RUP_Nested_Miter
