@@ -1,6 +1,6 @@
 theory Double_Reverse_Seed196_RUP_First_Image
   imports Double_Reverse_Seed196_RUP_Phase1.Double_Reverse_Seed196_RUP_Phase1
-    Double_Reverse_Seed37_Five_Local.Double_Reverse_Seed37_Five_Local
+    Double_Reverse_Rail_Five_Join.Double_Reverse_Rail_Five_Join
 begin
 
 text \<open>The anchor's physical windows enter the existing local overlap
@@ -28,7 +28,7 @@ lemma seed196_rup_anchor_window:
 lemma seed196_rup_first_joined_image:
   assumes ix: "i < 5"
   shows "take 5 (drop (150+i) (rev (reflected_physical_word 2 nested_origin))) \<in>
-    set (seed37_pair_list 2
+    set (rail_five_pair_list 2
       (snd (rail_196_151_source_decoded_rows ! i))
       (snd (rail_196_151_source_decoded_rows ! Suc i)))"
 proof -
@@ -40,12 +40,12 @@ proof -
   have right: "?v \<in> set (snd (rail_196_151_source_decoded_rows ! Suc i))"
     using seed196_rup_anchor_window[OF j6] by (simp only: add_Suc_right)
   have overlap: "tl ?u = take 4 ?v"
-    by (rule seed37_five_windows_overlap)
+    by (rule rail_five_windows_overlap)
   have image: "aperture_row ?u (?v ! 4) True \<in>
-      set (seed37_pair_list 2
+      set (rail_five_pair_list 2
         (snd (rail_196_151_source_decoded_rows ! i))
         (snd (rail_196_151_source_decoded_rows ! Suc i)))"
-    using seed37_pair_transfer[OF left right overlap, of 2] by simp
+    using rail_five_pair_transfer[OF left right overlap, of 2] by simp
   show ?thesis using seed196_3005_joined_windows[OF ix] image
     unfolding seed37_five_window_def by simp
 qed
@@ -67,7 +67,7 @@ theorem seed196_rup_first_physical_image:
    rail_196_151_source_decoded_rows ! 12 =
      ([take 150 nested_origin], [take 150 nested_origin]) \<and>
    (\<forall>i<5. take 5 (drop (150+i) (rev (reflected_physical_word 2 nested_origin))) \<in>
-     set (seed37_pair_list 2 (snd (rail_196_151_source_decoded_rows ! i))
+     set (rail_five_pair_list 2 (snd (rail_196_151_source_decoded_rows ! i))
        (snd (rail_196_151_source_decoded_rows ! Suc i)))) \<and>
    take 5 (drop 155 (rev (reflected_physical_word 2 nested_origin))) \<in>
      set (concat (map (\<lambda>u. [aperture_row u 0 True, aperture_row u 5 True])

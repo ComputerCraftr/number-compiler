@@ -1,5 +1,6 @@
 theory Double_Reverse_Seed37_Five_Local
   imports Double_Reverse_Seed37_Five.Double_Reverse_Seed37_Five
+    Double_Reverse_Rail_Five_Join.Double_Reverse_Rail_Five_Join
 begin
 
 text \<open>Adjacent five-cell windows overlap on four digits. The list
@@ -7,22 +8,13 @@ combinators calculate each image directly from compatible windows; no whole
 aperture search or occurrence history is used. Both free inlet bits are
 included at the outer boundary.\<close>
 
-lemma seed37_five_windows_overlap:
-  "tl (seed37_five_window xs i) = take 4 (seed37_five_window xs (Suc i))"
-  by (simp add: seed37_five_window_def tl_take drop_Suc drop_tl)
-
 lemma seed37_admitted_adjacent:
   assumes "seed37_five_admits (map set src) xs" "i < 16"
   shows "seed37_five_window xs i \<in> set (src ! i) \<and>
     seed37_five_window xs (Suc i) \<in> set (src ! Suc i) \<and>
     tl (seed37_five_window xs i) = take 4 (seed37_five_window xs (Suc i))"
-  using assms seed37_five_windows_overlap[of xs i]
+  using assms rail_five_windows_overlap[of xs i]
   unfolding seed37_five_admits_def by (auto simp: nth_map)
-
-definition seed37_pair_list :: "nat \<Rightarrow> nat list list \<Rightarrow> nat list list \<Rightarrow> nat list list" where
-  "seed37_pair_list p left right = concat (map (\<lambda>u. map (\<lambda>v.
-    if p mod 4 = 0 \<or> p mod 4 = 2 then aperture_row u (v ! 4) True
-    else aperture_row v (hd u) False) (filter (\<lambda>v. tl u = take 4 v) right)) left)"
 
 definition seed37_bucket_list ::
   "nat \<Rightarrow> nat \<Rightarrow> nat list list list \<Rightarrow> nat \<Rightarrow> nat list list" where
@@ -32,18 +24,12 @@ definition seed37_bucket_list ::
        aperture_row u (if b then 5 else 0) True) [False, True]) (src ! 16))
      else if p mod 4 \<noteq> 0 \<and> p mod 4 \<noteq> 2 \<and> j = 0 then
        map (\<lambda>w. aperture_row w edge False) (src ! 0)
-     else if p mod 4 = 2 then seed37_pair_list p (src ! j) (src ! Suc j)
-     else seed37_pair_list p (src ! (j-1)) (src ! j))"
+     else if p mod 4 = 2 then rail_five_pair_list p (src ! j) (src ! Suc j)
+     else rail_five_pair_list p (src ! (j-1)) (src ! j))"
 
 definition seed37_cover_list ::
   "nat \<Rightarrow> nat \<Rightarrow> nat list list list \<Rightarrow> nat list list list" where
   "seed37_cover_list p edge src = map (remdups \<circ> seed37_bucket_list p edge src) [0..<17]"
-
-lemma seed37_pair_transfer:
-  assumes "u \<in> set left" "v \<in> set right" "tl u = take 4 v"
-  shows "(if p mod 4 = 0 \<or> p mod 4 = 2 then aperture_row u (v ! 4) True
-    else aperture_row v (hd u) False) \<in> set (seed37_pair_list p left right)"
-  using assms unfolding seed37_pair_list_def by auto
 
 lemma seed37_local_pair_transfer:
   assumes "length src = 17" "i < 16" "u \<in> set (src ! i)"
@@ -51,7 +37,7 @@ lemma seed37_local_pair_transfer:
   shows "(if p mod 4 = 0 \<or> p mod 4 = 2 then aperture_row u (v ! 4) True
     else aperture_row v (hd u) False) \<in>
       set (seed37_cover_list p edge src ! (if p mod 4 = 2 then i else Suc i))"
-  using assms seed37_pair_transfer[OF assms(3,4,5), of p]
+  using assms rail_five_pair_transfer[OF assms(3,4,5), of p]
   unfolding seed37_cover_list_def seed37_bucket_list_def
   by (auto simp: nth_map nth_upt; arith)
 
@@ -81,7 +67,7 @@ lemma seed37_anchor_first_local_image:
   by (simp add: seed37_cover_list_def)
 
 ML \<open>
-  val checked = @{thms seed37_five_windows_overlap seed37_admitted_adjacent seed37_pair_transfer seed37_local_pair_transfer
+  val checked = @{thms rail_five_windows_overlap seed37_admitted_adjacent rail_five_pair_transfer seed37_local_pair_transfer
     seed37_local_growth_boundary seed37_local_right_boundary seed37_local_left_boundary
     seed37_anchor_list_set seed37_anchor_first_local_image};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
