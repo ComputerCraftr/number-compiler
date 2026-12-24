@@ -743,13 +743,16 @@ proof -
   have pad: "even_forward_pass (m*d) m (replicate n 0) carry =
     (if n = 0 then ([],carry) else (carry # replicate (n-1) 0,0))"
     by (rule even_forward_zero_padding[OF bound])
-  have zero: "even_high_trim (produced @ [carry] @ replicate n 0) =
+  have zero: "even_high_trim ((produced @ [carry]) @ replicate n 0) =
       even_high_trim (produced @ [carry])"
     by (rule even_high_trim_append_zeros)
+  have pad_word: "(if n = 0 then [] else carry # replicate (n-1) 0) @
+      [if n = 0 then carry else 0] = carry # replicate n 0"
+    by (cases n) (simp_all add: replicate_app_Cons_same)
   show ?thesis
-    using even_forward_pass_append[of "m*d" m source "replicate n 0" 0]
-      pass pad zero
-    by (cases n) (simp_all add: Let_def append_assoc)
+    using zero pad_word
+    by (simp add: even_forward_pass_append pass pad Let_def append_assoc split: if_splits)
+
 qed
 
 lemma even_h_source_first_step_padded:
