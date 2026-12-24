@@ -26,7 +26,13 @@ lemma even_checked_fractional_ratio:
     "numerator = whole * denominator + remainder"
     "digit_num * denominator = remainder * digit_den"
   shows "whole + digit_num / digit_den = numerator / denominator"
-  using assms by (simp add: field_simps; nlinarith)
+proof -
+  have ratio: "digit_num / digit_den = remainder / denominator"
+    using assms(1,2,4) by (simp only: divide_eq_divide_iff)
+  have split: "numerator / denominator = whole + remainder / denominator"
+    using assms(1,3) by (simp add: add_divide_distrib)
+  show ?thesis by (simp only: ratio split)
+qed
 
 theorem even_checked_ratio_with_source_wrap:
   fixes numerator denominator whole remainder digit_num digit_den :: real
