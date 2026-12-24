@@ -1,6 +1,5 @@
 theory Even_Radix_Checked_Field
   imports Even_Radix_Open_Period.Even_Radix_Open_Period
-    Double_Reverse_Remainder.Double_Reverse_Remainder
 begin
 
 text \<open>The field ratio is conditional on the checked source and seam. These
@@ -12,7 +11,7 @@ lemma even_checked_right_raw_field:
   assumes "d \<noteq> 0" "b \<noteq> 0" "scale \<noteq> 0"
   shows "(k*a*b*scale - (b*b-1)*carry*d) / (d*b*scale) =
     k*(a/d) - ((b*b-1)/b)*(carry/scale)"
-  using assms by (field_simp; ring)
+  using assms by (simp add: field_simps algebra_simps)
 
 lemma even_checked_reduction_preserves_ratio:
   fixes numerator denominator factor reduced_num reduced_den :: real
@@ -27,7 +26,7 @@ lemma even_checked_fractional_ratio:
     "numerator = whole * denominator + remainder"
     "digit_num * denominator = remainder * digit_den"
   shows "whole + digit_num / digit_den = numerator / denominator"
-  using assms by (field_simp; nlinarith)
+  using assms by (simp add: field_simps; nlinarith)
 
 theorem even_checked_ratio_with_source_wrap:
   fixes numerator denominator whole remainder digit_num digit_den :: real
@@ -44,12 +43,6 @@ proof -
       even_open_triple m d (last cycle) (cycle ! 0) (cycle ! (1 mod length cycle))"
     by (rule even_period_wrap_seam[OF assms(1)])
 qed
-
-lemma even_checked_decimal_source_step:
-  fixes r q digit following :: nat
-  assumes "0 < q" "following < q" "digit*q+following = 10*r"
-  shows "10*r div q = digit" "10*r mod q = following"
-  using checked_source_step[OF assms] by auto
 
 lemma even_checked_product_power_bound:
   fixes x y a b :: nat
@@ -77,7 +70,7 @@ qed
 ML \<open>
   val checked = @{thms even_checked_right_raw_field
     even_checked_reduction_preserves_ratio even_checked_fractional_ratio
-    even_checked_ratio_with_source_wrap even_checked_decimal_source_step
+    even_checked_ratio_with_source_wrap
     even_checked_product_power_bound even_checked_sum_power_bound};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Untrusted open-period checked field";
