@@ -129,16 +129,31 @@ proof -
     by (simp add: surviving_residues_def)
 qed
 
+lemma mahler_extend_partition:
+  fixes P :: "nat \<Rightarrow> bool"
+  assumes "P n" "\<forall>r<n. P r"
+  shows "\<forall>r<Suc n. P r"
+  using assms by (auto simp: less_Suc_eq)
+
 lemma mahler_six_source_partition:
-  "list_all (\<lambda>r. mahler_six_nonempty r = (r \<in> surviving_residues)) [0..<64]"
-  unfolding mahler_six_nonempty_def mahler_six_lower_def mahler_six_upper_def
-    mahler_six_low_def mahler_six_high_def mahler_D_step_def surviving_residues_def
-  by (simp add: upt_rec mahler_D_step_def)
+  "\<forall>r<64. mahler_six_nonempty r = (r \<in> surviving_residues)"
+proof -
+  have step: "(\<forall>r<n. mahler_six_nonempty r = (r \<in> surviving_residues))
+    \<Longrightarrow> (mahler_six_nonempty n = (n \<in> surviving_residues))
+    \<Longrightarrow> (\<forall>r<Suc n. mahler_six_nonempty r = (r \<in> surviving_residues))" for n
+    by (rule mahler_extend_partition) auto
+  show ?thesis
+    apply (simp only: numeral_eq_Suc pred_numeral_simps One_nat_def)
+    apply (rule step)+
+    apply (simp_all add: mahler_six_nonempty_def mahler_six_lower_def mahler_six_upper_def
+        mahler_six_low_def mahler_six_high_def mahler_D_step_def surviving_residues_def)
+    done
+qed
 
 lemma mahler_six_nonempty_iff_surviving:
   assumes "r < 64"
   shows "mahler_six_nonempty r \<longleftrightarrow> r \<in> surviving_residues"
-  using mahler_six_source_partition assms by (auto simp: list_all_iff)
+  using mahler_six_source_partition assms by blast
 
 theorem rejected_residue_unsafe:
   fixes t :: real
