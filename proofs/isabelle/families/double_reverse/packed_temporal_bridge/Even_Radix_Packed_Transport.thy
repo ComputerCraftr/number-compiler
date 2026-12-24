@@ -40,9 +40,9 @@ theorem even_packed_transport_two_pass:
   assumes "0 < m" "0 < d"
     "list_all (\<lambda>digit. digit < m*d) (even_unpack_cells (m*d) cells)"
   defines "source \<equiv> even_unpack_cells (m*d) cells"
-    and "first \<equiv> even_forward_pass (m*d) m source 0"
-    and "extended \<equiv> fst first @ [snd first]"
-    and "second \<equiv> even_reverse_pass (m*d) m extended 0"
+  defines "first \<equiv> even_forward_pass (m*d) m source 0"
+  defines "extended \<equiv> fst first @ [snd first]"
+  defines "second \<equiv> even_reverse_pass (m*d) m extended 0"
   shows "even_h_pair_trace m d (0,0) (even_packed_pairs (m*d) cells) =
     snd second # fst second"
   using even_h_packed_finite_two_pass[of m d "even_packed_pairs (m*d) cells"]

@@ -24,7 +24,7 @@ lemma even_packed_first_extended_length:
 
 lemma even_packed_raw_and_trimmed_width:
   defines "raw \<equiv> even_h_pair_trace m d (0,0) (even_packed_pairs (m*d) cells)"
-    and "low \<equiv> snd (even_low_trim raw)"
+  defines "low \<equiv> snd (even_low_trim raw)"
   shows "2 * length cells + 2 = fst (even_low_trim raw) +
     fst (even_low_trim (rev low)) + length (even_high_trim low)"
   using even_h_normalized_width_accounting
