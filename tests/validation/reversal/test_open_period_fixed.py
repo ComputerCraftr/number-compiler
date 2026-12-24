@@ -2,11 +2,32 @@
 
 from fractions import Fraction
 from types import SimpleNamespace
+from typing import NoReturn, cast
 
 import pytest
 
 from number_compiler.resources.budget_exhausted import BudgetExhausted
 from number_compiler.sequences.double_reverse import open_period_fixed, rational
+
+
+def _unexpected_integer(*_args: int) -> NoReturn:
+    pytest.fail("unexpected finite marker")
+
+
+def _unexpected_pair(*_args: object) -> NoReturn:
+    pytest.fail("chronological fallback")
+
+
+def _bad_length(*_args: int) -> tuple[bool, int, int, int, int]:
+    return True, 13, 0, 0, 0
+
+
+def _forged_fixed(*_args: int) -> tuple[bool, int, int, int, int]:
+    return True, 1, 0, 0, 0
+
+
+def _forged_length(*_args: int) -> tuple[bool, int, int, int, int]:
+    return True, 3, 0, 0, 0
 
 
 def _evaluate(seed: Fraction, radix: int, multiplier: int, bits: int = 128) -> Fraction:
@@ -17,7 +38,7 @@ def _evaluate(seed: Fraction, radix: int, multiplier: int, bits: int = 128) -> F
         multiplier,
         max_steps=16,
         max_bits=bits,
-        integer_owner=lambda *_: pytest.fail("unexpected finite marker"),
+        integer_owner=_unexpected_integer,
     )
 
 
@@ -41,7 +62,7 @@ def test_fixed_source_route_uses_one_native_entry(
     monkeypatch.setattr(
         rational,
         "radix_repeating_pair",
-        lambda *_: pytest.fail("chronological fallback"),
+        _unexpected_pair,
     )
     assert _evaluate(Fraction(2, 3), 14, 2) == Fraction(2, 3)
     assert entries == [(2, 3, 14, 2)]
@@ -51,7 +72,7 @@ def test_bad_fixed_descriptor_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         open_period_fixed,
         "reflected_multiply_module",
-        lambda: SimpleNamespace(open_period_fixed_point=lambda *_: (True, 13, 0, 0, 0)),
+        lambda: SimpleNamespace(open_period_fixed_point=_bad_length),
     )
     with pytest.raises(ValueError, match="native response"):
         open_period_fixed.admitted_fixed_period(Fraction(2, 3), 14, 2, rational._next)  # pyright: ignore[reportPrivateUsage]
@@ -80,9 +101,15 @@ def test_real_native_fixed_words_match_exact_owner(
     if not callable(kernel):
         pytest.skip("native fixed-period issuer is not installed")
     result = kernel(value.numerator, value.denominator, radix, multiplier)
+    assert type(result) is tuple
+    result = cast(tuple[object, ...], result)
+    assert type(result[1]) is int
     assert result[0] is True and 1 <= result[1] <= 12 and result[2:] == (0, 0, 0)
     assert rational.radix_repeating_pair(value, radix, multiplier, 128) == value
-    assert kernel(value.numerator + 1, value.denominator, radix, multiplier)[0] is False
+    changed = kernel(value.numerator + 1, value.denominator, radix, multiplier)
+    assert type(changed) is tuple
+    changed = cast(tuple[object, ...], changed)
+    assert changed[0] is False
 
 
 def test_declined_issuer_uses_exact_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -119,7 +146,7 @@ def test_step_budget_refuses_before_issuer(monkeypatch: pytest.MonkeyPatch) -> N
             2,
             max_steps=15,
             max_bits=128,
-            integer_owner=lambda *_: pytest.fail("unexpected finite marker"),
+            integer_owner=_unexpected_integer,
         )
 
 
@@ -149,7 +176,7 @@ def test_coherent_forged_fixed_claim_is_rejected(
     monkeypatch.setattr(
         open_period_fixed,
         "reflected_multiply_module",
-        lambda: SimpleNamespace(open_period_fixed_point=lambda *_: (True, 1, 0, 0, 0)),
+        lambda: SimpleNamespace(open_period_fixed_point=_forged_fixed),
     )
     with pytest.raises(ValueError, match="checked carry field"):
         open_period_fixed.admitted_fixed_period(
@@ -164,7 +191,7 @@ def test_forged_period_length_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         open_period_fixed,
         "reflected_multiply_module",
-        lambda: SimpleNamespace(open_period_fixed_point=lambda *_: (True, 3, 0, 0, 0)),
+        lambda: SimpleNamespace(open_period_fixed_point=_forged_length),
     )
     with pytest.raises(ValueError, match="source return"):
         open_period_fixed.admitted_fixed_period(
@@ -193,8 +220,9 @@ def test_real_native_entry_via_api_and_cli(
     def traced(*args: int) -> object:
         result: object = kernel(*args)
         assert type(result) is tuple
-        entries.append(result)
-        return result
+        checked = cast(tuple[object, ...], result)
+        entries.append(checked)
+        return checked
 
     def source(remainder: int, denominator: int, radix: int) -> tuple[int, int]:
         source_steps.append(remainder)
@@ -210,7 +238,7 @@ def test_real_native_entry_via_api_and_cli(
     monkeypatch.setattr(
         rational,
         "radix_repeating_pair",
-        lambda *_: pytest.fail("chronological fallback"),
+        _unexpected_pair,
     )
     compiler = NumberCompiler(shared_cache=False)
     assert compiler.nth_rational_reverse(

@@ -6,6 +6,7 @@ owner remains responsible for input, step and bit-budget admission.
 
 from collections.abc import Callable
 from fractions import Fraction
+from typing import cast
 
 from number_compiler.arithmetic.carry.ordered_radix_response import OrderedRadixResponse
 from number_compiler.kernels import reflected_multiply_module
@@ -23,9 +24,11 @@ def admitted_fixed_period(
     if not callable(kernel):
         return False
     result: object = kernel(value.numerator, value.denominator, radix, multiplier)
+    if type(result) is not tuple:
+        raise ValueError("invalid fixed-period native response")
+    result = cast(tuple[object, ...], result)
     if (
-        type(result) is not tuple
-        or len(result) != 5
+        len(result) != 5
         or type(result[0]) is not bool
         or type(result[1]) is not int
         or not 0 <= result[1] <= 12
