@@ -811,7 +811,7 @@ def test_release_proof_roots_preserve_comma_artifact_dependencies() -> None:
         and session.name not in closure
     }
     heights = "Extension Inputs Bracket Scale Sources Mask Stream Assembly".split()
-    heights.extend(("Bits0_459", "Bits0_684", "Bits0_855", "Bits0"))
+    heights += [f"Bits{i}{s}" for i in range(4) for s in ("_459", "_684", "_855", "")]
     quadratic = "Bridge General_Sound Hull Mask Prefix Sound Source".split()
     assert outside_release == {"Double_Reverse_Height_" + n for n in heights} | {
         "Double_Reverse_Quadratic_" + n for n in quadratic

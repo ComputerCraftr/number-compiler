@@ -479,3 +479,40 @@ session Double_Reverse_Height_Bits0_855 in height_bits0_855 = Double_Reverse_Hei
 session Double_Reverse_Height_Bits0 in height_bits0 = Double_Reverse_Height_Bits0_855 +
   options [document = false, quick_and_dirty = false]
   theories Double_Reverse_Height_Bits0
+
+session Double_Reverse_Height_Bits1_459 in height_bits1_459 = Double_Reverse_Height_Stream +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Height_Bits1_459
+session Double_Reverse_Height_Bits1_684 in height_bits1_684 = Double_Reverse_Height_Bits1_459 +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Height_Bits1_684
+session Double_Reverse_Height_Bits1_855 in height_bits1_855 = Double_Reverse_Height_Bits1_684 +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Height_Bits1_855
+session Double_Reverse_Height_Bits1 in height_bits1 = Double_Reverse_Height_Bits1_855 +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Height_Bits1
+session Double_Reverse_Height_Bits2_459 in height_bits2_459 = Double_Reverse_Height_Stream +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Height_Bits2_459
+session Double_Reverse_Height_Bits2_684 in height_bits2_684 = Double_Reverse_Height_Bits2_459 +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Height_Bits2_684
+session Double_Reverse_Height_Bits2_855 in height_bits2_855 = Double_Reverse_Height_Bits2_684 +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Height_Bits2_855
+session Double_Reverse_Height_Bits2 in height_bits2 = Double_Reverse_Height_Bits2_855 +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Height_Bits2
+session Double_Reverse_Height_Bits3_459 in height_bits3_459 = Double_Reverse_Height_Stream +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Height_Bits3_459
+session Double_Reverse_Height_Bits3_684 in height_bits3_684 = Double_Reverse_Height_Bits3_459 +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Height_Bits3_684
+session Double_Reverse_Height_Bits3_855 in height_bits3_855 = Double_Reverse_Height_Bits3_684 +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Height_Bits3_855
+session Double_Reverse_Height_Bits3 in height_bits3 = Double_Reverse_Height_Bits3_855 +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Height_Bits3
