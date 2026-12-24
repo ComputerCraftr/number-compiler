@@ -85,7 +85,7 @@ def test_singleton_head_does_not_reissue_the_source_guard() -> None:
 
 
 def test_width_effect_does_not_map_next_source_clearance() -> None:
-    observations = []
+    observations: list[int] = []
     for source, first, second in (
         (2580003, 15004260, 31200255),
         (2580004, 20004260, 31200010),
