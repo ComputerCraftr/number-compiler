@@ -424,11 +424,10 @@ qed
 
 lemma comma_crt_indexed_source_ordered_action:
   fixes payloads :: "comma_future_indexed_action_payload list"
-  defines "q \<equiv> (kind,digit,phase)"
-  assumes valid: "comma_boundary_valid q"
+  assumes valid: "comma_boundary_valid (kind,digit,phase)"
     and checked: "comma_semantic_summary_checked (comma_graph_summary_height summary)
       (comma_graph_summary_terminal summary)"
-    and projection: "comma_crt_projected_head_readout summary control_reader output_reader q"
+    and projection: "comma_crt_projected_head_readout summary control_reader output_reader (kind,digit,phase)"
     and parent: "class_reader kind digit (comma_summary_clock_of phase) = Some cid"
     and bound: "cid < length payloads"
     and payload: "payloads ! cid = ((height,terminal),(live,slots))"
@@ -441,28 +440,28 @@ lemma comma_crt_indexed_source_ordered_action:
         class_reader Comma_Z a (comma_crt_shifted_clock (int delta)
           (comma_summary_clock_of phase)) = Some zero \<and>
         slots = (Some north,Some zero))"
-  shows "comma_semantic_macro_defined q"
-    and "comma_future_reader_class_of class_reader q \<in>
+  shows "comma_semantic_macro_defined (kind,digit,phase)"
+    and "comma_future_reader_class_of class_reader (kind,digit,phase) \<in>
       comma_future_class_states (comma_future_labeled_graph_rows (comma_future_indexed_action_rows payloads))"
     and "comma_future_labeled_output_lookup (comma_future_indexed_action_rows payloads)
-      (comma_future_reader_class_of class_reader q) = comma_future_reader_output_at output_reader q"
-    and "map (comma_future_reader_class_of class_reader) (comma_semantic_total_children q) =
+      (comma_future_reader_class_of class_reader (kind,digit,phase)) = comma_future_reader_output_at output_reader (kind,digit,phase)"
+    and "map (comma_future_reader_class_of class_reader) (comma_semantic_total_children (kind,digit,phase)) =
       comma_future_ordered_children
         (comma_future_class_children (comma_future_labeled_graph_rows (comma_future_indexed_action_rows payloads)))
-        (comma_future_reader_class_of class_reader q)"
+        (comma_future_reader_class_of class_reader (kind,digit,phase))"
 proof -
   have binding: "comma_future_head_row_binding (comma_future_indexed_action_rows payloads)
-      class_reader output_reader q"
-    unfolding q_def by (rule comma_crt_indexed_source_head_binding[OF parent bound payload output_read ports])
-  show "comma_semantic_macro_defined q"
-    and "comma_future_reader_class_of class_reader q \<in>
+      class_reader output_reader (kind,digit,phase)"
+    by (rule comma_crt_indexed_source_head_binding[OF parent bound payload output_read ports])
+  show "comma_semantic_macro_defined (kind,digit,phase)"
+    and "comma_future_reader_class_of class_reader (kind,digit,phase) \<in>
       comma_future_class_states (comma_future_labeled_graph_rows (comma_future_indexed_action_rows payloads))"
     and "comma_future_labeled_output_lookup (comma_future_indexed_action_rows payloads)
-      (comma_future_reader_class_of class_reader q) = comma_future_reader_output_at output_reader q"
-    and "map (comma_future_reader_class_of class_reader) (comma_semantic_total_children q) =
+      (comma_future_reader_class_of class_reader (kind,digit,phase)) = comma_future_reader_output_at output_reader (kind,digit,phase)"
+    and "map (comma_future_reader_class_of class_reader) (comma_semantic_total_children (kind,digit,phase)) =
       comma_future_ordered_children
         (comma_future_class_children (comma_future_labeled_graph_rows (comma_future_indexed_action_rows payloads)))
-        (comma_future_reader_class_of class_reader q)"
+        (comma_future_reader_class_of class_reader (kind,digit,phase))"
     using comma_crt_projected_head_class_action[OF valid checked projection binding] by blast+
 qed
 
