@@ -143,3 +143,45 @@ def test_refusal_preserves_first_unsafe_step(
             core.nth(seed, 31, radix, multiplier, max_steps=31, max_bits=cap)
         traces.append(seen)
     assert traces[0] == traces[1]
+
+
+@pytest.mark.parametrize(
+    "radix,multiplier,cap,failed_tick", [(6, 2, 12, 14), (6, 3, 12, 6), (14, 2, 16, 12)]
+)
+def test_admitted_batch_then_refusal_at_same_physical_step(
+    monkeypatch: pytest.MonkeyPatch,
+    radix: int,
+    multiplier: int,
+    cap: int,
+    failed_tick: int,
+) -> None:
+    original = core.bounded_step
+    traces: list[list[int]] = []
+    calls: list[int] = []
+    for enabled in (False, True):
+        seen: list[int] = []
+
+        def step(value: int, b: int, m: int, bits: int, seen: list[int] = seen) -> int:
+            seen.append(value)
+            return original(value, b, m, bits)
+
+        def batch(cells: bytes, b: int, m: int, pairs: int) -> tuple[bytes, int]:
+            calls.append(pairs)
+            return _oracle_batch(cells, b, m, pairs)
+
+        monkeypatch.setattr(core, "bounded_step", step)
+        monkeypatch.setattr(finite_h_runtime, "bounded_step", step)
+        monkeypatch.setattr(
+            finite_h_runtime,
+            "native_module",
+            lambda: SimpleNamespace(finite_even_h_batch=batch),
+        )
+        monkeypatch.setenv(
+            "NUMBER_COMPILER_EXPERIMENTAL_EVEN_H", "1" if enabled else "0"
+        )
+        with pytest.raises(BudgetExhausted):
+            core.nth(1, 31, radix, multiplier, max_steps=31, max_bits=cap)
+        traces.append(seen)
+    assert len(traces[0]) == failed_tick
+    assert calls == [1]
+    assert traces[1] == traces[0][:1] + traces[0][3:]
