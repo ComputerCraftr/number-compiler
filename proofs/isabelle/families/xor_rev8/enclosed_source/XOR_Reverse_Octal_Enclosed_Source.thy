@@ -77,10 +77,10 @@ qed
 
 lemma octal_enclosure_positive_control:
   "floor ((8::real)^0 * (3/2)) = (1::int)"
-  by (rule octal_enclosure_floor[where lo=1 and hi=2 and r=1]) simp_all
+  using octal_enclosure_floor[where lo=1 and hi=2 and r=1 and x="3/2" and k=0] by simp
 
 lemma octal_enclosure_crossing_negative:
-  "(1::real) \<le> 5/2 \<and> 5/2 < 3 \<and> floor (5/2::real) \<noteq> (1::int)"
+  "(1::real) \<le> 5/2 \<and> (5/2::real) < 3 \<and> floor (5/2::real) \<noteq> (1::int)"
   by simp
 
 lemma octal_pi_offset_positive_control:
