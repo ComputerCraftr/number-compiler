@@ -217,6 +217,37 @@ def _canonical_period(
             return whole, prefix, before, period_value, width
 
 
+# Upper bound on each newly formed integer in the optional raw-field path.
+# This bounds integer magnitude, not allocator overhead or total process RSS.
+_OPEN_FIELD_INTERMEDIATE_BITS = 8192
+
+
+def _open_field_intermediate_bits(
+    value: Fraction, radix: int, multiplier: int, carry_num: int, scale: int
+) -> int:
+    """Bound every new field/cross-check integer before allocating products."""
+    a = value.numerator.bit_length()
+    d = value.denominator.bit_length()
+    b = radix.bit_length()
+    k = multiplier.bit_length()
+    n = carry_num.bit_length()
+    s = scale.bit_length()
+    denominator = d + b + s
+    right_numerator = max(k + a + b + s, 2 * b + n + d) + 1
+    pair_numerator = k + right_numerator
+    identity_left = pair_numerator + b + s + d
+    identity_right = denominator + max(2 * k + b + s + a, k + 2 * b + n + d) + 1
+    candidate_check = b + s + denominator + 1
+    return max(
+        denominator,
+        right_numerator,
+        pair_numerator,
+        identity_left,
+        identity_right,
+        candidate_check,
+    )
+
+
 def _checked_open_field_ratio(
     value: Fraction,
     radix: int,
@@ -224,8 +255,13 @@ def _checked_open_field_ratio(
     carry_num: int,
     scale: int,
     max_bits: int,
-) -> tuple[int, int]:
-    """Normalize the checked right/pair fields without intermediate Fractions."""
+) -> tuple[int, int] | None:
+    """Normalize checked fields only within a fixed pre-allocation envelope."""
+    if (
+        _open_field_intermediate_bits(value, radix, multiplier, carry_num, scale)
+        > _OPEN_FIELD_INTERMEDIATE_BITS
+    ):
+        return None
     denominator = value.denominator * radix * scale
     numerator = (
         multiplier * value.numerator * radix * scale
@@ -297,28 +333,32 @@ def radix_repeating_pair(
             radix_scale(radix, prefix, max_bits), cycle, max_bits, label="radix"
         )
         carry_num = whole_carry * scale + before * cycle + period_digits
+        ratio_attempted = False
         if window is not None and action is not None:
-            from number_compiler.sequences.double_reverse.radix_period_h import (
-                checked_open_period_ratio,
-            )
-
-            pair_num, pair_den = _checked_open_field_ratio(
+            ratio = _checked_open_field_ratio(
                 value, radix, multiplier, carry_num, scale, max_bits
             )
-            verified = checked_open_period_ratio(
-                window,
-                prefix,
-                period,
-                scale,
-                cycle,
-                pair_num,
-                pair_den,
-                response,
-                action,
-                max_bits,
-            )
-            if verified:
-                return Fraction(pair_num, pair_den)
+            if ratio is not None:
+                from number_compiler.sequences.double_reverse.radix_period_h import (
+                    checked_open_period_ratio,
+                )
+
+                pair_num, pair_den = ratio
+                ratio_attempted = True
+                verified = checked_open_period_ratio(
+                    window,
+                    prefix,
+                    period,
+                    scale,
+                    cycle,
+                    pair_num,
+                    pair_den,
+                    response,
+                    action,
+                    max_bits,
+                )
+                if verified:
+                    return Fraction(pair_num, pair_den)
         carry = Fraction(carry_num, scale)
         right = multiplier * value - Fraction(radix * radix - 1, radix) * carry
         _fraction_cap(right, max_bits)
@@ -339,6 +379,16 @@ def radix_repeating_pair(
         ):
             raise ValueError("radix pair response differs from checked carry field")
         _fraction_cap(pair, max_bits)
+        if window is not None and action is not None and not ratio_attempted:
+            from number_compiler.sequences.double_reverse.radix_period_h import (
+                checked_open_period_response,
+            )
+
+            checked_open = checked_open_period_response(
+                window, prefix, period, scale, cycle, pair, response, action, max_bits
+            )
+            if checked_open is not None:
+                return checked_open
         return pair
     finally:
         if window is not None:

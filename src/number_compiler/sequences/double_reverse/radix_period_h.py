@@ -20,6 +20,8 @@ def checked_open_period_ratio(
     response: OrderedRadixResponse,
     action: OpenHAction,
     max_bits: int,
+    *,
+    reference: Fraction | None = None,
 ) -> bool | None:
     """Check native digits against an already validated rational field ratio."""
     radix = response.radix
@@ -52,12 +54,16 @@ def checked_open_period_ratio(
         )[0]
         following = following * radix + wrap
         numerator = before * cycle + following
-        if output_scale <= 0 or cycle <= 0:
-            # Preserve historical behavior outside the issued source domain.
+        if reference is not None or output_scale <= 0 or cycle <= 0:
+            # Keep the original normalized-Fraction check on legacy fallback.
             fractional = Fraction(numerator, output_scale)
             if fractional >= 1:
                 return None
-            checked = Fraction(checked_numerator, checked_denominator)
+            checked = (
+                reference
+                if reference is not None
+                else Fraction(checked_numerator, checked_denominator)
+            )
             candidate = checked.numerator // checked.denominator + fractional
             if candidate != checked:
                 raise ValueError(
@@ -102,5 +108,6 @@ def checked_open_period_response(
         response,
         action,
         max_bits,
+        reference=checked,
     )
     return checked if verified else None

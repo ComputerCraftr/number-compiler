@@ -280,3 +280,110 @@ def test_open_period_uses_one_source_traversal_and_checked_integer_field(
     )
     assert rational.radix_repeating_pair(seed, 6, 2, 4096) == baseline
     assert calls == {"source": 256, "fraction_cap": 1, "native": 1}
+
+
+def test_checked_field_allocation_envelope_before_products(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seed = Fraction(3, 5)
+    # Source-bit accounting itself cannot invoke the allocating field helper.
+    bound = rational._open_field_intermediate_bits(seed, 6, 2, 1, 5)  # pyright: ignore[reportPrivateUsage]
+    assert bound > 0
+    original_gcd = rational.gcd
+
+    def no_gcd(*_args: object) -> int:
+        raise AssertionError("field normalization started before admission")
+
+    monkeypatch.setattr(rational, "_OPEN_FIELD_INTERMEDIATE_BITS", bound - 1)
+    monkeypatch.setattr(rational, "gcd", no_gcd)
+    assert rational._checked_open_field_ratio(seed, 6, 2, 1, 5, 4096) is None  # pyright: ignore[reportPrivateUsage]
+    monkeypatch.setattr(rational, "gcd", original_gcd)
+    monkeypatch.setattr(rational, "_OPEN_FIELD_INTERMEDIATE_BITS", bound)
+    assert rational._checked_open_field_ratio(seed, 6, 2, 1, 5, 4096) == (1, 15)  # pyright: ignore[reportPrivateUsage]
+
+
+def test_oversized_new_field_falls_back_to_existing_native_check(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seed = Fraction(3, 5)
+    monkeypatch.delenv("NUMBER_COMPILER_EXPERIMENTAL_OPEN_H", raising=False)
+    baseline = rational.radix_repeating_pair(seed, 6, 2, 4096)
+    calls = 0
+
+    def action(row: bytes, radix: int, factor: int, ports: bool) -> tuple[bytes, bytes]:
+        nonlocal calls
+        calls += 1
+        return _local_window(row, radix, factor, ports)
+
+    monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_OPEN_H", "1")
+    monkeypatch.setattr(rational, "_OPEN_FIELD_INTERMEDIATE_BITS", 0)
+    monkeypatch.setattr(
+        open_h_pair,
+        "reflected_multiply_module",
+        lambda: SimpleNamespace(open_even_h_pair=action),
+    )
+    assert rational.radix_repeating_pair(seed, 6, 2, 4096) == baseline
+    assert calls == 1
+
+
+def test_oversized_field_preserves_native_tamper_rejection(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def bad(
+        row: bytes, _radix: int, _multiplier: int, _ports: bool
+    ) -> tuple[bytes, bytes]:
+        return bytes([5] * (len(row) - 2)), b""
+
+    monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_OPEN_H", "1")
+    monkeypatch.setattr(rational, "_OPEN_FIELD_INTERMEDIATE_BITS", 0)
+    monkeypatch.setattr(
+        open_h_pair,
+        "reflected_multiply_module",
+        lambda: SimpleNamespace(open_even_h_pair=bad),
+    )
+    with pytest.raises(ValueError, match="checked rational pair"):
+        rational.radix_repeating_pair(Fraction(3, 5), 6, 2, 4096)
+
+
+@pytest.mark.parametrize("bits", (1, 8, 127, 511, 1024))
+def test_checked_field_bound_covers_its_integer_expressions(bits: int) -> None:
+    from math import gcd
+
+    value = Fraction((1 << bits) - 1, (1 << bits) - 3 if bits > 2 else 1)
+    radix, multiplier = 14, 2
+    carry_num, scale = (1 << bits) - 1, (1 << bits) + 1
+    bound = rational._open_field_intermediate_bits(  # pyright: ignore[reportPrivateUsage]
+        value, radix, multiplier, carry_num, scale
+    )
+    left = multiplier * value.numerator * radix * scale
+    right = (radix * radix - 1) * carry_num * value.denominator
+    numerator = left - right
+    denominator = value.denominator * radix * scale
+    factor = gcd(numerator, denominator)
+    right_num, right_den = numerator // factor, denominator // factor
+    pair_num = multiplier * right_num
+    factor = gcd(pair_num, right_den)
+    pair_num, pair_den = pair_num // factor, right_den // factor
+    identity_left = pair_num * radix * scale * value.denominator
+    identity_right = pair_den * (
+        multiplier * multiplier * radix * scale * value.numerator
+        - multiplier * (radix * radix - 1) * carry_num * value.denominator
+    )
+    assert (
+        max(
+            item.bit_length()
+            for item in (
+                left,
+                right,
+                numerator,
+                denominator,
+                right_num,
+                right_den,
+                pair_num,
+                pair_den,
+                identity_left,
+                identity_right,
+            )
+        )
+        <= bound
+    )
