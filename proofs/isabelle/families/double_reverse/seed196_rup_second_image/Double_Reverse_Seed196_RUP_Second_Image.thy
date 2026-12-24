@@ -82,7 +82,7 @@ qed
 lemma seed196_3006_decimal:
   "reflected_decimal (reflected_physical_word 2 nested_origin)"
   using seed196_physical_decimal[of "3005+1"]
-  by (simp only: add_Suc_right add_0 funpow.simps(2) comp_apply)
+  by (simp only: One_nat_def add_Suc_right add_0 funpow.simps(2) comp_apply)
 
 lemma seed196_3006_widths:
   "160 \<le> length (reflected_physical_word 2 nested_origin)"
@@ -95,7 +95,7 @@ proof -
     using seed196_certified_growth[of 1] by arith
   have step: "length (reflected_physical_word 2 nested_origin) \<le>
       length (reflected_physical_word 2 (reflected_physical_word 2 nested_origin))"
-    using growth by (simp only: add_Suc_right add_0 funpow.simps(2) comp_apply)
+    using growth by (simp only: One_nat_def add_Suc_right add_0 funpow.simps(2) comp_apply)
   show "160 \<le> length (reflected_physical_word 2 (reflected_physical_word 2 nested_origin))"
     using step seed196_3005_stable nested_width by arith
 qed
@@ -113,8 +113,10 @@ lemma seed196_3006_first_window:
 proof -
   let ?w = "reflected_physical_word 2 nested_origin"
   have room: "150 \<le> length ?w" using seed196_3006_widths(1) by arith
+  have prefix_len: "length (take 150 (rev ?w)) = 150" using room by simp
+  have nonempty: "take 150 (rev ?w) \<noteq> []" using prefix_len by auto
   have prev: "(rev ?w) ! 149 = last (take 150 (rev ?w))"
-    using room by (simp add: last_conv_nth)
+    by (subst last_conv_nth[OF nonempty], subst prefix_len, simp add: nth_take)
   have positive: "0 < (150::nat)" by simp
   have input_width: "150 + 5 \<le> length ?w" using seed196_3006_widths(1) by arith
   have output_width: "150 + 5 \<le> length (reflected_physical_word 2 ?w)"
