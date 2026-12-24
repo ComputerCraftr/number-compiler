@@ -645,7 +645,7 @@ proof -
        (even_word_reflected_step ?b m (even_word_reflected_step ?b m extended)) =
      m * even_word_value ?b
        (even_high_trim (snd (even_low_trim (even_h_pair_trace m d (0,0) cells))))"
-    using packed padded trimmed value second by (simp add: even_word_reflected_step_def)
+    using packed padded trimmed value_eq second by (simp add: even_word_reflected_step_def)
   show "even_word_value ?b extended = m * even_word_value ?b source"
     using even_forward_extended_value[of ?b m source] by (simp add: extended_def first_def)
 qed
