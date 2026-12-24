@@ -17,6 +17,17 @@ from tests.support.installed_wheel_fixture import (
 pytestmark = pytest.mark.validation
 
 
+def assert_integer_part(
+    digits: list[int], start: int, radix: int, expected: int
+) -> None:
+    """Check the units-aligned whole value, including every significant digit."""
+    assert start <= 0 < start + len(digits)
+    value = 0
+    for digit in digits[: 1 - start]:
+        value = radix * value + digit
+    assert value == expected
+
+
 @pytest.mark.parametrize("mode", ("native", "pure"))
 def test_installed_pi_radix_windows(
     mode: Literal["native", "pure"], tmp_path: Path
@@ -26,12 +37,12 @@ def test_installed_pi_radix_windows(
         pytest.skip("set the appropriate installed wheel interpreter")
     env = installed_environment()
     env["NUMBER_COMPILER_EXPERIMENTAL_OPEN_H"] = "1"
-    for family, radix, expected in (
-        ("2rev10", 10, 492),
-        ("5rev10", 10, 2533),
-        ("2rev6", 6, 60),
-        ("3rev6", 6, 354),
-        ("2rev14", 14, 74),
+    for family, radix, expected_120, expected_997 in (
+        ("2rev10", 10, 492, 4000),
+        ("5rev10", 10, 2533, 25002),
+        ("2rev6", 6, 60, 978),
+        ("3rev6", 6, 354, 565),
+        ("2rev14", 14, 74, 4000),
     ):
         multiplier = int(family[0])
         for offset in (120, 997):
@@ -62,8 +73,13 @@ def test_installed_pi_radix_windows(
             assert digits == pi_radix_reference(
                 radix, multiplier, start, len(digits), offset
             )
-            value = 0
-            for digit in digits[: 1 - start]:
-                value = radix * value + digit
-            if offset == 120:
-                assert value == expected
+            expected = expected_120 if offset == 120 else expected_997
+            assert_integer_part(digits, start, radix, expected)
+            if family == "5rev10" and offset == 997:
+                assert "".join(map(str, digits[1 - start :])) == "5378709381499458"
+                first = next(index for index, digit in enumerate(digits) if digit)
+                truncated = digits[first + 1 :]
+                shifted_start = start + first + 1
+                assert_integer_part(truncated, shifted_start, radix, 5002)
+                with pytest.raises(AssertionError):
+                    assert_integer_part(truncated, shifted_start, radix, expected)
