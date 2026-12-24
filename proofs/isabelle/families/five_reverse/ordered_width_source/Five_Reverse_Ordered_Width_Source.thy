@@ -55,12 +55,12 @@ theorem five_ordered_312_physical_source:
    decimal_digit_count 31200255 = 8 \<and>
    decimal_digit_count 276001065 = 9 \<and>
    decimal_digit_count 2800503360 = 10 \<and>
-   31200255 div 10^5 = 312 \<and> 31200255 mod 1000 = 255 \<and>
-   2800503360 div 10^6 = 2800 \<and> 2800503360 mod 1000 = 360 \<and>
-   31200255 mod 10 = 5 \<and> 2800503360 mod 10 = 0 \<and>
-   (2800503360 div 10) mod 10 = 6 \<and>
-   2580003 mod 45 = 18 \<and> 31200255 mod 45 = 0 \<and>
-   276001065 mod 45 = 0 \<and> 2800503360 mod 45 = 0 \<and>
+   (31200255::nat) div 10^5 = 312 \<and> (31200255::nat) mod 1000 = 255 \<and>
+   (2800503360::nat) div 10^6 = 2800 \<and> (2800503360::nat) mod 1000 = 360 \<and>
+   (31200255::nat) mod 10 = 5 \<and> (2800503360::nat) mod 10 = 0 \<and>
+   ((2800503360::nat) div 10) mod 10 = 6 \<and>
+   (2580003::nat) mod 45 = 18 \<and> (31200255::nat) mod 45 = 0 \<and>
+   (276001065::nat) mod 45 = 0 \<and> (2800503360::nat) mod 45 = 0 \<and>
    (8::nat) - 0 - 3 - 1 = 4 \<and> (10::nat) - 1 - 3 - 1 = 5"
   using five_prefix_physical_continuation_example
   by (simp add: decimal_digit_count.simps)
