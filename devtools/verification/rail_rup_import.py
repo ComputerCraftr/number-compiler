@@ -117,19 +117,18 @@ def parse(cnf: bytes, proof: bytes) -> ImportedRup:
         values = _numbers(row)
         if len(values) < 3 or values[0] != count + position:
             raise ValueError("proof IDs must be consecutive and fresh")
-        try:
-            end = values.index(0, 1)
-        except ValueError as error:
-            raise ValueError("missing target terminator") from error
-        if values[-1] != 0 or 0 in values[end + 1 : -1]:
-            raise ValueError("invalid hint terminator")
-        target = _clause(values[1:end], variables)
-        hints = values[end + 1 : -1]
-        if not hints or any(h <= 0 or h >= values[0] for h in hints):
+        # The typed import requires exactly two delimiters, with no data
+        # after the hint list. Keep parsing independent of the RUP verifier.
+        if values[-1] != 0 or values.count(0) != 2:
+            raise ValueError("expected terminated target and hint lists")
+        end = values.index(0, 1)
+        hints = tuple(values[end + 1 : -1])
+        if not hints or min(hints) < 1 or max(hints) >= values[0]:
             raise ValueError("only positive prior-clause hints are supported")
+        target = _clause(values[1:end], variables)
         if not target and position != len(proof_rows):
             raise ValueError("proof continues after empty clause")
-        additions.append((target, tuple(hints)))
+        additions.append((target, hints))
     if not additions or additions[-1][0]:
         raise ValueError("proof does not end in an empty clause")
     return ImportedRup(
