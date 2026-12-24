@@ -299,7 +299,7 @@ next
     have "(2*k) AND (2*n - 1) = 2*k"
       by (rule even.prems(2)) (use less in simp)
     then show "k AND (n - 1) = k"
-      by (simp only: last rule90_submask_even_odd) simp
+      by (simp only: last rule90_submask_even_odd)
   qed
   obtain r where "n = 2^r" using even.IH[OF npos ncover] by blast
   then show ?case by (intro exI[of _ "Suc r"]) simp
