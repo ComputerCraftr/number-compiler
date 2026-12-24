@@ -84,7 +84,7 @@ lemma octal_pi_120_decode:
   "octal_issuer_decode_check (octal_issuer_encoded octal_pi_120_witness3)
     (rev (fraction_msd octal_pi_120_witness3) @ whole_lsd octal_pi_120_witness3)"
   by (simp_all add: octal_pi_120_witness2_def octal_pi_120_witness3_def
-    octal_issuer_encoded_def octal_encode_def eval_nat_numeral)
+    octal_issuer_encoded_def octal_encode_def)
 
 lemma octal_pi_120_product:
   "octal_issuer_product_check 2 0
@@ -94,7 +94,7 @@ lemma octal_pi_120_product:
     (rev (whole_lsd octal_pi_120_witness3) @ fraction_msd octal_pi_120_witness3)
     (first_product_lsd octal_pi_120_witness3)"
   by (simp_all add: octal_pi_120_witness2_def octal_pi_120_witness3_def
-    octal_product_digit_def octal_carry_step_def eval_nat_numeral)
+    octal_product_digit_def octal_carry_step_def)
 
 lemma octal_pi_120_core:
   "octal_issuer_core 2 0 1 octal_pi_120_witness2"
@@ -103,7 +103,7 @@ lemma octal_pi_120_core:
   by (simp_all add: octal_issuer_core_def octal_pi_120_witness2_def octal_pi_120_witness3_def
     octal_issuer_encoded_def octal_encode_def octal_issuer_reflected_def octal_issuer_first_def
     octal_product_digit_def octal_carry_step_def octal_issuer_upt_one list_all_iff Let_def
-    eval_nat_numeral)
+   )
 
 lemma octal_pi_120_source:
   "octal_issuer_source_digits octal_pi_120_witness2 (120 + pi) (octal_integer_digit (120 + pi))"
