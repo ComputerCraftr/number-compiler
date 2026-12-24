@@ -112,7 +112,7 @@ local_setup \<open>fn lthy =>
          @{thm height_scaled_floor}
        fun solve th = Thm.implies_elim th
          (Goal.prove ctxt [] [] (Thm.term_of (Thm.cprem_of th 1))
-           (fn {context,...} => simp_tac (context addsimps @{thms bracket_T_def}) 1))
+           (fn {context,...} => simp_tac (context |> Simplifier.add_simps @{thms bracket_T_def}) 1))
        val result = solve (solve (rule OF [scaled]))
      in snd (Local_Theory.note ((name, []), [result]) thy) end
  in fold derive
