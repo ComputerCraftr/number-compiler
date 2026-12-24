@@ -70,6 +70,35 @@ def growing_cost(point: GrowingEdgePoint) -> int:
     return cost
 
 
+def source_packed_tap(owner: C0PointedOwner, tick: int) -> int:
+    """Read the retained predecessor/tap facet at one physical tick.
+
+    The three-run bound is specific to the two admitted source actions. This
+    authenticates the two decimal digits, not a packed H-cell crop or phase.
+    """
+    from .c0_pointed_aperture import C0PointedOwner
+
+    if type(owner) is not C0PointedOwner:
+        raise ValueError("moving-edge source owner is foreign")
+    if type(tick) is not int:
+        raise ValueError("moving-edge tick must be an integer")
+    owner.ledger.check_capacity(nodes=0, entries=0)
+    point = owner.checked_receipt()
+    if type(point) is not GrowingEdgePoint:
+        raise ValueError("moving-edge source has no retained action")
+    owner.validate_growing_continuation(point)
+    if point.anchor.tick <= tick < point.first.tick:
+        action, start = point.first, point.anchor.tick
+    elif point.second is not None and point.first.tick <= tick < point.second.tick:
+        action, start = point.second, point.first.tick
+    else:
+        raise ValueError("moving-edge tick is outside the retained action")
+    faces = action.faces
+    if faces is None or len(faces.runs) > 3 or faces.length != action.tick - start:
+        raise ValueError("moving-edge source lacks a bounded face stream")
+    return faces.packed_tap(tick - start)
+
+
 def acquire_growing_rail(
     owner: C0PointedOwner,
     target: int,

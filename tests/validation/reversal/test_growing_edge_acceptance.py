@@ -58,6 +58,7 @@ def test_source_owned_face_stream_matches_physical_rows() -> None:
     receipt = owner.checked_receipt()
     from number_compiler.sequences.double_reverse.c0_growing_rail import (
         GrowingEdgePoint,
+        source_packed_tap,
     )
 
     assert isinstance(receipt, GrowingEdgePoint)
@@ -71,9 +72,20 @@ def test_source_owned_face_stream_matches_physical_rows() -> None:
         following = rows[tick + 1] if tick % 2 else rows[tick + 1][::-1]
         born = tick % 2 == 1 and int(source[0]) >= 5
         old_tap = 5 if born else 4
-        expected = source[:2] + source[4:6] + following[old_tap : old_tap + 2]
-        frame = frames[(tick - 16) * 6 : (tick - 15) * 6]
+        expected = source[:2] + source[3:6] + following[old_tap : old_tap + 2]
+        frame = frames[(tick - 16) * 7 : (tick - 15) * 7]
         assert frame == bytes(int(digit) for digit in expected)
+        assert source_packed_tap(owner, tick) == int(source[3]) + 10 * int(source[4])
+    assert source_packed_tap(owner, 18) == 64
+    with pytest.raises(ValueError, match="outside"):
+        source_packed_tap(owner, 213)
+    unrelated = C0PointedOwner(
+        C0PointedDemand(1, 16, 0, 4096, 32768),
+        max_nodes=10000,
+        max_cache_entries=20000,
+    )
+    with pytest.raises(ValueError, match="no retained action"):
+        source_packed_tap(unrelated, 18)
 
 
 def test_existing_8710_to_9968_fallback_remains_exact() -> None:

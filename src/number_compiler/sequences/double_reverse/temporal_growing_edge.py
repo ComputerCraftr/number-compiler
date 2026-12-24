@@ -46,21 +46,42 @@ class CarryStream:
 
 @dataclass(frozen=True, slots=True)
 class FaceRun:
-    """Six-byte face frames, repeated without expanding the time axis."""
+    """Seven-byte face frames, repeated without expanding the time axis."""
 
     frames: bytes
     count: int
 
 
+def _packed_tap(frame: bytes, offset: int = 0) -> int:
+    return frame[offset + 2] + 10 * frame[offset + 3]
+
+
 @dataclass(frozen=True, slots=True)
 class FaceStream:
-    """Ordered source left pair, tap pair and updated old-tap pair."""
+    """Source left pair, tap predecessor, tap pair and updated tap pair."""
 
     runs: tuple[FaceRun, ...]
 
     @property
     def length(self) -> int:
-        return sum((len(run.frames) // 6) * run.count for run in self.runs)
+        return sum((len(run.frames) // 7) * run.count for run in self.runs)
+
+    def packed_tap(self, index: int) -> int:
+        """Return the checked predecessor/tap pair, low digit first.
+
+        This is a local source facet. It does not certify a packed H-cell
+        coordinate or determine which physical crop alignment is in force.
+        """
+        if type(index) is not int or index < 0:
+            raise ValueError("invalid moving-edge face index")
+        for run in self.runs:
+            width = len(run.frames) // 7
+            size = width * run.count
+            if index < size:
+                offset = (index % width) * 7
+                return _packed_tap(run.frames, offset)
+            index -= size
+        raise IndexError("moving-edge face index out of range")
 
 
 @dataclass(frozen=True, slots=True)
@@ -105,7 +126,7 @@ def _advance(
             )
             successors.add(future)
             if capture_faces:
-                faces.add(row[:2] + row[tap : tap + 2] + future[tap : tap + 2])
+                faces.add(row[:2] + row[tap - 1 : tap + 2] + future[tap : tap + 2])
             births.add(0)
         else:
             birth = int(row[0] >= 5)
@@ -122,7 +143,7 @@ def _advance(
                 if capture_faces:
                     old_tap = tap + birth
                     faces.add(
-                        row[:2] + row[tap : tap + 2] + result[old_tap : old_tap + 2]
+                        row[:2] + row[tap - 1 : tap + 2] + result[old_tap : old_tap + 2]
                     )
     if len(outputs) != 1 or len(births) != 1:
         raise ValueError("moving-edge observation or birth is ambiguous")
@@ -132,7 +153,8 @@ def _advance(
         if len(faces) != 1:
             raise ValueError("moving-edge digit faces are ambiguous")
         face = next(iter(faces))
-        projected = int(face[2 if tick % 2 == 0 else 0] >= 5)
+        packed_tap = _packed_tap(face)
+        projected = int((packed_tap // 10 if tick % 2 == 0 else face[0]) >= 5)
         if projected != observation:
             raise AssertionError("moving-edge face disagrees with carry projection")
         observation = projected

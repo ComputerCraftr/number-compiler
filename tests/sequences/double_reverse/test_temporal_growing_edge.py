@@ -81,9 +81,9 @@ def test_source_faces_project_existing_carries_and_remain_compact() -> None:
     odd = []
     even = []
     for offset in range(197):
-        frame = frames[6 * offset : 6 * offset + 6]
+        frame = frames[7 * offset : 7 * offset + 7]
         (even if offset % 2 == 0 else odd).append(
-            str(int(frame[2 if offset % 2 == 0 else 0] >= 5))
+            str(int(frame[3 if offset % 2 == 0 else 0] >= 5))
         )
     assert "".join(odd) == bits(action.left)
     assert "".join(even) == bits(action.right)
@@ -94,3 +94,14 @@ def test_digit_face_refuses_states_with_same_observed_bit() -> None:
     assert finite_growing_edge(states, 16, -4, 1, max_work=100).right.length == 1
     with pytest.raises(ValueError, match="digit faces are ambiguous"):
         finite_growing_edge(states, 16, -4, 1, max_work=100, capture_faces=True)
+
+
+def test_tick18_packed_tap_distinguishes_same_old_frame() -> None:
+    physical = frozenset((digits("49146074"),))
+    alias = frozenset((digits("49126074"),))
+    first = finite_growing_edge(physical, 18, -4, 1, max_work=100, capture_faces=True)
+    second = finite_growing_edge(alias, 18, -4, 1, max_work=100, capture_faces=True)
+    assert first.faces is not None and second.faces is not None
+    assert first.right == second.right
+    assert first.faces.packed_tap(0) == 64
+    assert second.faces.packed_tap(0) == 62
