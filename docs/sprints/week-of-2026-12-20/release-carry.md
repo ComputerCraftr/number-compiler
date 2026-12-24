@@ -8,7 +8,7 @@ Period: 2026-12-20 through 2026-12-26 (Sunday–Saturday).
 
 Make release checks resumable without treating a partial run as a pass, and
 use certified small boundaries only for the reads they actually cover. This
-record describes work through December 23; later work is not implied.
+record covers work through December 24.
 
 ## Changes
 
@@ -45,6 +45,30 @@ selection rules and opt-out.
   inputs and refuses when source width or clearance is insufficient. Its
   Isabelle alternation theorem has explicit transition premises and leaves
   permanent capture open (`4a8173634`, `61b3bfad6`).
+
+## December 24 progress
+
+- **Reversal sources.** The bounded Seed 1 base-6 action and the opt-in
+  open-pair rational and root window route have separate source and resource
+  admissions (`a0bcb19e9`, `629bce576`). The open route does not establish an
+  arbitrary physical seam or a repeating-query speedup.
+- **Octal XOR and dispatch.** Fixed-marker band extraction and finite cuts
+  are distinct (`d59cddfee`). The alternating exceptional ×3 tails remain
+  excluded. Registry checks cover the seed-one affine route, XOR Cartier
+  and Q19 (`ba3664f36`).
+- **Rule 90 product and entry.** The checked arithmetic identifies the
+  submask product and the dyadic half-base case (`cf39c18b3`, `88f592a95`).
+  A source-authenticated typed Seed 1 opt-in covers only the admitted prefix
+  through `2m` (`c30363d06`). The physical proof covers entry. A general
+  CLI selector and post-entry return remain open. See the
+  [product-wheel record](../../research/fermat-mersenne.md).
+- **Multi-seed rails.** Six source-derived finite RUP checks are development
+  evidence (`032eda5ac`); that evidence alone does not prove all-future
+  physical claims. Seed 196 cuts 151 and 152 have separately established HOL
+  results. The remaining bridges need their own receipts.
+- **√2.** Linear and quadratic witness work remains research
+  (`2b9d2a7c3`). The unconditional assembly of all eight witnesses and
+  the output binding remain open.
 
 ## Established results
 

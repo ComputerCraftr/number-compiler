@@ -210,6 +210,48 @@ equals that exact fold and satisfies the signed carry chain. A refinement of
 the Python streamed coefficient recurrence and certificate encoding remains
 separate; the theorem is not an unconditional production-checker refinement.
 
+## Rule 90 and the Fermat product wheel
+
+Let `R_0 = 1` and `R_(t+1) = R_t XOR (R_t << 2)`. Its set bits are
+at positions `2s` for submasks `s` of `t`. With `F_n = 2^(2^n) + 1`,
+the finite integer identity is
+
+```text
+R_t = product over set bits j of t of (1 + 4^(2^j))
+    = product over set bits j of t of F_(j+1).
+```
+
+The empty product is 1. For `t = 2^j`, the two set bits are at positions
+0 and `2^(j+1)`. For `t = 2^k - 1`, they occupy every even position from
+0 through `2(2^k - 1)`, so `R_t = (4^(2^k) - 1)/3`. For positive `m`,
+`B_m = 2(4^m - 1)/3` equals `2R_(m-1)` exactly when `m` is a power of two.
+These factors describe a binary source. A primorial uses consecutive primes.
+The product identity proves neither factor discovery nor primality.
+
+Isabelle proves `rule90_lucas_submask` and `rule90_source_even_submask` in
+[Rule90_Source_Bridge](../../proofs/isabelle/shared/arithmetic/rule90/Rule90_Source_Bridge.thy),
+and `rule90_packed_source_sum`, `rule90_source_factor_product` and
+`rule90_half_base_iff_dyadic` in
+[Rule90_Arithmetic](../../proofs/isabelle/shared/arithmetic/rule90/Rule90_Arithmetic.thy).
+The [entry theory](../../proofs/isabelle/shared/arithmetic/rule90/Rule90_Entry.thy)
+proves `rule90_seed_one_entry_under_one_digit_contract` and
+`rule90_seed_one_entry_tick` under an explicit one-digit physical-step
+assumption. The [physical word proof][physical] discharges that assumption.
+For every integer `m >= 2`,
+`rule90_physical_seed_one_entry` gives value `2^i` through tick `i = 2m`,
+where `rule90_physical_seed_one_entry_tick` gives `B_m + B_m/2 + 1`.
+
+[physical]: ../../proofs/isabelle/families/double_reverse/rule90_physical/Rule90_Physical_Entry.thy
+
+The source-authenticated [typed query](../../src/number_compiler/api/even_reverse.py)
+has an opt-in Seed 1, multiplier-2 entry route for dyadic `m >= 4`, only
+for ticks `1..2m` under `NUMBER_COMPILER_EXPERIMENTAL_EVEN_H=1`,
+subject to its radix, step, bit and scratch guards. Native and
+pure installed checks cover that bounded route. There is no general CLI
+selector or certified post-entry return in this result. The current
+[proof-to-production ledger](../proved-to-production.md) records its evidence
+and limits.
+
 ## Construction scope
 
 Compact candidate-derived terminal extraction remains an open construction.
