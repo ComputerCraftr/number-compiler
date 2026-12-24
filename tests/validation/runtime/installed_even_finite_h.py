@@ -58,7 +58,7 @@ def main() -> None:
             try:
                 with contextlib.redirect_stdout(output):
                     status = cli(
-                        [family, "--seed", "23", "--nth", "7", "--format", "json"],
+                        [family, "--seed", "23", "--nth", "31", "--format", "json"],
                         shared_cache=False,
                     )
             finally:

@@ -4,13 +4,21 @@ Staged experiment: no production release authority or future-period claim.
 """
 
 from dataclasses import dataclass
-from importlib import import_module
+from functools import cache
+from types import ModuleType
 from typing import cast
 
 from number_compiler.arithmetic.fields.consumer_pullback import PrefixSafety
+from number_compiler.kernels import reflected_multiply_module
 from number_compiler.sequences.even_reverse.core import bounded_product, bounded_step
 
 _WIDTH_EFFECT = PrefixSafety(-1, -1)
+
+
+@cache
+def native_module() -> ModuleType | None:
+    """Resolve the optional immutable installed capability once per process."""
+    return reflected_multiply_module()
 
 
 @dataclass(frozen=True, slots=True)
@@ -56,10 +64,7 @@ def try_finite_prefix(
     pairs = min((admission.safe_steps - 1) // 2, 1024)
     if pairs < 1:
         return None
-    try:
-        native = import_module("number_compiler.kernels._reflected_multiply")
-    except ImportError:
-        return None
+    native = native_module()
     batch = getattr(native, "finite_even_h_batch", None)
     if not callable(batch):
         return None

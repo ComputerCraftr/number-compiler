@@ -1,5 +1,6 @@
 """Bounded source/cap controls for the experimental finite H producer."""
 
+from collections.abc import Iterator
 from types import SimpleNamespace
 
 import pytest
@@ -8,11 +9,20 @@ from number_compiler.resources.budget_exhausted import BudgetExhausted
 from number_compiler.sequences.even_reverse import core, finite_h_runtime
 
 
+@pytest.fixture(autouse=True)
+def _clear_native_cache() -> Iterator[None]:
+    finite_h_runtime.native_module.cache_clear()
+    yield
+    finite_h_runtime.native_module.cache_clear()
+
+
 def _install(monkeypatch: pytest.MonkeyPatch, batch: object) -> None:
-    def load(_name: str) -> SimpleNamespace:
+    def load() -> SimpleNamespace:
         return SimpleNamespace(finite_even_h_batch=batch)
 
-    monkeypatch.setattr(finite_h_runtime, "import_module", load)
+    finite_h_runtime.native_module.cache_clear()
+    monkeypatch.setattr(finite_h_runtime, "reflected_multiply_module", load)
+    monkeypatch.setattr(core, "_FINITE_H_MIN_STEPS", 3)
 
 
 def _pair(previous: int, current: int, base: int, multiplier: int) -> int:
@@ -209,3 +219,35 @@ def test_invalid_native_continuations_are_rejected(
     _install(monkeypatch, malformed)
     with pytest.raises(ArithmeticError, match="invalid finite H continuation"):
         core.nth(21, 7, 6, 2, max_steps=7, max_bits=512)
+
+
+def test_short_experimental_route_never_resolves_native(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("NUMBER_COMPILER_EXPERIMENTAL_EVEN_H", raising=False)
+    expected = core.nth(21, 30, 6, 2, max_steps=30, max_bits=512)
+    monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_EVEN_H", "1")
+
+    def fail() -> None:
+        pytest.fail("short request resolved native capability")
+
+    monkeypatch.setattr(finite_h_runtime, "native_module", fail)
+    assert core.nth(21, 30, 6, 2, max_steps=30, max_bits=512) == expected
+
+
+def test_missing_native_capability_is_cached(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = 0
+
+    def absent() -> None:
+        nonlocal calls
+        calls += 1
+        return None
+
+    finite_h_runtime.native_module.cache_clear()
+    monkeypatch.setattr(finite_h_runtime, "reflected_multiply_module", absent)
+    try:
+        assert finite_h_runtime.try_finite_prefix(21, 6, 2, 31, 512) is None
+        assert finite_h_runtime.try_finite_prefix(21, 6, 2, 31, 512) is None
+        assert calls == 1
+    finally:
+        finite_h_runtime.native_module.cache_clear()

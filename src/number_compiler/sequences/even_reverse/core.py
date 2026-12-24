@@ -42,6 +42,9 @@ def step(value: int, radix: int, multiplier: int, *, max_bits: int) -> int:
     return bounded_step(value, radix, multiplier, max_bits)
 
 
+_FINITE_H_MIN_STEPS = 31
+
+
 def nth(
     seed: int, index: int, radix: int, multiplier: int, *, max_steps: int, max_bits: int
 ) -> int:
@@ -57,7 +60,10 @@ def nth(
         raise BudgetExhausted("state bit budget exceeded")
     value = seed
     consumed = 0
-    if index >= 3 and os.environ.get("NUMBER_COMPILER_EXPERIMENTAL_EVEN_H") == "1":
+    if (
+        index >= _FINITE_H_MIN_STEPS
+        and os.environ.get("NUMBER_COMPILER_EXPERIMENTAL_EVEN_H") == "1"
+    ):
         from number_compiler.sequences.even_reverse.finite_h_runtime import (
             try_finite_prefix,
         )
