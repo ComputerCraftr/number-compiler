@@ -12,8 +12,8 @@ mathematical contract. The CLI needs separate source, route and budget checks.
 | Periodic decimal action and typed margins | `7add8107c`, `e32ae49f0` | Selected wide `5rev10` requests and single-use prefix admission | Repetition needs closure of the source and all margins |
 | Open-pair stencil and rephased period | `84aefa5d8`, `e3aed05da`, `c2ed6b06c` | `629bce576` opt-in native root windows and repeating or preperiodic rational pairs. Both wheels checked. | Repeating inputs lack a measured speedup. Dedicated decimal doubling and unsupported geometry retain their existing routes |
 | Octal fixed marker, carry synchronization and sheet binding | `96b62c036`, `f598483b2`, `9d1a5d674` | `d59cddfee` checks finite cuts and fixed-marker bands separately. | Exceptional alternating ×3 tails refused. No whole-scalar or Python refinement theorem |
-| Rule 90 and Lucas submasks (draft) | `fermat_observer.entry_digits` | No physical route | Subset product identity, dyadic guard and physical halo |
-| Powered-route precedence | `08b3454b9` | The decimal control took 129 powered pairs | Joint admission with the native route remains unverified |
+| Rule 90, Lucas submasks and Fermat products | `cf39c18b3`, `88f592a95` | `c30363d06` gives the opt-in typed EvenReverseQuery seed-one prefix through tick 2m for authenticated dyadic m ≥ 4. Both wheels took zero chronological steps on admitted cases. | No general radix CLI selector or post-entry return theorem |
+| Powered-route precedence | `f9ae10176`, `ba3664f36` | Registry checks cover seed-one base six, XOR Cartier and Q19. At `c30363d06` the installed decimal control selected 129 powered pairs or one native batch of 128 cyclic steps. | Joint admission checked on one balanced input only |
 | Six finite rail RUP checks | `032eda5ac` | Diagnostic checks only | Physical source and all-future closure for each claim |
 | Square-root-of-two witnesses | `2b9d2a7c3` | Research only | Unconditional assembly over the checked inputs |
 
