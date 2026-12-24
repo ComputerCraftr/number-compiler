@@ -72,19 +72,24 @@ def admit_finite_radix_source(
         else:
             overflow = True
 
-    first = core.bounded_step(seed, radix, multiplier, max_bits, _observe_digit=observe)
-    if not started or overflow:
-        return FiniteRadixAdmission(first, None)
-    # Compact source digits in-place, then reverse the resulting pair order.
-    # The odd low-end digit becomes the final high chart cell.  Writes never
-    # overtake unread digits, so no second mutable digit workspace is needed.
-    width = len(digits)
-    read = width % 2
-    written = read
-    while read < width:
-        digits[written] = digits[read + 1] + radix * digits[read]
-        read += 2
-        written += 1
-    del digits[written:]
-    digits.reverse()
-    return FiniteRadixAdmission(first, bytes(digits))
+    try:
+        first = core.bounded_step(
+            seed, radix, multiplier, max_bits, _observe_digit=observe
+        )
+        if not started or overflow:
+            return FiniteRadixAdmission(first, None)
+        # Compact source digits in-place, then reverse the resulting pair order.
+        # The odd low-end digit becomes the final high chart cell.  Writes never
+        # overtake unread digits, so no second mutable digit workspace is needed.
+        width = len(digits)
+        read = width % 2
+        written = read
+        while read < width:
+            digits[written] = digits[read + 1] + radix * digits[read]
+            read += 2
+            written += 1
+        del digits[written:]
+        digits.reverse()
+        return FiniteRadixAdmission(first, bytes(digits))
+    finally:
+        digits.clear()

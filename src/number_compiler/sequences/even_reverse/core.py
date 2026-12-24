@@ -1,7 +1,7 @@
 """Exact bounded ordinary reversal followed by multiplication in an even radix."""
 
 import os
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 from number_compiler.arithmetic.fields.radix import iter_digits_lsd
@@ -27,10 +27,14 @@ def bounded_product(left: int, right: int, addend: int, max_bits: int) -> int:
 
 def _observed_source_digits(
     value: int, radix: int, observe: Callable[[int], None]
-) -> Iterator[int]:
-    for digit in iter_digits_lsd(value, radix):
-        observe(digit)
-        yield digit
+) -> Generator[int, None, None]:
+    source = iter_digits_lsd(value, radix)
+    try:
+        for digit in source:
+            observe(digit)
+            yield digit
+    finally:
+        source.close()
 
 
 def bounded_step(
@@ -48,9 +52,13 @@ def bounded_step(
         if _observe_digit is None
         else _observed_source_digits(value, radix, _observe_digit)
     )
-    for digit in digits:
-        reverse = bounded_product(reverse, radix, digit, max_bits)
-    return bounded_product(multiplier, reverse, 0, max_bits)
+    try:
+        for digit in digits:
+            reverse = bounded_product(reverse, radix, digit, max_bits)
+        return bounded_product(multiplier, reverse, 0, max_bits)
+    finally:
+        digits.close()
+        reverse = 0
 
 
 def step(value: int, radix: int, multiplier: int, *, max_bits: int) -> int:

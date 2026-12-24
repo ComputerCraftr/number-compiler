@@ -102,30 +102,44 @@ def try_finite_prefix(
         scratch_owner=scratch_owner,
     )
     first, cells = admitted.first, admitted.cells
+    del admitted
     if cells is None:
         return first, 1
-    base = radix * radix
-    result: object = batch(cells, radix, multiplier, pairs)
-    if type(result) is not tuple:
-        raise ArithmeticError("invalid finite H continuation")
-    values = cast(tuple[object, ...], result)
-    if len(values) != 2:
-        raise ArithmeticError("invalid finite H continuation")
-    output, completed = values
-    if (
-        type(output) is not bytes
-        or not output
-        or len(output) > max_cells
-        or type(completed) is not int
-        or not 0 <= completed <= pairs
-        or any(cell >= base for cell in output)
-        or output[-1] == 0
-        or output[0] % radix == 0
-        or (completed == 0 and output != cells)
-    ):
-        raise ArithmeticError("invalid finite H continuation")
-    value = 0
-    for cell in reversed(output):
-        value = value * base + cell
-    physical = bounded_product(multiplier, value, 0, max_bits)
-    return physical, 1 + 2 * completed
+    result: object = None
+    values: tuple[object, ...] = ()
+    output: object = None
+    try:
+        base = radix * radix
+        result = batch(cells, radix, multiplier, pairs)
+        if type(result) is not tuple:
+            raise ArithmeticError("invalid finite H continuation")
+        values = cast(tuple[object, ...], result)
+        if len(values) != 2:
+            raise ArithmeticError("invalid finite H continuation")
+        output, completed = values
+        if (
+            type(output) is not bytes
+            or not output
+            or len(output) > max_cells
+            or type(completed) is not int
+            or not 0 <= completed <= pairs
+            or any(cell >= base for cell in output)
+            or output[-1] == 0
+            or output[0] % radix == 0
+            or (completed == 0 and output != cells)
+        ):
+            raise ArithmeticError("invalid finite H continuation")
+        value = 0
+        for cell in reversed(output):
+            value = value * base + cell
+        physical = bounded_product(multiplier, value, 0, max_bits)
+        return physical, 1 + 2 * completed
+    finally:
+        # Release immutable chart references before the caller releases the
+        # scratch reservation, even if the exception traceback is retained.
+        cells = b""
+        result = None
+        values = ()
+        output = None
+        value = 0
+        first = 0
