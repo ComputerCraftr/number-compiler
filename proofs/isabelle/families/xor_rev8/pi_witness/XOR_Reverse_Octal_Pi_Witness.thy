@@ -122,18 +122,19 @@ lemma octal_pi_120_issued_band:
 proof -
   note binding2 = octal_issuer_checked_source_binding[OF octal_pi_120_core(1) octal_pi_120_source(1)]
   note binding3 = octal_issuer_checked_source_binding[OF octal_pi_120_core(2) octal_pi_120_source(2)]
+  have three: "Suc (Suc (Suc 0)) = (3::nat)" by presburger
   show "octal_checked_issued_band 2
       (octal_first_xor_sheet 2 3 (octal_source_sheet (120 + pi) 3 (octal_integer_digit (120 + pi))))
       (octal_fixed_reflect 3 (octal_first_xor_sheet 2 3
         (octal_source_sheet (120 + pi) 3 (octal_integer_digit (120 + pi))))) 0 1 [2] [(1,6)] [5] = Some [5]"
     using octal_issuer_checked_band_transfer[OF octal_pi_120_core(1) binding2]
-    by (simp add: octal_pi_120_witness2_def)
+    by (simp add: octal_pi_120_witness2_def three)
   show "octal_checked_issued_band 3
       (octal_first_xor_sheet 3 3 (octal_source_sheet (120 + pi) 3 (octal_integer_digit (120 + pi))))
       (octal_fixed_reflect 3 (octal_first_xor_sheet 3 3
         (octal_source_sheet (120 + pi) 3 (octal_integer_digit (120 + pi))))) 0 1 [4] [(0,2)] [7] = Some [7]"
     using octal_issuer_checked_band_transfer[OF octal_pi_120_core(2) binding3]
-    by (simp add: octal_pi_120_witness3_def)
+    by (simp add: octal_pi_120_witness3_def three)
 qed
 
 lemma octal_pi_120_reversed_marker:
