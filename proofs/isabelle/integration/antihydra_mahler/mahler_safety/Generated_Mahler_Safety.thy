@@ -152,7 +152,8 @@ local_setup \<open>fn lthy =>
        mahler_six_high_def mahler_D_step_def min_def max_def} ctxt
   fun extend r previous =
    let
-    val n = HOLogic.mk_number @{typ nat} r
+    val n = Thm.term_of (Thm.rhs_of (Simplifier.rewrite ctxt
+      (Thm.cterm_of ctxt (HOLogic.mk_number @{typ nat} r))))
     fun endpoint f = Simplifier.rewrite ss (Thm.cterm_of ctxt (f $ n))
     val lo = endpoint @{term mahler_six_lower}
     val hi = endpoint @{term mahler_six_upper}
