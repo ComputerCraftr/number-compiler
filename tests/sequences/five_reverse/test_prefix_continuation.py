@@ -121,7 +121,7 @@ def test_six_widths_match_literal_selected_physical_ticks(
     channel: WidthChannel, demand: LucasPhaseDemand
 ) -> None:
     value = 2580003
-    widths = []
+    widths: list[int] = []
     for tick in range(6):
         following = 5 * int(str(value)[::-1])
         if demand.contains(tick):
