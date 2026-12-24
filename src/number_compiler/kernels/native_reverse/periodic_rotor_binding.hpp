@@ -18,9 +18,13 @@ inline PyObject *call(PyObject * /*unused*/, PyObject *args) {
         return nullptr;
     }
     if ((multiplier != 2 && multiplier != 5) || span < 1 || span > 1024 ||
-        (span & (span - 1)) != 0 || word_size < 2 || word_size > 32 ||
-        left_size < span || left_size > 2048 || right_size < span ||
-        right_size > 4096 - span) {
+        word_size < 2 || word_size > 32 || left_size < span ||
+        left_size > 2048 || right_size < span || right_size > 4096 - span) {
+        PyErr_SetString(PyExc_ValueError, "invalid periodic rotor geometry");
+        return nullptr;
+    }
+    const auto span_unsigned = static_cast<unsigned>(span);
+    if ((span_unsigned & (span_unsigned - 1U)) != 0) {
         PyErr_SetString(PyExc_ValueError, "invalid periodic rotor geometry");
         return nullptr;
     }
@@ -38,8 +42,8 @@ inline PyObject *call(PyObject * /*unused*/, PyObject *args) {
         const auto pos = static_cast<std::size_t>(index);
         const auto previous =
             static_cast<std::size_t>((index + word_size - 1) % word_size);
-        next[pos] = static_cast<std::uint8_t>(
-            periodic_edge_sweep::cell(input[previous], input[pos], factor));
+        next[pos] =
+            periodic_edge_sweep::cell(input[previous], input[pos], factor);
     }
     Py_ssize_t rotation = 0;
     unsigned long long witness_comparisons = 0;
@@ -65,7 +69,7 @@ inline PyObject *call(PyObject * /*unused*/, PyObject *args) {
         Py_RETURN_NONE;
     }
     // Binary composition of the witnessed rotation, plus the source halo phase.
-    auto exponent = static_cast<unsigned>(span);
+    auto exponent = span_unsigned;
     auto power = static_cast<unsigned>(rotation);
     unsigned composed = 0, phase = 0;
     const auto period = static_cast<unsigned>(word_size);
@@ -80,7 +84,7 @@ inline PyObject *call(PyObject * /*unused*/, PyObject *args) {
             ++composed;
         }
     }
-    phase = (phase + static_cast<unsigned>(span) % period) % period;
+    phase = (phase + (span_unsigned % period)) % period;
     for (Py_ssize_t index = 0; index < word_size; ++index) {
         output[static_cast<std::size_t>(index)] =
             input[(static_cast<std::size_t>(index) + phase) % period];
@@ -113,8 +117,8 @@ inline PyObject *call(PyObject * /*unused*/, PyObject *args) {
     }
     const auto span_count = static_cast<unsigned long long>(span);
     const auto visits =
-        span_count * static_cast<unsigned long long>(left_size + right_size) +
-        span_count * (span_count + 1ULL) / 2ULL;
+        (span_count * static_cast<unsigned long long>(left_size + right_size)) +
+        ((span_count * (span_count + 1ULL)) / 2ULL);
     return Py_BuildValue(
         "(y#y#y#iiiiKK)", reinterpret_cast<const char *>(lhs.data()), left_size,
         reinterpret_cast<const char *>(rhs.data() + span), right_size,

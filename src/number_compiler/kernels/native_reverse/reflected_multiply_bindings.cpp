@@ -5,6 +5,7 @@
 #include "decimal_edges.hpp"
 #include "open_period_fixed_binding.hpp"
 #include "packed_even_h.hpp"
+#include "periodic_edge_sweep.hpp"
 #include "periodic_rotor_binding.hpp"
 #include "q19_birth64.hpp"
 #include "raw_radix_faces.hpp"
