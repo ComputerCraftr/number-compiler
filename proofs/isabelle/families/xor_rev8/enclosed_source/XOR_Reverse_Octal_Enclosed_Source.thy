@@ -20,7 +20,7 @@ proof (rule floor_unique)
   have high: "(8::real)^k * x < (8::real)^k * hi"
     using upper scale by (rule mult_strict_left_mono)
   show "of_int (int r) \<le> (8::real)^k * x" using order_trans[OF cell_lower low] by simp
-  show "(8::real)^k * x < of_int (int r + 1)" using less_le_trans[OF high cell_upper] by simp
+  show "(8::real)^k * x < of_int (int r) + 1" using less_le_trans[OF high cell_upper] by simp
 qed
 
 lemma octal_pi_offset_enclosure_floor:
@@ -33,7 +33,7 @@ lemma octal_pi_offset_enclosure_floor:
     (use assms in auto)
 
 corollary octal_pi_offset_issuer_sound:
-  fixes lo hi :: real
+  fixes lo hi x :: real
   assumes accepted: "octal_issuer_check source m start count w"
     and nonneg: "0 \<le> real offset + pi"
     and lower: "lo \<le> pi" and upper: "pi < hi"
@@ -41,8 +41,8 @@ corollary octal_pi_offset_issuer_sound:
       (8::real)^(length (fraction_msd w)) * (real offset + lo)"
     and cell_upper: "(8::real)^(length (fraction_msd w)) * (real offset + hi) \<le>
       real (Suc (octal_issuer_encoded w))"
-  defines "x \<equiv> real offset + pi"
-    and "first \<equiv> octal_first_xor_sheet m (length (whole_lsd w))
+    and x_def: "x \<equiv> real offset + pi"
+  defines "first \<equiv> octal_first_xor_sheet m (length (whole_lsd w))
       (octal_source_sheet x (length (whole_lsd w)) (octal_integer_digit x))"
     and "reflected \<equiv> octal_fixed_reflect (length (whole_lsd w))
       (octal_first_xor_sheet m (length (whole_lsd w))
