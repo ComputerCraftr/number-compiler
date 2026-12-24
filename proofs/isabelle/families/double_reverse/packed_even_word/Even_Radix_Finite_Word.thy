@@ -56,8 +56,8 @@ fun even_forward_pass ::
   "even_forward_pass b m [] incoming = ([], incoming)"
 | "even_forward_pass b m (digit # rest) incoming =
     (let total = m*digit+incoming;
-         (output, outgoing) = even_forward_pass b m rest (total div b)
-     in (total mod b # output, outgoing))"
+         (produced, outgoing) = even_forward_pass b m rest (total div b)
+     in (total mod b # produced, outgoing))"
 
 lemma even_forward_pass_append:
   "even_forward_pass b m (left @ right) incoming =
@@ -121,13 +121,13 @@ next
   have tails: "list_all (\<lambda>x. x < m*d) digits" using Cons.prems(1) by simp
   have quotient: "(m*digit+incoming) div (m*d) = digit div d"
     by (rule generic_even_carry_quotient_and_digit(1)[OF m d Cons.prems(2)])
-  have next: "digit div d < m" by (rule even_h_port_quotient_bound[OF d bound])
+  have next_bound: "digit div d < m" by (rule even_h_port_quotient_bound[OF d bound])
   have remainder: "(m*digit+incoming) mod (m*d) < m*d"
     using m d by simp
-  obtain output final where pass:
-    "even_forward_pass (m*d) m digits (digit div d) = (output,final)"
+  obtain produced final where pass:
+    "even_forward_pass (m*d) m digits (digit div d) = (produced,final)"
     by (cases "even_forward_pass (m*d) m digits (digit div d)") auto
-  show ?case using Cons.IH[OF tails next] quotient remainder pass
+  show ?case using Cons.IH[OF tails next_bound] quotient remainder pass
     by (simp add: Let_def)
 qed
 
@@ -147,12 +147,12 @@ next
   have tails: "list_all (\<lambda>x. x < m*d) digits" using Cons.prems(1) by simp
   have quotient: "(m*digit+incoming) div (m*d) = digit div d"
     by (rule generic_even_carry_quotient_and_digit(1)[OF m d Cons.prems(2)])
-  have next: "digit div d < m" by (rule even_h_port_quotient_bound[OF d bound])
+  have next_bound: "digit div d < m" by (rule even_h_port_quotient_bound[OF d bound])
   have tail: "snd (even_forward_pass (m*d) m digits (digit div d)) =
       (if digits = [] then digit div d else last digits div d)"
-    by (rule Cons.IH[OF tails next])
-  obtain output final where pass:
-    "even_forward_pass (m*d) m digits (digit div d) = (output,final)"
+    by (rule Cons.IH[OF tails next_bound])
+  obtain produced final where pass:
+    "even_forward_pass (m*d) m digits (digit div d) = (produced,final)"
     by (cases "even_forward_pass (m*d) m digits (digit div d)") auto
   show ?case using quotient tail pass by (cases digits) (simp_all add: Let_def)
 qed
@@ -160,8 +160,8 @@ qed
 definition even_reverse_pass ::
     "nat \<Rightarrow> nat \<Rightarrow> nat list \<Rightarrow> nat \<Rightarrow> nat list \<times> nat" where
   "even_reverse_pass b m digits incoming =
-    (let (output, outgoing) = even_forward_pass b m (rev digits) incoming
-     in (rev output, outgoing))"
+    (let (produced, outgoing) = even_forward_pass b m (rev digits) incoming
+     in (rev produced, outgoing))"
 
 lemma even_reverse_pass_append:
   "even_reverse_pass b m (left @ right) incoming =
@@ -184,8 +184,10 @@ proof -
     "snd (even_forward_pass (m*d) m (rev source) incoming) =
       (if rev source = [] then incoming else last (rev source) div d)"
     by (rule even_forward_pass_final_carry[OF m d reversed incoming])
-  show ?thesis using result by (cases source)
-    (simp_all add: even_reverse_pass_def Let_def split: prod.splits)
+  have "snd (even_reverse_pass (m*d) m source incoming) =
+      snd (even_forward_pass (m*d) m (rev source) incoming)"
+    by (simp add: even_reverse_pass_def Let_def split: prod.splits)
+  then show ?thesis using result by (cases source) auto
 qed
 
 lemma even_reverse_pass_cons:
@@ -238,13 +240,13 @@ next
     "even_reverse_pass (m*d) m digits 0 = (tail,carry)"
     by (cases "even_reverse_pass (m*d) m digits 0") auto
   have carry_bound: "carry < m" using tail_bound tail_pass by simp
-  have output:
+  have produced:
     "fst (even_reverse_pass (m*d) m (digit # digits) 0) =
       (m*(digit mod d)+carry) # tail"
     using even_reverse_pass_cons[of "m*d" m digit digits 0] tail_pass
       generic_even_carry_quotient_and_digit(2)[OF m d carry_bound, of digit]
     by (simp add: Let_def)
-  show ?case using Cons.IH[OF tails, of digit] source_out tail_pass output by simp
+  show ?case using Cons.IH[OF tails, of digit] source_out tail_pass produced by simp
 qed
 
 fun even_pair_digits :: "(nat \<times> nat) list \<Rightarrow> nat list" where
@@ -277,9 +279,9 @@ lemma even_h_packed_finite_two_pass:
   assumes m: "0 < m" and d: "0 < d"
       and digits: "list_all (\<lambda>digit. digit < m*d) (even_pair_digits cells)"
   defines "source \<equiv> even_pair_digits cells"
-      and "first \<equiv> even_forward_pass (m*d) m source 0"
-      and "extended \<equiv> fst first @ [snd first]"
-      and "second \<equiv> even_reverse_pass (m*d) m extended 0"
+  defines "first \<equiv> even_forward_pass (m*d) m source 0"
+  defines "extended \<equiv> fst first @ [snd first]"
+  defines "second \<equiv> even_reverse_pass (m*d) m extended 0"
   shows "even_h_pair_trace m d (0,0) cells = snd second # fst second"
 proof -
   have zero: "0 < m*d" using m d by simp
@@ -314,9 +316,9 @@ definition even_two_pass_action ::
     "nat \<Rightarrow> nat \<Rightarrow> nat list \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> even_two_pass_row" where
   "even_two_pass_action b m digits forward_in reverse_in =
     (let (middle, forward_out) = even_forward_pass b m digits forward_in;
-         (output, reverse_out) = even_reverse_pass b m middle reverse_in
+         (produced, reverse_out) = even_reverse_pass b m middle reverse_in
      in \<lparr>even_forward_out=forward_out, even_reverse_out=reverse_out,
-          even_output_word=output\<rparr>)"
+          even_output_word=produced\<rparr>)"
 
 definition even_two_pass_then ::
     "(nat \<Rightarrow> nat \<Rightarrow> even_two_pass_row) \<Rightarrow>
@@ -398,12 +400,12 @@ lemma even_reverse_pass_low_normalization:
         fst (even_reverse_pass b m digits 0))) =
     snd (even_low_trim (rev (even_word_multiply b m 0 (rev digits))))"
 proof -
-  obtain output carry where pass:
-    "even_forward_pass b m (rev digits) 0 = (output,carry)"
+  obtain produced carry where pass:
+    "even_forward_pass b m (rev digits) 0 = (produced,carry)"
     by (cases "even_forward_pass b m (rev digits) 0") auto
   have mul:
     "even_word_multiply b m 0 (rev digits) =
-      output @ (if carry = 0 then [] else [carry])"
+      produced @ (if carry = 0 then [] else [carry])"
     using even_forward_pass_multiply[where b=b and m=m and incoming=0
       and digits="rev digits"] pass by simp
   show ?thesis using pass mul
@@ -417,8 +419,8 @@ lemma even_h_packed_normalized_two_pass:
   assumes m: "0 < m" and d: "0 < d"
       and digits: "list_all (\<lambda>digit. digit < m*d) (even_pair_digits cells)"
   defines "source \<equiv> even_pair_digits cells"
-      and "first \<equiv> even_forward_pass (m*d) m source 0"
-      and "extended \<equiv> fst first @ [snd first]"
+  defines "first \<equiv> even_forward_pass (m*d) m source 0"
+  defines "extended \<equiv> fst first @ [snd first]"
   shows "even_high_trim (snd (even_low_trim (even_h_pair_trace m d (0,0) cells))) =
     even_high_trim (snd (even_low_trim
       (rev (even_word_multiply (m*d) m 0 (rev extended)))))"
@@ -578,16 +580,16 @@ lemma even_forward_extended_value:
       (fst (even_forward_pass b m source 0) @ [snd (even_forward_pass b m source 0)]) =
     m * even_word_value b source"
 proof -
-  obtain output carry where pass: "even_forward_pass b m source 0 = (output,carry)"
+  obtain produced carry where pass: "even_forward_pass b m source 0 = (produced,carry)"
     by (cases "even_forward_pass b m source 0") auto
   have mul: "even_word_multiply b m 0 source =
-      output @ (if carry = 0 then [] else [carry])"
+      produced @ (if carry = 0 then [] else [carry])"
     using even_forward_pass_multiply[where b=b and m=m and incoming=0 and digits=source]
       pass by simp
   have value: "even_word_value b (even_word_multiply b m 0 source) =
       m * even_word_value b source"
     by (simp add: even_word_multiply_value)
-  show ?thesis using mul value pass even_word_append_high_zeros[of b output 1]
+  show ?thesis using mul value pass even_word_append_high_zeros[of b produced 1]
     by (cases "carry = 0") simp_all
 qed
 
@@ -598,8 +600,8 @@ lemma even_h_packed_physical_pair_word:
   assumes m: "0 < m" and d: "0 < d"
       and digits: "list_all (\<lambda>digit. digit < m*d) (even_pair_digits cells)"
   defines "source \<equiv> even_pair_digits cells"
-      and "first \<equiv> even_forward_pass (m*d) m source 0"
-      and "extended \<equiv> fst first @ [snd first]"
+  defines "first \<equiv> even_forward_pass (m*d) m source 0"
+  defines "extended \<equiv> fst first @ [snd first]"
   shows "even_word_value (m*d)
        (even_word_reflected_step (m*d) m (even_word_reflected_step (m*d) m extended)) =
      m * even_word_value (m*d)
@@ -649,8 +651,8 @@ This remains a word-level equation, not a Python iterator refinement.\<close>
 lemma even_h_source_first_step:
   assumes inlet: "even_pair_digits cells = rev (even_high_trim digits)"
   defines "source \<equiv> even_pair_digits cells"
-      and "first \<equiv> even_forward_pass b m source 0"
-      and "extended \<equiv> fst first @ [snd first]"
+  defines "first \<equiv> even_forward_pass b m source 0"
+  defines "extended \<equiv> fst first @ [snd first]"
   shows "even_high_trim extended = even_word_reflected_step b m digits"
 proof -
   have multiply:
@@ -671,8 +673,8 @@ lemma even_h_source_triple_value:
       and bounds: "list_all (\<lambda>digit. digit < m*d) (even_pair_digits cells)"
       and inlet: "even_pair_digits cells = rev (even_high_trim digits)"
   defines "source \<equiv> even_pair_digits cells"
-      and "first \<equiv> even_forward_pass (m*d) m source 0"
-      and "extended \<equiv> fst first @ [snd first]"
+  defines "first \<equiv> even_forward_pass (m*d) m source 0"
+  defines "extended \<equiv> fst first @ [snd first]"
   shows "even_word_value (m*d)
        (even_word_reflected_step (m*d) m
          (even_word_reflected_step (m*d) m
@@ -725,16 +727,16 @@ lemma even_forward_extended_high_padding:
       (fst (even_forward_pass (m*d) m source 0) @
         [snd (even_forward_pass (m*d) m source 0)])"
 proof -
-  obtain output carry where pass:
-    "even_forward_pass (m*d) m source 0 = (output,carry)"
+  obtain produced carry where pass:
+    "even_forward_pass (m*d) m source 0 = (produced,carry)"
     by (cases "even_forward_pass (m*d) m source 0") auto
   have bound: "carry < m*d"
     using even_forward_pass_bounded[OF m d digits m] pass m d by (simp; nlinarith)
   have pad: "even_forward_pass (m*d) m (replicate n 0) carry =
     (if n = 0 then ([],carry) else (carry # replicate (n-1) 0,0))"
     by (rule even_forward_zero_padding[OF bound])
-  have zero: "even_high_trim (output @ [carry] @ replicate n 0) =
-      even_high_trim (output @ [carry])"
+  have zero: "even_high_trim (produced @ [carry] @ replicate n 0) =
+      even_high_trim (produced @ [carry])"
     by (rule even_high_trim_append_zeros)
   show ?thesis
     using even_forward_pass_append[of "m*d" m source "replicate n 0" 0]
@@ -748,8 +750,8 @@ lemma even_h_source_first_step_padded:
       and inlet: "even_pair_digits cells =
         even_high_trim (rev (even_high_trim digits)) @ replicate n 0"
   defines "source \<equiv> even_pair_digits cells"
-      and "first \<equiv> even_forward_pass (m*d) m source 0"
-      and "extended \<equiv> fst first @ [snd first]"
+  defines "first \<equiv> even_forward_pass (m*d) m source 0"
+  defines "extended \<equiv> fst first @ [snd first]"
   shows "even_high_trim extended = even_word_reflected_step (m*d) m digits"
 proof -
   let ?raw = "rev (even_high_trim digits)"
@@ -786,8 +788,8 @@ lemma even_h_source_triple_value_padded:
       and inlet: "even_pair_digits cells =
         even_high_trim (rev (even_high_trim digits)) @ replicate n 0"
   defines "source \<equiv> even_pair_digits cells"
-      and "first \<equiv> even_forward_pass (m*d) m source 0"
-      and "extended \<equiv> fst first @ [snd first]"
+  defines "first \<equiv> even_forward_pass (m*d) m source 0"
+  defines "extended \<equiv> fst first @ [snd first]"
   shows "even_word_value (m*d)
        (even_word_reflected_step (m*d) m
          (even_word_reflected_step (m*d) m
@@ -817,8 +819,8 @@ qed
 
 lemma even_h_normalized_width_accounting:
   defines "raw \<equiv> even_h_pair_trace m d (0,0) cells"
-      and "low \<equiv> snd (even_low_trim raw)"
-      and "normalized \<equiv> even_high_trim low"
+  defines "low \<equiv> snd (even_low_trim raw)"
+  defines "normalized \<equiv> even_high_trim low"
   shows "length raw = fst (even_low_trim raw) +
       fst (even_low_trim (rev low)) + length normalized"
   using even_low_trim_width[of raw] even_high_trim_width[of low]
@@ -833,7 +835,7 @@ definition even_owner_word_width :: "nat list \<Rightarrow> nat" where
 
 lemma even_scaled_word_value_and_width:
   defines "pass \<equiv> even_forward_pass b m digits 0"
-      and "extended \<equiv> fst pass @ [snd pass]"
+  defines "extended \<equiv> fst pass @ [snd pass]"
   shows "even_word_value b extended = m * even_word_value b digits"
     and "length extended = fst (even_low_trim (rev extended)) +
       length (even_high_trim extended)"
