@@ -5,12 +5,12 @@ begin
 definition rail_shared_anchor_rows ::
   "'a list list \<Rightarrow> 'a list list \<Rightarrow> 'a list list \<Rightarrow>
     ('a list \<times> 'a list) \<Rightarrow> ('a list \<times> 'a list) list" where
-  "rail_shared_anchor_rows anchor entry image prefix =
-    zip entry anchor @ zip image anchor @ [prefix]"
+  "rail_shared_anchor_rows anchor entry images last_row =
+    zip entry anchor @ zip images anchor @ [last_row]"
 
 lemma rail_shared_anchor_rows_length:
-  assumes "length entry = length anchor" "length image = length anchor"
-  shows "length (rail_shared_anchor_rows anchor entry image prefix) =
+  assumes "length entry = length anchor" "length images = length anchor"
+  shows "length (rail_shared_anchor_rows anchor entry images last_row) =
     2 * length anchor + 1"
   using assms by (simp add: rail_shared_anchor_rows_def)
 
