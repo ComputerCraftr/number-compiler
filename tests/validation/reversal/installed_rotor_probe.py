@@ -6,7 +6,7 @@ import json
 import os
 import sys
 from pathlib import Path
-from types import ModuleType
+from types import FrameType
 
 import number_compiler
 from number_compiler import (
@@ -19,25 +19,6 @@ from number_compiler.api.reverse_payloads import (
     DoubleReverseTermPayload,
     FiveReverseTermPayload,
 )
-
-
-class NativeTrace:
-    """Count every callable exported by the reflected native module."""
-
-    def __init__(self, module: ModuleType) -> None:
-        self.module = module
-        self.calls: list[str] = []
-
-    def __getattr__(self, name: str) -> object:
-        value: object = getattr(self.module, name)
-        if not callable(value):
-            return value
-
-        def invoke(*args: object) -> object:
-            self.calls.append(name)
-            return value(*args)
-
-        return invoke
 
 
 def main() -> None:
@@ -62,15 +43,24 @@ def main() -> None:
         NUMBER_COMPILER_EXPERIMENTAL_PERIODIC_ROTOR="1",
     )
     module = kernels.reflected_multiply_module()
-    trace = NativeTrace(module) if module is not None else None
+    calls: list[str] = []
+
+    def profile(_frame: FrameType, event: str, arg: object) -> None:
+        if (
+            event == "c_call"
+            and module is not None
+            and getattr(arg, "__self__", None) is module
+        ):
+            name: object = getattr(arg, "__name__", None)
+            if type(name) is str:
+                calls.append(name)
+
     if args.mode == "native" and (
-        trace is None or not callable(getattr(module, "periodic_rotor_splice", None))
+        module is None or not callable(getattr(module, "periodic_rotor_splice", None))
     ):
         raise ValueError("native rotor binding missing")
     if args.mode == "pure" and module is not None:
         raise ValueError("pure wheel unexpectedly has native binding")
-    if trace is not None:
-        kernels.reflected_multiply_module = lambda: trace  # type: ignore[assignment]
     motif = (
         ("4158" if args.multiplier == 2 else "5148") if args.case != "miss" else "1234"
     )
@@ -84,26 +74,25 @@ def main() -> None:
     if args.cache == "polluted":
         for index in range(8):
             compiler.project(query(32, seed=100 + index)).materialize(max_bits=4096)
-        if trace is not None:
-            trace.calls.clear()
     result = compiler.project(query(ticks, seed=seed, max_state_bits=50000))
     payload = result.payload
     if not isinstance(payload, (DoubleReverseTermPayload, FiveReverseTermPayload)):
         raise ValueError("unexpected installed rotor payload")
     try:
+        sys.setprofile(profile)
         actual = result.materialize(max_bits=50000)
         if actual != expected:
             raise AssertionError("installed rotor output differs from literal")
         counters = dict(payload.term.resource_ledger.counters)
-        calls_before_warm = [] if trace is None else list(trace.calls)
+        calls_before_warm = list(calls)
         if result.materialize(max_bits=50000) != actual:
             raise AssertionError("warm owner changed the result")
-        if trace is not None and trace.calls != calls_before_warm:
+        if calls != calls_before_warm:
             raise AssertionError("warm owner repeated a native call")
         print(
             json.dumps(
                 {
-                    "calls": [] if trace is None else trace.calls,
+                    "calls": calls,
                     "counters": counters,
                     "sha256": hashlib.sha256(str(actual).encode()).hexdigest(),
                 },
@@ -111,6 +100,7 @@ def main() -> None:
             )
         )
     finally:
+        sys.setprofile(None)
         payload.term.dispose()
         compiler.clear_powered_cache()
 

@@ -155,7 +155,7 @@ def advance_periodic_blocks_slp(
                                 raise ValueError("invalid native rotor response")
                             left_out = cast(bytes, packet[0])
                             right_out = cast(bytes, packet[1])
-                            pointed = cast(bytes, packet[2])
+                            rotor_pointed = cast(bytes, packet[2])
                             expected = bytes(rotate_ring(word, (rotation + 1) * span))
                             visits = (
                                 span * (left_len + right_len) + span * (span + 1) // 2
@@ -164,7 +164,7 @@ def advance_periodic_blocks_slp(
                                 len(left_out) != left_len
                                 or len(right_out) != right_len
                                 or any(value >= 100 for value in left_out + right_out)
-                                or pointed != expected
+                                or rotor_pointed != expected
                                 or packet[3] != 1
                                 or packet[4] != span - 1
                                 or packet[5] != span.bit_length()
@@ -176,25 +176,25 @@ def advance_periodic_blocks_slp(
                                     "invalid native rotor accounting or seam"
                                 )
                             cyclic_power.splice_hits += 1
-                            cyclic_power.splice_compositions += cast(int, packet[5])
+                            cyclic_power.splice_compositions += span.bit_length()
                             cyclic_power.splice_edge_cells += visits
                             cyclic_power.splice_source_cells += (
                                 left_len + right_len + len(word)
                             )
                             cyclic_power.splice_stack_array_bytes += 2 * 4096 + 3 * 32
-                            cyclic_power.splice_witness_comparisons += cast(
-                                int, packet[8]
+                            cyclic_power.splice_witness_comparisons += (
+                                2 * len(word) * rotation
                             )
                             cyclic_power.native_steps += 1
                             cyclic_power.native_skipped += span - 1
                             cyclic_power.local_cells += visits
-                            turns, tail = divmod(run_length - span, len(pointed))
+                            turns, tail = divmod(run_length - span, len(rotor_pointed))
                             middle_root = arena.repeat(
-                                arena.word(tuple(pointed)), turns
+                                arena.word(tuple(rotor_pointed)), turns
                             )
                             if tail:
                                 middle_root = arena.concat(
-                                    middle_root, arena.word(tuple(pointed[:tail]))
+                                    middle_root, arena.word(tuple(rotor_pointed[:tail]))
                                 )
                             return arena.concat_many(
                                 (
