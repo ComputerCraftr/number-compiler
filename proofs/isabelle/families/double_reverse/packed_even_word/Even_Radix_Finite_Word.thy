@@ -736,8 +736,10 @@ proof -
   obtain produced carry where pass:
     "even_forward_pass (m*d) m source 0 = (produced,carry)"
     by (cases "even_forward_pass (m*d) m source 0") auto
-  have bound: "carry < m*d"
-    using even_forward_pass_bounded[OF m d digits m] pass m d by (cases d) (simp_all add: algebra_simps; linarith)
+  have c_lt: "carry < m"
+    using even_forward_pass_bounded[OF m d digits m] pass by simp
+  have md: "m \<le> m*d" using d by (cases d) (simp_all add: algebra_simps)
+  have bound: "carry < m*d" by (rule less_le_trans[OF c_lt md])
   have pad: "even_forward_pass (m*d) m (replicate n 0) carry =
     (if n = 0 then ([],carry) else (carry # replicate (n-1) 0,0))"
     by (rule even_forward_zero_padding[OF bound])
