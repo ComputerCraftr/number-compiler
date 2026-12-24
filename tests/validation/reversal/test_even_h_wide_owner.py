@@ -26,7 +26,7 @@ def test_wide_positive_source_and_reservation_release(
     def wide(cells: bytes, base: int, mul: int, pairs: int) -> tuple[bytes, int]:
         assert (base, mul) == (radix, multiplier)
         assert pairs > 0
-        assert ledgers[-1].nodes == wide_h_scratch._WIDE_SCRATCH_NODES
+        assert ledgers[-1].nodes == wide_h_scratch.WIDE_SCRATCH_NODES
         seen.append(cells)
         return cells, 0
 
@@ -43,7 +43,7 @@ def test_wide_positive_source_and_reservation_release(
     assert ledgers[-1].nodes == 0
 
 
-@pytest.mark.parametrize("budget", [0, 1, wide_h_scratch._WIDE_SCRATCH_NODES - 1])
+@pytest.mark.parametrize("budget", [0, 1, wide_h_scratch.WIDE_SCRATCH_NODES - 1])
 def test_insufficient_scratch_declines_before_native(
     monkeypatch: pytest.MonkeyPatch, budget: int
 ) -> None:

@@ -11,7 +11,7 @@ from number_compiler.sequences.even_reverse.finite_h_runtime import try_finite_p
 # Two 257-cell native buffers, four 257-cell input/output conversion buffers,
 # and four 257-unit integer workspaces. This is logical accounting, not a
 # theorem about Python object headers, allocator size classes or total RSS.
-_WIDE_SCRATCH_NODES = 10 * 257
+WIDE_SCRATCH_NODES = 10 * 257
 _WIDE_MAX_NODES = 4096
 
 
@@ -21,12 +21,12 @@ def try_wide_prefix(
     """Reserve before extraction; on reservation refusal retain the narrow path."""
     if seed == 0 or seed.bit_length() > 512:
         return None
-    if max_nodes < _WIDE_SCRATCH_NODES:
+    if max_nodes < WIDE_SCRATCH_NODES:
         return None
     ledger = ResourceLedger(max_nodes=min(max_nodes, _WIDE_MAX_NODES))
     owner = ledger.register("wide-even-h-scratch", "finite_chart_scratch")
     try:
-        ledger.reserve(owner, nodes=_WIDE_SCRATCH_NODES)
+        ledger.reserve(owner, nodes=WIDE_SCRATCH_NODES)
     except BudgetExhausted:
         return None
     try:
@@ -41,4 +41,4 @@ def try_wide_prefix(
             scratch_owner=owner,
         )
     finally:
-        ledger.release(owner, nodes=_WIDE_SCRATCH_NODES)
+        ledger.release(owner, nodes=WIDE_SCRATCH_NODES)

@@ -69,12 +69,12 @@ def try_finite_prefix(
     if max_cells == 256:
         from number_compiler.resources.ledger import ResourceLedger
         from number_compiler.sequences.even_reverse.wide_h_scratch import (
-            _WIDE_SCRATCH_NODES,
+            WIDE_SCRATCH_NODES,
         )
 
         if not isinstance(scratch_ledger, ResourceLedger) or scratch_owner is None:
             raise ValueError("wide finite H requires an active scratch reservation")
-        scratch_ledger.check_store_capacity(scratch_owner, 0, _WIDE_SCRATCH_NODES)
+        scratch_ledger.check_store_capacity(scratch_owner, 0, WIDE_SCRATCH_NODES)
     if seed == 0 or (radix, multiplier) not in {(6, 2), (6, 3), (14, 2)}:
         return None
     admission = _admit_width(seed, radix, index, max_bits)
