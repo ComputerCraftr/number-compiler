@@ -416,3 +416,25 @@ session Rule90_Physical_Entry in "rule90_physical" = Rule90_Source_Bridge +
 session Even_Radix_Checked_Field in packed_even_checked_field = Even_Radix_Open_Period +
   options [document = false, quick_and_dirty = false]
   theories Even_Radix_Checked_Field
+
+session Double_Reverse_Height_Extension in height_extension = Double_Reverse_Height_Split_Check +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Height_Matrices Double_Reverse_Height_Split_Product
+session Double_Reverse_Height_Inputs in height_inputs = Double_Reverse_Height_Extension +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Height_Inputs
+session Double_Reverse_Height_Bracket in height_bracket = Double_Reverse_Height_Inputs +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Height_Bracket
+session Double_Reverse_Height_Scale in height_scale = Double_Reverse_Height_Bracket +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Height_Scale
+session Double_Reverse_Height_Sources in height_sources = Double_Reverse_Height_Scale +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Height_Sources
+session Double_Reverse_Height_Mask in height_mask = Double_Reverse_Height_Sources +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Height_Mask
+session Double_Reverse_Height_Stream in height_stream = Double_Reverse_Height_Mask +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Height_Stream

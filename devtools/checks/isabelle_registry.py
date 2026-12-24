@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
 
+from devtools.checks.isabelle_optional_quadratic import OPTIONAL_QUADRATIC_SESSIONS
 from devtools.checks.isabelle_syntax import Session, parse_sessions, validate_sessions
 from devtools.checks.source_discovery import authored_files
 
@@ -106,6 +107,8 @@ def release_proof_roots(
         session.name
         for session in sessions
         if session.directory.parts[:3] not in _OPT_IN_COMMA_SESSION_DIRECTORIES
+        and OPTIONAL_QUADRATIC_SESSIONS.get(session.name)
+        != session.directory.as_posix()
         and session.name not in covered
     )
 
