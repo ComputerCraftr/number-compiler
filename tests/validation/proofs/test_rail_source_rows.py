@@ -243,12 +243,12 @@ def test_witness_reader_rejects_changed_order_length_ids_and_prefix() -> None:
     reordered = deepcopy(anchor)
     reordered[0], reordered[1] = reordered[1], reordered[0]
     changed_prefix = [0] if prefix != [0] else [1]
-    for part, old, new in (
-        ("anchor", anchor, reordered),
-        ("prefix_source", prefix, changed_prefix),
+    for changed in (
+        mutate("anchor", anchor, reordered),
+        mutate("prefix_source", prefix, changed_prefix),
     ):
         with pytest.raises(ValueError, match="source witness mismatch"):
-            _require_witness(mutate(part, old, new), 196, 151, words, rows)
+            _require_witness(changed, 196, 151, words, rows)
     invalid = deepcopy(entry)
     invalid[0] = [len(words)]
     with pytest.raises(ValueError, match="invalid witness IDs"):
