@@ -8,12 +8,7 @@ text \<open>This finite source table was extracted by executable code.
   source refinement or hash theorem is asserted here.\<close>
 
 definition rail_37_188_source_bits :: "bool list" where
-  "rail_37_188_source_bits = map (list_all snd) (takeWhile (\<lambda>xs. length xs = 1) rail_37_188_db)"
-
-lemma rail_37_188_source_commitment_shape:
-  "length (takeWhile (\<lambda>xs. length xs = 1) rail_37_188_db) = 256 \<and>
-    map (map fst) (takeWhile (\<lambda>xs. length xs = 1) rail_37_188_db) = map (\<lambda>i. [i]) [1..<257]"
-  unfolding rail_37_188_db_def rail_37_188_blocks_def by code_simp
+  "rail_37_188_source_bits = map (list_all snd) (snd (hd rail_37_188_blocks))"
 
 lemma rail_37_188_source_word_table_distinct:
   "distinct rail_37_188_source_words"
@@ -42,6 +37,9 @@ lemma rail_37_188_source_miter_eq:
     rail_index_blocks_def rail_index_groups_def rail_row_sizes_def rail_row_base_def
     rail_membership_edges_def rup_domain_def rup_forbidden_pairs_def
   by code_simp
+
+lemmas rail_37_188_source_commitment_shape =
+  rail_miter_commitment_shape[OF rail_37_188_source_miter_eq]
 
 theorem rail_37_188_source_ids_included:
   "\<forall>i<length rail_37_188_source_rows.

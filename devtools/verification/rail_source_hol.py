@@ -119,6 +119,11 @@ def render_source_check(seed: int, cut: int) -> str:
         raise ValueError("unsupported sibling source leaf")
     name = f"rail_{seed}_{cut}"
     blocks = f"{name}_blocks_def " if uses_ordered_blocks(seed, cut) else ""
+    units = (
+        f"snd (hd {name}_blocks)"
+        if blocks
+        else f"takeWhile (\\<lambda>xs. length xs = 1) {name}_db"
+    )
     src = f"{name}_source"
     theory = f"Rail_RUP_{seed}_{cut}_Source"
     return (
@@ -130,11 +135,7 @@ def render_source_check(seed: int, cut: int) -> str:
         "  The miter equality and inclusion are kernel obligations; no physical\n"
         "  source refinement or hash theorem is asserted here.\\<close>\n\n"
         f'definition {src}_bits :: "bool list" where\n'
-        f'  "{src}_bits = map (list_all snd) (takeWhile (\\<lambda>xs. length xs = 1) {name}_db)"\n\n'
-        f"lemma {src}_commitment_shape:\n"
-        f'  "length (takeWhile (\\<lambda>xs. length xs = 1) {name}_db) = 256 \\<and>\n'
-        f'    map (map fst) (takeWhile (\\<lambda>xs. length xs = 1) {name}_db) = map (\\<lambda>i. [i]) [1..<257]"\n'
-        f"  unfolding {name}_db_def {blocks}by code_simp\n\n"
+        f'  "{src}_bits = map (list_all snd) ({units})"\n\n'
         f"lemma {src}_word_table_distinct:\n"
         f'  "distinct {src}_words"\n'
         f"  unfolding {src}_words_def by code_simp\n\n"
@@ -158,6 +159,8 @@ def render_source_check(seed: int, cut: int) -> str:
         "    rail_index_blocks_def rail_index_groups_def rail_row_sizes_def rail_row_base_def\n"
         "    rail_membership_edges_def rup_domain_def rup_forbidden_pairs_def\n"
         "  by code_simp\n\n"
+        f"lemmas {src}_commitment_shape =\n"
+        f"  rail_miter_commitment_shape[OF {src}_miter_eq]\n\n"
         f"theorem {src}_ids_included:\n"
         f'  "\\<forall>i<length {src}_rows.\n'
         f'    set (fst ({src}_rows ! i)) \\<subseteq> set (snd ({src}_rows ! i))"\n'

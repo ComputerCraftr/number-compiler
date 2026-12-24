@@ -10,11 +10,6 @@ text \<open>This finite source table was extracted by executable code.
 definition rail_97_157_source_bits :: "bool list" where
   "rail_97_157_source_bits = map (list_all snd) (takeWhile (\<lambda>xs. length xs = 1) rail_97_157_db)"
 
-lemma rail_97_157_source_commitment_shape:
-  "length (takeWhile (\<lambda>xs. length xs = 1) rail_97_157_db) = 256 \<and>
-    map (map fst) (takeWhile (\<lambda>xs. length xs = 1) rail_97_157_db) = map (\<lambda>i. [i]) [1..<257]"
-  unfolding rail_97_157_db_def by code_simp
-
 lemma rail_97_157_source_word_table_distinct:
   "distinct rail_97_157_source_words"
   unfolding rail_97_157_source_words_def by code_simp
@@ -42,6 +37,9 @@ lemma rail_97_157_source_miter_eq:
     rail_index_blocks_def rail_index_groups_def rail_row_sizes_def rail_row_base_def
     rail_membership_edges_def rup_domain_def rup_forbidden_pairs_def
   by code_simp
+
+lemmas rail_97_157_source_commitment_shape =
+  rail_miter_commitment_shape[OF rail_97_157_source_miter_eq]
 
 theorem rail_97_157_source_ids_included:
   "\<forall>i<length rail_97_157_source_rows.

@@ -22,8 +22,21 @@ proof (intro allI impI)
     using images idx by (simp add: rail_decode_rows_def nth_map)
 qed
 
+lemma rail_miter_commitment_shape:
+  assumes "db = rail_nested_miter bits bad blocks"
+  shows "length (take 256 db) = 256 \<and>
+    map (map fst) (take 256 db) = map (\<lambda>i. [Suc i]) [0..<256]"
+proof -
+  have len: "length (rail_commitment_units bits) = 256"
+    by (simp add: rail_commitment_units_def)
+  have prefix: "take 256 db = rail_commitment_units bits"
+    unfolding assms rail_nested_miter_def by (simp add: len)
+  show ?thesis
+    unfolding prefix rail_commitment_units_def by (simp add: o_def)
+qed
+
 ML \<open>
- val checked = @{thms rail_decode_rows_mono};
+ val checked = @{thms rail_decode_rows_mono rail_miter_commitment_shape};
  val _ = if null (Thm_Deps.all_oracles checked) then () else error "oracle";
  val _ = if Thm_Deps.has_skip_proof checked then error "skipped proof" else ();
 \<close>
