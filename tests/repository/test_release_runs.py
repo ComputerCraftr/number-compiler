@@ -789,50 +789,6 @@ def test_full_release_uses_one_worker_plan(
     ]
 
 
-def test_release_proof_roots_preserve_comma_artifact_dependencies() -> None:
-    from devtools.checks.isabelle_registry import discover_sessions, release_proof_roots
-    from devtools.checks.isabelle_syntax import session_dependency_closure
-
-    root = Path(__file__).resolve().parents[2] / "proofs/isabelle"
-    sessions = discover_sessions(root)
-    release = release_proof_roots(sessions)
-    closure = set(session_dependency_closure(sessions, release))
-    for artifact in (
-        "Comma_Source_Cycle_Release",
-        "Comma_Source_Entry_Release",
-        "Comma_Packed_Entry_Band",
-    ):
-        assert artifact in release
-        assert set(session_dependency_closure(sessions, (artifact,))) <= closure
-    outside_release = {
-        session.name
-        for session in sessions
-        if session.directory.parts[:2] != ("families", "comma")
-        and session.name not in closure
-    }
-    heights = "Extension Inputs Bracket Scale Sources Mask Stream Assembly".split()
-    heights += [f"Bits{i}{s}" for i in range(4) for s in ("_459", "_684", "_855", "")]
-    quadratic = "Bridge General_Sound Hull Mask Prefix Sound Source".split()
-    assert outside_release == {"Double_Reverse_Height_" + n for n in heights} | {
-        "Double_Reverse_Quadratic_" + n for n in quadratic
-    }
-    for optional in (
-        "Comma_CRT_Checked_Stop_Provider",
-        "Comma_Bounded_Decade_Regression",
-        "Comma_Bounded_Decade_Regression_Level2",
-    ):
-        assert optional not in closure
-        assert optional in session_dependency_closure(sessions, (optional,))
-    source_summary = set(
-        session_dependency_closure(sessions, ("Comma_CRT_Checked_Stop_Provider",))
-    )
-    assert {
-        "Comma_CRT_Compact_Summary",
-        "Comma_CRT_All_Representatives",
-    } <= source_summary
-    assert "Comma_Decade_Summary_Checked" not in source_summary
-
-
 def test_proof_selection_keeps_required_diagnostics_and_allows_explicit_audits(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

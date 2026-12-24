@@ -11,6 +11,77 @@ from devtools.checks.isabelle_registry import (
 )
 from devtools.checks.isabelle_syntax import Session, session_dependency_closure
 
+# Independent of the production allowlist. New roots require explicit review.
+EXPECTED_OPTIONAL_SESSIONS = (
+    "Double_Reverse_Height_Extension",
+    "Double_Reverse_Height_Inputs",
+    "Double_Reverse_Height_Bracket",
+    "Double_Reverse_Height_Bits0_459",
+    "Double_Reverse_Height_Bits0_684",
+    "Double_Reverse_Height_Bits0_855",
+    "Double_Reverse_Height_Bits0",
+    "Double_Reverse_Height_Scale",
+    "Double_Reverse_Height_Sources",
+    "Double_Reverse_Height_Mask",
+    "Double_Reverse_Height_Stream",
+    "Double_Reverse_Quadratic_Bridge",
+    "Double_Reverse_Quadratic_Source",
+    "Double_Reverse_Quadratic_Hull",
+    "Double_Reverse_Quadratic_Prefix",
+    "Double_Reverse_Quadratic_Sound",
+    "Double_Reverse_Quadratic_General_Sound",
+    "Double_Reverse_Quadratic_Mask",
+    "Double_Reverse_Height_Assembly",
+    "Double_Reverse_Height_Bits1_459",
+    "Double_Reverse_Height_Bits1_684",
+    "Double_Reverse_Height_Bits1_855",
+    "Double_Reverse_Height_Bits1",
+    "Double_Reverse_Height_Bits2_459",
+    "Double_Reverse_Height_Bits2_684",
+    "Double_Reverse_Height_Bits2_855",
+    "Double_Reverse_Height_Bits2",
+    "Double_Reverse_Height_Bits3_459",
+    "Double_Reverse_Height_Bits3_684",
+    "Double_Reverse_Height_Bits3_855",
+    "Double_Reverse_Height_Bits3",
+)
+
+
+def test_release_proof_roots_preserve_comma_artifact_dependencies() -> None:
+    root = Path(__file__).resolve().parents[2] / "proofs/isabelle"
+    sessions = discover_sessions(root)
+    release = release_proof_roots(sessions)
+    closure = set(session_dependency_closure(sessions, release))
+    for artifact in (
+        "Comma_Source_Cycle_Release",
+        "Comma_Source_Entry_Release",
+        "Comma_Packed_Entry_Band",
+    ):
+        assert artifact in release
+        assert set(session_dependency_closure(sessions, (artifact,))) <= closure
+    outside_release = {
+        session.name
+        for session in sessions
+        if session.directory.parts[:2] != ("families", "comma")
+        and session.name not in closure
+    }
+    assert outside_release == set(EXPECTED_OPTIONAL_SESSIONS)
+    for optional in (
+        "Comma_CRT_Checked_Stop_Provider",
+        "Comma_Bounded_Decade_Regression",
+        "Comma_Bounded_Decade_Regression_Level2",
+    ):
+        assert optional not in closure
+        assert optional in session_dependency_closure(sessions, (optional,))
+    source_summary = set(
+        session_dependency_closure(sessions, ("Comma_CRT_Checked_Stop_Provider",))
+    )
+    assert {
+        "Comma_CRT_Compact_Summary",
+        "Comma_CRT_All_Representatives",
+    } <= source_summary
+    assert "Comma_Decade_Summary_Checked" not in source_summary
+
 
 def test_optional_height_roots_preserve_release_and_explicit_selection() -> None:
     root = Path(__file__).resolve().parents[2] / "proofs/isabelle"
@@ -22,39 +93,7 @@ def test_optional_height_roots_preserve_release_and_explicit_selection() -> None
     assert set(
         session_dependency_closure(sessions, release_proof_roots(sessions, root=root))
     ) == set(session_dependency_closure(old, release_proof_roots(old, root=root)))
-    targets = tuple(
-        "Double_Reverse_Height_" + x
-        for x in (
-            "Extension",
-            "Inputs",
-            "Bracket",
-            "Bits0_459",
-            "Bits0_684",
-            "Bits0_855",
-            "Bits0",
-            "Scale",
-            "Sources",
-            "Mask",
-            "Stream",
-        )
-    )
-    targets += tuple(
-        "Double_Reverse_Quadratic_" + x
-        for x in (
-            "Bridge",
-            "Source",
-            "Hull",
-            "Prefix",
-            "Sound",
-            "General_Sound",
-            "Mask",
-        )
-    ) + ("Double_Reverse_Height_Assembly",)
-    targets += tuple(
-        f"Double_Reverse_Height_Bits{i}{suffix}"
-        for i in (1, 2, 3)
-        for suffix in ("_459", "_684", "_855", "")
-    )
+    targets = EXPECTED_OPTIONAL_SESSIONS
     assert set(targets) == set(OPTIONAL_QUADRATIC_SESSIONS)
     for target in targets:
         _, requested, _ = select_proof_sessions(root, (target,))
