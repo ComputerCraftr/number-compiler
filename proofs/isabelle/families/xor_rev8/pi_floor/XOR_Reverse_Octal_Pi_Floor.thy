@@ -87,12 +87,11 @@ proof -
   have floor: "floor ((8::real)^(length (fraction_msd w)) * (real offset + pi)) =
       int (octal_issuer_encoded w)"
   proof -
+    have radix: "1 < (8::nat)" by simp
     have exact: "floor ((8::real)^(length (fraction_msd w)) * (real offset + pi)) =
         lower div int divisor"
-      by (rule machin_radix_equal_quotient_floor[where radix=8 and digits="length (fraction_msd w)"
-          and extra=extra and offset=offset and n5=n5 and n239=n239 and scale=scale
-          and divisor=divisor and lower=lower and upper=upper])
-        (use scale_eq divisor_eq lower_eq upper_eq stop5 stop239 equal in simp_all)
+      by (rule machin_radix_equal_quotient_floor[OF scale_eq divisor_eq lower_eq upper_eq
+        radix stop5 stop239 equal])
     show ?thesis using exact encoded by simp
   qed
   have nonneg: "0 \<le> real offset + pi" using pi_gt_zero by simp
