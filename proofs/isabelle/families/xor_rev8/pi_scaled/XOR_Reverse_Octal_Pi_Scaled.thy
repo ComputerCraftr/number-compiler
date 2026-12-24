@@ -108,8 +108,12 @@ lemma atan_scaled_term:
   assumes "0 < q"
   shows "real scale / real (atan_divisor q i) =
     real scale * (1 / real (2*i+1) * (1 / real q)^(2*i+1))"
-  using assms by (simp add: atan_divisor_def of_nat_mult of_nat_power
-    divide_inverse power_inverse algebra_simps)
+proof -
+  have qnz: "real q \<noteq> (0::real)" using assms by simp
+  have inz: "real (2*i+1) \<noteq> (0::real)" by simp
+  show ?thesis using qnz inz unfolding atan_divisor_def
+    by (simp only: of_nat_mult of_nat_power power_divide one_power; field_simp; ring)
+qed
 
 lemma atan_current_guard_exit:
   assumes "scale div (2*i+1) < q^(2*i+1)"
@@ -137,8 +141,10 @@ proof -
     by (rule mult_left_mono[OF assms(4) assms(1)])
   have high: "scale*observed \<le> scale*(partial+tail_term)"
     by (rule mult_left_mono[OF assms(5) assms(1)])
-  show "lower \<le> scale*observed" "scale*observed \<le> upper+1"
-    using assms low high by (simp_all add: algebra_simps; linarith)
+  have high': "scale*observed \<le> scale*partial + scale*tail_term"
+    using high by (simp only: distrib_left)
+  show "lower \<le> scale*observed" using assms(2) low by linarith
+  show "scale*observed \<le> upper+1" using assms(3,6) high' by linarith
 qed
 
 lemma atan_signed_update_odd:
@@ -151,8 +157,10 @@ proof -
     by (rule mult_left_mono[OF assms(4) assms(1)])
   have high: "scale*observed \<le> scale*partial"
     by (rule mult_left_mono[OF assms(5) assms(1)])
-  show "lower-1 \<le> scale*observed" "scale*observed \<le> upper"
-    using assms low high by (simp_all add: algebra_simps; linarith)
+  have low': "scale*partial - scale*tail_term \<le> scale*observed"
+    using low by (simp only: right_diff_distrib)
+  show "lower-1 \<le> scale*observed" using assms(2,6) low' by linarith
+  show "scale*observed \<le> upper" using high assms(3) by linarith
 qed
 
 definition atan_exact_partial :: "nat \<Rightarrow> nat \<Rightarrow> real" where
@@ -199,9 +207,16 @@ proof -
     using q by (simp_all add: divide_le_eq)
   note lower = octal_pi_arctan_bounds(1)[OF positive upper, of "Suc h"]
   note upper_bound = octal_pi_arctan_bounds(2)[OF positive upper, of h]
+  have lower': "(\<Sum>k<Suc n. (-1)^k *
+      (1 / real (k*2+1) * (1 / real q)^(k*2+1))) \<le> arctan (1 / real q)"
+    using lower by (simp only: next_power)
+  have split: "(\<Sum>k<Suc n. (-1)^k *
+      (1 / real (k*2+1) * (1 / real q)^(k*2+1))) =
+      atan_exact_partial q n - (1 / real (2*n+1) * (1 / real q)^(2*n+1))"
+    using odd by (simp add: atan_exact_partial_def sum.lessThan_Suc mult.commute)
   show "atan_exact_partial q n -
       (1 / real (2*n+1) * (1 / real q)^(2*n+1)) \<le> arctan (1 / real q)"
-    using lower odd by (simp add: atan_exact_partial_def next_power sum.lessThan_Suc mult.commute)
+    using lower' split by simp
   show "arctan (1 / real q) \<le> atan_exact_partial q n"
     using upper_bound by (simp add: atan_exact_partial_def n mult.commute)
 qed
