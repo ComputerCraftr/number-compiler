@@ -90,3 +90,7 @@ session Pow5_Parent_Tiles in "arithmetic/pow5_parent_tiles" = HOL +
   options [document = false, quick_and_dirty = false]
   theories
     Pow5_Parent_Tiles
+
+session Rule90_Source_Bridge in "arithmetic/rule90" = HOL +
+  options [document = false, quick_and_dirty = false]
+  theories Rule90_Source_Bridge Rule90_Arithmetic Rule90_Entry
