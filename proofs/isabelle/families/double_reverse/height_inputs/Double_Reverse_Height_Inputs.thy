@@ -127,8 +127,8 @@ local_setup \<open>fn lthy =>
 
 lemma height_power_step: "(10::nat)^1000 = 10^999 * 10"
 proof -
-  have exponent: "(1000::nat) = 999 + 1" by simp
-  show ?thesis by (simp only: exponent power_add power_one)
+  have exponent: "(1000::nat) = Suc 999" by simp
+  show ?thesis unfolding exponent by (rule power_Suc2)
 qed
 
 local_setup \<open>fn lthy =>
