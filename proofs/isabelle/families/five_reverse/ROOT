@@ -46,6 +46,11 @@ session Five_Reverse_Physical_Prefix_Width in physical_prefix_width = Five_Rever
   options [document = false, quick_and_dirty = false]
   theories Five_Reverse_Physical_Prefix_Width
 
+session Five_Reverse_Ordered_Width_Source in ordered_width_source = Five_Reverse_Physical_Prefix_Width +
+  options [document = false, quick_and_dirty = false]
+  sessions Five_Reverse_Prefix_Guard_Check
+  theories Five_Reverse_Ordered_Width_Source
+
 session Five_Reverse_Ordered_Port_Local in directed_ports = Five_Reverse +
   options [document = false, quick_and_dirty = false]
   theories Five_Reverse_Ordered_Port_Local
