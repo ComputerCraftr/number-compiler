@@ -19,8 +19,9 @@ next
     using Cons.prems by simp_all
   have bound: "even_word_value b tail < b ^ length tail"
     by (rule Cons.IH[OF Cons.prems(1) valid])
-  show ?case using digit bound Cons.prems(1)
-    by (simp add: power_Suc; nlinarith)
+  have scale: "b * Suc (even_word_value b tail) \<le> b * b ^ length tail"
+    by (rule mult_left_mono) (use bound in auto)
+  show ?case using digit scale by (simp add: power_Suc; linarith)
 qed
 
 lemma even_high_trim_digits_valid:
@@ -37,7 +38,7 @@ proof -
     "list_all (\<lambda>digit. digit < m*d) (fst (even_forward_pass (m*d) m digits 0)) \<and>
       snd (even_forward_pass (m*d) m digits 0) < m"
     by (rule even_forward_pass_bounded[OF m d valid m])
-  have width: "m \<le> m*d" using m d by nlinarith
+  have width: "m \<le> m*d" using mult_left_mono[of 1 d m] d by simp
   show ?thesis using bound width even_forward_pass_multiply[of "m*d" m 0 digits]
     by (auto simp: list_all_append; linarith)
 qed
