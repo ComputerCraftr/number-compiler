@@ -163,7 +163,7 @@ def test_reachable_prefix_menu_widths_are_source_bound_for_one_step() -> None:
     from number_compiler.sequences.five_reverse.prefix_guard import prefix_transition
 
     seen = {258}
-    pending = deque((258,))
+    pending: deque[int] = deque((258,))
     while pending:
         prefix = pending.popleft()
         for inlet in (0, 1):

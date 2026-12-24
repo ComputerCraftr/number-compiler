@@ -140,7 +140,7 @@ def select_prefix_channels(
         raise TypeError("prefix selection requires typed channels")
     if len({channel.name for channel in channels}) != len(channels):
         raise ValueError("prefix channel names must be unique")
-    limits = []
+    limits: list[tuple[str, int, GuardPrecision]] = []
     for channel in channels:
         limit = prefix_channel_count(
             channel.effect, channel.balance, channel.certified_copies, requested

@@ -118,7 +118,7 @@ def test_collatz_capacity_against_independent_physical_steps() -> None:
         current = source
         actual = 0
         while True:
-            phases = []
+            phases: list[int] = []
             target = current
             for _ in range(4):
                 phases.append(target % 2)
@@ -148,7 +148,7 @@ def test_production_bulk_count_uses_typed_selection(
     )
 
     original = PrefixChannelPolicy.count_certified
-    calls = []
+    calls: list[int] = []
 
     def observed(
         policy: PrefixChannelPolicy, certified: int, requested: int, clock: int
