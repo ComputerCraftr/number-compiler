@@ -53,4 +53,5 @@ OPTIONAL_QUADRATIC_SESSIONS = {
     "Double_Reverse_Quadratic_Y1_Inputs": "families/double_reverse/quadratic_y1_inputs",
     "Double_Reverse_Quadratic_Y1_Row0": "families/double_reverse/quadratic_y1_row0",
     "Double_Reverse_Quadratic_Y1_Row1": "families/double_reverse/quadratic_y1_row1",
+    "Double_Reverse_Quadratic_Y1_Det": "families/double_reverse/quadratic_y1_det",
 }

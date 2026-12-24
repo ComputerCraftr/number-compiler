@@ -38,6 +38,7 @@ EXPECTED_OPTIONAL_SESSIONS = (
     "Double_Reverse_Quadratic_Y1_Inputs",
     "Double_Reverse_Quadratic_Y1_Row0",
     "Double_Reverse_Quadratic_Y1_Row1",
+    "Double_Reverse_Quadratic_Y1_Det",
     "Double_Reverse_Quadratic_Endpoint_Tools",
     "Double_Reverse_Quadratic_Y1_Lower",
     "Double_Reverse_Quadratic_Y1_Upper",
@@ -269,3 +270,11 @@ def test_y1_rows_are_optional_and_do_not_import_other_witnesses() -> None:
     closure = set(session_dependency_closure(sessions, (row1,)))
     assert {helper, inputs, row0, "Double_Reverse_Height_Bits1"} <= closure
     _assert_other_mask_prefixes_absent(closure, 1)
+    determinant = "Double_Reverse_Quadratic_Y1_Det"
+    assert by_name[determinant].parent == inputs
+    det_closure = set(session_dependency_closure(sessions, (determinant,)))
+    assert inputs in det_closure
+    assert row0 not in det_closure
+    assert row1 not in det_closure
+    assert not any("_Gram" in name for name in det_closure)
+    _assert_other_mask_prefixes_absent(det_closure, 1)
