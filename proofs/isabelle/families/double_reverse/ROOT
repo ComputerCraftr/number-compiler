@@ -208,6 +208,11 @@ session Double_Reverse_Seed196_Image in seed196_image = Double_Reverse_Seed196_W
   options [document = false, quick_and_dirty = false]
   theories Double_Reverse_Seed196_Image
 
+session Double_Reverse_Seed196_Five_Projection in seed196_five_projection = Double_Reverse_Seed196_Image +
+  options [document = false, quick_and_dirty = false]
+  sessions Rail_RUP_196_152_Source
+  theories Double_Reverse_Seed196_Five_Projection
+
 session Double_Reverse_Seed196_Iteration in seed196_iteration = Double_Reverse_Seed196_Image +
   options [document = false, quick_and_dirty = false]
   theories Double_Reverse_Seed196_Iteration
