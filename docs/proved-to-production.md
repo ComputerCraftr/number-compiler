@@ -118,7 +118,13 @@ unchanged warm inventories separately before replacing a certificate.
 * **Rail commitment.** At `e57f56063` the six sources read 1,536
   signs from their original clauses. The shared miter theorem establishes
   the first 256 singleton indices in order. Both shared sessions and all
-  six leaves passed. Neither the CNF nor the inclusion theorem determines
+  six leaves passed.
+* **Rail rows.** At `eb48db0c3`, removing `rail_source_hol.py` retired the
+  Python renderer. The ordered row join uses each of the 65 target lists
+  once for both entry and image. Isabelle checks both lengths, miter
+  equality and inclusion. The external check compared all 222 words and
+  136 ordered rows to the previous revision. The three shared sessions
+  and six leaves passed. Neither the CNF nor the inclusion theorem determines
   the physical digit words. A physical replacement still needs each
   phase’s entry, image and anchor sets, the feedback bit and both free
   inlet transitions. A finite entry prefix cannot supply those obligations.
@@ -128,6 +134,11 @@ unchanged warm inventories separately before replacing a certificate.
   need to preserve both ordered children, the phase, elapsed count,
   terminal and wrap. The 140 runs of total weight 314 and 139 shift
   witnesses in the Moore audit check a different minimality property.
+* **Comma intervals.** At `9c526955c` the indexed graph composes singleton
+  receipts with the interval merger. It no longer constructs an additional
+  list and set for the same range. Row issuance still costs one proof per
+  requested key. The bounded smoke check compares direct and merged results
+  and rejects a foreign ticket or an over-budget interval before reading rows.
 * **Comma candidates.** The semantic-future producer visits 14,784
   boundary states and refines classes before repeated losing-rank scans.
   Its graph and ranks are untrusted proposals. `round_witness.ML`
