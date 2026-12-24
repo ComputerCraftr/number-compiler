@@ -27,7 +27,7 @@ def project(data: ImportedRup) -> tuple[list[tuple[bool, list[Clause]]], list[Li
         blocks[-1][1].append(clause)
     lines: list[Line] = []
     for prior, (target, hints) in enumerate(data.lines):
-        mapped = []
+        mapped: list[int] = []
         for hint in hints:
             if hint in positions:
                 mapped.append(positions[hint])
