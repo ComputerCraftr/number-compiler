@@ -14,8 +14,12 @@ definition y2_upper :: int where "y2_upper = y2_lower+18"
 lemmas y2_int_pow999 = quadratic_int_pow999
 
 lemma y2_endpoint_order: "0 < y2_lower \<and> y2_lower < y2_upper"
-  by (simp add: y2_lower_def y2_upper_def quadratic_output_lower_def
-      quadratic_output_upper_def y2_prefix_literal quadratic_int_pow999 height_pow999 witness2_K_def)
+proof -
+  have positive: "0 < y2_lower"
+    by (simp only: y2_lower_def y2_prefix_literal quadratic_int_pow999 height_pow999
+        witness2_K_def; simp)
+  show ?thesis using positive by (simp add: y2_upper_def)
+qed
 
 lemma y2_output_enclosure:
   "of_int y2_lower \<le> (10::real)^1000*quadratic_seed_output 2 0 5"

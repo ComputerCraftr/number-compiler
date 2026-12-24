@@ -14,8 +14,12 @@ definition y3_upper :: int where "y3_upper = y3_lower+18"
 lemmas y3_int_pow999 = quadratic_int_pow999
 
 lemma y3_endpoint_order: "0 < y3_lower \<and> y3_lower < y3_upper"
-  by (simp add: y3_lower_def y3_upper_def quadratic_output_lower_def
-      quadratic_output_upper_def y3_prefix_literal quadratic_int_pow999 height_pow999 witness3_K_def)
+proof -
+  have positive: "0 < y3_lower"
+    by (simp only: y3_lower_def y3_prefix_literal quadratic_int_pow999 height_pow999
+        witness3_K_def; simp)
+  show ?thesis using positive by (simp add: y3_upper_def)
+qed
 
 lemma y3_output_enclosure:
   "of_int y3_lower \<le> (10::real)^1000*quadratic_seed_output 3 1 1"
