@@ -29,9 +29,13 @@ OPTIONAL_QUADRATIC_SESSIONS = {
     "Double_Reverse_Quadratic_General_Sound": "families/double_reverse/quadratic_general_sound",
     "Double_Reverse_Quadratic_Hull": "families/double_reverse/quadratic_hull",
     "Double_Reverse_Quadratic_Mask": "families/double_reverse/quadratic_mask",
+    "Double_Reverse_Quadratic_Mask_Prefix": "families/double_reverse/quadratic_mask_prefix",
     "Double_Reverse_Quadratic_Prefix": "families/double_reverse/quadratic_prefix",
     "Double_Reverse_Quadratic_Sound": "families/double_reverse/quadratic_sound",
     "Double_Reverse_Quadratic_Source": "families/double_reverse/quadratic_source",
     "Double_Reverse_Quadratic_Y123_Source": "families/double_reverse/quadratic_y123_source",
     "Double_Reverse_Quadratic_Decimal_Prefix": "families/double_reverse/quadratic_decimal_prefix",
+    "Double_Reverse_Quadratic_Y1_Prefix": "families/double_reverse/quadratic_y1_prefix",
+    "Double_Reverse_Quadratic_Y2_Prefix": "families/double_reverse/quadratic_y2_prefix",
+    "Double_Reverse_Quadratic_Y3_Prefix": "families/double_reverse/quadratic_y3_prefix",
 }

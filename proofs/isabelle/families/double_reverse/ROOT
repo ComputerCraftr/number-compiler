@@ -542,3 +542,23 @@ session Double_Reverse_Seed196_RUP_Phase1 in seed196_rup_phase1 = Double_Reverse
   options [document = false, quick_and_dirty = false]
   sessions Double_Reverse_Seed196_Physical_Growth
   theories Double_Reverse_Seed196_RUP_Phase1
+
+session Double_Reverse_Quadratic_Mask_Prefix in quadratic_mask_prefix = Double_Reverse_Quadratic_Prefix +
+  options [document = false, quick_and_dirty = false]
+  sessions Double_Reverse_Height_Stream
+  theories Double_Reverse_Quadratic_Mask_Prefix
+
+session Double_Reverse_Quadratic_Y1_Prefix in quadratic_y1_prefix = Double_Reverse_Height_Bits1 +
+  options [document = false, quick_and_dirty = false]
+  sessions Double_Reverse_Quadratic_Mask_Prefix Double_Reverse_Quadratic_Y123_Source Double_Reverse_Quadratic_Decimal_Prefix
+  theories Double_Reverse_Quadratic_Y1_Prefix
+
+session Double_Reverse_Quadratic_Y2_Prefix in quadratic_y2_prefix = Double_Reverse_Height_Bits2 +
+  options [document = false, quick_and_dirty = false]
+  sessions Double_Reverse_Quadratic_Mask_Prefix Double_Reverse_Quadratic_Y123_Source Double_Reverse_Quadratic_Decimal_Prefix
+  theories Double_Reverse_Quadratic_Y2_Prefix
+
+session Double_Reverse_Quadratic_Y3_Prefix in quadratic_y3_prefix = Double_Reverse_Height_Bits3 +
+  options [document = false, quick_and_dirty = false]
+  sessions Double_Reverse_Quadratic_Mask_Prefix Double_Reverse_Quadratic_Y123_Source Double_Reverse_Quadratic_Decimal_Prefix
+  theories Double_Reverse_Quadratic_Y3_Prefix
