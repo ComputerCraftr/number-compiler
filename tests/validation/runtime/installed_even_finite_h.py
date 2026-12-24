@@ -86,6 +86,68 @@ def main() -> None:
         status = cli(["2rev6", "--seed", "0", "--nth", "3"], shared_cache=False)
     if status != 0 or output.getvalue().strip() != "0":
         raise AssertionError("zero-source fallback failed")
+
+    def observed(args: list[str], enabled: bool) -> tuple[int, str, int]:
+        if enabled:
+            os.environ["NUMBER_COMPILER_EXPERIMENTAL_EVEN_H"] = "1"
+        else:
+            os.environ.pop("NUMBER_COMPILER_EXPERIMENTAL_EVEN_H", None)
+        hits: list[int] = []
+
+        def count(_frame: object, event: str, arg: object) -> None:
+            if (
+                native is not None
+                and event == "c_call"
+                and arg is native.finite_even_h_batch
+            ):
+                hits.append(1)
+
+        output, error = io.StringIO(), io.StringIO()
+        sys.setprofile(count)
+        try:
+            with contextlib.redirect_stdout(output), contextlib.redirect_stderr(error):
+                status = cli(args, shared_cache=False)
+        finally:
+            sys.setprofile(None)
+        return status, output.getvalue(), len(hits)
+
+    for family, radix in (("2rev6", 6), ("3rev6", 6), ("2rev14", 14)):
+        for tick in (30, 31):
+            args = [family, "--seed", "23", "--nth", str(tick)]
+            baseline = observed(args, False)
+            actual = observed(args, True)
+            if actual[:2] != baseline[:2] or actual[2] != int(
+                mode == "native" and tick == 31
+            ):
+                raise AssertionError(
+                    f"threshold mismatch {family} tick {tick}: {baseline} {actual}"
+                )
+        for seed, width in (
+            (radix**64 + 2 * radix**2, 63),
+            (radix**63 + 2, 64),
+            (radix**64 + 2, 65),
+        ):
+            args = [family, "--seed", str(seed), "--nth", "31"]
+            baseline = observed(args, False)
+            actual = observed(args, True)
+            if actual[:2] != baseline[:2] or actual[2] != int(
+                mode == "native" and width <= 64
+            ):
+                raise AssertionError(
+                    f"geometry mismatch {family} width {width}: {baseline} {actual}"
+                )
+    for family, cap in (("2rev6", 12), ("3rev6", 12), ("2rev14", 16)):
+        args = [family, "--seed", "1", "--nth", "31", "--max-state-bits", str(cap)]
+        baseline = observed(args, False)
+        actual = observed(args, True)
+        if (
+            baseline[0] != 2
+            or actual[:2] != baseline[:2]
+            or actual[2] != int(mode == "native")
+        ):
+            raise AssertionError(
+                f"first refusal mismatch {family}: {baseline} {actual}"
+            )
     print(json.dumps({"mode": mode, "native_hits": total_hits, "families": 3}))
 
 
