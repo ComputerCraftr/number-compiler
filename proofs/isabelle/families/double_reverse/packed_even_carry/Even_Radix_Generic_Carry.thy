@@ -11,7 +11,7 @@ lemma generic_even_carry_decomposition:
 proof -
   have split: "x = d * (x div d) + x mod d"
     using div_mult_mod_eq[of x d] by (simp add: mult.commute add.commute)
-  show ?thesis using split by (simp add: algebra_simps)
+  show ?thesis using arg_cong[OF split, of "\<lambda>v. m*v"] by (simp add: algebra_simps)
 qed
 
 lemma generic_even_carry_remainder_bound:
@@ -32,9 +32,9 @@ proof -
     using generic_even_carry_decomposition[where m=m and d=d and x=x and c=c]
     by (simp add: algebra_simps)
   show "(m*x+c) div (m*d) = x div d"
-    using bound split by (simp add: div_mult_self2)
+    by (subst split) (simp add: bound m d div_less)
   show "(m*x+c) mod (m*d) = m*(x mod d)+c"
-    using bound split by simp
+    by (subst split) (simp add: bound)
 qed
 
 lemma generic_even_packed_pair_local:
@@ -60,9 +60,9 @@ proof -
   have fc: "f div d < m" by (rule even_h_port_quotient_bound[OF d fb])
   have sc: "s div d < m" by (rule even_h_port_quotient_bound[OF d sb])
   show "f div d + m*(a mod d) = (m*a + f div d) mod (m*d)"
-    using generic_even_carry_quotient_and_digit(2)[OF m d fc, of a] by simp
+    using generic_even_carry_quotient_and_digit(2)[OF m d fc, of a] by (simp add: add.commute)
   show "s div d + m*(f mod d) = (m*f + s div d) mod (m*d)"
-    using generic_even_carry_quotient_and_digit(2)[OF m d sc, of f] by simp
+    using generic_even_carry_quotient_and_digit(2)[OF m d sc, of f] by (simp add: add.commute)
 qed
 
 lemma generic_even_product_width_envelope:
