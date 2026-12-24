@@ -144,6 +144,20 @@ struct
         (fn () => #merge_intervals scope zero_class_interval seven_class_interval)
       val _ = rejects "overlapping interval composition"
         (fn () => #merge_intervals scope indexed_pair eight_class_interval)
+      val direct_scope = Comma_Future_Indexed_Graph.make ctxt api 32 32
+      val direct_pair = #issue_interval direct_scope 7 9
+      val direct_receipt = #interval_receipt direct_scope direct_pair
+      val _ = if #interval_bounds direct_scope direct_pair = (7,9) andalso
+          Thm.prop_of direct_receipt aconv Thm.prop_of pair_receipt andalso
+          #issue_interval direct_scope 7 9 = direct_pair then ()
+        else error "Direct indexed interval changed its checked receipt or identity"
+      val _ = rejects "an interval ticket from another owner"
+        (fn () => #interval_receipt scope direct_pair)
+      val tiny_scope = Comma_Future_Indexed_Graph.make ctxt api 1 32
+      val _ = rejects "an interval exceeding its row-work allowance"
+        (fn () => #issue_interval tiny_scope 7 9)
+      val _ = if #reads tiny_scope () = 0 then ()
+        else error "Refused interval consumed row work"
       val seven = #row scope 7
       val changed = HOLogic.mk_prod (Graph.nat_option (SOME 2427),Graph.nat_option (SOME 0))
       val bad = HOLogic.mk_Trueprop (HOLogic.mk_eq (#children scope $ nat 7,changed))
@@ -160,12 +174,13 @@ struct
         [#size api,states_exact,left_receipts,right_receipts,left_bound,right_bound,
           group_partition,group_coverage,covered_bound,complete,closed,zero_interval_receipt,
           zero_payload_bound,zero_interval_bound,zero_state_bound,zero_class_receipt,pair_receipt,
-          ordered_pair_class_receipt,pair_payload_bound,pair_interval_bound,pair_state_bound]
+          ordered_pair_class_receipt,pair_payload_bound,pair_interval_bound,pair_state_bound,
+          direct_receipt]
       val checked = [#size api,states_exact,left_receipts,right_receipts,left_bound,right_bound,
         group_partition,group_coverage,covered_bound,complete,closed,zero_interval_receipt,
         zero_payload_bound,zero_interval_bound,zero_state_bound,zero_class_receipt,pair_receipt,
         ordered_pair_class_receipt,
-        pair_payload_bound,pair_interval_bound,pair_state_bound]
+        pair_payload_bound,pair_interval_bound,pair_state_bound,direct_receipt]
       val _ = if null (Thm_Deps.all_oracles checked) andalso
           not (Thm_Deps.has_skip_proof checked) then ()
         else error "Indexed Future class-group coverage has an oracle or skip"

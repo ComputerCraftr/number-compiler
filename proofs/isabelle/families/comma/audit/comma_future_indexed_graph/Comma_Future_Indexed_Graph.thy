@@ -82,6 +82,12 @@ lemma comma_future_indexed_interval_state_bound:
   shows "{lower..<upper} \<subseteq> states"
   using states_exact payload_bound by blast
 
+lemma comma_future_indexed_interval_receipt_single:
+  fixes lower upper :: nat and receipt :: "nat \<Rightarrow> bool"
+  assumes "upper = lower + 1" "receipt lower"
+  shows "\<And>q. q \<in> {lower..<upper} \<Longrightarrow> receipt q"
+  using assms by (auto simp: atLeastLessThan_iff; arith)
+
 lemma comma_future_indexed_interval_receipts_merge:
   fixes lower middle upper :: nat
     and receipt :: "nat \<Rightarrow> bool"
@@ -128,6 +134,7 @@ ML \<open>
     comma_future_indexed_group_receipts_merge
     comma_future_indexed_interval_payload_bound
     comma_future_indexed_interval_state_bound
+    comma_future_indexed_interval_receipt_single
     comma_future_indexed_interval_receipts_merge
     comma_future_indexed_receipts_set_transport};
   val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}

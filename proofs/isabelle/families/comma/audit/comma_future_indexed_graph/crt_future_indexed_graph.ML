@@ -116,6 +116,56 @@ struct
           (HOLogic.mk_Trueprop (HOLogic.mk_binrel @{const_name less_eq}
             (nat left,nat right)))
           (fn {context,...} => Arith_Data.arith_tac context 1)
+      fun interval_proposition lower upper =
+        let
+          val q = Free ("interval_class",@{typ nat})
+          val range = @{term "atLeastLessThan :: nat \<Rightarrow> nat \<Rightarrow> nat set"} $
+            nat lower $ nat upper
+        in (q,HOLogic.mk_Trueprop (HOLogic.mk_mem (q,range))) end
+      fun interval_rule name lower middle upper =
+        Drule.infer_instantiate ctxt
+          (map (fn (key,value) => ((key,0),Thm.cterm_of ctxt value))
+            [("receipt",property),("lower",nat lower),
+             ("middle",nat middle),("upper",nat upper)]) name
+      fun compose_receipts lower middle upper left right =
+        let
+          val (q,source) = interval_proposition lower upper
+          val rule = interval_rule @{thm comma_future_indexed_interval_receipts_merge}
+            lower middle upper
+          val left_endpoint = nat_le lower middle
+          val right_endpoint = nat_le middle upper
+        in Goal.prove ctxt ["interval_class"] [source]
+          (HOLogic.mk_Trueprop (property $ q))
+          (fn {context,prems,...} =>
+            resolve_tac context [rule] 1 THEN
+            resolve_tac context [left_endpoint] 1 THEN
+            resolve_tac context [right_endpoint] 1 THEN
+            resolve_tac context [left] 1 THEN assume_tac context 1 THEN
+            resolve_tac context [right] 1 THEN assume_tac context 1 THEN
+            resolve_tac context prems 1) end
+      fun single_receipt lower upper =
+        let
+          val (q,source) = interval_proposition lower upper
+          val rule = Drule.infer_instantiate ctxt
+            (map (fn (key,value) => ((key,0),Thm.cterm_of ctxt value))
+              [("receipt",property),("lower",nat lower),("upper",nat upper)])
+            @{thm comma_future_indexed_interval_receipt_single}
+          val fact = #issue issuer lower
+        in Goal.prove ctxt ["interval_class"] [source]
+          (HOLogic.mk_Trueprop (property $ q))
+          (fn {context,prems,...} =>
+            resolve_tac context [rule] 1 THEN
+            Arith_Data.arith_tac context 1 THEN
+            resolve_tac context [fact] 1 THEN
+            resolve_tac context prems 1) end
+      fun range_receipt lower upper =
+        if upper - lower = 1 then single_receipt lower upper
+        else
+          let
+            val middle = lower + (upper - lower) div 2
+            val left = range_receipt lower middle
+            val right = range_receipt middle upper
+          in compose_receipts lower middle upper left right end
       fun issue_interval lower upper =
         if lower < 0 orelse upper <= lower then
           error "Indexed Future interval must be nonempty and ordered"
@@ -128,46 +178,10 @@ struct
             SOME entry => #ticket entry
           | NONE =>
               let
-                fun report stage = Comma_Proof_Profile.report
+                val _ = Comma_Proof_Profile.report
                   ("indexed interval " ^ Int.toString lower ^ ".." ^
-                    Int.toString upper ^ " stage=" ^ stage)
-                val keys = List.tabulate (upper - lower,fn offset => lower + offset)
-                val _ = report "group"
-                val group_receipt = issue_group keys
-                val _ = report "range"
-                val nat_setT = HOLogic.mk_setT @{typ nat}
-                val nat_listT = HOLogic.listT @{typ nat}
-                val upt = Const (@{const_name upt},@{typ nat} --> @{typ nat} --> nat_listT)
-                val set = Const (@{const_name set},nat_listT --> nat_setT)
-                val interval = Const (@{const_name atLeastLessThan},
-                  @{typ nat} --> @{typ nat} --> nat_setT) $ nat lower $ nat upper
-                val range_list = upt $ nat lower $ nat upper
-                val keys_list = HOLogic.mk_list @{typ nat} (map nat keys)
-                val key_set = HOLogic.mk_set @{typ nat} (map nat keys)
-                val range_enumeration = Goal.prove ctxt [] []
-                  (HOLogic.mk_Trueprop (HOLogic.mk_eq (range_list,keys_list)))
-                  (fn {context,...} => asm_full_simp_tac
-                    (context |> Simplifier.add_simps @{thms upt_rec}) 1)
-                val range_to_set = Goal.prove ctxt [] []
-                  (HOLogic.mk_Trueprop (HOLogic.mk_eq (interval,set $ range_list)))
-                  (fn {context,...} => resolve_tac context [@{thm set_upt[symmetric]}] 1)
-                val set_to_keys = Goal.prove ctxt [] []
-                  (HOLogic.mk_Trueprop (HOLogic.mk_eq (set $ range_list,key_set)))
-                  (fn {context,...} => Method.insert_tac context [range_enumeration] 1 THEN
-                    SOLVED' (asm_full_simp_tac context) 1)
-                val interval_to_keys = @{thm trans} OF [range_to_set,set_to_keys]
-                val _ = report "transport"
-                val q = Free ("interval_class",@{typ nat})
-                val in_range = HOLogic.mk_Trueprop (HOLogic.mk_mem (q,interval))
-                val receipt = Goal.prove ctxt ["interval_class"] [in_range]
-                  (HOLogic.mk_Trueprop (property $ q))
-                  (fn {context,prems,...} =>
-                    let
-                      val exact_membership = Simplifier.rewrite_rule
-                        (put_simpset HOL_basic_ss context)
-                        [mk_meta_eq interval_to_keys] (hd prems)
-                    in resolve_tac context [group_receipt OF [exact_membership]] 1 end)
-                val _ = report "bound"
+                    Int.toString upper ^ " stage=receipts")
+                val receipt = range_receipt lower upper
                 val payload_length = Const (@{const_name size},
                   fastype_of (#payloads api) --> @{typ nat}) $ #payloads api
                 val upper_bound = Goal.prove ctxt [] []
@@ -197,26 +211,8 @@ struct
             SOME entry => #ticket entry
           | NONE =>
               let
-                val left_endpoint = nat_le lower middle
-                val right_endpoint = nat_le middle upper
-                val rule = Drule.infer_instantiate ctxt
-                  (map (fn (name,value) => ((name,0),Thm.cterm_of ctxt value))
-                    [("receipt",property),("lower",nat lower),
-                      ("middle",nat middle),("upper",nat upper)])
-                  @{thm comma_future_indexed_interval_receipts_merge}
-                val q = Free ("interval_class",@{typ nat})
-                val range = @{term "atLeastLessThan :: nat \<Rightarrow> nat \<Rightarrow> nat set"} $
-                  nat lower $ nat upper
-                val source = HOLogic.mk_Trueprop (HOLogic.mk_mem (q,range))
-                val receipt = Goal.prove ctxt ["interval_class"] [source]
-                  (HOLogic.mk_Trueprop (property $ q))
-                  (fn {context,prems,...} =>
-                    resolve_tac context [rule] 1 THEN
-                    resolve_tac context [left_endpoint] 1 THEN
-                    resolve_tac context [right_endpoint] 1 THEN
-                    resolve_tac context [#receipt left] 1 THEN assume_tac context 1 THEN
-                    resolve_tac context [#receipt right] 1 THEN assume_tac context 1 THEN
-                    resolve_tac context prems 1)
+                val receipt = compose_receipts lower middle upper
+                  (#receipt left) (#receipt right)
                 val ticket = Unsynchronized.ref ()
                 val entry: interval_entry =
                   {ticket=ticket,lower=lower,upper=upper,
