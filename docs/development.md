@@ -1113,3 +1113,20 @@ environments and caches, then verify relocation with the originals absent.
 The compact archive accepts at most 16,384 distinct objects, 256 MiB per
 object and 2 GiB total before compression. Verify a real successful join
 against the same clean revision before landing.
+
+### Rechecking a scoped native integration
+
+Use `devtools.checks.native_integration_receipt` under the command guard with
+`--base` and `--commit` set to full Git IDs, `--receipt` pointing to the
+review index one directory below its evidence root, and `--digest` from the
+independent review record. The reviewer must first check the actual changed
+paths, compiler transcript, scoped typing, policy, unit and native quality
+results and both installed wheel roles. Keep that SHA-256 separately from the
+evidence being checked. A digest supplied by the evidence itself cannot
+authenticate a review.
+
+This command replays the reviewed evidence inventory against Git and its
+pinned artifact bytes. Its scope is limited to the shared reversal build,
+local C++ kernel and associated controls. It neither approves new test
+semantics nor issues release certification. Substantive Isabelle changes
+still require their own affected-session checks.
