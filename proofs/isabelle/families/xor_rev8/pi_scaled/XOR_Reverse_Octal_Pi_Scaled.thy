@@ -97,7 +97,12 @@ lemma atan_stopped_term_small:
   fixes scale divisor :: nat
   assumes "scale < divisor"
   shows "0 \<le> real scale / real divisor" "real scale / real divisor < 1"
-  using assms by (simp_all add: divide_less_eq_1)
+proof -
+  have pos: "(0::real) < real divisor" using assms by simp
+  show "0 \<le> real scale / real divisor" by simp
+  show "real scale / real divisor < 1" using assms pos
+    by (simp add: divide_less_eq)
+qed
 
 lemma atan_scaled_term:
   assumes "0 < q"
@@ -116,37 +121,37 @@ lemma atan_next_guard_exit:
   shows "scale < atan_divisor q (Suc i)"
 proof -
   have exponent: "2*Suc i+1 = (2*i+1)+2" by arith
-  have next: "q^(2*Suc i+1) = q^(2*i+1) * (q*q)"
+  have next_power: "q^(2*Suc i+1) = q^(2*i+1) * (q*q)"
     by (simp add: exponent power_add power2_eq_square)
   show ?thesis using atan_power_guard[OF q stop, of "Suc i"]
-    by (simp add: atan_divisor_def next mult.commute)
+    by (simp add: atan_divisor_def next_power mult.commute)
 qed
 
 lemma atan_signed_update_even:
-  fixes lower upper partial term value scale :: real
+  fixes lower upper partial tail_term observed scale :: real
   assumes "0 \<le> scale" "lower \<le> scale*partial" "scale*partial \<le> upper"
-    "partial \<le> value" "value \<le> partial+term" "scale*term < 1"
-  shows "lower \<le> scale*value" "scale*value \<le> upper+1"
+    "partial \<le> observed" "observed \<le> partial+tail_term" "scale*tail_term < 1"
+  shows "lower \<le> scale*observed" "scale*observed \<le> upper+1"
 proof -
-  have low: "scale*partial \<le> scale*value"
+  have low: "scale*partial \<le> scale*observed"
     by (rule mult_left_mono[OF assms(4) assms(1)])
-  have high: "scale*value \<le> scale*(partial+term)"
+  have high: "scale*observed \<le> scale*(partial+tail_term)"
     by (rule mult_left_mono[OF assms(5) assms(1)])
-  show "lower \<le> scale*value" "scale*value \<le> upper+1"
+  show "lower \<le> scale*observed" "scale*observed \<le> upper+1"
     using assms low high by (simp_all add: algebra_simps; linarith)
 qed
 
 lemma atan_signed_update_odd:
-  fixes lower upper partial term value scale :: real
+  fixes lower upper partial tail_term observed scale :: real
   assumes "0 \<le> scale" "lower \<le> scale*partial" "scale*partial \<le> upper"
-    "partial-term \<le> value" "value \<le> partial" "scale*term < 1"
-  shows "lower-1 \<le> scale*value" "scale*value \<le> upper"
+    "partial-tail_term \<le> observed" "observed \<le> partial" "scale*tail_term < 1"
+  shows "lower-1 \<le> scale*observed" "scale*observed \<le> upper"
 proof -
-  have low: "scale*(partial-term) \<le> scale*value"
+  have low: "scale*(partial-tail_term) \<le> scale*observed"
     by (rule mult_left_mono[OF assms(4) assms(1)])
-  have high: "scale*value \<le> scale*partial"
+  have high: "scale*observed \<le> scale*partial"
     by (rule mult_left_mono[OF assms(5) assms(1)])
-  show "lower-1 \<le> scale*value" "scale*value \<le> upper"
+  show "lower-1 \<le> scale*observed" "scale*observed \<le> upper"
     using assms low high by (simp_all add: algebra_simps; linarith)
 qed
 
@@ -158,11 +163,11 @@ lemma atan_scaled_partial_exact:
   assumes q: "0 < q"
   shows "atan_scaled_partial q scale n = real scale * atan_exact_partial q n"
 proof -
-  have term: "real scale / real (atan_divisor q i) = real scale *
+  have tail_term: "real scale / real (atan_divisor q i) = real scale *
       (1 / real (2*i+1) * (1 / real q)^(2*i+1))" for i
     by (rule atan_scaled_term[OF q])
   show ?thesis unfolding atan_scaled_partial_def atan_exact_partial_def sum_distrib_left
-    by (rule sum.cong[OF refl]) (simp add: term minus_one_power_iff)
+    by (rule sum.cong[OF refl]) (simp add: tail_term minus_one_power_iff)
 qed
 
 lemma atan_exact_remainder_even:
@@ -189,14 +194,14 @@ lemma atan_exact_remainder_odd:
     "arctan (1 / real q) \<le> atan_exact_partial q n"
 proof -
   obtain h where n: "n = 2*h+1" using odd by (rule oddE)
-  have next: "2*Suc h = Suc n" using n by arith
+  have next_power: "2*Suc h = Suc n" using n by arith
   have positive: "(0::real) < 1 / real q" and upper: "(1::real) / real q \<le> 1"
     using q by (simp_all add: divide_le_eq)
   note lower = octal_pi_arctan_bounds(1)[OF positive upper, of "Suc h"]
   note upper_bound = octal_pi_arctan_bounds(2)[OF positive upper, of h]
   show "atan_exact_partial q n -
       (1 / real (2*n+1) * (1 / real q)^(2*n+1)) \<le> arctan (1 / real q)"
-    using lower odd by (simp add: atan_exact_partial_def next sum.lessThan_Suc mult.commute)
+    using lower odd by (simp add: atan_exact_partial_def next_power sum.lessThan_Suc mult.commute)
   show "arctan (1 / real q) \<le> atan_exact_partial q n"
     using upper_bound by (simp add: atan_exact_partial_def n mult.commute)
 qed
@@ -211,7 +216,7 @@ proof -
   have qpos: "0 < q" using q by arith
   note partial = atan_signed_partial_bounds[OF qpos, of scale n]
   note exact = atan_scaled_partial_exact[OF qpos, of scale n]
-  have term: "real scale * (1 / real (2*n+1) * (1 / real q)^(2*n+1)) < 1"
+  have tail_term: "real scale * (1 / real (2*n+1) * (1 / real q)^(2*n+1)) < 1"
     using atan_stopped_term_small(2)[OF stop] atan_scaled_term[OF qpos, of scale n] by simp
   have nonneg: "(0::real) \<le> real scale" by simp
   show "of_int (atan_signed_lower q scale n) - (if odd n then 1 else 0) \<le>
@@ -221,7 +226,7 @@ proof -
   proof (cases "even n")
     case True
     note remainder = atan_exact_remainder_even[OF q True]
-    note result = atan_signed_update_even[OF nonneg _ _ remainder term]
+    note result = atan_signed_update_even[OF nonneg _ _ remainder tail_term]
     show "of_int (atan_signed_lower q scale n) - (if odd n then 1 else 0) \<le>
         real scale * arctan (1 / real q)"
       using result partial exact True by simp
@@ -232,7 +237,7 @@ proof -
     case False
     then have odd: "odd n" by simp
     note remainder = atan_exact_remainder_odd[OF q odd]
-    note result = atan_signed_update_odd[OF nonneg _ _ remainder term]
+    note result = atan_signed_update_odd[OF nonneg _ _ remainder tail_term]
     show "of_int (atan_signed_lower q scale n) - (if odd n then 1 else 0) \<le>
         real scale * arctan (1 / real q)"
       using result partial exact False by simp
