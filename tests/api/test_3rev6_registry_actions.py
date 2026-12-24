@@ -26,7 +26,7 @@ def test_registry_seed_one_has_logarithmic_work(
 ) -> None:
     expected = _literal(1, tick)
     calls = {"products": 0, "phase": 0}
-    product = six_value.bounded_product
+    product = core.bounded_product
     phase = six_value.seed_one_value
 
     def counted_product(left: int, right: int, addend: int, max_bits: int) -> int:
@@ -75,7 +75,7 @@ def test_registry_seed_one_has_logarithmic_work(
 def test_phase_actions_compose(
     left_count: int, right_count: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    product = six_value.bounded_product
+    product = core.bounded_product
     count = 0
 
     def counted(left: int, right: int, addend: int, max_bits: int) -> int:
@@ -137,7 +137,7 @@ def test_registry_first_refusal_and_seed_two_boundary(
     products = 0
     steps = 0
     phase = six_value.seed_one_value
-    product = six_value.bounded_product
+    product = core.bounded_product
     step = core.bounded_step
 
     def counted_phase(index: int, max_bits: int) -> int:
