@@ -8,6 +8,13 @@ from number_compiler.resources.budget_exhausted import BudgetExhausted
 from number_compiler.sequences.even_reverse import core, finite_h_runtime
 
 
+def _install(monkeypatch: pytest.MonkeyPatch, batch: object) -> None:
+    def load(_name: str) -> SimpleNamespace:
+        return SimpleNamespace(finite_even_h_batch=batch)
+
+    monkeypatch.setattr(finite_h_runtime, "import_module", load)
+
+
 def _pair(previous: int, current: int, base: int, multiplier: int) -> int:
     def digit(x: int, carry: int) -> int:
         return (multiplier * x + carry) % base
@@ -58,11 +65,7 @@ def test_multi_pair_route_and_exact_budget_differential(
         calls.append(pairs)
         return _mock_native(cells, base, multiplier, pairs)
 
-    monkeypatch.setattr(
-        finite_h_runtime,
-        "import_module",
-        lambda _name: SimpleNamespace(finite_even_h_batch=batch),
-    )
+    _install(monkeypatch, batch)
     for base, multiplier in ((6, 2), (6, 3), (14, 2)):
         for seed in range(1, 101):
             for index in (0, 1, 2, 3, 4, 7, 12, 23):
@@ -119,11 +122,7 @@ def test_intermediate_cap_refusal_is_exact(
     pass_bits: int,
 ) -> None:
     monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_EVEN_H", "1")
-    monkeypatch.setattr(
-        finite_h_runtime,
-        "import_module",
-        lambda _name: SimpleNamespace(finite_even_h_batch=_mock_native),
-    )
+    _install(monkeypatch, _mock_native)
     with pytest.raises(BudgetExhausted):
         core.nth(seed, 3, base, multiplier, max_steps=3, max_bits=refuse_bits)
     assert (
@@ -147,11 +146,7 @@ def test_reversed_trimmed_pair_capacity_and_zero(
         return _mock_native(cells, radix, mul, pairs)
 
     monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_EVEN_H", "1")
-    monkeypatch.setattr(
-        finite_h_runtime,
-        "import_module",
-        lambda _name: SimpleNamespace(finite_even_h_batch=batch),
-    )
+    _install(monkeypatch, batch)
     for seed, expected in inputs:
         monkeypatch.delenv("NUMBER_COMPILER_EXPERIMENTAL_EVEN_H", raising=False)
         literal = core.nth(seed, 3, base, multiplier, max_steps=3, max_bits=4096)
@@ -171,7 +166,7 @@ def test_native_capacity_decline_continues_from_committed_prefix(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     calls: list[int] = []
-    original = core._bounded_step
+    original = core.bounded_step
 
     def step(value: int, base: int, multiplier: int, bits: int) -> int:
         calls.append(value)
@@ -180,15 +175,13 @@ def test_native_capacity_decline_continues_from_committed_prefix(
     expected = 21
     for _ in range(7):
         expected = original(expected, 6, 2, 512)
-    monkeypatch.setattr(core, "_bounded_step", step)
-    monkeypatch.setattr(finite_h_runtime, "_bounded_step", step)
-    monkeypatch.setattr(
-        finite_h_runtime,
-        "import_module",
-        lambda _name: SimpleNamespace(
-            finite_even_h_batch=lambda cells, *_args: (cells, 0)
-        ),
-    )
+    monkeypatch.setattr(core, "bounded_step", step)
+    monkeypatch.setattr(finite_h_runtime, "bounded_step", step)
+
+    def decline(cells: bytes, *_args: object) -> tuple[bytes, int]:
+        return cells, 0
+
+    _install(monkeypatch, decline)
     monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_EVEN_H", "1")
     assert core.nth(21, 7, 6, 2, max_steps=7, max_bits=512) == expected
     assert len(calls) == 7
@@ -209,10 +202,10 @@ def test_invalid_native_continuations_are_rejected(
     monkeypatch: pytest.MonkeyPatch, result: tuple[bytes, object]
 ) -> None:
     monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_EVEN_H", "1")
-    monkeypatch.setattr(
-        finite_h_runtime,
-        "import_module",
-        lambda _name: SimpleNamespace(finite_even_h_batch=lambda *_args: result),
-    )
+
+    def malformed(*_args: object) -> tuple[bytes, object]:
+        return result
+
+    _install(monkeypatch, malformed)
     with pytest.raises(ArithmeticError, match="invalid finite H continuation"):
         core.nth(21, 7, 6, 2, max_steps=7, max_bits=512)

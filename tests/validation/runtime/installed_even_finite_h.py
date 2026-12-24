@@ -35,7 +35,7 @@ def main() -> None:
         raise RuntimeError("native binding is not installed in this environment")
     total_hits = 0
     for family in ("2rev6", "3rev6", "2rev14"):
-        results = []
+        results: list[object] = []
         for enabled in (False, True):
             if enabled:
                 os.environ["NUMBER_COMPILER_EXPERIMENTAL_EVEN_H"] = "1"

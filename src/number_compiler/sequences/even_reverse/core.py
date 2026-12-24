@@ -14,7 +14,7 @@ def _family(radix: int, multiplier: int) -> None:
         raise ValueError("radix must be even and divisible by the multiplier")
 
 
-def _bounded_product(left: int, right: int, addend: int, max_bits: int) -> int:
+def bounded_product(left: int, right: int, addend: int, max_bits: int) -> int:
     """Check a lower bit bound before allocating the exact product."""
     if left and right and left.bit_length() + right.bit_length() - 1 > max_bits:
         raise BudgetExhausted("state bit budget exceeded")
@@ -24,12 +24,12 @@ def _bounded_product(left: int, right: int, addend: int, max_bits: int) -> int:
     return result
 
 
-def _bounded_step(value: int, radix: int, multiplier: int, max_bits: int) -> int:
+def bounded_step(value: int, radix: int, multiplier: int, max_bits: int) -> int:
     """Refuse before allocating a product that is certainly over budget."""
     reverse = 0
     for digit in iter_digits_lsd(value, radix):
-        reverse = _bounded_product(reverse, radix, digit, max_bits)
-    return _bounded_product(multiplier, reverse, 0, max_bits)
+        reverse = bounded_product(reverse, radix, digit, max_bits)
+    return bounded_product(multiplier, reverse, 0, max_bits)
 
 
 def step(value: int, radix: int, multiplier: int, *, max_bits: int) -> int:
@@ -39,7 +39,7 @@ def step(value: int, radix: int, multiplier: int, *, max_bits: int) -> int:
     _family(radix, multiplier)
     if value.bit_length() > max_bits:
         raise BudgetExhausted("state bit budget exceeded")
-    return _bounded_step(value, radix, multiplier, max_bits)
+    return bounded_step(value, radix, multiplier, max_bits)
 
 
 def nth(
@@ -66,5 +66,5 @@ def nth(
         if result is not None:
             value, consumed = result
     for _ in range(index - consumed):
-        value = _bounded_step(value, radix, multiplier, max_bits)
+        value = bounded_step(value, radix, multiplier, max_bits)
     return value

@@ -5,9 +5,10 @@ Staged experiment: no production release authority or future-period claim.
 
 from dataclasses import dataclass
 from importlib import import_module
+from typing import cast
 
 from number_compiler.arithmetic.fields.consumer_pullback import PrefixSafety
-from number_compiler.sequences.even_reverse.core import _bounded_product, _bounded_step
+from number_compiler.sequences.even_reverse.core import bounded_product, bounded_step
 
 _WIDTH_EFFECT = PrefixSafety(-1, -1)
 
@@ -62,7 +63,7 @@ def try_finite_prefix(
     batch = getattr(native, "finite_even_h_batch", None)
     if not callable(batch):
         return None
-    first = _bounded_step(seed, radix, multiplier, max_bits)
+    first = bounded_step(seed, radix, multiplier, max_bits)
     chart = first // multiplier
     base = radix * radix
     cells = bytearray()
@@ -73,7 +74,13 @@ def try_finite_prefix(
             return first, 1
     if not cells:
         raise ArithmeticError("positive source lost its finite H chart")
-    output, completed = batch(bytes(cells), radix, multiplier, pairs)
+    result: object = batch(bytes(cells), radix, multiplier, pairs)
+    if type(result) is not tuple:
+        raise ArithmeticError("invalid finite H continuation")
+    values = cast(tuple[object, ...], result)
+    if len(values) != 2:
+        raise ArithmeticError("invalid finite H continuation")
+    output, completed = values
     if (
         type(output) is not bytes
         or not output
@@ -89,5 +96,5 @@ def try_finite_prefix(
     value = 0
     for cell in reversed(output):
         value = value * base + cell
-    physical = _bounded_product(multiplier, value, 0, max_bits)
+    physical = bounded_product(multiplier, value, 0, max_bits)
     return physical, 1 + 2 * completed
