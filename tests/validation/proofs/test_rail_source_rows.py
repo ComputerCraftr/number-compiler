@@ -28,8 +28,12 @@ def test_source_rows_bind_exact_cnf_and_keep_injective_order(
         seen.append((seed, cut))
         return fixture
 
+    def encode(source: SourceBoundary) -> bytes:
+        assert source is fixture
+        return b"expected"
+
     monkeypatch.setattr(rail_source_rows, "reconstruct", reconstruct)
-    monkeypatch.setattr(rail_source_rows, "_boundary_cnf", lambda source: b"expected")
+    monkeypatch.setattr(rail_source_rows, "_boundary_cnf", encode)
     result = rail_source_rows.source_rows(196, 151, b"expected")
     words = result["words"]
     rows = result["rows"]
