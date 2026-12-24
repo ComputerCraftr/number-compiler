@@ -25,3 +25,12 @@ REVERSE_PORT_PRIMITIVE_OUTPUT_EVALUATIONS: Final = (
 REFLECTED_H_CYCLIC_NATIVE_STEPS: Final = "reflected_h_cyclic_native_steps"
 REFLECTED_H_CYCLIC_NATIVE_SKIPPED: Final = "reflected_h_cyclic_native_skipped"
 REFLECTED_H_CYCLIC_NATIVE_BATCHES: Final = "reflected_h_cyclic_native_batches"
+
+REFLECTED_H_ROTOR_SPLICES: Final = "reflected_h_rotor_splices"
+REFLECTED_H_ROTOR_COMPOSITIONS: Final = "reflected_h_rotor_compositions"
+REFLECTED_H_ROTOR_EDGE_CELLS: Final = "reflected_h_rotor_edge_cells"
+REFLECTED_H_ROTOR_SOURCE_CELLS: Final = "reflected_h_rotor_source_cells"
+REFLECTED_H_ROTOR_STACK_ARRAY_BYTES: Final = "reflected_h_rotor_stack_array_bytes"
+REFLECTED_H_ROTOR_INLET_CELLS: Final = "reflected_h_rotor_inlet_cells"
+REFLECTED_H_ROTOR_PERIOD_COMPARISONS: Final = "reflected_h_rotor_period_comparisons"
+REFLECTED_H_ROTOR_WITNESS_COMPARISONS: Final = "reflected_h_rotor_witness_comparisons"

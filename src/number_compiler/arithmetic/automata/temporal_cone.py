@@ -53,6 +53,12 @@ class TemporalSquareStats:
     cyclic_native_batches: int = 0
     cyclic_native_steps: int = 0
     cyclic_native_skipped: int = 0
+    cyclic_rotor_splices: int = 0
+    cyclic_rotor_compositions: int = 0
+    cyclic_rotor_edge_cells: int = 0
+    cyclic_rotor_source_cells: int = 0
+    cyclic_rotor_stack_array_bytes: int = 0
+    cyclic_rotor_witness_comparisons: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -117,6 +123,7 @@ class CarrySpacetimePower:
         | None = None,
         ring_batch: Callable[[bytes, int], tuple[bytes, int, int]] | None = None,
         ring_edges: Callable[[bytes, bytes, int], tuple[bytes, bytes]] | None = None,
+        ring_rotor: Callable[..., object] | None = None,
     ) -> None:
         if (cell_action is None) == (four_cell_action is None):
             raise ValueError("a temporal cone requires exactly one local action")
@@ -155,6 +162,7 @@ class CarrySpacetimePower:
                 scratch.release,
                 batch=ring_batch,
                 edges=ring_edges,
+                splice=ring_rotor,
             )
         )
 
@@ -188,6 +196,34 @@ class CarrySpacetimePower:
             cyclic_native_skipped=0
             if self._cyclic_power is None
             else self._cyclic_power.native_skipped,
+            cyclic_rotor_splices=(
+                0 if self._cyclic_power is None else self._cyclic_power.splice_hits
+            ),
+            cyclic_rotor_compositions=(
+                0
+                if self._cyclic_power is None
+                else self._cyclic_power.splice_compositions
+            ),
+            cyclic_rotor_edge_cells=(
+                0
+                if self._cyclic_power is None
+                else self._cyclic_power.splice_edge_cells
+            ),
+            cyclic_rotor_source_cells=(
+                0
+                if self._cyclic_power is None
+                else self._cyclic_power.splice_source_cells
+            ),
+            cyclic_rotor_stack_array_bytes=(
+                0
+                if self._cyclic_power is None
+                else self._cyclic_power.splice_stack_array_bytes
+            ),
+            cyclic_rotor_witness_comparisons=(
+                0
+                if self._cyclic_power is None
+                else self._cyclic_power.splice_witness_comparisons
+            ),
             cyclic_native_batches=(
                 0
                 if self._cyclic_power is None

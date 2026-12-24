@@ -49,12 +49,20 @@ class CyclicWordPower:
         release: Callable[[int, int], None] | None = None,
         batch: Callable[[bytes, int], tuple[bytes, int, int]] | None = None,
         edges: Callable[[bytes, bytes, int], tuple[bytes, bytes]] | None = None,
+        splice: Callable[..., object] | None = None,
     ) -> None:
         if (reserve is None) != (release is None):
             raise ValueError("incomplete cyclic action resource handles")
         self._step = step
         self._batch = batch
         self.edges = edges
+        self.splice = splice
+        self.splice_hits = 0
+        self.splice_compositions = 0
+        self.splice_edge_cells = 0
+        self.splice_source_cells = 0
+        self.splice_stack_array_bytes = 0
+        self.splice_witness_comparisons = 0
         self.native_batch_hits = 0
         self.native_steps = 0
         self.native_skipped = 0
@@ -98,6 +106,30 @@ class CyclicWordPower:
         """Exact one-action return to the canonical motif, not a sampled orbit."""
         motif, _ = canonical_ring(word)
         return self._one(motif)[0] == motif
+
+    def source_rotation(self, word: Ring) -> int | None:
+        """Verify one nonidentity rotation of the caller's exact motif."""
+        output = self._step(word)
+        self.local_cells += len(word)
+        if len(output) != len(word):
+            raise ValueError("cyclic step must preserve ring extent")
+        distinct = False
+        for index, value in enumerate(output):
+            self.splice_witness_comparisons += 1
+            if value != word[index]:
+                distinct = True
+        if not distinct:
+            return None
+        for shift in range(1, len(word)):
+            match = True
+            for index, value in enumerate(output):
+                self.splice_witness_comparisons += 1
+                if value != word[(index + shift) % len(word)]:
+                    match = False
+                    break
+            if match:
+                return shift
+        return None
 
     def _closed_orbit_power(self, motif: Ring, depth: int) -> RingAction | None:
         """Solve a finite canonical motif graph and its rotation cocycle.

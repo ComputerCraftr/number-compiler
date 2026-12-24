@@ -61,12 +61,38 @@ def periodic_kernels(
     return advance_ring, advance_edges
 
 
-def periodic_cell_parts(cells: tuple[int, ...]) -> tuple[int, int, int] | None:
+def periodic_rotor_kernel(multiplier: int) -> Callable[..., object] | None:
+    """Resolve the explicitly requested source-bound rotor splice."""
+    if os.environ.get("NUMBER_COMPILER_EXPERIMENTAL_PERIODIC_ROTOR") != "1":
+        return None
+    from number_compiler.kernels import reflected_multiply_module
+
+    kernel = getattr(reflected_multiply_module(), "periodic_rotor_splice", None)
+    if not callable(kernel):
+        return None
+
+    def splice(left: bytes, right: bytes, word: bytes, span: int) -> object:
+        return kernel(left, right, word, multiplier, span)
+
+    return splice
+
+
+def periodic_cell_parts(
+    cells: tuple[int, ...], *, comparisons: list[int] | None = None
+) -> tuple[int, int, int] | None:
     """Check the finite source, including both exceptional boundary fringes."""
     size = len(cells)
     if size < 128:
+        if comparisons is not None:
+            comparisons.append(0)
         return None
     comparisons_left = 4 * size
+
+    def finish(result: tuple[int, int, int] | None) -> tuple[int, int, int] | None:
+        if comparisons is not None:
+            comparisons.append(4 * size - comparisons_left)
+        return result
+
     for period in range(1, min(16, size // 4) + 1):
         for total_fringe in range(5):
             for left in range(min(2, total_fringe) + 1):
@@ -78,10 +104,10 @@ def periodic_cell_parts(cells: tuple[int, ...]) -> tuple[int, int, int] | None:
                     continue
                 for index in range(left + period, size - right):
                     if comparisons_left == 0:
-                        return None
+                        return finish(None)
                     comparisons_left -= 1
                     if cells[index] != cells[left + (index - left) % period]:
                         break
                 else:
-                    return left, right, period
-    return None
+                    return finish((left, right, period))
+    return finish(None)

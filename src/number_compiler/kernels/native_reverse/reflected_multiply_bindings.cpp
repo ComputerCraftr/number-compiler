@@ -5,6 +5,7 @@
 #include "decimal_edges.hpp"
 #include "open_period_fixed_binding.hpp"
 #include "packed_even_h.hpp"
+#include "periodic_rotor_binding.hpp"
 #include "q19_birth64.hpp"
 #include "raw_radix_faces.hpp"
 #include "reflected_multiply_engine.hpp"
@@ -19,17 +20,10 @@
 #include <string_view>
 
 namespace {
-constexpr std::uint8_t periodic_cell(int previous, int value, int multiplier) {
-    const int divisor = 10 / multiplier;
-    const int before = (multiplier * ((previous / 10) % divisor)) +
-                       ((previous % 10) / divisor);
-    const int first =
-        (multiplier * ((value % 10) % divisor)) + ((previous / 10) / divisor);
-    const int second =
-        (multiplier * ((value / 10) % divisor)) + ((value % 10) / divisor);
-    return static_cast<std::uint8_t>(
-        (first / divisor) + (multiplier * (before % divisor)) +
-        (10 * ((second / divisor) + (multiplier * (first % divisor)))));
+std::uint8_t periodic_cell(int previous, int value, int multiplier) {
+    return periodic_edge_sweep::cell(static_cast<unsigned>(previous),
+                                     static_cast<unsigned>(value),
+                                     static_cast<unsigned>(multiplier));
 }
 // Exact circular base-100 H action. The input is a packed byte ring.
 PyObject *periodic_h_batch(PyObject * /*unused*/, PyObject *args) {
@@ -348,17 +342,13 @@ PyObject *periodic_h_edges(PyObject * /*unused*/, PyObject *args) {
             return nullptr;
         }
     }
-    const auto sweep = [multiplier](auto &cells, Py_ssize_t count) {
-        for (auto index = count; index > 0; --index) {
-            const auto pos = static_cast<std::size_t>(index - 1);
-            cells[pos] = periodic_cell(pos == 0 ? 0 : cells[pos - 1],
-                                       cells[pos], multiplier);
-        }
-    };
     for (int step = 0; step < steps; ++step) {
         // Descending updates read the predecessor before it is overwritten.
-        sweep(left_input, left_size);
-        sweep(right_input, right_size + step + 1);
+        periodic_edge_sweep::sweep(
+            left_input, static_cast<std::size_t>(left_size), multiplier);
+        periodic_edge_sweep::sweep(
+            right_input, static_cast<std::size_t>(right_size + step + 1),
+            multiplier);
         if ((step % 128) == 127 && PyErr_CheckSignals() < 0) {
             return nullptr;
         }
@@ -956,6 +946,12 @@ PyMethodDef methods[] = {
         packed_even_h_batch,
         METH_VARARGS,
         "Advance a bounded packed even-radix ring with optional ordered ports.",
+    },
+    {
+        "periodic_rotor_splice",
+        periodic_rotor_binding::call,
+        METH_VARARGS,
+        "Check and compose a nonidentity rotor with exact finite fringes.",
     },
     {
         "periodic_h_edges",

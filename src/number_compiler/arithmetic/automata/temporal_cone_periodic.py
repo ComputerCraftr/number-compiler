@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from math import gcd
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Protocol, cast
 
 from number_compiler.arithmetic.automata.cyclic_word_power import (
     CyclicWordPower,
@@ -132,6 +132,77 @@ def advance_periodic_blocks_slp(
                     word = tuple(
                         symbol_at(arena, motif, i) for i in range(motif_length)
                     )
+                    rotation = (
+                        cyclic_power.source_rotation(word)
+                        if cyclic_power.splice is not None
+                        else None
+                    )
+                    if rotation is not None and cyclic_power.splice is not None:
+                        proposal = cyclic_power.splice(
+                            left_cells, right_cells, bytes(word), span
+                        )
+                        if proposal is None:
+                            raise ValueError("native rotor rejected verified source")
+                        if proposal is not None:
+                            if type(proposal) is not tuple:
+                                raise ValueError("invalid native rotor response")
+                            packet = cast(tuple[object, ...], proposal)
+                            if (
+                                len(packet) != 9
+                                or any(type(item) is not bytes for item in packet[:3])
+                                or any(type(item) is not int for item in packet[3:])
+                            ):
+                                raise ValueError("invalid native rotor response")
+                            left_out = cast(bytes, packet[0])
+                            right_out = cast(bytes, packet[1])
+                            pointed = cast(bytes, packet[2])
+                            expected = bytes(rotate_ring(word, (rotation + 1) * span))
+                            visits = (
+                                span * (left_len + right_len) + span * (span + 1) // 2
+                            )
+                            if (
+                                len(left_out) != left_len
+                                or len(right_out) != right_len
+                                or any(value >= 100 for value in left_out + right_out)
+                                or pointed != expected
+                                or packet[3] != 1
+                                or packet[4] != span - 1
+                                or packet[5] != span.bit_length()
+                                or packet[6] != span
+                                or packet[7] != visits
+                                or packet[8] != 2 * len(word) * rotation
+                            ):
+                                raise ValueError(
+                                    "invalid native rotor accounting or seam"
+                                )
+                            cyclic_power.splice_hits += 1
+                            cyclic_power.splice_compositions += cast(int, packet[5])
+                            cyclic_power.splice_edge_cells += visits
+                            cyclic_power.splice_source_cells += (
+                                left_len + right_len + len(word)
+                            )
+                            cyclic_power.splice_stack_array_bytes += 2 * 4096 + 3 * 32
+                            cyclic_power.splice_witness_comparisons += cast(
+                                int, packet[8]
+                            )
+                            cyclic_power.native_steps += 1
+                            cyclic_power.native_skipped += span - 1
+                            cyclic_power.local_cells += visits
+                            turns, tail = divmod(run_length - span, len(pointed))
+                            middle_root = arena.repeat(
+                                arena.word(tuple(pointed)), turns
+                            )
+                            if tail:
+                                middle_root = arena.concat(
+                                    middle_root, arena.word(tuple(pointed[:tail]))
+                                )
+                            return arena.concat_many(
+                                (
+                                    arena.word(tuple(left_out)),
+                                    middle_root,
+                                    arena.word(tuple(right_out)),
+                                )
+                            )
                     left_out, right_out = cyclic_power.edges(
                         left_cells, right_cells, span
                     )

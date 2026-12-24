@@ -21,10 +21,14 @@ from number_compiler.arithmetic.automata.temporal_cone import (
 from number_compiler.arithmetic.carry.decimal_slp_action import multiply_decimal_slp
 from number_compiler.arithmetic.carry.reflected_h_periodic import (
     automatic_five_periodic_requested,
-    periodic_cell_parts,
     periodic_kernels,
+    periodic_rotor_kernel,
 )
 from number_compiler.arithmetic.carry.reflected_h_prefilter import may_have_small_period
+from number_compiler.arithmetic.carry.reflected_h_rotor_metrics import (
+    observed_periodic_cell_parts,
+    publish_rotor_stats,
+)
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.fields.radix import (
     digits_lsd,
@@ -94,7 +98,7 @@ def native_periodic_source_enabled(
             cells, horizon = _admit_padded_h_inlet(
                 seed, steps, multiplier, max_state_bits
             )
-            parts = periodic_cell_parts(cells)
+            parts = observed_periodic_cell_parts(cells, ledger)
             return parts is not None and len(cells) - parts[0] - parts[1] > horizon
     except BlockContextBudgetExceeded:
         return False
@@ -452,7 +456,7 @@ def _decimal_slp_from_cells(
 
 def _exact_periodic_cell_source(arena: LedgerSLPArena, cells: tuple[int, ...]) -> int:
     """Compile a checked finite source without extending its fringe."""
-    parts = periodic_cell_parts(cells)
+    parts = observed_periodic_cell_parts(cells, arena.ledger)
     if parts is None:
         return arena.word(cells)
     left, right, period = parts
@@ -529,6 +533,7 @@ def _retire_padded_h_power(
             carry_keys.REFLECTED_H_CYCLIC_ACTION_MISSES, stats.cyclic_action_misses
         )
         ledger.bump(carry_keys.REFLECTED_H_CYCLIC_ACTION_HITS, stats.cyclic_action_hits)
+        publish_rotor_stats(ledger, stats)
         ledger.bump(carry_keys.REFLECTED_H_CYCLIC_LOCAL_CELLS, stats.cyclic_local_cells)
         ledger.bump(
             carry_keys.REFLECTED_H_CYCLIC_CONE_SHORTCUTS, stats.cyclic_cone_shortcuts
@@ -625,6 +630,11 @@ def padded_h_execute_slp(
                     cell_action=transition,
                     ring_batch=kernels[0] if kernels else None,
                     ring_edges=kernels[1] if kernels else None,
+                    ring_rotor=(
+                        periodic_rotor_kernel(multiplier)
+                        if kernels and steps > 0 and steps & (steps - 1) == 0
+                        else None
+                    ),
                 )
                 try:
                     for bit in range(steps.bit_length() - 1, -1, -1):
