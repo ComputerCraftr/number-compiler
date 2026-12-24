@@ -81,8 +81,7 @@ qed
 
 lemma seed196_3006_decimal:
   "reflected_decimal (reflected_physical_word 2 nested_origin)"
-  using seed196_physical_decimal[of "3005+1"]
-  by (simp only: One_nat_def add_Suc_right add_0 funpow.simps(2) comp_apply)
+  using seed196_physical_decimal[of "Suc 3005"] by (simp only: funpow.simps(2) comp_apply)
 
 lemma seed196_3006_widths:
   "160 \<le> length (reflected_physical_word 2 nested_origin)"
@@ -95,7 +94,11 @@ proof -
     using seed196_certified_growth[of 1] by arith
   have step: "length (reflected_physical_word 2 nested_origin) \<le>
       length (reflected_physical_word 2 (reflected_physical_word 2 nested_origin))"
-    using growth by (simp only: One_nat_def add_Suc_right add_0 funpow.simps(2) comp_apply)
+    proof -
+      have index: "(3005::nat) + 1 = Suc 3005" by simp
+      show ?thesis using growth
+        by (simp only: add_Suc_right index funpow.simps(2) comp_apply)
+    qed
   show "160 \<le> length (reflected_physical_word 2 (reflected_physical_word 2 nested_origin))"
     using step seed196_3005_stable nested_width by arith
 qed
