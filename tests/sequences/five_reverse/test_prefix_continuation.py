@@ -192,5 +192,5 @@ def test_registered_continuation_consumes_both_typed_clearance_channels(
     assert isinstance(result, SelectedWidth)
     assert result.residue_mod9 == 3
     assert observed == [(("initial-nonoverlap", 3), ("target-nonoverlap", 4))]
-    refused = _refused_continuation(compiler)
+    _refused_continuation(compiler)
     assert len(observed) == 1
