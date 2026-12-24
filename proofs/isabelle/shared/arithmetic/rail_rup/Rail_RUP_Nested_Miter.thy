@@ -133,9 +133,22 @@ proof (intro allI impI subsetI)
   proof (rule ccontr)
     assume not_target: "w \<notin> set (target ! i)"
     obtain selected chosen where member: "selected \<in> set bad"
-      and unique: "\<And>xs ps. (xs,ps) \<in> set blocks \<Longrightarrow> \<exists>!x. x \<in> set xs \<and> x \<in> chosen"
-      and escape: "\<And>xs ps y. (xs,ps) \<in> set blocks \<Longrightarrow> y \<in> chosen \<Longrightarrow> (selected,y) \<notin> set ps"
+      and singles: "\<forall>(xs,ps) \<in> set blocks. \<exists>!x. x \<in> set xs \<and> x \<in> chosen"
+      and avoids: "\<forall>(xs,ps) \<in> set blocks. \<forall>y \<in> chosen. (selected,y) \<notin> set ps"
       using encoding[OF i w not_target] by blast
+    have unique: "\<And>xs ps. (xs,ps) \<in> set blocks \<Longrightarrow> \<exists>!x. x \<in> set xs \<and> x \<in> chosen"
+    proof -
+      fix xs ps
+      assume block: "(xs,ps) \<in> set blocks"
+      show "\<exists>!x. x \<in> set xs \<and> x \<in> chosen"
+        using bspec[OF singles block] by simp
+    qed
+    have escape: "\<And>xs ps y. (xs,ps) \<in> set blocks \<Longrightarrow> y \<in> chosen \<Longrightarrow> (selected,y) \<notin> set ps"
+    proof -
+      fix xs ps y
+      assume block: "(xs,ps) \<in> set blocks" and choice: "y \<in> chosen"
+      show "(selected,y) \<notin> set ps" using bspec[OF avoids block] choice by auto
+    qed
     have "\<exists>xs ps y. (xs,ps) \<in> set blocks \<and> y \<in> chosen \<and> (selected,y) \<in> set ps"
       by (rule rail_refutation_excludes_escape[OF checked member bad_bounds bounds separate unique typed])
     then show False using escape by blast
