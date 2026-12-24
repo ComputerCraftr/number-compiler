@@ -276,7 +276,7 @@ def rail_growth(seed: int, tick: int) -> bool:
     return tick % 4 in ((0, 1) if seed in (37, 97) else (2, 3))
 
 
-def _advance_aperture(
+def advance_rail_aperture(
     f: Fixture, tick: int, last: int, ap: bytes, exterior: int
 ) -> bytes:
     right = (tick % 2 == 0) == (f.rail == "near")
@@ -388,7 +388,7 @@ def check(
         if not ports[phase % pitch][int(ap[0] >= 5)]:
             raise ValueError(f"prefix mismatch phase {phase}")
         for exterior in (0, 5):
-            next_ap = _advance_aperture(f, tick, prefix[-1], ap, exterior)
+            next_ap = advance_rail_aperture(f, tick, prefix[-1], ap, exterior)
             targets.add(((phase + 1) % f.period, next_ap))
         edges += len(targets)
         feedback += int(tick % 4 == f.demand)

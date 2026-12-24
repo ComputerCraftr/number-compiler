@@ -12,7 +12,7 @@ from devtools.verification.rail_scanner import RailScan
 _Windows = tuple[frozenset[bytes], ...]
 
 
-def _advance_windows(
+def advance_rail_windows(
     windows: _Windows, last: int, right: bool, growth: bool, limit: int
 ) -> _Windows:
     """Join only adjacent words whose common digits agree."""
@@ -87,7 +87,7 @@ def check_overlap(
                 raise ValueError(f"driver feedback mismatch at phase {phase}")
             tick = f.tick + phase
             right = (tick % 2 == 0) == (f.rail == "near")
-            windows = _advance_windows(
+            windows = advance_rail_windows(
                 windows, prefix[-1], right, rail_growth(f.seed, tick), max_bucket
             )
             prefix = rail_prefix_image(f, tick, prefix, 5 * int(digit >= 5))
