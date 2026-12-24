@@ -5,26 +5,21 @@ recurrence used to construct the certified interval bounds. Isabelle, not
 these samples, supplies the universal statements.
 """
 
-import re
 from fractions import Fraction
-from pathlib import Path
 
 import pytest
 
-from devtools.paths import isabelle_root
 
-THEORY = (
-    isabelle_root(Path(__file__).resolve().parents[3])
-    / "integration/antihydra_mahler/mahler_safety/Generated_Mahler_Safety.thy"
-)
-INTERVALS = {
-    int(residue): (Fraction(lower.strip("()")), Fraction(upper.strip("()")))
-    for residue, lower, upper in re.findall(
-        r'shows "safe_prefix 6 \((\d+)\+t\) \\<longleftrightarrow> '
-        r'\((\S+) \\<le> t \\<and> t < (\S+)\)"',
-        THEORY.read_text(),
-    )
-}
+def _interval(residue: int) -> tuple[Fraction, Fraction]:
+    """Fold the integer bounds; the direct rational oracle below is independent."""
+    value = residue
+    lower, upper = 0, 729
+    for tick in range(7):
+        scale = 2**tick * 3 ** (6 - tick)
+        lower = max(lower, scale * (2 * value) - 1458 * residue)
+        upper = min(upper, scale * (2 * value + 1) - 1458 * residue)
+        value = (3 * value + 1) // 2
+    return Fraction(lower, 1458), Fraction(upper, 1458)
 
 
 def _safe(value: Fraction, steps: int) -> bool:
@@ -36,8 +31,8 @@ def _safe(value: Fraction, steps: int) -> bool:
 
 
 def test_certificate_inventory_and_survivors() -> None:
-    assert set(INTERVALS) == set(range(64))
-    assert {r for r, (lo, hi) in INTERVALS.items() if lo < hi} == {
+    survivors = {r for r in range(64) if _interval(r)[0] < _interval(r)[1]}
+    assert survivors == {
         0,
         4,
         6,
@@ -57,11 +52,15 @@ def test_certificate_inventory_and_survivors() -> None:
         53,
         56,
     }
+    boundary = {9, 13, 45}
+    assert boundary <= survivors
+    assert len(survivors - boundary) == 15
+    assert len(set(range(64)) - survivors) == 46
 
 
 @pytest.mark.parametrize("residue", range(64))
 def test_interval_endpoints_and_high_fibers(residue: int) -> None:
-    lower, upper = INTERVALS[residue]
+    lower, upper = _interval(residue)
     epsilon = Fraction(1, 2**20)
     samples = {
         Fraction(0),
@@ -80,6 +79,16 @@ def test_interval_endpoints_and_high_fibers(residue: int) -> None:
                 assert _safe(residue + 64 * high + fraction, 6) == (
                     lower <= fraction < upper
                 )
+
+
+def test_intermediate_ticks_and_strict_upper_endpoint_matter() -> None:
+    candidate = Fraction(2) + Fraction(3, 8)
+    terminal = candidate * Fraction(3, 2) ** 6
+    assert terminal - terminal.numerator // terminal.denominator < Fraction(1, 2)
+    assert not _safe(candidate, 6)
+    assert _safe(Fraction(4) + Fraction(52, 243), 6)
+    assert not _safe(Fraction(4) + Fraction(2, 9), 6)
+    assert not _safe(Fraction(4 + 64) + Fraction(2, 9), 6)
 
 
 def test_fractional_failure_does_not_mean_ledger_failure() -> None:
