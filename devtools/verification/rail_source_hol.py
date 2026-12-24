@@ -98,3 +98,73 @@ def render_source(data: SourceRows, imported: ImportedRup) -> str:
         ' val _ = if Thm_Deps.has_skip_proof checked then error "skipped proof" else ();\n'
         "\\<close>\n\nend\n"
     )
+
+
+_SOURCE_PARENTS = {
+    (12, 108): "Rail_RUP_12_108_Blocked",
+    (37, 188): "Rail_RUP_37_188_Blocked",
+    (97, 157): "Rail_RUP_97_157_Compact",
+    (97, 158): "Rail_RUP_97_158_Blocked",
+    (196, 152): "Rail_RUP_196_152_Blocked",
+}
+
+
+def render_source_check(seed: int, cut: int) -> str:
+    """Render one finite equality and inclusion using checked shared owners."""
+    parent = _SOURCE_PARENTS.get((seed, cut))
+    if parent is None:
+        raise ValueError("unsupported sibling source leaf")
+    name = f"rail_{seed}_{cut}"
+    src = f"{name}_source"
+    theory = f"Rail_RUP_{seed}_{cut}_Source"
+    return (
+        f"theory {theory}\n"
+        f'  imports {theory}_Data "Rail_RUP_Source_Generic.Rail_RUP_Source_Generic"\n'
+        f'    "{parent}.{parent}"\n'
+        "begin\n\n"
+        "text \\<open>This finite source table was extracted by executable code.\n"
+        "  The miter equality and inclusion are kernel obligations; no physical\n"
+        "  source refinement or hash theorem is asserted here.\\<close>\n\n"
+        f"lemma {src}_word_table_distinct:\n"
+        f'  "distinct {src}_words"\n'
+        f"  unfolding {src}_words_def by code_simp\n\n"
+        f"lemma {src}_word_id_injective:\n"
+        f'  assumes "i < length {src}_words" "j < length {src}_words"\n'
+        f'    and "{src}_words ! i = {src}_words ! j"\n'
+        '  shows "i = j"\n'
+        f"  by (rule rail_word_table_injective[OF {src}_word_table_distinct assms])\n\n"
+        f"lemma {src}_indices_valid:\n"
+        f'  "list_all (\\<lambda>(src,dst). list_all (\\<lambda>x. x < length {src}_words) src \\<and>\n'
+        f'      list_all (\\<lambda>x. x < length {src}_words) dst) {src}_rows"\n'
+        f"  unfolding {src}_rows_def {src}_words_def by code_simp\n\n"
+        f"lemma {src}_nonempty_list:\n"
+        f'  "list_all (\\<lambda>row. fst row \\<noteq> []) {src}_rows"\n'
+        f"  unfolding {src}_rows_def by code_simp\n\n"
+        f"lemma {src}_miter_eq:\n"
+        f'  "{name}_db = rail_nested_miter {src}_bits\n'
+        f'    (rail_index_bad {src}_rows) (rail_index_blocks {src}_rows)"\n'
+        f"  unfolding {name}_db_def {src}_bits_def {src}_rows_def\n"
+        "    rail_nested_miter_def rail_commitment_units_def rail_index_bad_def\n"
+        "    rail_index_blocks_def rail_index_groups_def rail_row_sizes_def rail_row_base_def\n"
+        "    rail_membership_edges_def rup_domain_def rup_forbidden_pairs_def\n"
+        "  by code_simp\n\n"
+        f"theorem {src}_ids_included:\n"
+        f'  "\\<forall>i<length {src}_rows.\n'
+        f'    set (fst ({src}_rows ! i)) \\<subseteq> set (snd ({src}_rows ! i))"\n'
+        f"  by (rule rail_source_ids_included[OF {src}_nonempty_list {src}_miter_eq])\n"
+        f"     (rule {name}_full_unsatisfiable)\n\n"
+        f'definition {src}_decoded_rows :: "(nat list list \\<times> nat list list) list" where\n'
+        f'  "{src}_decoded_rows = rail_decode_rows ((!) {src}_words) {src}_rows"\n\n'
+        f"theorem {src}_words_included:\n"
+        f'  "\\<forall>i<length {src}_decoded_rows.\n'
+        f'    set (fst ({src}_decoded_rows ! i)) \\<subseteq> set (snd ({src}_decoded_rows ! i))"\n'
+        f"  unfolding {src}_decoded_rows_def\n"
+        f"  by (rule rail_source_words_included[OF {src}_ids_included])\n\n"
+        "ML \\<open>\n"
+        f" val checked = @{{thms {src}_word_table_distinct {src}_word_id_injective\n"
+        f"   {src}_indices_valid {src}_nonempty_list {src}_miter_eq\n"
+        f"   {src}_ids_included {src}_words_included}};\n"
+        ' val _ = if null (Thm_Deps.all_oracles checked) then () else error "oracle";\n'
+        ' val _ = if Thm_Deps.has_skip_proof checked then error "skipped proof" else ();\n'
+        "\\<close>\n\nend\n"
+    )

@@ -147,3 +147,32 @@ session Rail_RUP_196_151_Source in "arithmetic/rail_rup_196_151_source" = Rail_R
   options [document = false, quick_and_dirty = false]
   sessions Rail_RUP_Decode
   theories Rail_RUP_196_151_Source_Data Rail_RUP_196_151_Source
+
+session Rail_RUP_Source_Generic in "arithmetic/rail_rup_source_generic" = Rail_RUP_Decode +
+  options [document = false, quick_and_dirty = false]
+  theories Rail_RUP_Source_Generic
+
+session Rail_RUP_12_108_Source in "arithmetic/rail_rup_12_108_source" = Rail_RUP_12_108_Blocked +
+  options [document = false, quick_and_dirty = false]
+  sessions Rail_RUP_Source_Generic
+  theories Rail_RUP_12_108_Source_Data Rail_RUP_12_108_Source
+
+session Rail_RUP_37_188_Source in "arithmetic/rail_rup_37_188_source" = Rail_RUP_37_188_Blocked +
+  options [document = false, quick_and_dirty = false]
+  sessions Rail_RUP_Source_Generic
+  theories Rail_RUP_37_188_Source_Data Rail_RUP_37_188_Source
+
+session Rail_RUP_97_157_Source in "arithmetic/rail_rup_97_157_source" = Rail_RUP_97_157_Compact +
+  options [document = false, quick_and_dirty = false]
+  sessions Rail_RUP_Source_Generic
+  theories Rail_RUP_97_157_Source_Data Rail_RUP_97_157_Source
+
+session Rail_RUP_97_158_Source in "arithmetic/rail_rup_97_158_source" = Rail_RUP_97_158_Blocked +
+  options [document = false, quick_and_dirty = false]
+  sessions Rail_RUP_Source_Generic
+  theories Rail_RUP_97_158_Source_Data Rail_RUP_97_158_Source
+
+session Rail_RUP_196_152_Source in "arithmetic/rail_rup_196_152_source" = Rail_RUP_196_152_Blocked +
+  options [document = false, quick_and_dirty = false]
+  sessions Rail_RUP_Source_Generic
+  theories Rail_RUP_196_152_Source_Data Rail_RUP_196_152_Source

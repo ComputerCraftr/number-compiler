@@ -47,27 +47,36 @@ def test_source_rows_bind_exact_cnf_and_keep_injective_order(
         rail_source_rows.source_rows(196, 999, b"expected")
 
 
-def test_seed196_source_data_matches_pinned_cnf_and_guarded_renderer() -> None:
+@pytest.mark.parametrize(
+    ("seed", "cut"),
+    [(12, 108), (37, 188), (97, 157), (97, 158), (196, 151), (196, 152)],
+)
+def test_source_data_matches_pinned_cnf_and_guarded_renderer(
+    seed: int, cut: int
+) -> None:
     from copy import deepcopy
     from dataclasses import replace
     from pathlib import Path
 
     from devtools.verification.rail_rup_import import parse
-    from devtools.verification.rail_source_hol import render_source
+    from devtools.verification.rail_source_hol import render_source, render_source_check
 
     root = Path(__file__).resolve().parents[3]
     fixtures = Path(__file__).with_name("rail_rup_fixtures")
-    stem = "seed196-cut151-cover-return"
+    stem = f"seed{seed}-cut{cut}-cover-return"
     cnf = (fixtures / f"{stem}.cnf").read_bytes()
     proof = (fixtures / f"{stem}.lrat").read_bytes()
     imported = parse(cnf, proof)
-    source = rail_source_rows.source_rows(196, 151, cnf)
+    source = rail_source_rows.source_rows(seed, cut, cnf)
     result = render_source(source, imported)
-    theory = (
-        root
-        / "proofs/isabelle/shared/arithmetic/rail_rup_196_151_source/Rail_RUP_196_151_Source_Data.thy"
+    directory = (
+        root / "proofs/isabelle/shared/arithmetic" / f"rail_rup_{seed}_{cut}_source"
     )
+    theory = directory / f"Rail_RUP_{seed}_{cut}_Source_Data.thy"
     assert theory.read_text(encoding="ascii") == result
+    if (seed, cut) != (196, 151):
+        checked = directory / f"Rail_RUP_{seed}_{cut}_Source.thy"
+        assert checked.read_text(encoding="ascii") == render_source_check(seed, cut)
     assert len(source["words"]) == len({tuple(w) for w in source["words"]})
     changed = deepcopy(source)
     changed["rows"][-1][1] = []
