@@ -29,3 +29,21 @@ For a powered route, check composition against a small literal oracle and
 bound the actual work through the registry. An admitted seed-one base-six
 request must execute zero chronological steps. Test fallback separately,
 including the first intermediate budget refusal.
+
+## Shared proof interfaces
+
+The audit at `16351ddaa` covered 711 project sessions. Counts below are
+descendants through heap parents alone and through all declared session
+edges, excluding the owner. They measure potential invalidation, not actual
+rebuilds or uses of an individual lemma. Add independent leaves first.
+
+| Interface and owner | Existing definitions | Session descendants | Next adapter |
+| --- | --- | --- | --- |
+| Radix fold, open-pair owner | `even_owner_reverse_scan_value` and `six_fold_append_value` | Finite Word 6/6, Six Cap 0/0 | Use radix, accumulator, MSD-first digits. Reverse once for LSD-first value. |
+| Ordered affine action, base-six owner | `apply_effect`, `then_effect`, `dyadic_effect` and `six_affine_square`, `six_funpow_double` | Temporal Clock Jumps 1/1, Six Cap 0/0 | State composition and powers over a semiring. Keep subtraction in the signed ring adapter. |
+| Carry scan, open-pair owner | `decimal_block_run m ds c` delegates to `decimal_multiplier_columns m c ds` | Shared Carry Dynamics 100/648, Generic Carry 7/7 | Pass radix, multiplier, incoming carry, LSD-first digits. Retain the decimal boundary adapter. |
+| Exact casts, XOR issuer owner | HOL `zdiv_int`, `zmod_int` and scaled floor division | XOR issuer 0/0, fractional carry 2/2, Antihydra 3/5, Comma Chart Action 4/317 | Require positive divisor and scale. Prove nonnegativity before converting signed clearance to natural width. |
+
+Migrate the open and octal consumers first. Keep XOR and ordinary carry
+laws separate. Verify each replacement on its affected sessions before
+changing any shared parent.
