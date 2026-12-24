@@ -135,9 +135,17 @@ proof -
   have lower: "\<And>xs ps x. (xs,ps) \<in> set ?blocks \<Longrightarrow> x \<in> set xs \<Longrightarrow> 257 + length rows \<le> x"
     using block_member rail_allocate_above unfolding rail_index_groups_def by blast
   have bounds: "\<And>xs ps x. (xs,ps) \<in> set ?blocks \<Longrightarrow> x \<in> set xs \<Longrightarrow> 256 < x"
-    using lower by arith
+  proof -
+    fix xs ps x
+    assume block: "(xs,ps) \<in> set ?blocks" and mem: "x \<in> set xs"
+    show "256 < x" using lower[OF block mem] by arith
+  qed
   have separate: "\<And>xs ps x. (xs,ps) \<in> set ?blocks \<Longrightarrow> x \<in> set xs \<Longrightarrow> x \<notin> set ?bad"
-    using lower unfolding rail_index_bad_def by auto
+  proof -
+    fix xs ps x
+    assume block: "(xs,ps) \<in> set ?blocks" and mem: "x \<in> set xs"
+    show "x \<notin> set ?bad" using lower[OF block mem] unfolding rail_index_bad_def by simp
+  qed
   have typed: "\<And>xs ps x y. (xs,ps) \<in> set ?blocks \<Longrightarrow> (x,y) \<in> set ps \<Longrightarrow> x \<in> set ?bad \<and> y \<in> set xs"
     unfolding rail_index_blocks_def rail_index_bad_def rail_membership_edge_iff by auto
   have avoid: "\<And>xs ps y. (xs,ps) \<in> set ?blocks \<Longrightarrow> y \<in> ?chosen \<Longrightarrow> (?selected,y) \<notin> set ps"
