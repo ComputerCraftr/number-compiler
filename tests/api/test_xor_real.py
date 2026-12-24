@@ -132,7 +132,7 @@ def test_pi_finite_cut_and_exceptional_three_refuse(
 def test_integer_root_and_fraction_keep_dynamic_width(
     family: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    packets = []
+    packets: list[dict[str, object]] = []
     for seed in ("2", "2/1", "sqrt(4)"):
         assert (
             main(
