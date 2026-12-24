@@ -27,16 +27,21 @@ proof -
   proof (cases "i < 13")
     case True
     have member: "take 5 (drop i xs) \<in> buckets ! i" by (rule windows[OF True])
-    show ?thesis using member True size
-      by (auto simp: rail5_project4_def nth_append nth_map)
+    have projected: "take 4 (take 5 (drop i xs)) \<in> take 4 ` (buckets ! i)"
+      by (rule imageI[OF member])
+    show ?thesis using projected True size
+      by (simp add: rail5_project4_def nth_append nth_map)
   next
     case False
     have i: "i = 13" using ix False by arith
+    have nz: "buckets \<noteq> []" using size by auto
     have member: "take 5 (drop 12 xs) \<in> last buckets"
-      using windows[of 12] size by (simp add: last_conv_nth)
+      using windows[of 12] size by (simp add: last_conv_nth[OF nz])
     have slice: "take 4 (drop 13 xs) = drop 1 (take 5 (drop 12 xs))"
       by (simp add: drop_take drop_drop)
-    show ?thesis using member size
+    have projected: "drop 1 (take 5 (drop 12 xs)) \<in> drop 1 ` last buckets"
+      by (rule imageI[OF member])
+    show ?thesis using projected size
       by (simp add: i rail5_project4_def nth_append slice)
   qed
   show ?thesis using len bucket unfolding seed196_cover_def by blast
@@ -54,6 +59,7 @@ proof (cases "i < 13")
 next
   case False
   have i: "i = 13" using ix False by arith
+  have nz: "A \<noteq> []" "B \<noteq> []" using sizes by auto
   have last: "last A \<subseteq> last B" using included[of 12] sizes
     by (simp add: last_conv_nth)
   show ?thesis using image_mono[OF last] sizes
