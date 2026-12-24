@@ -589,3 +589,7 @@ session Double_Reverse_Quadratic_Y3_Error in quadratic_y3_error = Double_Reverse
   options [document = false, quick_and_dirty = false]
   sessions Double_Reverse_Quadratic_Scaled_Hull
   theories Double_Reverse_Quadratic_Y3_Error
+
+session Double_Reverse_Seed196_RUP_Second_Image in seed196_rup_second_image = Double_Reverse_Seed196_RUP_First_Image +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Seed196_RUP_Second_Image
