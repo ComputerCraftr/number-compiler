@@ -120,6 +120,17 @@ def test_initial_guard_refusal_does_not_open_the_transfer(
         assert term.admit_prefix_continuation(3) is None
 
 
+def _refused_continuation(compiler: NumberCompiler) -> SelectedWidth:
+    refused = compiler.project_reversal_phase(
+        FiveReverseTermQuery(4, seed=25801, max_steps=4, max_state_bits=128),
+        LucasPhaseDemand(4),
+        "birth",
+    )
+    assert isinstance(refused, SelectedWidth)
+    assert refused.residue_mod9 is None
+    return refused
+
+
 def test_registered_selected_width_uses_the_finite_continuation(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -144,13 +155,7 @@ def test_registered_selected_width_uses_the_finite_continuation(
     assert isinstance(later, SelectedWidth)
     assert later.residue_mod9 == 2
     assert later.physical_admission_steps == 2
-    refused = compiler.project_reversal_phase(
-        FiveReverseTermQuery(4, seed=25801, max_steps=4, max_state_bits=128),
-        LucasPhaseDemand(4),
-        "birth",
-    )
-    assert isinstance(refused, SelectedWidth)
-    assert refused.residue_mod9 is None
+    refused = _refused_continuation(compiler)
     assert refused.physical_admission_steps == 2
     assert refused.reason == "later selected width needs a closed source seam"
     with FiveReverseTerm(2580003, 0, max_steps=4, max_state_bits=30) as term:
@@ -187,11 +192,5 @@ def test_registered_continuation_consumes_both_typed_clearance_channels(
     assert isinstance(result, SelectedWidth)
     assert result.residue_mod9 == 3
     assert observed == [(("initial-nonoverlap", 3), ("target-nonoverlap", 4))]
-    refused = compiler.project_reversal_phase(
-        FiveReverseTermQuery(4, seed=25801, max_steps=4, max_state_bits=128),
-        LucasPhaseDemand(4),
-        "birth",
-    )
-    assert isinstance(refused, SelectedWidth)
-    assert refused.residue_mod9 is None
+    refused = _refused_continuation(compiler)
     assert len(observed) == 1

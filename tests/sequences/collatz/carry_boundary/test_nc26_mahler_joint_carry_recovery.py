@@ -24,6 +24,7 @@ from number_compiler.sequences.collatz.carry_boundary.source_closed_port_action 
     SourceClosedPortAction,
     SourceCongruence,
 )
+from tests.support.reference_arithmetic import physical_collatz_literal
 
 
 def _digits(x: int) -> list[int]:
@@ -404,10 +405,7 @@ def test_demanded_carry_keeps_bounded_bulk_power(
             source, ticks, max_returns=returns, future_carry_port=port
         )
         assert actual is not None
-        value = source
-        for _ in range(ticks):
-            value = 3 * value + 1 if value & 1 else value // 2
-        assert actual.endpoint == value
+        assert actual.endpoint == physical_collatz_literal(source, ticks)
         assert powers[-1] == returns
     assert powers == [4, 16]
 
