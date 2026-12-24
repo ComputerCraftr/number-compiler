@@ -6,6 +6,7 @@ from typing import NoReturn, cast
 
 import pytest
 
+from number_compiler.kernels import reflected_multiply_module
 from number_compiler.resources.budget_exhausted import BudgetExhausted
 from number_compiler.sequences.double_reverse import open_period_fixed, rational
 
@@ -96,7 +97,7 @@ def test_low_cap_refuses_before_fixed_issuer(monkeypatch: pytest.MonkeyPatch) ->
 def test_real_native_fixed_words_match_exact_owner(
     radix: int, multiplier: int, value: Fraction
 ) -> None:
-    module = open_period_fixed.reflected_multiply_module()
+    module = reflected_multiply_module()
     kernel = getattr(module, "open_period_fixed_point", None)
     if not callable(kernel):
         pytest.skip("native fixed-period issuer is not installed")
@@ -209,7 +210,7 @@ def test_real_native_entry_via_api_and_cli(
     from number_compiler.api.number_api import NumberCompiler
     from number_compiler.arithmetic.contracts.family_identity import FamilyId
 
-    module = open_period_fixed.reflected_multiply_module()
+    module = reflected_multiply_module()
     kernel = getattr(module, "open_period_fixed_point", None)
     if not callable(kernel):
         pytest.skip("native fixed-period issuer is not installed")
