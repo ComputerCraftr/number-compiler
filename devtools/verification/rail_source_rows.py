@@ -11,6 +11,7 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+from typing import TypedDict
 
 from devtools.runs import run_reported
 from devtools.verification.rail_cycle_source_verify import (
@@ -20,7 +21,17 @@ from devtools.verification.rail_cycle_source_verify import (
 from devtools.verification.rail_rup_import import supported_fixture
 
 
-def source_rows(seed: int, cut: int, cnf: bytes) -> dict[str, object]:
+class SourceRows(TypedDict):
+    """Untrusted development witness in deterministic table order."""
+
+    seed: int
+    cut: int
+    cnf_sha256: str
+    words: list[list[int]]
+    rows: list[list[list[int]]]
+
+
+def source_rows(seed: int, cut: int, cnf: bytes) -> SourceRows:
     """Return ordered rows in an injective sorted table, after exact CNF comparison."""
     if not supported_fixture(seed, cut):
         raise ValueError("unsupported seed/cut")

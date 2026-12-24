@@ -1,0 +1,100 @@
+"""Render source-derived rail words as untrusted Isabelle data.
+
+The generated theorem checks a CNF/row encoding equality in HOL. Executable
+source reconstruction, the digest, and physical orbit refinement remain
+separate evidence, not kernel authority.
+"""
+
+import hashlib
+
+from devtools.verification.rail_rup_builder import RailFormula
+from devtools.verification.rail_rup_import import ImportedRup, supported_fixture
+from devtools.verification.rail_source_rows import SourceRows
+
+
+def render_source(data: SourceRows, imported: ImportedRup) -> str:
+    """Render bounded rows only after reconstructing the full pinned miter."""
+    seed, cut = data["seed"], data["cut"]
+    if not supported_fixture(seed, cut):
+        raise ValueError("unsupported fixture")
+    if data["cnf_sha256"] != imported.cnf_sha256:
+        raise ValueError("source and parsed CNF digests differ")
+    words, rows = data["words"], data["rows"]
+    if (
+        not words
+        or words != sorted(words)
+        or len({tuple(w) for w in words}) != len(words)
+    ):
+        raise ValueError("word table must be sorted and injective")
+    if any(
+        not word or any(type(d) is not int or d < 0 or d > 9 for d in word)
+        for word in words
+    ):
+        raise ValueError("invalid source word")
+    if not rows or any(
+        len(row) != 2
+        or not row[0]
+        or any(
+            type(index) is not int or index < 0 or index >= len(words)
+            for side in row
+            for index in side
+        )
+        or any(side != sorted(set(side)) for side in row)
+        for row in rows
+    ):
+        raise ValueError("invalid or unordered source rows")
+    bits = [imported.clauses[i][0][1] for i in range(256)]
+    formula = RailFormula()
+    for bit in bits:
+        formula.variables += 1
+        literal = formula.variables
+        formula.clause(literal if bit else -literal)
+    bad, _ = formula.domain(len(rows))
+    for index, (source, target) in enumerate(rows):
+        selectors, _ = formula.domain(len(source))
+        target_ids = set(target)
+        for selector, word_id in zip(selectors, source, strict=True):
+            if word_id in target_ids:
+                formula.clause(-bad[index], -selector)
+    text = f"p cnf {formula.variables} {len(formula.clauses)}\n"
+    text += "".join(" ".join(map(str, (*row, 0))) + "\n" for row in formula.clauses)
+    parsed = f"p cnf {imported.variables} {len(imported.clauses)}\n"
+    for clause in imported.clauses:
+        literals = (
+            variable if positive else -variable for variable, positive in clause
+        )
+        parsed += " ".join(map(str, (*literals, 0))) + "\n"
+    if (
+        text != parsed
+        or hashlib.sha256(text.encode("ascii")).hexdigest() != imported.cnf_sha256
+    ):
+        raise ValueError("source rows do not regenerate the pinned CNF")
+
+    name = f"rail_{seed}_{cut}_source"
+    theory = f"Rail_RUP_{seed}_{cut}_Source_Data"
+
+    def naturals(values: list[int]) -> str:
+        return "[" + ",".join(map(str, values)) + "]"
+
+    word_data = ",\n  ".join(map(naturals, words))
+    row_data = ",\n  ".join(f"({naturals(row[0])},{naturals(row[1])})" for row in rows)
+    bit_data = ",\n    ".join(
+        ",".join("True" if bit else "False" for bit in bits[i : i + 32])
+        for i in range(0, len(bits), 32)
+    )
+    return (
+        f'theory {theory}\n  imports "Rail_RUP_Indexed_Encoding.Rail_RUP_Indexed_Encoding"\n'
+        "begin\n\ntext \\<open>Untrusted finite source witness. The external source\n"
+        "  reconstruction is not itself an Isabelle source or orbit theorem.\\<close>\n\n"
+        f'definition {name}_words :: "nat list list" where\n'
+        f'  "{name}_words = [\n  {word_data}]"\n\n'
+        f'definition {name}_rows :: "(nat list \\<times> nat list) list" where\n'
+        f'  "{name}_rows = [\n  {row_data}]"\n\n'
+        f'definition {name}_bits :: "bool list" where\n'
+        f'  "{name}_bits = [\n    {bit_data}]"\n\n'
+        "ML \\<open>\n"
+        f" val checked = @{{thms {name}_words_def {name}_rows_def {name}_bits_def}};\n"
+        ' val _ = if null (Thm_Deps.all_oracles checked) then () else error "oracle";\n'
+        ' val _ = if Thm_Deps.has_skip_proof checked then error "skipped proof" else ();\n'
+        "\\<close>\n\nend\n"
+    )

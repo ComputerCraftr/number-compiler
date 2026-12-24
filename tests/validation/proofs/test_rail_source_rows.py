@@ -41,3 +41,37 @@ def test_source_rows_bind_exact_cnf_and_keep_injective_order(
         rail_source_rows.source_rows(196, 151, b"different")
     with pytest.raises(ValueError, match="unsupported"):
         rail_source_rows.source_rows(196, 999, b"expected")
+
+
+def test_seed196_source_data_matches_pinned_cnf_and_guarded_renderer() -> None:
+    from copy import deepcopy
+    from dataclasses import replace
+    from pathlib import Path
+
+    from devtools.verification.rail_rup_import import parse
+    from devtools.verification.rail_source_hol import render_source
+
+    root = Path(__file__).resolve().parents[3]
+    fixtures = Path(__file__).with_name("rail_rup_fixtures")
+    stem = "seed196-cut151-cover-return"
+    cnf = (fixtures / f"{stem}.cnf").read_bytes()
+    proof = (fixtures / f"{stem}.lrat").read_bytes()
+    imported = parse(cnf, proof)
+    source = rail_source_rows.source_rows(196, 151, cnf)
+    result = render_source(source, imported)
+    theory = (
+        root
+        / "proofs/isabelle/shared/arithmetic/rail_rup_196_151_source/Rail_RUP_196_151_Source_Data.thy"
+    )
+    assert theory.read_text(encoding="ascii") == result
+    assert len(source["words"]) == len({tuple(w) for w in source["words"]})
+    changed = deepcopy(source)
+    changed["rows"][-1][1] = []
+    with pytest.raises(ValueError, match="regenerate the pinned CNF"):
+        render_source(changed, imported)
+    first = imported.clauses[0][0]
+    bad = replace(
+        imported, clauses=(((first[0], not first[1]),), *imported.clauses[1:])
+    )
+    with pytest.raises(ValueError, match="regenerate the pinned CNF"):
+        render_source(source, bad)

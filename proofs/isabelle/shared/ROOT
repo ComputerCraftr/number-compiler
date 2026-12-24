@@ -138,3 +138,8 @@ session Rail_RUP_196_152_Blocked in "arithmetic/rail_rup_196_152_blocks" = Rail_
 session Rail_RUP_Indexed_Encoding in "arithmetic/rail_rup_encoding" = Rail_RUP_Soundness +
   options [document = false, quick_and_dirty = false]
   theories Rail_RUP_Indexed_Encoding
+
+session Rail_RUP_196_151_Source in "arithmetic/rail_rup_196_151_source" = Rail_RUP_196_151_Pilot +
+  options [document = false, quick_and_dirty = false]
+  sessions Rail_RUP_Indexed_Encoding
+  theories Rail_RUP_196_151_Source_Data Rail_RUP_196_151_Source
