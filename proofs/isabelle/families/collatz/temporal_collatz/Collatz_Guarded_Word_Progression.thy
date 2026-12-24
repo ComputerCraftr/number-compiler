@@ -406,39 +406,39 @@ physical duration, then refines the complete path through the actual physical
 recurrence. The selector remains responsible for proving each source guard;
 the theorem only consumes the resulting exact admitted word.\<close>
 
-definition collatz_6305_mixed_return_word :: "nat list \<Rightarrow> bool list" where
-  "collatz_6305_mixed_return_word tails =
-    concat (map collatz_6305_return_word tails)"
+definition collatz_three_border_return_mixed_return_word :: "nat list \<Rightarrow> bool list" where
+  "collatz_three_border_return_mixed_return_word tails =
+    concat (map collatz_three_border_return_word tails)"
 
-lemma collatz_6305_mixed_return_clocks:
-  "collatz_normalized_clock (collatz_6305_mixed_return_word tails) =
+lemma collatz_three_border_return_mixed_return_clocks:
+  "collatz_normalized_clock (collatz_three_border_return_mixed_return_word tails) =
       (2 * length tails, sum_list (map (\<lambda>j. j+2) tails))"
-  "collatz_physical_ticks (collatz_6305_mixed_return_word tails) =
+  "collatz_physical_ticks (collatz_three_border_return_mixed_return_word tails) =
       sum_list (map (\<lambda>j. j+4) tails)"
 proof -
-  show "collatz_normalized_clock (collatz_6305_mixed_return_word tails) =
+  show "collatz_normalized_clock (collatz_three_border_return_mixed_return_word tails) =
       (2 * length tails, sum_list (map (\<lambda>j. j+2) tails))"
     by (induction tails)
-      (simp_all add: collatz_6305_mixed_return_word_def
-        collatz_6305_return_word_def collatz_normalized_clock_def
+      (simp_all add: collatz_three_border_return_mixed_return_word_def
+        collatz_three_border_return_word_def collatz_normalized_clock_def
         count_list_append algebra_simps)
-  show "collatz_physical_ticks (collatz_6305_mixed_return_word tails) =
+  show "collatz_physical_ticks (collatz_three_border_return_mixed_return_word tails) =
       sum_list (map (\<lambda>j. j+4) tails)"
     by (induction tails)
       (simp_all add: collatz_physical_ticks_def
-        collatz_6305_mixed_return_word_def collatz_6305_return_word_def
+        collatz_three_border_return_mixed_return_word_def collatz_three_border_return_word_def
         count_list_append algebra_simps)
 qed
 
-theorem collatz_6305_mixed_returns_refine_physical:
+theorem collatz_three_border_return_mixed_returns_refine_physical:
   assumes admitted:
     "collatz_guarded_normalized_word_admitted
-      (collatz_6305_mixed_return_word tails) source"
+      (collatz_three_border_return_mixed_return_word tails) source"
   shows "collatz_guarded_normalized_word_endpoint
-      (collatz_6305_mixed_return_word tails) source =
+      (collatz_three_border_return_mixed_return_word tails) source =
     (physical_collatz ^^ sum_list (map (\<lambda>j. j+4) tails)) source"
 proof -
-  let ?word = "collatz_6305_mixed_return_word tails"
+  let ?word = "collatz_three_border_return_mixed_return_word tails"
   have word_refines:
     "collatz_guarded_normalized_word_endpoint ?word source =
       (physical_collatz ^^ (length ?word + count_list ?word True)) source"
@@ -447,11 +447,11 @@ proof -
   have duration:
     "length ?word + count_list ?word True =
       sum_list (map (\<lambda>j. j+4) tails)"
-    using collatz_6305_mixed_return_clocks(2)[of tails]
+    using collatz_three_border_return_mixed_return_clocks(2)[of tails]
     by (simp add: collatz_physical_ticks_def)
   have refinement:
     "collatz_guarded_normalized_word_endpoint
-        (collatz_6305_mixed_return_word tails) source =
+        (collatz_three_border_return_mixed_return_word tails) source =
       (physical_collatz ^^ sum_list (map (\<lambda>j. j+4) tails)) source"
     using word_refines duration by simp
   show ?thesis
@@ -500,8 +500,8 @@ ML \<open>
       collatz_cyclic_source_consumer collatz_canonical_rotation_source_consumer
       collatz_witness_then_cyclic_source_consumer
       collatz_guarded_word_midpoint_composition
-      collatz_6305_mixed_return_clocks
-      collatz_6305_mixed_returns_refine_physical}) then ()
+      collatz_three_border_return_mixed_return_clocks
+      collatz_three_border_return_mixed_returns_refine_physical}) then ()
     else error "Guarded Collatz word progression depends on an oracle";
   val _ = if Thm_Deps.has_skip_proof
     @{thms collatz_witness_then_cyclic_source_consumer}

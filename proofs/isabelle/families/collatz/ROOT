@@ -12,7 +12,7 @@ session Collatz_Cylinder_Refinement in temporal_collatz = Shared_S_Arithmetic +
     Collatz_Guarded_Word_Progression
     Collatz_Boundary_Macros
     Collatz_Border_Return_Refinement
-    Collatz_6305_Odd_Endpoint_Cylinder
+    Collatz_Three_Border_Return_Odd_Endpoint_Cylinder
     Collatz_Edge_Digit_Cycle_Refinement
     Collatz_Centered_Carry_Signal
     Collatz_Physical_One_Cycle

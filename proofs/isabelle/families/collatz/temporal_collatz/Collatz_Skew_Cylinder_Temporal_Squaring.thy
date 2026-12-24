@@ -792,8 +792,8 @@ selector for later tails.  Its normalized affine action is computed once from
 the shared dyadic-word algebra; the extra odd-endpoint bit is handled by the
 existing repetition-cylinder theorem below this action boundary.\<close>
 
-definition collatz_6305_return_word :: "nat \<Rightarrow> bool list" where
-  "collatz_6305_return_word j = True # replicate j False @ [True]"
+definition collatz_three_border_return_word :: "nat \<Rightarrow> bool list" where
+  "collatz_three_border_return_word j = True # replicate j False @ [True]"
 lemma collatz_dyadic_false_run_action:
   "collatz_joint_dyadic_word (replicate j False @ [True]) =
     \<lparr>joint_dyadic_steps = j+1,
@@ -817,8 +817,8 @@ next
       (simp add: collatz_joint_dyadic_then_def collatz_joint_dyadic_atom_def
         power_Suc algebra_simps)
 qed
-theorem collatz_6305_return_action_exact:
-  "collatz_joint_dyadic_word (collatz_6305_return_word j) =
+theorem collatz_three_border_return_action_exact:
+  "collatz_joint_dyadic_word (collatz_three_border_return_word j) =
     \<lparr>joint_dyadic_steps = j+2,
       joint_dyadic_gain = 9,
       joint_dyadic_offset = 3+2^(j+1),
@@ -834,47 +834,47 @@ proof -
     by (rule collatz_dyadic_false_run_action)
   show ?thesis
     using tail
-    by (simp add: collatz_6305_return_word_def
+    by (simp add: collatz_three_border_return_word_def
         collatz_joint_dyadic_word.simps collatz_joint_dyadic_then_def
         collatz_joint_dyadic_atom_def power_Suc algebra_simps)
 qed
-theorem collatz_6305_return_affine_endpoint:
+theorem collatz_three_border_return_affine_endpoint:
   "collatz_joint_dyadic_endpoint
-      (collatz_joint_dyadic_word (collatz_6305_return_word j)) (of_nat x) =
+      (collatz_joint_dyadic_word (collatz_three_border_return_word j)) (of_nat x) =
     (9*of_nat x + of_nat (3+2^(j+1))) / (2::rat)^(j+2)"
   by (simp add: collatz_joint_dyadic_endpoint_def
-      collatz_6305_return_action_exact)
-theorem collatz_6305_return_powered_source_cylinder:
+      collatz_three_border_return_action_exact)
+theorem collatz_three_border_return_powered_source_cylinder:
   assumes source: "collatz_guarded_normalized_word_admitted
-      (collatz_6305_return_word j) x"
+      (collatz_three_border_return_word j) x"
   shows "collatz_guarded_normalized_word_admitted
-      (concat (replicate repeats (collatz_6305_return_word j))) x
+      (concat (replicate repeats (collatz_three_border_return_word j))) x
       \<longleftrightarrow>
     (2::int)^(repeats*(j+2)) dvd
       ((2::int)^(j+2)-9)*int x - int (3+2^(j+1))"
 proof -
-  have word_length: "length (collatz_6305_return_word j) = j+2"
-    by (simp add: collatz_6305_return_word_def)
+  have word_length: "length (collatz_three_border_return_word j) = j+2"
+    by (simp add: collatz_three_border_return_word_def)
   have word_action:
-    "collatz_joint_dyadic_word (collatz_6305_return_word j) =
+    "collatz_joint_dyadic_word (collatz_three_border_return_word j) =
       \<lparr>joint_dyadic_steps = j+2,
         joint_dyadic_gain = 9,
         joint_dyadic_offset = 3+2^(j+1),
         joint_dyadic_sum_gain = 3*2^(j+2)+3,
         joint_dyadic_sum_offset = 3*2^(j+1)+1\<rparr>"
-    by (rule collatz_6305_return_action_exact)
+    by (rule collatz_three_border_return_action_exact)
   have one_word_defect:
-    "collatz_temporal_word_defect (collatz_6305_return_word j) x =
+    "collatz_temporal_word_defect (collatz_three_border_return_word j) x =
       ((2::int)^(j+2)-9)*int x - int (3+2^(j+1))"
     unfolding collatz_temporal_word_defect_def
     by (simp only: word_action word_length collatz_joint_dyadic_word_steps;
         simp add: power_Suc algebra_simps)
   have generic:
     "collatz_guarded_normalized_word_admitted
-        (concat (replicate repeats (collatz_6305_return_word j))) x
+        (concat (replicate repeats (collatz_three_border_return_word j))) x
         \<longleftrightarrow>
-      (2::int)^(repeats * length (collatz_6305_return_word j)) dvd
-        collatz_temporal_word_defect (collatz_6305_return_word j) x"
+      (2::int)^(repeats * length (collatz_three_border_return_word j)) dvd
+        collatz_temporal_word_defect (collatz_three_border_return_word j) x"
     by (rule collatz_guarded_word_repetition_dyadic_cylinder[OF source])
   show ?thesis
     using generic
@@ -964,9 +964,9 @@ ML \<open>
       collatz_guarded_word_repetition_cylinder
       collatz_guarded_word_repetition_dyadic_cylinder
       collatz_all_odd_word_admitted collatz_all_odd_word_physical_clock
-      collatz_repeated_word_clock collatz_6305_return_action_exact
-      collatz_6305_return_affine_endpoint
-      collatz_6305_return_powered_source_cylinder}) then ()
+      collatz_repeated_word_clock collatz_three_border_return_action_exact
+      collatz_three_border_return_affine_endpoint
+      collatz_three_border_return_powered_source_cylinder}) then ()
     else error "Temporal Collatz squaring depends on an oracle";
 \<close>
 
