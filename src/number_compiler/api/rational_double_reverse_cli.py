@@ -14,6 +14,8 @@ from number_compiler.arithmetic.contracts.input_validation import require_intege
 if TYPE_CHECKING:
     from fractions import Fraction
 
+    from number_compiler.arithmetic.fields.certified_pi import PiOffset
+
 
 @dataclass(frozen=True, slots=True)
 class RationalDoubleReverseRequest:
@@ -83,9 +85,19 @@ def execute_rational_double_reverse(
     return 0
 
 
+def pi_default_window(offset: int, ticks: int) -> tuple[int, int]:
+    """Cover the integer anchor, all possible tick growth, and 16 fractional digits."""
+    width = (offset + 4).bit_length() + ticks
+    if width + 16 > 4096:
+        raise ValueError("pi default window exceeds the digit bound")
+    return 1 - width, width + 16
+
+
 @dataclass(frozen=True, slots=True)
 class SquareRootDoubleReverseRequest:
-    radicand: Fraction
+    """An irrational source band; degree is ignored for a PiOffset."""
+
+    radicand: Fraction | PiOffset
     index: int
     presentation: PresentationOptions
     max_steps: int

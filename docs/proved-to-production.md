@@ -150,3 +150,11 @@ unchanged warm inventories separately before replacing a certificate.
   samples those results. No tracked producer of the individual lemmas
   was found. A single checked interval fold must preserve the endpoint
   inequalities and translation to high fibers before replacing them.
+
+## Open pi sources and reverse-add
+
+The radix-marked multiply/reverse window accepts a certified pi offset through
+its bounded open-tail source; this does not certify an infinite output scalar.
+Reverse-add retains its exact rational admission: an open pi source still needs
+a unique source-linked carry phase before that family can accept it. The
+strict expected-failure CLI test records this outstanding boundary.

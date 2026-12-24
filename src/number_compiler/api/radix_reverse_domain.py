@@ -1,7 +1,13 @@
 """Typed supported domains for exact radix-marked reversal."""
 
+from __future__ import annotations
+
 from abc import ABC, abstractmethod
 from fractions import Fraction
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from number_compiler.arithmetic.fields.certified_pi import PiOffset
 
 from number_compiler.api.query_types import TermQuery
 from number_compiler.arithmetic.contracts.family_identity import FamilyId
@@ -233,7 +239,7 @@ class RadixReverseAPI(ABC):
 
     def root_reverse_band(
         self,
-        radicand: Fraction,
+        radicand: Fraction | PiOffset,
         degree: int,
         ticks: int,
         start: int,

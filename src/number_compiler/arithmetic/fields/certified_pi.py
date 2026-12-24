@@ -50,32 +50,38 @@ def _atan_scaled_bounds(
 
 
 def pi_scaled_floor(
-    source: PiOffset, digits: int, max_state_bits: int, charge: Callable[[int], None]
+    source: PiOffset,
+    digits: int,
+    max_state_bits: int,
+    charge: Callable[[int], None],
+    *,
+    radix: int = 8,
 ) -> int:
-    """Prove floor((offset+pi)*8**digits) with exact rational bounds."""
+    """Prove floor((offset+pi)*radix**digits) with exact rational bounds."""
     if type(source) is not PiOffset:
         raise TypeError("pi source must be PiOffset")
-    require_integer(digits, "octal source digits", 0, 4096)
+    require_integer(radix, "source radix", 2, 36)
+    require_integer(digits, "source digits", 0, 4096)
     require_integer(max_state_bits, "maximum state bits", 1)
     extra = 8
     while True:
         precision = digits + extra
         if precision > 8192:
             raise BudgetExhausted("pi prefix exceeds precision budget")
-        charge(3 * precision + source.offset.bit_length() + 1)
-        scale = radix_scale(8, precision, max_state_bits, label="xor-octal")
+        charge((radix - 1).bit_length() * precision + source.offset.bit_length() + 1)
+        scale = radix_scale(radix, precision, max_state_bits, label="pi-source")
         lo5, hi5 = _atan_scaled_bounds(5, scale, charge)
         lo239, hi239 = _atan_scaled_bounds(239, scale, charge)
-        lo = scale_product(lo5, 16, max_state_bits, label="xor-octal") - scale_product(
-            hi239, 4, max_state_bits, label="xor-octal"
+        lo = scale_product(lo5, 16, max_state_bits, label="pi-source") - scale_product(
+            hi239, 4, max_state_bits, label="pi-source"
         )
-        hi = scale_product(hi5, 16, max_state_bits, label="xor-octal") - scale_product(
-            lo239, 4, max_state_bits, label="xor-octal"
+        hi = scale_product(hi5, 16, max_state_bits, label="pi-source") - scale_product(
+            lo239, 4, max_state_bits, label="pi-source"
         )
-        anchor = scale_product(source.offset, scale, max_state_bits, label="xor-octal")
+        anchor = scale_product(source.offset, scale, max_state_bits, label="pi-source")
         if lo < 0 or hi < lo or (anchor + hi).bit_length() > max_state_bits:
             raise BudgetExhausted("pi enclosure exceeds state budget")
-        divisor = radix_scale(8, extra, max_state_bits, label="xor-octal")
+        divisor = radix_scale(radix, extra, max_state_bits, label="pi-source")
         lower, upper = (anchor + lo) // divisor, (anchor + hi) // divisor
         if lower == upper:
             return lower

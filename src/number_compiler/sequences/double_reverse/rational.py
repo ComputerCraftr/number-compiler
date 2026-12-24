@@ -111,18 +111,34 @@ def require_radix_domain(radix: int, multiplier: int) -> None:
         raise ValueError("unsupported radix-marked reversal family")
 
 
+def require_radix_tick(
+    ticks: int, max_steps: int, max_bits: int, *, decimal: bool = False
+) -> None:
+    """Validate a physical even tick and its resource limits for any source."""
+    prefix = "2rev10 " if decimal else ""
+    require_integer(ticks, f"{prefix}physical tick", 0)
+    require_integer(max_steps, f"maximum {prefix}steps", 0)
+    require_integer(max_bits, f"maximum {prefix}state bits", 1)
+    if ticks % 2:
+        raise ValueError(
+            "rational 2rev10 requires an even physical tick"
+            if decimal
+            else "radix-marked reversal requires an even physical tick"
+        )
+    if ticks > max_steps:
+        raise BudgetExhausted(
+            "rational 2rev10 tick exceeds --max-steps"
+            if decimal
+            else "physical tick exceeds --max-steps"
+        )
+
+
 def require_radix_inputs(
     seed: Fraction, ticks: int, max_steps: int, max_bits: int
 ) -> None:
     if type(seed) is not Fraction or seed < 0:
         raise ValueError("seed must be a nonnegative exact fraction")
-    require_integer(ticks, "physical tick", 0)
-    require_integer(max_steps, "maximum steps", 0)
-    require_integer(max_bits, "maximum state bits", 1)
-    if ticks % 2:
-        raise ValueError("radix-marked reversal requires an even physical tick")
-    if ticks > max_steps:
-        raise BudgetExhausted("physical tick exceeds --max-steps")
+    require_radix_tick(ticks, max_steps, max_bits)
     _fraction_cap(seed, max_bits)
 
 
@@ -566,10 +582,4 @@ def require_even_inputs(
 ) -> None:
     if type(seed) is not Fraction or seed < 0:
         raise ValueError("rational 2rev10 seed must be a nonnegative exact Fraction")
-    require_integer(ticks, "2rev10 physical tick", 0)
-    require_integer(max_steps, "maximum 2rev10 steps", 0)
-    require_integer(max_state_bits, "maximum 2rev10 state bits", 1)
-    if ticks % 2:
-        raise ValueError("rational 2rev10 requires an even physical tick")
-    if ticks > max_steps:
-        raise BudgetExhausted("rational 2rev10 tick exceeds --max-steps")
+    require_radix_tick(ticks, max_steps, max_state_bits, decimal=True)

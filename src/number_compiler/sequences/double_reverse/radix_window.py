@@ -6,6 +6,7 @@ from math import isqrt
 
 from number_compiler.arithmetic.carry.ordered_radix_response import OrderedRadixResponse
 from number_compiler.arithmetic.contracts.input_validation import require_integer
+from number_compiler.arithmetic.fields.certified_pi import PiOffset, pi_scaled_floor
 from number_compiler.resources.budget_exhausted import BudgetExhausted
 from number_compiler.sequences.double_reverse.parent_relative_rails import (
     relative_cell_with_carry,
@@ -17,6 +18,7 @@ from number_compiler.sequences.double_reverse.rational import (
     require_even_inputs,
     require_radix_domain,
     require_radix_inputs,
+    require_radix_tick,
     scale_product,
 )
 
@@ -111,7 +113,7 @@ def estimate_source_work(
 
 
 def root_even_band(
-    radicand: Fraction,
+    radicand: Fraction | PiOffset,
     ticks: int,
     start: int,
     count: int,
@@ -126,38 +128,72 @@ def root_even_band(
     """Read a signed, left-to-right window (units 0, tenths 1) exactly."""
     require_radix_domain(radix, multiplier)
     label = f"{multiplier}rev{radix}"
-    if label == "2rev10":
-        require_even_inputs(radicand, ticks, max_steps, max_state_bits)
+    if isinstance(radicand, Fraction):
+        if label == "2rev10":
+            require_even_inputs(radicand, ticks, max_steps, max_state_bits)
+        else:
+            require_radix_inputs(radicand, ticks, max_steps, max_state_bits)
+        require_integer(degree, "root degree", 1, 64)
+        check_fraction_size(
+            radicand, max_state_bits, f"{label} root seed exceeds --max-state-bits"
+        )
+    elif type(radicand) is PiOffset:
+        require_radix_tick(ticks, max_steps, max_state_bits, decimal=label == "2rev10")
+        require_integer(radicand.offset, "pi integer offset", 0)
+        if radicand.offset.bit_length() > max_state_bits:
+            raise BudgetExhausted(f"{label} pi source exceeds --max-state-bits")
     else:
-        require_radix_inputs(radicand, ticks, max_steps, max_state_bits)
-    require_integer(degree, "root degree", 1, 64)
-    check_fraction_size(
-        radicand, max_state_bits, f"{label} root seed exceeds --max-state-bits"
-    )
+        raise TypeError("radix window requires a root or pi source")
     require_integer(start, "radix window start")
     require_integer(count, "radix window count", 1, 4096)
     require_integer(max_work, "maximum radix-window work", 1)
-    exact_check_work = estimate_root_work(
-        radicand.numerator.bit_length(), degree
-    ) + estimate_root_work(radicand.denominator.bit_length(), degree)
-    if exact_check_work > max_work:
-        raise BudgetExhausted(f"{label} root seed exceeds the radix work limit")
-    if exact_root(radicand, degree, max_state_bits, label=label) is not None:
-        kind = "perfect-square" if degree == 2 else "perfect-power"
-        raise ValueError(f"{kind} radicands must use the exact rational seed")
+    exact_check_work = 0
+    if isinstance(radicand, Fraction):
+        exact_check_work = estimate_root_work(
+            radicand.numerator.bit_length(), degree
+        ) + estimate_root_work(radicand.denominator.bit_length(), degree)
+        if exact_check_work > max_work:
+            raise BudgetExhausted(f"{label} root seed exceeds the radix work limit")
+        if exact_root(radicand, degree, max_state_bits, label=label) is not None:
+            kind = "perfect-square" if degree == 2 else "perfect-power"
+            raise ValueError(f"{kind} radicands must use the exact rational seed")
     pairs = ticks // 2
     width = count + 2 * pairs
     exponent = start + count + pairs - 1
     if radix.bit_length() * width > max_state_bits:
         raise BudgetExhausted(f"{label} dependency window exceeds --max-state-bits")
-    source_work = exact_check_work + estimate_source_work(
-        radicand, degree, exponent, radix
-    )
-    if width + pairs * (count + pairs - 1) + source_work > max_work:
+    spent = width + pairs * (count + pairs - 1)
+    if spent > max_work:
         raise BudgetExhausted(f"{label} dependency window exceeds the radix work limit")
-    encoded = _root_decimal_floor(
-        radicand, degree, exponent, max_state_bits, radix, label
-    )
+    if isinstance(radicand, PiOffset):
+
+        def charge(units: int) -> None:
+            nonlocal spent
+            if units > max_work - spent:
+                raise BudgetExhausted(f"{label} pi source exceeds the radix work limit")
+            spent += units
+
+        encoded = pi_scaled_floor(
+            radicand, max(0, exponent), max_state_bits, charge, radix=radix
+        )
+        if exponent < 0:
+            power = -exponent
+            if power >= encoded.bit_length():
+                encoded = 0
+            else:
+                charge(power * radix.bit_length() * max(1, power.bit_length()))
+                encoded //= radix_scale(radix, power, max_state_bits)
+    else:
+        source_work = exact_check_work + estimate_source_work(
+            radicand, degree, exponent, radix
+        )
+        if spent + source_work > max_work:
+            raise BudgetExhausted(
+                f"{label} dependency window exceeds the radix work limit"
+            )
+        encoded = _root_decimal_floor(
+            radicand, degree, exponent, max_state_bits, radix, label
+        )
     row = bytearray(width)
     for index in range(width - 1, -1, -1):
         encoded, row[index] = divmod(encoded, radix)

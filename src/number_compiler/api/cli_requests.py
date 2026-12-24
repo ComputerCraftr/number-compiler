@@ -590,6 +590,10 @@ def parse_request(
 
             if isinstance(args.seed, Fraction):
                 return _rational_double_reverse_request(args, demanded_family)
+            from number_compiler.arithmetic.fields.certified_pi import PiOffset
+
+            if isinstance(args.seed, PiOffset):
+                return _square_root_double_reverse_request(args, demanded_family)
             if isinstance(args.seed, RootSeed):
                 root = exact_root(
                     args.seed.radicand,
@@ -784,16 +788,28 @@ def _square_root_double_reverse_request(
         "spatial_band_count",
         "no_value",
     }
+    from number_compiler.arithmetic.fields.certified_pi import PiOffset
+
+    is_pi = isinstance(args.seed, PiOffset)
     if family is FamilyId.DOUBLE_REVERSE:
         if (
             args.nth is None
-            or args.info != [ObservationId.SPATIAL_DIGIT_BAND.value]
+            or (
+                args.info != [ObservationId.SPATIAL_DIGIT_BAND.value]
+                and not (is_pi and not args.info)
+            )
             or set(getattr(args, "_specified", {})) - allowed
         ):
             raise ValueError(
                 "square-root 2rev10 needs even --nth and --info spatial.digit-band"
             )
         band_start, band_count = args.spatial_band_start, args.spatial_band_count
+        default_pi = (
+            is_pi
+            and not args.info
+            and not {"spatial_band_start", "spatial_band_count"}
+            & set(getattr(args, "_specified", {}))
+        )
     else:
         allowed = {
             "seed",
@@ -814,7 +830,8 @@ def _square_root_double_reverse_request(
         ):
             raise ValueError("root source needs even --nth and root-band bounds")
         band_start, band_count = args.root_band_start, args.root_band_count
-        if band_start is None or band_count is None:
+        default_pi = is_pi and band_start is None and band_count is None
+        if (band_start is None or band_count is None) and not default_pi:
             raise ValueError(
                 "root source requires --root-band-start and --root-band-count"
             )
@@ -822,11 +839,15 @@ def _square_root_double_reverse_request(
 
     limit = require_integer(args.max_index_bits, "--max-index-bits", 1)
     ticks = bounded_index(args.nth, limit)
+    if default_pi:
+        from number_compiler.api.rational_double_reverse_cli import pi_default_window
+
+        band_start, band_count = pi_default_window(args.seed.offset, ticks)
     start = require_integer(band_start, "radix window start")
     count = require_integer(band_count, "radix window count", 1, 4096)
     admit_bounds(start, count, limit, max_output_bits=args.max_output_bits)
     return SquareRootDoubleReverseRequest(
-        args.seed.radicand,
+        args.seed if is_pi else args.seed.radicand,
         ticks,
         PresentationOptions(
             format=OutputFormatId(args.format),
@@ -837,7 +858,7 @@ def _square_root_double_reverse_request(
         args.max_state_bits,
         start,
         count,
-        args.seed.degree,
+        1 if is_pi else args.seed.degree,
         family,
         (
             1_000_000

@@ -30,12 +30,18 @@ def _independent_pi_bounds(terms: int) -> tuple[Fraction, Fraction]:
 
 def test_pi_prefix_is_bracketed_without_floats() -> None:
     low, high = _independent_pi_bounds(56)
-    for digits in (0, 1, 8, 24, 48):
-        scale = 8**digits
-        lower = ((120 + low) * scale).__floor__()
-        upper = ((120 + high) * scale).__floor__()
-        assert lower == upper
-        assert pi_scaled_floor(PiOffset(120), digits, 4096, lambda _: None) == lower
+    for radix in (6, 8, 10, 14):
+        for digits in (0, 1, 8, 24, 48):
+            scale = radix**digits
+            lower = ((120 + low) * scale).__floor__()
+            upper = ((120 + high) * scale).__floor__()
+            assert lower == upper
+            assert (
+                pi_scaled_floor(
+                    PiOffset(120), digits, 4096, lambda _: None, radix=radix
+                )
+                == lower
+            )
     with pytest.raises(BudgetExhausted):
         pi_scaled_floor(PiOffset(120), 24, 8, lambda _: None)
 
@@ -81,16 +87,108 @@ def test_nonzero_integer_part_is_not_reflected_before_source_binding(
     ).digits == finite_sheet_reference(approximation, multiplier, -8, 16)
 
 
-@pytest.mark.parametrize("family", ("2rev10", "5rev10", "2rev6", "reverse-add"))
-def test_pi_seed_rejected_by_unrelated_families(
-    family: str, capsys: pytest.CaptureFixture[str]
+def _pi_radix_reference(
+    radix: int, multiplier: int, start: int, count: int
+) -> list[int]:
+    low, high = _independent_pi_bounds(56)
+    exponent = start + count
+    assert exponent >= 0
+    lower = ((120 + low) * radix**exponent).__floor__()
+    assert lower == ((120 + high) * radix**exponent).__floor__()
+    row = [0] * (count + 2)
+    for index in range(len(row) - 1, -1, -1):
+        lower, row[index] = divmod(lower, radix)
+    first = [
+        multiplier * row[i] % radix + multiplier * row[i - 1] // radix
+        for i in range(1, len(row))
+    ]
+    return [
+        multiplier * first[i] % radix + multiplier * first[i + 1] // radix
+        for i in range(len(first) - 1)
+    ]
+
+
+@pytest.mark.parametrize(
+    ("family", "radix", "multiplier", "integer"),
+    (
+        ("2rev10", 10, 2, 492),
+        ("5rev10", 10, 5, 2533),
+        ("2rev6", 6, 2, 60),
+        ("3rev6", 6, 3, 354),
+        ("2rev14", 14, 2, 74),
+    ),
+)
+def test_pi_radix_cli_uses_enclosed_source_and_preserves_valuation(
+    family: str,
+    radix: int,
+    multiplier: int,
+    integer: int,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
+    args = [family, "--seed", "120+pi", "--nth", "2", "--format", "json"]
+    assert main(args, shared_cache=False) == 0
+    band = json.loads(capsys.readouterr().out)["info"]["spatial.digit-band"]
+    start, digits = band["start"], band["digits"]
+    assert start < 0 and start + len(digits) > 8
+    assert digits == _pi_radix_reference(radix, multiplier, start, len(digits))
+    whole = 0
+    for digit in digits[: 1 - start]:
+        whole = radix * whole + digit
+    assert whole == integer
+    flags = (
+        [
+            "--info",
+            "spatial.digit-band",
+            "--spatial-band-start",
+            "0",
+            "--spatial-band-count",
+            "8",
+        ]
+        if family == "2rev10"
+        else ["--root-band-start", "0", "--root-band-count", "8"]
+    )
+    assert main([*args, *flags], shared_cache=False) == 0
+    explicit = json.loads(capsys.readouterr().out)["info"]["spatial.digit-band"]
+    assert explicit["digits"] == _pi_radix_reference(radix, multiplier, 0, 8)
     assert (
         main(
-            [family, "--seed", "120+pi", "--nth", "2", "--format", "json"],
+            [family, "--seed", "120+pi", "--nth", "3", "--format", "json"],
             shared_cache=False,
         )
         == 2
+    )
+    capsys.readouterr()
+    for more in (["--max-steps", "1"], ["--max-state-bits", "8"]):
+        assert main([*args, *more], shared_cache=False) == 2
+        capsys.readouterr()
+    if family != "2rev10":
+        assert main([*args, "--max-radix-work", "1"], shared_cache=False) == 2
+        capsys.readouterr()
+
+
+def test_pi_negative_window_does_not_allocate_a_huge_power() -> None:
+    from number_compiler.arithmetic.contracts.family_identity import FamilyId
+
+    compiler = NumberCompiler(shared_cache=False)
+    assert compiler.root_reverse_band(
+        PiOffset(120), 1, 2, -1000000, 1, FamilyId.TWO_REVERSE_SIX
+    ) == (0,)
+
+
+@pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="reverse-add open-source phase is not yet certified; see docs/proved-to-production.md",
+)
+def test_pi_reverse_add_requires_certified_phase(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert (
+        main(
+            ["reverse-add", "--seed", "120+pi", "--nth", "2", "--format", "json"],
+            shared_cache=False,
+        )
+        == 0
     )
     capsys.readouterr()
 
