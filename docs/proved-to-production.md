@@ -79,33 +79,30 @@ source tokens, including comments. It does not estimate kernel work.
 Record expanded term size, actual carry or clause checks, and cold and
 unchanged warm inventories separately before replacing a certificate.
 
-* **Height inputs.** The four witnesses repeat the scale and the same
-  1,001-digit square-root numerator. A separate integer check recovered
-  all four inputs from one bracket. With `T = floor(sqrt(2) × 10^1002)`,
-  `S = T div 100` and `Z_i = (2^i × T) div 1000`. The low 999 digits of
-  each Z, thresholded at 5, reproduce K. Prove the square inequalities,
-  block-mask composition and these equalities before changing the shared
-  definitions. The current mask recursion visits one digit per step.
-  Preserve the 36 distinct matrix coefficients and their determinant
-  checks. Height Inputs has 21 heap descendants. Test a one-digit mutation
-  in an isolated leaf before considering a parent change.
-* **Rail refutations.** Across 12/108, 37/188, 97/158 and 196/152, the
-  projection theories repeat 2,968 clauses in blocks and 279 selected
-  clauses. They also render 114 remapped proof additions. Use one ordered
-  block owner and derive both databases. Preserve pinned input bytes,
-  source equality and kernel replay. Check flattening against the original,
-  and reject altered clauses and forward, unmapped or duplicate selections.
-  A checked finite inclusion does not identify a physical orbit.
-* **Comma and carry.** Keep the 140-run source separate from occurrence
-  offsets. Source20 has 27 finite sector bounds. A common checked interval
-  action must preserve every endpoint and duration. The Pair Field owner
-  has 319 declared descendants. Keep its shared parent stable.
-* **Mahler and Antihydra.** The 64 six-step cylinders split into 18 accepted
-  and 46 rejected cases. Test open endpoints and missing assumptions before
-  sharing interval proofs. Preserve Antihydra's state/symbol table, blank
-  start and physical head boundaries. The decimal constants of
-  `Five_Reverse_Reflected_H` also meet the screen through arithmetic lemmas.
-  A numeral count alone does not justify eliminating any of these witnesses.
+* **Height inputs.** At `d9ec09b4f` the four witnesses share one scale and
+  one square-root numerator. At `bead25999` the kernel checks the quotient
+  and bounded remainder for each `Z_i = (2^i × T) div 1000` using the
+  existing bracket `T = floor(sqrt(2) × 10^1002)`. This removes 4,001
+  literal digits and two 1,001-digit expansions of the decimal scale.
+  Inputs, Bracket, Scale and Sources passed. The 16 downstream mask
+  sessions were outside this check. Keep the four independent masks,
+  the 36 distinct matrix coefficients and their determinant obligations.
+* **Rail refutations.** At `da6ac391c` four projection theories and
+  `rail_rup_block_projection.py` were removed. One ordered block owner
+  supplies 2,968 clauses and 279 selected clauses across 12/108, 37/188,
+  97/158 and 196/152. Concatenation and `rup_selected_blocks` recover
+  both databases. Full and remapped proof hints remain separate. All
+  eight affected sessions passed against the pinned finite inputs.
+* **Shared carry.** Antihydra at `4b136a566` and Comma Pair Field at
+  `de7377d75` reuse checked column arithmetic. The Comma check covered
+  the Vieta session and its required parents. The 319 declared descendants
+  were outside that scope. The 140-run source and the 27 Source20 sector
+  bounds still require independent endpoint and duration checks.
+* **Mahler.** At `cc59f1ccc` the rejected set is the complement of 18
+  survivors within the 64 residues. All 64 interval certificates remain.
+  A symbolic replacement must derive the same survivor set from
+  `safe_prefix_exact`, preserve the strict upper endpoint and prove the
+  downstream partition into 15 and 3 cases.
 
 ### What the generators establish
 
@@ -118,15 +115,13 @@ unchanged warm inventories separately before replacing a certificate.
   consumers check distinctness, valid indices, exact miter equality and
   inclusion. The digest binds the external files. It cannot prove that
   a physical window reaches an ID.
-* **Pending rail migration.** In `9b31d636b` one ordered block list feeds
-  both databases via concatenation and `rup_selected_blocks`. The full and
-  remapped proof hints remain independently inspectable. In `1422b65b6`
-  the six row joins use 65 common anchor buckets and read the 256 signs
-  per fixture from the pinned unit clauses. The equality proof still has
-  to check the clause shape and order. Reconstruction matched all rows
-  and hints. Kernel checks of these changes are pending. Retiring the generator and
-  remaining word and image theories requires a checked entry aperture,
-  an ordered feedback action and a phase-preserving return for each cut.
+* **Rail commitment.** At `e57f56063` the six sources read 1,536
+  signs from their original clauses. The shared miter theorem establishes
+  the first 256 singleton indices in order. Both shared sessions and all
+  six leaves passed. Neither the CNF nor the inclusion theorem determines
+  the physical digit words. A physical replacement still needs each
+  phase’s entry, image and anchor sets, the feedback bit and both free
+  inlet transitions. A finite entry prefix cannot supply those obligations.
 * **Comma release.** `cycle_issuer.ML` checks 314 point traces and adjacent
   steps in order across 15 batches. The proposal accounts for 924
   crossings. This is per-edge proof work. A shared block action would
@@ -142,7 +137,7 @@ unchanged warm inventories separately before replacing a certificate.
   arithmetic. In Isabelle, `Height_Mask_Check` proves nine digit steps
   per block and joins 111 blocks per mask across four shards ending at
   459, 684, 855 and 999. The bracket and stream theorems bind the prefix.
-  A shared bracket can remove repeated input numerals. The determinant
+  The determinant
   and Gram premises still need checks for each supplied matrix before
   applying the conditional exclusion theorem.
 * **Mahler.** `Generated_Mahler_Safety` is adapted proof text. Its
@@ -153,8 +148,10 @@ unchanged warm inventories separately before replacing a certificate.
 
 ## Open pi sources and reverse-add
 
-The radix-marked multiply/reverse window accepts a certified pi offset through
-its bounded open-tail source. Only the requested digits are certified.
+At `05d5c2e00` the five multiply/reverse families accept a pi offset through
+the shared open-tail source. Both installed wheels checked the integer and
+fractional windows for `120+pi` and `997+pi`. Only the requested digits
+are certified.
 Reverse-add admits exact rationals. An open pi source still needs
 a unique source-linked carry phase before that family can accept it. The
 strict expected-failure CLI diagnostic lives in
