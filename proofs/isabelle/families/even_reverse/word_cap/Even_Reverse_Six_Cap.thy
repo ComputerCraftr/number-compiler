@@ -150,8 +150,10 @@ proof -
   have prior: "length (six_iter i) < n \<and>
       list_all (\<lambda>d. d < 6) (six_iter i)"
     by (rule six_seed_prior_digits_width[OF assms])
-  show ?thesis using prior width target
-    by (auto intro: six_reversed_prefix_below_leading_one)
+  have shorter: "length (six_iter i) < length ((1::nat) # ds)"
+    using prior width target by simp
+  show ?thesis
+    by (subst target, rule six_reversed_prefix_below_leading_one[OF conjunct2[OF prior] shorter])
 qed
 
 
@@ -178,8 +180,8 @@ lemma six_seed_target_cap_preserves_past:
   shows "six_msd_value (six_iter i) < 2 ^ bits \<and>
     six_msd_value (take k (rev (six_iter i))) < 2 ^ bits"
   using six_seed_previous_values_below_target[OF assms(1,2)]
-    six_seed_all_reversal_prefixes_below_target[OF assms(1,2)] assms(3)
-  by auto
+    six_seed_all_reversal_prefixes_below_target[OF assms(1,2), of k] assms(3)
+  by (blast intro: less_trans)
 
 lemma six_fold_append_value:
   "foldl (\<lambda>v d. 6*v+d) a xs = a * 6 ^ length xs + six_msd_value xs"
