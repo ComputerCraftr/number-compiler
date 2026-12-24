@@ -16,16 +16,16 @@ fun rup_select_from :: "nat \<Rightarrow> rup_db \<Rightarrow> nat list \<Righta
      else rup_select_from (Suc n) cs (i # ids))"
 
 fun rup_rank_from :: "nat \<Rightarrow> nat \<Rightarrow> nat list \<Rightarrow> nat option" where
-  "rup_rank_from rank id [] = None"
-| "rup_rank_from rank id (i # ids) =
-    (if id = i then Some rank
-     else if id < i then None else rup_rank_from (Suc rank) id ids)"
+  "rup_rank_from rank_value hint_id [] = None"
+| "rup_rank_from rank_value hint_id (i # ids) =
+    (if hint_id = i then Some rank_value
+     else if hint_id < i then None else rup_rank_from (Suc rank_value) hint_id ids)"
 
 definition rup_remap_hint :: "nat \<Rightarrow> nat list \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat option" where
-  "rup_remap_hint initial ids prior id =
-    (if id = 0 then None
-     else if id \<le> initial then rup_rank_from 1 id ids
-     else if id \<le> initial + prior then Some (length ids + (id - initial))
+  "rup_remap_hint initial ids prior hint_id =
+    (if hint_id = 0 then None
+     else if hint_id \<le> initial then rup_rank_from 1 hint_id ids
+     else if hint_id \<le> initial + prior then Some (length ids + (hint_id - initial))
      else None)"
 
 fun rup_remap_hints :: "nat \<Rightarrow> nat list \<Rightarrow> nat \<Rightarrow> nat list \<Rightarrow> nat list option" where
@@ -44,49 +44,49 @@ fun rup_remap_lines :: "nat \<Rightarrow> nat list \<Rightarrow> nat \<Rightarro
 definition rup_compact_check :: "rup_db \<Rightarrow> rup_line list \<Rightarrow> nat list \<Rightarrow> bool" where
   "rup_compact_check db lines ids =
     (case rup_select_from 1 db ids of None \<Rightarrow> False
-     | Some compact \<Rightarrow>
+     | Some compact_db \<Rightarrow>
        (case rup_remap_lines (length db) ids 0 lines of None \<Rightarrow> False
-        | Some mapped \<Rightarrow> rup_refutation compact mapped))"
+        | Some mapped \<Rightarrow> rup_refutation compact_db mapped))"
 
 lemma rup_rank_from_member:
-  assumes "rup_rank_from rank id ids = Some position"
-  shows "id \<in> set ids"
-  using assms by (induction ids arbitrary: rank) (auto split: if_splits)
+  assumes "rup_rank_from rank_value hint_id ids = Some position"
+  shows "hint_id \<in> set ids"
+  using assms by (induction ids arbitrary: rank_value) (auto split: if_splits)
 
 lemma rup_remap_initial_present:
-  assumes "id \<le> initial" "rup_remap_hint initial ids prior id = Some mapped"
-  shows "id \<in> set ids"
+  assumes "hint_id \<le> initial" "rup_remap_hint initial ids prior hint_id = Some mapped"
+  shows "hint_id \<in> set ids"
   using assms unfolding rup_remap_hint_def
   by (auto split: if_splits dest: rup_rank_from_member)
 
 lemma rup_remap_forward_refused:
-  assumes "initial + prior < id"
-  shows "rup_remap_hint initial ids prior id = None"
+  assumes "initial + prior < hint_id"
+  shows "rup_remap_hint initial ids prior hint_id = None"
   using assms unfolding rup_remap_hint_def by auto
 
 lemma rup_select_from_subset:
-  assumes "rup_select_from n db ids = Some compact"
-  shows "set compact \<subseteq> set db"
+  assumes "rup_select_from n db ids = Some compact_db"
+  shows "set compact_db \<subseteq> set db"
   using assms
-  by (induction db arbitrary: n ids compact)
+  by (induction db arbitrary: n ids compact_db)
     (auto split: list.splits if_splits option.splits)
 
 lemma rup_model_subset:
-  assumes "rup_model v db" "set compact \<subseteq> set db"
-  shows "rup_model v compact"
+  assumes "rup_model v db" "set compact_db \<subseteq> set db"
+  shows "rup_model v compact_db"
   using assms unfolding rup_model_def by blast
 
 theorem rup_compact_sound:
   assumes checked: "rup_compact_check db lines ids"
   shows "\<not> rup_model v db"
 proof -
-  obtain compact mapped where selected: "rup_select_from 1 db ids = Some compact"
+  obtain compact_db mapped where selected: "rup_select_from 1 db ids = Some compact_db"
     and remapped: "rup_remap_lines (length db) ids 0 lines = Some mapped"
-    and checked_compact: "rup_refutation compact mapped"
+    and checked_compact: "rup_refutation compact_db mapped"
     using checked unfolding rup_compact_check_def
     by (auto split: option.splits)
-  have subset: "set compact \<subseteq> set db" by (rule rup_select_from_subset[OF selected])
-  have "\<not> rup_model v compact" by (rule rup_refutation_sound[OF checked_compact])
+  have subset: "set compact_db \<subseteq> set db" by (rule rup_select_from_subset[OF selected])
+  have "\<not> rup_model v compact_db" by (rule rup_refutation_sound[OF checked_compact])
   then show ?thesis using rup_model_subset[OF _ subset] by blast
 qed
 
