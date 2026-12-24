@@ -31,7 +31,7 @@ lemmas seed196_rup_rows = rail_196_151_source_decoded_rows_def rail_decode_rows_
 lemma seed196_rup_prefix_row:
   "rail_196_151_source_decoded_rows ! 12 =
     ([take 150 nested_origin], [take 150 nested_origin])"
-  by (simp add: seed196_rup_rows seed196_rup_physical_prefix)
+  by (simp only: seed196_rup_physical_prefix, simp add: seed196_rup_rows)
 
 lemma seed196_rup_entry_windows:
   "map fst (take 6 rail_196_151_source_decoded_rows) =
@@ -58,11 +58,10 @@ qed
 lemma seed196_rup_physical_cut:
   "rail_digit False 151 nested_origin 0 = 7"
 proof -
-  have digit: "seed196_rup_aperture ! 0 = 7"
-    by (subst seed196_rup_aperture_source, subst nested_boundaries(1),
-        simp add: decode_b3_list_def decode_b3_def)
-  show ?thesis using digit
-    by (simp add: seed196_rup_aperture_def rail_digit_def nth_take nth_drop nested_width)
+  have digit: "take 161 nested_origin ! 150 = 7"
+    by (subst nested_boundaries(1), simp add: decode_b3_list_def decode_b3_def)
+  have "nested_origin ! 150 = 7" using digit by (simp add: nth_take)
+  then show ?thesis by (simp add: rail_digit_def)
 qed
 
 theorem seed196_rup_entry_and_checked_period:
