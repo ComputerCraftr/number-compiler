@@ -20,26 +20,24 @@ proof -
   have mono: "monoseq (\<lambda>k. 1 / real (k*2+1) * x^(k*2+1))"
     by (rule monoseq_arctan_series[OF unit])
   have pos: "0 < 1 / real (0*2+1) * x^(0*2+1)" using x by simp
-  note alternating = summable_Leibniz(2)[OF zero mono]
+  note alternating = summable_Leibniz(2)[OF zero mono, THEN mp, OF pos, THEN spec, of n]
   note series = arctan_series[OF unit]
   show "(\<Sum>k<2*n. (-1)^k * (1 / real (k*2+1) * x^(k*2+1))) \<le> arctan x"
-    using alternating pos series by auto
+    using alternating by (simp add: series)
   show "arctan x \<le> (\<Sum>k<2*n+1. (-1)^k * (1 / real (k*2+1) * x^(k*2+1)))"
-    using alternating pos series by auto
+    using alternating by (simp add: series)
 qed
 
 lemma octal_pi_eight_place_bounds:
   "(314159265/100000000::real) \<le> pi"
   "pi < (314159266/100000000::real)"
 proof -
-  have five: "(0::real) < 1/5" "(1/5::real) \<le> 1" by norm_num+
-  have other: "(0::real) < 1/239" "(1/239::real) \<le> 1" by norm_num+
-  note a = octal_pi_arctan_bounds[OF five, of 4]
-  note b = octal_pi_arctan_bounds[OF other, of 4]
-  show "(314159265/100000000::real) \<le> pi"
-    using machin a(1) b(2) by (norm_num [sum.lessThan_Suc] at *; linarith)
-  show "pi < (314159266/100000000::real)"
-    using machin a(2) b(1) by (norm_num [sum.lessThan_Suc] at *; linarith)
+  have ident: "pi = 16 * arctan (1/5) - 4 * arctan (1/239)"
+    using machin by simp
+  show "(314159265/100000000::real) \<le> pi" "pi < (314159266/100000000::real)"
+    unfolding ident
+    using octal_pi_arctan_bounds[of "1/5" 4] octal_pi_arctan_bounds[of "1/239" 4]
+    by (simp_all add: eval_nat_numeral)
 qed
 
 lemma octal_pi_120_eight_place_floor:
@@ -47,7 +45,7 @@ lemma octal_pi_120_eight_place_floor:
 proof -
   note fact = octal_pi_offset_enclosure_floor[OF octal_pi_eight_place_bounds,
     where offset=120 and k=8 and r=2065973098]
-  show ?thesis using fact by norm_num
+  show ?thesis using fact by simp
 qed
 
 lemma octal_pi_120_positive: "(0::real) \<le> 120 + pi"
