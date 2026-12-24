@@ -6,7 +6,7 @@ begin
    Upstream SHA-256: f59bfd518bbf9989b516b303789efb377c45b051213724a41f1d5deeb5e3ad70
    Scope and import changes: docs/research/antihydra-mahler.md. *)
 
-text \<open>Generated exact certificates for fractional offsets t in [0,1/2).
+text \<open>Exact interval bounds for fractional offsets t in [0,1/2).
 Bounds are closed below and open above. Empty intervals reject the entire
 integer-part cylinder. Surviving intervals certify six steps only.\<close>
 
@@ -34,12 +34,12 @@ definition mahler_six_nonempty :: "nat \<Rightarrow> bool" where
 lemma mahler_fold_max_le:
   fixes a x :: real
   shows "foldl max a xs \<le> x \<longleftrightarrow> a \<le> x \<and> list_all (\<lambda>v. v \<le> x) xs"
-  by (induction xs arbitrary: a) (auto simp: max_def)
+  by (induction xs arbitrary: a) (simp_all add: conj_assoc)
 
 lemma mahler_fold_min_gt:
   fixes a x :: real
   shows "x < foldl min a xs \<longleftrightarrow> x < a \<and> list_all (\<lambda>v. x < v) xs"
-  by (induction xs arbitrary: a) (auto simp: min_def)
+  by (induction xs arbitrary: a) (simp_all add: conj_assoc)
 
 lemma mahler_cast_fold_max:
   fixes a :: int
@@ -131,7 +131,7 @@ lemma mahler_six_source_partition:
   "list_all (\<lambda>r. mahler_six_nonempty r = (r \<in> surviving_residues)) [0..<64]"
   unfolding mahler_six_nonempty_def mahler_six_lower_def mahler_six_upper_def
     mahler_six_low_def mahler_six_high_def mahler_D_step_def surviving_residues_def
-  by code_simp
+  by (simp add: upt_rec mahler_D_step_def)
 
 lemma mahler_six_nonempty_iff_surviving:
   assumes "r < 64"
