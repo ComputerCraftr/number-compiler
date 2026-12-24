@@ -47,7 +47,7 @@ theorem five_ordered_312_two_inlets:
     Some ((280, 360), (1, 1))"
   unfolding five_ordered_two_inlets_def
   by (simp only: five_ordered_312_first_inlet[OF assms(1)]
-      five_ordered_276_second_inlet[OF assms(2)] option.case map_option.simps)
+      five_ordered_276_second_inlet[OF assms(2)] option.case map_option_case prod.case)
 
 theorem five_ordered_312_physical_source:
   "five_reverse_step 31200255 = 276001065 \<and>
