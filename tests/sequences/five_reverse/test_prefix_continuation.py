@@ -182,6 +182,7 @@ def test_registered_continuation_consumes_both_typed_clearance_channels(
         LucasPhaseDemand(4),
         "birth",
     )
+    assert isinstance(result, SelectedWidth)
     assert result.residue_mod9 == 3
     assert observed == [(("initial-nonoverlap", 3), ("target-nonoverlap", 4))]
     refused = compiler.project_reversal_phase(
@@ -189,5 +190,6 @@ def test_registered_continuation_consumes_both_typed_clearance_channels(
         LucasPhaseDemand(4),
         "birth",
     )
+    assert isinstance(refused, SelectedWidth)
     assert refused.residue_mod9 is None
     assert len(observed) == 1
