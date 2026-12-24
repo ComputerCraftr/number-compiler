@@ -1,5 +1,5 @@
 theory Rail_RUP_196_151
-  imports Rail_RUP_Soundness
+  imports Rail_RUP_Soundness.Rail_RUP_Soundness
 begin
 
 text \<open>Untrusted parsed data; no physical source theorem is asserted.\<close>

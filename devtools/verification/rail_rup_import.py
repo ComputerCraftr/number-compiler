@@ -269,7 +269,7 @@ def render(imported: ImportedRup, seed: int, cut: int) -> str:
         for target, hints in imported.lines
     )
     return (
-        f"theory Rail_RUP_{seed}_{cut}\n  imports Rail_RUP_Soundness\nbegin\n\n"
+        f"theory Rail_RUP_{seed}_{cut}\n  imports Rail_RUP_Soundness.Rail_RUP_Soundness\nbegin\n\n"
         f"text \\<open>Untrusted parsed data; no physical source theorem is asserted.\\<close>\n\n"
         f'definition {name}_db :: rup_db where\n  "{name}_db = [\n  {db}]"\n\n'
         f'definition {name}_proof :: "rup_line list" where\n  "{name}_proof = [\n  {proof}]"\n\nend\n'
