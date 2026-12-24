@@ -867,8 +867,12 @@ PyMethodDef methods[] = {
         METH_VARARGS,
         "Advance a bounded packed periodic H ring.",
     },
-    {"finite_even_h_wide_batch", finite_even_h_wide_batch, METH_VARARGS,
-     "Experimental bounded 256-cell chart; caller owns scratch admission."},
+    {
+        "finite_even_h_wide_batch",
+        finite_even_h_wide_batch,
+        METH_VARARGS,
+        "Experimental bounded 256-cell chart; caller owns scratch admission.",
+    },
     {"multiply", multiply, METH_VARARGS, "Bounded reflected multiply."},
     {nullptr, nullptr, 0, nullptr},
 };
