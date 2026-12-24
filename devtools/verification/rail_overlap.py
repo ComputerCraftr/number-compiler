@@ -1,5 +1,7 @@
 """Compute both the driver and window cover from one physical anchor."""
 
+from dataclasses import dataclass
+
 from devtools.verification.rail_joint_invariant import (
     Fixture,
     rail_driver,
@@ -10,6 +12,23 @@ from devtools.verification.rail_joint_invariant import (
 from devtools.verification.rail_scanner import RailScan
 
 _Windows = tuple[frozenset[bytes], ...]
+
+
+@dataclass(frozen=True, slots=True)
+class RailCoverReturn:
+    """Results of a bounded executable producer, not a formal certificate."""
+
+    entry: _Windows
+    anchor: _Windows
+    image: _Windows
+    prefix_start: bytes
+    prefix_end: bytes
+    peak: int
+    period: int
+
+    @property
+    def anchor_words(self) -> int:
+        return sum(map(len, self.anchor))
 
 
 def advance_rail_windows(
@@ -53,9 +72,9 @@ def advance_rail_windows(
     return tuple(image)
 
 
-def check_overlap(
+def compose_rail_cover_return(
     f: Fixture, scan: RailScan, span: int, *, max_bucket: int = 512
-) -> tuple[int, int]:
+) -> RailCoverReturn:
     """Check an inductive cover at the anchor using two applications of the period.
 
     The first image and the literal entry generate a candidate. The next
@@ -71,10 +90,11 @@ def check_overlap(
     anchor: _Windows = tuple(
         frozenset((aperture[i : i + span],)) for i in range(len(aperture) - span + 1)
     )
+    entry = anchor
     windows: _Windows = anchor
     peak = 1
+    prefix = table[0]
     for lap in range(2):
-        prefix = table[0]
         for phase, expected in enumerate(outputs):
             slot = phase % len(table)
             heads = {word[0] for word in windows[0]}
@@ -103,4 +123,12 @@ def check_overlap(
         not final <= initial for final, initial in zip(windows, anchor, strict=True)
     ):
         raise ValueError("overlap image escapes anchor")
-    return sum(map(len, anchor)), peak
+    return RailCoverReturn(entry, anchor, windows, table[0], prefix, peak, f.period)
+
+
+def check_overlap(
+    f: Fixture, scan: RailScan, span: int, *, max_bucket: int = 512
+) -> tuple[int, int]:
+    """Retain the existing bounded executable overlap-screen interface."""
+    result = compose_rail_cover_return(f, scan, span, max_bucket=max_bucket)
+    return result.anchor_words, result.peak
