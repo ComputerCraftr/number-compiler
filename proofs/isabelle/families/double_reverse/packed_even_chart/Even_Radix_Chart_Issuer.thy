@@ -95,9 +95,9 @@ lemma even_chart_constructs_source_contract:
     and digits_valid: "list_all (\<lambda>x. x < m*d) digits"
     and digits_width: "length digits \<le> 64"
   shows "even_physical_source_contract m d seed digits (even_chart_pack chart)"
-  using even_chart_constructs_bounded_source_contract[where chart=chart and digits=digits
+  using even_chart_constructs_bounded_source_contract[where digits=digits
       and m=m and d=d and seed=seed and limit=32]
-    assms by (auto simp: even_physical_source_contract_def)
+    assms by (auto simp: chart_def even_physical_source_contract_def)
 
 lemma even_chart_cell_value:
   "even_word_value (b*b) (map (\<lambda>(lo,hi). lo + b*hi) cells) =
