@@ -1,5 +1,6 @@
 theory Double_Reverse_Quadratic_Decimal_Prefix
   imports Double_Reverse_Height_Stream.Double_Reverse_Height_Stream
+    Double_Reverse_Height_Sources.Double_Reverse_Height_Sources
 begin
 
 text \<open>The source bracket already supplies the scaled integer. Check the
@@ -13,7 +14,7 @@ lemma quadratic_prefix_split:
   shows "z = q*f+k" "k = z mod f"
 proof -
   have sum: "z = q*f+k" using low rest by simp
-  have lt: "k < f" using high sum by (simp only: add_mult_distrib one_mult; arith)
+  have lt: "k < f" using high sum by (simp only: add_mult_distrib mult_1; arith)
   show "z = q*f+k" by (rule sum)
   show "k = z mod f" using arg_cong[OF sum, of "\<lambda>v. v mod f"] lt by simp
 qed
@@ -66,7 +67,7 @@ proof -
   have src: "floor ((10::real)^999*(2^i*sqrt 2)) = int z"
     by (rule source_bracket_floor[OF bracket[THEN conjunct1] bracket[THEN conjunct2]])
   have cast: "of_int (floor ((10::real)^999*(2^i*sqrt 2))) = real q*10^999+real k"
-    by (simp only: src digits of_int_of_nat_eq of_nat_add of_nat_mult of_nat_power of_nat_numeral)
+    by (simp only: src digits of_int_add of_int_mult of_int_power of_int_numeral of_int_of_nat_eq of_nat_add of_nat_mult of_nat_power of_nat_numeral)
   have pos: "(0::real) < 10^999" by (rule zero_less_power) simp
   show ?thesis
     by (rule recover_fractional_prefix[OF cast pos])
