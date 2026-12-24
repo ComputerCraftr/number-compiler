@@ -75,23 +75,26 @@ post-increment multiplication guard: when it fires the next power alone is
 already greater than the scale, before multiplication by the next odd index.\<close>
 
 lemma atan_failed_guard:
-  assumes "scale div (2*i+1) < power"
-  shows "scale < power * (2*i+1)"
+  fixes scale i pwr :: nat
+  assumes "scale div (2*i+1) < pwr"
+  shows "scale < pwr * (2*i+1)"
   using assms by (simp add: div_less_iff_less_mult)
 
 lemma atan_power_guard:
-  assumes q: "0 < q" and stop: "scale div (q*q) < power"
-  shows "scale < (power*(q*q)) * (2*i+1)"
+  fixes scale q pwr i :: nat
+  assumes q: "0 < q" and stop: "scale div (q*q) < pwr"
+  shows "scale < (pwr*(q*q)) * (2*i+1)"
 proof -
   have positive: "0 < q*q" using q by simp
-  have first: "scale < power*(q*q)"
+  have first: "scale < pwr*(q*q)"
     using stop positive by (simp add: div_less_iff_less_mult)
-  have grow: "power*(q*q) \<le> (power*(q*q)) * (2*i+1)"
+  have grow: "pwr*(q*q) \<le> (pwr*(q*q)) * (2*i+1)"
     by (simp add: mult_le_cancel_left)
   show ?thesis using first grow by arith
 qed
 
 lemma atan_stopped_term_small:
+  fixes scale divisor :: nat
   assumes "scale < divisor"
   shows "0 \<le> real scale / real divisor" "real scale / real divisor < 1"
   using assms by (simp_all add: divide_less_eq_1)
