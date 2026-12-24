@@ -131,24 +131,41 @@ qed
 
 lemma mahler_extend_partition:
   fixes P :: "nat \<Rightarrow> bool"
-  assumes "P n" "\<forall>r<n. P r"
+  assumes "\<forall>r<n. P r" "P n"
   shows "\<forall>r<Suc n. P r"
   using assms by (auto simp: less_Suc_eq)
 
-lemma mahler_six_source_partition:
-  "\<forall>r<64. mahler_six_nonempty r = (r \<in> surviving_residues)"
-proof -
-  have step: "(\<forall>r<n. mahler_six_nonempty r = (r \<in> surviving_residues))
-    \<Longrightarrow> (mahler_six_nonempty n = (n \<in> surviving_residues))
-    \<Longrightarrow> (\<forall>r<Suc n. mahler_six_nonempty r = (r \<in> surviving_residues))" for n
-    by (rule mahler_extend_partition) auto
-  show ?thesis
-    apply (simp only: numeral_eq_Suc pred_numeral_simps One_nat_def)
-    apply (rule step)+
-    apply (simp_all add: mahler_six_nonempty_def mahler_six_lower_def mahler_six_upper_def
-        mahler_six_low_def mahler_six_high_def mahler_D_step_def surviving_residues_def)
-    done
-qed
+lemma mahler_empty_partition:
+  "\<forall>r<(0::nat). mahler_six_nonempty r = (r \<in> surviving_residues)"
+  by simp
+
+text \<open>Normalize each endpoint on its own before comparing the two
+integers. This keeps the comparison from distributing over both folds.\<close>
+
+local_setup \<open>
+ let
+  val ctxt = Local_Theory.target_of lthy
+  val pred = @{term "\<lambda>r. mahler_six_nonempty r = (r \<in> surviving_residues)"}
+  val base = @{thm mahler_empty_partition}
+  val ss = fold Simplifier.add_simp
+     @{thms mahler_six_lower_def mahler_six_upper_def mahler_six_low_def
+       mahler_six_high_def mahler_D_step_def min_def max_def} ctxt
+  fun extend r previous =
+   let
+    val n = HOLogic.mk_number @{typ nat} r
+    fun endpoint f = Simplifier.rewrite ss (Thm.cterm_of ctxt (f $ n))
+    val lo = endpoint @{term mahler_six_lower}
+    val hi = endpoint @{term mahler_six_upper}
+    val cmp = Goal.prove ctxt [] [] (HOLogic.mk_Trueprop (Term.betapply (pred,n)))
+      (fn {context,...} => simp_tac (fold Simplifier.add_simp
+        (lo :: hi :: @{thms mahler_six_nonempty_def surviving_residues_def}) context) 1)
+    val next = @{thm mahler_extend_partition} OF [previous, cmp]
+    val successor = Simplifier.rewrite ctxt (Thm.cterm_of ctxt (@{term Suc} $ n))
+   in Simplifier.full_simplify (Simplifier.add_simp successor
+        (put_simpset HOL_basic_ss ctxt)) next end
+  val result = fold extend (0 upto 63) base
+ in snd (Local_Theory.note ((@{binding mahler_six_source_partition}, []), [result]) lthy) end
+\<close>
 
 lemma mahler_six_nonempty_iff_surviving:
   assumes "r < 64"
