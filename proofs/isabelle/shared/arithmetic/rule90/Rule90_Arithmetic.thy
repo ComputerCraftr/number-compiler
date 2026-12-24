@@ -223,7 +223,8 @@ lemma rule90_half_base_if_cover:
 proof -
   have interval: "{..m - 1} = {..<m}" using positive by auto
   have "rule90_packed (m - 1) = (\<Sum>k<m. 4^k)"
-    using cover by (simp add: rule90_packed_def interval)
+    unfolding rule90_packed_def interval
+    by (rule sum.cong[OF refl]) (use cover in auto)
   also have "... = (4^m - 1) div 3"
     by (rule rule90_four_sum)
   finally show ?thesis by simp
@@ -277,9 +278,10 @@ qed
 
 lemma rule90_dyadic_half_base:
   "2 * rule90_packed (2^r - 1) = 2 * ((4^(2^r) - 1) div 3)"
-  by (rule rule90_half_base_if_cover) (auto intro: rule90_dyadic_submask_cover)
+  by (rule rule90_half_base_if_cover, simp, rule rule90_dyadic_submask_cover, assumption)
 
 lemma rule90_cover_is_dyadic:
+  fixes m :: nat
   assumes positive: "m > 0"
     and cover: "\<And>k. k < m \<Longrightarrow> k AND (m - 1) = k"
   shows "\<exists>r. m = 2^r"
@@ -297,7 +299,7 @@ next
     have "(2*k) AND (2*n - 1) = 2*k"
       by (rule even.prems(2)) (use less in simp)
     then show "k AND (n - 1) = k"
-      by (simp add: last rule90_submask_even_odd)
+      by (simp only: last rule90_submask_even_odd) simp
   qed
   obtain r where "n = 2^r" using even.IH[OF npos ncover] by blast
   then show ?case by (intro exI[of _ "Suc r"]) simp
