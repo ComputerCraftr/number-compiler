@@ -93,20 +93,24 @@ def _read_witness(
             "prefix_target",
         )
     ]
-    for value in values[:4]:
-        if type(value) is not list or any(
-            type(row) is not list
-            or any(type(item) is not int or item < 0 for item in row)
-            for row in value
-        ):
-            raise ValueError("invalid witness groups")
-    for value in values[4:]:
-        if type(value) is not list or any(
-            type(item) is not int or item < 0 for item in value
-        ):
-            raise ValueError("invalid prefix")
-    words, anchor, entry, image = cast(tuple[list[list[int]], ...], tuple(values[:4]))
-    prefix_source, prefix_target = cast(tuple[list[int], list[int]], tuple(values[4:]))
+
+    def items(value: object) -> list[object]:
+        if type(value) is not list:
+            raise ValueError("invalid witness list")
+        return cast(list[object], value)
+
+    def integers(value: object) -> list[int]:
+        result: list[int] = []
+        for item in items(value):
+            if type(item) is not int or item < 0:
+                raise ValueError("invalid witness integer")
+            result.append(item)
+        return result
+
+    words, anchor, entry, image = (
+        [integers(row) for row in items(group)] for group in values[:4]
+    )
+    prefix_source, prefix_target = map(integers, values[4:])
     if not anchor or len(entry) != len(anchor) or len(image) != len(anchor):
         raise ValueError("anchor length mismatch")
     if (
@@ -208,12 +212,11 @@ def test_witness_reader_rejects_changed_order_length_ids_and_prefix() -> None:
     ).read_text(encoding="ascii")
     words, rows = _read_witness(text, 196, 151)
     name = "rail_196_151_source"
-    anchor = _literal(text, f"{name}_anchor")
-    entry = _literal(text, f"{name}_entry")
-    image = _literal(text, f"{name}_image")
-    prefix = _literal(text, f"{name}_prefix_source")
-    assert isinstance(anchor, list) and isinstance(entry, list)
-    assert isinstance(image, list) and isinstance(prefix, list)
+    half = len(rows) // 2
+    anchor = [row[1] for row in rows[:half]]
+    entry = [row[0] for row in rows[:half]]
+    image = [row[0] for row in rows[half:-1]]
+    prefix = rows[-1][0]
 
     def mutate(part: str, old: object, new: object) -> str:
         import json
