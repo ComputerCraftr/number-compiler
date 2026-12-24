@@ -50,6 +50,40 @@ proof
   with assms show False by simp
 qed
 
+lemma even_chart_constructs_bounded_source_contract:
+  fixes m d seed limit :: nat and digits :: "nat list"
+  defines "chart \<equiv> even_high_trim (rev digits)"
+  assumes m_pos: "0 < m" and d_pos: "0 < d" and m_min: "2 \<le> m"
+    and radix_min: "4 \<le> m*d" and radix_max: "m*d \<le> 16"
+    and radix_even: "2 dvd m*d" and seed_pos: "0 < seed"
+    and seed_value: "even_word_value (m*d) digits = seed"
+    and canonical: "even_high_trim digits = digits"
+    and digits_valid: "list_all (\<lambda>x. x < m*d) digits"
+    and digits_width: "length digits \<le> 2*limit"
+  shows "even_bounded_source_contract limit m d seed digits (even_chart_pack chart)"
+proof -
+  have chart_width: "length chart \<le> length digits"
+    using even_high_trim_width[of "rev digits"] by (simp add: chart_def; linarith)
+  have positive_value: "0 < even_word_value (m*d) digits"
+    using seed_pos seed_value by simp
+  have chart_nonempty: "chart \<noteq> []"
+    using even_chart_source_nonempty[OF positive_value] by (simp add: chart_def)
+  have chart_valid: "list_all (\<lambda>x. x < m*d) chart"
+    using even_chart_trim_valid[OF digits_valid] by (simp add: chart_def)
+  have len: "length (even_chart_pack chart) \<le> limit"
+    using even_chart_pack_width[of chart] digits_width chart_width
+      mod_less_divisor[of "length chart" 2] by linarith
+  have positive: "0 < length (even_chart_pack chart)"
+    using even_chart_pack_nonempty[OF chart_nonempty] by simp
+  have valid: "list_all (\<lambda>x. x < m*d) (even_pair_digits (even_chart_pack chart))"
+    by (rule even_chart_padded_valid) (use assms chart_valid in auto)
+  have padding: "length chart mod 2 \<le> 1"
+    using mod_less_divisor[of "length chart" 2] by linarith
+  show ?thesis
+    using assms positive len valid padding even_chart_unpack[of chart]
+    unfolding even_bounded_source_contract_def chart_def by blast
+qed
+
 lemma even_chart_constructs_source_contract:
   fixes m d seed :: nat and digits :: "nat list"
   defines "chart \<equiv> even_high_trim (rev digits)"
@@ -61,28 +95,9 @@ lemma even_chart_constructs_source_contract:
     and digits_valid: "list_all (\<lambda>x. x < m*d) digits"
     and digits_width: "length digits \<le> 64"
   shows "even_physical_source_contract m d seed digits (even_chart_pack chart)"
-proof -
-  have chart_width: "length chart \<le> length digits"
-    using even_high_trim_width[of "rev digits"] by (simp add: chart_def; linarith)
-  have positive_value: "0 < even_word_value (m*d) digits"
-    using seed_pos seed_value by simp
-  have chart_nonempty: "chart \<noteq> []"
-    using even_chart_source_nonempty[OF positive_value] by (simp add: chart_def)
-  have chart_valid: "list_all (\<lambda>x. x < m*d) chart"
-    using even_chart_trim_valid[OF digits_valid] by (simp add: chart_def)
-  have len: "length (even_chart_pack chart) \<le> 32"
-    using even_chart_pack_width[of chart] digits_width chart_width
-      mod_less_divisor[of "length chart" 2] by linarith
-  have positive: "0 < length (even_chart_pack chart)"
-    using even_chart_pack_nonempty[OF chart_nonempty] by simp
-  have valid: "list_all (\<lambda>x. x < m*d) (even_pair_digits (even_chart_pack chart))"
-    by (rule even_chart_padded_valid) (use assms chart_valid in auto)
-  have padding: "length chart mod 2 \<le> 1"
-    using mod_less_divisor[of "length chart" 2] by linarith
-  show ?thesis
-    using assms positive len valid padding even_chart_unpack[of chart]
-    unfolding even_physical_source_contract_def chart_def by blast
-qed
+  using even_chart_constructs_bounded_source_contract[where chart=chart and digits=digits
+      and m=m and d=d and seed=seed and limit=32]
+    assms by (auto simp: even_physical_source_contract_def)
 
 lemma even_chart_cell_value:
   "even_word_value (b*b) (map (\<lambda>(lo,hi). lo + b*hi) cells) =
@@ -148,6 +163,7 @@ ML \<open>
  val checked = @{thms even_chart_unpack even_chart_pack_width
    even_chart_pack_nonempty even_chart_padded_valid even_chart_trim_valid
    even_chart_source_nonempty
+   even_chart_constructs_bounded_source_contract
    even_chart_constructs_source_contract even_chart_cell_value
    even_chart_issued_number even_chart_near_seam
    even_chart_far_seam even_chart_terminal_seam even_issued_chart_three_physical_steps};

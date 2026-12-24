@@ -394,3 +394,8 @@ session Even_Radix_Chart_Issuer in packed_even_chart = Even_Radix_Source_Contrac
 session Even_Radix_Chart_Extraction in packed_even_extract = Even_Radix_Chart_Issuer +
   options [document = false, quick_and_dirty = false]
   theories Even_Radix_Chart_Extraction
+
+session Even_Radix_Wide_Workspace in packed_even_wide = Even_Radix_Chart_Issuer +
+  options [document = false, quick_and_dirty = false]
+  sessions Even_Radix_Value_Bounds
+  theories Even_Radix_Wide_Workspace
