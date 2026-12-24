@@ -13,17 +13,16 @@ from number_compiler.sequences.five_reverse.term import FiveReverseTerm
 def main() -> None:
     compiler = NumberCompiler()
     query = FiveReverseTermQuery(4, seed=2580003, max_steps=4, max_state_bits=128)
-    original = FiveReverseTerm._source_transfer_reserved
+    original = FiveReverseTerm.source_transfer_with_target
     with patch.object(
         FiveReverseTerm,
-        "_source_transfer_reserved",
+        "source_transfer_with_target",
         autospec=True,
         side_effect=original,
     ) as transfer:
         result = compiler.project_reversal_phase(query, LucasPhaseDemand(4), "birth")
     assert transfer.call_count == 1
-    assert transfer.call_args.args[1:3] == (2, True)
-    assert isinstance(transfer.call_args.args[3], list)
+    assert transfer.call_args.args[0].seed == 2580003
     assert isinstance(result, SelectedWidth)
     assert result.residue_mod9 == 3
     assert result.physical_admission_steps == 2

@@ -16,7 +16,6 @@ from number_compiler.arithmetic.contracts.scoped_handles import ArenaToken
 
 from .ports import FiveSourceTransfer
 from .prefix_guard import PrefixGuardResult, decimal_width, source_prefix_after_two
-from .source_transfer import _transfer_source
 
 if TYPE_CHECKING:
     from .term import FiveReverseTerm
@@ -42,7 +41,7 @@ class FivePrefixContinuation:
         if self._owner() is not owner:
             raise ValueError("prefix continuation belongs to another owner")
         owner.require_prefix_issuer(self._issuer)
-        fresh = issue_prefix_continuation(owner, self.initial.width)
+        fresh = owner.admit_prefix_continuation(self.initial.width)
         if fresh is None or (
             self.initial,
             self.target,
@@ -53,49 +52,42 @@ class FivePrefixContinuation:
 
 
 def issue_prefix_continuation(
-    owner: FiveReverseTerm, width: int, *, admission_ticks: list[int] | None = None
-) -> FivePrefixContinuation | None:
+    owner: FiveReverseTerm, issuer: ArenaToken, width: int
+) -> tuple[FivePrefixContinuation | None, int]:
     """Observe a guarded pair and recheck its target without authorizing repeats."""
     from .term import FiveReverseTerm
 
     if type(owner) is not FiveReverseTerm:
         raise TypeError("prefix continuation needs its exact family owner")
-    with owner._lock:
-        owner.require_prefix_issuer(owner._issuer)
-        if owner.generation != 0:
-            raise ValueError("prefix continuation requires the original source phase")
-        initial = owner.source_prefix_after_two(width)
-        if initial is None:
-            return None
-        if owner.max_steps < 4:
-            raise BlockContextBudgetExceeded(
-                "prefix continuation exceeds the remaining step budget"
-            )
-        captured: list[int] = []
-        transfer = _transfer_source(owner, 2, trace=True, target=captured)
-        if admission_ticks is not None:
-            admission_ticks.append(2)
-        owner.require_prefix_issuer(owner._issuer)
-        if len(captured) != 1:
-            raise ArithmeticError("prefix continuation lost its physical target")
-        target = captured[0]
-        width_bound = max(1, (target.bit_length() * 30103 + 99999) // 100000)
-        scratch = 4 * (width_bound + width + 2)
-        with owner.reserve_scratch(entries=scratch, nodes=scratch):
-            target_guard = source_prefix_after_two(
-                target, width, max_state_bits=owner.max_state_bits
-            )
-        owner.require_prefix_issuer(owner._issuer)
-        if target_guard is None:
-            return None
-        target_width = decimal_width(target)
-        if target_width < width or (
-            target // 10 ** (target_width - width) not in initial.per_carry
-        ):
-            raise ArithmeticError("physical target differs from the prefix menu")
-        return FivePrefixContinuation(
-            ref(owner), owner._issuer, initial, target, target_guard, transfer
+    owner.require_prefix_issuer(issuer)
+    if owner.generation != 0:
+        raise ValueError("prefix continuation requires the original source phase")
+    initial = owner.source_prefix_after_two(width)
+    if initial is None:
+        return None, 0
+    if owner.max_steps < 4:
+        raise BlockContextBudgetExceeded(
+            "prefix continuation exceeds the remaining step budget"
         )
+    transfer, target = owner.source_transfer_with_target()
+    owner.require_prefix_issuer(issuer)
+    width_bound = max(1, (target.bit_length() * 30103 + 99999) // 100000)
+    scratch = 4 * (width_bound + width + 2)
+    with owner.reserve_scratch(entries=scratch, nodes=scratch):
+        target_guard = source_prefix_after_two(
+            target, width, max_state_bits=owner.max_state_bits
+        )
+    owner.require_prefix_issuer(issuer)
+    if target_guard is None:
+        return None, 2
+    target_width = decimal_width(target)
+    if target_width < width or (
+        target // 10 ** (target_width - width) not in initial.per_carry
+    ):
+        raise ArithmeticError("physical target differs from the prefix menu")
+    return FivePrefixContinuation(
+        ref(owner), issuer, initial, target, target_guard, transfer
+    ), 2
 
 
 def selected_continued_width(
@@ -110,11 +102,12 @@ def selected_continued_width(
         return SelectedWidth(None, 0, reason="later width needs a closed source seam")
     if owner.max_steps < 4:
         return SelectedWidth(None, 0, reason="continuation exceeds the step budget")
-    admission_ticks: list[int] = []
-    receipt = issue_prefix_continuation(owner, 3, admission_ticks=admission_ticks)
+    receipt, admission_ticks = owner.prefix_continuation_attempt(3)
     if receipt is None:
         return SelectedWidth(
-            None, sum(admission_ticks), reason="source or target prefix guard refused"
+            None,
+            admission_ticks,
+            reason="later selected width needs a closed source seam",
         )
     initial = receipt.initial
     target = receipt.target_guard
@@ -164,5 +157,5 @@ def selected_continued_width(
         for tick in range(4)
         if demand.contains(tick)
     )
-    owner.require_prefix_issuer(owner._issuer)
+    owner.check_open()
     return SelectedWidth(residue % 9, 2, physical_admission_digits=initial.source_width)

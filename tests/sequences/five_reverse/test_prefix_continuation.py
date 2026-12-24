@@ -10,6 +10,9 @@ from number_compiler.arithmetic.automata.hasse_phase import (
     SelectedWidth,
 )
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
+from number_compiler.resources.metric_keys.five_reverse import (
+    FIVE_REVERSE_PORTABLE_ATTEMPTED_TICKS,
+)
 from number_compiler.sequences.five_reverse.ports import (
     FiveBorderPort,
     FiveSourceTransfer,
@@ -87,9 +90,7 @@ def test_continuation_stops_at_first_guard_or_budget_refusal() -> None:
             term.admit_prefix_continuation(3)
 
 
-def test_intermediate_overflow_refuses_before_the_second_pair(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_intermediate_overflow_refuses_before_the_second_pair() -> None:
     # The fourth value fits in 24 bits, but the third needs 25 bits.
     assert (31002, 100065, 2800005, 25000410, 7000260) == (
         31002,
@@ -98,17 +99,14 @@ def test_intermediate_overflow_refuses_before_the_second_pair(
         5 * int("2800005"[::-1]),
         5 * int("25000410"[::-1]),
     )
-    original = FiveReverseTerm._next
-    calls: list[int] = []
-
-    def traced(owner: FiveReverseTerm, value: int) -> int:
-        calls.append(value)
-        return original(owner, value)
-
-    monkeypatch.setattr(FiveReverseTerm, "_next", traced)
     with FiveReverseTerm(31002, 0, max_steps=4, max_state_bits=24) as term:
         assert term.admit_prefix_continuation(3) is None
-    assert calls == [31002, 100065]
+        assert (
+            term.resource_ledger.snapshot().counters[
+                FIVE_REVERSE_PORTABLE_ATTEMPTED_TICKS
+            ]
+            == 2
+        )
 
 
 def test_initial_guard_refusal_does_not_open_the_transfer(
@@ -117,7 +115,7 @@ def test_initial_guard_refusal_does_not_open_the_transfer(
     def fail(*_args: object, **_kwargs: object) -> None:
         raise AssertionError("rejected source opened a physical transfer")
 
-    monkeypatch.setattr(FiveReverseTerm, "_source_transfer_reserved", fail)
+    monkeypatch.setattr(FiveReverseTerm, "source_transfer_with_target", fail)
     with FiveReverseTerm(31225, 0, max_steps=4, max_state_bits=128) as term:
         assert term.admit_prefix_continuation(3) is None
 
@@ -125,23 +123,23 @@ def test_initial_guard_refusal_does_not_open_the_transfer(
 def test_registered_selected_width_uses_the_finite_continuation(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    original = FiveReverseTerm._source_transfer_reserved
-    calls: list[tuple[int, bool, bool]] = []
+    original = FiveReverseTerm.source_transfer_with_target
+    calls: list[int] = []
 
     def traced(
-        owner: FiveReverseTerm, steps: int, trace: bool, target: list[int] | None = None
-    ) -> FiveSourceTransfer:
-        calls.append((steps, trace, target is not None))
-        return original(owner, steps, trace, target)
+        owner: FiveReverseTerm,
+    ) -> tuple[FiveSourceTransfer, int]:
+        calls.append(owner.seed)
+        return original(owner)
 
-    monkeypatch.setattr(FiveReverseTerm, "_source_transfer_reserved", traced)
+    monkeypatch.setattr(FiveReverseTerm, "source_transfer_with_target", traced)
     compiler = NumberCompiler()
     query = FiveReverseTermQuery(4, seed=2580003, max_steps=4, max_state_bits=128)
     selected = compiler.project_reversal_phase(query, LucasPhaseDemand(4), "birth")
     assert isinstance(selected, SelectedWidth)
     assert selected.residue_mod9 == 3
     assert selected.physical_admission_steps == 2
-    assert calls == [(2, True, True)]
+    assert calls == [2580003]
     later = compiler.project_reversal_phase(query, LucasPhaseDemand(4, 2), "birth")
     assert isinstance(later, SelectedWidth)
     assert later.residue_mod9 == 2
@@ -154,6 +152,7 @@ def test_registered_selected_width_uses_the_finite_continuation(
     assert isinstance(refused, SelectedWidth)
     assert refused.residue_mod9 is None
     assert refused.physical_admission_steps == 2
+    assert refused.reason == "later selected width needs a closed source seam"
     with FiveReverseTerm(2580003, 0, max_steps=4, max_state_bits=30) as term:
         assert term.admit_prefix_continuation(3) is None
     with FiveReverseTerm(2580003, 1, max_steps=5, max_state_bits=128) as term:

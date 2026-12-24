@@ -81,11 +81,20 @@ class FiveSelectedWidthMixin(FiveSpatialHermiteMixin):
         with self._lock:
             return issue_five_prefix(cast("FiveReverseTerm", self), self._issuer, width)
 
-    def admit_prefix_continuation(self, width: int) -> FivePrefixContinuation | None:
+    def prefix_continuation_attempt(
+        self, width: int
+    ) -> tuple[FivePrefixContinuation | None, int]:
         """Reissue one guard on this owner's exact two-tick target."""
         from .prefix_continuation import issue_prefix_continuation
 
-        return issue_prefix_continuation(cast("FiveReverseTerm", self), width)
+        with self._lock:
+            return issue_prefix_continuation(
+                cast("FiveReverseTerm", self), self._issuer, width
+            )
+
+    def admit_prefix_continuation(self, width: int) -> FivePrefixContinuation | None:
+        """Read the finite receipt without granting repeat authority."""
+        return self.prefix_continuation_attempt(width)[0]
 
     def selected_pair_width(
         self, demand: LucasPhaseDemand, channel: WidthChannel
