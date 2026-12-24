@@ -102,8 +102,9 @@ proof -
   have cases: "n = 0 \<or> n = 1 \<or> n = 2 \<or> n = 3 \<or> n = 4 \<or> n = 5 \<or>
       n = 6 \<or> n = 7 \<or> n = 8 \<or> n = 9 \<or> n = 10 \<or> n = 11"
     using assms by presburger
+  have first: "six_iter 1 = six_physical (six_iter 0)" by simp
   show ?thesis using cases
-    by (elim disjE; simp only: six_iter.simps one_eq_Suc_nat six_iter_numeral pred_numeral_simps six_seed_step_0 six_seed_step_1
+    by (elim disjE; simp only: six_iter.simps(1) first six_iter_numeral pred_numeral_simps arith_simps six_seed_step_0 six_seed_step_1
       six_seed_step_2 six_seed_step_3 six_seed_step_4 six_seed_step_5 six_seed_step_6
       six_seed_step_7 six_seed_step_8 six_seed_step_9 six_seed_step_10 six_seed_step_11; simp)
 qed
@@ -203,7 +204,7 @@ next
   have "(f ^^ (Suc n + Suc n)) x = (f ^^ (n+n)) (f (f x))"
     by (simp only: add_Suc add_Suc_right funpow_Suc_right comp_apply)
   also have "... = ((f \<circ> f) ^^ n) ((f \<circ> f) x)"
-    by (simp only: Suc.IH comp_apply)
+    by (simp only: Suc.IH comp_def)
   also have "... = ((f \<circ> f) ^^ Suc n) x"
     by (simp only: funpow_Suc_right comp_apply)
   finally show ?case .
