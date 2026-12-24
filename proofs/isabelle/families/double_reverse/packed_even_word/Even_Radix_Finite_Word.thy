@@ -395,7 +395,10 @@ lemma even_low_trim_decomposition:
 
 lemma even_word_append_high_zeros:
   "even_word_value b (digits @ replicate n 0) = even_word_value b digits"
-  by (induction n) (simp_all add: even_word_value_append)
+proof -
+  have "even_word_value b (replicate n 0) = 0" by (induction n) simp_all
+  then show ?thesis by (simp add: even_word_value_append)
+qed
 
 lemma even_reverse_pass_low_normalization:
   "snd (even_low_trim
@@ -588,10 +591,10 @@ proof -
       produced @ (if carry = 0 then [] else [carry])"
     using even_forward_pass_multiply[where b=b and m=m and incoming=0 and digits=source]
       pass by simp
-  have value: "even_word_value b (even_word_multiply b m 0 source) =
+  have value_eq: "even_word_value b (even_word_multiply b m 0 source) =
       m * even_word_value b source"
     by (simp add: even_word_multiply_value)
-  show ?thesis using mul value pass even_word_append_high_zeros[of b produced 1]
+  show ?thesis using mul value_eq pass even_word_append_high_zeros[of b produced 1]
     by (cases "carry = 0") simp_all
 qed
 
@@ -628,7 +631,7 @@ proof -
     "even_high_trim (snd (even_low_trim (rev ?raw))) =
       even_high_trim (snd (even_low_trim (rev (even_high_trim ?raw))))"
     by (rule even_normalized_reverse_high_trim)
-  have value:
+  have value_eq:
     "even_word_value ?b (even_high_trim (snd (even_low_trim (rev (even_high_trim ?raw))))) =
       even_word_value ?b (rev (even_high_trim ?raw))"
     by (rule even_normalized_reverse_high_trim_value)
@@ -651,6 +654,7 @@ text \<open>Binding the packed source to an original finite source word.
 This remains a word-level equation, not a Python iterator refinement.\<close>
 
 lemma even_h_source_first_step:
+  fixes b m :: nat
   assumes inlet: "even_pair_digits cells = rev (even_high_trim digits)"
   defines "source \<equiv> even_pair_digits cells"
   defines "first \<equiv> even_forward_pass b m source 0"
@@ -820,6 +824,7 @@ proof -
 qed
 
 lemma even_h_normalized_width_accounting:
+  fixes m d :: nat and cells :: "(nat \<times> nat) list"
   defines "raw \<equiv> even_h_pair_trace m d (0,0) cells"
   defines "low \<equiv> snd (even_low_trim raw)"
   defines "normalized \<equiv> even_high_trim low"
@@ -836,6 +841,7 @@ definition even_owner_word_width :: "nat list \<Rightarrow> nat" where
     (if even_high_trim digits = [] then 1 else length (even_high_trim digits))"
 
 lemma even_scaled_word_value_and_width:
+  fixes b m :: nat and digits :: "nat list"
   defines "pass \<equiv> even_forward_pass b m digits 0"
   defines "extended \<equiv> fst pass @ [snd pass]"
   shows "even_word_value b extended = m * even_word_value b digits"
