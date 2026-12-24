@@ -71,8 +71,9 @@ proof -
     using radix_nat_int_column[where total="3*a" and base=2] by simp_all
   have step: "int (antihydra_family_step a) = (3*int a) div 2"
     using column(1) by (simp only: antihydra_family_step_floor of_nat_mult of_nat_numeral)
+  have odd_factor: "(3*a) mod 2 = a mod 2" by presburger
   have parity: "(3*int a) mod 2 = int (a mod 2)"
-    using column(2) by (simp add: mod_mult_eq)
+    by (simp only: column(2)[symmetric] odd_factor)
   have split: "((3*int a) div 2)*2 + (3*int a) mod 2 = 3*int a"
     by (rule div_mult_mod_eq)
   show ?thesis using step parity split by linarith
