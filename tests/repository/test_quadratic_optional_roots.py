@@ -193,14 +193,18 @@ def test_other_mask_prefixes_have_independent_parent_paths() -> None:
         assert dependency in session_dependency_closure(augmented, (consumer.name,))
 
 
-def test_quadratic_output_prefixes_keep_independent_witness_parents() -> None:
-    sessions, by_name = _quadratic_session_index()
-    helper = "Double_Reverse_Quadratic_Mask_Prefix"
+def _assert_independent_helper(sessions: tuple[Session, ...], helper: str) -> None:
     helper_closure = set(session_dependency_closure(sessions, (helper,)))
     assert "Double_Reverse_Height_Inputs" not in helper_closure
     assert not any(
         name.startswith("Double_Reverse_Height_Bits") for name in helper_closure
     )
+
+
+def test_quadratic_output_prefixes_keep_independent_witness_parents() -> None:
+    sessions, by_name = _quadratic_session_index()
+    helper = "Double_Reverse_Quadratic_Mask_Prefix"
+    _assert_independent_helper(sessions, helper)
     for i in (1, 2, 3):
         target = f"Double_Reverse_Quadratic_Y{i}_Prefix"
         assert by_name[target].parent == f"Double_Reverse_Height_Bits{i}"
@@ -255,11 +259,7 @@ def test_y1_rows_are_optional_and_do_not_import_other_witnesses() -> None:
     sessions, by_name = _quadratic_session_index()
     helper = "Double_Reverse_Height_Rows"
     assert by_name[helper].parent == "Double_Reverse_Height_Extension"
-    helper_closure = set(session_dependency_closure(sessions, (helper,)))
-    assert "Double_Reverse_Height_Inputs" not in helper_closure
-    assert not any(
-        name.startswith("Double_Reverse_Height_Bits") for name in helper_closure
-    )
+    _assert_independent_helper(sessions, helper)
     inputs = "Double_Reverse_Quadratic_Y1_Inputs"
     row0 = "Double_Reverse_Quadratic_Y1_Row0"
     row1 = "Double_Reverse_Quadratic_Y1_Row1"
