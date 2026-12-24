@@ -34,6 +34,10 @@ EXPECTED_OPTIONAL_SESSIONS = (
     "Double_Reverse_Quadratic_Y2_Prefix",
     "Double_Reverse_Quadratic_Y3_Prefix",
     "Double_Reverse_Quadratic_Scaled_Hull",
+    "Double_Reverse_Height_Rows",
+    "Double_Reverse_Quadratic_Y1_Inputs",
+    "Double_Reverse_Quadratic_Y1_Row0",
+    "Double_Reverse_Quadratic_Y1_Row1",
     "Double_Reverse_Quadratic_Endpoint_Tools",
     "Double_Reverse_Quadratic_Y1_Lower",
     "Double_Reverse_Quadratic_Y1_Upper",
@@ -245,3 +249,23 @@ def test_endpoint_squares_use_shared_checker_without_sibling_witnesses() -> None
         assert {helper, lower, f"Double_Reverse_Height_Bits{i}"} <= closure
         assert "Double_Reverse_Height_Rows" not in closure
         _assert_other_mask_prefixes_absent(closure, i)
+
+
+def test_y1_rows_are_optional_and_do_not_import_other_witnesses() -> None:
+    sessions, by_name = _quadratic_session_index()
+    helper = "Double_Reverse_Height_Rows"
+    assert by_name[helper].parent == "Double_Reverse_Height_Extension"
+    helper_closure = set(session_dependency_closure(sessions, (helper,)))
+    assert "Double_Reverse_Height_Inputs" not in helper_closure
+    assert not any(
+        name.startswith("Double_Reverse_Height_Bits") for name in helper_closure
+    )
+    inputs = "Double_Reverse_Quadratic_Y1_Inputs"
+    row0 = "Double_Reverse_Quadratic_Y1_Row0"
+    row1 = "Double_Reverse_Quadratic_Y1_Row1"
+    assert by_name[inputs].parent == "Double_Reverse_Quadratic_Y1_Upper"
+    assert by_name[row0].parent == inputs
+    assert by_name[row1].parent == row0
+    closure = set(session_dependency_closure(sessions, (row1,)))
+    assert {helper, inputs, row0, "Double_Reverse_Height_Bits1"} <= closure
+    _assert_other_mask_prefixes_absent(closure, 1)

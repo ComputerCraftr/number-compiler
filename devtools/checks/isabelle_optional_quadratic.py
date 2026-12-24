@@ -49,4 +49,8 @@ OPTIONAL_QUADRATIC_SESSIONS = {
     "Double_Reverse_Quadratic_Y2_Upper": "families/double_reverse/quadratic_y2_upper",
     "Double_Reverse_Quadratic_Y3_Lower": "families/double_reverse/quadratic_y3_lower",
     "Double_Reverse_Quadratic_Y3_Upper": "families/double_reverse/quadratic_y3_upper",
+    "Double_Reverse_Height_Rows": "families/double_reverse/height_rows",
+    "Double_Reverse_Quadratic_Y1_Inputs": "families/double_reverse/quadratic_y1_inputs",
+    "Double_Reverse_Quadratic_Y1_Row0": "families/double_reverse/quadratic_y1_row0",
+    "Double_Reverse_Quadratic_Y1_Row1": "families/double_reverse/quadratic_y1_row1",
 }

@@ -624,3 +624,21 @@ session Double_Reverse_Quadratic_Y3_Lower in quadratic_y3_lower = Double_Reverse
 session Double_Reverse_Quadratic_Y3_Upper in quadratic_y3_upper = Double_Reverse_Quadratic_Y3_Lower +
   options [document = false, quick_and_dirty = false]
   theories Double_Reverse_Quadratic_Y3_Upper
+
+
+session Double_Reverse_Height_Rows in height_rows = Double_Reverse_Height_Extension +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Height_Rows
+
+session Double_Reverse_Quadratic_Y1_Inputs in quadratic_y1_inputs = Double_Reverse_Quadratic_Y1_Upper +
+  options [document = false, quick_and_dirty = false]
+  sessions Double_Reverse_Height_Rows
+  theories Double_Reverse_Quadratic_Y1_Inputs
+
+session Double_Reverse_Quadratic_Y1_Row0 in quadratic_y1_row0 = Double_Reverse_Quadratic_Y1_Inputs +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Quadratic_Y1_Row0
+
+session Double_Reverse_Quadratic_Y1_Row1 in quadratic_y1_row1 = Double_Reverse_Quadratic_Y1_Row0 +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Quadratic_Y1_Row1
