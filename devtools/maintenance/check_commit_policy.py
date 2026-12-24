@@ -60,7 +60,7 @@ def exercise(tmp: Path) -> None:
     # The landing command runs in a clone without relying on installed hooks.
     source = script.parents[2]
     probe = tmp / "stage-started"
-    env["PYTHONPATH"] = str(source)
+    env["PYTHONPATH"] = os.pathsep.join((str(source), str(source / "src")))
     env["PYTHONDONTWRITEBYTECODE"] = "1"
 
     def stage(
@@ -75,7 +75,8 @@ def exercise(tmp: Path) -> None:
         run(
             sys.executable,
             "-m",
-            "devtools.checks.main_landing",
+            "devtools.checks.release",
+            "landing",
             scope,
             base,
             candidate,

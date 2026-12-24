@@ -65,7 +65,3 @@ def main() -> None:
         os.execvp(sys.argv[5], sys.argv[5:])
     except (OSError, ValueError, SubprocessError) as error:
         sys.exit(f"main landing refused: {error}")
-
-
-if __name__ == "__main__":
-    main()

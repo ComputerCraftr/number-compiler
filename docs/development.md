@@ -426,7 +426,7 @@ subject and parent before starting the command. For a release of the
 already published tip the incoming range is empty.
 
 ```sh
-python3 -m devtools.checks.main_landing "$SCOPE" "$BASE_SHA" "$CANDIDATE_SHA" -- "$@"
+python3 -m devtools.checks.release landing "$SCOPE" "$BASE_SHA" "$CANDIDATE_SHA" -- "$@"
 ```
 
 This preflight does not grant acceptance. Verify the relevant receipts and

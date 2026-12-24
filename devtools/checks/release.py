@@ -797,6 +797,12 @@ def interrupted(number: int, frame: FrameType | None) -> None:
 
 def main() -> int:
     started = time.monotonic()
+    if sys.argv[1:2] == ["landing"]:
+        from devtools.checks.main_landing import main as landing
+
+        del sys.argv[1]
+        landing()
+        raise RuntimeError("landing command did not start")
     if sys.argv[1:2] == ["seal-verify"]:
         from devtools.checks.seal_verification import main as verify_seal
 
