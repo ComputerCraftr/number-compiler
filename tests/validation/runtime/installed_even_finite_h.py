@@ -202,10 +202,10 @@ def main() -> None:
                 reversed_value = 6 * reversed_value + digit
             literal = 3 * reversed_value
         for cap in (4096, 4097, 4098):
-            calls: list[int] = []
+            phase_calls: list[int] = []
 
             def phase_profile(
-                frame: object, event: str, _arg: object, seen: list[int] = calls
+                frame: object, event: str, _arg: object, seen: list[int] = phase_calls
             ) -> None:
                 if event == "call":
                     code = getattr(frame, "f_code", None)
@@ -237,7 +237,7 @@ def main() -> None:
                     )
             finally:
                 sys.setprofile(None)
-            if calls != [1] or status != int(literal.bit_length() > cap) * 2:
+            if phase_calls != [1] or status != int(literal.bit_length() > cap) * 2:
                 raise AssertionError("seed-one route or cap mismatch")
             if status == 0 and int(json.loads(output.getvalue())["value"]) != literal:
                 raise AssertionError("seed-one literal mismatch")
