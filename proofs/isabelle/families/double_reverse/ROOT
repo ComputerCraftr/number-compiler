@@ -462,3 +462,7 @@ session Double_Reverse_Height_Assembly in height_assembly = Double_Reverse_Heigh
 session Double_Reverse_Quadratic_Mask in quadratic_mask = Double_Reverse_Quadratic_Bridge +
   options [document = false, quick_and_dirty = false]
   theories Double_Reverse_Quadratic_Mask
+
+session Even_Radix_Open_Fixed in packed_even_fixed = Even_Radix_Open_Period +
+  options [document = false, quick_and_dirty = false]
+  theories Even_Radix_Open_Fixed

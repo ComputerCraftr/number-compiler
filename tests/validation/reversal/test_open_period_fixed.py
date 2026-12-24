@@ -121,3 +121,23 @@ def test_step_budget_refuses_before_issuer(monkeypatch: pytest.MonkeyPatch) -> N
             max_bits=128,
             integer_owner=lambda *_: pytest.fail("unexpected finite marker"),
         )
+
+
+def test_preperiod_source_never_opens_fixed_issuer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_OPEN_FIXED", "1")
+    monkeypatch.setattr(
+        open_period_fixed,
+        "reflected_multiply_module",
+        lambda: pytest.fail("preperiod is not admitted"),
+    )
+    calls: list[int] = []
+
+    def repeat(value: Fraction, *_args: int) -> Fraction:
+        calls.append(1)
+        return value
+
+    monkeypatch.setattr(rational, "radix_repeating_pair", repeat)
+    assert _evaluate(Fraction(1, 6), 14, 2) == Fraction(1, 6)
+    assert len(calls) == 8
