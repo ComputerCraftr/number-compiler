@@ -29,3 +29,7 @@ session XOR_Reverse_Octal_Issuer_Check in issuer = XOR_Reverse_Octal_Sheet_Bindi
 session XOR_Reverse_Octal_Exact_Source_Sound in issuer_source_sound = XOR_Reverse_Octal_Issuer_Check +
   options [document = false, quick_and_dirty = false]
   theories XOR_Reverse_Octal_Exact_Source_Sound
+
+session XOR_Reverse_Octal_Enclosed_Source in enclosed_source = XOR_Reverse_Octal_Exact_Source_Sound +
+  options [document = false, quick_and_dirty = false]
+  theories XOR_Reverse_Octal_Enclosed_Source
