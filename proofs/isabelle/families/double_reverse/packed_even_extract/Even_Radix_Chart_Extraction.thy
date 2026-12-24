@@ -14,18 +14,18 @@ fun even_chart_extract :: "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow>
 
 lemma even_chart_extract_length:
   "length (even_chart_extract base fuel value) \<le> fuel"
-  by (induction fuel arbitrary: value) (auto split: if_splits)
+  by (induction fuel arbitrary: "value") (auto split: if_splits)
 
 lemma even_chart_extract_digits:
   assumes "0 < base"
   shows "list_all (\<lambda>digit. digit < base) (even_chart_extract base fuel value)"
-  using assms by (induction fuel arbitrary: value) auto
+  using assms by (induction fuel arbitrary: "value") auto
 
 lemma even_chart_extract_value:
   assumes base: "1 < base" and bound: "value < base ^ fuel"
   shows "even_word_value base (even_chart_extract base fuel value) = value"
   using bound
-proof (induction fuel arbitrary: value)
+proof (induction fuel arbitrary: "value")
   case 0
   then show ?case by simp
 next
