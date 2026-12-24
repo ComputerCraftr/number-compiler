@@ -69,8 +69,14 @@ proof (rule inj_onI)
   then have a: "A \<subseteq> {..<N}" and b: "B \<subseteq> {..<N}"
     using assms by auto
   show "A = B"
-    using eq rule90_weight_bit[OF a] rule90_weight_bit[OF b]
-    by blast
+  proof (rule set_eqI)
+    fix j
+    have "(j \<in> A) = bit (rule90_subset_weight A) j"
+      by (rule rule90_weight_bit[OF a, symmetric])
+    also have "... = bit (rule90_subset_weight B) j" by (simp only: eq)
+    also have "... = (j \<in> B)" by (rule rule90_weight_bit[OF b])
+    finally show "(j \<in> A) = (j \<in> B)" .
+  qed
 qed
 
 definition rule90_source_bits :: "nat \<Rightarrow> nat \<Rightarrow> nat set" where
@@ -141,7 +147,12 @@ proof (rule equalityI)
     proof (rule bit_eqI)
       fix j
       have source_bit: "bit k j \<Longrightarrow> bit t j"
-        using k by (metis bit_and_iff)
+      proof -
+        assume bj: "bit k j"
+        have mask: "k AND t = k" using k by simp
+        have "bit (k AND t) j" using bj by (simp only: mask)
+        then show "bit t j" by (simp only: bit_and_iff) blast
+      qed
       have in_range: "bit t j \<Longrightarrow> j < N"
       proof -
         assume "bit t j"
