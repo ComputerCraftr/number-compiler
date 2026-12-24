@@ -123,3 +123,30 @@ assert 'number_compiler.resources.ledger' not in sys.modules
         check=True,
         timeout=10,
     )
+
+
+@pytest.mark.parametrize("radix", [6, 14])
+def test_automatic_geometry_limits(monkeypatch: pytest.MonkeyPatch, radix: int) -> None:
+    import platform
+    import sys
+
+    from number_compiler.sequences.even_reverse.core import _automatic_wide
+
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setattr(platform, "machine", lambda: "arm64")
+    for key in (
+        "NUMBER_COMPILER_EXPERIMENTAL_EVEN_H_WIDE",
+        "NUMBER_COMPILER_ENABLE_NATIVE_REVERSE",
+    ):
+        monkeypatch.delenv(key, raising=False)
+    seed = radix**95 + 1
+    assert _automatic_wide(seed, 1024, radix, 2, 16384, 4096)
+    assert _automatic_wide(radix**128 - 1, 1280, radix, 2, 16384, 4096)
+    for ticks in (1023, 1281):
+        assert not _automatic_wide(seed, ticks, radix, 2, 16384, 4096)
+    for value in (seed - 1, seed - 2, radix**128 + 1):
+        assert not _automatic_wide(value, 1024, radix, 2, 16384, 4096)
+    assert not _automatic_wide(seed, 1024, radix, 2, 512, 4096)
+    assert not _automatic_wide(seed, 1024, radix, 3, 16384, 4096)
+    monkeypatch.setattr(sys, "platform", "linux")
+    assert not _automatic_wide(seed, 1024, radix, 2, 16384, 4096)

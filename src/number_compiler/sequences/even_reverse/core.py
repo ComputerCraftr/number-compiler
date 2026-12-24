@@ -74,6 +74,33 @@ def step(value: int, radix: int, multiplier: int, *, max_bits: int) -> int:
 _FINITE_H_MIN_STEPS = 31
 
 
+def _automatic_wide(
+    seed: int,
+    index: int,
+    radix: int,
+    multiplier: int,
+    max_bits: int,
+    max_scratch_nodes: int | None,
+) -> bool:
+    """Restrict automatic dispatch to the qualified physical work range."""
+    if not (
+        multiplier == 2
+        and radix in (6, 14)
+        and 1024 <= index <= 1280
+        and max_scratch_nodes is not None
+        and radix**95 <= seed < radix**128
+        and seed % radix
+        and max_bits // radix.bit_length() - seed.bit_length() >= 512
+        and "NUMBER_COMPILER_EXPERIMENTAL_EVEN_H_WIDE" not in os.environ
+        and "NUMBER_COMPILER_ENABLE_NATIVE_REVERSE" not in os.environ
+    ):
+        return False
+    import platform
+    import sys
+
+    return sys.platform == "darwin" and platform.machine().lower() == "arm64"
+
+
 def nth(
     seed: int,
     index: int,
@@ -98,10 +125,15 @@ def nth(
         raise BudgetExhausted("state bit budget exceeded")
     value = seed
     consumed = 0
-    if (
-        index >= _FINITE_H_MIN_STEPS
-        and os.environ.get("NUMBER_COMPILER_EXPERIMENTAL_EVEN_H") == "1"
-    ):
+    requested = (
+        os.environ.get("NUMBER_COMPILER_EXPERIMENTAL_EVEN_H")
+        if index >= _FINITE_H_MIN_STEPS
+        else "0"
+    )
+    automatic = requested is None and _automatic_wide(
+        seed, index, radix, multiplier, max_bits, max_scratch_nodes
+    )
+    if automatic or requested == "1":
         from number_compiler.sequences.even_reverse.finite_h_runtime import (
             try_finite_prefix,
         )
@@ -110,7 +142,10 @@ def nth(
         if (
             max_scratch_nodes is not None
             and index >= 512
-            and os.environ.get("NUMBER_COMPILER_EXPERIMENTAL_EVEN_H_WIDE") == "1"
+            and (
+                automatic
+                or os.environ.get("NUMBER_COMPILER_EXPERIMENTAL_EVEN_H_WIDE") == "1"
+            )
         ):
             from number_compiler.sequences.even_reverse.wide_h_scratch import (
                 try_wide_prefix,
@@ -119,7 +154,7 @@ def nth(
             result = try_wide_prefix(
                 seed, radix, multiplier, index, max_bits, max_scratch_nodes
             )
-        if result is None:
+        if result is None and not automatic:
             result = try_finite_prefix(seed, radix, multiplier, index, max_bits)
         if result is not None:
             value, consumed = result

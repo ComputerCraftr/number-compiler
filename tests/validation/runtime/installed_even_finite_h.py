@@ -6,7 +6,9 @@ import importlib.util
 import io
 import json
 import os
+import platform
 import sys
+from fractions import Fraction
 from pathlib import Path
 
 from number_compiler.api.cli import main as cli
@@ -87,18 +89,25 @@ def main() -> None:
     if status != 0 or output.getvalue().strip() != "0":
         raise AssertionError("zero-source fallback failed")
 
-    def observed(args: list[str], enabled: bool) -> tuple[int, str, int]:
-        if enabled:
+    def observed(args: list[str], enabled: bool | None) -> tuple[int, str, int]:
+        if enabled is None:
+            os.environ.pop("NUMBER_COMPILER_EXPERIMENTAL_EVEN_H", None)
+        elif enabled:
             os.environ["NUMBER_COMPILER_EXPERIMENTAL_EVEN_H"] = "1"
         else:
-            os.environ.pop("NUMBER_COMPILER_EXPERIMENTAL_EVEN_H", None)
+            os.environ["NUMBER_COMPILER_EXPERIMENTAL_EVEN_H"] = "0"
         hits: list[int] = []
 
         def count(_frame: object, event: str, arg: object) -> None:
             if (
                 native is not None
                 and event == "c_call"
-                and arg is native.finite_even_h_batch
+                and arg
+                is (
+                    native.finite_even_h_batch
+                    if enabled
+                    else native.finite_even_h_wide_batch
+                )
             ):
                 hits.append(1)
 
@@ -148,7 +157,48 @@ def main() -> None:
             raise AssertionError(
                 f"first refusal mismatch {family}: {baseline} {actual}"
             )
-    print(json.dumps({"mode": mode, "native_hits": total_hits, "families": 3}))
+    for key in (
+        "NUMBER_COMPILER_EXPERIMENTAL_EVEN_H_WIDE",
+        "NUMBER_COMPILER_ENABLE_NATIVE_REVERSE",
+    ):
+        os.environ.pop(key, None)
+    expected_hits = int(
+        mode == "native"
+        and sys.platform == "darwin"
+        and platform.machine().lower() == "arm64"
+    )
+    automatic_hits = 0
+    for family, radix in (("2rev6", 6), ("2rev14", 14)):
+        source = radix**95 + 1
+        args = [family, "--nth", "1024", "--max-state-bits", "16384", "--seed"]
+        status, text, calls = observed([*args, str(source)], False)
+        if status or calls:
+            raise AssertionError("scalar control failed")
+        for spelling, scale in (
+            (str(source), 1),
+            (f"{source}/{radix}", radix),
+            (f"root(2,{source**2}/{radix**2})", radix),
+        ):
+            status, text2, calls = observed([*args, spelling], None)
+            if (
+                status
+                or Fraction(text2.strip()) != Fraction(int(text), scale)
+                or calls != expected_hits
+            ):
+                raise AssertionError(
+                    (family, spelling, status, text2, calls, expected_hits)
+                )
+            automatic_hits += calls
+    print(
+        json.dumps(
+            {
+                "mode": mode,
+                "native_hits": total_hits,
+                "families": 3,
+                "automatic_hits": automatic_hits,
+            }
+        )
+    )
 
 
 if __name__ == "__main__":

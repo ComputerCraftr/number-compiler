@@ -1,6 +1,6 @@
-"""Opt-in finite H traversal with conservative typed source admission.
+"""Finite H traversal with conservative typed source admission.
 
-Staged experiment: no production release authority or future-period claim.
+A committed prefix certifies no future period.
 """
 
 from dataclasses import dataclass
@@ -61,8 +61,7 @@ def try_finite_prefix(
 
     On unsupported input/native absence, no scalar step is executed. Native
     geometry refusal returns the already completed first physical step; a
-    caller must continue it rather than replay. The finite H source/refinement
-    theorem and native alignment remain required before production use.
+    caller must continue it rather than replay.
     """
     if max_cells not in (32, 256):
         raise ValueError("unsupported finite H capacity")
