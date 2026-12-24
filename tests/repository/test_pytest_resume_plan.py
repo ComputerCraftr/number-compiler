@@ -19,8 +19,13 @@ def test_bounded_plan_preserves_keys_lanes_and_coverage() -> None:
     )
     weights = {node: 30_000_000 for node, _ in nodes}
     shards = bounded_shards(nodes, weights)
-    assert shards[0].nodes == nodes[:3]
-    assert [shard.mode for shard in shards] == [PARALLEL_SHARD, SERIAL_SHARD]
+    assert shards[0].nodes == (nodes[0], nodes[2])
+    assert shards[1].nodes == (nodes[1],)
+    assert [shard.mode for shard in shards] == [
+        PARALLEL_SHARD,
+        PARALLEL_SHARD,
+        SERIAL_SHARD,
+    ]
     assert {node for shard in shards for node, _ in shard.nodes} == {
         node for node, _ in nodes
     }

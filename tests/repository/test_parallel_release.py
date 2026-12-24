@@ -198,14 +198,24 @@ def test_phase_costs_balance_whole_files_and_preserve_lane_order() -> None:
     )
 
 
+@pytest.mark.parametrize(
+    ("lane", "worker"),
+    (
+        ("all-workers", "worker-1"),
+        ("bounded", "worker-0001-attempt"),
+        ("bounded", "serial-0002-attempt"),
+    ),
+)
 def test_release_timing_history_prefers_full_collection_to_recent_focused_runs(
     tmp_path: Path,
+    lane: str,
+    worker: str,
 ) -> None:
     nodes = tuple(f"tests/test_{name}.py::test_case" for name in "abcde")
     release = tmp_path / "release"
-    phases = release / "all-workers" / "worker-1" / "all.phases.jsonl"
+    phases = release / lane / worker / "all.phases.jsonl"
     phases.parent.mkdir(parents=True)
-    collection = release / "all-workers" / "collection"
+    collection = release / lane / "collection"
     collection.mkdir()
     pytest_plan.write_json(collection / "nodes.json", [[node, False] for node in nodes])
     focused = tuple(tmp_path / f"focused-{index}" for index in range(4))

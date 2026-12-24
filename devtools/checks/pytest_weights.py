@@ -74,9 +74,9 @@ def _candidates(parent: Path, current: Path, prefer_release: bool) -> Iterable[P
             modified = (entry / "manifest.json").stat().st_mtime_ns
         except OSError:
             continue
-        full_collection = (
-            prefer_release
-            and (entry / "all-workers" / "collection" / "nodes.json").is_file()
+        full_collection = prefer_release and any(
+            (entry / lane / "collection" / "nodes.json").is_file()
+            for lane in ("all-workers", "bounded")
         )
         entries.append((not full_collection, -modified, entry))
     for _, _, entry in sorted(entries)[:32]:
@@ -145,7 +145,11 @@ def load_weights(
                 continue
             rows = _timeout_weights(path, selected)
             for phase_file in sorted(
-                (*path.glob("*.phases.jsonl"), *path.glob("*-workers/*/*.phases.jsonl"))
+                (
+                    *path.glob("*.phases.jsonl"),
+                    *path.glob("*-workers/*/*.phases.jsonl"),
+                    *path.glob("bounded/*-attempt/all.phases.jsonl"),
+                )
             ):
                 rows.update(phase_weights(phase_file, selected - rows.keys()))
         except (OSError, ValueError):
