@@ -18,6 +18,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, cast
 
+from number_compiler.arithmetic.fields.consumer_pullback import PrefixSafety
 from number_compiler.arithmetic.fields.cyclic_normalized import (
     cyclic_normalized_residue,
 )
@@ -25,6 +26,15 @@ from number_compiler.arithmetic.fields.homogeneous_growth import (
     HomogeneousGrowthScale,
 )
 from number_compiler.arithmetic.fields.integer_congruence import exact_modular_power
+from number_compiler.arithmetic.fields.prefix_channels import (
+    GuardPrecision,
+    PhysicalPrefixClock,
+    PrefixChannel,
+    PrefixChannelPolicy,
+    PrefixMarginUnit,
+    PrefixSelection,
+    select_prefix_channels,
+)
 from number_compiler.arithmetic.fields.two_adic import v2_positive
 from number_compiler.sequences.collatz.carry_boundary.joint_harmonic_band import (
     TWO_ODD_HARMONIC_BAND,
@@ -105,6 +115,11 @@ def _hybrid_radix_residue(
     return _join_radix_residues(binary, odd, two_bits, odd_modulus, modulus)
 
 
+_THREE_BORDER_PREFIX_POLICY = PrefixChannelPolicy(
+    PrefixMarginUnit.TWO_ADIC, PrefixSafety(-2, -2), GuardPrecision.EXACT
+)
+
+
 @dataclass(frozen=True, slots=True)
 class ZeroTailFreeBorderRing:
     """A source-authenticated closed prefix of the 3->3 6305 return language."""
@@ -143,7 +158,36 @@ class ZeroTailFreeBorderRing:
             raise ValueError("negative physical horizon")
         if type(returns) is not int or returns < 0:
             raise ValueError("negative return budget")
-        return min(self.return_capacity, ticks // 4, returns)
+        return _THREE_BORDER_PREFIX_POLICY.count_certified(
+            self.return_capacity, returns, ticks // 4
+        )
+
+    def prefix_selection(self, *, ticks: int, returns: int) -> PrefixSelection:
+        """Expose the already certified 6305 count as a typed selection."""
+        if type(ticks) is not int or ticks < 0:
+            raise ValueError("negative physical horizon")
+        if type(returns) is not int or returns < 0:
+            raise ValueError("negative return budget")
+        self.__post_init__()
+        return select_prefix_channels(
+            (
+                PrefixChannel(
+                    "three-border-valuation",
+                    PrefixMarginUnit.TWO_ADIC,
+                    2 * self.return_capacity,
+                    _THREE_BORDER_PREFIX_POLICY.effect,
+                    self.return_capacity,
+                    GuardPrecision.EXACT,
+                ),
+            ),
+            min(ticks // 4, returns),
+        )
+
+    def prefix_physical_clock(self, *, ticks: int, returns: int) -> PhysicalPrefixClock:
+        """Read the separately bounded physical duration of the 6305 action."""
+        return PhysicalPrefixClock(
+            self.prefix_selection(ticks=ticks, returns=returns), 4, ticks
+        )
 
     def admits(self, repetitions: int) -> bool:
         if type(repetitions) is not int or repetitions < 0:

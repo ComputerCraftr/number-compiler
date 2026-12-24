@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from contextlib import AbstractContextManager
+from typing import TYPE_CHECKING, cast
 
 from number_compiler.arithmetic.automata.hasse_phase import (
     LucasPhaseDemand,
@@ -11,10 +12,15 @@ from number_compiler.arithmetic.automata.hasse_phase import (
 )
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.contracts.input_validation import require_integer
+from number_compiler.arithmetic.contracts.scoped_handles import ArenaToken
 from number_compiler.resources.ledger import ResourceLedger
 
 from .prefix_guard import MAX_PREFIX_DIGITS, PrefixGuardResult, source_prefix_after_two
 from .spatial_hermite import FiveSpatialHermiteMixin
+
+if TYPE_CHECKING:
+    from .prefix_admission import FivePrefixAdmission
+    from .term import FiveReverseTerm
 
 
 class FiveSelectedWidthMixin(FiveSpatialHermiteMixin):
@@ -24,6 +30,7 @@ class FiveSelectedWidthMixin(FiveSpatialHermiteMixin):
     seed: int
     max_steps: int
     resource_ledger: ResourceLedger
+    _issuer: ArenaToken
 
     def check_open(self) -> None:
         raise NotImplementedError
@@ -49,6 +56,29 @@ class FiveSelectedWidthMixin(FiveSpatialHermiteMixin):
             return source_prefix_after_two(
                 self.seed, width, max_state_bits=self.max_state_bits
             )
+
+    def require_prefix_issuer(self, issuer: ArenaToken) -> None:
+        """Check the live exact issuer before issuing or reading a prefix menu."""
+        self.check_open()
+        if type(issuer) is not ArenaToken or self._issuer is not issuer:
+            raise ValueError("prefix observation belongs to another issuer")
+        self._adapter.validate_source(self._source)
+
+    def validate_prefix_observation(
+        self, issuer: ArenaToken, expected: PrefixGuardResult
+    ) -> None:
+        """Recheck the complete finite menu against this live source."""
+        with self._lock:
+            self.require_prefix_issuer(issuer)
+            if self.source_prefix_after_two(expected.width) != expected:
+                raise ValueError("prefix observation no longer matches its source")
+
+    def admit_source_prefix(self, width: int) -> FivePrefixAdmission | None:
+        """Issue a finite source-bound menu without authorizing a continuation."""
+        from .prefix_admission import issue_five_prefix
+
+        with self._lock:
+            return issue_five_prefix(cast("FiveReverseTerm", self), self._issuer, width)
 
     def selected_pair_width(
         self, demand: LucasPhaseDemand, channel: WidthChannel
