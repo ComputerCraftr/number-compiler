@@ -48,13 +48,18 @@ def test_growing_edge_literal_checkpoints() -> None:
     assert len(rows[225]) - len(rows[213]) == 6
 
 
-def test_source_owned_face_stream_matches_physical_rows() -> None:
+def _owner_at_first_hop() -> C0PointedOwner:
     owner = C0PointedOwner(
         C0PointedDemand(1, 16, 0, 4096, 32768),
         max_nodes=10000,
         max_cache_entries=20000,
     )
     assert owner.acquire_rail(213, C0_CELL_CAP, window=(0, 7)) is not None
+    return owner
+
+
+def test_source_owned_face_stream_matches_physical_rows() -> None:
+    owner = _owner_at_first_hop()
     receipt = owner.checked_receipt()
     from number_compiler.sequences.double_reverse.c0_growing_rail import (
         GrowingEdgePoint,
@@ -112,12 +117,7 @@ def test_source_packed_tap_rejects_altered_face() -> None:
         source_packed_tap,
     )
 
-    owner = C0PointedOwner(
-        C0PointedDemand(1, 16, 0, 4096, 32768),
-        max_nodes=10000,
-        max_cache_entries=20000,
-    )
-    assert owner.acquire_rail(213, C0_CELL_CAP, window=(0, 7)) is not None
+    owner = _owner_at_first_hop()
     receipt = owner.checked_receipt()
     assert isinstance(receipt, GrowingEdgePoint)
     assert receipt.first.faces is not None
