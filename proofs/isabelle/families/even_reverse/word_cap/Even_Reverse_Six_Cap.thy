@@ -103,9 +103,9 @@ proof -
       n = 6 \<or> n = 7 \<or> n = 8 \<or> n = 9 \<or> n = 10 \<or> n = 11"
     using assms by presburger
   show ?thesis using cases
-    by (elim disjE; simp add: six_iter_numeral six_seed_step_0 six_seed_step_1
+    by (elim disjE; simp only: six_iter.simps one_eq_Suc_nat six_iter_numeral pred_numeral_simps six_seed_step_0 six_seed_step_1
       six_seed_step_2 six_seed_step_3 six_seed_step_4 six_seed_step_5 six_seed_step_6
-      six_seed_step_7 six_seed_step_8 six_seed_step_9 six_seed_step_10 six_seed_step_11)
+      six_seed_step_7 six_seed_step_8 six_seed_step_9 six_seed_step_10 six_seed_step_11; simp)
 qed
 
 lemma six_seed_late_properties:
