@@ -9,7 +9,7 @@ Period: 2026-12-20 through 2026-12-26 (Sunday–Saturday).
 <!-- sprint-topics:start -->
 | Topic | Records |
 | --- | ---: |
-| [Release evidence and carried boundaries](release-carry.md) | 1 |
+| [Release evidence and carried boundaries](release-carry.md) | 2 |
 <!-- sprint-topics:end -->
 
 ## Provenance
