@@ -23,6 +23,9 @@ from number_compiler.sequences.xor_rev8.fixed_marker_check import (
     check_fixed_marker_witness,
     validate_fixed_marker_request,
 )
+from number_compiler.sequences.xor_rev8.fixed_marker_native import (
+    native_marker_response,
+)
 from number_compiler.sequences.xor_rev8.issued_cut import bounded_power
 
 
@@ -284,14 +287,16 @@ def fixed_marker_band(
             "fixed-marker lower carry is ambiguous within the tail budget"
         )
     initial_carry = incoming
-    output: list[int] = []
     pairs: list[tuple[int, int]] = []
     for position in range(start, start + count):
         charge(1)
-        pair = (first_xor(position), reflected_first(position))
-        incoming, product_digit = divmod(multiplier * pair[1] + incoming, 8)
-        pairs.append(pair)
-        output.append(pair[0] ^ product_digit)
+        pairs.append((first_xor(position), reflected_first(position)))
+    output = native_marker_response(pairs, multiplier, incoming)
+    if output is None:
+        output = []
+        for left, right in pairs:
+            incoming, product_digit = divmod(multiplier * right + incoming, 8)
+            output.append(left ^ product_digit)
     charge(
         len(whole_digits) + len(fraction_digits) + len(first_product) + used + 2 * count
     )

@@ -305,3 +305,24 @@ def test_installed_checked_band_and_refusals(
         "checked_witness": True,
         "tamper_rejected": True,
     }
+
+
+@pytest.mark.parametrize("mode", ("native", "pure"))
+def test_installed_fixed_marker_native_word_route(
+    mode: Literal["native", "pure"], tmp_path: Path
+) -> None:
+    python = find_installed_interpreter(mode)
+    if python is None:
+        pytest.skip("set the appropriate installed wheel interpreter")
+    fixture = Path(__file__).with_name("installed_xor_fixed_native_fixture.py")
+    result = subprocess.run(
+        fixture_command(python, fixture),
+        cwd=tmp_path,
+        env=installed_environment(),
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    assert result.returncode == 0, result
+    assert f"native_calls={6 if mode == 'native' else 0}" in result.stdout
