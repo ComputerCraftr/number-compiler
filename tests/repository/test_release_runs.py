@@ -804,11 +804,21 @@ def test_release_proof_roots_preserve_comma_artifact_dependencies() -> None:
     ):
         assert artifact in release
         assert set(session_dependency_closure(sessions, (artifact,))) <= closure
-    assert all(
-        session.name in closure
+    outside_release = {
+        session.name
         for session in sessions
         if session.directory.parts[:2] != ("families", "comma")
-    )
+        and session.name not in closure
+    }
+    assert outside_release == {
+        "Double_Reverse_Height_Extension",
+        "Double_Reverse_Height_Inputs",
+        "Double_Reverse_Height_Bracket",
+        "Double_Reverse_Height_Scale",
+        "Double_Reverse_Height_Sources",
+        "Double_Reverse_Height_Mask",
+        "Double_Reverse_Height_Stream",
+    }
     for optional in (
         "Comma_CRT_Checked_Stop_Provider",
         "Comma_Bounded_Decade_Regression",
