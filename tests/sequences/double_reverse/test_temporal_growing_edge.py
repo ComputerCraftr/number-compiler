@@ -68,3 +68,29 @@ def test_free_exterior_invalidates_narrow_tap() -> None:
     assert {row[5] >= 5 for row in prior.states} == {False, True}
     with pytest.raises(ValueError, match="ambiguous"):
         finite_growing_edge(entry, 16, -4, 15, tap=5, max_work=5000)
+
+
+def test_source_faces_project_existing_carries_and_remain_compact() -> None:
+    entry = frozenset((digits("17781568"),))
+    action = finite_growing_edge(entry, 16, -4, 197, max_work=5000, capture_faces=True)
+    assert action.faces is not None
+    assert action.faces.length == 197
+    assert any(run.count > 1 for run in action.faces.runs)
+    assert action.local_steps < 197
+    frames = b"".join(run.frames * run.count for run in action.faces.runs)
+    odd = []
+    even = []
+    for offset in range(197):
+        frame = frames[6 * offset : 6 * offset + 6]
+        (even if offset % 2 == 0 else odd).append(
+            str(int(frame[2 if offset % 2 == 0 else 0] >= 5))
+        )
+    assert "".join(odd) == bits(action.left)
+    assert "".join(even) == bits(action.right)
+
+
+def test_digit_face_refuses_states_with_same_observed_bit() -> None:
+    states = frozenset((digits("17781568"), digits("17781668")))
+    assert finite_growing_edge(states, 16, -4, 1, max_work=100).right.length == 1
+    with pytest.raises(ValueError, match="digit faces are ambiguous"):
+        finite_growing_edge(states, 16, -4, 1, max_work=100, capture_faces=True)

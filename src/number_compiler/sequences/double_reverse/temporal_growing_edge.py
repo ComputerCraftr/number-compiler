@@ -45,6 +45,25 @@ class CarryStream:
 
 
 @dataclass(frozen=True, slots=True)
+class FaceRun:
+    """Six-byte face frames, repeated without expanding the time axis."""
+
+    frames: bytes
+    count: int
+
+
+@dataclass(frozen=True, slots=True)
+class FaceStream:
+    """Ordered source left pair, tap pair and updated old-tap pair."""
+
+    runs: tuple[FaceRun, ...]
+
+    @property
+    def length(self) -> int:
+        return sum((len(run.frames) // 6) * run.count for run in self.runs)
+
+
+@dataclass(frozen=True, slots=True)
 class GrowingEdgeResult:
     tick: int
     edge: int
@@ -56,6 +75,7 @@ class GrowingEdgeResult:
     work_units: int
     envelope_verified: bool
     certified_periods: int
+    faces: FaceStream | None = None
 
     def common_prefix(self) -> bytes:
         """Digits fixed across all admitted exterior histories."""
@@ -68,20 +88,24 @@ class GrowingEdgeResult:
 
 
 def _advance(
-    states: frozenset[bytes], tick: int, tap: int
-) -> tuple[frozenset[bytes], int, int]:
+    states: frozenset[bytes], tick: int, tap: int, *, capture_faces: bool = False
+) -> tuple[frozenset[bytes], int, int, bytes | None]:
     successors: set[bytes] = set()
     outputs: set[int] = set()
     births: set[int] = set()
+    faces: set[bytes] = set()
     for row in states:
+        if capture_faces and tap + 2 >= len(row):
+            raise ValueError("moving-edge face has insufficient adjacent digits")
         if tick % 2 == 0:
             outputs.add(int(row[tap] >= 5))
-            successors.add(
-                bytes(
-                    (2 * digit + (row[i - 1] >= 5 if i else 0)) % 10
-                    for i, digit in enumerate(row)
-                )
+            future = bytes(
+                (2 * digit + (row[i - 1] >= 5 if i else 0)) % 10
+                for i, digit in enumerate(row)
             )
+            successors.add(future)
+            if capture_faces:
+                faces.add(row[:2] + row[tap : tap + 2] + future[tap : tap + 2])
             births.add(0)
         else:
             birth = int(row[0] >= 5)
@@ -93,13 +117,30 @@ def _advance(
                     % 10
                     for i, digit in enumerate(row)
                 )
-                successors.add(bytes((1,)) + future[:-1] if birth else future)
+                result = bytes((1,)) + future[:-1] if birth else future
+                successors.add(result)
+                if capture_faces:
+                    old_tap = tap + birth
+                    faces.add(
+                        row[:2] + row[tap : tap + 2] + result[old_tap : old_tap + 2]
+                    )
     if len(outputs) != 1 or len(births) != 1:
         raise ValueError("moving-edge observation or birth is ambiguous")
+    face = None
+    observation = next(iter(outputs))
+    if capture_faces:
+        if len(faces) != 1:
+            raise ValueError("moving-edge digit faces are ambiguous")
+        face = next(iter(faces))
+        projected = int(face[2 if tick % 2 == 0 else 0] >= 5)
+        if projected != observation:
+            raise AssertionError("moving-edge face disagrees with carry projection")
+        observation = projected
     return (
         frozenset(successors),
-        next(iter(outputs)),
+        observation,
         next(iter(births)),
+        face,
     )
 
 
@@ -112,6 +153,7 @@ def finite_growing_edge(
     max_work: int,
     tap: int = 4,
     max_states: int = 6,
+    capture_faces: bool = False,
 ) -> GrowingEdgeResult:
     """Advance an exact finite conditional relation, retaining a compact cycle.
 
@@ -141,6 +183,7 @@ def finite_growing_edge(
         or max_work < 0
         or type(tap) is not int
         or not 1 <= tap < len(next(iter(states)))
+        or type(capture_faces) is not bool
     ):
         raise ValueError("invalid growing-edge relation")
     initial = tick
@@ -149,6 +192,8 @@ def finite_growing_edge(
     right = bytearray()
     left_runs: list[CarryRun] = []
     right_runs: list[CarryRun] = []
+    face_frames = bytearray()
+    face_runs: list[FaceRun] = []
     previous = states
     local_steps = 0
     work_units = 0
@@ -157,23 +202,28 @@ def finite_growing_edge(
 
     def checked_period(
         initial_states: frozenset[bytes],
-    ) -> tuple[frozenset[bytes], bytes, bytes, int]:
+    ) -> tuple[frozenset[bytes], bytes, bytes, int, bytes]:
         nonlocal work_units
         current = initial_states
         lbits = bytearray()
         rbits = bytearray()
         births = 0
+        frames = bytearray()
         for phase in range(28, 40):
             charge = len(current) * (1 if phase % 2 == 0 else 2)
             if work_units + charge > max_work:
                 raise ValueError("moving-edge relation exceeds its work budget")
             work_units += charge
-            current, bit, birth = _advance(current, phase, tap)
+            current, bit, birth, face = _advance(
+                current, phase, tap, capture_faces=capture_faces
+            )
             if len(current) > max_states:
                 raise ValueError("moving-edge relation exceeds its state budget")
             (rbits if phase % 2 == 0 else lbits).append(bit)
             births += birth
-        return current, bytes(lbits), bytes(rbits), births
+            if face is not None:
+                frames.extend(face)
+        return current, bytes(lbits), bytes(rbits), births, bytes(frames)
 
     while tick < end:
         if tick == 28 and tap == 4 and end - tick >= 24:
@@ -201,6 +251,11 @@ def finite_growing_edge(
                         right_runs.append(CarryRun.from_bits(bytes(right), 1))
                     left_runs.append(CarryRun.from_bits(closure[1], repetitions))
                     right_runs.append(CarryRun.from_bits(closure[2], repetitions))
+                    if face_frames:
+                        face_runs.append(FaceRun(bytes(face_frames), 1))
+                    if capture_faces:
+                        face_runs.append(FaceRun(closure[4], repetitions))
+                    face_frames.clear()
                     left.clear()
                     right.clear()
                     states = closure[0]
@@ -214,10 +269,14 @@ def finite_growing_edge(
             raise ValueError("moving-edge relation exceeds its work budget")
         work_units += charge
         previous = states
-        states, bit, birth = _advance(states, tick, tap)
+        states, bit, birth, face = _advance(
+            states, tick, tap, capture_faces=capture_faces
+        )
         if len(states) > max_states:
             raise ValueError("moving-edge relation exceeds its state budget")
         (right if tick % 2 == 0 else left).append(bit)
+        if face is not None:
+            face_frames.extend(face)
         edge -= birth
         tick += 1
         local_steps += 1
@@ -225,6 +284,8 @@ def finite_growing_edge(
         left_runs.append(CarryRun.from_bits(bytes(left), 1))
     if right:
         right_runs.append(CarryRun.from_bits(bytes(right), 1))
+    if face_frames:
+        face_runs.append(FaceRun(bytes(face_frames), 1))
     return GrowingEdgeResult(
         initial + steps,
         edge,
@@ -236,4 +297,5 @@ def finite_growing_edge(
         work_units,
         envelope_verified,
         certified_periods,
+        FaceStream(tuple(face_runs)) if capture_faces else None,
     )

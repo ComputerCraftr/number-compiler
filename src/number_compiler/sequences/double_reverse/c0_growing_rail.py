@@ -65,6 +65,8 @@ def growing_cost(point: GrowingEdgePoint) -> int:
             cost += 8 + sum(
                 24 + (run.word.bit_length() + 7) // 8 for run in stream.runs
             )
+        if result.faces is not None:
+            cost += 8 + sum(24 + len(run.frames) for run in result.faces.runs)
     return cost
 
 
@@ -134,6 +136,7 @@ def acquire_growing_rail(
                     steps,
                     max_work=max_cells - used,
                     max_states=6,
+                    capture_faces=True,
                 )
         except BlockContextBudgetExceeded:
             return None
@@ -156,6 +159,8 @@ def acquire_growing_rail(
             or first.certified_periods != 15
             or first.left.length != 98
             or first.right.length != 99
+            or first.faces is None
+            or first.faces.length != 197
         ):
             raise ValueError("growing-edge first action lost its source contract")
         cached = GrowingEdgePoint(anchor, first, None)
@@ -170,6 +175,8 @@ def acquire_growing_rail(
             or second.states != cached.first.states
             or second.left.length != 6
             or second.right.length != 6
+            or second.faces is None
+            or second.faces.length != 12
         ):
             raise ValueError("growing-edge continuation lost its source contract")
         cached = GrowingEdgePoint(cached.anchor, cached.first, second)

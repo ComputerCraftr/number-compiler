@@ -48,6 +48,34 @@ def test_growing_edge_literal_checkpoints() -> None:
     assert len(rows[225]) - len(rows[213]) == 6
 
 
+def test_source_owned_face_stream_matches_physical_rows() -> None:
+    owner = C0PointedOwner(
+        C0PointedDemand(1, 16, 0, 4096, 32768),
+        max_nodes=10000,
+        max_cache_entries=20000,
+    )
+    assert owner.acquire_rail(213, C0_CELL_CAP, window=(0, 7)) is not None
+    receipt = owner.checked_receipt()
+    from number_compiler.sequences.double_reverse.c0_growing_rail import (
+        GrowingEdgePoint,
+    )
+
+    assert isinstance(receipt, GrowingEdgePoint)
+    faces = receipt.first.faces
+    assert faces is not None and faces.length == 197
+    assert any(run.count > 1 for run in faces.runs)
+    frames = b"".join(run.frames * run.count for run in faces.runs)
+    rows = _literal_rows(set(range(16, 214)))
+    for tick in range(16, 213):
+        source = rows[tick] if tick % 2 == 0 else rows[tick][::-1]
+        following = rows[tick + 1] if tick % 2 else rows[tick + 1][::-1]
+        born = tick % 2 == 1 and int(source[0]) >= 5
+        old_tap = 5 if born else 4
+        expected = source[:2] + source[4:6] + following[old_tap : old_tap + 2]
+        frame = frames[(tick - 16) * 6 : (tick - 15) * 6]
+        assert frame == bytes(int(digit) for digit in expected)
+
+
 def test_existing_8710_to_9968_fallback_remains_exact() -> None:
     source = C0PointedOwner(
         C0PointedDemand(1, 8710, 0, 4096, 32768),
