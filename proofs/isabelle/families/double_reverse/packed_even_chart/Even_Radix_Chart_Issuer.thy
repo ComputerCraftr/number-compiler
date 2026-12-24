@@ -28,13 +28,13 @@ lemma even_chart_pack_nonempty:
 lemma even_chart_padded_valid:
   assumes "0 < b" "list_all (\<lambda>x. x < b) digits"
   shows "list_all (\<lambda>x. x < b) (even_pair_digits (even_chart_pack digits))"
-  using assms by (simp add: even_chart_unpack)
+  using assms by (auto simp: even_chart_unpack list_all_iff)
 
 lemma even_chart_trim_valid:
   assumes "list_all P digits"
   shows "list_all P (even_high_trim (rev digits))"
   using even_high_trim_decomposition[of "rev digits"] assms
-  by (auto simp: list_all_append)
+  by (metis list_all_append list_all_rev)
 
 lemma even_chart_source_nonempty:
   assumes "even_word_value b digits > 0"
@@ -42,7 +42,8 @@ lemma even_chart_source_nonempty:
 proof
   assume empty: "even_high_trim (rev digits) = []"
   have zeros: "list_all ((=) 0) (rev digits)"
-    using even_high_trim_decomposition[of "rev digits"] empty by simp
+    using even_high_trim_decomposition[of "rev digits"] empty
+    by (auto simp: list_all_iff)
   have "list_all ((=) 0) digits" using zeros by simp
   then have "even_word_value b digits = 0"
     by (induction digits) auto
@@ -52,21 +53,25 @@ qed
 lemma even_chart_constructs_source_contract:
   fixes m d seed :: nat and digits :: "nat list"
   defines "chart \<equiv> even_high_trim (rev digits)"
-  assumes "0 < m" "0 < d" "2 \<le> m" "4 \<le> m*d" "m*d \<le> 16"
-    "2 dvd m*d" "0 < seed" "even_word_value (m*d) digits = seed"
-    "even_high_trim digits = digits" "list_all (\<lambda>x. x < m*d) digits"
-    "length digits \<le> 64"
+  assumes m_pos: "0 < m" and d_pos: "0 < d" and m_min: "2 \<le> m"
+    and radix_min: "4 \<le> m*d" and radix_max: "m*d \<le> 16"
+    and radix_even: "2 dvd m*d" and seed_pos: "0 < seed"
+    and seed_value: "even_word_value (m*d) digits = seed"
+    and canonical: "even_high_trim digits = digits"
+    and digits_valid: "list_all (\<lambda>x. x < m*d) digits"
+    and digits_width: "length digits \<le> 64"
   shows "even_physical_source_contract m d seed digits (even_chart_pack chart)"
 proof -
   have chart_width: "length chart \<le> length digits"
     using even_high_trim_width[of "rev digits"] by (simp add: chart_def; linarith)
+  have positive_value: "0 < even_word_value (m*d) digits"
+    using seed_pos seed_value by simp
   have chart_nonempty: "chart \<noteq> []"
-    using even_chart_source_nonempty[of "m*d" digits] assms(7,8)
-    by (simp add: chart_def)
+    using even_chart_source_nonempty[OF positive_value] by (simp add: chart_def)
   have chart_valid: "list_all (\<lambda>x. x < m*d) chart"
-    using even_chart_trim_valid[OF assms(10)] by (simp add: chart_def)
+    using even_chart_trim_valid[OF digits_valid] by (simp add: chart_def)
   have len: "length (even_chart_pack chart) \<le> 32"
-    using even_chart_pack_width[of chart] assms(11) chart_width
+    using even_chart_pack_width[of chart] digits_width chart_width
       mod_less_divisor[of "length chart" 2] by linarith
   have positive: "0 < length (even_chart_pack chart)"
     using even_chart_pack_nonempty[OF chart_nonempty] by simp
@@ -117,13 +122,15 @@ fun even_chart_body ::
     even_h_pair_digits m d previous cell @ even_chart_body m d cell cells"
 
 lemma even_chart_far_seam:
-  "even_h_pair_trace m d previous (cells @ [last]) =
-    even_chart_body m d previous (cells @ [last]) @
-      even_h_pair_digits m d last (0,0)"
+  fixes terminal :: "nat \<times> nat"
+  shows "even_h_pair_trace m d previous (cells @ [terminal]) =
+    even_chart_body m d previous (cells @ [terminal]) @
+      even_h_pair_digits m d terminal (0,0)"
   by (induction cells arbitrary: previous) simp_all
 
 lemma even_chart_terminal_seam:
-  "even_h_pair_trace m d last [] = even_h_pair_digits m d last (0,0)"
+  fixes terminal :: "nat \<times> nat"
+  shows "even_h_pair_trace m d terminal [] = even_h_pair_digits m d terminal (0,0)"
   by simp
 
 lemma even_issued_chart_three_physical_steps:
