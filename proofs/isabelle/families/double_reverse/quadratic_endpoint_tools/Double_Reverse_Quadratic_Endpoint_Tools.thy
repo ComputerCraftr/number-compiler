@@ -18,8 +18,9 @@ fun certify target definitions binding lthy =
   val proof = Height_Determinant.product ctxt (Height_Split_Product.empty ()) n n
   val goal = HOLogic.mk_Trueprop (HOLogic.mk_eq
     (HOLogic.mk_binop @{const_name times} (target,target), HOLogic.mk_number @{typ int} (n*n)))
+  val rules = if Thm.is_reflexive eq then [proof] else [eq, proof]
   val result = Goal.prove ctxt [] [] goal (fn {context,...} =>
-    simp_tac (fold Simplifier.add_simp (eq :: [proof]) (put_simpset HOL_basic_ss context)) 1)
+    simp_tac (fold Simplifier.add_simp rules (put_simpset HOL_basic_ss context)) 1)
   val _ = if null (Thm_Deps.all_oracles [result]) andalso not (Thm_Deps.has_skip_proof [result])
     then () else error "Untrusted endpoint square"
  in snd (Local_Theory.note ((binding, []), [result]) lthy) end
@@ -27,11 +28,13 @@ end
 \<close>
 text \<open>Exercise both halves of the shared 16-bit split at its first
 nonzero high and low limbs. Check the public theorem independently.\<close>
-local_setup \<open>Quadratic_Endpoint.certify @{term "(65537::int)"} []
+definition quadratic_split_boundary :: int where "quadratic_split_boundary = 65537"
+local_setup \<open>Quadratic_Endpoint.certify @{term quadratic_split_boundary}
+  @{thms quadratic_split_boundary_def}
   @{binding quadratic_endpoint_split_square}\<close>
 
 ML \<open>
-  val checked = @{thms quadratic_endpoint_split_square};
+  val checked = @{thms quadratic_split_boundary_def quadratic_endpoint_split_square};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Untrusted split endpoint";
 \<close>
