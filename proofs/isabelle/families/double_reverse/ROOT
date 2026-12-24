@@ -438,3 +438,27 @@ session Double_Reverse_Height_Mask in height_mask = Double_Reverse_Height_Source
 session Double_Reverse_Height_Stream in height_stream = Double_Reverse_Height_Mask +
   options [document = false, quick_and_dirty = false]
   theories Double_Reverse_Height_Stream
+session Double_Reverse_Quadratic_Bridge in quadratic = Double_Reverse_Height_Split_Check +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Quadratic_Bridge
+session Double_Reverse_Quadratic_Source in quadratic_source = Double_Reverse_Quadratic_Bridge +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Quadratic_Source
+session Double_Reverse_Quadratic_Hull in quadratic_hull = Double_Reverse_Quadratic_Source +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Quadratic_Hull
+session Double_Reverse_Quadratic_Prefix in quadratic_prefix = Double_Reverse_Quadratic_Hull +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Quadratic_Prefix
+session Double_Reverse_Quadratic_Sound in quadratic_sound = Double_Reverse_Quadratic_Bridge +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Quadratic_Sound
+session Double_Reverse_Quadratic_General_Sound in quadratic_general_sound = Double_Reverse_Quadratic_Sound +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Quadratic_General_Sound
+session Double_Reverse_Height_Assembly in height_assembly = Double_Reverse_Height_Split_Check +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Height_Assembly
+session Double_Reverse_Quadratic_Mask in quadratic_mask = Double_Reverse_Quadratic_Bridge +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Quadratic_Mask

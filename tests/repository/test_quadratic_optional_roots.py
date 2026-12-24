@@ -34,6 +34,18 @@ def test_optional_height_roots_preserve_release_and_explicit_selection() -> None
             "Stream",
         )
     )
+    targets += tuple(
+        "Double_Reverse_Quadratic_" + x
+        for x in (
+            "Bridge",
+            "Source",
+            "Hull",
+            "Prefix",
+            "Sound",
+            "General_Sound",
+            "Mask",
+        )
+    ) + ("Double_Reverse_Height_Assembly",)
     assert set(targets) == set(OPTIONAL_QUADRATIC_SESSIONS)
     for target in targets:
         _, requested, _ = select_proof_sessions(root, (target,))
