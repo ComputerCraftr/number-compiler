@@ -3,7 +3,10 @@
 import pytest
 
 from number_compiler.api.even_reverse import EvenReverseQuery
-from number_compiler.arithmetic.automata.lucas_rank import MaskedFace
+from number_compiler.arithmetic.automata.lucas_rank import (
+    MaskedFace,
+    rule90_source_window,
+)
 from number_compiler.sequences.even_reverse import core, dyadic_entry
 
 
@@ -23,7 +26,7 @@ def test_typed_query_uses_bounded_source_for_carry_free_prefix(
     m: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     radix = 2 * ((4**m - 1) // 3)
-    window = dyadic_entry.rule90_source_window
+    window = rule90_source_window
     seen = 0
 
     def counted(face: MaskedFace, start: int, count: int, *, max_bits: int) -> bytes:
