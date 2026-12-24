@@ -24,8 +24,14 @@ lemma rup_domain_model:
 lemma rup_forbidden_pairs_model:
   assumes safe: "\<And>x y. (x,y) \<in> set ps \<Longrightarrow> \<not> (v x \<and> v y)"
   shows "rup_model v (rup_forbidden_pairs ps)"
-  using safe unfolding rup_model_def rup_false_def rup_true_def rup_forbidden_pairs_def
-  by (auto split: prod.splits)
+proof (unfold rup_model_def, intro ballI)
+  fix c
+  assume "c \<in> set (rup_forbidden_pairs ps)"
+  then obtain x y where xy: "(x,y) \<in> set ps" and clause: "c = [(x,False),(y,False)]"
+    unfolding rup_forbidden_pairs_def by auto
+  show "\<not> rup_false v c"
+    using safe[OF xy] by (simp add: clause rup_false_def rup_true_def)
+qed
 
 lemma rup_two_selector_model:
   assumes a: "a \<in> set xs" and b: "b \<in> set ys"
