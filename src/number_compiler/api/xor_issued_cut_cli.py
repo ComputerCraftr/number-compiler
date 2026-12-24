@@ -215,7 +215,10 @@ def normalize_xor_ordinary_seed(args: argparse.Namespace) -> None:
 
 
 def xor_request_from_args(
-    args: argparse.Namespace, family: FamilyId, parse_index: Callable[[str, int], int]
+    args: argparse.Namespace,
+    family: FamilyId,
+    parse_index: Callable[[str, int], int],
+    parser: argparse.ArgumentParser,
 ) -> XorFixedMarkerBandRequest | XorIssuedCutRequest | None:
     """Admit only explicitly requested, scoped XOR source observations."""
     if args.xor_real_band_start is not None or args.xor_real_band_count is not None:
@@ -335,7 +338,7 @@ def xor_request_from_args(
             raise ValueError("octal XOR real query requires an exact two-step source")
         limit = require_integer(args.max_index_bits, "--max-index-bits", 1)
         if parse_index(args.nth, limit) != 2:
-            raise ValueError("octal XOR real query requires exactly two ticks")
+            parser.error("octal XOR real query requires exactly two ticks")
         return XorFixedMarkerBandRequest(
             family,
             args.seed,

@@ -547,7 +547,9 @@ def parse_request(
             return replace(oeis_request, public_name=public_name)
         if demanded_family is FamilyId.XOR2REV8 or demanded_family is FamilyId.XOR3REV8:
             normalize_xor_ordinary_seed(args)
-            xor_request = xor_request_from_args(args, demanded_family, bounded_index)
+            xor_request = xor_request_from_args(
+                args, demanded_family, bounded_index, command
+            )
             if xor_request is not None:
                 return xor_request
         if (
