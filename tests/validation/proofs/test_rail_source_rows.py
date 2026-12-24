@@ -47,19 +47,108 @@ def test_source_rows_bind_exact_cnf_and_keep_injective_order(
         rail_source_rows.source_rows(196, 999, b"expected")
 
 
+def _literal(text: str, name: str) -> object:
+    """Read one bounded HOL numeric-list literal without evaluating HOL or Python."""
+    import json
+    import re
+
+    matches = re.findall(
+        rf'definition {re.escape(name)} :: "[^"]+" where\s+"{re.escape(name)} = (\[.*?\])"',
+        text,
+        re.DOTALL,
+    )
+    if len(matches) != 1 or len(matches[0]) > 200_000:
+        raise ValueError("missing, duplicate or oversized witness literal")
+    try:
+        return json.loads(matches[0])
+    except (ValueError, RecursionError) as error:
+        raise ValueError("invalid witness literal") from error
+
+
+def _read_witness(
+    text: str, seed: int, cut: int
+) -> tuple[list[list[int]], list[list[list[int]]]]:
+    import re
+    from typing import cast
+
+    name = f"rail_{seed}_{cut}_source"
+    joined = re.findall(
+        rf'definition {name}_rows :: "[^"]+" where\s+"{name}_rows = ([^"]+)"',
+        text,
+    )
+    expected_join = (
+        f"rail_shared_anchor_rows {name}_anchor {name}_entry "
+        f"{name}_image ({name}_prefix_source, {name}_prefix_target)"
+    )
+    if len(joined) != 1 or " ".join(joined[0].split()) != expected_join:
+        raise ValueError("invalid ordered row definition")
+    values = [
+        _literal(text, f"{name}_{part}")
+        for part in (
+            "words",
+            "anchor",
+            "entry",
+            "image",
+            "prefix_source",
+            "prefix_target",
+        )
+    ]
+    for value in values[:4]:
+        if type(value) is not list or any(
+            type(row) is not list
+            or any(type(item) is not int or item < 0 for item in row)
+            for row in value
+        ):
+            raise ValueError("invalid witness groups")
+    for value in values[4:]:
+        if type(value) is not list or any(
+            type(item) is not int or item < 0 for item in value
+        ):
+            raise ValueError("invalid prefix")
+    words, anchor, entry, image = cast(tuple[list[list[int]], ...], tuple(values[:4]))
+    prefix_source, prefix_target = cast(tuple[list[int], list[int]], tuple(values[4:]))
+    if not anchor or len(entry) != len(anchor) or len(image) != len(anchor):
+        raise ValueError("anchor length mismatch")
+    if (
+        not words
+        or words != sorted(words)
+        or len({tuple(w) for w in words}) != len(words)
+    ):
+        raise ValueError("invalid word order")
+    if any(not w or any(d > 9 for d in w) for w in words):
+        raise ValueError("invalid digit word")
+    if any(
+        not group or group != sorted(set(group)) or any(i >= len(words) for i in group)
+        for group in (*anchor, *entry, *image, prefix_source, prefix_target)
+    ):
+        raise ValueError("invalid witness IDs")
+    rows = [[x, y] for x, y in zip(entry, anchor, strict=True)]
+    rows += [[x, y] for x, y in zip(image, anchor, strict=True)]
+    rows.append([prefix_source, prefix_target])
+    return words, rows
+
+
+def _require_witness(
+    text: str,
+    seed: int,
+    cut: int,
+    words: list[list[int]],
+    rows: list[list[list[int]]],
+) -> None:
+    if _read_witness(text, seed, cut) != (words, rows):
+        raise ValueError("source witness mismatch")
+
+
 @pytest.mark.parametrize(
     ("seed", "cut"),
     [(12, 108), (37, 188), (97, 157), (97, 158), (196, 151), (196, 152)],
 )
-def test_source_data_matches_pinned_cnf_and_guarded_renderer(
+def test_source_data_matches_independent_source_and_pinned_cnf(
     seed: int, cut: int
 ) -> None:
-    from copy import deepcopy
-    from dataclasses import replace
     from pathlib import Path
 
-    from devtools.verification.rail_rup_import import parse
-    from devtools.verification.rail_source_hol import render_source, render_source_check
+    from devtools.verification.rail_rup_import import parse, verify_snapshot
 
     root = Path(__file__).resolve().parents[3]
     fixtures = Path(__file__).with_name("rail_rup_fixtures")
@@ -67,31 +156,93 @@ def test_source_data_matches_pinned_cnf_and_guarded_renderer(
     cnf = (fixtures / f"{stem}.cnf").read_bytes()
     proof = (fixtures / f"{stem}.lrat").read_bytes()
     imported = parse(cnf, proof)
+    assert verify_snapshot(cnf, proof) == (
+        imported.variables,
+        len(imported.clauses),
+        len(imported.lines),
+    )
     source = rail_source_rows.source_rows(seed, cut, cnf)
-    result = render_source(source, imported)
-    directory = (
-        root / "proofs/isabelle/shared/arithmetic" / f"rail_rup_{seed}_{cut}_source"
+    theory = (
+        root
+        / "proofs/isabelle/shared/arithmetic"
+        / f"rail_rup_{seed}_{cut}_source"
+        / f"Rail_RUP_{seed}_{cut}_Source_Data.thy"
     )
-    theory = directory / f"Rail_RUP_{seed}_{cut}_Source_Data.thy"
-    assert theory.read_text(encoding="ascii") == result
-    if (seed, cut) != (196, 151):
-        checked = directory / f"Rail_RUP_{seed}_{cut}_Source.thy"
-        assert checked.read_text(encoding="ascii") == render_source_check(seed, cut)
-    assert len(source["words"]) == len({tuple(w) for w in source["words"]})
-    changed = deepcopy(source)
-    changed["rows"][-1][1] = []
-    with pytest.raises(ValueError, match="regenerate the pinned CNF"):
-        render_source(changed, imported)
-    first = imported.clauses[0][0]
-    bad = replace(
-        imported, clauses=(((first[0], not first[1]),), *imported.clauses[1:])
+    _require_witness(
+        theory.read_text(encoding="ascii"), seed, cut, source["words"], source["rows"]
     )
-    with pytest.raises(ValueError, match="regenerate the pinned CNF"):
-        render_source(source, bad)
-    for clauses in (
-        imported.clauses[:255],
-        (((2, first[1]),), *imported.clauses[1:]),
-        ((first, (2, True)), *imported.clauses[1:]),
+    lines = cnf.splitlines(keepends=True)
+    malformed = lines.copy()
+    malformed[1] = b"2 0\n"
+    with pytest.raises(ValueError, match="commitment"):
+        parse(b"".join(malformed), proof)
+    malformed[1] = b"1 2 0\n"
+    with pytest.raises(ValueError, match="commitment"):
+        parse(b"".join(malformed), proof)
+    with pytest.raises(ValueError, match="clause count"):
+        parse(b"".join(lines[:-1]), proof)
+
+
+def test_literal_reader_rejects_malformed_and_duplicate_definitions() -> None:
+    with pytest.raises(ValueError, match="missing, duplicate or oversized"):
+        _literal("", "x")
+    text = 'definition x :: "nat list" where "x = [1]"'
+    with pytest.raises(ValueError, match="missing, duplicate or oversized"):
+        _literal(text + text, "x")
+    with pytest.raises(ValueError, match="invalid witness literal"):
+        _literal('definition x :: "nat list" where "x = [1,]"', "x")
+
+
+def test_witness_reader_rejects_changed_order_length_ids_and_prefix() -> None:
+    from copy import deepcopy
+    from pathlib import Path
+
+    text = (
+        Path(__file__).resolve().parents[3]
+        / "proofs/isabelle/shared/arithmetic/rail_rup_196_151_source"
+        / "Rail_RUP_196_151_Source_Data.thy"
+    ).read_text(encoding="ascii")
+    words, rows = _read_witness(text, 196, 151)
+    name = "rail_196_151_source"
+    anchor = _literal(text, f"{name}_anchor")
+    entry = _literal(text, f"{name}_entry")
+    image = _literal(text, f"{name}_image")
+    prefix = _literal(text, f"{name}_prefix_source")
+    assert isinstance(anchor, list) and isinstance(entry, list)
+    assert isinstance(image, list) and isinstance(prefix, list)
+
+    def mutate(part: str, old: object, new: object) -> str:
+        import json
+        import re
+
+        pattern = rf'({name}_{part} = )(\[.*?\])("\s*)'
+        value = json.dumps(new, separators=(",", ":"))
+        result, count = re.subn(
+            pattern,
+            lambda m: m.group(1) + value + m.group(3),
+            text,
+            count=1,
+            flags=re.DOTALL,
+        )
+        assert count == 1 and _literal(text, f"{name}_{part}") == old
+        return result
+
+    for part, old, new in (
+        ("entry", entry, entry[:-1]),
+        ("image", image, image + [image[-1]]),
     ):
-        with pytest.raises(ValueError, match="invalid source commitment units"):
-            render_source(source, replace(imported, clauses=clauses))
+        with pytest.raises(ValueError, match="anchor length mismatch"):
+            _read_witness(mutate(part, old, new), 196, 151)
+    reordered = deepcopy(anchor)
+    reordered[0], reordered[1] = reordered[1], reordered[0]
+    changed_prefix = [0] if prefix != [0] else [1]
+    for part, old, new in (
+        ("anchor", anchor, reordered),
+        ("prefix_source", prefix, changed_prefix),
+    ):
+        with pytest.raises(ValueError, match="source witness mismatch"):
+            _require_witness(mutate(part, old, new), 196, 151, words, rows)
+    invalid = deepcopy(entry)
+    invalid[0] = [len(words)]
+    with pytest.raises(ValueError, match="invalid witness IDs"):
+        _read_witness(mutate("entry", entry, invalid), 196, 151)

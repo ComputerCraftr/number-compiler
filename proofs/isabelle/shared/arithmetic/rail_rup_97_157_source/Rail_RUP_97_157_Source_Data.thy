@@ -37,24 +37,32 @@ definition rail_97_157_source_words :: "nat list list" where
   [9,7,0,4,0],
   [9,7,0,4,5]]"
 
+definition rail_97_157_source_anchor :: "nat list list" where
+  "rail_97_157_source_anchor = [[26,27,28],[6,19,20],[0,1,25],[8,9,21],[2,3,5,10,11],[7,12,13,14,15,16,17,18,22,23,24]]"
+
+definition rail_97_157_source_entry :: "nat list list" where
+  "rail_97_157_source_entry = [[26],[6],[25],[21],[5],[7]]"
+
+definition rail_97_157_source_image :: "nat list list" where
+  "rail_97_157_source_image = [[27,28],[19,20],[0,1],[8,9],[2,3,10,11],[12,13,14,15,16,17,18,22,23,24]]"
+
+definition rail_97_157_source_prefix_source :: "nat list" where
+  "rail_97_157_source_prefix_source = [4]"
+
+definition rail_97_157_source_prefix_target :: "nat list" where
+  "rail_97_157_source_prefix_target = [4]"
+
 definition rail_97_157_source_rows :: "(nat list \<times> nat list) list" where
-  "rail_97_157_source_rows = [
-  ([26],[26,27,28]),
-  ([6],[6,19,20]),
-  ([25],[0,1,25]),
-  ([21],[8,9,21]),
-  ([5],[2,3,5,10,11]),
-  ([7],[7,12,13,14,15,16,17,18,22,23,24]),
-  ([27,28],[26,27,28]),
-  ([19,20],[6,19,20]),
-  ([0,1],[0,1,25]),
-  ([8,9],[8,9,21]),
-  ([2,3,10,11],[2,3,5,10,11]),
-  ([12,13,14,15,16,17,18,22,23,24],[7,12,13,14,15,16,17,18,22,23,24]),
-  ([4],[4])]"
+  "rail_97_157_source_rows = rail_shared_anchor_rows rail_97_157_source_anchor rail_97_157_source_entry
+    rail_97_157_source_image (rail_97_157_source_prefix_source, rail_97_157_source_prefix_target)"
+
+lemma rail_97_157_source_row_lengths:
+  "length rail_97_157_source_entry = length rail_97_157_source_anchor \<and>
+    length rail_97_157_source_image = length rail_97_157_source_anchor"
+  unfolding rail_97_157_source_anchor_def rail_97_157_source_entry_def rail_97_157_source_image_def by simp
 
 ML \<open>
- val checked = @{thms rail_97_157_source_words_def rail_97_157_source_rows_def};
+ val checked = @{thms rail_97_157_source_words_def rail_97_157_source_rows_def rail_97_157_source_row_lengths};
  val _ = if null (Thm_Deps.all_oracles checked) then () else error "oracle";
  val _ = if Thm_Deps.has_skip_proof checked then error "skipped proof" else ();
 \<close>

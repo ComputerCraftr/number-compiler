@@ -23,16 +23,17 @@ lemma rail_97_158_source_word_id_injective:
 lemma rail_97_158_source_indices_valid:
   "list_all (\<lambda>(src,dst). list_all (\<lambda>x. x < length rail_97_158_source_words) src \<and>
       list_all (\<lambda>x. x < length rail_97_158_source_words) dst) rail_97_158_source_rows"
-  unfolding rail_97_158_source_rows_def rail_97_158_source_words_def by code_simp
+  unfolding rail_97_158_source_rows_def rail_97_158_source_anchor_def rail_97_158_source_entry_def rail_97_158_source_image_def rail_97_158_source_prefix_source_def rail_97_158_source_prefix_target_def rail_shared_anchor_rows_def rail_97_158_source_words_def by code_simp
 
 lemma rail_97_158_source_nonempty_list:
   "list_all (\<lambda>row. fst row \<noteq> []) rail_97_158_source_rows"
-  unfolding rail_97_158_source_rows_def by code_simp
+  unfolding rail_97_158_source_rows_def rail_97_158_source_anchor_def rail_97_158_source_entry_def rail_97_158_source_image_def rail_97_158_source_prefix_source_def rail_97_158_source_prefix_target_def rail_shared_anchor_rows_def by code_simp
 
 lemma rail_97_158_source_miter_eq:
   "rail_97_158_db = rail_nested_miter rail_97_158_source_bits
     (rail_index_bad rail_97_158_source_rows) (rail_index_blocks rail_97_158_source_rows)"
-  unfolding rail_97_158_db_def rail_97_158_blocks_def rail_97_158_source_bits_def rail_97_158_source_rows_def
+  using rail_97_158_source_row_lengths
+  unfolding rail_97_158_db_def rail_97_158_blocks_def rail_97_158_source_bits_def rail_97_158_source_rows_def rail_97_158_source_anchor_def rail_97_158_source_entry_def rail_97_158_source_image_def rail_97_158_source_prefix_source_def rail_97_158_source_prefix_target_def rail_shared_anchor_rows_def
     rail_nested_miter_def rail_commitment_units_def rail_index_bad_def
     rail_index_blocks_def rail_index_groups_def rail_row_sizes_def rail_row_base_def
     rail_membership_edges_def rup_domain_def rup_forbidden_pairs_def

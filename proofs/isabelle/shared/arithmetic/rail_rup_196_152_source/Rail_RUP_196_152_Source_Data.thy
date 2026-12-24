@@ -57,38 +57,32 @@ definition rail_196_152_source_words :: "nat list list" where
   [9,8,5,4,3],
   [9,9,3,2,1]]"
 
+definition rail_196_152_source_anchor :: "nat list list" where
+  "rail_196_152_source_anchor = [[34,37],[16,40],[0,31],[1,2,38],[3,4,8],[32,33,39],[15,47,48],[42,43,44],[18,21,36],[14,29,30,41],[13,19,20,35],[17,22,23,24,25,45,46],[5,6,7,9,10,11,26,27,28]]"
+
+definition rail_196_152_source_entry :: "nat list list" where
+  "rail_196_152_source_entry = [[37],[40],[31],[38],[8],[39],[15],[44],[21],[41],[35],[17],[11]]"
+
+definition rail_196_152_source_image :: "nat list list" where
+  "rail_196_152_source_image = [[34],[16],[0],[1,2],[3,4],[32,33],[47,48],[42,43],[18,36],[14,29,30],[13,19,20],[22,23,24,25,45,46],[5,6,7,9,10,26,27,28]]"
+
+definition rail_196_152_source_prefix_source :: "nat list" where
+  "rail_196_152_source_prefix_source = [12]"
+
+definition rail_196_152_source_prefix_target :: "nat list" where
+  "rail_196_152_source_prefix_target = [12]"
+
 definition rail_196_152_source_rows :: "(nat list \<times> nat list) list" where
-  "rail_196_152_source_rows = [
-  ([37],[34,37]),
-  ([40],[16,40]),
-  ([31],[0,31]),
-  ([38],[1,2,38]),
-  ([8],[3,4,8]),
-  ([39],[32,33,39]),
-  ([15],[15,47,48]),
-  ([44],[42,43,44]),
-  ([21],[18,21,36]),
-  ([41],[14,29,30,41]),
-  ([35],[13,19,20,35]),
-  ([17],[17,22,23,24,25,45,46]),
-  ([11],[5,6,7,9,10,11,26,27,28]),
-  ([34],[34,37]),
-  ([16],[16,40]),
-  ([0],[0,31]),
-  ([1,2],[1,2,38]),
-  ([3,4],[3,4,8]),
-  ([32,33],[32,33,39]),
-  ([47,48],[15,47,48]),
-  ([42,43],[42,43,44]),
-  ([18,36],[18,21,36]),
-  ([14,29,30],[14,29,30,41]),
-  ([13,19,20],[13,19,20,35]),
-  ([22,23,24,25,45,46],[17,22,23,24,25,45,46]),
-  ([5,6,7,9,10,26,27,28],[5,6,7,9,10,11,26,27,28]),
-  ([12],[12])]"
+  "rail_196_152_source_rows = rail_shared_anchor_rows rail_196_152_source_anchor rail_196_152_source_entry
+    rail_196_152_source_image (rail_196_152_source_prefix_source, rail_196_152_source_prefix_target)"
+
+lemma rail_196_152_source_row_lengths:
+  "length rail_196_152_source_entry = length rail_196_152_source_anchor \<and>
+    length rail_196_152_source_image = length rail_196_152_source_anchor"
+  unfolding rail_196_152_source_anchor_def rail_196_152_source_entry_def rail_196_152_source_image_def by simp
 
 ML \<open>
- val checked = @{thms rail_196_152_source_words_def rail_196_152_source_rows_def};
+ val checked = @{thms rail_196_152_source_words_def rail_196_152_source_rows_def rail_196_152_source_row_lengths};
  val _ = if null (Thm_Deps.all_oracles checked) then () else error "oracle";
  val _ = if Thm_Deps.has_skip_proof checked then error "skipped proof" else ();
 \<close>

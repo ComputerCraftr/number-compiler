@@ -2,6 +2,23 @@ theory Rail_RUP_Indexed_Encoding
   imports "Rail_RUP_Soundness.Rail_RUP_Source_Choice"
 begin
 
+definition rail_shared_anchor_rows ::
+  "'a list list \<Rightarrow> 'a list list \<Rightarrow> 'a list list \<Rightarrow>
+    ('a list \<times> 'a list) \<Rightarrow> ('a list \<times> 'a list) list" where
+  "rail_shared_anchor_rows anchor entry image prefix =
+    zip entry anchor @ zip image anchor @ [prefix]"
+
+lemma rail_shared_anchor_rows_length:
+  assumes "length entry = length anchor" "length image = length anchor"
+  shows "length (rail_shared_anchor_rows anchor entry image prefix) =
+    2 * length anchor + 1"
+  using assms by (simp add: rail_shared_anchor_rows_def)
+
+lemma rail_shared_anchor_rows_expand:
+  "rail_shared_anchor_rows anchor entry image prefix =
+    zip entry anchor @ zip image anchor @ [prefix]"
+  by (simp add: rail_shared_anchor_rows_def)
+
 text \<open>Rows pair ordered source words with their target words. A single
   selector domain is allocated for each row, after the 256 commitment units
   and the domain choosing a bad row. Only source words already in that row's
@@ -202,7 +219,8 @@ text \<open>The indexed miter is a mathematical definition. Equality with any
   semantics are not assumed or proved here.\<close>
 
 ML \<open>
- val checked = @{thms rail_allocate_length rail_allocate_nth_interval rail_index_groups_length
+ val checked = @{thms rail_shared_anchor_rows_length rail_shared_anchor_rows_expand
+   rail_allocate_length rail_allocate_nth_interval rail_index_groups_length
    rail_index_group_interval rail_index_blocks_groups rail_indexed_escape_model
    rail_indexed_unsat_inclusion};
  val _ = if null (Thm_Deps.all_oracles checked) then () else error "oracle";

@@ -46,32 +46,32 @@ definition rail_12_108_source_words :: "nat list list" where
   [9,2,9,5,6],
   [9,2,9,5,7]]"
 
+definition rail_12_108_source_anchor :: "nat list list" where
+  "rail_12_108_source_anchor = [[16,20],[2,19],[0,8],[9,21],[22,23],[25,26,31],[1,17,18],[4,5,6,24],[3,11,12,13,14,15],[10,27,28,29,30,32,33,34,35,36,37]]"
+
+definition rail_12_108_source_entry :: "nat list list" where
+  "rail_12_108_source_entry = [[16],[2],[0],[9],[23],[31],[1],[24],[3],[10]]"
+
+definition rail_12_108_source_image :: "nat list list" where
+  "rail_12_108_source_image = [[20],[19],[8],[21],[22],[25,26],[17,18],[4,5,6],[11,12,13,14,15],[27,28,29,30,32,33,34,35,36,37]]"
+
+definition rail_12_108_source_prefix_source :: "nat list" where
+  "rail_12_108_source_prefix_source = [7]"
+
+definition rail_12_108_source_prefix_target :: "nat list" where
+  "rail_12_108_source_prefix_target = [7]"
+
 definition rail_12_108_source_rows :: "(nat list \<times> nat list) list" where
-  "rail_12_108_source_rows = [
-  ([16],[16,20]),
-  ([2],[2,19]),
-  ([0],[0,8]),
-  ([9],[9,21]),
-  ([23],[22,23]),
-  ([31],[25,26,31]),
-  ([1],[1,17,18]),
-  ([24],[4,5,6,24]),
-  ([3],[3,11,12,13,14,15]),
-  ([10],[10,27,28,29,30,32,33,34,35,36,37]),
-  ([20],[16,20]),
-  ([19],[2,19]),
-  ([8],[0,8]),
-  ([21],[9,21]),
-  ([22],[22,23]),
-  ([25,26],[25,26,31]),
-  ([17,18],[1,17,18]),
-  ([4,5,6],[4,5,6,24]),
-  ([11,12,13,14,15],[3,11,12,13,14,15]),
-  ([27,28,29,30,32,33,34,35,36,37],[10,27,28,29,30,32,33,34,35,36,37]),
-  ([7],[7])]"
+  "rail_12_108_source_rows = rail_shared_anchor_rows rail_12_108_source_anchor rail_12_108_source_entry
+    rail_12_108_source_image (rail_12_108_source_prefix_source, rail_12_108_source_prefix_target)"
+
+lemma rail_12_108_source_row_lengths:
+  "length rail_12_108_source_entry = length rail_12_108_source_anchor \<and>
+    length rail_12_108_source_image = length rail_12_108_source_anchor"
+  unfolding rail_12_108_source_anchor_def rail_12_108_source_entry_def rail_12_108_source_image_def by simp
 
 ML \<open>
- val checked = @{thms rail_12_108_source_words_def rail_12_108_source_rows_def};
+ val checked = @{thms rail_12_108_source_words_def rail_12_108_source_rows_def rail_12_108_source_row_lengths};
  val _ = if null (Thm_Deps.all_oracles checked) then () else error "oracle";
  val _ = if Thm_Deps.has_skip_proof checked then error "skipped proof" else ();
 \<close>
