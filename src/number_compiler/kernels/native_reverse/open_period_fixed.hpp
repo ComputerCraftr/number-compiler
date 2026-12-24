@@ -1,5 +1,6 @@
 #pragma once
 
+#include "packed_even_h.hpp"
 #include <cstdint>
 #include <numeric>
 
@@ -21,22 +22,25 @@ inline Result check(std::uint64_t numerator, std::uint64_t denominator,
     }
     const auto quotient = radix / multiplier;
     auto remainder = numerator;
-    unsigned upper = 0;
-    unsigned lower = 0;
+    unsigned previous = 0;
     for (unsigned index = 0; index < 12; ++index) {
         remainder *= radix;
         const auto digit = static_cast<unsigned>(remainder / denominator);
         remainder %= denominator;
         ++result.source_digits;
-        const auto middle = multiplier * (digit % quotient) + upper;
-        if (digit / multiplier != middle % quotient ||
-            lower != middle / quotient) {
+        // Pair's low c2 and high r2 are the quotient and remainder of
+        // multiplier * (digit % quotient) + previous / quotient.
+        const auto action = reflected_multiply::packed_even_h::pair(
+            static_cast<int>(previous * radix), static_cast<int>(digit),
+            static_cast<int>(radix), static_cast<int>(multiplier));
+        if (digit / multiplier != static_cast<unsigned>(action.high.r2) ||
+            previous % multiplier != static_cast<unsigned>(action.low.c2)) {
             return result;
         }
-        upper = digit / quotient;
-        lower = digit % multiplier;
+        previous = digit;
         if (remainder == numerator) {
-            result.closed = upper == 0 && lower == 0;
+            result.closed =
+                previous / quotient == 0 && previous % multiplier == 0;
             return result;
         }
     }

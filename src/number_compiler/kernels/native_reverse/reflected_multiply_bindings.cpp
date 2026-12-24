@@ -3,7 +3,7 @@
 #include "c0_pointed_aperture.hpp"
 #include "c0_suffix_residual.hpp"
 #include "decimal_edges.hpp"
-#include "open_period_fixed.hpp"
+#include "open_period_fixed_binding.hpp"
 #include "packed_even_h.hpp"
 #include "q19_birth64.hpp"
 #include "raw_radix_faces.hpp"
@@ -109,25 +109,6 @@ PyObject *periodic_h_batch(PyObject * /*unused*/, PyObject *args) {
         return nullptr;
     }
     return Py_BuildValue("Nii", output, executed, skipped);
-}
-// The issuer validates a bounded source period and both carry seams.
-PyObject *open_period_fixed_point(PyObject * /*unused*/, PyObject *args) {
-    unsigned long long numerator = 0, denominator = 0;
-    unsigned int radix = 0, multiplier = 0;
-    if (PyArg_ParseTuple(args, "KKII:open_period_fixed_point", &numerator,
-                         &denominator, &radix, &multiplier) == 0) {
-        return nullptr;
-    }
-    if (!((radix == 6 && (multiplier == 2 || multiplier == 3)) ||
-          (radix == 10 && multiplier == 5) ||
-          (radix == 14 && multiplier == 2))) {
-        PyErr_SetString(PyExc_ValueError, "unsupported open-period family");
-        return nullptr;
-    }
-    const auto result =
-        open_period_fixed::check(numerator, denominator, radix, multiplier);
-    return Py_BuildValue("(OIIII)", result.closed ? Py_True : Py_False,
-                         result.source_digits, 0U, 0U, 0U);
 }
 // Bounded circular interior only; a native result is not source authority.
 PyObject *packed_even_h_batch(PyObject * /*unused*/, PyObject *args) {
@@ -954,7 +935,7 @@ PyMethodDef methods[] = {
     },
     {
         "open_period_fixed_point",
-        open_period_fixed_point,
+        open_period_fixed_binding::call,
         METH_VARARGS,
         "Check a bounded source period and fixed-point carry seams.",
     },

@@ -285,3 +285,18 @@ def test_fixed_admission_boundary_preserves_cap_and_work(
     source_calls.clear()
     assert _evaluate(seed, 14, 2, 128) == seed
     assert source_calls == [2, 1] and native_calls == [1]
+
+
+def test_real_fixed_binding_rejects_unsigned_aliases() -> None:
+    module = reflected_multiply_module()
+    kernel = getattr(module, "open_period_fixed_point", None)
+    if not callable(kernel):
+        pytest.skip("native fixed-period issuer is not installed")
+    with pytest.raises(OverflowError):
+        kernel((1 << 64) + 2, 3, 14, 2)
+    with pytest.raises(OverflowError):
+        kernel(-1, 3, 14, 2)
+    with pytest.raises(OverflowError):
+        kernel(2, 3, (1 << 64) + 14, 2)
+    with pytest.raises(TypeError):
+        kernel(True, 3, 14, 2)
