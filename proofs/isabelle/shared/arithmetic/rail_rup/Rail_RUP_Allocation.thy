@@ -39,7 +39,16 @@ proof -
     have head_nonempty: "[start..<start+n] \<noteq> []" using head_mem by auto
     have tail_nonempty: "xs \<in> set (rail_allocate (start+n) ns) \<Longrightarrow> xs \<noteq> []"
       by (rule Cons.IH[OF tail_pos])
-    show ?case using Cons.prems(2) head_nonempty tail_nonempty by auto
+    have cases: "xs = [start..<start+n] \<or> xs \<in> set (rail_allocate (start+n) ns)"
+      using Cons.prems(2) by simp
+    from cases show ?case
+    proof
+      assume eq: "xs = [start..<start+n]"
+      show ?thesis by (subst eq, rule head_nonempty)
+    next
+      assume mem: "xs \<in> set (rail_allocate (start+n) ns)"
+      show ?thesis by (rule tail_nonempty[OF mem])
+    qed
   qed
   show ?thesis using property positive member by blast
 qed
@@ -74,9 +83,8 @@ lemma rail_allocate_choices:
     x \<in> rail_picks (rail_allocate start sizes) special escaped"
 proof (rule rail_picks_unique[OF group _ _ escaped])
   fix ys
-  assume "ys \<in> set (rail_allocate start sizes)"
-  then show "ys \<noteq> []"
-    by (rule rail_allocate_nonempty[where sizes=sizes and start=start, OF positive])
+  assume allocated: "ys \<in> set (rail_allocate start sizes)"
+  show "ys \<noteq> []" by (rule rail_allocate_nonempty[OF positive allocated])
 next
   fix ys zs
   assume "ys \<in> set (rail_allocate start sizes)" "zs \<in> set (rail_allocate start sizes)" "ys \<noteq> zs"
