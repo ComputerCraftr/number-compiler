@@ -188,3 +188,95 @@ def test_repeating_max_digit_endpoint_declines_to_checked_field() -> None:
         )
         is None
     )
+
+
+def test_open_field_normalizes_once_and_checks_intermediate_cap(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.resources.budget_exhausted import BudgetExhausted
+
+    value = Fraction(3, 5)
+
+    def no_fraction(*_args: object, **_kwargs: object) -> object:
+        raise AssertionError("checked field constructed an intermediate Fraction")
+
+    monkeypatch.setattr(rational, "Fraction", no_fraction)
+    assert rational._checked_open_field_ratio(value, 6, 2, 1, 5, 5) == (1, 15)  # pyright: ignore[reportPrivateUsage]
+    # Final 1/15 fits four bits, but its right intermediate 1/30 does not.
+    with pytest.raises(BudgetExhausted, match="state"):
+        rational._checked_open_field_ratio(value, 6, 2, 1, 5, 4)  # pyright: ignore[reportPrivateUsage]
+
+
+def test_intermediate_field_refusal_precedes_open_kernel(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.resources.budget_exhausted import BudgetExhausted
+
+    def no_native(*_args: object, **_kwargs: object) -> object:
+        raise AssertionError("kernel ran before the checked right-state cap")
+
+    monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_OPEN_H", "1")
+    monkeypatch.setattr(
+        open_h_pair,
+        "reflected_multiply_module",
+        lambda: SimpleNamespace(open_even_h_pair=no_native),
+    )
+    with pytest.raises(BudgetExhausted, match="state"):
+        rational.radix_repeating_pair(Fraction(3, 5), 6, 2, 4)
+
+
+def test_period_wrap_tamper_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
+    from number_compiler.arithmetic.carry.ordered_radix_response import (
+        OrderedRadixResponse,
+    )
+
+    monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_OPEN_H", "1")
+    monkeypatch.setattr(
+        open_h_pair,
+        "reflected_multiply_module",
+        lambda: SimpleNamespace(open_even_h_pair=_local_window),
+    )
+    original = OrderedRadixResponse.open_window
+
+    def altered(self: OrderedRadixResponse, digits: bytes | bytearray) -> bytearray:
+        result = original(self, digits)
+        result[0] = (result[0] + 1) % self.radix
+        return result
+
+    monkeypatch.setattr(OrderedRadixResponse, "open_window", altered)
+    with pytest.raises(ValueError, match="checked rational pair"):
+        rational.radix_repeating_pair(Fraction(3, 5), 6, 2, 4096)
+
+
+def test_open_period_uses_one_source_traversal_and_checked_integer_field(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seed = Fraction(1, 257)
+    monkeypatch.delenv("NUMBER_COMPILER_EXPERIMENTAL_OPEN_H", raising=False)
+    baseline = rational.radix_repeating_pair(seed, 6, 2, 4096)
+    original_next = rational._next  # pyright: ignore[reportPrivateUsage]
+    original_cap = rational._fraction_cap  # pyright: ignore[reportPrivateUsage]
+    calls = {"source": 0, "fraction_cap": 0, "native": 0}
+
+    def source(remainder: int, denominator: int, radix: int) -> tuple[int, int]:
+        calls["source"] += 1
+        return original_next(remainder, denominator, radix)
+
+    def cap(value: Fraction, bits: int) -> None:
+        calls["fraction_cap"] += 1
+        original_cap(value, bits)
+
+    def action(row: bytes, radix: int, factor: int, ports: bool) -> tuple[bytes, bytes]:
+        calls["native"] += 1
+        return _local_window(row, radix, factor, ports)
+
+    monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_OPEN_H", "1")
+    monkeypatch.setattr(rational, "_next", source)
+    monkeypatch.setattr(rational, "_fraction_cap", cap)
+    monkeypatch.setattr(
+        open_h_pair,
+        "reflected_multiply_module",
+        lambda: SimpleNamespace(open_even_h_pair=action),
+    )
+    assert rational.radix_repeating_pair(seed, 6, 2, 4096) == baseline
+    assert calls == {"source": 256, "fraction_cap": 1, "native": 1}

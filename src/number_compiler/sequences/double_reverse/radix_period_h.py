@@ -9,22 +9,19 @@ from number_compiler.sequences.double_reverse.open_h_pair import (
 )
 
 
-def checked_open_period_response(
+def checked_open_period_ratio(
     window: bytearray,
     prefix: int,
     period: int,
     scale: int,
     cycle: int,
-    checked: Fraction,
+    checked_numerator: int,
+    checked_denominator: int,
     response: OrderedRadixResponse,
     action: OpenHAction,
     max_bits: int,
-) -> Fraction | None:
-    """Check one canonical prefix/period without repeating the source word.
-
-    `window` is [units, prefix digits, one period], and the checked rational
-    pair remains authority. The source owner retains all marker and cap duties.
-    """
+) -> bool | None:
+    """Check native digits against an already validated rational field ratio."""
     radix = response.radix
     if len(window) != 1 + prefix + period or period < 1 or len(window) > 513:
         return None
@@ -54,15 +51,56 @@ def checked_open_period_response(
             bytearray((period_last, period_first, period_second))
         )[0]
         following = following * radix + wrap
-        fractional = Fraction(before * cycle + following, output_scale)
-        if fractional >= 1:
+        numerator = before * cycle + following
+        if output_scale <= 0 or cycle <= 0:
+            # Preserve historical behavior outside the issued source domain.
+            fractional = Fraction(numerator, output_scale)
+            if fractional >= 1:
+                return None
+            checked = Fraction(checked_numerator, checked_denominator)
+            candidate = checked.numerator // checked.denominator + fractional
+            if candidate != checked:
+                raise ValueError(
+                    "open H period response differs from checked rational pair"
+                )
+            return True
+        if numerator >= output_scale:
             # A repeating-(radix-1) representation needs its own endpoint rule.
             return None
-        candidate = checked.numerator // checked.denominator + fractional
-        if candidate != checked:
+        if (
+            numerator * checked_denominator
+            != (checked_numerator % checked_denominator) * output_scale
+        ):
             raise ValueError(
                 "open H period response differs from checked rational pair"
             )
-        return candidate
+        return True
     finally:
         digits.clear()
+
+
+def checked_open_period_response(
+    window: bytearray,
+    prefix: int,
+    period: int,
+    scale: int,
+    cycle: int,
+    checked: Fraction,
+    response: OrderedRadixResponse,
+    action: OpenHAction,
+    max_bits: int,
+) -> Fraction | None:
+    """Retain the checked Fraction as authority for existing callers."""
+    verified = checked_open_period_ratio(
+        window,
+        prefix,
+        period,
+        scale,
+        cycle,
+        checked.numerator,
+        checked.denominator,
+        response,
+        action,
+        max_bits,
+    )
+    return checked if verified else None

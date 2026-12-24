@@ -217,6 +217,37 @@ def _canonical_period(
             return whole, prefix, before, period_value, width
 
 
+def _checked_open_field_ratio(
+    value: Fraction,
+    radix: int,
+    multiplier: int,
+    carry_num: int,
+    scale: int,
+    max_bits: int,
+) -> tuple[int, int]:
+    """Normalize the checked right/pair fields without intermediate Fractions."""
+    denominator = value.denominator * radix * scale
+    numerator = (
+        multiplier * value.numerator * radix * scale
+        - (radix * radix - 1) * carry_num * value.denominator
+    )
+    divisor = gcd(numerator, denominator)
+    right_num, right_den = numerator // divisor, denominator // divisor
+    if max(right_num.bit_length(), right_den.bit_length()) > max_bits:
+        raise BudgetExhausted("radix-marked state exceeds --max-state-bits")
+    pair_num = multiplier * right_num
+    divisor = gcd(pair_num, right_den)
+    pair_num, pair_den = pair_num // divisor, right_den // divisor
+    if pair_num * radix * scale * value.denominator != pair_den * (
+        multiplier * multiplier * radix * scale * value.numerator
+        - multiplier * (radix * radix - 1) * carry_num * value.denominator
+    ):
+        raise ValueError("radix pair response differs from checked carry field")
+    if max(pair_num.bit_length(), pair_den.bit_length()) > max_bits:
+        raise BudgetExhausted("radix-marked state exceeds --max-state-bits")
+    return pair_num, pair_den
+
+
 def radix_repeating_pair(
     value: Fraction, radix: int, multiplier: int, max_bits: int
 ) -> Fraction:
@@ -266,6 +297,28 @@ def radix_repeating_pair(
             radix_scale(radix, prefix, max_bits), cycle, max_bits, label="radix"
         )
         carry_num = whole_carry * scale + before * cycle + period_digits
+        if window is not None and action is not None:
+            from number_compiler.sequences.double_reverse.radix_period_h import (
+                checked_open_period_ratio,
+            )
+
+            pair_num, pair_den = _checked_open_field_ratio(
+                value, radix, multiplier, carry_num, scale, max_bits
+            )
+            verified = checked_open_period_ratio(
+                window,
+                prefix,
+                period,
+                scale,
+                cycle,
+                pair_num,
+                pair_den,
+                response,
+                action,
+                max_bits,
+            )
+            if verified:
+                return Fraction(pair_num, pair_den)
         carry = Fraction(carry_num, scale)
         right = multiplier * value - Fraction(radix * radix - 1, radix) * carry
         _fraction_cap(right, max_bits)
@@ -286,16 +339,6 @@ def radix_repeating_pair(
         ):
             raise ValueError("radix pair response differs from checked carry field")
         _fraction_cap(pair, max_bits)
-        if window is not None and action is not None:
-            from number_compiler.sequences.double_reverse.radix_period_h import (
-                checked_open_period_response,
-            )
-
-            checked_open = checked_open_period_response(
-                window, prefix, period, scale, cycle, pair, response, action, max_bits
-            )
-            if checked_open is not None:
-                return checked_open
         return pair
     finally:
         if window is not None:
