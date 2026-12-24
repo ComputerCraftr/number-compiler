@@ -54,7 +54,7 @@ def test_bad_fixed_descriptor_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
         lambda: SimpleNamespace(open_period_fixed_point=lambda *_: (True, 13, 0, 0, 0)),
     )
     with pytest.raises(ValueError, match="native response"):
-        open_period_fixed.admitted_fixed_period(Fraction(2, 3), 14, 2)
+        open_period_fixed.admitted_fixed_period(Fraction(2, 3), 14, 2, rational._next)  # pyright: ignore[reportPrivateUsage]
 
 
 def test_low_cap_refuses_before_fixed_issuer(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -141,3 +141,118 @@ def test_preperiod_source_never_opens_fixed_issuer(
     monkeypatch.setattr(rational, "radix_repeating_pair", repeat)
     assert _evaluate(Fraction(1, 6), 14, 2) == Fraction(1, 6)
     assert len(calls) == 8
+
+
+def test_coherent_forged_fixed_claim_is_rejected(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        open_period_fixed,
+        "reflected_multiply_module",
+        lambda: SimpleNamespace(open_period_fixed_point=lambda *_: (True, 1, 0, 0, 0)),
+    )
+    with pytest.raises(ValueError, match="checked carry field"):
+        open_period_fixed.admitted_fixed_period(
+            Fraction(3, 5),
+            6,
+            2,
+            rational._next,  # pyright: ignore[reportPrivateUsage]
+        )
+
+
+def test_forged_period_length_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        open_period_fixed,
+        "reflected_multiply_module",
+        lambda: SimpleNamespace(open_period_fixed_point=lambda *_: (True, 3, 0, 0, 0)),
+    )
+    with pytest.raises(ValueError, match="source return"):
+        open_period_fixed.admitted_fixed_period(
+            Fraction(2, 3),
+            14,
+            2,
+            rational._next,  # pyright: ignore[reportPrivateUsage]
+        )
+
+
+def test_real_native_entry_via_api_and_cli(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from number_compiler.api.cli import main
+    from number_compiler.api.number_api import NumberCompiler
+    from number_compiler.arithmetic.contracts.family_identity import FamilyId
+
+    module = open_period_fixed.reflected_multiply_module()
+    kernel = getattr(module, "open_period_fixed_point", None)
+    if not callable(kernel):
+        pytest.skip("native fixed-period issuer is not installed")
+    entries: list[tuple[object, ...]] = []
+    source_steps: list[int] = []
+    source_step = rational._next  # pyright: ignore[reportPrivateUsage]
+
+    def traced(*args: int) -> object:
+        result: object = kernel(*args)
+        assert type(result) is tuple
+        entries.append(result)
+        return result
+
+    def source(remainder: int, denominator: int, radix: int) -> tuple[int, int]:
+        source_steps.append(remainder)
+        return source_step(remainder, denominator, radix)
+
+    monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_OPEN_FIXED", "1")
+    monkeypatch.setattr(
+        open_period_fixed,
+        "reflected_multiply_module",
+        lambda: SimpleNamespace(open_period_fixed_point=traced),
+    )
+    monkeypatch.setattr(rational, "_next", source)
+    monkeypatch.setattr(
+        rational,
+        "radix_repeating_pair",
+        lambda *_: pytest.fail("chronological fallback"),
+    )
+    compiler = NumberCompiler(shared_cache=False)
+    assert compiler.nth_rational_reverse(
+        Fraction(2, 3), 16, FamilyId.TWO_REVERSE_FOURTEEN
+    ) == Fraction(2, 3)
+    assert (
+        main(
+            [FamilyId.TWO_REVERSE_FOURTEEN.value, "--seed", "2/3", "--nth", "16"],
+            shared_cache=False,
+        )
+        == 0
+    )
+    assert capsys.readouterr().out.strip() == "2/3"
+    assert entries == [(True, 2, 0, 0, 0), (True, 2, 0, 0, 0)]
+    assert source_steps == [2, 1, 2, 1]
+
+
+def test_fixed_admission_boundary_preserves_cap_and_work(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seed = Fraction(2, 3)
+    source_calls: list[int] = []
+    native_calls: list[int] = []
+    original = rational._next  # pyright: ignore[reportPrivateUsage]
+
+    def source(remainder: int, denominator: int, radix: int) -> tuple[int, int]:
+        source_calls.append(remainder)
+        return original(remainder, denominator, radix)
+
+    def native(*_args: int) -> tuple[bool, int, int, int, int]:
+        native_calls.append(1)
+        return True, 2, 0, 0, 0
+
+    monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_OPEN_FIXED", "1")
+    monkeypatch.setattr(rational, "_next", source)
+    monkeypatch.setattr(
+        open_period_fixed,
+        "reflected_multiply_module",
+        lambda: SimpleNamespace(open_period_fixed_point=native),
+    )
+    assert _evaluate(seed, 14, 2, 127) == seed
+    assert len(source_calls) == 16 and native_calls == []
+    source_calls.clear()
+    assert _evaluate(seed, 14, 2, 128) == seed
+    assert source_calls == [2, 1] and native_calls == [1]

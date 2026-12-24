@@ -425,7 +425,7 @@ def evaluate_radix_rational(
                 admitted_fixed_period,
             )
 
-            if admitted_fixed_period(seed, radix, multiplier):
+            if admitted_fixed_period(seed, radix, multiplier, _next):
                 return seed
         for _ in range(ticks // 2):
             seed = radix_repeating_pair(seed, radix, multiplier, max_bits)
