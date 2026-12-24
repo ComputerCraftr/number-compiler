@@ -87,3 +87,35 @@ def test_default_admission_preserves_work_and_budget(
         assert ledger.account_usage(owner) == (0, 0)
     finally:
         ledger.mark_disposed(owner)
+
+
+def test_default_source_classification_has_bounded_ledger_work(
+    monkeypatch: pytest.MonkeyPatch, ring_environment: None
+) -> None:
+    """The real source classifier releases reservations for periodic and dense inputs."""
+    import hashlib
+
+    unit = (10**8 - 1) // 137
+    repeated = unit * ((10 ** (8 * 16_385) - 1) // (10**8 - 1))
+    dense = int.from_bytes(
+        hashlib.shake_256(b"ring-default-dense").digest(51_000), "big"
+    )
+    assert repeated.bit_length() >= 400_000
+    assert dense.bit_length() >= 400_000
+    ledger = ResourceLedger()
+    owner = ledger.register("ring-default-source", "scratch")
+    try:
+        assert reflected_h_power.native_periodic_source_enabled(
+            repeated, 2049, 5, 500_000, ledger, owner
+        )
+        assert ledger.account_usage(owner) == (0, 0)
+        assert not reflected_h_power.native_periodic_source_enabled(
+            dense, 2049, 5, 500_000, ledger, owner
+        )
+        assert ledger.account_usage(owner) == (0, 0)
+        assert not reflected_h_power.native_periodic_source_enabled(
+            repeated, 2049, 5, 10_000, ledger, owner
+        )
+        assert ledger.account_usage(owner) == (0, 0)
+    finally:
+        ledger.mark_disposed(owner)
