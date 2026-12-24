@@ -111,12 +111,15 @@ proof -
     have source: "set (fst (rail_196_152_source_decoded_rows ! (13+j))) \<subseteq>
       set (snd (rail_196_152_source_decoded_rows ! (13+j)))"
       using rail_196_152_source_words_included j len by auto
+    have lengths: "length rail_196_152_source_entry = 13"
+      "length rail_196_152_source_anchor = 13" "length rail_196_152_source_image = 13"
+      by (simp_all add: rail_196_152_source_entry_def rail_196_152_source_anchor_def
+        rail_196_152_source_image_def)
     have same: "snd (rail_196_152_source_decoded_rows ! (13+j)) =
         snd (rail_196_152_source_decoded_rows ! j)"
-      using j by (simp add: rail_196_152_source_decoded_rows_def rail_decode_rows_def
+      unfolding rail_196_152_source_decoded_rows_def rail_decode_rows_def
         rail_196_152_source_rows_def rail_shared_anchor_rows_def
-        rail_196_152_source_anchor_def rail_196_152_source_entry_def
-        rail_196_152_source_image_def nth_append nth_map nth_zip)
+      using j lengths by (simp add: nth_append nth_zip)
     show ?thesis using source same j len
       by (simp add: rail196_152_return5_def rail196_152_anchor5_def nth_map nth_take nth_drop)
   qed
@@ -166,12 +169,12 @@ proof -
     have member: "fst (aperture_four (take 17 ds) (seed196_physical_port k) bit) \<in>
         seed196_cover (rail4_block (seed196_physical_port k) (rail5_project4 (covers k)))"
       by (rule rail4_block_sound[OF inv[THEN conjunct2] bit])
-    have next: "fst (aperture_four (take 17 ds) (seed196_physical_port k) bit) \<in>
+    have successor: "fst (aperture_four (take 17 ds) (seed196_physical_port k) bit) \<in>
         seed196_cover (rail5_project4 (covers (Suc k)))"
       using member image[of k] by blast
     have nz: "ds \<noteq> []" using inv by auto
-    show ?thesis using next aperture_four_length[OF nz, of "seed196_physical_port k" exterior]
-      by (simp only: project)
+    show ?thesis using successor inv[THEN conjunct1] aperture_four_length[OF nz, of "seed196_physical_port k" exterior]
+      by (simp only: project; blast)
   qed
   have actual: "?invariant k (seed196_152_aperture (seed196_152_row k) 0)"
     by (rule seed196_symbolic_reachable[OF start step])
@@ -181,7 +184,7 @@ proof -
       (seed196_physical_port k)" by (rule seed196_block_port_admitted)
 qed
 
-text \<open>The image premise is checked for 192 blocks, not inferred from
+text \<open>The image premise is required for 192 blocks. It does not follow from
 the RUP return inclusion. The latter is used only after the last image has
 been shown to lie in the independently reconstructed return cover.\<close>
 
