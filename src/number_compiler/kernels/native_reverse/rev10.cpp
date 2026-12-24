@@ -47,8 +47,8 @@ PackedEvenHBatch packed_even_h_batch(std::string_view cells, int radix,
         steps > max_steps || max_port_events > max_events) {
         throw invalid_argument("invalid packed even H geometry");
     }
-    for (const unsigned char cell : cells) {
-        if (cell >= radix * radix) {
+    for (const char cell : cells) {
+        if (static_cast<unsigned char>(cell) >= radix * radix) {
             throw invalid_argument("invalid packed even H cell");
         }
     }
@@ -63,13 +63,14 @@ PackedEvenHBatch packed_even_h_batch(std::string_view cells, int radix,
     }
     const int divisor = radix / multiplier;
     for (size_t step = 0; step < steps; ++step) {
-        for (size_t i = 0; i < cells.size(); ++i) {
+        for (size_t index = 0; index < cells.size(); ++index) {
             const auto previous = static_cast<unsigned char>(
-                result.cells[(i + cells.size() - 1) % cells.size()]);
-            const auto current = static_cast<unsigned char>(result.cells[i]);
+                result.cells[(index + cells.size() - 1) % cells.size()]);
+            const auto current =
+                static_cast<unsigned char>(result.cells[index]);
             const auto action =
                 packed_even_h::pair(previous, current, radix, multiplier);
-            next[i] = static_cast<char>(action.cell);
+            next[index] = static_cast<char>(action.cell);
             if (max_port_events != 0) {
                 result.ports.push_back(static_cast<char>(
                     packed_even_h::token(action.low, multiplier, divisor)));

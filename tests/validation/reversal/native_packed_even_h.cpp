@@ -10,7 +10,7 @@
 
 namespace {
 int step_digit(int digit, int carry, int radix, int multiplier) {
-    return (multiplier * digit + carry) % radix;
+    return ((multiplier * digit) + carry) % radix;
 }
 int carry_digit(int digit, int radix, int multiplier) {
     return multiplier * digit / radix;
@@ -30,13 +30,21 @@ rev10::packed_even_h::Pair literal_pair(int previous, int current, int radix,
                                radix, multiplier);
     const int high = step_digit(first, carry_digit(second, radix, multiplier),
                                 radix, multiplier);
-    return {static_cast<std::uint8_t>(low + radix * high),
-            {carry_digit(hp, radix, multiplier),
-             carry_digit(first, radix, multiplier), hp % divisor,
-             before % divisor},
-            {carry_digit(lo, radix, multiplier),
-             carry_digit(second, radix, multiplier), lo % divisor,
-             first % divisor}};
+    return {
+        static_cast<std::uint8_t>(low + (radix * high)),
+        {
+            carry_digit(hp, radix, multiplier),
+            carry_digit(first, radix, multiplier),
+            hp % divisor,
+            before % divisor,
+        },
+        {
+            carry_digit(lo, radix, multiplier),
+            carry_digit(second, radix, multiplier),
+            lo % divisor,
+            first % divisor,
+        },
+    };
 }
 void check_pair(int radix, int multiplier) {
     const int divisor = radix / multiplier;
@@ -58,7 +66,7 @@ void check_pair(int radix, int multiplier) {
                            multiplier);
             const auto actual = rev10::packed_even_h::pair(previous, current,
                                                            radix, multiplier);
-            assert(actual.cell == low + radix * high);
+            assert(actual.cell == low + (radix * high));
             assert(actual.low.c1 == carry_digit(hp, radix, multiplier));
             assert(actual.low.c2 == carry_digit(first, radix, multiplier));
             assert(actual.low.r1 == hp % divisor &&
@@ -83,25 +91,26 @@ void check_pair(int radix, int multiplier) {
 void check_ring(int radix, int multiplier) {
     std::string source;
     source.push_back(static_cast<char>(1));
-    source.push_back(static_cast<char>(radix * radix - 1));
+    source.push_back(static_cast<char>((radix * radix) - 1));
     source.push_back(static_cast<char>(radix + 2));
     constexpr std::size_t steps = 5;
     auto current = source;
     std::string expected_ports;
     for (std::size_t step = 0; step < steps; ++step) {
         auto next = current;
-        for (std::size_t i = 0; i < current.size(); ++i) {
+        for (std::size_t index = 0; index < current.size(); ++index) {
             const auto prior = static_cast<unsigned char>(
-                current[(i + current.size() - 1) % current.size()]);
-            const auto value = static_cast<unsigned char>(current[i]);
+                current[(index + current.size() - 1) % current.size()]);
+            const auto value = static_cast<unsigned char>(current[index]);
             const auto action = literal_pair(prior, value, radix, multiplier);
             const int divisor = radix / multiplier;
             const auto encode = [multiplier, divisor](const auto &port) {
-                return (((port.c1 * multiplier + port.c2) * divisor + port.r1) *
+                return (((((port.c1 * multiplier) + port.c2) * divisor) +
+                         port.r1) *
                         divisor) +
                        port.r2;
             };
-            next[i] = static_cast<char>(action.cell);
+            next[index] = static_cast<char>(action.cell);
             expected_ports.push_back(static_cast<char>(encode(action.low)));
             expected_ports.push_back(static_cast<char>(encode(action.high)));
         }
@@ -123,10 +132,14 @@ void check_ring(int radix, int multiplier) {
     assert(refused);
 }
 } // namespace
-int main() {
-    for (const auto &[radix, multiplier] :
-         {std::pair{6, 2}, std::pair{6, 3}, std::pair{14, 2}, std::pair{10, 2},
-          std::pair{10, 5}}) {
+int main() try {
+    for (const auto &[radix, multiplier] : {
+             std::pair{6, 2},
+             std::pair{6, 3},
+             std::pair{14, 2},
+             std::pair{10, 2},
+             std::pair{10, 5},
+         }) {
         check_pair(radix, multiplier);
         check_ring(radix, multiplier);
     }
@@ -137,4 +150,6 @@ int main() {
         refused = true;
     }
     assert(refused);
+} catch (...) {
+    return 1;
 }
