@@ -165,3 +165,28 @@ after a width change, then changes its second digit when the next growth
 bit differs. These examples separate cyclic carry controls from a guarded
 physical return.
 [Periodic and dense successor controls](../../tests/sequences/xor_rev8/test_reflected_successor.py)
+
+## Two ticks from a rational or root source
+
+For a finite diagnostic use `--xor-cut-places` and JSON output. The CLI checks
+the source digits by exact remainders or integer-root brackets, retains the
+product overflow and recalculates the integer width after each tick. The
+result carries the label `source_authenticated_finite_cut_only`. At a carry
+boundary the default is refusal. With `--xor-allow-ambiguous` the diagnostic
+reports the alternate carry. Even and odd octal cuts of `2/3` have different
+scaled limits, so the finite result cannot choose an infinite phase.
+
+For a fixed-marker band use `--xor-real-band-start` and
+`--xor-real-band-count`. The original integer width `w` stays fixed. Each
+reflection sends exponent `k` to `w−1−k`. The first product starts at its
+finite low edge. To determine the second incoming carry, the checker extends
+a prefix of length K until both endpoints of [P/8^K, (P+1)/8^K] give the
+same carry. If they still disagree at `--xor-tail-limit`, the request fails.
+This route refuses integers and, for multiplier three, the exceptional
+eventual octal cycle 52 or 25. The output covers only the requested band.
+
+The producer and checker share the `--xor-max-cut-work` budget. The checker
+recomputes the source prefix, first product, lower prefix, ordered digit
+pairs, carry interval and output digits. The Isabelle issuer theorem checks
+the mathematical witness model. The Python implementation and its resource
+accounting have separate executable tests.

@@ -15,8 +15,11 @@ from number_compiler.api.observation_types import (
     IndexUnit,
     ObservationAdapterBinding,
     ObservationId,
+    OptionSpec,
+    OptionValueKind,
 )
 from number_compiler.api.query_types import Xor2Rev8TermQuery, Xor3Rev8TermQuery
+from number_compiler.api.radix_seed_options import marked_seed_option
 
 
 def xor_rev8_spec(
@@ -43,5 +46,39 @@ def xor_rev8_spec(
         term_observation=ObservationValueBinding(
             XorRev8ObservationOptions, SPATIAL_BAND_FIELDS
         ),
-        observer_options=options,
+        observer_options=options
+        + (
+            (
+                "xor_real_band_start",
+                OptionSpec(None, (), help="first fixed-marker octal exponent"),
+            ),
+            (
+                "xor_real_band_count",
+                OptionSpec(None, (), help="number of fixed-marker octal digits"),
+            ),
+            (
+                "xor_tail_limit",
+                OptionSpec(128, (), help="maximum lower-tail refinement digits"),
+            ),
+            marked_seed_option("integer or exact source for a labelled finite XOR cut"),
+            (
+                "xor_cut_places",
+                OptionSpec(
+                    None, (), help="octal fractional places for a finite source cut"
+                ),
+            ),
+            (
+                "xor_max_cut_work",
+                OptionSpec(1_000_000, (), help="maximum source cutoff work"),
+            ),
+            (
+                "xor_allow_ambiguous",
+                OptionSpec(
+                    False,
+                    (),
+                    value_kind=OptionValueKind.BOOLEAN,
+                    help="retain both carry sides in a finite cutoff diagnostic",
+                ),
+            ),
+        ),
     )

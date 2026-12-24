@@ -30,6 +30,12 @@ from number_compiler.api.rational_double_reverse_cli import (
 )
 from number_compiler.api.registry_adapters import resolve_scalar_value_adapter
 from number_compiler.api.registry_cli import family_listing
+from number_compiler.api.xor_issued_cut_cli import (
+    XorFixedMarkerBandRequest,
+    XorIssuedCutRequest,
+    execute_xor_fixed_marker_band,
+    execute_xor_issued_cut,
+)
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 from number_compiler.arithmetic.contracts.unresolved_term import UnresolvedSequenceTerm
@@ -390,6 +396,8 @@ def main(argv: list[str] | None = None, *, shared_cache: bool = True) -> int:
         | CommaEntryRequest
         | RationalDoubleReverseRequest
         | SquareRootDoubleReverseRequest
+        | XorIssuedCutRequest
+        | XorFixedMarkerBandRequest
         | None
     ) = None
     try:
@@ -399,6 +407,10 @@ def main(argv: list[str] | None = None, *, shared_cache: bool = True) -> int:
             return 0
         if isinstance(request, CommaEntryRequest):
             return execute_comma_entry(request, shared_cache=shared_cache)
+        if isinstance(request, XorFixedMarkerBandRequest):
+            return execute_xor_fixed_marker_band(request, shared_cache=shared_cache)
+        if isinstance(request, XorIssuedCutRequest):
+            return execute_xor_issued_cut(request, shared_cache=shared_cache)
         if isinstance(request, RationalDoubleReverseRequest):
             return execute_rational_double_reverse(request, shared_cache=shared_cache)
         if isinstance(request, SquareRootDoubleReverseRequest):

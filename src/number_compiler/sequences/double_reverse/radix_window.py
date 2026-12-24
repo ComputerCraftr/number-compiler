@@ -85,13 +85,13 @@ def _root_decimal_floor(
     )
 
 
-def _root_work(bit_length: int, degree: int) -> int:
+def estimate_root_work(bit_length: int, degree: int) -> int:
     if bit_length <= 1 or degree == 1:
         return 0
     return ((bit_length + degree - 1) // degree) * degree.bit_length()
 
 
-def _source_work(
+def estimate_source_work(
     radicand: Fraction, degree: int, exponent: int, radix: int = 10
 ) -> int:
     power = degree * abs(exponent)
@@ -106,7 +106,7 @@ def _source_work(
         if radix == 10
         else max(0, num_bits - den_bits + 1)
     )
-    return scale_work + _root_work(quotient_bits, degree)
+    return scale_work + estimate_root_work(quotient_bits, degree)
 
 
 def root_even_band(
@@ -136,9 +136,9 @@ def root_even_band(
     require_integer(start, "radix window start")
     require_integer(count, "radix window count", 1, 4096)
     require_integer(max_work, "maximum radix-window work", 1)
-    exact_check_work = _root_work(radicand.numerator.bit_length(), degree) + _root_work(
-        radicand.denominator.bit_length(), degree
-    )
+    exact_check_work = estimate_root_work(
+        radicand.numerator.bit_length(), degree
+    ) + estimate_root_work(radicand.denominator.bit_length(), degree)
     if exact_check_work > max_work:
         raise BudgetExhausted(f"{label} root seed exceeds the radix work limit")
     if exact_root(radicand, degree, max_state_bits, label=label) is not None:
@@ -149,7 +149,9 @@ def root_even_band(
     exponent = start + count + pairs - 1
     if radix.bit_length() * width > max_state_bits:
         raise BudgetExhausted(f"{label} dependency window exceeds --max-state-bits")
-    source_work = exact_check_work + _source_work(radicand, degree, exponent, radix)
+    source_work = exact_check_work + estimate_source_work(
+        radicand, degree, exponent, radix
+    )
     if width + pairs * (count + pairs - 1) + source_work > max_work:
         raise BudgetExhausted(f"{label} dependency window exceeds the radix work limit")
     encoded = _root_decimal_floor(

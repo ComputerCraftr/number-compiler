@@ -36,6 +36,8 @@ from number_compiler.resources.metric_keys import shared as _shared_metrics
 from number_compiler.resources.output_stream_metrics import measured_output_stream
 
 if TYPE_CHECKING:
+    from fractions import Fraction
+
     from number_compiler.api.query_types import (
         AntihydraTermQuery,
         DoubleReverseTermQuery,
@@ -67,6 +69,9 @@ if TYPE_CHECKING:
     from number_compiler.sequences.collatz.execution.power_metrics import (
         CollatzPhysicalBlockMetrics,
     )
+    from number_compiler.sequences.double_reverse.radix_window import RootSeed
+    from number_compiler.sequences.xor_rev8.fixed_marker_band import FixedMarkerBand
+    from number_compiler.sequences.xor_rev8.issued_cut import IssuedXorCut
 
 
 _PoweredOwner = TypeVar("_PoweredOwner")
@@ -766,6 +771,78 @@ class NumberCompiler(RadixReverseAPI):
 
         return collatz_radial_character_value(
             require_integer(seed, "seed", 1), require_integer(order, "order", 0)
+        )
+
+    def xor_fixed_marker_band(
+        self,
+        source: Fraction | RootSeed,
+        multiplier: int,
+        start: int,
+        count: int,
+        *,
+        max_steps: int = 4096,
+        max_state_bits: int = 4096,
+        max_work: int = 1_000_000,
+        max_tail_digits: int = 128,
+    ) -> FixedMarkerBand:
+        """Read a checked local band without issuing a full real value."""
+        from number_compiler.resources.budget_exhausted import BudgetExhausted
+        from number_compiler.sequences.xor_rev8.fixed_marker_band import (
+            fixed_marker_band,
+        )
+
+        require_integer(max_steps, "maximum steps", 0)
+        if max_steps < 2:
+            raise BudgetExhausted("fixed-marker XOR band needs two steps")
+        return fixed_marker_band(
+            source,
+            multiplier,
+            start,
+            count,
+            max_state_bits=max_state_bits,
+            max_work=max_work,
+            max_tail_digits=max_tail_digits,
+        )
+
+    def issue_xor_source_cut(
+        self,
+        source: int | Fraction | RootSeed,
+        places: int,
+        multiplier: int,
+        *,
+        max_steps: int = 4096,
+        max_state_bits: int = 4096,
+        max_work: int = 1_000_000,
+        allow_ambiguous: bool = False,
+    ) -> IssuedXorCut:
+        """Issue a labelled finite rational/root cut, never an infinite value."""
+        from fractions import Fraction
+
+        from number_compiler.api.query_types import Xor2Rev8TermQuery, Xor3Rev8TermQuery
+        from number_compiler.sequences.xor_rev8.issued_cut import issue_xor_cut
+
+        if isinstance(source, int):
+            if type(source) is not int:
+                raise TypeError("integer source must be an exact integer")
+            source = Fraction(source)
+
+        def integer_step(value: int, factor: int) -> int:
+            query = (
+                Xor2Rev8TermQuery(1, seed=value, max_state_bits=max_state_bits)
+                if factor == 2
+                else Xor3Rev8TermQuery(1, seed=value, max_state_bits=max_state_bits)
+            )
+            return self.nth(query, max_bits=max_state_bits)
+
+        return issue_xor_cut(
+            source,
+            places,
+            multiplier,
+            max_steps=max_steps,
+            max_state_bits=max_state_bits,
+            max_work=max_work,
+            allow_ambiguous=allow_ambiguous,
+            integer_step=integer_step,
         )
 
     def nth(self, query: TermQuery, *, max_bits: int = 1_000_000) -> int:

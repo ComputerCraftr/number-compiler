@@ -1,0 +1,298 @@
+"""Bounded digit bands in the fixed-marker two-sheet octal XOR extension."""
+
+from dataclasses import dataclass
+from fractions import Fraction
+
+from number_compiler.arithmetic.contracts.input_validation import require_integer
+from number_compiler.resources.budget_exhausted import BudgetExhausted
+from number_compiler.sequences.double_reverse.radix_window import (
+    RootSeed,
+    estimate_root_work,
+    estimate_source_work,
+    exact_root,
+    integer_root,
+)
+from number_compiler.sequences.double_reverse.rational import (
+    radix_factors,
+    radix_scale,
+    scale_product,
+)
+from number_compiler.sequences.xor_rev8.fixed_marker_check import (
+    FixedMarkerWitness,
+    check_fixed_marker_witness,
+    validate_fixed_marker_request,
+)
+from number_compiler.sequences.xor_rev8.issued_cut import bounded_power
+
+
+@dataclass(frozen=True, slots=True)
+class FixedMarkerBand:
+    """An exact bounded band; it does not assert finite high support."""
+
+    integer_width: int
+    start: int
+    digits: tuple[int, ...]
+    carry_refinement_digits: int
+
+
+def closed_carry_interval(
+    prefix: int, denominator: int, multiplier: int, *, max_state_bits: int | None = None
+) -> tuple[int, int]:
+    """Retain both closed tail endpoints, including an all-maximum side."""
+    if max_state_bits is None:
+        low_product, high_product = multiplier * prefix, multiplier * (prefix + 1)
+    else:
+        low_product = scale_product(
+            multiplier, prefix, max_state_bits, label="xor-octal"
+        )
+        high_product = scale_product(
+            multiplier, prefix + 1, max_state_bits, label="xor-octal"
+        )
+    return low_product // denominator, high_product // denominator
+
+
+def fixed_marker_band(
+    source: Fraction | RootSeed,
+    multiplier: int,
+    start: int,
+    count: int,
+    *,
+    max_state_bits: int,
+    max_work: int,
+    max_tail_digits: int,
+) -> FixedMarkerBand:
+    """Refine the lower carry only as far as the demanded band requires."""
+    validate_fixed_marker_request(
+        multiplier, start, count, max_state_bits, max_tail_digits
+    )
+    require_integer(max_work, "maximum fixed-marker work", 1)
+    spent = 0
+
+    def charge(units: int) -> None:
+        nonlocal spent
+        if units > max_work - spent:
+            raise BudgetExhausted("fixed-marker source exceeds work budget")
+        spent += units
+
+    if type(source) is RootSeed:
+        if type(source.radicand) is not Fraction or source.radicand < 0:
+            raise ValueError("root source must be a nonnegative exact fraction")
+        require_integer(source.degree, "root degree", 1, 64)
+        if (
+            max(
+                source.radicand.numerator.bit_length(),
+                source.radicand.denominator.bit_length(),
+            )
+            > max_state_bits
+        ):
+            raise BudgetExhausted("root source exceeds state budget")
+        charge(
+            estimate_root_work(source.radicand.numerator.bit_length(), source.degree)
+            + estimate_root_work(
+                source.radicand.denominator.bit_length(), source.degree
+            )
+        )
+        perfect = exact_root(
+            source.radicand, source.degree, max_state_bits, label="xor-octal"
+        )
+        if perfect is not None:
+            source = perfect
+    if type(source) is Fraction:
+        if source < 0:
+            raise ValueError("fixed-marker source must be nonnegative")
+        if source.denominator == 1:
+            raise ValueError("integer sources use the dynamic-width XOR owner")
+        if (
+            max(source.numerator.bit_length(), source.denominator.bit_length())
+            > max_state_bits
+        ):
+            raise BudgetExhausted("rational source exceeds state budget")
+        if multiplier == 3:
+            denominator_bits = source.denominator.bit_length()
+            charge(denominator_bits * denominator_bits)
+            prefix, residual = radix_factors(source.denominator, 8)
+            if residual != 1:
+                phase = (
+                    scale_product(
+                        source.numerator % source.denominator,
+                        pow(8, prefix, source.denominator),
+                        max_state_bits,
+                        label="xor-octal",
+                    )
+                    % source.denominator
+                )
+                third, residue = divmod(source.denominator, 3)
+                if residue == 0 and phase in (third, source.denominator - third):
+                    raise ValueError(
+                        "periodic 52/25 source needs an explicit two-sided phase contract"
+                    )
+        whole, remainder = divmod(source.numerator, source.denominator)
+    elif type(source) is RootSeed:
+        charge(
+            estimate_root_work(source.radicand.numerator.bit_length(), source.degree)
+        )
+        whole = integer_root(
+            source.radicand.numerator // source.radicand.denominator, source.degree
+        )
+        remainder = 0
+    else:
+        raise TypeError("fixed-marker source must be Fraction or RootSeed")
+    whole_value = whole
+    whole_width = (whole.bit_length() + 2) // 3
+    if whole_width > 4096:
+        raise BudgetExhausted("fixed-marker integer width exceeds 4096 digits")
+    charge(whole_width * (whole.bit_length() + 1))
+    whole_digits: list[int] = []
+    while whole:
+        whole, digit = divmod(whole, 8)
+        whole_digits.append(digit)
+    width = len(whole_digits)
+    fraction_digits: list[int] = []
+
+    def ensure_fraction(count_needed: int) -> None:
+        nonlocal remainder, fraction_digits
+        if count_needed <= len(fraction_digits):
+            return
+        if count_needed > 4096 or 4 * count_needed > max_state_bits:
+            raise BudgetExhausted(
+                "fixed-marker dependency source exceeds its width budget"
+            )
+        if isinstance(source, Fraction):
+            charge(
+                (count_needed - len(fraction_digits))
+                * (source.denominator.bit_length() + 8)
+            )
+            while len(fraction_digits) < count_needed:
+                scaled = scale_product(remainder, 8, max_state_bits, label="xor-octal")
+                digit, remainder = divmod(scaled, source.denominator)
+                fraction_digits.append(digit)
+            return
+        # Root prefixes are doubled on demand and checked as exact integer
+        # brackets. Previously generated prefixes remain valid on growth.
+        target_count = max(count_needed, min(4096, max(8, 2 * len(fraction_digits))))
+        if 4 * target_count > max_state_bits:
+            target_count = count_needed
+        charge(
+            3 * estimate_source_work(source.radicand, source.degree, target_count, 8)
+            + 8 * target_count
+        )
+        scale = radix_scale(
+            8, source.degree * target_count, max_state_bits, label="xor-octal"
+        )
+        target = scale_product(
+            source.radicand.numerator, scale, max_state_bits, label="xor-octal"
+        )
+        encoded = integer_root(target // source.radicand.denominator, source.degree)
+        lower = scale_product(
+            bounded_power(encoded, source.degree, max_state_bits),
+            source.radicand.denominator,
+            max_state_bits,
+            label="xor-octal",
+        )
+        upper = scale_product(
+            bounded_power(encoded + 1, source.degree, max_state_bits),
+            source.radicand.denominator,
+            max_state_bits,
+            label="xor-octal",
+        )
+        if not lower <= target < upper:
+            raise ValueError("root digit source fails its exact integer bracket")
+        extended = [0] * target_count
+        for index in range(target_count - 1, -1, -1):
+            encoded, extended[index] = divmod(encoded, 8)
+        if encoded != whole_value:
+            raise ValueError("root source integer anchor changed")
+        if extended[: len(fraction_digits)] != fraction_digits:
+            raise ValueError("root digit source changed a committed prefix")
+        fraction_digits = extended
+
+    first_product: list[int] = []
+    first_carry = 0
+
+    def first_product_digit(index: int) -> int:
+        nonlocal first_carry
+        while len(first_product) <= index:
+            position = len(first_product)
+            if position < width:
+                digit = whole_digits[width - 1 - position]
+            else:
+                fraction_index = position - width
+                ensure_fraction(fraction_index + 1)
+                digit = fraction_digits[fraction_index]
+            charge(1)
+            first_carry, product_digit = divmod(multiplier * digit + first_carry, 8)
+            first_product.append(product_digit)
+        return first_product[index]
+
+    def source_digit(exponent: int) -> int:
+        if exponent >= width:
+            return 0
+        if exponent >= 0:
+            return whole_digits[exponent]
+        ensure_fraction(-exponent)
+        return fraction_digits[-exponent - 1]
+
+    def first_xor(exponent: int) -> int:
+        if exponent < 0:
+            return source_digit(exponent)
+        return source_digit(exponent) ^ first_product_digit(exponent)
+
+    def reflected_first(exponent: int) -> int:
+        return first_xor(width - 1 - exponent)
+
+    prefix = 0
+    denominator = 1
+    incoming = None
+    lower_prefix: list[int] = []
+    used = 0
+    for used in range(1, max_tail_digits + 1):
+        charge(denominator.bit_length() + 1)
+        next_denominator = scale_product(
+            denominator, 8, max_state_bits, label="xor-octal"
+        )
+        digit = reflected_first(start - used)
+        lower_prefix.append(digit)
+        prefix = 8 * prefix + digit
+        denominator = next_denominator
+        lower, upper = closed_carry_interval(
+            prefix, denominator, multiplier, max_state_bits=max_state_bits
+        )
+        if lower == upper:
+            incoming = lower
+            break
+    if incoming is None:
+        raise BudgetExhausted(
+            "fixed-marker lower carry is ambiguous within the tail budget"
+        )
+    initial_carry = incoming
+    output: list[int] = []
+    pairs: list[tuple[int, int]] = []
+    for position in range(start, start + count):
+        charge(1)
+        pair = (first_xor(position), reflected_first(position))
+        incoming, product_digit = divmod(multiplier * pair[1] + incoming, 8)
+        pairs.append(pair)
+        output.append(pair[0] ^ product_digit)
+    charge(
+        len(whole_digits) + len(fraction_digits) + len(first_product) + used + 2 * count
+    )
+    witness = FixedMarkerWitness(
+        tuple(whole_digits),
+        tuple(fraction_digits),
+        tuple(first_product),
+        tuple(lower_prefix),
+        tuple(pairs),
+        tuple(output),
+        initial_carry,
+    )
+    check_fixed_marker_witness(
+        source,
+        multiplier,
+        start,
+        count,
+        witness,
+        max_state_bits=max_state_bits,
+        max_tail_digits=max_tail_digits,
+        charge=charge,
+    )
+    return FixedMarkerBand(width, start, witness.output, used)
