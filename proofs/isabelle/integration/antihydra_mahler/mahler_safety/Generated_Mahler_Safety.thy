@@ -782,24 +782,45 @@ definition surviving_residues :: "nat set" where
   "surviving_residues = {0,4,6,9,13,14,16,20,21,24,30,32,37,45,46,52,53,56}"
 
 definition rejected_residues :: "nat set" where
-  "rejected_residues = {1,2,3,5,7,8,10,11,12,15,17,18,19,22,23,25,26,27,28,29,31,33,34,35,36,38,39,40,41,42,43,44,47,48,49,50,51,54,55,57,58,59,60,61,62,63}"
+  "rejected_residues = {0..<64} - surviving_residues"
+
+lemma rejected_residue_membership:
+  "(r \<in> rejected_residues) = (r < 64 \<and> r \<notin> surviving_residues)"
+  by (simp add: rejected_residues_def)
+
+lemma rejected_residue_boundary_controls:
+  "0 \<notin> rejected_residues" "9 \<notin> rejected_residues"
+  "7 \<in> rejected_residues" "25 \<in> rejected_residues"
+  "64 \<notin> rejected_residues"
+  by (simp_all add: rejected_residue_membership surviving_residues_def)
 
 theorem residue_partition:
   assumes "r < 64"
   shows "r \<in> surviving_residues \<or> r \<in> rejected_residues"
   using assms
-  by (simp add: surviving_residues_def rejected_residues_def; presburger)
+  by (simp add: rejected_residue_membership)
 
 theorem residue_counts:
   "card surviving_residues = 18" "card rejected_residues = 46"
-  by (simp_all add: surviving_residues_def rejected_residues_def)
+proof -
+  have finite: "finite surviving_residues"
+    by (simp add: surviving_residues_def)
+  have subset: "surviving_residues \<subseteq> {0..<64}"
+    by (auto simp: surviving_residues_def)
+  show "card surviving_residues = 18"
+    by (simp add: surviving_residues_def)
+  show "card rejected_residues = 46"
+    unfolding rejected_residues_def
+    using card_Diff_subset[OF finite subset]
+    by (simp add: surviving_residues_def)
+qed
 
 theorem rejected_residue_unsafe:
   fixes t :: real
   assumes r: "r \<in> rejected_residues" and t: "0 \<le> t" "t < 1/2"
   shows "\<not> safe_prefix 6 (of_nat r+t)"
   using r t
-  by (auto simp: rejected_residues_def residue_1_exact residue_2_exact residue_3_exact residue_5_exact residue_7_exact residue_8_exact residue_10_exact residue_11_exact residue_12_exact residue_15_exact residue_17_exact residue_18_exact residue_19_exact residue_22_exact residue_23_exact residue_25_exact residue_26_exact residue_27_exact residue_28_exact residue_29_exact residue_31_exact residue_33_exact residue_34_exact residue_35_exact residue_36_exact residue_38_exact residue_39_exact residue_40_exact residue_41_exact residue_42_exact residue_43_exact residue_44_exact residue_47_exact residue_48_exact residue_49_exact residue_50_exact residue_51_exact residue_54_exact residue_55_exact residue_57_exact residue_58_exact residue_59_exact residue_60_exact residue_61_exact residue_62_exact residue_63_exact)
+  by (auto simp: rejected_residues_def surviving_residues_def residue_1_exact residue_2_exact residue_3_exact residue_5_exact residue_7_exact residue_8_exact residue_10_exact residue_11_exact residue_12_exact residue_15_exact residue_17_exact residue_18_exact residue_19_exact residue_22_exact residue_23_exact residue_25_exact residue_26_exact residue_27_exact residue_28_exact residue_29_exact residue_31_exact residue_33_exact residue_34_exact residue_35_exact residue_36_exact residue_38_exact residue_39_exact residue_40_exact residue_41_exact residue_42_exact residue_43_exact residue_44_exact residue_47_exact residue_48_exact residue_49_exact residue_50_exact residue_51_exact residue_54_exact residue_55_exact residue_57_exact residue_58_exact residue_59_exact residue_60_exact residue_61_exact residue_62_exact residue_63_exact; presburger)
 
 theorem rejected_cylinder_unsafe:
   fixes t :: real and k :: nat
@@ -819,7 +840,7 @@ theorem source_seven_not_Z:
   assumes "0 \<le> t" "t < 1/2"
   shows "\<not> z_candidate (7 + 64*of_nat k + t)"
   using rejected_cylinder_not_Z[of 7 t k] assms
-  by (simp add: rejected_residues_def)
+  by (simp add: rejected_residues_def surviving_residues_def)
 
 theorem candidate_residue:
   assumes candidate: "z_candidate x"
@@ -850,7 +871,8 @@ ML \<open>
   val _ = if null (Thm_Deps.all_oracles
     @{thms residue_0_exact residue_1_exact residue_2_exact residue_3_exact residue_4_exact residue_5_exact residue_6_exact residue_7_exact residue_8_exact residue_9_exact residue_10_exact residue_11_exact residue_12_exact residue_13_exact residue_14_exact residue_15_exact residue_16_exact residue_17_exact residue_18_exact residue_19_exact residue_20_exact residue_21_exact residue_22_exact residue_23_exact residue_24_exact residue_25_exact residue_26_exact residue_27_exact residue_28_exact residue_29_exact residue_30_exact residue_31_exact residue_32_exact residue_33_exact residue_34_exact residue_35_exact residue_36_exact residue_37_exact residue_38_exact residue_39_exact residue_40_exact residue_41_exact residue_42_exact residue_43_exact residue_44_exact residue_45_exact residue_46_exact residue_47_exact residue_48_exact residue_49_exact residue_50_exact residue_51_exact residue_52_exact residue_53_exact residue_54_exact residue_55_exact residue_56_exact residue_57_exact residue_58_exact residue_59_exact residue_60_exact residue_61_exact residue_62_exact residue_63_exact
       rejected_residue_unsafe rejected_cylinder_unsafe rejected_cylinder_not_Z
-      source_seven_not_Z residue_partition residue_counts
+      source_seven_not_Z rejected_residue_membership rejected_residue_boundary_controls
+      residue_partition residue_counts
       candidate_residue candidate_all_time_residues})
     then ()
     else error "Generated safety certificates depend on an oracle";
