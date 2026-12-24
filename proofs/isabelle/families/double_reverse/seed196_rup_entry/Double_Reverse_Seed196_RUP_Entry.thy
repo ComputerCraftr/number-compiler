@@ -10,50 +10,57 @@ text \<open>At absolute tick 3005 the source uses the far rail in the
 definition seed196_rup_aperture :: "nat list" where
   "seed196_rup_aperture = take 10 (drop 150 nested_origin)"
 
-lemma seed196_rup_anchor_160:
-  "take 160 nested_origin = rail_196_151_source_words ! 7 @ [7,9,3,2,1,3,5,5,3,5]"
+lemma seed196_rup_physical_prefix:
+  "take 150 nested_origin = rail_196_151_source_words ! 7"
 proof -
-  have "take 160 (take 161 nested_origin) =
-      rail_196_151_source_words ! 7 @ [7,9,3,2,1,3,5,5,3,5]"
-    by (simp add: nested_boundaries(1) decode_b3_list_def decode_b3_def
+  have "take 150 (take 161 nested_origin) = rail_196_151_source_words ! 7"
+    by (subst nested_boundaries(1), simp add: decode_b3_list_def decode_b3_def
         rail_196_151_source_words_def)
   then show ?thesis by simp
 qed
 
-lemma seed196_rup_physical_prefix:
-  "take 150 nested_origin = rail_196_151_source_words ! 7"
-proof -
-  have eq: "take 150 (take 160 nested_origin) =
-      take 150 (rail_196_151_source_words ! 7 @ [7,9,3,2,1,3,5,5,3,5])"
-    by (rule arg_cong[OF seed196_rup_anchor_160])
-  show ?thesis using eq by (simp add: rail_196_151_source_words_def)
-qed
+lemma seed196_rup_aperture_source:
+  "seed196_rup_aperture = take 10 (drop 150 (take 161 nested_origin))"
+  by (simp add: seed196_rup_aperture_def drop_take)
 
-lemma seed196_rup_aperture_literal:
-  "seed196_rup_aperture = [7,9,3,2,1,3,5,5,3,5]"
-proof -
-  have eq: "drop 150 (take 160 nested_origin) =
-      drop 150 (rail_196_151_source_words ! 7 @ [7,9,3,2,1,3,5,5,3,5])"
-    by (rule arg_cong[OF seed196_rup_anchor_160])
-  show ?thesis using eq by (simp add: seed196_rup_aperture_def drop_take rail_196_151_source_words_def)
-qed
+lemmas seed196_rup_rows = rail_196_151_source_decoded_rows_def rail_decode_rows_def
+  rail_196_151_source_rows_def rail_shared_anchor_rows_def rail_196_151_source_entry_def
+  rail_196_151_source_anchor_def rail_196_151_source_image_def
+  rail_196_151_source_prefix_source_def rail_196_151_source_prefix_target_def
 
 lemma seed196_rup_prefix_row:
   "rail_196_151_source_decoded_rows ! 12 =
     ([take 150 nested_origin], [take 150 nested_origin])"
-  by (simp add: rail_196_151_source_decoded_rows_def rail_decode_rows_def
-      rail_196_151_source_rows_def rail_196_151_source_words_def seed196_rup_physical_prefix)
+  by (simp add: seed196_rup_rows seed196_rup_physical_prefix)
 
 lemma seed196_rup_entry_windows:
   "map fst (take 6 rail_196_151_source_decoded_rows) =
     map (\<lambda>i. [take 5 (drop i seed196_rup_aperture)]) [0..<6]"
-  by (simp add: rail_196_151_source_decoded_rows_def rail_decode_rows_def
-      rail_196_151_source_rows_def rail_196_151_source_words_def seed196_rup_aperture_literal)
+  by (subst seed196_rup_aperture_source, subst nested_boundaries(1),
+      simp add: seed196_rup_rows rail_196_151_source_words_def decode_b3_list_def
+        decode_b3_def upt_rec)
+
+theorem seed196_rup_physical_entry_covered:
+  assumes "i < 6"
+  shows "take 5 (drop i seed196_rup_aperture) \<in>
+    set (snd (rail_196_151_source_decoded_rows ! i))"
+proof -
+  have len: "length rail_196_151_source_decoded_rows = 13"
+    by (simp add: seed196_rup_rows)
+  have member: "fst (rail_196_151_source_decoded_rows ! i) =
+      [take 5 (drop i seed196_rup_aperture)]"
+    using arg_cong[OF seed196_rup_entry_windows, of "\<lambda>rows. rows ! i"]
+    by (simp add: assms len)
+  have bound: "i < length rail_196_151_source_decoded_rows" using len assms by simp
+  from rail_196_151_source_words_included[rule_format, OF bound] member show ?thesis by auto
+qed
 
 lemma seed196_rup_physical_cut:
   "rail_digit False 151 nested_origin 0 = 7"
 proof -
-  have digit: "seed196_rup_aperture ! 0 = 7" by (simp add: seed196_rup_aperture_literal)
+  have digit: "seed196_rup_aperture ! 0 = 7"
+    by (subst seed196_rup_aperture_source, subst nested_boundaries(1),
+        simp add: decode_b3_list_def decode_b3_def)
   show ?thesis using digit
     by (simp add: seed196_rup_aperture_def rail_digit_def nth_take nth_drop nested_width)
 qed
@@ -70,8 +77,8 @@ text \<open>The entry and readout agree with the already checked physical
   prefix feedback and transition relation, including both free inlets.\<close>
 
 ML \<open>
- val checked = @{thms seed196_rup_anchor_160 seed196_rup_physical_prefix
-   seed196_rup_aperture_literal seed196_rup_prefix_row seed196_rup_entry_windows
+ val checked = @{thms seed196_rup_physical_prefix
+   seed196_rup_aperture_source seed196_rup_physical_entry_covered seed196_rup_prefix_row seed196_rup_entry_windows
    seed196_rup_physical_cut seed196_rup_entry_and_checked_period};
  val _ = if null (Thm_Deps.all_oracles checked) then () else error "oracle";
  val _ = if Thm_Deps.has_skip_proof checked then error "skipped proof" else ();
