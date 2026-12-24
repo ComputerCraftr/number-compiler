@@ -46,10 +46,10 @@ proof -
   have clause: "db ! (i-1) \<in> set db" by (rule nth_mem[OF ix])
   have live: "\<not> rup_false v (db ! (i-1))"
     using clause model unfolding rup_model_def by blast
-  obtain l where member: "l \<in> set (db ! (i-1))" and value: "rup_true v l"
+  obtain l where member: "l \<in> set (db ! (i-1))" and live_lit: "rup_true v l"
     using live unfolding rup_false_def by blast
-  have unseen: "l \<notin> set ms" using marks value unfolding rup_false_def by blast
-  show thesis by (rule that[OF _ value]) (simp add: rup_remaining_def member unseen)
+  have unseen: "l \<notin> set ms" using marks live_lit unfolding rup_false_def by blast
+  show thesis by (rule that[OF _ live_lit]) (simp add: rup_remaining_def member unseen)
 qed
 
 lemma rup_conflict_sound:
@@ -65,13 +65,13 @@ next
   have bound: "0 < i" "i \<le> length db"
     using Cons.prems(2) by (auto split: if_splits)
   let ?rest = "rup_remaining ms (db ! (i-1))"
-  obtain l where remaining: "l \<in> set ?rest" and value: "rup_true v l"
+  obtain l where remaining: "l \<in> set ?rest" and live_lit: "rup_true v l"
     by (rule rup_live_literal[OF model bound Cons.prems(1)])
   have force: "rup_conflict db (rup_flip l # ms) hints"
     using Cons.prems(2) remaining
     by (auto simp: Let_def split: if_splits list.splits)
   have extended: "rup_false v (rup_flip l # ms)"
-    using value Cons.prems(1) by (simp add: rup_false_def rup_flip_def rup_true_def)
+    using live_lit Cons.prems(1) by (simp add: rup_false_def rup_flip_def rup_true_def)
   show False by (rule Cons.IH[OF extended force])
 qed
 
