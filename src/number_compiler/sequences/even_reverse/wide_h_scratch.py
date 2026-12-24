@@ -5,13 +5,16 @@ The caller still owns the input and the scalar output under its bit limit.
 """
 
 from number_compiler.resources.budget_exhausted import BudgetExhausted
-from number_compiler.resources.ledger import ResourceLedger
-from number_compiler.sequences.even_reverse.finite_h_runtime import try_finite_prefix
+from number_compiler.sequences.even_reverse.finite_h_runtime import (
+    native_module,
+    try_finite_prefix,
+)
 
-# Two 257-cell native buffers, four 257-cell input/output conversion buffers,
-# and four 257-unit integer workspaces. This is logical accounting, not a
+# Two 257-cell native buffers, five 257-cell input/output conversion units
+# (including the reused 512-digit buffer), and four 257-unit integer
+# workspaces. This is logical accounting, not a
 # theorem about Python object headers, allocator size classes or total RSS.
-WIDE_SCRATCH_NODES = 10 * 257
+WIDE_SCRATCH_NODES = 11 * 257
 _WIDE_MAX_NODES = 4096
 
 
@@ -23,6 +26,12 @@ def try_wide_prefix(
         return None
     if max_nodes < WIDE_SCRATCH_NODES:
         return None
+    # Do not import the ledger/arena graph for a pure wheel or an older native
+    # wheel that does not supply this optional binding.
+    if not callable(getattr(native_module(), "finite_even_h_wide_batch", None)):
+        return None
+    from number_compiler.resources.ledger import ResourceLedger
+
     ledger = ResourceLedger(max_nodes=min(max_nodes, _WIDE_MAX_NODES))
     owner = ledger.register("wide-even-h-scratch", "finite_chart_scratch")
     try:

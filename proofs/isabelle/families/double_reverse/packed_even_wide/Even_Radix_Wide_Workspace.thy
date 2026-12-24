@@ -42,14 +42,24 @@ lemma even_wide_first_chart_bound:
     "even_word_value (m*d) (even_word_reflected_step (m*d) m digits)" m]
   by linarith
 
+lemma even_wide_pair_cursor_safe:
+  fixes parity pairs total :: nat
+  assumes "parity \<le> 1" "pairs < total"
+  defines "read \<equiv> parity + 2*pairs"
+    and "written \<equiv> parity + pairs"
+    and "width \<equiv> parity + 2*total"
+  shows "written \<le> read" and "read + 1 < width"
+  using assms by (simp_all add: read_def written_def width_def; linarith)
+
 lemma even_wide_logical_reservation:
-  "2 * (256 + 1) + 4 * (256 + 1) + 4 * (256 + 1) = (2570::nat)"
+  "2 * (256 + 1) + 5 * (256 + 1) + 4 * (256 + 1) = (2827::nat)"
   by simp
 
 ML \<open>
  val checked = @{thms even_h_pair_trace_length even_h_pair_workspace_bound
    even_wide_fixed_array_bound even_wide_first_physical_bound
-   even_wide_first_chart_bound even_wide_logical_reservation};
+   even_wide_first_chart_bound even_wide_pair_cursor_safe
+   even_wide_logical_reservation};
  val _ = if null (Thm_Deps.all_oracles checked) then () else error "oracle";
  val _ = if Thm_Deps.has_skip_proof checked then error "skipped proof" else ();
 \<close>

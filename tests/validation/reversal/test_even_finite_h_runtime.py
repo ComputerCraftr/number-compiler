@@ -1,6 +1,6 @@
 """Bounded source/cap controls for the experimental finite H producer."""
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from types import SimpleNamespace
 
 import pytest
@@ -178,15 +178,21 @@ def test_native_capacity_decline_continues_from_committed_prefix(
     calls: list[int] = []
     original = core.bounded_step
 
-    def step(value: int, base: int, multiplier: int, bits: int) -> int:
+    def step(
+        value: int,
+        base: int,
+        multiplier: int,
+        bits: int,
+        *,
+        _observe_digit: Callable[[int], None] | None = None,
+    ) -> int:
         calls.append(value)
-        return original(value, base, multiplier, bits)
+        return original(value, base, multiplier, bits, _observe_digit=_observe_digit)
 
     expected = 21
     for _ in range(7):
         expected = original(expected, 6, 2, 512)
     monkeypatch.setattr(core, "bounded_step", step)
-    monkeypatch.setattr(finite_h_runtime, "bounded_step", step)
 
     def decline(cells: bytes, *_args: object) -> tuple[bytes, int]:
         return cells, 0

@@ -1,5 +1,6 @@
 """Bounded executable alignment controls, not a native refinement proof."""
 
+from collections.abc import Callable
 from types import SimpleNamespace
 
 import pytest
@@ -125,12 +126,19 @@ def test_refusal_preserves_first_unsafe_step(
     for enabled in (False, True):
         seen: list[int] = []
 
-        def step(value: int, b: int, m: int, bits: int, seen: list[int] = seen) -> int:
+        def step(
+            value: int,
+            b: int,
+            m: int,
+            bits: int,
+            seen: list[int] = seen,
+            *,
+            _observe_digit: Callable[[int], None] | None = None,
+        ) -> int:
             seen.append(value)
-            return original(value, b, m, bits)
+            return original(value, b, m, bits, _observe_digit=_observe_digit)
 
         monkeypatch.setattr(core, "bounded_step", step)
-        monkeypatch.setattr(finite_h_runtime, "bounded_step", step)
         monkeypatch.setattr(
             finite_h_runtime,
             "native_module",
@@ -161,16 +169,23 @@ def test_admitted_batch_then_refusal_at_same_physical_step(
     for enabled in (False, True):
         seen: list[int] = []
 
-        def step(value: int, b: int, m: int, bits: int, seen: list[int] = seen) -> int:
+        def step(
+            value: int,
+            b: int,
+            m: int,
+            bits: int,
+            seen: list[int] = seen,
+            *,
+            _observe_digit: Callable[[int], None] | None = None,
+        ) -> int:
             seen.append(value)
-            return original(value, b, m, bits)
+            return original(value, b, m, bits, _observe_digit=_observe_digit)
 
         def batch(cells: bytes, b: int, m: int, pairs: int) -> tuple[bytes, int]:
             calls.append(pairs)
             return _oracle_batch(cells, b, m, pairs)
 
         monkeypatch.setattr(core, "bounded_step", step)
-        monkeypatch.setattr(finite_h_runtime, "bounded_step", step)
         monkeypatch.setattr(
             finite_h_runtime,
             "native_module",

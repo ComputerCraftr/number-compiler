@@ -1,6 +1,7 @@
 """Exact bounded ordinary reversal followed by multiplication in an even radix."""
 
 import os
+from collections.abc import Callable, Iterator
 
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 from number_compiler.arithmetic.fields.radix import iter_digits_lsd
@@ -24,10 +25,30 @@ def bounded_product(left: int, right: int, addend: int, max_bits: int) -> int:
     return result
 
 
-def bounded_step(value: int, radix: int, multiplier: int, max_bits: int) -> int:
+def _observed_source_digits(
+    value: int, radix: int, observe: Callable[[int], None]
+) -> Iterator[int]:
+    for digit in iter_digits_lsd(value, radix):
+        observe(digit)
+        yield digit
+
+
+def bounded_step(
+    value: int,
+    radix: int,
+    multiplier: int,
+    max_bits: int,
+    *,
+    _observe_digit: Callable[[int], None] | None = None,
+) -> int:
     """Refuse before allocating a product that is certainly over budget."""
     reverse = 0
-    for digit in iter_digits_lsd(value, radix):
+    digits = (
+        iter_digits_lsd(value, radix)
+        if _observe_digit is None
+        else _observed_source_digits(value, radix, _observe_digit)
+    )
+    for digit in digits:
         reverse = bounded_product(reverse, radix, digit, max_bits)
     return bounded_product(multiplier, reverse, 0, max_bits)
 

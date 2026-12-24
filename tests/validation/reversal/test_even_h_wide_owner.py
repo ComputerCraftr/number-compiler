@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from number_compiler.api.even_reverse import EvenReverseQuery
+from number_compiler.resources import ledger as ledger_module
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.sequences.even_reverse import finite_h_runtime, wide_h_scratch
 
@@ -30,12 +31,13 @@ def test_wide_positive_source_and_reservation_release(
         seen.append(cells)
         return cells, 0
 
-    monkeypatch.setattr(wide_h_scratch, "ResourceLedger", TrackingLedger)
+    monkeypatch.setattr(ledger_module, "ResourceLedger", TrackingLedger)
     monkeypatch.setattr(
         finite_h_runtime,
         "native_module",
         lambda: SimpleNamespace(finite_even_h_wide_batch=wide),
     )
+    monkeypatch.setattr(wide_h_scratch, "native_module", finite_h_runtime.native_module)
     seed = radix**64 + 2
     result = wide_h_scratch.try_wide_prefix(seed, radix, multiplier, 512, 4096, 4096)
     assert result is not None and result[1] == 1
@@ -73,6 +75,7 @@ def test_oversize_and_zero_preserve_exact_fallback(
         "native_module",
         lambda: SimpleNamespace(finite_even_h_wide_batch=wide),
     )
+    monkeypatch.setattr(wide_h_scratch, "native_module", finite_h_runtime.native_module)
     seed = radix**512 + 2
     result = wide_h_scratch.try_wide_prefix(seed, radix, multiplier, 512, 8192, 4096)
     assert result is None  # Oversized source is refused before scalar extraction.
@@ -97,3 +100,26 @@ def test_direct_wide_requires_actual_live_reservation() -> None:
             scratch_ledger=ledger,
             scratch_owner=owner,
         )
+
+
+def test_pure_native_miss_does_not_import_ledger_in_fresh_process() -> None:
+    import os
+    import subprocess
+    import sys
+
+    script = """
+import os, sys
+from number_compiler.sequences.even_reverse import core, finite_h_runtime, wide_h_scratch
+finite_h_runtime.native_module = lambda: None
+wide_h_scratch.native_module = lambda: None
+os.environ['NUMBER_COMPILER_EXPERIMENTAL_EVEN_H'] = '1'
+os.environ['NUMBER_COMPILER_EXPERIMENTAL_EVEN_H_WIDE'] = '1'
+core.nth(1, 512, 6, 2, max_steps=512, max_bits=4096, max_scratch_nodes=4096)
+assert 'number_compiler.resources.ledger' not in sys.modules
+"""
+    subprocess.run(
+        [sys.executable, "-B", "-c", script],
+        env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"),
+        check=True,
+        timeout=10,
+    )

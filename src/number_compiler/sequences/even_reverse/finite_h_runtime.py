@@ -10,7 +10,7 @@ from typing import cast
 
 from number_compiler.arithmetic.fields.prefix_safety import PrefixSafety
 from number_compiler.kernels import reflected_multiply_module
-from number_compiler.sequences.even_reverse.core import bounded_product, bounded_step
+from number_compiler.sequences.even_reverse.core import bounded_product
 
 _WIDTH_EFFECT = PrefixSafety(-1, -1)
 
@@ -88,18 +88,24 @@ def try_finite_prefix(
     batch = getattr(native, method, None)
     if not callable(batch):
         return None
-    first = bounded_step(seed, radix, multiplier, max_bits)
-    chart = first // multiplier
+    from number_compiler.sequences.even_reverse.finite_source import (
+        admit_finite_radix_source,
+    )
+
+    admitted = admit_finite_radix_source(
+        seed,
+        radix,
+        multiplier,
+        max_bits,
+        max_cells,
+        scratch_ledger=scratch_ledger,
+        scratch_owner=scratch_owner,
+    )
+    first, cells = admitted.first, admitted.cells
+    if cells is None:
+        return first, 1
     base = radix * radix
-    cells = bytearray()
-    while chart:
-        chart, cell = divmod(chart, base)
-        cells.append(cell)
-        if len(cells) > max_cells:
-            return first, 1
-    if not cells:
-        raise ArithmeticError("positive source lost its finite H chart")
-    result: object = batch(bytes(cells), radix, multiplier, pairs)
+    result: object = batch(cells, radix, multiplier, pairs)
     if type(result) is not tuple:
         raise ArithmeticError("invalid finite H continuation")
     values = cast(tuple[object, ...], result)
@@ -115,7 +121,7 @@ def try_finite_prefix(
         or any(cell >= base for cell in output)
         or output[-1] == 0
         or output[0] % radix == 0
-        or (completed == 0 and output != bytes(cells))
+        or (completed == 0 and output != cells)
     ):
         raise ArithmeticError("invalid finite H continuation")
     value = 0
