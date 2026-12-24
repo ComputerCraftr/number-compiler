@@ -170,7 +170,8 @@ PyObject *packed_even_h_batch(PyObject * /*unused*/, PyObject *args) {
 PyObject *finite_even_h_batch_impl(PyObject *args, std::size_t max_cells) {
     const char *data = nullptr;
     Py_ssize_t size = 0;
-    PyObject *radix_object = nullptr, *multiplier_object = nullptr;
+    PyObject *radix_object = nullptr;
+    PyObject *multiplier_object = nullptr;
     PyObject *pairs_object = nullptr;
     if (PyArg_ParseTuple(args, "y#OOO:finite_even_h_batch", &data, &size,
                          &radix_object, &multiplier_object,
@@ -184,14 +185,17 @@ PyObject *finite_even_h_batch_impl(PyObject *args, std::size_t max_cells) {
         return nullptr;
     }
     const long radix = PyLong_AsLong(radix_object);
-    if (PyErr_Occurred() != nullptr)
+    if (PyErr_Occurred() != nullptr) {
         return nullptr;
+    }
     const long multiplier = PyLong_AsLong(multiplier_object);
-    if (PyErr_Occurred() != nullptr)
+    if (PyErr_Occurred() != nullptr) {
         return nullptr;
+    }
     const long pairs = PyLong_AsLong(pairs_object);
-    if (PyErr_Occurred() != nullptr)
+    if (PyErr_Occurred() != nullptr) {
         return nullptr;
+    }
     if (radix < 4 || radix > 16 || multiplier < 2 || multiplier > 16 ||
         pairs < 0 || pairs > 1024) {
         PyErr_SetString(PyExc_ValueError, "invalid finite even H budget");

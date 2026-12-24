@@ -25,7 +25,7 @@ Digits number(int value, int radix) {
 Digits multiply(Digits digits, int radix, int multiplier) {
     int carry = 0;
     for (int &digit : digits) {
-        const int total = digit * multiplier + carry;
+        const int total = (digit * multiplier) + carry;
         digit = total % radix;
         carry = total / radix;
     }
@@ -43,9 +43,9 @@ Digits physical(Digits digits, int radix, int multiplier) {
 }
 std::string pack(Digits digits, int radix) {
     std::string cells;
-    for (std::size_t i = 0; i < digits.size(); i += 2) {
-        const int high = i + 1 < digits.size() ? digits[i + 1] : 0;
-        cells.push_back(static_cast<char>(digits[i] + radix * high));
+    for (std::size_t pos = 0; pos < digits.size(); pos += 2) {
+        const int high = pos + 1 < digits.size() ? digits[pos + 1] : 0;
+        cells.push_back(static_cast<char>(digits[pos] + (radix * high)));
     }
     return cells;
 }
@@ -77,7 +77,7 @@ void check_seed(int seed, int radix, int multiplier) {
     }
 }
 } // namespace
-int main() {
+int main() try {
     for (const auto &[radix, multiplier] :
          {std::pair{6, 2}, std::pair{6, 3}, std::pair{14, 2}}) {
         for (int seed = 1; seed <= 1000; ++seed) {
@@ -93,4 +93,7 @@ int main() {
         }
         assert(refused);
     }
+    return 0;
+} catch (...) {
+    return 1;
 }
