@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from random import Random
 
 import pytest
@@ -372,3 +373,72 @@ def test_demanded_carry_precedes_bulk_and_rejects_foreign_source(
     with pytest.raises(ValueError, match="does not belong"):
         br.select_border_return_macro(2047, 16, max_returns=4, future_carry_port=port)
     assert seen == [source, 2047]
+
+
+def test_demanded_carry_keeps_bounded_bulk_power(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.sequences.collatz.carry_boundary import (
+        border_return_grammar as br,
+    )
+    from number_compiler.sequences.collatz.carry_boundary.border_harmonic_ring import (
+        ZeroTailFreeBorderRing,
+    )
+
+    original = ZeroTailFreeBorderRing.endpoint
+    powers: list[int] = []
+
+    def traced(
+        ring: ZeroTailFreeBorderRing,
+        repetitions: int,
+        *,
+        on_power: Callable[[int, int, int], None] | None = None,
+    ) -> int:
+        powers.append(repetitions)
+        return original(ring, repetitions, on_power=on_power)
+
+    monkeypatch.setattr(ZeroTailFreeBorderRing, "endpoint", traced)
+    for source, ticks, returns in ((1023, 16, 4), (9 * 2**40 - 1, 64, 16)):
+        port = _source_window(source, 0, 1).mahler_future_carry_port()
+        actual = br.select_border_return_macro(
+            source, ticks, max_returns=returns, future_carry_port=port
+        )
+        assert actual is not None
+        value = source
+        for _ in range(ticks):
+            value = 3 * value + 1 if value & 1 else value // 2
+        assert actual.endpoint == value
+        assert powers[-1] == returns
+    assert powers == [4, 16]
+
+    # A port at an earlier non-three entrance must not be mistaken for the
+    # later source seam, while the later certified bulk action remains usable.
+    source = 2046
+    port = _source_window(source, 0, 1).mahler_future_carry_port()
+    actual = br.select_border_return_macro(
+        source, 17, max_returns=4, future_carry_port=port
+    )
+    assert actual is not None
+    assert powers == [4, 16, 4]
+    assert actual.endpoint == 26243
+
+
+def test_bulk_rejects_wrong_demanded_carry_before_power(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.sequences.collatz.carry_boundary import (
+        border_return_grammar as br,
+    )
+
+    port = _source_window(1023, 0, 1).mahler_future_carry_port()
+
+    def wrong(_port: MahlerFutureCarryPort, _source: int) -> tuple[int, int]:
+        return (307, 1)
+
+    def fail(*_args: object, **_kwargs: object) -> int:
+        raise AssertionError("wrong seam reached bulk power")
+
+    monkeypatch.setattr(MahlerFutureCarryPort, "first_6305_carry", wrong)
+    monkeypatch.setattr(br.ZeroTailFreeBorderRing, "endpoint", fail)
+    with pytest.raises(ValueError, match="bulk source seam"):
+        br.select_border_return_macro(1023, 16, max_returns=4, future_carry_port=port)

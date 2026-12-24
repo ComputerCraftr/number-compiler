@@ -674,18 +674,18 @@ def select_border_return_macro(
     # Four returns need v2(x+1)>=9, equivalently x == -1 mod 512.
     # Test that one low-word predicate first; ordinary short 6305 inputs
     # never pay for a harmonic-ring object or an additional big-int valuation.
-    if (
-        returns_to_three
-        and future_carry_port is None
-        and budget >= 16
-        and max_returns >= 4
-        and current & 511 == 511
-    ):
+    if returns_to_three and budget >= 16 and max_returns >= 4 and current & 511 == 511:
         if ledger is not None:
             ledger.bump(_collatz_keys.COLLATZ_PHYSICAL_BORDER_RETURN_VALUATION_CHECKS)
         ring = ZeroTailFreeBorderRing.from_source(current)
         bulk = ring.admissible_count(ticks=budget, returns=max_returns)
         if bulk >= 4:
+            # The demanded seam belongs to the first return only.  Match it
+            # against the bulk cylinder before transporting the whole action.
+            if current == source and future_carry_port is not None:
+                expected_upper = 3 * ((source - 3) // 10) + 1
+                if source_carry != (expected_upper, 0):
+                    raise ValueError("future carry disagrees with the bulk source seam")
             preflight_additional_steps(2 * bulk)
             target = ring.endpoint(bulk, on_power=account_power)
             # `append` advances `current`; charge the operands from the
