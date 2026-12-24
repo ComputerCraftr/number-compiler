@@ -794,7 +794,7 @@ class NumberCompiler(RadixReverseAPI):
 
     def xor_fixed_marker_band(
         self,
-        source: Fraction | RootSeed,
+        source: Fraction | RootSeed | PiOffset,
         multiplier: int,
         start: int,
         count: int,

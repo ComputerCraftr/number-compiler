@@ -325,4 +325,4 @@ def test_installed_fixed_marker_native_word_route(
         check=False,
     )
     assert result.returncode == 0, result
-    assert f"native_calls={6 if mode == 'native' else 0}" in result.stdout
+    assert f"native_calls={8 if mode == 'native' else 0}" in result.stdout

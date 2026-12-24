@@ -66,6 +66,7 @@ def fixed_marker_band(
     max_work: int,
     max_tail_digits: int,
     certify_high: bool = False,
+    allow_native: bool = True,
 ) -> FixedMarkerBand:
     """Refine the lower carry only as far as the demanded band requires."""
     validate_fixed_marker_request(
@@ -291,7 +292,9 @@ def fixed_marker_band(
     for position in range(start, start + count):
         charge(1)
         pairs.append((first_xor(position), reflected_first(position)))
-    output = native_marker_response(pairs, multiplier, incoming)
+    output = (
+        native_marker_response(pairs, multiplier, incoming) if allow_native else None
+    )
     if output is None:
         output = []
         for left, right in pairs:

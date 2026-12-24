@@ -101,6 +101,7 @@ class XorRealValue:
                 max_work=work,
                 max_tail_digits=self.max_tail_digits,
                 certify_high=certify_high,
+                allow_native=certify_high,
             )
 
         width = read(0, 1).integer_width

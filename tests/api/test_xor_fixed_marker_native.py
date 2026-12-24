@@ -15,7 +15,7 @@ def _word(
     source: int, reflected: int, width: int, mode: int
 ) -> tuple[tuple[int, int, int], ...]:
     mask = (1 << (3 * width)) - 1
-    rows = []
+    rows: list[tuple[int, int, int]] = []
     for inlet in range(mode):
         product = mode * reflected + inlet
         digits = (source ^ product) & mask
@@ -39,7 +39,7 @@ def test_native_word_is_source_checked_and_matches_fallback(
 
     def kernel(*args: int) -> tuple[tuple[int, int, int], ...]:
         calls.append(args)
-        return _word(*args)
+        return _word(args[0], args[1], args[2], args[3])
 
     monkeypatch.setenv("NUMBER_COMPILER_REV8_WORD_RAM", "1")
     monkeypatch.setattr(octal_spatial_action, "_word_kernel", lambda: kernel)
@@ -58,7 +58,7 @@ def test_forged_native_output_fails_witness_check(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     def forged(*args: int) -> tuple[tuple[int, int, int], ...]:
-        rows = _word(*args)
+        rows = _word(args[0], args[1], args[2], args[3])
         return tuple(
             (digits ^ 1, outlet, ((digits ^ 1).bit_length() + 2) // 3)
             for digits, outlet, _ in rows
@@ -70,3 +70,21 @@ def test_forged_native_output_fails_witness_check(
         NumberCompiler(shared_cache=False).xor_fixed_marker_band(
             Fraction(1, 7), 2, -4, 12
         )
+
+
+def test_high_support_uses_at_most_one_native_word(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[tuple[int, ...]] = []
+
+    def kernel(*args: int) -> tuple[tuple[int, int, int], ...]:
+        calls.append(args)
+        return _word(args[0], args[1], args[2], args[3])
+
+    monkeypatch.setenv("NUMBER_COMPILER_REV8_WORD_RAM", "1")
+    monkeypatch.setattr(octal_spatial_action, "_word_kernel", lambda: kernel)
+    source = Fraction(8**10 + 1, 7)
+    NumberCompiler(shared_cache=False).xor_real(source, 2).high_support(
+        high_scan=12, fractional_digits=12
+    )
+    assert len(calls) == 1

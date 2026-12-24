@@ -13,6 +13,7 @@ from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
 from number_compiler.arithmetic.automata.slp import SLPNode
 from number_compiler.arithmetic.automata.slp_walks import iter_symbols
 from number_compiler.arithmetic.carry.constant_run import constant_run
+from number_compiler.arithmetic.carry.octal_word import octal_word_response
 from number_compiler.resources.ledger import OwnedMemo
 from number_compiler.resources.lifecycle import cleanup_all
 from number_compiler.resources.owned_memo import LedgerReservation
@@ -193,26 +194,10 @@ class OctalSpatialAction:
 
         def leaf(source: tuple[int, ...], reflected: tuple[int, ...]) -> _Summary:
             width = len(source)
-            if not 1 <= width <= 20 or len(reflected) != width:
-                raise ValueError("invalid native physical interval")
-            if any(not 0 <= d < 8 for d in source + reflected):
-                raise ValueError("invalid native physical digit")
-            x = sum(d << (3 * i) for i, d in enumerate(source))
-            y = sum(d << (3 * i) for i, d in enumerate(reflected))
-            raw = kernel(x, y, width, self.multiplier)
-            if len(raw) != self._state_count:
-                raise RuntimeError("invalid native octal action receipt")
+            raw = octal_word_response(kernel, source, reflected, self.multiplier)
             rows: list[OctalBlockResult] = []
             for digits, outlet, extent in raw:
-                if (
-                    not 0 <= digits < 1 << (3 * width)
-                    or not 0 <= outlet < self._state_count
-                    or extent != (digits.bit_length() + 2) // 3
-                ):
-                    raise RuntimeError("invalid native octal action row")
-                result = self.arena.word(
-                    tuple((digits >> (3 * i)) & 7 for i in range(width))
-                )
+                result = self.arena.word(digits)
                 rows.append(OctalBlockResult(result, (outlet,), extent))
             self.ledger.bump(_WORD_ACTIONS)
             self.ledger.bump(_WORD_COLUMNS, width)

@@ -1,9 +1,14 @@
-"""Exercise the installed fixed-marker native owner and its pure fallback."""
+"""Exercise installed fixed-marker native dispatch and checked source work."""
 
+import contextlib
+import io
 import os
+import sys
 from fractions import Fraction
+from types import FrameType
 from unittest.mock import patch
 
+from number_compiler.api.cli import main
 from number_compiler.api.number_api import NumberCompiler
 from number_compiler.arithmetic.carry import octal_spatial_action
 from number_compiler.arithmetic.fields.certified_pi import PiOffset
@@ -11,10 +16,10 @@ from number_compiler.sequences.double_reverse.radix_window import RootSeed
 
 
 def run() -> None:
-    """Count real installed kernel calls while checking exact fallback parity."""
+    """Count real kernel, source and checker calls for installed requests."""
     compiler = NumberCompiler(shared_cache=False)
     kernel = octal_spatial_action._word_kernel()
-    calls = 0
+    calls = checker = source_scans = 0
 
     def observed(*args: int) -> tuple[tuple[int, int, int], ...]:
         nonlocal calls
@@ -22,22 +27,69 @@ def run() -> None:
         assert kernel is not None
         return kernel(*args)
 
-    for source in (Fraction(8, 7), RootSeed(2, Fraction(2)), PiOffset(120)):
-        for multiplier in (2, 3):
-            os.environ.pop("NUMBER_COMPILER_REV8_WORD_RAM", None)
-            reference = compiler.xor_fixed_marker_band(source, multiplier, -4, 12)
-            os.environ["NUMBER_COMPILER_REV8_WORD_RAM"] = "1"
+    def profile(frame: FrameType, event: str, _arg: object) -> None:
+        nonlocal checker, source_scans
+        if event == "call":
+            if frame.f_code.co_name == "check_fixed_marker_witness":
+                checker += 1
+            elif frame.f_code.co_name == "first_product_digit":
+                source_scans += 1
+
+    sys.setprofile(profile)
+    try:
+        for source in (Fraction(8, 7), RootSeed(2, Fraction(2)), PiOffset(120)):
+            for multiplier in (2, 3):
+                os.environ.pop("NUMBER_COMPILER_REV8_WORD_RAM", None)
+                reference = compiler.xor_fixed_marker_band(source, multiplier, -4, 12)
+                os.environ["NUMBER_COMPILER_REV8_WORD_RAM"] = "1"
+                before = calls
+                with patch.object(
+                    octal_spatial_action,
+                    "_word_kernel",
+                    return_value=observed if kernel else None,
+                ):
+                    actual = compiler.xor_fixed_marker_band(source, multiplier, -4, 12)
+                    compiler.xor_fixed_marker_band(source, multiplier, -4, 21)
+                assert actual == reference
+                assert calls - before == int(kernel is not None)
+        with patch.object(
+            octal_spatial_action,
+            "_word_kernel",
+            return_value=observed if kernel else None,
+        ):
             before = calls
-            with patch.object(
-                octal_spatial_action,
-                "_word_kernel",
-                return_value=observed if kernel else None,
-            ):
-                actual = compiler.xor_fixed_marker_band(source, multiplier, -4, 12)
-                compiler.xor_fixed_marker_band(source, multiplier, -4, 21)
-            assert actual == reference
+            with contextlib.redirect_stdout(io.StringIO()):
+                assert (
+                    main(
+                        [
+                            "xor2rev8",
+                            "--seed",
+                            "120+pi",
+                            "--nth",
+                            "2",
+                            "--xor-real-band-start",
+                            "-4",
+                            "--xor-real-band-count",
+                            "12",
+                            "--format",
+                            "json",
+                        ],
+                        shared_cache=False,
+                    )
+                    == 0
+                )
             assert calls - before == int(kernel is not None)
-    print(f"native_calls={calls}; checker_replays={18}; unsupported_width=21")
+            before = calls
+            compiler.xor_real(Fraction(8**10 + 1, 7), 2).high_support(
+                high_scan=12, fractional_digits=12
+            )
+            assert calls - before == int(kernel is not None)
+    finally:
+        sys.setprofile(None)
+    assert checker > 0 and source_scans > 0
+    print(
+        f"native_calls={calls}; checker_replays={checker}; source_scans={source_scans}"
+    )
 
 
 if __name__ == "__main__":
