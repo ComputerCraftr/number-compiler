@@ -422,55 +422,12 @@ proof -
     by (auto simp: comma_future_head_row_binding_def split: comma_finite_outcome.splits)
 qed
 
-lemma comma_crt_indexed_source_ordered_action:
-  fixes payloads :: "comma_future_indexed_action_payload list"
-  assumes valid: "comma_boundary_valid (kind,digit,phase)"
-    and checked: "comma_semantic_summary_checked (comma_graph_summary_height summary)
-      (comma_graph_summary_terminal summary)"
-    and projection: "comma_crt_projected_head_readout summary control_reader output_reader (kind,digit,phase)"
-    and parent: "class_reader kind digit (comma_summary_clock_of phase) = Some cid"
-    and bound: "cid < length payloads"
-    and payload: "payloads ! cid = ((height,terminal),(live,slots))"
-    and output_read: "output_reader kind digit (comma_summary_clock_of phase) = Some (height,terminal)"
-    and ports: "case comma_summary_outcome height terminal of
-      Comma_Landmine_At _ \<Rightarrow> slots = (None,None)
-    | Comma_Fork_At a delta \<Rightarrow> (\<exists>north zero.
-        class_reader Comma_N a (comma_crt_shifted_clock (int delta)
-          (comma_summary_clock_of phase)) = Some north \<and>
-        class_reader Comma_Z a (comma_crt_shifted_clock (int delta)
-          (comma_summary_clock_of phase)) = Some zero \<and>
-        slots = (Some north,Some zero))"
-  shows "comma_semantic_macro_defined (kind,digit,phase)"
-    and "comma_future_reader_class_of class_reader (kind,digit,phase) \<in>
-      comma_future_class_states (comma_future_labeled_graph_rows (comma_future_indexed_action_rows payloads))"
-    and "comma_future_labeled_output_lookup (comma_future_indexed_action_rows payloads)
-      (comma_future_reader_class_of class_reader (kind,digit,phase)) = comma_future_reader_output_at output_reader (kind,digit,phase)"
-    and "map (comma_future_reader_class_of class_reader) (comma_semantic_total_children (kind,digit,phase)) =
-      comma_future_ordered_children
-        (comma_future_class_children (comma_future_labeled_graph_rows (comma_future_indexed_action_rows payloads)))
-        (comma_future_reader_class_of class_reader (kind,digit,phase))"
-proof -
-  have binding: "comma_future_head_row_binding (comma_future_indexed_action_rows payloads)
-      class_reader output_reader (kind,digit,phase)"
-    by (rule comma_crt_indexed_source_head_binding[OF parent bound payload output_read ports])
-  show "comma_semantic_macro_defined (kind,digit,phase)"
-    and "comma_future_reader_class_of class_reader (kind,digit,phase) \<in>
-      comma_future_class_states (comma_future_labeled_graph_rows (comma_future_indexed_action_rows payloads))"
-    and "comma_future_labeled_output_lookup (comma_future_indexed_action_rows payloads)
-      (comma_future_reader_class_of class_reader (kind,digit,phase)) = comma_future_reader_output_at output_reader (kind,digit,phase)"
-    and "map (comma_future_reader_class_of class_reader) (comma_semantic_total_children (kind,digit,phase)) =
-      comma_future_ordered_children
-        (comma_future_class_children (comma_future_labeled_graph_rows (comma_future_indexed_action_rows payloads)))
-        (comma_future_reader_class_of class_reader (kind,digit,phase))"
-    using comma_crt_projected_head_class_action[OF valid checked projection binding] by blast+
-qed
-
 ML \<open>
   val checked = @{thms comma_crt_indexed_map_of comma_crt_indexed_class_lookup
     comma_crt_indexed_labeled_output_lookup comma_crt_indexed_action_class_lookup
     comma_future_indexed_action_lookup_binding comma_future_indexed_action_lookup_receivers
     comma_future_labeled_output_in_graph comma_crt_projected_head_class_action
-    comma_crt_indexed_source_head_binding comma_crt_indexed_source_ordered_action};
+    comma_crt_indexed_source_head_binding};
   val _ = Comma_Proof_Dependency_Audit.require_paths @{context}
     "projected full-label ordered Future receiver" (Comma_Proof_Dependency_Audit.fuel_forest_paths @
       Comma_Proof_Dependency_Audit.symbolic_release_paths) checked;
