@@ -93,7 +93,7 @@ def _trailing_decimal_zeros(source: int, length: int) -> int:
     return low
 
 
-def _guard_from_source_parts(
+def guard_from_source_parts(
     length: int, width: int, high: int, trailing: int, leading_reversed: int
 ) -> PrefixGuardResult | None:
     """Apply the existing guard to independently authenticated source parts."""
@@ -150,4 +150,4 @@ def source_prefix_after_two(
         return None
     leading_reversed = (source // 10**trailing) % 10
     high = source // 10 ** (length - width - 1)
-    return _guard_from_source_parts(length, width, high, trailing, leading_reversed)
+    return guard_from_source_parts(length, width, high, trailing, leading_reversed)

@@ -29,8 +29,8 @@ from number_compiler.resources.metric_keys.five_reverse import (
 from .ports import FiveSourceTransfer
 from .prefix_guard import (
     PrefixGuardResult,
-    _guard_from_source_parts,
     decimal_width,
+    guard_from_source_parts,
     source_prefix_after_two,
 )
 
@@ -118,6 +118,7 @@ def _next_projected_guard(
     widths = target.second_widths
     if (
         type(port) is not FiveBorderPort
+        or target.source_width is None
         or target.source_width != port.decimal_width
         or target.first_width is None
         or widths is None
@@ -179,7 +180,7 @@ def _next_projected_guard(
         while final_tail % 10 == 0:
             final_tail //= 10
             trailing += 1
-        return _guard_from_source_parts(
+        return guard_from_source_parts(
             following_width, 3, wide.exact_prefix, trailing, final_tail % 10
         )
 
