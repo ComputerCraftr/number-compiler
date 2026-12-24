@@ -25,3 +25,7 @@ session XOR_Reverse_Octal_Sheet_Binding in binding = XOR_Reverse_Octal_Carry_Syn
 session XOR_Reverse_Octal_Issuer_Check in issuer = XOR_Reverse_Octal_Sheet_Binding +
   options [document = false, quick_and_dirty = false]
   theories XOR_Reverse_Octal_Issuer_Check
+
+session XOR_Reverse_Octal_Exact_Source_Sound in issuer_source_sound = XOR_Reverse_Octal_Issuer_Check +
+  options [document = false, quick_and_dirty = false]
+  theories XOR_Reverse_Octal_Exact_Source_Sound
