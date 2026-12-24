@@ -4,8 +4,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from number_compiler.arithmetic.contracts.input_validation import require_integer
+from number_compiler.arithmetic.fields.radix_scale import radix_scale, scale_product
 from number_compiler.resources.budget_exhausted import BudgetExhausted
-from number_compiler.sequences.double_reverse.rational import radix_scale, scale_product
 
 
 @dataclass(frozen=True, slots=True)
