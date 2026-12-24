@@ -26,7 +26,7 @@ qed
 lemma even_high_trim_digits_valid:
   assumes "list_all P digits"
   shows "list_all P (even_high_trim digits)"
-  using even_high_trim_decomposition[of digits] assms by (auto simp: list_all_append)
+  using even_high_trim_decomposition[of digits] assms by (metis list_all_append)
 
 lemma even_multiply_digits_valid:
   assumes m: "0 < m" and d: "0 < d"
@@ -87,8 +87,8 @@ proof -
   have source: "list_all (\<lambda>digit. digit < m*d) ?word"
     by (rule even_reflected_iter_digits_valid[OF m d valid])
   have length: "length ?word \<le> limit"
-    using even_reflected_iter_length_bound[of "m*d" m n digits] width by linarith
-  have value: "even_word_value (m*d) ?word < (m*d) ^ length ?word"
+    using even_reflected_iter_length_bound[where b="m*d" and m=m and n=n and digits=digits] width by linarith
+  have word_bound: "even_word_value (m*d) ?word < (m*d) ^ length ?word"
     by (rule even_word_digits_value_bound[OF _ source]) (use m d in simp)
   have first: "(m*d) ^ length ?word \<le> (m*d)^limit"
     by (rule power_increasing[OF length radix])
@@ -96,7 +96,7 @@ proof -
     by (rule power_mono[OF radix_power]) simp
   have third: "(2::nat)^(q*limit) \<le> 2^bit_limit"
     by (rule power_increasing[OF bits]) simp
-  show ?thesis using value first second third by (simp only: power_mult; linarith)
+  show ?thesis using word_bound first second third by (simp only: power_mult; linarith)
 qed
 
 text \<open>The runtime's division-derived limit is sufficient when the
