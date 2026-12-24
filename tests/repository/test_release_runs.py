@@ -810,8 +810,11 @@ def test_release_proof_roots_preserve_comma_artifact_dependencies() -> None:
         if session.directory.parts[:2] != ("families", "comma")
         and session.name not in closure
     }
-    names = "Extension Inputs Bracket Scale Sources Mask Stream".split()
-    assert outside_release == {"Double_Reverse_Height_" + name for name in names}
+    heights = "Extension Inputs Bracket Scale Sources Mask Stream Assembly".split()
+    quadratic = "Bridge General_Sound Hull Mask Prefix Sound Source".split()
+    assert outside_release == {"Double_Reverse_Height_" + n for n in heights} | {
+        "Double_Reverse_Quadratic_" + n for n in quadratic
+    }
     for optional in (
         "Comma_CRT_Checked_Stop_Provider",
         "Comma_Bounded_Decade_Regression",
