@@ -400,6 +400,43 @@ use `perf(rev10): reuse reflected boundary actions` or
 | `ci` | Change automated validation |
 | `chore` | Maintain repository tooling or metadata |
 
+Install the two local Git hooks once per clone from the checkout root.
+Linked worktrees share that installation. The installer refuses a custom
+hooks directory or a different existing hook. Review any conflict before
+replacing a hook. The scripts require Python 3.11 or newer and Git.
+
+```sh
+python3 devtools/maintenance/commit_policy.py install
+python3 devtools/maintenance/check_commit_policy.py
+```
+
+The message hook checks the first line of each new commit against the types
+above. Reviewers check the imperative wording. The push hook checks every
+commit newly introduced to `refs/heads/main`, including commits made with
+`git commit --no-verify`. It rejects merges, deletion, creation and
+non-fast-forward updates of main. Development branches retain their existing
+push policy. These local checks can be bypassed by disabling Git hooks.
+
+Every main landing must start with the tracked command below, even in a
+fresh clone without hooks. Choose `docs`, `proof`, `runtime`, `tooling` or
+`release`. Run from the clean candidate with full commit IDs and pass the
+required gate command and its arguments after `--`. The preflight checks
+the reviewed base against live `origin/main` and verifies each incoming
+subject and parent before starting the command. For a release of the
+already published tip the incoming range is empty.
+
+```sh
+python3 -m devtools.checks.main_landing "$SCOPE" "$BASE_SHA" "$CANDIDATE_SHA" -- "$@"
+```
+
+This preflight does not grant acceptance. Verify the relevant receipts and
+repeat the range check before the fast-forward. Stop on any change to the
+remote base or candidate. Only push the verified tip without force.
+
+```sh
+python3 devtools/maintenance/commit_policy.py check "$BASE_SHA" "$CANDIDATE_SHA"
+```
+
 Separate an optional body from the subject with a blank line. Explain why
 the change is needed and how it was verified. Separate optional footers
 from the preceding text with a blank line. Mark any incompatible change
