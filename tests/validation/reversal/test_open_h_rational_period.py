@@ -289,7 +289,7 @@ def test_checked_field_allocation_envelope_before_products(
     # Source-bit accounting itself cannot invoke the allocating field helper.
     bound = rational._open_field_intermediate_bits(seed, 6, 2, 1, 5)  # pyright: ignore[reportPrivateUsage]
     assert bound > 0
-    original_gcd = rational.gcd
+    from math import gcd as original_gcd
 
     def no_gcd(*_args: object) -> int:
         raise AssertionError("field normalization started before admission")
