@@ -37,9 +37,10 @@ inline PyObject *call(PyObject * /*unused*/, PyObject *args) {
     if (PyErr_Occurred() != nullptr) {
         return nullptr;
     }
-    if (!((radix == 6 && (multiplier == 2 || multiplier == 3)) ||
-          (radix == 10 && multiplier == 5) ||
-          (radix == 14 && multiplier == 2))) {
+    const bool supported =
+        (radix == 6 && (multiplier == 2 || multiplier == 3)) ||
+        (radix == 10 && multiplier == 5) || (radix == 14 && multiplier == 2);
+    if (!supported) {
         PyErr_SetString(PyExc_ValueError, "unsupported open-period family");
         return nullptr;
     }
