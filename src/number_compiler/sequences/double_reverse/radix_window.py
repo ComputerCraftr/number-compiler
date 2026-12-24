@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from fractions import Fraction
 from math import isqrt
 
+from number_compiler.arithmetic.carry.ordered_radix_response import OrderedRadixResponse
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 from number_compiler.resources.budget_exhausted import BudgetExhausted
 from number_compiler.sequences.double_reverse.parent_relative_rails import (
@@ -160,21 +161,30 @@ def root_even_band(
     row = bytearray(width)
     for index in range(width - 1, -1, -1):
         encoded, row[index] = divmod(encoded, radix)
+    # This is a single ordered pair on an already budgeted finite halo. It
+    # makes no assertion about the open source outside the supplied window.
+    if pairs == 1:
+        import os
+
+        if os.environ.get("NUMBER_COMPILER_EXPERIMENTAL_OPEN_H") == "1":
+            from number_compiler.sequences.double_reverse.open_h_pair import (
+                try_open_h_pair,
+            )
+
+            native_row = try_open_h_pair(row, radix, multiplier)
+            if native_row is not None:
+                return tuple(native_row)
+    response = (
+        None
+        if (radix, multiplier) == (10, 2)
+        else OrderedRadixResponse(radix, multiplier)
+    )
     for _ in range(pairs):
-        if radix == 10 and multiplier == 2:
+        if response is None:
             row = bytearray(
                 relative_cell_with_carry(c, b, int(a >= 5))
                 for a, b, c in zip(row, row[1:], row[2:], strict=False)
             )
         else:
-            row = bytearray(
-                (
-                    multiplier * ((multiplier * b) % radix + (multiplier * a) // radix)
-                    + multiplier
-                    * ((multiplier * c) % radix + (multiplier * b) // radix)
-                    // radix
-                )
-                % radix
-                for a, b, c in zip(row, row[1:], row[2:], strict=False)
-            )
+            row = response.open_window(row)
     return tuple(row)

@@ -1,9 +1,11 @@
 """Exact two-tick right/left carry on a radix-marked rational source."""
 
+import os
 from collections.abc import Callable
 from fractions import Fraction
 from math import gcd
 
+from number_compiler.arithmetic.carry.ordered_radix_response import OrderedRadixResponse
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 from number_compiler.resources.budget_exhausted import BudgetExhausted
 
@@ -221,41 +223,83 @@ def radix_repeating_pair(
     """Check the ordered right-carry/left-multiply action on a repeating tail."""
     require_radix_domain(radix, multiplier)
     require_radix_inputs(value, 0, 0, max_bits)
-    threshold = radix // multiplier
-    whole, prefix, before, period_digits, period = _canonical_period(
-        value, radix, max_bits, lambda digit: digit // threshold, keep_prefix=True
-    )
-    whole_carry, place = 0, 1
-    while whole:
-        whole, digit = divmod(whole, radix)
-        whole_carry += (digit // threshold) * place
-        place *= radix
-    cycle = radix_scale(radix, period, max_bits) - 1
-    scale = scale_product(
-        radix_scale(radix, prefix, max_bits), cycle, max_bits, label="radix"
-    )
-    carry_num = whole_carry * scale + before * cycle + period_digits
-    carry = Fraction(carry_num, scale)
-    right = multiplier * value - Fraction(radix * radix - 1, radix) * carry
-    _fraction_cap(right, max_bits)
-    pair = multiplier * right
-    if radix == 10 and multiplier == 2:
-        pair = _checked_pair_value(
-            value,
-            whole_carry,
-            before,
-            period_digits,
-            cycle,
-            scale,
-            _pair_proposal(value, carry),
+    action: Callable[[bytes, int, int, bool], object] | None = None
+    window: bytearray | None = None
+    if (radix, multiplier) in {
+        (6, 2),
+        (6, 3),
+        (10, 5),
+        (14, 2),
+    } and os.environ.get("NUMBER_COMPILER_EXPERIMENTAL_OPEN_H") == "1":
+        from number_compiler.sequences.double_reverse.open_h_pair import (
+            resolve_open_h_pair,
         )
-    if pair * (radix * scale) != (
-        multiplier * multiplier * radix * scale * value
-        - multiplier * (radix * radix - 1) * carry_num
-    ):
-        raise ValueError("radix pair response differs from checked carry field")
-    _fraction_cap(pair, max_bits)
-    return pair
+
+        action = resolve_open_h_pair()
+        if action is not None:
+            window = bytearray((0,))
+    response = OrderedRadixResponse(radix, multiplier)
+    digit_map: Callable[[int], int] = response.carries.__getitem__
+    if window is not None:
+
+        def capture(digit: int) -> int:
+            assert window is not None
+            if len(window) < 513:
+                window.append(digit)
+            return response.carries[digit]
+
+        digit_map = capture
+    try:
+        threshold = radix // multiplier
+        whole, prefix, before, period_digits, period = _canonical_period(
+            value, radix, max_bits, digit_map, keep_prefix=True
+        )
+        if window is not None:
+            window[0] = whole % radix
+        whole_carry, place = 0, 1
+        while whole:
+            whole, digit = divmod(whole, radix)
+            whole_carry += (digit // threshold) * place
+            place *= radix
+        cycle = radix_scale(radix, period, max_bits) - 1
+        scale = scale_product(
+            radix_scale(radix, prefix, max_bits), cycle, max_bits, label="radix"
+        )
+        carry_num = whole_carry * scale + before * cycle + period_digits
+        carry = Fraction(carry_num, scale)
+        right = multiplier * value - Fraction(radix * radix - 1, radix) * carry
+        _fraction_cap(right, max_bits)
+        pair = multiplier * right
+        if radix == 10 and multiplier == 2:
+            pair = _checked_pair_value(
+                value,
+                whole_carry,
+                before,
+                period_digits,
+                cycle,
+                scale,
+                _pair_proposal(value, carry),
+            )
+        if pair * (radix * scale) != (
+            multiplier * multiplier * radix * scale * value
+            - multiplier * (radix * radix - 1) * carry_num
+        ):
+            raise ValueError("radix pair response differs from checked carry field")
+        _fraction_cap(pair, max_bits)
+        if window is not None and action is not None:
+            from number_compiler.sequences.double_reverse.radix_period_h import (
+                checked_open_period_response,
+            )
+
+            checked_open = checked_open_period_response(
+                window, prefix, period, scale, cycle, pair, response, action, max_bits
+            )
+            if checked_open is not None:
+                return checked_open
+        return pair
+    finally:
+        if window is not None:
+            window.clear()
 
 
 def evaluate_radix_rational(
