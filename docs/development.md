@@ -290,6 +290,34 @@ python -m devtools.checks.isabelle_proof_index
 python -m devtools.checks.release --suite unit
 ```
 
+Ordinary main integration and release certification have separate receipts.
+An `integration_scoped` record identifies a clean direct child of the reviewed
+base. It cannot authorize a release. Use the full joined Python, proof and
+Colima gates for a `release_certified` cut or nightly exhaustive validation.
+
+For a proof identifier rename, run the affected registered Isabelle sessions
+and check cache freshness. Keep the independent quality and repository policy
+steps from the same revision. From the clean candidate, reconcile the local
+runner outputs with the following command.
+
+```sh
+python -m devtools.checks.integration_scope --base "$BASE_SHA" \
+  --policy "$POLICY_RUN" --proof "$PROOF_RUN" --fresh "$FRESHNESS_RUN"
+```
+
+Use durable directories from trusted local runners. The checker compares the
+recorded steps and source identities and prints the input manifest digests.
+It does not authenticate third-party files. For allowlisted prose-only edits
+omit the proof and freshness directories. Catalog policy edits, executable
+exports, changed session options, and mixed changes require separate review.
+
+For runtime changes, check affected types, run the aggregate unit plan within
+300 seconds including collection, and exercise the real installed native and
+pure routes with targeted regressions. Rebuild native code for changed C++ or
+build inputs. Check affected kernel sessions and exports. Shared infrastructure,
+test harnesses, locks, or uncertain impact require the broader applicable gates.
+The narrow checker refuses these paths.
+
 The Python release lane stops at the first failed mandatory stage. Run
 `python -m devtools.checks.release --suite python --acceptance --bounded-shards`
 from a clean checkout. The 720-second pre-wheel clock starts before checkout,
