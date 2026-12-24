@@ -160,7 +160,7 @@ qed
 
 lemma rule90_factor_subsets:
   assumes "finite S"
-  shows "(\<Prod>j\<in>S. 4^(2^j) + 1) =
+  shows "(\<Prod>j\<in>S. (4::nat)^(2^j) + 1) =
     (\<Sum>A\<in>Pow S. 4^(rule90_subset_weight A))"
 proof -
   have expansion: "(\<Prod>j\<in>S. (4::nat)^(2^j) + 1) =
@@ -171,7 +171,7 @@ qed
 
 lemma rule90_factor_distinct_support:
   assumes "finite S" "inj_on rule90_subset_weight (Pow S)"
-  shows "(\<Prod>j\<in>S. 4^(2^j) + 1) =
+  shows "(\<Prod>j\<in>S. (4::nat)^(2^j) + 1) =
     (\<Sum>k\<in>rule90_subset_weight ` Pow S. 4^k)"
   using rule90_factor_subsets[OF assms(1)]
     sum.reindex[OF assms(2), where g="\<lambda>k. (4::nat)^k"]
