@@ -232,7 +232,7 @@ next
   case (Suc n)
   have block: "foldl (\<lambda>v d. 6*v+d) a xs =
     six_affine (6 ^ length xs) (six_msd_value xs) a" for a
-    by (simp add: six_fold_append_value six_affine_def mult.commute)
+    by (subst six_fold_append_value) (simp add: six_affine_def mult.commute)
   have snoc: "repeat_word xs (Suc n) = repeat_word xs n @ xs"
     by (simp add: repeat_word_snoc)
   show ?case
