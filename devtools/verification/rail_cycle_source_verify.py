@@ -61,7 +61,7 @@ def _windows(windows: _Windows, edge: int, right: bool, growth: bool) -> _Window
             )
         )
     for left, right_bucket in zip(windows, windows[1:], strict=False):
-        joined = set()
+        joined: set[bytes] = set()
         for previous in left:
             for following in right_bucket:
                 if previous[1:] != following[:-1]:
@@ -182,11 +182,11 @@ def reconstruct(seed: int, *, cut: int | None = None) -> SourceBoundary:
     fixture = source_fixture(seed, cut)
     table, outputs, aperture = _source_trace(fixture)
     span = 5
-    entry = tuple(
+    entry: _Windows = tuple(
         frozenset((aperture[i : i + span],)) for i in range(len(aperture) - span + 1)
     )
-    anchor = entry
-    windows = entry
+    anchor: _Windows = entry
+    windows: _Windows = entry
     peak = 1
     prefix = table[0]
     for lap in range(2):

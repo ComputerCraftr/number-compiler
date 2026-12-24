@@ -63,9 +63,11 @@ def test_substitution_with_equal_cardinality_is_rejected(
         image=rotate_cover(actual.image),
     )
     assert tuple(map(len, forged.anchor)) == tuple(map(len, actual.anchor))
-    monkeypatch.setattr(
-        rail_cycle_rup, "compose_rail_cover_return", lambda *_args: forged
-    )
+
+    def substituted(*_args: object) -> rail_overlap.RailCoverReturn:
+        return forged
+
+    monkeypatch.setattr(rail_cycle_rup, "compose_rail_cover_return", substituted)
     rail_cycle_rup.generate(12, tmp_path)
     cnf, proof = (
         tmp_path / "seed12-cover-return.cnf",
@@ -122,12 +124,12 @@ def test_rejects_proof_and_unavailable_source(tmp_path: Path) -> None:
         tmp_path / "seed12-cover-return.cnf",
         tmp_path / "seed12-cover-return.lrat",
     )
-    lines = proof.read_text(encoding="ascii").splitlines()
-    words = lines[0].split()
-    words[words.index("0") + 1] = "-1"
-    lines[0] = " ".join(words)
-    proof.write_text("\n".join(lines) + "\n", encoding="ascii")
-    with pytest.raises(ValueError):
+    # The bare checker already covers a negative hint. Here an otherwise
+    # valid prefix must not establish the source claim without its final conflict.
+    additions = proof.read_bytes().splitlines(keepends=True)
+    assert len(additions) > 1
+    proof.write_bytes(b"".join(additions[:-1]))
+    with pytest.raises(ValueError, match="empty RUP clause"):
         verify_source_return(12, cnf, proof)
     with pytest.raises(ValueError, match="unsupported source"):
         verify_source_return(37, cnf, proof, cut=481)
