@@ -28,7 +28,11 @@ lemma even_checked_fractional_ratio:
   shows "whole + digit_num / digit_den = numerator / denominator"
 proof -
   have ratio: "digit_num / digit_den = remainder / denominator"
-    using assms(1,2,4) by (simp only: divide_eq_divide_iff)
+  proof (rule eq_divide_imp[OF assms(1)])
+    show "digit_num / digit_den * denominator = remainder"
+      unfolding times_divide_eq_left
+      by (rule divide_eq_imp[OF assms(2) assms(4)])
+  qed
   have split: "numerator / denominator = whole + remainder / denominator"
     using assms(1,3) by (simp add: add_divide_distrib)
   show ?thesis by (simp only: ratio split)
