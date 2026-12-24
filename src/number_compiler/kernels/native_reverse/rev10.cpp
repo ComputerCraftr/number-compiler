@@ -7,6 +7,7 @@
 #include "dense_macro_action.hpp"
 #include "dense_macro_bank.hpp"
 #include "diagonal_actions.hpp"
+#include "packed_even_h.hpp"
 #include "paired_boolean_action.hpp"
 #include "relative_return.hpp"
 #include "spatial_boundary_action.hpp"
@@ -34,6 +35,52 @@ using u32 = uint32_t;
 using u64 = uint64_t;
 using I = int64_t;
 using Clock = chrono::steady_clock;
+
+PackedEvenHBatch packed_even_h_batch(std::string_view cells, int radix,
+                                     int multiplier, std::size_t steps,
+                                     std::size_t max_port_events) {
+    constexpr std::size_t max_cells = 32;
+    constexpr std::size_t max_steps = 1024;
+    constexpr std::size_t max_events = 8192;
+    if (radix < 4 || radix > 16 || radix % 2 != 0 || multiplier < 2 ||
+        radix % multiplier != 0 || cells.empty() || cells.size() > max_cells ||
+        steps > max_steps || max_port_events > max_events) {
+        throw invalid_argument("invalid packed even H geometry");
+    }
+    for (const unsigned char cell : cells) {
+        if (cell >= radix * radix) {
+            throw invalid_argument("invalid packed even H cell");
+        }
+    }
+    const auto events = 2 * cells.size() * steps;
+    if (max_port_events != 0 && events > max_port_events) {
+        throw invalid_argument("packed even H port budget exceeded");
+    }
+    PackedEvenHBatch result{string(cells), {}};
+    string next(cells.size(), '\0');
+    if (max_port_events != 0) {
+        result.ports.reserve(events);
+    }
+    const int divisor = radix / multiplier;
+    for (size_t step = 0; step < steps; ++step) {
+        for (size_t i = 0; i < cells.size(); ++i) {
+            const auto previous = static_cast<unsigned char>(
+                result.cells[(i + cells.size() - 1) % cells.size()]);
+            const auto current = static_cast<unsigned char>(result.cells[i]);
+            const auto action =
+                packed_even_h::pair(previous, current, radix, multiplier);
+            next[i] = static_cast<char>(action.cell);
+            if (max_port_events != 0) {
+                result.ports.push_back(static_cast<char>(
+                    packed_even_h::token(action.low, multiplier, divisor)));
+                result.ports.push_back(static_cast<char>(
+                    packed_even_h::token(action.high, multiplier, divisor)));
+            }
+        }
+        result.cells.swap(next);
+    }
+    return result;
+}
 
 // Three mixed-radix pairs give 1,000 legal south ranks. Check both
 // outgoing faces against the scalar route in small constant-evaluation batches.

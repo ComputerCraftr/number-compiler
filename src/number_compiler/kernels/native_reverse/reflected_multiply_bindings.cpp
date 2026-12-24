@@ -108,6 +108,64 @@ PyObject *periodic_h_batch(PyObject * /*unused*/, PyObject *args) {
     }
     return Py_BuildValue("Nii", output, executed, skipped);
 }
+// Bounded circular interior only; a native result is not source authority.
+PyObject *packed_even_h_batch(PyObject * /*unused*/, PyObject *args) {
+    const char *data = nullptr;
+    Py_ssize_t size = 0;
+    PyObject *radix_object = nullptr, *multiplier_object = nullptr;
+    PyObject *steps_object = nullptr, *events_object = nullptr;
+    if (PyArg_ParseTuple(args, "y#OOOO:packed_even_h_batch", &data, &size,
+                         &radix_object, &multiplier_object, &steps_object,
+                         &events_object) == 0) {
+        return nullptr;
+    }
+    if (PyLong_CheckExact(radix_object) == 0 ||
+        PyLong_CheckExact(multiplier_object) == 0 ||
+        PyLong_CheckExact(steps_object) == 0 ||
+        PyLong_CheckExact(events_object) == 0) {
+        PyErr_SetString(PyExc_TypeError,
+                        "packed even H geometry needs exact integers");
+        return nullptr;
+    }
+    const long radix = PyLong_AsLong(radix_object);
+    if (PyErr_Occurred() != nullptr) {
+        return nullptr;
+    }
+    const long multiplier = PyLong_AsLong(multiplier_object);
+    if (PyErr_Occurred() != nullptr) {
+        return nullptr;
+    }
+    const long steps = PyLong_AsLong(steps_object);
+    if (PyErr_Occurred() != nullptr) {
+        return nullptr;
+    }
+    const long max_events = PyLong_AsLong(events_object);
+    if (PyErr_Occurred() != nullptr) {
+        return nullptr;
+    }
+    if (radix < 4 || radix > 16 || multiplier < 2 || multiplier > 16 ||
+        steps < 0 || steps > 1024 || max_events < 0 || max_events > 8192) {
+        PyErr_SetString(PyExc_ValueError, "invalid packed even H budget");
+        return nullptr;
+    }
+    try {
+        const auto result = rev10::packed_even_h_batch(
+            std::string_view(data, static_cast<std::size_t>(size)),
+            static_cast<int>(radix), static_cast<int>(multiplier),
+            static_cast<std::size_t>(steps),
+            static_cast<std::size_t>(max_events));
+        return Py_BuildValue("y#y#", result.cells.data(),
+                             static_cast<Py_ssize_t>(result.cells.size()),
+                             result.ports.data(),
+                             static_cast<Py_ssize_t>(result.ports.size()));
+    } catch (const std::bad_alloc &) {
+        return PyErr_NoMemory();
+    } catch (const std::exception &error) {
+        PyErr_SetString(PyExc_ValueError, error.what());
+        return nullptr;
+    }
+}
+
 PyObject *periodic_h_edges(PyObject * /*unused*/, PyObject *args) {
     const char *left = nullptr;
     const char *right = nullptr;
@@ -724,6 +782,12 @@ PyMethodDef methods[] = {
         multiply_profiled,
         METH_VARARGS,
         "Bounded reflected multiply with dense word work.",
+    },
+    {
+        "packed_even_h_batch",
+        packed_even_h_batch,
+        METH_VARARGS,
+        "Advance a bounded packed even-radix ring with optional ordered ports.",
     },
     {
         "periodic_h_edges",

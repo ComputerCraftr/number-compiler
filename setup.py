@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from copy import copy
 from pathlib import Path
 from runpy import run_path
+from tempfile import TemporaryDirectory
 
 from setuptools import Extension, setup
 from setuptools.command.build_ext import build_ext
@@ -29,16 +30,100 @@ class NativeBuildExt(build_ext):
         compiler.set_executable(
             "compiler_so_cxx", [*compiler.compiler_so_cxx, cxx_standard]
         )
-        if self.parallel == 1 or len(self.extensions) < 2:
+        original = self.extensions
+        common = self._shared_rev10_candidates()
+        if common is None:
+            self._build_all(original)
+            return
+        Path(self.build_temp).mkdir(parents=True, exist_ok=True)
+        # Unique per invocation: do not let concurrent builds or stale flag
+        # changes mutate or reuse the object while workers are linking it.
+        with TemporaryDirectory(prefix="rev10-shared-", dir=self.build_temp) as folder:
+            extensions = self._prepare_shared_rev10(original, common, folder)
+            try:
+                self.extensions = extensions
+                self._build_all(extensions)
+            finally:
+                self.extensions = original
+
+    def _shared_rev10_candidates(self) -> tuple[Extension, Extension] | None:
+        source_path = source + "rev10.cpp"
+        candidates = tuple(ext for ext in self.extensions if source_path in ext.sources)
+        if len(candidates) != 2:
+            return None
+        first, second = candidates
+        if any(
+            ext.language != "c++" or ext.sources.count(source_path) != 1
+            for ext in candidates
+        ):
+            return None
+
+        # A shared object is valid only for the exact same translation-unit
+        # compilation contract. Linker-only flags remain extension-local.
+        def signature(ext: Extension) -> tuple[object, ...]:
+            return (
+                tuple(ext.define_macros or ()),
+                tuple(ext.undef_macros or ()),
+                tuple(ext.include_dirs or ()),
+                tuple(ext.extra_compile_args or ()),
+            )
+
+        return (first, second) if signature(first) == signature(second) else None
+
+    def _prepare_shared_rev10(
+        self,
+        extensions: list[Extension],
+        candidates: tuple[Extension, Extension],
+        folder: str,
+    ) -> list[Extension]:
+        source_path = source + "rev10.cpp"
+        first, second = candidates
+        macros = list(first.define_macros or ()) + [
+            (name,) for name in (first.undef_macros or ())
+        ]
+        depends = list(dict.fromkeys([*(first.depends or ()), *(second.depends or ())]))
+        objects = self.compiler.compile(
+            [source_path],
+            output_dir=folder,
+            macros=macros,
+            include_dirs=first.include_dirs,
+            debug=self.debug,
+            extra_postargs=[*(first.extra_compile_args or ()), "-fPIC"],
+            depends=depends,
+        )
+        if len(objects) != 1:
+            raise RuntimeError("shared rev10 compiler did not return one object")
+        shared = Path(objects[0])
+        if not shared.resolve().is_relative_to(Path(folder).resolve()):
+            raise RuntimeError("shared rev10 object escaped its build directory")
+        if not self.dry_run:
+            if shared.is_symlink() or not shared.is_file():
+                raise RuntimeError("shared rev10 object was not produced as a file")
+            shared.chmod(shared.stat().st_mode & ~0o222)
+        result = []
+        for ext in extensions:
+            if ext is not first and ext is not second:
+                result.append(ext)
+                continue
+            clone = copy(ext)
+            clone.sources = [item for item in ext.sources if item != source_path]
+            # Keep the original source in link freshness checks after removing
+            # it from per-worker compilation.
+            clone.depends = list(dict.fromkeys([*depends, source_path]))
+            clone.extra_objects = [str(shared), *(ext.extra_objects or ())]
+            result.append(clone)
+        return result
+
+    def _build_all(self, extensions: list[Extension]) -> None:
+        if self.parallel == 1 or len(extensions) < 2:
             super().build_extensions()
             return
         with ThreadPoolExecutor(max_workers=2) as pool:
-            for _ in pool.map(self._build_isolated, self.extensions):
+            for _ in pool.map(self._build_isolated, extensions):
                 pass
 
     def _build_isolated(self, ext: Extension) -> None:
-        # Both reversal extensions compile rev10.cpp. Isolate object files so
-        # neither linker can read an unfinished object from the other build.
+        # Every other source has an isolated worker-owned object directory.
         worker = copy(self)
         worker.compiler = copy(self.compiler)
         worker.build_temp = str(Path(self.build_temp) / ext.name)
@@ -71,6 +156,7 @@ if "_reflected_multiply" in requested:
                     "clipped_reflected.hpp",
                     "decimal_edges.hpp",
                     "rev10.hpp",
+                    "packed_even_h.hpp",
                     "relative_return.hpp",
                     "dense_digitplanes.hpp",
                     "diagonal_actions.hpp",
@@ -113,6 +199,7 @@ if "_reverse_quotients" in requested:
                     "pair_half_kick.hpp",
                     "phase_diagonal.hpp",
                     "rev10.hpp",
+                    "packed_even_h.hpp",
                     "dense_digitplanes.hpp",
                     "diagonal_actions.hpp",
                     "clipped_reflected.hpp",

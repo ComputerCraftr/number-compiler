@@ -6,6 +6,15 @@
 #include <string>
 #include <string_view>
 namespace rev10 {
+// Bounded circular interior only, with caller-demanded ordered port bytes.
+// This is not a finite-source, exterior seam, or future-return certificate.
+struct PackedEvenHBatch {
+    std::string cells;
+    std::string ports;
+};
+PackedEvenHBatch packed_even_h_batch(std::string_view cells, int radix,
+                                     int multiplier, std::size_t steps,
+                                     std::size_t max_port_events);
 struct ClippedReflectedResult {
     std::string current, previous;
     unsigned units = 0, previous_units = 0;
