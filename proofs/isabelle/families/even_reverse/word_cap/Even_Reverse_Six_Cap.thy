@@ -122,7 +122,7 @@ proof -
     using assms div_mult_mod_eq[of "n - 12" 12]
     by (simp add: mult.commute)
   show ?thesis using six_seed_phase_properties[OF phase, of ?j]
-    by (simp only: index)
+    by (simp only: index[symmetric])
 qed
 
 lemma six_seed_prior_digits_width:
