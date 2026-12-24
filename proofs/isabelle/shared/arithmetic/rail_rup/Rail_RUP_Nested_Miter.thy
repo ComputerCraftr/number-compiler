@@ -37,9 +37,9 @@ lemma rail_bad_domain_model:
   shows "rup_model (rail_escape_value bits bad selected chosen) (rup_domain bad)"
 proof (rule rup_domain_model[OF member])
   fix x
-  assume "x \<in> set bad"
+  assume xb: "x \<in> set bad"
   then show "rail_escape_value bits bad selected chosen x \<longleftrightarrow> x = selected"
-    using bounds by (simp add: rail_escape_value_def)
+    using bounds[OF xb] by (simp add: rail_escape_value_def)
 qed
 
 lemma rail_blocks_model:
@@ -60,23 +60,28 @@ proof -
     obtain a where a: "a \<in> set xs" "a \<in> chosen"
       and only: "\<And>x. x \<in> set xs \<Longrightarrow> x \<in> chosen \<Longrightarrow> x = a"
       using unique[OF block] by blast
-    have value: "\<And>x. x \<in> set xs \<Longrightarrow> ?v x \<longleftrightarrow> x = a"
-      using bounds[OF block] separate[OF block] a only
-      by (auto simp: rail_escape_value_def)
+    have choice_val: "\<And>x. x \<in> set xs \<Longrightarrow> ?v x \<longleftrightarrow> x = a"
+    proof -
+      fix x
+      assume mem: "x \<in> set xs"
+      have "?v x \<longleftrightarrow> x \<in> chosen"
+        using bounds[OF block mem] separate[OF block mem] by (simp add: rail_escape_value_def)
+      then show "?v x \<longleftrightarrow> x = a" using only[OF mem] a(2) by blast
+    qed
     have safe: "\<And>x y. (x,y) \<in> set ps \<Longrightarrow> \<not> (?v x \<and> ?v y)"
     proof -
       fix x y
       assume pair: "(x,y) \<in> set ps"
       have xy: "x \<in> set bad" "y \<in> set xs" using typed[OF block pair] by auto
       have xv: "?v x \<longleftrightarrow> x = selected"
-        using xy(1) bad_bounds by (simp add: rail_escape_value_def)
+        using xy(1) bad_bounds[OF xy(1)] by (simp add: rail_escape_value_def)
       have yv: "?v y \<longleftrightarrow> y \<in> chosen"
         using bounds[OF block xy(2)] separate[OF block xy(2)]
         by (simp add: rail_escape_value_def)
       show "\<not> (?v x \<and> ?v y)" using escape[OF block] pair xv yv by blast
     qed
     show "rup_model ?v (rup_domain xs @ rup_forbidden_pairs ps)"
-      using rup_domain_model[OF a(1) value] rup_forbidden_pairs_model[OF safe]
+      using rup_domain_model[OF a(1) choice_val] rup_forbidden_pairs_model[OF safe]
       unfolding rup_model_def by auto
   qed
   show ?thesis using each unfolding rail_miter_blocks_def rup_model_def
