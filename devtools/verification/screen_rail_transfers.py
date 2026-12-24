@@ -4,6 +4,7 @@ import argparse
 import json
 from dataclasses import asdict
 
+from devtools.runs import run_reported
 from devtools.verification.rail_scanner import (
     compare_shifted,
     period_ladder,
@@ -89,4 +90,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(run_reported(main))
