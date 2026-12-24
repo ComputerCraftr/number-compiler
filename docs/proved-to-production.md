@@ -106,3 +106,47 @@ unchanged warm inventories separately before replacing a certificate.
   start and physical head boundaries. The decimal constants of
   `Five_Reverse_Reflected_H` also meet the screen through arithmetic lemmas.
   A numeral count alone does not justify eliminating any of these witnesses.
+
+### What the generators establish
+
+* **Rail source and refutation.** `rail_cycle_source_verify._source_trace`
+  replays the integer through the proposed entry and one period.
+  `reconstruct` then traverses two laps of window transitions. This is
+  bounded chronological work. `rail_source_rows` numbers distinct words
+  after comparing the reconstructed CNF byte for byte. The six
+  `Source_Data` theories contain 222 words and 136 rows. Their proof
+  consumers check distinctness, valid indices, exact miter equality and
+  inclusion. The digest binds the external files. It cannot prove that
+  a physical window reaches an ID.
+* **Pending rail migration.** In `9b31d636b` one ordered block list feeds
+  both databases via concatenation and `rup_selected_blocks`. The full and
+  remapped proof hints remain independently inspectable. In `1422b65b6`
+  the six row joins use 65 common anchor buckets and read the 256 signs
+  per fixture from the pinned unit clauses. The equality proof still has
+  to check the clause shape and order. Reconstruction matched all rows
+  and hints. Kernel checks of these changes are pending. Replacing
+  the remaining word and image tables requires a checked entry aperture,
+  an ordered feedback action and a phase-preserving return for each cut.
+* **Comma release.** `cycle_issuer.ML` checks 314 point traces and adjacent
+  steps in order across 15 batches. The proposal accounts for 924
+  crossings. This is per-edge proof work. A shared block action would
+  need to preserve both ordered children, the phase, elapsed count,
+  terminal and wrap. The 140 runs of total weight 314 and 139 shift
+  witnesses in the Moore audit check a different minimality property.
+* **Comma candidates.** The semantic-future producer visits 14,784
+  boundary states and refines classes before repeated losing-rank scans.
+  Its graph and ranks are untrusted proposals. `round_witness.ML`
+  constructs checked theorems for a separate audit. Neither the historical
+  rank tables nor the Moore audit supplies the physical cycle theorem.
+* **Height.** `check_2rev10_height.py` independently recomputes the
+  arithmetic. In Isabelle, `Height_Mask_Check` proves nine digit steps
+  per block and joins 111 blocks per mask across four shards ending at
+  459, 684, 855 and 999. The bracket and stream theorems bind the prefix.
+  A shared bracket can remove repeated input numerals. The determinant
+  and Gram premises still need checks for each supplied matrix before
+  applying the conditional exclusion theorem.
+* **Mahler.** `Generated_Mahler_Safety` is adapted proof text. Its
+  64 interval lemmas derive from `safe_prefix_exact`. The Python test
+  samples those results. No tracked producer of the individual lemmas
+  was found. A single checked interval fold must preserve the endpoint
+  inequalities and translation to high fibers before replacing them.
