@@ -88,6 +88,45 @@ def test_source_owned_face_stream_matches_physical_rows() -> None:
         source_packed_tap(unrelated, 18)
 
 
+def test_source_face_scratch_refuses_before_transition(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.sequences.double_reverse import temporal_growing_edge
+
+    def forbidden(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("transition started before scratch admission")
+
+    monkeypatch.setattr(temporal_growing_edge, "_advance", forbidden)
+    owner = C0PointedOwner(
+        C0PointedDemand(1, 16, 0, 4096, 32768),
+        max_nodes=2048 + 16 * 197 - 1,
+        max_cache_entries=20000,
+    )
+    assert owner.acquire_rail(213, C0_CELL_CAP, window=(0, 7)) is None
+    assert owner.checked_receipt() is None
+
+
+def test_source_packed_tap_rejects_altered_face() -> None:
+    from number_compiler.sequences.double_reverse.c0_growing_rail import (
+        GrowingEdgePoint,
+        source_packed_tap,
+    )
+
+    owner = C0PointedOwner(
+        C0PointedDemand(1, 16, 0, 4096, 32768),
+        max_nodes=10000,
+        max_cache_entries=20000,
+    )
+    assert owner.acquire_rail(213, C0_CELL_CAP, window=(0, 7)) is not None
+    receipt = owner.checked_receipt()
+    assert isinstance(receipt, GrowingEdgePoint)
+    assert receipt.first.faces is not None
+    run = receipt.first.faces.runs[0]
+    object.__setattr__(run, "frames", bytes((9,)) + run.frames[1:])
+    with pytest.raises(ValueError, match="stale or altered"):
+        source_packed_tap(owner, 18)
+
+
 def test_existing_8710_to_9968_fallback_remains_exact() -> None:
     source = C0PointedOwner(
         C0PointedDemand(1, 8710, 0, 4096, 32768),

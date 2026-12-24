@@ -155,9 +155,11 @@ def acquire_growing_rail(
         nonlocal used
         try:
             with LedgerReservation(owner.ledger, scratch_owner) as scratch:
-                # The action enforces at most six states and 512 local
-                # steps. Include copies, temporary outputs and packed runs.
-                scratch.reserve(nodes=2048, entries=1)
+                # Fixed workspace covers the six-state envelope and the
+                # three simultaneous period checks. Charge two copies of
+                # each seven-byte face frame plus the two bit buffers before
+                # starting the action, even if it later compresses a cycle.
+                scratch.reserve(nodes=2048 + 16 * steps, entries=1)
                 result = finite_growing_edge(
                     states,
                     tick,
