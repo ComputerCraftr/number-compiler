@@ -333,3 +333,47 @@ session Even_Radix_Finite_Word in packed_even_word = Even_Radix_Generic_Carry +
 session Even_Radix_Source_Contract in packed_even_source = Even_Radix_Finite_Word +
   options [document = false, quick_and_dirty = false]
   theories Even_Radix_Source_Contract
+
+session Double_Reverse_Seed97_Interface in seed97_interface = Double_Reverse_Cut_Guards +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Seed97_Interface
+
+session Double_Reverse_Seed97_Width in seed97_width = Double_Reverse_Seed97_Interface +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Seed97_Width
+
+session Double_Reverse_Rail_Width_Transfer in rail_width_transfer = Double_Reverse_Seed97_Width +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Rail_Width_Transfer
+
+session Double_Reverse_Seed12_Entry in seed12_entry = Double_Reverse_Rail_Width_Transfer +
+  options [document = false, quick_and_dirty = false]
+  sessions Double_Reverse_Rail_Strip
+  theories Double_Reverse_Seed12_Entry
+
+session Double_Reverse_Seed12_Slices in seed12_slices = Double_Reverse_Seed12_Entry +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Seed12_Slices
+
+session Double_Reverse_Seed12_Closure in seed12_closure = Double_Reverse_Seed12_Slices +
+  options [document = false, quick_and_dirty = false]
+  sessions Double_Reverse_Overlap_Checker
+  theories Double_Reverse_Seed12_Closure
+
+session Double_Reverse_Seed12_Readout in seed12_readout = Double_Reverse_Seed12_Closure +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Seed12_Readout
+
+session Double_Reverse_Seed12_Sharp in seed12_sharp = Double_Reverse_Seed12_Readout +
+  options [document = false, quick_and_dirty = false]
+  sessions Double_Reverse_Seed1_Readout
+  theories Double_Reverse_Seed12_Sharp
+
+session Double_Reverse_Rail_Strip in rail_strip = Double_Reverse_Cut_Guards +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Rail_Strip
+
+session Double_Reverse_Seed12_Transfer in seed12_transfer = Double_Reverse_Seed12_Sharp +
+  options [document = false, quick_and_dirty = false]
+  sessions Double_Reverse_Seed1_Readout
+  theories Double_Reverse_Seed12_Transfer
