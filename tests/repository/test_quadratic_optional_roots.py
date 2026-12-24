@@ -1,5 +1,6 @@
 """Optional height sessions preserve existing release roots and closure."""
 
+from collections.abc import Collection
 from dataclasses import replace
 from pathlib import Path
 
@@ -137,6 +138,13 @@ def _quadratic_session_index() -> tuple[tuple[Session, ...], dict[str, Session]]
     return sessions, by_name
 
 
+def _assert_other_mask_prefixes_absent(closure: Collection[str], selected: int) -> None:
+    for other in {1, 2, 3} - {selected}:
+        assert not any(
+            name.startswith(f"Double_Reverse_Height_Bits{other}") for name in closure
+        )
+
+
 def test_other_mask_prefixes_have_independent_parent_paths() -> None:
     sessions, by_name = _quadratic_session_index()
     names = {
@@ -152,11 +160,7 @@ def test_other_mask_prefixes_have_independent_parent_paths() -> None:
         assert by_name[prefix].parent == prefix + "_855"
         closure = session_dependency_closure(sessions, (prefix,))
         assert "Double_Reverse_Quadratic_Y123_Source" not in closure
-        for other in {1, 2, 3} - {i}:
-            assert not any(
-                name.startswith(f"Double_Reverse_Height_Bits{other}")
-                for name in closure
-            )
+        _assert_other_mask_prefixes_absent(closure, i)
     moved = tuple(
         replace(session, directory=Path("families/double_reverse/renamed"))
         if session.name in names
@@ -196,17 +200,11 @@ def test_quadratic_output_prefixes_keep_independent_witness_parents() -> None:
             "Double_Reverse_Quadratic_Decimal_Prefix",
             f"Double_Reverse_Height_Bits{i}",
         } <= closure
-        for other in {1, 2, 3} - {i}:
-            assert not any(
-                name.startswith(f"Double_Reverse_Height_Bits{other}")
-                for name in closure
-            )
+        _assert_other_mask_prefixes_absent(closure, i)
 
 
 def test_scaled_output_endpoints_stay_independent_and_optional() -> None:
-    root = Path(__file__).resolve().parents[2] / "proofs/isabelle"
-    sessions = discover_sessions(root)
-    by_name = {session.name: session for session in sessions}
+    sessions, by_name = _quadratic_session_index()
     helper = "Double_Reverse_Quadratic_Scaled_Hull"
     helper_closure = set(session_dependency_closure(sessions, (helper,)))
     assert not any(
@@ -219,8 +217,4 @@ def test_scaled_output_endpoints_stay_independent_and_optional() -> None:
         assert {helper, f"Double_Reverse_Height_Bits{i}"} <= closure
         assert "Double_Reverse_Quadratic_Endpoint_Tools" not in closure
         assert "Double_Reverse_Height_Rows" not in closure
-        for other in {1, 2, 3} - {i}:
-            assert not any(
-                name.startswith(f"Double_Reverse_Height_Bits{other}")
-                for name in closure
-            )
+        _assert_other_mask_prefixes_absent(closure, i)
