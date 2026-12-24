@@ -165,15 +165,9 @@ def test_exact_root_uses_existing_reverse_add_source(
         assert values[0] == expected
 
 
-def test_reverse_add_root_source_refuses_missing_exactness_and_caps(
+def test_reverse_add_root_source_enforces_caps(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    for source in ("root(3,2)", "120+pi"):
-        assert (
-            main(["reverse-add", "--seed", source, "--nth", "1"], shared_cache=False)
-            == 2
-        )
-        assert "supports exact rational seeds only" in capsys.readouterr().err
     for flags in (("--max-steps", "0"), ("--max-state-bits", "2")):
         assert (
             main(

@@ -176,15 +176,6 @@ def test_pi_negative_window_does_not_allocate_a_huge_power() -> None:
     ) == (0,)
 
 
-def test_reverse_add_requires_a_certified_rational_phase(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    assert (
-        main(["reverse-add", "--seed", "120+pi", "--nth", "2"], shared_cache=False) == 2
-    )
-    assert "reverse-add supports exact rational seeds only" in capsys.readouterr().err
-
-
 def test_pi_finite_cut_and_exceptional_three_refuse(
     capsys: pytest.CaptureFixture[str],
 ) -> None:

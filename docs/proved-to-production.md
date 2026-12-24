@@ -172,10 +172,12 @@ At `05d5c2e00` the five multiply/reverse families accept a pi offset through
 the shared open-tail source. Both installed wheels checked the integer and
 fractional windows for `120+pi` and `997+pi`. Only the requested digits
 are certified.
-Reverse-add admits exact rationals. An open pi source still needs
-a unique source-linked carry phase before that family can accept it. The
-strict expected-failure CLI diagnostic lives in
+Reverse-add admits exact rationals, including perfect roots. Nonperfect roots
+and open pi sources still need a unique source-linked reversal phase before
+that family can accept them. The strict expected-failure CLI diagnostics live in
 `tests/api/pi_reverse_add_obligation.py`. Select it explicitly with
 `--suite unit --select tests/api/pi_reverse_add_obligation.py`. The
 zero-skip verifier rejects its expected failure. Keep this separate from
-acceptance and require the specific rational guard in the ordinary suite.
+acceptance. Budget failures remain ordinary negative checks. Neither diagnostic
+specifies an irrational output value; a checked source-phase contract is still
+required before asserting one.

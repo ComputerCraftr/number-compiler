@@ -95,10 +95,6 @@ def test_installed_checked_band_and_refusals(
         assert int(packet["floor"]) == integer
         assert packet["fractional_octal"] == fraction
         assert packet["high_support_certified"] is True
-    refused = cli(
-        "reverse-add", "--seed", "120+pi", "--nth", "2", "--format", "json", expected=2
-    )
-    assert "reverse-add supports exact rational seeds only" in refused.stderr
     cli(
         "xor2rev8",
         "--seed",

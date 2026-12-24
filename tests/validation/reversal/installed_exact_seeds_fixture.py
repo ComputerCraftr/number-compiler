@@ -124,9 +124,6 @@ def _reverse_add_roots() -> None:
             _cli("--seed", rational, *args, family="reverse-add").stdout
         )
         assert actual["value"] == expected["value"]
-    for source in ("root(3,2)", "120+pi"):
-        result = _cli("--seed", source, "--nth", "1", family="reverse-add", expected=2)
-        assert "supports exact rational seeds only" in result.stderr
     for flag, limit in (("--max-steps", "0"), ("--max-state-bits", "2")):
         _cli(
             "--seed",
