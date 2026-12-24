@@ -11,17 +11,21 @@ mathematical contract. The CLI needs separate source, route and budget checks.
 | Finite H chart and workspace | `08b3454b9` | Bounded native `2rev6` and `2rev14` in the measured Apple Silicon range | No general powered return follows from a finite chart |
 | Periodic decimal action and typed margins | `7add8107c`, `e32ae49f0` | Selected wide `5rev10` requests and single-use prefix admission | Repetition needs closure of the source and all margins |
 | Open-pair stencil and rephased period | `84aefa5d8`, `e3aed05da`, `c2ed6b06c` | `629bce576` opt-in native root windows and repeating or preperiodic rational pairs. At `a2d97cad2` both wheels matched all 30 installed cases. | Repeating inputs remain slower than scalar on the measured controls. The field proof assumes checked ratios and does not establish Python allocation or GCD refinement. Dedicated decimal doubling and unsupported geometry retain their existing routes |
+| Pure-period rational fixed action | `b0305547e` | Explicit `NUMBER_COMPILER_EXPERIMENTAL_OPEN_FIXED=1` admits a bounded native proposal for supported families, then independently checks the source period and carry-field identity. An admitted fixed action returns without temporal advances. | The checked HOL seam law is conditional; source/refusal and native implementation refinement remain open. This is not a nonidentity powered quotient or a general acceleration. |
 | Octal fixed marker, carry synchronization and sheet binding | `96b62c036`, `f598483b2`, `9d1a5d674` | `d59cddfee` checks finite cuts and fixed-marker bands separately. | Exceptional alternating ×3 tails refused. No whole-scalar or Python refinement theorem |
 | Rule 90, Lucas submasks and Fermat products | `cf39c18b3`, `88f592a95` | `c30363d06` gives the opt-in typed EvenReverseQuery seed-one prefix through tick 2m for authenticated dyadic m ≥ 4. Both wheels took zero chronological steps on admitted cases. | No general radix CLI selector or post-entry return theorem |
 | Powered-route precedence | `f9ae10176`, `ba3664f36` | Registry checks cover seed-one base six, XOR Cartier and Q19. At `c30363d06` the installed decimal control selected 129 powered pairs or one native batch of 128 cyclic steps. | Joint admission checked on one balanced input only |
 | Positive-hint RUP soundness and two-domain selector model | `032eda5ac`, `6b27d5d33` | The verification CLI reconstructed six CNFs and checked their LRAT hints for 12/108, 37/188, 97/157, 97/158, 196/151 and 196/152. | Identify imported clauses with the nested selector encoding in HOL and prove physical entry, feedback and all-future closure. |
+| Compact imported RUP pilots | `bc9e05ce8`, `a0d3e3147`, `15a5d5ae6` | Kernel checks cover the generic allocation and RUP owners, the Seed 196 cut 151 imported pilot, and the compact Seed 97 cut 157 refutation. The imported definitions are included in the oracle and skipped-proof audit. | The clause encoding still needs its semantic link to the selector and physical entry, feedback and all-future closure. A finite refutation is not a physical orbit theorem. |
 | Ordered affine and digit interfaces | `defaadfb9` | Proof adapters cover base-six folds, signed iteration and decimal carry order. | Consumer-specific source and guard premises remain separate. |
 | Square-root-of-two witnesses | `2b9d2a7c3`, `05c0cf9de` | Seven optional height sessions through `Double_Reverse_Height_Stream` are checked. No CLI change. | Bind the eight witnesses and prove the unconditional result. |
 
 The release certificate covers `76c4c2b8e`. Later scoped integrations have
-their own evidence. The incoming-commit policy at `fbba8dd77` checks the
-main landing range. The Rule 90 research and sprint notes at `5f131ed46`
-describe the supported entry interval.
+their own evidence and do not extend that certificate. The incoming-commit
+policy at `fbba8dd77` checks the main landing range. The Rule 90 research and
+sprint notes at `5f131ed46`, and the ledger update at `9223a3ac9`, describe
+the supported entry interval and distinguish checked height foundations
+from the still-open square-root-of-two witness assembly.
 
 ## Proof and dispatch checks
 
