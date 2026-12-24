@@ -88,11 +88,10 @@ proof -
       int (octal_issuer_encoded w)"
   proof -
     have radix: "1 < (8::nat)" by simp
-    have exact: "floor ((8::real)^(length (fraction_msd w)) * (real offset + pi)) =
-        lower div int divisor"
-      by (rule machin_radix_equal_quotient_floor[OF scale_eq divisor_eq lower_eq upper_eq
-        radix stop5 stop239 equal])
-    show ?thesis using exact encoded by simp
+    have eight: "real (8::nat) = (8::real)" by simp
+    note exact = machin_radix_equal_quotient_floor[OF scale_eq divisor_eq lower_eq upper_eq
+      radix stop5 stop239 equal]
+    show ?thesis using exact encoded by (simp only: eight)
   qed
   have nonneg: "0 \<le> real offset + pi" using pi_gt_zero by simp
   have digits: "octal_issuer_source_digits w (real offset + pi) (octal_integer_digit (real offset + pi))"
