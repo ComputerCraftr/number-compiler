@@ -21,9 +21,18 @@ from number_compiler.arithmetic.fields.prefix_channels import (
     PrefixMarginUnit,
     select_prefix_channels,
 )
+from number_compiler.resources.metric_keys.five_reverse import (
+    FIVE_REVERSE_PREFIX_PORT_COMPOSITIONS,
+    FIVE_REVERSE_PREFIX_WIDE_GUARD_DIGIT_BOUND,
+)
 
 from .ports import FiveSourceTransfer
-from .prefix_guard import PrefixGuardResult, decimal_width, source_prefix_after_two
+from .prefix_guard import (
+    PrefixGuardResult,
+    _guard_from_source_parts,
+    decimal_width,
+    source_prefix_after_two,
+)
 
 if TYPE_CHECKING:
     from .term import FiveReverseTerm
@@ -98,17 +107,96 @@ def issue_prefix_continuation(
     ), 2
 
 
+def _next_projected_guard(
+    owner: FiveReverseTerm, receipt: FivePrefixContinuation
+) -> PrefixGuardResult | None:
+    """Reissue one width guard from bounded ordered ports, without a next row."""
+    from .ports import FiveBorderPort, advance_guarded_border
+
+    target = receipt.target_guard
+    port = receipt.transfer.terminal_port
+    widths = target.second_widths
+    if (
+        type(port) is not FiveBorderPort
+        or target.source_width != port.decimal_width
+        or target.first_width is None
+        or widths is None
+        or len(set(widths)) != 1
+        or target.source_width < 7
+        or len(port.high_digits) != 3
+        or len(port.low_digits) != 3
+    ):
+        return None
+    following_width = widths[0]
+    if (3322 * (following_width + 2) + 999) // 1000 > owner.max_state_bits:
+        return None
+    width_bound = max(1, (receipt.target.bit_length() * 30103 + 99999) // 100000)
+    with owner.reserve_scratch(
+        entries=4 * (width_bound + 6) + 256, nodes=4 * (width_bound + 6) + 256
+    ):
+        owner.resource_ledger.bump(
+            FIVE_REVERSE_PREFIX_WIDE_GUARD_DIGIT_BOUND, width_bound
+        )
+        wide = source_prefix_after_two(
+            receipt.target, 4, max_state_bits=owner.max_state_bits
+        )
+        if wide is None or wide.exact_prefix is None or wide.second_widths != widths:
+            return None
+        head = (
+            100 * port.high_digits[0] + 10 * port.high_digits[1] + port.high_digits[2]
+        )
+        tail = port.low_digits[0] + 10 * port.low_digits[1] + 100 * port.low_digits[2]
+        if tail % 10 == 0:
+            return None
+        outcomes: set[tuple[int, int, int, int]] = set()
+        try:
+            for first_inlet in range(5):
+                owner.resource_ledger.bump(FIVE_REVERSE_PREFIX_PORT_COMPOSITIONS)
+                middle_head, middle_tail, first_growth = advance_guarded_border(
+                    head, tail, first_inlet
+                )
+                if middle_tail % 10 == 0:
+                    return None
+                for second_inlet in range(5):
+                    owner.resource_ledger.bump(FIVE_REVERSE_PREFIX_PORT_COMPOSITIONS)
+                    final_head, final_tail, second_growth = advance_guarded_border(
+                        middle_head, middle_tail, second_inlet
+                    )
+                    outcomes.add((final_head, final_tail, first_growth, second_growth))
+        except ValueError:
+            return None
+        if len(outcomes) != 1:
+            return None
+        final_head, final_tail, first_growth, second_growth = next(iter(outcomes))
+        if (
+            final_head != wide.exact_prefix // 10
+            or target.first_width != target.source_width + first_growth
+            or following_width != target.first_width + second_growth
+            or final_tail == 0
+        ):
+            return None
+        trailing = 0
+        while final_tail % 10 == 0:
+            final_tail //= 10
+            trailing += 1
+        return _guard_from_source_parts(
+            following_width, 3, wide.exact_prefix, trailing, final_tail % 10
+        )
+
+
 def selected_continued_width(
     owner: FiveReverseTerm, demand: LucasPhaseDemand, channel: WidthChannel
 ) -> SelectedWidth:
-    """Select up to four physical widths from two separately guarded pairs."""
+    """Select up to six widths from finite source-bound guarded pairs."""
     from .ports import FiveBorderPort
 
     if type(demand) is not LucasPhaseDemand or type(channel) is not WidthChannel:
         raise TypeError("continued width needs its typed phase demand")
-    if demand.has_selection_at_or_after(4):
+    if demand.has_selection_at_or_after(6):
         return SelectedWidth(None, 0, reason="later width needs a closed source seam")
-    if owner.max_steps < 4:
+    needs_extra = demand.has_selection_at_or_after(4)
+    horizon = 6 if needs_extra else 4
+    if owner.max_steps < horizon:
         return SelectedWidth(None, 0, reason="continuation exceeds the step budget")
     receipt, admission_ticks = owner.prefix_continuation_attempt(3)
     if receipt is None:
@@ -119,14 +207,18 @@ def selected_continued_width(
         )
     initial = receipt.initial
     target = receipt.target_guard
+    projected = _next_projected_guard(owner, receipt) if needs_extra else None
+    if needs_extra and projected is None:
+        return SelectedWidth(
+            None, 2, reason="later selected width needs a closed source seam"
+        )
     clearances = (
         initial.initial_nonoverlap_clearance,
         target.initial_nonoverlap_clearance,
-    )
+    ) + (() if projected is None else (projected.initial_nonoverlap_clearance,))
     if any(clearance is None for clearance in clearances):
         return SelectedWidth(None, 2, reason="source clearance is not certified")
-    first_clearance, second_clearance = clearances
-    assert first_clearance is not None and second_clearance is not None
+    checked_clearances = tuple(c for c in clearances if c is not None)
     selection = select_prefix_channels(
         tuple(
             PrefixChannel(
@@ -137,16 +229,19 @@ def selected_continued_width(
                 1,
                 GuardPrecision.CONSERVATIVE,
             )
-            for name, clearance in (
-                ("initial-nonoverlap", first_clearance),
-                ("target-nonoverlap", second_clearance),
+            for name, clearance in zip(
+                ("initial-nonoverlap", "target-nonoverlap", "projected-nonoverlap")[
+                    : len(checked_clearances)
+                ],
+                checked_clearances,
+                strict=True,
             )
         ),
         1,
     )
     if selection.copies != 1:
         return SelectedWidth(None, 2, reason="source clearance is not certified")
-    PhysicalPrefixClock(selection, 4, owner.max_steps)
+    PhysicalPrefixClock(selection, horizon, owner.max_steps)
     if (
         initial.source_width is None
         or initial.first_width is None
@@ -181,16 +276,25 @@ def selected_continued_width(
         raise ArithmeticError(
             "continuation physical seams disagree with guarded widths"
         )
-    widths = (
+    widths: tuple[int, ...] = (
         initial.source_width,
         initial.first_width,
         target.source_width,
         target.first_width,
         target.second_widths[0],
     )
+    if projected is not None:
+        if (
+            projected.source_width != widths[-1]
+            or projected.first_width is None
+            or projected.second_widths is None
+            or len(set(projected.second_widths)) != 1
+        ):
+            return SelectedWidth(None, 2, reason="physical width menu is not singleton")
+        widths += (projected.first_width, projected.second_widths[0])
     residue = sum(
         channel.select(widths[tick + 1] - widths[tick])
-        for tick in range(4)
+        for tick in range(horizon)
         if demand.contains(tick)
     )
     owner.check_open()

@@ -13,8 +13,10 @@ from number_compiler.sequences.five_reverse.term import FiveReverseTerm
 def main() -> None:
     compiler = NumberCompiler()
     original = FiveReverseTerm.source_transfer_with_target
-    for seed, residue in ((2580003, 3), (25801, None)):
-        query = FiveReverseTermQuery(4, seed=seed, max_steps=4, max_state_bits=128)
+    for seed, horizon, residue in ((2580003, 4, 3), (2580003, 6, 3), (25801, 4, None)):
+        query = FiveReverseTermQuery(
+            horizon, seed=seed, max_steps=horizon, max_state_bits=128
+        )
         with patch.object(
             FiveReverseTerm,
             "source_transfer_with_target",
@@ -22,7 +24,7 @@ def main() -> None:
             side_effect=original,
         ) as transfer:
             result = compiler.project_reversal_phase(
-                query, LucasPhaseDemand(4), "birth"
+                query, LucasPhaseDemand(horizon), "birth"
             )
         assert isinstance(result, SelectedWidth)
         assert result.residue_mod9 == residue

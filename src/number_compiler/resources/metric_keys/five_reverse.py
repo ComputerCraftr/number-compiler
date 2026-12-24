@@ -13,6 +13,10 @@ FIVE_REVERSE_PACKED_LOGICAL_DIGIT_READS: Final = (
 FIVE_REVERSE_PACKED_EXECUTED_PAIRS: Final = "five_reverse_packed_executed_pairs"
 FIVE_REVERSE_BITPLANE_PAIRS: Final = "five_reverse_bitplane_pairs"
 FIVE_REVERSE_SOURCE_TRANSFER_TICKS: Final = "five_reverse_source_transfer_ticks"
+FIVE_REVERSE_PREFIX_PORT_COMPOSITIONS: Final = "five_reverse_prefix_port_compositions"
+FIVE_REVERSE_PREFIX_WIDE_GUARD_DIGIT_BOUND: Final = (
+    "five_reverse_prefix_wide_guard_digit_bound"
+)
 FIVE_REVERSE_TWO_END_CELLS: Final = "five_reverse_two_end_cells"
 FIVE_REVERSE_TWO_END_SOURCE_DIGITS: Final = "five_reverse_two_end_source_digits"
 FIVE_REVERSE_TWO_END_PUBLICATIONS: Final = "five_reverse_two_end_publications"

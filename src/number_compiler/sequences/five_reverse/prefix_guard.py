@@ -93,6 +93,36 @@ def _trailing_decimal_zeros(source: int, length: int) -> int:
     return low
 
 
+def _guard_from_source_parts(
+    length: int, width: int, high: int, trailing: int, leading_reversed: int
+) -> PrefixGuardResult | None:
+    """Apply the existing guard to independently authenticated source parts."""
+    reversed_width = length - trailing
+    if reversed_width < width + 1:
+        return None
+    first_width = reversed_width + int(leading_reversed >= 2)
+    result = prefix_transition(high // 10, width, high % 10)
+    if result is None:
+        return None
+    a, b, c, d, e = (n + first_width - width - 1 for n in result.border_widths)
+    second_widths = (a, b, c, d, e)
+    safety = None
+    if len(set(second_widths)) == 1:
+        first_delta = first_width - length
+        second_delta = a - first_width
+        safety = PrefixSafety(first_delta, min(0, first_delta)).then(
+            PrefixSafety(second_delta, min(0, second_delta))
+        )
+    return replace(
+        result,
+        source_width=length,
+        first_width=first_width,
+        second_widths=second_widths,
+        initial_nonoverlap_clearance=reversed_width - width - 1,
+        width_effect=safety,
+    )
+
+
 def source_prefix_after_two(
     source: int, width: int, *, max_state_bits: int
 ) -> PrefixGuardResult | None:
@@ -119,25 +149,5 @@ def source_prefix_after_two(
     if reversed_width < width + 1:
         return None
     leading_reversed = (source // 10**trailing) % 10
-    first_width = reversed_width + int(leading_reversed >= 2)
     high = source // 10 ** (length - width - 1)
-    result = prefix_transition(high // 10, width, high % 10)
-    if result is None:
-        return None
-    a, b, c, d, e = (n + first_width - width - 1 for n in result.border_widths)
-    second_widths = (a, b, c, d, e)
-    safety = None
-    if len(set(second_widths)) == 1:
-        first_delta = first_width - length
-        second_delta = a - first_width
-        first = PrefixSafety(first_delta, min(0, first_delta))
-        second = PrefixSafety(second_delta, min(0, second_delta))
-        safety = first.then(second)
-    return replace(
-        result,
-        source_width=length,
-        first_width=first_width,
-        second_widths=second_widths,
-        initial_nonoverlap_clearance=reversed_width - width - 1,
-        width_effect=safety,
-    )
+    return _guard_from_source_parts(length, width, high, trailing, leading_reversed)
