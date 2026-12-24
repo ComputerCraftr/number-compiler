@@ -70,15 +70,15 @@ def test_other_seed_retains_intermediate_cap() -> None:
 
 
 def test_seed_one_binary_block_power_matches_literal_append() -> None:
-    from number_compiler.sequences.even_reverse.six_value import _repeat
+    from number_compiler.sequences.even_reverse.six_value import repeat_block
 
     for block in ("435120", "054501", "010545", "241314"):
         for count in (0, 1, 2, 3, 7, 8, 13, 31):
             expected = int("1" + block * count, 6)
-            assert _repeat(1, block, count, expected.bit_length()) == expected
+            assert repeat_block(1, block, count, expected.bit_length()) == expected
             if count:
                 with pytest.raises(ValueError, match="state bit budget"):
-                    _repeat(1, block, count, expected.bit_length() - 1)
+                    repeat_block(1, block, count, expected.bit_length() - 1)
 
 
 def test_phase_rows_match_isabelle_source() -> None:

@@ -56,7 +56,7 @@ lemma six_reversed_prefix_below_leading_one:
   shows "six_msd_value (take k (rev xs)) < six_msd_value (1 # ds)"
 proof -
   have prefix_digits: "list_all (\<lambda>d. d < 6) (take k (rev xs))"
-    using digits by simp
+    using digits set_take_subset[of k "rev xs"] by (auto simp: list_all_iff)
   have prefix_width: "length (take k (rev xs)) \<le> length ds"
     using width by simp
   have power_bound: "(6::nat) ^ length (take k (rev xs)) \<le> 6 ^ length ds"
@@ -212,7 +212,7 @@ qed
 lemma six_affine_binary_even:
   "(six_affine factor block ^^ (n+n)) value =
     (six_affine (factor*factor) (block*factor+block) ^^ n) value"
-  using six_funpow_double[of "six_affine factor block" n value]
+  using six_funpow_double[of "six_affine factor block" n "value"]
   by (simp only: six_affine_square)
 
 lemma six_affine_binary_odd:
@@ -224,7 +224,7 @@ lemma six_affine_binary_odd:
 lemma six_repeat_fold_affine:
   "foldl (\<lambda>v d. 6*v+d) value (repeat_word xs n) =
     (six_affine (6 ^ length xs) (six_msd_value xs) ^^ n) value"
-  by (induction n arbitrary: value)
+  by (induction n arbitrary: "value")
      (simp_all add: six_fold_append_value six_affine_def funpow_Suc_right)
 
 ML \<open>

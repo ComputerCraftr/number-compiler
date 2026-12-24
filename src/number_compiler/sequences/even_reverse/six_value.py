@@ -11,7 +11,7 @@ def _append(value: int, digits: str, max_bits: int) -> int:
     return value
 
 
-def _repeat(value: int, block: str, count: int, max_bits: int) -> int:
+def repeat_block(value: int, block: str, count: int, max_bits: int) -> int:
     """Apply x -> 6^len(block) * x + block by binary composition."""
     if not count:
         return value
@@ -33,7 +33,7 @@ def seed_one_value(index: int, max_bits: int) -> int:
         raise BudgetExhausted("state bit budget exceeded")
     cycle, phase = divmod(index - 12, 12)
     left, middle, right, suffix = SIX_PHASE_ROWS[phase]
-    value = _repeat(1, left, cycle, max_bits)
+    value = repeat_block(1, left, cycle, max_bits)
     value = _append(value, middle, max_bits)
-    value = _repeat(value, right, cycle, max_bits)
+    value = repeat_block(value, right, cycle, max_bits)
     return _append(value, suffix, max_bits)
