@@ -8,11 +8,11 @@ text \<open>The data are the concrete extracted row IDs and word table.
   extraction and equality of these data with a physical orbit are separate.\<close>
 
 definition rail_196_151_source_bits :: "bool list" where
-  "rail_196_151_source_bits = map (list_all snd) (take 256 rail_196_151_db)"
+  "rail_196_151_source_bits = map (list_all snd) (takeWhile (\<lambda>xs. length xs = 1) rail_196_151_db)"
 
 lemma rail_196_151_source_commitment_shape:
-  "length (take 256 rail_196_151_db) = 256 \<and>
-    map (map fst) (take 256 rail_196_151_db) = map (\<lambda>i. [i]) [1..<257]"
+  "length (takeWhile (\<lambda>xs. length xs = 1) rail_196_151_db) = 256 \<and>
+    map (map fst) (takeWhile (\<lambda>xs. length xs = 1) rail_196_151_db) = map (\<lambda>i. [i]) [1..<257]"
   unfolding rail_196_151_db_def by code_simp
 
 lemma rail_196_151_source_word_table_distinct:

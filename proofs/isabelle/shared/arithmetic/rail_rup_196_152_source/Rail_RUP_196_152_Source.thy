@@ -8,11 +8,11 @@ text \<open>This finite source table was extracted by executable code.
   source refinement or hash theorem is asserted here.\<close>
 
 definition rail_196_152_source_bits :: "bool list" where
-  "rail_196_152_source_bits = map (list_all snd) (take 256 rail_196_152_db)"
+  "rail_196_152_source_bits = map (list_all snd) (takeWhile (\<lambda>xs. length xs = 1) rail_196_152_db)"
 
 lemma rail_196_152_source_commitment_shape:
-  "length (take 256 rail_196_152_db) = 256 \<and>
-    map (map fst) (take 256 rail_196_152_db) = map (\<lambda>i. [i]) [1..<257]"
+  "length (takeWhile (\<lambda>xs. length xs = 1) rail_196_152_db) = 256 \<and>
+    map (map fst) (takeWhile (\<lambda>xs. length xs = 1) rail_196_152_db) = map (\<lambda>i. [i]) [1..<257]"
   unfolding rail_196_152_db_def rail_196_152_blocks_def by code_simp
 
 lemma rail_196_152_source_word_table_distinct:
