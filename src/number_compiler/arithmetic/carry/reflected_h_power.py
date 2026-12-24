@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import Callable
 from contextlib import closing
 from dataclasses import dataclass
@@ -21,12 +22,12 @@ from number_compiler.arithmetic.automata.temporal_cone import (
 from number_compiler.arithmetic.carry.decimal_slp_action import multiply_decimal_slp
 from number_compiler.arithmetic.carry.reflected_h_periodic import (
     automatic_five_periodic_requested,
+    periodic_cell_parts,
     periodic_kernels,
     periodic_rotor_kernel,
 )
 from number_compiler.arithmetic.carry.reflected_h_prefilter import may_have_small_period
 from number_compiler.arithmetic.carry.reflected_h_rotor_metrics import (
-    observed_periodic_cell_parts,
     publish_rotor_stats,
 )
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
@@ -66,6 +67,19 @@ def _measured_five_ring_default(seed: int, steps: int, multiplier: int) -> bool:
     )
 
 
+def _observed_periodic_cell_parts(
+    cells: tuple[int, ...], ledger: ResourceLedger
+) -> tuple[int, int, int] | None:
+    """Count actual source comparisons only when the experiment is requested."""
+    if os.environ.get("NUMBER_COMPILER_EXPERIMENTAL_PERIODIC_ROTOR") != "1":
+        return periodic_cell_parts(cells)
+    comparisons: list[int] = []
+    result = periodic_cell_parts(cells, comparisons=comparisons)
+    ledger.bump(carry_keys.REFLECTED_H_ROTOR_INLET_CELLS, len(cells))
+    ledger.bump(carry_keys.REFLECTED_H_ROTOR_PERIOD_COMPARISONS, comparisons[0])
+    return result
+
+
 def native_periodic_source_enabled(
     seed: int,
     steps: int,
@@ -98,7 +112,7 @@ def native_periodic_source_enabled(
             cells, horizon = _admit_padded_h_inlet(
                 seed, steps, multiplier, max_state_bits
             )
-            parts = observed_periodic_cell_parts(cells, ledger)
+            parts = _observed_periodic_cell_parts(cells, ledger)
             return parts is not None and len(cells) - parts[0] - parts[1] > horizon
     except BlockContextBudgetExceeded:
         return False
@@ -456,7 +470,7 @@ def _decimal_slp_from_cells(
 
 def _exact_periodic_cell_source(arena: LedgerSLPArena, cells: tuple[int, ...]) -> int:
     """Compile a checked finite source without extending its fringe."""
-    parts = observed_periodic_cell_parts(cells, arena.ledger)
+    parts = _observed_periodic_cell_parts(cells, arena.ledger)
     if parts is None:
         return arena.word(cells)
     left, right, period = parts
