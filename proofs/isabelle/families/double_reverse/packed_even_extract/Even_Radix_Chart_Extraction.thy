@@ -43,7 +43,7 @@ next
       value div base"
       by (rule Suc.IH[OF div_bound])
     have split: "value mod base + base * (value div base) = value"
-      using div_mult_mod_eq[of value base] by (simp add: mult.commute add.commute)
+      using div_mult_mod_eq[of "value" base] by (simp add: mult.commute add.commute)
     show ?thesis using False sub split by simp
   qed
 qed
