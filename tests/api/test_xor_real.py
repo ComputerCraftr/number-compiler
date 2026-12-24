@@ -1,8 +1,10 @@
 """Real XOR observations remain checked and distinct from integer cuts."""
 
 import json
+from dataclasses import replace
 from fractions import Fraction
 from math import isqrt
+from unittest.mock import patch
 
 import pytest
 
@@ -11,6 +13,11 @@ from number_compiler.api.cli import main
 from number_compiler.arithmetic.fields.certified_pi import pi_scaled_floor
 from number_compiler.resources.budget_exhausted import BudgetExhausted
 from number_compiler.sequences.double_reverse.radix_window import RootSeed
+from number_compiler.sequences.xor_rev8 import fixed_marker_band as marker_owner
+from number_compiler.sequences.xor_rev8.fixed_marker_check import (
+    FixedMarkerWitness,
+    check_fixed_marker_witness,
+)
 from tests.api.test_xor_fixed_marker_band import finite_sheet_reference
 
 
@@ -45,6 +52,51 @@ def test_pi_prefix_is_bracketed_without_floats() -> None:
             )
     with pytest.raises(BudgetExhausted):
         pi_scaled_floor(PiOffset(120), 24, 8, lambda _: None)
+
+
+@pytest.mark.parametrize(
+    ("multiplier", "product", "lower", "pairs", "output", "incoming"),
+    [
+        (2, (2, 6, 7, 2), (2,), ((1, 6),), (5,), 0),
+        (3, (3, 5, 3, 4), (4,), ((0, 2),), (7,), 1),
+    ],
+)
+def test_pi_fixed_marker_captured_witness(
+    multiplier: int,
+    product: tuple[int, ...],
+    lower: tuple[int, ...],
+    pairs: tuple[tuple[int, int], ...],
+    output: tuple[int, ...],
+    incoming: int,
+) -> None:
+    source = PiOffset(120)
+    with patch.object(
+        marker_owner, "check_fixed_marker_witness", wraps=check_fixed_marker_witness
+    ) as checked:
+        band = NumberCompiler(shared_cache=False).xor_fixed_marker_band(
+            source, multiplier, 0, 1
+        )
+    assert checked.call_count == 1
+    witness = checked.call_args.args[4]
+    assert witness == FixedMarkerWitness(
+        (3, 7, 1), (1, 1, 0, 3, 7, 5, 5, 2), product, lower, pairs, output, incoming
+    )
+    assert band.digits == output
+    for altered in (
+        replace(witness, whole_lsd=(1, 7, 3)),
+        replace(witness, fraction_msd=(1, 1, 0, 3, 7, 5, 5, 3)),
+    ):
+        with pytest.raises(ValueError, match="pi prefix mismatch"):
+            check_fixed_marker_witness(
+                source,
+                multiplier,
+                0,
+                1,
+                altered,
+                max_state_bits=4096,
+                max_tail_digits=512,
+                charge=lambda _: None,
+            )
 
 
 @pytest.mark.parametrize(
