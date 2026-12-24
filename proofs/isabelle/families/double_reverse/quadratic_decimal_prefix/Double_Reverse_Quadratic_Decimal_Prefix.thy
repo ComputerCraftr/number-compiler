@@ -32,13 +32,15 @@ local_setup \<open>fn lthy =>
    fun derive (scaled, prefix, split, literal, digits) thy =
      let
        val simps = [scaled, @{thm height_pow999}]
-       val norm = Simplifier.rewrite (ctxt |> Simplifier.add_simps simps)
+       val reduce = Simplifier.rewrite (put_simpset HOL_basic_ss ctxt |> Simplifier.add_simps simps)
+       val norm = reduce then_conv Simplifier.rewrite ctxt
        val rhs = Conv.arg_conv (Conv.arg_conv norm)
        val value = Conv.fconv_rule rhs prefix
        val _ = HOLogic.dest_number (#2 (HOLogic.dest_eq (HOLogic.dest_Trueprop (Thm.concl_of value))))
        fun prove th = Goal.prove ctxt [] [] (Thm.concl_of th)
          (fn {context,...} => resolve_tac context [th] 1 THEN
-            ALLGOALS (simp_tac (context |> Simplifier.add_simps simps)))
+            ALLGOALS (simp_tac (put_simpset HOL_basic_ss context |> Simplifier.add_simps simps)) THEN
+            ALLGOALS (simp_tac context))
        val (_, thy') = Local_Theory.note ((literal, []), [value]) thy
      in snd (Local_Theory.note ((digits, []), map prove split) thy') end
  in fold derive
