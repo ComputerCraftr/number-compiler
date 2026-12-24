@@ -11,9 +11,11 @@ from importlib.util import find_spec
 from number_compiler import DoubleReverseTermQuery, NumberCompiler
 
 
-def _cli(*args: str, expected: int = 0) -> subprocess.CompletedProcess[str]:
+def _cli(
+    *args: str, expected: int = 0, family: str = "2rev10"
+) -> subprocess.CompletedProcess[str]:
     result = subprocess.run(
-        [sys.executable, "-B", "-I", "-m", "number_compiler", "2rev10", *args],
+        [sys.executable, "-B", "-I", "-m", "number_compiler", family, *args],
         capture_output=True,
         text=True,
         timeout=30,
@@ -107,6 +109,35 @@ def _seeds(compiler: NumberCompiler) -> None:
     assert (
         "even physical tick" in _cli("--seed", "1/7", "--nth", "1", expected=2).stderr
     )
+
+
+def _reverse_add_roots() -> None:
+    for root, rational, tick in (
+        ("root(3,1/8)", "1/2", 1),
+        ("root(3,1/8)", "1/2", 2),
+        ("root(3,1/343)", "1/7", 2),
+        ("sqrt(9801)", "99", 2),
+    ):
+        args = ("--nth", str(tick), "--format", "json")
+        actual = json.loads(_cli("--seed", root, *args, family="reverse-add").stdout)
+        expected = json.loads(
+            _cli("--seed", rational, *args, family="reverse-add").stdout
+        )
+        assert actual["value"] == expected["value"]
+    for source in ("root(3,2)", "120+pi"):
+        result = _cli("--seed", source, "--nth", "1", family="reverse-add", expected=2)
+        assert "supports exact rational seeds only" in result.stderr
+    for flag, limit in (("--max-steps", "0"), ("--max-state-bits", "2")):
+        _cli(
+            "--seed",
+            "root(3,1/8)",
+            "--nth",
+            "1",
+            flag,
+            limit,
+            family="reverse-add",
+            expected=2,
+        )
 
 
 def _cut_windows(compiler: NumberCompiler) -> None:
@@ -208,6 +239,7 @@ def main() -> None:
     )
     compiler = NumberCompiler(shared_cache=False)
     _seeds(compiler)
+    _reverse_add_roots()
     _cut_windows(compiler)
     _growing_edge()
     print(f"Passed {mode} exact seed API, CLI, refusals and cut windows")

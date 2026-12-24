@@ -123,3 +123,63 @@ def test_truncate_once_is_not_canonical_two_tick_reissue() -> None:
         result = compiler.nth(ReverseAddTermQuery(2, seed=source))
         assert 910 * result == 15789 * scale - 3140
         assert Fraction(result, scale) != canonical
+
+
+@pytest.mark.parametrize(
+    ("root", "rational", "tick", "expected"),
+    (
+        ("root(3,1/8)", "1/2", 1, "1"),
+        ("root(3,1/8)", "1/2", 2, "11/10"),
+        ("root(3,1/343)", "1/7", 2, None),
+        ("sqrt(9801)", "99", 1, "198"),
+        ("sqrt(9801)", "99", 2, "1089"),
+    ),
+)
+def test_exact_root_uses_existing_reverse_add_source(
+    root: str,
+    rational: str,
+    tick: int,
+    expected: str | None,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    values: list[str] = []
+    for source in (root, rational):
+        assert (
+            main(
+                [
+                    "reverse-add",
+                    "--seed",
+                    source,
+                    "--nth",
+                    str(tick),
+                    "--format",
+                    "json",
+                ],
+                shared_cache=False,
+            )
+            == 0
+        )
+        values.append(json.loads(capsys.readouterr().out)["value"])
+    assert values[0] == values[1]
+    if expected is not None:
+        assert values[0] == expected
+
+
+def test_reverse_add_root_source_refuses_missing_exactness_and_caps(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    for source in ("root(3,2)", "120+pi"):
+        assert (
+            main(["reverse-add", "--seed", source, "--nth", "1"], shared_cache=False)
+            == 2
+        )
+        assert "supports exact rational seeds only" in capsys.readouterr().err
+    for flags in (("--max-steps", "0"), ("--max-state-bits", "2")):
+        assert (
+            main(
+                ["reverse-add", "--seed", "root(3,1/8)", "--nth", "1", *flags],
+                shared_cache=False,
+            )
+            == 2
+        )
+        capsys.readouterr()

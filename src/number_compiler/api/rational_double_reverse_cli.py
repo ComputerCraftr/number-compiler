@@ -17,6 +17,26 @@ if TYPE_CHECKING:
     from number_compiler.arithmetic.fields.certified_pi import PiOffset
 
 
+def normalize_reverse_add_source(
+    source: object, max_state_bits: int
+) -> Fraction | None:
+    """Reduce exact rational roots to the existing rational source boundary."""
+    from fractions import Fraction
+
+    from number_compiler.sequences.double_reverse.radix_window import (
+        RootSeed,
+        exact_root,
+    )
+
+    if isinstance(source, Fraction):
+        return source
+    if isinstance(source, RootSeed):
+        return exact_root(
+            source.radicand, source.degree, max_state_bits, label="reverse-add"
+        )
+    return None
+
+
 @dataclass(frozen=True, slots=True)
 class RationalDoubleReverseRequest:
     seed: Fraction

@@ -52,6 +52,7 @@ from number_compiler.api.query_types import (
 from number_compiler.api.rational_double_reverse_cli import (
     RationalDoubleReverseRequest,
     SquareRootDoubleReverseRequest,
+    normalize_reverse_add_source,
 )
 from number_compiler.api.registry_cli import family_option_groups, presentation_options
 from number_compiler.api.xor_issued_cut_cli import (
@@ -563,11 +564,11 @@ def parse_request(
             and args.seed is not None
             and type(args.seed) is not int
         ):
-            from fractions import Fraction
-
-            if isinstance(args.seed, Fraction):
-                return _rational_double_reverse_request(args, demanded_family)
-            raise ValueError("reverse-add supports exact rational seeds only")
+            source = normalize_reverse_add_source(args.seed, args.max_state_bits)
+            if source is None:
+                raise ValueError("reverse-add supports exact rational seeds only")
+            args.seed = source
+            return _rational_double_reverse_request(args, demanded_family)
         if (
             demanded_family is not None
             and demanded_family
