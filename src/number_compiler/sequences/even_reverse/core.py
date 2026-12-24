@@ -127,6 +127,17 @@ def nth(
         from number_compiler.sequences.even_reverse.six_value import seed_one_value
 
         return seed_one_value(index, max_bits)
+    if (
+        seed == 1
+        and multiplier == 2
+        and max_scratch_nodes is not None
+        and os.environ.get("NUMBER_COMPILER_EXPERIMENTAL_EVEN_H") == "1"
+    ):
+        from number_compiler.sequences.even_reverse.dyadic_entry import try_dyadic_entry
+
+        direct = try_dyadic_entry(radix, index, max_bits, max_scratch_nodes)
+        if direct is not None:
+            return direct
     value = seed
     consumed = 0
     requested = (

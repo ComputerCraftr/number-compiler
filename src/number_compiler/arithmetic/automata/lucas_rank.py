@@ -97,3 +97,25 @@ class MaskedFace:
             else 0
             for residue in range(period)
         )
+
+
+def rule90_source_point(face: MaskedFace, bit: int) -> int:
+    """Read one bit of the unshifted binary Lucas source without a row."""
+    if not isinstance(face, MaskedFace) or face.fixed:
+        raise ValueError("Rule 90 source requires an unshifted masked face")
+    if type(bit) is not int or bit < 0:
+        raise ValueError("Rule 90 bit must be a nonnegative integer")
+    return int(bit % 2 == 0 and (bit // 2) & ~face.free == 0)
+
+
+def rule90_source_window(
+    face: MaskedFace, start: int, count: int, *, max_bits: int
+) -> bytes:
+    """Read an explicitly bounded source interval without an expanded row."""
+    if not isinstance(face, MaskedFace) or face.fixed:
+        raise ValueError("Rule 90 source requires an unshifted masked face")
+    if any(type(value) is not int or value < 0 for value in (start, count, max_bits)):
+        raise ValueError("invalid Rule 90 window")
+    if count > max_bits:
+        raise ValueError("Rule 90 window budget exceeded")
+    return bytes(rule90_source_point(face, start + offset) for offset in range(count))
