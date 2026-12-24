@@ -98,7 +98,7 @@ def parse(cnf: bytes, proof: bytes) -> ImportedRup:
         raise ValueError("DIMACS bounds exceeded")
     if len(rows) != count:
         raise ValueError("DIMACS clause count mismatch")
-    clauses = []
+    clauses: list[Clause] = []
     for row in rows:
         values = _numbers(row)
         if not values or values[-1] != 0 or 0 in values[:-1]:
@@ -199,7 +199,7 @@ def load_retained(root: Path, seed: int, cut: int) -> ImportedRup:
         ) != ("completed", 0, True):
             raise ValueError("source receipt did not finish cleanly")
         for key in ("git_source_before", "git_source_after"):
-            source = guard.get(key)
+            source: dict[str, object] | None = guard.get(key)
             if (
                 not isinstance(source, dict)
                 or source.get("git_commit") != _REVISION

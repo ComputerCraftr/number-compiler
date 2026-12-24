@@ -118,8 +118,12 @@ def test_source_mode_reconstructs_before_accepting_cnf(
         calls.append((seed, cut))
         return source
 
+    def boundary(actual: object) -> bytes:
+        assert actual is source
+        return expected
+
     monkeypatch.setattr(source_verifier, "reconstruct", reconstruct)
-    monkeypatch.setattr(source_verifier, "_boundary_cnf", lambda actual: expected)
+    monkeypatch.setattr(source_verifier, "_boundary_cnf", boundary)
     assert importer.load_source_bound(12, 108, cnf, proof).variables == 257
     assert calls == [(12, 108)]
     cnf.write_bytes(expected.replace(b"\n1 0\n", b"\n-1 0\n", 1))
