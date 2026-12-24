@@ -450,4 +450,10 @@ definition rail_196_151_proof :: "rup_line list" where
   ([(269,False)],[426,425]),
   ([],[427,428,429,430,431,432,433,434,435,436,437,438,439,257])]"
 
+ML \<open>
+ val checked = @{thms rail_196_151_db_def rail_196_151_proof_def};
+ val _ = if null (Thm_Deps.all_oracles checked) then () else error "oracle";
+ val _ = if Thm_Deps.has_skip_proof checked then error "skipped proof" else ();
+\<close>
+
 end

@@ -272,7 +272,12 @@ def render(imported: ImportedRup, seed: int, cut: int) -> str:
         f"theory Rail_RUP_{seed}_{cut}\n  imports Rail_RUP_Soundness.Rail_RUP_Soundness\nbegin\n\n"
         f"text \\<open>Untrusted parsed data; no physical source theorem is asserted.\\<close>\n\n"
         f'definition {name}_db :: rup_db where\n  "{name}_db = [\n  {db}]"\n\n'
-        f'definition {name}_proof :: "rup_line list" where\n  "{name}_proof = [\n  {proof}]"\n\nend\n'
+        f'definition {name}_proof :: "rup_line list" where\n  "{name}_proof = [\n  {proof}]"\n\n'
+        "ML \\<open>\n"
+        f" val checked = @{{thms {name}_db_def {name}_proof_def}};\n"
+        ' val _ = if null (Thm_Deps.all_oracles checked) then () else error "oracle";\n'
+        ' val _ = if Thm_Deps.has_skip_proof checked then error "skipped proof" else ();\n'
+        "\\<close>\n\nend\n"
     )
 
 
