@@ -18,7 +18,7 @@ from number_compiler.sequences.double_reverse.radix_window import RootSeed
 def run() -> None:
     """Count real kernel, source and checker calls for installed requests."""
     compiler = NumberCompiler(shared_cache=False)
-    kernel = octal_spatial_action._word_kernel()
+    kernel = octal_spatial_action.octal_word_kernel()
     calls = checker = source_scans = 0
 
     def observed(*args: int) -> tuple[tuple[int, int, int], ...]:
@@ -45,7 +45,7 @@ def run() -> None:
                 before = calls
                 with patch.object(
                     octal_spatial_action,
-                    "_word_kernel",
+                    "octal_word_kernel",
                     return_value=observed if kernel else None,
                 ):
                     actual = compiler.xor_fixed_marker_band(source, multiplier, -4, 12)
@@ -54,7 +54,7 @@ def run() -> None:
                 assert calls - before == int(kernel is not None)
         with patch.object(
             octal_spatial_action,
-            "_word_kernel",
+            "octal_word_kernel",
             return_value=observed if kernel else None,
         ):
             before = calls

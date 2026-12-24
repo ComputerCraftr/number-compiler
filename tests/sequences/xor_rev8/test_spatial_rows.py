@@ -439,7 +439,7 @@ def test_native_interval_fold_before_paired_grammar(
     def forbidden(*_args: object, **_kwargs: object) -> Never:
         pytest.fail("paired grammar was constructed before native interval folding")
 
-    monkeypatch.setattr(actions, "_word_kernel", lambda: oracle)
+    monkeypatch.setattr(actions, "octal_word_kernel", lambda: oracle)
     monkeypatch.setenv("NUMBER_COMPILER_REV8_WORD_RAM", "1")
     monkeypatch.setenv("NUMBER_COMPILER_ENABLE_XOR_REV8_SPATIAL", "1")
     monkeypatch.setattr(spatial_rows, "pair_reflected_word", forbidden)
@@ -459,7 +459,7 @@ def test_interval_native_invalid_receipt_refuses(
     ) -> tuple[tuple[int, int, int], ...]:
         return ((0, 0, 9),) * 2
 
-    monkeypatch.setattr(actions, "_word_kernel", lambda: malformed)
+    monkeypatch.setattr(actions, "octal_word_kernel", lambda: malformed)
     ledger = ResourceLedger()
     scratch = ledger.register("invalid-native-scratch", "temporary_work")
     arena = LedgerSLPArena(ledger, "invalid-native", "test")

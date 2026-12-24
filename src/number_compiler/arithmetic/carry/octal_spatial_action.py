@@ -34,7 +34,8 @@ _WORD_COLUMNS = "xor_rev8_spatial_word_columns"
 
 
 @cache
-def _word_kernel() -> Callable[..., tuple[tuple[int, int, int], ...]] | None:
+def octal_word_kernel() -> Callable[..., tuple[tuple[int, int, int], ...]] | None:
+    """Resolve the optional shared native octal word action once."""
     try:
         module = import_module("number_compiler.kernels._reverse_quotients")
     except ModuleNotFoundError as error:
@@ -188,7 +189,7 @@ class OctalSpatialAction:
             or self.ledger.max_cache_entries is not None
         ):
             return None
-        kernel = _word_kernel()
+        kernel = octal_word_kernel()
         if kernel is None:
             return None
 
@@ -267,7 +268,7 @@ class OctalSpatialAction:
             or os.environ.get("NUMBER_COMPILER_REV8_WORD_RAM") != "1"
         ):
             return None
-        kernel = _word_kernel()
+        kernel = octal_word_kernel()
         if kernel is None:
             return None
         x = y = 0

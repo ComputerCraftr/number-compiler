@@ -12,9 +12,9 @@ def native_marker_response(
         or not 8 <= len(pairs) <= 20
     ):
         return None
-    from number_compiler.arithmetic.carry.octal_spatial_action import _word_kernel
+    from number_compiler.arithmetic.carry.octal_spatial_action import octal_word_kernel
 
-    kernel = _word_kernel()
+    kernel = octal_word_kernel()
     if kernel is None:
         return None
     from number_compiler.arithmetic.carry.octal_word import octal_word_response

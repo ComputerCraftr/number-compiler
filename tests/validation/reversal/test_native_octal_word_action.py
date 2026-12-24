@@ -128,7 +128,7 @@ def test_native_word_runs_through_physical_row_owner(
         return rows
 
     monkeypatch.setenv("NUMBER_COMPILER_REV8_WORD_RAM", "1")
-    monkeypatch.setattr(octal_actions, "_word_kernel", lambda: checked_kernel)
+    monkeypatch.setattr(octal_actions, "octal_word_kernel", lambda: checked_kernel)
     ledger = ResourceLedger()
     scratch = ledger.register("native-octal-physical-scratch", "temporary_work")
     arena = LedgerSLPArena(ledger, "native-octal-physical", "test")

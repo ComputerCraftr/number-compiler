@@ -296,7 +296,7 @@ def fixed_marker_band(
         native_marker_response(pairs, multiplier, incoming) if allow_native else None
     )
     if output is None:
-        output = []
+        output = list[int]()
         for left, right in pairs:
             incoming, product_digit = divmod(multiplier * right + incoming, 8)
             output.append(left ^ product_digit)
