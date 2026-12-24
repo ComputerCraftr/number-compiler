@@ -395,7 +395,7 @@ lemma even_low_trim_decomposition:
 
 lemma even_word_append_high_zeros:
   "even_word_value b (digits @ replicate n 0) = even_word_value b digits"
-  by (induction digits) simp_all
+  by (induction n) (simp_all add: even_word_value_append)
 
 lemma even_reverse_pass_low_normalization:
   "snd (even_low_trim
@@ -490,8 +490,8 @@ proof (induction digits)
   then show ?case by (simp add: even_low_trim_zero_prefix even_high_trim_def)
 next
   case (Cons digit digits)
-  then show ?case by (cases "digit = 0")
-    (simp_all add: Let_def even_high_trim_append_zeros)
+  then show ?case using even_high_trim_append_zeros[of "digit # digits" n]
+    by (cases "digit = 0") (simp_all add: Let_def)
 qed
 
 lemma even_multiply_zero_prefix:
@@ -511,13 +511,12 @@ proof -
   have split: "digits = even_high_trim digits @ replicate ?n 0"
     by (rule even_high_trim_decomposition)
   have reversed: "rev digits = replicate ?n 0 @ rev (even_high_trim digits)"
-    using split by simp
+    using arg_cong[OF split, of rev] by simp
   have multiplied:
     "even_word_multiply b m 0 (rev digits) =
       replicate ?n 0 @ even_word_multiply b m 0 (rev (even_high_trim digits))"
-    using even_multiply_zero_prefix[OF assms, of m ?n "rev (even_high_trim digits)"]
-      reversed by simp
-  show ?thesis using multiplied even_normalized_append_high_zeros by simp
+    by (subst reversed) (rule even_multiply_zero_prefix[OF assms])
+  show ?thesis by (subst multiplied) (simp add: even_normalized_append_high_zeros)
 qed
 
 lemma even_normalized_reverse_high_trim:
@@ -527,7 +526,7 @@ proof -
   let ?n = "fst (even_low_trim (rev digits))"
   have split: "digits = even_high_trim digits @ replicate ?n 0"
     by (rule even_high_trim_decomposition)
-  show ?thesis using split by (simp add: even_low_trim_zero_prefix)
+  show ?thesis by (subst split) (simp add: even_low_trim_zero_prefix)
 qed
 
 lemma even_high_trim_last_nonzero:
@@ -547,7 +546,7 @@ lemma even_normalized_reverse_high_trim_value:
 proof -
   have head: "rev (even_high_trim digits) = [] \<or>
       hd (rev (even_high_trim digits)) \<noteq> 0"
-    using even_high_trim_last_nonzero[of digits] by (cases "even_high_trim digits") simp_all
+    using even_high_trim_last_nonzero[of digits] by (metis hd_rev rev_is_Nil_conv)
   have low: "snd (even_low_trim (rev (even_high_trim digits))) =
       rev (even_high_trim digits)"
     by (rule even_low_trim_nonzero_head[OF head])
