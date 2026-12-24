@@ -527,7 +527,35 @@ def parse_request(
                 args, route, capabilities[route.family]
             )
             return replace(oeis_request, public_name=public_name)
-        if demanded_family is FamilyId.DOUBLE_REVERSE and type(args.seed) is not int:
+        if (
+            demanded_family is FamilyId.REVERSE_ADD
+            and type(args.seed) is int
+            and {"max_steps", "max_state_bits"} & set(getattr(args, "_specified", {}))
+        ):
+            raise ValueError("reverse-add rational limits require a noninteger seed")
+        if (
+            demanded_family is FamilyId.REVERSE_ADD
+            and args.seed is not None
+            and type(args.seed) is not int
+        ):
+            from fractions import Fraction
+
+            if isinstance(args.seed, Fraction):
+                return _rational_double_reverse_request(args, demanded_family)
+            raise ValueError("reverse-add supports exact rational seeds only")
+        if (
+            demanded_family is not None
+            and demanded_family
+            in (
+                FamilyId.DOUBLE_REVERSE,
+                FamilyId.FIVE_REVERSE,
+                FamilyId.TWO_REVERSE_SIX,
+                FamilyId.THREE_REVERSE_SIX,
+                FamilyId.TWO_REVERSE_FOURTEEN,
+            )
+            and args.seed is not None
+            and type(args.seed) is not int
+        ):
             from fractions import Fraction
 
             from number_compiler.sequences.double_reverse.radix_window import (
@@ -536,17 +564,30 @@ def parse_request(
             )
 
             if isinstance(args.seed, Fraction):
-                return _rational_double_reverse_request(args)
+                return _rational_double_reverse_request(args, demanded_family)
             if isinstance(args.seed, RootSeed):
                 root = exact_root(
-                    args.seed.radicand, args.seed.degree, args.max_state_bits
+                    args.seed.radicand,
+                    args.seed.degree,
+                    args.max_state_bits,
+                    label=demanded_family.value,
                 )
-                if root is not None:
-                    args.seed = root.numerator if root.denominator == 1 else root
-                    if isinstance(args.seed, Fraction):
-                        return _rational_double_reverse_request(args)
-                else:
-                    return _square_root_double_reverse_request(args)
+                if root is None:
+                    return _square_root_double_reverse_request(args, demanded_family)
+                args.seed = root.numerator if root.denominator == 1 else root
+                if isinstance(args.seed, Fraction):
+                    return _rational_double_reverse_request(args, demanded_family)
+            else:
+                raise ValueError("invalid radix-marked seed")
+        if demanded_family in (
+            FamilyId.FIVE_REVERSE,
+            FamilyId.TWO_REVERSE_SIX,
+            FamilyId.THREE_REVERSE_SIX,
+            FamilyId.TWO_REVERSE_FOURTEEN,
+        ) and {"root_band_start", "root_band_count", "max_radix_work"} & set(
+            getattr(args, "_specified", {})
+        ):
+            raise ValueError("root band bounds require an irrational root seed")
         request = _request_from_args(args, capabilities)
         if route is not None and public_name in route.aliases:
             return replace(request, public_name=public_name)
@@ -668,6 +709,7 @@ def _nth_index(args: argparse.Namespace, limit: int) -> tuple[int, IndexPresenta
 
 def _rational_double_reverse_request(
     args: argparse.Namespace,
+    family: FamilyId = FamilyId.DOUBLE_REVERSE,
 ) -> RationalDoubleReverseRequest:
     allowed = {
         "seed",
@@ -679,8 +721,12 @@ def _rational_double_reverse_request(
         "max_index_bits",
         "output_base",
     }
+    if family is FamilyId.REVERSE_ADD:
+        allowed.add("base")
     if args.nth is None or args.info or set(getattr(args, "_specified", {})) - allowed:
-        raise ValueError("noninteger 2rev10 supports only even --nth value queries")
+        if family is FamilyId.DOUBLE_REVERSE:
+            raise ValueError("noninteger 2rev10 supports only even --nth value queries")
+        raise ValueError(f"noninteger {family.value} supports only --nth value queries")
     limit = require_integer(args.max_index_bits, "--max-index-bits", 1)
     return RationalDoubleReverseRequest(
         args.seed,
@@ -692,11 +738,14 @@ def _rational_double_reverse_request(
         ),
         args.max_steps,
         args.max_state_bits,
+        family,
+        args.base if family is FamilyId.REVERSE_ADD else 10,
     )
 
 
 def _square_root_double_reverse_request(
     args: argparse.Namespace,
+    family: FamilyId = FamilyId.DOUBLE_REVERSE,
 ) -> SquareRootDoubleReverseRequest:
     allowed = {
         "seed",
@@ -710,20 +759,46 @@ def _square_root_double_reverse_request(
         "spatial_band_count",
         "no_value",
     }
-    if (
-        args.nth is None
-        or args.info != [ObservationId.SPATIAL_DIGIT_BAND.value]
-        or set(getattr(args, "_specified", {})) - allowed
-    ):
-        raise ValueError(
-            "square-root 2rev10 needs even --nth and --info spatial.digit-band"
-        )
+    if family is FamilyId.DOUBLE_REVERSE:
+        if (
+            args.nth is None
+            or args.info != [ObservationId.SPATIAL_DIGIT_BAND.value]
+            or set(getattr(args, "_specified", {})) - allowed
+        ):
+            raise ValueError(
+                "square-root 2rev10 needs even --nth and --info spatial.digit-band"
+            )
+        band_start, band_count = args.spatial_band_start, args.spatial_band_count
+    else:
+        allowed = {
+            "seed",
+            "nth",
+            "format",
+            "max_output_bits",
+            "max_steps",
+            "max_state_bits",
+            "max_index_bits",
+            "root_band_start",
+            "root_band_count",
+            "max_radix_work",
+        }
+        if (
+            args.nth is None
+            or args.info
+            or set(getattr(args, "_specified", {})) - allowed
+        ):
+            raise ValueError("root source needs even --nth and root-band bounds")
+        band_start, band_count = args.root_band_start, args.root_band_count
+        if band_start is None or band_count is None:
+            raise ValueError(
+                "root source requires --root-band-start and --root-band-count"
+            )
     from number_compiler.api.spatial_band_observation import admit_bounds
 
     limit = require_integer(args.max_index_bits, "--max-index-bits", 1)
     ticks = bounded_index(args.nth, limit)
-    start = require_integer(args.spatial_band_start, "radix window start")
-    count = require_integer(args.spatial_band_count, "radix window count", 1, 4096)
+    start = require_integer(band_start, "radix window start")
+    count = require_integer(band_count, "radix window count", 1, 4096)
     admit_bounds(start, count, limit, max_output_bits=args.max_output_bits)
     return SquareRootDoubleReverseRequest(
         args.seed.radicand,
@@ -738,6 +813,12 @@ def _square_root_double_reverse_request(
         start,
         count,
         args.seed.degree,
+        family,
+        (
+            1_000_000
+            if family is FamilyId.DOUBLE_REVERSE or args.max_radix_work is None
+            else require_integer(args.max_radix_work, "maximum radix work", 1)
+        ),
     )
 
 

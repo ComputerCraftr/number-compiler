@@ -16,6 +16,7 @@ from number_compiler.api.elementary_payloads import (
     ScalarTermPayload,
 )
 from number_compiler.api.query_types import FirstPalindromeQuery, TermQuery
+from number_compiler.api.radix_reverse_domain import RadixReverseAPI
 from number_compiler.api.reverse_payloads import (
     DoubleReverseTermPayload,
     FiveReverseTermPayload,
@@ -35,8 +36,6 @@ from number_compiler.resources.metric_keys import shared as _shared_metrics
 from number_compiler.resources.output_stream_metrics import measured_output_stream
 
 if TYPE_CHECKING:
-    from fractions import Fraction
-
     from number_compiler.api.query_types import (
         AntihydraTermQuery,
         DoubleReverseTermQuery,
@@ -485,7 +484,7 @@ class _RetentionSlot:
     owner: object | None
 
 
-class NumberCompiler:
+class NumberCompiler(RadixReverseAPI):
     """Project and materialize exact nth terms without family-specific frontends.
 
     A367620 uses one-based OEIS indices. Other iteration indices are zero-based.
@@ -767,120 +766,6 @@ class NumberCompiler:
 
         return collatz_radial_character_value(
             require_integer(seed, "seed", 1), require_integer(order, "order", 0)
-        )
-
-    def nth_rational_double_reverse(
-        self,
-        seed: Fraction,
-        ticks: int,
-        *,
-        max_steps: int = 4096,
-        max_state_bits: int = 4096,
-    ) -> Fraction:
-        """Read an even physical tick in the original radix-marked frame.
-
-        A terminating seed retains its initial decimal scale. A repeating
-        seed uses an open infinite tail: right carry, then ordinary doubling.
-        """
-        from number_compiler.api.query_types import DoubleReverseTermQuery
-        from number_compiler.sequences.double_reverse.rational import (
-            checked_finite_marker,
-            checked_finite_readout,
-            finite_radix_scale,
-            iterate_repeating,
-            require_even_inputs,
-            validate_finite_scale,
-        )
-
-        require_even_inputs(seed, ticks, max_steps, max_state_bits)
-        scale = finite_radix_scale(seed, max_state_bits)
-        if scale is None:
-            return iterate_repeating(seed, ticks, max_state_bits)
-        if not ticks:
-            validate_finite_scale(seed, scale, max_state_bits)
-            return seed
-        source_integer = checked_finite_marker(seed, scale, max_state_bits)
-        value = self.nth(
-            DoubleReverseTermQuery(
-                ticks,
-                seed=source_integer,
-                max_steps=max_steps,
-                max_state_bits=max_state_bits,
-            ),
-            max_bits=max_state_bits,
-        )
-        return checked_finite_readout(value, scale)
-
-    def sqrt_double_reverse_band(
-        self,
-        radicand: Fraction,
-        ticks: int,
-        start: int,
-        count: int,
-        *,
-        max_steps: int = 4096,
-        max_state_bits: int = 4096,
-        max_work: int = 1_000_000,
-    ) -> tuple[int, ...]:
-        """Read an exact even-tick window for an irrational square-root seed."""
-        return self.root_double_reverse_band(
-            radicand,
-            2,
-            ticks,
-            start,
-            count,
-            max_steps=max_steps,
-            max_state_bits=max_state_bits,
-            max_work=max_work,
-        )
-
-    def nth_root_double_reverse(
-        self,
-        radicand: Fraction,
-        degree: int,
-        ticks: int,
-        *,
-        max_steps: int = 4096,
-        max_state_bits: int = 4096,
-    ) -> Fraction:
-        """Evaluate a rational perfect-root source at an even tick."""
-        from number_compiler.sequences.double_reverse.radix_window import exact_root
-        from number_compiler.sequences.double_reverse.rational import (
-            require_even_inputs,
-        )
-
-        require_even_inputs(radicand, ticks, max_steps, max_state_bits)
-        root = exact_root(radicand, degree, max_state_bits)
-        if root is None:
-            raise ValueError("irrational root requires a digit band")
-        return self.nth_rational_double_reverse(
-            root, ticks, max_steps=max_steps, max_state_bits=max_state_bits
-        )
-
-    def root_double_reverse_band(
-        self,
-        radicand: Fraction,
-        degree: int,
-        ticks: int,
-        start: int,
-        count: int,
-        *,
-        max_steps: int = 4096,
-        max_state_bits: int = 4096,
-        max_work: int = 1_000_000,
-    ) -> tuple[int, ...]:
-        """Read a window for an irrational exact nth-root source."""
-        from number_compiler.sequences.double_reverse.radix_window import root_even_band
-
-        return root_even_band(
-            radicand,
-            ticks,
-            start,
-            count,
-            max_steps=max_steps,
-            max_state_bits=max_state_bits,
-            max_work=max_work,
-            degree=degree,
         )
 
     def nth(self, query: TermQuery, *, max_bits: int = 1_000_000) -> int:

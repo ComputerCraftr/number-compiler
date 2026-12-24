@@ -22,6 +22,8 @@ class RationalDoubleReverseRequest:
     presentation: PresentationOptions
     max_steps: int
     max_state_bits: int
+    family: FamilyId = FamilyId.DOUBLE_REVERSE
+    base: int = 10
 
 
 def execute_rational_double_reverse(
@@ -36,26 +38,39 @@ def execute_rational_double_reverse(
 
     presentation = request.presentation
     if presentation.format is OutputFormat.SYMBOLIC:
-        raise ValueError("noninteger 2rev10 supports value or JSON output")
-    value = NumberCompiler(
-        max_cached_terms=0, shared_cache=shared_cache
-    ).nth_rational_double_reverse(
-        request.seed,
-        request.index,
-        max_steps=request.max_steps,
-        max_state_bits=request.max_state_bits,
-    )
+        raise ValueError(
+            f"noninteger {request.family.value} supports value or JSON output"
+        )
+    compiler = NumberCompiler(max_cached_terms=0, shared_cache=shared_cache)
+    if request.family is FamilyId.REVERSE_ADD:
+        value = compiler.nth_rational_reverse_add(
+            request.seed,
+            request.index,
+            request.base,
+            max_steps=request.max_steps,
+            max_state_bits=request.max_state_bits,
+        )
+    else:
+        value = compiler.nth_rational_reverse(
+            request.seed,
+            request.index,
+            request.family,
+            max_steps=request.max_steps,
+            max_state_bits=request.max_state_bits,
+        )
     bits = value.numerator.bit_length()
     if value.denominator != 1:
         bits += value.denominator.bit_length()
     if bits > presentation.max_output_bits:
-        raise BudgetExhausted("rational 2rev10 value exceeds --max-output-bits")
+        raise BudgetExhausted(
+            f"rational {request.family.value} value exceeds --max-output-bits"
+        )
     rendered = radix_string(value.numerator, presentation.output_base)
     if value.denominator != 1:
         rendered += "/" + radix_string(value.denominator, presentation.output_base)
     if presentation.format is OutputFormat.JSON:
         packet = query_result(
-            family=FamilyId.DOUBLE_REVERSE.value,
+            family=request.family.value,
             index=request.index,
             index_unit=IndexUnit.ITERATIONS.value,
             output_base=presentation.output_base,
@@ -78,6 +93,8 @@ class SquareRootDoubleReverseRequest:
     start: int
     count: int
     degree: int = 2
+    family: FamilyId = FamilyId.DOUBLE_REVERSE
+    max_work: int = 1_000_000
 
 
 def execute_square_root_double_reverse(
@@ -92,20 +109,29 @@ def execute_square_root_double_reverse(
     from number_compiler.resources.budget_exhausted import BudgetExhausted
 
     if request.presentation.format is OutputFormat.SYMBOLIC:
-        raise ValueError("square-root 2rev10 supports a decimal band or JSON")
+        if request.family is FamilyId.DOUBLE_REVERSE:
+            raise ValueError("square-root 2rev10 supports a decimal band or JSON")
+        raise ValueError(f"root {request.family.value} supports a radix band or JSON")
+    from number_compiler.api.radix_reverse_domain import radix_reverse_domain
+
+    radix, _multiplier = radix_reverse_domain(request.family)
     count = require_integer(request.count, "radix window count", 1, 4096)
-    if count * 4 > request.presentation.max_output_bits:
-        raise BudgetExhausted("2rev10 digit band exceeds --max-output-bits")
+    if count * radix.bit_length() > request.presentation.max_output_bits:
+        raise BudgetExhausted(
+            f"{request.family.value} digit band exceeds --max-output-bits"
+        )
     digits = NumberCompiler(
         max_cached_terms=0, shared_cache=shared_cache
-    ).root_double_reverse_band(
+    ).root_reverse_band(
         request.radicand,
         request.degree,
         request.index,
         request.start,
         count,
+        request.family,
         max_steps=request.max_steps,
         max_state_bits=request.max_state_bits,
+        max_work=request.max_work,
     )
     info: dict[str, dict[str, JsonValue]] = {
         ObservationId.SPATIAL_DIGIT_BAND.value: {
@@ -116,10 +142,10 @@ def execute_square_root_double_reverse(
     }
     if request.presentation.format is OutputFormat.JSON:
         packet = query_result(
-            family=FamilyId.DOUBLE_REVERSE.value,
+            family=request.family.value,
             index=request.index,
             index_unit=IndexUnit.ITERATIONS.value,
-            output_base=10,
+            output_base=radix,
             value=None,
             info=info,
         )

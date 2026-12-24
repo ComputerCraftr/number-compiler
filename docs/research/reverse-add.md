@@ -1111,3 +1111,17 @@ The carry through the middle determines which row grows. A ternary
 temporal return needs to predict that carry and width at the next
 action. The packed ternary path computes each physical step.
 [Live source regression](../../tests/sequences/reverse_add/carry_boundary/test_ternary_successor_guard.py)
+
+## Exact rational seeds
+
+For a repeating fraction, take the limit of reversals cut after the preperiod
+and a whole number of primitive periods. If the integer part has width `w`
+(zero below one) and the repeating block `P` has width `L`, add
+`b^w * reverse_L(P) / (b^L - 1)`. Leading zeros count toward `L`.
+Compute the canonical expansion again after every step. For example,
+`reverse-add --seed 8/7 --nth 2` follows `8/7 → 794/91 → 1224/91`.
+Reversing the same finite approximation twice gives a different limit.
+
+A terminating fraction keeps its minimal initial radix scale through the
+integer steps. The same rule applies when a repeating source first terminates.
+Step and state budgets apply to both paths.

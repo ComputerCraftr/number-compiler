@@ -27,6 +27,7 @@ from number_compiler.api.observation_types import (
     OptionValueKind,
 )
 from number_compiler.api.query_types import DoubleReverseTermQuery
+from number_compiler.api.radix_seed_options import MULTIPLY_SEED
 from number_compiler.api.reversal_phase import PHASE_FIELDS, PHASE_OPTIONS
 from number_compiler.arithmetic.contracts.family_identity import FamilyId
 
@@ -97,15 +98,7 @@ def double_reverse_spec(
             ),
         ),
         observer_options=(
-            (
-                "seed",
-                OptionSpec(
-                    None,
-                    (),
-                    value_kind=OptionValueKind.RADIX_MARKED_SEED,
-                    help="integer, exact decimal, P/Q, sqrt(P/Q), or root(degree,P/Q). Fractional and root seeds require even --nth",
-                ),
-            ),
+            MULTIPLY_SEED,
             *PHASE_OPTIONS,
             *(
                 (

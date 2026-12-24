@@ -1,6 +1,8 @@
 """Exact two-tick right/left carry on a radix-marked rational source."""
 
+from collections.abc import Callable
 from fractions import Fraction
+from math import gcd
 
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 from number_compiler.resources.budget_exhausted import BudgetExhausted
@@ -19,24 +21,18 @@ def check_fraction_size(
 
 
 def decimal_factors(denominator: int) -> tuple[int, int]:
-    twos = (denominator & -denominator).bit_length() - 1
-    denominator >>= twos
-    fives = 0
-    while denominator % 5 == 0:
-        denominator //= 5
-        fives += 1
-    return max(twos, fives), denominator
+    return radix_factors(denominator, 10)
 
 
-def scale_product(left: int, right: int, limit: int) -> int:
+def scale_product(left: int, right: int, limit: int, *, label: str = "2rev10") -> int:
     require_integer(left, "scale multiplicand", 0)
     require_integer(right, "scale factor", 0)
-    require_integer(limit, "maximum 2rev10 state bits", 1)
+    require_integer(limit, f"maximum {label} state bits", 1)
     if not left or not right:
         return 0
     bits = left.bit_length() + right.bit_length()
     if bits - 1 > limit or (bits > limit and left > ((1 << limit) - 1) // right):
-        raise BudgetExhausted("2rev10 scaled value exceeds --max-state-bits")
+        raise BudgetExhausted(f"{label} scaled value exceeds --max-state-bits")
     return left * right
 
 
@@ -46,16 +42,7 @@ def decimal_scale(power: int, max_state_bits: int) -> int:
     require_integer(max_state_bits, "maximum 2rev10 state bits", 1)
     if power * 3 >= max_state_bits:
         raise BudgetExhausted("2rev10 decimal scale exceeds --max-state-bits")
-    # Bound every scale product before allocation, even near the cap.
-    scale = 1
-    factor = 10
-    while power:
-        if power & 1:
-            scale = scale_product(scale, factor, max_state_bits)
-        power >>= 1
-        if power:
-            factor = scale_product(factor, factor, max_state_bits)
-    return scale
+    return radix_scale(10, power, max_state_bits, label="2rev10")
 
 
 def finite_radix_scale(seed: Fraction, max_state_bits: int) -> int | None:
@@ -119,42 +106,285 @@ def _pair_proposal(value: Fraction, carry_field: Fraction) -> Fraction:
 
 
 def repeating_right_carry(value: Fraction, max_state_bits: int) -> Fraction:
-    """Produce a checked pair response from source digits and a returned cycle."""
-    whole, remainder = divmod(value.numerator, value.denominator)
-    prefix, tail = decimal_factors(value.denominator)
-    if tail == 1:
+    """Produce the checked decimal right-carry action from the shared owner."""
+    if decimal_factors(value.denominator)[1] == 1:
         raise AssertionError("repeating 2rev10 source became terminating")
-    digit_cap = max_state_bits // 4
-    if prefix >= digit_cap:
-        raise BudgetExhausted("rational 2rev10 carry word exceeds --max-state-bits")
-    prefix_mask, remainder = cut_prefix(remainder, value.denominator, prefix)
+    return radix_repeating_pair(value, 10, 2, max_state_bits) / 2
+
+
+def require_radix_domain(radix: int, multiplier: int) -> None:
+    require_integer(radix, "radix", 2)
+    require_integer(multiplier, "multiplier", 1)
+    if (radix, multiplier) not in ((10, 2), (10, 5), (6, 2), (6, 3), (14, 2)):
+        raise ValueError("unsupported radix-marked reversal family")
+
+
+def require_radix_inputs(
+    seed: Fraction, ticks: int, max_steps: int, max_bits: int
+) -> None:
+    if type(seed) is not Fraction or seed < 0:
+        raise ValueError("seed must be a nonnegative exact fraction")
+    require_integer(ticks, "physical tick", 0)
+    require_integer(max_steps, "maximum steps", 0)
+    require_integer(max_bits, "maximum state bits", 1)
+    if ticks % 2:
+        raise ValueError("radix-marked reversal requires an even physical tick")
+    if ticks > max_steps:
+        raise BudgetExhausted("physical tick exceeds --max-steps")
+    _fraction_cap(seed, max_bits)
+
+
+def _fraction_cap(value: Fraction, max_bits: int) -> None:
+    if max(value.numerator.bit_length(), value.denominator.bit_length()) > max_bits:
+        raise BudgetExhausted("radix-marked state exceeds --max-state-bits")
+
+
+def radix_factors(denominator: int, radix: int) -> tuple[int, int]:
+    """Find the minimal preperiod bound and remaining coprime denominator."""
+    require_integer(denominator, "radix denominator", 1)
+    require_integer(radix, "radix", 2)
+    places = 0
+    while (divisor := gcd(denominator, radix)) != 1:
+        denominator //= divisor
+        places += 1
+    return places, denominator
+
+
+def radix_scale(radix: int, power: int, max_bits: int, *, label: str = "radix") -> int:
+    require_integer(radix, "radix", 2)
+    require_integer(power, "radix places", 0)
+    require_integer(max_bits, "maximum state bits", 1)
+    if power * (radix.bit_length() - 1) >= max_bits:
+        raise BudgetExhausted("radix scale exceeds --max-state-bits")
+    scale, factor = 1, radix
+    while power:
+        if power & 1:
+            scale = scale_product(scale, factor, max_bits, label=label)
+        power >>= 1
+        if power:
+            factor = scale_product(factor, factor, max_bits, label=label)
+    return scale
+
+
+def _next(remainder: int, denominator: int, radix: int) -> tuple[int, int]:
+    if radix == 10:
+        return _checked_decimal_step(remainder, denominator)
+    digit, following = divmod(radix * remainder, denominator)
+    if not (0 <= digit < radix and 0 <= following < denominator):
+        raise ValueError("invalid rational digit proposal")
+    if digit * denominator + following != radix * remainder:
+        raise ValueError("rational digit proposal does not match source")
+    return digit, following
+
+
+def _canonical_period(
+    value: Fraction,
+    radix: int,
+    max_bits: int,
+    digit_map: Callable[[int], int],
+    *,
+    keep_prefix: bool,
+) -> tuple[int, int, int, int, int]:
+    """Check the canonical preperiod, first-return phase and exact period width."""
+    whole, remainder = divmod(value.numerator, value.denominator)
+    prefix, residual = radix_factors(value.denominator, radix)
+    if residual == 1:
+        raise ValueError("terminating source requires its fixed marker")
+    cap = max_bits // radix.bit_length()
+    if prefix >= cap:
+        raise BudgetExhausted("radix period exceeds --max-state-bits")
+    before = 0
+    for _ in range(prefix):
+        digit, remainder = _next(remainder, value.denominator, radix)
+        if keep_prefix:
+            before = radix * before + digit_map(digit)
     boundary = remainder
-    if boundary == 0:
-        raise ValueError("noncanonical terminating decimal source")
-    period_mask, period = 0, 0
+    if not boundary:
+        raise ValueError("noncanonical terminating source")
+    period_value = 0
+    width = 0
     while True:
-        if prefix + period >= digit_cap:
-            raise BudgetExhausted("rational 2rev10 carry word exceeds --max-state-bits")
-        digit, remainder = _checked_decimal_step(remainder, value.denominator)
-        period_mask = 10 * period_mask + int(digit >= 5)
-        period += 1
-        if remainder == 0:
-            raise ValueError("noncanonical terminating decimal source")
+        if prefix + width >= cap:
+            raise BudgetExhausted("radix period exceeds --max-state-bits")
+        digit, remainder = _next(remainder, value.denominator, radix)
+        period_value = radix * period_value + digit_map(digit)
+        width += 1
+        if not remainder:
+            raise ValueError("noncanonical terminating source")
         if remainder == boundary:
-            break
-    whole_mask, position = 0, 1
-    while whole:
-        whole, digit = divmod(whole, 10)
-        whole_mask += int(digit >= 5) * position
-        position *= 10
-    cycle = 10**period - 1
-    scale = 10**prefix * cycle
-    carry_field = whole_mask + Fraction(prefix_mask * cycle + period_mask, scale)
-    response = _pair_proposal(value, carry_field)
-    checked = _checked_pair_value(
-        value, whole_mask, prefix_mask, period_mask, cycle, scale, response
+            return whole, prefix, before, period_value, width
+
+
+def radix_repeating_pair(
+    value: Fraction, radix: int, multiplier: int, max_bits: int
+) -> Fraction:
+    """Check the ordered right-carry/left-multiply action on a repeating tail."""
+    require_radix_domain(radix, multiplier)
+    require_radix_inputs(value, 0, 0, max_bits)
+    threshold = radix // multiplier
+    whole, prefix, before, period_digits, period = _canonical_period(
+        value, radix, max_bits, lambda digit: digit // threshold, keep_prefix=True
     )
-    return checked / 2
+    whole_carry, place = 0, 1
+    while whole:
+        whole, digit = divmod(whole, radix)
+        whole_carry += (digit // threshold) * place
+        place *= radix
+    cycle = radix_scale(radix, period, max_bits) - 1
+    scale = scale_product(
+        radix_scale(radix, prefix, max_bits), cycle, max_bits, label="radix"
+    )
+    carry_num = whole_carry * scale + before * cycle + period_digits
+    carry = Fraction(carry_num, scale)
+    right = multiplier * value - Fraction(radix * radix - 1, radix) * carry
+    _fraction_cap(right, max_bits)
+    pair = multiplier * right
+    if radix == 10 and multiplier == 2:
+        pair = _checked_pair_value(
+            value,
+            whole_carry,
+            before,
+            period_digits,
+            cycle,
+            scale,
+            _pair_proposal(value, carry),
+        )
+    if pair * (radix * scale) != (
+        multiplier * multiplier * radix * scale * value
+        - multiplier * (radix * radix - 1) * carry_num
+    ):
+        raise ValueError("radix pair response differs from checked carry field")
+    _fraction_cap(pair, max_bits)
+    return pair
+
+
+def evaluate_radix_rational(
+    seed: Fraction,
+    ticks: int,
+    radix: int,
+    multiplier: int,
+    *,
+    max_steps: int,
+    max_bits: int,
+    integer_owner: Callable[[int, int, int, int], int],
+) -> Fraction:
+    """Use an existing integer owner for finite markers and checked repeating pairs."""
+    require_radix_domain(radix, multiplier)
+    require_radix_inputs(seed, ticks, max_steps, max_bits)
+    places, residual = radix_factors(seed.denominator, radix)
+    if residual != 1:
+        for _ in range(ticks // 2):
+            seed = radix_repeating_pair(seed, radix, multiplier, max_bits)
+        return seed
+    scale = radix_scale(radix, places, max_bits)
+    if scale % seed.denominator:
+        raise ValueError("invalid finite radix marker")
+    if not ticks:
+        return seed
+    source = scale_product(
+        seed.numerator, scale // seed.denominator, max_bits, label="radix"
+    )
+    if source * seed.denominator != seed.numerator * scale:
+        raise ValueError("finite marker differs from source")
+    result = integer_owner(source, ticks, radix, multiplier)
+    if type(result) is not int or result < 0 or result.bit_length() > max_bits:
+        raise ValueError("invalid integer owner response")
+    return Fraction(result, scale)
+
+
+def _bounded_radix_reverse(value: int, radix: int, max_bits: int) -> int:
+    """Reverse the canonical integer word while checking every prefix."""
+    result = 0
+    while value:
+        value, digit = divmod(value, radix)
+        result = scale_product(result, radix, max_bits, label="reverse-add")
+        if result.bit_length() >= max_bits and digit > ((1 << max_bits) - 1) - result:
+            raise BudgetExhausted("reverse-add digit prefix exceeds --max-state-bits")
+        result += digit
+        if result.bit_length() > max_bits:
+            raise BudgetExhausted("reverse-add digit prefix exceeds --max-state-bits")
+    return result
+
+
+def periodic_reverse_add_step(value: Fraction, radix: int, max_bits: int) -> Fraction:
+    """Reverse the canonical whole-period cut in its anchored physical width."""
+    if type(value) is not Fraction or value < 0:
+        raise ValueError("reverse-add seed must be a nonnegative exact Fraction")
+    require_integer(radix, "reverse-add radix", 2)
+    require_integer(max_bits, "maximum state bits", 1)
+    _fraction_cap(value, max_bits)
+    if radix.bit_length() > max_bits:
+        raise BudgetExhausted("reverse-add radix exceeds --max-state-bits")
+    whole, _prefix, _before, period_value, width = _canonical_period(
+        value, radix, max_bits, lambda digit: digit, keep_prefix=False
+    )
+    reversed_period = 0
+    remaining = period_value
+    for _ in range(width):
+        remaining, digit = divmod(remaining, radix)
+        reversed_period = (
+            scale_product(reversed_period, radix, max_bits, label="reverse-add") + digit
+        )
+    integer_width = 0
+    while whole:
+        whole //= radix
+        integer_width += 1
+    shifted = scale_product(
+        reversed_period,
+        radix_scale(radix, integer_width, max_bits),
+        max_bits,
+        label="reverse-add",
+    )
+    denominator = radix_scale(radix, width, max_bits) - 1
+    result = value + Fraction(shifted, denominator)
+    _fraction_cap(result, max_bits)
+    return result
+
+
+def evaluate_rational_reverse_add(
+    seed: Fraction,
+    ticks: int,
+    radix: int,
+    *,
+    max_steps: int,
+    max_bits: int,
+    integer_step: Callable[[int, int], int],
+) -> Fraction:
+    """Reissue a canonical period each tick or retain a terminating marker."""
+    if type(seed) is not Fraction or seed < 0:
+        raise ValueError("reverse-add seed must be a nonnegative exact Fraction")
+    require_integer(ticks, "reverse-add tick", 0)
+    require_integer(radix, "reverse-add radix", 2)
+    require_integer(max_steps, "maximum reverse-add steps", 0)
+    require_integer(max_bits, "maximum state bits", 1)
+    if ticks > max_steps:
+        raise BudgetExhausted("reverse-add tick exceeds --max-steps")
+    _fraction_cap(seed, max_bits)
+    value = seed
+    for index in range(ticks):
+        places, residual = radix_factors(value.denominator, radix)
+        if residual != 1:
+            value = periodic_reverse_add_step(value, radix, max_bits)
+            continue
+        scale = radix_scale(radix, places, max_bits)
+        if scale % value.denominator:
+            raise ValueError("invalid reverse-add finite marker")
+        marked = scale_product(
+            value.numerator, scale // value.denominator, max_bits, label="reverse-add"
+        )
+        if marked * value.denominator != value.numerator * scale:
+            raise ValueError("reverse-add finite marker differs from source")
+        for _ in range(ticks - index):
+            reversed_value = _bounded_radix_reverse(marked, radix, max_bits)
+            if max(marked.bit_length(), reversed_value.bit_length()) >= max_bits:
+                if reversed_value > ((1 << max_bits) - 1) - marked:
+                    raise BudgetExhausted("reverse-add value exceeds --max-state-bits")
+            expected = marked + reversed_value
+            marked = integer_step(marked, radix)
+            if type(marked) is not int or marked != expected:
+                raise ValueError("reverse-add integer owner response differs")
+        return Fraction(marked, scale)
+    return value
 
 
 def validate_finite_scale(seed: Fraction, scale: int, max_state_bits: int) -> None:

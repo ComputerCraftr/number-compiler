@@ -1,0 +1,116 @@
+"""Canonical repeating reverse-add has its own exact rational boundary."""
+
+import json
+from fractions import Fraction
+
+import pytest
+
+from number_compiler.api.cli import main
+from number_compiler.api.number_api import NumberCompiler
+from number_compiler.resources.budget_exhausted import BudgetExhausted
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    (
+        (Fraction(1, 3), Fraction(2, 3)),
+        (Fraction(8, 7), Fraction(794, 91)),
+        (Fraction(1, 11), Fraction(1)),
+        (Fraction(1, 6), Fraction(5, 6)),
+    ),
+)
+def test_rational_repeat_canonical_cli_api(
+    source: Fraction, expected: Fraction, capsys: pytest.CaptureFixture[str]
+) -> None:
+    compiler = NumberCompiler(shared_cache=False)
+    assert compiler.nth_rational_reverse_add(source, 1) == expected
+    assert (
+        main(
+            ["reverse-add", "--seed", str(source), "--nth", "1", "--format", "json"],
+            shared_cache=False,
+        )
+        == 0
+    )
+    packet = json.loads(capsys.readouterr().out)
+    assert packet["family"] == "reverse-add"
+    assert packet["value"] == str(expected)
+
+
+def test_mixed_width_six_digit_truncation() -> None:
+    # 1.142857 and its finite reversal 7.582411 approach, but do not equal,
+    # the whole-period reverse limit used by the rational action.
+    assert Fraction(1_142_857 + 7_582_411, 1_000_000) == Fraction(2_181_317, 250_000)
+    assert Fraction(2_181_317, 250_000) < Fraction(794, 91)
+
+
+def test_finite_marker_and_reissued_phase() -> None:
+    compiler = NumberCompiler(shared_cache=False)
+    assert compiler.nth_rational_reverse_add(Fraction(1, 2), 1) == 1
+    assert compiler.nth_rational_reverse_add(Fraction(1, 11), 2) == 2
+    assert compiler.nth_rational_reverse_add(Fraction(1, 3), 2, base=8) == 2
+
+
+def test_limits_and_invalid_inputs(capsys: pytest.CaptureFixture[str]) -> None:
+    compiler = NumberCompiler(shared_cache=False)
+    with pytest.raises(ValueError):
+        compiler.nth_rational_reverse_add(Fraction(-1, 7), 1)
+    with pytest.raises((TypeError, ValueError)):
+        compiler.nth_rational_reverse_add(0.5, 1)  # type: ignore[arg-type]
+    with pytest.raises(BudgetExhausted):
+        compiler.nth_rational_reverse_add(Fraction(8, 7), 1, max_steps=0)
+    with pytest.raises(BudgetExhausted):
+        compiler.nth_rational_reverse_add(Fraction(8, 7), 1, max_state_bits=8)
+    assert (
+        main(
+            ["reverse-add", "--seed", "1/3", "--nth", "1", "--max-steps", "0"],
+            shared_cache=False,
+        )
+        == 2
+    )
+    assert main(["reverse-add", "--seed", "196", "--nth", "1"], shared_cache=False) == 0
+    assert capsys.readouterr().out.strip().endswith("887")
+
+
+def test_existing_xor_fraction_boundary_is_unchanged() -> None:
+    from number_compiler.api.cli_requests import parse_request
+
+    for family in ("xor2rev8", "xor3rev8"):
+        with pytest.raises(SystemExit) as failure:
+            parse_request([family, "--seed", "1/3", "--nth", "1"])
+        assert failure.value.code == 2
+
+
+@pytest.mark.parametrize(
+    ("source", "first", "second"),
+    (
+        (Fraction(8, 7), Fraction(794, 91), Fraction(1224, 91)),
+        (Fraction(1, 14), Fraction(17, 26), Fraction(149, 182)),
+    ),
+)
+def test_canonical_phase_and_width_reissued_each_tick(
+    source: Fraction,
+    first: Fraction,
+    second: Fraction,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    compiler = NumberCompiler(shared_cache=False)
+    assert compiler.nth_rational_reverse_add(source, 1) == first
+    assert compiler.nth_rational_reverse_add(source, 2) == second
+    assert (
+        main(["reverse-add", "--seed", str(source), "--nth", "2"], shared_cache=False)
+        == 0
+    )
+    assert capsys.readouterr().out.strip() == str(second)
+
+
+def test_truncate_once_is_not_canonical_two_tick_reissue() -> None:
+    from number_compiler.api.query_types import ReverseAddTermQuery
+
+    compiler = NumberCompiler(shared_cache=False)
+    canonical = compiler.nth_rational_reverse_add(Fraction(8, 7), 2)
+    for blocks in range(1, 5):
+        scale = 10 ** (6 * blocks)
+        source = 8 * scale // 7
+        result = compiler.nth(ReverseAddTermQuery(2, seed=source))
+        assert 910 * result == 15789 * scale - 3140
+        assert Fraction(result, scale) != canonical

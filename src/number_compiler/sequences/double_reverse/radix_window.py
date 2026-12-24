@@ -12,7 +12,10 @@ from number_compiler.sequences.double_reverse.parent_relative_rails import (
 from number_compiler.sequences.double_reverse.rational import (
     check_fraction_size,
     decimal_scale,
+    radix_scale,
     require_even_inputs,
+    require_radix_domain,
+    require_radix_inputs,
     scale_product,
 )
 
@@ -42,11 +45,16 @@ def integer_root(value: int, degree: int) -> int:
     return low
 
 
-def exact_root(radicand: Fraction, degree: int, max_state_bits: int) -> Fraction | None:
-    require_even_inputs(radicand, 0, 0, max_state_bits)
+def exact_root(
+    radicand: Fraction, degree: int, max_state_bits: int, *, label: str = "2rev10"
+) -> Fraction | None:
+    if label == "2rev10":
+        require_even_inputs(radicand, 0, 0, max_state_bits)
+    else:
+        require_radix_inputs(radicand, 0, 0, max_state_bits)
     require_integer(degree, "root degree", 1, 64)
     check_fraction_size(
-        radicand, max_state_bits, "2rev10 root seed exceeds --max-state-bits"
+        radicand, max_state_bits, f"{label} root seed exceeds --max-state-bits"
     )
     a = integer_root(radicand.numerator, degree)
     b = integer_root(radicand.denominator, degree)
@@ -56,13 +64,22 @@ def exact_root(radicand: Fraction, degree: int, max_state_bits: int) -> Fraction
 
 
 def _root_decimal_floor(
-    radicand: Fraction, degree: int, exponent: int, max_state_bits: int
+    radicand: Fraction,
+    degree: int,
+    exponent: int,
+    max_state_bits: int,
+    radix: int = 10,
+    label: str = "2rev10",
 ) -> int:
     power = degree * abs(exponent)
-    scale = decimal_scale(power, max_state_bits)
+    scale = (
+        decimal_scale(power, max_state_bits)
+        if radix == 10 and label == "2rev10"
+        else radix_scale(radix, power, max_state_bits)
+    )
     numerator, denominator = radicand.numerator, radicand.denominator
     target = numerator if exponent >= 0 else denominator
-    target = scale_product(target, scale, max_state_bits)
+    target = scale_product(target, scale, max_state_bits, label=label)
     return integer_root(
         target // denominator if exponent >= 0 else numerator // target, degree
     )
@@ -74,9 +91,11 @@ def _root_work(bit_length: int, degree: int) -> int:
     return ((bit_length + degree - 1) // degree) * degree.bit_length()
 
 
-def _source_work(radicand: Fraction, degree: int, exponent: int) -> int:
+def _source_work(
+    radicand: Fraction, degree: int, exponent: int, radix: int = 10
+) -> int:
     power = degree * abs(exponent)
-    scale_bits = (power * 10 + 2) // 3
+    scale_bits = (power * 10 + 2) // 3 if radix == 10 else power * radix.bit_length()
     scale_work = scale_bits * max(1, power.bit_length()) if power else 0
     num_bits = radicand.numerator.bit_length()
     den_bits = radicand.denominator.bit_length()
@@ -84,6 +103,8 @@ def _source_work(radicand: Fraction, degree: int, exponent: int) -> int:
         max(0, num_bits + scale_bits - den_bits + 1)
         if exponent >= 0
         else max(0, num_bits - den_bits - scale_bits + 1)
+        if radix == 10
+        else max(0, num_bits - den_bits + 1)
     )
     return scale_work + _root_work(quotient_bits, degree)
 
@@ -98,12 +119,19 @@ def root_even_band(
     max_state_bits: int,
     max_work: int,
     degree: int = 2,
+    radix: int = 10,
+    multiplier: int = 2,
 ) -> tuple[int, ...]:
     """Read a signed, left-to-right window (units 0, tenths 1) exactly."""
-    require_even_inputs(radicand, ticks, max_steps, max_state_bits)
+    require_radix_domain(radix, multiplier)
+    label = f"{multiplier}rev{radix}"
+    if label == "2rev10":
+        require_even_inputs(radicand, ticks, max_steps, max_state_bits)
+    else:
+        require_radix_inputs(radicand, ticks, max_steps, max_state_bits)
     require_integer(degree, "root degree", 1, 64)
     check_fraction_size(
-        radicand, max_state_bits, "2rev10 root seed exceeds --max-state-bits"
+        radicand, max_state_bits, f"{label} root seed exceeds --max-state-bits"
     )
     require_integer(start, "radix window start")
     require_integer(count, "radix window count", 1, 4096)
@@ -112,25 +140,39 @@ def root_even_band(
         radicand.denominator.bit_length(), degree
     )
     if exact_check_work > max_work:
-        raise BudgetExhausted("2rev10 root seed exceeds the radix work limit")
-    if exact_root(radicand, degree, max_state_bits) is not None:
+        raise BudgetExhausted(f"{label} root seed exceeds the radix work limit")
+    if exact_root(radicand, degree, max_state_bits, label=label) is not None:
         kind = "perfect-square" if degree == 2 else "perfect-power"
         raise ValueError(f"{kind} radicands must use the exact rational seed")
     pairs = ticks // 2
     width = count + 2 * pairs
     exponent = start + count + pairs - 1
-    if 4 * width > max_state_bits:
-        raise BudgetExhausted("2rev10 dependency window exceeds --max-state-bits")
-    source_work = exact_check_work + _source_work(radicand, degree, exponent)
+    if radix.bit_length() * width > max_state_bits:
+        raise BudgetExhausted(f"{label} dependency window exceeds --max-state-bits")
+    source_work = exact_check_work + _source_work(radicand, degree, exponent, radix)
     if width + pairs * (count + pairs - 1) + source_work > max_work:
-        raise BudgetExhausted("2rev10 dependency window exceeds the radix work limit")
-    encoded = _root_decimal_floor(radicand, degree, exponent, max_state_bits)
+        raise BudgetExhausted(f"{label} dependency window exceeds the radix work limit")
+    encoded = _root_decimal_floor(
+        radicand, degree, exponent, max_state_bits, radix, label
+    )
     row = bytearray(width)
     for index in range(width - 1, -1, -1):
-        encoded, row[index] = divmod(encoded, 10)
+        encoded, row[index] = divmod(encoded, radix)
     for _ in range(pairs):
-        row = bytearray(
-            relative_cell_with_carry(c, b, int(a >= 5))
-            for a, b, c in zip(row, row[1:], row[2:], strict=False)
-        )
+        if radix == 10 and multiplier == 2:
+            row = bytearray(
+                relative_cell_with_carry(c, b, int(a >= 5))
+                for a, b, c in zip(row, row[1:], row[2:], strict=False)
+            )
+        else:
+            row = bytearray(
+                (
+                    multiplier * ((multiplier * b) % radix + (multiplier * a) // radix)
+                    + multiplier
+                    * ((multiplier * c) % radix + (multiplier * b) // radix)
+                    // radix
+                )
+                % radix
+                for a, b, c in zip(row, row[1:], row[2:], strict=False)
+            )
     return tuple(row)

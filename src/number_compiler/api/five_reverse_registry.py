@@ -27,6 +27,7 @@ from number_compiler.api.observation_types import (
 from number_compiler.api.observation_views import ObservationView as View
 from number_compiler.api.observation_views import ViewSpec
 from number_compiler.api.query_types import FiveReverseTermQuery
+from number_compiler.api.radix_seed_options import MULTIPLY_SEED, ROOT_BAND_OPTIONS
 from number_compiler.api.reversal_phase import PHASE_FIELDS, PHASE_OPTIONS
 
 _QUOTIENT_OPTIONS = {
@@ -143,6 +144,8 @@ def five_reverse_spec(modulus: OptionSpec, dyadic_bits: OptionSpec) -> FamilySpe
             ),
         ),
         observer_options=(
+            *ROOT_BAND_OPTIONS,
+            MULTIPLY_SEED,
             ("modulus", modulus),
             ("dyadic_bits", dyadic_bits),
             *quotient_options,

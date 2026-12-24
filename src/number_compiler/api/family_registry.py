@@ -61,6 +61,7 @@ from number_compiler.api.query_types import (
     Xor2Rev8TermQuery,
     Xor3Rev8TermQuery,
 )
+from number_compiler.api.radix_seed_options import marked_seed_option
 from number_compiler.api.reversal_phase import PHASE_FIELDS, PHASE_OPTIONS
 from number_compiler.api.xor_rev8_registry import xor_rev8_spec
 from number_compiler.arithmetic.contracts.family_identity import FamilyId
@@ -210,6 +211,15 @@ _CAPABILITY_ENTRIES: dict[FamilyId, FamilySpec] = {
         ),
         observer_options=_opts("width")
         + (
+            marked_seed_option("integer or exact rational reverse-add seed"),
+            (
+                "max_steps",
+                OptionSpec(4096, (), help="maximum rational reverse-add steps"),
+            ),
+            (
+                "max_state_bits",
+                OptionSpec(4096, (), help="maximum rational reverse-add state bits"),
+            ),
             *PHASE_OPTIONS,
             ("dyadic_bits", _DYADIC_BITS),
             ("modulus", OptionSpec(None, (ObservationId.ARITHMETIC_MODULAR,))),
