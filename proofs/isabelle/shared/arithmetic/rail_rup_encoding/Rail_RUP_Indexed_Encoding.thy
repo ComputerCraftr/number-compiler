@@ -74,8 +74,16 @@ qed
 
 lemma rail_index_blocks_groups:
   "map fst (rail_index_blocks rows) = rail_index_groups rows"
-  unfolding rail_index_blocks_def
-  using rail_index_groups_length[of rows] by (simp add: map_map map_nth_upt0)
+proof (rule nth_equalityI)
+  show "length (map fst (rail_index_blocks rows)) = length (rail_index_groups rows)"
+    by (simp add: rail_index_blocks_def rail_index_groups_length)
+next
+  fix j
+  assume bound: "j < length (map fst (rail_index_blocks rows))"
+  have j: "j < length rows" using bound by (simp add: rail_index_blocks_def)
+  show "map fst (rail_index_blocks rows) ! j = rail_index_groups rows ! j"
+    using j by (simp add: rail_index_blocks_def)
+qed
 
 lemma rail_indexed_escape_model:
   assumes nonempty: "\<And>i. i < length rows \<Longrightarrow> fst (rows ! i) \<noteq> []"
@@ -93,7 +101,8 @@ proof -
   let ?chosen = "rail_picks ?groups ?special ?escaped"
   let ?v = "rail_escape_value bits ?bad ?selected ?chosen"
   have group_len: "length ?groups = length rows" by (rule rail_index_groups_length)
-  have special: "?special \<in> set ?groups" using ix group_len by (rule nth_mem)
+  have group_bound: "i < length ?groups" using ix group_len by simp
+  have special: "?special \<in> set ?groups" by (rule nth_mem[OF group_bound])
   have escaped: "?escaped \<in> set ?special"
     using rail_index_group_interval[OF ix] k by simp
   have selected: "?selected \<in> set ?bad" using ix by (simp add: rail_index_bad_def)
