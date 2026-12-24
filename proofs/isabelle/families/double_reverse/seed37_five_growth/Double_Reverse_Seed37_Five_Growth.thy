@@ -13,13 +13,14 @@ proof (rule nth_equalityI)
   show "length (seed37_five_window (seed37_five_step p edge xs inlet) 0) =
       length (take 5 (aperture_row (edge # seed37_five_window xs 0) 0 True))"
     by (simp add: seed37_five_window_def seed37_five_step_def phase size aperture_row_def)
+  have ne: "xs \<noteq> []" using size by auto
   fix j assume "j < length (seed37_five_window (seed37_five_step p edge xs inlet) 0)"
   then have bound: "j < 5" unfolding seed37_five_window_def by simp
   show "seed37_five_window (seed37_five_step p edge xs inlet) 0 ! j =
       take 5 (aperture_row (edge # seed37_five_window xs 0) 0 True) ! j"
     using bound size
     by (cases j; simp add: seed37_five_window_def seed37_five_step_def phase size
-        aperture_row_def nth_take nth_map hd_conv_nth)
+        aperture_row_def nth_take nth_map hd_conv_nth[OF ne])
 qed
 
 lemma seed37_growth_interior_window:
