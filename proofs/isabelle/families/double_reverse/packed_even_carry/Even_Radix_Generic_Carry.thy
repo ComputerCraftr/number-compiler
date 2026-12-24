@@ -11,7 +11,11 @@ lemma generic_even_carry_decomposition:
 proof -
   have split: "x = d * (x div d) + x mod d"
     using div_mult_mod_eq[of x d] by (simp add: mult.commute add.commute)
-  show ?thesis using arg_cong[OF split, of "\<lambda>v. m*v"] by (simp add: algebra_simps)
+  have "m*x+c = m*(d*(x div d) + x mod d)+c"
+      by (subst split[symmetric]) (rule refl)
+  also have "... = (x div d)*(m*d) + (m*(x mod d)+c)"
+      by (simp only: distrib_left add.assoc mult.assoc mult.left_commute mult.commute)
+  finally show ?thesis .
 qed
 
 lemma generic_even_carry_remainder_bound:
