@@ -95,7 +95,12 @@ lemma even_positive_scale_preserves_prefix_bound:
   assumes "0 < b" and "0 < m" and "digits = prefix @ suffix"
       and "m * even_owner_reverse_scan b 0 digits \<le> limit"
   shows "even_owner_reverse_scan b 0 prefix \<le> limit"
-  using even_owner_reverse_prefix_bounded[OF assms(1,3)] assms(2,4) by (cases m) (simp_all add: algebra_simps; linarith)
+proof -
+  have scale: "x \<le> m*x" for x :: nat
+    using assms(2) by (cases m) (simp_all add: algebra_simps)
+  show ?thesis by (rule order_trans[OF even_owner_reverse_prefix_bounded[OF assms(1,3)]
+    order_trans[OF scale assms(4)]])
+qed
 
 ML \<open>
  val checked = @{thms even_physical_source_owner_step
