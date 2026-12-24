@@ -34,6 +34,13 @@ EXPECTED_OPTIONAL_SESSIONS = (
     "Double_Reverse_Quadratic_Y2_Prefix",
     "Double_Reverse_Quadratic_Y3_Prefix",
     "Double_Reverse_Quadratic_Scaled_Hull",
+    "Double_Reverse_Quadratic_Endpoint_Tools",
+    "Double_Reverse_Quadratic_Y1_Lower",
+    "Double_Reverse_Quadratic_Y1_Upper",
+    "Double_Reverse_Quadratic_Y2_Lower",
+    "Double_Reverse_Quadratic_Y2_Upper",
+    "Double_Reverse_Quadratic_Y3_Lower",
+    "Double_Reverse_Quadratic_Y3_Upper",
     "Double_Reverse_Quadratic_Y1_Error",
     "Double_Reverse_Quadratic_Y2_Error",
     "Double_Reverse_Quadratic_Y3_Error",
@@ -216,5 +223,25 @@ def test_scaled_output_endpoints_stay_independent_and_optional() -> None:
         closure = set(session_dependency_closure(sessions, (target,)))
         assert {helper, f"Double_Reverse_Height_Bits{i}"} <= closure
         assert "Double_Reverse_Quadratic_Endpoint_Tools" not in closure
+        assert "Double_Reverse_Height_Rows" not in closure
+        _assert_other_mask_prefixes_absent(closure, i)
+
+
+def test_endpoint_squares_use_shared_checker_without_sibling_witnesses() -> None:
+    sessions, by_name = _quadratic_session_index()
+    helper = "Double_Reverse_Quadratic_Endpoint_Tools"
+    assert by_name[helper].parent == "Double_Reverse_Height_Extension"
+    helper_closure = set(session_dependency_closure(sessions, (helper,)))
+    assert "Double_Reverse_Height_Rows" not in helper_closure
+    assert not any(
+        name.startswith("Double_Reverse_Height_Bits") for name in helper_closure
+    )
+    for i in (1, 2, 3):
+        lower = f"Double_Reverse_Quadratic_Y{i}_Lower"
+        upper = f"Double_Reverse_Quadratic_Y{i}_Upper"
+        assert by_name[lower].parent == f"Double_Reverse_Quadratic_Y{i}_Error"
+        assert by_name[upper].parent == lower
+        closure = set(session_dependency_closure(sessions, (upper,)))
+        assert {helper, lower, f"Double_Reverse_Height_Bits{i}"} <= closure
         assert "Double_Reverse_Height_Rows" not in closure
         _assert_other_mask_prefixes_absent(closure, i)

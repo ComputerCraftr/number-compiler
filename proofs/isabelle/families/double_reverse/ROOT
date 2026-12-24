@@ -593,3 +593,34 @@ session Double_Reverse_Quadratic_Y3_Error in quadratic_y3_error = Double_Reverse
 session Double_Reverse_Seed196_RUP_Second_Image in seed196_rup_second_image = Double_Reverse_Seed196_RUP_First_Image +
   options [document = false, quick_and_dirty = false]
   theories Double_Reverse_Seed196_RUP_Second_Image
+
+session Double_Reverse_Quadratic_Endpoint_Tools in quadratic_endpoint_tools = Double_Reverse_Height_Extension +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Quadratic_Endpoint_Tools
+
+session Double_Reverse_Quadratic_Y1_Lower in quadratic_y1_lower = Double_Reverse_Quadratic_Y1_Error +
+  options [document = false, quick_and_dirty = false]
+  sessions Double_Reverse_Quadratic_Endpoint_Tools
+  theories Double_Reverse_Quadratic_Y1_Lower
+
+session Double_Reverse_Quadratic_Y1_Upper in quadratic_y1_upper = Double_Reverse_Quadratic_Y1_Lower +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Quadratic_Y1_Upper
+
+session Double_Reverse_Quadratic_Y2_Lower in quadratic_y2_lower = Double_Reverse_Quadratic_Y2_Error +
+  options [document = false, quick_and_dirty = false]
+  sessions Double_Reverse_Quadratic_Endpoint_Tools
+  theories Double_Reverse_Quadratic_Y2_Lower
+
+session Double_Reverse_Quadratic_Y2_Upper in quadratic_y2_upper = Double_Reverse_Quadratic_Y2_Lower +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Quadratic_Y2_Upper
+
+session Double_Reverse_Quadratic_Y3_Lower in quadratic_y3_lower = Double_Reverse_Quadratic_Y3_Error +
+  options [document = false, quick_and_dirty = false]
+  sessions Double_Reverse_Quadratic_Endpoint_Tools
+  theories Double_Reverse_Quadratic_Y3_Lower
+
+session Double_Reverse_Quadratic_Y3_Upper in quadratic_y3_upper = Double_Reverse_Quadratic_Y3_Lower +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Quadratic_Y3_Upper
