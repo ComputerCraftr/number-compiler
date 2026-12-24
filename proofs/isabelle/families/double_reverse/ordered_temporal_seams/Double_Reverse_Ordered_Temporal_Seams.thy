@@ -1,5 +1,5 @@
 theory Double_Reverse_Ordered_Temporal_Seams
-  imports Double_Reverse_Reflected_SLP_Blocks
+  imports Double_Reverse_Temporal_Refinement.Double_Reverse_Reflected_SLP_Blocks
 begin
 
 text \<open>The ordered response is a function of local time, not an
