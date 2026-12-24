@@ -1,0 +1,93 @@
+"""Opt-in finite H traversal with conservative typed source admission.
+
+Staged experiment: no production release authority or future-period claim.
+"""
+
+from dataclasses import dataclass
+from importlib import import_module
+
+from number_compiler.arithmetic.fields.consumer_pullback import PrefixSafety
+from number_compiler.sequences.even_reverse.core import _bounded_product, _bounded_step
+
+_WIDTH_EFFECT = PrefixSafety(-1, -1)
+
+
+@dataclass(frozen=True, slots=True)
+class RadixWidthAdmission:
+    """Conservative physical radix-digit margin, not a valuation or exact cap."""
+
+    seed_digit_upper: int
+    safe_digit_limit: int
+    safe_steps: int
+
+
+def _admit_width(
+    seed: int, radix: int, index: int, max_bits: int
+) -> RadixWidthAdmission | None:
+    # radix < 2^radix.bit_length, so every number below radix^limit fits.
+    # For radix >= 2 the source has at most seed.bit_length radix digits.
+    # One reflected multiplication by a multiplier <= radix grows by <=1.
+    source_upper = max(1, seed.bit_length())
+    limit = max_bits // radix.bit_length()
+    balance = limit - source_upper
+    if balance < 0:
+        return None
+    failure = _WIDTH_EFFECT.first_failing_copy(balance, index)
+    safe = index if failure is None else failure
+    return RadixWidthAdmission(source_upper, limit, safe)
+
+
+def try_finite_prefix(
+    seed: int, radix: int, multiplier: int, index: int, max_bits: int
+) -> tuple[int, int] | None:
+    """Return a completed physical prefix or decline before starting work.
+
+    On unsupported input/native absence, no scalar step is executed. Native
+    geometry refusal returns the already completed first physical step; a
+    caller must continue it rather than replay. The finite H source/refinement
+    theorem and native alignment remain required before production use.
+    """
+    if seed == 0 or (radix, multiplier) not in {(6, 2), (6, 3), (14, 2)}:
+        return None
+    admission = _admit_width(seed, radix, index, max_bits)
+    if admission is None:
+        return None
+    pairs = min((admission.safe_steps - 1) // 2, 1024)
+    if pairs < 1:
+        return None
+    try:
+        native = import_module("number_compiler.kernels._reflected_multiply")
+    except ImportError:
+        return None
+    batch = getattr(native, "finite_even_h_batch", None)
+    if not callable(batch):
+        return None
+    first = _bounded_step(seed, radix, multiplier, max_bits)
+    chart = first // multiplier
+    base = radix * radix
+    cells = bytearray()
+    while chart:
+        chart, cell = divmod(chart, base)
+        cells.append(cell)
+        if len(cells) > 32:
+            return first, 1
+    if not cells:
+        raise ArithmeticError("positive source lost its finite H chart")
+    output, completed = batch(bytes(cells), radix, multiplier, pairs)
+    if (
+        type(output) is not bytes
+        or not output
+        or len(output) > 32
+        or type(completed) is not int
+        or not 0 <= completed <= pairs
+        or any(cell >= base for cell in output)
+        or output[-1] == 0
+        or output[0] % radix == 0
+        or (completed == 0 and output != bytes(cells))
+    ):
+        raise ArithmeticError("invalid finite H continuation")
+    value = 0
+    for cell in reversed(output):
+        value = value * base + cell
+    physical = _bounded_product(multiplier, value, 0, max_bits)
+    return physical, 1 + 2 * completed

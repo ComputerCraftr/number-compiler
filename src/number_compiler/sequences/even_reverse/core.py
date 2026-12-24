@@ -1,5 +1,7 @@
 """Exact bounded ordinary reversal followed by multiplication in an even radix."""
 
+import os
+
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 from number_compiler.arithmetic.fields.radix import iter_digits_lsd
 from number_compiler.resources.budget_exhausted import BudgetExhausted
@@ -54,6 +56,15 @@ def nth(
     if seed.bit_length() > max_bits:
         raise BudgetExhausted("state bit budget exceeded")
     value = seed
-    for _ in range(index):
+    consumed = 0
+    if index >= 3 and os.environ.get("NUMBER_COMPILER_EXPERIMENTAL_EVEN_H") == "1":
+        from number_compiler.sequences.even_reverse.finite_h_runtime import (
+            try_finite_prefix,
+        )
+
+        result = try_finite_prefix(seed, radix, multiplier, index, max_bits)
+        if result is not None:
+            value, consumed = result
+    for _ in range(index - consumed):
         value = _bounded_step(value, radix, multiplier, max_bits)
     return value
