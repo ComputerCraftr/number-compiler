@@ -106,3 +106,7 @@ session Rail_RUP_Soundness in "arithmetic/rail_rup" = HOL +
 session Rail_RUP_196_151_Pilot in "arithmetic/rail_rup_pilot" = Rail_RUP_Soundness +
   options [document = false, quick_and_dirty = false]
   theories Rail_RUP_196_151 Rail_RUP_196_151_Pilot
+
+session Rail_RUP_Compact in "arithmetic/rail_rup_compact" = Rail_RUP_Soundness +
+  options [document = false, quick_and_dirty = false]
+  theories Rail_RUP_Compact
