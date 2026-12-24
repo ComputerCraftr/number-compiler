@@ -147,7 +147,7 @@ proof -
     show "x \<notin> set ?bad" using lower[OF block mem] unfolding rail_index_bad_def by simp
   qed
   have typed: "\<And>xs ps x y. (xs,ps) \<in> set ?blocks \<Longrightarrow> (x,y) \<in> set ps \<Longrightarrow> x \<in> set ?bad \<and> y \<in> set xs"
-    unfolding rail_index_blocks_def rail_index_bad_def rail_membership_edge_iff by auto
+    unfolding rail_index_blocks_def rail_index_bad_def by (auto simp: rail_membership_edge_iff)
   have avoid: "\<And>xs ps y. (xs,ps) \<in> set ?blocks \<Longrightarrow> y \<in> ?chosen \<Longrightarrow> (?selected,y) \<notin> set ps"
   proof -
     fix xs ps y
@@ -161,7 +161,7 @@ proof -
       assume bad_pair: "(?selected,y) \<in> set ps"
       have j_eq: "j = i" and y: "y \<in> set xs"
         and target: "fst (rows ! j) ! (y - rail_row_base rows j) \<in> set (snd (rows ! j))"
-        using bad_pair eq unfolding rail_membership_edge_iff by auto
+        using bad_pair eq by (auto simp: rail_membership_edge_iff)
       have xs: "xs = ?special" using eq(1) j_eq by simp
       have "y = ?escaped" using unique[OF block] chosen y escaped pick xs by blast
       then show False using target outside j_eq by simp
