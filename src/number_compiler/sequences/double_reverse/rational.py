@@ -410,6 +410,23 @@ def evaluate_radix_rational(
     require_radix_inputs(seed, ticks, max_steps, max_bits)
     places, residual = radix_factors(seed.denominator, radix)
     if residual != 1:
+        # This optional fixed-point issuer is independent of the single-pair
+        # open-H flag. Its narrow admission keeps all incumbent intermediate
+        # budgets above the maximum of its at-most-twelve-digit source.
+        if (
+            ticks >= 16
+            and max_bits >= 128
+            and places == 0
+            and 0 < seed.numerator < seed.denominator <= 1_000_000
+            and (radix, multiplier) in {(6, 2), (6, 3), (10, 5), (14, 2)}
+            and os.environ.get("NUMBER_COMPILER_EXPERIMENTAL_OPEN_FIXED") == "1"
+        ):
+            from number_compiler.sequences.double_reverse.open_period_fixed import (
+                admitted_fixed_period,
+            )
+
+            if admitted_fixed_period(seed, radix, multiplier):
+                return seed
         for _ in range(ticks // 2):
             seed = radix_repeating_pair(seed, radix, multiplier, max_bits)
         return seed
