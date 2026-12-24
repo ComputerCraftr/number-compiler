@@ -150,10 +150,11 @@ local_setup \<open>fn lthy =>
   val ss = fold Simplifier.add_simp
      @{thms mahler_six_lower_def mahler_six_upper_def mahler_six_low_def
        mahler_six_high_def mahler_D_step_def min_def max_def} ctxt
+  fun index_term r = Thm.term_of (Thm.rhs_of (Simplifier.rewrite ctxt
+    (Thm.cterm_of ctxt (HOLogic.mk_number @{typ nat} r))))
   fun extend r previous =
    let
-    val n = Thm.term_of (Thm.rhs_of (Simplifier.rewrite ctxt
-      (Thm.cterm_of ctxt (HOLogic.mk_number @{typ nat} r))))
+    val n = index_term r
     fun endpoint f = Simplifier.rewrite ss (Thm.cterm_of ctxt (f $ n))
     val lo = endpoint @{term mahler_six_lower}
     val hi = endpoint @{term mahler_six_upper}
@@ -161,14 +162,13 @@ local_setup \<open>fn lthy =>
       (fn {context,...} => simp_tac (fold Simplifier.add_simp
         (lo :: hi :: @{thms mahler_six_nonempty_def surviving_residues_def}) context) 1)
     val next = @{thm mahler_extend_partition} OF [previous, cmp]
-    val bound = Thm.term_of (Thm.rhs_of (Simplifier.rewrite ctxt
-      (Thm.cterm_of ctxt (HOLogic.mk_number @{typ nat} (r+1)))))
+    val bound = index_term (r+1)
     val equal = Goal.prove ctxt [] [] (HOLogic.mk_Trueprop
       (HOLogic.mk_eq (@{term Suc} $ n, bound)))
       (fn {context,...} => simp_tac context 1)
     val rhs = Conv.arg_conv (Conv.arg_conv (Conv.abs_conv
       (fn _ => Conv.arg1_conv (Conv.arg_conv
-        (Conv.rewr_conv (Drule.mk_meta_eq equal)))) ctxt))
+        (Conv.rewr_conv (equal RS @{thm eq_reflection})))) ctxt))
    in Conv.fconv_rule rhs next end
   val result = fold extend (0 upto 63) base
  in snd (Local_Theory.note ((@{binding mahler_six_source_partition}, []), [result]) lthy) end
