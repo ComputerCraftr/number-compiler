@@ -105,6 +105,14 @@ status = "current"
 date = "2026-09-20"
 
 [[document]]
+id = "proved-to-production"
+path = "docs/proved-to-production.md"
+kind = "guide"
+topic = "proved-to-production"
+status = "current"
+date = "2026-12-23"
+
+[[document]]
 id = "cli"
 path = "docs/cli.md"
 kind = "guide"

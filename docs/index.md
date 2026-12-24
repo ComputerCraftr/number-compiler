@@ -23,6 +23,7 @@
 
 ## Architecture
 
+- [From proof to production](proved-to-production.md)
 - [Package ownership and execution](architecture.md)
 - [HashLife optimization and construction boundaries](hashlife-optimization.md)
 
