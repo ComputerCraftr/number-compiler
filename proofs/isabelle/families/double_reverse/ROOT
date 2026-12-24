@@ -253,19 +253,17 @@ session Double_Reverse_Seed37_Physical_Cover_Entry in seed37_physical_cover_entr
   sessions Double_Reverse_Seed37_Anchor
   theories Double_Reverse_Seed37_Physical_Cover_Entry
 
-session Double_Reverse_Seed37_Five in seed37_five = Double_Reverse_Seed196_Reduction +
-  options [document = false, quick_and_dirty = false]
-  sessions Double_Reverse_Seed37_Anchor
-  theories Double_Reverse_Seed37_Five
-
 session Double_Reverse_Rail_Five_Join in rail_five_join = Double_Reverse_Seed196_Aperture_Check +
   options [document = false, quick_and_dirty = false]
   sessions Double_Reverse_Seed37_Anchor
   theories Double_Reverse_Rail_Five_Join
 
+session Double_Reverse_Seed37_Five in seed37_five = Double_Reverse_Rail_Five_Join +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Seed37_Five
+
 session Double_Reverse_Seed37_Five_Local in seed37_five_local = Double_Reverse_Seed37_Five +
   options [document = false, quick_and_dirty = false]
-  sessions Double_Reverse_Rail_Five_Join
   theories Double_Reverse_Seed37_Five_Local
 
 session Double_Reverse_Seed37_Five_Windows in seed37_five_windows = Double_Reverse_Seed37_Five_Local +

@@ -1,6 +1,5 @@
 theory Double_Reverse_Seed37_Five_Local
   imports Double_Reverse_Seed37_Five.Double_Reverse_Seed37_Five
-    Double_Reverse_Rail_Five_Join.Double_Reverse_Rail_Five_Join
 begin
 
 text \<open>Adjacent five-cell windows overlap on four digits. The list

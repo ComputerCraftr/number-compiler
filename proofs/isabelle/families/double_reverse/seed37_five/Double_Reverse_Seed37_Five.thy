@@ -1,6 +1,5 @@
 theory Double_Reverse_Seed37_Five
-  imports Double_Reverse_Seed196_Reduction.Double_Reverse_Seed196_Reduction
-    Double_Reverse_Seed37_Anchor.Double_Reverse_Seed37_Anchor
+  imports Double_Reverse_Rail_Five_Join.Double_Reverse_Rail_Five_Join
 begin
 
 text \<open>Five-cell overlapping windows for a 21-cell aperture. This
