@@ -151,7 +151,7 @@ proof (rule equalityI)
         assume bj: "bit k j"
         have mask: "k AND t = k" using k by simp
         have "bit (k AND t) j" using bj by (simp only: mask)
-        then show "bit t j" by (simp only: bit_and_iff) blast
+        then show "bit t j" by (simp only: bit_and_iff)
       qed
       have in_range: "bit t j \<Longrightarrow> j < N"
       proof -
