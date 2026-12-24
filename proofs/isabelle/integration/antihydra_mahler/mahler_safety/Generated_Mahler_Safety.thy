@@ -142,7 +142,7 @@ lemma mahler_empty_partition:
 text \<open>Normalize each endpoint on its own before comparing the two
 integers. This keeps the comparison from distributing over both folds.\<close>
 
-local_setup \<open>
+local_setup \<open>fn lthy =>
  let
   val ctxt = Local_Theory.target_of lthy
   val pred = @{term "\<lambda>r. mahler_six_nonempty r = (r \<in> surviving_residues)"}
@@ -160,9 +160,9 @@ local_setup \<open>
       (fn {context,...} => simp_tac (fold Simplifier.add_simp
         (lo :: hi :: @{thms mahler_six_nonempty_def surviving_residues_def}) context) 1)
     val next = @{thm mahler_extend_partition} OF [previous, cmp]
-    val successor = Simplifier.rewrite ctxt (Thm.cterm_of ctxt (@{term Suc} $ n))
-   in Simplifier.full_simplify (Simplifier.add_simp successor
-        (put_simpset HOL_basic_ss ctxt)) next end
+    val rhs = Conv.arg_conv (Conv.arg_conv (Conv.abs_conv
+      (fn (_,ctxt2) => Conv.arg1_conv (Conv.arg_conv (Simplifier.rewrite ctxt2))) ctxt))
+   in Conv.fconv_rule rhs next end
   val result = fold extend (0 upto 63) base
  in snd (Local_Theory.note ((@{binding mahler_six_source_partition}, []), [result]) lthy) end
 \<close>
