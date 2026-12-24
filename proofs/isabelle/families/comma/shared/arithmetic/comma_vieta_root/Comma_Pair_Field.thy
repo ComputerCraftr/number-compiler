@@ -1,5 +1,5 @@
 theory Comma_Pair_Field
-  imports Comma_Root_Pair_Port
+  imports Comma_Root_Pair_Port Shared_Carry_Dynamics.Shared_Carry_Domain
 begin
 
 text \<open>This reversible pair encoding retains the raw predecessor,
@@ -531,14 +531,19 @@ lemma comma_pair_gap_carry_decomposition:
     10*(comma_pair_sum (comma_pair_encode f d)+(2*f) div 10)+(2*f) mod 10"
     "(2*f) div 10\<le>1"
 proof -
+  have digit: "f<10" using assms(2) by arith
+  have shared: "2*f=(2*f) mod 10+10*(if 5\<le>f then 1 else 0)"
+    using decimal_double_digit_carry[OF digit, of 0] by simp
+  have quotient: "(2*f) div 10=(if 5\<le>f then 1 else 0)"
+    using decimal_double_digit_quotient[OF digit, of 0]
+    by (simp add: decimal_double_bit_def)
   have division: "10*((2*f) div 10)+(2*f) mod 10=2*f"
-    using div_mult_mod_eq[of "2*f" 10]
-    by (simp only: mult.commute)
+    using shared quotient by arith
   show "comma_pair_first_gap (comma_pair_encode f d)+comma_pair_second_gap (comma_pair_encode f d)=
     10*(comma_pair_sum (comma_pair_encode f d)+(2*f) div 10)+(2*f) mod 10"
     using comma_pair_adjacent_thresholds(3)[OF assms] division
     by (simp only: distrib_left; arith)
-  show "(2*f) div 10\<le>1" using assms(2) by arith
+  show "(2*f) div 10\<le>1" using quotient by auto
 qed
 
 lemma comma_pair_zero_regression:
