@@ -7,9 +7,14 @@ from pathlib import Path
 
 import pytest
 
-from devtools.verification.rail_rup_block_projection import project, render_check
-from devtools.verification.rail_rup_block_projection import render as render_projection
-from devtools.verification.rail_rup_import import Clause, parse, render, verify_snapshot
+from devtools.verification.rail_rup_import import (
+    Clause,
+    parse,
+    project,
+    render,
+    render_line,
+    verify_snapshot,
+)
 from devtools.verification.rup_lrat import verify
 
 _ROOT = Path(__file__).resolve().parents[3]
@@ -83,19 +88,15 @@ def test_pilot_import_matches_pinned_cnf_and_lrat(
         imported, seed, cut, clauses_per_row=4 if directory.endswith("blocks") else 1
     )
     if directory.endswith("blocks"):
-        projected = render_projection(imported, seed, cut)
         prefix = f"rail_{seed}_{cut}"
         owner = theory.read_text(encoding="ascii")
+        checked = (theory_dir / f"Rail_RUP_{seed}_{cut}_Blocked.thy").read_text(
+            encoding="ascii"
+        )
         assert f"definition {prefix}_blocks" in owner
         assert f"{prefix}_db = concat (map snd {prefix}_blocks)" in owner
-        assert f"definition {prefix}_blocks" not in projected
-        assert f"{prefix}_small_db = rup_selected_blocks {prefix}_blocks" in projected
-        assert f"definition {prefix}_small_proof" in projected
-    else:
-        with pytest.raises(ValueError, match="no ordered block session"):
-            render_projection(imported, seed, cut)
-    with pytest.raises(ValueError, match="unsupported fixture"):
-        render_projection(imported, seed, -1)
+        assert f"{prefix}_small_db = rup_selected_blocks {prefix}_blocks" in checked
+        assert f"definition {prefix}_small_proof" in checked
     if (seed, cut) == (97, 157):
         pilot = (theory_dir / "Rail_RUP_97_157_Compact.thy").read_text(encoding="ascii")
         match = re.search(r"rail_97_157_used = \[([0-9,]+)\]", pilot)
@@ -185,10 +186,14 @@ def test_block_projection_matches_original_and_rejects_forward_hint(
         len(lines),
     )
     theory_dir = _ROOT / "proofs/isabelle/shared/arithmetic" / directory
-    generated = theory_dir / f"Rail_RUP_{seed}_{cut}_Projection.thy"
-    assert generated.read_text(encoding="ascii") == render_projection(data, seed, cut)
     checked = theory_dir / f"Rail_RUP_{seed}_{cut}_Blocked.thy"
-    assert checked.read_text(encoding="ascii") == render_check(seed, cut)
+    theory = checked.read_text(encoding="ascii")
+    name = f"rail_{seed}_{cut}"
+    match = re.search(rf'{name}_small_proof = \[\n  (.*?)\]"', theory, re.DOTALL)
+    assert match is not None
+    assert match.group(1) == ",\n  ".join(map(render_line, lines))
+    assert f"rup_refutation {name}_small_db {name}_small_proof" in theory
+    assert f"{name}_full_unsatisfiable" in theory
     bad = replace(
         data, lines=((data.lines[0][0], (len(data.clauses) + 1,)), *data.lines[1:])
     )

@@ -121,19 +121,19 @@ session Rail_RUP_Blocks in "arithmetic/rail_rup_blocks" = Rail_RUP_Soundness +
 
 session Rail_RUP_37_188_Blocked in "arithmetic/rail_rup_37_blocks" = Rail_RUP_Blocks +
   options [document = false, quick_and_dirty = false]
-  theories Rail_RUP_37_188 Rail_RUP_37_188_Projection Rail_RUP_37_188_Blocked
+  theories Rail_RUP_37_188 Rail_RUP_37_188_Blocked
 
 session Rail_RUP_12_108_Blocked in "arithmetic/rail_rup_12_108_blocks" = Rail_RUP_Blocks +
   options [document = false, quick_and_dirty = false]
-  theories Rail_RUP_12_108 Rail_RUP_12_108_Projection Rail_RUP_12_108_Blocked
+  theories Rail_RUP_12_108 Rail_RUP_12_108_Blocked
 
 session Rail_RUP_97_158_Blocked in "arithmetic/rail_rup_97_158_blocks" = Rail_RUP_Blocks +
   options [document = false, quick_and_dirty = false]
-  theories Rail_RUP_97_158 Rail_RUP_97_158_Projection Rail_RUP_97_158_Blocked
+  theories Rail_RUP_97_158 Rail_RUP_97_158_Blocked
 
 session Rail_RUP_196_152_Blocked in "arithmetic/rail_rup_196_152_blocks" = Rail_RUP_Blocks +
   options [document = false, quick_and_dirty = false]
-  theories Rail_RUP_196_152 Rail_RUP_196_152_Projection Rail_RUP_196_152_Blocked
+  theories Rail_RUP_196_152 Rail_RUP_196_152_Blocked
 
 session Rail_RUP_Indexed_Encoding in "arithmetic/rail_rup_encoding" = Rail_RUP_Soundness +
   options [document = false, quick_and_dirty = false]
