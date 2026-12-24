@@ -8,8 +8,18 @@ source-issued endpoint or a claim about intermediate allocation or budgets.\<clo
 
 lemma even_packed_forward_length:
   "length (fst (even_forward_pass b m digits incoming)) = length digits"
-  by (induction digits arbitrary: incoming)
-    (simp_all add: Let_def split: prod.splits)
+proof (induction digits arbitrary: incoming)
+  case Nil
+  then show ?case by simp
+next
+  case (Cons a digits)
+  obtain out carry where pass:
+    "even_forward_pass b m digits ((m*a+incoming) div b) = (out, carry)"
+    by (cases "even_forward_pass b m digits ((m*a+incoming) div b)") simp
+  have "length out = length digits"
+    using Cons.IH[of "(m*a+incoming) div b"] by (simp only: pass fst_conv)
+  then show ?case by (simp add: Let_def pass)
+qed
 
 lemma even_packed_trace_length:
   "length (even_h_pair_trace m d previous cells) = 2 * length cells + 2"
