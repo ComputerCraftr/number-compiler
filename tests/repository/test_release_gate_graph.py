@@ -36,6 +36,8 @@ def _committed_source(root: Path) -> None:
     (root / "src").mkdir()
     (root / "src" / "sample.py").write_text("value = 1\n")
     commit_fixture(root)
+    git(root, "branch", "-M", "main")
+    git(root, "remote", "add", "origin", str(root))
 
 
 def _patch_native_exports(monkeypatch: pytest.MonkeyPatch, called: list[str]) -> None:
@@ -185,6 +187,9 @@ def test_release_gate_runs_the_selected_lanes(
         expected.append("seal-python" if suite == "python" else "seal-proofs")
     assert release.main() == int(not passed)
     assert called == expected
+    record = json.loads((output / "manifest.json").read_text())["steps"][0]
+    assert record["name"] == "main-commit-policy"
+    assert record["base"] == record["candidate"] == git(tmp_path, "rev-parse", "HEAD")
 
 
 @pytest.mark.parametrize(

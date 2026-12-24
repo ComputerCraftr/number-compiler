@@ -61,6 +61,8 @@ def _committed_repository(root: Path) -> None:
     source.mkdir(parents=True)
     (source / "__init__.py").write_text("\n")
     commit_fixture(root)
+    git(root, "branch", "-M", "main")
+    git(root, "remote", "add", "origin", str(root))
 
 
 def _wheel(path: Path, *, stale: bool = False) -> dict[str, object]:
@@ -245,6 +247,11 @@ def test_join_accepts_matching_full_receipts_in_either_order(
         joined = lanes.join_release_lanes(
             run, tmp_path, receipts["python"], receipts["proofs"]
         )
+    incoming = string_keyed_mapping(joined["incoming"])
+    assert incoming is not None
+    assert (
+        incoming["base"] == incoming["candidate"] == git(tmp_path, "rev-parse", "HEAD")
+    )
     assert joined["outcome"] == "joined"
     assert joined["source"] == run.manifest["git_source_before"]
 

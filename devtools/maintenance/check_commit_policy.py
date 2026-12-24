@@ -101,6 +101,28 @@ def exercise(tmp: Path) -> None:
     run(*commit, "test: cover a buried bad commit", cwd=linked)
     tip = run("git", "rev-parse", "HEAD", cwd=linked)
     stage("release", new, tip, linked, bad)
+    # Exercise the original submission CLI with hooks bypassed. Missing inputs
+    # would fail later, so require the actual invalid intermediate commit ID.
+    env["PYTHONPATH"] = os.pathsep.join((str(source), str(source / "src")))
+
+    def direct(where: Path, expected: str) -> None:
+        run(
+            sys.executable,
+            "-m",
+            "devtools.checks.release",
+            "detached",
+            "submit",
+            "--timings",
+            "absent-plan",
+            "--lock",
+            "absent-lock",
+            cwd=where,
+            refused=expected,
+        )
+
+    direct(linked, bad)
+    direct(repo, "non-fast-forward")
+    print("verified direct release rejection before scheduling")
     stage("proof", old, tip, linked, "origin/main changed")
     run(*check, new, tip, refused=bad)
     run(*push, "HEAD:main", cwd=linked, refused=bad)
@@ -110,6 +132,7 @@ def exercise(tmp: Path) -> None:
     run(*commit, "fix: unrelated change")
     run("git", "merge", "--no-ff", "-m", "chore: merge two tips", new)
     stage("runtime", new, run("git", "rev-parse", "HEAD"), repo, "merge or extra root")
+    direct(repo, "merge or extra root")
     run(*push, "main", refused="merge or extra root")
     run(*push, "main:refs/heads/dev")
     dev = run("git", "rev-parse", "HEAD")

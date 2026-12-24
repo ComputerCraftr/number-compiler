@@ -144,7 +144,10 @@ def check(
     repo: Path, base: str, policy: Path, proof: Path | None, fresh: Path | None
 ) -> dict[str, object]:
     """Reconcile local runner evidence for the checked-out clean child only."""
+    from devtools.checks.main_landing import landing_identity
+
     source = git_source(repo)
+    incoming = landing_identity(repo, source.commit, base)
     _require(
         not source.dirty
         and bool(re.fullmatch(r"[a-f0-9]{40}(?:[a-f0-9]{24})?", base))
@@ -268,6 +271,7 @@ def check(
     )
     return dict(
         tier="integration_scoped",
+        incoming=incoming,
         release_certified=False,
         source=source.as_dict(),
         base=base,

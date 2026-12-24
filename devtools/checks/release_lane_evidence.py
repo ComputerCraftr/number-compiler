@@ -961,7 +961,10 @@ def record_verified_join(
     current = git_source(repo).as_dict()
     if current.get("git_dirty") is not False or target != current:
         raise ValueError("lane source changed before release join")
+    from devtools.checks.main_landing import landing_identity
+
     result: dict[str, object] = {
+        "incoming": landing_identity(repo, str(current["git_commit"])),
         "name": "release-lane-join",
         "outcome": "joined",
         "source": dict(target),

@@ -15,9 +15,9 @@ SUBJECT = re.compile(
 MAIN = "refs/heads/main"
 
 
-def git(*args: str) -> bytes:
+def git(*args: str, repo: Path | None = None) -> bytes:
     return subprocess.check_output(
-        ["git", "--no-replace-objects", *args], timeout=30
+        ["git", "--no-replace-objects", *args], cwd=repo, timeout=30
     ).strip()
 
 
@@ -29,8 +29,12 @@ def subject(message: bytes, label: str) -> None:
         )
 
 
-def batch(old: str, new: str) -> None:
+def batch(old: str, new: str, repo: Path | None = None) -> None:
     """Validate the exact remote tip and proposed tip without rechecking old debt."""
+
+    def read(*args: str) -> bytes:
+        return git(*args, repo=repo)
+
     for oid in (old, new):
         if not re.fullmatch(r"(?:[a-f0-9]{40}|[a-f0-9]{64})", oid) or not oid.strip(
             "0"
@@ -38,17 +42,19 @@ def batch(old: str, new: str) -> None:
             raise ValueError(
                 "require existing base and proposed tip, no creation or deletion"
             )
-        if git("rev-parse", "--verify", oid + "^{commit}").decode() != oid:
+        if read("rev-parse", "--verify", oid + "^{commit}").decode() != oid:
             raise ValueError("expected full commit object ID")
-    if git("rev-parse", "--is-shallow-repository") != b"false":
+    if read("rev-parse", "--is-shallow-repository") != b"false":
         raise ValueError("complete history required")
-    if git("merge-base", old, new).decode() != old:
+    if read("merge-base", old, new).decode() != old:
         raise ValueError("non-fast-forward update")
-    for row in git("rev-list", "--reverse", "--parents", old + ".." + new).splitlines():
+    for row in read(
+        "rev-list", "--reverse", "--parents", old + ".." + new
+    ).splitlines():
         commit, *parents = row.decode().split()
         if len(parents) != 1:
             raise ValueError(f"{commit}: merge or extra root in landing")
-        raw = git("cat-file", "commit", commit)
+        raw = read("cat-file", "commit", commit)
         subject(raw.partition(b"\n\n")[2], commit)
 
 

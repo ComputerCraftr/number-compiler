@@ -732,6 +732,9 @@ def _main(argv: list[str]) -> int:
             )
         )
         return 0
+    from devtools.checks.main_landing import landing_identity
+
+    landing_identity(args.repo, args.revision)
     print(
         run(
             args.repo,

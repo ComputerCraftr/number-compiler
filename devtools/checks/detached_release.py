@@ -152,6 +152,9 @@ def submit(
         raise ValueError(
             "detached release requires clean source and a valid worker count"
         )
+    from devtools.checks.main_landing import landing_identity
+
+    landing_identity(repository, source.commit)
     timings = timings.resolve(strict=True)
     lock = lock.resolve(strict=True)
     store = ensure_private_run_store(repository)

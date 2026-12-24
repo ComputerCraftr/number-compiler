@@ -596,6 +596,8 @@ def run_release(
             durable_repository=repository if durable_lane else None,
         ) as run,
     ):
+        if incoming := getattr(options, "incoming", None):
+            run.record(dict(name="main-commit-policy", outcome="verified", **incoming))
         passed = True
         turn_fd = getattr(options, "python_turn_fd", None)
         on_turn: Callable[[str], None] | None = None
@@ -856,6 +858,15 @@ def main() -> int:
     acceptance_run: EvidenceRun | None = None
     scratch = ExitStack()
     try:
+        if options.acceptance and (
+            options.suite in ("python", "proof-release", "join", "all")
+            or options.landing_cache
+        ):
+            from devtools.checks.main_landing import landing_identity
+
+            options.incoming = landing_identity(
+                repository, git_source(repository).commit
+            )
         if options.acceptance and options.suite in ("python", "proof-release"):
             validate_lane_output_path(options.output_dir, repository)
         if options.acceptance and options.suite in (

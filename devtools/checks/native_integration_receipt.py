@@ -53,6 +53,9 @@ def verify(repo: Path, receipt: Path, digest: str, base: str, commit: str) -> No
     """Check an existing review against a trusted digest supplied independently."""
     if not all(re.fullmatch("[0-9a-f]{40}", ref) for ref in (base, commit)):
         raise ValueError("full commit IDs required")
+    from devtools.checks.main_landing import landing_identity
+
+    incoming = landing_identity(repo, commit, base)
     root = require_durable_receipt_root(receipt.parent.parent, repo)
     if receipt.is_symlink() or file_sha256(receipt) != digest:
         raise ValueError("review digest mismatch")
@@ -66,7 +69,8 @@ def verify(repo: Path, receipt: Path, digest: str, base: str, commit: str) -> No
     paths = checked_paths(git("diff", "--no-renames", "--raw", "-z", base, commit))
     tree = git("rev-parse", commit + "^{tree}").strip()
     if (
-        row.get("tier") != "integration_scoped"
+        row.get("incoming") != incoming
+        or row.get("tier") != "integration_scoped"
         or row.get("release_certified") is not False
         or row.get("commit") != commit
         or row.get("base") != base
