@@ -201,11 +201,11 @@ proof (induction n arbitrary: x)
 next
   case (Suc n)
   have "(f ^^ (Suc n + Suc n)) x = (f ^^ (n+n)) (f (f x))"
-    by (simp add: funpow_add funpow_Suc_right)
+    by (simp only: add_Suc add_Suc_right funpow_Suc_right comp_apply)
   also have "... = ((f \<circ> f) ^^ n) ((f \<circ> f) x)"
     using Suc.IH by simp
   also have "... = ((f \<circ> f) ^^ Suc n) x"
-    by (simp add: funpow_Suc_right)
+    by (simp only: funpow_Suc_right comp_apply)
   finally show ?case .
 qed
 
@@ -219,7 +219,7 @@ lemma six_affine_binary_odd:
   "(six_affine factor block ^^ Suc (n+n)) value =
     (six_affine (factor*factor) (block*factor+block) ^^ n)
       (six_affine factor block value)"
-  by (simp only: funpow_Suc_right six_affine_binary_even)
+  by (simp only: funpow_Suc_right comp_apply six_affine_binary_even)
 
 lemma six_repeat_fold_affine:
   "foldl (\<lambda>v d. 6*v+d) value (repeat_word xs n) =
