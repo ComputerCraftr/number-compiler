@@ -126,10 +126,15 @@ def test_optional_height_roots_preserve_release_and_explicit_selection() -> None
     assert dependency in release_proof_roots(moved, root=root)
 
 
-def test_other_mask_prefixes_have_independent_parent_paths() -> None:
+def _quadratic_session_index() -> tuple[tuple[Session, ...], dict[str, Session]]:
     root = Path(__file__).resolve().parents[2] / "proofs/isabelle"
     sessions = discover_sessions(root)
     by_name = {session.name: session for session in sessions}
+    return sessions, by_name
+
+
+def test_other_mask_prefixes_have_independent_parent_paths() -> None:
+    sessions, by_name = _quadratic_session_index()
     names = {
         f"Double_Reverse_Height_Bits{i}{suffix}"
         for i in (1, 2, 3)
@@ -170,9 +175,7 @@ def test_other_mask_prefixes_have_independent_parent_paths() -> None:
 
 
 def test_quadratic_output_prefixes_keep_independent_witness_parents() -> None:
-    root = Path(__file__).resolve().parents[2] / "proofs/isabelle"
-    sessions = discover_sessions(root)
-    by_name = {session.name: session for session in sessions}
+    sessions, by_name = _quadratic_session_index()
     helper = "Double_Reverse_Quadratic_Mask_Prefix"
     helper_closure = set(session_dependency_closure(sessions, (helper,)))
     assert "Double_Reverse_Height_Inputs" not in helper_closure
