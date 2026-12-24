@@ -152,7 +152,7 @@ def main() -> None:
         if (
             baseline[0] != 2
             or actual[:2] != baseline[:2]
-            or actual[2] != int(mode == "native")
+            or actual[2] != int(mode == "native" and family != "3rev6")
         ):
             raise AssertionError(
                 f"first refusal mismatch {family}: {baseline} {actual}"
@@ -189,6 +189,69 @@ def main() -> None:
                     (family, spelling, status, text2, calls, expected_hits)
                 )
             automatic_hits += calls
+    # Exercise the real installed CLI and count its source-linked phase route.
+    from number_compiler.sequences.even_reverse import six_value
+
+    for tick in (1585, 1586):
+        literal = 1
+        for _ in range(tick):
+            source = literal
+            reversed_value = 0
+            while source:
+                source, digit = divmod(source, 6)
+                reversed_value = 6 * reversed_value + digit
+            literal = 3 * reversed_value
+        for cap in (4096, 4097, 4098):
+            calls: list[int] = []
+
+            def phase_profile(
+                frame: object, event: str, _arg: object, seen: list[int] = calls
+            ) -> None:
+                if (
+                    event == "call"
+                    and getattr(frame, "f_code", None)
+                    is six_value.seed_one_value.__code__
+                ):
+                    seen.append(1)
+
+            output, error = io.StringIO(), io.StringIO()
+            sys.setprofile(phase_profile)
+            try:
+                with (
+                    contextlib.redirect_stdout(output),
+                    contextlib.redirect_stderr(error),
+                ):
+                    status = cli(
+                        [
+                            "3rev6",
+                            "--seed",
+                            "1",
+                            "--nth",
+                            str(tick),
+                            "--max-state-bits",
+                            str(cap),
+                            "--format",
+                            "json",
+                        ],
+                        shared_cache=False,
+                    )
+            finally:
+                sys.setprofile(None)
+            if len(calls) != 1 or status != int(literal.bit_length() > cap) * 2:
+                raise AssertionError("seed-one route or cap mismatch")
+            if status == 0 and int(json.loads(output.getvalue())["value"]) != literal:
+                raise AssertionError("seed-one literal mismatch")
+    for cap in (2, 3):
+        output, error = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(output), contextlib.redirect_stderr(error):
+            status = cli(
+                ["3rev6", "--seed", "2", "--nth", "2", "--max-state-bits", str(cap)],
+                shared_cache=False,
+            )
+        if status != (2 if cap == 2 else 0):
+            raise AssertionError("intermediate cap refusal lost")
+        if cap == 3 and output.getvalue().strip() != "3":
+            raise AssertionError("seed-two result mismatch")
     print(
         json.dumps(
             {

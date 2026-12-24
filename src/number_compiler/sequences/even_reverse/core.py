@@ -123,6 +123,10 @@ def nth(
         raise BudgetExhausted("step budget exceeded")
     if seed.bit_length() > max_bits:
         raise BudgetExhausted("state bit budget exceeded")
+    if seed == 1 and radix == 6 and multiplier == 3 and index >= 12:
+        from number_compiler.sequences.even_reverse.six_value import seed_one_value
+
+        return seed_one_value(index, max_bits)
     value = seed
     consumed = 0
     requested = (

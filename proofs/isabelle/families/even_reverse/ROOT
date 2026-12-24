@@ -5,3 +5,9 @@ session Even_Reverse_Six_Physical in word_actions = HOL +
     Even_Reverse_Six_Seams
     Even_Reverse_Six_Physical_Base
     Even_Reverse_Six_Physical
+
+
+session Even_Reverse_Six_Cap in word_cap = Even_Reverse_Six_Physical +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Even_Reverse_Six_Cap
