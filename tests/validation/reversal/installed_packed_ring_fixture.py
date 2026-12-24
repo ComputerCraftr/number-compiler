@@ -32,8 +32,11 @@ def main() -> None:
         "--enabled", choices=("0", "1", "default", "off-default"), required=True
     )
     parser.add_argument("--trace", action="store_true")
+    parser.add_argument("--require-plan", action="store_true")
     parser.add_argument("--expected-sha256", required=True)
     args = parser.parse_args()
+    if args.require_plan and (args.surface != "owner" or not args.trace):
+        raise ValueError("plan qualification requires a traced installed owner")
     if (
         not Path(number_compiler.__file__)
         .resolve(strict=True)
@@ -106,6 +109,16 @@ def main() -> None:
         if not isinstance(payload, (DoubleReverseTermPayload, FiveReverseTermPayload)):
             raise ValueError("unexpected installed reversal owner")
         counters = dict(payload.term.resource_ledger.counters)
+        if args.require_plan and not calls:
+            raise ValueError("qualified native route was not executed")
+        if args.trace and calls:
+            if (
+                counters.get("reflected_h_periodic_plan_preparations") != 1
+                or counters.get("reflected_h_periodic_plan_reuses") != 1
+            ):
+                raise ValueError(
+                    "native query did not reuse its admitted physical plan"
+                )
         start = time.perf_counter()
         if term.materialize(max_bits=500_000) != endpoint:
             raise ValueError("warm owner differs")

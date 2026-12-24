@@ -215,6 +215,8 @@ def test_default_wide_owner_matches_literal_and_route(
     if auto_expected:
         assert packet["native_calls"] == batches == 1
         counters = packet["counters"]
+        assert counters["reflected_h_periodic_plan_preparations"] == 1
+        assert counters["reflected_h_periodic_plan_reuses"] == 1
         skipped = counters["reflected_h_cyclic_native_skipped"]
         assert skipped >= 800
         assert counters["reflected_h_cyclic_native_steps"] + skipped == 1024

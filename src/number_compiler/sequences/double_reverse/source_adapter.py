@@ -4,7 +4,10 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from contextlib import AbstractContextManager, closing
-from typing import Final, cast
+from typing import TYPE_CHECKING, Final, cast
+
+if TYPE_CHECKING:
+    from number_compiler.arithmetic.carry.reflected_h_power import PeriodicPhysicalPlan
 
 from number_compiler.arithmetic.automata.guard import record_slp_metrics
 from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
@@ -195,9 +198,7 @@ class DoubleReverseSourceAdapter:
         return SourceImageCandidate(payload, 0, radix=10, precision=width)
 
     def _apply_word(self, root: int) -> int:
-        # For a bounded real primitive, reverse the decimal digits first and
-        # perform multiplication by two as a binary integer shift. Long SLPs
-        # retain the decimal carry transducer so CONCAT/REPEAT stays compact.
+        # Bounded primitives use a binary shift; long SLPs retain carry actions.
         width = self.arena.nodes[root].length
         if 0 < width <= 32:
             reverse_value = 0
@@ -470,10 +471,7 @@ class DoubleReverseSourceAdapter:
 
         fold_checkpoint = len(self.arena.nodes)
         with LedgerReservation(self.ledger, self.scratch_owner) as workspace:
-            # The fixed allowance covers the identity and small local lists.
-            # Reachable task slots and retained rows are charged incrementally;
-            # the fold reserves its constant binary-power workspace only when
-            # it encounters a REPEAT action.
+            # Charge reachable tasks, retained rows and repeat workspace separately.
             workspace.reserve(entries=16, nodes=16)
 
             def reserve_fold_scratch(entries: int, nodes: int) -> None:
@@ -535,9 +533,7 @@ class DoubleReverseSourceAdapter:
                 projection = None
                 row = None
 
-        # `part` owns memoized slices. Keep it outside the rollback region so
-        # an exception cannot leave a live temporal slice pointing at removed
-        # fold nodes.
+        # Keep memoized slices outside the fold rollback region.
         if leading_trim:
             result = self.temporal_hashlife.part(
                 result, 1, self.arena.nodes[result].length
@@ -677,22 +673,26 @@ class DoubleReverseSourceAdapter:
         result: int | None = None
         powered_action: DoubleReversePortAction | None = None
         from number_compiler.arithmetic.carry.reflected_h_power import (
-            native_periodic_source_enabled,
+            native_periodic_source_plan,
             padded_h_workload,
         )
 
         initial = prior.action.steps == 0 and prior.root == self.source.root
-        if initial and native_periodic_source_enabled(
-            self.source.seed,
-            exact_action.steps,
-            2,
-            self.max_state_bits,
-            self.ledger,
-            self.scratch_owner,
-        ):
-            return self.padded_source_candidate(
-                exact_action, source, native_selected=True
-            )
+        if initial:
+            with native_periodic_source_plan(
+                self.source.seed,
+                exact_action.steps,
+                2,
+                self.max_state_bits,
+                self.ledger,
+                self.scratch_owner,
+                source_identity=self.source,
+                max_steps=self.max_steps,
+            ) as plan:
+                if plan is not None:
+                    return self.padded_source_candidate(
+                        exact_action, source, native_selected=True, periodic_plan=plan
+                    )
         if (
             initial
             and exact_action.steps >= 512
@@ -745,10 +745,8 @@ class DoubleReverseSourceAdapter:
                 powered_action = self.temporal_hashlife.advance_action(
                     prior.root, f_steps, phase
                 )
-                # The Hashlife issuer authenticates the action object, while
-                # this consumer binds its full physical seam to the admitted
-                # source image. Width and border equality alone do not grant
-                # authority to replace this occurrence's endpoint.
+                # Bind the issued action's full seam to this source image;
+                # width and borders alone do not authorize its interior.
                 self.temporal_hashlife.validate_action(powered_action)
                 if (
                     self.temporal_hashlife.root_of(powered_action.source) != prior.root
@@ -785,13 +783,14 @@ class DoubleReverseSourceAdapter:
         )
 
     def padded_source_candidate(
-        self, action: object, source: SourceImageView, *, native_selected: bool = False
+        self,
+        action: object,
+        source: SourceImageView,
+        *,
+        native_selected: bool = False,
+        periodic_plan: PeriodicPhysicalPlan | None = None,
     ) -> SourceImageCandidate:
-        """Compile a padded candidate from this adapter's exact source image.
-
-        The scheduler owns candidate issuance. This explicit constructor is
-        separate from default selection until its consumer proof is admitted.
-        """
+        """Compile a scheduler-issued candidate from the exact source image."""
         from number_compiler.arithmetic.carry.reflected_h_power import padded_h_publish
 
         self.validate_action(action)
@@ -807,6 +806,9 @@ class DoubleReverseSourceAdapter:
             scratch_owner=self.scratch_owner,
             max_state_bits=self.max_state_bits,
             use_slp_power=native_selected,
+            _periodic_plan=periodic_plan,
+            _plan_source_identity=self.source,
+            _plan_max_steps=self.max_steps,
         )
         payload = DoubleReverseImage(
             self.issuer, self._image_source, exact_action, result
@@ -893,10 +895,8 @@ class DoubleReverseSourceAdapter:
             or binding.precision != self.arena.nodes[exact.root].length
         ):
             raise ValueError("double-reverse image binding is inconsistent")
-        # The hook authenticates the complete source/action/image relation.
-        # Its enclosing payload is approved by the source-bound auditor after
-        # this succeeds, so returning internal fields here would grant them a
-        # separate semantic approval they do not need.
+        # The hook authenticates the source/action/image relation; its auditor
+        # approves the enclosing payload, not separately returned fields.
         return ()
 
     def view_payload(self, view: SourceImageView) -> DoubleReverseImage:

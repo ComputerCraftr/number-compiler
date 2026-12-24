@@ -3,17 +3,14 @@
 from __future__ import annotations
 
 import os
-from collections.abc import Callable
-from contextlib import closing
+from collections.abc import Callable, Iterator
+from contextlib import ExitStack, closing, contextmanager, nullcontext
 from dataclasses import dataclass
 from itertools import count
 from typing import TYPE_CHECKING
 
 from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
-from number_compiler.arithmetic.automata.slp_interval import (
-    fold_slp_dag,
-    fold_slp_interval,
-)
+from number_compiler.arithmetic.automata.slp_interval import fold_slp_dag
 from number_compiler.arithmetic.automata.slp_walks import iter_symbols, symbol_at
 from number_compiler.arithmetic.automata.temporal_cone import (
     CarrySpacetimePower,
@@ -30,6 +27,13 @@ from number_compiler.arithmetic.carry.reflected_h_prefilter import may_have_smal
 from number_compiler.arithmetic.carry.reflected_h_rotor_metrics import (
     publish_rotor_stats,
 )
+from number_compiler.arithmetic.carry.reflected_h_slp_summary import (
+    adjacent_cell_summary,
+    cell_slp_interval,
+    exact_periodic_cell_source,
+    single_cell_slp_emit,
+    slp_zero_edges,
+)
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.fields.radix import (
     digits_lsd,
@@ -42,6 +46,86 @@ if TYPE_CHECKING:
     from .padded_h_port_events import PaddedHFirstPortDemand
 
 _CELL_ARENA_SERIAL = count()
+_PERIODIC_PLAN_ISSUER = object()
+
+
+@dataclass(slots=True)
+class _PeriodicPlanLease:
+    active: bool = True
+    used: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class PeriodicPhysicalPlan:
+    """A leased inlet and geometry, scoped to one live source request."""
+
+    seed: int
+    generation: int
+    multiplier: int
+    max_state_bits: int
+    ledger: ResourceLedger
+    owner: int
+    cells: tuple[int, ...]
+    horizon: int
+    parts: tuple[int, int, int]
+    source_identity: object | None
+    max_steps: int | None
+    lease: _PeriodicPlanLease
+    issuer: object
+    binding: tuple[object, ...]
+
+    def validate(
+        self,
+        seed: int,
+        generation: int,
+        multiplier: int,
+        max_state_bits: int,
+        ledger: ResourceLedger,
+        owner: int,
+        source_identity: object | None = None,
+        max_steps: int | None = None,
+    ) -> None:
+        issued = _ACTIVE_PERIODIC_PLANS.get(id(self))
+        expected = (
+            self.seed,
+            self.generation,
+            self.multiplier,
+            self.max_state_bits,
+            self.ledger,
+            self.owner,
+            self.cells,
+            self.horizon,
+            self.parts,
+            self.source_identity,
+            self.max_steps,
+            self.lease,
+            ledger.max_nodes,
+            ledger.max_cache_entries,
+        )
+        if (
+            not self.lease.active
+            or self.lease.used
+            or issued is None
+            or issued[0] is not self
+            or issued[1] is not self.binding
+            or self.issuer is not _PERIODIC_PLAN_ISSUER
+            or self.binding != expected
+            or self.binding[4] is not self.ledger
+            or self.binding[6] is not self.cells
+            or self.binding[8] is not self.parts
+            or self.binding[9] is not self.source_identity
+            or self.binding[11] is not self.lease
+            or (self.seed, self.generation, self.multiplier, self.max_state_bits)
+            != (seed, generation, multiplier, max_state_bits)
+            or self.ledger is not ledger
+            or self.owner != owner
+            or self.source_identity is not source_identity
+            or self.max_steps != max_steps
+        ):
+            raise ValueError("periodic physical plan binding changed")
+
+
+_ACTIVE_PERIODIC_PLANS: dict[int, tuple[PeriodicPhysicalPlan, tuple[object, ...]]] = {}
 
 
 def padded_h_workload(seed: int, steps: int, max_state_bits: int) -> bool:
@@ -80,6 +164,104 @@ def _observed_periodic_cell_parts(
     return result
 
 
+@contextmanager
+def native_periodic_source_plan(
+    seed: int,
+    steps: int,
+    multiplier: int,
+    max_state_bits: int,
+    ledger: ResourceLedger,
+    owner: int,
+    *,
+    source_identity: object | None = None,
+    max_steps: int | None = None,
+) -> Iterator[PeriodicPhysicalPlan | None]:
+    """Lease the checked inlet through the selected source action."""
+    if (source_identity is None) != (max_steps is None) or (
+        max_steps is not None and (type(max_steps) is not int or steps > max_steps)
+    ):
+        raise ValueError("invalid periodic source authority or step budget")
+    if (
+        not padded_h_workload(seed, steps, max_state_bits)
+        or steps > 2049
+        or ledger.max_nodes is not None
+        or ledger.max_cache_entries is not None
+    ):
+        yield None
+        return
+    auto = _measured_five_ring_default(seed, steps, multiplier)
+    if periodic_kernels(multiplier, auto=auto) is None:
+        yield None
+        return
+    if automatic_five_periodic_requested(multiplier, auto=auto) and not (
+        may_have_small_period(seed, steps)
+    ):
+        yield None
+        return
+    width = (seed.bit_length() * 30103 + 99999) // 100000 + 1
+    # A nonempty periodic interior must remain after the causal seam.
+    if width <= steps:
+        yield None
+        return
+    with ExitStack() as stack:
+        try:
+            stack.enter_context(
+                ledger.reservation(
+                    owner, entries=4 * (width + 4), nodes=4 * (width + 4)
+                )
+            )
+            cells, horizon = _admit_padded_h_inlet(
+                seed, steps, multiplier, max_state_bits
+            )
+            parts = _observed_periodic_cell_parts(cells, ledger)
+        except BlockContextBudgetExceeded:
+            yield None
+            return
+        if parts is None or len(cells) - parts[0] - parts[1] <= horizon:
+            yield None
+            return
+        lease = _PeriodicPlanLease()
+        binding = (
+            seed,
+            steps,
+            multiplier,
+            max_state_bits,
+            ledger,
+            owner,
+            cells,
+            horizon,
+            parts,
+            source_identity,
+            max_steps,
+            lease,
+            ledger.max_nodes,
+            ledger.max_cache_entries,
+        )
+        plan = PeriodicPhysicalPlan(
+            seed,
+            steps,
+            multiplier,
+            max_state_bits,
+            ledger,
+            owner,
+            cells,
+            horizon,
+            parts,
+            source_identity,
+            max_steps,
+            lease,
+            _PERIODIC_PLAN_ISSUER,
+            binding,
+        )
+        ledger.bump(carry_keys.REFLECTED_H_PERIODIC_PLAN_PREPARATIONS)
+        _ACTIVE_PERIODIC_PLANS[id(plan)] = (plan, binding)
+        try:
+            yield plan
+        finally:
+            del _ACTIVE_PERIODIC_PLANS[id(plan)]
+            lease.active = False
+
+
 def native_periodic_source_enabled(
     seed: int,
     steps: int,
@@ -89,33 +271,10 @@ def native_periodic_source_enabled(
     owner: int,
 ) -> bool:
     """Check the finite source and conservative halo before constructing an SLP."""
-    if (
-        not padded_h_workload(seed, steps, max_state_bits)
-        or steps > 2049
-        or ledger.max_nodes is not None
-        or ledger.max_cache_entries is not None
-    ):
-        return False
-    auto = _measured_five_ring_default(seed, steps, multiplier)
-    if periodic_kernels(multiplier, auto=auto) is None:
-        return False
-    if automatic_five_periodic_requested(multiplier, auto=auto) and not (
-        may_have_small_period(seed, steps)
-    ):
-        return False
-    width = (seed.bit_length() * 30103 + 99999) // 100000 + 1
-    # A nonempty periodic interior must remain after the causal seam.
-    if width <= steps:
-        return False
-    try:
-        with ledger.reservation(owner, entries=4 * (width + 4), nodes=4 * (width + 4)):
-            cells, horizon = _admit_padded_h_inlet(
-                seed, steps, multiplier, max_state_bits
-            )
-            parts = _observed_periodic_cell_parts(cells, ledger)
-            return parts is not None and len(cells) - parts[0] - parts[1] > horizon
-    except BlockContextBudgetExceeded:
-        return False
+    with native_periodic_source_plan(
+        seed, steps, multiplier, max_state_bits, ledger, owner
+    ) as plan:
+        return plan is not None
 
 
 def padded_h_cell(previous: int, current: int, multiplier: int) -> int:
@@ -182,195 +341,17 @@ def normalize_h_cells(source: tuple[int, ...]) -> tuple[int, ...]:
     )
 
 
-@dataclass(frozen=True, slots=True)
-class _AdjacentCellSummary:
-    """First/last inlet and all internal adjacent-cell outputs as an SLP."""
-
-    first: int | None
-    last: int | None
-    internal: int
-
-
-def _cell_interval(arena: LedgerSLPArena, root: int, start: int, end: int) -> int:
-    """Select a cell interval without enumerating CONCAT/REPEAT occurrences."""
-    return fold_slp_interval(
-        arena,
-        root,
-        start,
-        end,
-        identity=arena.empty_id,
-        length=lambda node: arena.nodes[node].length,
-        full_value=lambda node, _reverse: node,
-        compose=arena.concat,
-        repeat=arena.repeat,
-    )
-
-
-def adjacent_cell_summary(
-    source: LedgerSLPArena,
-    root: int,
-    emit_pair: Callable[[int, int], int],
-    output: LedgerSLPArena,
-    ledger: ResourceLedger,
-    owner: int,
-    *,
-    reverse_output: bool = False,
-) -> _AdjacentCellSummary:
-    """Apply a one-sided cell transducer to a shared SLP in graph order.
-
-    CONCAT emits one boundary response and REPEAT creates one repeated bridge
-    action. Neither operation visits the repeated physical occurrences.
-    """
-    empty = _AdjacentCellSummary(None, None, output.empty_id)
-
-    def join(
-        left: _AdjacentCellSummary, right: _AdjacentCellSummary
-    ) -> _AdjacentCellSummary:
-        if left.first is None:
-            return right
-        if right.first is None:
-            return left
-        assert left.last is not None and right.last is not None
-        bridge = emit_pair(left.last, right.first)
-        first, second = (
-            (right.internal, left.internal)
-            if reverse_output
-            else (left.internal, right.internal)
-        )
-        return _AdjacentCellSummary(
-            left.first,
-            right.last,
-            output.concat_many((first, bridge, second)),
-        )
-
-    def repeat(node: _AdjacentCellSummary, count: int) -> _AdjacentCellSummary:
-        if node.first is None or count == 0:
-            return empty
-        if count == 1:
-            return node
-        assert node.last is not None
-        bridge = emit_pair(node.last, node.first)
-        unit = output.concat(bridge, node.internal)
-        return _AdjacentCellSummary(
-            node.first,
-            node.last,
-            output.concat(node.internal, output.repeat(unit, count - 1)),
-        )
-
-    # Charge each in-flight fold task and each retained node summary before
-    # constructing the corresponding dictionaries. The output SLP nodes are
-    # independently charged by the arena's canonical stores.
-    with LedgerReservation(ledger, owner) as reserve:
-
-        def reserve_slot(_node: int) -> None:
-            reserve.reserve(entries=1, nodes=1)
-
-        def release_slot(_node: int) -> None:
-            reserve.release(entries=1, nodes=1)
-
-        values = fold_slp_dag(
-            source,
-            root,
-            empty_value=empty,
-            terminal_value=lambda cell: _AdjacentCellSummary(
-                cell, cell, output.empty_id
-            ),
-            concatenate=join,
-            repeat=repeat,
-            on_schedule=reserve_slot,
-            on_unschedule=release_slot,
-            on_evaluate=reserve_slot,
-        )
-        try:
-            return values[root]
-        finally:
-            values.clear()
-
-
-def _slp_zero_edges(
-    arena: LedgerSLPArena,
-    root: int,
-    ledger: ResourceLedger,
-    owner: int,
-) -> tuple[int, int]:
-    """Count zero edges without visiting grammar interior after a nonzero cell."""
-
-    def edge(reverse: bool) -> int:
-        count = 0
-        # A repeat marker is reached only if its first child copy was all
-        # zero. A completion marker authenticates a zero-only subtree, so a
-        # shared DAG of zero cells never expands like a tree.
-        visit, repeat_remainder, complete = range(3)
-        tasks: list[tuple[int, int]] = []
-        zero_nodes: set[int] = set()
-        with LedgerReservation(ledger, owner) as reserve:
-
-            def push(kind: int, value: int) -> None:
-                reserve.reserve(entries=1, nodes=1)
-                tasks.append((kind, value))
-
-            try:
-                push(visit, root)
-                while tasks:
-                    kind, value = tasks.pop()
-                    reserve.release(entries=1, nodes=1)
-                    if kind == repeat_remainder:
-                        count += value
-                        continue
-                    if kind == complete:
-                        if value not in zero_nodes:
-                            reserve.reserve(entries=1, nodes=1)
-                            zero_nodes.add(value)
-                        continue
-                    node_id = value
-                    node = arena.nodes[node_id]
-                    if node_id in zero_nodes:
-                        count += node.length
-                        continue
-                    if node.kind == "EMPTY":
-                        continue
-                    if node.kind == "TERM":
-                        if node.symbol != 0:
-                            break
-                        count += 1
-                    elif node.kind == "CONCAT":
-                        first, second = (
-                            (node.right, node.left)
-                            if reverse
-                            else (node.left, node.right)
-                        )
-                        push(complete, node_id)
-                        push(visit, second)
-                        push(visit, first)
-                    elif node.kind == "REPEAT":
-                        push(complete, node_id)
-                        push(
-                            repeat_remainder,
-                            (node.count - 1) * arena.nodes[node.child].length,
-                        )
-                        push(visit, node.child)
-                    else:
-                        raise ValueError("invalid SLP node kind")
-            finally:
-                tasks.clear()
-                zero_nodes.clear()
-        return count
-
-    start = edge(False)
-    return start, start if start == arena.nodes[root].length else edge(True)
-
-
 def normalize_reflected_cell_slp(
     arena: LedgerSLPArena, root: int, ledger: ResourceLedger, owner: int
 ) -> int:
     """Exact physical base-100 normalization on SLP roots, including 10 shifts."""
     width = arena.nodes[root].length
-    start, suffix = _slp_zero_edges(arena, root, ledger, owner)
+    start, suffix = slp_zero_edges(arena, root, ledger, owner)
     if start == width:
         return arena.terminal(0)
     end = width - suffix
     if start or end != width:
-        root = _cell_interval(arena, root, start, end)
+        root = cell_slp_interval(arena, root, start, end)
     if symbol_at(arena, root, 0) % 10:
         return root
     # A one-decimal-digit shift is a radius-one action on base-100 cells.
@@ -425,20 +406,22 @@ def _decimal_slp_from_cells(
         decimal = output.concat(output.terminal(carry), decimal)
     if not even:
         if symbol_at(output, decimal, 0) == 0:
-            decimal = _cell_interval(output, decimal, 1, output.nodes[decimal].length)
+            decimal = cell_slp_interval(
+                output, decimal, 1, output.nodes[decimal].length
+            )
         return decimal
     # The physical even endpoint is 2*reverse10(N(2*odd_track)). The
     # normalization is applied before this final multiplication, preserving
     # real trailing zeros such as 50 -> 10 on the physical odd track.
     decimal_width = output.nodes[decimal].length
-    leading_zeros, trailing_zeros = _slp_zero_edges(
+    leading_zeros, trailing_zeros = slp_zero_edges(
         output, decimal, output.ledger, owner
     )
     if leading_zeros == decimal_width:
         return output.terminal(0)
     end = decimal_width - trailing_zeros
     if leading_zeros or end != decimal_width:
-        decimal = _cell_interval(output, decimal, leading_zeros, end)
+        decimal = cell_slp_interval(output, decimal, leading_zeros, end)
     action = multiply_decimal_slp(output, decimal, multiplier, output.ledger, owner)
     multiplied, final_carry = action.resolve(output, 0)
     if final_carry:
@@ -466,25 +449,6 @@ def _decimal_slp_from_cells(
             return rows[multiplied]
         finally:
             rows.clear()
-
-
-def _exact_periodic_cell_source(arena: LedgerSLPArena, cells: tuple[int, ...]) -> int:
-    """Compile a checked finite source without extending its fringe."""
-    parts = _observed_periodic_cell_parts(cells, arena.ledger)
-    if parts is None:
-        return arena.word(cells)
-    left, right, period = parts
-    size = len(cells)
-    center = arena.repeat(
-        arena.word(cells[left : left + period]), (size - left - right) // period
-    )
-    return arena.concat_many(
-        (
-            arena.word(cells[:left]),
-            center,
-            arena.word(cells[size - right :]) if right else arena.empty_id,
-        )
-    )
 
 
 def _padded_h_inlet(
@@ -566,6 +530,9 @@ def padded_h_execute_slp(
     max_state_bits: int,
     emit: Callable[[LedgerSLPArena, int, bool], int],
     port_demand: PaddedHFirstPortDemand | None = None,
+    _periodic_plan: PeriodicPhysicalPlan | None = None,
+    _plan_source_identity: object | None = None,
+    _plan_max_steps: int | None = None,
 ) -> int:
     """Execute selected dyadic H powers through a *single* cell-SLP arena."""
     if (
@@ -579,6 +546,19 @@ def padded_h_execute_slp(
         or max_state_bits < 1
     ):
         raise ValueError("invalid reflected source, generation or budget")
+    if _periodic_plan is not None:
+        if type(_periodic_plan) is not PeriodicPhysicalPlan:
+            raise ValueError("invalid periodic physical plan")
+        _periodic_plan.validate(
+            seed,
+            generation,
+            multiplier,
+            max_state_bits,
+            ledger,
+            scratch_owner,
+            _plan_source_identity,
+            _plan_max_steps,
+        )
     if seed.bit_length() > max_state_bits:
         raise BlockContextBudgetExceeded("reflected source exceeds state-bit budget")
     if port_demand is not None:
@@ -598,18 +578,28 @@ def padded_h_execute_slp(
             ledger=ledger,
             scratch_owner=scratch_owner,
             max_state_bits=max_state_bits,
-            emit=lambda items, even: _single_cell_slp_emit(
-                items, even, ledger, scratch_owner, emit
+            emit=lambda items, even: single_cell_slp_emit(
+                items, even, ledger, scratch_owner, emit, next(_CELL_ARENA_SERIAL)
             ),
         )
-    with ledger.reservation(
-        scratch_owner,
-        entries=4 * (width_bound + 4),
-        nodes=4 * (width_bound + 4),
-    ):
-        source, steps = _admit_padded_h_inlet(
-            seed, generation, multiplier, max_state_bits
+    reservation_scope = (
+        ledger.reservation(
+            scratch_owner,
+            entries=4 * (width_bound + 4),
+            nodes=4 * (width_bound + 4),
         )
+        if _periodic_plan is None
+        else nullcontext()
+    )
+    with reservation_scope:
+        if _periodic_plan is None:
+            source, steps = _admit_padded_h_inlet(
+                seed, generation, multiplier, max_state_bits
+            )
+        else:
+            source, steps = _periodic_plan.cells, _periodic_plan.horizon
+            _periodic_plan.lease.used = True
+            ledger.bump(carry_keys.REFLECTED_H_PERIODIC_PLAN_REUSES)
         if port_demand is not None and steps != 1:
             raise ValueError("ordered H ports currently require exactly one H step")
         cell_arena = LedgerSLPArena(
@@ -627,7 +617,13 @@ def padded_h_execute_slp(
         try:
             cell_root = normalize_reflected_cell_slp(
                 cell_arena,
-                _exact_periodic_cell_source(cell_arena, source),
+                exact_periodic_cell_source(
+                    cell_arena,
+                    source,
+                    _periodic_plan.parts
+                    if _periodic_plan is not None
+                    else _observed_periodic_cell_parts(source, ledger),
+                ),
                 ledger,
                 scratch_owner,
             )
@@ -683,22 +679,6 @@ def padded_h_execute_slp(
                     except BaseException as cleanup_error:
                         raise error from cleanup_error
                 raise
-
-
-def _single_cell_slp_emit(
-    items: list[int],
-    even: bool,
-    ledger: ResourceLedger,
-    owner: int,
-    emit: Callable[[LedgerSLPArena, int, bool], int],
-) -> int:
-    arena = LedgerSLPArena(
-        ledger, f"reflected-h-single-{next(_CELL_ARENA_SERIAL)}", "reflected_h"
-    )
-    try:
-        return emit(arena, arena.word(items), even)
-    finally:
-        arena.dispose()
 
 
 _PACKED_H2_MIN_GENERATION: int | None = None
@@ -838,6 +818,9 @@ def padded_h_endpoint(
     scratch_owner: int,
     max_state_bits: int,
     use_slp_power: bool = False,
+    _periodic_plan: PeriodicPhysicalPlan | None = None,
+    _plan_source_identity: object | None = None,
+    _plan_max_steps: int | None = None,
 ) -> int:
     """Compute a bounded physical endpoint via the ledgered cone arena."""
 
@@ -846,6 +829,8 @@ def padded_h_endpoint(
     # materialized into whole-base-100 tuples.
     if type(use_slp_power) is not bool:
         raise TypeError("SLP powering selector must be Boolean")
+    if _periodic_plan is not None and not (use_slp_power and generation >= 128):
+        raise ValueError("periodic plan requires its selected SLP route")
     if use_slp_power and generation >= 128:
 
         def emit_slp(cells: LedgerSLPArena, root: int, even: bool) -> int:
@@ -885,6 +870,9 @@ def padded_h_endpoint(
             ledger=ledger,
             scratch_owner=scratch_owner,
             max_state_bits=max_state_bits,
+            _periodic_plan=_periodic_plan,
+            _plan_source_identity=_plan_source_identity,
+            _plan_max_steps=_plan_max_steps,
             emit=emit_slp,
         )
 
@@ -921,12 +909,17 @@ def padded_h_publish(
     scratch_owner: int,
     max_state_bits: int,
     use_slp_power: bool = False,
+    _periodic_plan: PeriodicPhysicalPlan | None = None,
+    _plan_source_identity: object | None = None,
+    _plan_max_steps: int | None = None,
 ) -> int:
     """Publish an exact MSD-first endpoint in the receiving SLP arena."""
     arena.empty()
     checkpoint = len(arena.nodes)
     if type(use_slp_power) is not bool:
         raise TypeError("SLP powering selector must be Boolean")
+    if _periodic_plan is not None and not (use_slp_power and generation >= 128):
+        raise ValueError("periodic plan requires its selected SLP route")
     # Explicit source-SLP consumers select the compressed intermediate path.
     if use_slp_power and generation >= 128:
         try:
@@ -937,6 +930,9 @@ def padded_h_publish(
                 ledger=arena.ledger,
                 scratch_owner=scratch_owner,
                 max_state_bits=max_state_bits,
+                _periodic_plan=_periodic_plan,
+                _plan_source_identity=_plan_source_identity,
+                _plan_max_steps=_plan_max_steps,
                 emit=lambda cells, root, even: _decimal_slp_from_cells(
                     cells, root, multiplier, arena, scratch_owner, even=even
                 ),

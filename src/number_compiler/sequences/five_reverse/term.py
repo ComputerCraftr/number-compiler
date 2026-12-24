@@ -11,7 +11,10 @@ from collections.abc import Callable, Iterator
 from contextlib import ExitStack
 from dataclasses import dataclass
 from threading import RLock
-from typing import Self
+from typing import TYPE_CHECKING, Self
+
+if TYPE_CHECKING:
+    from number_compiler.arithmetic.carry.reflected_h_power import PeriodicPhysicalPlan
 
 from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
@@ -369,7 +372,13 @@ class FiveReverseTerm(FiveSourceTransferMixin, FiveSelectedWidthMixin):
         self.check_open()
         return self._scratch_owner
 
-    def padded_source_value(self, steps: int, *, native_selected: bool = False) -> int:
+    def padded_source_value(
+        self,
+        steps: int,
+        *,
+        native_selected: bool = False,
+        periodic_plan: PeriodicPhysicalPlan | None = None,
+    ) -> int:
         """Compile an exact padded candidate from this term's bound source."""
         from number_compiler.arithmetic.carry.reflected_h_power import padded_h_endpoint
 
@@ -386,6 +395,9 @@ class FiveReverseTerm(FiveSourceTransferMixin, FiveSelectedWidthMixin):
             scratch_owner=self._scratch_owner,
             max_state_bits=self.max_state_bits,
             use_slp_power=native_selected,
+            _periodic_plan=periodic_plan,
+            _plan_source_identity=self._source,
+            _plan_max_steps=self.max_steps,
         )
 
     def publish_padded_source(self, arena: LedgerSLPArena, steps: int) -> int:

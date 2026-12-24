@@ -4,6 +4,8 @@ from typing import Final
 
 REFLECTED_H_PRIMITIVE_TRANSITIONS: Final = "reflected_h_primitive_transitions"
 REFLECTED_H_COMPUTED_CONES: Final = "reflected_h_computed_cones"
+REFLECTED_H_PERIODIC_PLAN_PREPARATIONS: Final = "reflected_h_periodic_plan_preparations"
+REFLECTED_H_PERIODIC_PLAN_REUSES: Final = "reflected_h_periodic_plan_reuses"
 REFLECTED_H_REUSED_CONES: Final = "reflected_h_reused_cones"
 REFLECTED_H_CYCLIC_ACTION_MISSES: Final = "reflected_h_cyclic_action_misses"
 REFLECTED_H_CYCLIC_ACTION_HITS: Final = "reflected_h_cyclic_action_hits"

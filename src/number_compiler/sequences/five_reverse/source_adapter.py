@@ -22,6 +22,8 @@ from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.metric_keys import arithmetic_automata as _policy_keys
 
 if TYPE_CHECKING:
+    from number_compiler.arithmetic.carry.reflected_h_power import PeriodicPhysicalPlan
+
     from .open_staircase import FivePaddedFront
     from .padded_train import FivePaddedTrain
     from .staircase_ring import FivePaddedStaircase
@@ -458,22 +460,27 @@ class FiveReverseSourceAdapter:
         self._validate_view_source(source)
         exact = cast(FiveReverseAction, action)
         from number_compiler.arithmetic.carry.reflected_h_power import (
-            native_periodic_source_enabled,
+            native_periodic_source_plan,
         )
 
         if (
             source.binding.action == FiveReverseAction(0)
             and source.payload == self.source.seed
-            and native_periodic_source_enabled(
+        ):
+            with native_periodic_source_plan(
                 self.source.seed,
                 exact.steps,
                 5,
                 self.term.max_state_bits,
                 self.ledger,
                 self.term.source_scratch_owner,
-            )
-        ):
-            return self.padded_source_candidate(exact, source, native_selected=True)
+                source_identity=self.source,
+                max_steps=self.term.max_steps,
+            ) as plan:
+                if plan is not None:
+                    return self.padded_source_candidate(
+                        exact, source, native_selected=True, periodic_plan=plan
+                    )
         cumulative = self.compose_actions(source.binding.action, exact)
         return self._candidate(
             self.apply_steps(cast(int, source.payload), exact.steps), cumulative
@@ -506,6 +513,7 @@ class FiveReverseSourceAdapter:
         source: SourceImageView,
         *,
         native_selected: bool = False,
+        periodic_plan: PeriodicPhysicalPlan | None = None,
     ) -> SourceImageCandidate:
         """Compile an explicit candidate from this owner's initial source."""
         self.validate_action(action)
@@ -517,7 +525,11 @@ class FiveReverseSourceAdapter:
             raise ValueError("padded action requires its original source image")
         exact = cast(FiveReverseAction, action)
         return self._candidate(
-            self.term.padded_source_value(exact.steps, native_selected=native_selected),
+            self.term.padded_source_value(
+                exact.steps,
+                native_selected=native_selected,
+                periodic_plan=periodic_plan,
+            ),
             exact,
         )
 
