@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import ExitStack, closing, contextmanager, nullcontext
 from dataclasses import dataclass
 from itertools import count
@@ -175,7 +175,7 @@ def native_periodic_source_plan(
     *,
     source_identity: object | None = None,
     max_steps: int | None = None,
-) -> Iterator[PeriodicPhysicalPlan | None]:
+) -> Generator[PeriodicPhysicalPlan | None, None, None]:
     """Lease the checked inlet through the selected source action."""
     if (source_identity is None) != (max_steps is None) or (
         max_steps is not None and (type(max_steps) is not int or steps > max_steps)

@@ -21,6 +21,14 @@ def _seed() -> int:
     return int(unit * ((10 ** (8 * 64) - 1) // (10**8 - 1)))
 
 
+def _automatic_disabled(*_args: object, **_kwargs: object) -> bool:
+    return False
+
+
+def _admission_kernels(*_args: object, **_kwargs: object) -> tuple[None, None]:
+    return None, None
+
+
 @pytest.mark.parametrize("multiplier", [2, 5])
 def test_periodic_plan_binds_source_phase_geometry_and_live_owner(
     monkeypatch: pytest.MonkeyPatch, multiplier: int
@@ -43,11 +51,9 @@ def test_periodic_plan_binds_source_phase_geometry_and_live_owner(
         return original(*args)
 
     monkeypatch.setattr(reflected_h_power, "_admit_padded_h_inlet", capture)
+    monkeypatch.setattr(reflected_h_power, "periodic_kernels", _admission_kernels)
     monkeypatch.setattr(
-        reflected_h_power, "periodic_kernels", lambda *_a, **_k: (None, None)
-    )
-    monkeypatch.setattr(
-        reflected_h_power, "automatic_five_periodic_requested", lambda *_a, **_k: False
+        reflected_h_power, "automatic_five_periodic_requested", _automatic_disabled
     )
     try:
         with reflected_h_power.native_periodic_source_plan(
@@ -253,11 +259,17 @@ def test_public_owner_reuses_one_plan_and_matches_physical_endpoint(
             bytes(sweep(tuple(right) + (0,) * count, count)[count:]),
         )
 
+    def simulated_kernels(
+        *_args: object, **_kwargs: object
+    ) -> tuple[
+        Callable[[bytes, int], tuple[bytes, int, int]],
+        Callable[[bytes, bytes, int], tuple[bytes, bytes]],
+    ]:
+        return batch, edges
+
+    monkeypatch.setattr(reflected_h_power, "periodic_kernels", simulated_kernels)
     monkeypatch.setattr(
-        reflected_h_power, "periodic_kernels", lambda *_a, **_k: (batch, edges)
-    )
-    monkeypatch.setattr(
-        reflected_h_power, "automatic_five_periodic_requested", lambda *_a, **_k: False
+        reflected_h_power, "automatic_five_periodic_requested", _automatic_disabled
     )
     seed, ticks = _seed(), 257
     expected = seed
