@@ -30,9 +30,20 @@ theorem reflected_temporal_faces_join:
         ((phase + split) mod 2) (\<lambda>t. left (split + t))
         (\<lambda>t. right (split + t))) t =
     reflected_temporal_faces m source phase left right t"
-  unfolding reflected_temporal_join_def reflected_temporal_faces_def
-  using reflected_cell_iter_add[of m split "t - split" source]
-  by (cases "t < split") (auto simp: mod_add_left_eq; presburger)
+proof (cases "t < split")
+  case True
+  show ?thesis by (simp only: reflected_temporal_join_def if_P[OF True])
+next
+  case False
+  have clock: "split + (t - split) = t" using False by arith
+  have phase_eq: "((phase + split) mod 2 + (t - split)) mod 2 = (phase + t) mod 2"
+    by (simp only: mod_add_left_eq add.assoc clock)
+  have stage: "\<And>p. reflected_cell_iter m (t - split) (reflected_cell_iter m split source) p = reflected_cell_iter m t source p"
+    using reflected_cell_iter_add[of m split "t - split" source] by (simp only: clock)
+  show ?thesis
+    by (simp only: reflected_temporal_join_def if_not_P[OF False]
+      reflected_temporal_faces_def clock phase_eq stage)
+qed
 
 theorem reflected_temporal_faces_endpoint:
   "reflected_temporal_faces m (reflected_cell_at cells) phase left right t =
