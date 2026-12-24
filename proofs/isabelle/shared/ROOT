@@ -114,3 +114,11 @@ session Rail_RUP_Compact in "arithmetic/rail_rup_compact" = Rail_RUP_Soundness +
 session Rail_RUP_97_157_Compact in "arithmetic/rail_rup_97_compact" = Rail_RUP_Compact +
   options [document = false, quick_and_dirty = false]
   theories Rail_RUP_97_157 Rail_RUP_97_157_Compact
+
+session Rail_RUP_Blocks in "arithmetic/rail_rup_blocks" = Rail_RUP_Soundness +
+  options [document = false, quick_and_dirty = false]
+  theories Rail_RUP_Blocks
+
+session Rail_RUP_37_188_Blocked in "arithmetic/rail_rup_37_blocks" = Rail_RUP_Blocks +
+  options [document = false, quick_and_dirty = false]
+  theories Rail_RUP_37_188 Rail_RUP_37_188_Projection Rail_RUP_37_188_Blocked

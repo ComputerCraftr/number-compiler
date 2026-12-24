@@ -251,10 +251,14 @@ def load_retained(root: Path, seed: int, cut: int) -> ImportedRup:
     return imported
 
 
-def render(imported: ImportedRup, seed: int, cut: int) -> str:
+def render(
+    imported: ImportedRup, seed: int, cut: int, *, clauses_per_row: int = 1
+) -> str:
     """Render data definitions only; no generated theorem or skipped proof."""
     if (seed, cut) not in _FIXTURES:
         raise ValueError("unsupported seed/cut")
+    if type(clauses_per_row) is not int or not 1 <= clauses_per_row <= 8:
+        raise ValueError("invalid clause row width")
     name = f"rail_{seed}_{cut}"
 
     def lit(value: Lit) -> str:
@@ -263,7 +267,10 @@ def render(imported: ImportedRup, seed: int, cut: int) -> str:
     def clause(value: Clause) -> str:
         return "[" + ",".join(map(lit, value)) + "]"
 
-    db = ",\n  ".join(map(clause, imported.clauses))
+    db = ",\n  ".join(
+        ",".join(map(clause, imported.clauses[i : i + clauses_per_row]))
+        for i in range(0, len(imported.clauses), clauses_per_row)
+    )
     proof = ",\n  ".join(
         f"({clause(target)},[{','.join(map(str, hints))}])"
         for target, hints in imported.lines
