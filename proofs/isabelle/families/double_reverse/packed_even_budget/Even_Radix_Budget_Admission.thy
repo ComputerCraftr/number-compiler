@@ -62,12 +62,16 @@ qed
 lemma even_width_prefix_budget:
   assumes "even_owner_word_width digits + n \<le> limit" and "k \<le> n"
   shows "even_owner_word_width ((even_word_reflected_step b m ^^ k) digits) \<le> limit"
-  using even_reflected_owner_iter_width[of b m k digits] assms by linarith
+  using even_reflected_owner_iter_width[where n=k and b=b and m=m and digits=digits] assms by linarith
 
 lemma even_width_prefix_effect_guard:
   assumes "n \<le> balance"
   shows "prefix_guard (\<lambda>_::unit. -1) (int balance) (replicate n ())"
-  using assms unfolding prefix_guard_def by auto
+proof -
+  have total: "sum_list (replicate k (-1::int)) = -int k" for k
+    by (induction k) auto
+  show ?thesis using assms unfolding prefix_guard_def by (auto simp: total)
+qed
 
 text \<open>The last lemma uses an exact minus-one abstract expenditure and
 is conservative for a physical width that can also remain unchanged or
