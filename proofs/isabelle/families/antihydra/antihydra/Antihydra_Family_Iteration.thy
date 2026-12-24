@@ -1,5 +1,5 @@
 theory Antihydra_Family_Iteration
-  imports Antihydra_Source_Barrier
+  imports Antihydra_Source_Barrier Radix_Ordered_Affine.Radix_Ordered_Affine
 begin
 
 text \<open>This is the family-first arithmetic object used before any
@@ -59,10 +59,24 @@ theorem antihydra_family_step_is_total_skew:
   by (cases a rule: nat_mod_two_cases;
       simp add: antihydra_family_step_def antihydra_h_step_def algebra_simps)
 
+lemma antihydra_family_step_floor:
+  "antihydra_family_step H = (3*H) div 2"
+  unfolding antihydra_family_step_def by presburger
+
 theorem antihydra_family_step_skew_equation:
   "2 * int (antihydra_family_step a) = 3 * int a - int (a mod 2)"
-  by (cases a rule: nat_mod_two_cases;
-      simp add: antihydra_family_step_def algebra_simps mod_Suc)
+proof -
+  have column: "int ((3*a) div 2) = (3*int a) div 2"
+    "int ((3*a) mod 2) = (3*int a) mod 2"
+    using radix_nat_int_column[where total="3*a" and base=2] by simp_all
+  have step: "int (antihydra_family_step a) = (3*int a) div 2"
+    using column(1) by (simp only: antihydra_family_step_floor of_nat_mult of_nat_numeral)
+  have parity: "(3*int a) mod 2 = int (a mod 2)"
+    using column(2) by (simp add: mod_mult_eq)
+  have split: "((3*int a) div 2)*2 + (3*int a) mod 2 = 3*int a"
+    by (rule div_mult_mod_eq)
+  show ?thesis using step parity split by linarith
+qed
 
 theorem antihydra_family_centered_orbit:
   "antihydra_family_orbit (D+1) n = mahler_orbit D n + 1"
@@ -84,10 +98,6 @@ qed
 corollary antihydra_source_eight_centered_orbit:
   "antihydra_family_orbit 8 n = mahler_orbit 7 n + 1"
   using antihydra_family_centered_orbit[of 7 n] by simp
-
-lemma antihydra_family_step_floor:
-  "antihydra_family_step H = (3*H) div 2"
-  unfolding antihydra_family_step_def by presburger
 
 lemma antihydra_family_excess_step:
   assumes "8 \<le> H"

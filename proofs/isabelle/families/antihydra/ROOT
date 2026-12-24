@@ -1,6 +1,6 @@
 session Antihydra in antihydra = HOL +
   options [document = false, quick_and_dirty = false]
-  sessions Shared_S_Arithmetic Shared_Carry_Dynamics
+  sessions Shared_S_Arithmetic Shared_Carry_Dynamics Radix_Ordered_Affine
   theories
     Antihydra_Literal_TM
     Antihydra_Machine_Encoding
