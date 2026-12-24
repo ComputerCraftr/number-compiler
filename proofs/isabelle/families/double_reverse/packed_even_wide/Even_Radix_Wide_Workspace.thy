@@ -15,7 +15,7 @@ lemma even_h_pair_trace_length:
 lemma even_h_pair_workspace_bound:
   assumes "length cells \<le> limit"
   shows "length (even_h_pair_trace m d previous cells) \<le> 2 * (limit + 1)"
-  using assms even_h_pair_trace_length[of m d previous cells] by linarith
+  using assms by (simp add: even_h_pair_trace_length)
 
 lemma even_wide_fixed_array_bound:
   assumes "length cells \<le> 256"
