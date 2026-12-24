@@ -79,7 +79,36 @@ def test_installed_checked_band_and_refusals(
             "json",
             expected=2,
         )
-    cli("xor2rev8", "--seed", "1/7", "--nth", "2", "--format", "json", expected=2)
+    ordinary = cli(
+        "xor2rev8", "--seed", "1/7", "--nth", "2", "--format", "json", expected=0
+    )
+    assert json.loads(ordinary.stdout)["scope"] == "two_step_octal_real_digit_oracle"
+    for family, integer, fraction in (
+        ("xor2rev8", 277, "551633205051367512517517"),
+        ("xor3rev8", 3751, "400656605402166551234270"),
+    ):
+        actual = cli(
+            family, "--seed", "120+pi", "--nth", "2", "--format", "json", expected=0
+        )
+        packet = json.loads(actual.stdout)
+        assert int(packet["integer_component"]) == integer
+        assert int(packet["floor"]) == integer
+        assert packet["fractional_octal"] == fraction
+        assert packet["high_support_certified"] is True
+    for family in ("2rev10", "5rev10", "2rev6", "reverse-add"):
+        cli(family, "--seed", "120+pi", "--nth", "2", "--format", "json", expected=2)
+    cli(
+        "xor2rev8",
+        "--seed",
+        "120+pi",
+        "--nth",
+        "2",
+        "--xor-cut-places",
+        "2",
+        "--format",
+        "json",
+        expected=2,
+    )
     cli(
         "xor2rev8",
         "--seed",

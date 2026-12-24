@@ -54,7 +54,10 @@ from number_compiler.api.rational_double_reverse_cli import (
     SquareRootDoubleReverseRequest,
 )
 from number_compiler.api.registry_cli import family_option_groups, presentation_options
-from number_compiler.api.xor_issued_cut_cli import xor_request_from_args
+from number_compiler.api.xor_issued_cut_cli import (
+    normalize_xor_ordinary_seed,
+    xor_request_from_args,
+)
 from number_compiler.arithmetic.contracts.family_identity import (
     FamilyId,
     family_id,
@@ -69,6 +72,7 @@ if TYPE_CHECKING:
         XorFixedMarkerBandRequest,
         XorIssuedCutRequest,
     )
+    from number_compiler.arithmetic.fields.certified_pi import PiOffset
     from number_compiler.sequences.double_reverse.radix_window import RootSeed
 
 
@@ -142,8 +146,15 @@ def cli_rational(text: str) -> Fraction:
     return Fraction(numerator, denominator)
 
 
-def cli_radix_marked_seed(text: str) -> int | Fraction | RootSeed:
-    """Parse rational and root seeds without changing integer dispatch."""
+def cli_radix_marked_seed(text: str) -> int | Fraction | RootSeed | PiOffset:
+    """Parse bounded exact marked seeds without changing integer dispatch."""
+    if text == "pi" or text.endswith("+pi"):
+        from number_compiler.arithmetic.fields.certified_pi import PiOffset
+
+        offset = 0 if text == "pi" else cli_integer(text[:-3])
+        if offset < 0:
+            raise argparse.ArgumentTypeError("pi offset must be nonnegative")
+        return PiOffset(offset)
     if text.startswith(("root(", "sqrt(")) and text.endswith(")"):
         from number_compiler.sequences.double_reverse.radix_window import RootSeed
 
@@ -535,14 +546,7 @@ def parse_request(
             )
             return replace(oeis_request, public_name=public_name)
         if demanded_family is FamilyId.XOR2REV8 or demanded_family is FamilyId.XOR3REV8:
-            if (
-                args.seed is not None
-                and type(args.seed) is not int
-                and args.xor_cut_places is None
-                and args.xor_real_band_start is None
-                and args.xor_real_band_count is None
-            ):
-                command.error("noninteger XOR requires an explicit source observation")
+            normalize_xor_ordinary_seed(args)
             xor_request = xor_request_from_args(args, demanded_family, bounded_index)
             if xor_request is not None:
                 return xor_request

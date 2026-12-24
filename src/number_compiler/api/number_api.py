@@ -45,10 +45,12 @@ if TYPE_CHECKING:
         ReverseAddTermQuery,
     )
     from number_compiler.api.reversal_phase import ReversalHermiteCoefficient
+    from number_compiler.api.xor_real import XorRealValue
     from number_compiler.arithmetic.automata.hasse_phase import (
         LucasPhaseDemand,
         SelectedWidth,
     )
+    from number_compiler.arithmetic.fields.certified_pi import PiOffset
     from number_compiler.arithmetic.formula.formula import FormulaRoot
     from number_compiler.arithmetic.functions.state_reduction import (
         ReverseAddGrowthState,
@@ -771,6 +773,23 @@ class NumberCompiler(RadixReverseAPI):
 
         return collatz_radial_character_value(
             require_integer(seed, "seed", 1), require_integer(order, "order", 0)
+        )
+
+    def xor_real(
+        self,
+        source: Fraction | RootSeed | PiOffset,
+        multiplier: int,
+        *,
+        max_steps: int = 4096,
+        max_state_bits: int = 4096,
+        max_work: int = 1_000_000,
+        max_tail_digits: int = 128,
+    ) -> XorRealValue:
+        """Issue a lazy two-step octal real digit oracle with exact budgets."""
+        from number_compiler.api.xor_real import XorRealValue
+
+        return XorRealValue(
+            source, multiplier, max_steps, max_state_bits, max_work, max_tail_digits
         )
 
     def xor_fixed_marker_band(

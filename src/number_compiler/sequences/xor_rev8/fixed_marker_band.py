@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from fractions import Fraction
 
 from number_compiler.arithmetic.contracts.input_validation import require_integer
+from number_compiler.arithmetic.fields.certified_pi import PiOffset, pi_scaled_floor
 from number_compiler.resources.budget_exhausted import BudgetExhausted
 from number_compiler.sequences.double_reverse.radix_window import (
     RootSeed,
@@ -33,6 +34,7 @@ class FixedMarkerBand:
     start: int
     digits: tuple[int, ...]
     carry_refinement_digits: int
+    zero_from_exponent: int | None = None
 
 
 def closed_carry_interval(
@@ -52,7 +54,7 @@ def closed_carry_interval(
 
 
 def fixed_marker_band(
-    source: Fraction | RootSeed,
+    source: Fraction | RootSeed | PiOffset,
     multiplier: int,
     start: int,
     count: int,
@@ -60,12 +62,15 @@ def fixed_marker_band(
     max_state_bits: int,
     max_work: int,
     max_tail_digits: int,
+    certify_high: bool = False,
 ) -> FixedMarkerBand:
     """Refine the lower carry only as far as the demanded band requires."""
     validate_fixed_marker_request(
         multiplier, start, count, max_state_bits, max_tail_digits
     )
     require_integer(max_work, "maximum fixed-marker work", 1)
+    if type(certify_high) is not bool:
+        raise TypeError("high-support selector must be boolean")
     spent = 0
 
     def charge(units: int) -> None:
@@ -127,6 +132,9 @@ def fixed_marker_band(
                         "periodic 52/25 source needs an explicit two-sided phase contract"
                     )
         whole, remainder = divmod(source.numerator, source.denominator)
+    elif type(source) is PiOffset:
+        whole = pi_scaled_floor(source, 0, max_state_bits, charge)
+        remainder = 0
     elif type(source) is RootSeed:
         charge(
             estimate_root_work(source.radicand.numerator.bit_length(), source.degree)
@@ -136,7 +144,7 @@ def fixed_marker_band(
         )
         remainder = 0
     else:
-        raise TypeError("fixed-marker source must be Fraction or RootSeed")
+        raise TypeError("fixed-marker source must be Fraction, RootSeed or PiOffset")
     whole_value = whole
     whole_width = (whole.bit_length() + 2) // 3
     if whole_width > 4096:
@@ -167,11 +175,22 @@ def fixed_marker_band(
                 digit, remainder = divmod(scaled, source.denominator)
                 fraction_digits.append(digit)
             return
-        # Root prefixes are doubled on demand and checked as exact integer
-        # brackets. Previously generated prefixes remain valid on growth.
+        # Irrational prefixes grow on demand and must extend prior digits.
         target_count = max(count_needed, min(4096, max(8, 2 * len(fraction_digits))))
         if 4 * target_count > max_state_bits:
             target_count = count_needed
+        if isinstance(source, PiOffset):
+            encoded = pi_scaled_floor(source, target_count, max_state_bits, charge)
+            extended = [0] * target_count
+            for index in range(target_count - 1, -1, -1):
+                encoded, extended[index] = divmod(encoded, 8)
+            if (
+                encoded != whole_value
+                or extended[: len(fraction_digits)] != fraction_digits
+            ):
+                raise ValueError("pi digit source changed a committed prefix")
+            fraction_digits = extended
+            return
         charge(
             3 * estimate_source_work(source.radicand, source.degree, target_count, 8)
             + 8 * target_count
@@ -295,4 +314,33 @@ def fixed_marker_band(
         max_tail_digits=max_tail_digits,
         charge=charge,
     )
-    return FixedMarkerBand(width, start, witness.output, used)
+    zero_from = None
+    if certify_high:
+        if start < width:
+            raise ValueError("high-support check must start above the integer marker")
+        charge(start + count + 1)
+        first = 0
+        for position in range(start):
+            digit = (
+                whole_digits[width - 1 - position]
+                if position < width
+                else fraction_digits[position - width]
+            )
+            first, _ = divmod(multiplier * digit + first, 8)
+        second = initial_carry
+        for offset, (left, right) in enumerate(pairs):
+            if first == second:
+                zero_from = start + offset
+                break
+            digit = fraction_digits[start - width + offset]
+            first, first_digit = divmod(multiplier * digit + first, 8)
+            second, second_digit = divmod(multiplier * digit + second, 8)
+            if (
+                left != first_digit
+                or right != digit
+                or output[offset] != first_digit ^ second_digit
+            ):
+                raise ValueError("high-support source or carry mismatch")
+        if zero_from is None and first == second:
+            zero_from = start + count
+    return FixedMarkerBand(width, start, witness.output, used, zero_from)

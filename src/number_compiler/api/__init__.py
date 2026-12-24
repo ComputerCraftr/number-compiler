@@ -45,7 +45,9 @@ if TYPE_CHECKING:
         ReverseAddTermQuery,
         TermQuery,
     )
+    from number_compiler.api.xor_real import XorRealHighSupport, XorRealValue
     from number_compiler.arithmetic.contracts.family_identity import FamilyId
+    from number_compiler.arithmetic.fields.certified_pi import PiOffset
 
 __all__ = [
     "AntihydraTermQuery",
@@ -73,6 +75,9 @@ __all__ = [
     "ObservationSpec",
     "OutputFormat",
     "OutputStatus",
+    "PiOffset",
+    "XorRealValue",
+    "XorRealHighSupport",
     "PoweredReverseAddTermPayload",
     "PrimeTermQuery",
     "ProjectedNumberTerm",
@@ -117,6 +122,9 @@ _EXPORT_MODULES = {
     "ObservationSpec": "number_compiler.api.observation_types",
     "OutputFormat": "number_compiler.api.observation_types",
     "OutputStatus": "number_compiler.api.observation_types",
+    "PiOffset": "number_compiler.arithmetic.fields.certified_pi",
+    "XorRealValue": "number_compiler.api.xor_real",
+    "XorRealHighSupport": "number_compiler.api.xor_real",
     "ReverseAddTermQuery": "number_compiler.api.query_types",
     "ScalarTermPayload": "number_compiler.api.number_api",
     "SelectorId": "number_compiler.api.observation_types",

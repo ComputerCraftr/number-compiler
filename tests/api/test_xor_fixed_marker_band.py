@@ -12,7 +12,7 @@ from number_compiler.resources.budget_exhausted import BudgetExhausted
 from number_compiler.sequences.double_reverse.radix_window import RootSeed
 
 
-def _finite_sheet_reference(
+def finite_sheet_reference(
     value: Fraction, multiplier: int, start: int, count: int
 ) -> tuple[int, ...]:
     """Literal finite two-sheet reference; it is not infinite source authority."""
@@ -59,7 +59,7 @@ def test_rational_band_matches_independent_finite_sheet(
     band = NumberCompiler(shared_cache=False).xor_fixed_marker_band(
         source, multiplier, start, 6, max_tail_digits=64
     )
-    assert band.digits == _finite_sheet_reference(source, multiplier, start, 6)
+    assert band.digits == finite_sheet_reference(source, multiplier, start, 6)
     assert 1 <= band.carry_refinement_digits <= 64
 
 
@@ -77,7 +77,7 @@ def test_sqrt_band_matches_independent_finite_sheet(
         max_state_bits=8192,
         max_tail_digits=64,
     )
-    assert band.digits == _finite_sheet_reference(approximation, multiplier, start, 8)
+    assert band.digits == finite_sheet_reference(approximation, multiplier, start, 8)
 
 
 def test_exceptional_period_and_unresolved_carry_refuse() -> None:

@@ -18,6 +18,7 @@ from number_compiler.resources.budget_exhausted import BudgetExhausted
 if TYPE_CHECKING:
     from fractions import Fraction
 
+    from number_compiler.arithmetic.fields.certified_pi import PiOffset
     from number_compiler.sequences.double_reverse.radix_window import RootSeed
 
 
@@ -100,7 +101,7 @@ def execute_xor_issued_cut(request: XorIssuedCutRequest, *, shared_cache: bool) 
 @dataclass(frozen=True, slots=True)
 class XorFixedMarkerBandRequest:
     family: FamilyId
-    source: Fraction | RootSeed
+    source: Fraction | RootSeed | PiOffset
     start: int
     count: int
     max_steps: int
@@ -108,6 +109,7 @@ class XorFixedMarkerBandRequest:
     max_work: int
     max_tail_digits: int
     presentation: PresentationOptions
+    ordinary: bool = False
 
 
 def execute_xor_fixed_marker_band(
@@ -121,16 +123,39 @@ def execute_xor_fixed_marker_band(
     if request.count * 3 > request.presentation.max_output_bits:
         raise BudgetExhausted("fixed-marker band exceeds --max-output-bits")
     multiplier = xor_source_multiplier(request.family)
-    band = NumberCompiler(shared_cache=shared_cache).xor_fixed_marker_band(
+    value = NumberCompiler(shared_cache=shared_cache).xor_real(
         request.source,
         multiplier,
-        request.start,
-        request.count,
         max_steps=request.max_steps,
         max_state_bits=request.max_state_bits,
         max_work=request.max_work,
         max_tail_digits=request.max_tail_digits,
     )
+    if request.ordinary:
+        high = value.high_support()
+        if (
+            high.integer_component.bit_length() + 3 * len(high.fractional_msd)
+            > request.presentation.max_output_bits
+        ):
+            raise BudgetExhausted("real XOR observation exceeds --max-output-bits")
+        print(
+            json.dumps(
+                {
+                    "family": request.family.value,
+                    "scope": "two_step_octal_real_digit_oracle",
+                    "integer_component": str(high.integer_component),
+                    "floor": None
+                    if high.floor_value is None
+                    else str(high.floor_value),
+                    "fractional_octal": "".join(map(str, high.fractional_msd)),
+                    "zero_from_exponent": high.zero_from_exponent,
+                    "high_support_certified": True,
+                },
+                sort_keys=True,
+            )
+        )
+        return 0
+    band = value.band(request.start, request.count)
     print(
         json.dumps(
             {
@@ -149,6 +174,46 @@ def execute_xor_fixed_marker_band(
     return 0
 
 
+def normalize_xor_ordinary_seed(args: argparse.Namespace) -> None:
+    """Keep exact integer and perfect-root seeds on dynamic-width dispatch."""
+    if (
+        args.seed is None
+        or type(args.seed) is int
+        or args.xor_cut_places is not None
+        or args.xor_real_band_start is not None
+        or args.xor_real_band_count is not None
+    ):
+        return
+    from fractions import Fraction
+
+    from number_compiler.sequences.double_reverse.radix_window import (
+        RootSeed,
+        estimate_root_work,
+        exact_root,
+    )
+
+    if isinstance(args.seed, RootSeed):
+        require_integer(args.seed.degree, "root degree", 1, 64)
+        radicand = args.seed.radicand
+        if type(radicand) is not Fraction or radicand < 0:
+            raise ValueError("root source must be a nonnegative exact fraction")
+        work = estimate_root_work(radicand.numerator.bit_length(), args.seed.degree)
+        work += estimate_root_work(radicand.denominator.bit_length(), args.seed.degree)
+        if work > args.xor_max_cut_work:
+            raise BudgetExhausted("root source exceeds work budget")
+        perfect = exact_root(
+            radicand, args.seed.degree, args.max_state_bits, label="xor-octal"
+        )
+        if perfect is not None:
+            args.seed = perfect
+        if perfect is None or perfect.denominator != 1:
+            args.xor_max_cut_work -= work
+            if args.xor_max_cut_work < 1:
+                raise BudgetExhausted("root source leaves no observation work budget")
+    if isinstance(args.seed, Fraction) and args.seed.denominator == 1:
+        args.seed = args.seed.numerator
+
+
 def xor_request_from_args(
     args: argparse.Namespace, family: FamilyId, parse_index: Callable[[str, int], int]
 ) -> XorFixedMarkerBandRequest | XorIssuedCutRequest | None:
@@ -156,6 +221,7 @@ def xor_request_from_args(
     if args.xor_real_band_start is not None or args.xor_real_band_count is not None:
         from fractions import Fraction
 
+        from number_compiler.arithmetic.fields.certified_pi import PiOffset
         from number_compiler.sequences.double_reverse.radix_window import (
             RootSeed,
         )
@@ -183,7 +249,7 @@ def xor_request_from_args(
             raise ValueError(
                 "fixed-marker band needs both bounds and a two-step JSON query"
             )
-        if not isinstance(args.seed, (Fraction, RootSeed)):
+        if not isinstance(args.seed, (Fraction, RootSeed, PiOffset)):
             raise ValueError("fixed-marker band requires a noninteger exact source")
         limit = require_integer(args.max_index_bits, "--max-index-bits", 1)
         if parse_index(args.nth, limit) != 2:
@@ -205,6 +271,10 @@ def xor_request_from_args(
             ),
         )
     if args.xor_cut_places is not None:
+        from number_compiler.arithmetic.fields.certified_pi import PiOffset
+
+        if isinstance(args.seed, PiOffset):
+            raise ValueError("finite XOR cutoff requires an integer, fraction or root")
         allowed = {
             "seed",
             "nth",
@@ -239,10 +309,50 @@ def xor_request_from_args(
                 max_output_bits=args.max_output_bits,
             ),
         )
+    if args.seed is not None and type(args.seed) is not int:
+        from fractions import Fraction
+
+        from number_compiler.arithmetic.fields.certified_pi import PiOffset
+        from number_compiler.sequences.double_reverse.radix_window import RootSeed
+
+        allowed = {
+            "seed",
+            "nth",
+            "xor_tail_limit",
+            "xor_max_cut_work",
+            "format",
+            "max_output_bits",
+            "max_index_bits",
+            "max_fallback_steps",
+            "max_state_bits",
+        }
+        if (
+            not isinstance(args.seed, (Fraction, RootSeed, PiOffset))
+            or args.nth is None
+            or args.info
+            or set(getattr(args, "_specified", {})) - allowed
+        ):
+            raise ValueError("octal XOR real query requires an exact two-step source")
+        limit = require_integer(args.max_index_bits, "--max-index-bits", 1)
+        if parse_index(args.nth, limit) != 2:
+            raise ValueError("octal XOR real query requires exactly two ticks")
+        return XorFixedMarkerBandRequest(
+            family,
+            args.seed,
+            0,
+            1,
+            args.max_fallback_steps,
+            args.max_state_bits,
+            args.xor_max_cut_work,
+            args.xor_tail_limit,
+            PresentationOptions(
+                format=OutputFormatId(args.format),
+                max_output_bits=args.max_output_bits,
+            ),
+            ordinary=True,
+        )
     if {"xor_tail_limit", "xor_max_cut_work", "xor_allow_ambiguous"} & set(
         getattr(args, "_specified", {})
     ):
         raise ValueError("XOR source limits require an explicit source observation")
-    if args.seed is not None and type(args.seed) is not int:
-        raise ValueError("noninteger XOR requires an explicit source observation")
     return None

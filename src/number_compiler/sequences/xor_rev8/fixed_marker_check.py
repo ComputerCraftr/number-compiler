@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from fractions import Fraction
 
 from number_compiler.arithmetic.contracts.input_validation import require_integer
+from number_compiler.arithmetic.fields.certified_pi import PiOffset, pi_scaled_floor
 from number_compiler.resources.budget_exhausted import BudgetExhausted
 from number_compiler.sequences.double_reverse.radix_window import (
     RootSeed,
@@ -57,7 +58,7 @@ def validate_fixed_marker_request(
 
 
 def check_fixed_marker_witness(
-    source: Fraction | RootSeed,
+    source: Fraction | RootSeed | PiOffset,
     multiplier: int,
     start: int,
     count: int,
@@ -79,6 +80,8 @@ def check_fixed_marker_witness(
         source_size = max(
             source.numerator.bit_length(), source.denominator.bit_length()
         )
+    elif type(source) is PiOffset:
+        source_size = source.offset.bit_length()
     elif type(source) is RootSeed:
         if type(source.radicand) is not Fraction or source.radicand < 0:
             raise ValueError("root source must be a nonnegative exact fraction")
@@ -175,6 +178,9 @@ def check_fixed_marker_witness(
         )
         if not 0 <= target - lower_value < source.denominator:
             raise ValueError("fixed-marker witness source prefix mismatch")
+    elif isinstance(source, PiOffset):
+        if pi_scaled_floor(source, k, max_state_bits, charge) != encoded:
+            raise ValueError("fixed-marker witness pi prefix mismatch")
     else:
         charge(3 * estimate_source_work(source.radicand, source.degree, k, 8))
         scale = radix_scale(8, k * source.degree, max_state_bits, label="xor-octal")

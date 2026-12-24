@@ -113,18 +113,20 @@ def test_cli_labels_finite_cut_and_refuses_unadmitted_sides(
 
 
 @pytest.mark.parametrize("family,seed", (("xor2rev8", "1/7"), ("xor3rev8", "sqrt(2)")))
-def test_cli_rejects_noninteger_without_explicit_source_route(
+def test_cli_noninteger_uses_checked_real_oracle(
     family: str, seed: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    with pytest.raises(SystemExit) as failure:
+    assert (
         main(
             [family, "--seed", seed, "--nth", "2", "--format", "json"],
             shared_cache=False,
         )
-    assert failure.value.code == 2
-    captured = capsys.readouterr()
-    assert not captured.out
-    assert "noninteger XOR requires an explicit source observation" in captured.err
+        == 0
+    )
+    packet = json.loads(capsys.readouterr().out)
+    assert packet["scope"] == "two_step_octal_real_digit_oracle"
+    assert packet["high_support_certified"] is True
+    assert len(packet["fractional_octal"]) == 24
 
 
 @pytest.mark.parametrize("option", ("--xor-max-cut-work", "--xor-tail-limit"))

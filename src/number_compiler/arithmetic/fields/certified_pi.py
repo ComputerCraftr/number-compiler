@@ -1,0 +1,82 @@
+"""Budgeted integer enclosures for nonnegative integer offsets of pi."""
+
+from collections.abc import Callable
+from dataclasses import dataclass
+
+from number_compiler.arithmetic.contracts.input_validation import require_integer
+from number_compiler.resources.budget_exhausted import BudgetExhausted
+from number_compiler.sequences.double_reverse.rational import radix_scale, scale_product
+
+
+@dataclass(frozen=True, slots=True)
+class PiOffset:
+    """The exact real ``offset + pi``; no caller-supplied prefix is trusted."""
+
+    offset: int = 0
+
+    def __post_init__(self) -> None:
+        require_integer(self.offset, "pi integer offset", 0)
+
+
+def _atan_scaled_bounds(
+    denominator: int, scale: int, charge: Callable[[int], None]
+) -> tuple[int, int]:
+    """Enclose scale*atan(1/denominator) by signed alternating sums."""
+    power = denominator
+    square = denominator * denominator
+    lower = upper = index = 0
+    while power <= scale // (2 * index + 1):
+        charge(scale.bit_length() + power.bit_length() + 1)
+        divisor = power * (2 * index + 1)
+        quotient, remainder = divmod(scale, divisor)
+        ceiling = quotient + int(remainder != 0)
+        if index % 2:
+            lower -= ceiling
+            upper -= quotient
+        else:
+            lower += quotient
+            upper += ceiling
+        index += 1
+        if power > scale // square:
+            break
+        power *= square
+    # The alternating remainder has the sign of the next term and its
+    # magnitude is below one scale unit, since the next divisor exceeds scale.
+    if index % 2:
+        lower -= 1
+    else:
+        upper += 1
+    return lower, upper
+
+
+def pi_scaled_floor(
+    source: PiOffset, digits: int, max_state_bits: int, charge: Callable[[int], None]
+) -> int:
+    """Prove floor((offset+pi)*8**digits) with exact rational bounds."""
+    if type(source) is not PiOffset:
+        raise TypeError("pi source must be PiOffset")
+    require_integer(digits, "octal source digits", 0, 4096)
+    require_integer(max_state_bits, "maximum state bits", 1)
+    extra = 8
+    while True:
+        precision = digits + extra
+        if precision > 8192:
+            raise BudgetExhausted("pi prefix exceeds precision budget")
+        charge(3 * precision + source.offset.bit_length() + 1)
+        scale = radix_scale(8, precision, max_state_bits, label="xor-octal")
+        lo5, hi5 = _atan_scaled_bounds(5, scale, charge)
+        lo239, hi239 = _atan_scaled_bounds(239, scale, charge)
+        lo = scale_product(lo5, 16, max_state_bits, label="xor-octal") - scale_product(
+            hi239, 4, max_state_bits, label="xor-octal"
+        )
+        hi = scale_product(hi5, 16, max_state_bits, label="xor-octal") - scale_product(
+            lo239, 4, max_state_bits, label="xor-octal"
+        )
+        anchor = scale_product(source.offset, scale, max_state_bits, label="xor-octal")
+        if lo < 0 or hi < lo or (anchor + hi).bit_length() > max_state_bits:
+            raise BudgetExhausted("pi enclosure exceeds state budget")
+        divisor = radix_scale(8, extra, max_state_bits, label="xor-octal")
+        lower, upper = (anchor + lo) // divisor, (anchor + hi) // divisor
+        if lower == upper:
+            return lower
+        extra *= 2
