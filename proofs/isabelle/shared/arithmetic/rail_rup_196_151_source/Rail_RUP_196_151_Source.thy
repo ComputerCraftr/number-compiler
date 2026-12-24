@@ -1,5 +1,6 @@
 theory Rail_RUP_196_151_Source
-  imports Rail_RUP_196_151_Source_Data "Rail_RUP_196_151_Pilot.Rail_RUP_196_151_Pilot"
+  imports Rail_RUP_196_151_Source_Data "Rail_RUP_Decode.Rail_RUP_Decode"
+    "Rail_RUP_196_151_Pilot.Rail_RUP_196_151_Pilot"
 begin
 
 text \<open>The data are the concrete extracted row IDs, word table and
@@ -52,17 +53,15 @@ proof (rule rail_indexed_unsat_inclusion[OF rail_196_151_source_nonempty])
 qed
 
 definition rail_196_151_source_decoded_rows :: "(nat list list \<times> nat list list) list" where
-  "rail_196_151_source_decoded_rows = map (\<lambda>(src,dst).
-    (map ((!) rail_196_151_source_words) src, map ((!) rail_196_151_source_words) dst))
+  "rail_196_151_source_decoded_rows = rail_decode_rows ((!) rail_196_151_source_words)
     rail_196_151_source_rows"
 
 theorem rail_196_151_source_words_included:
   "\<forall>i<length rail_196_151_source_decoded_rows.
     set (fst (rail_196_151_source_decoded_rows ! i)) \<subseteq>
     set (snd (rail_196_151_source_decoded_rows ! i))"
-  using rail_196_151_source_ids_included
   unfolding rail_196_151_source_decoded_rows_def
-  by (auto simp: nth_map split: prod.splits)
+  by (rule rail_decode_rows_mono[OF rail_196_151_source_ids_included])
 
 text \<open>No theorem here identifies this finite extracted table with a
   physical seed orbit, establishes periodic prefix feedback, or justifies

@@ -139,7 +139,11 @@ session Rail_RUP_Indexed_Encoding in "arithmetic/rail_rup_encoding" = Rail_RUP_S
   options [document = false, quick_and_dirty = false]
   theories Rail_RUP_Indexed_Encoding
 
+session Rail_RUP_Decode in "arithmetic/rail_rup_decode" = Rail_RUP_Indexed_Encoding +
+  options [document = false, quick_and_dirty = false]
+  theories Rail_RUP_Decode
+
 session Rail_RUP_196_151_Source in "arithmetic/rail_rup_196_151_source" = Rail_RUP_196_151_Pilot +
   options [document = false, quick_and_dirty = false]
-  sessions Rail_RUP_Indexed_Encoding
+  sessions Rail_RUP_Decode
   theories Rail_RUP_196_151_Source_Data Rail_RUP_196_151_Source
