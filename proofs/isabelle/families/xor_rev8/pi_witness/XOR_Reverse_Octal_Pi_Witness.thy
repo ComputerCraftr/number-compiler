@@ -5,8 +5,8 @@ begin
 text \<open>One bounded source prefix from the actual fixed-marker issuer at
 120 + pi, start zero and count one. The two records below are finite observed
 witnesses; no Python refinement or general Machin implementation theorem is
-asserted. In particular the existing HOL issuer checker does not yet have a
-pi source constructor, so its acceptance remains an explicit premise.\<close>
+asserted. The finite issuer core is checked independently of the source;
+the proved enclosure binds its source digits to pi itself.\<close>
 
 lemma octal_pi_arctan_bounds:
   fixes x :: real
@@ -73,10 +73,74 @@ lemma octal_pi_120_witness_floor:
 
 lemma octal_pi_120_witness_source:
   assumes captured: "w = octal_pi_120_witness2 \<or> w = octal_pi_120_witness3"
-    and accepted: "octal_issuer_check source m start count w"
+    and accepted: "octal_issuer_core m start count w"
   shows "octal_issuer_source_digits w (120 + pi) (octal_integer_digit (120 + pi))"
   by (rule octal_issuer_source_digits_from_floor[OF accepted octal_pi_120_positive
       octal_pi_120_witness_floor[OF captured]])
+
+lemma octal_pi_120_decode:
+  "octal_issuer_decode_check (octal_issuer_encoded octal_pi_120_witness2)
+    (rev (fraction_msd octal_pi_120_witness2) @ whole_lsd octal_pi_120_witness2)"
+  "octal_issuer_decode_check (octal_issuer_encoded octal_pi_120_witness3)
+    (rev (fraction_msd octal_pi_120_witness3) @ whole_lsd octal_pi_120_witness3)"
+  by (simp_all add: octal_pi_120_witness2_def octal_pi_120_witness3_def
+    octal_issuer_encoded_def octal_encode_def eval_nat_numeral)
+
+lemma octal_pi_120_product:
+  "octal_issuer_product_check 2 0
+    (rev (whole_lsd octal_pi_120_witness2) @ fraction_msd octal_pi_120_witness2)
+    (first_product_lsd octal_pi_120_witness2)"
+  "octal_issuer_product_check 3 0
+    (rev (whole_lsd octal_pi_120_witness3) @ fraction_msd octal_pi_120_witness3)
+    (first_product_lsd octal_pi_120_witness3)"
+  by (simp_all add: octal_pi_120_witness2_def octal_pi_120_witness3_def
+    octal_product_digit_def octal_carry_step_def eval_nat_numeral)
+
+lemma octal_pi_120_core:
+  "octal_issuer_core 2 0 1 octal_pi_120_witness2"
+  "octal_issuer_core 3 0 1 octal_pi_120_witness3"
+  using octal_pi_120_decode octal_pi_120_product
+  by (simp_all add: octal_issuer_core_def octal_pi_120_witness2_def octal_pi_120_witness3_def
+    octal_issuer_encoded_def octal_encode_def octal_issuer_reflected_def octal_issuer_first_def
+    octal_product_digit_def octal_carry_step_def octal_issuer_upt_one list_all_iff Let_def
+    eval_nat_numeral)
+
+lemma octal_pi_120_source:
+  "octal_issuer_source_digits octal_pi_120_witness2 (120 + pi) (octal_integer_digit (120 + pi))"
+  "octal_issuer_source_digits octal_pi_120_witness3 (120 + pi) (octal_integer_digit (120 + pi))"
+  using octal_pi_120_witness_source octal_pi_120_core by blast+
+
+lemma octal_pi_120_issued_band:
+  "octal_checked_issued_band 2
+      (octal_first_xor_sheet 2 3 (octal_source_sheet (120 + pi) 3 (octal_integer_digit (120 + pi))))
+      (octal_fixed_reflect 3 (octal_first_xor_sheet 2 3
+        (octal_source_sheet (120 + pi) 3 (octal_integer_digit (120 + pi))))) 0 1 [2] [(1,6)] [5] = Some [5]"
+  "octal_checked_issued_band 3
+      (octal_first_xor_sheet 3 3 (octal_source_sheet (120 + pi) 3 (octal_integer_digit (120 + pi))))
+      (octal_fixed_reflect 3 (octal_first_xor_sheet 3 3
+        (octal_source_sheet (120 + pi) 3 (octal_integer_digit (120 + pi))))) 0 1 [4] [(0,2)] [7] = Some [7]"
+proof -
+  note binding2 = octal_issuer_checked_source_binding[OF octal_pi_120_core(1) octal_pi_120_source(1)]
+  note binding3 = octal_issuer_checked_source_binding[OF octal_pi_120_core(2) octal_pi_120_source(2)]
+  show "octal_checked_issued_band 2
+      (octal_first_xor_sheet 2 3 (octal_source_sheet (120 + pi) 3 (octal_integer_digit (120 + pi))))
+      (octal_fixed_reflect 3 (octal_first_xor_sheet 2 3
+        (octal_source_sheet (120 + pi) 3 (octal_integer_digit (120 + pi))))) 0 1 [2] [(1,6)] [5] = Some [5]"
+    using octal_issuer_checked_band_transfer[OF octal_pi_120_core(1) binding2]
+    by (simp add: octal_pi_120_witness2_def)
+  show "octal_checked_issued_band 3
+      (octal_first_xor_sheet 3 3 (octal_source_sheet (120 + pi) 3 (octal_integer_digit (120 + pi))))
+      (octal_fixed_reflect 3 (octal_first_xor_sheet 3 3
+        (octal_source_sheet (120 + pi) 3 (octal_integer_digit (120 + pi))))) 0 1 [4] [(0,2)] [7] = Some [7]"
+    using octal_issuer_checked_band_transfer[OF octal_pi_120_core(2) binding3]
+    by (simp add: octal_pi_120_witness3_def)
+qed
+
+lemma octal_pi_120_reversed_marker:
+  "floor ((8::real)^8 * (120 + pi)) \<noteq>
+    int (octal_issuer_encoded (octal_pi_120_witness2\<lparr>whole_lsd := [1,7,3]\<rparr>))"
+  using octal_pi_120_eight_place_floor
+  by (simp add: octal_pi_120_witness2_def octal_issuer_encoded_def octal_encode_def)
 
 lemma octal_pi_120_wrong_prefix:
   "floor ((8::real)^8 * (120 + pi)) \<noteq> (2065973099::int)"
@@ -86,7 +150,8 @@ ML \<open>
   val checked = @{thms octal_pi_arctan_bounds octal_pi_eight_place_bounds
     octal_pi_120_eight_place_floor octal_pi_120_positive octal_pi_120_witness2_def
     octal_pi_120_witness3_def octal_pi_120_witness_floor octal_pi_120_witness_source
-    octal_pi_120_wrong_prefix};
+    octal_pi_120_decode octal_pi_120_product octal_pi_120_core octal_pi_120_source
+    octal_pi_120_issued_band octal_pi_120_reversed_marker octal_pi_120_wrong_prefix};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Untrusted pi witness bridge";
 \<close>
