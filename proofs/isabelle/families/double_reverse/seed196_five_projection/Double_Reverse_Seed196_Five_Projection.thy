@@ -60,8 +60,10 @@ next
   case False
   have i: "i = 13" using ix False by arith
   have nz: "A \<noteq> []" "B \<noteq> []" using sizes by auto
-  have last: "last A \<subseteq> last B" using included[of 12] sizes
-    by (simp add: last_conv_nth)
+  have left: "last A = A ! 12" using last_conv_nth[OF nz(1)] sizes(1) by simp
+  have right: "last B = B ! 12" using last_conv_nth[OF nz(2)] sizes(2) by simp
+  have last: "last A \<subseteq> last B"
+    unfolding left right by (rule included) simp
   show ?thesis using image_mono[OF last] sizes
     by (simp add: i rail5_project4_def nth_append)
 qed
