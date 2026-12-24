@@ -4,7 +4,14 @@ The Isabelle checker proves clause inclusion and checks the shorter proof.
 This development helper does not prove trace equivalence or source semantics.
 """
 
-from devtools.verification.rail_rup_import import Clause, ImportedRup, Line, Lit
+from devtools.verification.rail_rup_import import (
+    Clause,
+    ImportedRup,
+    Line,
+    render_clause,
+    render_line,
+    supported_fixture,
+)
 
 
 def project(data: ImportedRup) -> tuple[list[tuple[bool, list[Clause]]], list[Line]]:
@@ -34,19 +41,16 @@ def project(data: ImportedRup) -> tuple[list[tuple[bool, list[Clause]]], list[Li
 
 def render(data: ImportedRup, seed: int, cut: int) -> str:
     """Render data definitions only; all theorem authority remains in HOL."""
-    if (seed, cut) != (37, 188):
-        raise ValueError("unsupported pilot")
+    if not supported_fixture(seed, cut):
+        raise ValueError("unsupported fixture")
+    name = f"rail_{seed}_{cut}"
+    theory = f"Rail_RUP_{seed}_{cut}"
     blocks, lines = project(data)
-
-    def lit(value: Lit) -> str:
-        return f"({value[0]},{'True' if value[1] else 'False'})"
-
-    def clause(value: Clause) -> str:
-        return "[" + ",".join(map(lit, value)) + "]"
 
     def db(clauses: list[Clause]) -> str:
         rows = [
-            ",".join(map(clause, clauses[i : i + 4])) for i in range(0, len(clauses), 4)
+            ",".join(map(render_clause, clauses[i : i + 4]))
+            for i in range(0, len(clauses), 4)
         ]
         return "[" + ",\n    ".join(rows) + "]"
 
@@ -54,20 +58,18 @@ def render(data: ImportedRup, seed: int, cut: int) -> str:
         f"({'True' if keep else 'False'},{db(clauses)})" for keep, clauses in blocks
     )
     compact = [clause for keep, clauses in blocks if keep for clause in clauses]
-    proof = ",\n  ".join(
-        f"({clause(target)},[{','.join(map(str, hints))}])" for target, hints in lines
-    )
+    proof = ",\n  ".join(map(render_line, lines))
     return (
-        'theory Rail_RUP_37_188_Projection\n  imports Rail_RUP_37_188 "Rail_RUP_Blocks.Rail_RUP_Blocks"\n'
+        f'theory {theory}_Projection\n  imports {theory} "Rail_RUP_Blocks.Rail_RUP_Blocks"\n'
         "begin\n\ntext \\<open>Untrusted projection witness; no source theorem is asserted.\\<close>\n\n"
-        'definition rail_37_188_blocks :: "(bool \\<times> rup_db) list" where\n'
-        f'  "rail_37_188_blocks = [\n  {block_data}]"\n\n'
-        "definition rail_37_188_small_db :: rup_db where\n"
-        f'  "rail_37_188_small_db = {db(compact)}"\n\n'
-        'definition rail_37_188_small_proof :: "rup_line list" where\n'
-        f'  "rail_37_188_small_proof = [\n  {proof}]"\n\n'
+        f'definition {name}_blocks :: "(bool \\<times> rup_db) list" where\n'
+        f'  "{name}_blocks = [\n  {block_data}]"\n\n'
+        f"definition {name}_small_db :: rup_db where\n"
+        f'  "{name}_small_db = {db(compact)}"\n\n'
+        f'definition {name}_small_proof :: "rup_line list" where\n'
+        f'  "{name}_small_proof = [\n  {proof}]"\n\n'
         "ML \\<open>\n"
-        " val checked = @{thms rail_37_188_blocks_def rail_37_188_small_db_def rail_37_188_small_proof_def};\n"
+        f" val checked = @{{thms {name}_blocks_def {name}_small_db_def {name}_small_proof_def}};\n"
         ' val _ = if null (Thm_Deps.all_oracles checked) then () else error "oracle";\n'
         ' val _ = if Thm_Deps.has_skip_proof checked then error "skipped proof" else ();\n'
         "\\<close>\n\nend\n"

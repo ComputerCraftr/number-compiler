@@ -61,6 +61,11 @@ def test_pilot_import_matches_pinned_cnf_and_lrat(
     assert theory.read_text(encoding="ascii") == render(
         imported, seed, cut, clauses_per_row=4 if seed == 37 else 1
     )
+    projected = render_projection(imported, seed, cut)
+    for suffix in ("blocks", "small_db", "small_proof"):
+        assert f"definition rail_{seed}_{cut}_{suffix}" in projected
+    with pytest.raises(ValueError, match="unsupported fixture"):
+        render_projection(imported, seed, -1)
     if seed == 97:
         pilot = (theory_dir / "Rail_RUP_97_157_Compact.thy").read_text(encoding="ascii")
         match = re.search(r"rail_97_157_used = \[([0-9,]+)\]", pilot)

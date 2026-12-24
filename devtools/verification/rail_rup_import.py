@@ -251,30 +251,41 @@ def load_retained(root: Path, seed: int, cut: int) -> ImportedRup:
     return imported
 
 
+def supported_fixture(seed: int, cut: int) -> bool:
+    """Identify the six bounded development fixtures without granting authority."""
+    return (seed, cut) in _FIXTURES
+
+
+def render_literal(value: Lit) -> str:
+    """Render one typed HOL literal."""
+    return f"({value[0]},{'True' if value[1] else 'False'})"
+
+
+def render_clause(value: Clause) -> str:
+    """Render one typed HOL clause."""
+    return "[" + ",".join(map(render_literal, value)) + "]"
+
+
+def render_line(value: Line) -> str:
+    """Render one clause with its positive RUP hints."""
+    target, hints = value
+    return f"({render_clause(target)},[{','.join(map(str, hints))}])"
+
+
 def render(
     imported: ImportedRup, seed: int, cut: int, *, clauses_per_row: int = 1
 ) -> str:
     """Render data definitions only; no generated theorem or skipped proof."""
-    if (seed, cut) not in _FIXTURES:
+    if not supported_fixture(seed, cut):
         raise ValueError("unsupported seed/cut")
     if type(clauses_per_row) is not int or not 1 <= clauses_per_row <= 8:
         raise ValueError("invalid clause row width")
     name = f"rail_{seed}_{cut}"
-
-    def lit(value: Lit) -> str:
-        return f"({value[0]},{'True' if value[1] else 'False'})"
-
-    def clause(value: Clause) -> str:
-        return "[" + ",".join(map(lit, value)) + "]"
-
     db = ",\n  ".join(
-        ",".join(map(clause, imported.clauses[i : i + clauses_per_row]))
+        ",".join(map(render_clause, imported.clauses[i : i + clauses_per_row]))
         for i in range(0, len(imported.clauses), clauses_per_row)
     )
-    proof = ",\n  ".join(
-        f"({clause(target)},[{','.join(map(str, hints))}])"
-        for target, hints in imported.lines
-    )
+    proof = ",\n  ".join(map(render_line, imported.lines))
     return (
         f"theory Rail_RUP_{seed}_{cut}\n  imports Rail_RUP_Soundness.Rail_RUP_Soundness\nbegin\n\n"
         f"text \\<open>Untrusted parsed data; no physical source theorem is asserted.\\<close>\n\n"
