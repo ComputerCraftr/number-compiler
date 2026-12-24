@@ -29,6 +29,7 @@ def _independent_pi_bounds(terms: int) -> tuple[Fraction, Fraction]:
 
 
 def test_pi_prefix_is_bracketed_without_floats() -> None:
+    assert pi_scaled_floor(PiOffset(997), 0, 4096, lambda _: None, radix=10) == 1000
     low, high = _independent_pi_bounds(56)
     for radix in (6, 8, 10, 14):
         for digits in (0, 1, 8, 24, 48):
@@ -87,14 +88,14 @@ def test_nonzero_integer_part_is_not_reflected_before_source_binding(
     ).digits == finite_sheet_reference(approximation, multiplier, -8, 16)
 
 
-def _pi_radix_reference(
-    radix: int, multiplier: int, start: int, count: int
+def pi_radix_reference(
+    radix: int, multiplier: int, start: int, count: int, offset: int = 120
 ) -> list[int]:
     low, high = _independent_pi_bounds(56)
     exponent = start + count
     assert exponent >= 0
-    lower = ((120 + low) * radix**exponent).__floor__()
-    assert lower == ((120 + high) * radix**exponent).__floor__()
+    lower = ((offset + low) * radix**exponent).__floor__()
+    assert lower == ((offset + high) * radix**exponent).__floor__()
     row = [0] * (count + 2)
     for index in range(len(row) - 1, -1, -1):
         lower, row[index] = divmod(lower, radix)
@@ -130,7 +131,7 @@ def test_pi_radix_cli_uses_enclosed_source_and_preserves_valuation(
     band = json.loads(capsys.readouterr().out)["info"]["spatial.digit-band"]
     start, digits = band["start"], band["digits"]
     assert start < 0 and start + len(digits) > 8
-    assert digits == _pi_radix_reference(radix, multiplier, start, len(digits))
+    assert digits == pi_radix_reference(radix, multiplier, start, len(digits))
     whole = 0
     for digit in digits[: 1 - start]:
         whole = radix * whole + digit
@@ -149,7 +150,7 @@ def test_pi_radix_cli_uses_enclosed_source_and_preserves_valuation(
     )
     assert main([*args, *flags], shared_cache=False) == 0
     explicit = json.loads(capsys.readouterr().out)["info"]["spatial.digit-band"]
-    assert explicit["digits"] == _pi_radix_reference(radix, multiplier, 0, 8)
+    assert explicit["digits"] == pi_radix_reference(radix, multiplier, 0, 8)
     assert (
         main(
             [family, "--seed", "120+pi", "--nth", "3", "--format", "json"],
