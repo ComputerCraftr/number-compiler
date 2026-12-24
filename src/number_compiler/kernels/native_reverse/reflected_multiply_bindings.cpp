@@ -342,13 +342,14 @@ PyObject *periodic_h_edges(PyObject * /*unused*/, PyObject *args) {
             return nullptr;
         }
     }
+    const auto factor = static_cast<unsigned>(multiplier);
     for (int step = 0; step < steps; ++step) {
         // Descending updates read the predecessor before it is overwritten.
-        periodic_edge_sweep::sweep(
-            left_input, static_cast<std::size_t>(left_size), multiplier);
+        periodic_edge_sweep::sweep(left_input,
+                                   static_cast<std::size_t>(left_size), factor);
         periodic_edge_sweep::sweep(
             right_input, static_cast<std::size_t>(right_size + step + 1),
-            multiplier);
+            factor);
         if ((step % 128) == 127 && PyErr_CheckSignals() < 0) {
             return nullptr;
         }

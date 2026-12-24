@@ -24,6 +24,7 @@ inline PyObject *call(PyObject * /*unused*/, PyObject *args) {
         PyErr_SetString(PyExc_ValueError, "invalid periodic rotor geometry");
         return nullptr;
     }
+    const auto factor = static_cast<unsigned>(multiplier);
     std::array<std::uint8_t, 32> input{}, next{}, output{};
     for (Py_ssize_t index = 0; index < word_size; ++index) {
         const auto pos = static_cast<std::size_t>(index);
@@ -38,7 +39,7 @@ inline PyObject *call(PyObject * /*unused*/, PyObject *args) {
         const auto previous =
             static_cast<std::size_t>((index + word_size - 1) % word_size);
         next[pos] = static_cast<std::uint8_t>(
-            periodic_edge_sweep::cell(input[previous], input[pos], multiplier));
+            periodic_edge_sweep::cell(input[previous], input[pos], factor));
     }
     Py_ssize_t rotation = 0;
     unsigned long long witness_comparisons = 0;
@@ -103,17 +104,17 @@ inline PyObject *call(PyObject * /*unused*/, PyObject *args) {
     }
     for (int step = 0; step < span; ++step) {
         periodic_edge_sweep::sweep(lhs, static_cast<std::size_t>(left_size),
-                                   multiplier);
+                                   factor);
         periodic_edge_sweep::sweep(
-            rhs, static_cast<std::size_t>(right_size + step + 1), multiplier);
+            rhs, static_cast<std::size_t>(right_size + step + 1), factor);
         if ((step % 128) == 127 && PyErr_CheckSignals() < 0) {
             return nullptr;
         }
     }
+    const auto span_count = static_cast<unsigned long long>(span);
     const auto visits =
-        static_cast<unsigned long long>(span) *
-            static_cast<unsigned long long>(left_size + right_size) +
-        static_cast<unsigned long long>(span) * (span + 1) / 2;
+        span_count * static_cast<unsigned long long>(left_size + right_size) +
+        span_count * (span_count + 1ULL) / 2ULL;
     return Py_BuildValue(
         "(y#y#y#iiiiKK)", reinterpret_cast<const char *>(lhs.data()), left_size,
         reinterpret_cast<const char *>(rhs.data() + span), right_size,
