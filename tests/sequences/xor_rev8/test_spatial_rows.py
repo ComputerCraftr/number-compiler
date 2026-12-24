@@ -18,6 +18,7 @@ from number_compiler.sequences.xor_rev8.spatial_rows import (
 )
 from number_compiler.sequences.xor_rev8.term import XorRev8Term
 from tests.sequences.xor_rev8.literal import xor_oct_step
+from tests.support.octal_word_fixture import octal_word_oracle
 
 _LOW = "701234567"
 _MOTIF = "76525243"
@@ -423,23 +424,10 @@ def test_native_interval_fold_before_paired_grammar(
     import number_compiler.arithmetic.carry.octal_spatial_action as actions
     import number_compiler.sequences.xor_rev8.spatial_rows as spatial_rows
 
-    def oracle(
-        x: int, y: int, width: int, mode: int
-    ) -> tuple[tuple[int, int, int], ...]:
-        mask = (1 << (3 * width)) - 1
-        rows: list[tuple[int, int, int]] = []
-        for carry in range(mode):
-            product = mode * y + carry
-            digits = (x ^ product) & mask
-            rows.append(
-                (digits, product >> (3 * width), (digits.bit_length() + 2) // 3)
-            )
-        return tuple(rows)
-
     def forbidden(*_args: object, **_kwargs: object) -> Never:
         pytest.fail("paired grammar was constructed before native interval folding")
 
-    monkeypatch.setattr(actions, "octal_word_kernel", lambda: oracle)
+    monkeypatch.setattr(actions, "octal_word_kernel", lambda: octal_word_oracle)
     monkeypatch.setenv("NUMBER_COMPILER_REV8_WORD_RAM", "1")
     monkeypatch.setenv("NUMBER_COMPILER_ENABLE_XOR_REV8_SPATIAL", "1")
     monkeypatch.setattr(spatial_rows, "pair_reflected_word", forbidden)
