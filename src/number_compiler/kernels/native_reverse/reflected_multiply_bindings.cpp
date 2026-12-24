@@ -176,8 +176,10 @@ PyObject *open_even_h_pair(PyObject * /*unused*/, PyObject *args) {
     PyObject *radix_object = nullptr, *multiplier_object = nullptr;
     PyObject *ports_object = nullptr;
     if (PyArg_ParseTuple(args, "y#OOO:open_even_h_pair", &data, &size,
-                         &radix_object, &multiplier_object, &ports_object) == 0)
+                         &radix_object, &multiplier_object,
+                         &ports_object) == 0) {
         return nullptr;
+    }
     if (PyLong_CheckExact(radix_object) == 0 ||
         PyLong_CheckExact(multiplier_object) == 0 ||
         PyBool_Check(ports_object) == 0) {
@@ -186,19 +188,21 @@ PyObject *open_even_h_pair(PyObject * /*unused*/, PyObject *args) {
         return nullptr;
     }
     const long radix = PyLong_AsLong(radix_object);
-    if (PyErr_Occurred() != nullptr)
+    if (PyErr_Occurred() != nullptr) {
         return nullptr;
+    }
     const long multiplier = PyLong_AsLong(multiplier_object);
-    if (PyErr_Occurred() != nullptr)
+    if (PyErr_Occurred() != nullptr) {
         return nullptr;
+    }
     if (radix < 4 || radix > 16 || radix % 2 != 0 || multiplier < 2 ||
         multiplier > radix || radix % multiplier != 0 || size < 3 ||
         size > 4098) {
         PyErr_SetString(PyExc_ValueError, "invalid open H window geometry");
         return nullptr;
     }
-    for (Py_ssize_t i = 0; i < size; ++i) {
-        if (static_cast<unsigned char>(data[i]) >= radix) {
+    for (Py_ssize_t index = 0; index < size; ++index) {
+        if (static_cast<unsigned char>(data[index]) >= radix) {
             PyErr_SetString(PyExc_ValueError, "invalid open H source digit");
             return nullptr;
         }
@@ -208,13 +212,14 @@ PyObject *open_even_h_pair(PyObject * /*unused*/, PyObject *args) {
         std::string ports;
         result.reserve(static_cast<std::size_t>(size - 2));
         const bool emit_ports = ports_object == Py_True;
-        if (emit_ports)
+        if (emit_ports) {
             ports.reserve(static_cast<std::size_t>(size - 2));
+        }
         const int base = static_cast<int>(radix);
         const int mul = static_cast<int>(multiplier);
         const int divisor = base / mul;
-        const auto digit = [data](Py_ssize_t i) {
-            return static_cast<int>(static_cast<unsigned char>(data[i]));
+        const auto digit = [data](Py_ssize_t index) {
+            return static_cast<int>(static_cast<unsigned char>(data[index]));
         };
         const auto emit =
             [&](const reflected_multiply::packed_even_h::Pair &pair,
@@ -228,17 +233,18 @@ PyObject *open_even_h_pair(PyObject * /*unused*/, PyObject *args) {
                                                                  divisor)));
                 }
             };
-        Py_ssize_t i = 0;
-        for (; i + 3 < size; i += 2) {
+        Py_ssize_t index = 0;
+        for (; index + 3 < size; index += 2) {
             const auto pair = reflected_multiply::packed_even_h::pair(
-                digit(i) + base * digit(i + 1),
-                digit(i + 2) + base * digit(i + 3), base, mul);
+                digit(index) + (base * digit(index + 1)),
+                digit(index + 2) + (base * digit(index + 3)), base, mul);
             emit(pair, false);
             emit(pair, true);
         }
-        if (i + 2 < size) {
+        if (index + 2 < size) {
             const auto pair = reflected_multiply::packed_even_h::pair(
-                digit(i) + base * digit(i + 1), digit(i + 2), base, mul);
+                digit(index) + (base * digit(index + 1)), digit(index + 2),
+                base, mul);
             emit(pair, false);
         }
         return Py_BuildValue(
@@ -926,8 +932,12 @@ PyMethodDef methods[] = {
         METH_VARARGS,
         "Bounded reflected multiply with dense word work.",
     },
-    {"open_even_h_pair", open_even_h_pair, METH_VARARGS,
-     "Advance the exact interior of one bounded open even-radix window."},
+    {
+        "open_even_h_pair",
+        open_even_h_pair,
+        METH_VARARGS,
+        "Advance the exact interior of one bounded open even-radix window.",
+    },
     {
         "finite_even_h_batch",
         finite_even_h_batch,
