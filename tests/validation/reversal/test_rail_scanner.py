@@ -4,6 +4,7 @@ from collections.abc import Callable
 from typing import cast
 
 import pytest
+
 from devtools.verification.rail_scanner import (
     MISSING,
     compare_shifted,

@@ -3,6 +3,7 @@
 import os
 
 import pytest
+
 from devtools.verification.rail_joint_invariant import (
     DEEP_FIXTURES,
     FIXTURES,

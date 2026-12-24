@@ -4,7 +4,6 @@ from collections import deque
 from dataclasses import dataclass
 
 from devtools.verification.rail_scanner import MISSING, RailScan, scan_rails
-
 from number_compiler.arithmetic.contracts.block_effect import normalized_digit
 
 
