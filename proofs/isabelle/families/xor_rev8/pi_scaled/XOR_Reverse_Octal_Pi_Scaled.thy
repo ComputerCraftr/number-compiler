@@ -230,32 +230,27 @@ proof -
   have tail_term: "real scale * (1 / real (2*n+1) * (1 / real q)^(2*n+1)) < 1"
     using atan_stopped_term_small(2)[OF stop] atan_scaled_term[OF qpos, of scale n] by simp
   have nonneg: "(0::real) \<le> real scale" by simp
-  show "of_int (atan_signed_lower q scale n) - (if odd n then 1 else 0) \<le>
-      real scale * arctan (1 / real q)"
-    "real scale * arctan (1 / real q) \<le>
+  have both: "of_int (atan_signed_lower q scale n) - (if odd n then 1 else 0) \<le>
+      real scale * arctan (1 / real q) \<and>
+    real scale * arctan (1 / real q) \<le>
       of_int (atan_signed_upper q scale n) + (if even n then 1 else 0)"
   proof (cases "even n")
     case True
     note remainder = atan_exact_remainder_even[OF q True]
     note result = atan_signed_update_even[OF nonneg _ _ remainder tail_term]
-    show "of_int (atan_signed_lower q scale n) - (if odd n then 1 else 0) \<le>
-        real scale * arctan (1 / real q)"
-      using result partial exact True by simp
-    show "real scale * arctan (1 / real q) \<le>
-        of_int (atan_signed_upper q scale n) + (if even n then 1 else 0)"
-      using result partial exact True by simp
+    show ?thesis using result partial exact True by simp
   next
     case False
     then have odd: "odd n" by simp
     note remainder = atan_exact_remainder_odd[OF q odd]
     note result = atan_signed_update_odd[OF nonneg _ _ remainder tail_term]
-    show "of_int (atan_signed_lower q scale n) - (if odd n then 1 else 0) \<le>
-        real scale * arctan (1 / real q)"
-      using result partial exact False by simp
-    show "real scale * arctan (1 / real q) \<le>
-        of_int (atan_signed_upper q scale n) + (if even n then 1 else 0)"
-      using result partial exact False by simp
+    show ?thesis using result partial exact False by simp
   qed
+  show "of_int (atan_signed_lower q scale n) - (if odd n then 1 else 0) \<le>
+      real scale * arctan (1 / real q)"
+    "real scale * arctan (1 / real q) \<le>
+      of_int (atan_signed_upper q scale n) + (if even n then 1 else 0)"
+    using both by blast+
 qed
 
 definition atan_integer_lower :: "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> int" where
@@ -280,14 +275,26 @@ proof -
   have ident: "real scale * pi = 16 * (real scale * arctan (1/5)) -
       4 * (real scale * arctan (1/239))"
     by (simp add: pi_id algebra_simps)
+  have a_lower: "of_int (atan_integer_lower 5 scale n5) \<le>
+      real scale * arctan (1 / (5::real))"
+    using a(1) by (simp add: atan_integer_lower_def)
+  have a_upper: "real scale * arctan (1 / (5::real)) \<le>
+      of_int (atan_integer_upper 5 scale n5)"
+    using a(2) by (simp add: atan_integer_upper_def)
+  have b_lower: "of_int (atan_integer_lower 239 scale n239) \<le>
+      real scale * arctan (1 / (239::real))"
+    using b(1) by (simp add: atan_integer_lower_def)
+  have b_upper: "real scale * arctan (1 / (239::real)) \<le>
+      of_int (atan_integer_upper 239 scale n239)"
+    using b(2) by (simp add: atan_integer_upper_def)
   show "of_int (16 * atan_integer_lower 5 scale n5 - 4 * atan_integer_upper 239 scale n239)
       \<le> real scale * pi"
-    using a(1) b(2) unfolding ident atan_integer_lower_def atan_integer_upper_def
-    by (simp; linarith)
+    using a_lower b_upper unfolding ident
+    by (simp only: of_int_diff of_int_mult of_int_numeral; linarith)
   show "real scale * pi \<le>
       of_int (16 * atan_integer_upper 5 scale n5 - 4 * atan_integer_lower 239 scale n239)"
-    using a(2) b(1) unfolding ident atan_integer_lower_def atan_integer_upper_def
-    by (simp; linarith)
+    using a_upper b_lower unfolding ident
+    by (simp only: of_int_diff of_int_mult of_int_numeral; linarith)
 qed
 
 lemma atan_rounding_control:
