@@ -412,3 +412,8 @@ session Rule90_Physical_Entry in "rule90_physical" = Rule90_Source_Bridge +
   options [document = false, quick_and_dirty = false]
   sessions Even_Radix_Finite_Word
   theories Rule90_Physical_Entry
+
+session Even_Radix_Checked_Field in packed_even_checked_field = Even_Radix_Open_Period +
+  options [document = false, quick_and_dirty = false]
+  sessions Double_Reverse_Remainder
+  theories Even_Radix_Checked_Field
