@@ -1,5 +1,5 @@
 theory Even_Radix_Checked_Field
-  imports Even_Radix_Open_Period.Even_Radix_Open_Period
+  imports Complex_Main Even_Radix_Open_Period.Even_Radix_Open_Period
 begin
 
 text \<open>The field ratio is conditional on the checked source and seam. These
