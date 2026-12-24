@@ -130,8 +130,8 @@ def test_repeated_equivalent_index_options_remain_accepted() -> None:
     compact = cli_requests.parse_request(
         ["prime", "--nth-power10", "+01", "--nth-power10", "1"]
     )
-    assert explicit is not None and explicit.index == 1
-    assert compact is not None and compact.index == 10
+    assert isinstance(explicit, QueryRequest) and explicit.index == 1
+    assert isinstance(compact, QueryRequest) and compact.index == 10
 
 
 @pytest.mark.parametrize("token", ("1.0", "1e3", "0x10", "1_000", "١", ""))
@@ -182,7 +182,7 @@ def test_exact_index_bit_budget_boundary(exponent: int) -> None:
             "symbolic",
         ]
     )
-    assert request is not None and request.index == expected
+    assert isinstance(request, QueryRequest) and request.index == expected
     if bits > 1:
         with pytest.raises(ValueError, match="--max-index-bits"):
             cli_requests.parse_request(
