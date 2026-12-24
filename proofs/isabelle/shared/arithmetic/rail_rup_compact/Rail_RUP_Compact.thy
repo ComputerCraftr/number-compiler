@@ -68,8 +68,45 @@ lemma rup_select_from_subset:
   assumes "rup_select_from n db ids = Some compact_db"
   shows "set compact_db \<subseteq> set db"
   using assms
-  by (induction db arbitrary: n ids compact_db)
-    (auto split: list.splits if_splits option.splits)
+proof (induction db arbitrary: n ids compact_db)
+  case Nil
+  then show ?case by (cases ids) auto
+next
+  case (Cons c cs)
+  note ih = Cons.IH and input = Cons.prems
+  show ?case
+  proof (cases ids)
+    case Nil
+    then show ?thesis using input by simp
+  next
+    case (Cons i rest)
+    note ids = Cons
+    show ?thesis
+    proof (cases "i < n")
+      case True
+      then show ?thesis using input ids by simp
+    next
+      case False
+      note not_less = False
+      show ?thesis
+      proof (cases "i = n")
+        case True
+        obtain tail where rec: "rup_select_from (Suc n) cs rest = Some tail"
+          and out: "compact_db = c # tail"
+          using input ids not_less True
+          by (cases "rup_select_from (Suc n) cs rest") auto
+        have "set tail \<subseteq> set cs" by (rule ih[OF rec])
+        then show ?thesis using out by auto
+      next
+        case False
+        have rec: "rup_select_from (Suc n) cs (i # rest) = Some compact_db"
+          using input ids not_less False by simp
+        have "set compact_db \<subseteq> set cs" by (rule ih[OF rec])
+        then show ?thesis by auto
+      qed
+    qed
+  qed
+qed
 
 lemma rup_model_subset:
   assumes "rup_model v db" "set compact_db \<subseteq> set db"
@@ -107,9 +144,10 @@ lemma rup_compact_examples:
   "\<not> rup_compact_check rup_compact_example_db rup_compact_example_proof [2,4,3,5]"
   "\<not> rup_compact_check rup_compact_example_db [([(1,False)],[6]),([], [2])] [2,3,4,5]"
   "\<not> rup_compact_check rup_compact_example_db rup_compact_example_proof [0,2,3,4,5]"
-  by (code_simp add: rup_compact_check_def rup_compact_example_db_def
-      rup_compact_example_proof_def rup_pair_example_def rup_remap_hint_def
-      rup_flip_def rup_remaining_def)+
+  unfolding rup_compact_check_def rup_compact_example_db_def
+    rup_compact_example_proof_def rup_pair_example_def rup_remap_hint_def
+    rup_flip_def rup_remaining_def
+  by code_simp+
 
 ML \<open>
  val checked = @{thms rup_rank_from_member rup_remap_initial_present
