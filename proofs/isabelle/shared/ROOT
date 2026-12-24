@@ -98,3 +98,7 @@ session Rule90_Source_Bridge in "arithmetic/rule90" = HOL +
 session Radix_Ordered_Affine in "arithmetic/ordered_affine" = HOL +
   options [document = false, quick_and_dirty = false]
   theories Radix_Ordered_Affine
+
+session Rail_RUP_Soundness in "arithmetic/rail_rup" = HOL +
+  options [document = false, quick_and_dirty = false]
+  theories Rail_RUP_Soundness Rail_RUP_Selector
