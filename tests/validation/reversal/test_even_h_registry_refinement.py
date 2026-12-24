@@ -154,7 +154,7 @@ def test_refusal_preserves_first_unsafe_step(
 
 
 @pytest.mark.parametrize(
-    "radix,multiplier,cap,failed_tick", [(6, 2, 12, 14), (6, 3, 12, 6), (14, 2, 16, 12)]
+    "radix,multiplier,cap,failed_tick", [(6, 2, 12, 14), (6, 3, 18, 8), (14, 2, 16, 12)]
 )
 def test_admitted_batch_then_refusal_at_same_physical_step(
     monkeypatch: pytest.MonkeyPatch,
@@ -195,7 +195,10 @@ def test_admitted_batch_then_refusal_at_same_physical_step(
             "NUMBER_COMPILER_EXPERIMENTAL_EVEN_H", "1" if enabled else "0"
         )
         with pytest.raises(BudgetExhausted):
-            core.nth(1, 31, radix, multiplier, max_steps=31, max_bits=cap)
+            # Seed six rejoins the seed-one trajectory after one step,
+            # while exercising the generic batch instead of the affine shortcut.
+            seed = 6 if multiplier == 3 else 1
+            core.nth(seed, 31, radix, multiplier, max_steps=31, max_bits=cap)
         traces.append(seen)
     assert len(traces[0]) == failed_tick
     assert calls == [1]
