@@ -134,3 +134,7 @@ session Rail_RUP_97_158_Blocked in "arithmetic/rail_rup_97_158_blocks" = Rail_RU
 session Rail_RUP_196_152_Blocked in "arithmetic/rail_rup_196_152_blocks" = Rail_RUP_Blocks +
   options [document = false, quick_and_dirty = false]
   theories Rail_RUP_196_152 Rail_RUP_196_152_Projection Rail_RUP_196_152_Blocked
+
+session Rail_RUP_Indexed_Encoding in "arithmetic/rail_rup_encoding" = Rail_RUP_Soundness +
+  options [document = false, quick_and_dirty = false]
+  theories Rail_RUP_Indexed_Encoding
