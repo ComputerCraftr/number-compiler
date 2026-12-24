@@ -103,9 +103,9 @@ def test_width_effect_does_not_map_next_source_clearance() -> None:
         with FiveReverseTerm(second, 0, max_steps=2, max_state_bits=128) as target:
             next_admission = target.admit_source_prefix(3)
             assert next_admission is not None
-            observations.append(
-                next_admission.validate(target).initial_nonoverlap_clearance
-            )
+            clearance = next_admission.validate(target).initial_nonoverlap_clearance
+            assert clearance is not None
+            observations.append(clearance)
     assert observations == [4, 3]
 
 
