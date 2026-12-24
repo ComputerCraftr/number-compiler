@@ -9,6 +9,8 @@ from typing import cast
 
 def periodic_kernels(
     multiplier: int,
+    *,
+    auto: bool = False,
 ) -> (
     tuple[
         Callable[[bytes, int], tuple[bytes, int, int]],
@@ -16,23 +18,26 @@ def periodic_kernels(
     ]
     | None
 ):
-    if (
-        multiplier not in (2, 5)
-        or os.environ.get("NUMBER_COMPILER_ENABLE_PERIODIC_NATIVE") != "1"
-    ):
-        return None
-    if (
-        multiplier == 5
-        and os.environ.get("NUMBER_COMPILER_ENABLE_PERIODIC_NATIVE_X5") != "1"
-    ):
-        return None
-    from number_compiler.kernels import (
-        native_reverse_enabled,
-        reflected_multiply_module,
+    periodic = os.environ.get("NUMBER_COMPILER_ENABLE_PERIODIC_NATIVE")
+    five = os.environ.get("NUMBER_COMPILER_ENABLE_PERIODIC_NATIVE_X5")
+    reverse = os.environ.get("NUMBER_COMPILER_ENABLE_NATIVE_REVERSE")
+    explicit = (
+        periodic == "1"
+        and (multiplier != 5 or five == "1")
+        and reverse == "1"
     )
-
-    if not native_reverse_enabled():
+    automatic = (
+        auto
+        and multiplier == 5
+        and periodic is None
+        and five is None
+        and reverse is None
+        and os.environ.get("NUMBER_COMPILER_ENABLE_5REV10_NATIVE") is None
+    )
+    if multiplier not in (2, 5) or not (explicit or automatic):
         return None
+    from number_compiler.kernels import reflected_multiply_module
+
     module = reflected_multiply_module()
     batch = getattr(module, "periodic_h_batch", None)
     edges = getattr(module, "periodic_h_edges", None)

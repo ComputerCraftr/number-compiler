@@ -1,0 +1,89 @@
+"""The tentative native ring default keeps an exact, narrow admission boundary."""
+
+from __future__ import annotations
+
+import platform
+import sys
+from collections.abc import Callable
+from types import SimpleNamespace
+from typing import cast
+
+import pytest
+
+import number_compiler.kernels as kernels
+from number_compiler.arithmetic.carry import reflected_h_periodic, reflected_h_power
+from number_compiler.resources.ledger import ResourceLedger
+from tests.support.private_attributes import private_test_attribute
+
+
+@pytest.fixture
+def ring_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    for key in (
+        "NUMBER_COMPILER_ENABLE_PERIODIC_NATIVE",
+        "NUMBER_COMPILER_ENABLE_PERIODIC_NATIVE_X5",
+        "NUMBER_COMPILER_ENABLE_NATIVE_REVERSE",
+        "NUMBER_COMPILER_ENABLE_5REV10_NATIVE",
+    ):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setattr(platform, "machine", lambda: "arm64")
+    module = SimpleNamespace(
+        periodic_h_batch=lambda *args: None, periodic_h_edges=lambda *args: None
+    )
+    monkeypatch.setattr(kernels, "reflected_multiply_module", lambda: module)
+
+
+def test_candidate_scope_and_explicit_disable(
+    monkeypatch: pytest.MonkeyPatch, ring_environment: None
+) -> None:
+    inside = 1 << 400_000
+    admit = cast(
+        Callable[[int, int, int], bool],
+        private_test_attribute(reflected_h_power, "_measured_five_ring_default"),
+    )
+    assert admit(inside, 1793, 5)
+    assert admit(inside, 2049, 5)
+    assert not admit(inside, 1792, 5)
+    assert not admit(inside, 2050, 5)
+    assert not admit(1 << 399_998, 1793, 5)
+    assert not admit(inside, 1793, 2)
+    assert reflected_h_periodic.periodic_kernels(5, auto=True) is not None
+    for key in (
+        "NUMBER_COMPILER_ENABLE_PERIODIC_NATIVE",
+        "NUMBER_COMPILER_ENABLE_PERIODIC_NATIVE_X5",
+        "NUMBER_COMPILER_ENABLE_NATIVE_REVERSE",
+        "NUMBER_COMPILER_ENABLE_5REV10_NATIVE",
+    ):
+        with monkeypatch.context() as scoped:
+            scoped.setenv(key, "0")
+            assert reflected_h_periodic.periodic_kernels(5, auto=True) is None
+    monkeypatch.setattr(kernels, "reflected_multiply_module", lambda: None)
+    assert reflected_h_periodic.periodic_kernels(5, auto=True) is None
+
+
+def test_default_admission_preserves_work_and_budget(
+    monkeypatch: pytest.MonkeyPatch, ring_environment: None
+) -> None:
+    seed = 1 << 400_000
+    ledger = ResourceLedger()
+    owner = ledger.register("ring-default-test", "scratch")
+    monkeypatch.setattr(
+        reflected_h_power,
+        "_admit_padded_h_inlet",
+        lambda *_args: ((12,) * 1024, 896),
+    )
+    monkeypatch.setattr(
+        reflected_h_power, "periodic_cell_parts", lambda _cells: (0, 0, 1)
+    )
+    try:
+        assert reflected_h_power.native_periodic_source_enabled(
+            seed, 1793, 5, 500_000, ledger, owner
+        )
+        assert ledger.account_usage(owner) == (0, 0)
+        monkeypatch.setenv("NUMBER_COMPILER_ENABLE_PERIODIC_NATIVE", "0")
+        assert not reflected_h_power.native_periodic_source_enabled(
+            seed, 1793, 5, 500_000, ledger, owner
+        )
+        assert ledger.account_usage(owner) == (0, 0)
+    finally:
+        ledger.mark_disposed(owner)

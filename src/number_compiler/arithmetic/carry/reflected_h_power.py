@@ -46,6 +46,20 @@ def padded_h_workload(seed: int, steps: int, max_state_bits: int) -> bool:
     return (3322 * (width_bound + steps + 1) + 999) // 1000 <= max_state_bits
 
 
+def _measured_five_ring_default(seed: int, steps: int, multiplier: int) -> bool:
+    """Restrict the proposed default to the measured wide Darwin workload."""
+    import platform
+    import sys
+
+    return (
+        multiplier == 5
+        and 1793 <= steps <= 2049
+        and seed.bit_length() >= 400_000
+        and sys.platform == "darwin"
+        and platform.machine().lower() in {"arm64", "aarch64"}
+    )
+
+
 def native_periodic_source_enabled(
     seed: int,
     steps: int,
@@ -60,7 +74,10 @@ def native_periodic_source_enabled(
         or steps > 2049
         or ledger.max_nodes is not None
         or ledger.max_cache_entries is not None
-        or periodic_kernels(multiplier) is None
+        or periodic_kernels(
+            multiplier, auto=_measured_five_ring_default(seed, steps, multiplier)
+        )
+        is None
     ):
         return False
     width = (seed.bit_length() * 30103 + 99999) // 100000 + 1
@@ -592,7 +609,10 @@ def padded_h_execute_slp(
             )
             source_root = cell_root
             with TemporalSquareScratchReservation(reservation) as scratch:
-                kernels = periodic_kernels(multiplier)
+                kernels = periodic_kernels(
+                    multiplier,
+                    auto=_measured_five_ring_default(seed, generation, multiplier),
+                )
                 bank = CarrySpacetimePower(
                     scratch,
                     None,
