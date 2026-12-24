@@ -78,8 +78,8 @@ def test_source_faces_project_existing_carries_and_remain_compact() -> None:
     assert any(run.count > 1 for run in action.faces.runs)
     assert action.local_steps < 197
     frames = b"".join(run.frames * run.count for run in action.faces.runs)
-    odd = []
-    even = []
+    odd: list[str] = []
+    even: list[str] = []
     for offset in range(197):
         frame = frames[7 * offset : 7 * offset + 7]
         (even if offset % 2 == 0 else odd).append(
