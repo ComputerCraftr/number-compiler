@@ -38,7 +38,10 @@ def main() -> None:
     if len(sys.argv) != 2 or sys.argv[1] not in {"native", "pure"}:
         raise ValueError("expected native or pure")
     package = importlib.import_module("number_compiler")
-    path = Path(package.__file__).resolve()
+    package_file = package.__file__
+    if not isinstance(package_file, str):
+        raise RuntimeError("installed package does not expose its file")
+    path = Path(package_file).resolve()
     if not path.is_relative_to(Path(sys.prefix).resolve()):
         raise RuntimeError("package was not imported from the installed environment")
     module_name = "number_compiler.kernels._reflected_multiply"
@@ -48,7 +51,10 @@ def main() -> None:
         print(json.dumps({"mode": "pure", "native_binding": False}))
         return
     native = importlib.import_module(module_name)
-    if not Path(native.__file__).resolve().is_relative_to(Path(sys.prefix).resolve()):
+    native_file = native.__file__
+    if not isinstance(native_file, str):
+        raise RuntimeError("native binding does not expose its file")
+    if not Path(native_file).resolve().is_relative_to(Path(sys.prefix).resolve()):
         raise RuntimeError("native binding is not installed in this environment")
     cases = ((6, 2), (6, 3), (14, 2), (10, 2), (10, 5))
     for radix, multiplier in cases:
