@@ -537,3 +537,8 @@ session Double_Reverse_Quadratic_Y123_Source in quadratic_y123_source = Double_R
 session Double_Reverse_Quadratic_Decimal_Prefix in quadratic_decimal_prefix = Double_Reverse_Height_Stream +
   options [document = false, quick_and_dirty = false]
   theories Double_Reverse_Quadratic_Decimal_Prefix
+
+session Double_Reverse_Seed196_RUP_Phase1 in seed196_rup_phase1 = Double_Reverse_Seed196_RUP_Entry +
+  options [document = false, quick_and_dirty = false]
+  sessions Double_Reverse_Seed196_Physical_Growth
+  theories Double_Reverse_Seed196_RUP_Phase1
