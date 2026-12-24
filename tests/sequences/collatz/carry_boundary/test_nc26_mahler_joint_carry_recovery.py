@@ -341,3 +341,34 @@ def test_issued_future_carry_bellman_reuses_period_and_checks_headroom(
     with pytest.raises(BlockContextBudgetExceeded):
         port.first_simultaneous_even_carries((21,), horizon=20, ledger=limited)
     assert limited.entries == limited.nodes == 0
+
+
+def test_demanded_carry_precedes_bulk_and_rejects_foreign_source(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.sequences.collatz.carry_boundary import (
+        border_return_grammar as br,
+    )
+
+    source = 1023
+    port = _source_window(source, 0, 1).mahler_future_carry_port()
+    expected = br.select_border_return_macro(source, 16, max_returns=4)
+    assert expected is not None
+    original = MahlerFutureCarryPort.first_6305_carry
+    seen: list[int] = []
+
+    def traced(owner: MahlerFutureCarryPort, value: int) -> tuple[int, int] | None:
+        seen.append(value)
+        return original(owner, value)
+
+    monkeypatch.setattr(MahlerFutureCarryPort, "first_6305_carry", traced)
+    actual = br.select_border_return_macro(
+        source, 16, max_returns=4, future_carry_port=port
+    )
+    assert actual is not None
+    assert actual.endpoint == expected.endpoint
+    assert actual.zero_tails == expected.zero_tails
+    assert seen == [source]
+    with pytest.raises(ValueError, match="does not belong"):
+        br.select_border_return_macro(2047, 16, max_returns=4, future_carry_port=port)
+    assert seen == [source, 2047]

@@ -301,6 +301,11 @@ def select_border_return_macro(
 
         if type(future_carry_port) is not MahlerFutureCarryPort:
             raise TypeError("foreign future Mahler carry port")
+        # Validate and consume the explicitly demanded ordered source seam
+        # before any whole-ring shortcut can advance past it.
+        source_carry = future_carry_port.first_6305_carry(source)
+    else:
+        source_carry = None
 
     if ledger is not None:
         ledger.bump(_collatz_keys.COLLATZ_PHYSICAL_BORDER_RETURN_CANDIDATE_CHECKS)
@@ -669,7 +674,13 @@ def select_border_return_macro(
     # Four returns need v2(x+1)>=9, equivalently x == -1 mod 512.
     # Test that one low-word predicate first; ordinary short 6305 inputs
     # never pay for a harmonic-ring object or an additional big-int valuation.
-    if returns_to_three and budget >= 16 and max_returns >= 4 and current & 511 == 511:
+    if (
+        returns_to_three
+        and future_carry_port is None
+        and budget >= 16
+        and max_returns >= 4
+        and current & 511 == 511
+    ):
         if ledger is not None:
             ledger.bump(_collatz_keys.COLLATZ_PHYSICAL_BORDER_RETURN_VALUATION_CHECKS)
         ring = ZeroTailFreeBorderRing.from_source(current)
@@ -697,13 +708,7 @@ def select_border_return_macro(
     while returns_to_three and len(tails) < max_returns:
         account_operands(current)
         if upper_numerator is None:
-            carried_first_return = (
-                future_carry_port.first_6305_carry(current)
-                if future_carry_port is not None
-                and current == source
-                and state.decimal_residue(10) == 3
-                else None
-            )
+            carried_first_return = source_carry if current == source else None
             if carried_first_return is not None:
                 upper_numerator, first_zero_tail = carried_first_return
             else:

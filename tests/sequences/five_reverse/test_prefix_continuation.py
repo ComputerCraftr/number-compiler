@@ -158,3 +158,36 @@ def test_registered_selected_width_uses_the_finite_continuation(
     with FiveReverseTerm(2580003, 1, max_steps=5, max_state_bits=128) as term:
         with pytest.raises(ValueError, match="original source phase"):
             term.admit_prefix_continuation(3)
+
+
+def test_registered_continuation_consumes_both_typed_clearance_channels(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.arithmetic.fields.prefix_channels import PrefixSelection
+    from number_compiler.sequences.five_reverse import prefix_continuation as pc
+
+    original = pc.select_prefix_channels
+    observed: list[tuple[tuple[str, int], ...]] = []
+
+    def traced(
+        channels: tuple[pc.PrefixChannel, ...], requested: int
+    ) -> PrefixSelection:
+        observed.append(tuple((channel.name, channel.balance) for channel in channels))
+        return original(channels, requested)
+
+    monkeypatch.setattr(pc, "select_prefix_channels", traced)
+    compiler = NumberCompiler()
+    result = compiler.project_reversal_phase(
+        FiveReverseTermQuery(4, seed=2580003, max_steps=4, max_state_bits=128),
+        LucasPhaseDemand(4),
+        "birth",
+    )
+    assert result.residue_mod9 == 3
+    assert observed == [(("initial-nonoverlap", 3), ("target-nonoverlap", 4))]
+    refused = compiler.project_reversal_phase(
+        FiveReverseTermQuery(4, seed=25801, max_steps=4, max_state_bits=128),
+        LucasPhaseDemand(4),
+        "birth",
+    )
+    assert refused.residue_mod9 is None
+    assert len(observed) == 1

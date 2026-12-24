@@ -13,6 +13,14 @@ from number_compiler.arithmetic.automata.hasse_phase import (
 )
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.contracts.scoped_handles import ArenaToken
+from number_compiler.arithmetic.fields.consumer_pullback import PrefixSafety
+from number_compiler.arithmetic.fields.prefix_channels import (
+    GuardPrecision,
+    PhysicalPrefixClock,
+    PrefixChannel,
+    PrefixMarginUnit,
+    select_prefix_channels,
+)
 
 from .ports import FiveSourceTransfer
 from .prefix_guard import PrefixGuardResult, decimal_width, source_prefix_after_two
@@ -111,6 +119,34 @@ def selected_continued_width(
         )
     initial = receipt.initial
     target = receipt.target_guard
+    clearances = (
+        initial.initial_nonoverlap_clearance,
+        target.initial_nonoverlap_clearance,
+    )
+    if any(clearance is None for clearance in clearances):
+        return SelectedWidth(None, 2, reason="source clearance is not certified")
+    first_clearance, second_clearance = clearances
+    assert first_clearance is not None and second_clearance is not None
+    selection = select_prefix_channels(
+        tuple(
+            PrefixChannel(
+                name,
+                PrefixMarginUnit.DECIMAL_DIGIT,
+                clearance,
+                PrefixSafety(),
+                1,
+                GuardPrecision.CONSERVATIVE,
+            )
+            for name, clearance in (
+                ("initial-nonoverlap", first_clearance),
+                ("target-nonoverlap", second_clearance),
+            )
+        ),
+        1,
+    )
+    if selection.copies != 1:
+        return SelectedWidth(None, 2, reason="source clearance is not certified")
+    PhysicalPrefixClock(selection, 4, owner.max_steps)
     if (
         initial.source_width is None
         or initial.first_width is None
