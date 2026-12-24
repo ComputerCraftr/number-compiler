@@ -83,6 +83,13 @@ class CyclicWordPower:
         self._nodes += nodes
         self.misses += 1
 
+    def _checked_step(self, word: Ring) -> Ring:
+        output = self._step(word)
+        self.local_cells += len(word)
+        if len(output) != len(word):
+            raise ValueError("cyclic step must preserve ring extent")
+        return output
+
     def _one(self, motif: Ring) -> RingAction:
         key = motif, 0
         result = self._memo.get(key)
@@ -91,11 +98,7 @@ class CyclicWordPower:
             if self._reserve is not None:
                 self._reserve(charge, charge)
             try:
-                raw = self._step(motif)
-                self.local_cells += len(motif)
-                if len(raw) != len(motif):
-                    raise ValueError("cyclic step must preserve ring extent")
-                result = canonical_ring(raw)
+                result = canonical_ring(self._checked_step(motif))
                 self._store(key, result)
             finally:
                 if self._release is not None:
@@ -109,10 +112,7 @@ class CyclicWordPower:
 
     def source_rotation(self, word: Ring) -> int | None:
         """Verify one nonidentity rotation of the caller's exact motif."""
-        output = self._step(word)
-        self.local_cells += len(word)
-        if len(output) != len(word):
-            raise ValueError("cyclic step must preserve ring extent")
+        output = self._checked_step(word)
         distinct = False
         for index, value in enumerate(output):
             self.splice_witness_comparisons += 1
