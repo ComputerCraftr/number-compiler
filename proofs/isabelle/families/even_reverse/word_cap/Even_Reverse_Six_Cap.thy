@@ -225,8 +225,19 @@ lemma six_affine_binary_odd:
 lemma six_repeat_fold_affine:
   "foldl (\<lambda>v d. 6*v+d) value (repeat_word xs n) =
     (six_affine (6 ^ length xs) (six_msd_value xs) ^^ n) value"
-  by (induction n arbitrary: "value")
-     (simp_all add: six_fold_append_value six_affine_def funpow_Suc_right)
+proof (induction n arbitrary: "value")
+  case 0
+  then show ?case by simp
+next
+  case (Suc n)
+  have block: "foldl (\<lambda>v d. 6*v+d) a xs =
+    six_affine (6 ^ length xs) (six_msd_value xs) a" for a
+    by (simp add: six_fold_append_value six_affine_def mult.commute)
+  have snoc: "repeat_word xs (Suc n) = repeat_word xs n @ xs"
+    by (simp add: repeat_word_snoc)
+  show ?case
+    by (subst snoc, subst foldl_append, subst Suc.IH, subst block) simp
+qed
 
 ML \<open>
   val checked = @{thms six_repeat_word_length six_seed_phase_width six_affine_square six_funpow_double six_affine_binary_even

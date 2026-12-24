@@ -190,7 +190,7 @@ def main() -> None:
                 )
             automatic_hits += calls
     # Exercise the real installed CLI and count its source-linked phase route.
-    from number_compiler.sequences.even_reverse import six_value
+    from number_compiler.sequences.even_reverse import core, six_value
 
     for tick in (1585, 1586):
         literal = 1
@@ -207,12 +207,12 @@ def main() -> None:
             def phase_profile(
                 frame: object, event: str, _arg: object, seen: list[int] = calls
             ) -> None:
-                if (
-                    event == "call"
-                    and getattr(frame, "f_code", None)
-                    is six_value.seed_one_value.__code__
-                ):
-                    seen.append(1)
+                if event == "call":
+                    code = getattr(frame, "f_code", None)
+                    if code is six_value.seed_one_value.__code__:
+                        seen.append(1)
+                    elif code is core.bounded_step.__code__:
+                        seen.append(0)
 
             output, error = io.StringIO(), io.StringIO()
             sys.setprofile(phase_profile)
@@ -237,7 +237,7 @@ def main() -> None:
                     )
             finally:
                 sys.setprofile(None)
-            if len(calls) != 1 or status != int(literal.bit_length() > cap) * 2:
+            if calls != [1] or status != int(literal.bit_length() > cap) * 2:
                 raise AssertionError("seed-one route or cap mismatch")
             if status == 0 and int(json.loads(output.getvalue())["value"]) != literal:
                 raise AssertionError("seed-one literal mismatch")
