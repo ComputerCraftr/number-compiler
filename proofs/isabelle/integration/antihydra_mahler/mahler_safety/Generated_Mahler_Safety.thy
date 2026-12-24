@@ -819,8 +819,12 @@ theorem rejected_residue_unsafe:
   fixes t :: real
   assumes r: "r \<in> rejected_residues" and t: "0 \<le> t" "t < 1/2"
   shows "\<not> safe_prefix 6 (of_nat r+t)"
-  using r t
-  by (auto simp: rejected_residues_def surviving_residues_def residue_1_exact residue_2_exact residue_3_exact residue_5_exact residue_7_exact residue_8_exact residue_10_exact residue_11_exact residue_12_exact residue_15_exact residue_17_exact residue_18_exact residue_19_exact residue_22_exact residue_23_exact residue_25_exact residue_26_exact residue_27_exact residue_28_exact residue_29_exact residue_31_exact residue_33_exact residue_34_exact residue_35_exact residue_36_exact residue_38_exact residue_39_exact residue_40_exact residue_41_exact residue_42_exact residue_43_exact residue_44_exact residue_47_exact residue_48_exact residue_49_exact residue_50_exact residue_51_exact residue_54_exact residue_55_exact residue_57_exact residue_58_exact residue_59_exact residue_60_exact residue_61_exact residue_62_exact residue_63_exact; presburger)
+proof -
+  have all: "list_all (\<lambda>n. n \<notin> surviving_residues \<longrightarrow>
+      \<not> safe_prefix 6 (of_nat n+t)) [0..<64]"
+    using t by (simp add: upt_rec surviving_residues_def residue_1_exact residue_2_exact residue_3_exact residue_5_exact residue_7_exact residue_8_exact residue_10_exact residue_11_exact residue_12_exact residue_15_exact residue_17_exact residue_18_exact residue_19_exact residue_22_exact residue_23_exact residue_25_exact residue_26_exact residue_27_exact residue_28_exact residue_29_exact residue_31_exact residue_33_exact residue_34_exact residue_35_exact residue_36_exact residue_38_exact residue_39_exact residue_40_exact residue_41_exact residue_42_exact residue_43_exact residue_44_exact residue_47_exact residue_48_exact residue_49_exact residue_50_exact residue_51_exact residue_54_exact residue_55_exact residue_57_exact residue_58_exact residue_59_exact residue_60_exact residue_61_exact residue_62_exact residue_63_exact)
+  show ?thesis using all r by (auto simp: list_all_iff rejected_residues_def)
+qed
 
 theorem rejected_cylinder_unsafe:
   fixes t :: real and k :: nat
