@@ -49,7 +49,9 @@ proof -
   obtain l where member: "l \<in> set (db ! (i-1))" and live_lit: "rup_true v l"
     using live unfolding rup_false_def by blast
   have unseen: "l \<notin> set ms" using marks live_lit unfolding rup_false_def by blast
-  show thesis by (rule that[OF _ live_lit]) (simp add: rup_remaining_def member unseen)
+  have retained: "l \<in> set (rup_remaining ms (db ! (i-1)))"
+    using member unseen unfolding rup_remaining_def by simp
+  show thesis by (rule that[OF retained live_lit])
 qed
 
 lemma rup_conflict_sound:
