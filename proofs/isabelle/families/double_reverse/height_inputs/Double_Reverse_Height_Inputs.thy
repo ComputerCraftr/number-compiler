@@ -131,7 +131,12 @@ proof -
   show ?thesis by (simp only: exponent power_add power_one)
 qed
 
-lemmas height_nat_pow1000 = height_power_step[unfolded height_pow999, simplified]
+local_setup \<open>fn lthy =>
+ let
+   val ctxt = Local_Theory.target_of lthy
+   val rhs = Conv.arg_conv (Conv.arg_conv (Simplifier.rewrite ctxt))
+   val th = Conv.fconv_rule rhs @{thm height_power_step[unfolded height_pow999]}
+ in snd (Local_Theory.note ((@{binding height_nat_pow1000}, []), [th]) lthy) end\<close>
 
 lemmas height_int_pow1000 =
   arg_cong[OF height_nat_pow1000, of int, unfolded of_nat_power of_nat_numeral]
