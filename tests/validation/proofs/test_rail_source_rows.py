@@ -172,6 +172,10 @@ def test_source_data_matches_independent_source_and_pinned_cnf(
         theory.read_text(encoding="ascii"), seed, cut, source["words"], source["rows"]
     )
     lines = cnf.splitlines(keepends=True)
+    flipped = lines.copy()
+    flipped[1] = b"1 0\n" if lines[1].startswith(b"-") else b"-1 0\n"
+    with pytest.raises(ValueError, match="source CNF mismatch"):
+        rail_source_rows.source_rows(seed, cut, b"".join(flipped))
     malformed = lines.copy()
     malformed[1] = b"2 0\n"
     with pytest.raises(ValueError, match="commitment"):
