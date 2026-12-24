@@ -70,3 +70,39 @@ rebuilds or uses of an individual lemma. Add independent leaves first.
 Migrate the open and octal consumers first. Keep XOR and ordinary carry
 laws separate. Verify each replacement on its affected sessions before
 changing any shared parent.
+
+## Proof data and work audit
+
+At `db06f6e2f`, 18 tracked theories had over 400 standalone multi-digit
+decimal tokens or a numeral longer than 300 digits. This screen counts
+source tokens, including comments. It does not estimate kernel work.
+Record expanded term size, actual carry or clause checks, and cold and
+unchanged warm inventories separately before replacing a certificate.
+
+* **Height inputs.** The four witnesses repeat the scale and the same
+  1,001-digit square-root numerator. A separate integer check recovered
+  all four inputs from one bracket. With `T = floor(sqrt(2) × 10^1002)`,
+  `S = T div 100` and `Z_i = (2^i × T) div 1000`. The low 999 digits of
+  each Z, thresholded at 5, reproduce K. Prove the square inequalities,
+  block-mask composition and these equalities before changing the shared
+  definitions. The current mask recursion visits one digit per step.
+  Preserve the 36 distinct matrix coefficients and their determinant
+  checks. Height Inputs has 21 heap descendants. Test a one-digit mutation
+  in an isolated leaf before considering a parent change.
+* **Rail refutations.** Across 12/108, 37/188, 97/158 and 196/152, the
+  projection theories repeat 2,968 clauses in blocks and 279 selected
+  clauses. They also render 114 remapped proof additions. Use one ordered
+  block owner and derive both databases. Preserve pinned input bytes,
+  source equality and kernel replay. Check flattening against the original,
+  and reject altered clauses and forward, unmapped or duplicate selections.
+  A checked finite inclusion does not identify a physical orbit.
+* **Comma and carry.** Keep the 140-run source separate from occurrence
+  offsets. Source20 has 27 finite sector bounds. A common checked interval
+  action must preserve every endpoint and duration. The Pair Field owner
+  has 319 declared descendants. Keep its shared parent stable.
+* **Mahler and Antihydra.** The 64 six-step cylinders split into 18 accepted
+  and 46 rejected cases. Test open endpoints and missing assumptions before
+  sharing interval proofs. Preserve Antihydra's state/symbol table, blank
+  start and physical head boundaries. The decimal constants of
+  `Five_Reverse_Reflected_H` also meet the screen through arithmetic lemmas.
+  A numeral count alone does not justify eliminating any of these witnesses.
