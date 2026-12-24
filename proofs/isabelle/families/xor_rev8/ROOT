@@ -8,3 +8,20 @@ session XOR_Reverse_Octal in xor_reverse_octal = HOL +
     XOR_Reverse_Octal_Shrinking_Chart
     XOR_Reverse_Octal_Periodic
     XOR_Reverse_Octal_Growing
+
+session XOR_Reverse_Octal_Fixed_Marker in fixed_marker = HOL +
+  options [document = false, quick_and_dirty = false]
+  theories XOR_Reverse_Octal_Fixed_Marker
+
+session XOR_Reverse_Octal_Carry_Sync in sync = HOL +
+  options [document = false, quick_and_dirty = false]
+  theories XOR_Reverse_Octal_Carry_Sync XOR_Reverse_Octal_Source_Irrational
+
+session XOR_Reverse_Octal_Sheet_Binding in binding = XOR_Reverse_Octal_Carry_Sync +
+  options [document = false, quick_and_dirty = false]
+  sessions XOR_Reverse_Octal_Fixed_Marker
+  theories XOR_Reverse_Octal_Sheet_Binding
+
+session XOR_Reverse_Octal_Issuer_Check in issuer = XOR_Reverse_Octal_Sheet_Binding +
+  options [document = false, quick_and_dirty = false]
+  theories XOR_Reverse_Octal_Issuer_Check
