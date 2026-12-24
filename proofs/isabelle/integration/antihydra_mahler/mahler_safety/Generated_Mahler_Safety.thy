@@ -161,8 +161,14 @@ local_setup \<open>fn lthy =>
       (fn {context,...} => simp_tac (fold Simplifier.add_simp
         (lo :: hi :: @{thms mahler_six_nonempty_def surviving_residues_def}) context) 1)
     val next = @{thm mahler_extend_partition} OF [previous, cmp]
+    val bound = Thm.term_of (Thm.rhs_of (Simplifier.rewrite ctxt
+      (Thm.cterm_of ctxt (HOLogic.mk_number @{typ nat} (r+1)))))
+    val equal = Goal.prove ctxt [] [] (HOLogic.mk_Trueprop
+      (HOLogic.mk_eq (@{term Suc} $ n, bound)))
+      (fn {context,...} => simp_tac context 1)
     val rhs = Conv.arg_conv (Conv.arg_conv (Conv.abs_conv
-      (fn (_,ctxt2) => Conv.arg1_conv (Conv.arg_conv (Simplifier.rewrite ctxt2))) ctxt))
+      (fn _ => Conv.arg1_conv (Conv.arg_conv
+        (Conv.rewr_conv (Drule.mk_meta_eq equal)))) ctxt))
    in Conv.fconv_rule rhs next end
   val result = fold extend (0 upto 63) base
  in snd (Local_Theory.note ((@{binding mahler_six_source_partition}, []), [result]) lthy) end
