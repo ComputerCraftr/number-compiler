@@ -133,12 +133,21 @@ unchanged warm inventories separately before replacing a certificate.
   Its graph and ranks are untrusted proposals. `round_witness.ML`
   constructs checked theorems for a separate audit. Neither the historical
   rank tables nor the Moore audit supplies the physical cycle theorem.
+  The 314-row path also cannot replace the global rank comparison.
+  Removing `m204_candidate_data.ML` and `semantic_future_m204_graph_data.ML`
+  requires source refinement for all 4,716 classes, including dead classes,
+  both ordered child slots, their phase and payload.
 * **Height.** `check_2rev10_height.py` independently recomputes the
   arithmetic. In Isabelle, `Height_Mask_Check` proves nine digit steps
   per block and joins 111 blocks per mask across four shards ending at
   459, 684, 855 and 999. The bracket and stream theorems bind the prefix.
-  The determinant
-  and Gram premises still need checks for each supplied matrix before
+  Reading from the most significant position of each 999-place mask,
+  the four leading-zero counts are 6, 0, 0 and 3. Positions 459 and 460
+  are 01 for witness 0 and 10 for witness 2. These are arithmetic controls.
+  The Gram inputs need exact numeral equalities. Importing the stream
+  checker into Inputs would create a cycle. A replacement needs a checked
+  block producer below those consumers, preserving the existing shard bounds.
+  The determinant and Gram premises still need checks for each supplied matrix before
   applying the conditional exclusion theorem.
 * **Mahler.** `Generated_Mahler_Safety` is adapted proof text. Its
   64 interval lemmas derive from `safe_prefix_exact`. The Python test
