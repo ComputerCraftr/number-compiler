@@ -175,6 +175,7 @@ def test_quadratic_output_prefixes_keep_independent_witness_parents() -> None:
     by_name = {session.name: session for session in sessions}
     helper = "Double_Reverse_Quadratic_Mask_Prefix"
     helper_closure = set(session_dependency_closure(sessions, (helper,)))
+    assert "Double_Reverse_Height_Inputs" not in helper_closure
     assert not any(
         name.startswith("Double_Reverse_Height_Bits") for name in helper_closure
     )

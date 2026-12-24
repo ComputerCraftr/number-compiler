@@ -1,6 +1,5 @@
 theory Double_Reverse_Quadratic_Mask_Prefix
   imports Double_Reverse_Quadratic_Prefix.Double_Reverse_Quadratic_Prefix
-    Double_Reverse_Height_Stream.Double_Reverse_Height_Stream
 begin
 
 text \<open>The certified decimal mask is spliced into the shared coupled
