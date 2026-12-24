@@ -36,13 +36,17 @@ def _clause(literals: list[int], variables: int) -> tuple[int, ...]:
     return tuple(literals)
 
 
-def _lines(path: Path) -> list[str]:
+def _lines(path: Path, expected: bytes | None = None) -> list[str]:
     if not path.is_file() or path.stat().st_size > _MAX_BYTES:
         raise ValueError("missing or oversized proof input")
     with path.open("rb") as stream:
         payload = stream.read(_MAX_BYTES + 1)
     if len(payload) > _MAX_BYTES:
         raise ValueError("oversized proof input")
+    if expected is not None and payload != expected:
+        raise ValueError(
+            "boundary CNF does not match independently reconstructed source"
+        )
     text = payload.decode("ascii")
     return [
         line.strip()
@@ -51,8 +55,8 @@ def _lines(path: Path) -> list[str]:
     ]
 
 
-def _cnf(path: Path) -> tuple[int, dict[int, tuple[int, ...]]]:
-    lines = _lines(path)
+def _cnf(path: Path, expected: bytes | None) -> tuple[int, dict[int, tuple[int, ...]]]:
+    lines = _lines(path, expected)
     if not lines:
         raise ValueError("missing DIMACS header")
     header = lines.pop(0).split()
@@ -73,9 +77,11 @@ def _cnf(path: Path) -> tuple[int, dict[int, tuple[int, ...]]]:
     return variables, clauses
 
 
-def verify(cnf: Path, proof: Path) -> tuple[int, int, int]:
+def verify(
+    cnf: Path, proof: Path, *, expected_cnf: bytes | None = None
+) -> tuple[int, int, int]:
     """Return variable, initial-clause and addition counts after an empty RUP."""
-    variables, clauses = _cnf(cnf)
+    variables, clauses = _cnf(cnf, expected_cnf)
     initial = len(clauses)
     lines = _lines(proof)
     if not lines or len(lines) > _MAX_STEPS:

@@ -278,11 +278,8 @@ def verify_source_return(
         raise ValueError("missing or oversized boundary CNF")
     source = reconstruct(seed, cut=cut)
     expected = _boundary_cnf(source)
-    if cnf.read_bytes() != expected:
-        raise ValueError(
-            "boundary CNF does not match independently reconstructed source"
-        )
-    checked = verify(cnf, proof)
+    # Bind the very bytes parsed by RUP, even if the path is replaced.
+    checked = verify(cnf, proof, expected_cnf=expected)
     return {
         "seed": seed,
         "cut": source_fixture(seed, cut).cut,

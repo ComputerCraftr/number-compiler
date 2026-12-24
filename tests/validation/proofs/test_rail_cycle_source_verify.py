@@ -131,3 +131,13 @@ def test_rejects_proof_and_unavailable_source(tmp_path: Path) -> None:
         verify_source_return(12, cnf, proof)
     with pytest.raises(ValueError, match="unsupported source"):
         verify_source_return(37, cnf, proof, cut=481)
+
+
+def test_rup_checks_the_bound_snapshot(tmp_path: Path) -> None:
+    cnf = tmp_path / "other.cnf"
+    proof = tmp_path / "other.lrat"
+    cnf.write_bytes(b"p cnf 1 2\n1 0\n-1 0\n")
+    proof.write_bytes(b"3 0 1 2 0\n")
+    assert verify(cnf, proof) == (1, 2, 1)
+    with pytest.raises(ValueError, match="boundary CNF"):
+        verify(cnf, proof, expected_cnf=b"p cnf 1 1\n1 0\n")
