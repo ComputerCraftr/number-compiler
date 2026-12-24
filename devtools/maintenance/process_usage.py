@@ -13,6 +13,8 @@ from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 
+from devtools.darwin_sysctl import process_sysctl
+
 
 class InspectionUnavailable(ValueError):
     """Process evidence was incomplete, so a cleanup must stop."""
@@ -84,16 +86,7 @@ def _darwin_arguments() -> Callable[[int], tuple[str, ...]]:
             "process inspection is unavailable: invalid Darwin argument limit"
         )
     buffer = ctypes.create_string_buffer(size)
-    read = ctypes.CDLL(None, use_errno=True).sysctl
-    read.argtypes = (
-        ctypes.POINTER(ctypes.c_int),
-        ctypes.c_uint,
-        ctypes.c_void_p,
-        ctypes.POINTER(ctypes.c_size_t),
-        ctypes.c_void_p,
-        ctypes.c_size_t,
-    )
-    read.restype = ctypes.c_int
+    read = process_sysctl()
 
     def arguments(pid: int) -> tuple[str, ...]:
         mib = (ctypes.c_int * 3)(1, 49, pid)  # CTL_KERN, KERN_PROCARGS2

@@ -9,6 +9,8 @@ import struct
 import time
 from collections.abc import Iterator
 
+from devtools.darwin_sysctl import process_sysctl
+
 # Darwin LP64 <sys/sysctl.h> kinfo_proc. Read only p_starttime (timeval),
 # p_stat, p_pid, e_ppid and e_pgid. Validate the layout against the calling
 # process on every capture. An unknown ABI must never produce an empty table.
@@ -20,16 +22,7 @@ _MAX_BYTES = 64 * 1024 * 1024
 def _read_table() -> bytes:
     # CTL_KERN, KERN_PROC, KERN_PROC_ALL
     mib = (ctypes.c_int * 4)(1, 14, 0, 0)
-    sysctl = ctypes.CDLL(None, use_errno=True).sysctl
-    sysctl.argtypes = (
-        ctypes.POINTER(ctypes.c_int),
-        ctypes.c_uint,
-        ctypes.c_void_p,
-        ctypes.POINTER(ctypes.c_size_t),
-        ctypes.c_void_p,
-        ctypes.c_size_t,
-    )
-    sysctl.restype = ctypes.c_int
+    sysctl = process_sysctl()
     size = ctypes.c_size_t()
     for _ in range(3):
         if sysctl(mib, len(mib), None, ctypes.byref(size), None, 0):
