@@ -29,7 +29,7 @@ lemma rail_97_158_source_nonempty_list:
 lemma rail_97_158_source_miter_eq:
   "rail_97_158_db = rail_nested_miter rail_97_158_source_bits
     (rail_index_bad rail_97_158_source_rows) (rail_index_blocks rail_97_158_source_rows)"
-  unfolding rail_97_158_db_def rail_97_158_source_bits_def rail_97_158_source_rows_def
+  unfolding rail_97_158_db_def rail_97_158_blocks_def rail_97_158_source_bits_def rail_97_158_source_rows_def
     rail_nested_miter_def rail_commitment_units_def rail_index_bad_def
     rail_index_blocks_def rail_index_groups_def rail_row_sizes_def rail_row_base_def
     rail_membership_edges_def rup_domain_def rup_forbidden_pairs_def

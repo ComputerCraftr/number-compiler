@@ -8,7 +8,11 @@ separate evidence, not kernel authority.
 import hashlib
 
 from devtools.verification.rail_rup_builder import RailFormula
-from devtools.verification.rail_rup_import import ImportedRup, supported_fixture
+from devtools.verification.rail_rup_import import (
+    ImportedRup,
+    supported_fixture,
+    uses_ordered_blocks,
+)
 from devtools.verification.rail_source_rows import SourceRows
 
 
@@ -115,6 +119,7 @@ def render_source_check(seed: int, cut: int) -> str:
     if parent is None:
         raise ValueError("unsupported sibling source leaf")
     name = f"rail_{seed}_{cut}"
+    blocks = f"{name}_blocks_def " if uses_ordered_blocks(seed, cut) else ""
     src = f"{name}_source"
     theory = f"Rail_RUP_{seed}_{cut}_Source"
     return (
@@ -143,7 +148,7 @@ def render_source_check(seed: int, cut: int) -> str:
         f"lemma {src}_miter_eq:\n"
         f'  "{name}_db = rail_nested_miter {src}_bits\n'
         f'    (rail_index_bad {src}_rows) (rail_index_blocks {src}_rows)"\n'
-        f"  unfolding {name}_db_def {src}_bits_def {src}_rows_def\n"
+        f"  unfolding {name}_db_def {blocks}{src}_bits_def {src}_rows_def\n"
         "    rail_nested_miter_def rail_commitment_units_def rail_index_bad_def\n"
         "    rail_index_blocks_def rail_index_groups_def rail_row_sizes_def rail_row_base_def\n"
         "    rail_membership_edges_def rup_domain_def rup_forbidden_pairs_def\n"

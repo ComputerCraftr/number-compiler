@@ -272,6 +272,61 @@ def render_line(value: Line) -> str:
     return f"({render_clause(target)},[{','.join(map(str, hints))}])"
 
 
+def project(data: ImportedRup) -> tuple[list[tuple[bool, list[Clause]]], list[Line]]:
+    """Select exactly the used initial clauses and reindex every hint."""
+    count = len(data.clauses)
+    used = sorted({h for _, hs in data.lines for h in hs if 0 < h <= count})
+    positions = {old: new for new, old in enumerate(used, 1)}
+    blocks: list[tuple[bool, list[Clause]]] = []
+    for index, clause in enumerate(data.clauses, 1):
+        keep = index in positions
+        if not blocks or blocks[-1][0] != keep:
+            blocks.append((keep, []))
+        blocks[-1][1].append(clause)
+    lines: list[Line] = []
+    for prior, (target, hints) in enumerate(data.lines):
+        mapped: list[int] = []
+        for hint in hints:
+            if hint in positions:
+                mapped.append(positions[hint])
+            elif count < hint <= count + prior:
+                mapped.append(len(used) + hint - count)
+            else:
+                raise ValueError("unmapped or forward proof hint")
+        lines.append((target, tuple(mapped)))
+    return blocks, lines
+
+
+def uses_ordered_blocks(seed: int, cut: int) -> bool:
+    """Only the four sessions with a Rail_RUP_Blocks parent use this layout."""
+    return (seed, cut) in {(12, 108), (37, 188), (97, 158), (196, 152)}
+
+
+def _render_database(
+    imported: ImportedRup, name: str, width: int, blocked: bool
+) -> str:
+    def clauses(items: tuple[Clause, ...] | list[Clause]) -> str:
+        rows = (
+            ",".join(map(render_clause, items[i : i + width]))
+            for i in range(0, len(items), width)
+        )
+        return "[\n  " + ",\n  ".join(rows) + "]"
+
+    if not blocked:
+        return (
+            f"definition {name}_db :: rup_db where\n"
+            f'  "{name}_db = {clauses(imported.clauses)}"\n\n'
+        )
+    blocks, _ = project(imported)
+    rows = ",\n  ".join(f"({keep},{clauses(group)})" for keep, group in blocks)
+    return (
+        f'definition {name}_blocks :: "(bool \\<times> rup_db) list" where\n'
+        f'  "{name}_blocks = [\n  {rows}]"\n\n'
+        f"definition {name}_db :: rup_db where\n"
+        f'  "{name}_db = concat (map snd {name}_blocks)"\n\n'
+    )
+
+
 def render(
     imported: ImportedRup, seed: int, cut: int, *, clauses_per_row: int = 1
 ) -> str:
@@ -281,18 +336,17 @@ def render(
     if type(clauses_per_row) is not int or not 1 <= clauses_per_row <= 8:
         raise ValueError("invalid clause row width")
     name = f"rail_{seed}_{cut}"
-    db = ",\n  ".join(
-        ",".join(map(render_clause, imported.clauses[i : i + clauses_per_row]))
-        for i in range(0, len(imported.clauses), clauses_per_row)
-    )
+    blocked = uses_ordered_blocks(seed, cut)
+    owner = f"{name}_blocks_def " if blocked else ""
+    database = _render_database(imported, name, clauses_per_row, blocked)
     proof = ",\n  ".join(map(render_line, imported.lines))
     return (
         f"theory Rail_RUP_{seed}_{cut}\n  imports Rail_RUP_Soundness.Rail_RUP_Soundness\nbegin\n\n"
         f"text \\<open>Untrusted parsed data; no physical source theorem is asserted.\\<close>\n\n"
-        f'definition {name}_db :: rup_db where\n  "{name}_db = [\n  {db}]"\n\n'
+        f"{database}"
         f'definition {name}_proof :: "rup_line list" where\n  "{name}_proof = [\n  {proof}]"\n\n'
         "ML \\<open>\n"
-        f" val checked = @{{thms {name}_db_def {name}_proof_def}};\n"
+        f" val checked = @{{thms {owner}{name}_db_def {name}_proof_def}};\n"
         ' val _ = if null (Thm_Deps.all_oracles checked) then () else error "oracle";\n'
         ' val _ = if Thm_Deps.has_skip_proof checked then error "skipped proof" else ();\n'
         "\\<close>\n\nend\n"

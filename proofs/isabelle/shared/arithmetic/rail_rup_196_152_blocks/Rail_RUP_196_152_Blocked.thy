@@ -2,23 +2,23 @@ theory Rail_RUP_196_152_Blocked
   imports Rail_RUP_196_152_Projection
 begin
 
-text \<open>The equations compare the complete imported database with the
-  ordered block witness, and the selected blocks with the smaller database.
+text \<open>Both databases derive from one ordered list of clause blocks.
   The smaller proof is independently checked in the kernel. It is not
   asserted in HOL to be a transformation of the original LRAT trace.\<close>
 
 lemma rail_196_152_full_blocks:
   "rail_196_152_db = concat (map snd rail_196_152_blocks)"
-  unfolding rail_196_152_db_def rail_196_152_blocks_def by simp
+  by (rule rail_196_152_db_def)
 
 lemma rail_196_152_selected_blocks:
   "rail_196_152_small_db = rup_selected_blocks rail_196_152_blocks"
-  unfolding rail_196_152_small_db_def rail_196_152_blocks_def by simp
+  by (rule rail_196_152_small_db_def)
 
 lemma rail_196_152_small_refutation:
   "rup_refutation rail_196_152_small_db rail_196_152_small_proof"
   unfolding rail_196_152_small_db_def rail_196_152_small_proof_def
     rup_flip_def rup_remaining_def
+  apply (simp only: rail_196_152_blocks_def rup_selected_blocks.simps append.simps if_True if_False)
   by code_simp
 
 theorem rail_196_152_full_unsatisfiable:

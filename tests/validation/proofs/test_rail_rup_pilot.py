@@ -9,7 +9,7 @@ import pytest
 
 from devtools.verification.rail_rup_block_projection import project, render_check
 from devtools.verification.rail_rup_block_projection import render as render_projection
-from devtools.verification.rail_rup_import import parse, render, verify_snapshot
+from devtools.verification.rail_rup_import import Clause, parse, render, verify_snapshot
 from devtools.verification.rup_lrat import verify
 
 _ROOT = Path(__file__).resolve().parents[3]
@@ -82,9 +82,18 @@ def test_pilot_import_matches_pinned_cnf_and_lrat(
     assert theory.read_text(encoding="ascii") == render(
         imported, seed, cut, clauses_per_row=4 if directory.endswith("blocks") else 1
     )
-    projected = render_projection(imported, seed, cut)
-    for suffix in ("blocks", "small_db", "small_proof"):
-        assert f"definition rail_{seed}_{cut}_{suffix}" in projected
+    if directory.endswith("blocks"):
+        projected = render_projection(imported, seed, cut)
+        prefix = f"rail_{seed}_{cut}"
+        owner = theory.read_text(encoding="ascii")
+        assert f"definition {prefix}_blocks" in owner
+        assert f"{prefix}_db = concat (map snd {prefix}_blocks)" in owner
+        assert f"definition {prefix}_blocks" not in projected
+        assert f"{prefix}_small_db = rup_selected_blocks {prefix}_blocks" in projected
+        assert f"definition {prefix}_small_proof" in projected
+    else:
+        with pytest.raises(ValueError, match="no ordered block session"):
+            render_projection(imported, seed, cut)
     with pytest.raises(ValueError, match="unsupported fixture"):
         render_projection(imported, seed, -1)
     if (seed, cut) == (97, 157):
@@ -141,6 +150,19 @@ def test_block_projection_matches_original_and_rejects_forward_hint(
     def signed(clause: tuple[tuple[int, bool], ...]) -> list[int]:
         return [variable if positive else -variable for variable, positive in clause]
 
+    def original_bytes(groups: list[tuple[bool, list[Clause]]]) -> bytes:
+        rows = [f"p cnf {data.variables} {len(data.clauses)}"]
+        rows.extend(
+            " ".join(map(str, (*signed(clause), 0)))
+            for _, group in groups
+            for clause in group
+        )
+        return ("\n".join(rows) + "\n").encode("ascii")
+
+    assert original_bytes(blocks) == cnf
+    assert original_bytes(blocks[1:]) != cnf
+    assert original_bytes([blocks[0], *blocks]) != cnf
+    assert original_bytes(list(reversed(blocks))) != cnf
     projected_cnf = tmp_path / "projected.cnf"
     projected_lrat = tmp_path / "projected.lrat"
     projected_cnf.write_text(
