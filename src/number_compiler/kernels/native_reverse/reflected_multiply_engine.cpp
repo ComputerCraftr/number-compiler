@@ -17,6 +17,7 @@
 #include <arm_neon.h>
 #endif
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -84,10 +85,15 @@ PackedEvenHBatch packed_even_h_batch(std::string_view cells, int radix,
 }
 
 FiniteEvenHBatch finite_even_h_batch(std::string_view source, int radix,
-                                     int multiplier, std::size_t pairs) {
-    constexpr std::size_t max_cells = 32;
+                                     int multiplier, std::size_t pairs,
+                                     std::size_t max_cells) {
+    // Two fixed byte arrays cover the admitted state and its one-cell halo.
+    // This bounds native cell scratch; Python input/output and integer storage
+    // require their own source-owned reservation before a wide route can issue.
+    constexpr std::size_t hard_cells = 256;
     constexpr std::size_t max_pairs = 1024;
-    if (radix < 4 || radix > 16 || radix % 2 != 0 || multiplier < 2 ||
+    if ((max_cells != 32 && max_cells != hard_cells) || radix < 4 ||
+        radix > 16 || radix % 2 != 0 || multiplier < 2 ||
         radix % multiplier != 0 || source.empty() ||
         source.size() > max_cells || pairs > max_pairs) {
         throw invalid_argument("invalid finite even H geometry");
@@ -102,54 +108,52 @@ FiniteEvenHBatch finite_even_h_batch(std::string_view source, int radix,
         throw invalid_argument(
             "finite even H needs a normalized positive chart");
     }
-    string current(source);
-    std::size_t completed = 0;
+    array<unsigned char, hard_cells + 1> current{}, next{};
+    size_t current_size = source.size();
+    for (size_t i = 0; i < current_size; ++i)
+        current[i] = static_cast<unsigned char>(source[i]);
+    size_t completed = 0;
     while (completed < pairs) {
-        string next;
-        next.reserve(current.size() + 1);
+        size_t end = 0;
         int previous = 0;
-        for (char raw : current) {
-            const int cell = static_cast<unsigned char>(raw);
-            next.push_back(static_cast<char>(
-                packed_even_h::pair(previous, cell, radix, multiplier).cell));
+        for (size_t i = 0; i < current_size; ++i) {
+            const int cell = current[i];
+            next[end++] = static_cast<unsigned char>(
+                packed_even_h::pair(previous, cell, radix, multiplier).cell);
             previous = cell;
         }
-        next.push_back(static_cast<char>(
-            packed_even_h::pair(previous, 0, radix, multiplier).cell));
-        while (!next.empty() && next.back() == 0) {
-            next.pop_back();
-        }
-        if (next.empty()) {
+        next[end++] = static_cast<unsigned char>(
+            packed_even_h::pair(previous, 0, radix, multiplier).cell);
+        while (end > 0 && next[end - 1] == 0)
+            --end;
+        if (end == 0)
             throw invalid_argument("finite even H produced a zero chart");
-        }
-        std::size_t zeros = 0;
-        while (zeros < next.size() && next[zeros] == 0) {
-            ++zeros;
-        }
-        next.erase(0, zeros);
-        if (static_cast<unsigned char>(next.front()) % radix == 0) {
-            for (std::size_t i = 0; i < next.size(); ++i) {
-                const int high = static_cast<unsigned char>(next[i]) / radix;
-                const int next_low =
-                    i + 1 < next.size()
-                        ? static_cast<unsigned char>(next[i + 1]) % radix
-                        : 0;
-                next[i] = static_cast<char>(high + radix * next_low);
-            }
-            while (!next.empty() && next.back() == 0) {
-                next.pop_back();
-            }
-        }
-        if (next.empty()) {
+        size_t begin = 0;
+        while (begin < end && next[begin] == 0)
+            ++begin;
+        if (begin == end)
             throw invalid_argument("finite even H lost its positive chart");
+        if (next[begin] % radix == 0) {
+            for (size_t i = begin; i < end; ++i) {
+                const int high = next[i] / radix;
+                const int next_low = i + 1 < end ? next[i + 1] % radix : 0;
+                next[i] = static_cast<unsigned char>(high + radix * next_low);
+            }
+            while (end > begin && next[end - 1] == 0)
+                --end;
         }
-        if (next.size() > max_cells) {
+        if (end == begin)
+            throw invalid_argument("finite even H lost its positive chart");
+        const size_t new_size = end - begin;
+        if (new_size > max_cells)
             break;
-        }
-        current.swap(next);
+        copy(next.begin() + begin, next.begin() + end, current.begin());
+        current_size = new_size;
         ++completed;
     }
-    return {std::move(current), completed};
+    return {
+        string(reinterpret_cast<const char *>(current.data()), current_size),
+        completed};
 }
 
 // Three mixed-radix pairs give 1,000 legal south ranks. Check both

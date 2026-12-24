@@ -167,7 +167,7 @@ PyObject *packed_even_h_batch(PyObject * /*unused*/, PyObject *args) {
 }
 
 // Bounded normalized finite chart; source and physical caps stay with caller.
-PyObject *finite_even_h_batch(PyObject * /*unused*/, PyObject *args) {
+PyObject *finite_even_h_batch_impl(PyObject *args, std::size_t max_cells) {
     const char *data = nullptr;
     Py_ssize_t size = 0;
     PyObject *radix_object = nullptr, *multiplier_object = nullptr;
@@ -201,7 +201,7 @@ PyObject *finite_even_h_batch(PyObject * /*unused*/, PyObject *args) {
         const auto result = reflected_multiply::finite_even_h_batch(
             std::string_view(data, static_cast<std::size_t>(size)),
             static_cast<int>(radix), static_cast<int>(multiplier),
-            static_cast<std::size_t>(pairs));
+            static_cast<std::size_t>(pairs), max_cells);
         return Py_BuildValue("y#K", result.cells.data(),
                              static_cast<Py_ssize_t>(result.cells.size()),
                              static_cast<unsigned long long>(result.completed));
@@ -211,6 +211,15 @@ PyObject *finite_even_h_batch(PyObject * /*unused*/, PyObject *args) {
         PyErr_SetString(PyExc_ValueError, error.what());
         return nullptr;
     }
+}
+
+PyObject *finite_even_h_batch(PyObject * /*unused*/, PyObject *args) {
+    return finite_even_h_batch_impl(args, 32);
+}
+
+// Not connected to any physical query until a source owner reserves scratch.
+PyObject *finite_even_h_wide_batch(PyObject * /*unused*/, PyObject *args) {
+    return finite_even_h_batch_impl(args, 256);
 }
 
 PyObject *periodic_h_edges(PyObject * /*unused*/, PyObject *args) {
@@ -854,6 +863,8 @@ PyMethodDef methods[] = {
         METH_VARARGS,
         "Advance a bounded packed periodic H ring.",
     },
+    {"finite_even_h_wide_batch", finite_even_h_wide_batch, METH_VARARGS,
+     "Experimental bounded 256-cell chart; caller owns scratch admission."},
     {"multiply", multiply, METH_VARARGS, "Bounded reflected multiply."},
     {nullptr, nullptr, 0, nullptr},
 };

@@ -47,7 +47,15 @@ def _admit_width(
 
 
 def try_finite_prefix(
-    seed: int, radix: int, multiplier: int, index: int, max_bits: int
+    seed: int,
+    radix: int,
+    multiplier: int,
+    index: int,
+    max_bits: int,
+    *,
+    max_cells: int = 32,
+    scratch_ledger: object | None = None,
+    scratch_owner: int | None = None,
 ) -> tuple[int, int] | None:
     """Return a completed physical prefix or decline before starting work.
 
@@ -56,6 +64,17 @@ def try_finite_prefix(
     caller must continue it rather than replay. The finite H source/refinement
     theorem and native alignment remain required before production use.
     """
+    if max_cells not in (32, 256):
+        raise ValueError("unsupported finite H capacity")
+    if max_cells == 256:
+        from number_compiler.resources.ledger import ResourceLedger
+        from number_compiler.sequences.even_reverse.wide_h_scratch import (
+            _WIDE_SCRATCH_NODES,
+        )
+
+        if not isinstance(scratch_ledger, ResourceLedger) or scratch_owner is None:
+            raise ValueError("wide finite H requires an active scratch reservation")
+        scratch_ledger.check_store_capacity(scratch_owner, 0, _WIDE_SCRATCH_NODES)
     if seed == 0 or (radix, multiplier) not in {(6, 2), (6, 3), (14, 2)}:
         return None
     admission = _admit_width(seed, radix, index, max_bits)
@@ -65,7 +84,8 @@ def try_finite_prefix(
     if pairs < 1:
         return None
     native = native_module()
-    batch = getattr(native, "finite_even_h_batch", None)
+    method = "finite_even_h_wide_batch" if max_cells == 256 else "finite_even_h_batch"
+    batch = getattr(native, method, None)
     if not callable(batch):
         return None
     first = bounded_step(seed, radix, multiplier, max_bits)
@@ -75,7 +95,7 @@ def try_finite_prefix(
     while chart:
         chart, cell = divmod(chart, base)
         cells.append(cell)
-        if len(cells) > 32:
+        if len(cells) > max_cells:
             return first, 1
     if not cells:
         raise ArithmeticError("positive source lost its finite H chart")
@@ -89,7 +109,7 @@ def try_finite_prefix(
     if (
         type(output) is not bytes
         or not output
-        or len(output) > 32
+        or len(output) > max_cells
         or type(completed) is not int
         or not 0 <= completed <= pairs
         or any(cell >= base for cell in output)

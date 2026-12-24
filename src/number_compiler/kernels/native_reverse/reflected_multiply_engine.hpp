@@ -22,7 +22,8 @@ struct FiniteEvenHBatch {
     std::size_t completed;
 };
 FiniteEvenHBatch finite_even_h_batch(std::string_view cells, int radix,
-                                     int multiplier, std::size_t pairs);
+                                     int multiplier, std::size_t pairs,
+                                     std::size_t max_cells = 32);
 struct ClippedReflectedResult {
     std::string current, previous;
     unsigned units = 0, previous_units = 0;

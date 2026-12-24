@@ -46,13 +46,22 @@ _FINITE_H_MIN_STEPS = 31
 
 
 def nth(
-    seed: int, index: int, radix: int, multiplier: int, *, max_steps: int, max_bits: int
+    seed: int,
+    index: int,
+    radix: int,
+    multiplier: int,
+    *,
+    max_steps: int,
+    max_bits: int,
+    max_scratch_nodes: int | None = None,
 ) -> int:
     """Evaluate exactly under explicit physical-step and state-bit limits."""
     require_integer(seed, "seed", 0)
     require_integer(index, "index", 0)
     require_integer(max_steps, "max steps", 0)
     require_integer(max_bits, "max bits", 1)
+    if max_scratch_nodes is not None:
+        require_integer(max_scratch_nodes, "max scratch nodes", 0)
     _family(radix, multiplier)
     if index > max_steps:
         raise BudgetExhausted("step budget exceeded")
@@ -68,7 +77,21 @@ def nth(
             try_finite_prefix,
         )
 
-        result = try_finite_prefix(seed, radix, multiplier, index, max_bits)
+        result = None
+        if (
+            max_scratch_nodes is not None
+            and index >= 512
+            and os.environ.get("NUMBER_COMPILER_EXPERIMENTAL_EVEN_H_WIDE") == "1"
+        ):
+            from number_compiler.sequences.even_reverse.wide_h_scratch import (
+                try_wide_prefix,
+            )
+
+            result = try_wide_prefix(
+                seed, radix, multiplier, index, max_bits, max_scratch_nodes
+            )
+        if result is None:
+            result = try_finite_prefix(seed, radix, multiplier, index, max_bits)
         if result is not None:
             value, consumed = result
     for _ in range(index - consumed):

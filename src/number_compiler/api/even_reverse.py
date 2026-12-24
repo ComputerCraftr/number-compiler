@@ -16,6 +16,7 @@ class EvenReverseQuery:
     multiplier: int
     max_steps: int = 4096
     max_bits: int = 4096
+    max_scratch_nodes: int = 4096
 
     def __post_init__(self) -> None:
         require_integer(self.seed, "seed", 0)
@@ -24,6 +25,7 @@ class EvenReverseQuery:
         require_integer(self.multiplier, "multiplier", 2)
         require_integer(self.max_steps, "max steps", 0)
         require_integer(self.max_bits, "max bits", 1)
+        require_integer(self.max_scratch_nodes, "max scratch nodes", 0)
         if self.radix % 2 or self.radix % self.multiplier:
             raise ValueError("radix must be even and divisible by the multiplier")
 
@@ -36,4 +38,5 @@ class EvenReverseQuery:
             self.multiplier,
             max_steps=self.max_steps,
             max_bits=self.max_bits,
+            max_scratch_nodes=self.max_scratch_nodes,
         )

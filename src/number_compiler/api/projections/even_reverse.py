@@ -21,7 +21,6 @@ def project(
     query: "TwoReverseSixTermQuery | ThreeReverseSixTermQuery | TwoReverseFourteenTermQuery",
 ) -> ProjectedNumberTerm:
     """Publish only the exact result after the bounded recurrence completes."""
-    del compiler
     value = nth(
         query.seed,
         query.index,
@@ -29,6 +28,11 @@ def project(
         query.multiplier,
         max_steps=query.max_steps,
         max_bits=query.max_state_bits,
+        max_scratch_nodes=(
+            compiler.max_context_nodes
+            if compiler.max_context_nodes is not None
+            else 4096
+        ),
     )
     symbolic = SymbolicExpression(
         literal=f"{query.family}(seed={query.seed})[{query.index}]"
