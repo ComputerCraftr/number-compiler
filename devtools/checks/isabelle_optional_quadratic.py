@@ -2,6 +2,10 @@
 
 OPTIONAL_QUADRATIC_SESSIONS = {
     "Double_Reverse_Height_Assembly": "families/double_reverse/height_assembly",
+    "Double_Reverse_Height_Bits0": "families/double_reverse/height_bits0",
+    "Double_Reverse_Height_Bits0_855": "families/double_reverse/height_bits0_855",
+    "Double_Reverse_Height_Bits0_684": "families/double_reverse/height_bits0_684",
+    "Double_Reverse_Height_Bits0_459": "families/double_reverse/height_bits0_459",
     "Double_Reverse_Height_Bracket": "families/double_reverse/height_bracket",
     "Double_Reverse_Height_Extension": "families/double_reverse/height_extension",
     "Double_Reverse_Height_Inputs": "families/double_reverse/height_inputs",

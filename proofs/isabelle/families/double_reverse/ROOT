@@ -466,3 +466,16 @@ session Double_Reverse_Quadratic_Mask in quadratic_mask = Double_Reverse_Quadrat
 session Even_Radix_Open_Fixed in packed_even_fixed = Even_Radix_Open_Period +
   options [document = false, quick_and_dirty = false]
   theories Even_Radix_Open_Fixed
+
+session Double_Reverse_Height_Bits0_459 in height_bits0_459 = Double_Reverse_Height_Stream +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Height_Bits0_459
+session Double_Reverse_Height_Bits0_684 in height_bits0_684 = Double_Reverse_Height_Bits0_459 +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Height_Bits0_684
+session Double_Reverse_Height_Bits0_855 in height_bits0_855 = Double_Reverse_Height_Bits0_684 +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Height_Bits0_855
+session Double_Reverse_Height_Bits0 in height_bits0 = Double_Reverse_Height_Bits0_855 +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Height_Bits0
