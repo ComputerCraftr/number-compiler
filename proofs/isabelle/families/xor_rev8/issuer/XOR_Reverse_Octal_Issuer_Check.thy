@@ -61,8 +61,8 @@ definition octal_issuer_first :: "octal_issuer_witness \<Rightarrow> int \<Right
 definition octal_issuer_reflected :: "octal_issuer_witness \<Rightarrow> int \<Rightarrow> nat option" where
   "octal_issuer_reflected w j = octal_issuer_first w (int (length (whole_lsd w)) - 1 - j)"
 
-definition octal_issuer_check :: "octal_exact_source \<Rightarrow> nat \<Rightarrow> int \<Rightarrow> nat \<Rightarrow> octal_issuer_witness \<Rightarrow> bool" where
-  "octal_issuer_check source m start count w \<longleftrightarrow>
+definition octal_issuer_core :: "nat \<Rightarrow> int \<Rightarrow> nat \<Rightarrow> octal_issuer_witness \<Rightarrow> bool" where
+  "octal_issuer_core m start count w \<longleftrightarrow>
     (let lower = lower_prefix_msd w; pairs = band_pairs w; k = length lower;
          p = octal_encode lower; q = 8^k;
          lo = (m*p) div q; hi = (m*(p+1)) div q;
@@ -74,7 +74,6 @@ definition octal_issuer_check :: "octal_exact_source \<Rightarrow> nat \<Rightar
        (whole_lsd w = [] \<or> last (whole_lsd w) \<noteq> 0) \<and>
        list_all (\<lambda>d. d < 8) (whole_lsd w @ fraction_msd w @ first_product_lsd w @ lower @ returned_digits w) \<and>
        list_all (\<lambda>(a,b). a < 8 \<and> b < 8) pairs \<and>
-       octal_issuer_source_bracket source w \<and>
        octal_issuer_decode_check (octal_issuer_encoded w) (rev (fraction_msd w) @ whole_lsd w) \<and>
        octal_issuer_product_check m 0 input (first_product_lsd w) \<and>
        list_all (\<lambda>i. octal_issuer_reflected w (start - 1 - int i) = Some (lower ! i)) [0..<k] \<and>
@@ -82,6 +81,24 @@ definition octal_issuer_check :: "octal_exact_source \<Rightarrow> nat \<Rightar
           octal_issuer_reflected w (start + int i) = Some (snd (pairs ! i))) [0..<count] \<and>
        lo = hi \<and> incoming_carry w = lo \<and>
        returned_digits w = octal_emit_pairs m lo pairs)"
+
+definition octal_issuer_check :: "octal_exact_source \<Rightarrow> nat \<Rightarrow> int \<Rightarrow> nat \<Rightarrow> octal_issuer_witness \<Rightarrow> bool" where
+  "octal_issuer_check source m start count w \<longleftrightarrow>
+    octal_issuer_core m start count w \<and> octal_issuer_source_bracket source w"
+
+lemma octal_issuer_check_core:
+  "octal_issuer_check source m start count w \<Longrightarrow> octal_issuer_core m start count w"
+  by (simp add: octal_issuer_check_def)
+
+lemma octal_issuer_core_components:
+  assumes "octal_issuer_core m start count w"
+  shows "octal_issuer_product_check m 0 (rev (whole_lsd w) @ fraction_msd w) (first_product_lsd w)"
+    "length (band_pairs w) = count"
+    "length (returned_digits w) = count"
+    "(m*octal_encode (lower_prefix_msd w)) div (8^length (lower_prefix_msd w)) =
+      (m*(octal_encode (lower_prefix_msd w)+1)) div (8^length (lower_prefix_msd w))"
+    "returned_digits w = octal_emit_pairs m (incoming_carry w) (band_pairs w)"
+  using assms unfolding octal_issuer_core_def Let_def by auto
 
 lemma octal_issuer_check_components:
   assumes "octal_issuer_check source m start count w"
@@ -92,7 +109,7 @@ lemma octal_issuer_check_components:
     "(m*octal_encode (lower_prefix_msd w)) div (8^length (lower_prefix_msd w)) =
       (m*(octal_encode (lower_prefix_msd w)+1)) div (8^length (lower_prefix_msd w))"
     "returned_digits w = octal_emit_pairs m (incoming_carry w) (band_pairs w)"
-  using assms unfolding octal_issuer_check_def Let_def by auto
+  using assms unfolding octal_issuer_check_def octal_issuer_core_def Let_def by auto
 
 lemma octal_issuer_rational_bracket:
   assumes "octal_issuer_source_bracket (Octal_Rational p q) w"
@@ -294,7 +311,7 @@ lemma octal_integer_digit_bound: "octal_integer_digit x i < 8"
 
 lemma octal_issuer_fraction_digit_from_floor:
   fixes x :: real
-  assumes accepted: "octal_issuer_check source m start count w"
+  assumes accepted: "octal_issuer_core m start count w"
     and nonneg: "0 \<le> x"
     and floor: "floor ((8::real)^(length (fraction_msd w)) * x) = int (octal_issuer_encoded w)"
     and index: "i < length (fraction_msd w)"
@@ -304,7 +321,7 @@ proof -
   let ?j = "?k - Suc i"
   let ?decoded = "rev (fraction_msd w) @ whole_lsd w"
   have check: "octal_issuer_decode_check (octal_issuer_encoded w) ?decoded"
-    using accepted unfolding octal_issuer_check_def Let_def by auto
+    using accepted unfolding octal_issuer_core_def Let_def by auto
   have j: "?j < length ?decoded" using index by simp
   have j_small: "?j < ?k" using index by simp
   have j_inverse: "?k - Suc ?j = i" using index by simp
@@ -326,7 +343,7 @@ qed
 
 lemma octal_issuer_integer_digit_from_floor:
   fixes x :: real
-  assumes accepted: "octal_issuer_check source m start count w"
+  assumes accepted: "octal_issuer_core m start count w"
     and nonneg: "0 \<le> x"
     and floor: "floor ((8::real)^(length (fraction_msd w)) * x) = int (octal_issuer_encoded w)"
     and index: "i < length (whole_lsd w)"
@@ -335,7 +352,7 @@ proof -
   let ?k = "length (fraction_msd w)"
   let ?decoded = "rev (fraction_msd w) @ whole_lsd w"
   have check: "octal_issuer_decode_check (octal_issuer_encoded w) ?decoded"
-    using accepted unfolding octal_issuer_check_def Let_def by auto
+    using accepted unfolding octal_issuer_core_def Let_def by auto
   have bound: "?k+i < length ?decoded" using index by simp
   have list_digit: "whole_lsd w ! i = (octal_issuer_encoded w div 8^(?k+i)) mod 8"
     using octal_issuer_decode_nth[OF check bound] by (simp add: nth_append)
@@ -351,7 +368,7 @@ proof -
 qed
 
 lemma octal_issuer_source_digits_from_floor:
-  assumes accepted: "octal_issuer_check source m start count w" and nonneg: "0 \<le> x"
+  assumes accepted: "octal_issuer_core m start count w" and nonneg: "0 \<le> x"
     and floor: "floor ((8::real)^(length (fraction_msd w)) * x) = int (octal_issuer_encoded w)"
   shows "octal_issuer_source_digits w x (octal_integer_digit x)"
   unfolding octal_issuer_source_digits_def
@@ -364,7 +381,7 @@ definition octal_canonical_width :: "nat \<Rightarrow> nat \<Rightarrow> bool" w
 
 lemma octal_issuer_integer_width_from_floor:
   fixes x :: real
-  assumes accepted: "octal_issuer_check source m start count w"
+  assumes accepted: "octal_issuer_core m start count w"
     and nonneg: "0 \<le> x"
     and floor: "floor ((8::real)^(length (fraction_msd w)) * x) = int (octal_issuer_encoded w)"
   shows "octal_canonical_width (nat (floor x)) (length (whole_lsd w))"
@@ -373,7 +390,7 @@ proof -
   let ?q = "octal_issuer_encoded w div 8^?k"
   let ?whole = "whole_lsd w"
   have decoded: "octal_issuer_decode_check (octal_issuer_encoded w) (rev (fraction_msd w) @ ?whole)"
-    using accepted unfolding octal_issuer_check_def Let_def by auto
+    using accepted unfolding octal_issuer_core_def Let_def by auto
   have whole: "octal_issuer_decode_check ?q ?whole"
     using octal_issuer_decode_drop[OF decoded] by simp
   have cast_div: "int (octal_issuer_encoded w) div (8::int)^?k = int ?q"
@@ -381,7 +398,7 @@ proof -
   have floor0: "nat (floor x) = ?q"
     using octal_floor_scaled_prefix[OF nonneg, of 0 ?k] floor cast_div by simp
   have canonical: "?whole = [] \<or> last ?whole \<noteq> 0"
-    using accepted unfolding octal_issuer_check_def Let_def by auto
+    using accepted unfolding octal_issuer_core_def Let_def by auto
   show ?thesis
   proof (cases "?whole = []")
     case True then show ?thesis using whole floor0 by (simp add: octal_canonical_width_def)
@@ -491,7 +508,7 @@ definition octal_issuer_source_binding ::
       octal_issuer_reflected w (start+int i) = Some (reflected (start+int i)))"
 
 lemma octal_issuer_checked_source_binding:
-  assumes accepted: "octal_issuer_check source m start count w"
+  assumes accepted: "octal_issuer_core m start count w"
     and digits: "octal_issuer_source_digits w x integer"
   shows "octal_issuer_source_binding w
     (octal_first_xor_sheet m (length (whole_lsd w))
@@ -499,9 +516,9 @@ lemma octal_issuer_checked_source_binding:
     (octal_fixed_reflect (length (whole_lsd w))
       (octal_first_xor_sheet m (length (whole_lsd w))
         (octal_source_sheet x (length (whole_lsd w)) integer))) start"
-  using accepted digits octal_issuer_check_components(2)[OF accepted]
+  using accepted digits octal_issuer_core_components(1)[OF accepted]
     octal_issuer_first_source octal_issuer_reflected_source
-  unfolding octal_issuer_check_def octal_issuer_source_binding_def Let_def
+  unfolding octal_issuer_core_def octal_issuer_source_binding_def Let_def
   by (auto simp: list_all_iff)
 
 theorem octal_issuer_rational_source_binding:
@@ -520,8 +537,8 @@ proof -
   have floor: "floor ((8::real)^(length (fraction_msd w)) * x) = int (octal_issuer_encoded w)"
     by (rule octal_issuer_rational_floor[OF bracket source_value])
   have digits: "octal_issuer_source_digits w x (octal_integer_digit x)"
-    by (rule octal_issuer_source_digits_from_floor[OF accepted nonneg floor])
-  show ?thesis by (rule octal_issuer_checked_source_binding[OF accepted digits])
+    by (rule octal_issuer_source_digits_from_floor[OF octal_issuer_check_core[OF accepted] nonneg floor])
+  show ?thesis by (rule octal_issuer_checked_source_binding[OF octal_issuer_check_core[OF accepted] digits])
 qed
 
 theorem octal_issuer_root_source_binding:
@@ -540,8 +557,8 @@ proof -
   have floor: "floor ((8::real)^(length (fraction_msd w)) * x) = int (octal_issuer_encoded w)"
     by (rule octal_issuer_root_floor[OF bracket nonneg source_value])
   have digits: "octal_issuer_source_digits w x (octal_integer_digit x)"
-    by (rule octal_issuer_source_digits_from_floor[OF accepted nonneg floor])
-  show ?thesis by (rule octal_issuer_checked_source_binding[OF accepted digits])
+    by (rule octal_issuer_source_digits_from_floor[OF octal_issuer_check_core[OF accepted] nonneg floor])
+  show ?thesis by (rule octal_issuer_checked_source_binding[OF octal_issuer_check_core[OF accepted] digits])
 qed
 
 corollary octal_issuer_rational_width:
@@ -549,7 +566,7 @@ corollary octal_issuer_rational_width:
   assumes accepted: "octal_issuer_check (Octal_Rational p q) m start count w"
     and nonneg: "0 \<le> x" and source_value: "x * real q = real p"
   shows "octal_canonical_width (nat (floor x)) (length (whole_lsd w))"
-  by (rule octal_issuer_integer_width_from_floor[OF accepted nonneg
+  by (rule octal_issuer_integer_width_from_floor[OF octal_issuer_check_core[OF accepted] nonneg
       octal_issuer_rational_floor[OF octal_issuer_check_components(1)[OF accepted] source_value]])
 
 corollary octal_issuer_root_width:
@@ -557,11 +574,11 @@ corollary octal_issuer_root_width:
   assumes accepted: "octal_issuer_check (Octal_Root p q degree) m start count w"
     and nonneg: "0 \<le> x" and source_value: "x^degree * real q = real p"
   shows "octal_canonical_width (nat (floor x)) (length (whole_lsd w))"
-  by (rule octal_issuer_integer_width_from_floor[OF accepted nonneg
+  by (rule octal_issuer_integer_width_from_floor[OF octal_issuer_check_core[OF accepted] nonneg
       octal_issuer_root_floor[OF octal_issuer_check_components(1)[OF accepted] nonneg source_value]])
 
 lemma octal_issuer_checked_band_transfer:
-  assumes accepted: "octal_issuer_check source m start count w"
+  assumes accepted: "octal_issuer_core m start count w"
     and binding: "octal_issuer_source_binding w first reflected start"
   shows "octal_checked_issued_band m first reflected start count
     (lower_prefix_msd w) (band_pairs w) (returned_digits w) = Some (returned_digits w)"
@@ -570,17 +587,17 @@ proof -
     "(m*octal_encode (lower_prefix_msd w)) div (8^length (lower_prefix_msd w)) =
       (m*(octal_encode (lower_prefix_msd w)+1)) div (8^length (lower_prefix_msd w))"
     "returned_digits w = octal_emit_pairs m (incoming_carry w) (band_pairs w)"
-    using octal_issuer_check_components[OF accepted] by auto
+    using octal_issuer_core_components[OF accepted] by auto
   have prefix: "lower_prefix_msd w = map (octal_lower_at start reflected) [0..<length (lower_prefix_msd w)]"
-    using accepted binding unfolding octal_issuer_check_def octal_issuer_source_binding_def
+    using accepted binding unfolding octal_issuer_core_def octal_issuer_source_binding_def
       octal_lower_at_def Let_def
     by (intro nth_equalityI) (auto simp: list_all_iff nth_equalityI)
   have pairs: "band_pairs w = octal_source_pairs first reflected start count"
-    using accepted binding fields unfolding octal_issuer_check_def octal_issuer_source_binding_def
+    using accepted binding fields unfolding octal_issuer_core_def octal_issuer_source_binding_def
       octal_source_pairs_def Let_def
     by (intro nth_equalityI) (auto simp: list_all_iff nth_equalityI prod_eq_iff)
   have incoming: "incoming_carry w = (m * octal_encode (lower_prefix_msd w)) div (8^length (lower_prefix_msd w))"
-    using accepted unfolding octal_issuer_check_def Let_def by auto
+    using accepted unfolding octal_issuer_core_def Let_def by auto
   show ?thesis using fields prefix pairs incoming
     unfolding octal_checked_issued_band_def octal_encode_def Let_def by simp
 qed
@@ -596,7 +613,7 @@ theorem octal_issuer_rational_checked_band:
         (octal_source_sheet x (length (whole_lsd w)) (octal_integer_digit x)))"
   shows "octal_checked_issued_band m first reflected start count
     (lower_prefix_msd w) (band_pairs w) (returned_digits w) = Some (returned_digits w)"
-  by (rule octal_issuer_checked_band_transfer[OF accepted])
+  by (rule octal_issuer_checked_band_transfer[OF octal_issuer_check_core[OF accepted]])
     (use octal_issuer_rational_source_binding[OF accepted nonneg source_value] in \<open>simp add: first_def reflected_def\<close>)
 
 theorem octal_issuer_root_checked_band:
@@ -610,11 +627,11 @@ theorem octal_issuer_root_checked_band:
         (octal_source_sheet x (length (whole_lsd w)) (octal_integer_digit x)))"
   shows "octal_checked_issued_band m first reflected start count
     (lower_prefix_msd w) (band_pairs w) (returned_digits w) = Some (returned_digits w)"
-  by (rule octal_issuer_checked_band_transfer[OF accepted])
+  by (rule octal_issuer_checked_band_transfer[OF octal_issuer_check_core[OF accepted]])
     (use octal_issuer_root_source_binding[OF accepted nonneg source_value] in \<open>simp add: first_def reflected_def\<close>)
 
 corollary octal_issuer_source_sound:
-  assumes accepted: "octal_issuer_check source m start count w"
+  assumes accepted: "octal_issuer_core m start count w"
     and binding: "octal_issuer_source_binding w first reflected start"
     and digits: "\<And>j. reflected j < 8" and positive: "0 < m"
   shows "length (returned_digits w) = count"
@@ -626,7 +643,7 @@ corollary octal_issuer_source_sound:
   using octal_checked_source_band[OF octal_issuer_checked_band_transfer[OF accepted binding] digits positive] by auto
 
 corollary octal_issuer_exact_source_sound:
-  assumes accepted: "octal_issuer_check source m start count w"
+  assumes accepted: "octal_issuer_core m start count w"
     and digit_binding: "octal_issuer_source_digits w x integer"
     and integer_bound: "\<And>n. integer n < 8"
   defines "first \<equiv> octal_first_xor_sheet m (length (whole_lsd w))
@@ -644,7 +661,7 @@ proof -
   have bound: "\<And>j. reflected j < 8"
     unfolding reflected_def first_def octal_fixed_reflect_def
     by (rule octal_first_xor_source_bound[OF integer_bound])
-  have positive: "0 < m" using accepted unfolding octal_issuer_check_def Let_def by auto
+  have positive: "0 < m" using accepted unfolding octal_issuer_core_def Let_def by auto
   have binding: "octal_issuer_source_binding w first reflected start"
     using octal_issuer_checked_source_binding[OF accepted digit_binding]
     unfolding first_def reflected_def by simp
@@ -709,7 +726,7 @@ qed
 lemma octal_issuer_example_checked:
   "octal_checked_result (Octal_Rational 8 7) 2 (-2) 3 octal_issuer_example_witness =
     Some (1, -2, [5,5,5], 1)"
-  by (simp add: octal_checked_result_def octal_issuer_check_def octal_issuer_example_witness_def
+  by (simp add: octal_checked_result_def octal_issuer_check_def octal_issuer_core_def octal_issuer_example_witness_def
       octal_issuer_source_bracket_def octal_issuer_encoded_def octal_encode_def
       octal_issuer_reflected_def octal_issuer_first_def octal_product_digit_def octal_carry_step_def
       list_all_iff octal_issuer_upt_one octal_issuer_upt_three Let_def)
@@ -717,7 +734,7 @@ lemma octal_issuer_example_checked:
 lemma octal_issuer_example_tampered_result:
   "octal_checked_result (Octal_Rational 8 7) 2 (-2) 3
     (octal_issuer_example_witness\<lparr>returned_digits := [4,5,5]\<rparr>) = None"
-  by (simp add: octal_checked_result_def octal_issuer_check_def octal_issuer_example_witness_def
+  by (simp add: octal_checked_result_def octal_issuer_check_def octal_issuer_core_def octal_issuer_example_witness_def
       octal_issuer_source_bracket_def octal_issuer_encoded_def octal_encode_def
       octal_issuer_reflected_def octal_issuer_first_def octal_product_digit_def octal_carry_step_def
       list_all_iff octal_issuer_upt_one octal_issuer_upt_three Let_def)
@@ -725,7 +742,7 @@ lemma octal_issuer_example_tampered_result:
 lemma octal_issuer_example_tampered_source:
   "octal_checked_result (Octal_Rational 8 7) 2 (-2) 3
     (octal_issuer_example_witness\<lparr>fraction_msd := [1,1,2]\<rparr>) = None"
-  by (simp add: octal_checked_result_def octal_issuer_check_def octal_issuer_example_witness_def
+  by (simp add: octal_checked_result_def octal_issuer_check_def octal_issuer_core_def octal_issuer_example_witness_def
       octal_issuer_source_bracket_def octal_issuer_encoded_def octal_encode_def
       octal_issuer_reflected_def octal_issuer_first_def octal_product_digit_def octal_carry_step_def
       list_all_iff octal_issuer_upt_one octal_issuer_upt_three Let_def)
@@ -740,7 +757,7 @@ ML \<open>
     octal_issuer_integer_digit_from_floor octal_issuer_source_digits_from_floor octal_issuer_decode_nth octal_issuer_decode_drop
     octal_issuer_decode_bound octal_floor_divide_nat octal_floor_scaled_prefix octal_issuer_exact_source_sound octal_source_digit_position octal_issuer_input_source octal_issuer_first_source
     octal_issuer_reflected_source octal_issuer_checked_source_binding octal_issuer_rational_floor octal_issuer_root_floor
-    octal_issuer_product_length octal_issuer_product_nth octal_issuer_check_components octal_issuer_rational_bracket
+    octal_issuer_product_length octal_issuer_product_nth octal_issuer_check_components octal_issuer_check_core octal_issuer_core_components octal_issuer_rational_bracket
     octal_issuer_root_bracket octal_issuer_checked_band_transfer octal_issuer_source_sound};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Untrusted octal issuer checker";

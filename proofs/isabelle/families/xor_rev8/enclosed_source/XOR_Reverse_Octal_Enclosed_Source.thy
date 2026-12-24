@@ -3,9 +3,9 @@ theory XOR_Reverse_Octal_Enclosed_Source
 begin
 
 text \<open>The enclosure must come from an independently established source.
-The existing issuer checks a rational or root witness; its acceptance alone
-is not a pi enclosure or a refinement of the Python checker.  The bounds
-below additionally bind its encoded word to the intended real source.\<close>
+The common issuer core checks the finite shape, product, carry and band.
+An independently established enclosure additionally binds its encoded word
+to the intended real source. This is not a refinement of the Python checker.\<close>
 
 lemma octal_enclosure_floor:
   fixes x lo hi :: real
@@ -34,7 +34,7 @@ lemma octal_pi_offset_enclosure_floor:
 
 corollary octal_pi_offset_issuer_sound:
   fixes lo hi x :: real
-  assumes accepted: "octal_issuer_check source m start count w"
+  assumes accepted: "octal_issuer_core m start count w"
     and nonneg: "0 \<le> real offset + pi"
     and lower: "lo \<le> pi" and upper: "pi < hi"
     and cell_lower: "real (octal_issuer_encoded w) \<le>
