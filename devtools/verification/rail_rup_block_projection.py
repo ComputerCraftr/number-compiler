@@ -74,3 +74,41 @@ def render(data: ImportedRup, seed: int, cut: int) -> str:
         ' val _ = if Thm_Deps.has_skip_proof checked then error "skipped proof" else ();\n'
         "\\<close>\n\nend\n"
     )
+
+
+def render_check(seed: int, cut: int) -> str:
+    """Render the common conditional HOL check for one registered fixture."""
+    if not supported_fixture(seed, cut):
+        raise ValueError("unsupported fixture")
+    name = f"rail_{seed}_{cut}"
+    theory = f"Rail_RUP_{seed}_{cut}"
+    return (
+        f"theory {theory}_Blocked\n"
+        f"  imports {theory}_Projection\n"
+        "begin\n\n"
+        "text \\<open>The equations compare the complete imported database with the\n"
+        "  ordered block witness, and the selected blocks with the smaller database.\n"
+        "  The smaller proof is independently checked in the kernel. It is not\n"
+        "  asserted in HOL to be a transformation of the original LRAT trace.\\<close>\n\n"
+        f"lemma {name}_full_blocks:\n"
+        f'  "{name}_db = concat (map snd {name}_blocks)"\n'
+        f"  unfolding {name}_db_def {name}_blocks_def by simp\n\n"
+        f"lemma {name}_selected_blocks:\n"
+        f'  "{name}_small_db = rup_selected_blocks {name}_blocks"\n'
+        f"  unfolding {name}_small_db_def {name}_blocks_def by simp\n\n"
+        f"lemma {name}_small_refutation:\n"
+        f'  "rup_refutation {name}_small_db {name}_small_proof"\n'
+        f"  unfolding {name}_small_db_def {name}_small_proof_def\n"
+        "    rup_flip_def rup_remaining_def\n"
+        "  by code_simp\n\n"
+        f"theorem {name}_full_unsatisfiable:\n"
+        f'  "\\<not> rup_model v {name}_db"\n'
+        f"  by (rule rup_blocks_unsatisfiable[OF {name}_full_blocks\n"
+        f"      {name}_selected_blocks {name}_small_refutation])\n\n"
+        "ML \\<open>\n"
+        f" val checked = @{{thms {name}_full_blocks {name}_selected_blocks\n"
+        f"   {name}_small_refutation {name}_full_unsatisfiable}};\n"
+        ' val _ = if null (Thm_Deps.all_oracles checked) then () else error "oracle";\n'
+        ' val _ = if Thm_Deps.has_skip_proof checked then error "skipped proof" else ();\n'
+        "\\<close>\n\nend\n"
+    )

@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from devtools.verification.rail_rup_block_projection import project
+from devtools.verification.rail_rup_block_projection import project, render_check
 from devtools.verification.rail_rup_block_projection import render as render_projection
 from devtools.verification.rail_rup_import import parse, render, verify_snapshot
 from devtools.verification.rup_lrat import verify
@@ -32,6 +32,27 @@ _FIXTURE = Path(__file__).with_name("rail_rup_fixtures")
             "rail_rup_37_blocks",
             "6fda822fe9469715102466dcfaa050082e347bb5164e1d97820b3a02547f68a9",
             "eef6e805300f29ec794d16461bc44f0e5366c9d0d721e5c2bee21564c3171d3d",
+        ),
+        (
+            12,
+            108,
+            "rail_rup_12_108_blocks",
+            "2f8adfb8e9ca1917603cd1eefea69a10b75f72be1838a997fce25f1e101bc68c",
+            "f2df2e31bcf52882627f5ea250b838cde264fef7184752bcf70217eb28080269",
+        ),
+        (
+            97,
+            158,
+            "rail_rup_97_158_blocks",
+            "a4f8e5f9d007e4490ed521d60ba23acfaff761ab2d7c567acbb8a69087862fed",
+            "2098ef0d3d5e93d9180d9ef13f8075789a0a194b86579fae1dc7459b723fb4cb",
+        ),
+        (
+            196,
+            152,
+            "rail_rup_196_152_blocks",
+            "feff74726d897f7e380895ccc1ba0ccc9601dd79757c1537f428777d016a34ce",
+            "123c230e46f9ceccdcb722eb17ec2bfd5336629d86921e7fe841b7f0fd5018cb",
         ),
         (
             97,
@@ -59,14 +80,14 @@ def test_pilot_import_matches_pinned_cnf_and_lrat(
     theory_dir = _ROOT / "proofs/isabelle/shared/arithmetic" / directory
     theory = theory_dir / f"Rail_RUP_{seed}_{cut}.thy"
     assert theory.read_text(encoding="ascii") == render(
-        imported, seed, cut, clauses_per_row=4 if seed == 37 else 1
+        imported, seed, cut, clauses_per_row=4 if directory.endswith("blocks") else 1
     )
     projected = render_projection(imported, seed, cut)
     for suffix in ("blocks", "small_db", "small_proof"):
         assert f"definition rail_{seed}_{cut}_{suffix}" in projected
     with pytest.raises(ValueError, match="unsupported fixture"):
         render_projection(imported, seed, -1)
-    if seed == 97:
+    if (seed, cut) == (97, 157):
         pilot = (theory_dir / "Rail_RUP_97_157_Compact.thy").read_text(encoding="ascii")
         match = re.search(r"rail_97_157_used = \[([0-9,]+)\]", pilot)
         assert match is not None
@@ -82,11 +103,21 @@ def test_pilot_import_matches_pinned_cnf_and_lrat(
         assert actual == expected
 
 
+@pytest.mark.parametrize(
+    ("seed", "cut", "directory"),
+    [
+        (37, 188, "rail_rup_37_blocks"),
+        (12, 108, "rail_rup_12_108_blocks"),
+        (97, 158, "rail_rup_97_158_blocks"),
+        (196, 152, "rail_rup_196_152_blocks"),
+    ],
+)
 def test_block_projection_matches_original_and_rejects_forward_hint(
-    tmp_path: Path,
+    tmp_path: Path, seed: int, cut: int, directory: str
 ) -> None:
-    cnf = (_FIXTURE / "seed37-cut188-cover-return.cnf").read_bytes()
-    proof = (_FIXTURE / "seed37-cut188-cover-return.lrat").read_bytes()
+    stem = f"seed{seed}-cut{cut}-cover-return"
+    cnf = (_FIXTURE / f"{stem}.cnf").read_bytes()
+    proof = (_FIXTURE / f"{stem}.lrat").read_bytes()
     data = parse(cnf, proof)
     blocks, lines = project(data)
     assert tuple(clause for _, group in blocks for clause in group) == data.clauses
@@ -131,11 +162,11 @@ def test_block_projection_matches_original_and_rejects_forward_hint(
         len(compact),
         len(lines),
     )
-    generated = (
-        _ROOT
-        / "proofs/isabelle/shared/arithmetic/rail_rup_37_blocks/Rail_RUP_37_188_Projection.thy"
-    )
-    assert generated.read_text(encoding="ascii") == render_projection(data, 37, 188)
+    theory_dir = _ROOT / "proofs/isabelle/shared/arithmetic" / directory
+    generated = theory_dir / f"Rail_RUP_{seed}_{cut}_Projection.thy"
+    assert generated.read_text(encoding="ascii") == render_projection(data, seed, cut)
+    checked = theory_dir / f"Rail_RUP_{seed}_{cut}_Blocked.thy"
+    assert checked.read_text(encoding="ascii") == render_check(seed, cut)
     bad = replace(
         data, lines=((data.lines[0][0], (len(data.clauses) + 1,)), *data.lines[1:])
     )
