@@ -30,28 +30,75 @@ lemma even_chart_padded_valid:
   shows "list_all (\<lambda>x. x < b) (even_pair_digits (even_chart_pack digits))"
   using assms by (simp add: even_chart_unpack)
 
+lemma even_chart_trim_valid:
+  assumes "list_all P digits"
+  shows "list_all P (even_high_trim (rev digits))"
+  using even_high_trim_decomposition[of "rev digits"] assms
+  by (auto simp: list_all_append)
+
+lemma even_chart_source_nonempty:
+  assumes "even_word_value b digits > 0"
+  shows "even_high_trim (rev digits) \<noteq> []"
+proof
+  assume empty: "even_high_trim (rev digits) = []"
+  have zeros: "list_all ((=) 0) (rev digits)"
+    using even_high_trim_decomposition[of "rev digits"] empty by simp
+  have "list_all ((=) 0) digits" using zeros by simp
+  then have "even_word_value b digits = 0"
+    by (induction digits) auto
+  with assms show False by simp
+qed
+
 lemma even_chart_constructs_source_contract:
   fixes m d seed :: nat and digits :: "nat list"
   defines "chart \<equiv> even_high_trim (rev digits)"
   assumes "0 < m" "0 < d" "2 \<le> m" "4 \<le> m*d" "m*d \<le> 16"
     "2 dvd m*d" "0 < seed" "even_word_value (m*d) digits = seed"
     "even_high_trim digits = digits" "list_all (\<lambda>x. x < m*d) digits"
-    "chart \<noteq> []" "length chart \<le> 64"
-    "list_all (\<lambda>x. x < m*d) chart"
+    "length digits \<le> 64"
   shows "even_physical_source_contract m d seed digits (even_chart_pack chart)"
 proof -
+  have chart_width: "length chart \<le> length digits"
+    using even_high_trim_width[of "rev digits"] by (simp add: chart_def; linarith)
+  have chart_nonempty: "chart \<noteq> []"
+    using even_chart_source_nonempty[of "m*d" digits] assms(7,8)
+    by (simp add: chart_def)
+  have chart_valid: "list_all (\<lambda>x. x < m*d) chart"
+    using even_chart_trim_valid[OF assms(10)] by (simp add: chart_def)
   have len: "length (even_chart_pack chart) \<le> 32"
-    using even_chart_pack_width[of chart] assms(12)
+    using even_chart_pack_width[of chart] assms(11) chart_width
       mod_less_divisor[of "length chart" 2] by linarith
   have positive: "0 < length (even_chart_pack chart)"
-    using even_chart_pack_nonempty[OF assms(11)] by simp
+    using even_chart_pack_nonempty[OF chart_nonempty] by simp
   have valid: "list_all (\<lambda>x. x < m*d) (even_pair_digits (even_chart_pack chart))"
-    by (rule even_chart_padded_valid) (use assms in auto)
+    by (rule even_chart_padded_valid) (use assms chart_valid in auto)
   have padding: "length chart mod 2 \<le> 1"
     using mod_less_divisor[of "length chart" 2] by linarith
   show ?thesis
     using assms positive len valid padding even_chart_unpack[of chart]
     unfolding even_physical_source_contract_def chart_def by blast
+qed
+
+lemma even_chart_cell_value:
+  "even_word_value (b*b) (map (\<lambda>(lo,hi). lo + b*hi) cells) =
+    even_word_value b (even_pair_digits cells)"
+  by (induction cells) (auto simp: algebra_simps split: prod.splits)
+
+lemma even_chart_issued_number:
+  assumes canonical: "even_high_trim digits = digits" and multiplier: "0 < m"
+  defines "chart \<equiv> even_high_trim (rev digits)"
+  shows "even_word_value (b*b)
+      (map (\<lambda>(lo,hi). lo + b*hi) (even_chart_pack chart)) =
+    even_word_value b (even_word_reflected_step b m digits) div m"
+proof -
+  have packed: "even_word_value (b*b)
+      (map (\<lambda>(lo,hi). lo + b*hi) (even_chart_pack chart)) = even_word_value b chart"
+    by (simp add: even_chart_cell_value even_chart_unpack even_word_append_high_zeros)
+  have step: "even_word_value b (even_word_reflected_step b m digits) =
+      m * even_word_value b chart"
+    using even_word_reflected_step_value[of b m digits] canonical
+    by (simp add: chart_def even_high_trim_value)
+  show ?thesis using packed step multiplier by simp
 qed
 
 text \<open>Both physical exterior ports are explicit in the trace: the incoming
@@ -92,8 +139,10 @@ lemma even_issued_chart_three_physical_steps:
 
 ML \<open>
  val checked = @{thms even_chart_unpack even_chart_pack_width
-   even_chart_pack_nonempty even_chart_padded_valid
-   even_chart_constructs_source_contract even_chart_near_seam
+   even_chart_pack_nonempty even_chart_padded_valid even_chart_trim_valid
+   even_chart_source_nonempty
+   even_chart_constructs_source_contract even_chart_cell_value
+   even_chart_issued_number even_chart_near_seam
    even_chart_far_seam even_chart_terminal_seam even_issued_chart_three_physical_steps};
  val _ = if null (Thm_Deps.all_oracles checked) then () else error "oracle";
  val _ = if Thm_Deps.has_skip_proof checked then error "skipped proof" else ();
