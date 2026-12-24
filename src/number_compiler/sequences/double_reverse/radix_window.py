@@ -143,7 +143,7 @@ def root_even_band(
         if radicand.offset.bit_length() > max_state_bits:
             raise BudgetExhausted(f"{label} pi source exceeds --max-state-bits")
     else:
-        raise TypeError("radix window requires a root or pi source")
+        raise ValueError("radix window requires an exact Fraction or PiOffset")
     require_integer(start, "radix window start")
     require_integer(count, "radix window count", 1, 4096)
     require_integer(max_work, "maximum radix-window work", 1)
