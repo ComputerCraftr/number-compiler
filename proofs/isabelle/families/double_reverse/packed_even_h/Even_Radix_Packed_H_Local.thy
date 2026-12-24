@@ -17,7 +17,7 @@ proof -
   have second: "m * (x mod d) + m = m * Suc (x mod d)"
     by (simp add: algebra_simps)
   have third: "m * Suc (x mod d) \<le> m * d"
-    using rest by (intro mult_le_mono1) simp
+    by (rule mult_left_mono) (use rest in simp_all)
   show ?thesis using first second third by linarith
 qed
 
