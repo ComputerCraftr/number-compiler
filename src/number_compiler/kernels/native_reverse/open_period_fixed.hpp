@@ -1,4 +1,5 @@
-#pragma once
+#ifndef NUMBER_COMPILER_OPEN_PERIOD_FIXED_HPP
+#define NUMBER_COMPILER_OPEN_PERIOD_FIXED_HPP
 
 #include "packed_even_h.hpp"
 #include <cstdint>
@@ -47,3 +48,4 @@ inline Result check(std::uint64_t numerator, std::uint64_t denominator,
     return result;
 }
 } // namespace open_period_fixed
+#endif

@@ -1,4 +1,5 @@
-#pragma once
+#ifndef NUMBER_COMPILER_OPEN_PERIOD_FIXED_BINDING_HPP
+#define NUMBER_COMPILER_OPEN_PERIOD_FIXED_BINDING_HPP
 
 #include "open_period_fixed.hpp"
 #include <Python.h>
@@ -49,3 +50,4 @@ inline PyObject *call(PyObject * /*unused*/, PyObject *args) {
                          result.source_digits, 0U, 0U, 0U);
 }
 } // namespace open_period_fixed_binding
+#endif
