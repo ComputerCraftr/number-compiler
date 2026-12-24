@@ -7,7 +7,11 @@ import pytest
 
 from devtools.verification import rail_cycle_rup, rail_overlap
 from devtools.verification.rail_cycle_source_verify import verify_source_return
-from devtools.verification.rail_joint_invariant import scan_fixture
+from devtools.verification.rail_joint_invariant import (
+    advance_rail_aperture,
+    rail_prefix_image,
+    scan_fixture,
+)
 from devtools.verification.rup_lrat import verify
 
 
@@ -143,3 +147,35 @@ def test_rup_checks_the_bound_snapshot(tmp_path: Path) -> None:
     assert verify(cnf, proof) == (1, 2, 1)
     with pytest.raises(ValueError, match="boundary CNF"):
         verify(cnf, proof, expected_cnf=b"p cnf 1 1\n1 0\n")
+
+
+def test_seed196_first_image_distinguishes_feedback_and_both_exteriors() -> None:
+    fixture = rail_cycle_rup.source_fixture(196, 151)
+    rail = scan_fixture(fixture).far
+
+    def word(tick: int, start: int, stop: int) -> bytes:
+        return bytes(rail[cut][tick] for cut in range(start, stop))
+
+    prefix = word(3005, 1, 151)
+    successor = word(3006, 1, 151)
+    assert prefix == word(3197, 1, 151)
+    assert successor == word(3198, 1, 151)
+    assert prefix[-8:] == bytes(map(int, "60720232"))
+    assert successor[-8:] == bytes(map(int, "21440465"))
+    assert rail_prefix_image(fixture, 3005, prefix, 5) == successor
+    assert rail_prefix_image(fixture, 3005, prefix, 0) == successor[:-1] + bytes([4])
+
+    aperture = word(3005, 151, 161)
+    assert aperture == bytes(map(int, "7932135535"))
+    assert word(3197, 151, 161) == bytes(map(int, "7608442258"))
+    assert word(3198, 151, 161) == bytes(map(int, "5216884517"))
+    images = {
+        advance_rail_aperture(fixture, 3005, prefix[-1], aperture, exterior)
+        for exterior in (0, 5)
+    }
+    assert images == {bytes(map(int, "5864271070")), bytes(map(int, "5864271071"))}
+    assert word(3006, 151, 161) in images
+    windows = tuple(frozenset([aperture[i : i + 5]]) for i in range(6))
+    result = rail_overlap.advance_rail_windows(windows, prefix[-1], True, False, 2)
+    for index, bucket in enumerate(result):
+        assert bucket == {image[index : index + 5] for image in images}
