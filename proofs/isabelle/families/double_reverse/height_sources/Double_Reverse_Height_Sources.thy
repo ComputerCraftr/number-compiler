@@ -39,6 +39,12 @@ proof -
     by (simp only: witness0_F_def n of_nat_power of_nat_add of_nat_mult of_nat_numeral of_nat_1)
 qed
 
+text \<open>Changing the final digit of the common literal from 2 to 3 is
+excluded by the already checked strict upper bracket.\<close>
+lemma witness0_last_digit_mutation_rejected:
+  "\<not> ((witness0_S + 1)^2 < 2*witness0_F^2)"
+  using source_root by linarith
+
 lemma witness0_root: "0 < witness0_S \<and> witness0_S^2 < 2*witness0_F^2 \<and> 2*witness0_F^2 < (witness0_S+1)^2"
   using source_root by (simp only: witness0_S_def witness0_F_def witness0_S_def witness0_F_def)
 
@@ -84,7 +90,7 @@ proof -
 qed
 
 ML \<open>
-  val checked = @{thms witness0_root witness1_root witness2_root witness3_root
+  val checked = @{thms witness0_last_digit_mutation_rejected witness0_root witness1_root witness2_root witness3_root
        witness0_scaled witness1_scaled witness2_scaled witness3_scaled};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Untrusted source brackets";
