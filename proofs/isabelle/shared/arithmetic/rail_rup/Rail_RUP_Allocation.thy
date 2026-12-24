@@ -66,7 +66,20 @@ next
   have tail: "\<And>zs z. zs \<in> set (rail_allocate (start+n) ns) \<Longrightarrow>
       z \<in> set zs \<Longrightarrow> start+n \<le> z"
     by (rule rail_allocate_above)
-  show ?case using Cons.prems Cons.IH[of "start+n"] tail by auto
+  have apart: "\<And>zs. zs \<in> set (rail_allocate (start+n) ns) \<Longrightarrow>
+      set [start..<start+n] \<inter> set zs = {}"
+  proof -
+    fix zs
+    assume mem: "zs \<in> set (rail_allocate (start+n) ns)"
+    have ge: "set zs \<subseteq> {start+n..}" using tail[OF mem] by auto
+    show "set [start..<start+n] \<inter> set zs = {}" using ge by auto
+  qed
+  have xcase: "xs = [start..<start+n] \<or> xs \<in> set (rail_allocate (start+n) ns)"
+    using Cons.prems(1) by simp
+  have ycase: "ys = [start..<start+n] \<or> ys \<in> set (rail_allocate (start+n) ns)"
+    using Cons.prems(2) by simp
+  show ?case using xcase ycase Cons.prems(3) Cons.IH[of "start+n"] apart
+    by (metis Int_commute)
 qed
 
 lemma rail_allocate_separate_prefix:
