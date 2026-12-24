@@ -67,6 +67,7 @@ def test_default_admission_preserves_work_and_budget(
     seed = 1 << 400_000
     ledger = ResourceLedger()
     owner = ledger.register("ring-default-test", "scratch")
+    monkeypatch.setattr(reflected_h_power, "may_have_small_period", lambda *_: True)
     monkeypatch.setattr(
         reflected_h_power,
         "_admit_padded_h_inlet",
@@ -84,6 +85,44 @@ def test_default_admission_preserves_work_and_budget(
         assert not reflected_h_power.native_periodic_source_enabled(
             seed, 1793, 5, 500_000, ledger, owner
         )
+        assert ledger.account_usage(owner) == (0, 0)
+    finally:
+        ledger.mark_disposed(owner)
+
+
+def test_dense_auto_rejects_before_inlet_but_explicit_does_not(
+    monkeypatch: pytest.MonkeyPatch, ring_environment: None
+) -> None:
+    import hashlib
+
+    dense = int.from_bytes(
+        hashlib.shake_256(b"ring-default-dense").digest(51_000), "big"
+    )
+    ledger = ResourceLedger()
+    owner = ledger.register("ring-dense-prefilter", "scratch")
+    calls: list[int] = []
+
+    def inlet(*_args: int) -> tuple[tuple[int, ...], int]:
+        calls.append(1)
+        return (12,) * 1024, 896
+
+    monkeypatch.setattr(reflected_h_power, "_admit_padded_h_inlet", inlet)
+    monkeypatch.setattr(reflected_h_power, "periodic_cell_parts", lambda _: (0, 0, 1))
+    try:
+        assert not reflected_h_power.native_periodic_source_enabled(
+            dense, 2049, 5, 500_000, ledger, owner
+        )
+        assert not calls
+        for key in (
+            "NUMBER_COMPILER_ENABLE_PERIODIC_NATIVE",
+            "NUMBER_COMPILER_ENABLE_PERIODIC_NATIVE_X5",
+            "NUMBER_COMPILER_ENABLE_NATIVE_REVERSE",
+        ):
+            monkeypatch.setenv(key, "1")
+        assert reflected_h_power.native_periodic_source_enabled(
+            dense, 2049, 5, 500_000, ledger, owner
+        )
+        assert len(calls) == 1
         assert ledger.account_usage(owner) == (0, 0)
     finally:
         ledger.mark_disposed(owner)

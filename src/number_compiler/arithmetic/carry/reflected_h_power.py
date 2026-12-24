@@ -20,9 +20,11 @@ from number_compiler.arithmetic.automata.temporal_cone import (
 )
 from number_compiler.arithmetic.carry.decimal_slp_action import multiply_decimal_slp
 from number_compiler.arithmetic.carry.reflected_h_periodic import (
+    automatic_five_periodic_requested,
     periodic_cell_parts,
     periodic_kernels,
 )
+from number_compiler.arithmetic.carry.reflected_h_prefilter import may_have_small_period
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.fields.radix import (
     digits_lsd,
@@ -74,10 +76,13 @@ def native_periodic_source_enabled(
         or steps > 2049
         or ledger.max_nodes is not None
         or ledger.max_cache_entries is not None
-        or periodic_kernels(
-            multiplier, auto=_measured_five_ring_default(seed, steps, multiplier)
-        )
-        is None
+    ):
+        return False
+    auto = _measured_five_ring_default(seed, steps, multiplier)
+    if periodic_kernels(multiplier, auto=auto) is None:
+        return False
+    if automatic_five_periodic_requested(multiplier, auto=auto) and not (
+        may_have_small_period(seed, steps)
     ):
         return False
     width = (seed.bit_length() * 30103 + 99999) // 100000 + 1

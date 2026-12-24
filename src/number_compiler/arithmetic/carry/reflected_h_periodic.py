@@ -7,6 +7,23 @@ from collections.abc import Callable
 from typing import cast
 
 
+def automatic_five_periodic_requested(multiplier: int, *, auto: bool) -> bool:
+    """Identify the unset-flag default without changing explicit opt-in."""
+    return (
+        auto
+        and multiplier == 5
+        and all(
+            os.environ.get(key) is None
+            for key in (
+                "NUMBER_COMPILER_ENABLE_PERIODIC_NATIVE",
+                "NUMBER_COMPILER_ENABLE_PERIODIC_NATIVE_X5",
+                "NUMBER_COMPILER_ENABLE_NATIVE_REVERSE",
+                "NUMBER_COMPILER_ENABLE_5REV10_NATIVE",
+            )
+        )
+    )
+
+
 def periodic_kernels(
     multiplier: int,
     *,
@@ -21,19 +38,8 @@ def periodic_kernels(
     periodic = os.environ.get("NUMBER_COMPILER_ENABLE_PERIODIC_NATIVE")
     five = os.environ.get("NUMBER_COMPILER_ENABLE_PERIODIC_NATIVE_X5")
     reverse = os.environ.get("NUMBER_COMPILER_ENABLE_NATIVE_REVERSE")
-    explicit = (
-        periodic == "1"
-        and (multiplier != 5 or five == "1")
-        and reverse == "1"
-    )
-    automatic = (
-        auto
-        and multiplier == 5
-        and periodic is None
-        and five is None
-        and reverse is None
-        and os.environ.get("NUMBER_COMPILER_ENABLE_5REV10_NATIVE") is None
-    )
+    explicit = periodic == "1" and (multiplier != 5 or five == "1") and reverse == "1"
+    automatic = automatic_five_periodic_requested(multiplier, auto=auto)
     if multiplier not in (2, 5) or not (explicit or automatic):
         return None
     from number_compiler.kernels import reflected_multiply_module
