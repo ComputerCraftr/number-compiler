@@ -28,9 +28,9 @@ def test_installed_packed_even_h_batch_order(radix: int, multiplier: int) -> Non
     divisor = radix // multiplier
     source = bytes((1, radix * radix - 1, radix + 2))
     row = source
-    expected_ports = []
+    expected_ports: list[int] = []
     for _ in range(4):
-        output = []
+        output: list[int] = []
         for index, current in enumerate(row):
             previous = row[index - 1]
             lp, hp = previous % radix, previous // radix

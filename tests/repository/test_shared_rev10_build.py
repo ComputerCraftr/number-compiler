@@ -1,14 +1,26 @@
 """Shared rev10 object is complete and isolated before extension workers run."""
 
+from importlib import import_module
 from pathlib import Path
 from runpy import run_path
 from threading import Lock
 from typing import Protocol, cast
 
 import pytest
-import setuptools
-from setuptools import Distribution, Extension
-from setuptools.command.build_ext import build_ext
+
+setuptools = import_module("setuptools")
+build_ext = import_module("setuptools.command.build_ext").build_ext
+
+
+class Extension(Protocol):
+    name: str
+    sources: list[str]
+    depends: list[str]
+    extra_objects: list[str]
+    include_dirs: list[str]
+    undef_macros: list[str]
+    define_macros: list[tuple[str, str | None]]
+    extra_compile_args: list[str]
 
 
 class FakeCompiler:
@@ -42,9 +54,13 @@ class Builder(Protocol):
 def _builder(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Builder:
     monkeypatch.setenv("NUMBER_COMPILER_BUILD_NATIVE_REVERSE", "1")
     monkeypatch.setenv("NUMBER_COMPILER_BUILD_REFLECTED_MULTIPLY", "1")
-    monkeypatch.setattr(setuptools, "setup", lambda **_kwargs: None)
+
+    def capture_setup(**_kwargs: object) -> None:
+        pass
+
+    monkeypatch.setattr(setuptools, "setup", capture_setup)
     package = run_path("setup.py")
-    command = cast(Builder, package["NativeBuildExt"](Distribution()))
+    command = cast(Builder, package["NativeBuildExt"](setuptools.Distribution()))
     command.extensions = [
         extension
         for extension in package["extensions"]
@@ -90,8 +106,8 @@ def test_shared_pic_precedes_workers_and_preserves_compile_inputs(
     assert command.extensions is original
     assert len(command.compiler.calls) == 1
     call = command.compiler.calls[0]
-    sources = call["sources"]
-    dependencies = call["depends"]
+    sources = cast(list[str], call["sources"])
+    dependencies = cast(list[str], call["depends"])
     assert isinstance(sources, list)
     assert len(sources) == 1 and sources[0].endswith("/rev10.cpp")
     assert isinstance(dependencies, list)
@@ -134,9 +150,11 @@ def test_failed_shared_compile_never_starts_workers(
     command = _builder(monkeypatch, tmp_path)
     original = command.extensions
     workers: list[object] = []
-    monkeypatch.setattr(
-        build_ext, "build_extensions", lambda worker: workers.append(worker)
-    )
+
+    def record_worker(worker: Builder) -> None:
+        workers.append(worker)
+
+    monkeypatch.setattr(build_ext, "build_extensions", record_worker)
 
     def fail_compile(*_args: object, **_kwargs: object) -> list[str]:
         raise RuntimeError("compile failed")
