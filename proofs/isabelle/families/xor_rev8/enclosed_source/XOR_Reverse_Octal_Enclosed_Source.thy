@@ -19,8 +19,8 @@ proof (rule floor_unique)
     using lower by (rule mult_left_mono) simp
   have high: "(8::real)^k * x < (8::real)^k * hi"
     using upper scale by (rule mult_strict_left_mono)
-  show "of_int (int r) \<le> (8::real)^k * x" using cell_lower low by simp
-  show "(8::real)^k * x < of_int (int r + 1)" using cell_upper high by simp
+  show "of_int (int r) \<le> (8::real)^k * x" using order_trans[OF cell_lower low] by simp
+  show "(8::real)^k * x < of_int (int r + 1)" using less_le_trans[OF high cell_upper] by simp
 qed
 
 lemma octal_pi_offset_enclosure_floor:
@@ -84,15 +84,18 @@ lemma octal_enclosure_crossing_negative:
   by simp
 
 lemma octal_pi_offset_positive_control:
-  assumes "(3::real) \<le> pi" "pi < 4"
-  shows "floor ((8::real)^0 * (real (120::nat) + pi)) = (123::int)"
-  by (rule octal_pi_offset_enclosure_floor[where lo=3 and hi=4 and k=0 and r=123 and offset=120])
-    (use assms in simp_all)
+  "floor ((8::real)^0 * (real (120::nat) + pi)) = (123::int)"
+proof -
+  have sine: "sin (pi/6) \<le> pi/6" by (rule sin_x_le_x) simp
+  have lower: "3 \<le> pi" using sine unfolding sin_30 by linarith
+  note result = octal_pi_offset_enclosure_floor[OF lower pi_less_4,
+    where k=0 and r=123 and offset=120]
+  show ?thesis using result by simp
+qed
 
 lemma octal_pi_offset_negative_control:
-  assumes "(3::real) \<le> pi" "pi < 4"
-  shows "floor (real (120::nat) + pi) \<noteq> (122::int)"
-  using octal_pi_offset_positive_control[OF assms] by simp
+  "floor (real (120::nat) + pi) \<noteq> (122::int)"
+  using octal_pi_offset_positive_control by simp
 
 ML \<open>
   val checked = @{thms octal_enclosure_floor octal_pi_offset_enclosure_floor
