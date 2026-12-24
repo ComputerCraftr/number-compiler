@@ -80,10 +80,12 @@ proof -
   have hi: "of_nat r+t < of_nat r+1/2" using assms by simp
   have lower: "(of_int (mahler_six_lower r) \<le> 1458*t) \<longleftrightarrow>
     0 \<le> 1458*t \<and> (\<forall>n\<le>6. of_int (mahler_six_low r n) \<le> 1458*t)"
-    by (simp add: mahler_six_lower_def mahler_cast_fold_max mahler_fold_max_le all_upto_six)
+    by (simp only: mahler_six_lower_def mahler_cast_fold_max mahler_fold_max_le;
+        simp add: all_upto_six)
   have upper: "(1458*t < of_int (mahler_six_upper r)) \<longleftrightarrow>
     1458*t < 729 \<and> (\<forall>n\<le>6. 1458*t < of_int (mahler_six_high r n))"
-    by (simp add: mahler_six_upper_def mahler_cast_fold_min mahler_fold_min_gt all_upto_six)
+    by (simp only: mahler_six_upper_def mahler_cast_fold_min mahler_fold_min_gt;
+        simp add: all_upto_six)
   show ?thesis
     using safe_prefix_exact[OF lo hi, of 6] assms lower upper
       mahler_six_scaled_bounds[of _ r t]
@@ -162,9 +164,16 @@ lemma mahler_six_terminal_only_refused:
 
 lemma mahler_six_strict_endpoint_controls:
   "safe_prefix 6 (4 + 52/243)" "\<not> safe_prefix 6 (4 + 2/9)"
-  using mahler_six_fold_exact[of "52/243" 4] mahler_six_fold_exact[of "2/9" 4]
-  by (simp_all add: mahler_six_lower_def mahler_six_upper_def mahler_six_low_def
-      mahler_six_high_def mahler_D_step_def; linarith)
+proof -
+  show "safe_prefix 6 (4 + 52/243)"
+    using mahler_six_fold_exact[where r=4 and t="52/243"]
+    by (simp add: mahler_six_lower_def mahler_six_upper_def mahler_six_low_def
+        mahler_six_high_def mahler_D_step_def; linarith)
+  show "\<not> safe_prefix 6 (4 + 2/9)"
+    using mahler_six_fold_exact[where r=4 and t="2/9"]
+    by (simp add: mahler_six_lower_def mahler_six_upper_def mahler_six_low_def
+        mahler_six_high_def mahler_D_step_def; linarith)
+qed
 
 lemma mahler_six_high_fiber_control:
   "safe_prefix 6 (of_nat r + 64 + t) \<longleftrightarrow> safe_prefix 6 (of_nat r+t)"
