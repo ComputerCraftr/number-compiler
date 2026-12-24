@@ -277,16 +277,16 @@ proof -
     by (simp add: pi_id algebra_simps)
   have a_lower: "of_int (atan_integer_lower 5 scale n5) \<le>
       real scale * arctan (1 / (5::real))"
-    using a(1) by (simp add: atan_integer_lower_def)
+    using a(1) by (cases "even n5") (simp_all add: atan_integer_lower_def)
   have a_upper: "real scale * arctan (1 / (5::real)) \<le>
       of_int (atan_integer_upper 5 scale n5)"
-    using a(2) by (simp add: atan_integer_upper_def)
+    using a(2) by (cases "even n5") (simp_all add: atan_integer_upper_def)
   have b_lower: "of_int (atan_integer_lower 239 scale n239) \<le>
       real scale * arctan (1 / (239::real))"
-    using b(1) by (simp add: atan_integer_lower_def)
+    using b(1) by (cases "even n239") (simp_all add: atan_integer_lower_def)
   have b_upper: "real scale * arctan (1 / (239::real)) \<le>
       of_int (atan_integer_upper 239 scale n239)"
-    using b(2) by (simp add: atan_integer_upper_def)
+    using b(2) by (cases "even n239") (simp_all add: atan_integer_upper_def)
   show "of_int (16 * atan_integer_lower 5 scale n5 - 4 * atan_integer_upper 239 scale n239)
       \<le> real scale * pi"
     using a_lower b_upper unfolding ident
