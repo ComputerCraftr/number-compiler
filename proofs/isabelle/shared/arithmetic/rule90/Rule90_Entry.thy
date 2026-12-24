@@ -92,11 +92,16 @@ proof -
 qed
 
 ML \<open>
-  val entry_audit = @{thms rule90_entry_q_geometric rule90_entry_q_identity
-    rule90_entry_base_geometric rule90_entry_power_is_one_digit
-    rule90_seed_one_entry_under_one_digit_contract rule90_seed_one_entry_tick};
-  val _ = if Thm_Deps.has_skip_proof entry_audit orelse not (null (Thm_Deps.all_oracles entry_audit))
-    then error "Rule90 entry bridge uses an oracle" else ();
+ val checked = @{thms
+   rule90_entry_q_geometric
+   rule90_entry_q_identity
+   rule90_entry_base_geometric
+   rule90_entry_q_at_least_two
+   rule90_entry_power_is_one_digit
+   rule90_seed_one_entry_under_one_digit_contract
+   rule90_seed_one_entry_tick};
+ val _ = if null (Thm_Deps.all_oracles checked) then () else error "oracle";
+ val _ = if Thm_Deps.has_skip_proof checked then error "skipped proof" else ();
 \<close>
 
 end

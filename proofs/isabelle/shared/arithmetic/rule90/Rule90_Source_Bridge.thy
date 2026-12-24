@@ -198,11 +198,27 @@ lemma rule90_step_equal_on_window:
   using halo transition rule90_step_equal_on_demand by blast
 
 ML \<open>
-  val rule90_audit = @{thms rule90_source_step rule90_step_equal_on_demand
-    rule90_step_equal_on_window rule90_even_position_binomial
-    rule90_lucas_submask rule90_source_even_submask};
-  val _ = if Thm_Deps.has_skip_proof rule90_audit orelse not (null (Thm_Deps.all_oracles rule90_audit))
-    then error "Rule90 source bridge uses an oracle" else ();
+ val checked = @{thms
+   rule90_source_step
+   rule90_source_negative
+   rule90_source_odd_position
+   rule90_even_position_coefficient
+   rule90_coefficient_binomial
+   rule90_even_position_binomial
+   rule90_binomial_double
+   rule90_binomial_double_odd
+   rule90_submask_even_even
+   rule90_even_double_neq_suc_double
+   rule90_submask_odd_even
+   rule90_submask_even_odd
+   rule90_submask_odd_odd
+   rule90_lucas_submask
+   rule90_source_even_submask
+   rule90_submask_from_lucas
+   rule90_step_equal_on_demand
+   rule90_step_equal_on_window};
+ val _ = if null (Thm_Deps.all_oracles checked) then () else error "oracle";
+ val _ = if Thm_Deps.has_skip_proof checked then error "skipped proof" else ();
 \<close>
 
 end

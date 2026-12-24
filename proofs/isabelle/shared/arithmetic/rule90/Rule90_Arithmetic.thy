@@ -334,17 +334,30 @@ next
 qed
 
 ML \<open>
-  val arithmetic_audit = @{thms rule90_four_geometric rule90_four_sum
-    rule90_packed_source_sum rule90_factor_subsets
-    rule90_factor_distinct_support rule90_factor_remove rule90_factor_to_packed
-    rule90_weight_horner rule90_weight_bit rule90_weight_injective
-    rule90_source_bits_weight rule90_source_submask_image rule90_source_factor_product
-    rule90_half_base_if_cover rule90_missing_submask_strict
-    rule90_half_base_iff_cover rule90_dyadic_submask_cover
-    rule90_dyadic_half_base rule90_cover_is_dyadic
-    rule90_half_base_iff_dyadic};
-  val _ = if Thm_Deps.has_skip_proof arithmetic_audit orelse not (null (Thm_Deps.all_oracles arithmetic_audit))
-    then error "Rule90 arithmetic bridge uses an oracle" else ();
+ val checked = @{thms
+   rule90_four_geometric
+   rule90_four_sum
+   rule90_packed_source_sum
+   rule90_weight_horner
+   rule90_weight_bit
+   rule90_weight_injective
+   rule90_source_bits_subset
+   rule90_source_bits_weight
+   rule90_source_submask_image
+   rule90_factor_subsets
+   rule90_factor_distinct_support
+   rule90_factor_remove
+   rule90_factor_to_packed
+   rule90_source_factor_product
+   rule90_half_base_if_cover
+   rule90_missing_submask_strict
+   rule90_half_base_iff_cover
+   rule90_dyadic_submask_cover
+   rule90_dyadic_half_base
+   rule90_cover_is_dyadic
+   rule90_half_base_iff_dyadic};
+ val _ = if null (Thm_Deps.all_oracles checked) then () else error "oracle";
+ val _ = if Thm_Deps.has_skip_proof checked then error "skipped proof" else ();
 \<close>
 
 end
