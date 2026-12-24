@@ -25,13 +25,23 @@ lemma rail_allocate_nonempty:
   assumes positive: "\<And>n. n \<in> set sizes \<Longrightarrow> 0 < n"
     and member: "xs \<in> set (rail_allocate start sizes)"
   shows "xs \<noteq> []"
-  using positive member
-proof (induction sizes arbitrary: start)
-  case Nil
-  then show ?case by simp
-next
-  case (Cons n ns)
-  then show ?case by auto
+proof -
+  have property: "(\<forall>n \<in> set sizes. 0 < n) \<Longrightarrow>
+      xs \<in> set (rail_allocate start sizes) \<Longrightarrow> xs \<noteq> []"
+  proof (induction sizes arbitrary: start)
+    case Nil
+    then show ?case by simp
+  next
+    case (Cons n ns)
+    have head_pos: "0 < n" using Cons.prems(1) by simp
+    have tail_pos: "\<forall>k \<in> set ns. 0 < k" using Cons.prems(1) by simp
+    have head_mem: "start \<in> set [start..<start+n]" using head_pos by simp
+    have head_nonempty: "[start..<start+n] \<noteq> []" using head_mem by auto
+    have tail_nonempty: "xs \<in> set (rail_allocate (start+n) ns) \<Longrightarrow> xs \<noteq> []"
+      by (rule Cons.IH[OF tail_pos])
+    show ?case using Cons.prems(2) head_nonempty tail_nonempty by auto
+  qed
+  show ?thesis using property positive member by blast
 qed
 
 lemma rail_allocate_disjoint:
@@ -65,7 +75,8 @@ lemma rail_allocate_choices:
 proof (rule rail_picks_unique[OF group _ _ escaped])
   fix ys
   assume "ys \<in> set (rail_allocate start sizes)"
-  then show "ys \<noteq> []" by (rule rail_allocate_nonempty[OF positive])
+  then show "ys \<noteq> []"
+    by (rule rail_allocate_nonempty[where sizes=sizes and start=start, OF positive])
 next
   fix ys zs
   assume "ys \<in> set (rail_allocate start sizes)" "zs \<in> set (rail_allocate start sizes)" "ys \<noteq> zs"
