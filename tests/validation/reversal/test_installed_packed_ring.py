@@ -2,7 +2,9 @@
 
 import hashlib
 import json
+import platform
 import subprocess
+import sys
 from pathlib import Path
 from typing import Literal
 
@@ -159,3 +161,66 @@ def test_installed_owner_and_cli_against_literal(
             timeout=60,
         )
         assert hashlib.sha256(console_result.stdout.strip()).hexdigest() == digest
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize("mode", ("native", "pure"))
+@pytest.mark.parametrize("setting", ("default", "off-default"))
+def test_default_wide_owner_matches_literal_and_route(
+    oracle: Path, mode: Literal["native", "pure"], setting: str, tmp_path: Path
+) -> None:
+    here = Path(__file__).parent
+    literal = subprocess.run(
+        [str(oracle), "5", "2049", "137", "16385"],
+        check=True,
+        capture_output=True,
+        timeout=30,
+    ).stdout
+    expected = hashlib.sha256(literal).hexdigest()
+    python = installed_interpreter(mode)
+    result = subprocess.run(
+        fixture_command(
+            python,
+            here / "installed_packed_ring_fixture.py",
+            "--multiplier",
+            "5",
+            "--case",
+            "long",
+            "--cache",
+            "fresh",
+            "--surface",
+            "owner",
+            "--enabled",
+            setting,
+            "--expected-sha256",
+            expected,
+            "--trace",
+        ),
+        cwd=tmp_path,
+        env=installed_environment(),
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    packet = json.loads(result.stdout)
+    assert packet["sha256"] == expected
+    auto_expected = (
+        mode == "native"
+        and setting == "default"
+        and sys.platform == "darwin"
+        and platform.machine().lower() in {"arm64", "aarch64"}
+    )
+    batches = packet["counters"].get("reflected_h_cyclic_native_batches", 0)
+    if auto_expected:
+        assert packet["native_calls"] == batches == 1
+        counters = packet["counters"]
+        skipped = counters["reflected_h_cyclic_native_skipped"]
+        assert skipped >= 800
+        assert counters["reflected_h_cyclic_native_steps"] + skipped == 1024
+        assert counters["reflected_h_cyclic_local_cells"] <= 2_700_000
+        assert counters["reflected_h_computed_cones"] == 0
+        assert counters["reflected_h_primitive_transitions"] == 0
+    else:
+        assert packet["native_calls"] == 0
+        assert batches == 0

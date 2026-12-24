@@ -28,7 +28,9 @@ def main() -> None:
     )
     parser.add_argument("--cache", choices=("fresh", "polluted"), required=True)
     parser.add_argument("--surface", choices=("owner", "cli"), required=True)
-    parser.add_argument("--enabled", choices=("0", "1"), required=True)
+    parser.add_argument(
+        "--enabled", choices=("0", "1", "default", "off-default"), required=True
+    )
     parser.add_argument("--trace", action="store_true")
     parser.add_argument("--expected-sha256", required=True)
     args = parser.parse_args()
@@ -38,9 +40,19 @@ def main() -> None:
         .is_relative_to(Path(sys.prefix).resolve(strict=True))
     ):
         raise ValueError("package is not installed in the active environment")
-    os.environ["NUMBER_COMPILER_ENABLE_PERIODIC_NATIVE"] = args.enabled
-    os.environ["NUMBER_COMPILER_ENABLE_PERIODIC_NATIVE_X5"] = args.enabled
-    os.environ["NUMBER_COMPILER_ENABLE_NATIVE_REVERSE"] = "1"
+    for key in (
+        "NUMBER_COMPILER_ENABLE_PERIODIC_NATIVE",
+        "NUMBER_COMPILER_ENABLE_PERIODIC_NATIVE_X5",
+        "NUMBER_COMPILER_ENABLE_NATIVE_REVERSE",
+        "NUMBER_COMPILER_ENABLE_5REV10_NATIVE",
+    ):
+        os.environ.pop(key, None)
+    if args.enabled in ("0", "1"):
+        os.environ["NUMBER_COMPILER_ENABLE_PERIODIC_NATIVE"] = args.enabled
+        os.environ["NUMBER_COMPILER_ENABLE_PERIODIC_NATIVE_X5"] = args.enabled
+        os.environ["NUMBER_COMPILER_ENABLE_NATIVE_REVERSE"] = "1"
+    elif args.enabled == "off-default":
+        os.environ["NUMBER_COMPILER_ENABLE_PERIODIC_NATIVE"] = "0"
     sys.set_int_max_str_digits(0)
     start = time.perf_counter()
     denominator = 73 if args.case == "nonreturn" else 137
