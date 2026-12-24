@@ -32,7 +32,7 @@ theorem reflected_temporal_faces_join:
     reflected_temporal_faces m source phase left right t"
   unfolding reflected_temporal_join_def reflected_temporal_faces_def
   using reflected_cell_iter_add[of m split "t - split" source]
-  by (cases "t < split") (auto simp: mod_add_left_eq)
+  by (cases "t < split") (auto simp: mod_add_left_eq; presburger)
 
 theorem reflected_temporal_faces_endpoint:
   "reflected_temporal_faces m (reflected_cell_at cells) phase left right t =
