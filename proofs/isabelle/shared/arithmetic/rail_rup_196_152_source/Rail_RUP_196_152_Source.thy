@@ -7,6 +7,14 @@ text \<open>This finite source table was extracted by executable code.
   The miter equality and inclusion are kernel obligations; no physical
   source refinement or hash theorem is asserted here.\<close>
 
+definition rail_196_152_source_bits :: "bool list" where
+  "rail_196_152_source_bits = map (list_all snd) (take 256 rail_196_152_db)"
+
+lemma rail_196_152_source_commitment_shape:
+  "length (take 256 rail_196_152_db) = 256 \<and>
+    map (map fst) (take 256 rail_196_152_db) = map (\<lambda>i. [i]) [1..<257]"
+  unfolding rail_196_152_db_def rail_196_152_blocks_def by code_simp
+
 lemma rail_196_152_source_word_table_distinct:
   "distinct rail_196_152_source_words"
   unfolding rail_196_152_source_words_def by code_simp
@@ -51,7 +59,8 @@ theorem rail_196_152_source_words_included:
   by (rule rail_source_words_included[OF rail_196_152_source_ids_included])
 
 ML \<open>
- val checked = @{thms rail_196_152_source_word_table_distinct rail_196_152_source_word_id_injective
+ val checked = @{thms rail_196_152_source_bits_def rail_196_152_source_commitment_shape
+   rail_196_152_source_word_table_distinct rail_196_152_source_word_id_injective
    rail_196_152_source_indices_valid rail_196_152_source_nonempty_list rail_196_152_source_miter_eq
    rail_196_152_source_ids_included rail_196_152_source_words_included};
  val _ = if null (Thm_Deps.all_oracles checked) then () else error "oracle";

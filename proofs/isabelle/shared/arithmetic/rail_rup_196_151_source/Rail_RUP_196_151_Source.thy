@@ -3,9 +3,17 @@ theory Rail_RUP_196_151_Source
     "Rail_RUP_196_151_Pilot.Rail_RUP_196_151_Pilot"
 begin
 
-text \<open>The data are the concrete extracted row IDs, word table and
-  commitment bits. The miter equality below is kernel checked. The source
+text \<open>The data are the concrete extracted row IDs and word table.
+  Commitment bits are read from the retained database. The miter equality is kernel checked. The source
   extraction and equality of these data with a physical orbit are separate.\<close>
+
+definition rail_196_151_source_bits :: "bool list" where
+  "rail_196_151_source_bits = map (list_all snd) (take 256 rail_196_151_db)"
+
+lemma rail_196_151_source_commitment_shape:
+  "length (take 256 rail_196_151_db) = 256 \<and>
+    map (map fst) (take 256 rail_196_151_db) = map (\<lambda>i. [i]) [1..<257]"
+  unfolding rail_196_151_db_def by code_simp
 
 lemma rail_196_151_source_word_table_distinct:
   "distinct rail_196_151_source_words"
@@ -68,7 +76,8 @@ text \<open>No theorem here identifies this finite extracted table with a
   SHA-256 in HOL. Seed 196 cut 151 has separate physical HOL results.\<close>
 
 ML \<open>
- val checked = @{thms rail_196_151_source_word_table_distinct rail_196_151_source_word_id_injective
+ val checked = @{thms rail_196_151_source_bits_def rail_196_151_source_commitment_shape
+   rail_196_151_source_word_table_distinct rail_196_151_source_word_id_injective
    rail_196_151_source_indices_valid
    rail_196_151_source_nonempty_list rail_196_151_source_nonempty rail_196_151_source_miter_eq
    rail_196_151_source_ids_included rail_196_151_source_words_included};

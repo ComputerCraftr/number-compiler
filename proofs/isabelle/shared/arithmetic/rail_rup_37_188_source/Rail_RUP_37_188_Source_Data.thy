@@ -91,19 +91,8 @@ definition rail_37_188_source_rows :: "(nat list \<times> nat list) list" where
   ([8,9,10,11,12,13,14],[1,8,9,10,11,12,13,14]),
   ([17],[17])]"
 
-definition rail_37_188_source_bits :: "bool list" where
-  "rail_37_188_source_bits = [
-    False,False,False,True,True,True,True,False,False,True,False,True,True,False,False,False,False,True,True,False,True,True,False,False,True,True,False,False,True,False,True,True,
-    False,False,False,True,True,True,True,False,True,False,False,True,False,True,True,False,False,False,True,True,False,False,False,False,True,True,True,True,False,True,False,False,
-    True,False,True,False,True,True,False,True,False,True,False,True,True,True,True,False,True,False,True,True,False,False,True,True,False,False,True,True,False,False,True,False,
-    False,False,False,True,True,False,False,False,True,False,False,False,True,True,False,True,False,False,False,True,False,False,True,False,False,True,False,True,False,True,False,True,
-    True,True,True,True,False,False,True,True,False,False,True,True,True,False,False,False,True,True,False,False,False,True,False,True,False,False,True,True,True,True,False,False,
-    False,True,True,True,False,False,False,True,True,False,True,False,True,False,True,False,False,True,True,True,False,False,True,True,True,False,True,True,False,True,True,True,
-    True,False,False,False,False,False,False,False,False,False,True,False,True,False,False,True,True,False,True,True,False,False,False,True,False,False,False,False,False,False,False,False,
-    True,True,False,True,True,True,True,True,False,False,False,False,False,False,False,True,True,False,True,False,False,False,True,False,True,True,True,True,True,True,True,False]"
-
 ML \<open>
- val checked = @{thms rail_37_188_source_words_def rail_37_188_source_rows_def rail_37_188_source_bits_def};
+ val checked = @{thms rail_37_188_source_words_def rail_37_188_source_rows_def};
  val _ = if null (Thm_Deps.all_oracles checked) then () else error "oracle";
  val _ = if Thm_Deps.has_skip_proof checked then error "skipped proof" else ();
 \<close>

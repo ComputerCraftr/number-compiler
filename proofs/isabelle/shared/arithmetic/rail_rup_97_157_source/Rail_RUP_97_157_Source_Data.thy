@@ -53,19 +53,8 @@ definition rail_97_157_source_rows :: "(nat list \<times> nat list) list" where
   ([12,13,14,15,16,17,18,22,23,24],[7,12,13,14,15,16,17,18,22,23,24]),
   ([4],[4])]"
 
-definition rail_97_157_source_bits :: "bool list" where
-  "rail_97_157_source_bits = [
-    True,True,False,True,True,False,True,True,True,False,False,False,True,True,False,True,False,True,False,False,False,True,False,False,False,False,False,True,False,False,False,False,
-    True,True,False,False,False,True,True,False,False,True,True,False,False,False,False,False,False,True,False,True,True,False,False,True,True,True,True,False,True,False,True,False,
-    False,True,True,True,False,False,True,True,True,False,False,True,False,False,False,False,False,True,True,False,False,True,True,True,True,True,False,False,False,True,False,False,
-    True,False,True,True,False,False,True,True,True,True,True,True,False,False,True,False,True,True,True,False,False,True,False,False,False,False,False,True,True,True,True,False,
-    True,False,True,True,False,True,True,False,True,True,False,False,False,True,False,False,True,False,False,True,True,False,True,False,True,True,False,False,True,False,True,False,
-    True,False,True,False,False,True,True,False,False,False,True,True,False,True,False,True,True,False,False,False,True,True,False,False,True,True,False,True,True,True,True,True,
-    True,True,False,True,False,True,True,False,True,True,False,True,False,False,True,True,False,False,False,True,True,True,False,True,False,False,False,True,False,True,False,False,
-    False,False,True,False,True,True,False,True,False,False,True,False,False,True,False,False,True,True,True,False,False,False,True,False,True,False,True,False,True,True,False,True]"
-
 ML \<open>
- val checked = @{thms rail_97_157_source_words_def rail_97_157_source_rows_def rail_97_157_source_bits_def};
+ val checked = @{thms rail_97_157_source_words_def rail_97_157_source_rows_def};
  val _ = if null (Thm_Deps.all_oracles checked) then () else error "oracle";
  val _ = if Thm_Deps.has_skip_proof checked then error "skipped proof" else ();
 \<close>

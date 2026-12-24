@@ -88,3 +88,10 @@ def test_source_data_matches_pinned_cnf_and_guarded_renderer(
     )
     with pytest.raises(ValueError, match="regenerate the pinned CNF"):
         render_source(source, bad)
+    for clauses in (
+        imported.clauses[:255],
+        (((2, first[1]),), *imported.clauses[1:]),
+        ((first, (2, True)), *imported.clauses[1:]),
+    ):
+        with pytest.raises(ValueError, match="invalid source commitment units"):
+            render_source(source, replace(imported, clauses=clauses))

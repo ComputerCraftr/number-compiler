@@ -47,7 +47,12 @@ def render_source(data: SourceRows, imported: ImportedRup) -> str:
         for row in rows
     ):
         raise ValueError("invalid or unordered source rows")
-    bits = [imported.clauses[i][0][1] for i in range(256)]
+    if len(imported.clauses) < 256 or any(
+        len(clause) != 1 or clause[0][0] != index
+        for index, clause in enumerate(imported.clauses[:256], 1)
+    ):
+        raise ValueError("invalid source commitment units")
+    bits = [clause[0][1] for clause in imported.clauses[:256]]
     formula = RailFormula()
     for bit in bits:
         formula.variables += 1
@@ -82,10 +87,6 @@ def render_source(data: SourceRows, imported: ImportedRup) -> str:
 
     word_data = ",\n  ".join(map(naturals, words))
     row_data = ",\n  ".join(f"({naturals(row[0])},{naturals(row[1])})" for row in rows)
-    bit_data = ",\n    ".join(
-        ",".join("True" if bit else "False" for bit in bits[i : i + 32])
-        for i in range(0, len(bits), 32)
-    )
     return (
         f'theory {theory}\n  imports "Rail_RUP_Indexed_Encoding.Rail_RUP_Indexed_Encoding"\n'
         "begin\n\ntext \\<open>Untrusted finite source witness. The external source\n"
@@ -94,10 +95,8 @@ def render_source(data: SourceRows, imported: ImportedRup) -> str:
         f'  "{name}_words = [\n  {word_data}]"\n\n'
         f'definition {name}_rows :: "(nat list \\<times> nat list) list" where\n'
         f'  "{name}_rows = [\n  {row_data}]"\n\n'
-        f'definition {name}_bits :: "bool list" where\n'
-        f'  "{name}_bits = [\n    {bit_data}]"\n\n'
         "ML \\<open>\n"
-        f" val checked = @{{thms {name}_words_def {name}_rows_def {name}_bits_def}};\n"
+        f" val checked = @{{thms {name}_words_def {name}_rows_def}};\n"
         ' val _ = if null (Thm_Deps.all_oracles checked) then () else error "oracle";\n'
         ' val _ = if Thm_Deps.has_skip_proof checked then error "skipped proof" else ();\n'
         "\\<close>\n\nend\n"
@@ -130,6 +129,12 @@ def render_source_check(seed: int, cut: int) -> str:
         "text \\<open>This finite source table was extracted by executable code.\n"
         "  The miter equality and inclusion are kernel obligations; no physical\n"
         "  source refinement or hash theorem is asserted here.\\<close>\n\n"
+        f'definition {src}_bits :: "bool list" where\n'
+        f'  "{src}_bits = map (list_all snd) (take 256 {name}_db)"\n\n'
+        f"lemma {src}_commitment_shape:\n"
+        f'  "length (take 256 {name}_db) = 256 \\<and>\n'
+        f'    map (map fst) (take 256 {name}_db) = map (\\<lambda>i. [i]) [1..<257]"\n'
+        f"  unfolding {name}_db_def {blocks}by code_simp\n\n"
         f"lemma {src}_word_table_distinct:\n"
         f'  "distinct {src}_words"\n'
         f"  unfolding {src}_words_def by code_simp\n\n"
@@ -166,7 +171,8 @@ def render_source_check(seed: int, cut: int) -> str:
         f"  unfolding {src}_decoded_rows_def\n"
         f"  by (rule rail_source_words_included[OF {src}_ids_included])\n\n"
         "ML \\<open>\n"
-        f" val checked = @{{thms {src}_word_table_distinct {src}_word_id_injective\n"
+        f" val checked = @{{thms {src}_bits_def {src}_commitment_shape\n"
+        f"   {src}_word_table_distinct {src}_word_id_injective\n"
         f"   {src}_indices_valid {src}_nonempty_list {src}_miter_eq\n"
         f"   {src}_ids_included {src}_words_included}};\n"
         ' val _ = if null (Thm_Deps.all_oracles checked) then () else error "oracle";\n'
