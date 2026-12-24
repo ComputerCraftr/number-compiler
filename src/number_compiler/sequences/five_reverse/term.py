@@ -49,7 +49,6 @@ from number_compiler.resources.owned_memo import LedgerReservation
 
 from .ports import (
     MAX_FIVE_REVERSE_MATRIX_STEPS,
-    MAX_FIVE_REVERSE_TRACE_STEPS,
     FiveBorderPort,
     FiveCarryPort,
     FivePortTransition,
@@ -66,6 +65,7 @@ from .source_adapter import (
     FiveReverseSource,
     FiveReverseSourceAdapter,
 )
+from .source_transfer import FiveSourceTransferMixin
 from .source_window import (
     SEED196_SOURCE_WINDOW,
     FiveFiniteSourceWindow,
@@ -92,7 +92,7 @@ class _GuardedWindow:
     incoming_growth: int | None = None
 
 
-class FiveReverseTerm(FiveSelectedWidthMixin):
+class FiveReverseTerm(FiveSourceTransferMixin, FiveSelectedWidthMixin):
     """Source-bound, resource-limited exact term for the five-reversal map."""
 
     __slots__ = (
@@ -678,36 +678,18 @@ class FiveReverseTerm(FiveSelectedWidthMixin):
         )
         return next_window, border_growth
 
-    def source_transfer(self, steps: int, *, trace: bool = False) -> FiveSourceTransfer:
-        """Publish an exact finite port relation from this term's endpoint."""
-        steps = require_integer(
-            steps, "physical transfer ticks", 0, MAX_FIVE_REVERSE_MATRIX_STEPS
-        )
-        if self.generation + steps > self.max_steps:
-            raise BlockContextBudgetExceeded(
-                "five-reversal transfer exceeds the remaining step budget"
-            )
-        if type(trace) is not bool:
-            raise TypeError("source-transfer trace demand must be Boolean")
-        if trace and steps > MAX_FIVE_REVERSE_TRACE_STEPS:
-            raise ValueError("five-reversal trace exceeds 128 physical ticks")
-        # A terminal-only demand retains two ports, not one source row per
-        # tick. Reserve occurrence-sized history only for an explicit trace.
-        entries = 1 + (steps if trace else 0)
-        nodes = 4 + (5 * steps if trace else 0)
-        with self._lock:
-            self.check_open()
-            with self.resource_ledger.reservation(
-                self._scratch_owner, entries=entries, nodes=nodes
-            ):
-                return self._source_transfer_reserved(steps, trace)
-
-    def _source_transfer_reserved(self, steps: int, trace: bool) -> FiveSourceTransfer:
+    def _source_transfer_reserved(
+        self, steps: int, trace: bool, target: list[int] | None = None
+    ) -> FiveSourceTransfer:
         guarded = self._source_guarded_window(
             through_generation=self.generation + steps
         )
         transitions: list[FivePortTransition] = []
-        if guarded is not None and steps <= len(guarded.remaining_inlets):
+        if (
+            guarded is not None
+            and target is None
+            and steps <= len(guarded.remaining_inlets)
+        ):
             initial: FiveBorderPort | FiveCarryPort = self._guarded_port(guarded)
             if not trace:
                 # Project the sealed finite source action at its target stage.
@@ -786,6 +768,8 @@ class FiveReverseTerm(FiveSelectedWidthMixin):
                     )
                 )
             terminal = initial if steps == 0 else self._port(value)
+            if target is not None:
+                target.append(value)
         self.resource_ledger.bump(_keys.FIVE_REVERSE_SOURCE_TRANSFER_TICKS, steps)
         return FiveSourceTransfer(
             self.generation,

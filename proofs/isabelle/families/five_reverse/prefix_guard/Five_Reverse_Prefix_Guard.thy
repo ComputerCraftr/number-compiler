@@ -32,6 +32,13 @@ lemma five_prefix_physical_width_refusals:
    five_reverse_step 55 = 275"
   by (simp add: five_reverse_step_def decimal_reverse.simps decimal_digit_count.simps)
 
+lemma five_prefix_physical_continuation_example:
+  "five_reverse_step 2580003 = 15004260 \<and>
+   five_reverse_step 15004260 = 31200255 \<and>
+   five_reverse_step 31200255 = 276001065 \<and>
+   five_reverse_step 276001065 = 2800503360"
+  by (simp add: five_reverse_step_def decimal_reverse.simps decimal_digit_count.simps)
+
 fun prefix_guard_walk :: "('a \<Rightarrow> 'b \<Rightarrow> 'a) \<Rightarrow> 'a \<Rightarrow> 'b list \<Rightarrow> 'a" where
   "prefix_guard_walk advance source [] = source"
 | "prefix_guard_walk advance source (port # ports) =
@@ -52,7 +59,8 @@ lemma five_prefix_conditional_alternation:
 ML \<open>
   val checked = @{thms five_prefix_multiply_split five_prefix_two_width_effect
     five_prefix_even_head_units
-    five_prefix_physical_width_refusals five_prefix_conditional_alternation};
+    five_prefix_physical_width_refusals five_prefix_physical_continuation_example
+    five_prefix_conditional_alternation};
   val _ = if null (Thm_Deps.all_oracles checked) then ()
     else error "Five-reverse prefix guard depends on an oracle";
   val _ = if Thm_Deps.has_skip_proof checked

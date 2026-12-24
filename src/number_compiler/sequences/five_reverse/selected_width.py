@@ -20,6 +20,7 @@ from .spatial_hermite import FiveSpatialHermiteMixin
 
 if TYPE_CHECKING:
     from .prefix_admission import FivePrefixAdmission
+    from .prefix_continuation import FivePrefixContinuation
     from .term import FiveReverseTerm
 
 
@@ -80,6 +81,12 @@ class FiveSelectedWidthMixin(FiveSpatialHermiteMixin):
         with self._lock:
             return issue_five_prefix(cast("FiveReverseTerm", self), self._issuer, width)
 
+    def admit_prefix_continuation(self, width: int) -> FivePrefixContinuation | None:
+        """Reissue one guard on this owner's exact two-tick target."""
+        from .prefix_continuation import issue_prefix_continuation
+
+        return issue_prefix_continuation(cast("FiveReverseTerm", self), width)
+
     def selected_pair_width(
         self, demand: LucasPhaseDemand, channel: WidthChannel
     ) -> SelectedWidth:
@@ -91,6 +98,12 @@ class FiveSelectedWidthMixin(FiveSpatialHermiteMixin):
         selected_first = demand.contains(0)
         selected_second = demand.contains(1)
         if demand.has_selection_at_or_after(2):
+            if not demand.has_selection_at_or_after(4):
+                from .prefix_continuation import selected_continued_width
+
+                return selected_continued_width(
+                    cast("FiveReverseTerm", self), demand, channel
+                )
             return SelectedWidth(
                 None, 0, reason="later selected width needs a closed source seam"
             )
