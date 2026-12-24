@@ -8,7 +8,7 @@ from functools import cache
 from types import ModuleType
 from typing import cast
 
-from number_compiler.arithmetic.fields.consumer_pullback import PrefixSafety
+from number_compiler.arithmetic.fields.prefix_safety import PrefixSafety
 from number_compiler.kernels import reflected_multiply_module
 from number_compiler.sequences.even_reverse.core import bounded_product, bounded_step
 
