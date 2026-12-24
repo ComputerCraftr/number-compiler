@@ -293,7 +293,7 @@ proof -
     using even_forward_extend_is_pass[OF m d zero src] by (simp add: first_def)
   have bounds: "list_all (\<lambda>digit. digit < m*d) (fst first) \<and> snd first < m"
     using even_forward_pass_bounded[OF m d src carry] by (simp add: first_def)
-  have md: "m \<le> m*d" using m d by nlinarith
+  have md: "m \<le> m*d" using d by (cases d) (simp_all add: algebra_simps)
   have extended_bounds: "list_all (\<lambda>digit. digit < m*d) extended"
     using bounds md by (simp add: extended_def; linarith)
   have stencil:
@@ -359,10 +359,13 @@ proof (rule ext)+
       (left_output @ right_output,final_reverse)"
     using even_reverse_pass_append[of b m left_middle right_middle reverse_in]
       right_reverse left_reverse by (simp add: Let_def)
+  obtain provisional provisional_carry where provisional:
+    "even_reverse_pass b m left_middle reverse_in = (provisional,provisional_carry)"
+    by (cases "even_reverse_pass b m left_middle reverse_in") auto
   show "even_two_pass_action b m (left @ right) forward_in reverse_in =
       even_two_pass_then (even_two_pass_action b m left)
         (even_two_pass_action b m right) forward_in reverse_in"
-    using forward reverse left_forward right_forward left_reverse right_reverse
+    using provisional forward reverse left_forward right_forward left_reverse right_reverse
     by (simp add: even_two_pass_action_def even_two_pass_then_def Let_def)
 qed
 
@@ -731,7 +734,7 @@ proof -
     "even_forward_pass (m*d) m source 0 = (produced,carry)"
     by (cases "even_forward_pass (m*d) m source 0") auto
   have bound: "carry < m*d"
-    using even_forward_pass_bounded[OF m d digits m] pass m d by (simp; nlinarith)
+    using even_forward_pass_bounded[OF m d digits m] pass m d by (cases d) (simp_all add: algebra_simps; linarith)
   have pad: "even_forward_pass (m*d) m (replicate n 0) carry =
     (if n = 0 then ([],carry) else (carry # replicate (n-1) 0,0))"
     by (rule even_forward_zero_padding[OF bound])

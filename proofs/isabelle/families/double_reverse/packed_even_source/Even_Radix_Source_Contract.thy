@@ -77,10 +77,10 @@ proof (induction digits arbitrary: a)
   then show ?case by simp
 next
   case (Cons digit digits)
-  have "a \<le> a*b+digit" using Cons.prems by nlinarith
+  have "a \<le> a*b+digit" using Cons.prems by (cases b) (simp_all add: algebra_simps)
   moreover have "a*b+digit \<le> even_owner_reverse_scan b (a*b+digit) digits"
     by (rule Cons.IH[OF Cons.prems])
-  ultimately show ?case by simp
+  ultimately show ?case by (simp; linarith)
 qed
 
 lemma even_owner_reverse_prefix_bounded:
@@ -95,7 +95,7 @@ lemma even_positive_scale_preserves_prefix_bound:
   assumes "0 < b" and "0 < m" and "digits = prefix @ suffix"
       and "m * even_owner_reverse_scan b 0 digits \<le> limit"
   shows "even_owner_reverse_scan b 0 prefix \<le> limit"
-  using even_owner_reverse_prefix_bounded[OF assms(1,3)] assms(2,4) by nlinarith
+  using even_owner_reverse_prefix_bounded[OF assms(1,3)] assms(2,4) by (cases m) (simp_all add: algebra_simps; linarith)
 
 ML \<open>
  val checked = @{thms even_physical_source_owner_step
