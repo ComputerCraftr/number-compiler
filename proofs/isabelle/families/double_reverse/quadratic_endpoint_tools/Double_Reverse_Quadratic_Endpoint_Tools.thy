@@ -25,6 +25,15 @@ fun certify target definitions binding lthy =
  in snd (Local_Theory.note ((binding, []), [result]) lthy) end
 end
 \<close>
+text \<open>Exercise both halves of the shared 16-bit split at its first
+nonzero high and low limbs. Check the public theorem independently.\<close>
+local_setup \<open>Quadratic_Endpoint.certify @{term "(65537::int)"} []
+  @{binding quadratic_endpoint_split_square}\<close>
 
+ML \<open>
+  val checked = @{thms quadratic_endpoint_split_square};
+  val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
+    then () else error "Untrusted split endpoint";
+\<close>
 
 end
