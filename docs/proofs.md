@@ -93,6 +93,15 @@ at tick 3,181. They read `957178453121627004889`. Proving a permanent
 return still requires a continuing boundary driver and a closed sequence
 of covers.
 
+For bounded development checks, the [rail source verifier](../devtools/verification/rail_cycle_source_verify.py)
+replays the literal seed independently, checks the coupled prefix and cover
+through two finite passes, and binds the compact RUP formula to the resulting
+words before checking it. It supports the listed shallow Seed 12, 37, 97,
+and 196 fixtures, with a 5,000-tick and 3,000-digit replay limit. The checker
+confirms that its finite source reconstruction matches the certificate; the
+hash itself does not prove that reconstruction correct. This executable
+check is not an Isabelle theorem or an all-future physical-width proof.
+
 ### Checking finite relations for the four √2 masks
 
 The [integer checker](../devtools/verification/check_2rev10_height.py)

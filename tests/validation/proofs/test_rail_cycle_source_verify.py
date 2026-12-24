@@ -1,0 +1,133 @@
+"""Independent literal-source binding and substitution controls for RUP miter."""
+
+from dataclasses import replace
+from pathlib import Path
+
+import pytest
+
+from devtools.verification import rail_cycle_rup, rail_overlap
+from devtools.verification.rail_cycle_source_verify import verify_source_return
+from devtools.verification.rail_joint_invariant import scan_fixture
+from devtools.verification.rup_lrat import verify
+
+
+@pytest.mark.parametrize(
+    "seed,cut,counts",
+    (
+        (12, 108, (315, 586, 22)),
+        (37, 188, (336, 959, 36)),
+        (97, 157, (298, 432, 14)),
+        (97, 158, (316, 684, 28)),
+        (196, 151, (297, 426, 14)),
+        (196, 152, (332, 739, 28)),
+    ),
+)
+def test_independent_literal_source_binds_boundary(
+    tmp_path: Path, seed: int, cut: int, counts: tuple[int, int, int]
+) -> None:
+    produced = rail_cycle_rup.generate(seed, tmp_path, cut=cut)
+    tag = (
+        f"seed{seed}-cover-return"
+        if seed in (12, 37)
+        else f"seed{seed}-cut{cut}-cover-return"
+    )
+    result = verify_source_return(
+        seed, tmp_path / f"{tag}.cnf", tmp_path / f"{tag}.lrat", cut=cut
+    )
+    assert result["checker"] == counts
+    period = produced["period"]
+    assert type(period) is int
+    assert result["checked_phases"] == 2 * period
+    assert result["anchor_words"] == produced["anchor_words"]
+    assert result["cnf_sha256"] == produced["cnf_sha256"]
+
+
+def test_substitution_with_equal_cardinality_is_rejected(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fixture = rail_cycle_rup.source_fixture(12)
+    actual = rail_overlap.compose_rail_cover_return(fixture, scan_fixture(fixture), 5)
+
+    def rotate_cover(
+        cover: tuple[frozenset[bytes], ...],
+    ) -> tuple[frozenset[bytes], ...]:
+        return tuple(
+            frozenset(bytes((digit + 1) % 10 for digit in word) for word in bucket)
+            for bucket in cover
+        )
+
+    forged = replace(
+        actual,
+        entry=rotate_cover(actual.entry),
+        anchor=rotate_cover(actual.anchor),
+        image=rotate_cover(actual.image),
+    )
+    assert tuple(map(len, forged.anchor)) == tuple(map(len, actual.anchor))
+    monkeypatch.setattr(
+        rail_cycle_rup, "compose_rail_cover_return", lambda *_args: forged
+    )
+    rail_cycle_rup.generate(12, tmp_path)
+    cnf, proof = (
+        tmp_path / "seed12-cover-return.cnf",
+        tmp_path / "seed12-cover-return.lrat",
+    )
+    assert verify(cnf, proof) == (315, 586, 22)
+    with pytest.raises(
+        ValueError, match="does not match independently reconstructed source"
+    ):
+        verify_source_return(12, cnf, proof)
+
+
+def test_unused_commitment_unit_tamper_cannot_spoof_source(tmp_path: Path) -> None:
+    rail_cycle_rup.generate(12, tmp_path)
+    cnf, proof = (
+        tmp_path / "seed12-cover-return.cnf",
+        tmp_path / "seed12-cover-return.lrat",
+    )
+    lines = cnf.read_text(encoding="ascii").splitlines()
+    value = int(lines[1].split()[0])
+    lines[1] = f"{-value} 0"
+    cnf.write_text("\n".join(lines) + "\n", encoding="ascii")
+    # The 256 source-commitment units are deliberately not RUP hints. A bare
+    # UNSAT proof cannot authenticate their values; the independent binder must.
+    assert verify(cnf, proof) == (315, 586, 22)
+    with pytest.raises(
+        ValueError, match="does not match independently reconstructed source"
+    ):
+        verify_source_return(12, cnf, proof)
+
+
+def test_verifier_does_not_call_producer_actions(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rail_cycle_rup.generate(12, tmp_path)
+
+    def forbidden(*_args: object, **_kwargs: object) -> object:
+        raise AssertionError("producer implementation must not be called")
+
+    monkeypatch.setattr(rail_overlap, "advance_rail_windows", forbidden)
+    monkeypatch.setattr(rail_overlap, "rail_prefix_image", forbidden)
+    monkeypatch.setattr(rail_overlap, "rail_driver", forbidden)
+    monkeypatch.setattr(rail_cycle_rup, "scan_fixture", forbidden)
+    monkeypatch.setattr(rail_cycle_rup, "compose_rail_cover_return", forbidden)
+    result = verify_source_return(
+        12, tmp_path / "seed12-cover-return.cnf", tmp_path / "seed12-cover-return.lrat"
+    )
+    assert result["checker"] == (315, 586, 22)
+
+
+def test_rejects_proof_and_unavailable_source(tmp_path: Path) -> None:
+    rail_cycle_rup.generate(12, tmp_path)
+    cnf, proof = (
+        tmp_path / "seed12-cover-return.cnf",
+        tmp_path / "seed12-cover-return.lrat",
+    )
+    lines = proof.read_text(encoding="ascii").splitlines()
+    words = lines[0].split()
+    words[words.index("0") + 1] = "-1"
+    lines[0] = " ".join(words)
+    proof.write_text("\n".join(lines) + "\n", encoding="ascii")
+    with pytest.raises(ValueError):
+        verify_source_return(12, cnf, proof)
+    with pytest.raises(ValueError, match="unsupported source"):
+        verify_source_return(37, cnf, proof, cut=481)

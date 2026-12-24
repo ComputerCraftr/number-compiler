@@ -13,7 +13,7 @@ from devtools.verification.rup_lrat import verify
 
 @pytest.mark.parametrize(
     "seed,period,anchor_words,peak,counts",
-    [(12, 576, 37, 32, (59, 330, 22)), (37, 1152, 44, 38, (80, 703, 36))],
+    [(12, 576, 37, 32, (315, 586, 22)), (37, 1152, 44, 38, (336, 959, 36))],
 )
 def test_source_return_relation(
     tmp_path: Path,
