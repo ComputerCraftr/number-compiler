@@ -108,12 +108,8 @@ lemma atan_scaled_term:
   assumes "0 < q"
   shows "real scale / real (atan_divisor q i) =
     real scale * (1 / real (2*i+1) * (1 / real q)^(2*i+1))"
-proof -
-  have qnz: "real q \<noteq> (0::real)" using assms by simp
-  have inz: "real (2*i+1) \<noteq> (0::real)" by simp
-  show ?thesis using qnz inz unfolding atan_divisor_def
-    by (simp only: of_nat_mult of_nat_power power_divide one_power; field_simp; ring)
-qed
+  by (simp only: atan_divisor_def of_nat_mult of_nat_power divide_inverse
+    mult_1_left inverse_mult_distrib power_inverse)
 
 lemma atan_current_guard_exit:
   assumes "scale div (2*i+1) < q^(2*i+1)"
