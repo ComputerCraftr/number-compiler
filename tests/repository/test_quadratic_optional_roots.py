@@ -27,6 +27,7 @@ EXPECTED_OPTIONAL_SESSIONS = (
     "Double_Reverse_Quadratic_Bridge",
     "Double_Reverse_Quadratic_Source",
     "Double_Reverse_Quadratic_Y123_Source",
+    "Double_Reverse_Quadratic_Decimal_Prefix",
     "Double_Reverse_Quadratic_Hull",
     "Double_Reverse_Quadratic_Prefix",
     "Double_Reverse_Quadratic_Sound",
