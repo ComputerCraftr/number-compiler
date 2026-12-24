@@ -44,12 +44,15 @@ lemma even_wide_first_chart_bound:
 
 lemma even_wide_pair_cursor_safe:
   fixes parity pairs total :: nat
-  assumes "parity \<le> 1" "pairs < total"
+  assumes bit: "parity \<le> 1" and remain: "pairs < total"
   defines "read \<equiv> parity + 2*pairs"
     and "written \<equiv> parity + pairs"
     and "width \<equiv> parity + 2*total"
   shows "written \<le> read" and "read + 1 < width"
-  using assms by (simp_all add: read_def written_def width_def; linarith)
+proof -
+  show "written \<le> read" unfolding read_def written_def by linarith
+  show "read + 1 < width" unfolding read_def width_def using remain by linarith
+qed
 
 lemma even_wide_logical_reservation:
   "2 * (256 + 1) + 5 * (256 + 1) + 4 * (256 + 1) = (2827::nat)"
