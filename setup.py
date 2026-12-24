@@ -1,5 +1,8 @@
 """Optional bounded native arithmetic extensions."""
 
+from concurrent.futures import ThreadPoolExecutor
+from copy import copy
+from pathlib import Path
 from runpy import run_path
 
 from setuptools import Extension, setup
@@ -26,7 +29,22 @@ class NativeBuildExt(build_ext):
         compiler.set_executable(
             "compiler_so_cxx", [*compiler.compiler_so_cxx, cxx_standard]
         )
-        super().build_extensions()
+        if self.parallel == 1 or len(self.extensions) < 2:
+            super().build_extensions()
+            return
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            for _ in pool.map(self._build_isolated, self.extensions):
+                pass
+
+    def _build_isolated(self, ext: Extension) -> None:
+        # Both reversal extensions compile rev10.cpp. Isolate object files so
+        # neither linker can read an unfinished object from the other build.
+        worker = copy(self)
+        worker.compiler = copy(self.compiler)
+        worker.build_temp = str(Path(self.build_temp) / ext.name)
+        worker.extensions = [ext]
+        worker.parallel = None
+        super(NativeBuildExt, worker).build_extensions()
 
 
 extensions: list[Extension] = []

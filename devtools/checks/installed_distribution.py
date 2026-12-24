@@ -13,6 +13,7 @@ import tempfile
 import zipfile
 from collections import Counter
 from collections.abc import Mapping
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import nullcontext
 from hashlib import sha256
 from io import BytesIO
@@ -741,10 +742,10 @@ def verify_wheel(
             )
         cold_processes: list[dict[str, object]] = []
         _report_stage(f"cold-cli:start cases={len(commands)}")
-        for index, (arguments, status, value) in enumerate(commands, start=1):
-            _report_stage(
-                f"cold-cli:case={index}/{len(commands)} command={arguments!r}"
-            )
+
+        def cold_process(
+            arguments: list[str],
+        ) -> tuple[subprocess.CompletedProcess[str], float]:
             started = perf_counter()
             observed = subprocess.run(
                 [str(python), *isolated, "-m", "number_compiler", *arguments],
@@ -754,108 +755,127 @@ def verify_wheel(
                 text=True,
                 check=False,
             )
-            cold_processes.append(
-                {
-                    "arguments": arguments,
-                    "seconds": perf_counter() - started,
-                    "exit_code": observed.returncode,
-                    "stdout_bytes": len(observed.stdout.encode()),
-                    "stderr_bytes": len(observed.stderr.encode()),
-                }
-            )
-            if observed.returncode != status or (
-                value is not None and observed.stdout.strip() != value
-            ):
-                raise ValueError(
-                    f"installed CLI contract failed: {arguments}: {observed}"
+            return observed, perf_counter() - started
+
+        # Bound both concurrency and outstanding checks. Retain fixture order,
+        # fresh interpreters and the enclosing process group's single deadline.
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            for offset in range(0, len(commands), 3):
+                batch = commands[offset : offset + 3]
+                _report_stage(
+                    f"cold-cli:batch={offset + 1}..{offset + len(batch)}/{len(commands)}"
                 )
-            if value is None:
-                _verify_fermat_four_cli(observed.stdout)
-            if "temporal.matrix" in arguments:
-                matrix = json.loads(observed.stderr)["temporal.matrix"]
-                ticks = int(arguments[arguments.index("--temporal-matrix-steps") + 1])
-                capability = family_spec(family_id(arguments[0])).matrix
-                assert capability is not None
-                if (
-                    matrix["status"] != "available"
-                    or matrix["matrix_kind"] != "source-transfer"
-                    or matrix["horizon"]
-                    != {"ticks": ticks, "unit": capability.clock.value}
-                    or matrix["execution_authority"] is not False
+                pending = [pool.submit(cold_process, args) for args, _, _ in batch]
+                for (arguments, status, value), future in zip(
+                    batch, pending, strict=True
                 ):
-                    raise ValueError(
-                        "installed matrix consumer lost its request contract"
+                    observed, seconds = future.result()
+                    cold_processes.append(
+                        {
+                            "arguments": arguments,
+                            "seconds": seconds,
+                            "exit_code": observed.returncode,
+                            "stdout_bytes": len(observed.stdout.encode()),
+                            "stderr_bytes": len(observed.stderr.encode()),
+                        }
                     )
-            if arguments[0] == "2rev10" and "spatial.stencil" in arguments:
-                details = json.loads(observed.stderr)
-                endpoint = details["temporal.closed-form"]["views"]["endpoint"]["value"]
-                rows = {
-                    row["observer"]: row
-                    for row in details["temporal.bank"]["envelopes"]
-                }
-                if (
-                    details["spatial.stencil"]["digit"] != 8
-                    or rows["growth"]["exact_sum"] != 24
-                    or endpoint["prefix_steps"] != 16
-                    or endpoint["entry_value"] != 173488
-                    or endpoint["suffix_steps"] != 48
-                    or details["spatial.pair-bank"]["position_unit"]
-                    != "final_outer_to_inner_pair"
-                ):
-                    raise ValueError(
-                        "installed 2rev10 cylinder observations are inexact"
-                    )
-            if arguments[0] == "prime" and "--info" in arguments:
-                metrics = json.loads(observed.stderr)["metrics"]
-                if (
-                    metrics["prime_dag_states"] <= 0
-                    or metrics["prime_discovery_queries"] <= 0
-                    or metrics["prime_parent_gap_positions_materialized"] != 0
-                ):
-                    raise ValueError(
-                        "installed prime CLI bypassed the descriptor owner"
-                    )
-            if arguments[0] == "antihydra" and "safety.ledger" in arguments:
-                details = json.loads(observed.stderr)
-                if details["safety.ledger"]["value"]["ledger"] != 11:
-                    raise ValueError(
-                        "installed Antihydra ledger differs from arithmetic source"
-                    )
-                mahler = details["arithmetic.mahler"]["value"]
-                hensel = details["arithmetic.hensel"]["value"]
-                execution = details["metrics"]["execution_metrics"]
-                construction = execution["construction"]
-                observations = execution["observations"]
-                if (
-                    "associated_action" in hensel
-                    or mahler["associated_action"]["extent"] != 10
-                    or mahler["associated_action"]["first_failure"] != 2
-                    or construction["source_image_adapter_registrations"] != 1
-                    or construction["arithmetic_result_publications"] != 1
-                    or observations["mahler_source_composed_image_reads"] != 1
-                    or observations["mahler_associated_action_demands"] != 1
-                    or execution["projection"]["publications"] != 1
-                ):
-                    raise ValueError(
-                        "installed Mahler consumer bypassed the shared scheduler"
-                    )
-            if arguments[0] == "collatz" and "safety.execution" in arguments:
-                safety = json.loads(observed.stderr)["safety.execution"]
-                if (
-                    safety["value"]["events"] != 5
-                    or safety["value"]["descended_below_source"]
-                    or safety["value"]["all_time_claim"]
-                ):
-                    raise ValueError(
-                        "installed safety consumer lost its admitted prefix"
-                    )
-            if (
-                arguments[0] == "not-a-family"
-                and "invalid choice" not in observed.stderr
-            ):
-                raise ValueError(
-                    "unknown family did not produce an ordinary parser error"
-                )
+                    if observed.returncode != status or (
+                        value is not None and observed.stdout.strip() != value
+                    ):
+                        raise ValueError(
+                            f"installed CLI contract failed: {arguments}: {observed}"
+                        )
+                    if value is None:
+                        _verify_fermat_four_cli(observed.stdout)
+                    if "temporal.matrix" in arguments:
+                        matrix = json.loads(observed.stderr)["temporal.matrix"]
+                        ticks = int(
+                            arguments[arguments.index("--temporal-matrix-steps") + 1]
+                        )
+                        capability = family_spec(family_id(arguments[0])).matrix
+                        assert capability is not None
+                        if (
+                            matrix["status"] != "available"
+                            or matrix["matrix_kind"] != "source-transfer"
+                            or matrix["horizon"]
+                            != {"ticks": ticks, "unit": capability.clock.value}
+                            or matrix["execution_authority"] is not False
+                        ):
+                            raise ValueError(
+                                "installed matrix consumer lost its request contract"
+                            )
+                    if arguments[0] == "2rev10" and "spatial.stencil" in arguments:
+                        details = json.loads(observed.stderr)
+                        endpoint = details["temporal.closed-form"]["views"]["endpoint"][
+                            "value"
+                        ]
+                        rows = {
+                            row["observer"]: row
+                            for row in details["temporal.bank"]["envelopes"]
+                        }
+                        if (
+                            details["spatial.stencil"]["digit"] != 8
+                            or rows["growth"]["exact_sum"] != 24
+                            or endpoint["prefix_steps"] != 16
+                            or endpoint["entry_value"] != 173488
+                            or endpoint["suffix_steps"] != 48
+                            or details["spatial.pair-bank"]["position_unit"]
+                            != "final_outer_to_inner_pair"
+                        ):
+                            raise ValueError(
+                                "installed 2rev10 cylinder observations are inexact"
+                            )
+                    if arguments[0] == "prime" and "--info" in arguments:
+                        metrics = json.loads(observed.stderr)["metrics"]
+                        if (
+                            metrics["prime_dag_states"] <= 0
+                            or metrics["prime_discovery_queries"] <= 0
+                            or metrics["prime_parent_gap_positions_materialized"] != 0
+                        ):
+                            raise ValueError(
+                                "installed prime CLI bypassed the descriptor owner"
+                            )
+                    if arguments[0] == "antihydra" and "safety.ledger" in arguments:
+                        details = json.loads(observed.stderr)
+                        if details["safety.ledger"]["value"]["ledger"] != 11:
+                            raise ValueError(
+                                "installed Antihydra ledger differs from arithmetic source"
+                            )
+                        mahler = details["arithmetic.mahler"]["value"]
+                        hensel = details["arithmetic.hensel"]["value"]
+                        execution = details["metrics"]["execution_metrics"]
+                        construction = execution["construction"]
+                        observations = execution["observations"]
+                        if (
+                            "associated_action" in hensel
+                            or mahler["associated_action"]["extent"] != 10
+                            or mahler["associated_action"]["first_failure"] != 2
+                            or construction["source_image_adapter_registrations"] != 1
+                            or construction["arithmetic_result_publications"] != 1
+                            or observations["mahler_source_composed_image_reads"] != 1
+                            or observations["mahler_associated_action_demands"] != 1
+                            or execution["projection"]["publications"] != 1
+                        ):
+                            raise ValueError(
+                                "installed Mahler consumer bypassed the shared scheduler"
+                            )
+                    if arguments[0] == "collatz" and "safety.execution" in arguments:
+                        safety = json.loads(observed.stderr)["safety.execution"]
+                        if (
+                            safety["value"]["events"] != 5
+                            or safety["value"]["descended_below_source"]
+                            or safety["value"]["all_time_claim"]
+                        ):
+                            raise ValueError(
+                                "installed safety consumer lost its admitted prefix"
+                            )
+                    if (
+                        arguments[0] == "not-a-family"
+                        and "invalid choice" not in observed.stderr
+                    ):
+                        raise ValueError(
+                            "unknown family did not produce an ordinary parser error"
+                        )
         _report_stage("cold-cli:complete")
         reject_generated_bytecode(venv)
         if (
