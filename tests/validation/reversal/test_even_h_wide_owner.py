@@ -106,19 +106,11 @@ def test_pure_native_miss_does_not_import_ledger_in_fresh_process() -> None:
     import os
     import subprocess
     import sys
+    from pathlib import Path
 
-    script = """
-import os, sys
-from number_compiler.sequences.even_reverse import core, finite_h_runtime, wide_h_scratch
-finite_h_runtime.native_module = lambda: None
-wide_h_scratch.native_module = lambda: None
-os.environ['NUMBER_COMPILER_EXPERIMENTAL_EVEN_H'] = '1'
-os.environ['NUMBER_COMPILER_EXPERIMENTAL_EVEN_H_WIDE'] = '1'
-core.nth(1, 512, 6, 2, max_steps=512, max_bits=4096, max_scratch_nodes=4096)
-assert 'number_compiler.resources.ledger' not in sys.modules
-"""
+    script = Path(__file__).with_name("even_h_import_probe.py")
     subprocess.run(
-        [sys.executable, "-B", "-c", script],
+        [sys.executable, "-B", script],
         env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"),
         check=True,
         timeout=10,
@@ -130,7 +122,7 @@ def test_automatic_geometry_limits(monkeypatch: pytest.MonkeyPatch, radix: int) 
     import platform
     import sys
 
-    from number_compiler.sequences.even_reverse.core import _automatic_wide
+    from number_compiler.sequences.even_reverse.core import automatic_wide_requested
 
     monkeypatch.setattr(sys, "platform", "darwin")
     monkeypatch.setattr(platform, "machine", lambda: "arm64")
@@ -140,13 +132,13 @@ def test_automatic_geometry_limits(monkeypatch: pytest.MonkeyPatch, radix: int) 
     ):
         monkeypatch.delenv(key, raising=False)
     seed = radix**95 + 1
-    assert _automatic_wide(seed, 1024, radix, 2, 16384, 4096)
-    assert _automatic_wide(radix**128 - 1, 1280, radix, 2, 16384, 4096)
+    assert automatic_wide_requested(seed, 1024, radix, 2, 16384, 4096)
+    assert automatic_wide_requested(radix**128 - 1, 1280, radix, 2, 16384, 4096)
     for ticks in (1023, 1281):
-        assert not _automatic_wide(seed, ticks, radix, 2, 16384, 4096)
+        assert not automatic_wide_requested(seed, ticks, radix, 2, 16384, 4096)
     for value in (seed - 1, seed - 2, radix**128 + 1):
-        assert not _automatic_wide(value, 1024, radix, 2, 16384, 4096)
-    assert not _automatic_wide(seed, 1024, radix, 2, 512, 4096)
-    assert not _automatic_wide(seed, 1024, radix, 3, 16384, 4096)
+        assert not automatic_wide_requested(value, 1024, radix, 2, 16384, 4096)
+    assert not automatic_wide_requested(seed, 1024, radix, 2, 512, 4096)
+    assert not automatic_wide_requested(seed, 1024, radix, 3, 16384, 4096)
     monkeypatch.setattr(sys, "platform", "linux")
-    assert not _automatic_wide(seed, 1024, radix, 2, 16384, 4096)
+    assert not automatic_wide_requested(seed, 1024, radix, 2, 16384, 4096)

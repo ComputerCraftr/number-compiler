@@ -18,6 +18,16 @@ from number_compiler.sequences.even_reverse import (
 )
 
 
+def _expect_failure(
+    monkeypatch: pytest.MonkeyPatch, native: SimpleNamespace, marker: Exception
+) -> None:
+    monkeypatch.setattr(finite_h_runtime, "native_module", lambda: native)
+    monkeypatch.setattr(wide_h_scratch, "native_module", lambda: native)
+    with pytest.raises(type(marker)) as caught:
+        wide_h_scratch.try_wide_prefix(21, 6, 2, 512, 4096, 4096)
+    assert caught.value is marker
+
+
 class _TrackingBuffer(bytearray):
     def __init__(self) -> None:
         super().__init__()
@@ -63,18 +73,15 @@ def test_digit_failure_closes_source_and_clears_owned_buffer_before_release(
             raise marker
         return original_product(left, right, addend, bits)
 
-    native = SimpleNamespace(
-        finite_even_h_wide_batch=lambda *_: pytest.fail("native called")
-    )
+    def unexpected_batch(*_args: object) -> None:
+        pytest.fail("native called")
+
+    native = SimpleNamespace(finite_even_h_wide_batch=unexpected_batch)
     _track_buffer(monkeypatch)
     monkeypatch.setattr(ledger_module, "ResourceLedger", TrackingLedger)
     monkeypatch.setattr(core, "iter_digits_lsd", tracked)
     monkeypatch.setattr(core, "bounded_product", fail_product)
-    monkeypatch.setattr(finite_h_runtime, "native_module", lambda: native)
-    monkeypatch.setattr(wide_h_scratch, "native_module", lambda: native)
-    with pytest.raises(Marker) as caught:
-        wide_h_scratch.try_wide_prefix(21, 6, 2, 512, 4096, 4096)
-    assert caught.value is marker
+    _expect_failure(monkeypatch, native, marker)
     assert releases == [(True, 0)]
     assert not _BUFFERS[-1]
 
@@ -125,11 +132,7 @@ def test_native_failure_keeps_external_frame_and_drops_owned_admission(
     _track_buffer(monkeypatch)
     monkeypatch.setattr(ledger_module, "ResourceLedger", TrackingLedger)
     monkeypatch.setattr(finite_source, "admit_finite_radix_source", capture_admit)
-    monkeypatch.setattr(finite_h_runtime, "native_module", lambda: native)
-    monkeypatch.setattr(wide_h_scratch, "native_module", lambda: native)
-    with pytest.raises(Marker) as caught:
-        wide_h_scratch.try_wide_prefix(21, 6, 2, 512, 4096, 4096)
-    assert caught.value is marker
+    _expect_failure(monkeypatch, native, marker)
     assert witness and witness[0]() is not None  # callback frame remains intact
     assert admissions and admissions[0]() is None
     assert ledgers[-1].nodes == 0 and _BUFFERS and not _BUFFERS[-1]

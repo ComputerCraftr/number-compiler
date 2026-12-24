@@ -74,7 +74,7 @@ def step(value: int, radix: int, multiplier: int, *, max_bits: int) -> int:
 _FINITE_H_MIN_STEPS = 31
 
 
-def _automatic_wide(
+def automatic_wide_requested(
     seed: int,
     index: int,
     radix: int,
@@ -130,7 +130,7 @@ def nth(
         if index >= _FINITE_H_MIN_STEPS
         else "0"
     )
-    automatic = requested is None and _automatic_wide(
+    automatic = requested is None and automatic_wide_requested(
         seed, index, radix, multiplier, max_bits, max_scratch_nodes
     )
     if automatic or requested == "1":
