@@ -25,12 +25,14 @@ def test_registry_seed_one_has_logarithmic_work(
     tick: int, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     expected = _literal(1, tick)
-    calls = {"products": 0, "phase": 0}
+    calls = {"products": 0, "phase": 0, "squares": 0}
     product = core.bounded_product
     phase = six_value.seed_one_value
 
     def counted_product(left: int, right: int, addend: int, max_bits: int) -> int:
         calls["products"] += 1
+        if left == right and left >= 6**6 and not addend:
+            calls["squares"] += 1
         return product(left, right, addend, max_bits)
 
     def counted_phase(index: int, max_bits: int) -> int:
@@ -68,6 +70,7 @@ def test_registry_seed_one_has_logarithmic_work(
     assert int(result["value"]) == expected
     cycle = (tick - 12) // 12
     assert calls["phase"] == 1
+    assert calls["squares"] == max(0, cycle.bit_length() - 1)
     assert 0 < calls["products"] <= 100 + 8 * cycle.bit_length()
 
 
