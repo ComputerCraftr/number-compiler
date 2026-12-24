@@ -38,7 +38,7 @@ lemma even_wide_first_chart_bound:
   assumes "0 < m" "0 < d" "m*d \<le> 16"
       "list_all (\<lambda>digit. digit < m*d) digits" "length digits \<le> 512"
   shows "even_word_value (m*d) (even_word_reflected_step (m*d) m digits) div m < 2^2052"
-  using even_wide_first_physical_bound[OF assms] div_le_self[of
+  using even_wide_first_physical_bound[OF assms] div_le_dividend[of
     "even_word_value (m*d) (even_word_reflected_step (m*d) m digits)" m]
   by linarith
 
