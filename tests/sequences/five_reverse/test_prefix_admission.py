@@ -69,6 +69,46 @@ def test_no_admission_when_width_or_source_is_refused() -> None:
         assert term.admit_source_prefix(2) is None
 
 
+def test_singleton_head_does_not_reissue_the_source_guard() -> None:
+    assert 5 * int(str(25801)[::-1]) == 54260
+    assert 5 * int(str(54260)[::-1]) == 31225
+    with FiveReverseTerm(25801, 0, max_steps=2, max_state_bits=64) as term:
+        admission = term.admit_source_prefix(3)
+        assert admission is not None
+        assert admission.exact_prefix(term) == 312
+        assert admission.validate(term).initial_nonoverlap_clearance == 1
+        assert admission.prefix_selection(term, 1).copies == 1
+        with pytest.raises(ValueError, match="lacks a source-bound guard"):
+            admission.prefix_selection(term, 2)
+    with FiveReverseTerm(31225, 0, max_steps=2, max_state_bits=64) as target:
+        assert target.admit_source_prefix(3) is None
+
+
+def test_width_effect_does_not_map_next_source_clearance() -> None:
+    observations = []
+    for source, first, second in (
+        (2580003, 15004260, 31200255),
+        (2580004, 20004260, 31200010),
+    ):
+        assert 5 * int(str(source)[::-1]) == first
+        assert 5 * int(str(first)[::-1]) == second
+        with FiveReverseTerm(source, 0, max_steps=2, max_state_bits=128) as term:
+            admission = term.admit_source_prefix(3)
+            assert admission is not None
+            width = admission.physical_width(term)
+            assert width is not None
+            assert width.initial_nonoverlap_clearance == 3
+            assert (width.effect.delta, width.effect.minimum) == (1, 0)
+            assert admission.exact_prefix(term) == 312
+        with FiveReverseTerm(second, 0, max_steps=2, max_state_bits=128) as target:
+            next_admission = target.admit_source_prefix(3)
+            assert next_admission is not None
+            observations.append(
+                next_admission.validate(target).initial_nonoverlap_clearance
+            )
+    assert observations == [4, 3]
+
+
 def test_admission_does_not_keep_owner_alive() -> None:
     import gc
     import weakref

@@ -131,7 +131,10 @@ class FivePrefixAdmission:
     def prefix_selection(
         self, owner: FiveReverseTerm, requested: int
     ) -> PrefixSelection:
-        """Select at most the issued two-step observation; no repeat proof."""
+        """Select one issued pair; a target head does not reissue its guard.
+
+        Width effects do not track the next source's trailing-zero clearance.
+        """
         result = self.validate(owner)
         if type(requested) is not int or requested < 0:
             raise ValueError("requested copies must be a nonnegative integer")
