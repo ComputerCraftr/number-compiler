@@ -32,6 +32,10 @@ EXPECTED_OPTIONAL_SESSIONS = (
     "Double_Reverse_Quadratic_Y1_Prefix",
     "Double_Reverse_Quadratic_Y2_Prefix",
     "Double_Reverse_Quadratic_Y3_Prefix",
+    "Double_Reverse_Quadratic_Scaled_Hull",
+    "Double_Reverse_Quadratic_Y1_Error",
+    "Double_Reverse_Quadratic_Y2_Error",
+    "Double_Reverse_Quadratic_Y3_Error",
     "Double_Reverse_Quadratic_Hull",
     "Double_Reverse_Quadratic_Prefix",
     "Double_Reverse_Quadratic_Sound",
@@ -192,6 +196,29 @@ def test_quadratic_output_prefixes_keep_independent_witness_parents() -> None:
             "Double_Reverse_Quadratic_Decimal_Prefix",
             f"Double_Reverse_Height_Bits{i}",
         } <= closure
+        for other in {1, 2, 3} - {i}:
+            assert not any(
+                name.startswith(f"Double_Reverse_Height_Bits{other}")
+                for name in closure
+            )
+
+
+def test_scaled_output_endpoints_stay_independent_and_optional() -> None:
+    root = Path(__file__).resolve().parents[2] / "proofs/isabelle"
+    sessions = discover_sessions(root)
+    by_name = {session.name: session for session in sessions}
+    helper = "Double_Reverse_Quadratic_Scaled_Hull"
+    helper_closure = set(session_dependency_closure(sessions, (helper,)))
+    assert not any(
+        name.startswith("Double_Reverse_Height_Bits") for name in helper_closure
+    )
+    for i in (1, 2, 3):
+        target = f"Double_Reverse_Quadratic_Y{i}_Error"
+        assert by_name[target].parent == f"Double_Reverse_Quadratic_Y{i}_Prefix"
+        closure = set(session_dependency_closure(sessions, (target,)))
+        assert {helper, f"Double_Reverse_Height_Bits{i}"} <= closure
+        assert "Double_Reverse_Quadratic_Endpoint_Tools" not in closure
+        assert "Double_Reverse_Height_Rows" not in closure
         for other in {1, 2, 3} - {i}:
             assert not any(
                 name.startswith(f"Double_Reverse_Height_Bits{other}")

@@ -30,6 +30,7 @@ OPTIONAL_QUADRATIC_SESSIONS = {
     "Double_Reverse_Quadratic_Hull": "families/double_reverse/quadratic_hull",
     "Double_Reverse_Quadratic_Mask": "families/double_reverse/quadratic_mask",
     "Double_Reverse_Quadratic_Mask_Prefix": "families/double_reverse/quadratic_mask_prefix",
+    "Double_Reverse_Quadratic_Scaled_Hull": "families/double_reverse/quadratic_scaled_hull",
     "Double_Reverse_Quadratic_Prefix": "families/double_reverse/quadratic_prefix",
     "Double_Reverse_Quadratic_Sound": "families/double_reverse/quadratic_sound",
     "Double_Reverse_Quadratic_Source": "families/double_reverse/quadratic_source",
@@ -38,4 +39,7 @@ OPTIONAL_QUADRATIC_SESSIONS = {
     "Double_Reverse_Quadratic_Y1_Prefix": "families/double_reverse/quadratic_y1_prefix",
     "Double_Reverse_Quadratic_Y2_Prefix": "families/double_reverse/quadratic_y2_prefix",
     "Double_Reverse_Quadratic_Y3_Prefix": "families/double_reverse/quadratic_y3_prefix",
+    "Double_Reverse_Quadratic_Y1_Error": "families/double_reverse/quadratic_y1_error",
+    "Double_Reverse_Quadratic_Y2_Error": "families/double_reverse/quadratic_y2_error",
+    "Double_Reverse_Quadratic_Y3_Error": "families/double_reverse/quadratic_y3_error",
 }

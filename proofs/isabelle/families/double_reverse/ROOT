@@ -570,3 +570,22 @@ session Double_Reverse_Seed196_RUP_First_Image in seed196_rup_first_image = Doub
   options [document = false, quick_and_dirty = false]
   sessions Double_Reverse_Rail_Five_Join
   theories Double_Reverse_Seed196_RUP_First_Image
+
+session Double_Reverse_Quadratic_Scaled_Hull in quadratic_scaled_hull = Double_Reverse_Quadratic_Prefix +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Quadratic_Scaled_Hull
+
+session Double_Reverse_Quadratic_Y1_Error in quadratic_y1_error = Double_Reverse_Quadratic_Y1_Prefix +
+  options [document = false, quick_and_dirty = false]
+  sessions Double_Reverse_Quadratic_Scaled_Hull
+  theories Double_Reverse_Quadratic_Y1_Error
+
+session Double_Reverse_Quadratic_Y2_Error in quadratic_y2_error = Double_Reverse_Quadratic_Y2_Prefix +
+  options [document = false, quick_and_dirty = false]
+  sessions Double_Reverse_Quadratic_Scaled_Hull
+  theories Double_Reverse_Quadratic_Y2_Error
+
+session Double_Reverse_Quadratic_Y3_Error in quadratic_y3_error = Double_Reverse_Quadratic_Y3_Prefix +
+  options [document = false, quick_and_dirty = false]
+  sessions Double_Reverse_Quadratic_Scaled_Hull
+  theories Double_Reverse_Quadratic_Y3_Error
