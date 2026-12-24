@@ -71,13 +71,22 @@ def test_limits_and_invalid_inputs(capsys: pytest.CaptureFixture[str]) -> None:
     assert capsys.readouterr().out.strip().endswith("887")
 
 
-def test_existing_xor_fraction_boundary_is_unchanged() -> None:
+def test_xor_real_source_requires_two_ticks(capsys: pytest.CaptureFixture[str]) -> None:
     from number_compiler.api.cli_requests import parse_request
 
     for family in ("xor2rev8", "xor3rev8"):
         with pytest.raises(SystemExit) as failure:
             parse_request([family, "--seed", "1/3", "--nth", "1"])
         assert failure.value.code == 2
+        assert "requires exactly two ticks" in capsys.readouterr().err
+    assert (
+        main(
+            ["xor2rev8", "--seed", "1/3", "--nth", "2", "--format", "json"],
+            shared_cache=False,
+        )
+        == 0
+    )
+    assert json.loads(capsys.readouterr().out)["high_support_certified"] is True
 
 
 @pytest.mark.parametrize(

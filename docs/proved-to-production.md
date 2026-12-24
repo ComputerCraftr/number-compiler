@@ -154,7 +154,11 @@ unchanged warm inventories separately before replacing a certificate.
 ## Open pi sources and reverse-add
 
 The radix-marked multiply/reverse window accepts a certified pi offset through
-its bounded open-tail source; this does not certify an infinite output scalar.
-Reverse-add retains its exact rational admission: an open pi source still needs
+its bounded open-tail source. Only the requested digits are certified.
+Reverse-add admits exact rationals. An open pi source still needs
 a unique source-linked carry phase before that family can accept it. The
-strict expected-failure CLI test records this outstanding boundary.
+strict expected-failure CLI diagnostic lives in
+`tests/api/pi_reverse_add_obligation.py`. Select it explicitly with
+`--suite unit --select tests/api/pi_reverse_add_obligation.py`. The
+zero-skip verifier rejects its expected failure. Keep this separate from
+acceptance and require the specific rational guard in the ordinary suite.

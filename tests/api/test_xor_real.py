@@ -175,22 +175,13 @@ def test_pi_negative_window_does_not_allocate_a_huge_power() -> None:
     ) == (0,)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="reverse-add open-source phase is not yet certified; see docs/proved-to-production.md",
-)
-def test_pi_reverse_add_requires_certified_phase(
+def test_reverse_add_requires_a_certified_rational_phase(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     assert (
-        main(
-            ["reverse-add", "--seed", "120+pi", "--nth", "2", "--format", "json"],
-            shared_cache=False,
-        )
-        == 0
+        main(["reverse-add", "--seed", "120+pi", "--nth", "2"], shared_cache=False) == 2
     )
-    capsys.readouterr()
+    assert "reverse-add supports exact rational seeds only" in capsys.readouterr().err
 
 
 def test_pi_finite_cut_and_exceptional_three_refuse(
@@ -213,7 +204,7 @@ def test_pi_finite_cut_and_exceptional_three_refuse(
         )
         == 2
     )
-    capsys.readouterr()
+    assert "finite XOR cutoff requires" in capsys.readouterr().err
     with pytest.raises(ValueError, match="52/25"):
         NumberCompiler(shared_cache=False).xor_real(Fraction(1, 3), 3).high_support()
     assert (
