@@ -39,26 +39,26 @@ proof -
 qed
 
 theorem machin_radix_equal_quotient_floor:
-  fixes radix digits extra offset n5 n239 :: nat
-  defines "scale \<equiv> radix^(digits+extra)" and "divisor \<equiv> radix^extra"
-    and "lower \<equiv> int offset * int scale + machin_integer_lower scale n5 n239"
-    and "upper \<equiv> int offset * int scale + machin_integer_upper scale n5 n239"
-  assumes radix: "1 < radix"
+  fixes radix digits extra offset n5 n239 scale divisor :: nat and lower upper :: int
+  assumes scale_eq: "scale = radix^(digits+extra)" and divisor_eq: "divisor = radix^extra"
+    and lower_eq: "lower = int offset * int scale + machin_integer_lower scale n5 n239"
+    and upper_eq: "upper = int offset * int scale + machin_integer_upper scale n5 n239"
+    and radix: "1 < radix"
     and stop5: "scale < atan_divisor 5 n5" and stop239: "scale < atan_divisor 239 n239"
     and equal: "lower div int divisor = upper div int divisor"
   shows "floor ((real radix)^digits * (real offset + pi)) = lower div int divisor"
 proof -
-  have dpos: "0 < divisor" using radix unfolding divisor_def by simp
+  have dpos: "0 < divisor" using radix unfolding divisor_eq by simp
   have lo: "of_int lower \<le> real scale * (real offset + pi)"
     using machin_scaled_enclosure(1)[OF stop5 stop239]
-    unfolding lower_def machin_integer_lower_def by (simp add: algebra_simps)
+    unfolding lower_eq machin_integer_lower_def by (simp add: algebra_simps)
   have hi: "real scale * (real offset + pi) \<le> of_int upper"
     using machin_scaled_enclosure(2)[OF stop5 stop239]
-    unfolding upper_def machin_integer_upper_def by (simp add: algebra_simps)
+    unfolding upper_eq machin_integer_upper_def by (simp add: algebra_simps)
   have floor: "floor ((real scale * (real offset + pi)) / real divisor) = lower div int divisor"
     by (rule floor_equal_integer_endpoints[OF dpos lo hi equal])
   have ratio: "real scale / real divisor = (real radix)^digits"
-    using radix unfolding scale_def divisor_def by (simp add: of_nat_power power_add)
+    using radix unfolding scale_eq divisor_eq by (simp add: of_nat_power power_add)
   have identity: "(real scale * (real offset + pi)) / real divisor =
       (real radix)^digits * (real offset + pi)"
     using ratio by (simp add: divide_inverse algebra_simps)
@@ -66,11 +66,11 @@ proof -
 qed
 
 corollary machin_octal_checked_source:
-  fixes offset extra n5 n239 :: nat
-  defines "scale \<equiv> 8^(length (fraction_msd w)+extra)" and "divisor \<equiv> 8^extra"
-    and "lower \<equiv> int offset * int scale + machin_integer_lower scale n5 n239"
-    and "upper \<equiv> int offset * int scale + machin_integer_upper scale n5 n239"
-  assumes core: "octal_issuer_core m start count w"
+  fixes offset extra n5 n239 scale divisor :: nat and lower upper :: int
+  assumes scale_eq: "scale = 8^(length (fraction_msd w)+extra)" and divisor_eq: "divisor = 8^extra"
+    and lower_eq: "lower = int offset * int scale + machin_integer_lower scale n5 n239"
+    and upper_eq: "upper = int offset * int scale + machin_integer_upper scale n5 n239"
+    and core: "octal_issuer_core m start count w"
     and stop5: "scale < atan_divisor 5 n5" and stop239: "scale < atan_divisor 239 n239"
     and equal: "lower div int divisor = upper div int divisor"
     and encoded: "lower div int divisor = int (octal_issuer_encoded w)"
@@ -86,11 +86,15 @@ corollary machin_octal_checked_source:
 proof -
   have floor: "floor ((8::real)^(length (fraction_msd w)) * (real offset + pi)) =
       int (octal_issuer_encoded w)"
-    using machin_radix_equal_quotient_floor[where radix=8 and digits="length (fraction_msd w)"
-      and extra=extra and offset=offset and n5=n5 and n239=n239 and scale=scale
-      and divisor=divisor and lower=lower and upper=upper]
-      stop5 stop239 equal encoded
-    unfolding scale_def divisor_def lower_def upper_def by simp
+  proof -
+    have exact: "floor ((8::real)^(length (fraction_msd w)) * (real offset + pi)) =
+        lower div int divisor"
+      by (rule machin_radix_equal_quotient_floor[where radix=8 and digits="length (fraction_msd w)"
+          and extra=extra and offset=offset and n5=n5 and n239=n239 and scale=scale
+          and divisor=divisor and lower=lower and upper=upper])
+        (use scale_eq divisor_eq lower_eq upper_eq stop5 stop239 equal in simp_all)
+    show ?thesis using exact encoded by simp
+  qed
   have nonneg: "0 \<le> real offset + pi" using pi_gt_zero by simp
   have digits: "octal_issuer_source_digits w (real offset + pi) (octal_integer_digit (real offset + pi))"
     by (rule octal_issuer_source_digits_from_floor[OF core nonneg floor])
