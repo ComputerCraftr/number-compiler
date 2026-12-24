@@ -14,8 +14,8 @@ static std::mt19937 seeded_engine(std::mt19937::result_type seed) {
     return std::mt19937(seed);
 }
 
-using namespace rev10;
-using namespace rev10::paired;
+using namespace reflected_multiply;
+using namespace reflected_multiply::paired;
 
 constexpr std::size_t as_index(int value) {
     return static_cast<std::size_t>(value);

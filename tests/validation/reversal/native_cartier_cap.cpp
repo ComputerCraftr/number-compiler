@@ -9,7 +9,7 @@
 #include <limits>
 #include <string>
 
-using namespace rev10::dense;
+using namespace reflected_multiply::dense;
 
 static std::string literal_step(std::string value, int multiplier) {
     std::reverse(value.begin(), value.end());

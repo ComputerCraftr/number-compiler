@@ -7,7 +7,7 @@
 #include <cstdint>
 #include <exception>
 
-namespace rev10::dense::macro_detail {
+namespace reflected_multiply::dense::macro_detail {
 struct Refused : std::exception {};
 using Id = std::uint32_t;
 inline std::size_t mix(std::size_t hash, std::uint64_t value) {
@@ -78,6 +78,6 @@ class RegionWordMemo {
     }
 };
 
-} // namespace rev10::dense::macro_detail
+} // namespace reflected_multiply::dense::macro_detail
 
 #endif

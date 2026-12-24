@@ -12,7 +12,7 @@
 #include <stdexcept>
 #include <string>
 
-using namespace rev10::dense;
+using namespace reflected_multiply::dense;
 
 template <int M> void controls(unsigned seed) {
     std::mt19937 rng(seed + static_cast<unsigned>(M));

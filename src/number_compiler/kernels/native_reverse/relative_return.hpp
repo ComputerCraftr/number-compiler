@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <string_view>
 
-namespace rev10 {
+namespace reflected_multiply {
 struct RelativeRun {
     std::int64_t lo = 0;
     std::int64_t hi = 0;
@@ -81,5 +81,5 @@ inline RelativeRun relative_run(std::string_view source, int multiplier,
     }
     return best.hi - best.lo < (8 * steps) + 64 ? RelativeRun{} : best;
 }
-} // namespace rev10
+} // namespace reflected_multiply
 #endif

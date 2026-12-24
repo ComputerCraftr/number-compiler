@@ -7,9 +7,9 @@ int main() {
         for (int left = 0; left < 10; ++left) {
             for (int digit = 0; digit < 10; ++digit) {
                 for (int right = 0; right < 10; ++right) {
-                    std::putchar(
-                        '0' + rev10::relative_cell(multiplier, 10 / multiplier,
-                                                   left, digit, right));
+                    std::putchar('0' + reflected_multiply::relative_cell(
+                                           multiplier, 10 / multiplier, left,
+                                           digit, right));
                 }
             }
         }

@@ -9,7 +9,7 @@
 #include <string>
 #include <string_view>
 
-namespace rev10 {
+namespace reflected_multiply {
 struct C0SuffixResidual {
     std::string current;
     std::string previous;
@@ -122,5 +122,5 @@ c0_suffix_residual(std::string_view inlet, std::size_t demand,
     }
     return result;
 }
-} // namespace rev10
+} // namespace reflected_multiply
 #endif

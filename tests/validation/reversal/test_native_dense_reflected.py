@@ -369,7 +369,7 @@ def test_macro_receivers_share_source_probe(tmp_path: Path) -> None:
             "NUMBER_COMPILER_REV10_DISPATCH_TEST",
             "NUMBER_COMPILER_TEST_MACRO_REFUSAL",
         ),
-        linked_sources=("rev10.cpp",),
+        linked_sources=("reflected_multiply_engine.cpp",),
     )
     assert output.strip() == "one source probe and exact packed fallback"
 
@@ -384,7 +384,7 @@ def test_lowered_cap_cartier_keeps_three_physical_fringe_ticks(tmp_path: Path) -
             "NUMBER_COMPILER_REV10_DISPATCH_TEST",
             "NUMBER_COMPILER_TEST_ACTION_CAP",
         ),
-        linked_sources=("rev10.cpp",),
+        linked_sources=("reflected_multiply_engine.cpp",),
     )
     expected = {
         "2": (4611, "888568a2a928a119e3bd2d49fc3c07f4776bdba1a473c0a17d865503e6d4ef27"),

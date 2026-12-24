@@ -9,8 +9,8 @@
 #include <string>
 
 template <int M> void check_action() {
-    using namespace rev10::dense;
-    using namespace rev10::dense::macro_detail;
+    using namespace reflected_multiply::dense;
+    using namespace reflected_multiply::dense::macro_detail;
     const std::string source = "10293847561029384756102938475612";
     MacroWork work;
     std::uint64_t updates = 0;

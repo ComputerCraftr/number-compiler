@@ -13,8 +13,8 @@
 #include <string>
 #include <string_view>
 
-using namespace rev10;
-using namespace rev10::dense;
+using namespace reflected_multiply;
+using namespace reflected_multiply::dense;
 
 template <int M> std::string scalar_pair(std::string_view word) {
     constexpr int base = 10 / M;

@@ -12,7 +12,7 @@
 
 using Word = std::uint64_t;
 using Digits = std::array<Word, 10>;
-using rev10::dense::State;
+using reflected_multiply::dense::State;
 
 template <int M, int K> Digits direct_gate(const State &state) {
     constexpr int radix = 10 / M;
@@ -116,11 +116,12 @@ template <int M> void check(State input, int digit, int count) {
     const Word mask =
         count == 64 ? ~Word{0} : (Word{1} << static_cast<unsigned>(count)) - 1;
     for (const bool emit : {false, true}) {
-        for (const bool hardware : {false, rev10::dense::has_pmull()}) {
+        for (const bool hardware :
+             {false, reflected_multiply::dense::has_pmull()}) {
             State expected = input;
             State actual = input;
             const int reference = direct_port<M>(expected, digit, count, emit);
-            const int result = rev10::dense::digitplanes<M>(
+            const int result = reflected_multiply::dense::digitplanes<M>(
                 actual, digit, count, emit, hardware);
             if (reference != result) {
                 throw std::runtime_error("wrong selected digit");
@@ -190,8 +191,8 @@ template <int M> void validate(unsigned seed) {
                     for (int first_digit = 0; first_digit < 10; ++first_digit) {
                         State next = input;
                         first[static_cast<std::size_t>(first_digit)] =
-                            rev10::dense::digitplanes<M>(next, first_digit, 1,
-                                                         true, false);
+                            reflected_multiply::dense::digitplanes<M>(
+                                next, first_digit, 1, true, false);
                         for (int second_digit = 0; second_digit < 10;
                              ++second_digit) {
                             State later = next;
@@ -200,8 +201,9 @@ template <int M> void validate(unsigned seed) {
                                 (2U * static_cast<std::size_t>(second_digit));
                             pair[index] =
                                 first[static_cast<std::size_t>(first_digit)];
-                            pair[index + 1] = rev10::dense::digitplanes<M>(
-                                later, second_digit, 1, true, false);
+                            pair[index + 1] =
+                                reflected_multiply::dense::digitplanes<M>(
+                                    later, second_digit, 1, true, false);
                         }
                     }
                     one_digit_responses.insert(first);

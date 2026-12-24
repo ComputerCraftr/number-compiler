@@ -10,7 +10,7 @@
 #include <string>
 #include <system_error>
 #include <vector>
-namespace rev10::dense::macro_detail {
+namespace reflected_multiply::dense::macro_detail {
 // Fixed-capacity exact hash consing. A bucket contains an index into a
 // contiguous entry array. Reverse insertion order rollback never creates
 // a hole in an older entry's probe chain. No occurrence clock in a key.
@@ -90,5 +90,5 @@ inline std::size_t memo_limit(std::size_t normal) {
     return std::min(normal, limit);
 }
 
-} // namespace rev10::dense::macro_detail
+} // namespace reflected_multiply::dense::macro_detail
 #endif

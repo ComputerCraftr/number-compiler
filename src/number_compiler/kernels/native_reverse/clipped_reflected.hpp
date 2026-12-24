@@ -9,7 +9,7 @@
 #include <stdexcept>
 #include <string_view>
 
-namespace rev10::clipped_detail {
+namespace reflected_multiply::clipped_detail {
 constexpr int INLET = 434;
 constexpr int PERIOD = 1728;
 constexpr int SLOTS = 112;
@@ -185,5 +185,5 @@ inline Answer run(State &state, int offset, int start) {
     }
     return answer;
 }
-} // namespace rev10::clipped_detail
+} // namespace reflected_multiply::clipped_detail
 #endif

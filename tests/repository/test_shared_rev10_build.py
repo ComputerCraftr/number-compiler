@@ -1,4 +1,4 @@
-"""Shared rev10 object is complete and isolated before extension workers run."""
+"""Shared reflected multiply object is complete and isolated before extension workers run."""
 
 from importlib import import_module
 from pathlib import Path
@@ -36,7 +36,7 @@ class FakeCompiler:
 
     def compile(self, sources: list[str], **kwargs: object) -> list[str]:
         self.calls.append({"sources": sources, **kwargs})
-        output = Path(str(kwargs["output_dir"])) / "rev10.o"
+        output = Path(str(kwargs["output_dir"])) / "reflected_multiply_engine.o"
         output.write_bytes(b"complete shared object")
         return [str(output)]
 
@@ -90,8 +90,14 @@ def test_shared_pic_precedes_workers_and_preserves_compile_inputs(
 
     def worker_build(worker: Builder) -> None:
         extension = worker.extensions[0]
-        assert all(not path.endswith("/rev10.cpp") for path in extension.sources)
-        assert any(path.endswith("/rev10.cpp") for path in extension.depends)
+        assert all(
+            not path.endswith("/reflected_multiply_engine.cpp")
+            for path in extension.sources
+        )
+        assert any(
+            path.endswith("/reflected_multiply_engine.cpp")
+            for path in extension.depends
+        )
         assert expected_dependencies <= set(extension.depends)
         object_path = Path(extension.extra_objects[0])
         assert len(extension.extra_objects) == 2
@@ -109,7 +115,7 @@ def test_shared_pic_precedes_workers_and_preserves_compile_inputs(
     sources = cast(list[str], call["sources"])
     dependencies = cast(list[str], call["depends"])
     assert isinstance(sources, list)
-    assert len(sources) == 1 and sources[0].endswith("/rev10.cpp")
+    assert len(sources) == 1 and sources[0].endswith("/reflected_multiply_engine.cpp")
     assert isinstance(dependencies, list)
     assert set(dependencies) == expected_dependencies
     assert call["macros"] == [("PY_SSIZE_T_CLEAN", None), ("LEGACY_FIXTURE",)]
@@ -122,7 +128,8 @@ def test_shared_pic_precedes_workers_and_preserves_compile_inputs(
     assert len({row[2] for row in seen}) == 1
     assert not Path(seen[0][2]).exists()
     assert all(
-        any(path.endswith("/rev10.cpp") for path in ext.sources) for ext in original
+        any(path.endswith("/reflected_multiply_engine.cpp") for path in ext.sources)
+        for ext in original
     )
 
 
@@ -135,7 +142,10 @@ def test_mismatched_compile_contract_never_shares(
 
     def worker_build(worker: Builder) -> None:
         seen.append(
-            any(path.endswith("/rev10.cpp") for path in worker.extensions[0].sources)
+            any(
+                path.endswith("/reflected_multiply_engine.cpp")
+                for path in worker.extensions[0].sources
+            )
         )
 
     monkeypatch.setattr(build_ext, "build_extensions", worker_build)

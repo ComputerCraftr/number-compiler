@@ -23,7 +23,11 @@ def test_packed_leaf_and_periodic_words(
 ) -> None:
     fixture = Path(__file__).with_name(source)
     native = fixture.resolve().parents[3] / "src/number_compiler/kernels/native_reverse"
-    extra = (native / "rev10.cpp",) if source == "native_spatial_boundary.cpp" else ()
+    extra = (
+        (native / "reflected_multiply_engine.cpp",)
+        if source == "native_spatial_boundary.cpp"
+        else ()
+    )
     output = run_cpp_control(
         fixture,
         tmp_path / fixture.stem,

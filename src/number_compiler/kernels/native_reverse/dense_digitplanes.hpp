@@ -28,7 +28,7 @@
 #endif
 #endif
 
-namespace rev10::dense {
+namespace reflected_multiply::dense {
 
 using Word = std::uint64_t;
 using Planes = std::array<Word, 5>;
@@ -618,5 +618,5 @@ std::string four_tick_wave(const std::string &seed, std::size_t ticks,
     }
     return text;
 }
-} // namespace rev10::dense
+} // namespace reflected_multiply::dense
 #endif

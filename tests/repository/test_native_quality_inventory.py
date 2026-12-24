@@ -101,7 +101,9 @@ def test_header_main_checks_keep_owner_context_and_reject_missing_owner(
 
 
 def test_probe_contexts_keep_distinct_rev10_definitions() -> None:
-    root = Path("src/number_compiler/kernels/native_reverse/rev10.cpp")
+    root = Path(
+        "src/number_compiler/kernels/native_reverse/reflected_multiply_engine.cpp"
+    )
     dispatch = Path("tests/validation/reversal/native_rev10_dispatch.cpp")
     lowered = Path("tests/validation/reversal/native_rev10_lowered_cap.cpp")
     contexts = quality.compilation_contexts([root, dispatch, lowered], ["-std=c++20"])

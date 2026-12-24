@@ -4,15 +4,13 @@ import pytest
 
 from devtools.checks.native_integration_receipt import checked_paths
 
-_NATIVE = (
-    ":100644 100644 abc def M\0src/number_compiler/kernels/native_reverse/rev10.cpp\0"
-)
+_NATIVE = ":100644 100644 abc def M\0src/number_compiler/kernels/native_reverse/reflected_multiply_engine.cpp\0"
 _TEST = ":000000 100644 000 def A\0tests/validation/reversal/native_packed_even_h.cpp\0"
 
 
 def test_native_change_with_control() -> None:
     assert checked_paths(_NATIVE + _TEST) == [
-        "src/number_compiler/kernels/native_reverse/rev10.cpp",
+        "src/number_compiler/kernels/native_reverse/reflected_multiply_engine.cpp",
         "tests/validation/reversal/native_packed_even_h.cpp",
     ]
 

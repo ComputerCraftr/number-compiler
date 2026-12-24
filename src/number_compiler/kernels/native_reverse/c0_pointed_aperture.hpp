@@ -10,7 +10,7 @@
 #include <string_view>
 #include <vector>
 
-namespace rev10 {
+namespace reflected_multiply {
 struct C0PointedAperture {
     std::vector<char> cells;
     std::uint64_t literal = 0;
@@ -116,5 +116,5 @@ c0_pointed_aperture(std::string_view source, std::size_t offset,
     }
     return result;
 }
-} // namespace rev10
+} // namespace reflected_multiply
 #endif

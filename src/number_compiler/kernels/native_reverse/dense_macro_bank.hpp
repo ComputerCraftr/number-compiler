@@ -19,7 +19,7 @@
 #include <utility>
 #include <vector>
 
-namespace rev10::dense {
+namespace reflected_multiply::dense {
 using RawDigits = std::vector<std::uint8_t>;
 struct MacroWork {
     std::uint64_t hits = 0, joins = 0, leaves = 0, skipped = 0, nodes = 0,
@@ -596,5 +596,5 @@ template <int M> class Bank {
     }
 };
 } // namespace macro_detail
-} // namespace rev10::dense
+} // namespace reflected_multiply::dense
 #endif

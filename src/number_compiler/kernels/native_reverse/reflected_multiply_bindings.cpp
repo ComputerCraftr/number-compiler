@@ -5,7 +5,7 @@
 #include "decimal_edges.hpp"
 #include "q19_birth64.hpp"
 #include "raw_radix_faces.hpp"
-#include "rev10.hpp"
+#include "reflected_multiply_engine.hpp"
 #include <Python.h>
 #include <algorithm>
 #include <array>
@@ -149,7 +149,7 @@ PyObject *packed_even_h_batch(PyObject * /*unused*/, PyObject *args) {
         return nullptr;
     }
     try {
-        const auto result = rev10::packed_even_h_batch(
+        const auto result = reflected_multiply::packed_even_h_batch(
             std::string_view(data, static_cast<std::size_t>(size)),
             static_cast<int>(radix), static_cast<int>(multiplier),
             static_cast<std::size_t>(steps),
@@ -230,9 +230,9 @@ PyObject *multiply_impl(PyObject *args, int report_work) {
         return nullptr;
     }
     try {
-        const auto result =
-            rev10::nth(std::string(data, static_cast<std::size_t>(size)), 2,
-                       steps, "diagonal", 3);
+        const auto result = reflected_multiply::nth(
+            std::string(data, static_cast<std::size_t>(size)), 2, steps,
+            "diagonal", 3);
         if (PyErr_CheckSignals() < 0) {
             return nullptr;
         }
@@ -320,7 +320,7 @@ PyObject *cut_aperture_impl(PyObject *args, bool retain_source) {
         return nullptr;
     }
     try {
-        const auto result = rev10::c0_pointed_aperture(
+        const auto result = reflected_multiply::c0_pointed_aperture(
             std::string_view(data, static_cast<std::size_t>(size)),
             static_cast<std::size_t>(offset), static_cast<std::size_t>(width),
             phase == 0 || phase == 3, static_cast<std::size_t>(halo),
@@ -359,7 +359,7 @@ PyObject *cut_diagonal_inlet(PyObject * /*unused*/, PyObject *args) {
         return nullptr;
     }
     try {
-        const auto result = rev10::c0_diagonal::issue(
+        const auto result = reflected_multiply::c0_diagonal::issue(
             std::string_view(data, static_cast<std::size_t>(size)),
             std::string_view(support, static_cast<std::size_t>(support_size)),
             ticks, count, cap);
@@ -401,7 +401,7 @@ PyObject *raw_radix_faces(PyObject * /*unused*/, PyObject *args) {
         return nullptr;
     }
     try {
-        const auto result = rev10::raw_faces::issue(
+        const auto result = reflected_multiply::raw_faces::issue(
             std::string_view(data, static_cast<std::size_t>(size)), multiplier,
             {{{t0, s0, n0, u0}, {t1, s1, n1, u1}}}, cap,
             std::string_view(support, static_cast<std::size_t>(support_size)));
@@ -448,7 +448,7 @@ PyObject *suffix_residual(PyObject * /*unused*/, PyObject *args) {
         return nullptr;
     }
     try {
-        const auto result = rev10::c0_suffix_residual(
+        const auto result = reflected_multiply::c0_suffix_residual(
             std::string_view(data, static_cast<std::size_t>(size)),
             static_cast<std::size_t>(demand), static_cast<std::size_t>(period),
             quiet != 0, static_cast<std::size_t>(offset),
@@ -498,7 +498,7 @@ PyObject *clipped_reflected(PyObject * /*unused*/, PyObject *args) {
         return nullptr;
     }
     try {
-        const auto result = rev10::clipped_reflected(
+        const auto result = reflected_multiply::clipped_reflected(
             std::string_view(data, static_cast<std::size_t>(size)),
             static_cast<std::size_t>(offset), start,
             static_cast<std::uint64_t>(cap));

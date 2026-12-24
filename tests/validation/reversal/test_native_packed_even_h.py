@@ -14,7 +14,7 @@ def test_packed_even_h_interior_and_port_events(tmp_path: Path) -> None:
         Path("tests/validation/reversal/native_packed_even_h.cpp"),
         tmp_path / "native-packed-even-h",
         includes=(root,),
-        linked_sources=(root / "rev10.cpp",),
+        linked_sources=(root / "reflected_multiply_engine.cpp",),
     )
 
 

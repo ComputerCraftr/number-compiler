@@ -4,7 +4,7 @@
 // Ordered diagonal tile geometry and source-authorized Cartier faces.
 #include "cartier_lie_ring.hpp"
 #include "dense_macro_action.hpp"
-#include "rev10.hpp"
+#include "reflected_multiply_engine.hpp"
 #include "spatial_boundary_action.hpp"
 #include <algorithm>
 #include <array>
@@ -19,7 +19,7 @@
 #include <arm_neon.h>
 #endif
 
-namespace rev10 {
+namespace reflected_multiply {
 using u32 = std::uint32_t;
 using I = std::int64_t;
 constexpr int MAX_SIDE = 7;
@@ -729,5 +729,5 @@ class DiagonalMacros {
     }
 };
 
-} // namespace rev10
+} // namespace reflected_multiply
 #endif

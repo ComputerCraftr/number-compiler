@@ -13,7 +13,7 @@
 #include <utility>
 #include <vector>
 
-namespace rev10::c0_diagonal {
+namespace reflected_multiply::c0_diagonal {
 constexpr std::size_t index_of(int value) {
     return static_cast<std::size_t>(value);
 }
@@ -532,5 +532,5 @@ inline Result issue(std::string_view seed, std::string_view support, int ticks,
     }
     return Strip(seed, support, ticks, count, cap).run();
 }
-} // namespace rev10::c0_diagonal
+} // namespace reflected_multiply::c0_diagonal
 #endif

@@ -14,7 +14,7 @@
 #include <utility>
 #include <vector>
 
-namespace rev10::raw_faces {
+namespace reflected_multiply::raw_faces {
 // Zero-extended, fixed-coordinate directed source. Unlike C0 admission,
 // these are exact ranks (no exterior may-sets). A face request is wave window
 // on one diagonal plus one independently ordered units port. Both diagonals
@@ -299,5 +299,5 @@ inline Result issue(std::string_view source, int multiplier,
     }
     return out;
 }
-} // namespace rev10::raw_faces
+} // namespace reflected_multiply::raw_faces
 #endif

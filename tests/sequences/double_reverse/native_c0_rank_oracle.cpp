@@ -8,7 +8,7 @@
 #include <stdexcept>
 #include <utility>
 
-namespace c0 = rev10::c0_diagonal;
+namespace c0 = reflected_multiply::c0_diagonal;
 
 static std::pair<int, int> literal(int phase, int west, int south) {
     std::array<int, 4> inlet{}, row{}, east{};
@@ -43,7 +43,7 @@ static std::pair<int, int> literal(int phase, int west, int south) {
 }
 
 int main() try {
-    const rev10::Table table(4, 2);
+    const reflected_multiply::Table table(4, 2);
     for (int phase = 0; phase < 2; ++phase) {
         for (int west = 0; west < 100; ++west) {
             const auto exact = c0::unpack_rank(west, phase);
@@ -54,10 +54,14 @@ int main() try {
             }
             for (int south = 0; south < 100; ++south) {
                 const auto packed =
-                    phase == 0 ? rev10::packed_rectangle<4, 4, 0>(west, south)
-                               : rev10::packed_rectangle<4, 4, 1>(west, south);
+                    phase == 0
+                        ? reflected_multiply::packed_rectangle<4, 4, 0>(west,
+                                                                        south)
+                        : reflected_multiply::packed_rectangle<4, 4, 1>(west,
+                                                                        south);
                 const auto answer = literal(phase, west, south);
-                if (packed != rev10::Table::code(answer.first, answer.second) ||
+                if (packed != reflected_multiply::Table::code(answer.first,
+                                                              answer.second) ||
                     table.eval(phase, west, south) != answer) {
                     throw std::runtime_error(
                         "atlas differs from literal boundary");

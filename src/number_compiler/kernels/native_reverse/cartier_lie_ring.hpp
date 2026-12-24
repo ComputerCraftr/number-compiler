@@ -16,7 +16,7 @@
 #include <utility>
 #include <vector>
 
-namespace rev10::cartier {
+namespace reflected_multiply::cartier {
 constexpr std::size_t max_period = 32;
 constexpr std::size_t max_states = 64;
 
@@ -266,5 +266,5 @@ std::optional<Cycle> close(std::string_view word, std::uint64_t &states,
         current = {std::move(target.word), phase};
     }
 }
-} // namespace rev10::cartier
+} // namespace reflected_multiply::cartier
 #endif

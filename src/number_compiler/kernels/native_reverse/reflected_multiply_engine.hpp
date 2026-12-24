@@ -1,11 +1,11 @@
-#ifndef NUMBER_COMPILER_NATIVE_REVERSE_REV10_HPP
-#define NUMBER_COMPILER_NATIVE_REVERSE_REV10_HPP
+#ifndef NUMBER_COMPILER_NATIVE_REVERSE_REFLECTED_MULTIPLY_ENGINE_HPP
+#define NUMBER_COMPILER_NATIVE_REVERSE_REFLECTED_MULTIPLY_ENGINE_HPP
 #include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
-namespace rev10 {
+namespace reflected_multiply {
 // Bounded circular interior only, with caller-demanded ordered port bytes.
 // This is not a finite-source, exterior seam, or future-return certificate.
 struct PackedEvenHBatch {
@@ -75,6 +75,6 @@ struct GuardedBandResult {
 std::optional<GuardedBandResult>
 guarded_cartier_band(std::string seed, int multiplier, std::uint64_t pairs,
                      std::size_t raw_point, std::string_view allowed);
-} // namespace rev10
+} // namespace reflected_multiply
 
 #endif

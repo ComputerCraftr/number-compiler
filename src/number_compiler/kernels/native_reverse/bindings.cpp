@@ -3,7 +3,7 @@
 
 #include "causal_add.hpp"
 #include "octal_word_action.hpp"
-#include "rev10.hpp"
+#include "reflected_multiply_engine.hpp"
 #include "small_radix.hpp"
 
 #include <cstddef>
@@ -49,9 +49,9 @@ PyObject *multiply_impl(PyObject *args, int report_front) {
         return nullptr;
     }
     try {
-        const auto result =
-            rev10::nth(std::string(source, static_cast<std::size_t>(size)),
-                       multiplier, steps, "diagonal", side);
+        const auto result = reflected_multiply::nth(
+            std::string(source, static_cast<std::size_t>(size)), multiplier,
+            steps, "diagonal", side);
         if (PyErr_CheckSignals() < 0) {
             return nullptr;
         }
@@ -169,7 +169,7 @@ PyObject *guarded_cartier_band(PyObject * /*unused*/, PyObject *args) {
         return nullptr;
     }
     try {
-        const auto answer = rev10::guarded_cartier_band(
+        const auto answer = reflected_multiply::guarded_cartier_band(
             std::string(source, static_cast<std::size_t>(size)), multiplier,
             static_cast<unsigned long long>(pairs),
             static_cast<std::size_t>(point),

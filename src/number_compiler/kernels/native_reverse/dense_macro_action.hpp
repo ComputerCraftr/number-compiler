@@ -19,7 +19,7 @@
 #include <utility>
 #include <vector>
 
-namespace rev10::dense {
+namespace reflected_multiply::dense {
 
 // A dispatch owns this physical reflection for exactly one source. The
 // receivers still perform their own source, boundary and capacity checks.
@@ -615,5 +615,5 @@ try_cartier_wave(const std::string &seed, std::size_t ticks,
     }
     return publish_text(*out, work);
 }
-} // namespace rev10::dense
+} // namespace reflected_multiply::dense
 #endif

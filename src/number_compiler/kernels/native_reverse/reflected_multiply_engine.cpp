@@ -1,7 +1,7 @@
 // Physical reverse/multiply endpoint engine (C++20).
 // Diagonal boundary actions adapted from the supplied collision prototype.
 // Finite Laurent support; no physical width replay or temporal carry bank.
-#include "rev10.hpp"
+#include "reflected_multiply_engine.hpp"
 #include "clipped_reflected.hpp"
 #include "dense_digitplanes.hpp"
 #include "dense_macro_action.hpp"
@@ -30,7 +30,7 @@
 #include <utility>
 #include <vector>
 using namespace std;
-namespace rev10 {
+namespace reflected_multiply {
 using u32 = uint32_t;
 using u64 = uint64_t;
 using I = int64_t;
@@ -894,4 +894,4 @@ Result nth(string seed, int multiplier, I steps, string_view requested,
     return result;
 }
 
-} // namespace rev10
+} // namespace reflected_multiply

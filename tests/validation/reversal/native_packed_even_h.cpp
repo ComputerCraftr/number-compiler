@@ -1,5 +1,5 @@
 #include "packed_even_h.hpp"
-#include "rev10.hpp"
+#include "reflected_multiply_engine.hpp"
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
@@ -15,8 +15,8 @@ int step_digit(int digit, int carry, int radix, int multiplier) {
 int carry_digit(int digit, int radix, int multiplier) {
     return multiplier * digit / radix;
 }
-rev10::packed_even_h::Pair literal_pair(int previous, int current, int radix,
-                                        int multiplier) {
+reflected_multiply::packed_even_h::Pair
+literal_pair(int previous, int current, int radix, int multiplier) {
     const int divisor = radix / multiplier;
     const int lp = previous % radix, hp = previous / radix;
     const int lo = current % radix, hi = current / radix;
@@ -64,8 +64,8 @@ void check_pair(int radix, int multiplier) {
             const int high =
                 step_digit(first, carry_digit(second, radix, multiplier), radix,
                            multiplier);
-            const auto actual = rev10::packed_even_h::pair(previous, current,
-                                                           radix, multiplier);
+            const auto actual = reflected_multiply::packed_even_h::pair(
+                previous, current, radix, multiplier);
             assert(actual.cell == low + (radix * high));
             assert(actual.low.c1 == carry_digit(hp, radix, multiplier));
             assert(actual.low.c2 == carry_digit(first, radix, multiplier));
@@ -75,16 +75,16 @@ void check_pair(int radix, int multiplier) {
             assert(actual.high.c2 == carry_digit(second, radix, multiplier));
             assert(actual.high.r1 == lo % divisor &&
                    actual.high.r2 == first % divisor);
-            const auto encoded =
-                rev10::packed_even_h::token(actual.low, multiplier, divisor);
-            const auto decoded =
-                rev10::packed_even_h::decode(encoded, multiplier, divisor);
+            const auto encoded = reflected_multiply::packed_even_h::token(
+                actual.low, multiplier, divisor);
+            const auto decoded = reflected_multiply::packed_even_h::decode(
+                encoded, multiplier, divisor);
             assert(decoded.c1 == actual.low.c1 && decoded.c2 == actual.low.c2 &&
                    decoded.r1 == actual.low.r1 && decoded.r2 == actual.low.r2);
-            assert(rev10::packed_even_h::token(actual.low, multiplier,
-                                               divisor) < radix * radix);
-            assert(rev10::packed_even_h::token(actual.high, multiplier,
-                                               divisor) < radix * radix);
+            assert(reflected_multiply::packed_even_h::token(
+                       actual.low, multiplier, divisor) < radix * radix);
+            assert(reflected_multiply::packed_even_h::token(
+                       actual.high, multiplier, divisor) < radix * radix);
         }
     }
 }
@@ -116,16 +116,16 @@ void check_ring(int radix, int multiplier) {
         }
         current.swap(next);
     }
-    auto result = rev10::packed_even_h_batch(source, radix, multiplier, steps,
-                                             expected_ports.size());
+    auto result = reflected_multiply::packed_even_h_batch(
+        source, radix, multiplier, steps, expected_ports.size());
     assert(result.cells == current && result.ports == expected_ports);
-    auto endpoint_only =
-        rev10::packed_even_h_batch(source, radix, multiplier, steps, 0);
+    auto endpoint_only = reflected_multiply::packed_even_h_batch(
+        source, radix, multiplier, steps, 0);
     assert(endpoint_only.cells == current && endpoint_only.ports.empty());
     bool refused = false;
     try {
-        (void)rev10::packed_even_h_batch(source, radix, multiplier, steps,
-                                         expected_ports.size() - 1);
+        (void)reflected_multiply::packed_even_h_batch(
+            source, radix, multiplier, steps, expected_ports.size() - 1);
     } catch (const std::invalid_argument &) {
         refused = true;
     }
@@ -145,7 +145,7 @@ int main() try {
     }
     bool refused = false;
     try {
-        (void)rev10::packed_even_h_batch("\x01", 6, 4, 1, 2);
+        (void)reflected_multiply::packed_even_h_batch("\x01", 6, 4, 1, 2);
     } catch (const std::invalid_argument &) {
         refused = true;
     }

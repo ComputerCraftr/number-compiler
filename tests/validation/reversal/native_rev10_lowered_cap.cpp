@@ -1,4 +1,4 @@
-#include "rev10.hpp"
+#include "reflected_multiply_engine.hpp"
 
 #include <algorithm>
 #include <cstdint>
@@ -8,11 +8,11 @@
 #include <stdlib.h>
 #include <string>
 
-namespace rev10 {
+namespace reflected_multiply {
 extern std::uint64_t dispatch_test_committed, dispatch_test_resumed;
 void dispatch_test_event(int event);
 void dispatch_test_event([[maybe_unused]] int event) {}
-} // namespace rev10
+} // namespace reflected_multiply
 
 static std::string literal(std::string value, int multiplier, int ticks) {
     while (ticks-- > 0) {
@@ -48,12 +48,13 @@ int main() try {
         source += "5148";
     }
     for (const int multiplier : {2, 5}) {
-        const auto result = rev10::nth(source, multiplier, 1027, "diagonal", 3);
+        const auto result =
+            reflected_multiply::nth(source, multiplier, 1027, "diagonal", 3);
         if (result.digits != literal(source, multiplier, 1027) ||
             result.stats.macro_refusals != 1 || result.stats.macro_bands != 4 ||
             result.stats.cartier_regions != 2 || result.stats.tiles != 0 ||
-            rev10::dispatch_test_committed != 64 ||
-            rev10::dispatch_test_resumed != 192) {
+            reflected_multiply::dispatch_test_committed != 64 ||
+            reflected_multiply::dispatch_test_resumed != 192) {
             throw std::runtime_error("lowered-cap Cartier continuation failed");
         }
         std::cout << multiplier << ' ' << result.digits << '\n';

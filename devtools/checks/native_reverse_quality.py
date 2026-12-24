@@ -223,12 +223,12 @@ def compilation_contexts(
     units: list[Path], common: list[str]
 ) -> list[tuple[Path, tuple[str, ...]]]:
     contexts = [(unit, tuple(unit_options(unit, common))) for unit in units]
-    rev10 = _REVERSE_HEADERS / "rev10.cpp"
-    if rev10 in units:
+    reflected_engine = _REVERSE_HEADERS / "reflected_multiply_engine.cpp"
+    if reflected_engine in units:
         for probe in ("native_rev10_dispatch.cpp", "native_rev10_lowered_cap.cpp"):
             path = Path("tests/validation/reversal") / probe
             if path in units:
-                contexts.append((rev10, tuple(unit_options(path, common))))
+                contexts.append((reflected_engine, tuple(unit_options(path, common))))
     return contexts
 
 

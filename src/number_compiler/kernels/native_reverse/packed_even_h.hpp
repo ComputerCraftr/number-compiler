@@ -3,7 +3,7 @@
 
 #include <cstdint>
 
-namespace rev10::packed_even_h {
+namespace reflected_multiply::packed_even_h {
 // Local interior action only: the caller owns source, exterior and chart.
 struct Port {
     int c1;
@@ -52,5 +52,5 @@ constexpr Port decode(std::uint8_t encoded, int multiplier, int divisor) {
     const int c1 = rest / multiplier;
     return {c1, c2, r1, r2};
 }
-} // namespace rev10::packed_even_h
+} // namespace reflected_multiply::packed_even_h
 #endif

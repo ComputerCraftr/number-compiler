@@ -31,23 +31,29 @@ class NativeBuildExt(build_ext):
             "compiler_so_cxx", [*compiler.compiler_so_cxx, cxx_standard]
         )
         original = self.extensions
-        common = self._shared_rev10_candidates()
+        common = self._shared_reflected_multiply_candidates()
         if common is None:
             self._build_all(original)
             return
         Path(self.build_temp).mkdir(parents=True, exist_ok=True)
         # Unique per invocation: do not let concurrent builds or stale flag
         # changes mutate or reuse the object while workers are linking it.
-        with TemporaryDirectory(prefix="rev10-shared-", dir=self.build_temp) as folder:
-            extensions = self._prepare_shared_rev10(original, common, folder)
+        with TemporaryDirectory(
+            prefix="reflected-multiply-shared-", dir=self.build_temp
+        ) as folder:
+            extensions = self._prepare_shared_reflected_multiply(
+                original, common, folder
+            )
             try:
                 self.extensions = extensions
                 self._build_all(extensions)
             finally:
                 self.extensions = original
 
-    def _shared_rev10_candidates(self) -> tuple[Extension, Extension] | None:
-        source_path = source + "rev10.cpp"
+    def _shared_reflected_multiply_candidates(
+        self,
+    ) -> tuple[Extension, Extension] | None:
+        source_path = source + "reflected_multiply_engine.cpp"
         candidates = tuple(ext for ext in self.extensions if source_path in ext.sources)
         if len(candidates) != 2:
             return None
@@ -70,13 +76,13 @@ class NativeBuildExt(build_ext):
 
         return (first, second) if signature(first) == signature(second) else None
 
-    def _prepare_shared_rev10(
+    def _prepare_shared_reflected_multiply(
         self,
         extensions: list[Extension],
         candidates: tuple[Extension, Extension],
         folder: str,
     ) -> list[Extension]:
-        source_path = source + "rev10.cpp"
+        source_path = source + "reflected_multiply_engine.cpp"
         first, second = candidates
         macros = list(first.define_macros or ()) + [
             (name,) for name in (first.undef_macros or ())
@@ -92,13 +98,19 @@ class NativeBuildExt(build_ext):
             depends=depends,
         )
         if len(objects) != 1:
-            raise RuntimeError("shared rev10 compiler did not return one object")
+            raise RuntimeError(
+                "shared reflected multiply compiler did not return one object"
+            )
         shared = Path(objects[0])
         if not shared.resolve().is_relative_to(Path(folder).resolve()):
-            raise RuntimeError("shared rev10 object escaped its build directory")
+            raise RuntimeError(
+                "shared reflected multiply object escaped its build directory"
+            )
         if not self.dry_run:
             if shared.is_symlink() or not shared.is_file():
-                raise RuntimeError("shared rev10 object was not produced as a file")
+                raise RuntimeError(
+                    "shared reflected multiply object was not produced as a file"
+                )
             shared.chmod(shared.stat().st_mode & ~0o222)
         result = []
         for ext in extensions:
@@ -142,7 +154,7 @@ if "_reflected_multiply" in requested:
             sources=[
                 source + "reflected_multiply_bindings.cpp",
                 source + "reflected_multiply_init.c",
-                source + "rev10.cpp",
+                source + "reflected_multiply_engine.cpp",
             ],
             depends=[shared_hash, shared_word, shared_init]
             + [
@@ -155,7 +167,7 @@ if "_reflected_multiply" in requested:
                     "c0_suffix_residual.hpp",
                     "clipped_reflected.hpp",
                     "decimal_edges.hpp",
-                    "rev10.hpp",
+                    "reflected_multiply_engine.hpp",
                     "packed_even_h.hpp",
                     "relative_return.hpp",
                     "dense_digitplanes.hpp",
@@ -186,7 +198,7 @@ if "_reverse_quotients" in requested:
                     "causal_add.cpp",
                     "q19_phase_guard.cpp",
                     "laurent_projection.cpp",
-                    "rev10.cpp",
+                    "reflected_multiply_engine.cpp",
                 )
             ],
             depends=[shared_hash, shared_word, shared_init]
@@ -198,7 +210,7 @@ if "_reverse_quotients" in requested:
                     "octal_word_action.hpp",
                     "pair_half_kick.hpp",
                     "phase_diagonal.hpp",
-                    "rev10.hpp",
+                    "reflected_multiply_engine.hpp",
                     "packed_even_h.hpp",
                     "dense_digitplanes.hpp",
                     "diagonal_actions.hpp",

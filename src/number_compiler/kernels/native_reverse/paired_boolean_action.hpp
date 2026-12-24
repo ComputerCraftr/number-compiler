@@ -14,7 +14,7 @@
 #include <string_view>
 #include <vector>
 
-namespace rev10::paired {
+namespace reflected_multiply::paired {
 using Word = std::uint32_t;
 template <std::size_t Dimension> struct Matrix {
     static_assert(Dimension > 0 && Dimension <= 32);
@@ -351,5 +351,5 @@ template <int M> Step cyclic(std::string_view word) {
     }
     return out;
 }
-} // namespace rev10::paired
+} // namespace reflected_multiply::paired
 #endif

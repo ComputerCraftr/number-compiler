@@ -1,5 +1,5 @@
 // Independent exact geometry oracle for the production D4 receiver.
-#include "rev10.hpp"
+#include "reflected_multiply_engine.hpp"
 #include "spatial_boundary_action.hpp"
 #include <algorithm>
 #include <array>
@@ -18,7 +18,7 @@ static std::mt19937 seeded_engine(std::mt19937::result_type seed) {
     return std::mt19937(seed);
 }
 
-namespace sp = rev10::spatial;
+namespace sp = reflected_multiply::spatial;
 using Digits = std::vector<int>;
 static void check(bool valid, const char *message) {
     if (!valid) {
@@ -185,7 +185,7 @@ static int run_controls() {
                                   pack_ranks(expected.east, expected.north),
                           "endpoint");
                     if (side >= 4) {
-                        check(rev10::packed_square_response(
+                        check(reflected_multiply::packed_square_response(
                                   side, chart < 2 ? 2 : 5, chart % 2, west,
                                   south) == response.response,
                               "packed atlas response");
@@ -218,7 +218,7 @@ static int run_controls() {
     }
     {
         sp::Work work;
-        sp::Bank bank(8192, work, rev10::packed_square_response);
+        sp::Bank bank(8192, work, reflected_multiply::packed_square_response);
         const auto initial = bank.rectangle(5, 5, 0, 0, 1);
         const auto oriented = sp::orbit(initial.summary);
         bool verified = false;
@@ -264,7 +264,7 @@ static int run_controls() {
     std::uint64_t rectangular = 0, refusals = 0;
     for (std::size_t cap : {1U, 8U, 32U, 256U, 8192U}) {
         sp::Work work;
-        sp::Bank bank(cap, work, rev10::packed_square_response);
+        sp::Bank bank(cap, work, reflected_multiply::packed_square_response);
         for (int index = 0; index < 1000; ++index) {
             int width = 1 + int(rng() % 7), height = 1 + int(rng() % 7),
                 chart = int(rng() % 4);
@@ -286,7 +286,7 @@ static int run_controls() {
                                   south) == result.response,
                       "packed refusal");
                 if (width >= 4) {
-                    check(rev10::packed_square_response(
+                    check(reflected_multiply::packed_square_response(
                               width, chart < 2 ? 2 : 5, chart % 2, west,
                               south) == result.response,
                           "packed large response");

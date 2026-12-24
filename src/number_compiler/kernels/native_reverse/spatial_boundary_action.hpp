@@ -5,7 +5,7 @@
 // materialized parent digit field, or occurrence index is needed.
 #include "../native_common/hash_mix.hpp"
 #include "flat_action_memo.hpp"
-#include "rev10.hpp"
+#include "reflected_multiply_engine.hpp"
 #include <algorithm>
 #include <array>
 #include <bit>
@@ -14,7 +14,7 @@
 #include <stdexcept>
 #include <vector>
 
-namespace rev10::spatial {
+namespace reflected_multiply::spatial {
 using Word = std::uint32_t;
 using Key = std::uint64_t;
 // West, south, east, north. Each face stores the marked digits in
@@ -777,5 +777,5 @@ class Bank {
         return get(width, height, chart, west_rank, south_rank);
     }
 };
-} // namespace rev10::spatial
+} // namespace reflected_multiply::spatial
 #endif
