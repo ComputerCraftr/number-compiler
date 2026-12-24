@@ -33,3 +33,9 @@ session Temporal_Clock_Jumps in temporal_clocks = Reverse_Residuals +
     Mersenne_Modular_Matrix_Refinement
     Five_Bit_Folded_Square
     Radix64_Mirror_Correlation
+
+session Even_Reverse_Shared_Interpretation in shared_interpretation = Even_Reverse_Six_Cap +
+  options [document = false, quick_and_dirty = false]
+  sessions Radix_Ordered_Affine Shared_Carry_Dynamics Even_Radix_Finite_Word
+    Temporal_Clock_Jumps XOR_Reverse_Octal_Issuer_Check
+  theories Even_Reverse_Shared_Interpretation
