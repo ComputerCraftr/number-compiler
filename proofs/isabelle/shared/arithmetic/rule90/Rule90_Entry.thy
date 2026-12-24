@@ -31,7 +31,7 @@ lemma rule90_entry_q_at_least_two:
   shows "rule90_entry_q m \<ge> 2"
 proof -
   have "(4::nat)^2 \<le> 4^m" by (rule power_increasing[OF assms]) simp
-  with rule90_entry_q_identity[of m] show ?thesis by simp linarith
+  with rule90_entry_q_identity[of m] show ?thesis by simp
 qed
 
 lemma rule90_entry_power_is_one_digit:
@@ -84,7 +84,7 @@ lemma rule90_seed_one_entry_tick:
     rule90_entry_base m + rule90_entry_q m + 1"
 proof -
   have "(physical_step ^^ (2*m)) 1 = 2^(2*m)"
-    by (rule rule90_seed_one_entry_under_one_digit_contract[OF m one_digit]) simp
+    by (rule rule90_seed_one_entry_under_one_digit_contract[OF m one_digit order_refl])
   also have "... = 4^m" by (simp add: power_mult)
   also have "... = rule90_entry_base m + rule90_entry_q m + 1"
     using rule90_entry_q_identity[of m] by (simp add: rule90_entry_base_def algebra_simps)
