@@ -13,28 +13,14 @@ from pathlib import Path
 
 from devtools.runs import run_reported
 from devtools.verification.rail_joint_invariant import rail_row
+from devtools.verification.rail_rup_builder import RailFormula
 from devtools.verification.rup_lrat import verify
 
 
 def generate(output: Path) -> tuple[Path, Path]:
     """Build separate implementation/oracle tables and a RUP derivation."""
-    clauses: list[tuple[int, ...]] = []
-    next_variable = 0
-
-    def clause(*literals: int) -> int:
-        clauses.append(literals)
-        return len(clauses)
-
-    def domain(size: int) -> tuple[tuple[int, ...], int]:
-        nonlocal next_variable
-        values = tuple(range(next_variable + 1, next_variable + size + 1))
-        next_variable += size
-        atleast = clause(*values)
-        for i, left in enumerate(values):
-            for right in values[i + 1 :]:
-                clause(-left, -right)
-        return values, atleast
-
+    formula = RailFormula()
+    clause, domain, add = formula.clause, formula.domain, formula.add
     directions, direction_domain = domain(2)
     positions, position_domain = domain(5)
     left, left_domain = domain(10)
@@ -76,14 +62,6 @@ def generate(output: Path) -> tuple[Path, Path]:
                     actual_rules[key] = clause(*antecedent, actual[observed])
                     expected_rules[key] = clause(*antecedent, expected[oracle])
     mismatch = [clause(-actual[digit], -expected[digit]) for digit in range(10)]
-    initial = len(clauses)
-    additions: list[str] = []
-
-    def add(literals: tuple[int, ...], hints: tuple[int, ...]) -> int:
-        index = initial + len(additions) + 1
-        additions.append(" ".join(map(str, (index, *literals, 0, *hints, 0))) + "\n")
-        return index
-
     blockers: dict[tuple[int, int, int, int], int] = {}
     for direction in range(2):
         for position in range(5):
@@ -135,15 +113,7 @@ def generate(output: Path) -> tuple[Path, Path]:
         for direction in range(2)
     ]
     add((), (*singles, direction_domain))
-    output.mkdir(parents=True, exist_ok=True)
-    cnf, proof = output / "seed37-local.cnf", output / "seed37-local.lrat"
-    cnf.write_text(
-        f"p cnf {next_variable} {initial}\n"
-        + "".join(" ".join(map(str, (*row, 0))) + "\n" for row in clauses),
-        encoding="ascii",
-    )
-    proof.write_text("".join(additions), encoding="ascii")
-    return cnf, proof
+    return formula.write(output, "seed37-local")
 
 
 def main() -> None:

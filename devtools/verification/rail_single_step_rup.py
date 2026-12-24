@@ -25,6 +25,7 @@ from devtools.verification.rail_joint_invariant import (
 from devtools.verification.rail_overlap import (
     advance_rail_windows as advance_rail_windows,
 )
+from devtools.verification.rail_rup_builder import RailFormula
 from devtools.verification.rail_scanner import MISSING, scan_rails_window
 from devtools.verification.rup_lrat import verify
 
@@ -126,23 +127,8 @@ def generate(seed: int, stage: str, output: Path) -> dict[str, object]:
     if next_aperture not in outputs:
         raise ValueError("literal physical successor is not covered")
 
-    clauses: list[tuple[int, ...]] = []
-    variables = 0
-
-    def clause(*lits: int) -> int:
-        clauses.append(lits)
-        return len(clauses)
-
-    def domain(size: int) -> tuple[tuple[int, ...], int]:
-        nonlocal variables
-        values = tuple(range(variables + 1, variables + size + 1))
-        variables += size
-        at_least = clause(*values)
-        for index, left in enumerate(values):
-            for right in values[index + 1 :]:
-                clause(-left, -right)
-        return values, at_least
-
+    formula = RailFormula()
+    clause, domain, add = formula.clause, formula.domain, formula.add
     choice, choice_domain = domain(2)
     digits = [domain(10)[0] for _ in aperture]
     source_rules = [
@@ -161,14 +147,6 @@ def generate(seed: int, stage: str, output: Path) -> dict[str, object]:
             }
         )
     read_rule = clause(-bad[-1], -digits[0][next_aperture[0]])
-    initial_count = len(clauses)
-    additions: list[str] = []
-
-    def add(lits: tuple[int, ...], hints: tuple[int, ...]) -> int:
-        index = initial_count + len(additions) + 1
-        additions.append(" ".join(map(str, (index, *lits, 0, *hints, 0))) + "\n")
-        return index
-
     blockers: list[int] = []
     for side, row in enumerate(outputs):
         hints = list(source_rules[side])
@@ -177,15 +155,7 @@ def generate(seed: int, stage: str, output: Path) -> dict[str, object]:
         hints.extend((read_rule, bad_domain))
         blockers.append(add((-choice[side],), tuple(hints)))
     add((), (*blockers, choice_domain))
-    output.mkdir(parents=True, exist_ok=True)
-    tag = f"seed{seed}-{stage}"
-    cnf, proof = output / f"{tag}.cnf", output / f"{tag}.lrat"
-    cnf.write_text(
-        f"p cnf {variables} {initial_count}\n"
-        + "".join(" ".join(map(str, (*row, 0))) + "\n" for row in clauses),
-        encoding="ascii",
-    )
-    proof.write_text("".join(additions), encoding="ascii")
+    cnf, proof = formula.write(output, f"seed{seed}-{stage}")
     result = verify(cnf, proof)
     return {
         "seed": seed,
