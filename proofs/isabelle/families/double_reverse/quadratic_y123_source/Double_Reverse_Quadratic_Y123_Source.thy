@@ -73,10 +73,11 @@ proof -
   have mask: "0 \<le> (10::real)^1000*height_mask i-K"
     "(10::real)^1000*height_mask i-K \<le> 1/9"
     using height_mask_999[of i] prefix by (simp_all only: prefix)
+  have pos: "0 < (10::real)^1000" by (rule zero_less_power) simp
   show "4*S-10^1000*Q-198*K-22 \<le> 10^1000*Y"
     "10^1000*Y \<le> 4*(S+1)-10^1000*Q-198*K"
     by (rule oriented_output_enclosure[where F="(10::real)^1000" and X=X and Y=Y and Q=Q
-      and C="height_mask i" and S=S and K=K, OF _ affine root mask]; simp)+
+      and C="height_mask i" and S=S and K=K, OF pos affine root mask])+
 qed
 
 ML \<open>
