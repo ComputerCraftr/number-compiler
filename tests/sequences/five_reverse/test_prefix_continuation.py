@@ -163,15 +163,17 @@ def test_registered_selected_width_uses_the_finite_continuation(
 def test_registered_continuation_consumes_both_typed_clearance_channels(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from number_compiler.arithmetic.fields.prefix_channels import PrefixSelection
+    from number_compiler.arithmetic.fields.prefix_channels import (
+        PrefixChannel,
+        PrefixSelection,
+        select_prefix_channels,
+    )
     from number_compiler.sequences.five_reverse import prefix_continuation as pc
 
-    original = pc.select_prefix_channels
+    original = select_prefix_channels
     observed: list[tuple[tuple[str, int], ...]] = []
 
-    def traced(
-        channels: tuple[pc.PrefixChannel, ...], requested: int
-    ) -> PrefixSelection:
+    def traced(channels: tuple[PrefixChannel, ...], requested: int) -> PrefixSelection:
         observed.append(tuple((channel.name, channel.balance) for channel in channels))
         return original(channels, requested)
 

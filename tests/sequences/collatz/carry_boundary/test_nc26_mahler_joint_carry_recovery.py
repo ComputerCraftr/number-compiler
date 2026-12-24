@@ -429,6 +429,9 @@ def test_bulk_rejects_wrong_demanded_carry_before_power(
     from number_compiler.sequences.collatz.carry_boundary import (
         border_return_grammar as br,
     )
+    from number_compiler.sequences.collatz.carry_boundary.border_harmonic_ring import (
+        ZeroTailFreeBorderRing,
+    )
 
     port = _source_window(1023, 0, 1).mahler_future_carry_port()
 
@@ -439,6 +442,6 @@ def test_bulk_rejects_wrong_demanded_carry_before_power(
         raise AssertionError("wrong seam reached bulk power")
 
     monkeypatch.setattr(MahlerFutureCarryPort, "first_6305_carry", wrong)
-    monkeypatch.setattr(br.ZeroTailFreeBorderRing, "endpoint", fail)
+    monkeypatch.setattr(ZeroTailFreeBorderRing, "endpoint", fail)
     with pytest.raises(ValueError, match="bulk source seam"):
         br.select_border_return_macro(1023, 16, max_returns=4, future_carry_port=port)
