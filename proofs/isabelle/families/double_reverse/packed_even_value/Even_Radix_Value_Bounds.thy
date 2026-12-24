@@ -108,7 +108,7 @@ fallback still need their own refinement.\<close>
 lemma even_budget_division_bound:
   fixes bit_limit q :: nat
   shows "q * (bit_limit div q) \<le> bit_limit"
-  using div_mult_le_self[of bit_limit q] by (simp add: mult.commute)
+  using div_mult_mod_eq[of bit_limit q] by (metis le_add1 mult.commute)
 
 ML \<open>
  val checked = @{thms even_word_digits_value_bound even_high_trim_digits_valid
