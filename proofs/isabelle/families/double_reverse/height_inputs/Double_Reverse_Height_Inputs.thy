@@ -122,8 +122,16 @@ local_setup \<open>fn lthy =>
     (3,@{thm witness3_Z_scaled},@{binding witness3_Z_def})] lthy end\<close>
 
 local_setup \<open>fn lthy =>
- let val th = Height_Decimal.power (Local_Theory.target_of lthy) 1000
- in snd (Local_Theory.note ((@{binding height_nat_pow1000}, []), [th]) lthy) end\<close>
+ let val th = Height_Decimal.power (Local_Theory.target_of lthy) 999
+ in snd (Local_Theory.note ((@{binding height_pow999}, []), [th]) lthy) end\<close>
+
+lemma height_power_step: "(10::nat)^1000 = 10^999 * 10"
+proof -
+  have exponent: "(1000::nat) = 999 + 1" by simp
+  show ?thesis by (simp only: exponent power_add power_one)
+qed
+
+lemmas height_nat_pow1000 = height_power_step[unfolded height_pow999, simplified]
 
 lemmas height_int_pow1000 =
   arg_cong[OF height_nat_pow1000, of int, unfolded of_nat_power of_nat_numeral]
@@ -131,8 +139,8 @@ lemmas height_int_pow1000 =
 ML \<open>
   val _ = map (fn th => HOLogic.dest_number
     (#2 (HOLogic.dest_eq (HOLogic.dest_Trueprop (Thm.concl_of th)))))
-    @{thms witness0_Z_def witness1_Z_def witness2_Z_def witness3_Z_def};
-  val checked = @{thms decimal_step decimal_succ height_int_pow1000 witness0_F_def witness0_S_def witness0_K_def witness0_Z_def witness0_w0_def witness0_w1_def witness0_g00_def witness0_g11_def witness0_g01_def witness0_delta2_def witness1_F_def witness1_S_def witness1_K_def witness1_Z_def witness1_w0_def witness1_w1_def witness1_g00_def witness1_g11_def witness1_g01_def witness1_delta2_def witness2_F_def witness2_S_def witness2_K_def witness2_Z_def witness2_w0_def witness2_w1_def witness2_g00_def witness2_g11_def witness2_g01_def witness2_delta2_def witness3_F_def witness3_S_def witness3_K_def witness3_Z_def witness3_w0_def witness3_w1_def witness3_g00_def witness3_g11_def witness3_g01_def witness3_delta2_def bracket_T_def height_scaled_floor height_nat_pow1000};
+    @{thms witness0_Z_def witness1_Z_def witness2_Z_def witness3_Z_def height_pow999 height_nat_pow1000 height_int_pow1000};
+  val checked = @{thms decimal_step decimal_succ height_int_pow1000 witness0_F_def witness0_S_def witness0_K_def witness0_Z_def witness0_w0_def witness0_w1_def witness0_g00_def witness0_g11_def witness0_g01_def witness0_delta2_def witness1_F_def witness1_S_def witness1_K_def witness1_Z_def witness1_w0_def witness1_w1_def witness1_g00_def witness1_g11_def witness1_g01_def witness1_delta2_def witness2_F_def witness2_S_def witness2_K_def witness2_Z_def witness2_w0_def witness2_w1_def witness2_g00_def witness2_g11_def witness2_g01_def witness2_delta2_def witness3_F_def witness3_S_def witness3_K_def witness3_Z_def witness3_w0_def witness3_w1_def witness3_g00_def witness3_g11_def witness3_g01_def witness3_delta2_def bracket_T_def height_scaled_floor height_pow999 height_nat_pow1000};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Untrusted quadratic local facts";
 \<close>
