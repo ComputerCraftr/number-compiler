@@ -12,7 +12,9 @@ corollary octal_issuer_rational_exact_sound:
     and nonneg: "0 \<le> x" and source: "x * real q = real p"
   defines "first \<equiv> octal_first_xor_sheet m (length (whole_lsd w))
       (octal_source_sheet x (length (whole_lsd w)) (octal_integer_digit x))"
-    and "reflected \<equiv> octal_fixed_reflect (length (whole_lsd w)) first"
+    and "reflected \<equiv> octal_fixed_reflect (length (whole_lsd w))
+      (octal_first_xor_sheet m (length (whole_lsd w))
+        (octal_source_sheet x (length (whole_lsd w)) (octal_integer_digit x)))"
   shows "octal_canonical_width (nat (floor x)) (length (whole_lsd w))"
     and "length (returned_digits w) = count"
     and "octal_exact_lower_carry m (octal_tail_value (octal_lower_at start reflected))
@@ -45,7 +47,9 @@ corollary octal_issuer_root_exact_sound:
     and nonneg: "0 \<le> x" and source: "x^degree * real q = real p"
   defines "first \<equiv> octal_first_xor_sheet m (length (whole_lsd w))
       (octal_source_sheet x (length (whole_lsd w)) (octal_integer_digit x))"
-    and "reflected \<equiv> octal_fixed_reflect (length (whole_lsd w)) first"
+    and "reflected \<equiv> octal_fixed_reflect (length (whole_lsd w))
+      (octal_first_xor_sheet m (length (whole_lsd w))
+        (octal_source_sheet x (length (whole_lsd w)) (octal_integer_digit x)))"
   shows "octal_canonical_width (nat (floor x)) (length (whole_lsd w))"
     and "length (returned_digits w) = count"
     and "octal_exact_lower_carry m (octal_tail_value (octal_lower_at start reflected))
