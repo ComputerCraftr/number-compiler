@@ -136,16 +136,8 @@ def memory_reader() -> tuple[str, Callable[[int], int]]:
                 if code == errno.ESRCH:
                     return 0
                 if code == errno.EPERM:
-                    state = subprocess.run(
-                        ["ps", "-p", str(pid), "-o", "stat="],
-                        check=False,
-                        capture_output=True,
-                        text=True,
-                        timeout=2,
-                    )
-                    if state.returncode in (0, 1) and (
-                        not state.stdout.strip() or state.stdout.strip().startswith("Z")
-                    ):
+                    state = process_snapshot().get(pid)
+                    if state is None or state.state.startswith("Z"):
                         return 0
                 raise OSError(code, "cannot measure child footprint", pid)
             return int(usage.footprint)
@@ -196,6 +188,12 @@ class ProgressWatchdog(Protocol):
 
 def process_snapshot() -> Mapping[int, ProcessIdentity]:
     """Return an immutable view of process identities in one system snapshot."""
+    if sys.platform == "darwin":
+        from devtools.checks.darwin_snapshot import process_rows
+
+        return MappingProxyType(
+            {row[0]: ProcessIdentity(*row) for row in process_rows()}
+        )
     listing = subprocess.run(
         ["ps", "-axo", "pid=,ppid=,pgid=,stat=,lstart="],
         check=True,
