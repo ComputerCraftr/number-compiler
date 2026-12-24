@@ -107,7 +107,14 @@ proof -
     using rail_index_group_interval[OF ix] k by simp
   have selected: "?selected \<in> set ?bad" using ix by (simp add: rail_index_bad_def)
   have positive: "\<And>n. n \<in> set (rail_row_sizes rows) \<Longrightarrow> 0 < n"
-    using nonempty unfolding rail_row_sizes_def by (auto simp: in_set_conv_nth)
+  proof -
+    fix n
+    assume member: "n \<in> set (rail_row_sizes rows)"
+    obtain j where bound: "j < length rows" and size: "n = length (fst (rows ! j))"
+      using member unfolding rail_row_sizes_def by (auto simp: in_set_conv_nth)
+    have row_nonempty: "fst (rows ! j) \<noteq> []" by (rule nonempty[OF bound])
+    show "0 < n" using row_nonempty size by (cases "fst (rows ! j)") auto
+  qed
   have allocated: "?groups = rail_allocate (257 + length rows) (rail_row_sizes rows)"
     by (simp add: rail_index_groups_def)
   have unique: "\<And>xs ps. (xs,ps) \<in> set ?blocks \<Longrightarrow> \<exists>!x. x \<in> set xs \<and> x \<in> ?chosen"
@@ -171,9 +178,13 @@ proof (intro allI impI subsetI)
     assume outside: "w \<notin> set (snd (rows ! i))"
     obtain k where k: "k < length (fst (rows ! i))" and w: "fst (rows ! i) ! k = w"
       using member by (auto simp: in_set_conv_nth)
-    obtain v where "rup_model v (rail_nested_miter bits (rail_index_bad rows) (rail_index_blocks rows))"
-      by (rule rail_indexed_escape_model[OF nonempty ix k]) (use outside w in simp)
-    then show False using unsat by blast
+    have escaped: "fst (rows ! i) ! k \<notin> set (snd (rows ! i))"
+      using outside w by simp
+    have exists_model: "\<exists>v. rup_model v (rail_nested_miter bits (rail_index_bad rows) (rail_index_blocks rows))"
+      by (rule rail_indexed_escape_model[OF nonempty ix k escaped])
+    obtain v where model: "rup_model v (rail_nested_miter bits (rail_index_bad rows) (rail_index_blocks rows))"
+      using exists_model by blast
+    show False using unsat[of v] model by blast
   qed
 qed
 
