@@ -187,8 +187,11 @@ lemma rule90_factor_to_packed:
   assumes "finite S" "inj_on rule90_subset_weight (Pow S)"
     "rule90_subset_weight ` Pow S = {k. k \<le> t \<and> k AND t = k}"
   shows "(\<Prod>j\<in>S. 4^(2^j) + 1) = rule90_packed t"
-  using rule90_factor_distinct_support[OF assms(1,2)] assms(3)
-  by (simp add: rule90_packed_def sum.If_cases)
+proof -
+  have domain: "{..t} \<inter> {k. k AND t = k} = {k. k \<le> t \<and> k AND t = k}" by auto
+  show ?thesis using rule90_factor_distinct_support[OF assms(1,2)] assms(3)
+    by (simp add: rule90_packed_def sum.If_cases domain)
+qed
 
 lemma rule90_source_factor_product:
   "(\<Prod>j\<in>rule90_source_bits t t. 4^(2^j) + 1) = rule90_packed t"
