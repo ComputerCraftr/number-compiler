@@ -399,7 +399,7 @@ lemma comma_crt_indexed_source_head_binding:
   assumes parent: "class_reader kind digit (comma_summary_clock_of phase) = Some cid"
     and bound: "cid < length payloads"
     and payload: "payloads ! cid = ((height,terminal),(live,slots))"
-    and output: "output_reader kind digit (comma_summary_clock_of phase) = Some (height,terminal)"
+    and output_read: "output_reader kind digit (comma_summary_clock_of phase) = Some (height,terminal)"
     and ports: "case comma_summary_outcome height terminal of
       Comma_Landmine_At _ \<Rightarrow> slots = (None,None)
     | Comma_Fork_At a delta \<Rightarrow> (\<exists>north zero.
@@ -418,7 +418,7 @@ proof -
       (comma_future_labeled_graph_rows (comma_future_indexed_action_rows payloads)) cid = slots"
     using bound payload by (simp add: comma_future_class_children_def
       comma_crt_indexed_action_class_lookup)
-  show ?thesis using parent output label children ports
+  show ?thesis using parent output_read label children ports
     by (auto simp: comma_future_head_row_binding_def split: comma_finite_outcome.splits)
 qed
 
@@ -432,7 +432,7 @@ lemma comma_crt_indexed_source_ordered_action:
     and parent: "class_reader kind digit (comma_summary_clock_of phase) = Some cid"
     and bound: "cid < length payloads"
     and payload: "payloads ! cid = ((height,terminal),(live,slots))"
-    and output: "output_reader kind digit (comma_summary_clock_of phase) = Some (height,terminal)"
+    and output_read: "output_reader kind digit (comma_summary_clock_of phase) = Some (height,terminal)"
     and ports: "case comma_summary_outcome height terminal of
       Comma_Landmine_At _ \<Rightarrow> slots = (None,None)
     | Comma_Fork_At a delta \<Rightarrow> (\<exists>north zero.
@@ -453,7 +453,7 @@ lemma comma_crt_indexed_source_ordered_action:
 proof -
   have binding: "comma_future_head_row_binding (comma_future_indexed_action_rows payloads)
       class_reader output_reader q"
-    unfolding q_def by (rule comma_crt_indexed_source_head_binding[OF parent bound payload output ports])
+    unfolding q_def by (rule comma_crt_indexed_source_head_binding[OF parent bound payload output_read ports])
   show "comma_semantic_macro_defined q"
     and "comma_future_reader_class_of class_reader q \<in>
       comma_future_class_states (comma_future_labeled_graph_rows (comma_future_indexed_action_rows payloads))"
