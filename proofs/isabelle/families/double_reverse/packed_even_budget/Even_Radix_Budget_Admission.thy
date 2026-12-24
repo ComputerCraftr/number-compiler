@@ -9,7 +9,7 @@ source contract or a repeating guard.\<close>
 
 lemma even_multiply_word_length_upper:
   "length (even_word_multiply b m carry digits) \<le> Suc (length digits)"
-  by (induction digits arbitrary: carry) (simp_all; linarith)
+  by (induction digits arbitrary: carry) (auto split: if_splits)
 
 lemma even_high_trim_length_upper:
   "length (even_high_trim digits) \<le> length digits"
