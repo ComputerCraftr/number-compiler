@@ -16,6 +16,14 @@ from number_compiler.resources.ledger import ResourceLedger
 from tests.support.private_attributes import private_test_attribute
 
 
+def _ring_stub(*_args: object) -> None:
+    raise AssertionError("admission cannot execute the ring")
+
+
+def _constant_parts(_cells: tuple[int, ...]) -> tuple[int, int, int]:
+    return 0, 0, 1
+
+
 @pytest.fixture
 def ring_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     for key in (
@@ -27,9 +35,7 @@ def ring_environment(monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.delenv(key, raising=False)
     monkeypatch.setattr(sys, "platform", "darwin")
     monkeypatch.setattr(platform, "machine", lambda: "arm64")
-    module = SimpleNamespace(
-        periodic_h_batch=lambda *args: None, periodic_h_edges=lambda *args: None
-    )
+    module = SimpleNamespace(periodic_h_batch=_ring_stub, periodic_h_edges=_ring_stub)
     monkeypatch.setattr(kernels, "reflected_multiply_module", lambda: module)
 
 
@@ -67,15 +73,20 @@ def test_default_admission_preserves_work_and_budget(
     seed = 1 << 400_000
     ledger = ResourceLedger()
     owner = ledger.register("ring-default-test", "scratch")
-    monkeypatch.setattr(reflected_h_power, "may_have_small_period", lambda *_: True)
+
+    def possible(*_args: int) -> bool:
+        return True
+
+    def inlet(*_args: int) -> tuple[tuple[int, ...], int]:
+        return (12,) * 1024, 896
+
+    monkeypatch.setattr(reflected_h_power, "may_have_small_period", possible)
     monkeypatch.setattr(
         reflected_h_power,
         "_admit_padded_h_inlet",
-        lambda *_args: ((12,) * 1024, 896),
+        inlet,
     )
-    monkeypatch.setattr(
-        reflected_h_power, "periodic_cell_parts", lambda _cells: (0, 0, 1)
-    )
+    monkeypatch.setattr(reflected_h_power, "periodic_cell_parts", _constant_parts)
     try:
         assert reflected_h_power.native_periodic_source_enabled(
             seed, 1793, 5, 500_000, ledger, owner
@@ -107,7 +118,7 @@ def test_dense_auto_rejects_before_inlet_but_explicit_does_not(
         return (12,) * 1024, 896
 
     monkeypatch.setattr(reflected_h_power, "_admit_padded_h_inlet", inlet)
-    monkeypatch.setattr(reflected_h_power, "periodic_cell_parts", lambda _: (0, 0, 1))
+    monkeypatch.setattr(reflected_h_power, "periodic_cell_parts", _constant_parts)
     try:
         assert not reflected_h_power.native_periodic_source_enabled(
             dense, 2049, 5, 500_000, ledger, owner

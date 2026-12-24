@@ -23,7 +23,7 @@ def may_have_small_period(seed: int, generation: int) -> bool:
     if seed.bit_length() < 234:
         return True
     value = seed % _SUFFIX_MODULUS
-    digits = []
+    digits: list[int] = []
     for _ in range(_SUFFIX_DIGITS):
         value, digit = divmod(value, 10)
         digits.append(digit)
