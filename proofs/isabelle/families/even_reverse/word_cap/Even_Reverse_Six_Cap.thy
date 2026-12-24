@@ -14,10 +14,10 @@ proof -
       p = 6 \<or> p = 7 \<or> p = 8 \<or> p = 9 \<or> p = 10 \<or> p = 11"
     using assms by presburger
   show ?thesis using cases
-    by (elim disjE; simp add: six_seed_phase_0 six_seed_phase_1 six_seed_phase_2
+    by (elim disjE; simp only: six_seed_phase_0 six_seed_phase_1 six_seed_phase_2
       six_seed_phase_3 six_seed_phase_4 six_seed_phase_5 six_seed_phase_6
       six_seed_phase_7 six_seed_phase_8 six_seed_phase_9 six_seed_phase_10
-      six_seed_phase_11 six_repeat_word_length algebra_simps)
+      six_seed_phase_11; simp add: six_repeat_word_length algebra_simps)
 qed
 
 text \<open>Generic radix bounds for the physical state and each intermediate
@@ -88,10 +88,10 @@ proof -
       p = 6 \<or> p = 7 \<or> p = 8 \<or> p = 9 \<or> p = 10 \<or> p = 11"
     using assms by presburger
   show ?thesis using cases
-    by (elim disjE; simp add: six_seed_phase_0 six_seed_phase_1 six_seed_phase_2
+    by (elim disjE; simp only: six_seed_phase_0 six_seed_phase_1 six_seed_phase_2
       six_seed_phase_3 six_seed_phase_4 six_seed_phase_5 six_seed_phase_6
       six_seed_phase_7 six_seed_phase_8 six_seed_phase_9 six_seed_phase_10
-      six_seed_phase_11 six_repeat_word_length six_repeat_word_digits algebra_simps)
+      six_seed_phase_11; simp add: six_repeat_word_length six_repeat_word_digits algebra_simps)
 qed
 
 lemma six_seed_early_properties:
