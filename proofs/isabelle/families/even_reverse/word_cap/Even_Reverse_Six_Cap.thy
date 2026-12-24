@@ -203,7 +203,7 @@ next
   have "(f ^^ (Suc n + Suc n)) x = (f ^^ (n+n)) (f (f x))"
     by (simp only: add_Suc add_Suc_right funpow_Suc_right comp_apply)
   also have "... = ((f \<circ> f) ^^ n) ((f \<circ> f) x)"
-    using Suc.IH by simp
+    by (simp only: Suc.IH comp_apply)
   also have "... = ((f \<circ> f) ^^ Suc n) x"
     by (simp only: funpow_Suc_right comp_apply)
   finally show ?case .
@@ -212,7 +212,7 @@ qed
 lemma six_affine_binary_even:
   "(six_affine factor block ^^ (n+n)) value =
     (six_affine (factor*factor) (block*factor+block) ^^ n) value"
-  using six_funpow_double[of "six_affine factor block" n "value"]
+  using six_funpow_double[where f="six_affine factor block" and n=n and x="value"]
   by (simp only: six_affine_square)
 
 lemma six_affine_binary_odd:
