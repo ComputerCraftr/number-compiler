@@ -25,7 +25,7 @@ if TYPE_CHECKING:
     from number_compiler.arithmetic.carry.reflected_h_power import PeriodicPhysicalPlan
 
     from .open_staircase import FivePaddedFront
-    from .padded_train import FivePaddedTrain
+    from .padded_train import FiveOrderedStageBand, FivePaddedTrain
     from .staircase_ring import FivePaddedStaircase
     from .term import FiveReverseTerm
     from .translated_run import FiveTranslatedRun
@@ -273,15 +273,11 @@ class FiveReverseSourceAdapter:
         except BlockContextBudgetExceeded:
             return None
 
-    def _protected_train_band(
+    def _checked_train(
         self,
         source: FiveReverseSource,
-        start: int,
-        count: int,
         scratch_owner: int,
-        *,
-        front_only: bool = False,
-    ) -> tuple[int, ...] | None:
+    ) -> FivePaddedTrain | FivePaddedFront | FivePaddedStaircase | None:
         if not self._train_checked:
             from .padded_train import issue_five_padded_train
 
@@ -296,6 +292,34 @@ class FiveReverseSourceAdapter:
             raise ValueError("five-reversal train belongs to another source")
         if self._train_binding != train.binding():
             raise ValueError("five-reversal train binding changed")
+        return train
+
+    def read_ordered_train_band(
+        self, source: FiveReverseSource, start: int, count: int, scratch_owner: int
+    ) -> FiveOrderedStageBand | None:
+        from .padded_train import FivePaddedTrain
+
+        self.term.check_open()
+        self.validate_source(source)
+        train = self._checked_train(source, scratch_owner)
+        if type(train) is not FivePaddedTrain:
+            return None
+        return train.read_stages(
+            start, count, self.term.generation // 2, self.ledger, scratch_owner
+        )
+
+    def _protected_train_band(
+        self,
+        source: FiveReverseSource,
+        start: int,
+        count: int,
+        scratch_owner: int,
+        *,
+        front_only: bool = False,
+    ) -> tuple[int, ...] | None:
+        train = self._checked_train(source, scratch_owner)
+        if train is None:
+            return None
         if front_only:
             from .open_staircase import FivePaddedFront
 

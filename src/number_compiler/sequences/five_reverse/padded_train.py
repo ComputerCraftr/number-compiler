@@ -21,8 +21,11 @@ from number_compiler.resources.metric_keys import arithmetic_automata as keys
 from .padded_edge import (
     FIVE_PADDED_EDGE,
     FIVE_PADDED_LOW_SUFFIX,
+    FivePairedStage,
     five_padded_cell,
     five_padded_origin,
+    five_stage_port,
+    join_five_stage_ports,
     physical_padded_start,
     verify_padded_edge,
 )
@@ -39,6 +42,17 @@ _TRAIN = PaddedTrainLaw(five_padded_cell, _MOVER, _STATION, _STATION, 259, 3, 21
 
 
 @dataclass(frozen=True, slots=True)
+class FiveOrderedStageBand:
+    """Finite source-bound two-stage observation; not execution authority."""
+
+    source: FiveReverseSource
+    pairs: int
+    origin: int
+    raw_start: int
+    stages: tuple[FivePairedStage, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class FivePaddedTrain:
     """A units-first train bound to its literal seed and certified open edges."""
 
@@ -51,6 +65,41 @@ class FivePaddedTrain:
 
     def binding(self) -> tuple[object, ...]:
         return self.source, self.width, self.positions
+
+    def read_stages(
+        self,
+        start: int,
+        count: int,
+        pairs: int,
+        ledger: ResourceLedger,
+        scratch_owner: int,
+    ) -> FiveOrderedStageBand | None:
+        """Observe the ordered source ports of one admitted two-tick band."""
+        raw = physical_padded_start(
+            start, count, pairs, self.width, self.positions.mover
+        )
+        blocks, last = divmod(pairs, 2)
+        if raw is None or last != 1:
+            return None
+        try:
+            with ledger.reservation(
+                scratch_owner, entries=8 * count + 160, nodes=8 * count + 160
+            ):
+                read = _TRAIN.reader(self.positions, blocks, ledger)
+                stages = []
+                for position in range(raw, raw + count):
+                    a, b, c = read(position - 2), read(position - 1), read(position)
+                    stages.append(
+                        join_five_stage_ports(
+                            five_stage_port(a, b), five_stage_port(b, c)
+                        )
+                    )
+                    ledger.bump(keys.REFLECTED_STRIP_ORDERED_STAGE_CELLS)
+                return FiveOrderedStageBand(
+                    self.source, pairs, five_padded_origin(pairs), raw, tuple(stages)
+                )
+        except BlockContextBudgetExceeded:
+            return None
 
     def read(
         self,

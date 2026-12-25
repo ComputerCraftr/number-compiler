@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Self
 
 if TYPE_CHECKING:
     from number_compiler.arithmetic.carry.reflected_h_power import PeriodicPhysicalPlan
+    from number_compiler.sequences.five_reverse.padded_train import FiveOrderedStageBand
 
 from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
@@ -954,6 +955,17 @@ class FiveReverseTerm(FiveSourceTransferMixin, FiveSelectedWidthMixin):
         with self._lock:
             return self._adapter.read_digit_band(
                 self._source, start, count, self._scratch_owner, self._endpoint_value
+            )
+
+    def read_ordered_train_band(
+        self, start: int, count: int
+    ) -> FiveOrderedStageBand | None:
+        """Observe source-issued ordered ports on a supported finite train band."""
+        start = require_integer(start, "digit coordinate", 0)
+        count = require_integer(count, "digit band width", 1, self.max_state_bits)
+        with self._lock:
+            return self._adapter.read_ordered_train_band(
+                self._source, start, count, self._scratch_owner
             )
 
     def dispose(self) -> None:

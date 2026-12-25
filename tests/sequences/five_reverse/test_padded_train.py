@@ -140,6 +140,36 @@ def test_wrong_stage_seam_refuses_publication_and_releases_scratch(
         assert term.resource_ledger.counters["reflected_strip_stage_checks"] == 1
 
 
+def test_source_owned_ordered_stage_readout_uses_real_train(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seed = int(_source()[::-1])
+    digits, origin = _literal(seed, 26)
+    monkeypatch.setattr(FiveReverseTerm, "_endpoint_value", _forbid)
+    monkeypatch.setattr(FiveReverseTerm, "packed_value", _forbid)
+    with FiveReverseTerm(seed, 26, max_state_bits=8000) as term:
+        band = term.read_ordered_train_band(700 - origin, 32)
+        assert band is not None
+        assert band.pairs == 13
+        assert band.raw_start == 700
+        assert (
+            tuple(stage.digit for stage in band.stages)
+            == digits[700 - origin : 732 - origin]
+        )
+        assert (
+            term.resource_ledger.counters["reflected_strip_ordered_stage_cells"] == 32
+        )
+        assert term.resource_ledger.counters["reflected_strip_contact_admissions"] == 1
+    with FiveReverseTerm(seed, 24, max_state_bits=8000) as term:
+        assert term.read_ordered_train_band(700, 2) is None
+    changed = int(_source().replace("2970", "2960", 1)[::-1])
+    with FiveReverseTerm(changed, 26, max_state_bits=8000) as term:
+        assert term.read_ordered_train_band(700, 2) is None
+        assert not term.resource_ledger.counters.get(
+            "reflected_strip_ordered_stage_cells"
+        )
+
+
 @pytest.mark.parametrize(
     "word",
     (
