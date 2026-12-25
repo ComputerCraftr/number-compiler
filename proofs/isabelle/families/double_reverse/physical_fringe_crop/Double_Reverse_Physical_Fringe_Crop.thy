@@ -49,7 +49,7 @@ proof -
   have proper: "prefix < length cells"
     using facts nonzero length_takeWhile_le[of "((=) 0)" cells] by arith
   have same: "take prefix cells = takeWhile ((=) 0) cells"
-    using facts(2) by (simp only: takeWhile_eq_take)
+    by (subst facts(2)) (rule takeWhile_eq_take[symmetric])
   have prefix_set: "\<forall>x\<in>set (take prefix cells). x = 0"
     using same by (auto dest: set_takeWhileD)
   have leading: "take prefix cells = replicate prefix 0"
@@ -62,7 +62,7 @@ proof -
   have digits_parts: "digits = reflected_lsd_digits_of_cells
       (replicate prefix 0 @ cell # drop (Suc prefix) cells)"
     by (subst digits_def, subst parts, rule refl)
-  have result = reflected_packed_crop_parts[OF first digits_parts crop_def]
+  note result = reflected_packed_crop_parts[OF first digits_parts crop_def]
   show "length (takeWhile ((=) 0) digits) = crop"
     by (rule result(1))
   show "hd (drop crop digits) = (if cell mod 10 = 0 then cell div 10 else cell mod 10)"
@@ -112,7 +112,7 @@ proof -
   have exact: "reflected_lsd_digits_of_cells (double_reverse_source_slp_word stage) = compiled"
     using stage reflected_slp_stage_word_compiled[OF m decimal, where order=order]
     by (simp add: compiled_def)
-  have result = reflected_source_slp_exact_digit_crop[
+  note result = reflected_source_slp_exact_digit_crop[
     OF edges nonzero refl cell_def exact[symmetric] crop_def]
   show "length (takeWhile ((=) 0) compiled) = crop" by (rule result(1))
   show "hd (drop crop compiled) = (if cell mod 10 = 0 then cell div 10 else cell mod 10)"
