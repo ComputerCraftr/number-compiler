@@ -70,7 +70,13 @@ proof -
     show ?thesis using exterior member[OF ix] False
       by (auto simp: rail_coupled_right_bucket_def)
   qed
-  show ?thesis using prefix_step image unfolding rail_coupled_def by blast
+  show ?thesis unfolding rail_coupled_def
+  proof (intro conjI)
+    show "aperture_row prefix (5 * threshold5_digit (hd (seed37_five_window w cut))) True =
+        take cut (rev (reflected_physical_word 2 w))" using prefix_step by simp
+    show "\<forall>i<count. seed37_five_window (rev (reflected_physical_word 2 w)) (cut+i) \<in>
+        set (rail_coupled_right_bucket count buckets i)" by (intro allI impI; rule image)
+  qed
 qed
 
 lemma rail_coupled_left:
@@ -115,7 +121,13 @@ proof -
       by (rule rail_left_joined_membership[OF dec fit out left right])
     show ?thesis using physical Suc by (simp add: rail_coupled_left_bucket_def add_Suc_right)
   qed
-  show ?thesis using prefix_step image unfolding rail_coupled_def by blast
+  show ?thesis unfolding rail_coupled_def
+  proof (intro conjI)
+    show "aperture_row prefix 0 False = take cut (reflected_physical_word 2 w)"
+      using prefix_step by simp
+    show "\<forall>i<count. seed37_five_window (reflected_physical_word 2 w) (cut+i) \<in>
+        set (rail_coupled_left_bucket prefix buckets i)" by (intro allI impI; rule image)
+  qed
 qed
 
 lemma seed196_rup_anchor_coupled:
@@ -127,8 +139,16 @@ lemma seed196_rup_right_bucket:
   assumes "i < 6"
   shows "rail_coupled_right_bucket 6 (\<lambda>j. snd (rail_196_151_source_decoded_rows ! j)) i =
     seed196_rup_first_bucket i"
-  using assms unfolding rail_coupled_right_bucket_def seed196_rup_first_bucket_def
-  by (cases "i < 5") (simp_all; arith)
+proof (cases "i < 5")
+  case True
+  have "Suc i < 6" using True by arith
+  then show ?thesis using True
+    by (simp add: rail_coupled_right_bucket_def seed196_rup_first_bucket_def)
+next
+  case False
+  have "i = 5" using assms False by arith
+  then show ?thesis by (simp add: rail_coupled_right_bucket_def seed196_rup_first_bucket_def)
+qed
 
 lemma seed196_rup_first_coupled:
   "rail_coupled 150 6 seed196_rup_first_bucket
