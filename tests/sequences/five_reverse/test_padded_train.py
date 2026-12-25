@@ -162,12 +162,58 @@ def test_source_owned_ordered_stage_readout_uses_real_train(
         assert term.resource_ledger.counters["reflected_strip_contact_admissions"] == 1
     with FiveReverseTerm(seed, 24, max_state_bits=8000) as term:
         assert term.read_ordered_train_band(700, 2) is None
+    with FiveReverseTerm(seed, 25, max_state_bits=8000) as term:
+        assert term.read_ordered_train_band(700, 2) is None
     changed = int(_source().replace("2970", "2960", 1)[::-1])
     with FiveReverseTerm(changed, 26, max_state_bits=8000) as term:
         assert term.read_ordered_train_band(700, 2) is None
         assert not term.resource_ledger.counters.get(
             "reflected_strip_ordered_stage_cells"
         )
+
+
+def test_ordered_stage_precharges_before_read_and_checks_owner_binding(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dataclasses import replace
+
+    from number_compiler.arithmetic.automata.padded_contacts import PaddedTrainLaw
+    from number_compiler.resources.ledger import ResourceLedger
+
+    seed = int(_source()[::-1])
+    _, origin = _literal(seed, 26)
+    with (
+        FiveReverseTerm(seed, 26, max_state_bits=8000) as term,
+        FiveReverseTerm(seed, 26, max_state_bits=8000) as foreign,
+    ):
+        band = term.read_ordered_train_band(700 - origin, 32)
+        assert band is not None and band.origin == origin and band.raw_start == 700
+        adapter = private_test_attribute(term, "_adapter")
+        assert isinstance(adapter, FiveReverseSourceAdapter)
+        train = private_test_attribute(adapter, "_train")
+        assert isinstance(train, FivePaddedTrain)
+        other = private_test_attribute(foreign, "_adapter")
+        assert isinstance(other, FiveReverseSourceAdapter)
+        set_private_test_attribute(
+            adapter, "_train", replace(train, source=other.source)
+        )
+        with pytest.raises(ValueError, match="another source"):
+            term.read_ordered_train_band(700 - origin, 1)
+        set_private_test_attribute(adapter, "_train", train)
+        binding = private_test_attribute(adapter, "_train_binding")
+        set_private_test_attribute(adapter, "_train_binding", ())
+        with pytest.raises(ValueError, match="binding changed"):
+            term.read_ordered_train_band(700 - origin, 1)
+        set_private_test_attribute(adapter, "_train_binding", binding)
+
+        def forbidden(*_args: object, **_kwargs: object) -> Never:
+            pytest.fail("reader started before its reservation")
+
+        monkeypatch.setattr(PaddedTrainLaw, "reader", forbidden)
+        ledger = ResourceLedger(max_nodes=8 * 32 + 159, max_cache_entries=1000)
+        scratch = ledger.register("ordered-stage-test", "observer-scratch")
+        assert train.read_stages(700 - origin, 32, 13, ledger, scratch) is None
+        assert ledger.nodes == ledger.entries == 0
 
 
 @pytest.mark.parametrize(
