@@ -609,6 +609,10 @@ session Double_Reverse_Seed196_RUP_Second_Image in seed196_rup_second_image = Do
   options [document = false, quick_and_dirty = false]
   theories Double_Reverse_Seed196_RUP_Second_Image
 
+session Double_Reverse_Rail_Coupled in rail_coupled = Double_Reverse_Seed196_RUP_Second_Image +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Rail_Coupled
+
 session Double_Reverse_Quadratic_Endpoint_Tools in quadratic_endpoint_tools = Double_Reverse_Height_Extension +
   options [document = false, quick_and_dirty = false]
   theories Double_Reverse_Quadratic_Endpoint_Tools
