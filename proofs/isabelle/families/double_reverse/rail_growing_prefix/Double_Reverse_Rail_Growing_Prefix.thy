@@ -28,7 +28,9 @@ proof -
     have trimmed: "length (reflected_trim_high (?body @ [0])) \<le> length ?body"
       using length_dropWhile_le[of "(=) (0::nat)" "rev ?body"]
       by (simp add: reflected_trim_high_def)
-    show False using growing raw zero trimmed blen by arith
+    have at_most: "length (reflected_physical_word 2 w) \<le> length w"
+      using trimmed by (simp only: raw zero blen)
+    show False using growing at_most by arith
   qed
   have carry: "?c = 1" using cbound cnonzero by arith
   have physical: "reflected_physical_word 2 w = ?body @ [1]"
@@ -47,11 +49,13 @@ proof -
     let ?j = "length w - Suc i"
     have jb: "?j < length (rev w)" using wi by (simp; arith)
     have jp: "0 < ?j" using wi by arith
+    have jnz: "?j \<noteq> 0" using jp by simp
+    have ibody: "i < length ?body" using small room blen by arith
     have inv: "length w - Suc ?j = i"
       "length w - Suc (?j-1) = Suc i" using wi by arith+
     note digit = decimal_block_run_nth[OF rdec jb, of False]
     have body_digit: "rev ?body ! i = (2*w!i + t_carry (w ! Suc i)) mod 10"
-      using digit small room blen jp inv by (simp add: rev_nth)
+      using digit ibody blen jnz inv by (simp add: rev_nth)
     show "take (cut-1) (rev ?body) ! i =
         take (cut-1) (aperture_row (take cut w) 0 True) ! i"
       using body_digit small room
