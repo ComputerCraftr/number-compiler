@@ -86,7 +86,7 @@ class FivePaddedTrain:
                 scratch_owner, entries=8 * count + 160, nodes=8 * count + 160
             ):
                 read = _TRAIN.reader(self.positions, blocks, ledger)
-                stages = []
+                stages: list[FivePairedStage] = []
                 for position in range(raw, raw + count):
                     a, b, c = read(position - 2), read(position - 1), read(position)
                     stages.append(
