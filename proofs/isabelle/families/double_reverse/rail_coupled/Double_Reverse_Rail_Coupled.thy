@@ -175,7 +175,7 @@ proof -
     show "\<forall>i<6. seed37_five_window (rev (reflected_physical_word 2 nested_origin)) (150+i)
         \<in> set (seed196_rup_first_bucket i)"
     proof (intro allI impI)
-      fix i assume ix: "i < 6"
+      fix i :: nat assume ix: "i < 6"
       note member = physical[unfolded rail_coupled_def, THEN conjunct2, rule_format, OF ix]
       show "seed37_five_window (rev (reflected_physical_word 2 nested_origin)) (150+i)
           \<in> set (seed196_rup_first_bucket i)"
