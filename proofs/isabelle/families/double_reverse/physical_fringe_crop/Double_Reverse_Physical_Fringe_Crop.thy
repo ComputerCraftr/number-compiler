@@ -8,9 +8,10 @@ stage. The crop counts leading zero digits in the low-first packed chart.
 They do not issue the stage or give a bound on acquiring it.\<close>
 
 lemma reflected_packed_crop_parts:
+  fixes cell prefix crop :: nat and rest digits :: "nat list"
   assumes nonzero: "cell \<noteq> 0"
-  defines "digits \<equiv> reflected_lsd_digits_of_cells (replicate prefix 0 @ cell # rest)"
-    and "crop \<equiv> 2 * prefix + (if cell mod 10 = 0 then 1 else 0)"
+    and digits_def: "digits = reflected_lsd_digits_of_cells (replicate prefix 0 @ cell # rest)"
+    and crop_def: "crop = 2 * prefix + (if cell mod 10 = 0 then 1 else 0)"
   shows "length (takeWhile ((=) 0) digits) = crop"
     and "hd (drop crop digits) = (if cell mod 10 = 0 then cell div 10 else cell mod 10)"
     and "hd (drop crop digits) \<noteq> 0"
@@ -29,12 +30,14 @@ proof -
 qed
 
 theorem reflected_source_slp_exact_digit_crop:
+  fixes source :: double_reverse_source_slp and width prefix suffix cell crop :: nat
+    and cells digits :: "nat list"
   assumes edges: "reflected_slp_zero_edges source = (width, prefix, suffix)"
     and nonzero: "prefix \<noteq> width"
-  defines "cells \<equiv> double_reverse_source_slp_word source"
-    and "cell \<equiv> cells ! prefix"
-    and "digits \<equiv> reflected_lsd_digits_of_cells cells"
-    and "crop \<equiv> 2 * prefix + (if cell mod 10 = 0 then 1 else 0)"
+    and cells_def: "cells = double_reverse_source_slp_word source"
+    and cell_def: "cell = cells ! prefix"
+    and digits_def: "digits = reflected_lsd_digits_of_cells cells"
+    and crop_def: "crop = 2 * prefix + (if cell mod 10 = 0 then 1 else 0)"
   shows "length (takeWhile ((=) 0) digits) = crop"
     and "hd (drop crop digits) = (if cell mod 10 = 0 then cell div 10 else cell mod 10)"
     and "hd (drop crop digits) \<noteq> 0"
@@ -56,19 +59,22 @@ proof -
     by (simp add: cell_def)
   have parts: "cells = replicate prefix 0 @ cell # drop (Suc prefix) cells"
     using id_take_nth_drop[OF proper] leading by (simp add: cell_def)
-  have result = reflected_packed_crop_parts[OF first,
-    where prefix=prefix and rest="drop (Suc prefix) cells"]
+  have digits_parts: "digits = reflected_lsd_digits_of_cells
+      (replicate prefix 0 @ cell # drop (Suc prefix) cells)"
+    by (subst digits_def, subst parts, rule refl)
+  have result = reflected_packed_crop_parts[OF first digits_parts crop_def]
   show "length (takeWhile ((=) 0) digits) = crop"
-    using result(1) by (simp only: digits_def crop_def parts)
+    by (rule result(1))
   show "hd (drop crop digits) = (if cell mod 10 = 0 then cell div 10 else cell mod 10)"
-    using result(2) by (simp only: digits_def crop_def parts)
+    by (rule result(2))
   show "hd (drop crop digits) \<noteq> 0"
-    using result(3) by (simp only: digits_def crop_def parts)
+    by (rule result(3))
 qed
 
 theorem reflected_source_slp_all_zero_crop:
+  fixes source :: double_reverse_source_slp and width suffix :: nat and cells :: "nat list"
   assumes edges: "reflected_slp_zero_edges source = (width, width, suffix)"
-  defines "cells \<equiv> double_reverse_source_slp_word source"
+    and cells_def: "cells = double_reverse_source_slp_word source"
   shows "reflected_lsd_digits_of_cells cells = replicate (2 * width) 0"
     and "length (takeWhile ((=) 0) (reflected_lsd_digits_of_cells cells)) = 2 * width"
 proof -
@@ -87,15 +93,17 @@ proof -
 qed
 
 theorem reflected_compiled_stage_exact_digit_crop:
+  fixes source stage :: double_reverse_source_slp and multiplier order width prefix suffix cell crop :: nat
+    and compiled :: "nat list"
   assumes m: "multiplier = 2 \<or> multiplier = 5"
     and decimal: "reflected_decimal (reflected_lsd_digits_of_cells
       (double_reverse_source_slp_word source))"
     and stage: "double_reverse_source_slp_word stage = reflected_slp_stage_word multiplier order source"
     and edges: "reflected_slp_zero_edges stage = (width, prefix, suffix)"
     and nonzero: "prefix \<noteq> width"
-  defines "cell \<equiv> double_reverse_source_slp_word stage ! prefix"
-    and "crop \<equiv> 2 * prefix + (if cell mod 10 = 0 then 1 else 0)"
-    and "compiled \<equiv> reflected_compiled_word multiplier order
+    and cell_def: "cell = double_reverse_source_slp_word stage ! prefix"
+    and crop_def: "crop = 2 * prefix + (if cell mod 10 = 0 then 1 else 0)"
+    and compiled_def: "compiled = reflected_compiled_word multiplier order
       (reflected_lsd_digits_of_cells (double_reverse_source_slp_word source))"
   shows "length (takeWhile ((=) 0) compiled) = crop"
     and "hd (drop crop compiled) = (if cell mod 10 = 0 then cell div 10 else cell mod 10)"
@@ -104,15 +112,12 @@ proof -
   have exact: "reflected_lsd_digits_of_cells (double_reverse_source_slp_word stage) = compiled"
     using stage reflected_slp_stage_word_compiled[OF m decimal, where order=order]
     by (simp add: compiled_def)
-  show "length (takeWhile ((=) 0) compiled) = crop"
-    using reflected_source_slp_exact_digit_crop(1)[OF edges nonzero]
-    by (simp add: exact cell_def crop_def)
+  have result = reflected_source_slp_exact_digit_crop[
+    OF edges nonzero refl cell_def exact[symmetric] crop_def]
+  show "length (takeWhile ((=) 0) compiled) = crop" by (rule result(1))
   show "hd (drop crop compiled) = (if cell mod 10 = 0 then cell div 10 else cell mod 10)"
-    using reflected_source_slp_exact_digit_crop(2)[OF edges nonzero]
-    by (simp add: exact cell_def crop_def)
-  show "hd (drop crop compiled) \<noteq> 0"
-    using reflected_source_slp_exact_digit_crop(3)[OF edges nonzero]
-    by (simp add: exact cell_def crop_def)
+    by (rule result(2))
+  show "hd (drop crop compiled) \<noteq> 0" by (rule result(3))
 qed
 
 text \<open>The all-zero stage has no first nonzero digit. An issuer must
