@@ -167,7 +167,21 @@ proof -
       (rev (reflected_physical_word 2 nested_origin))"
     using rail_coupled_stable_right[OF anchor_decimal positive room seed196_3005_stable
       seed196_rup_anchor_coupled] feedback by simp
-  show ?thesis using physical seed196_rup_right_bucket unfolding rail_coupled_def by blast
+  show ?thesis unfolding rail_coupled_def
+  proof (intro conjI)
+    show "aperture_row (take 150 nested_origin) 5 True =
+        take 150 (rev (reflected_physical_word 2 nested_origin))"
+      by (rule physical[unfolded rail_coupled_def, THEN conjunct1])
+    show "\<forall>i<6. seed37_five_window (rev (reflected_physical_word 2 nested_origin)) (150+i)
+        \<in> set (seed196_rup_first_bucket i)"
+    proof (intro allI impI)
+      fix i assume ix: "i < 6"
+      note member = physical[unfolded rail_coupled_def, THEN conjunct2, rule_format, OF ix]
+      show "seed37_five_window (rev (reflected_physical_word 2 nested_origin)) (150+i)
+          \<in> set (seed196_rup_first_bucket i)"
+        using member by (simp only: seed196_rup_right_bucket[OF ix])
+    qed
+  qed
 qed
 
 theorem seed196_rup_second_coupled:
