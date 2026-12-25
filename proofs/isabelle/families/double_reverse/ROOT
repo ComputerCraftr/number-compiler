@@ -613,6 +613,10 @@ session Double_Reverse_Rail_Coupled in rail_coupled = Double_Reverse_Seed196_RUP
   options [document = false, quick_and_dirty = false]
   theories Double_Reverse_Rail_Coupled
 
+session Double_Reverse_Rail_Growing_Prefix in rail_growing_prefix = Double_Reverse_Rail_Coupled +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Rail_Growing_Prefix
+
 session Double_Reverse_Quadratic_Endpoint_Tools in quadratic_endpoint_tools = Double_Reverse_Height_Extension +
   options [document = false, quick_and_dirty = false]
   theories Double_Reverse_Quadratic_Endpoint_Tools
