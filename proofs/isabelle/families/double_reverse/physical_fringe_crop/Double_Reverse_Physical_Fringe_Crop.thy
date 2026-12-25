@@ -1,0 +1,131 @@
+theory Double_Reverse_Physical_Fringe_Crop
+  imports Double_Reverse_Ordered_Temporal_Seams.Double_Reverse_Ordered_Temporal_Seams
+    Double_Reverse_Temporal_Refinement.Double_Reverse_Reflected_SLP_Normalization
+begin
+
+text \<open>These are digit-order facts for an already authenticated packed
+stage. The crop counts leading zero digits in the low-first packed chart.
+They do not issue the stage or give a bound on acquiring it.\<close>
+
+lemma reflected_packed_crop_parts:
+  assumes nonzero: "cell \<noteq> 0"
+  defines "digits \<equiv> reflected_lsd_digits_of_cells (replicate prefix 0 @ cell # rest)"
+    and "crop \<equiv> 2 * prefix + (if cell mod 10 = 0 then 1 else 0)"
+  shows "length (takeWhile ((=) 0) digits) = crop"
+    and "hd (drop crop digits) = (if cell mod 10 = 0 then cell div 10 else cell mod 10)"
+    and "hd (drop crop digits) \<noteq> 0"
+proof -
+  have high: "cell div 10 \<noteq> 0" if low: "cell mod 10 = 0"
+    using div_mult_mod_eq[of cell 10] low nonzero by auto
+  have expanded: "digits = replicate (2*prefix) 0 @
+      [cell mod 10, cell div 10] @ reflected_lsd_digits_of_cells rest"
+    by (simp add: digits_def reflected_lsd_digits_of_cells_append
+        reflected_lsd_digits_of_zero_cells)
+  show "length (takeWhile ((=) 0) digits) = crop"
+    using high by (cases "cell mod 10 = 0") (simp_all add: expanded crop_def takeWhile_append)
+  show "hd (drop crop digits) = (if cell mod 10 = 0 then cell div 10 else cell mod 10)"
+    using high by (cases "cell mod 10 = 0") (simp_all add: expanded crop_def)
+  then show "hd (drop crop digits) \<noteq> 0" using high by auto
+qed
+
+theorem reflected_source_slp_exact_digit_crop:
+  assumes edges: "reflected_slp_zero_edges source = (width, prefix, suffix)"
+    and nonzero: "prefix \<noteq> width"
+  defines "cells \<equiv> double_reverse_source_slp_word source"
+    and "cell \<equiv> cells ! prefix"
+    and "digits \<equiv> reflected_lsd_digits_of_cells cells"
+    and "crop \<equiv> 2 * prefix + (if cell mod 10 = 0 then 1 else 0)"
+  shows "length (takeWhile ((=) 0) digits) = crop"
+    and "hd (drop crop digits) = (if cell mod 10 = 0 then cell div 10 else cell mod 10)"
+    and "hd (drop crop digits) \<noteq> 0"
+proof -
+  have summary: "reflected_cell_zero_edges cells = (width, prefix, suffix)"
+    using edges reflected_slp_zero_edges_exact by (simp add: cells_def)
+  have facts: "width = length cells" "prefix = length (takeWhile ((=) 0) cells)"
+    using summary by (simp_all add: reflected_cell_zero_edges_def)
+  have proper: "prefix < length cells"
+    using facts nonzero length_takeWhile_le[of "((=) 0)" cells] by arith
+  have same: "take prefix cells = takeWhile ((=) 0) cells"
+    using facts(2) by (simp only: takeWhile_eq_take)
+  have prefix_set: "\<forall>x\<in>set (take prefix cells). x = 0"
+    using same by (auto dest: set_takeWhileD)
+  have leading: "take prefix cells = replicate prefix 0"
+    using replicate_length_same[OF prefix_set] proper by simp
+  have first: "cell \<noteq> 0"
+    using nth_length_takeWhile[of "((=) 0)" cells] proper facts(2)
+    by (simp add: cell_def)
+  have parts: "cells = replicate prefix 0 @ cell # drop (Suc prefix) cells"
+    using id_take_nth_drop[OF proper] leading by (simp add: cell_def)
+  have result = reflected_packed_crop_parts[OF first,
+    where prefix=prefix and rest="drop (Suc prefix) cells"]
+  show "length (takeWhile ((=) 0) digits) = crop"
+    using result(1) by (simp only: digits_def crop_def parts)
+  show "hd (drop crop digits) = (if cell mod 10 = 0 then cell div 10 else cell mod 10)"
+    using result(2) by (simp only: digits_def crop_def parts)
+  show "hd (drop crop digits) \<noteq> 0"
+    using result(3) by (simp only: digits_def crop_def parts)
+qed
+
+theorem reflected_source_slp_all_zero_crop:
+  assumes edges: "reflected_slp_zero_edges source = (width, width, suffix)"
+  defines "cells \<equiv> double_reverse_source_slp_word source"
+  shows "reflected_lsd_digits_of_cells cells = replicate (2 * width) 0"
+    and "length (takeWhile ((=) 0) (reflected_lsd_digits_of_cells cells)) = 2 * width"
+proof -
+  have summary: "reflected_cell_zero_edges cells = (width, width, suffix)"
+    using edges reflected_slp_zero_edges_exact by (simp add: cells_def)
+  have facts: "width = length cells" "width = length (takeWhile ((=) 0) cells)"
+    using summary by (simp_all add: reflected_cell_zero_edges_def)
+  have zeros: "\<forall>x\<in>set cells. x = 0"
+    using reflected_cell_takewhile_full[of "((=) 0)" cells] facts by simp
+  have cells: "cells = replicate width 0"
+    using replicate_length_same[OF zeros] facts by simp
+  show "reflected_lsd_digits_of_cells cells = replicate (2 * width) 0"
+    by (simp only: cells reflected_lsd_digits_of_zero_cells)
+  then show "length (takeWhile ((=) 0) (reflected_lsd_digits_of_cells cells)) = 2 * width"
+    by simp
+qed
+
+theorem reflected_compiled_stage_exact_digit_crop:
+  assumes m: "multiplier = 2 \<or> multiplier = 5"
+    and decimal: "reflected_decimal (reflected_lsd_digits_of_cells
+      (double_reverse_source_slp_word source))"
+    and stage: "double_reverse_source_slp_word stage = reflected_slp_stage_word multiplier order source"
+    and edges: "reflected_slp_zero_edges stage = (width, prefix, suffix)"
+    and nonzero: "prefix \<noteq> width"
+  defines "cell \<equiv> double_reverse_source_slp_word stage ! prefix"
+    and "crop \<equiv> 2 * prefix + (if cell mod 10 = 0 then 1 else 0)"
+    and "compiled \<equiv> reflected_compiled_word multiplier order
+      (reflected_lsd_digits_of_cells (double_reverse_source_slp_word source))"
+  shows "length (takeWhile ((=) 0) compiled) = crop"
+    and "hd (drop crop compiled) = (if cell mod 10 = 0 then cell div 10 else cell mod 10)"
+    and "hd (drop crop compiled) \<noteq> 0"
+proof -
+  have exact: "reflected_lsd_digits_of_cells (double_reverse_source_slp_word stage) = compiled"
+    using stage reflected_slp_stage_word_compiled[OF m decimal, where order=order]
+    by (simp add: compiled_def)
+  show "length (takeWhile ((=) 0) compiled) = crop"
+    using reflected_source_slp_exact_digit_crop(1)[OF edges nonzero]
+    by (simp add: exact cell_def crop_def)
+  show "hd (drop crop compiled) = (if cell mod 10 = 0 then cell div 10 else cell mod 10)"
+    using reflected_source_slp_exact_digit_crop(2)[OF edges nonzero]
+    by (simp add: exact cell_def crop_def)
+  show "hd (drop crop compiled) \<noteq> 0"
+    using reflected_source_slp_exact_digit_crop(3)[OF edges nonzero]
+    by (simp add: exact cell_def crop_def)
+qed
+
+text \<open>The all-zero stage has no first nonzero digit. An issuer must
+additionally establish that its stage
+is the requested physical stage and supply the physical chart's parity and
+orientation.\<close>
+
+ML \<open>
+  val checked = @{thms reflected_packed_crop_parts reflected_source_slp_exact_digit_crop
+    reflected_source_slp_all_zero_crop reflected_compiled_stage_exact_digit_crop};
+  val _ = if null (Thm_Deps.all_oracles checked) andalso
+    not (Thm_Deps.has_skip_proof checked) then ()
+    else error "Untrusted physical fringe crop proof";
+\<close>
+
+end
