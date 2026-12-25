@@ -666,3 +666,20 @@ session Double_Reverse_Quadratic_Y1_Row1 in quadratic_y1_row1 = Double_Reverse_Q
 session Double_Reverse_Quadratic_Y1_Det in quadratic_y1_det = Double_Reverse_Quadratic_Y1_Inputs +
   options [document = false, quick_and_dirty = false]
   theories Double_Reverse_Quadratic_Y1_Det
+
+session Double_Reverse_Height_Dot in height_dot = Double_Reverse_Height_Rows +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Height_Dot
+
+session Double_Reverse_Quadratic_Y1_Gram00 in quadratic_y1_gram00 = Double_Reverse_Quadratic_Y1_Row1 +
+  options [document = false, quick_and_dirty = false]
+  sessions Double_Reverse_Height_Dot
+  theories Double_Reverse_Quadratic_Y1_Gram00
+
+session Double_Reverse_Quadratic_Y1_Gram01 in quadratic_y1_gram01 = Double_Reverse_Quadratic_Y1_Gram00 +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Quadratic_Y1_Gram01
+
+session Double_Reverse_Quadratic_Y1_Gram11 in quadratic_y1_gram11 = Double_Reverse_Quadratic_Y1_Gram01 +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Quadratic_Y1_Gram11
