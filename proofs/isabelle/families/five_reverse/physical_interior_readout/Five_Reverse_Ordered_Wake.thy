@@ -356,7 +356,25 @@ proof -
     using mod_mult2_eq[of ?n 10 5] by (simp add: mod_mod_cancel[OF d])
   have units: "a=5 \<or> a=0 \<and> b\<noteq>0 \<and> b\<noteq>5 \<Longrightarrow>
     b < 10 \<Longrightarrow> 10 * (b mod 5) + (a::nat) \<noteq> 0" for a b :: nat
-    by presburger
+  proof -
+    assume choice: "a=5 \<or> a=0 \<and> b\<noteq>0 \<and> b\<noteq>5" and bound: "b < 10"
+    show "10 * (b mod 5) + a \<noteq> 0"
+    proof (cases "a=5")
+      case True then show ?thesis by simp
+    next
+      case False
+      have a: "a=0" and nz: "b\<noteq>0" and nf: "b\<noteq>5" using choice False by blast+
+      have remainder: "b mod 5 \<noteq> 0"
+      proof
+        assume zero: "b mod 5 = 0"
+        have qbound: "b div 5 < 2" using bound by (simp add: div_less_iff_less_mult)
+        have qcases: "b div 5 = 0 \<or> b div 5 = 1" using qbound by arith
+        have split: "b div 5 * 5 + b mod 5 = b" by (rule div_mult_mod_eq)
+        show False using qcases split zero nz nf by auto
+      qed
+      show ?thesis using a remainder by simp
+    qed
+  qed
   have nonzero: "?n mod 50 \<noteq> 0"
     unfolding r2 by (rule units[OF digits[unfolded five_point_border_def]]) simp
   have positive: "0 < ?n" using nonzero by (cases "?n") auto
