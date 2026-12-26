@@ -59,8 +59,18 @@ proof (cases "multiplier = 2")
   have aa: "a < 10" and bb: "b < 10"
     using divs mods ab by linarith+
   have bdiv: "b div 5 < 2" using bb by (simp add: div_less_iff_less_mult)
-  show ?thesis using True q aa bb mods bdiv
-    by (simp only: True q; intro conjI; linarith)
+  have positive: "0 < base" using q by simp
+  have first: "multiplier * (digit mod base) < 10"
+    using mods(1) unfolding True q by linarith
+  have second: "multiplier * (right mod base) < 10"
+    using mods(2) unfolding True q by linarith
+  have third: "multiplier * (a mod base) < 10"
+    using mods(3) unfolding True q by linarith
+  have fourth: "multiplier * (a mod base) + b div base < 10"
+    using mods(3) bdiv unfolding True q by linarith
+  show ?thesis
+    by (rule conjI[OF positive conjI[OF aa conjI[OF bb
+      conjI[OF first conjI[OF second conjI[OF third fourth]]]]]])
 next
   case False
   then have five: "multiplier = 5" using multiplier by blast
@@ -75,8 +85,18 @@ next
   have aa: "a < 10" and bb: "b < 10"
     using divs mods ab by linarith+
   have bdiv: "b div 2 < 5" using bb by (simp add: div_less_iff_less_mult)
-  show ?thesis using five q aa bb mods bdiv
-    by (simp only: five q; intro conjI; linarith)
+  have positive: "0 < base" using q by simp
+  have first: "multiplier * (digit mod base) < 10"
+    using mods(1) unfolding five q by linarith
+  have second: "multiplier * (right mod base) < 10"
+    using mods(2) unfolding five q by linarith
+  have third: "multiplier * (a mod base) < 10"
+    using mods(3) unfolding five q by linarith
+  have fourth: "multiplier * (a mod base) + b div base < 10"
+    using mods(3) bdiv unfolding five q by linarith
+  show ?thesis
+    by (rule conjI[OF positive conjI[OF aa conjI[OF bb
+      conjI[OF first conjI[OF second conjI[OF third fourth]]]]]])
 qed
 
 definition clang_relative_cell_int :: "int \<Rightarrow> int \<Rightarrow> int \<Rightarrow> int \<Rightarrow> int" where
