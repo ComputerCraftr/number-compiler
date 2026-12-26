@@ -10,7 +10,16 @@ lemma five_growing_inlet_div10:
   fixes n inlet :: nat
   assumes "inlet < 5"
   shows "(5*n+inlet) div 10 = (5*n) div 10"
-  using assms by presburger
+proof -
+  have part: "(5*n+inlet) div 5 = n"
+    using assms by (simp add: add.commute)
+  have ten: "(10::nat) = 5*2" by simp
+  have left: "(5*n+inlet) div 10 = n div 2"
+    using part by (subst ten, subst div_mult2_eq, simp only: part)
+  have right: "(5*n) div 10 = n div 2"
+    by (subst ten, subst div_mult2_eq, simp)
+  show ?thesis using left right by simp
+qed
 
 lemma five_growing_border_inlet:
   fixes head tail inlet :: nat
