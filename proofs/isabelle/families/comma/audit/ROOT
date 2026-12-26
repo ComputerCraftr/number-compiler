@@ -367,7 +367,7 @@ session Comma_CRT_Source_Indexed_Transport in "comma_crt_source_indexed_transpor
 
 session Comma_CRT_Source_Indexed_Bridge in "comma_crt_source_indexed_bridge" = Comma_CRT_Source_Head_Projection +
   options [document = false, quick_and_dirty = false]
-  sessions Comma_CRT_Source_Indexed_Transport
+  sessions Comma_CRT_Source_Indexed_Transport Comma_Source_Depth
   theories Comma_CRT_Source_Indexed_Bridge Comma_CRT_Source_Depth
 
 session Comma_Boundary_Fork_Trace in "comma_boundary_fork_trace" = Comma_Source_Point_Trace_From_Summary +
@@ -379,6 +379,11 @@ session Comma_Physical_Fork_Choice in "comma_physical_fork_choice" = Comma_Marke
   options [document = false, quick_and_dirty = false]
   sessions Comma_Ordered_Future_Literal Comma_Boundary_Fork_Trace Comma_Semantic_Total_Macro
   theories Comma_Physical_Survival Comma_Physical_Fork_Choice
+
+session Comma_Physical_Depth_Marker in "comma_physical_depth_marker" = Comma_Physical_Fork_Choice +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Source_Depth
+  theories Comma_Physical_Depth_Marker
 
 session Comma_Physical_Cycle_Selection in "comma_physical_cycle_selection" = Comma_Physical_Fork_Choice +
   options [document = false, quick_and_dirty = false]
