@@ -72,10 +72,12 @@ selection rules and opt-out.
 
 ## December 25–26: scoped integration and evidence
 
-- The source quotient's ordered action, finite depth and dead closure are
-  checked (`3f535bd32`). A global one-live-child theorem and historical
-  selector correspondence remain open. The [Comma research record](../../research/comma.md)
-  distinguishes the offline comparison from kernel authority.
+- Comma source refinement checked labels and ordered children (`766d7a1db`,
+  `5b7c39aea`, `6f85a8629`, `9987a7e17`), then depth and dead closure
+  (`f49189cac`, `3f535bd32`). Fork traces and marker uniqueness
+  (`c9941c7d6`, `36fd86460`) established one nonterminating child for a
+  valid nonterminating physical fork under a checked summary (`e2c457bde`).
+  [Historical selector correspondence](../../research/comma.md) remains open.
 - The ×5 physical border work checks the fourth-digit parity controls and
   derives the first suffix (`c4a179cc6`). The subsequent three-digit physical
   faces and next inlet are reissued under the actual width (`edb7f6988`);
@@ -109,11 +111,11 @@ proposals at `3501ef51d`, covering 14,784 source IDs and 4,716 classes. The
 numbering-sensitive diagnostic retained at `5490a9604` recorded SHA-256
 `a179bc9744cfd1beb4918919a7b62b162b2b391430168604453e1956f41a8dad`
 for that comparison. This is historical evidence, not a current artifact
-fingerprint or proof authority. The ongoing source rebuild compares each
-source mapping, control, ordered child slot and rank under a checked bijection;
-it permits a consistent class renumbering. Candidate files still retain
-their own serialized IDs and digest checks. The independent proof of source
-authority is separate.
+fingerprint or proof authority. The child-swap control for keys 39 and 628
+failed as required (`fb6852626`). After the M204 tables were removed,
+`d965f9ff6` removed the fingerprint assertion and `3b1d7745e` retired the v3
+parser, rank payload and rank audit. The independent comparison still checks
+source mapping, control, liveness and ordered slots under a bijection.
 
 ### Other measured boundaries
 
@@ -135,8 +137,20 @@ The earlier ×2-only rational API measured 75–77 µs versus 130–138 µs with
 the experiment, while cold console medians increased from 115 to 132 ms
 (`eac03c3fe`). These are scoped measurements, not guarantees for other inputs.
 
-The height quotient cleanup removed repeated literal inputs without replacing
-the four mask checks (`d9ec09b4f`, `bead25999`). Shared carry arithmetic was
+The six rail inputs supplied 1,536 commitment signs (`e57f56063`). Removing
+the Python renderer involved comparing 222 words and 136 ordered rows
+(`eb48db0c3`). The shared clause owner retained 2,968 clauses, 279 selections
+and separate original and remapped hints for four refutations (`da6ac391c`).
+Seed 196 lap checks covered cuts 151 and 152 (`433faff67`, `4ca7a0e77`).
+
+The height quotient checks removed 4,001 literal digits and two 1,001-digit
+scale expansions without checking the downstream masks in the same run
+(`d9ec09b4f`, `bead25999`). Irrationality and continued-fraction
+nontermination (`cb8ac40bb`, `dd688f381`) precede the equal-tail and
+quadratic implication (`1fa24cc80`, `4c481c104`, `465ba066c`). See the
+[remaining mathematical limits](../../research/rev10.md).
+
+Shared carry arithmetic was
 reused by Antihydra and Comma (`4b136a566`, `de7377d75`); the Comma Vieta
 check did not validate all 319 declared descendants. The six-step Mahler
 safety fold retains all seven interval bounds and its finite residue

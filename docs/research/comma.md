@@ -251,39 +251,38 @@ the same physical fork and agree on its choice in A400003.
 
 The physical source issues shifted-clock N and Z children in order. Its
 finite refinement stabilizes, and the resulting source quotient preserves the
-label, ordered children and all-branch termination (`766d7a1db`,
-`5b7c39aea`, `6f85a8629`, `9987a7e17`). The projected control may merge
-source classes: it does not retain the full height. The source-derived least
+label, ordered children and all-branch termination. The projected control
+can merge source classes because it omits the full height. The source-derived least
 losing depth agrees with the physical depth; a fork has depth one plus the
 maximum of two finite child depths, and no finite depth if either child is
-unbounded (`f49189cac`). Finite-depth states have only finite-depth children,
-while a live fork has at least one live child (`3f535bd32`).
+unbounded. Finite-depth states have only finite-depth children,
+while a live fork has at least one live child.
 
-A checked semantic summary gives the physical fork trace (`c9941c7d6`).
+A checked semantic summary gives the physical fork trace.
 The trace identifies a common parent and both ordered child markers.
 At the shifted phase, the marker represents an unbounded literal path
 exactly when the child's branches do not all terminate. Marker uniqueness
-(`36fd86460`) therefore gives exactly one nonterminating child at every
-valid nonterminating fork (`e2c457bde`). Both children can terminate at
+therefore gives exactly one nonterminating child at every
+valid nonterminating fork. Both children can terminate at
 a finite fork. Neither conclusion requires a numerical rank.
 
-The old M204 developer tables were removed at `5490a9604`. The historical
-fingerprint was retired at `d965f9ff6`, followed by the v3 parser, rank
-payload and rank audit at `3b1d7745e`. The maintained offline comparison
-reconstructs
-14,784 source states and 4,716 classes, checking control, live/dead membership
-and both ordered edges up to a bijection of local class identifiers. This
+The offline comparison reconstructs 14,784 source states and 4,716 classes.
+It checks control, live/dead membership and both ordered edges
+up to a bijection of local class identifiers. This
 comparison alone cannot authorize a runtime selector. The physical
 least-depth theorem above remains distinct from that rank-free comparison.
 The 314 physical cycle traces and `round_witness.ML` remain separate. Indexed
 head binding still needs the source, output and both ordered ports. The swap
-control for canonical keys 39 and 628 is rejected (`fb6852626`). Historical
+control for canonical keys 39 and 628 fails because child order matters. Historical
 class 3 and canonical key 628 have matching diagnostic signatures but their
 numbering is local to each graph. The historical proposal selected class 1 at
 North/2 phases 923 and 503, while the canonical crossings have heights 1 and
 2. A source-to-historical correspondence would therefore be many-to-one and
 must preserve phase, observed control, liveness and ordered slots. Recovering
 full height from a historical ID is not required.
+
+[Weekly verification record](../sprints/week-of-2026-12-20/release-carry.md)
+covers the comparison and retirement of the old format.
 
 The release cycle issuer checks 314 point traces and their adjacent steps
 across 15 batches, accounting for 924 crossings. Its 140 runs and 139 shift

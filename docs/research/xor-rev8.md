@@ -207,5 +207,6 @@ bounded proper positive rational inputs for both ×2 and ×3, denominator at mos
 255. It uses one native query and three independent Python witness checks.
 For ×3, a denominator divisible by 3 or a synchronization longer than the
 admitted bound falls back. It is disabled by default. The compiled-source
-capture at `bebdcbdec` binds the selected call to `std::bit_width`; it does
-not verify the standard library implementation or machine code.
+capture binds the selected call to `std::bit_width`. The library implementation
+and machine code remain outside that proof. See the
+[weekly verification record](../sprints/week-of-2026-12-20/release-carry.md).
