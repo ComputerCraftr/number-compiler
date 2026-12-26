@@ -639,6 +639,76 @@ proof -
     by (rule action(2))
 qed
 
+text \<open>Termination of the source quotient and of its physical state
+are equivalent. This statement does not identify the historical candidate's
+numeric ranks or its live bit.\<close>
+
+theorem comma_crt_source_quotient_termination:
+  assumes checked: "comma_semantic_summary_checked (comma_graph_summary_height summary)
+      (comma_graph_summary_terminal summary)"
+    and valid: "comma_boundary_valid q"
+  shows "comma_all_branches_terminate comma_semantic_total_children q \<longleftrightarrow>
+    comma_all_branches_terminate
+      (comma_future_ordered_children (comma_crt_source_action_children summary))
+      (comma_crt_source_class summary q)"
+proof
+  assume terminated: "comma_all_branches_terminate comma_semantic_total_children q"
+  then show "comma_all_branches_terminate
+      (comma_future_ordered_children (comma_crt_source_action_children summary))
+      (comma_crt_source_class summary q)" using valid
+  proof (induction rule: comma_all_branches_terminate.induct)
+    case (terminal q)
+    have ordered: "map (comma_crt_source_class summary) (comma_semantic_total_children q) =
+        comma_future_ordered_children (comma_crt_source_action_children summary)
+          (comma_crt_source_class summary q)"
+      by (rule comma_crt_source_ordered_action(2)[OF checked terminal.prems])
+    have "comma_future_ordered_children (comma_crt_source_action_children summary)
+        (comma_crt_source_class summary q) = []"
+      using ordered terminal.hyps by simp
+    then show ?case by (rule comma_all_branches_terminate.terminal)
+  next
+    case (branch q)
+    have ordered: "map (comma_crt_source_class summary) (comma_semantic_total_children q) =
+        comma_future_ordered_children (comma_crt_source_action_children summary)
+          (comma_crt_source_class summary q)"
+      by (rule comma_crt_source_ordered_action(2)[OF checked branch.prems])
+    have nonempty: "comma_future_ordered_children (comma_crt_source_action_children summary)
+        (comma_crt_source_class summary q) \<noteq> []"
+      using ordered branch.hyps(1) by simp
+    show ?case
+    proof (rule comma_all_branches_terminate.branch[OF nonempty])
+      fix C assume "C \<in> set (comma_future_ordered_children
+          (comma_crt_source_action_children summary) (comma_crt_source_class summary q))"
+      then obtain child where child: "child \<in> set (comma_semantic_total_children q)"
+        and C: "C = comma_crt_source_class summary child"
+        using ordered by auto
+      have child_valid: "comma_boundary_valid child"
+        by (rule comma_crt_registered_ordered_child_sources(1)[OF branch.prems checked child])
+      show "comma_all_branches_terminate
+          (comma_future_ordered_children (comma_crt_source_action_children summary)) C"
+        unfolding C by (rule branch.IH[OF child child_valid])
+    qed
+  qed
+next
+  assume terminated: "comma_all_branches_terminate
+      (comma_future_ordered_children (comma_crt_source_action_children summary))
+      (comma_crt_source_class summary q)"
+  show "comma_all_branches_terminate comma_semantic_total_children q"
+  proof (rule comma_ordered_class_termination[OF terminated valid])
+    fix r child
+    assume admitted: "comma_boundary_valid r"
+      and child: "child \<in> set (comma_semantic_total_children r)"
+    show "comma_boundary_valid child"
+      by (rule comma_crt_registered_ordered_child_sources(1)[OF admitted checked child])
+  next
+    fix r assume admitted: "comma_boundary_valid r"
+    show "map (comma_crt_source_class summary) (comma_semantic_total_children r) =
+        comma_future_ordered_children (comma_crt_source_action_children summary)
+          (comma_crt_source_class summary r)"
+      by (rule comma_crt_source_ordered_action(2)[OF checked admitted])
+  qed
+qed
+
 ML \<open>
   val checked = @{thms comma_crt_registered_source_indexed_transport
     comma_crt_registered_ordered_child_sources
@@ -654,7 +724,8 @@ ML \<open>
     comma_crt_source_classes_finite comma_crt_source_class_registered
     comma_crt_source_representative_related comma_crt_source_registered_payload
     comma_crt_source_registered_children comma_crt_source_ordered_action
-    comma_crt_source_label_outcome comma_crt_source_coarse_ordered_action};
+    comma_crt_source_label_outcome comma_crt_source_coarse_ordered_action
+    comma_crt_source_quotient_termination};
   val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
     "registered source to indexed future" checked;
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
