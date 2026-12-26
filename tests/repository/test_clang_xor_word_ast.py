@@ -35,7 +35,7 @@ def test_actual_octal_row_ast_and_mutations() -> None:
     assert "lemma clang_xor_" not in theory
     check = (
         root
-        / "proofs/isabelle/families/xor_rev8/clang_word/XOR_Imported_Word_Check.thy.in"
+        / "proofs/isabelle/families/xor_rev8/clang_word/XOR_Imported_Word_Check.thy"
     ).read_text()
     assert "imports XOR_Imported_Word_Row" in check
     assert "lemma clang_xor_one_row_guarded_word:" in check
