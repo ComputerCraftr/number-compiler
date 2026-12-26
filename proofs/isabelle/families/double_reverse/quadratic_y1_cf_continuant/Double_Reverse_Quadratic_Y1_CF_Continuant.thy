@@ -79,10 +79,11 @@ next
   let ?w = "of_int C * ?z + of_int D :: real"
   have tail: "of_int A * ?z + of_int B = y1_cf_complete (Suc n) * ?w"
     using Suc.IH[of "Suc n"] by (simp add: matrix add_Suc_right)
-  have key: "y1_cf_complete n * (of_int A * ?z + of_int B) =
-      (of_int (y1_cf_coefficient n) * y1_cf_complete (Suc n) + 1) * ?w"
-    unfolding tail by (simp only: mult.assoc[symmetric] y1_cf_step_homogeneous)
-  show ?case using key by (simp add: matrix algebra_simps)
+  have transform: "y1_cf_complete n * (of_int A * ?z + of_int B) =
+      of_int (y1_cf_coefficient n) * (of_int A * ?z + of_int B) + ?w"
+    unfolding tail
+    by (simp only: mult.assoc[symmetric] y1_cf_step_homogeneous distrib_right mult_1_left)
+  show ?case using transform by (simp add: matrix algebra_simps)
 qed
 
 theorem y1_cf_repeated_quotient_quadratic:
