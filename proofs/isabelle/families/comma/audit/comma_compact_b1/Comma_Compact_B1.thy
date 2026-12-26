@@ -585,7 +585,6 @@ proof -
       rank by blast
 qed
 
-
 lemma comma_compact_b1_rows_refines_rank:
   "\<forall>source scope. 9-comma_sector_number source=n \<longrightarrow>
     comma_round_admitted source \<longrightarrow>

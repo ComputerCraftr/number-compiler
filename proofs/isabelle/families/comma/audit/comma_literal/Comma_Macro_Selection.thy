@@ -453,7 +453,6 @@ proof -
     using interior by (simp only: first_def Let_def)
 qed
 
-
 ML \<open>
   val _ = if null (Thm_Deps.all_oracles
     @{thms comma_admitted_entry_fragment_closed

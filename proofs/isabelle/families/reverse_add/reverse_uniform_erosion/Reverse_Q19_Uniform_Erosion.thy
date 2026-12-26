@@ -74,7 +74,6 @@ proof -
     by (simp add: nth_append take_append drop_append)
 qed
 
-
 theorem q19_six_phase_physical_at:
   assumes valid: "valid_pair source" and positive: "0 < i"
       and bound: "Suc i < length source"

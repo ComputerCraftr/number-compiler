@@ -45,7 +45,6 @@ lemma comma_marker_z_edge_has_n_sibling:
       (comma_marker_source source)")
     (auto simp: comma_marker_edge_def split: comma_finite_position.splits)
 
-
 theorem comma_checked_cycle_selected_z_rejects_n:
   assumes index: "i < length comma_source_live_cycle_candidate"
     and selected: "fst (comma_source_live_cycle_candidate !

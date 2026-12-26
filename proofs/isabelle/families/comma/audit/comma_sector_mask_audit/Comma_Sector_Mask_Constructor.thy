@@ -26,7 +26,6 @@ proof -
     by (cases left; cases right; auto simp: cross split: comma_finite_position.splits)
 qed
 
-
 lemma comma_sector_mask_depth:
   assumes "f\<le>9"
   shows "10-f=Suc (9-f)" and "10-Suc f=9-f"
@@ -153,7 +152,6 @@ proof (rule ext)
     using comma_sector_mask_clause[OF sector phase clause] crossing
     by (simp only: comma_finite_move.case if_False comma_sector_mask_value_def)
 qed
-
 
 lemma comma_sector_mask_successor_singleton:
   assumes sector: "1\<le>f" "f\<le>9" "x\<le>98"

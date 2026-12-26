@@ -598,7 +598,6 @@ proof -
   qed
 qed
 
-
 ML \<open>
   val _ = if null (Thm_Deps.all_oracles
     @{thms comma_partial_cycle_arithmetic

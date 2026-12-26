@@ -106,7 +106,6 @@ corollary publisher_two_step_length_query_exact:
   using cylinder_length_query_exact[OF step_symmetric, of ss]
     reverse_two_port_publisher_refines_step[OF valid] by simp
 
-
 lemma no_growth_reflected_coordinate:
   assumes position: "i < length ss"
       and no_growth: "\<not> carry_out False ss"
