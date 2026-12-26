@@ -649,6 +649,44 @@ class ReverseSourceImageWorkspace:
             self.ledger.bump(_reverse_add_keys.REVERSE_Q19_POINTED_GT_BANK_CACHE_HITS)
             frame = cached.frame(depth - 1)
             return frame.digits_low[position % len(cached.period)]
+        # A single source-issued homogeneous cone covers the entire requested
+        # horizon. Even non-EQ coefficients have a six-step returning port;
+        # the source summary is exact, while the cone checks both physical
+        # sides and the complete halo before any pointed digit is returned.
+        pair = source.digits[position] + source.digits[-position - 1]
+        if depth % 6 == 0 and pair % 2 == 0:
+            summary = owner.published_word_summary(owner.initial.root)
+            if summary.runs == 1 and summary.first_symbol == pair:
+                try:
+                    cone = owner.authorize_temporal_cell(
+                        owner.initial, steps=depth, coordinate=position
+                    )
+                    returning = cone.repeated_readout(6, depth // 6)
+                except (BlockContextBudgetExceeded, UniformConeNotAuthorized):
+                    pass
+                else:
+                    if (
+                        cone.owner is not owner
+                        or cone.source is not owner.initial
+                        or cone.coordinate != position
+                        or cone.steps != depth
+                        or cone.source_symbol != pair
+                        or type(returning) is not int
+                        or returning != pair
+                    ):
+                        raise ValueError(
+                            "returning Q19 cone does not match its receiver"
+                        )
+                    previous = cone.at(depth - 1)
+                    if (
+                        type(previous) is not int
+                        or not 0 <= previous <= 18
+                        or previous == 9
+                    ):
+                        raise ValueError(
+                            "returning Q19 cone has an invalid previous phase"
+                        )
+                    return (previous + int(previous > 9)) % 10
         # An EQ cone with equal authenticated inlets resets on its first
         # transition to a uniform 18 or 0 pair.  The corresponding low digit
         # is then 9 or 0 throughout the protected interval.  Test the source

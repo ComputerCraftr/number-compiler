@@ -429,6 +429,91 @@ def test_uniform_cone_cli_repeat_uses_actual_full_demand(
     assert packet["status"] == "refused" and "not uniform" in packet["reason"]
 
 
+@pytest.mark.parametrize("digit", (1, 3, 5, 9))
+def test_pointed_digit_consumes_one_full_source_repeat(
+    monkeypatch: pytest.MonkeyPatch, digit: int
+) -> None:
+    from number_compiler.sequences.reverse_add.admission.source_workspace import (
+        ReverseSourceImageWorkspace,
+    )
+
+    start = int(str(digit) * 200)
+    expected = start
+    for _ in range(12):
+        expected += _rev(expected)
+    calls: list[tuple[int, int]] = []
+    original = CertifiedUniformCone.repeated_readout
+
+    def read(cone: CertifiedUniformCone, period: int, copies: int) -> int:
+        calls.append((period, copies))
+        return original(cone, period, copies)
+
+    monkeypatch.setattr(CertifiedUniformCone, "repeated_readout", read)
+    ledger = ResourceLedger()
+    workspace = ReverseSourceImageWorkspace(ledger, start, 12, base=10)
+    try:
+        assert workspace.digit(80) == digits_lsd(expected, 10)[80]
+        assert calls == [(6, 2)]
+        assert ledger.counters[REVERSE_Q19_AUTHORIZED_BULK_TEMPORAL_CELLS] == 1
+        assert ledger.counters.get("reverse_q19_primitive_pair_applications", 0) == 0
+        assert ledger.counters.get("reverse_q19_punctured_t4_applications", 0) == 0
+    finally:
+        workspace.dispose()
+        assert ledger.entries == ledger.nodes == 0
+
+
+@pytest.mark.parametrize("case", ("phase", "source", "halo", "width"))
+def test_pointed_repeat_refuses_unissued_cases_and_uses_exact_fallback(
+    monkeypatch: pytest.MonkeyPatch, case: str
+) -> None:
+    from number_compiler.sequences.reverse_add.admission.source_workspace import (
+        ReverseSourceImageWorkspace,
+    )
+
+    text = list("1" * 200)
+    if case == "source":
+        text[146] = "2"
+    start = int("".join(text))
+    steps = 13 if case == "phase" else 12
+    coordinate = 38 if case == "halo" else 100 if case == "width" else 80
+    expected = start
+    for _ in range(steps):
+        expected += _rev(expected)
+
+    def forbidden(*_args: object, **_kwargs: object) -> int:
+        pytest.fail("unissued source reached returning-port readout")
+
+    monkeypatch.setattr(CertifiedUniformCone, "repeated_readout", forbidden)
+    ledger = ResourceLedger()
+    workspace = ReverseSourceImageWorkspace(ledger, start, steps, base=10)
+    try:
+        assert workspace.digit(coordinate) == digits_lsd(expected, 10)[coordinate]
+    finally:
+        workspace.dispose()
+        assert ledger.entries == ledger.nodes == 0
+
+
+def test_pointed_repeat_rejects_a_forged_return_before_publication(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.sequences.reverse_add.admission.source_workspace import (
+        ReverseSourceImageWorkspace,
+    )
+
+    def forged(_cone: CertifiedUniformCone, _period: int, _copies: int) -> int:
+        return 3
+
+    monkeypatch.setattr(CertifiedUniformCone, "repeated_readout", forged)
+    ledger = ResourceLedger()
+    workspace = ReverseSourceImageWorkspace(ledger, int("1" * 200), 12, base=10)
+    try:
+        with pytest.raises(ValueError, match="does not match its receiver"):
+            workspace.digit(80)
+    finally:
+        workspace.dispose()
+        assert ledger.entries == ledger.nodes == 0
+
+
 def test_exhaustive_uniform_moore_closure() -> None:
     from number_compiler.sequences.reverse_add.carry_boundary.q19_uniform_cone import (
         uniform_cone_moore_certificate,

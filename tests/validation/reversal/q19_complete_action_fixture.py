@@ -9,6 +9,10 @@ from unittest.mock import patch
 import number_compiler
 from number_compiler.arithmetic.carry import native_reverse_actions
 from number_compiler.resources.ledger import ResourceLedger
+from number_compiler.resources.metric_keys.reverse_add import (
+    REVERSE_Q19_AUTHORIZED_BULK_TEMPORAL_CELLS,
+)
+from number_compiler.sequences.reverse_add.execution.power import ReverseAddPoweredTerm
 from number_compiler.sequences.reverse_add.execution.q19_broadword_publisher import (
     PackedQ19,
 )
@@ -63,3 +67,19 @@ try:
 finally:
     owner.dispose()
 assert ledger.nodes == ledger.entries == 0
+
+# Pointed digits use an independently guarded interior return.  The complete
+# action above remains a separate demand with its own source authority.
+for digit in (1, 5):
+    start = int(str(digit) * 200)
+    literal = start
+    for _ in range(12):
+        literal += int(str(literal)[::-1])
+    term = ReverseAddPoweredTerm(start, 12)
+    assert term.digit(80) == int(str(literal)[-81])
+    counts = term.resource_ledger.counters
+    assert counts[REVERSE_Q19_AUTHORIZED_BULK_TEMPORAL_CELLS] == 1
+    assert counts.get("reverse_q19_primitive_pair_applications", 0) == 0
+    assert counts.get("reverse_q19_punctured_t4_applications", 0) == 0
+    term.source_workspace().dispose()
+    assert term.resource_ledger.nodes == term.resource_ledger.entries == 0
