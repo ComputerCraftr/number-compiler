@@ -139,8 +139,9 @@ proof -
   proof -
     have "b^(length digits) * numerator = (?scale+1)*numerator"
       by (rule arg_cong[OF decomposition, where f="\<lambda>x. x*numerator"])
+    also have "... = ?scale * numerator + 1 * numerator" by (rule distrib_right)
     also have "... = numerator * ?scale + numerator"
-      by (simp only: distrib_right mult_1_left mult.commute)
+      by (simp only: mult_1_left mult.commute)
     finally show ?thesis .
   qed
   have identity: "q * ?word = numerator * ?scale"
