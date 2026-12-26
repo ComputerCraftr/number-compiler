@@ -34,9 +34,32 @@ mathematical contract. The CLI needs separate source, route and budget checks.
 | Seed 196 cut 152 | `2d155f5d8` | The decoded RUP return projects into the four-digit anchor. The existing physical theorem independently proves 768-tick return from tick 3016. | The projection bridge still requires the 192 block images and terminal inclusion. The existing return theorem does not retain the terminal buckets. |
 | Coupled square-root output prefixes | `b321d0bd2`, `ea4acbe07`, `aee332f2d` | Independent mask parents certify prefix bounds, integer endpoint intervals and six squared endpoints for √8, √32 and √128. | Y2 and Y3 still need source approximations and Gram bounds. |
 | First coupled matrix | `415ebec5b`, `451a9fbf3`, `91b4d6cb0`, `6c6cd3342`, `1948c3d92` | Optional Y1 sessions check two transformed rows, determinant −1, all three Gram entries, first two minor bounds and the source approximation. | At `3efa327b9`, Isabelle checked the third minor and excluded nonzero integer relations A + BY + DY² = 0 for the padded two-pass output Y from 2√2 when each absolute coefficient is at most 10^332. Higher coefficients and the other outputs remain separate obligations. |
+| Y2 and Y3 witness inputs | `31ad4af0a` | Independent optional sessions define the donor matrix coefficients and approximants and check symbolic decimal scales. | Row, determinant, source-error and final nonrelation checks remain separate; input definitions alone do not certify a witness. |
+| Clang carry caller checks | `364026d14`, `fe73a6794` | The scoped compiler tests share compiler discovery and check the supported caller and native link identity. | This is a checked capture and join, not a HOL theorem proving compiler or whole-program refinement. |
+| Five-reverse odd-head growth | `355eacd5a` | The source interval implies a third-step width increase. Both wheels selected seven widths for 2580003 in Python using two physical steps and ten ordered port compositions. | The theorem does not establish those assumptions for arbitrary sources or authorize indefinite reuse. |
+| Prior scoped ledger | `487a9cb69` | The published ledger records the bounded Y1 result and verified ordered-port controls. | Its receipt is scoped to those results and is not a release-wide proof receipt. |
 | Octal π enclosure | `8c26194c9`, `566827728` | Isabelle proves that the input 120 + π starts with octal 173.11037552. Both actual fixed-marker issuers returned this source prefix. | At `ad3343a2a` the concrete issuer checks column zero for both multipliers. At `5eb941eda` the signed Machin bounds follow from both divisor stop conditions. At `d5724d476` equal endpoint quotients certify the exact radix floor and connect it to the checked octal band. At `df39ce084` the signed arctangent step and current-guard exit bounds are checked. Python execution, early break and budget refinement remain open. |
 | Ordered affine and digit interfaces | `defaadfb9` | Proof adapters cover base-six folds, signed iteration and decimal carry order. | Consumer-specific source and guard premises remain separate. |
 | Square-root-of-two witnesses | `2b9d2a7c3`, `05c0cf9de`, `b3f6a60a0`, `6e69f41f9`, `fe6aa5aa0` | Optional height foundations and generic quadratic source-binding sessions are registered outside the release root. All four 999-digit threshold masks have independent checked prefix chains. No CLI change. | The Y1 result above covers one output. The remaining individual certificates and their joint assembly remain open. The masks alone do not establish the finite-height result. |
+
+The original √2 objective is to prove that the actual padded two-step 2rev10
+output `quadratic_seed_output 1 0 2 = 8*sqrt 2 - 198*height_mask 1` is
+irrational and that its ordinary continued fraction is not eventually
+periodic. For every index `N` and period `P > 0`, some `n >= N` has different
+coefficients at `n` and `n + P`. The Y1 certificate excludes only quadratic
+relations whose three coefficients are bounded by `10^332`; it establishes
+neither objective. Unbounded partial quotients would be a sufficient stronger
+route, not the requested conclusion.
+
+The existing aperiodic-mask theorem guarantees some mask is aperiodic, not
+that mask 1 has the required Diophantine property. The five-mask result is an
+equivalence with an explicit conjectural premise, not a proof for this
+output. The Mahler continued-fraction machinery treats decimal digits of
+powers of five as prescribed coefficients; no source theorem binds that
+sequence to this output's ordinary continued fraction. The missing invariant
+must connect the actual infinite source to irrationality and exclusion of all
+quadratic relations, then to ordinary continued-fraction nonperiodicity. No
+finite prefix or finite height certificate supplies that invariant.
 
 The release certificate covers `76c4c2b8e`. Later scoped integrations have
 their own evidence and do not extend that certificate. The incoming-commit
