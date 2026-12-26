@@ -41,6 +41,7 @@ proof -
   qed simp
   let ?r = "m*d mod 8"
   have small: "?r < 8" by simp
+  have shift: "?r+c+(8-?r) = c+8" for c using small by arith
   have recover: "(octal_product_digit m d c + 8 - ?r) mod 8 = c" if le: "c < 8" for c
   proof -
     have "(octal_product_digit m d c + 8 - ?r) mod 8 =
@@ -48,7 +49,7 @@ proof -
       unfolding octal_product_digit_def using small
       by (simp only: mod_add_left_eq add_diff_assoc[OF less_imp_le[OF small]])
     also have "... = (?r+c+(8-?r)) mod 8" by (rule mod_add_left_eq)
-    also have "... = (c+8) mod 8" using small by (simp only: add.commute[of ?r c] add.assoc add_diff_inverse[OF less_imp_le[OF small]])
+    also have "... = (c+8) mod 8" by (simp only: shift)
     also have "... = c" using le by simp
     finally show ?thesis .
   qed
