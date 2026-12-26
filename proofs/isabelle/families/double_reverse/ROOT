@@ -73,6 +73,11 @@ session Double_Reverse_Physical_Fringe_Crop in physical_fringe_crop = Double_Rev
   theories
     Double_Reverse_Physical_Fringe_Crop
 
+session Double_Reverse_Ordered_Rotor_Source in ordered_rotor_source = Double_Reverse_Ordered_Temporal_Seams +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Double_Reverse_Ordered_Rotor_Source
+
 session Double_Reverse_Selected_Width_Check in selected_width = Double_Reverse_Temporal_Refinement +
   options [document = false, quick_and_dirty = false]
   theories
