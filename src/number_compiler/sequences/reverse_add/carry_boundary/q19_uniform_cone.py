@@ -23,9 +23,24 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
+from number_compiler.arithmetic.contracts.family_identity import FamilyId
+from number_compiler.arithmetic.fields.consumer_pullback import PrefixSafety
 from number_compiler.arithmetic.fields.decimal_pair_partition import decimal_pair_band
+from number_compiler.arithmetic.fields.prefix_channels import (
+    GuardPrecision,
+    PhysicalPrefixClock,
+    PrefixChannel,
+    PrefixMarginUnit,
+    select_prefix_channels,
+)
+from number_compiler.hashlife.interfaces.border_macros import (
+    BorderTemporalSpan,
+    BorderTemporalUnit,
+    require_exact_temporal_port_join,
+)
 from number_compiler.resources.metric_keys import reverse_add as _reverse_add_keys
 from number_compiler.sequences.reverse_add.carry_boundary.q19_conditional_stencil import (
+    ConditionalPairCell,
     next_quiet_joint_xor_response,
 )
 
@@ -380,6 +395,93 @@ class CertifiedUniformCone:
             raise ValueError("cone query must stay within its certified span")
         return bulk_at(self.source_symbol, self.source_ingress, offset)
 
+    def repeated_readout(self, period: int, copies: int) -> int:
+        """Read a returning interior port within this cone's full checked halo.
+
+        This does not authorize a wider cone, a full physical state, or a
+        particular growth itinerary. Both ordered carry ingresses must reset
+        at the returning coefficient, so an EQ source is not a return seam.
+        """
+        self.validate()
+        if (
+            type(period) is not int
+            or period < 1
+            or type(copies) is not int
+            or copies < 1
+        ):
+            raise ValueError("Q19 repetition needs positive exact period and copies")
+        clearance = self.halo - 2
+        consumption = 2 * period
+        selected = select_prefix_channels(
+            (
+                PrefixChannel(
+                    "q19-pair-clearance",
+                    PrefixMarginUnit.WIDTH,
+                    clearance,
+                    PrefixSafety(-consumption, -consumption),
+                    self.steps // period,
+                    GuardPrecision.CONSERVATIVE,
+                ),
+            ),
+            copies,
+        )
+        if selected.copies != copies:
+            raise UniformConeNotAuthorized("repeat exceeds the source-certified halo")
+        clock = PhysicalPrefixClock(selected, period, self.steps)
+        source = self.source_symbol
+        if source == 9 or self.source_ingress != int(source > 9):
+            raise UniformConeNotAuthorized("Q19 return requires both reset carry ports")
+        after = bulk_at(source, self.source_ingress, period)
+        if after != source:
+            raise UniformConeNotAuthorized(
+                "Q19 coefficient and carry ports do not return"
+            )
+        result = bulk_at(source, self.source_ingress, clock.physical_ticks)
+        if result != source:
+            raise ArithmeticError("Q19 returning port composition changed")
+
+        def ordered_port(coefficient: int, low: int, reflected: int) -> int:
+            cell = ConditionalPairCell(
+                coordinate=self.coordinate,
+                coefficient=coefficient,
+                low_carry=low,
+                reflected_carry=reflected,
+                reflected_xor=low ^ reflected,
+                eq_birth=coefficient == 9,
+            )
+            return cell.coefficient + 19 * (low + 2 * reflected)
+
+        # For non-EQ states each ordered ingress resets from its actual pair.
+        start = ordered_port(source, self.source_ingress, self.source_ingress)
+        middle_carry = int(after > 9)
+        middle = ordered_port(after, middle_carry, middle_carry)
+        end_carry = int(result > 9)
+        end = ordered_port(result, end_carry, end_carry)
+        if copies > 1:
+
+            def span(
+                offset: int, steps: int, before: int, endpoint: int
+            ) -> BorderTemporalSpan:
+                return BorderTemporalSpan(
+                    family=FamilyId.REVERSE_ADD,
+                    owner=self.owner,
+                    unit=BorderTemporalUnit.PHYSICAL_TICKS,
+                    radix=76,
+                    position=1,
+                    offset=offset,
+                    steps=steps,
+                    duration_limit=self.steps,
+                    clock_horizon=self.steps,
+                    source_residue=before,
+                    endpoint_residue=endpoint,
+                )
+
+            require_exact_temporal_port_join(
+                span(0, period, start, middle),
+                span(period, clock.physical_ticks - period, middle, end),
+            )
+        return result
+
 
 def authorize_uniform_cone(
     owner: ReversePairQ19OutputOwner,
@@ -467,7 +569,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--source-digits", required=True)
     parser.add_argument("--steps", required=True, type=int)
     parser.add_argument("--coordinate", required=True, type=int)
+    parser.add_argument("--repeat-period", type=int)
     args = parser.parse_args(argv)
+    if args.repeat_period is not None and (
+        args.repeat_period < 1 or args.steps < 1 or args.steps % args.repeat_period
+    ):
+        parser.error("repeat-period must be positive and divide positive steps")
     source = args.source_digits
     if (
         not source
@@ -484,6 +591,13 @@ def main(argv: list[str] | None = None) -> int:
         try:
             action = owner.authorize_temporal_cell(
                 owner.initial, steps=args.steps, coordinate=args.coordinate
+            )
+            repeated = (
+                action.repeated_readout(
+                    args.repeat_period, args.steps // args.repeat_period
+                )
+                if args.repeat_period is not None
+                else None
             )
         except UniformConeNotAuthorized as exc:
             result: dict[str, object] = {
@@ -518,6 +632,13 @@ def main(argv: list[str] | None = None) -> int:
                 result["next_quiet_carry_borrow_xor_at_entry"] = list(
                     action.next_quiet_joint_xor_response(0)
                 )
+            if args.repeat_period is not None:
+                result["repeated_port"] = {
+                    "period": args.repeat_period,
+                    "copies": args.steps // args.repeat_period,
+                    "coefficient": repeated,
+                    "scope": "source-certified-interior-only",
+                }
     finally:
         owner.dispose()
         if ledger.entries or ledger.nodes:
@@ -527,4 +648,7 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    # The source owner imports the qualified module. Use its refusal type and seal.
+    from number_compiler.sequences.reverse_add.carry_boundary import q19_uniform_cone
+
+    raise SystemExit(q19_uniform_cone.main())

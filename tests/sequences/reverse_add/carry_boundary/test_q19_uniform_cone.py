@@ -8,7 +8,14 @@ from random import Random
 import pytest
 
 from number_compiler.arithmetic.fields.radix import digits_lsd
+from number_compiler.hashlife.interfaces.border_macros import (
+    BorderTemporalSpan,
+    require_exact_temporal_port_join,
+)
 from number_compiler.resources.ledger import ResourceLedger
+from number_compiler.resources.metric_keys.reverse_add import (
+    REVERSE_Q19_AUTHORIZED_BULK_TEMPORAL_CELLS,
+)
 from number_compiler.sequences.reverse_add.carry_boundary.q19_uniform_cone import (
     CertifiedUniformCone,
     UniformConeNotAuthorized,
@@ -301,6 +308,125 @@ def test_uniform_extension_rejects_altered_and_foreign_receipts_before_reissue(
     finally:
         owner.dispose()
         foreign.dispose()
+
+
+@pytest.fixture
+def ordered_joins(
+    monkeypatch: pytest.MonkeyPatch,
+) -> list[tuple[BorderTemporalSpan, BorderTemporalSpan]]:
+    from number_compiler.sequences.reverse_add.carry_boundary import q19_uniform_cone
+
+    joins: list[tuple[BorderTemporalSpan, BorderTemporalSpan]] = []
+
+    def join(first: BorderTemporalSpan, second: BorderTemporalSpan) -> None:
+        joins.append((first, second))
+        require_exact_temporal_port_join(first, second)
+
+    monkeypatch.setattr(q19_uniform_cone, "require_exact_temporal_port_join", join)
+    return joins
+
+
+def test_full_demand_repeat_checks_ordered_ports_once_and_source_halo(
+    ordered_joins: list[tuple[BorderTemporalSpan, BorderTemporalSpan]],
+) -> None:
+    changed = list("1" * 200)
+    changed[72] = "2"
+    for text in ("1" * 200, "".join(changed)):
+        start = int(text)
+        ledger = ResourceLedger()
+        owner = ReversePairQ19OutputOwner(ledger, digits_lsd(start, 10), base=10)
+        try:
+            ordered_joins.clear()
+            cone = owner.authorize_temporal_cell(
+                owner.initial, steps=12, coordinate=100
+            )
+            result = cone.repeated_readout(6, 2)
+            physical = start
+            for _ in range(12):
+                physical += _rev(physical)
+            assert result == _pair_at(physical, 100) == 2
+            assert len(ordered_joins) == 1
+            first, second = ordered_joins[0]
+            assert (first.offset, second.offset) == (0, 6)
+            assert first.source_residue == first.endpoint_residue == 2
+            assert second.source_residue == first.endpoint_residue
+            assert second.endpoint_residue == 2
+            assert ledger.counters[REVERSE_Q19_AUTHORIZED_BULK_TEMPORAL_CELLS] == 1
+            if text != "1" * 200:
+                with pytest.raises(UniformConeNotAuthorized, match="not uniform"):
+                    owner.authorize_temporal_cell(
+                        owner.initial, steps=24, coordinate=100
+                    )
+                assert ledger.counters[REVERSE_Q19_AUTHORIZED_BULK_TEMPORAL_CELLS] == 1
+            with pytest.raises(UniformConeNotAuthorized, match="certified halo"):
+                cone.repeated_readout(6, 3)
+            with pytest.raises(UniformConeNotAuthorized, match="do not return"):
+                cone.repeated_readout(5, 2)
+            object.__setattr__(cone, "source_ingress", 1 - cone.source_ingress)
+            with pytest.raises(ValueError, match="altered"):
+                cone.repeated_readout(6, 2)
+        finally:
+            owner.dispose()
+            assert ledger.entries == ledger.nodes == 0
+
+
+def test_full_demand_repeat_retains_both_reset_one_ports(
+    ordered_joins: list[tuple[BorderTemporalSpan, BorderTemporalSpan]],
+) -> None:
+    ledger = ResourceLedger()
+    owner = ReversePairQ19OutputOwner(ledger, digits_lsd(int("9" * 200), 10), base=10)
+    try:
+        cone = owner.authorize_temporal_cell(owner.initial, steps=12, coordinate=100)
+        assert cone.repeated_readout(6, 2) == 18
+        assert len(ordered_joins) == 1
+        first, second = ordered_joins[0]
+        assert first.source_residue == first.endpoint_residue == 75
+        assert second.source_residue == second.endpoint_residue == 75
+    finally:
+        owner.dispose()
+        assert ledger.entries == ledger.nodes == 0
+
+
+def test_uniform_cone_cli_repeat_uses_actual_full_demand(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    import json
+
+    from number_compiler.sequences.reverse_add.carry_boundary.q19_uniform_cone import (
+        main,
+    )
+
+    changed = list("1" * 200)
+    changed[72] = "2"
+    args = [
+        "--source-digits",
+        "".join(changed),
+        "--coordinate",
+        "100",
+        "--repeat-period",
+        "6",
+    ]
+    assert main([*args, "--steps", "12"]) == 0
+    packet = json.loads(capsys.readouterr().out)
+    assert packet["repeated_port"] == {
+        "period": 6,
+        "copies": 2,
+        "coefficient": 2,
+        "scope": "source-certified-interior-only",
+    }
+    assert packet["physical_q19_kernel_calls"] == 0
+    import subprocess
+    import sys
+
+    refused = subprocess.run(
+        [sys.executable, "-m", main.__module__, *args, "--steps", "24"],
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=True,
+    )
+    packet = json.loads(refused.stdout)
+    assert packet["status"] == "refused" and "not uniform" in packet["reason"]
 
 
 def test_exhaustive_uniform_moore_closure() -> None:
