@@ -29,6 +29,25 @@ def _admission_kernels(*_args: object, **_kwargs: object) -> tuple[None, None]:
     return None, None
 
 
+def _track_periodic_admission(monkeypatch: pytest.MonkeyPatch) -> list[tuple[int, ...]]:
+    calls: list[tuple[int, ...]] = []
+    original = cast(
+        Callable[[int, int, int, int], tuple[tuple[int, ...], int]],
+        private_test_attribute(reflected_h_power, "_admit_padded_h_inlet"),
+    )
+
+    def capture(*args: int) -> tuple[tuple[int, ...], int]:
+        calls.append(args)
+        return original(*args)
+
+    monkeypatch.setattr(reflected_h_power, "_admit_padded_h_inlet", capture)
+    monkeypatch.setattr(reflected_h_power, "periodic_kernels", _admission_kernels)
+    monkeypatch.setattr(
+        reflected_h_power, "automatic_five_periodic_requested", _automatic_disabled
+    )
+    return calls
+
+
 @pytest.mark.parametrize("multiplier", [2, 5])
 def test_periodic_plan_binds_source_phase_geometry_and_live_owner(
     monkeypatch: pytest.MonkeyPatch, multiplier: int
@@ -39,22 +58,7 @@ def test_periodic_plan_binds_source_phase_geometry_and_live_owner(
     other = ledger.register("periodic-plan-other", "scratch")
     source_identity = object()
     max_steps = generation + 1
-    calls = 0
-    original = cast(
-        Callable[[int, int, int, int], tuple[tuple[int, ...], int]],
-        private_test_attribute(reflected_h_power, "_admit_padded_h_inlet"),
-    )
-
-    def capture(*args: int) -> tuple[tuple[int, ...], int]:
-        nonlocal calls
-        calls += 1
-        return original(*args)
-
-    monkeypatch.setattr(reflected_h_power, "_admit_padded_h_inlet", capture)
-    monkeypatch.setattr(reflected_h_power, "periodic_kernels", _admission_kernels)
-    monkeypatch.setattr(
-        reflected_h_power, "automatic_five_periodic_requested", _automatic_disabled
-    )
+    calls = _track_periodic_admission(monkeypatch)
     try:
         with reflected_h_power.native_periodic_source_plan(
             seed,
@@ -67,7 +71,7 @@ def test_periodic_plan_binds_source_phase_geometry_and_live_owner(
             max_steps=max_steps,
         ) as plan:
             assert plan is not None
-            assert calls == 1
+            assert len(calls) == 1
             assert ledger.counters[keys.REFLECTED_H_PERIODIC_PLAN_PREPARATIONS] == 1
             plan.validate(
                 seed,
@@ -213,7 +217,7 @@ def test_periodic_plan_binds_source_phase_geometry_and_live_owner(
             seed, generation, multiplier, seed.bit_length(), ledger, owner
         ) as refused:
             assert refused is None
-        assert calls == 1
+        assert len(calls) == 1
         assert ledger.account_usage(owner) == (0, 0)
     finally:
         ledger.mark_disposed(other)
@@ -316,3 +320,129 @@ def test_public_owner_keeps_first_physical_budget_refusal(multiplier: int) -> No
             term.materialize(max_bits=seed.bit_length())
     finally:
         compiler.clear_powered_cache()
+
+
+def test_real_source_fringe_binding_keeps_both_seams_and_crop(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A common rotor interior does not determine its physical fringes."""
+    seeds = (
+        int("41" + "5148" * 200 + "70"),
+        int("48" + "5148" * 200 + "71"),
+    )
+    generation, multiplier, cap = 257, 5, 4096
+    ledger = ResourceLedger()
+    owner = ledger.register("physical-fringe", "scratch")
+    source_identity = object()
+    calls = _track_periodic_admission(monkeypatch)
+    try:
+        with (
+            reflected_h_power.native_periodic_source_plan(
+                seeds[0],
+                generation,
+                multiplier,
+                cap,
+                ledger,
+                owner,
+                source_identity=source_identity,
+                max_steps=generation,
+            ) as left,
+            reflected_h_power.native_periodic_source_plan(
+                seeds[1],
+                generation,
+                multiplier,
+                cap,
+                ledger,
+                owner,
+                source_identity=source_identity,
+                max_steps=generation,
+            ) as right,
+        ):
+            assert left is not None and right is not None and len(calls) == 2
+            assert left.cells[1:-1] == right.cells[1:-1] == (15, 84) * 200
+            assert (left.cells[0], right.cells[0]) == (14, 84)
+            assert (left.cells[-1], right.cells[-1]) == (7, 17)
+            assert (left.parts, right.parts) == ((1, 1, 2), (0, 2, 2))
+            assert left.horizon == right.horizon == 128
+            assert (
+                reflected_h_power.padded_h_cell(
+                    left.cells[0], left.cells[1], multiplier
+                ),
+                reflected_h_power.padded_h_cell(
+                    right.cells[0], right.cells[1], multiplier
+                ),
+            ) == (87, 84)
+            assert (
+                reflected_h_power.padded_h_cell(
+                    left.cells[-2], left.cells[-1], multiplier
+                ),
+                reflected_h_power.padded_h_cell(
+                    right.cells[-2], right.cells[-1], multiplier
+                ),
+            ) == (64, 94)
+            for index, (plan, seed) in enumerate(
+                zip((left, right), seeds, strict=True)
+            ):
+                plan.validate(
+                    seed,
+                    generation,
+                    multiplier,
+                    cap,
+                    ledger,
+                    owner,
+                    source_identity,
+                    generation,
+                )
+                arena = LedgerSLPArena(ledger, f"fringe-source-{index}", "grammar")
+                try:
+                    root = exact_periodic_cell_source(arena, plan.cells, plan.parts)
+                    assert arena.materialize(root) == plan.cells
+                finally:
+                    arena.dispose()
+            with pytest.raises(ValueError, match="plan binding"):
+                left.validate(
+                    seeds[1],
+                    generation,
+                    multiplier,
+                    cap,
+                    ledger,
+                    owner,
+                    source_identity,
+                    generation,
+                )
+            with pytest.raises(ValueError, match="plan binding"):
+                left.validate(
+                    seeds[0],
+                    generation + 1,
+                    multiplier,
+                    cap,
+                    ledger,
+                    owner,
+                    source_identity,
+                    generation,
+                )
+            for field, changed in (
+                ("parts", (left.parts[0] + 1, left.parts[1], left.parts[2])),
+                ("cells", (right.cells[0], *left.cells[1:])),
+                ("cells", (*left.cells[:-1], right.cells[-1])),
+            ):
+                previous = getattr(left, field)
+                object.__setattr__(left, field, changed)
+                try:
+                    with pytest.raises(ValueError, match="plan binding"):
+                        left.validate(
+                            seeds[0],
+                            generation,
+                            multiplier,
+                            cap,
+                            ledger,
+                            owner,
+                            source_identity,
+                            generation,
+                        )
+                finally:
+                    object.__setattr__(left, field, previous)
+            assert len(calls) == 2
+        assert ledger.account_usage(owner) == (0, 0)
+    finally:
+        ledger.mark_disposed(owner)

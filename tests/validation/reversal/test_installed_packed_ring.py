@@ -215,3 +215,71 @@ def test_default_wide_owner_matches_literal_and_route(
     else:
         assert packet["native_calls"] == 0
         assert batches == 0
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize("mode", ("native", "pure"))
+@pytest.mark.parametrize(
+    ("case", "first", "last"),
+    (
+        ("fringe-left", (14, 15), (84, 7)),
+        ("fringe-right", (84, 15), (84, 17)),
+    ),
+)
+def test_installed_ordered_physical_fringes_against_direct_oracle(
+    mode: Literal["native", "pure"],
+    case: str,
+    first: tuple[int, int],
+    last: tuple[int, int],
+    tmp_path: Path,
+) -> None:
+    prefix, suffix = ("41", "70") if case == "fringe-left" else ("48", "71")
+    literal = int(prefix + "5148" * 200 + suffix)
+    for _ in range(257):
+        literal = 5 * int(str(literal)[::-1])
+    digest = hashlib.sha256(str(literal).encode("ascii")).hexdigest()
+    fixture = Path(__file__).with_name("installed_packed_ring_fixture.py")
+    python = installed_interpreter(mode)
+    command = fixture_command(
+        python,
+        fixture,
+        "--multiplier",
+        "5",
+        "--case",
+        case,
+        "--cache",
+        "fresh",
+        "--surface",
+        "owner",
+        "--enabled",
+        "1",
+        "--expected-sha256",
+        digest,
+        "--trace",
+    )
+    result = subprocess.run(
+        command,
+        cwd=tmp_path,
+        env=installed_environment(),
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    packet = json.loads(result.stdout)
+    assert packet["sha256"] == digest
+    counts = packet["counters"]
+    ffi = packet["native_ffi"]
+    if mode == "native":
+        assert packet["source_edges"] == {
+            "first": list(first),
+            "last": list(last),
+            "horizon": 128,
+        }
+        assert counts["reflected_h_periodic_plan_preparations"] == 1
+        assert counts["reflected_h_periodic_plan_reuses"] == 1
+        assert packet["native_calls"] >= 1 and ffi["batch"] >= 1 and ffi["edges"] >= 1
+        assert counts["reflected_h_cyclic_native_batches"] >= 1
+        assert 0 < counts["reflected_h_cyclic_local_cells"] <= 50_000
+    else:
+        assert packet["native_calls"] == 0 and ffi == {"batch": 0, "edges": 0}
