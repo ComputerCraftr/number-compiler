@@ -46,18 +46,18 @@ proof -
       case growing: True
       have growth: "length (reflected_physical_word 2 (rail_151_row n)) =
           Suc (length (rail_151_row n))"
-        using width growing by (simp only: step if_True)
+        using width by (simp only: step if_P[OF growing])
       have prefix: "take 150 (rev (reflected_physical_word 2 (rail_151_row n))) =
           1 # take (150-1) (aperture_row (take 150 (rail_151_row n)) 0 True)"
         by (rule rail_growing_prefix[OF dec _ _ growth]) (use fit in arith)+
-      show ?thesis using prefix True growing
+      show ?thesis using prefix True
         by (simp only: rail_151_prefix_def rail_151_prefix_action_def
-          even_Suc True growing not_True_eq_False if_True if_False step)
+          even_Suc True if_P[OF growing] not_True_eq_False if_True if_False step)
     next
       case stable_phase: False
       have stable: "length (reflected_physical_word 2 (rail_151_row n)) =
           length (rail_151_row n)"
-        using width stable_phase by (simp only: step if_False)
+        using width by (simp only: step if_not_P[OF stable_phase])
       have prefix: "take 150 (rev (reflected_physical_word 2 (rail_151_row n))) =
           aperture_row (take 150 (rail_151_row n))
             (5 * threshold5_digit (rail_151_row n ! 150)) True"
@@ -65,7 +65,7 @@ proof -
       have cut_index: "(151::nat) - 1 = 150" by simp
       show ?thesis using prefix True stable_phase
         by (simp only: rail_151_prefix_def rail_151_prefix_action_def rail_151_digit_def
-          rail_digit_def cut_index even_Suc True stable_phase not_True_eq_False
+          rail_digit_def True_not_False cut_index even_Suc True stable_phase not_True_eq_False
           if_True if_False step)
     qed
   qed
@@ -80,7 +80,7 @@ lemma rail_151_prefix_action_period:
   "rail_151_prefix_action (n+384) prefix = rail_151_prefix_action n prefix"
 proof -
   have parity: "even (n+384) = even n" by simp
-  have phase: "(n+384) mod 4 = n mod 4" by (simp add: mod_add_eq)
+  have phase: "(n+384) mod 4 = n mod 4" using mod_add_right_eq[of n 384 4] by simp
   show ?thesis
     by (simp only: rail_151_prefix_action_def parity phase rail_151_digit_period)
 qed
