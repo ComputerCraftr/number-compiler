@@ -29,9 +29,17 @@ proof (induction ticks arbitrary: position)
 next
   case (Suc ticks)
   have shift: "position - 1 + int ticks = (position + int ticks) - 1" by simp
-  show ?case
-    by (simp only: reflected_cell_iter.simps Suc.IH shift reflected_five_rotor_step
-        of_nat_Suc; simp)
+  have "reflected_cell_iter 5 (Suc ticks) reflected_five_rotor position =
+      reflected_H_cell 5 (reflected_cell_iter 5 ticks reflected_five_rotor (position - 1))
+        (reflected_cell_iter 5 ticks reflected_five_rotor position)"
+    by (rule reflected_cell_iter.simps(2))
+  also have "... = reflected_H_cell 5 (reflected_five_rotor ((position + int ticks) - 1))
+      (reflected_five_rotor (position + int ticks))"
+    by (simp only: Suc.IH shift)
+  also have "... = reflected_five_rotor ((position + int ticks) + 1)"
+    by (rule reflected_five_rotor_step)
+  also have "... = reflected_five_rotor (position + int (Suc ticks))" by simp
+  finally show ?case .
 qed
 
 lemma reflected_cell_iter_interval_cong:
@@ -50,15 +58,20 @@ next
       reflected_cell_iter multiplier ticks other (position - 1)"
   proof (rule Suc.IH)
     fix j :: int
-    assume "position - 1 - int ticks \<le> j" "j \<le> position - 1"
-    then show "source j = other j" by (rule Suc.prems) auto
+    assume low: "position - 1 - int ticks \<le> j" and high: "j \<le> position - 1"
+    have lower: "position - int (Suc ticks) \<le> j"
+      using low by (simp only: of_nat_Suc; linarith)
+    have upper: "j \<le> position" using high by linarith
+    show "source j = other j" by (rule Suc.prems[OF lower upper])
   qed
   have right: "reflected_cell_iter multiplier ticks source position =
       reflected_cell_iter multiplier ticks other position"
   proof (rule Suc.IH)
     fix j :: int
-    assume "position - int ticks \<le> j" "j \<le> position"
-    then show "source j = other j" by (rule Suc.prems) auto
+    assume low: "position - int ticks \<le> j" and high: "j \<le> position"
+    have lower: "position - int (Suc ticks) \<le> j"
+      using low by (simp only: of_nat_Suc; linarith)
+    show "source j = other j" by (rule Suc.prems[OF lower high])
   qed
   show ?case by (simp only: reflected_cell_iter.simps left right)
 qed
