@@ -74,7 +74,7 @@ proof -
   have digit_high: "(?y div 10^(h+1)) div 10^places \<le> (prefix+4) div 10^places"
     by (rule div_le_mono[OF high])
   have top_div: "?y div 10^(h+1+places) = (?y div 10^(h+1)) div 10^places"
-    proof -
+  proof -
     have factor: "(10::nat)^(h+1+places) = 10^(h+1)*10^places"
       by (simp add: power_add algebra_simps)
     show ?thesis by (simp only: factor div_mult2_eq)
@@ -88,15 +88,14 @@ proof -
     by (simp add: div_less_iff_less_mult power_Suc mult.commute)
   have factor: "0 < (10::nat)^(h+1+places)" by simp
   have decomposition: "?y = ?digit * 10^(h+1+places) + ?y mod 10^(h+1+places)"
-    using div_mult_mod_eq[of ?y "10^(h+1+places)"] top by (simp add: mult.commute)
+    by (subst top[symmetric], rule div_mult_mod_eq[symmetric])
   have remainder: "?y mod 10^(h+1+places) < 10^(h+1+places)" using factor by simp
-  have lo: "?digit * 10^(h+1+places) \<le> ?y" using decomposition by simp
+  have lo: "?digit * 10^(h+1+places) \<le> ?y" using decomposition by arith
   have hi: "?y < (?digit+1) * 10^(h+1+places)"
-    using decomposition remainder by (simp add: algebra_simps; arith)
+    using decomposition remainder by (simp only: add_mult_distrib mult_1_left; arith)
   show ?thesis
     by (rule five_odd_head_next_growth(2)[OF digit_positive digit_decimal interval(4) lo hi])
 qed
-
 
 corollary five_one_zero_odd_interval_growth:
   fixes source n h pair prefix :: nat
