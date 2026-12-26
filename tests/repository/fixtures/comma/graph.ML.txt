@@ -1,0 +1,5 @@
+structure Comma_Future_M204_Graph_Data =
+struct
+  val rows : (int * int list * int option) list =
+    [(~1,[],SOME 0), (2,[0,0],SOME 1), (2,[1,2],NONE)]
+end

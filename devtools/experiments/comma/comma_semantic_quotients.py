@@ -8,6 +8,7 @@ data and cannot authorize a weighted transfer or an infinite branch.
 
 from __future__ import annotations
 
+from collections import deque
 from collections.abc import Hashable, Iterator
 from dataclasses import dataclass
 from typing import Final, Literal
@@ -313,28 +314,51 @@ class CommaFutureRankAudit:
     all_five_bit_words: bool
 
 
-def future_losing_ranks(graph: CommaFutureGraph) -> tuple[int | None, ...]:
-    """Compute the least finite losing ranks; unranked is not a runtime authority."""
-    rank: list[int | None] = [
-        0 if row == (None, None) else None for row in graph.transitions
-    ]
-    while True:
-        newly: dict[int, int] = {}
-        for state, row in enumerate(graph.transitions):
-            if rank[state] is not None or row == (None, None):
-                continue
-            child_ranks = tuple(rank[target] for target in row if target is not None)
-            if len(child_ranks) == 2 and all(
-                value is not None for value in child_ranks
-            ):
-                known = [value for value in child_ranks if value is not None]
-                newly[state] = 1 + max(known)
-        if not newly:
-            break
-        for state, value in newly.items():
-            rank[state] = value
+def ordered_losing_depths(
+    rows: tuple[tuple[int | None, int | None], ...], *, partial: bool = False
+) -> tuple[int | None, ...]:
+    """Compute finite depths in FIFO level order, counting repeated slots twice.
 
-    return tuple(rank)
+    The partial liveness audit ignores missing edges. A complete fork needs
+    both slots to receive a finite rank, even if one target is missing.
+    """
+    size = len(rows)
+    remaining = [0] * size
+    reverse: list[list[int]] = [[] for _ in range(size)]
+    for source, row in enumerate(rows):
+        if len(row) != 2:
+            raise ValueError("future row must contain ordered N/Z slots")
+        for target in row:
+            if target is None:
+                continue
+            if type(target) is not int or not 0 <= target < size:
+                raise ValueError("future edge leaves the graph")
+            remaining[source] += 1
+            reverse[target].append(source)
+
+        if not partial and remaining[source] == 1:
+            remaining[source] = 2
+    depths: list[int | None] = [None] * size
+    queue = deque(index for index, count in enumerate(remaining) if count == 0)
+    for terminal in queue:
+        depths[terminal] = 0
+    while queue:
+        child = queue.popleft()
+        depth = depths[child]
+        if depth is None:
+            raise AssertionError("unranked future child entered the losing queue")
+        for predecessor in reverse[child]:
+            remaining[predecessor] -= 1
+            if remaining[predecessor] == 0:
+                # The last child removed has the maximum finite depth.
+                depths[predecessor] = depth + 1
+                queue.append(predecessor)
+    return tuple(depths)
+
+
+def future_losing_ranks(graph: CommaFutureGraph) -> tuple[int | None, ...]:
+    """Unranked states do not provide runtime authority."""
+    return ordered_losing_depths(graph.transitions)
 
 
 def future_rank_refinement_audit(

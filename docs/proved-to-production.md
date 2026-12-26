@@ -207,15 +207,16 @@ unchanged warm inventories separately before replacing a certificate.
   list and set for the same range. Row issuance still costs one proof per
   requested key. The bounded smoke check compares direct and merged results
   and rejects a foreign ticket or an over-budget interval before reading rows.
-* **Comma candidates.** The semantic-future producer visits 14,784
-  boundary states and refines classes before repeated losing-rank scans.
-  Its graph and ranks are untrusted proposals. `round_witness.ML`
-  constructs checked theorems for a separate audit. Neither the historical
-  rank tables nor the Moore audit supplies the physical cycle theorem.
-  The 314-row path also cannot replace the global rank comparison.
-  Removing `m204_candidate_data.ML` and `semantic_future_m204_graph_data.ML`
-  requires source refinement for all 4,716 classes, including dead classes,
-  both ordered child slots, their phase and payload.
+* **Comma candidates.** The two historical M204 proposal tables were
+  removed from the developer fixtures. The chart audit derives fork labels
+  and shifted N/Z children, then minimizes the ordered action. A reverse-edge
+  queue derives finite depths and leaves cyclic survivors unranked.
+  The offline check compares all 14,784 source IDs and 4,716 classes,
+  including dead classes, ordered edges and ranks, against the historical
+  fingerprint at `3501ef51d` and the independent completed-return audit.
+  The fingerprint guards compatibility only. Neither audit supplies a
+  kernel theorem or a runtime selector. The 314-row physical cycle and
+  `round_witness.ML` remain separate checks.
   At `35613a227` the source issues ordered child controls at the
   shifted clock. At `766d7a1db` the finite physical refinement stabilizes.
   At `5b7c39aea` related states at a stable stage agree on all-branch
@@ -239,7 +240,7 @@ unchanged warm inventories separately before replacing a certificate.
   for canonical keys 39 and 628 fails the payload check. Historical
   class 3 and canonical key 628 have matching diagnostic signatures.
   Their numbering is local to each graph. There is no checked transport
-  of every historical class to the canonical graph. In the proposal files,
+  of every historical class to the canonical graph. In the historical proposal,
   North/2 phases 923 and 503 both select historical class 1. The canonical
   crossings have heights 1 and 2. Any transport must retain the source
   coordinate and phase to recover that distinction.

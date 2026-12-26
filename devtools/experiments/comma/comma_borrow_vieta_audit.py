@@ -20,7 +20,6 @@ from __future__ import annotations
 
 import argparse
 import json
-from collections import deque
 from collections.abc import Hashable
 from dataclasses import asdict, dataclass
 
@@ -28,6 +27,7 @@ from devtools.experiments.comma.comma_semantic_quotients import (
     CommaFutureGraph,
     build_future_graph,
     build_future_temporal_quotient,
+    ordered_losing_depths,
 )
 from number_compiler.arithmetic.functions.finite_observer import (
     class_members,
@@ -426,33 +426,8 @@ def greatest_live_fixed_point(graph: CommaFutureGraph) -> frozenset[int]:
     size = len(graph.states)
     if len(graph.transitions) != size:
         raise ValueError("future transitions do not cover the graph")
-    remaining = [0] * size
-    reverse: list[list[int]] = [[] for _ in range(size)]
-    for source, row in enumerate(graph.transitions):
-        if len(row) != 2:
-            raise ValueError("future row must contain ordered N/Z slots")
-        for target in row:
-            if target is None:
-                continue
-            if type(target) is not int or not 0 <= target < size:
-                raise ValueError("future edge leaves the graph")
-            remaining[source] += 1
-            reverse[target].append(source)
-
-    dead = [False] * size
-    queue = deque(index for index, count in enumerate(remaining) if count == 0)
-    while queue:
-        child = queue.popleft()
-        if dead[child]:
-            continue
-        dead[child] = True
-        for predecessor in reverse[child]:
-            if dead[predecessor]:
-                continue
-            remaining[predecessor] -= 1
-            if remaining[predecessor] == 0:
-                queue.append(predecessor)
-    return frozenset(index for index, is_dead in enumerate(dead) if not is_dead)
+    depths = ordered_losing_depths(graph.transitions, partial=True)
+    return frozenset(index for index, depth in enumerate(depths) if depth is None)
 
 
 def _pointed_vieta_audit_from_live(

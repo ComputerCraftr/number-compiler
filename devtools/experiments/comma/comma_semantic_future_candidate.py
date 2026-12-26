@@ -29,6 +29,10 @@ from devtools.experiments.comma.comma_c1_audit import (
     CompletedMacroReturnAudit,
     c1_payloads,
 )
+from devtools.experiments.comma.comma_semantic_quotients import (
+    build_future_graph,
+    ordered_losing_depths,
+)
 from number_compiler.arithmetic.contracts.input_validation import (
     string_keyed_mapping,
 )
@@ -36,6 +40,7 @@ from number_compiler.arithmetic.functions.finite_observer import (
     canonical_partition,
     class_members,
     map_partition_row,
+    minimize_finite_observer,
     partition_equivalent,
     partition_quotient_rows,
 )
@@ -410,34 +415,11 @@ def class_rank_candidate(
 ) -> tuple[int | None, ...]:
     """Derive and locally check least finite losing ranks on candidate CIDs."""
     controls, children = validate_class_rows(controls, children)
-    if len(controls) != len(children):
-        raise AssertionError("candidate controls and child rows have different sizes")
-    ranks: list[int | None] = [0 if row == (None, None) else None for row in children]
-    while True:
-        newly: dict[int, int] = {}
-        for cid, (control, row) in enumerate(zip(controls, children, strict=True)):
-            if ranks[cid] is not None:
-                continue
-            if control[0] == "landmine":
-                if row != (None, None):
-                    raise AssertionError("candidate landmine has ordered children")
-                newly[cid] = 0
-                continue
-            if control[0] != "fork" or None in row:
-                raise AssertionError("candidate fork lost one of its ordered children")
-            child_ranks = tuple(ranks[target] for target in row if target is not None)
-            if len(child_ranks) == 2 and all(rank is not None for rank in child_ranks):
-                known = tuple(rank for rank in child_ranks if rank is not None)
-                newly[cid] = 1 + max(known)
-        if not newly:
-            break
-        for cid, new_rank in newly.items():
-            ranks[cid] = new_rank
-
+    ranks = ordered_losing_depths(children)
     for cid, (control, row) in enumerate(zip(controls, children, strict=True)):
         rank = ranks[cid]
         if control[0] == "landmine":
-            if rank is None or row != (None, None):
+            if rank != 0 or row != (None, None):
                 raise AssertionError("candidate rank checker rejected a landmine row")
             continue
         child_ranks = tuple(ranks[target] for target in row if target is not None)
@@ -450,7 +432,36 @@ def class_rank_candidate(
             child_rank is None or child_rank >= rank for child_rank in child_ranks
         ):
             raise AssertionError(f"candidate CID {cid} violates strict rank descent")
-    return tuple(ranks)
+        elif rank != 1 + max(value for value in child_ranks if value is not None):
+            raise AssertionError("candidate rank is not the least finite depth")
+    return ranks
+
+
+def chart_candidate_record() -> dict[str, object]:
+    """Offline M204 diagnostic from ordered chart actions, without an ML table.
+
+    Unlike the completed-return audit this route observes only the terminal
+    fork digit and ordered shifted targets. It cannot issue occurrence weights.
+    """
+    from devtools.experiments.comma import comma_future_candidate_codec as codec
+
+    graph = build_future_graph()
+    labels: tuple[Control, ...] = tuple(
+        ("landmine", None) if north is None else ("fork", graph.states[north].a)
+        for north, _ in graph.transitions
+    )
+    ids = minimize_finite_observer(graph.transitions, labels).class_ids
+    controls, children = _quotient_rows(graph.transitions, labels, ids)
+    ranks = class_rank_candidate(controls, children)
+    return {
+        "format": codec.FUTURE_CANDIDATE_FORMAT,
+        "authority": codec.FUTURE_CANDIDATE_AUTHORITY,
+        "state_universe": codec.FUTURE_SOURCE_UNIVERSE,
+        **future_artifact.source_mdd_fields(ids),
+        "controls": [list(control) for control in controls],
+        "ordered_children": [list(row) for row in children],
+        "class_rank_candidate": list(ranks),
+    }
 
 
 def reencode_candidate(

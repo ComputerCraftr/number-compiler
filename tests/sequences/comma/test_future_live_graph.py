@@ -13,6 +13,9 @@ from devtools.experiments.comma.comma_live_graph_export import (
     read_staged_live_graph,
     stage_live_graph_bytes,
 )
+from devtools.experiments.comma.comma_semantic_future_candidate import (
+    chart_candidate_record,
+)
 from devtools.experiments.comma.comma_semantic_quotients import CommaFutureGraph
 from number_compiler.sequences.comma.boundary_quotient import BoundaryState
 from number_compiler.sequences.comma.future_live_graph import (
@@ -20,7 +23,6 @@ from number_compiler.sequences.comma.future_live_graph import (
     parse_live_graph_candidate,
 )
 from tests.sequences.comma.support.comma_future_provider_fixture import (
-    authored_candidate_record,
     candidate_record,
     work_log,
 )
@@ -146,7 +148,7 @@ def test_source_selection_refuses_mutation_during_work_charging() -> None:
 
 
 def test_rank_free_graph_accepts_authored_class_proposal_without_rank() -> None:
-    record = authored_candidate_record()
+    record = chart_candidate_record()
     children = cast(list[list[int | None]], record["ordered_children"])
     edges = tuple((row[0], row[1]) for row in children)
     states = tuple(BoundaryState("N", 2, 0) for _ in edges)
@@ -165,7 +167,7 @@ def test_rank_free_graph_accepts_authored_class_proposal_without_rank() -> None:
         assert graph.rows[index].ordered_children[slot] == target
         assert graph.rows[target].live
 
-    # The authored N2/phase-10 proposal predicts this first Fork and ordering.
+    # The chart-derived N2/phase-10 proposal predicts this first Fork and ordering.
     # Source issuance and physical elapsed weight remain separate proof obligations.
     source = BoundaryState("N", 2, 10)
     north = BoundaryState("N", 7, 12)

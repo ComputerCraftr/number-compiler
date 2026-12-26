@@ -26,6 +26,7 @@ from devtools.experiments.comma.comma_semantic_future_candidate import (
     Control,
     SemanticFutureCandidate,
     build_semantic_future_candidate,
+    chart_candidate_record,
     class_rank_candidate,
     reencode_candidate,
     refine_with_witnesses,
@@ -222,15 +223,26 @@ def test_full_candidate_m204_graph_matches_independent_source_rebuild(
 ) -> None:
     """Compare every source and ordered edge without assuming matching CID numbers."""
     candidate = independently_rebuilt_candidate
-    proposal = runtime_candidate_record_from_m204_data(
-        future_provider.M204_SOURCE_DATA.read_text(encoding="utf-8"),
-        future_provider.M204_GRAPH_DATA.read_text(encoding="utf-8"),
-    )
+    proposal = chart_candidate_record()
     parsed = future_provider.parse_future_candidate(
         proposal, charge_work=lambda _amount: None
     )
     actual_ids = tuple(
         parsed.source_classes.lookup(state) for state in candidate.states
+    )
+    # Semantic regression fingerprint of the two retired proposals at 3501ef51d.
+    # This pins the original numbering and ordered slots independently of the
+    # isomorphism check below. A digest alone cannot grant source authority.
+    historical = [
+        actual_ids,
+        proposal["controls"],
+        proposal["ordered_children"],
+        proposal["class_rank_candidate"],
+    ]
+    assert sha256(
+        json.dumps(historical, separators=(",", ":")).encode()
+    ).hexdigest() == (
+        "a179bc9744cfd1beb4918919a7b62b162b2b391430168604453e1956f41a8dad"
     )
     forward: dict[int, int] = {}
     reverse: dict[int, int] = {}
@@ -297,8 +309,9 @@ def test_full_candidate_occurrence_and_codec_round_trip(
 def test_runtime_candidate_exports_compact_m204_literals_without_rebuilding(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    source = future_provider.M204_SOURCE_DATA
-    graph = future_provider.M204_GRAPH_DATA
+    fixtures = Path(__file__).parent / "fixtures" / "comma"
+    source = fixtures / "selector.ML.txt"
+    graph = fixtures / "graph.ML.txt"
     source_text = source.read_text(encoding="utf-8")
     graph_text = graph.read_text(encoding="utf-8")
     monkeypatch.setattr(

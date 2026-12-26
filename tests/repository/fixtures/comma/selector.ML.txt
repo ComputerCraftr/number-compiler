@@ -1,0 +1,10 @@
+structure Comma_Future_M204_Candidate_Data =
+struct
+  val radices = [3,4,7,11]
+  val classes_roots = [3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]
+  fun classes_seeds () =
+    let
+      val L = Comma_CRT_MDD_Arena.Seed_Leaf
+      val B = Comma_CRT_MDD_Arena.Seed_Branch
+    in map L (0 upto 2) @ [B (0,[0,1,2])] end
+end

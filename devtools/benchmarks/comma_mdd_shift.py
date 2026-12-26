@@ -11,12 +11,10 @@ from time import perf_counter_ns
 from typing import Literal, NamedTuple
 
 from devtools.experiments.comma.comma_future_candidate_codec import (
-    M204_GRAPH_DATA,
-    M204_SOURCE_DATA,
     parse_future_candidate,
 )
-from devtools.experiments.comma.comma_semantic_future_artifact import (
-    runtime_candidate_record_from_m204_data,
+from devtools.experiments.comma.comma_semantic_future_candidate import (
+    chart_candidate_record,
 )
 from devtools.paths import report_output
 from number_compiler.sequences.comma.boundary_chart import PERIOD
@@ -157,13 +155,10 @@ def requests_for(diagram: FutureSourceMDD) -> tuple[Request, ...]:
 
 
 def candidate() -> FutureSourceMDD:
-    source = M204_SOURCE_DATA.read_text(encoding="utf-8")
-    graph = M204_GRAPH_DATA.read_text(encoding="utf-8")
-
     def ignore_work(_amount: int) -> None:
         pass
 
-    record = runtime_candidate_record_from_m204_data(source, graph)
+    record = chart_candidate_record()
     return parse_future_candidate(record, charge_work=ignore_work).source_classes
 
 

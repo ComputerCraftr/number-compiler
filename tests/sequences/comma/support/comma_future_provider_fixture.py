@@ -6,7 +6,6 @@ from devtools.experiments.comma import (
     comma_future_candidate_codec as future_provider_codec,
 )
 from devtools.experiments.comma.comma_semantic_future_artifact import (
-    runtime_candidate_record_from_m204_data,
     source_mdd_fields,
 )
 
@@ -35,11 +34,3 @@ def work_log() -> tuple[list[int], Callable[[int], None]]:
         charges.append(amount)
 
     return charges, charge
-
-
-def authored_candidate_record() -> dict[str, object]:
-    source = future_provider_codec.M204_SOURCE_DATA
-    graph = future_provider_codec.M204_GRAPH_DATA
-    return runtime_candidate_record_from_m204_data(
-        source.read_text(encoding="utf-8"), graph.read_text(encoding="utf-8")
-    )
