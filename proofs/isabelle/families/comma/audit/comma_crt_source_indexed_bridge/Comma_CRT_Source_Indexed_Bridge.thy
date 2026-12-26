@@ -674,14 +674,14 @@ proof
       by (rule comma_crt_source_ordered_action(2)[OF checked branch.prems])
     have nonempty: "comma_future_ordered_children (comma_crt_source_action_children summary)
         (comma_crt_source_class summary q) \<noteq> []"
-      using ordered branch.hyps(1) by simp
+      using branch.hyps(1) by (simp only: ordered[symmetric] map_is_Nil_conv)
     show ?case
     proof (rule comma_all_branches_terminate.branch[OF nonempty])
       fix C assume "C \<in> set (comma_future_ordered_children
           (comma_crt_source_action_children summary) (comma_crt_source_class summary q))"
       then obtain child where child: "child \<in> set (comma_semantic_total_children q)"
         and C: "C = comma_crt_source_class summary child"
-        using ordered by auto
+        using ordered[symmetric] by auto
       have child_valid: "comma_boundary_valid child"
         by (rule comma_crt_registered_ordered_child_sources(1)[OF branch.prems checked child])
       show "comma_all_branches_terminate
