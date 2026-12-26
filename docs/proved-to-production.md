@@ -45,8 +45,10 @@ mathematical contract. The CLI needs separate source, route and budget checks.
 At `cb8ac40bb`, Isabelle proved irrationality of the actual padded two-step
 2rev10 output `quadratic_seed_output 1 0 2 = 8*sqrt 2 - 198*height_mask 1`
 by transferring tail periodicity through the inverse stencil and excluding
-the alternate all-nines expansion. The ordinary continued fraction still
-requires a proof of non-eventual periodicity. For every index `N` and period `P > 0`, some `n >= N` has different
+the alternate all-nines expansion. At `dd688f381` the ordinary continued
+fraction was proved to have a strictly positive fractional remainder at
+every step. This proves nontermination. Non-eventual periodicity remains
+open. For every index `N` and period `P > 0`, some `n >= N` has different
 coefficients at `n` and `n + P`. The Y1 certificate excludes only quadratic
 relations whose three coefficients are bounded by `10^332`. It leaves
 membership in ℚ(√2) unresolved. Unbounded partial quotients would be a sufficient stronger
