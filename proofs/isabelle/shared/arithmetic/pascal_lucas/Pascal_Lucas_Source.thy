@@ -1,4 +1,4 @@
-theory Rule90_Source_Bridge
+theory Pascal_Lucas_Source
   imports Main
 begin
 

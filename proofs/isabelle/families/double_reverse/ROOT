@@ -449,7 +449,7 @@ session Even_Radix_Open_Period in packed_even_open_period = Even_Radix_Open_Pair
   options [document = false, quick_and_dirty = false]
   theories Even_Radix_Open_Period
 
-session Rule90_Physical_Entry in "rule90_physical" = Rule90_Source_Bridge +
+session Rule90_Physical_Entry in "rule90_physical" = Pascal_Lucas +
   options [document = false, quick_and_dirty = false]
   sessions Even_Radix_Finite_Word
   theories Rule90_Physical_Entry

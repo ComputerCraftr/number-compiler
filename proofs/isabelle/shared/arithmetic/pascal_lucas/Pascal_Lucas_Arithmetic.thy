@@ -1,5 +1,5 @@
-theory Rule90_Arithmetic
-  imports Rule90_Source_Bridge
+theory Pascal_Lucas_Arithmetic
+  imports Pascal_Lucas_Source
 begin
 
 unbundle bit_operations_syntax
@@ -223,6 +223,39 @@ lemma rule90_source_factor_product:
   "(\<Prod>j\<in>rule90_source_bits t t. 4^(2^j) + 1) = rule90_packed t"
   using rule90_base_factor_product[where b=4 and t=t]
   by (simp add: rule90_base_packed_def rule90_packed_def)
+
+lemma rule90_binary_packed_bit:
+  "bit (rule90_base_packed 2 t) k = rule90_coefficient t k"
+proof -
+  let ?S = "{j. j \<le> t \<and> j AND t = j}"
+  have subset: "?S \<subseteq> {..<Suc t}" by auto
+  have domain: "{..t} \<inter> {j. j AND t = j} = ?S" by auto
+  have packed: "rule90_base_packed 2 t = rule90_subset_weight ?S"
+    by (simp add: rule90_base_packed_def rule90_subset_weight_def sum.If_cases domain)
+  have coeff: "rule90_coefficient t k = (k AND t = k)"
+    by (simp add: rule90_coefficient_binomial rule90_lucas_submask)
+  have bounded: "rule90_coefficient t k \<Longrightarrow> k \<le> t"
+  proof -
+    assume active: "rule90_coefficient t k"
+    show "k \<le> t"
+    proof (rule ccontr)
+      assume "\<not> k \<le> t"
+      then have "t choose k = 0" by (intro binomial_eq_0) simp
+      with active show False by (simp add: rule90_coefficient_binomial)
+    qed
+  qed
+  show ?thesis using rule90_weight_bit[OF subset, of k] packed coeff bounded by auto
+qed
+
+lemma rule60_packed_step:
+  "rule90_base_packed 2 (Suc t) =
+    (rule90_base_packed 2 t XOR push_bit 1 (rule90_base_packed 2 t))"
+proof (rule bit_eqI)
+  fix k
+  show "bit (rule90_base_packed 2 (Suc t)) k =
+      bit (rule90_base_packed 2 t XOR push_bit 1 (rule90_base_packed 2 t)) k"
+    by (simp only: bit_xor_iff bit_push_bit_iff rule90_binary_packed_bit; cases k; simp)
+qed
 
 lemma rule90_packed_zero: "rule90_packed 0 = 1"
   by (simp add: rule90_packed_def)
@@ -529,6 +562,8 @@ ML \<open>
    rule90_factor_to_packed
    rule90_base_factor_product
    rule90_source_factor_product
+   rule90_binary_packed_bit
+   rule60_packed_step
    rule90_packed_zero
    rule90_base_two_bits_factor
    rule90_two_bits_factor

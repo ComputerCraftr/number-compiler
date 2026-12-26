@@ -91,9 +91,9 @@ session Pow5_Parent_Tiles in "arithmetic/pow5_parent_tiles" = HOL +
   theories
     Pow5_Parent_Tiles
 
-session Rule90_Source_Bridge in "arithmetic/rule90" = HOL +
+session Pascal_Lucas in "arithmetic/pascal_lucas" = HOL +
   options [document = false, quick_and_dirty = false]
-  theories Rule90_Source_Bridge Rule90_Arithmetic Rule90_Entry
+  theories Pascal_Lucas_Source Pascal_Lucas_Arithmetic Rule90_Entry
 
 session Radix_Ordered_Affine in "arithmetic/ordered_affine" = HOL +
   options [document = false, quick_and_dirty = false]

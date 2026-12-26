@@ -210,7 +210,7 @@ equals that exact fold and satisfies the signed carry chain. A refinement of
 the Python streamed coefficient recurrence and certificate encoding remains
 separate; the theorem is not an unconditional production-checker refinement.
 
-## Rule 90 and the Fermat product wheel
+## Rule 60, translated Rule 90 and the Fermat product wheel
 
 Let `R_0 = 1` and `R_(t+1) = R_t XOR (R_t << 2)`. Its set bits are
 at positions `2s` for submasks `s` of `t`. With `F_n = 2^(2^n) + 1`,
@@ -240,22 +240,23 @@ indices below `N` can yield a prime, giving a proportion at most
 `(k+1)/2^k`, which tends to zero. Thus composite values have density one;
 this does not assert primality for any of the remaining indices.
 
-The adjacent-bit variant starts with `H_0 = 1` and uses
-`H_(t+1) = H_t XOR (H_t << 1)`. Its submask support is the same, with
-positions `s` instead of `2s`, so its factors are `F_j` for the set bits
+With the usual Wolfram convention, Rule 60 has the adjacent-bit recurrence
+`H_0 = 1` and `H_(t+1) = H_t XOR (H_t << 1)`. Reversing the coordinate
+gives its mirror, Rule 102. The shift-by-two recurrence for `R` above is a
+translated coordinate form of Rule 90. Both rows use the same submasks.
+In `H`, each submask `s` contributes at position `s`, so the factors are `F_j` for set bits
 `j` of `t`. The same multi-bit composite and density count applies. At the
 all-ones index, `H_(2^k - 1) = 2^(2^k) - 1`: this is 1 for `k = 0`,
 3 for `k = 1`, and composite for `k >= 2`. This statement concerns these
-particular indices, not arbitrary Mersenne numbers. The arithmetic lemma
-uses the submask sum; a separate recurrence-to-sum binding is needed to
-identify an executable adjacent-bit generator with it.
+particular indices. The theorem `rule60_packed_step` proves the recurrence
+for the submask sum. Verification of an executable generator is separate.
 
 Isabelle proves `rule90_lucas_submask` and `rule90_source_even_submask` in
-[Rule90_Source_Bridge](../../proofs/isabelle/shared/arithmetic/rule90/Rule90_Source_Bridge.thy),
+[Pascal_Lucas_Source](../../proofs/isabelle/shared/arithmetic/pascal_lucas/Pascal_Lucas_Source.thy),
 and `rule90_packed_source_sum`, `rule90_source_factor_product`,
 `rule90_two_bits_factor`, `rule90_multibit_count` and `rule90_half_base_iff_dyadic` in
-[Rule90_Arithmetic](../../proofs/isabelle/shared/arithmetic/rule90/Rule90_Arithmetic.thy).
-The [entry theory](../../proofs/isabelle/shared/arithmetic/rule90/Rule90_Entry.thy)
+[Pascal_Lucas_Arithmetic](../../proofs/isabelle/shared/arithmetic/pascal_lucas/Pascal_Lucas_Arithmetic.thy).
+The [entry theory](../../proofs/isabelle/shared/arithmetic/pascal_lucas/Rule90_Entry.thy)
 proves `rule90_seed_one_entry_under_one_digit_contract` and
 `rule90_seed_one_entry_tick` under an explicit one-digit physical-step
 assumption. The [physical word proof][physical] discharges that assumption.

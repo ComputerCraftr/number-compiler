@@ -1,5 +1,5 @@
 theory Rule90_Entry
-  imports Rule90_Arithmetic
+  imports Pascal_Lucas_Arithmetic
 begin
 
 text \<open>The following finite entry argument uses an explicit one-digit

@@ -1,5 +1,5 @@
 theory Rule90_Physical_Entry
-  imports Rule90_Source_Bridge.Rule90_Entry
+  imports Pascal_Lucas.Rule90_Entry
     Even_Radix_Finite_Word.Even_Radix_Finite_Word
 begin
 
