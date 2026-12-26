@@ -1,5 +1,6 @@
 theory Five_Reverse_Physical_Ordered_Action
   imports Five_Reverse_Physical_Ordered_Inlet.Five_Reverse_Physical_Ordered_Inlet
+    Five_Reverse.Five_Reverse_Window_Consumer
 begin
 
 text \<open>The guarded action below consumes the actual physical inlet.  It
@@ -78,13 +79,15 @@ proof -
   qed
   have target_width: "decimal_digit_count ?target = decimal_digit_count raw+h"
     by (subst split, rule five_prefix_positive_high_width[OF raw_positive rem])
-  show "decimal_digit_count ?target = 3+h+growth" using target_width count_raw by simp
+  show "decimal_digit_count ?target = 3+h+growth" using target_width count_raw by arith
   have target_head: "?target div 10^(h+growth) = (if 1000 \<le> raw then raw div 10 else raw)"
     using quotient unfolding growth_def by (auto simp: power_add div_mult2_eq)
+  have low_bound: "source mod 1000 \<le> 999" using mod_less_divisor[of 1000 source] by arith
+  have inlet_bound: "?inlet \<le> 4" using inlet by arith
   show "five_reverse_guarded_border_action (source div 10^h) (source mod 1000) ?inlet =
       Some ((?target div 10^(h+growth), ?target mod 1000), growth)"
-    using head inlet raw_lower target_head low unfolding five_reverse_guarded_border_action_def
-      raw_def growth_def by (simp add: Let_def)
+    using head low_bound inlet_bound raw_lower target_head low unfolding five_reverse_guarded_border_action_def
+      growth_def raw_def by (simp add: Let_def)
 qed
 
 ML \<open>
