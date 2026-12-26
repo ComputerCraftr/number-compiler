@@ -28,10 +28,10 @@ mathematical contract. The CLI needs separate source, route and budget checks.
 | Seed 12 cut 108 physical entry | `fd0ac3ba2` | At tick 1576 the checked physical prefix and ten aperture windows are included in the decoded RUP rows. | Physical transition, phase wrap and all-future closure are separate obligations. |
 | Seed 196 cut 151 physical image | `a89093ea7`, `a9baec3c9`, `8c62a4aa7`, `6ed18d2b1` | The kernel links the six anchor windows to the decoded cover, proves high prefix feedback and admits both exterior bits on the first step. The next left-moving step has its zero-inlet prefix and six ordered window images. Seed 37 uses the same overlap rule. | A symbolic coupled prefix-and-cover invariant must carry physical width, phase wrap, readout and feedback through all 384 phases while admitting both free exterior bits, and establish return inclusion. The other five physical bindings also remain open; finite images are not an all-future proof. |
 | Seed 196 coupled first steps | `22ea1a25f` | The checked source-coupled construction binds the first two physical steps. | It does not establish the complete phase invariant or all-future return. |
-| Comma four-head source binding | `6580b04d7`, `2f31c5dcc` | The shared registered-source cover joins N7, N8, Z7 and Z8 with ordered child ports. | The other 12 heads and global future certificate remain open. |
+| Comma registered heads | `6580b04d7`, `2f31c5dcc`, `c4610f24a` | The registered source covers N6, N7, N8, Z6, Z7 and Z8 with ordered child ports. | Ten heads and the source correspondence for all 4,716 classes remain open. |
 | Finite ordered five-reversal train | `a83ef9385`, `20e98a0cc` | The source-bound finite train exposes ordered stage bands with bounded owner checks. | A finite stage does not establish an unbounded periodic source or powered continuation. |
 | Growing rail prefix | `04d388853`, `023aee24a` | Under the explicit physical width-growth premise, the shared prefix and window-cover lemmas bind the reflected prefix and overlapping windows. | They do not establish growth or coupled closure for an arbitrary seed. |
-| Seed 196 cut 152 | `2d155f5d8` | The decoded RUP return projects into the four-digit anchor. The existing physical theorem independently proves 768-tick return from tick 3016. | The projection bridge still requires the 192 block images and terminal inclusion. The existing return theorem does not retain the terminal buckets. |
+| Seed 196 cut 152 | `2d155f5d8` | The decoded RUP return projects into the four-digit anchor. The existing physical theorem independently proves 768-tick return from tick 3016. | At `df8a3e774` the physical terminal cover transports inclusion from block 192 + k to block k for every k. Equality with the projected RUP buckets remains open. |
 | Coupled square-root output prefixes | `b321d0bd2`, `ea4acbe07`, `aee332f2d` | Independent mask parents certify prefix bounds, integer endpoint intervals and six squared endpoints for √8, √32 and √128. | Y2 and Y3 still need source approximations and Gram bounds. |
 | First coupled matrix | `415ebec5b`, `451a9fbf3`, `91b4d6cb0`, `6c6cd3342`, `1948c3d92` | Optional Y1 sessions check two transformed rows, determinant −1, all three Gram entries, first two minor bounds and the source approximation. | At `3efa327b9`, Isabelle checked the third minor and excluded nonzero integer relations A + BY + DY² = 0 for the padded two-pass output Y from 2√2 when each absolute coefficient is at most 10^332. Higher coefficients and the other outputs remain separate obligations. |
 | Y2 and Y3 witness inputs | `31ad4af0a` | Independent optional sessions define the donor matrix coefficients and approximants and check symbolic decimal scales. | Row, determinant, source-error and final nonrelation checks remain separate; input definitions alone do not certify a witness. |
@@ -42,13 +42,14 @@ mathematical contract. The CLI needs separate source, route and budget checks.
 | Ordered affine and digit interfaces | `defaadfb9` | Proof adapters cover base-six folds, signed iteration and decimal carry order. | Consumer-specific source and guard premises remain separate. |
 | Square-root-of-two witnesses | `2b9d2a7c3`, `05c0cf9de`, `b3f6a60a0`, `6e69f41f9`, `fe6aa5aa0` | Optional height foundations and generic quadratic source-binding sessions are registered outside the release root. All four 999-digit threshold masks have independent checked prefix chains. No CLI change. | The Y1 result above covers one output. The remaining individual certificates and their joint assembly remain open. The masks alone do not establish the finite-height result. |
 
-The original √2 objective is to prove that the actual padded two-step 2rev10
-output `quadratic_seed_output 1 0 2 = 8*sqrt 2 - 198*height_mask 1` is
-irrational and that its ordinary continued fraction is not eventually
-periodic. For every index `N` and period `P > 0`, some `n >= N` has different
+At `cb8ac40bb`, Isabelle proved irrationality of the actual padded two-step
+2rev10 output `quadratic_seed_output 1 0 2 = 8*sqrt 2 - 198*height_mask 1`
+by transferring tail periodicity through the inverse stencil and excluding
+the alternate all-nines expansion. The ordinary continued fraction still
+requires a proof of non-eventual periodicity. For every index `N` and period `P > 0`, some `n >= N` has different
 coefficients at `n` and `n + P`. The Y1 certificate excludes only quadratic
-relations whose three coefficients are bounded by `10^332`; it establishes
-neither objective. Unbounded partial quotients would be a sufficient stronger
+relations whose three coefficients are bounded by `10^332`. It leaves
+membership in ℚ(√2) unresolved. Unbounded partial quotients would be a sufficient stronger
 route, not the requested conclusion.
 
 The existing aperiodic-mask theorem guarantees some mask is aperiodic, not
@@ -89,6 +90,12 @@ oracle reads further signed exponents on demand within its work budget.
 The first reflected sheet is an intermediate digit stream. The second
 multiplication uses its own certified lower carry. Integer seeds retain
 dynamic width, including overflow.
+
+At `12b26c06e`, `NUMBER_COMPILER_REV8_WORD_RAM=1` selects a native
+fixed-marker action for admitted words of 8–20 columns. Both installed
+wheels agreed on the rational, root and π controls. Python still acquires
+the source and independently checks the witness. A call for an individual
+digit can reuse an existing carry and does not count as a new carry step.
 
 ## Shared proof interfaces
 
@@ -238,3 +245,7 @@ required before asserting one.
 At `5eda8b1cc` the Seed 12 entry and base-six cap edits preserved significant
 Isabelle tokens and command spans. Both sessions and the shared interpretation
 passed. This comparison covers only these two files.
+
+At `ad44114e3`, three further leaves passed the non-space token and
+command-span comparison, including comment text. A changed comment
+failed the comparison. The edits remove nine blank lines.
