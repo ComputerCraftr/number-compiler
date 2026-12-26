@@ -26,15 +26,15 @@ proof -
         simp add: digit t10 algebra_simps)
 qed
 
-theorem five_one_zero_odd_interval_growth:
-  fixes source n h pair prefix :: nat
+theorem five_one_zero_odd_interval_general:
+  fixes source n h pair prefix places :: nat
   assumes source: "source = 10*n" and positive: "0 < n"
     and normalized: "n mod 10 \<noteq> 0"
     and width: "decimal_digit_count n = 3+h" and clearance: "4 \<le> h"
     and pair: "pair = (source mod 1000) div 10"
     and prefix: "prefix = 5*((pair mod 10)*10 + pair div 10)"
-    and interval: "100 \<le> prefix" "prefix+4 < 1000"
-    "prefix div 100 = (prefix+4) div 100" "odd (prefix div 100)"
+    and interval: "10^places \<le> prefix" "prefix+4 < 10^(Suc places)"
+    "prefix div 10^places = (prefix+4) div 10^places" "odd (prefix div 10^places)"
   shows "decimal_digit_count (five_reverse_step (five_reverse_step (five_reverse_step source))) =
     Suc (decimal_digit_count (five_reverse_step (five_reverse_step source)))"
 proof -
@@ -66,35 +66,51 @@ proof -
     by (simp only: power_add power_one_right div_mult2_eq)
   have next_prefix: "?y div 10^(h+1) = prefix + (5*?exposed + ?inlet) div 10"
     using next_div physical_prefix raw by simp
-  let ?digit = "prefix div 100"
+  let ?digit = "prefix div 10^places"
   have low: "prefix \<le> ?y div 10^(h+1)" using next_prefix by simp
   have high: "?y div 10^(h+1) \<le> prefix+4" using next_prefix carry by arith
-  have digit_low: "?digit \<le> (?y div 10^(h+1)) div 100"
+  have digit_low: "?digit \<le> (?y div 10^(h+1)) div 10^places"
     by (rule div_le_mono[OF low])
-  have digit_high: "(?y div 10^(h+1)) div 100 \<le> (prefix+4) div 100"
+  have digit_high: "(?y div 10^(h+1)) div 10^places \<le> (prefix+4) div 10^places"
     by (rule div_le_mono[OF high])
-  have top_div: "?y div 10^(h+3) = (?y div 10^(h+1)) div 100"
+  have top_div: "?y div 10^(h+1+places) = (?y div 10^(h+1)) div 10^places"
     proof -
-    have factor: "(10::nat)^(h+3) = 10^(h+1)*100"
+    have factor: "(10::nat)^(h+1+places) = 10^(h+1)*10^places"
       by (simp add: power_add algebra_simps)
     show ?thesis by (simp only: factor div_mult2_eq)
   qed
-  have top: "?y div 10^(h+3) = ?digit"
+  have top: "?y div 10^(h+1+places) = ?digit"
     using top_div digit_low digit_high interval(3) by arith
-  have one: "1 \<le> ?digit" using div_le_mono[OF interval(1), of 100] by simp
+  have one: "1 \<le> ?digit" using div_le_mono[OF interval(1), of "10^places"] by simp
   have digit_positive: "0 < ?digit" using one by simp
-  have prefix_limit: "prefix < 1000" using interval(2) by arith
-  have digit_decimal: "?digit < 10" using prefix_limit by (simp add: div_less_iff_less_mult)
-  have factor: "0 < (10::nat)^(h+3)" by simp
-  have decomposition: "?y = ?digit * 10^(h+3) + ?y mod 10^(h+3)"
-    using div_mult_mod_eq[of ?y "10^(h+3)"] top by (simp add: mult.commute)
-  have remainder: "?y mod 10^(h+3) < 10^(h+3)" using factor by simp
-  have lo: "?digit * 10^(h+3) \<le> ?y" using decomposition by simp
-  have hi: "?y < (?digit+1) * 10^(h+3)"
+  have prefix_limit: "prefix < 10^(Suc places)" using interval(2) by arith
+  have digit_decimal: "?digit < 10" using prefix_limit
+    by (simp add: div_less_iff_less_mult power_Suc mult.commute)
+  have factor: "0 < (10::nat)^(h+1+places)" by simp
+  have decomposition: "?y = ?digit * 10^(h+1+places) + ?y mod 10^(h+1+places)"
+    using div_mult_mod_eq[of ?y "10^(h+1+places)"] top by (simp add: mult.commute)
+  have remainder: "?y mod 10^(h+1+places) < 10^(h+1+places)" using factor by simp
+  have lo: "?digit * 10^(h+1+places) \<le> ?y" using decomposition by simp
+  have hi: "?y < (?digit+1) * 10^(h+1+places)"
     using decomposition remainder by (simp add: algebra_simps; arith)
   show ?thesis
     by (rule five_odd_head_next_growth(2)[OF digit_positive digit_decimal interval(4) lo hi])
 qed
+
+
+corollary five_one_zero_odd_interval_growth:
+  fixes source n h pair prefix :: nat
+  assumes source: "source = 10*n" and positive: "0 < n"
+    and normalized: "n mod 10 \<noteq> 0"
+    and width: "decimal_digit_count n = 3+h" and clearance: "4 \<le> h"
+    and pair: "pair = (source mod 1000) div 10"
+    and prefix: "prefix = 5*((pair mod 10)*10 + pair div 10)"
+    and interval: "100 \<le> prefix" "prefix+4 < 1000"
+      "prefix div 100 = (prefix+4) div 100" "odd (prefix div 100)"
+  shows "decimal_digit_count (five_reverse_step (five_reverse_step (five_reverse_step source))) =
+    Suc (decimal_digit_count (five_reverse_step (five_reverse_step source)))"
+  by (rule five_one_zero_odd_interval_general[where places=2,
+        OF source positive normalized width clearance pair prefix]) (use interval in simp_all)
 
 lemma five_one_zero_odd_interval_source_control:
   "decimal_digit_count (five_reverse_step (five_reverse_step (five_reverse_step 2800503360))) =
@@ -102,9 +118,16 @@ lemma five_one_zero_odd_interval_source_control:
   by (rule five_one_zero_odd_interval_growth[where n=280050336 and h=6 and pair=36 and prefix=315])
     (simp_all add: decimal_digit_count.simps)
 
+lemma five_one_zero_two_digit_source_control:
+  "decimal_digit_count (five_reverse_step (five_reverse_step (five_reverse_step 3165250410))) =
+    Suc (decimal_digit_count (five_reverse_step (five_reverse_step 3165250410)))"
+  by (rule five_one_zero_odd_interval_general[where n=316525041 and h=6 and pair=41 and prefix=70 and places=1])
+    (simp_all add: decimal_digit_count.simps)
+
 ML \<open>
-  val checked = @{thms five_reblocked_reverse_pair five_one_zero_odd_interval_growth
-    five_one_zero_odd_interval_source_control};
+  val checked = @{thms five_reblocked_reverse_pair five_one_zero_odd_interval_general
+    five_one_zero_odd_interval_growth five_one_zero_odd_interval_source_control
+    five_one_zero_two_digit_source_control};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Untrusted zero-strip odd-head source";
 \<close>
