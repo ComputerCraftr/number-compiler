@@ -643,22 +643,25 @@ PyObject *octal_word_selected_action(PyObject * /*unused*/, PyObject *args) {
 
 PyObject *xor_query_band(const xor_rational_query::Band &band) {
     PyObject *result = PyTuple_New(8);
-    if (result == nullptr)
+    if (result == nullptr) {
         return nullptr;
+    }
     const std::array<const std::uint8_t *, 5> arrays = {
         band.fraction.data(), band.product.data(), band.lower.data(),
-        band.left.data(), band.right.data()};
-    const std::array<unsigned, 5> sizes = {band.fraction_size,
-                                           band.product_size, band.lower_size,
-                                           band.count, band.count};
-    for (std::size_t i = 0; i < arrays.size(); ++i) {
+        band.left.data(),     band.right.data(),
+    };
+    const std::array<unsigned, 5> sizes = {
+        band.fraction_size, band.product_size, band.lower_size,
+        band.count,         band.count,
+    };
+    for (std::size_t index = 0; index < arrays.size(); ++index) {
         auto *value = PyBytes_FromStringAndSize(
-            reinterpret_cast<const char *>(arrays[i]), sizes[i]);
+            reinterpret_cast<const char *>(arrays[index]), sizes[index]);
         if (value == nullptr) {
             Py_DECREF(result);
             return nullptr;
         }
-        PyTuple_SET_ITEM(result, static_cast<Py_ssize_t>(i), value);
+        PyTuple_SET_ITEM(result, static_cast<Py_ssize_t>(index), value);
     }
     auto *output = PyBytes_FromStringAndSize(
         reinterpret_cast<const char *>(band.output.data()), band.count);
@@ -680,22 +683,25 @@ PyObject *xor_query_band(const xor_rational_query::Band &band) {
 PyObject *xor_rational_query_action(PyObject * /*unused*/, PyObject *args) {
     std::array<PyObject *, 5> fields{};
     if (PyArg_ParseTuple(args, "OOOOO:xor_rational_query_action", fields.data(),
-                         &fields[1], &fields[2], &fields[3], &fields[4]) == 0)
+                         &fields[1], &fields[2], &fields[3], &fields[4]) == 0) {
         return nullptr;
+    }
     std::array<unsigned long, 5> values{};
-    for (std::size_t i = 0; i < values.size(); ++i) {
-        if (PyLong_CheckExact(fields[i]) == 0) {
+    for (std::size_t index = 0; index < values.size(); ++index) {
+        if (PyLong_CheckExact(fields[index]) == 0) {
             PyErr_SetString(PyExc_TypeError,
                             "rational query requires exact integers");
             return nullptr;
         }
-        values[i] = PyLong_AsUnsignedLong(fields[i]);
-        if (PyErr_Occurred() != nullptr)
+        values[index] = PyLong_AsUnsignedLong(fields[index]);
+        if (PyErr_Occurred() != nullptr) {
             return nullptr;
+        }
     }
     if (values[0] > 255 || values[1] > 255 || values[2] > 20 ||
-        values[3] > 24 || values[4] > 512)
+        values[3] > 24 || values[4] > 512) {
         Py_RETURN_NONE;
+    }
     xor_rational_query::Proposal proposal;
     try {
         if (!xor_rational_query::issue(static_cast<unsigned>(values[0]),
@@ -703,18 +709,20 @@ PyObject *xor_rational_query_action(PyObject * /*unused*/, PyObject *args) {
                                        static_cast<unsigned>(values[2]),
                                        static_cast<unsigned>(values[3]),
                                        static_cast<unsigned>(values[4]),
-                                       proposal))
+                                       proposal)) {
             Py_RETURN_NONE;
+        }
         PyObject *bands = PyTuple_New(3);
-        if (bands == nullptr)
+        if (bands == nullptr) {
             return nullptr;
-        for (std::size_t i = 0; i < proposal.bands.size(); ++i) {
-            auto *band = xor_query_band(proposal.bands[i]);
+        }
+        for (std::size_t index = 0; index < proposal.bands.size(); ++index) {
+            auto *band = xor_query_band(proposal.bands[index]);
             if (band == nullptr) {
                 Py_DECREF(bands);
                 return nullptr;
             }
-            PyTuple_SET_ITEM(bands, static_cast<Py_ssize_t>(i), band);
+            PyTuple_SET_ITEM(bands, static_cast<Py_ssize_t>(index), band);
         }
         return Py_BuildValue("(NIII)", bands, proposal.synchronized,
                              proposal.source_digits, proposal.selected_actions);
@@ -725,8 +733,12 @@ PyObject *xor_rational_query_action(PyObject * /*unused*/, PyObject *args) {
 }
 
 PyMethodDef methods[] = {
-    {"xor_rational_query_action", xor_rational_query_action, METH_VARARGS,
-     "Issue bounded source-linked XOR rational query proposals."},
+    {
+        "xor_rational_query_action",
+        xor_rational_query_action,
+        METH_VARARGS,
+        "Issue bounded source-linked XOR rational query proposals.",
+    },
     {
         "guarded_cartier_band",
         guarded_cartier_band,
