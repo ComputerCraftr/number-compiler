@@ -14,6 +14,14 @@ from number_compiler.sequences.xor_rev8.fixed_marker_check import (
 )
 
 
+def _fields(value: object, size: int) -> tuple[object, ...]:
+    if type(value) is tuple:
+        fields = cast(tuple[object, ...], value)
+        if len(fields) == size:
+            return fields
+    raise ValueError("invalid native XOR rational query packet")
+
+
 def rational_query(
     source: object,
     multiplier: int,
@@ -44,13 +52,10 @@ def rational_query(
     packet = kernel(source.numerator, source.denominator, high, fraction, max_tail)
     if packet is None:
         return None
-    if type(packet) is not tuple or len(packet) != 4:
-        raise ValueError("invalid native XOR rational query packet")
-    bands, proposed_limit, source_digits, selected = cast(tuple[object, ...], packet)
+    raw_bands, proposed_limit, source_digits, selected = _fields(packet, 4)
+    bands = _fields(raw_bands, 3)
     if (
-        type(bands) is not tuple
-        or len(bands) != 3
-        or type(proposed_limit) is not int
+        type(proposed_limit) is not int
         or proposed_limit not in (0, 1)
         or type(source_digits) is not int
         or not 1 <= source_digits <= 32
@@ -64,9 +69,9 @@ def rational_query(
     for index, (raw, start, count) in enumerate(
         zip(bands, (0, 0, -fraction), (1, high, fraction), strict=True)
     ):
-        if type(raw) is not tuple or len(raw) != 8:
-            raise ValueError("invalid native XOR rational band packet")
-        raw_fraction, product, lower, left, right, output, incoming, issuer_work = raw
+        raw_fraction, product, lower, left, right, output, incoming, issuer_work = (
+            _fields(raw, 8)
+        )
         if (
             any(
                 type(item) is not bytes
