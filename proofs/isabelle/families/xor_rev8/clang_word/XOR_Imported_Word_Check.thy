@@ -60,21 +60,23 @@ lemma clang_xor_one_row_single_column:
 proof -
   let ?product = "mode*reflected+inlet"
   have product_small: "?product < 32" using mode reflected inlet by (cases "mode=2"; simp_all; linarith)
-  have product64: "?product < 2^64" using product_small by arith
-  have multiply64: "mode*reflected < 2^64" using mode reflected by (cases "mode=2"; simp_all; linarith)
-  have outlet32: "?product div 8 < 2^32" using product_small by arith
-  have masked: "(source XOR ?product) AND 7 = (source mod 8) XOR (?product mod 8)"
-  proof -
-    have mask: "(source XOR ?product) AND 7 = take_bit 3 (source XOR ?product)"
-      using take_bit_eq_mask[where n=3 and a="source XOR ?product", symmetric] by (simp add: mask_eq_exp_minus_1)
-    show ?thesis using mask take_bit_xor[where n=3 and a=source and b="?product"] by (simp add: take_bit_eq_mod)
-  qed
+  have source64: "source < 2^64" by (rule less_trans[OF source]) simp
+  have reflected64: "reflected < 2^64" by (rule less_trans[OF reflected]) simp
+  have mode32: "mode < 2^32" using mode by auto
+  have inlet32: "inlet < 2^32" by (rule less_trans[OF inlet mode32])
+  have product64: "?product < 2^64" by (rule less_trans[OF product_small]) simp
+  have multiply64: "mode*reflected < 2^64"
+    by (rule le_less_trans[OF le_add1 product64])
+  have outlet32: "?product div 2^3 < 2^32"
+    by (rule le_less_trans[OF div_le_dividend], rule less_trans[OF product_small]) simp
+  have shift: "(3::nat) < 64" by simp
+  note row = clang_xor_one_row_guarded_word[OF source64 reflected64 mode32 inlet32 shift
+      multiply64 product64 outlet32]
   show "clang_xor_word_digits source reflected mode inlet 7 = source XOR octal_product_digit mode reflected inlet"
-    unfolding clang_xor_word_digits_def octal_product_digit_def
-    using source product64 multiply64 masked by (simp only: mod_less)
+    using row(1)[unfolded take_bit_xor] source
+    by (simp add: take_bit_eq_mod octal_product_digit_def)
   show "clang_xor_word_outlet reflected mode inlet 3 = octal_carry_step mode reflected inlet"
-    unfolding clang_xor_word_outlet_def octal_carry_step_def
-    using product64 multiply64 outlet32 by (simp only: mod_less; simp add: mod_less)
+    using row(2) by (simp add: octal_carry_step_def)
 qed
 
 ML \<open>
