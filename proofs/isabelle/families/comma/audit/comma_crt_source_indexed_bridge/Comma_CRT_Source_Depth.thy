@@ -122,7 +122,7 @@ proof (subst comma_source_depth_some, intro conjI)
   have right_max: "zero \<in> comma_losing_levels children states (max a b)"
     by (rule comma_source_level_mono[OF _ right_member]) simp
   show "q \<in> comma_losing_levels children states (Suc (max a b))"
-    using comma_source_level_fork[OF admitted fork] left_max right_max by blast
+    using comma_source_level_fork[where children=children, OF admitted fork] left_max right_max by blast
   show "\<forall>k<Suc (max a b). q \<notin> comma_losing_levels children states k"
   proof (intro allI impI notI)
     fix k assume bound: "k < Suc (max a b)"
@@ -135,7 +135,7 @@ proof (subst comma_source_depth_some, intro conjI)
       case (Suc n)
       have children: "north \<in> comma_losing_levels children states n"
         "zero \<in> comma_losing_levels children states n"
-        using comma_source_level_fork[OF admitted fork, of n] member Suc by blast+
+        using comma_source_level_fork[where children=children, OF admitted fork, of n] member Suc by blast+
       have left_min: "\<And>j. j < a \<Longrightarrow> north \<notin> comma_losing_levels children states j"
         using left by (auto simp: comma_source_depth_some)
       have right_min: "\<And>j. j < b \<Longrightarrow> zero \<notin> comma_losing_levels children states j"
@@ -161,7 +161,7 @@ proof (subst comma_source_depth_none, intro allI notI)
     case (Suc k)
     then have children: "north \<in> comma_losing_levels children states k"
       "zero \<in> comma_losing_levels children states k"
-      using member comma_source_level_fork[OF admitted fork, of k] by blast+
+      using member comma_source_level_fork[where children=children, OF admitted fork, of k] by blast+
     show False using absent children by (auto simp: comma_source_depth_none)
   qed
 qed
@@ -171,7 +171,7 @@ theorem comma_source_depth_fork:
   shows "comma_source_depth children states q =
     (case (comma_source_depth children states north, comma_source_depth children states zero) of
       (Some a, Some b) \<Rightarrow> Some (Suc (max a b)) | _ \<Rightarrow> None)"
-  using comma_source_depth_fork_some[OF assms] comma_source_depth_fork_none[OF assms]
+  using comma_source_depth_fork_some[where children=children, OF assms] comma_source_depth_fork_none[where children=children, OF assms]
   by (cases "comma_source_depth children states north"; cases "comma_source_depth children states zero") auto
 
 lemma comma_source_level_uniform_list:
@@ -240,9 +240,10 @@ lemma comma_crt_source_level_correspondence:
   using valid
 proof (induction n arbitrary: q)
   case 0
-  note ordered = comma_crt_source_ordered_action(2)[OF checked 0.prems]
-  note registered = comma_crt_source_class_registered[OF 0.prems, of summary]
-  show ?case using 0.prems ordered registered
+  have v: "comma_boundary_valid q" by fact
+  note ordered = comma_crt_source_ordered_action(2)[OF checked v]
+  note registered = comma_crt_source_class_registered[OF v, of summary]
+  show ?case using v ordered registered
     by (auto simp: comma_boundary_states_set)
 next
   case (Suc n)
