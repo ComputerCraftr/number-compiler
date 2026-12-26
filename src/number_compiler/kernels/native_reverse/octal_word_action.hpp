@@ -38,8 +38,11 @@ inline Row one_row(std::uint64_t source, std::uint64_t reflected, unsigned mode,
                    unsigned inlet, Geometry bounds) {
     const auto product = (mode * reflected) + inlet;
     const auto digits = (source ^ product) & bounds.mask;
-    return {digits, static_cast<unsigned>(product >> bounds.bits),
-            static_cast<unsigned>((std::bit_width(digits) + 2) / 3)};
+    return {
+        digits,
+        static_cast<unsigned>(product >> bounds.bits),
+        static_cast<unsigned>((std::bit_width(digits) + 2) / 3),
+    };
 }
 
 // The fixed-marker proposal supplies one inlet; its witness is checked later.

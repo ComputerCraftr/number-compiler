@@ -605,8 +605,9 @@ PyObject *octal_word_action(PyObject * /*unused*/, PyObject *args) {
 
 PyObject *octal_word_selected_action(PyObject * /*unused*/, PyObject *args) {
     std::array<PyObject *, 5> fields{};
-    if (PyArg_ParseTuple(args, "OOOOO:octal_word_selected_action", &fields[0],
-                         &fields[1], &fields[2], &fields[3], &fields[4]) == 0) {
+    if (PyArg_ParseTuple(args, "OOOOO:octal_word_selected_action",
+                         fields.data(), &fields[1], &fields[2], &fields[3],
+                         &fields[4]) == 0) {
         return nullptr;
     }
     std::array<unsigned long long, 5> values{};
