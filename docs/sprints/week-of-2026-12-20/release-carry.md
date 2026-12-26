@@ -102,6 +102,19 @@ selection rules and opt-out.
   scoped evidence. Proof and dispatch checks, including failure escalation
   and resource deadlines, are defined in the [development guide](../../development.md).
 
+### Comma candidate numbering
+
+The source-derived candidate was compared against the two historical M204
+proposals at `3501ef51d`, covering 14,784 source IDs and 4,716 classes. The
+numbering-sensitive diagnostic retained at `5490a9604` recorded SHA-256
+`a179bc9744cfd1beb4918919a7b62b162b2b391430168604453e1956f41a8dad`
+for that comparison. This is historical evidence, not a current artifact
+fingerprint or proof authority. The ongoing source rebuild compares each
+source mapping, control, ordered child slot and rank under a checked bijection;
+it permits a consistent class renumbering. Candidate files still retain
+their own serialized IDs and digest checks. The independent proof of source
+authority is separate.
+
 ### Other measured boundaries
 
 At `8f217707c`, the wide ×5 example at tick 2049 matched the full

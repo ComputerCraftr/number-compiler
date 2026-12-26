@@ -218,7 +218,7 @@ def test_candidate_source_rebuild_has_the_complete_universe(
 @pytest.mark.validation
 @pytest.mark.exhaustive
 @pytest.mark.explicit_exhaustive
-def test_full_candidate_m204_graph_matches_independent_source_rebuild(
+def test_full_chart_graph_matches_independent_source_rebuild(
     independently_rebuilt_candidate: SemanticFutureCandidate,
 ) -> None:
     """Compare every source and ordered edge without assuming matching CID numbers."""
@@ -229,20 +229,6 @@ def test_full_candidate_m204_graph_matches_independent_source_rebuild(
     )
     actual_ids = tuple(
         parsed.source_classes.lookup(state) for state in candidate.states
-    )
-    # Semantic regression fingerprint of the two retired proposals at 3501ef51d.
-    # This pins the original numbering and ordered slots independently of the
-    # isomorphism check below. A digest alone cannot grant source authority.
-    historical = [
-        actual_ids,
-        proposal["controls"],
-        proposal["ordered_children"],
-        proposal["class_rank_candidate"],
-    ]
-    assert sha256(
-        json.dumps(historical, separators=(",", ":")).encode()
-    ).hexdigest() == (
-        "a179bc9744cfd1beb4918919a7b62b162b2b391430168604453e1956f41a8dad"
     )
     forward: dict[int, int] = {}
     reverse: dict[int, int] = {}
