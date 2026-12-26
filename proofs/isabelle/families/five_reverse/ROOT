@@ -62,3 +62,7 @@ session Five_Reverse_Ordered_Port_Local in directed_ports = Five_Reverse +
 session Five_Reverse_Zero_Strip_Reblock in zero_strip_reblock = Five_Reverse_Ordered_Width_Source +
   options [document = false, quick_and_dirty = false]
   theories Five_Reverse_Zero_Strip_Reblock
+
+session Five_Reverse_Zero_Strip_Inlet in zero_strip_inlet = Five_Reverse_Zero_Strip_Reblock +
+  options [document = false, quick_and_dirty = false]
+  theories Five_Reverse_Zero_Strip_Inlet
