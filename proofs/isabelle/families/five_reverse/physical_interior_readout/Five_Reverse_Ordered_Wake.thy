@@ -214,11 +214,136 @@ proof -
     by (simp add: five_clearance_step_def algebra_simps)
 qed
 
+
+text \<open>A finite issued source includes one additional clear sentinel. It
+keeps the final prefix visible through high-zero normalization; the clear
+budget is consumed rather than assumed anew at every physical step.\<close>
+
+definition five_wake_issued :: "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat list" where
+  "five_wake_issued p k h = five_wake_edge p @ concat (replicate k five_wake_word) @
+    replicate (2*h+1) 3"
+
+lemma five_wake_issued_border_trim:
+  assumes phase: "p < 6" and source: "w = five_wake_issued p k h @ suffix"
+  shows "five_point_border (reflected_padded_source w 0) (reflected_padded_source w 1) \<and>
+    five_point_trim (reflected_padded_source w 0) (reflected_padded_source w 1) = five_wake_trim p"
+  using five_wake_phase_cases[OF phase] source
+  by (elim disjE; simp_all add: five_wake_issued_def five_wake_edge_def five_wake_trim_def
+      five_wake_word_def five_wake_A_def five_wake_L_def five_point_border_def five_point_trim_def
+      reflected_padded_source_def)
+
+lemma five_wake_prefix_from_fringe:
+  fixes target word :: "nat list"
+  assumes nonempty: "target \<noteq> []" and final_digit: "last target \<noteq> 0"
+    and cells: "\<And>j. j < length target \<Longrightarrow> fringe_cell word (int j) = target ! j"
+  shows "\<exists>suffix. word = target @ suffix"
+proof -
+  have positive: "0 < length target" using nonempty by simp
+  have index: "length target - 1 < length target" using positive by arith
+  have live: "fringe_cell word (int (length target - 1)) \<noteq> 0"
+    using cells[OF index] final_digit nonempty by (simp add: last_conv_nth)
+  have length: "length target \<le> length word"
+  proof (rule ccontr)
+    assume "\<not> length target \<le> length word"
+    then have "\<not> (0 \<le> int (length target-1) \<and>
+        int (length target-1) < int (length word))" using positive by simp
+    then show False using fringe_cell_outside[of "int (length target-1)" word] live by blast
+  qed
+  have prefix: "take (length target) word = target"
+  proof (rule nth_equalityI)
+    show "length (take (length target) word) = length target" using length by simp
+    fix j assume "j < length (take (length target) word)"
+    then have j: "j < length target" by simp
+    have "j < length word" using j length by arith
+    with cells[OF j] j show "take (length target) word ! j = target ! j"
+      by (simp add: fringe_cell_nat reflected_padded_source_def)
+  qed
+  show ?thesis using append_take_drop_id[of "length target" word] prefix by metis
+qed
+
+lemma five_wake_issued_step:
+  assumes phase: "p < 6" and dec: "reflected_decimal w"
+    and source: "w = five_wake_issued p k (Suc h) @ suffix"
+  shows "\<exists>tail. five_point_two_word w =
+    five_wake_issued ((p+1) mod 6) (k + (if p=5 then 1 else 0)) h @ tail"
+proof -
+  let ?m = "2*h+1"
+  let ?source = "five_wake_edge p @ concat (replicate k five_wake_word) @ [3,3] @ replicate ?m 3"
+  let ?target = "five_wake_issued ((p+1) mod 6) (k + (if p=5 then 1 else 0)) h"
+  have count: "2 * Suc h + 1 = 2 + ?m" by arith
+  have two: "replicate 2 (3::nat) = [3,3]" by (simp add: numeral_eq_Suc)
+  have clear: "replicate (2 * Suc h + 1) (3::nat) = [3,3] @ replicate ?m 3"
+    by (simp only: count replicate_add two)
+  have split: "w = ?source @ suffix"
+    using source by (simp only: five_wake_issued_def clear append_assoc)
+  have target: "?target = five_wake_edge ((p+1) mod 6) @
+      concat (replicate (k + (if p=5 then 1 else 0)) five_wake_word) @ replicate ?m 3"
+    by (simp only: five_wake_issued_def)
+  have border: "five_point_border (reflected_padded_source w 0) (reflected_padded_source w 1)"
+    and trim: "five_point_trim (reflected_padded_source w 0) (reflected_padded_source w 1) = five_wake_trim p"
+    using five_wake_issued_border_trim[OF phase source] by blast+
+  have cells: "fringe_cell (five_point_two_word w) (int j) = ?target ! j" if j: "j < length ?target" for j
+    using dec border trim j
+    unfolding split target
+    by (rule five_wake_finite_physical[OF phase])
+  have nonempty: "?target \<noteq> []" and final_digit: "last ?target \<noteq> 0"
+    by (simp_all add: five_wake_issued_def last_append)
+  show ?thesis by (rule five_wake_prefix_from_fringe[OF nonempty final_digit cells])
+qed
+
+lemma five_wake_two_word_decimal:
+  assumes "reflected_decimal w"
+  shows "reflected_decimal (five_point_two_word w)"
+  unfolding five_point_two_word_def
+  by (rule five_point_physical_decimal, rule five_point_physical_decimal[OF assms])
+
+theorem five_wake_issued_horizon:
+  fixes p k T :: nat and w suffix :: "nat list"
+  assumes phase: "p < 6" and dec: "reflected_decimal w"
+    and source: "w = five_wake_issued p k T @ suffix"
+    and time: "t \<le> T"
+  shows "\<exists>tail. (five_point_two_word ^^ t) w =
+    five_wake_issued ((p+t) mod 6) (k+(p+t) div 6) (T-t) @ tail"
+  using time
+proof (induction t)
+  case 0
+  show ?case using source phase by simp
+next
+  case (Suc t)
+  have before: "t \<le> T" and less: "t < T" using Suc.prems by simp_all
+  obtain tail where current: "(five_point_two_word ^^ t) w =
+      five_wake_issued ((p+t) mod 6) (k+(p+t) div 6) (T-t) @ tail"
+    using Suc.IH[OF before] by blast
+  have decimal: "reflected_decimal ((five_point_two_word ^^ t) w)"
+  proof (induction t)
+    case 0 show ?case by (simp add: dec)
+  next
+    case (Suc t) show ?case by (simp add: five_wake_two_word_decimal Suc.IH)
+  qed
+  have rest: "T-t = Suc (T-Suc t)" using less by arith
+  have issued: "(five_point_two_word ^^ t) w =
+      five_wake_issued ((p+t) mod 6) (k+(p+t) div 6) (Suc (T-Suc t)) @ tail"
+    using current rest by simp
+  have pbound: "(p+t) mod 6 < 6" by simp
+  obtain tail' where successor: "five_point_two_word ((five_point_two_word ^^ t) w) =
+      five_wake_issued ((((p+t) mod 6)+1) mod 6)
+        (k+(p+t) div 6 + (if (p+t) mod 6=5 then 1 else 0)) (T-Suc t) @ tail'"
+    using five_wake_issued_step[OF pbound decimal issued] by blast
+  have phase_step: "(((p+t) mod 6)+1) mod 6 = (p+Suc t) mod 6" by presburger
+  have block_step: "(p+t) div 6 + (if (p+t) mod 6=5 then 1 else 0) = (p+Suc t) div 6"
+    by presburger
+  show ?case
+    by (rule exI[of _ tail']) (use successor in
+        \<open>simp only: funpow.simps comp_apply phase_step block_step add.assoc\<close>)
+qed
+
 ML \<open>
   val checked = @{thms five_wake_scan_append five_wake_scan_length five_wake_block five_wake_clear
     five_wake_blocks five_wake_conjugate five_wake_blocks_clear five_wake_phase_cases five_wake_edge_scan
     five_wake_edge_end five_wake_edge_trim five_wake_finite_scan
-    five_wake_scan_digit five_wake_scan_fringe five_wake_finite_physical};
+    five_wake_scan_digit five_wake_scan_fringe five_wake_finite_physical
+    five_wake_issued_border_trim five_wake_prefix_from_fringe five_wake_issued_step
+    five_wake_two_word_decimal five_wake_issued_horizon};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Untrusted ordered wake";
 \<close>
