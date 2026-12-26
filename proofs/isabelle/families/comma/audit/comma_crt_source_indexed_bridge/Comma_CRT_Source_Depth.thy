@@ -347,6 +347,176 @@ qed
 text \<open>This depth is source-derived. Equality to an independently supplied
 historical rank or live bit still requires the corresponding row binding.\<close>
 
+text \<open>Coarse fibers preserve the legacy observation, the exact
+source-derived depth, and both ordered child slots. They are defined from
+the already registered source classes; no historical selector is assumed.\<close>
+
+definition comma_source_fiber_step where
+  "comma_source_fiber_step summary R = {(C,D).
+    C \<in> comma_crt_source_classes summary \<and> D \<in> comma_crt_source_classes summary \<and>
+    comma_crt_label_control (fst (comma_crt_source_class_payload summary C)) =
+      comma_crt_label_control (fst (comma_crt_source_class_payload summary D)) \<and>
+    comma_source_depth (comma_future_ordered_children (comma_crt_source_action_children summary))
+        (comma_crt_source_classes summary) C =
+      comma_source_depth (comma_future_ordered_children (comma_crt_source_action_children summary))
+        (comma_crt_source_classes summary) D \<and>
+    list_all2 (\<lambda>x y. (x,y) \<in> R)
+      (comma_future_ordered_children (comma_crt_source_action_children summary) C)
+      (comma_future_ordered_children (comma_crt_source_action_children summary) D)}"
+
+definition comma_source_fibers where
+  "comma_source_fibers summary = gfp (comma_source_fiber_step summary)"
+
+lemma comma_source_fiber_step_mono:
+  "mono (comma_source_fiber_step summary)"
+proof (rule monoI)
+  fix A B assume sub: "A \<subseteq> B"
+  show "comma_source_fiber_step summary A \<subseteq> comma_source_fiber_step summary B"
+  proof
+    fix pair assume member: "pair \<in> comma_source_fiber_step summary A"
+    obtain C D where pair: "pair = (C,D)" by (cases pair) auto
+    have ordered: "list_all2 (\<lambda>x y. (x,y) \<in> A)
+        (comma_future_ordered_children (comma_crt_source_action_children summary) C)
+        (comma_future_ordered_children (comma_crt_source_action_children summary) D)"
+      using member unfolding pair comma_source_fiber_step_def by blast
+    have lifted: "list_all2 (\<lambda>x y. (x,y) \<in> B)
+        (comma_future_ordered_children (comma_crt_source_action_children summary) C)
+        (comma_future_ordered_children (comma_crt_source_action_children summary) D)"
+      by (rule list_all2_mono[OF ordered]) (use sub in blast)
+    show "pair \<in> comma_source_fiber_step summary B"
+      using member lifted unfolding pair comma_source_fiber_step_def by blast
+  qed
+qed
+
+lemma comma_source_fibers_unfold:
+  "comma_source_fibers summary = comma_source_fiber_step summary (comma_source_fibers summary)"
+  unfolding comma_source_fibers_def by (rule gfp_unfold[OF comma_source_fiber_step_mono])
+
+lemma comma_source_fibers_largest:
+  assumes "R \<subseteq> comma_source_fiber_step summary R"
+  shows "R \<subseteq> comma_source_fibers summary"
+  unfolding comma_source_fibers_def by (rule gfp_upperbound[OF assms])
+
+lemma comma_source_quotient_children_closed:
+  assumes checked: "comma_semantic_summary_checked (comma_graph_summary_height summary)
+      (comma_graph_summary_terminal summary)"
+    and member: "C \<in> comma_crt_source_classes summary"
+  shows "set (comma_future_ordered_children (comma_crt_source_action_children summary) C)
+    \<subseteq> comma_crt_source_classes summary"
+proof -
+  obtain q where valid: "comma_boundary_valid q" and C: "C = comma_crt_source_class summary q"
+    using member unfolding comma_crt_source_classes_def quotient_def
+      comma_crt_source_class_def comma_boundary_states_set by blast
+  show ?thesis using comma_crt_source_registered_children[OF checked valid]
+    comma_crt_source_ordered_action(2)[OF checked valid] unfolding C by simp
+qed
+
+lemma comma_source_fibers_reflexive:
+  assumes checked: "comma_semantic_summary_checked (comma_graph_summary_height summary)
+      (comma_graph_summary_terminal summary)"
+    and member: "C \<in> comma_crt_source_classes summary"
+  shows "(C,C) \<in> comma_source_fibers summary"
+proof -
+  let ?diag = "{(x,x) | x. x \<in> comma_crt_source_classes summary}"
+  have post: "?diag \<subseteq> comma_source_fiber_step summary ?diag"
+  proof
+    fix pair assume "pair \<in> ?diag"
+    then obtain D where pair: "pair = (D,D)" and D: "D \<in> comma_crt_source_classes summary" by blast
+    have children: "set (comma_future_ordered_children (comma_crt_source_action_children summary) D)
+        \<subseteq> comma_crt_source_classes summary"
+      by (rule comma_source_quotient_children_closed[OF checked D])
+    have ordered: "list_all2 (\<lambda>x y. (x,y) \<in> ?diag)
+        (comma_future_ordered_children (comma_crt_source_action_children summary) D)
+        (comma_future_ordered_children (comma_crt_source_action_children summary) D)"
+      using children by (auto simp: list_all2_same)
+    show "pair \<in> comma_source_fiber_step summary ?diag"
+      using D ordered unfolding pair comma_source_fiber_step_def by blast
+  qed
+  have "?diag \<subseteq> comma_source_fibers summary" by (rule comma_source_fibers_largest[OF post])
+  then show ?thesis using member by blast
+qed
+
+theorem comma_source_fibers_observations:
+  assumes pair: "(C,D) \<in> comma_source_fibers summary"
+  shows "C \<in> comma_crt_source_classes summary" "D \<in> comma_crt_source_classes summary"
+    "comma_crt_label_control (fst (comma_crt_source_class_payload summary C)) =
+      comma_crt_label_control (fst (comma_crt_source_class_payload summary D))"
+    "comma_source_depth (comma_future_ordered_children (comma_crt_source_action_children summary))
+        (comma_crt_source_classes summary) C =
+      comma_source_depth (comma_future_ordered_children (comma_crt_source_action_children summary))
+        (comma_crt_source_classes summary) D"
+    "list_all2 (\<lambda>x y. (x,y) \<in> comma_source_fibers summary)
+      (comma_future_ordered_children (comma_crt_source_action_children summary) C)
+      (comma_future_ordered_children (comma_crt_source_action_children summary) D)"
+proof -
+  have inside: "(C,D) \<in> comma_source_fiber_step summary (comma_source_fibers summary)"
+    using pair by (simp only: comma_source_fibers_unfold[symmetric])
+  show "C \<in> comma_crt_source_classes summary" "D \<in> comma_crt_source_classes summary"
+    "comma_crt_label_control (fst (comma_crt_source_class_payload summary C)) =
+      comma_crt_label_control (fst (comma_crt_source_class_payload summary D))"
+    "comma_source_depth (comma_future_ordered_children (comma_crt_source_action_children summary))
+        (comma_crt_source_classes summary) C =
+      comma_source_depth (comma_future_ordered_children (comma_crt_source_action_children summary))
+        (comma_crt_source_classes summary) D"
+    "list_all2 (\<lambda>x y. (x,y) \<in> comma_source_fibers summary)
+      (comma_future_ordered_children (comma_crt_source_action_children summary) C)
+      (comma_future_ordered_children (comma_crt_source_action_children summary) D)"
+    using inside unfolding comma_source_fiber_step_def by auto
+qed
+
+lemma comma_source_fibers_liveness:
+  assumes pair: "(C,D) \<in> comma_source_fibers summary"
+  shows "comma_source_depth (comma_future_ordered_children (comma_crt_source_action_children summary))
+        (comma_crt_source_classes summary) C = None \<longleftrightarrow>
+      comma_source_depth (comma_future_ordered_children (comma_crt_source_action_children summary))
+        (comma_crt_source_classes summary) D = None"
+  using comma_source_fibers_observations(4)[OF pair] by simp
+
+theorem comma_source_fibers_physical_observations:
+  assumes checked: "comma_semantic_summary_checked (comma_graph_summary_height summary)
+      (comma_graph_summary_terminal summary)"
+    and valid: "comma_boundary_valid q" "comma_boundary_valid r"
+    and related: "(comma_crt_source_class summary q, comma_crt_source_class summary r)
+      \<in> comma_source_fibers summary"
+  shows "comma_crt_coarse_control (comma_semantic_total_macro q) =
+      comma_crt_coarse_control (comma_semantic_total_macro r)"
+    "comma_source_depth comma_semantic_total_children (set comma_boundary_states) q =
+      comma_source_depth comma_semantic_total_children (set comma_boundary_states) r"
+    "comma_all_branches_terminate comma_semantic_total_children q \<longleftrightarrow>
+      comma_all_branches_terminate comma_semantic_total_children r"
+    "list_all2 (\<lambda>x y. (x,y) \<in> comma_source_fibers summary)
+      (map (comma_crt_source_class summary) (comma_semantic_total_children q))
+      (map (comma_crt_source_class summary) (comma_semantic_total_children r))"
+proof -
+  have control: "comma_crt_label_control
+      (fst (comma_crt_source_class_payload summary (comma_crt_source_class summary x))) =
+      Some (comma_crt_coarse_control (comma_semantic_total_macro x))"
+    if admitted: "comma_boundary_valid x" for x
+    using comma_crt_source_coarse_ordered_action(1)[OF checked admitted]
+      comma_crt_source_class_registered[OF admitted, of summary]
+    by (simp add: comma_crt_source_control_lookup_def comma_crt_source_action_lookup_def
+        split: prod.splits)
+  show "comma_crt_coarse_control (comma_semantic_total_macro q) =
+      comma_crt_coarse_control (comma_semantic_total_macro r)"
+    using comma_source_fibers_observations(3)[OF related] control[OF valid(1)] control[OF valid(2)]
+    by simp
+  show depths: "comma_source_depth comma_semantic_total_children (set comma_boundary_states) q =
+      comma_source_depth comma_semantic_total_children (set comma_boundary_states) r"
+    using comma_source_fibers_observations(4)[OF related]
+      comma_crt_source_depth_correspondence[OF checked valid(1)]
+      comma_crt_source_depth_correspondence[OF checked valid(2)] by simp
+  show "comma_all_branches_terminate comma_semantic_total_children q \<longleftrightarrow>
+      comma_all_branches_terminate comma_semantic_total_children r"
+    using depths comma_crt_physical_source_depth[OF checked valid(1)]
+      comma_crt_physical_source_depth[OF checked valid(2)] by simp
+  show "list_all2 (\<lambda>x y. (x,y) \<in> comma_source_fibers summary)
+      (map (comma_crt_source_class summary) (comma_semantic_total_children q))
+      (map (comma_crt_source_class summary) (comma_semantic_total_children r))"
+    using comma_source_fibers_observations(5)[OF related]
+      comma_crt_source_ordered_action(2)[OF checked valid(1)]
+      comma_crt_source_ordered_action(2)[OF checked valid(2)] by simp
+qed
+
 ML \<open>
   val facts = @{thms comma_source_level_mono comma_source_depth_some
     comma_source_depth_none comma_source_level_children comma_source_level_fork
@@ -354,7 +524,11 @@ ML \<open>
     comma_source_depth_fork comma_source_level_uniform_list comma_source_termination_has_level
     comma_source_depth_termination comma_crt_source_level_correspondence
     comma_crt_source_depth_correspondence comma_crt_physical_source_depth
-    comma_crt_quotient_depth_termination comma_crt_source_depth_action};
+    comma_crt_quotient_depth_termination comma_crt_source_depth_action
+    comma_source_fiber_step_mono comma_source_fibers_unfold comma_source_fibers_largest
+    comma_source_quotient_children_closed comma_source_fibers_reflexive
+    comma_source_fibers_observations comma_source_fibers_liveness
+    comma_source_fibers_physical_observations};
   val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
     "source-derived ordered termination depth" facts;
   val _ = if null (Thm_Deps.all_oracles facts) andalso not (Thm_Deps.has_skip_proof facts)
