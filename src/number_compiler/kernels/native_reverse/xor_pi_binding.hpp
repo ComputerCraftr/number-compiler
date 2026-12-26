@@ -1,7 +1,7 @@
 #ifndef NUMBER_COMPILER_NATIVE_REVERSE_XOR_PI_BINDING_HPP
 #define NUMBER_COMPILER_NATIVE_REVERSE_XOR_PI_BINDING_HPP
 
-#include "xor_pi_source.hpp"
+#include "../native_common/certified_pi.hpp"
 #include "xor_rational_query.hpp"
 #include <Python.h>
 #include <array>
@@ -10,6 +10,26 @@
 #include <exception>
 
 namespace xor_pi_binding {
+// The query doubles source precision and may only request these bounded
+// stages. Shared refinement remains the source and cost authority.
+inline bool refine_source(
+    void *opaque, unsigned target,
+    std::array<std::uint8_t, xor_rational_query::max_digits> &digits) {
+    if (target != 0U && target != 8U && target != 16U && target != 32U) {
+        return false;
+    }
+    auto &context =
+        *static_cast<number_compiler::native::certified_pi::SourceContext *>(
+            opaque);
+    return number_compiler::native::certified_pi::refine(context, target,
+                                                         digits);
+}
+inline unsigned source_cost(void *opaque) {
+    return static_cast<number_compiler::native::certified_pi::SourceContext *>(
+               opaque)
+        ->source_cost;
+}
+
 template <auto build_bands, auto translate_error>
 PyObject *call(PyObject * /*unused*/, PyObject *args) {
     std::array<PyObject *, 5> fields{};
@@ -34,15 +54,16 @@ PyObject *call(PyObject * /*unused*/, PyObject *args) {
         values[3] > 512U || (values[4] != 2U && values[4] != 3U)) {
         Py_RETURN_NONE;
     }
-    xor_pi_source::Context context{static_cast<unsigned>(values[0])};
+    number_compiler::native::certified_pi::SourceContext context{
+        static_cast<unsigned>(values[0]),
+    };
     std::array<std::uint8_t, xor_rational_query::max_digits> digits{};
-    if (!xor_pi_source::refine(&context, 0U, digits)) {
+    if (!refine_source(&context, 0U, digits)) {
         Py_RETURN_NONE;
     }
     xor_rational_query::Source source(
-        static_cast<unsigned>(values[4]), context.offset + 3U,
-        xor_pi_source::refine, &context, context.source_cost,
-        xor_pi_source::precision_cost);
+        static_cast<unsigned>(values[4]), context.offset + 3U, refine_source,
+        &context, context.source_cost, source_cost);
     xor_rational_query::Proposal proposal;
     try {
         if (!xor_rational_query::issue_source(
