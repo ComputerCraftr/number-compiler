@@ -189,11 +189,193 @@ lemma even_checked_first_return_wrap:
     even_open_triple m d (last digits) (digits ! 0) (digits ! (1 mod length digits))"
   using even_period_wrap_seam[where prefix="[]" and m=m and d=d and units=units, OF assms] by simp
 
+lemma even_checked_returned_source_step:
+  fixes b q numerator :: nat and digits :: "nat list" and r :: "nat \<Rightarrow> nat"
+  assumes nonempty: "digits \<noteq> []" and start: "r 0 = numerator"
+    and returned: "r (length digits) = numerator"
+    and steps: "\<And>j. j < length digits \<Longrightarrow>
+      digits ! j = (b * r j) div q \<and> r (Suc j) = (b * r j) mod q"
+  shows "even_period_source [] digits j = (b * r (j mod length digits)) div q"
+    and "r (Suc j mod length digits) = (b * r (j mod length digits)) mod q"
+proof -
+  let ?p = "length digits"
+  have positive: "0 < ?p" using nonempty by simp
+  have index: "j mod ?p < ?p" using positive by simp
+  have digit: "digits ! (j mod ?p) = (b * r (j mod ?p)) div q"
+    using steps[OF index] by simp
+  show "even_period_source [] digits j = (b * r (j mod length digits)) div q"
+    using digit by (simp add: even_period_source_def)
+  have step: "r (Suc (j mod ?p)) = (b * r (j mod ?p)) mod q"
+    using steps[OF index] by simp
+  have next_remainder: "r (Suc j mod ?p) = r (Suc (j mod ?p))"
+  proof (cases "Suc (j mod ?p) = ?p")
+    case True
+    then show ?thesis using start returned by (simp only: mod_Suc if_True)
+  next
+    case False
+    then show ?thesis by (simp only: mod_Suc if_False)
+  qed
+  show "r (Suc j mod length digits) = (b * r (j mod length digits)) mod q"
+    using next_remainder step by simp
+qed
+
+text \<open>The checked source cycle also determines its periodic carry field.
+This is the infinite open-tail value, with no claim about execution of the
+Python producer or the native pair implementation.\<close>
+definition even_checked_periodic_carry_term :: "nat \<Rightarrow> nat \<Rightarrow> nat list \<Rightarrow> nat \<Rightarrow> real" where
+  "even_checked_periodic_carry_term b d digits j =
+    real (even_period_source [] digits j div d) * (1 / real b)^(Suc j)"
+
+lemma even_checked_weighted_word:
+  fixes b :: nat and digits :: "nat list"
+  assumes base: "0 < b" and within: "k \<le> length digits"
+  shows "real (even_owner_reverse_scan b 0 (take k digits)) / (real b)^k =
+    (\<Sum>j<k. real (digits ! j) / (real b)^(Suc j))"
+  using within
+proof (induction k)
+  case 0 then show ?case by simp
+next
+  case (Suc k)
+  have below: "k < length digits" using Suc.prems by simp
+  have old: "real (even_owner_reverse_scan b 0 (take k digits)) / (real b)^k =
+      (\<Sum>j<k. real (digits ! j) / (real b)^(Suc j))"
+    by (rule Suc.IH) (use below in simp)
+  have scan: "even_owner_reverse_scan b 0 (take (Suc k) digits) =
+      even_owner_reverse_scan b 0 (take k digits) * b + digits ! k"
+    by (simp add: take_Suc_conv_app_nth[OF below] even_owner_reverse_scan_value algebra_simps)
+  have nz: "(real b) \<noteq> 0" using base by simp
+  show ?case unfolding scan sum.lessThan_Suc
+    using old nz by (simp add: power_Suc of_nat_add of_nat_mult field_simps algebra_simps)
+qed
+
+lemma even_checked_periodic_carry_sum:
+  fixes m d q b :: nat and digits :: "nat list" and r :: "nat \<Rightarrow> nat"
+  assumes m: "0 < m" and d: "0 < d" and base: "b = m*d" "2 \<le> b"
+    and q: "0 < q" and nonempty: "digits \<noteq> []"
+    and bound: "\<And>j. j < length digits \<Longrightarrow> r j < q"
+    and steps: "\<And>j. j < length digits \<Longrightarrow>
+      digits ! j = (b * r j) div q \<and> r (Suc j) = (b * r j) mod q"
+  shows "(\<Sum>j. even_checked_periodic_carry_term b d digits j) =
+    real (even_owner_reverse_scan b 0 (map (\<lambda>digit. digit div d) digits)) /
+      real (b^(length digits)-1)"
+proof -
+  let ?p = "length digits"
+  let ?rho = "1 / real b"
+  let ?f = "even_checked_periodic_carry_term b d digits"
+  let ?word = "map (\<lambda>digit. digit div d) digits"
+  have p: "0 < ?p" using nonempty by simp
+  have bpos: "0 < b" using base(2) by simp
+  have b_real: "(0::real) < real b" using bpos by simp
+  have b_gt_one: "(1::real) < real b" using base(2) by simp
+  have rho: "0 < ?rho" "?rho < 1"
+    using b_real b_gt_one by (simp_all add: divide_less_eq)
+  have carry_bound: "even_period_source [] digits j div d < m" for j
+  proof -
+    let ?i = "j mod ?p"
+    have idx: "?i < ?p" using p by simp
+    have digit: "digits ! ?i = (b * r ?i) div q" using steps[OF idx] by simp
+    have incoming: "0 < m" by (rule m)
+    have carry: "digits ! ?i div d < m"
+      by (rule even_checked_trace_digit_carry(2)[OF m d base(1) q idx bound[OF idx] incoming digit])
+    show ?thesis using carry by (simp add: even_period_source_def)
+  qed
+  have majorant: "summable (\<lambda>j. real m * (?rho * ?rho^j))"
+    by (intro summable_mult) (rule summable_geometric; use rho in simp)
+  have summed: "summable ?f"
+  proof (rule summable_comparison_test'[OF majorant, where N=0])
+    fix j :: nat assume "0 \<le> j"
+    have c: "real (even_period_source [] digits j div d) \<le> real m"
+      using carry_bound[of j] by simp
+    have nonnegative: "0 \<le> ?rho^(Suc j)" using rho by simp
+    have compare: "real (even_period_source [] digits j div d) * ?rho^(Suc j) \<le>
+        real m * ?rho^(Suc j)" by (rule mult_right_mono[OF c nonnegative])
+    show "norm (?f j) \<le> real m * (?rho * ?rho^j)"
+      using compare rho by (simp add: even_checked_periodic_carry_term_def power_Suc norm_mult algebra_simps)
+  qed
+  have shifted: "?f (j+?p) = ?rho^?p * ?f j" for j
+    using even_period_source_shift[where prefix="[]" and n=j and cycle=digits]
+    by (simp add: even_checked_periodic_carry_term_def power_add algebra_simps)
+  have summed_shift: "(\<Sum>j. ?f (j+?p)) = ?rho^?p * (\<Sum>j. ?f j)"
+    by (simp only: shifted suminf_mult[OF summed])
+  have split: "(\<Sum>j. ?f j) = (\<Sum>j. ?f (j+?p)) + (\<Sum>j<?p. ?f j)"
+    by (rule suminf_split_initial_segment[OF summed])
+  have small: "?rho^?p < 1" using rho p by (simp add: power_less_one_iff)
+  have prefix: "(\<Sum>j<?p. ?f j) =
+      real (even_owner_reverse_scan b 0 ?word) / (real b)^?p"
+  proof -
+    have term: "?f j = real (?word ! j) / (real b)^(Suc j)" if "j < ?p" for j
+      using that b_real by (simp add: even_checked_periodic_carry_term_def
+        even_period_source_def power_divide)
+    have word: "real (even_owner_reverse_scan b 0 ?word) / (real b)^?p =
+        (\<Sum>j<?p. real (?word ! j) / (real b)^(Suc j))"
+      using even_checked_weighted_word[where b=b and digits="?word" and k="?p", OF bpos]
+      by simp
+    have sums: "(\<Sum>j<?p. ?f j) = (\<Sum>j<?p. real (?word ! j) / (real b)^(Suc j))"
+      by (rule sum.cong) (use term in auto)
+    show ?thesis using word sums by simp
+  qed
+  have pow: "1 < b^?p" by (rule one_less_power) (use base(2) p in auto)
+  have scale: "(real b)^?p - 1 \<noteq> 0" using pow by simp
+  have pow_le: "1 \<le> b^?p" using pow by simp
+  have nat_scale: "real (b^?p-1) = (real b)^?p - 1"
+    using of_nat_diff[OF pow_le] by simp
+  show ?thesis using split summed_shift small prefix b_real scale
+    by (simp add: nat_scale power_divide field_simps; linarith)
+qed
+
+theorem even_checked_proper_source_carry_field:
+  fixes m d q b numerator :: nat and digits :: "nat list" and r :: "nat \<Rightarrow> nat"
+  assumes m: "0 < m" and d: "0 < d" and base: "b = m*d" "2 \<le> b"
+    and proper: "0 < numerator" "numerator < q" and nonempty: "digits \<noteq> []"
+    and start: "r 0 = numerator" and returned: "r (length digits) = numerator"
+    and bound: "\<And>j. j < length digits \<Longrightarrow> r j < q"
+    and steps: "\<And>j. j < length digits \<Longrightarrow>
+      digits ! j = (b * r j) div q \<and> r (Suc j) = (b * r j) mod q"
+  shows "real (even_owner_reverse_scan b 0 digits) / real (b^(length digits)-1) =
+      real numerator / real q"
+    and "(real m * (real m*real numerator*real b*real (b^(length digits)-1) -
+      ((real b)^2-1)*real (even_owner_reverse_scan b 0 (map (\<lambda>digit. digit div d) digits))*real q)) /
+      (real q*real b*real (b^(length digits)-1)) =
+      real m * (real m*(real numerator/real q) - (((real b)^2-1)/real b) *
+        (\<Sum>j. even_checked_periodic_carry_term b d digits j))"
+proof -
+  have q: "0 < q" using proper by linarith
+  have bpos: "0 < b" using base(2) by simp
+  have len: "0 < length digits" using nonempty by simp
+  have pow: "1 < b^(length digits)" by (rule one_less_power) (use base(2) len in auto)
+  have scale: "0 < b^(length digits)-1" using pow by simp
+  have ratio: "real (even_owner_reverse_scan b 0 digits) / real (b^(length digits)-1) =
+      real numerator / real q"
+    by (rule even_checked_first_return_ratio(1)[OF base(2) proper nonempty start returned steps])
+  have carry: "(\<Sum>j. even_checked_periodic_carry_term b d digits j) =
+      real (even_owner_reverse_scan b 0 (map (\<lambda>digit. digit div d) digits)) /
+        real (b^(length digits)-1)"
+    by (rule even_checked_periodic_carry_sum[OF m d base q nonempty bound steps])
+  have field: "(real m*real numerator*real b*real (b^(length digits)-1) -
+      ((real b)^2-1)*real (even_owner_reverse_scan b 0 (map (\<lambda>digit. digit div d) digits))*real q) /
+      (real q*real b*real (b^(length digits)-1)) =
+      real m*(real numerator/real q) - (((real b)^2-1)/real b) *
+        (real (even_owner_reverse_scan b 0 (map (\<lambda>digit. digit div d) digits)) /
+          real (b^(length digits)-1))"
+    by (rule even_checked_right_raw_field) (use q bpos scale in simp_all)
+  show "real (even_owner_reverse_scan b 0 digits) / real (b^(length digits)-1) =
+      real numerator / real q" by (rule ratio)
+  show "(real m * (real m*real numerator*real b*real (b^(length digits)-1) -
+      ((real b)^2-1)*real (even_owner_reverse_scan b 0 (map (\<lambda>digit. digit div d) digits))*real q)) /
+      (real q*real b*real (b^(length digits)-1)) =
+      real m * (real m*(real numerator/real q) - (((real b)^2-1)/real b) *
+        (\<Sum>j. even_checked_periodic_carry_term b d digits j))"
+    using arg_cong[OF field, where f="\<lambda>x. real m*x"] carry
+    by (simp only: divide_inverse mult.assoc)
+qed
+
 ML \<open>
   val checked = @{thms even_checked_right_raw_field
     even_checked_reduction_preserves_ratio even_checked_fractional_ratio
     even_checked_ratio_with_source_wrap even_checked_trace_value
     even_checked_first_return_ratio even_checked_trace_digit_carry even_checked_first_return_wrap
+    even_checked_returned_source_step even_checked_weighted_word even_checked_periodic_carry_sum
+    even_checked_proper_source_carry_field
     even_checked_product_power_bound even_checked_sum_power_bound};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Untrusted open-period checked field";
