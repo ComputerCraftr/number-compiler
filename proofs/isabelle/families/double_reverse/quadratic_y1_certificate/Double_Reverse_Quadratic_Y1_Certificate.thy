@@ -39,9 +39,11 @@ proof -
   have approximation: "\<bar>of_int y1_S-of_int y1_F*(quadratic_seed_output 1 0 2)\<bar>+
     \<bar>of_int y1_K-of_int y1_F*(quadratic_seed_output 1 0 2)^2\<bar> \<le> (31/20::real)"
     using y1_total_approximation by (simp add: field_simps)
-  have err: "\<bar>of_int A*of_int y1_F+of_int B*of_int y1_S+of_int D*of_int y1_K\<bar> \<le> (31/20)*?H"
-    by (rule quadratic_relation_error[where Y="quadratic_seed_output 1 0 2" and e="31/20", OF _ _ bounds(2,3) approximation relation]) (simp_all add: field_simps)
   have hp: "0 < ?H" by (rule zero_less_power) simp
+  have ep: "(0::real) \<le> 31/20" by simp
+  have err: "\<bar>of_int A*of_int y1_F+of_int B*of_int y1_S+of_int D*of_int y1_K\<bar> \<le> (31/20)*?H"
+    by (rule quadratic_relation_error[where Y="quadratic_seed_output 1 0 2" and e="31/20",
+      OF hp ep bounds(2,3) approximation relation])
   have threshold_positive: "0 < 6*?H^2" by (intro mult_pos_pos zero_less_power hp; simp)
   have first_positive: "0 < (of_int y1_g00 :: real)"
     by (rule less_le_trans[OF threshold_positive y1_real_first])

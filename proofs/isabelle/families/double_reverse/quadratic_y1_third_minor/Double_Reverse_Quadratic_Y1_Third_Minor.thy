@@ -28,7 +28,11 @@ proof -
       (height_dot y1_F y1_S y1_K y1_u20 y1_u21 y1_u22 y1_u00 y1_u01 y1_u02)
       (height_dot y1_F y1_S y1_K y1_u20 y1_u21 y1_u22 y1_u10 y1_u11 y1_u12)
       (height_dot y1_F y1_S y1_K y1_u20 y1_u21 y1_u22 y1_u20 y1_u21 y1_u22)"
-    by (rule quadratic_third_minor_floor[OF unit, where B=86]) (use y1_second_coordinate_floor in \<open>simp_all add: y1_F_def\<close>)
+  proof (rule quadratic_third_minor_floor[OF unit, where B=86])
+    show "(0::int) \<le> 86" by simp
+    show "86*y1_F \<le> \<bar>y1_K\<bar>" by (rule y1_second_coordinate_floor)
+    show "0 \<le> y1_F" unfolding y1_F_def by (rule zero_le_power) simp
+  qed
   have fp: "y1_F = (10::int)^997" by (simp only: y1_F_def)
   have pow: "((10::int)^997)^2 = 10^1994"
     by (rule trans[OF power_mult[symmetric]], rule arg_cong[where f="power (10::int)"]) simp
