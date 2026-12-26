@@ -41,7 +41,7 @@ theorem five_physical_guarded_action:
       five_physical_ordered_inlet source h"
   defines "raw \<equiv> 5*decimal_reverse_block3 (source mod 1000) +
       five_physical_ordered_inlet source h"
-    and "growth \<equiv> if 1000 \<le> raw then 1 else 0"
+  defines "growth \<equiv> if 1000 \<le> raw then 1 else 0"
   shows "decimal_digit_count (five_reverse_step source) = 3+h+growth"
     and "five_reverse_guarded_border_action (source div 10^h) (source mod 1000)
       (five_physical_ordered_inlet source h) =
