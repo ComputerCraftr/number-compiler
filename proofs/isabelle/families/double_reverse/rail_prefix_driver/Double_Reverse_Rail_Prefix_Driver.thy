@@ -28,7 +28,7 @@ proof -
     by (rule seed196_physical_decimal)
   have fit: "150 < length (rail_151_row n)" using rail_151_room[of n] by arith
   have next_fit: "150 \<le> length (reflected_physical_word 2 (rail_151_row n))"
-    using rail_151_room[of "Suc n"] by (simp only: step) arith
+    using rail_151_room[of "Suc n"] by (simp only: step; arith)
   show ?thesis
   proof (cases "even n")
     case False
@@ -69,7 +69,8 @@ qed
 
 lemma rail_151_digit_period:
   "rail_151_digit (n+384) = rail_151_digit n"
-  unfolding rail_151_digit_def by (simp only: add.assoc seed196_cut151_period384)
+  using seed196_cut151_period384[of n]
+  by (simp only: rail_151_digit_def add.assoc)
 
 lemma rail_151_prefix_action_period:
   "rail_151_prefix_action (n+384) prefix = rail_151_prefix_action n prefix"
@@ -83,9 +84,9 @@ proof (induction n)
   then show ?case using returned by simp
 next
   case (Suc n)
-  have next: "Suc n + 384 = Suc (n+384)" by simp
+  have next_index: "Suc n + 384 = Suc (n+384)" by simp
   show ?case
-    by (simp only: next rail_151_prefix_physical_step rail_151_prefix_action_period Suc.IH)
+    by (simp only: next_index rail_151_prefix_physical_step rail_151_prefix_action_period Suc.IH)
 qed
 
 lemma rail_151_prefix_mod:
