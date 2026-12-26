@@ -1,5 +1,5 @@
 theory Comma_CRT_Paired_Heads
-  imports Comma_CRT_Known_Full_Heads.Comma_CRT_Known_Full_Heads
+  imports Comma_CRT_North_Six.Comma_CRT_North_Six
 begin
 
 text \<open>Both sides must use the same indexed rows, class dispatcher and
@@ -12,14 +12,7 @@ lemma comma_crt_paired_head_binding:
   shows "comma_future_head_row_binding rows read_class output (kind,d,phase)"
   by (cases kind) (rule north, rule zero)
 
-local_setup \<open>
-  let
-    open Comma_CRT_N7_Full_Head
-    fun issue_pair d =
-      issue_head Source.North d ("n" ^ string_of_int d) #>
-      issue_head Source.Zero d ("z" ^ string_of_int d)
-  in issue_pair 6 end
-\<close>
+local_setup \<open>Comma_CRT_N7_Full_Head.issue_head Comma_CRT_Source_Partition.Zero 6 "z6"\<close>
 
 lemmas comma_crt_six_binding = comma_crt_paired_head_binding
   [OF comma_crt_n6_full_head_binding comma_crt_z6_full_head_binding]
