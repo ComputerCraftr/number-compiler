@@ -25,22 +25,12 @@ def test_real_spatial_band_cli(
     assert band["start"] == 0
     assert band["coordinate"] == "radix_relative_left_to_right"
     assert len(band["digits"]) == 3
-    if family != "2rev10":
-        assert (
-            main(
-                args + ["--root-band-start", "0", "--root-band-count", "3"],
-                shared_cache=False,
-            )
-            == 0
-        )
-        assert json.loads(capsys.readouterr().out) == packet
 
 
 @pytest.mark.parametrize(
     "family,extra",
     [
         ("2rev10", ["--spatial-band-start", "0"]),
-        ("5rev10", ["--root-band-start", "0", "--spatial-band-count", "3"]),
         ("2rev6", ["--spatial-band-start", "0"]),
         ("5rev10", ["--info", "spatial.digit-band", "--spatial-band-start", "0"]),
     ],
@@ -55,7 +45,7 @@ def test_real_band_rejects_incomplete_or_mixed(
     assert capsys.readouterr().err
 
 
-def test_unused_integer_band_and_hidden_alias(
+def test_unused_integer_band_and_help(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     assert (
@@ -87,7 +77,7 @@ def test_unused_integer_band_and_hidden_alias(
 @pytest.mark.parametrize("family", ["xor2rev8", "xor3rev8"])
 @pytest.mark.parametrize("seed", ["1/7", "sqrt(2)", "120+pi"])
 @pytest.mark.parametrize("start", [-2, 0, 2])
-def test_xor_real_spatial_and_legacy_windows_agree(
+def test_xor_real_spatial_windows_match_literal_reference(
     family: str, seed: str, start: int, capsys: pytest.CaptureFixture[str]
 ) -> None:
     count = 5
@@ -103,35 +93,13 @@ def test_xor_real_spatial_and_legacy_windows_agree(
         main([*base, "--info", "spatial.digit-band", *spatial], shared_cache=False) == 0
     )
     assert json.loads(capsys.readouterr().out) == packet
+    from tests.api.test_xor_fixed_marker_band import finite_sheet_reference
+    from tests.api.test_xor_real import octal_window_reference_source
+
+    value = octal_window_reference_source(seed)
     exponent = -(start + count - 1)
-    assert (
-        main(
-            [
-                *base,
-                "--xor-real-band-start",
-                str(exponent),
-                "--xor-real-band-count",
-                str(count),
-            ],
-            shared_cache=False,
-        )
-        == 0
-    )
-    legacy = json.loads(capsys.readouterr().out)
-    assert set(legacy) == {
-        "family",
-        "scope",
-        "integer_width",
-        "start_exponent",
-        "digits",
-        "carry_refinement_digits",
-        "full_real_scalar_proved",
-        "finite_high_support_proved",
-    }
-    assert legacy["start_exponent"] == exponent
-    assert legacy["full_real_scalar_proved"] is False
-    assert legacy["finite_high_support_proved"] is False
-    assert band["digits"] == list(reversed(legacy["digits"]))
+    expected = finite_sheet_reference(value, int(family[3]), exponent, count)
+    assert band["digits"] == list(reversed(expected))
 
 
 @pytest.mark.parametrize(
@@ -139,14 +107,6 @@ def test_xor_real_spatial_and_legacy_windows_agree(
     [
         ["--spatial-band-start", "0"],
         ["--spatial-band-count", "2"],
-        [
-            "--spatial-band-start",
-            "0",
-            "--spatial-band-count",
-            "2",
-            "--xor-real-band-start",
-            "0",
-        ],
         [
             "--spatial-band-start",
             "0",
@@ -247,11 +207,27 @@ def test_affine_and_factorial_unit_only(
         "json",
         "--max-state-bits",
     ]
-    for prefix in ("spatial", "xor-real"):
-        band = [f"--{prefix}-band-start", "0", f"--{prefix}-band-count", "1"]
-        assert main([*base, "40", *band], shared_cache=False) == 0
-        packet = json.loads(capsys.readouterr().out)
-        view = packet["info"]["spatial.digit-band"] if prefix == "spatial" else packet
-        assert view["digits"] == [unit]
-        assert main([*base, "2", *band], shared_cache=False) == 2
-        assert json.loads(capsys.readouterr().out)["status"] == "budget_exhausted"
+    band = ["--spatial-band-start", "0", "--spatial-band-count", "1"]
+    assert main([*base, "40", *band], shared_cache=False) == 0
+    packet = json.loads(capsys.readouterr().out)
+    assert packet["info"]["spatial.digit-band"]["digits"] == [unit]
+    assert main([*base, "2", *band], shared_cache=False) == 2
+    assert json.loads(capsys.readouterr().out)["status"] == "budget_exhausted"
+
+
+@pytest.mark.parametrize(
+    "family,flag",
+    [
+        ("5rev10", "--root-band-start"),
+        ("2rev6", "--root-band-count"),
+        ("xor2rev8", "--xor-real-band-start"),
+        ("xor3rev8", "--xor-real-band-count"),
+    ],
+)
+def test_removed_real_band_flags_are_rejected(
+    family: str, flag: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(SystemExit) as exc:
+        main([family, "--seed", "sqrt(2)", "--nth", "2", flag, "1"], shared_cache=False)
+    assert exc.value.code == 2
+    assert "unrecognized arguments" in capsys.readouterr().err

@@ -104,7 +104,7 @@ def test_open_pair_is_reached_from_root_cli(
             "11",
         ]
         if family == "2rev10"
-        else ["--root-band-start", "8", "--root-band-count", "11"]
+        else ["--spatial-band-start", "8", "--spatial-band-count", "11"]
     )
     args = [family, "--seed", "sqrt(2)", "--nth", "2", "--format", "json", *band]
     monkeypatch.delenv("NUMBER_COMPILER_EXPERIMENTAL_OPEN_H", raising=False)

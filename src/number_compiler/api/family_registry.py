@@ -405,9 +405,9 @@ _CAPABILITY_ENTRIES: dict[FamilyId, FamilySpec] = {
         observer_options=(
             (
                 "modulus",
-                OptionSpec(
-                    257,
-                    (
+                replace(
+                    _COMMON_OBSERVER_OPTIONS["modulus"],
+                    information=(
                         ObservationId.ARITHMETIC_MODULAR,
                         ObservationId.ARITHMETIC_TWISTED,
                         ObservationId.ARITHMETIC_HASSE,
@@ -415,57 +415,31 @@ _CAPABILITY_ENTRIES: dict[FamilyId, FamilySpec] = {
                         ObservationId.ARITHMETIC_TROPICAL,
                         ObservationId.ARITHMETIC_FACTOR,
                     ),
-                    flag_name="arithmetic_modulus",
                 ),
             ),
             (
                 "precision",
-                OptionSpec(
-                    8,
-                    (ObservationId.ARITHMETIC_HENSEL,),
-                    flag_name="arithmetic_hensel_precision",
-                ),
-            ),
-            (
-                "target",
-                OptionSpec(
-                    0,
-                    (ObservationId.ARITHMETIC_HENSEL,),
-                    flag_name="arithmetic_hensel_target",
-                ),
-            ),
-            (
-                "s_weight",
-                OptionSpec(
-                    1,
-                    (ObservationId.ARITHMETIC_TROPICAL,),
-                    flag_name="arithmetic_tropical_s_weight",
-                ),
-            ),
-            (
-                "z_weight",
-                OptionSpec(
-                    1,
-                    (ObservationId.ARITHMETIC_TROPICAL,),
-                    flag_name="arithmetic_tropical_z_weight",
+                replace(
+                    _COMMON_OBSERVER_OPTIONS["precision"],
+                    information=(ObservationId.ARITHMETIC_HENSEL,),
                 ),
             ),
         )
+        + _opts("target", "s_weight", "z_weight")
         + (
             (
                 "twisted_width",
-                OptionSpec(
-                    2,
-                    (ObservationId.ARITHMETIC_TWISTED,),
-                    flag_name="arithmetic_twisted_width",
+                replace(
+                    _COMMON_OBSERVER_OPTIONS["width"],
+                    information=(ObservationId.ARITHMETIC_TWISTED,),
                 ),
             ),
             (
                 "twisted_sign",
-                OptionSpec(
-                    -1,
-                    (ObservationId.ARITHMETIC_TWISTED,),
-                    flag_name="arithmetic_twisted_sign",
+                replace(
+                    _COMMON_OBSERVER_OPTIONS["sign"],
+                    flag_name="sign",
+                    information=(ObservationId.ARITHMETIC_TWISTED,),
                 ),
             ),
             (

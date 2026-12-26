@@ -5,6 +5,7 @@ import io
 import json
 from collections.abc import Callable
 from fractions import Fraction
+from typing import cast
 from unittest.mock import patch
 
 from number_compiler.api.cli import main
@@ -59,8 +60,8 @@ def check_case(family: str, seed: str, expected_source: Fraction | RootSeed) -> 
             seed,
             "--nth",
             "2",
-            "--xor-real-band-start=-2",
-            "--xor-real-band-count",
+            "--spatial-band-start=0",
+            "--spatial-band-count",
             "3",
             "--format",
             "json",
@@ -86,8 +87,13 @@ def check_case(family: str, seed: str, expected_source: Fraction | RootSeed) -> 
         status, packet = execute(upper)
         assert status == 0 and entered == [expected_source]
         assert charges and all(type(n) is int and n >= 0 for n in charges)
-        assert packet["scope"] == "fixed_marker_two_step_digit_band"
-        assert packet["full_real_scalar_proved"] is False
+        info = packet["info"]
+        assert isinstance(info, dict)
+        band = cast(dict[str, object], info)["spatial.digit-band"]
+        assert isinstance(band, dict)
+        digits = cast(dict[str, object], band)["digits"]
+        assert isinstance(digits, list)
+        assert band["start"] == 0 and len(cast(list[object], digits)) == 3
         status, packet = execute(upper - 1)
         assert status == 2 and packet["status"] == "budget_exhausted"
         assert entered == [expected_source] and charges

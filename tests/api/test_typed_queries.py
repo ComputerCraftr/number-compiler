@@ -252,9 +252,46 @@ def test_twisted_option_family_specific_admission_is_preserved() -> None:
 
 
 @pytest.mark.parametrize(
-    ("args", "family"),
+    ("family", "args"),
     [
-        (
+        ("collatz", ["--seed", "3", "--events", "1"]),
+        ("antihydra", ["--nth", "1", "--no-value"]),
+    ],
+)
+def test_twisted_options_reach_public_cli(
+    family: str, args: list[str], capsys: pytest.CaptureFixture[str]
+) -> None:
+    from number_compiler.api.cli import main
+
+    request = [family, *args, "--info", "arithmetic.twisted", "--format", "json"]
+    options = ["--modulus", "11", "--spatial-width", "3", "--sign", "1"]
+    assert main([*request, *options], shared_cache=False) == 0
+    packet = json.loads(capsys.readouterr().out)
+    assert packet["family"] == family
+    assert packet["info"]["arithmetic.twisted"]["status"] == "available"
+    assert main([*request, "--precision", "8"], shared_cache=False) == 2
+
+
+@pytest.mark.parametrize(
+    "old",
+    [
+        "modulus",
+        "twisted-width",
+        "twisted-sign",
+        "hensel-precision",
+        "hensel-target",
+        "tropical-s-weight",
+        "tropical-z-weight",
+    ],
+)
+def test_collatz_rejects_retired_arithmetic_option(
+    old: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from number_compiler.api.cli import main
+
+    flag = f"--arithmetic-{old}"
+    with pytest.raises(SystemExit) as caught:
+        main(
             [
                 "collatz",
                 "--seed",
@@ -263,44 +300,10 @@ def test_twisted_option_family_specific_admission_is_preserved() -> None:
                 "1",
                 "--info",
                 "arithmetic.twisted",
-                "--arithmetic-modulus",
-                "11",
-                "--arithmetic-twisted-width",
-                "3",
-                "--arithmetic-twisted-sign",
+                flag,
                 "1",
-                "--format",
-                "json",
             ],
-            "collatz",
-        ),
-        (
-            [
-                "antihydra",
-                "--nth",
-                "1",
-                "--no-value",
-                "--info",
-                "arithmetic.twisted",
-                "--modulus",
-                "11",
-                "--spatial-width",
-                "3",
-                "--sign",
-                "1",
-                "--format",
-                "json",
-            ],
-            "antihydra",
-        ),
-    ],
-)
-def test_twisted_options_reach_public_cli(
-    args: list[str], family: str, capsys: pytest.CaptureFixture[str]
-) -> None:
-    from number_compiler.api.cli import main
-
-    assert main(args, shared_cache=False) == 0
-    packet = json.loads(capsys.readouterr().out)
-    assert packet["family"] == family
-    assert packet["info"]["arithmetic.twisted"]["status"] == "available"
+            shared_cache=False,
+        )
+    assert caught.value.code == 2
+    assert f"unrecognized arguments: {flag}" in capsys.readouterr().err

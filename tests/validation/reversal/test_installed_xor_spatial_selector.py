@@ -1,4 +1,4 @@
-"""Installed XOR real windows preserve signed coordinate and legacy ordering."""
+"""Installed XOR real windows preserve signed spatial coordinates."""
 
 import json
 from functools import partial
@@ -16,7 +16,7 @@ pytestmark = pytest.mark.validation
 
 
 @pytest.mark.parametrize("mode", ("native", "pure"))
-def test_installed_xor_spatial_and_legacy_windows(
+def test_installed_xor_spatial_windows(
     mode: Literal["native", "pure"], tmp_path: Path
 ) -> None:
     python = find_installed_interpreter(mode)
@@ -31,17 +31,15 @@ def test_installed_xor_spatial_and_legacy_windows(
             canonical = json.loads(cli(*base, *spatial).stdout)["info"][
                 "spatial.digit-band"
             ]
-            legacy = json.loads(
-                cli(
-                    *base, "--xor-real-band-start", "-3", "--xor-real-band-count", "5"
-                ).stdout
-            )
+            from tests.api.test_xor_fixed_marker_band import finite_sheet_reference
+            from tests.api.test_xor_real import octal_window_reference_source
+
+            source = octal_window_reference_source(seed)
+            expected = finite_sheet_reference(source, int(family[3]), -3, 5)
             assert canonical["start"] == -1
             assert canonical["coordinate"] == "radix_relative_left_to_right"
-            assert canonical["digits"] == list(reversed(legacy["digits"]))
-            assert legacy["start_exponent"] == -3
-            assert legacy["finite_high_support_proved"] is False
-            cli(*base, *spatial, "--xor-real-band-start", "-3", expected=2)
+            assert canonical["digits"] == list(reversed(expected))
+            cli(*base, "--xor-real-band-start", "-3", expected=2)
 
 
 @pytest.mark.parametrize("mode", ("native", "pure"))

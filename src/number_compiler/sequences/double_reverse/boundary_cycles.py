@@ -49,52 +49,6 @@ class BoundaryRelation:
             raise ValueError("boundary relation must be either edges or shrink")
 
 
-# Canonical SCCs of the complete nonshrinking edge graph. The first is
-# forward-closed for every inward carry; the other three have explicit exits.
-_C0 = frozenset(
-    {
-        (1, 7, 4, 2),
-        (1, 7, 6, 8),
-        (1, 7, 8, 8),
-        (4, 8, 4, 2),
-        (4, 8, 6, 8),
-        (4, 8, 8, 8),
-        (4, 9, 4, 2),
-        (4, 9, 6, 8),
-        (4, 9, 8, 8),
-    }
-)
-_C1 = frozenset(
-    {
-        (1, 6, 6, 8),
-        (1, 6, 8, 8),
-        (1, 7, 2, 2),
-        (4, 5, 4, 2),
-        (4, 8, 0, 8),
-        (4, 9, 0, 8),
-    }
-)
-_C2 = frozenset(
-    {
-        (1, 6, 4, 2),
-        (1, 7, 0, 8),
-        (4, 5, 6, 8),
-        (4, 5, 8, 8),
-        (4, 8, 2, 2),
-        (4, 9, 2, 2),
-    }
-)
-_C3 = frozenset(
-    {
-        (1, 6, 0, 8),
-        (1, 6, 2, 2),
-        (4, 5, 0, 8),
-        (4, 5, 2, 2),
-    }
-)
-CANDIDATE_COMPONENTS = (_C0, _C1, _C2, _C3)
-
-
 def edge_from_digits(digits: str) -> Edge:
     """Return canonical two-cell boundary (requires width >= 5)."""
     if (
@@ -142,6 +96,51 @@ def boundary_steps(edge: Edge) -> BoundaryRelation:
         ),
         False,
     )
+
+
+def boundary_component_order(
+    component: frozenset[Edge],
+) -> tuple[int, int, tuple[Edge, ...]]:
+    """Keep public component IDs stable, including the two six-state cycles."""
+    exits = sum(
+        step.target not in component
+        for edge in component
+        for step in boundary_steps(edge).steps
+    )
+    return -len(component), exits, tuple(sorted(component))
+
+
+def _candidate_components() -> tuple[frozenset[Edge], ...]:
+    # The leading face depends only on the old trailing face, and the
+    # trailing face only on the old leading face. Repeated image restriction
+    # therefore contains every cyclic state without enumerating 9,000 edges.
+    from number_compiler.arithmetic.automata.strong_components import cyclic_components
+
+    heads = {(a, b) for a in range(1, 10) for b in range(10)}
+    tails = {(y, z) for y in range(10) for z in range(10)}
+    while True:
+        next_heads = {
+            step.target[:2]
+            for y, z in tails
+            for step in boundary_steps((1, 0, y, z)).steps
+        }
+        next_tails = {
+            boundary_steps((a, b, 0, 5)).steps[0].target[2:] for a, b in heads
+        }
+        if next_heads == heads and next_tails == tails:
+            break
+        heads, tails = next_heads, next_tails
+    nodes = {(a, b, y, z) for a, b in heads for y, z in tails}
+    graph = {
+        edge: tuple(
+            step.target for step in boundary_steps(edge).steps if step.target in nodes
+        )
+        for edge in nodes
+    }
+    return tuple(sorted(cyclic_components(graph), key=boundary_component_order))
+
+
+CANDIDATE_COMPONENTS = _candidate_components()
 
 
 def width_change(source: str) -> int:

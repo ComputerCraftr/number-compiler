@@ -7,6 +7,9 @@ import pytest
 from number_compiler.api.cli import main
 from number_compiler.sequences.double_reverse import boundary_cycles
 from number_compiler.sequences.double_reverse import boundary_graph_observation as owner
+from number_compiler.sequences.double_reverse.boundary_cycles import (
+    CANDIDATE_COMPONENTS,
+)
 from number_compiler.sequences.double_reverse.boundary_graph_observation import (
     EDGE_BOUND,
     STATE_BOUND,
@@ -56,6 +59,11 @@ def test_registered_double_reversal_candidate_and_literal_source(
     )
     packet = json.loads(capsys.readouterr().out)["info"]["temporal.scc"]
     assert len(packet["candidate"]["components"]) == 4
+    for index, component in enumerate(packet["candidate"]["components"]):
+        assert component["identifier"] == index
+        assert {tuple(edge) for edge in component["states"]} == CANDIDATE_COMPONENTS[
+            index
+        ]
     assert packet["candidate"]["states"] == 9000
     assert packet["source_guard"]["status"] == "available"
     assert packet["source_guard"]["repeat_certified"] is False

@@ -20,7 +20,7 @@ from number_compiler.api.query_types import (
     TwoReverseFourteenTermQuery,
     TwoReverseSixTermQuery,
 )
-from number_compiler.api.radix_seed_options import MULTIPLY_SEED, ROOT_BAND_OPTIONS
+from number_compiler.api.radix_seed_options import MULTIPLY_SEED, RADIX_WORK_OPTIONS
 
 
 def specs() -> tuple[FamilySpec, FamilySpec, FamilySpec]:
@@ -43,7 +43,7 @@ def specs() -> tuple[FamilySpec, FamilySpec, FamilySpec]:
             ),
             term_observation=ObservationValueBinding(InformationOptions),
             observer_options=(
-                *ROOT_BAND_OPTIONS,
+                *RADIX_WORK_OPTIONS,
                 *(
                     (name, replace(option, information=()))
                     for name, option in SPATIAL_BAND_OPTIONS

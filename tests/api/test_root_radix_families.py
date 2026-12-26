@@ -52,9 +52,9 @@ def test_root_window_matches_two_pass_digits(
                     "sqrt(2)",
                     "--nth",
                     str(2 * pair),
-                    "--root-band-start",
+                    "--spatial-band-start",
                     "8",
-                    "--root-band-count",
+                    "--spatial-band-count",
                     "10",
                     "--format",
                     "json",
@@ -83,7 +83,14 @@ def test_root_cli_perfect_power_and_refusals(
     )
     assert main([family, "--seed", "1/2", "--nth", "2"], shared_cache=False) == 0
     assert capsys.readouterr().out == perfect
-    flags = ["--root-band-start", "0", "--root-band-count", "8", "--format", "json"]
+    flags = [
+        "--spatial-band-start",
+        "0",
+        "--spatial-band-count",
+        "8",
+        "--format",
+        "json",
+    ]
     assert (
         main([family, "--seed", "root(3,2)", "--nth", "2", *flags], shared_cache=False)
         == 0
@@ -116,9 +123,9 @@ def test_root_cli_perfect_power_and_refusals(
                 "sqrt(2)",
                 "--nth",
                 "2",
-                "--root-band-start",
+                "--spatial-band-start",
                 "0",
-                "--root-band-count",
+                "--spatial-band-count",
                 "4097",
             ],
             shared_cache=False,
@@ -160,7 +167,14 @@ def test_sixth_radix_threshold(
     # The irrational neighbours collapse to the same binary64 approximation.
     source = Fraction(2**60 + delta, 9 * 2**60)
     args = ["3rev6", "--nth", "2", "--seed"]
-    band = ["--root-band-start", "0", "--root-band-count", "3", "--format", "json"]
+    band = [
+        "--spatial-band-start",
+        "0",
+        "--spatial-band-count",
+        "3",
+        "--format",
+        "json",
+    ]
     assert main([*args, f"root(2,{source})", *band], shared_cache=False) == 0
     packet = json.loads(capsys.readouterr().out)
     assert packet["info"]["spatial.digit-band"]["digits"] == digits

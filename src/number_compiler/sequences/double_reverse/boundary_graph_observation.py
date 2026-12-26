@@ -8,6 +8,7 @@ from itertools import product
 from number_compiler.arithmetic.automata.strong_components import cyclic_components
 from number_compiler.sequences.double_reverse.boundary_cycles import (
     Edge,
+    boundary_component_order,
     boundary_steps,
 )
 
@@ -60,9 +61,7 @@ def boundary_graph_observation(
         node: tuple(step.target for step in relation.steps)
         for node, relation in relations.items()
     }
-    components = sorted(
-        cyclic_components(graph), key=lambda group: (-len(group), sorted(group))
-    )
+    components = sorted(cyclic_components(graph), key=boundary_component_order)
     groups = tuple(
         BoundaryComponent(
             identifier,

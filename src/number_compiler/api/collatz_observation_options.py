@@ -111,10 +111,10 @@ class CollatzEventObservationOptions:
     def __post_init__(self) -> None:
         validate_info_names(self.info)
         validate_coefficient_modulus(self.modulus, minimum=1)
-        validate_cylinder_width(self.twisted_width, "--arithmetic-twisted-width")
+        validate_cylinder_width(self.twisted_width, "--spatial-width")
         require_integer(self.hasse_order, "--arithmetic-hasse-order", 1, 8)
         require_integer(self.precision, "--precision", 0, 4096)
-        require_integer(self.twisted_sign, "--arithmetic-twisted-sign")
+        require_integer(self.twisted_sign, "--sign")
         validate_cylinder_signs(
             self.twisted_sign, message="cylinder sign must be -1 or +1"
         )

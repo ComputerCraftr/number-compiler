@@ -549,10 +549,8 @@ def parse_request(
             FamilyId.TWO_REVERSE_SIX,
             FamilyId.THREE_REVERSE_SIX,
             FamilyId.TWO_REVERSE_FOURTEEN,
-        ) and {"root_band_start", "root_band_count", "max_radix_work"} & set(
-            getattr(args, "_specified", {})
-        ):
-            raise ValueError("root band bounds require an irrational root seed")
+        ) and {"max_radix_work"} & set(getattr(args, "_specified", {})):
+            raise ValueError("radix work limit requires an irrational root seed")
         if demanded_family in (
             FamilyId.TWO_REVERSE_SIX,
             FamilyId.THREE_REVERSE_SIX,
@@ -737,8 +735,7 @@ def _square_root_double_reverse_request(
     is_enclosed = isinstance(args.seed, CertifiedReal)
     specified = set(getattr(args, "_specified", {}))
     spatial = {"spatial_band_start", "spatial_band_count"}
-    legacy = {"root_band_start", "root_band_count"}
-    allowed |= legacy | {"max_radix_work"}
+    allowed.add("max_radix_work")
     if args.nth is None or args.info not in (
         [],
         [ObservationId.SPATIAL_DIGIT_BAND.value],
@@ -746,29 +743,16 @@ def _square_root_double_reverse_request(
         raise ValueError("root source requires --nth and a digit-band selection")
     if specified - allowed:
         raise ValueError("unsupported option for root source")
-    if specified & spatial and specified & legacy:
-        raise ValueError("cannot mix spatial-band and root-band options")
-    selected = spatial if specified & spatial else legacy
     if (
-        specified & selected
-        and not selected <= specified
-        and not (
-            family is FamilyId.DOUBLE_REVERSE and selected == spatial and args.info
-        )
+        specified & spatial
+        and not spatial <= specified
+        and not (family is FamilyId.DOUBLE_REVERSE and args.info)
     ):
         raise ValueError("requires --spatial-band-start and --spatial-band-count")
-    if selected == spatial:
-        band_start, band_count = args.spatial_band_start, args.spatial_band_count
-    else:
-        band_start = getattr(args, "root_band_start", None)
-        band_count = getattr(args, "root_band_count", None)
-    default_enclosed = (
-        is_enclosed and not specified & (spatial | legacy) and not args.info
-    )
-    if not specified & (spatial | legacy) and not default_enclosed:
-        if family is FamilyId.DOUBLE_REVERSE and args.info:
-            band_start, band_count = args.spatial_band_start, args.spatial_band_count
-        else:
+    band_start, band_count = args.spatial_band_start, args.spatial_band_count
+    default_enclosed = is_enclosed and not specified & spatial and not args.info
+    if not specified & spatial and not default_enclosed:
+        if family is not FamilyId.DOUBLE_REVERSE or not args.info:
             raise ValueError("requires --spatial-band-start and --spatial-band-count")
     from number_compiler.api.spatial_band_observation import admit_bounds
 

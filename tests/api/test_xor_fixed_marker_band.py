@@ -106,18 +106,18 @@ def test_fixed_marker_cli_is_band_only_and_checks_caps(
         "sqrt(2)",
         "--nth",
         "2",
-        "--xor-real-band-start",
-        "-2",
-        "--xor-real-band-count",
+        "--spatial-band-start",
+        "-3",
+        "--spatial-band-count",
         "6",
         "--format",
         "json",
     ]
     assert main(args, shared_cache=False) == 0
     packet = json.loads(capsys.readouterr().out)
-    assert packet["scope"] == "fixed_marker_two_step_digit_band"
-    assert packet["full_real_scalar_proved"] is False
-    assert len(packet["digits"]) == 6
+    band = packet["info"]["spatial.digit-band"]
+    assert band["start"] == -3
+    assert len(band["digits"]) == 6
     assert main([*args, "--xor-max-cut-work", "1"], shared_cache=False) == 2
     assert json.loads(capsys.readouterr().out)["status"] == "budget_exhausted"
 
@@ -258,9 +258,9 @@ def test_checked_band_rejects_each_mutated_witness_field(
                     "8/7",
                     "--nth",
                     "2",
-                    "--xor-real-band-start",
-                    "-2",
-                    "--xor-real-band-count",
+                    "--spatial-band-start",
+                    "-3",
+                    "--spatial-band-count",
                     "6",
                     "--format",
                     "json",
@@ -334,9 +334,9 @@ def test_cli_matches_small_witness_projection(
                 "8/7",
                 "--nth",
                 "2",
-                "--xor-real-band-start",
-                "-2",
-                "--xor-real-band-count",
+                "--spatial-band-start",
+                "0",
+                "--spatial-band-count",
                 "3",
                 "--format",
                 "json",
@@ -346,14 +346,8 @@ def test_cli_matches_small_witness_projection(
         == 0
     )
     packet = json.loads(capsys.readouterr().out)
-    assert (
-        packet["integer_width"],
-        packet["start_exponent"],
-        packet["digits"],
-        packet["carry_refinement_digits"],
-    ) == (1, -2, [5, 5, 5], 1)
-    assert packet["scope"] == "fixed_marker_two_step_digit_band"
-    assert packet["full_real_scalar_proved"] is False
+    band = packet["info"]["spatial.digit-band"]
+    assert (band["start"], band["digits"]) == (0, [5, 5, 5])
     assert captured == [
         FixedMarkerWitness(
             (1,),

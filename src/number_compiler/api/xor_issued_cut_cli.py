@@ -156,42 +156,27 @@ def execute_xor_fixed_marker_band(
             )
         )
         return 0
+    if request.spatial_start is None:
+        raise ValueError("fixed-marker band requires spatial coordinates")
     band = value.band(request.start, request.count)
-    if request.spatial_start is not None:
-        from number_compiler.api.observation_types import IndexUnit
-        from number_compiler.api.output_schema import query_result
+    from number_compiler.api.observation_types import IndexUnit
+    from number_compiler.api.output_schema import query_result
 
-        packet = query_result(
-            family=request.family.value,
-            index=2,
-            index_unit=IndexUnit.ITERATIONS.value,
-            output_base=8,
-            value=None,
-            info={
-                ObservationId.SPATIAL_DIGIT_BAND.value: {
-                    "digits": list(reversed(band.digits)),
-                    "start": request.spatial_start,
-                    "coordinate": "radix_relative_left_to_right",
-                }
-            },
-        )
-        print(json.dumps(packet, sort_keys=True))
-        return 0
-    print(
-        json.dumps(
-            {
-                "family": request.family.value,
-                "scope": "fixed_marker_two_step_digit_band",
-                "integer_width": band.integer_width,
-                "start_exponent": band.start,
-                "digits": list(band.digits),
-                "carry_refinement_digits": band.carry_refinement_digits,
-                "full_real_scalar_proved": False,
-                "finite_high_support_proved": False,
-            },
-            sort_keys=True,
-        )
+    packet = query_result(
+        family=request.family.value,
+        index=2,
+        index_unit=IndexUnit.ITERATIONS.value,
+        output_base=8,
+        value=None,
+        info={
+            ObservationId.SPATIAL_DIGIT_BAND.value: {
+                "digits": list(reversed(band.digits)),
+                "start": request.spatial_start,
+                "coordinate": "radix_relative_left_to_right",
+            }
+        },
     )
+    print(json.dumps(packet, sort_keys=True))
     return 0
 
 
@@ -201,8 +186,6 @@ def normalize_xor_ordinary_seed(args: argparse.Namespace) -> None:
         args.seed is None
         or type(args.seed) is int
         or args.xor_cut_places is not None
-        or args.xor_real_band_start is not None
-        or args.xor_real_band_count is not None
         or {"spatial_band_start", "spatial_band_count"}
         & set(getattr(args, "_specified", {}))
         or args.info == [ObservationId.SPATIAL_DIGIT_BAND.value]
@@ -247,17 +230,14 @@ def xor_request_from_args(
     """Admit only explicitly requested, scoped XOR source observations."""
     specified = set(getattr(args, "_specified", {}))
     spatial = {"spatial_band_start", "spatial_band_count"}
-    legacy = {"xor_real_band_start", "xor_real_band_count"}
     canonical = type(args.seed) is not int and (
         bool(specified & spatial)
         or args.info == [ObservationId.SPATIAL_DIGIT_BAND.value]
     )
-    legacy_requested = (
-        args.xor_real_band_start is not None or args.xor_real_band_count is not None
-    )
-    if canonical or legacy_requested:
+    if canonical:
         from fractions import Fraction
 
+        from number_compiler.api.spatial_band_observation import admit_bounds
         from number_compiler.arithmetic.fields.certified_real import CertifiedReal
         from number_compiler.sequences.double_reverse.radix_window import RootSeed
 
@@ -271,17 +251,12 @@ def xor_request_from_args(
             "max_index_bits",
             "max_fallback_steps",
             "max_state_bits",
-        } | (spatial | {"no_value"} if canonical else legacy)
-        selected = spatial if canonical else legacy
+            "no_value",
+        } | spatial
         if (
             args.nth is None
-            or (
-                args.info not in ([], [ObservationId.SPATIAL_DIGIT_BAND.value])
-                if canonical
-                else bool(args.info)
-            )
-            or not selected <= specified
-            or (canonical and legacy_requested)
+            or args.info not in ([], [ObservationId.SPATIAL_DIGIT_BAND.value])
+            or not spatial <= specified
             or specified - allowed
         ):
             raise ValueError(
@@ -292,27 +267,16 @@ def xor_request_from_args(
         limit = require_integer(args.max_index_bits, "--max-index-bits", 1)
         if parse_index(args.nth, limit) != 2:
             raise ValueError("fixed-marker band requires exactly two ticks")
-        if canonical:
-            from number_compiler.api.spatial_band_observation import admit_bounds
-
-            spatial_start = require_integer(
-                args.spatial_band_start, "radix window start"
-            )
-            count = require_integer(args.spatial_band_count, "digit band count", 1, 128)
-            admit_bounds(
-                spatial_start,
-                count,
-                limit,
-                max_output_bits=args.max_output_bits,
-                bits_per_digit=3,
-            )
-            start = -(spatial_start + count - 1)
-        else:
-            spatial_start = None
-            start = args.xor_real_band_start
-            count = require_integer(
-                args.xor_real_band_count, "digit band count", 1, 128
-            )
+        spatial_start = require_integer(args.spatial_band_start, "radix window start")
+        count = require_integer(args.spatial_band_count, "digit band count", 1, 128)
+        admit_bounds(
+            spatial_start,
+            count,
+            limit,
+            max_output_bits=args.max_output_bits,
+            bits_per_digit=3,
+        )
+        start = -(spatial_start + count - 1)
         start = require_integer(start, "octal exponent start", -4096, 4096)
         return XorFixedMarkerBandRequest(
             family,

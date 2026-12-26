@@ -68,7 +68,14 @@ def test_rational_refusals_and_integer_owner(
         "requires --spatial-band-start and --spatial-band-count"
         in capsys.readouterr().err
     )
-    flags = ["--root-band-start", "0", "--root-band-count", "8", "--format", "json"]
+    flags = [
+        "--spatial-band-start",
+        "0",
+        "--spatial-band-count",
+        "8",
+        "--format",
+        "json",
+    ]
     assert main([*root, *flags], shared_cache=False) == 0
     band = json.loads(capsys.readouterr().out)["info"]["spatial.digit-band"]
     assert band["start"] == 0 and len(band["digits"]) == 8

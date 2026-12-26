@@ -99,7 +99,7 @@ tenths at 1. Unlike integer digit bands, coordinates increase to the right
 of the radix point and can be negative. This query gives no temporal period
 claim. The corresponding API is `NumberCompiler().sqrt_double_reverse_band(Fraction(2), 2, 0, 16)`.
 
-The same `--spatial-band-start` and `--spatial-band-count` pair selects real-source windows for `5rev10`, `2rev6`, `3rev6`, and `2rev14`. For explicit windows, supply both bounds. The older `--root-band-start` and `--root-band-count` remain compatibility aliases for those families and cannot be mixed with the spatial pair. Noninteger `xor2rev8` and `xor3rev8` also accept the spatial pair for a two-tick JSON band, in radix-relative left-to-right order. Their existing `--xor-real-band-start/count` remain available with increasing octal-exponent order; the two selector pairs cannot be mixed. A finite XOR band does not by itself certify a full real scalar or finite high support.
+The same `--spatial-band-start` and `--spatial-band-count` pair selects real-source windows for `5rev10`, `2rev6`, `3rev6`, and `2rev14`. For explicit windows, supply both bounds. Noninteger `xor2rev8` and `xor3rev8` also accept the spatial pair for a two-tick JSON band, in radix-relative left-to-right order. For XOR, a spatial window `(s, n)` corresponds to octal exponents starting at `-(s+n-1)` in increasing order, and the returned digits reverse that exponent order. A finite XOR band does not by itself certify a full real scalar or finite high support.
 
 All seven families accept `phi` (also `(1+sqrt(5))/2`), `e`, `pi` and
 nonnegative integer offsets such as `120+e` and `120+pi`. Quote expressions

@@ -44,7 +44,13 @@ def test_exact_9000_state_boundary_graph_has_four_cyclic_components() -> None:
     assert len(graph) == 9000
     assert sum(not steps for steps in graph.values()) == 450
     assert sum(len(steps) for steps in graph.values()) == 12600
-    assert set(_audit_cyclic_components(graph)) == set(CANDIDATE_COMPONENTS)
+    independent = _audit_cyclic_components(graph)
+    assert set(independent) == set(CANDIDATE_COMPONENTS)
+    assert tuple(map(len, CANDIDATE_COMPONENTS)) == (9, 6, 6, 4)
+    for index, edge in enumerate(
+        ((1, 7, 4, 2), (1, 6, 6, 8), (1, 6, 4, 2), (1, 6, 0, 8))
+    ):
+        assert edge in CANDIDATE_COMPONENTS[index]
     for index, component in enumerate(CANDIDATE_COMPONENTS):
         for edge in component:
             assert candidate_component(edge) == index

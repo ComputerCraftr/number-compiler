@@ -39,19 +39,18 @@ def test_installed_checked_band_and_refusals(
             seed,
             "--nth",
             "2",
-            "--xor-real-band-start",
-            start,
-            "--xor-real-band-count",
+            "--spatial-band-start",
+            str(-(int(start) + int(count) - 1)),
+            "--spatial-band-count",
             count,
             "--format",
             "json",
             expected=0,
         )
         packet = json.loads(result.stdout)
-        assert packet["digits"] == digits
-        assert packet["scope"] == "fixed_marker_two_step_digit_band"
-        assert packet["full_real_scalar_proved"] is False
-        assert packet["finite_high_support_proved"] is False
+        band = packet["info"]["spatial.digit-band"]
+        assert band["start"] == -(int(start) + int(count) - 1)
+        assert band["digits"] == list(reversed(digits))
     for seed in ("1/3", "2/3", "1/6"):
         cli(
             "xor3rev8",
@@ -59,9 +58,9 @@ def test_installed_checked_band_and_refusals(
             seed,
             "--nth",
             "2",
-            "--xor-real-band-start",
-            "0",
-            "--xor-real-band-count",
+            "--spatial-band-start",
+            "-2",
+            "--spatial-band-count",
             "3",
             "--format",
             "json",
@@ -101,9 +100,9 @@ def test_installed_checked_band_and_refusals(
         "1/7",
         "--nth",
         "1",
-        "--xor-real-band-start",
-        "0",
-        "--xor-real-band-count",
+        "--spatial-band-start",
+        "-2",
+        "--spatial-band-count",
         "3",
         "--format",
         "json",
@@ -115,9 +114,9 @@ def test_installed_checked_band_and_refusals(
         "sqrt(2)",
         "--nth",
         "2",
-        "--xor-real-band-start",
-        "0",
-        "--xor-real-band-count",
+        "--spatial-band-start",
+        "-2",
+        "--spatial-band-count",
         "3",
         "--format",
         "json",
@@ -135,9 +134,9 @@ def test_installed_checked_band_and_refusals(
             seed,
             "--nth",
             "2",
-            "--xor-real-band-start",
-            "-2",
-            "--xor-real-band-count",
+            "--spatial-band-start",
+            "-3",
+            "--spatial-band-count",
             "6",
             "--format",
             "json",
@@ -154,14 +153,25 @@ def test_installed_checked_band_and_refusals(
             seed,
             "--nth",
             "2",
-            "--xor-real-band-start=-1",
-            "--xor-real-band-count",
+            "--spatial-band-start=-1",
+            "--spatial-band-count",
             "3",
             "--format",
             "json",
             expected=0,
         )
-        assert json.loads(boundary.stdout)["integer_width"] == width
+        from fractions import Fraction
+
+        from tests.api.test_xor_fixed_marker_band import finite_sheet_reference
+
+        band = json.loads(boundary.stdout)["info"]["spatial.digit-band"]
+        assert band["start"] == -1
+        assert band["digits"] == list(
+            reversed(finite_sheet_reference(Fraction(seed), 2, -1, 3))
+        )
+        assert (
+            int(Fraction(seed)) and (int(Fraction(seed)).bit_length() + 2) // 3
+        ) == width
 
     carry_args = (
         "xor2rev8",
@@ -169,8 +179,8 @@ def test_installed_checked_band_and_refusals(
         "1/13",
         "--nth",
         "2",
-        "--xor-real-band-start=-2",
-        "--xor-real-band-count",
+        "--spatial-band-start=1",
+        "--spatial-band-count",
         "2",
         "--format",
         "json",
@@ -178,7 +188,8 @@ def test_installed_checked_band_and_refusals(
     refused = cli(*carry_args, "--xor-tail-limit", "2", expected=2)
     assert json.loads(refused.stdout)["status"] == "budget_exhausted"
     recovered = cli(*carry_args, "--xor-tail-limit", "3", expected=0)
-    assert json.loads(recovered.stdout)["carry_refinement_digits"] == 3
+    recovered_band = json.loads(recovered.stdout)["info"]["spatial.digit-band"]
+    assert recovered_band["start"] == 1 and len(recovered_band["digits"]) == 2
     cli(*carry_args, "--max-state-bits", "4", expected=2)
     cli(
         "xor2rev8",
@@ -186,9 +197,9 @@ def test_installed_checked_band_and_refusals(
         "1/7",
         "--nth",
         "2",
-        "--xor-real-band-start",
-        "0",
-        "--xor-real-band-count",
+        "--spatial-band-start",
+        "-128",
+        "--spatial-band-count",
         "129",
         "--format",
         "json",
@@ -237,9 +248,9 @@ def test_installed_checked_band_and_refusals(
         "2",
         "--nth",
         "2",
-        "--xor-real-band-start",
+        "--spatial-band-start",
         "0",
-        "--xor-real-band-count",
+        "--spatial-band-count",
         "1",
         "--format",
         "json",
@@ -251,9 +262,9 @@ def test_installed_checked_band_and_refusals(
             f"--seed={seed}",
             "--nth",
             "2",
-            "--xor-real-band-start",
+            "--spatial-band-start",
             "0",
-            "--xor-real-band-count",
+            "--spatial-band-count",
             "1",
             "--format",
             "json",

@@ -25,9 +25,9 @@ def run() -> None:
         "8/7",
         "--nth",
         "2",
-        "--xor-real-band-start",
-        "-2",
-        "--xor-real-band-count",
+        "--spatial-band-start",
+        "0",
+        "--spatial-band-count",
         "3",
         "--format",
         "json",
@@ -80,12 +80,8 @@ def run() -> None:
             0,
         )
         assert witnessed == [expected]
-        assert (
-            result["integer_width"],
-            result["start_exponent"],
-            result["digits"],
-            result["carry_refinement_digits"],
-        ) == (1, -2, [5, 5, 5], 1)
+        band = result["info"]["spatial.digit-band"]
+        assert (band["start"], band["digits"]) == (0, [5, 5, 5])
         for field in (
             "output",
             "whole_lsd",
@@ -126,9 +122,9 @@ def run() -> None:
                             seed,
                             "--nth",
                             "2",
-                            "--xor-real-band-start",
-                            str(start),
-                            "--xor-real-band-count",
+                            "--spatial-band-start",
+                            str(-(start + 5)),
+                            "--spatial-band-count",
                             "6",
                             "--format",
                             "json",
@@ -139,8 +135,9 @@ def run() -> None:
                 )
             packet = json.loads(buffer.getvalue())
             assert len(witnessed) == 1 and witnessed[0].band_pairs == pairs
-            assert packet["digits"] == list(witnessed[0].output)
-            assert packet["full_real_scalar_proved"] is False
+            band = packet["info"]["spatial.digit-band"]
+            assert band["start"] == -(start + 5)
+            assert band["digits"] == list(reversed(witnessed[0].output))
     print(json.dumps({"checked_witness": True, "tamper_rejected": True}))
 
 

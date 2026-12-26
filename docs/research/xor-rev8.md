@@ -176,8 +176,10 @@ boundary the default is refusal. With `--xor-allow-ambiguous` the diagnostic
 reports the alternate carry. Even and odd octal cuts of `2/3` have different
 scaled limits, so the finite result cannot choose an infinite phase.
 
-For a fixed-marker band use `--xor-real-band-start` and
-`--xor-real-band-count`. The original integer width `w` stays fixed. Each
+For a fixed-marker band use `--spatial-band-start` and
+`--spatial-band-count`. For spatial start `s` and count `n`, the internally
+checked octal exponents start at `-(s+n-1)` and the returned digits are in
+the reverse order. The original integer width `w` stays fixed. Each
 reflection sends exponent `k` to `w−1−k`. The first product starts at its
 finite low edge. To determine the second incoming carry, the checker extends
 a prefix of length K until both endpoints of [P/8^K, (P+1)/8^K] give the

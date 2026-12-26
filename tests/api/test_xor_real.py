@@ -35,6 +35,18 @@ def _independent_pi_bounds(terms: int) -> tuple[Fraction, Fraction]:
     return 16 * lo5 - 4 * hi239, 16 * hi5 - 4 * lo239
 
 
+def octal_window_reference_source(seed: str) -> Fraction:
+    """Independent 128-place source prefixes for short spatial window checks."""
+    if seed == "1/7":
+        return Fraction(1, 7)
+    if seed == "sqrt(2)":
+        return Fraction(isqrt(2 * 8**256), 8**128)
+    assert seed == "120+pi"
+    low, high = _independent_pi_bounds(150)
+    assert int(low * 8**128) == int(high * 8**128)
+    return 120 + low
+
+
 def test_pi_prefix_is_bracketed_without_floats() -> None:
     assert pi_scaled_floor(PiOffset(997), 0, 4096, lambda _: None, radix=10) == 1000
     low, high = _independent_pi_bounds(56)
@@ -206,7 +218,7 @@ def test_pi_radix_cli_uses_enclosed_source_and_preserves_valuation(
             "8",
         ]
         if family == "2rev10"
-        else ["--root-band-start", "0", "--root-band-count", "8"]
+        else ["--spatial-band-start", "0", "--spatial-band-count", "8"]
     )
     assert main([*args, *flags], shared_cache=False) == 0
     explicit = json.loads(capsys.readouterr().out)["info"]["spatial.digit-band"]

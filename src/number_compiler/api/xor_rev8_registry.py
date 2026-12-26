@@ -49,14 +49,6 @@ def xor_rev8_spec(
         observer_options=options
         + (
             (
-                "xor_real_band_start",
-                OptionSpec(None, (), help="first fixed-marker octal exponent"),
-            ),
-            (
-                "xor_real_band_count",
-                OptionSpec(None, (), help="number of fixed-marker octal digits"),
-            ),
-            (
                 "xor_tail_limit",
                 OptionSpec(128, (), help="maximum lower-tail refinement digits"),
             ),
