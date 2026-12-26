@@ -1,6 +1,7 @@
 """A target guard is reissued only from a checked physical source pair."""
 
 from dataclasses import replace
+from unittest.mock import patch
 
 import pytest
 
@@ -85,9 +86,7 @@ def test_continuation_rejects_target_phase_clearance_and_port_mutations() -> Non
                 receipt.validate(foreign)
 
 
-def test_selected_width_checks_phase_and_endpoint_before_port_work(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_selected_width_checks_phase_and_endpoint_before_port_work() -> None:
     with FiveReverseTerm(2580003, 0, max_steps=6, max_state_bits=128) as term:
         receipt = term.admit_prefix_continuation(3)
         assert receipt is not None
@@ -110,12 +109,14 @@ def test_selected_width_checks_phase_and_endpoint_before_port_work(
             ),
         )
         for bad in forged:
-            monkeypatch.setattr(
-                FiveReverseTerm,
-                "prefix_continuation_attempt",
-                lambda _self, _width, item=bad: (item, 2),
-            )
-            with pytest.raises(ValueError, match="mismatched"):
+            with (
+                patch.object(
+                    FiveReverseTerm,
+                    "prefix_continuation_attempt",
+                    return_value=(bad, 2),
+                ),
+                pytest.raises(ValueError, match="mismatched"),
+            ):
                 term.selected_pair_width(LucasPhaseDemand(6), WidthChannel.BIRTH)
             assert (
                 term.resource_ledger.snapshot().counters.get(

@@ -53,11 +53,15 @@ class FivePrefixContinuation:
     target_guard: PrefixGuardResult
     transfer: FiveSourceTransfer
 
-    def validate(self, owner: FiveReverseTerm) -> None:
-        """Recheck the source, phase, exact target, guards and both port seams."""
+    def require_owner(self, owner: FiveReverseTerm) -> None:
+        """Check issuer lifetime and identity without replaying the pair."""
         if self._owner() is not owner:
             raise ValueError("prefix continuation belongs to another owner")
         owner.require_prefix_issuer(self._issuer)
+
+    def validate(self, owner: FiveReverseTerm) -> None:
+        """Recheck the source, phase, exact target, guards and both port seams."""
+        self.require_owner(owner)
         fresh = owner.admit_prefix_continuation(self.initial.width)
         if fresh is None or (
             self.initial,
@@ -242,9 +246,7 @@ def selected_continued_width(
         )
     initial = receipt.initial
     target = receipt.target_guard
-    if receipt._owner() is not owner:
-        raise ValueError("prefix continuation belongs to another owner")
-    owner.require_prefix_issuer(receipt._issuer)
+    receipt.require_owner(owner)
     transfer = receipt.transfer
     if (
         transfer.source_index != 0
