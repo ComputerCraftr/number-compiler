@@ -146,11 +146,14 @@ def execute_square_root_double_reverse(
         if request.family is FamilyId.DOUBLE_REVERSE:
             raise ValueError("square-root 2rev10 supports a decimal band or JSON")
         raise ValueError(f"root {request.family.value} supports a radix band or JSON")
-    from number_compiler.api.radix_reverse_domain import radix_reverse_domain
+    from number_compiler.api.radix_reverse_domain import (
+        radix_reverse_digit_bits,
+        radix_reverse_domain,
+    )
 
     radix, _multiplier = radix_reverse_domain(request.family)
     count = require_integer(request.count, "radix window count", 1, 4096)
-    if count * radix.bit_length() > request.presentation.max_output_bits:
+    if count * radix_reverse_digit_bits(radix) > request.presentation.max_output_bits:
         raise BudgetExhausted(
             f"{request.family.value} digit band exceeds --max-output-bits"
         )

@@ -28,6 +28,11 @@ def radix_reverse_domain(family: FamilyId) -> tuple[int, int]:
     return domains[family]
 
 
+def radix_reverse_digit_bits(radix: int) -> int:
+    """Return the per-digit charge for an already resolved reversal radix."""
+    return radix.bit_length()
+
+
 class RadixReverseAPI(ABC):
     """Exact radix-marked queries sharing the compiler's integer evaluator."""
 

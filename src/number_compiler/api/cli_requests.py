@@ -754,6 +754,10 @@ def _square_root_double_reverse_request(
     if not specified & spatial and not default_enclosed:
         if family is not FamilyId.DOUBLE_REVERSE or not args.info:
             raise ValueError("requires --spatial-band-start and --spatial-band-count")
+    from number_compiler.api.radix_reverse_domain import (
+        radix_reverse_digit_bits,
+        radix_reverse_domain,
+    )
     from number_compiler.api.spatial_band_observation import admit_bounds
 
     limit = require_integer(args.max_index_bits, "--max-index-bits", 1)
@@ -764,7 +768,14 @@ def _square_root_double_reverse_request(
         band_start, band_count = real_default_window(args.seed, ticks)
     start = require_integer(band_start, "radix window start")
     count = require_integer(band_count, "radix window count", 1, 4096)
-    admit_bounds(start, count, limit, max_output_bits=args.max_output_bits)
+    radix, _multiplier = radix_reverse_domain(family)
+    admit_bounds(
+        start,
+        count,
+        limit,
+        max_output_bits=args.max_output_bits,
+        bits_per_digit=radix_reverse_digit_bits(radix),
+    )
     return SquareRootDoubleReverseRequest(
         args.seed if is_enclosed else args.seed.radicand,
         ticks,

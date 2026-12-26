@@ -104,6 +104,40 @@ def test_installed_pi_radix_windows(
                 assert selected["digits"] == pi_radix_reference(
                     radix, multiplier, 0, 8, offset
                 )
+            if family in ("2rev6", "3rev6") and offset == 120:
+                args = [
+                    family,
+                    "--seed",
+                    "120+pi",
+                    "--nth",
+                    "2",
+                    "--format",
+                    "json",
+                    "--spatial-band-start",
+                    "0",
+                    "--spatial-band-count",
+                    "3",
+                    "--max-output-bits",
+                ]
+                for cap in (8, 9):
+                    bounded = subprocess.run(
+                        console_command(python, *args, str(cap)),
+                        cwd=tmp_path,
+                        env=env,
+                        capture_output=True,
+                        text=True,
+                        timeout=30,
+                        check=False,
+                    )
+                    packet = json.loads(bounded.stdout)
+                    if cap == 8:
+                        assert bounded.returncode == 2
+                        assert packet["status"] == "budget_exhausted"
+                    else:
+                        assert bounded.returncode == 0
+                        assert packet["info"]["spatial.digit-band"][
+                            "digits"
+                        ] == pi_radix_reference(radix, multiplier, 0, 3, offset)
             if family == "5rev10" and offset == 997:
                 assert "".join(map(str, digits[1 - start :])) == "5378709381499458"
                 first = next(index for index, digit in enumerate(digits) if digit)
