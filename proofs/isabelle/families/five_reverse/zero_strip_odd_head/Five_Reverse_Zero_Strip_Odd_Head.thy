@@ -13,9 +13,14 @@ lemma five_reblocked_reverse_pair:
     10 * ((t mod 10)*10 + t div 10) + exposed"
 proof -
   have t10: "t div 10 < 10" using tail by (simp add: div_less_iff_less_mult)
-  have units: "(t + 100*exposed) mod 10 = t mod 10" by simp
-  have tens: "(t + 100*exposed) div 10 = t div 10 + 10*exposed" by simp
-  have hundreds: "(t + 100*exposed) div 100 = exposed" using tail by simp
+  have factor10: "100*exposed = (10*exposed)*10" by (simp add: algebra_simps)
+  have units: "(t + 100*exposed) mod 10 = t mod 10"
+    unfolding factor10 by (rule mod_mult_self1)
+  have tens: "(t + 100*exposed) div 10 = t div 10 + 10*exposed"
+    unfolding factor10 using div_mult_self1[of 10 t "10*exposed"]
+    by (simp add: add.commute)
+  have hundreds: "(t + 100*exposed) div 100 = exposed"
+    using div_mult_self2[of 100 t exposed] tail by simp
   show ?thesis using digit t10
     by (simp add: decimal_reverse_block3_def units tens hundreds algebra_simps)
 qed
@@ -35,9 +40,9 @@ proof -
   let ?exposed = "(source div 1000) mod 10"
   let ?inlet = "(5 * five_fixed_reverse h (n div 1000)) div 10^h"
   let ?y = "five_reverse_step source"
+  have tail_bound: "source mod 1000 < 1000" by simp
   have pair_bound: "pair < 100"
-    unfolding pair using mod_less_divisor[of "1000::nat" source]
-    by (simp add: div_less_iff_less_mult)
+    unfolding pair using tail_bound by (simp add: div_less_iff_less_mult)
   have exposed_bound: "?exposed < 10" by simp
   have reblock: "n mod 1000 = pair + 100*?exposed"
     using five_one_zero_reblock(3)[OF source positive normalized] by (simp only: pair)
@@ -53,9 +58,13 @@ proof -
     using exposed_bound inlet_bound by arith
   have carry: "(5*?exposed + ?inlet) div 10 < 5"
     using small by (simp add: div_less_iff_less_mult)
+  have raw: "5 * decimal_reverse_block3 (n mod 1000) + ?inlet =
+      prefix*10 + (5*?exposed + ?inlet)"
+    using block prefix by (simp add: algebra_simps)
+  have next_div: "?y div 10^(h+1) = (?y div 10^h) div 10"
+    using div_mult2_eq[of ?y "10^h" 10] by (simp add: power_add)
   have next_prefix: "?y div 10^(h+1) = prefix + (5*?exposed + ?inlet) div 10"
-    using physical_prefix
-    by (simp add: power_add div_mult2_eq block prefix algebra_simps)
+    using next_div physical_prefix raw by simp
   let ?digit = "prefix div 100"
   have low: "prefix \<le> ?y div 10^(h+1)" using next_prefix by simp
   have high: "?y div 10^(h+1) \<le> prefix+4" using next_prefix carry by arith
@@ -63,12 +72,14 @@ proof -
     by (rule div_le_mono[OF low])
   have digit_high: "(?y div 10^(h+1)) div 100 \<le> (prefix+4) div 100"
     by (rule div_le_mono[OF high])
+  have top_div: "?y div 10^(h+3) = (?y div 10^(h+1)) div 100"
+    using div_mult2_eq[of ?y "10^(h+1)" 100] by (simp add: power_add)
   have top: "?y div 10^(h+3) = ?digit"
-    using digit_low digit_high interval(3)
-    by (simp add: power_add div_mult2_eq; arith)
+    using top_div digit_low digit_high interval(3) by arith
   have one: "1 \<le> ?digit" using div_le_mono[OF interval(1), of 100] by simp
   have digit_positive: "0 < ?digit" using one by simp
-  have digit_decimal: "?digit < 10" using interval(2) by (simp add: div_less_iff_less_mult)
+  have prefix_limit: "prefix < 1000" using interval(2) by arith
+  have digit_decimal: "?digit < 10" using prefix_limit by (simp add: div_less_iff_less_mult)
   have factor: "0 < (10::nat)^(h+3)" by simp
   have decomposition: "?y = ?digit * 10^(h+3) + ?y mod 10^(h+3)"
     using div_mult_mod_eq[of ?y "10^(h+3)"] top by (simp add: mult.commute)
