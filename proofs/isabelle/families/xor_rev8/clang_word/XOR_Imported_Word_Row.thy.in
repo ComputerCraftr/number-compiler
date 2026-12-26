@@ -4,6 +4,7 @@ theory XOR_Imported_Word_Row
 begin
 
 unbundle bit_operations_syntax
+hide_const (open) mask
 
 text \<open>The two definitions are emitted from the authenticated typed Clang
 AST. Their source language uses unsigned 64-bit product operations and an

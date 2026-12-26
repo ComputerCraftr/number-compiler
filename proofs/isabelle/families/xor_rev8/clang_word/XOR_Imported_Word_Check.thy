@@ -19,7 +19,7 @@ lemma clang_xor_one_row_guarded_word:
 proof -
   have mask: "(source XOR (mode*reflected+inlet)) AND (2^bits-1) =
       take_bit bits (source XOR (mode*reflected+inlet))"
-    using take_bit_eq_mask[of bits "source XOR (mode*reflected+inlet)"]
+    using take_bit_eq_mask[symmetric, of bits "source XOR (mode*reflected+inlet)"]
     by (simp only: mask_eq_exp_minus_1)
   show "clang_xor_word_digits source reflected mode inlet (2^bits-1) =
       take_bit bits (source XOR (mode*reflected+inlet))"
