@@ -8,6 +8,7 @@ import pytest
 
 from number_compiler.arithmetic.fields.ordered_matrix import Matrix2
 from number_compiler.sequences.antihydra.mahler_cf_low_period import (
+    low_interval_response,
     low_suffix_response,
 )
 
@@ -59,6 +60,32 @@ def test_unsettled_suffix_and_reservation_refusal() -> None:
 
     with pytest.raises(MemoryError, match="scratch refused"):
         low_suffix_response(4096, 16, reserve_bits=refuse)
+
+
+def test_settled_interior_intervals_and_reservation() -> None:
+    for depth in range(2, 17):
+        for trailing in range(1, depth):
+            width = depth - trailing
+            for exponent in (depth, depth + 1, 43):
+                expected = (5**exponent // 10**trailing) % 10**width
+                action = Matrix2.identity()
+                for digit in f"{expected:0{width}d}":
+                    action = action.multiply(Matrix2.digit(int(digit) + 1))
+                assert (
+                    low_interval_response(
+                        exponent, width, trailing, reserve_bits=lambda _: None
+                    )
+                    == action
+                )
+    for args in ((15, 2, 14), (30, 2, 15), (30, 2, -1), (30, 0, 1)):
+        with pytest.raises(ValueError):
+            low_interval_response(*args, reserve_bits=lambda _: None)
+
+    def refuse(_bits: int) -> None:
+        raise MemoryError("interval scratch refused")
+
+    with pytest.raises(MemoryError, match="interval scratch refused"):
+        low_interval_response(30, 4, 4, reserve_bits=refuse)
 
 
 def test_settled_phase_returns_the_shared_complete_operator() -> None:

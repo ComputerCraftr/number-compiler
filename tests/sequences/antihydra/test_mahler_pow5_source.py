@@ -113,6 +113,28 @@ def test_suffix_clock_does_not_walk_source_digits(
         assert row.segment(row.width - 4, 4) == literal_matrix(expected)
 
 
+def test_interior_clock_uses_authenticated_source_without_folding(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    with Pow5CFSource(ResourceLedger()) as source:
+        row = source.next_row()
+        for _ in range(29):
+            row = source.next_row()
+        expected = str(5**30)
+
+        def forbidden(*_args: object, **_kwargs: object) -> None:
+            raise AssertionError("source subtree must not be folded")
+
+        monkeypatch.setattr(source, "checked_segment", forbidden)
+        for trailing, length in ((1, 2), (7, 4), (10, 6)):
+            start = row.width - trailing - length
+            assert row.segment(start, length) == literal_matrix(
+                expected[start : start + length]
+            )
+        with pytest.raises(ValueError, match="stale or foreign"):
+            replace(row, _exponent=31).segment(row.width - 3, 2)
+
+
 def test_forged_row_and_out_of_bounds_are_rejected() -> None:
     with Pow5CFSource(ResourceLedger()) as source:
         row = source.next_row()

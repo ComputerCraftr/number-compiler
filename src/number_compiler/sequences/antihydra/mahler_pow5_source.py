@@ -410,6 +410,19 @@ class Pow5CFRow:
                 return low_suffix_response(
                     self.exponent, length, reserve_bits=scratch.require_bits
                 )
+            trailing = self.width - start - length
+            if (
+                trailing
+                and trailing + length <= 16
+                and self.exponent >= trailing + length
+            ):
+                from number_compiler.sequences.antihydra.mahler_cf_low_period import (
+                    low_interval_response,
+                )
+
+                return low_interval_response(
+                    self.exponent, length, trailing, reserve_bits=scratch.require_bits
+                )
             return source.checked_segment(
                 self._epoch,
                 self._exponent,

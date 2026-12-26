@@ -89,11 +89,28 @@ def low_suffix_response(
         raise ValueError("low-column response needs a settled 1..16 digit suffix")
     if not callable(reserve_bits):
         raise TypeError("low-column response requires a scratch owner")
+    if columns > 6:
+        return low_interval_response(exponent, columns, 0, reserve_bits=reserve_bits)
     reserve_bits(32 * (columns + exponent.bit_length() + 128))
-    if columns <= 6:
-        return Matrix2(settled_low_action(exponent, columns))
-    period = 1 << (columns - 2)
-    phase = (exponent - columns) % period
-    binary_residue = int.__pow__(5, phase, 1 << columns)
-    value = 5**columns * binary_residue
-    return Matrix2(append_decimal_value(value, 10 ** (columns - 1), (1, 0, 0, 1)))
+    return Matrix2(settled_low_action(exponent, columns))
+
+
+def low_interval_response(
+    exponent: int, length: int, trailing: int, *, reserve_bits: Callable[[int], None]
+) -> Matrix2:
+    """Read a settled physical interval, including its leading zero digits."""
+    if any(type(value) is not int for value in (exponent, length, trailing)):
+        raise TypeError("low-column interval parameters must be integers")
+    depth = length + trailing
+    if length < 1 or trailing < 0 or depth > 16 or exponent < depth:
+        raise ValueError("low-column interval needs a settled 1..16 digit cut")
+    if not callable(reserve_bits):
+        raise TypeError("low-column response requires a scratch owner")
+    reserve_bits(32 * (depth + exponent.bit_length() + 128))
+    from number_compiler.arithmetic.fields.dyadic_unit_phase import (
+        known_exponent_unit_suffix,
+    )
+
+    residue = known_exponent_unit_suffix(5, exponent - depth, depth, max_bits=depth)
+    value = (5**length * residue) >> trailing
+    return Matrix2(append_decimal_value(value, 10 ** (length - 1), (1, 0, 0, 1)))
