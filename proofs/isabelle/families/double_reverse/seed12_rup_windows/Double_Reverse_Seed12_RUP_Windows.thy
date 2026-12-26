@@ -42,20 +42,22 @@ theorem rail_108_all_laps:
   assumes ix: "i < 10"
   shows "take 5 (drop (107+i) (rail_108_face k))
     \<in> set (snd (rail_12_108_source_decoded_rows ! i))"
-proof (rule rail_guard_all_laps[where window="\<lambda>n. take 5 (drop (107+i) (rail_108_face n))",
-    OF rail_108_guard_rows rail_12_108_source_words_included ix])
+proof -
   have room: "5 \<le> 121 - 107 - i" using ix by arith
-  have entry: "take 5 (drop i (drop 107 (take 121 (rev seed12_origin)))) =
+  have aperture: "take 5 (drop i (drop 107 (take 121 (rev seed12_origin)))) =
     take 5 (drop (107+i) (rev seed12_origin))"
     by (simp only: drop_drop add.commute[of i 107] drop_take take_take min_absorb1[OF room])
-  show "take 5 (drop (107+i) (rail_108_face 0))
-    \<in> set (snd (rail_12_108_source_decoded_rows ! i))"
-    using seed12_rup_physical_entry_covered[OF ix] by (simp only: entry mult_zero_left add.right_neutral)
-next
-  fix n
-  show "take 5 (drop (107+i) (rail_108_face (Suc n)))
-    \<in> set (fst (rail_12_108_source_decoded_rows ! (10+i)))"
-    by (rule rail_108_return_image[OF ix])
+  have entry: "take 5 (drop (107+i) (rail_face True anchor_word)) \<in>
+      set (snd (rail_12_108_source_decoded_rows ! i))"
+    using seed12_rup_physical_entry_covered[OF ix] by (simp only: aperture if_True)
+  note near = admit_from_take[OF rail_108_guard_inputs(2)]
+  note far = admit_from_take[OF rail_108_guard_inputs(3)]
+  have pos: "0 < (576::nat)" and parity: "even (576::nat)" by simp_all
+  note general = rail_guard_rup_physical_laps[where side=True, unfolded if_True, OF rail_108_guard_inputs(1)
+    cut108_near_closes cut108_far_closes anchor_decimal anchor_ne near far pos parity
+    rail_108_guard_rows rail_12_108_source_words_included ix entry[unfolded if_True], of k]
+  show ?thesis using general
+    by (simp only: add.commute[of 1576 "k * 576"] funpow_add comp_apply if_True)
 qed
 
 ML \<open>

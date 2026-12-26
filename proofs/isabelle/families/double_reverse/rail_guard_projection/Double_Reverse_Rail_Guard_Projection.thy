@@ -115,6 +115,40 @@ next
     by (simp only: anchor Suc)
 qed
 
+text \<open>The checked return cover becomes a physical all-laps result only
+when the same source supplies the guard chain, oriented entry, and exact
+positionwise projection. No intermediate phase-cover equality is assumed.\<close>
+
+theorem rail_guard_rup_physical_laps:
+  assumes chain: "guard_reaches p side cut g f h j bs rs"
+    and near: "guard_subset h g" and far: "guard_subset j f"
+    and dec: "reflected_decimal w" and ne: "w \<noteq> []"
+    and an: "guard_admits (rail_face side w) g"
+    and af: "guard_admits (if side then w else rev w) f"
+    and pos: "0 < p" and parity: "even p"
+    and projected: "rail_guard_projection start count rows g h"
+    and included: "\<forall>j<length rows. set (fst (rows ! j)) \<subseteq> set (snd (rows ! j))"
+    and ix: "i < count"
+    and entry: "take 5 (drop (start+i) (rail_face side w)) \<in> set (snd (rows ! i))"
+  shows "take 5 (drop (start+i)
+      (rail_face side ((reflected_physical_word 2 ^^ (k*p)) w))) \<in> set (snd (rows ! i))"
+proof (rule rail_guard_all_laps[where window="\<lambda>n. take 5 (drop (start+i)
+      (rail_face side ((reflected_physical_word 2 ^^ (n*p)) w)))",
+      OF projected included ix])
+  show "take 5 (drop (start+i)
+      (rail_face side ((reflected_physical_word 2 ^^ (0*p)) w))) \<in> set (snd (rows ! i))"
+    using entry by (simp only: mult_zero_left funpow_0 id_apply)
+next
+  fix n
+  have terminal: "reflected_decimal (rail_face side ((reflected_physical_word 2 ^^ (Suc n*p)) w)) \<and>
+      guard_admits (rail_face side ((reflected_physical_word 2 ^^ (Suc n*p)) w)) h"
+    by (rule rail_terminal_guard[OF chain near far dec ne an af pos parity])
+  show "take 5 (drop (start+i)
+      (rail_face side ((reflected_physical_word 2 ^^ (Suc n*p)) w))) \<in>
+      set (fst (rows ! (count+i)))"
+    by (rule rail_guard_return_image[OF terminal projected ix])
+qed
+
 ML \<open>
   fun bind_rail_guard_rows rows_binding image_binding rules pending lthy =
     let
@@ -127,7 +161,7 @@ ML \<open>
          [Thm.implies_elim pending projected]) bound) end
 
   val checked = @{thms rail_guard_five_window rail_terminal_guard rail_guard_return_image
-    rail_guard_all_laps};
+    rail_guard_all_laps rail_guard_rup_physical_laps};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Untrusted oriented rail projection";
 \<close>
