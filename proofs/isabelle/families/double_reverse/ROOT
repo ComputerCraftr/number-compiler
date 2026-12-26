@@ -782,6 +782,11 @@ session Double_Reverse_Seed196_Terminal_Cover in seed196_terminal_cover = Double
   options [document = false, quick_and_dirty = false]
   theories Double_Reverse_Seed196_Terminal_Cover
 
+session Double_Reverse_Seed196_Anchor_Lift in seed196_anchor_lift = Double_Reverse_Seed196_Terminal_Cover +
+  options [document = false, quick_and_dirty = false]
+  sessions Double_Reverse_Seed196_Five_Projection
+  theories Double_Reverse_Seed196_Anchor_Lift
+
 session Double_Reverse_Quadratic_Y1_CF in quadratic_y1_cf = Double_Reverse_Quadratic_Y1_Irrational +
   options [document = false, quick_and_dirty = false]
   theories Double_Reverse_Quadratic_Y1_CF
