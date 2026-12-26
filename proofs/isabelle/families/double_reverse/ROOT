@@ -799,6 +799,16 @@ session Double_Reverse_Rail_Prefix_Driver in rail_prefix_driver = Double_Reverse
   options [document = false, quick_and_dirty = false]
   theories Double_Reverse_Rail_Prefix_Driver
 
+session Double_Reverse_Rail_Guard_Projection in rail_guard_projection = Double_Reverse_Cut_Guards +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Rail_Guard_Projection
+
+session Double_Reverse_Seed12_RUP_Windows in seed12_rup_windows = Double_Reverse_Seed12_Readout +
+  options [document = false, quick_and_dirty = false]
+  sessions Double_Reverse_Rail_Guard_Projection Double_Reverse_Seed12_RUP_Entry
+  theories Double_Reverse_Seed12_RUP_Windows
+
 session Double_Reverse_Rail_Guard_Prefix in rail_guard_prefix = Double_Reverse_Rail_Prefix_Driver +
   options [document = false, quick_and_dirty = false]
+  sessions Double_Reverse_Rail_Guard_Projection
   theories Double_Reverse_Rail_Guard_Prefix Double_Reverse_Rail_Guard_Windows

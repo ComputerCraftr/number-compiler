@@ -56,11 +56,18 @@ local_setup \<open>fn lthy =>
           REPEAT_DETERM (resolve_tac context [@{thm admit_cons}] 1 THEN
             SOLVED' (simp_tac pack) 1) THEN
           TRY (resolve_tac context [@{thm admit_nil}] 1 THEN simp_tac context 1) end
-      val future = discharge (discharge pending admit) admit
+      fun admission th = Goal.prove ctxt [] [] (Thm.term_of (Thm.cprem_of th 1))
+        (fn {context,...} => admit context)
+      val near = admission pending
+      val with_near = Thm.implies_elim pending near
+      val far = admission with_near
+      val future = Thm.implies_elim with_near far
       val _ = if Thm.nprems_of future = 0 andalso null (Thm_Deps.all_oracles [future])
         andalso not (Thm_Deps.has_skip_proof [future]) then ()
         else error "Cut 108 requires an unconditional kernel theorem"
-      val (_, result) = Local_Theory.note ((@{binding seed12_cut108_future}, []), [future]) lthy
+      val (_, bound) = Local_Theory.note
+        ((@{binding rail_108_guard_inputs}, []), [chain,near,far]) lthy
+      val (_, result) = Local_Theory.note ((@{binding seed12_cut108_future}, []), [future]) bound
   in result end
 \<close>
 
@@ -69,7 +76,6 @@ definition seed12_cut_stream :: "nat \<Rightarrow> nat" where
 
 lemma seed12_cut_period: "seed12_cut_stream (k+576) = seed12_cut_stream k"
   unfolding seed12_cut_stream_def by (simp only: seed12_cut108_future[THEN conjunct2] mod_add_self2)
-
 
 theorem seed12_cut108_return:
   "rail_digit True 108 ((reflected_physical_word 2 ^^ (1576+k+576)) [2,1]) (1576+k+576) =
