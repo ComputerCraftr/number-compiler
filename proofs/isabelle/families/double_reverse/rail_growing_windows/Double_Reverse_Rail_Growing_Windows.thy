@@ -221,11 +221,11 @@ proof -
   proof (cases "n mod 4 = 2")
     case True
     have ix: "14 + 4*?k = 384 + n" using True div_mult_mod_eq[of n 4] by arith
-    show ?thesis using p2 by (simp only: ix mod_add_self1 True if_True)
+    show ?thesis using p2 by (simp add: ix True)
   next
     case False
     have ix: "12 + 4*?k = 384 + n" using False choices div_mult_mod_eq[of n 4] by arith
-    show ?thesis using p0 by (simp only: ix mod_add_self1 False if_False)
+    show ?thesis using p0 by (simp add: ix False)
   qed
 qed
 
@@ -282,7 +282,7 @@ proof -
     using that by (simp only: phase par grow rail_151_width)
   have entry: "rail_coupled 150 6 (buckets 0) (prefix 0)
       (if even (0::nat) then rail_151_row 0 else rev (rail_151_row 0))"
-    using seed196_rup_anchor_coupled by (simp only: anchor initial even_zero if_True add_0)
+    using seed196_rup_anchor_coupled by (simp only: anchor initial even_zero if_True add.right_neutral)
   have flip: "even (?next p) = (\<not> even p)" for p by (simp only: par even_Suc)
   note run = rail_coupled_phase_run[where cut=150 and count=6 and start="0::nat"
       and next_phase="?next" and right=even and grow="\<lambda>p. p mod 4 = 2"
