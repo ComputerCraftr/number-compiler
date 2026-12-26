@@ -384,21 +384,55 @@ lemma antihydra_decimal_prefix_floor_split_is_zero_or_one:
   using antihydra_decimal_prefix_floor_split_carry_bound[of left right source width]
   by arith
 
+theorem antihydra_decimal_prefix_borrow_signed:
+  fixes left right source width :: nat
+  shows "int (antihydra_decimal_prefix_floor (left+right) source width) -
+      int (antihydra_decimal_prefix_floor left source width) -
+      int (antihydra_decimal_prefix_floor right source width) =
+    int (antihydra_decimal_prefix_carry left right source width)"
+    "0 \<le> int (antihydra_decimal_prefix_floor (left+right) source width) -
+      int (antihydra_decimal_prefix_floor left source width) -
+      int (antihydra_decimal_prefix_floor right source width) \<and>
+      int (antihydra_decimal_prefix_floor (left+right) source width) -
+      int (antihydra_decimal_prefix_floor left source width) -
+      int (antihydra_decimal_prefix_floor right source width) \<le> 1"
+    "int (antihydra_decimal_prefix_floor (left+right) source width) -
+      int (antihydra_decimal_prefix_floor left source width) -
+      int (antihydra_decimal_prefix_floor right source width) = 0 \<or>
+      int (antihydra_decimal_prefix_floor (left+right) source width) -
+      int (antihydra_decimal_prefix_floor left source width) -
+      int (antihydra_decimal_prefix_floor right source width) = 1"
+proof -
+  let ?borrow = "int (antihydra_decimal_prefix_floor (left+right) source width) -
+      int (antihydra_decimal_prefix_floor left source width) -
+      int (antihydra_decimal_prefix_floor right source width)"
+  note split = antihydra_decimal_prefix_floor_split[of left right source width]
+  have cast: "int (antihydra_decimal_prefix_floor (left+right) source width) =
+      int (antihydra_decimal_prefix_floor left source width) +
+      int (antihydra_decimal_prefix_floor right source width) +
+      int (antihydra_decimal_prefix_carry left right source width)"
+    using arg_cong[OF split, of int] by simp
+  have exact: "?borrow = int (antihydra_decimal_prefix_carry left right source width)"
+    using cast by simp
+  show "?borrow = int (antihydra_decimal_prefix_carry left right source width)" by (rule exact)
+  have bound: "antihydra_decimal_prefix_carry left right source width \<le> 1"
+    by (rule antihydra_decimal_prefix_carry_bound)
+  have lower: "0 \<le> int (antihydra_decimal_prefix_carry left right source width)" by simp
+  have upper: "int (antihydra_decimal_prefix_carry left right source width) \<le> 1"
+    using bound by simp
+  show "0 \<le> ?borrow \<and> ?borrow \<le> 1" using exact lower upper by simp
+  have cases: "antihydra_decimal_prefix_carry left right source width = 0 \<or>
+      antihydra_decimal_prefix_carry left right source width = 1" using bound by arith
+  show "?borrow = 0 \<or> ?borrow = 1" using exact cases by auto
+qed
+
 corollary antihydra_225_210_15_prefix_borrow_exact:
   "int (antihydra_decimal_prefix_floor 225 source width) -
       int (antihydra_decimal_prefix_floor 210 source width) -
       int (antihydra_decimal_prefix_floor 15 source width) =
     int (antihydra_decimal_prefix_carry 210 15 source width)"
-proof -
-  note split = antihydra_decimal_prefix_floor_split[of 210 15 source width]
-  have cast:
-    "int (antihydra_decimal_prefix_floor 225 source width) =
-      int (antihydra_decimal_prefix_floor 210 source width) +
-      int (antihydra_decimal_prefix_floor 15 source width) +
-      int (antihydra_decimal_prefix_carry 210 15 source width)"
-    using arg_cong[OF split, of int] by simp
-  show ?thesis using cast by simp
-qed
+  using antihydra_decimal_prefix_borrow_signed(1)
+    [where left=210 and right=15 and source=source and width=width] by simp
 
 corollary antihydra_225_210_15_prefix_borrow_signed_range:
   "0 \<le> int (antihydra_decimal_prefix_floor 225 source width) -
@@ -407,17 +441,8 @@ corollary antihydra_225_210_15_prefix_borrow_signed_range:
     int (antihydra_decimal_prefix_floor 225 source width) -
       int (antihydra_decimal_prefix_floor 210 source width) -
       int (antihydra_decimal_prefix_floor 15 source width) \<le> 1"
-proof -
-  note exact = antihydra_225_210_15_prefix_borrow_exact[of source width]
-  note bounded = antihydra_decimal_prefix_carry_bound[of 210 15 source width]
-  have lower:
-    "0 \<le> int (antihydra_decimal_prefix_carry 210 15 source width)"
-    by simp
-  have upper:
-    "int (antihydra_decimal_prefix_carry 210 15 source width) \<le> 1"
-    using bounded by (simp only: of_nat_le_iff)
-  show ?thesis using exact lower upper by arith
-qed
+  using antihydra_decimal_prefix_borrow_signed(2)
+    [where left=210 and right=15 and source=source and width=width] by simp
 
 corollary antihydra_225_210_15_prefix_borrow_signed_zero_or_one:
   "int (antihydra_decimal_prefix_floor 225 source width) -
@@ -426,31 +451,16 @@ corollary antihydra_225_210_15_prefix_borrow_signed_zero_or_one:
     int (antihydra_decimal_prefix_floor 225 source width) -
       int (antihydra_decimal_prefix_floor 210 source width) -
       int (antihydra_decimal_prefix_floor 15 source width) = 1"
-proof -
-  note exact = antihydra_225_210_15_prefix_borrow_exact[of source width]
-  note bounded = antihydra_decimal_prefix_carry_bound[of 210 15 source width]
-  have cases:
-    "antihydra_decimal_prefix_carry 210 15 source width = 0 \<or>
-      antihydra_decimal_prefix_carry 210 15 source width = 1"
-    using bounded by arith
-  show ?thesis using exact cases by auto
-qed
+  using antihydra_decimal_prefix_borrow_signed(3)
+    [where left=210 and right=15 and source=source and width=width] by simp
 
 corollary antihydra_15_14_1_prefix_borrow_exact:
   "int (antihydra_decimal_prefix_floor 15 source width) -
       int (antihydra_decimal_prefix_floor 14 source width) -
       int (antihydra_decimal_prefix_floor 1 source width) =
     int (antihydra_decimal_prefix_carry 14 1 source width)"
-proof -
-  note split = antihydra_decimal_prefix_floor_split[of 14 1 source width]
-  have cast:
-    "int (antihydra_decimal_prefix_floor 15 source width) =
-      int (antihydra_decimal_prefix_floor 14 source width) +
-      int (antihydra_decimal_prefix_floor 1 source width) +
-      int (antihydra_decimal_prefix_carry 14 1 source width)"
-    using arg_cong[OF split, of int] by simp
-  show ?thesis using cast by simp
-qed
+  using antihydra_decimal_prefix_borrow_signed(1)
+    [where left=14 and right=1 and source=source and width=width] by simp
 
 corollary antihydra_15_14_1_prefix_borrow_signed_range:
   "0 \<le> int (antihydra_decimal_prefix_floor 15 source width) -
@@ -459,17 +469,8 @@ corollary antihydra_15_14_1_prefix_borrow_signed_range:
     int (antihydra_decimal_prefix_floor 15 source width) -
       int (antihydra_decimal_prefix_floor 14 source width) -
       int (antihydra_decimal_prefix_floor 1 source width) \<le> 1"
-proof -
-  note exact = antihydra_15_14_1_prefix_borrow_exact[of source width]
-  note bounded = antihydra_decimal_prefix_carry_bound[of 14 1 source width]
-  have lower:
-    "0 \<le> int (antihydra_decimal_prefix_carry 14 1 source width)"
-    by simp
-  have upper:
-    "int (antihydra_decimal_prefix_carry 14 1 source width) \<le> 1"
-    using bounded by (simp only: of_nat_le_iff)
-  show ?thesis using exact lower upper by arith
-qed
+  using antihydra_decimal_prefix_borrow_signed(2)
+    [where left=14 and right=1 and source=source and width=width] by simp
 
 corollary antihydra_15_14_1_prefix_borrow_signed_zero_or_one:
   "int (antihydra_decimal_prefix_floor 15 source width) -
@@ -478,15 +479,8 @@ corollary antihydra_15_14_1_prefix_borrow_signed_zero_or_one:
     int (antihydra_decimal_prefix_floor 15 source width) -
       int (antihydra_decimal_prefix_floor 14 source width) -
       int (antihydra_decimal_prefix_floor 1 source width) = 1"
-proof -
-  note exact = antihydra_15_14_1_prefix_borrow_exact[of source width]
-  note bounded = antihydra_decimal_prefix_carry_bound[of 14 1 source width]
-  have cases:
-    "antihydra_decimal_prefix_carry 14 1 source width = 0 \<or>
-      antihydra_decimal_prefix_carry 14 1 source width = 1"
-    using bounded by arith
-  show ?thesis using exact cases by auto
-qed
+  using antihydra_decimal_prefix_borrow_signed(3)
+    [where left=14 and right=1 and source=source and width=width] by simp
 
 text \<open>The next physical field is obtained by multiplying the current
 decimal field by 15 and subtracting the one parity-selected correction at
@@ -963,6 +957,7 @@ ML \<open>
     antihydra_decimal_prefix_carry_bound
     antihydra_decimal_prefix_floor_split_carry_bound
     antihydra_decimal_prefix_floor_split_is_zero_or_one
+    antihydra_decimal_prefix_borrow_signed
     antihydra_225_210_15_prefix_borrow_exact
     antihydra_225_210_15_prefix_borrow_signed_range
     antihydra_225_210_15_prefix_borrow_signed_zero_or_one
