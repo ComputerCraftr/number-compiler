@@ -517,6 +517,55 @@ lemma comma_crt_source_registered_children:
   using comma_crt_registered_ordered_child_sources(1)[OF valid checked]
     comma_crt_source_class_registered by auto
 
+text \<open>The quotient supplies the same two-slot consumer interface used by
+ordered future transport. Terminating classes are retained; the Boolean in
+the payload records all-branch termination, not a historical live bit.\<close>
+
+definition comma_crt_source_action_lookup where
+  "comma_crt_source_action_lookup summary C =
+    (if C \<in> comma_crt_source_classes summary
+     then Some (comma_crt_source_class_payload summary C) else None)"
+
+definition comma_crt_source_action_children where
+  "comma_crt_source_action_children summary C =
+    (case snd (snd (comma_crt_source_class_payload summary C)) of
+      [north,zero] \<Rightarrow> (Some north,Some zero)
+    | _ \<Rightarrow> (None,None))"
+
+theorem comma_crt_source_ordered_action:
+  assumes checked: "comma_semantic_summary_checked (comma_graph_summary_height summary)
+      (comma_graph_summary_terminal summary)"
+    and valid: "comma_boundary_valid q"
+  shows "comma_crt_source_action_lookup summary (comma_crt_source_class summary q) =
+      Some (comma_crt_physical_label summary q,
+        comma_all_branches_terminate comma_semantic_total_children q,
+        map (comma_crt_source_class summary) (comma_semantic_total_children q))"
+    "map (comma_crt_source_class summary) (comma_semantic_total_children q) =
+      comma_future_ordered_children (comma_crt_source_action_children summary)
+        (comma_crt_source_class summary q)"
+    "\<And>child. child \<in> set (comma_semantic_total_children q) \<Longrightarrow>
+      comma_crt_source_class summary child \<in> comma_crt_source_classes summary"
+proof -
+  note payload = comma_crt_source_registered_payload[OF checked valid]
+  have registered: "comma_crt_source_class summary q \<in> comma_crt_source_classes summary"
+    by (rule comma_crt_source_class_registered[OF valid])
+  show "comma_crt_source_action_lookup summary (comma_crt_source_class summary q) =
+      Some (comma_crt_physical_label summary q,
+        comma_all_branches_terminate comma_semantic_total_children q,
+        map (comma_crt_source_class summary) (comma_semantic_total_children q))"
+    using registered payload by (simp add: comma_crt_source_action_lookup_def)
+  show "map (comma_crt_source_class summary) (comma_semantic_total_children q) =
+      comma_future_ordered_children (comma_crt_source_action_children summary)
+        (comma_crt_source_class summary q)"
+    using payload
+    by (cases "comma_semantic_total_macro q")
+      (simp_all add: comma_semantic_total_children_def comma_future_ordered_children_def
+        comma_future_edge_def comma_crt_source_action_children_def)
+  show "comma_crt_source_class summary child \<in> comma_crt_source_classes summary"
+    if "child \<in> set (comma_semantic_total_children q)" for child
+    using comma_crt_source_registered_children[OF checked valid] that by auto
+qed
+
 ML \<open>
   val checked = @{thms comma_crt_registered_source_indexed_transport
     comma_crt_registered_ordered_child_sources
@@ -531,7 +580,7 @@ ML \<open>
     comma_crt_source_stable_index_correct comma_crt_source_relation_equiv
     comma_crt_source_classes_finite comma_crt_source_class_registered
     comma_crt_source_representative_related comma_crt_source_registered_payload
-    comma_crt_source_registered_children};
+    comma_crt_source_registered_children comma_crt_source_ordered_action};
   val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
     "registered source to indexed future" checked;
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
