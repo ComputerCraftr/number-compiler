@@ -521,8 +521,12 @@ endpoint windows lie in the decoded anchor rows. The first two coupled
 steps admit both exterior bits, but do not establish all intermediate bucket
 images or equality of phase covers. For 196/152, the independently checked
 768-tick physical return and overlap lift place all thirteen five-digit
-windows in their anchor rows at each lap. The narrower terminal
-image inclusion is separate. Seed 12 has ten ordered windows at every
+windows in their anchor rows at each lap. At every positive lap the
+[physical return lift](../../proofs/isabelle/families/double_reverse/seed196_anchor_lift/Double_Reverse_Seed196_Anchor_Lift.thy)
+places those windows in the narrower decoded return rows. The four-digit
+projections contract into the first lap's cover, and overlap completeness
+recovers each five-digit window. This inclusion does not establish equality
+of all intermediate phase covers. Seed 12 has ten ordered windows at every
 576-tick lap from tick 1576. Seed 37's tick-3181 entry covers its 17 windows;
 its full lap and trace equivalence remain open.
 
@@ -549,6 +553,25 @@ ordinary continued fraction.
 
 [Weekly verification record](../sprints/week-of-2026-12-20/release-carry.md)
 lists the rail, height and continued-fraction checks.
+
+## Finite five-reverse clearance
+
+Read digits from units upwards. Suppose the source starts with `512966670`
+followed by at least `2T + 1` threes. Each pair of physical steps consumes
+two clear cells. The last three keeps the proved prefix from disappearing
+when high zeros are trimmed. At pair `t ≤ T`, divide `t` by six. The
+remainder selects the edge phase and the quotient counts complete copies
+of `32966670` after that edge. The
+[ordered wake theorem](../../proofs/isabelle/families/five_reverse/physical_interior_readout/Five_Reverse_Ordered_Wake.thy)
+also gives the intermediate carry digits at legal interior cuts. The width
+change is two minus the two physical trims. The second trim depends on the
+opposite face of the actual word.
+
+For example, append 23, 24 or 25 threes and then `111` to that initial edge.
+All three sources have the same first 17 digits after six pairs. After
+twelve pairs the 25th digit is respectively 5, 0 and 0. Only the last
+source has the required 25 clear cells. Matching one endpoint does not
+supply the missing clearance for another wrap.
 
 The five-reverse width observer remains a one-shot source-bound admission.
 Equal width effects for 2580003 and 2580004 have clearances 4 and 3. The
