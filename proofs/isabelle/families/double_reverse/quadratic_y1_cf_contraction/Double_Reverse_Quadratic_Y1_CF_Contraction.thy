@@ -28,12 +28,12 @@ proof -
   have inner_ne: "?b+inverse ?u \<noteq> 0" using inner by simp
   have identity: "inverse (?b+inverse ?u) = ?u/(?b*?u+1)"
     using u_ne den_ne inner_ne by (simp add: inverse_eq_divide field_simps)
-  have next: "y1_cf_complete (n+1) = ?b+inverse ?u"
+  have successor_eq: "y1_cf_complete (n+1) = ?b+inverse ?u"
     using y1_cf_step[of "Suc n"] by simp
   have current: "y1_cf_complete n = of_int (y1_cf_coefficient n) +
       inverse (y1_cf_complete (n+1))"
     using y1_cf_step[of n] by simp
-  show ?thesis using current unfolding next identity .
+  show ?thesis using current unfolding successor_eq identity .
 qed
 
 lemma y1_cf_pair_contraction:
