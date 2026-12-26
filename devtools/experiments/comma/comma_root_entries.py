@@ -1,6 +1,6 @@
 """Finite 91-entry cross-check, separate from global Isabelle admission.
 
-The executable chart and least-rank computation reproduce the proposed root
+The executable chart and ordered liveness computation reproduce the proposed root
 boundary. This module supplies no runtime certificate or infinite-path theorem.
 """
 
@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from devtools.experiments.comma.comma_semantic_quotients import (
     CommaFutureGraph,
     bounded_chart_walk,
-    future_losing_ranks,
+    ordered_live_states,
 )
 from number_compiler.sequences.comma.boundary_chart import (
     PERIOD,
@@ -25,12 +25,12 @@ class CommaRootEntry:
     offset: int
     exponent_gain: int
     fork_a: int | None
-    child_ranks: tuple[int | None, int | None] | None
+    child_live: tuple[bool, bool] | None
     chart_visits: int
 
     @property
     def future_open(self) -> bool:
-        return self.child_ranks is not None and None in self.child_ranks
+        return self.child_live is not None and any(self.child_live)
 
 
 def audit_root_entries(graph: CommaFutureGraph) -> tuple[CommaRootEntry, ...]:
@@ -38,10 +38,10 @@ def audit_root_entries(graph: CommaFutureGraph) -> tuple[CommaRootEntry, ...]:
 
     A shared developer-audit chart bound and the command-level validation
     guard bound runtime; exhausting either yields no partial table and is
-    never interpreted as a losing verdict. The result retains rank evidence
-    for both children, not a greedy choice.
+    never interpreted as a losing verdict. The result retains liveness
+    for both ordered children, not a greedy choice.
     """
-    ranks = future_losing_ranks(graph)
+    live = ordered_live_states(graph.transitions)
     indices = {state: index for index, state in enumerate(graph.states)}
     rows: list[CommaRootEntry] = []
     for offset in range(91):
@@ -56,8 +56,8 @@ def audit_root_entries(graph: CommaFutureGraph) -> tuple[CommaRootEntry, ...]:
             if move.fork_a is not None:
                 phase = (5 + chart.delta) % PERIOD
                 children = (
-                    ranks[indices[BoundaryState("N", move.fork_a, phase)]],
-                    ranks[indices[BoundaryState("Z", move.fork_a, phase)]],
+                    indices[BoundaryState("N", move.fork_a, phase)] in live,
+                    indices[BoundaryState("Z", move.fork_a, phase)] in live,
                 )
             rows.append(
                 CommaRootEntry(offset, chart.delta, move.fork_a, children, visits)

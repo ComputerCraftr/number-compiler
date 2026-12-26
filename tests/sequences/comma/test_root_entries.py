@@ -12,7 +12,7 @@ from tests.sequences.comma.support.comma_oracles import literal_children
 @pytest.mark.validation
 @pytest.mark.exhaustive
 @pytest.mark.explicit_exhaustive
-def test_all_91_first_crossing_entries_preserve_both_child_ranks() -> None:
+def test_all_91_first_crossing_entries_preserve_both_child_liveness() -> None:
     rows = audit_root_entries(build_future_graph())
     assert tuple(row.offset for row in rows) == tuple(range(91))
     open_rows = [row for row in rows if row.future_open]
@@ -20,7 +20,7 @@ def test_all_91_first_crossing_entries_preserve_both_child_ranks() -> None:
     for row in open_rows:
         assert row.exponent_gain == 5
         assert row.fork_a == 2
-        assert row.child_ranks == (None, 7)
+        assert row.child_live == (True, False)
     assert all(row.chart_visits > 0 for row in rows)
 
 

@@ -10,11 +10,8 @@ from statistics import median
 from time import perf_counter_ns
 from typing import Literal, NamedTuple
 
-from devtools.experiments.comma.comma_future_candidate_codec import (
-    parse_future_candidate,
-)
 from devtools.experiments.comma.comma_semantic_future_candidate import (
-    chart_candidate_record,
+    chart_live_graph_record,
 )
 from devtools.paths import report_output
 from number_compiler.sequences.comma.boundary_chart import PERIOD
@@ -22,6 +19,7 @@ from number_compiler.sequences.comma.boundary_quotient import (
     BoundaryState,
     construct_completed_return,
 )
+from number_compiler.sequences.comma.future_live_graph import parse_live_graph_candidate
 from number_compiler.sequences.comma.future_source_mdd import (
     RADICES,
     FutureSourceMDD,
@@ -158,8 +156,8 @@ def candidate() -> FutureSourceMDD:
     def ignore_work(_amount: int) -> None:
         pass
 
-    record = chart_candidate_record()
-    return parse_future_candidate(record, charge_work=ignore_work).source_classes
+    record = chart_live_graph_record()
+    return parse_live_graph_candidate(record, charge_work=ignore_work).source_classes
 
 
 def verify_outputs(

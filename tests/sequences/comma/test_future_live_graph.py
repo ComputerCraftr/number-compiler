@@ -2,11 +2,11 @@
 
 from copy import deepcopy
 from hashlib import sha256
+from pathlib import Path
 from typing import cast
 
 import pytest
 
-import devtools.experiments.comma.comma_semantic_future_candidate as candidate_module
 import devtools.experiments.comma.comma_semantic_quotients as quotient_module
 from devtools.experiments.comma.comma_live_graph_export import (
     read_staged_live_graph,
@@ -17,7 +17,6 @@ from devtools.experiments.comma.comma_semantic_future_candidate import (
 )
 from number_compiler.sequences.comma.boundary_quotient import BoundaryState
 from number_compiler.sequences.comma.future_live_graph import (
-    LIVE_GRAPH_FORMAT,
     parse_live_graph_candidate,
 )
 from tests.sequences.comma.support.comma_future_provider_fixture import (
@@ -27,22 +26,18 @@ from tests.sequences.comma.support.comma_future_provider_fixture import (
 
 
 def _graph_record() -> dict[str, object]:
-    record = candidate_record(ranked=False)
-    record["format"] = LIVE_GRAPH_FORMAT
-    record["live_classes"] = [False, False, True]
+    record = candidate_record()
     return record
 
 
 @pytest.mark.parametrize("partial", [False, True])
-def test_rank_free_queue_matches_ranked_survivors_with_ordered_slots(
+def test_rank_free_queue_handles_dead_and_live_ordered_slots(
     partial: bool,
 ) -> None:
     # Repeated edges, a partial fork, a dead chain and a live cycle all matter.
     rows = ((None, None), (0, 0), (0, None), (4, 0), (3, 3))
-    ranked = quotient_module.ordered_losing_depths(rows, partial=partial)
-    assert quotient_module.ordered_live_states(rows, partial=partial) == frozenset(
-        index for index, rank in enumerate(ranked) if rank is None
-    )
+    expected = frozenset({3, 4} if partial else {2, 3, 4})
+    assert quotient_module.ordered_live_states(rows, partial=partial) == expected
     with pytest.raises(ValueError, match="leaves the graph"):
         quotient_module.ordered_live_states(((True, None),), partial=partial)
 
@@ -158,15 +153,7 @@ def test_source_selection_refuses_mutation_during_work_charging() -> None:
         graph.select_source(source, charge_work=mutate)
 
 
-def test_rank_free_graph_accepts_authored_class_proposal_without_rank(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    def reject_rank(*_args: object, **_kwargs: object) -> None:
-        raise AssertionError("rank evaluation is forbidden on the v4 path")
-
-    monkeypatch.setattr(candidate_module, "class_rank_candidate", reject_rank)
-    monkeypatch.setattr(candidate_module, "ordered_losing_depths", reject_rank)
-    monkeypatch.setattr(quotient_module, "ordered_losing_depths", reject_rank)
+def test_rank_free_graph_accepts_authored_class_proposal_without_rank() -> None:
     record = chart_live_graph_record()
     assert "class_rank_candidate" not in record
     graph = parse_live_graph_candidate(record, charge_work=lambda _amount: None)
@@ -221,8 +208,10 @@ def test_rank_free_graph_rejects_malformed_or_false_liveness(
 
 
 def test_old_ranked_candidate_is_not_a_v4_live_graph() -> None:
+    record = candidate_record()
+    record["class_rank_candidate"] = [0, 1, None]
     with pytest.raises(ValueError, match="fields differ"):
-        parse_live_graph_candidate(candidate_record(), charge_work=lambda _amount: None)
+        parse_live_graph_candidate(record, charge_work=lambda _amount: None)
 
 
 def test_graph_parser_stops_when_work_admission_fails() -> None:
@@ -272,3 +261,22 @@ def test_staged_graph_export_rejects_malformed_or_ambiguous_input() -> None:
         read_staged_live_graph(b'{"format":1,"format":2}\n', charge_work=charge)
     with pytest.raises(ValueError, match="bounded input size"):
         read_staged_live_graph(b" " * (2 * 1024 * 1024 + 1), charge_work=charge)
+
+
+def test_candidate_cli_stages_v4_and_preserves_existing_output(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import sys
+
+    from devtools.experiments.comma import comma_semantic_future_candidate_cli as cli
+
+    target = tmp_path / "graph.json"
+    monkeypatch.setattr(cli, "chart_live_graph_record", candidate_record)
+    monkeypatch.setattr(sys, "argv", ["candidate", "--output", str(target)])
+    cli.main()
+    payload = target.read_bytes()
+    graph = read_staged_live_graph(payload, charge_work=lambda _amount: None)
+    assert [row.live for row in graph.rows] == [False, False, True]
+    with pytest.raises(FileExistsError):
+        cli.main()
+    assert target.read_bytes() == payload

@@ -2,6 +2,7 @@
 
 import pytest
 
+import devtools.benchmarks.comma_mdd_shift as shift_benchmark
 from devtools.benchmarks.comma_mdd_bind import BindKey, BindTraversal
 from devtools.benchmarks.comma_mdd_shift import (
     MODES,
@@ -10,11 +11,27 @@ from devtools.benchmarks.comma_mdd_shift import (
     phase_value,
 )
 from number_compiler.sequences.comma.boundary_chart import PERIOD
+from number_compiler.sequences.comma.boundary_quotient import BoundaryState
 from number_compiler.sequences.comma.future_source_mdd import (
     FutureSourceMDD,
     SourceBranch,
     SourceLeaf,
 )
+from tests.sequences.comma.support.comma_future_provider_fixture import candidate_record
+
+
+def test_shift_benchmark_uses_checked_rank_free_graph(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    record = candidate_record()
+
+    monkeypatch.setattr(shift_benchmark, "chart_live_graph_record", lambda: record)
+    diagram = shift_benchmark.candidate()
+    assert diagram.lookup(BoundaryState("N", 2, 0)) == 0
+    assert diagram.lookup(BoundaryState("Z", 2, 0)) == 2
+    record["live_classes"] = [False, False, False]
+    with pytest.raises(ValueError, match="contains a cycle"):
+        shift_benchmark.candidate()
 
 
 def _diagram() -> FutureSourceMDD:

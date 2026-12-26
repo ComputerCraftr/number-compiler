@@ -13,7 +13,7 @@ from devtools.experiments.comma.comma_semantic_quotients import (
     build_q15_nonzero_ports,
     build_q19_production_ports,
     future_homogeneous_run_audit,
-    future_rank_refinement_audit,
+    future_live_refinement_audit,
 )
 from number_compiler.arithmetic.carry.carry_monoid import apply_carry_fn
 from number_compiler.arithmetic.formula.decimal_pair_coordinates import (
@@ -160,16 +160,15 @@ def test_future_temporal_and_zero_inclusive_spatial_quotients_are_fixed(
 
 
 @pytest.mark.validation
-def test_moore_fibers_preserve_ranks_and_zero_inclusive_survivor_cycle(
+def test_moore_fibers_preserve_liveness_and_zero_inclusive_survivor_cycle(
     future_graph: CommaFutureGraph,
     temporal_quotient: CommaFutureMooreQuotient,
 ) -> None:
-    audit = future_rank_refinement_audit(future_graph, temporal_quotient)
+    audit = future_live_refinement_audit(future_graph, temporal_quotient)
     assert audit.losing_states == 14_470
     assert audit.survivor_states == 314
-    assert audit.maximum_rank == 136
     assert audit.temporal_classes == 3_279
-    assert audit.mixed_rank_classes == 0
+    assert audit.mixed_live_classes == 0
     assert audit.cycle_length == 314
     assert audit.cycle_exponent_gain == 924
     assert audit.zero_symbols == 171

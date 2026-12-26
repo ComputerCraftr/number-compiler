@@ -300,12 +300,11 @@ def build_future_production_macro_quotient(
 
 
 @dataclass(frozen=True, slots=True)
-class CommaFutureRankAudit:
+class CommaFutureLiveAudit:
     losing_states: int
     survivor_states: int
-    maximum_rank: int
     temporal_classes: int
-    mixed_rank_classes: int
+    mixed_live_classes: int
     cycle_length: int
     cycle_exponent_gain: int
     zero_symbols: int
@@ -314,13 +313,12 @@ class CommaFutureRankAudit:
     all_five_bit_words: bool
 
 
-def _ordered_losing_remaining(
+def ordered_live_states(
     rows: tuple[tuple[int | None, int | None], ...],
     *,
-    partial: bool,
-    depths: list[int | None] | None,
-) -> list[int]:
-    """Prune finite-dead nodes once, optionally retaining their depths."""
+    partial: bool = False,
+) -> frozenset[int]:
+    """Prune finite-dead nodes while preserving ordered edge multiplicity."""
     size = len(rows)
     remaining = [0] * size
     reverse: list[list[int]] = [[] for _ in range(size)]
@@ -337,63 +335,27 @@ def _ordered_losing_remaining(
         if not partial and remaining[source] == 1:
             remaining[source] = 2
     queue = deque(index for index, count in enumerate(remaining) if count == 0)
-    if depths is not None:
-        for terminal in queue:
-            depths[terminal] = 0
     while queue:
         child = queue.popleft()
         for predecessor in reverse[child]:
             remaining[predecessor] -= 1
             if remaining[predecessor] == 0:
-                if depths is not None:
-                    depth = depths[child]
-                    if depth is None:
-                        raise AssertionError(
-                            "unranked future child entered the losing queue"
-                        )
-                    depths[predecessor] = depth + 1
                 queue.append(predecessor)
-    return remaining
-
-
-def ordered_losing_depths(
-    rows: tuple[tuple[int | None, int | None], ...], *, partial: bool = False
-) -> tuple[int | None, ...]:
-    """Compute finite depths, counting repeated slots twice.
-
-    The partial liveness audit ignores missing edges. A complete fork needs
-    both slots to receive a finite rank, even if one target is missing.
-    """
-    depths: list[int | None] = [None] * len(rows)
-    _ordered_losing_remaining(rows, partial=partial, depths=depths)
-    return tuple(depths)
-
-
-def ordered_live_states(
-    rows: tuple[tuple[int | None, int | None], ...], *, partial: bool = False
-) -> frozenset[int]:
-    """Find survivors without computing or allocating losing ranks."""
-    remaining = _ordered_losing_remaining(rows, partial=partial, depths=None)
     return frozenset(index for index, count in enumerate(remaining) if count)
 
 
-def future_losing_ranks(graph: CommaFutureGraph) -> tuple[int | None, ...]:
-    """Unranked states do not provide runtime authority."""
-    return ordered_losing_depths(graph.transitions)
-
-
-def future_rank_refinement_audit(
+def future_live_refinement_audit(
     graph: CommaFutureGraph, quotient: CommaFutureMooreQuotient
-) -> CommaFutureRankAudit:
-    """Audit termination ranks after independently constructing T3279."""
-    rank = future_losing_ranks(graph)
+) -> CommaFutureLiveAudit:
+    """Audit liveness and the ordered survivor cycle after constructing T3279."""
+    winning = ordered_live_states(graph.transitions)
 
     members = class_members(quotient.class_ids, quotient.classes)
-    mixed = sum(1 for group in members if len({rank[state] for state in group}) != 1)
+    mixed = sum(
+        1 for group in members if len({state in winning for state in group}) != 1
+    )
     if mixed:
-        raise AssertionError("comma future Moore class mixes termination ranks")
-    losing_ranks = [value for value in rank if value is not None]
-    winning = {state for state, value in enumerate(rank) if value is None}
+        raise AssertionError("comma future Moore class mixes live and dead states")
     start = graph.states.index(BoundaryState("N", 2, 10))
     cursor = start
     visited: dict[int, int] = {}
@@ -426,14 +388,13 @@ def future_rank_refinement_audit(
         )
         for index in range(len(logical_symbols))
     }
-    if not losing_ranks:
+    if len(winning) == len(graph.states):
         raise AssertionError("comma future graph has no losing states")
-    return CommaFutureRankAudit(
-        losing_states=len(losing_ranks),
+    return CommaFutureLiveAudit(
+        losing_states=len(graph.states) - len(winning),
         survivor_states=len(winning),
-        maximum_rank=max(losing_ranks),
         temporal_classes=quotient.classes,
-        mixed_rank_classes=mixed,
+        mixed_live_classes=mixed,
         cycle_length=len(visited),
         cycle_exponent_gain=exponent_gain,
         zero_symbols=logical_symbols.count(0),
@@ -496,7 +457,7 @@ def future_homogeneous_run_audit(
 __all__ = [
     "CommaFutureGraph",
     "CommaFutureMooreQuotient",
-    "CommaFutureRankAudit",
+    "CommaFutureLiveAudit",
     "CommaHomogeneousRunAudit",
     "CommaPortMooreQuotient",
     "boundary_production_port",
@@ -506,6 +467,5 @@ __all__ = [
     "build_q15_nonzero_ports",
     "build_q19_production_ports",
     "future_homogeneous_run_audit",
-    "future_losing_ranks",
-    "future_rank_refinement_audit",
+    "future_live_refinement_audit",
 ]

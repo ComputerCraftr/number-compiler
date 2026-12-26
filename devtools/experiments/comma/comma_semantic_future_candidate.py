@@ -15,8 +15,6 @@ occurrence data needed to reconstruct them.
 
 from __future__ import annotations
 
-import base64
-import json
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -32,10 +30,6 @@ from devtools.experiments.comma.comma_c1_audit import (
 from devtools.experiments.comma.comma_semantic_quotients import (
     build_future_graph,
     ordered_live_states,
-    ordered_losing_depths,
-)
-from number_compiler.arithmetic.contracts.input_validation import (
-    string_keyed_mapping,
 )
 from number_compiler.arithmetic.functions.finite_observer import (
     canonical_partition,
@@ -90,7 +84,6 @@ class SemanticFutureCandidate:
     class_ids: tuple[int, ...]
     class_controls: tuple[Control, ...]
     class_children: tuple[ClassRow, ...]
-    class_ranks: tuple[int | None, ...]
     occurrence_payloads: tuple[C1OccurrencePayload, ...]
     refinement_collisions: tuple[FutureRefinementCollision, ...]
     seam_projection_collision: SeamProjectionCollision | None
@@ -99,114 +92,6 @@ class SemanticFutureCandidate:
     @property
     def seam_is_projected_from_cid(self) -> bool:
         return self.seam_projection_collision is None
-
-    def certificate_record(self) -> dict[str, object]:
-        """Return a deterministic, JSON-ready untrusted checker input."""
-        packed_ids = future_artifact.encode_unsigned_varints(
-            self.class_ids, max_value=_candidate_universe_size() - 1
-        )
-        return {
-            "format": "comma-semantic-future-candidate-v1",
-            "authority": "untrusted-source-derived-candidate",
-            "state_universe": "kind=N,Z; a=2..9; residue=0..923; nested-order",
-            "controls": [list(control) for control in self.class_controls],
-            "class_of_state_varint_base64": base64.b64encode(packed_ids).decode(
-                "ascii"
-            ),
-            "ordered_children": [list(row) for row in self.class_children],
-            "class_rank_candidate": list(self.class_ranks),
-            "refinement_rounds": self.refinement_rounds,
-            "refinement_collision_witnesses": [
-                {
-                    "round": witness.round_index,
-                    "provisional_class": witness.provisional_class,
-                    "left_state": _state_record(witness.left_state),
-                    "right_state": _state_record(witness.right_state),
-                    "left_ordered_children": list(witness.left_mapped_children),
-                    "right_ordered_children": list(witness.right_mapped_children),
-                }
-                for witness in self.refinement_collisions
-            ],
-            "seam_is_projected_from_cid": self.seam_is_projected_from_cid,
-            "seam_projection_collision": (
-                None
-                if self.seam_projection_collision is None
-                else {
-                    "cid": self.seam_projection_collision.cid,
-                    "left_state": _state_record(
-                        self.seam_projection_collision.left_state
-                    ),
-                    "right_state": _state_record(
-                        self.seam_projection_collision.right_state
-                    ),
-                    "left_seam": _seam_record(self.seam_projection_collision.left_seam),
-                    "right_seam": _seam_record(
-                        self.seam_projection_collision.right_seam
-                    ),
-                }
-            ),
-        }
-
-    def runtime_candidate_record(self) -> dict[str, object]:
-        """Return an untrusted compact provider candidate."""
-        return future_artifact.runtime_candidate_record(self.certificate_record())
-
-    def runtime_candidate_bytes(self) -> bytes:
-        """Return the provider's canonical bytes; this grants no authority."""
-        return future_artifact.runtime_candidate_bytes(self.certificate_record())
-
-    def runtime_candidate_sha256(self) -> str:
-        """Content address the exact canonical provider candidate bytes."""
-        return future_artifact.runtime_candidate_sha256(self.certificate_record())
-
-    def occurrence_payload_record(self) -> dict[str, object]:
-        """Return the exact occurrence evidence, separate from CID/rank data."""
-        return {
-            "format": "comma-semantic-future-occurrence-payload-v1",
-            "authority": "untrusted-source-derived-occurrence-audit",
-            "state_universe": "kind=N,Z; a=2..9; residue=0..923; nested-order",
-            "occurrence_payloads": [
-                {
-                    "represented_exponent": item.represented_exponent,
-                    "exponent_delta": item.exponent_delta,
-                    "macro_weight": list(item.macro_weight),
-                    "terminal_endpoint": list(item.terminal_endpoint),
-                    "n_count": item.n_count,
-                    "z_count": item.z_count,
-                    "borrow_innovation": item.borrow_innovation,
-                    "seam": _seam_record(item.seam),
-                }
-                for item in self.occurrence_payloads
-            ],
-        }
-
-
-def _state_record(state: BoundaryState) -> list[object]:
-    return [state.kind, state.a, state.exponent_residue]
-
-
-def _candidate_universe_size() -> int:
-    return len(("N", "Z")) * len(range(2, 10)) * PERIOD
-
-
-def _validate_class_map(
-    class_ids: tuple[object, ...], class_count: int
-) -> tuple[int, ...]:
-    if type(class_count) is not int or class_count <= 0:
-        raise ValueError("candidate class table must be nonempty")
-    source_size = _candidate_universe_size()
-    if len(class_ids) != source_size:
-        raise ValueError("candidate map does not cover the declared source universe")
-    if class_count > source_size:
-        raise ValueError("candidate class table exceeds the source universe")
-    normalized: list[int] = []
-    for cid in class_ids:
-        if type(cid) is not int or not 0 <= cid < class_count:
-            raise ValueError("candidate map contains an out-of-range CID")
-        normalized.append(cid)
-    dense_ids = tuple(normalized)
-    class_members(dense_ids, class_count)
-    return dense_ids
 
 
 def _as_class_row(row: tuple[int | None, ...]) -> ClassRow:
@@ -267,17 +152,6 @@ def write_new(path: Path, content: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("x", encoding="utf-8", newline="\n") as target:
         target.write(content)
-
-
-def _seam_record(seam: C1SeamObservation | None) -> list[int] | None:
-    if seam is None:
-        return None
-    return [
-        seam.n_terminal_suffix,
-        seam.z_terminal_suffix,
-        seam.source_borrow,
-        seam.target_borrow,
-    ]
 
 
 def _state_index(states: tuple[BoundaryState, ...]) -> dict[BoundaryState, int]:
@@ -411,33 +285,6 @@ def _quotient_rows(
     return tuple(outputs), tuple(child_rows)
 
 
-def class_rank_candidate(
-    controls: tuple[Control, ...], children: tuple[ClassRow, ...]
-) -> tuple[int | None, ...]:
-    """Derive and locally check least finite losing ranks on candidate CIDs."""
-    controls, children = validate_class_rows(controls, children)
-    ranks = ordered_losing_depths(children)
-    for cid, (control, row) in enumerate(zip(controls, children, strict=True)):
-        rank = ranks[cid]
-        if control[0] == "landmine":
-            if rank != 0 or row != (None, None):
-                raise AssertionError("candidate rank checker rejected a landmine row")
-            continue
-        child_ranks = tuple(ranks[target] for target in row if target is not None)
-        if rank is None:
-            if sum(child_rank is None for child_rank in child_ranks) != 1:
-                raise AssertionError(
-                    f"candidate CID {cid} has no unique unranked ordered child"
-                )
-        elif any(
-            child_rank is None or child_rank >= rank for child_rank in child_ranks
-        ):
-            raise AssertionError(f"candidate CID {cid} violates strict rank descent")
-        elif rank != 1 + max(value for value in child_ranks if value is not None):
-            raise AssertionError("candidate rank is not the least finite depth")
-    return ranks
-
-
 def _chart_candidate_parts() -> tuple[
     tuple[int, ...], tuple[Control, ...], tuple[ClassRow, ...]
 ]:
@@ -455,13 +302,16 @@ def _chart_candidate_parts() -> tuple[
 def _chart_candidate_base() -> tuple[
     dict[str, object], tuple[Control, ...], tuple[ClassRow, ...]
 ]:
-    from devtools.experiments.comma import comma_future_candidate_codec as codec
+    from number_compiler.sequences.comma.future_codec_common import (
+        FUTURE_SOURCE_UNIVERSE,
+    )
+    from number_compiler.sequences.comma.future_live_graph import LIVE_GRAPH_AUTHORITY
 
     ids, controls, children = _chart_candidate_parts()
     return (
         {
-            "authority": codec.FUTURE_CANDIDATE_AUTHORITY,
-            "state_universe": codec.FUTURE_SOURCE_UNIVERSE,
+            "authority": LIVE_GRAPH_AUTHORITY,
+            "state_universe": FUTURE_SOURCE_UNIVERSE,
             **future_artifact.source_mdd_fields(ids),
             "controls": [list(control) for control in controls],
             "ordered_children": [list(row) for row in children],
@@ -469,16 +319,6 @@ def _chart_candidate_base() -> tuple[
         controls,
         children,
     )
-
-
-def chart_candidate_record() -> dict[str, object]:
-    """Build the ranked v3 offline diagnostic; it carries no source authority."""
-    from devtools.experiments.comma import comma_future_candidate_codec as codec
-
-    record, controls, children = _chart_candidate_base()
-    record["format"] = codec.FUTURE_CANDIDATE_FORMAT
-    record["class_rank_candidate"] = list(class_rank_candidate(controls, children))
-    return record
 
 
 def chart_live_graph_record() -> dict[str, object]:
@@ -490,118 +330,6 @@ def chart_live_graph_record() -> dict[str, object]:
     record["format"] = LIVE_GRAPH_FORMAT
     record["live_classes"] = [index in live for index in range(len(children))]
     return record
-
-
-def reencode_candidate(
-    input_path: Path,
-    candidate_path: Path,
-    occurrence_path: Path,
-) -> dict[str, object]:
-    """Validate and compress a prior raw candidate without rebuilding it."""
-    raw_source: object = json.loads(input_path.read_text(encoding="utf-8"))
-    source_mapping = string_keyed_mapping(raw_source)
-    if source_mapping is None:
-        raise TypeError("candidate JSON root must be an object")
-    source: dict[str, object] = dict(source_mapping)
-    if source.get("format") != "comma-semantic-future-candidate-v1":
-        raise ValueError("input is not a v1 semantic future candidate")
-
-    def list_field(name: str) -> list[object]:
-        value = source.get(name)
-        if not isinstance(value, list):
-            raise TypeError(f"candidate field {name!r} must be a list")
-        return cast(list[object], value)
-
-    states = list_field("states")
-    class_ids = list_field("class_of_state")
-    controls = list_field("controls")
-    children = list_field("ordered_children")
-    payloads = list_field("occurrence_payloads")
-    refinement_witnesses = list_field("refinement_collision_witnesses")
-    if len(states) != len(class_ids) or len(payloads) != len(states):
-        raise ValueError("source map or occurrence payload has the wrong universe size")
-    if len(states) != _candidate_universe_size():
-        raise ValueError("candidate does not cover the declared source universe")
-    if len(controls) != len(children):
-        raise ValueError("class controls and ordered child rows have different sizes")
-    expected_states = (
-        [kind, a, residue]
-        for kind in ("N", "Z")
-        for a in range(2, 10)
-        for residue in range(PERIOD)
-    )
-    if any(
-        actual != expected
-        for actual, expected in zip(states, expected_states, strict=True)
-    ):
-        raise ValueError("candidate source-state ordering is not canonical")
-    class_count = len(controls)
-    dense_ids = _validate_class_map(tuple(class_ids), class_count)
-    max_cid = _candidate_universe_size() - 1
-    packed_ids = future_artifact.encode_unsigned_varints(dense_ids, max_value=max_cid)
-    if (
-        future_artifact.decode_unsigned_varints(
-            packed_ids, max_values=_candidate_universe_size(), max_value=max_cid
-        )
-        != dense_ids
-    ):
-        raise AssertionError("candidate CID binding failed its codec round trip")
-    normalized_controls, normalized_children = validate_class_rows(
-        tuple(controls), tuple(children)
-    )
-    rank_candidate = class_rank_candidate(normalized_controls, normalized_children)
-    paths = [candidate_path.resolve(), occurrence_path.resolve()]
-    if len(set(paths)) != len(paths) or input_path.resolve() in paths:
-        raise ValueError("candidate inputs and outputs must have distinct paths")
-    if any(path.exists() for path in paths):
-        raise FileExistsError("candidate outputs must be new files")
-    compact = future_artifact.runtime_candidate_record(
-        {
-            "format": "comma-semantic-future-candidate-v1",
-            "authority": "untrusted-source-derived-candidate",
-            "state_universe": "kind=N,Z; a=2..9; residue=0..923; nested-order",
-            "class_of_state_varint_base64": base64.b64encode(packed_ids).decode(
-                "ascii"
-            ),
-            "controls": [list(control) for control in normalized_controls],
-            "ordered_children": [list(row) for row in normalized_children],
-            "class_rank_candidate": list(rank_candidate),
-            "refinement_rounds": source.get("refinement_rounds"),
-            "refinement_collision_witnesses": refinement_witnesses,
-            "seam_is_projected_from_cid": source.get("seam_is_projected_from_cid"),
-            "seam_projection_collision": source.get("seam_projection_collision"),
-        }
-    )
-    occurrence = {
-        "format": "comma-semantic-future-occurrence-payload-v1",
-        "authority": "untrusted-source-derived-occurrence-audit",
-        "state_universe": compact["state_universe"],
-        "occurrence_payloads": payloads,
-    }
-    write_new(
-        candidate_path,
-        future_artifact.canonical_candidate_bytes(compact).decode("ascii"),
-    )
-    write_new(
-        occurrence_path,
-        json.dumps(occurrence, sort_keys=True, separators=(",", ":")) + "\n",
-    )
-    candidate_bytes = candidate_path.stat().st_size
-    occurrence_bytes = occurrence_path.stat().st_size
-    return {
-        "input": str(input_path),
-        "candidate_output": str(candidate_path),
-        "occurrence_output": str(occurrence_path),
-        "source_map_entries": len(dense_ids),
-        "classes": class_count,
-        "ranked_classes": sum(rank is not None for rank in rank_candidate),
-        "class_rows": len(normalized_controls),
-        "collision_witnesses": len(refinement_witnesses),
-        "seam_projected_from_cid": source.get("seam_is_projected_from_cid"),
-        "candidate_bytes": candidate_bytes,
-        "candidate_sha256": future_artifact.canonical_candidate_sha256(compact),
-        "occurrence_bytes": occurrence_bytes,
-    }
 
 
 def _seam_collision(
@@ -628,7 +356,7 @@ def build_semantic_future_candidate() -> SemanticFutureCandidate:
 
     The returned CID is a candidate map only.  A concrete Isabelle instance
     must check each map, control, and ordered-child equation against its
-    provider before using it in a rank check.
+    provider before using its ordered transitions.
     """
     states = tuple(
         BoundaryState(kind, a, residue)
@@ -648,14 +376,12 @@ def build_semantic_future_candidate() -> SemanticFutureCandidate:
     payloads = c1_payloads(states, macros, indices)
     class_ids, witnesses, rounds = refine_with_witnesses(rows, controls, states)
     class_controls, class_children = _quotient_rows(rows, controls, class_ids)
-    class_ranks = class_rank_candidate(class_controls, class_children)
     return SemanticFutureCandidate(
         states,
         controls,
         class_ids,
         class_controls,
         class_children,
-        class_ranks,
         payloads,
         witnesses,
         _seam_collision(class_ids, states, payloads),
