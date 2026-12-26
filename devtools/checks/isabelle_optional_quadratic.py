@@ -58,4 +58,9 @@ OPTIONAL_QUADRATIC_SESSIONS = {
     "Double_Reverse_Quadratic_Y1_Gram00": "families/double_reverse/quadratic_y1_gram00",
     "Double_Reverse_Quadratic_Y1_Gram01": "families/double_reverse/quadratic_y1_gram01",
     "Double_Reverse_Quadratic_Y1_Gram11": "families/double_reverse/quadratic_y1_gram11",
+    "Double_Reverse_Quadratic_Gram_Product": "families/double_reverse/quadratic_gram_product",
+    "Double_Reverse_Quadratic_Y1_Diag": "families/double_reverse/quadratic_y1_diag",
+    "Double_Reverse_Quadratic_Y1_GramCross": "families/double_reverse/quadratic_y1_gramcross",
+    "Double_Reverse_Quadratic_Y1_Threshold": "families/double_reverse/quadratic_y1_threshold",
+    "Double_Reverse_Quadratic_Y1_Minors": "families/double_reverse/quadratic_y1_minors",
 }

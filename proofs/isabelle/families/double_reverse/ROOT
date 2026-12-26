@@ -692,3 +692,24 @@ session Double_Reverse_Quadratic_Y1_Gram01 in quadratic_y1_gram01 = Double_Rever
 session Double_Reverse_Quadratic_Y1_Gram11 in quadratic_y1_gram11 = Double_Reverse_Quadratic_Y1_Gram01 +
   options [document = false, quick_and_dirty = false]
   theories Double_Reverse_Quadratic_Y1_Gram11
+
+session Double_Reverse_Quadratic_Gram_Product in quadratic_gram_product = Double_Reverse_Height_Extension +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Quadratic_Gram_Product
+
+session Double_Reverse_Quadratic_Y1_Diag in quadratic_y1_diag = Double_Reverse_Quadratic_Y1_Gram11 +
+  options [document = false, quick_and_dirty = false]
+  sessions Double_Reverse_Quadratic_Gram_Product
+  theories Double_Reverse_Quadratic_Y1_Diag
+
+session Double_Reverse_Quadratic_Y1_GramCross in quadratic_y1_gramcross = Double_Reverse_Quadratic_Y1_Diag +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Quadratic_Y1_GramCross
+
+session Double_Reverse_Quadratic_Y1_Threshold in quadratic_y1_threshold = Double_Reverse_Quadratic_Y1_GramCross +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Quadratic_Y1_Threshold
+
+session Double_Reverse_Quadratic_Y1_Minors in quadratic_y1_minors = Double_Reverse_Quadratic_Y1_Threshold +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Quadratic_Y1_Minors
