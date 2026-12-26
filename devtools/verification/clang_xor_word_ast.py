@@ -325,3 +325,59 @@ def elaborate_octal_one_row_extent(tree: dict[str, Any]) -> str:
     if len(values) != 1:
         raise ValueError("invalid XOR extent expression stack")
     return f"({values[0]} mod 2^32)"
+
+
+def verify_octal_bit_width_qualification(tree: dict[str, Any], header: bytes) -> None:
+    """Bind the typed width call to its exact qualified source tokens.
+
+    This establishes which qualified C++ template was referenced, not the
+    semantics of its standard-library implementation or compiler builtin.
+    """
+    elaborate_octal_one_row(tree)
+    pending = [tree]
+    references: list[dict[str, Any]] = []
+    while pending:
+        node = pending.pop()
+        ref: object = node.get("referencedDecl")
+        if node.get("kind") == "DeclRefExpr" and isinstance(ref, dict):
+            fields = cast(dict[str, object], ref)
+            if fields.get("name") == "bit_width":
+                references.append(node)
+        pending.extend(ast_children(node))
+    if len(references) != 1:
+        raise ValueError("expected one XOR bit-width call")
+    call = references[0]
+    found: object = call.get("foundReferencedDecl")
+    if not isinstance(found, dict):
+        raise ValueError("missing XOR bit-width template reference")
+    template = cast(dict[str, object], found)
+    if (
+        template.get("kind") != "FunctionTemplateDecl"
+        or template.get("name") != "bit_width"
+        or not isinstance(template.get("id"), str)
+    ):
+        raise ValueError("invalid XOR bit-width template reference")
+    source_range: object = call.get("range")
+    if not isinstance(source_range, dict):
+        raise ValueError("missing XOR bit-width source range")
+    bounds = cast(dict[str, object], source_range)
+    begin: object = bounds.get("begin")
+    end: object = bounds.get("end")
+    if not isinstance(begin, dict) or not isinstance(end, dict):
+        raise ValueError("invalid XOR bit-width source range")
+    begin_fields = cast(dict[str, object], begin)
+    end_fields = cast(dict[str, object], end)
+    first = begin_fields.get("offset")
+    last = end_fields.get("offset")
+    length = end_fields.get("tokLen")
+    if (
+        type(first) is not int
+        or type(last) is not int
+        or type(length) is not int
+        or first < 0
+        or last < first
+        or length <= 0
+        or last + length > len(header)
+        or header[first : last + length] != b"std::bit_width"
+    ):
+        raise ValueError("XOR bit-width source qualification changed")

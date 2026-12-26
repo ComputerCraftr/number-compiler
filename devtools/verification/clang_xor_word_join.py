@@ -16,7 +16,10 @@ from devtools.checks.installed_distribution import wheel_package_bytes
 from devtools.verification.clang_carry_join import digest_bytes, git_source_bytes
 from devtools.verification.clang_carry_link import abi_options
 from devtools.verification.clang_xor_caller_ast import verify_xor_caller_ast
-from devtools.verification.clang_xor_word_ast import elaborate_octal_one_row
+from devtools.verification.clang_xor_word_ast import (
+    elaborate_octal_one_row,
+    verify_octal_bit_width_qualification,
+)
 from number_compiler.kernels._native_build import CXX_STANDARD
 
 XOR_SOURCE = "src/number_compiler/kernels/native_reverse/bindings.cpp"
@@ -255,6 +258,9 @@ def verify_xor_binding_capture(
         entries.append((identity, actual))
     if not {XOR_SOURCE, XOR_HEADER}.issubset(project):
         raise ValueError("missing XOR source or header dependency")
+    verify_octal_bit_width_qualification(
+        tree, git_source_bytes(repo, "show", f"{commit}:{XOR_HEADER}")
+    )
     if contains_volatile_reference(json.dumps([tree, caller])):
         raise ValueError("XOR AST contains a volatile path")
     if digest_bytes(wheel.read_bytes()) != expected_wheel_sha256:

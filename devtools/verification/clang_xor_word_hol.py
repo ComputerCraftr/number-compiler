@@ -14,7 +14,10 @@ from devtools.checks.installed_distribution import wheel_package_bytes
 from devtools.runs import run_reported
 from devtools.verification.clang_carry_join import git_source_bytes, verify_portable
 from devtools.verification.clang_xor_caller_ast import verify_xor_caller_ast
-from devtools.verification.clang_xor_word_ast import elaborate_octal_one_row
+from devtools.verification.clang_xor_word_ast import (
+    elaborate_octal_one_row,
+    verify_octal_bit_width_qualification,
+)
 from devtools.verification.clang_xor_word_join import XOR_HEADER, XOR_SOURCE
 
 _DIGITS = "@XOR_WORD_DIGITS@"
@@ -100,6 +103,7 @@ def authenticated_octal_word_theory(
         ):
             raise ValueError("invalid XOR caller declaration header")
         verify_xor_caller_ast(caller_fields, tree)
+        verify_octal_bit_width_qualification(tree, (repo / XOR_HEADER).read_bytes())
     if xor.get("hol_digits") != digits or xor.get("hol_outlet") != outlet:
         raise ValueError("XOR AST elaboration changed")
     theory = render_octal_word_theory((repo / XOR_TEMPLATE).read_text(), tree)

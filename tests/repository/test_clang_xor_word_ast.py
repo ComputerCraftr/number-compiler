@@ -9,7 +9,10 @@ import pytest
 
 from devtools.clang_carry_compiler import select_xor_namespace
 from devtools.verification.clang_xor_caller_ast import verify_xor_caller_ast
-from devtools.verification.clang_xor_word_ast import elaborate_octal_one_row
+from devtools.verification.clang_xor_word_ast import (
+    elaborate_octal_one_row,
+    verify_octal_bit_width_qualification,
+)
 from devtools.verification.clang_xor_word_hol import render_octal_word_theory
 from tests.support.native_cpp import clang_ast
 
@@ -109,3 +112,26 @@ def test_caller_namespace_stream_requires_unique_declaration() -> None:
         select_xor_namespace(encoded + json.dumps(namespace).encode())
     with pytest.raises(ValueError, match="one octal word namespace"):
         select_xor_namespace(json.dumps(unrelated).encode())
+
+
+def test_bit_width_qualification_uses_captured_source_range() -> None:
+    root = Path(__file__).resolve().parents[2]
+    header = (root / _HEADER).read_bytes()
+    row = clang_ast("octal_word::one_row", source=_HEADER, cwd=root)
+    verify_octal_bit_width_qualification(row, header)
+    changed = header.replace(b"std::bit_width", b"bad::bit_width", 1)
+    assert changed != header
+    with pytest.raises(ValueError, match="qualification changed"):
+        verify_octal_bit_width_qualification(row, changed)
+    modified = copy.deepcopy(row)
+    pending = [modified]
+    while pending:
+        node = pending.pop()
+        if node.get("referencedDecl", {}).get("name") == "bit_width":
+            node["foundReferencedDecl"]["kind"] = "FunctionDecl"
+            break
+        pending.extend(node.get("inner", []))
+    else:
+        raise AssertionError("typed bit-width call missing")
+    with pytest.raises(ValueError, match="template reference"):
+        verify_octal_bit_width_qualification(modified, header)
