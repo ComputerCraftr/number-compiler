@@ -56,6 +56,7 @@ def check_relative_cell(tree: dict[str, Any]) -> None:
         tree.get("kind") != "FunctionDecl"
         or tree.get("name") != "relative_cell"
         or tree.get("type", {}).get("qualType") != "int (int, int, int, int, int)"
+        or tree.get("constexpr") is not True
     ):
         raise ValueError("unexpected function declaration")
     children = _children(tree)
@@ -69,6 +70,7 @@ def check_relative_cell(tree: dict[str, Any]) -> None:
             or node.get("name") != name
             or node.get("type", {}).get("qualType") != "int"
             or not isinstance(node.get("id"), str)
+            or node["id"] in names
         ):
             raise ValueError("unexpected parameter")
         names[node["id"]] = name
@@ -96,6 +98,7 @@ def check_relative_cell(tree: dict[str, Any]) -> None:
             or declaration.get("name") != name
             or declaration.get("type", {}).get("qualType") != "const int"
             or not isinstance(declaration.get("id"), str)
+            or declaration["id"] in names
             or len(values) != 1
             or _expression(values[0], names) != expression
         ):
