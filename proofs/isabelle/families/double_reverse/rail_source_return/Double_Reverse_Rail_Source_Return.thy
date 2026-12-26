@@ -62,6 +62,23 @@ next
   qed
 qed
 
+text \<open>Keep each overlapping window once at its own position. The
+deduplication applies only to alternatives inside one bucket. In particular
+it cannot swap adjacent positions or remove an exterior response.\<close>
+
+definition rail_source_compact :: "nat \<Rightarrow> rail_source_state \<Rightarrow> rail_source_state" where
+  "rail_source_compact count s =
+    (fst s, (!) (map (remdups \<circ> snd s) [0..<count]))"
+
+lemma rail_source_compact_prefix:
+  "fst (rail_source_compact count s) = fst s"
+  by (simp add: rail_source_compact_def)
+
+lemma rail_source_compact_image:
+  assumes "i < count"
+  shows "set (snd s i) \<subseteq> set (snd (rail_source_compact count s) i)"
+  using assms by (simp add: rail_source_compact_def nth_map)
+
 text \<open>A single source-derived lap suffices if its endpoint restores
 the prefix and is covered by the entry buckets. At the wrap, the cover
 can widen. No equality of traces or uniqueness of exterior digits is needed.\<close>
@@ -80,8 +97,11 @@ theorem rail_source_laps:
     and flip: "\<And>j. j < period \<Longrightarrow> right (Suc j mod period) = (\<not> right j)"
     and feedback: "\<And>j. j < period \<Longrightarrow> right j \<Longrightarrow> \<not> grow j \<Longrightarrow>
       rail_source_feedback (state j)"
-    and action: "\<And>j. j < period \<Longrightarrow> state (Suc j) =
-      rail_source_step cut count (right j) (grow j) (state j)"
+    and prefix: "\<And>j. j < period \<Longrightarrow> fst (state (Suc j)) =
+      fst (rail_source_step cut count (right j) (grow j) (state j))"
+    and image: "\<And>j i. j < period \<Longrightarrow> i < count \<Longrightarrow>
+      set (snd (rail_source_step cut count (right j) (grow j) (state j)) i)
+      \<subseteq> set (snd (state (Suc j)) i)"
     and wrap: "fst (state period) = fst (state 0)"
     and cover: "\<And>i. i < count \<Longrightarrow> set (snd (state period) i) \<subseteq> set (snd (state 0) i)"
   shows "rail_coupled cut count (snd (state (n mod period))) (fst (state (n mod period)))
@@ -99,9 +119,13 @@ next
   have size: "right ?j \<Longrightarrow> length (reflected_physical_word 2 (word n)) =
       (if grow ?j then Suc (length (word n)) else length (word n))"
     using width[of n] by (simp only: physical)
-  have step: "rail_coupled cut count (snd (state (Suc ?j))) (fst (state (Suc ?j))) ?out"
-    unfolding action[OF bound] physical
+  let ?next = "rail_source_step cut count (right ?j) (grow ?j) (state ?j)"
+  have exact: "rail_coupled cut count (snd ?next) (fst ?next) ?out"
+    unfolding physical
     by (rule rail_source_transport[OF pos(1) pos(2) dec room fit size feedback[OF bound] Suc.IH])
+  have step: "rail_coupled cut count (snd (state (Suc ?j))) (fst (state (Suc ?j))) ?out"
+    unfolding prefix[OF bound]
+    by (rule rail_coupled_enlarge[OF exact], rule image[OF bound], assumption)
   have lifted: "rail_coupled cut count (snd (state (Suc ?j mod period)))
       (fst (state (Suc ?j mod period))) ?out"
   proof (cases "Suc ?j = period")
@@ -119,7 +143,8 @@ next
 qed
 
 ML \<open>
-  val checked = @{thms rail_source_transport rail_source_laps};
+  val checked = @{thms rail_source_transport rail_source_compact_prefix
+    rail_source_compact_image rail_source_laps};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Untrusted source window transport";
 \<close>
