@@ -294,6 +294,76 @@ next
     by (rule comma_crt_physical_related_termination[OF stable])
 qed
 
+lemma comma_crt_physical_refinement_refl:
+  assumes checked: "comma_semantic_summary_checked (comma_graph_summary_height summary)
+      (comma_graph_summary_terminal summary)"
+    and valid: "comma_boundary_valid q"
+  shows "(q,q) \<in> comma_crt_physical_refinement summary n"
+  using valid
+proof (induction n arbitrary: q)
+  case 0
+  then show ?case by simp
+next
+  case (Suc n)
+  have defined: "comma_semantic_macro_defined q"
+    using comma_semantic_total_boundary_checked[OF checked Suc.prems]
+    unfolding comma_semantic_macro_defined_def by blast
+  have children: "\<And>r. r \<in> set (comma_semantic_total_children q) \<Longrightarrow>
+      comma_boundary_valid r"
+    using comma_semantic_total_children_valid[OF defined Suc.prems] by blast
+  show ?case using Suc.IH[OF Suc.prems] Suc.IH children
+    by (simp add: list_all2_same)
+qed
+
+lemma comma_crt_physical_refinement_trans:
+  assumes "(q,r) \<in> comma_crt_physical_refinement summary n"
+    "(r,s) \<in> comma_crt_physical_refinement summary n"
+  shows "(q,s) \<in> comma_crt_physical_refinement summary n"
+  using assms
+  by (induction n arbitrary: q r s)
+    (auto simp: list_all2_conv_all_nth)
+
+lemma comma_crt_physical_refinement_equiv:
+  assumes checked: "comma_semantic_summary_checked (comma_graph_summary_height summary)
+      (comma_graph_summary_terminal summary)"
+  shows "equiv {q. comma_boundary_valid q} (comma_crt_physical_refinement summary n)"
+  unfolding equiv_def refl_on_def sym_def trans_def
+  using comma_crt_physical_refinement_valid
+    comma_crt_physical_refinement_refl[OF checked]
+    comma_crt_physical_refinement_symmetric comma_crt_physical_refinement_trans
+  by blast
+
+theorem comma_crt_physical_quotient_observations:
+  assumes checked: "comma_semantic_summary_checked (comma_graph_summary_height summary)
+      (comma_graph_summary_terminal summary)"
+    and stable: "comma_crt_physical_refinement summary (Suc n) =
+      comma_crt_physical_refinement summary n"
+    and related: "(q,r) \<in> comma_crt_physical_refinement summary n"
+  defines "R \<equiv> comma_crt_physical_refinement summary n"
+  shows "comma_crt_physical_label summary q = comma_crt_physical_label summary r"
+    "comma_all_branches_terminate comma_semantic_total_children q \<longleftrightarrow>
+      comma_all_branches_terminate comma_semantic_total_children r"
+    "map (\<lambda>x. R `` {x}) (comma_semantic_total_children q) =
+      map (\<lambda>x. R `` {x}) (comma_semantic_total_children r)"
+proof -
+  have eq: "equiv {q. comma_boundary_valid q} R"
+    unfolding R_def by (rule comma_crt_physical_refinement_equiv[OF checked])
+  have ordered: "list_all2 (\<lambda>q r. (q,r) \<in> R)
+      (comma_semantic_total_children q) (comma_semantic_total_children r)"
+    unfolding R_def by (rule comma_crt_physical_refinement_stable_ordered(2)[OF stable related])
+  show "comma_crt_physical_label summary q = comma_crt_physical_label summary r"
+    by (rule comma_crt_physical_refinement_label[OF related])
+  show "comma_all_branches_terminate comma_semantic_total_children q \<longleftrightarrow>
+      comma_all_branches_terminate comma_semantic_total_children r"
+    by (rule comma_crt_physical_related_live_dead[OF stable related])
+  have "list_all2 (\<lambda>x y. R `` {x} = R `` {y})
+      (comma_semantic_total_children q) (comma_semantic_total_children r)"
+    using ordered equiv_class_eq[OF eq] by (auto simp: list_all2_conv_all_nth)
+  then show "map (\<lambda>x. R `` {x}) (comma_semantic_total_children q) =
+      map (\<lambda>x. R `` {x}) (comma_semantic_total_children r)"
+    by (auto simp: list_all2_conv_all_nth intro!: nth_equalityI)
+qed
+
 ML \<open>
   val checked = @{thms comma_crt_registered_source_indexed_transport
     comma_crt_registered_ordered_child_sources
@@ -302,7 +372,9 @@ ML \<open>
     comma_crt_valid_states_finite comma_crt_physical_refinement_finite
     comma_crt_physical_refinement_stabilizes comma_crt_physical_stable_congruence
     comma_crt_physical_refinement_symmetric comma_crt_physical_related_child
-    comma_crt_physical_related_termination comma_crt_physical_related_live_dead};
+    comma_crt_physical_related_termination comma_crt_physical_related_live_dead
+    comma_crt_physical_refinement_refl comma_crt_physical_refinement_trans
+    comma_crt_physical_refinement_equiv comma_crt_physical_quotient_observations};
   val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
     "registered source to indexed future" checked;
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
