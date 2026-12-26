@@ -497,12 +497,16 @@ proof -
     using comma_crt_source_representative_related[OF checked valid]
     unfolding comma_crt_source_relation_def .
   note observations = comma_crt_physical_quotient_observations[OF checked stable related]
+  have class_function: "comma_crt_source_class summary =
+      (\<lambda>x. comma_crt_physical_refinement summary
+        (comma_crt_source_stable_index summary) `` {x})"
+    by (rule ext, simp only: comma_crt_source_class_def comma_crt_source_relation_def)
   have children: "map (comma_crt_source_class summary) (comma_semantic_total_children q) =
       map (comma_crt_source_class summary)
         (comma_semantic_total_children
           (comma_crt_source_representative (comma_crt_source_class summary q)))"
     using observations(3)
-    by (simp only: comma_crt_source_class_def comma_crt_source_relation_def)
+    by (simp only: class_function)
   show ?thesis
     unfolding comma_crt_source_class_payload_def Let_def
     using observations(1,2) children by simp
