@@ -794,3 +794,7 @@ session Double_Reverse_Quadratic_Y1_CF_Continuant in quadratic_y1_cf_continuant 
   options [document = false, quick_and_dirty = false]
   sessions Shared_Carry_Dynamics
   theories Double_Reverse_Quadratic_Y1_CF_Continuant
+
+session Double_Reverse_Rail_Prefix_Driver in rail_prefix_driver = Double_Reverse_Rail_Growing_Windows +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Rail_Prefix_Driver
