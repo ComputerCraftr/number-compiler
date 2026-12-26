@@ -389,3 +389,7 @@ session Comma_Source_Cycle_Selection in "comma_source_cycle_selection" = Comma_S
   options [document = false, quick_and_dirty = false]
   sessions Comma_Physical_Cycle_Selection
   theories Comma_Source_Cycle_Selection
+
+session Comma_Source_Cycle_Marker_Selection in "comma_source_cycle_marker_selection" = Comma_Source_Cycle_Selection +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Source_Cycle_Marker_Selection
