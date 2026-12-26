@@ -108,6 +108,16 @@ then advances its remainder directly to the requested fractional place.
 Terminating expansions use trailing zeros. Integer inputs retain their
 units-first integer observations.
 
+For `reverse-add`, the same bounds read an exact rational or perfect-root
+endpoint in the iteration radix selected by `--base`. Each tick uses the
+canonical reverse-add expansion. For example, after two ticks `8/7` reaches
+`1224/91` in decimal. Its tens through fourth fractional digits are
+`[1, 3, 4, 5, 0, 5]`.
+
+```sh
+number-compiler reverse-add --seed 8/7 --nth 2 --spatial-band-start -1 --spatial-band-count 6 --format json
+```
+
 Odd ticks and integer-orbit observers are not available on fractional multiply/reverse seeds.
 This endpoint is capped by `--max-steps`, `--max-state-bits`, and
 `--max-output-bits`. Refusals publish no partial value.

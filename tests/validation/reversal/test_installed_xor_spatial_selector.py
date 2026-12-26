@@ -110,3 +110,42 @@ def test_installed_rational_and_perfect_root_bands(
                     "start": -2,
                     "digits": expected,
                 }
+
+
+@pytest.mark.parametrize("mode", ("native", "pure"))
+def test_installed_reverse_add_marked_endpoints(
+    mode: Literal["native", "pure"], tmp_path: Path
+) -> None:
+    from tests.support.installed_wheel_fixture import installed_interpreter
+
+    cli = partial(
+        run_installed_console, installed_interpreter(mode), tmp_path, "reverse-add"
+    )
+    band = ("--spatial-band-start", "-1", "--spatial-band-count", "6")
+    for seed, tick, radix, digits in (
+        ("8/7", 2, 10, [1, 3, 4, 5, 0, 5]),
+        ("8/7", 2, 8, [0, 4, 4, 4, 4, 4]),
+        ("root(3,1/8)", 1, 8, [0, 1, 0, 0, 0, 0]),
+        ("sqrt(9801)", 1, 10, [9, 8, 0, 0, 0, 0]),
+    ):
+        packet = json.loads(
+            cli(
+                "--seed",
+                seed,
+                "--nth",
+                str(tick),
+                "--base",
+                str(radix),
+                *band,
+                "--format",
+                "json",
+            ).stdout
+        )
+        assert packet["value"] is None and packet["output_base"] == radix
+        assert packet["info"]["spatial.digit-band"] == {
+            "coordinate": "radix_relative_left_to_right",
+            "start": -1,
+            "digits": digits,
+        }
+    refusal = cli("--seed", "196", "--nth", "2", *band, expected=2)
+    assert "require an exact rational or perfect root" in refusal.stderr

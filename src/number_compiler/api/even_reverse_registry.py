@@ -1,10 +1,8 @@
 """Registry declarations for bounded ordinary even-radix reversal."""
 
-from dataclasses import replace
-
 from number_compiler.api.cli_types import InformationOptions
 from number_compiler.api.family_types import (
-    SPATIAL_BAND_OPTIONS,
+    MARKED_BAND_OPTIONS,
     AdapterBinding,
     FamilyCapability,
     FamilySpec,
@@ -44,10 +42,7 @@ def specs() -> tuple[FamilySpec, FamilySpec, FamilySpec]:
             term_observation=ObservationValueBinding(InformationOptions),
             observer_options=(
                 *RADIX_WORK_OPTIONS,
-                *(
-                    (name, replace(option, information=()))
-                    for name, option in SPATIAL_BAND_OPTIONS
-                ),
+                *MARKED_BAND_OPTIONS,
                 MULTIPLY_SEED,
             ),
         )

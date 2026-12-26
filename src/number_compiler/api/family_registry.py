@@ -23,6 +23,7 @@ from number_compiler.api.family_observation_views import (
     family_observation_views,
 )
 from number_compiler.api.family_types import (
+    MARKED_BAND_OPTIONS,
     AdapterBinding,
     AdmitObserver,
     FamilyCapability,
@@ -214,7 +215,10 @@ _CAPABILITY_ENTRIES: dict[FamilyId, FamilySpec] = {
         ),
         observer_options=_opts("width")
         + (
-            marked_seed_option("integer or exact rational reverse-add seed"),
+            marked_seed_option(
+                "integer, exact rational or perfect-root reverse-add seed"
+            ),
+            *MARKED_BAND_OPTIONS,
             (
                 "max_steps",
                 OptionSpec(4096, (), help="maximum rational reverse-add steps"),

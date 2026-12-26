@@ -496,6 +496,14 @@ def parse_request(
             raise ValueError("reverse-add rational limits require a noninteger seed")
         if (
             demanded_family is FamilyId.REVERSE_ADD
+            and (args.seed is None or type(args.seed) is int)
+            and _RADIX_BAND.intersection(getattr(args, "_specified", {}))
+        ):
+            raise ValueError(
+                "reverse-add digit bands require an exact rational or perfect root"
+            )
+        if (
+            demanded_family is FamilyId.REVERSE_ADD
             and args.seed is not None
             and type(args.seed) is not int
         ):
@@ -699,9 +707,7 @@ def _rational_double_reverse_request(
     band = None
     if family is FamilyId.REVERSE_ADD:
         allowed.add("base")
-    elif specified & _RADIX_BAND or args.info == [
-        ObservationId.SPATIAL_DIGIT_BAND.value
-    ]:
+    if specified & _RADIX_BAND or args.info == [ObservationId.SPATIAL_DIGIT_BAND.value]:
         allowed.remove("output_base")
         allowed.update(_RADIX_BAND, {"no_value"})
         if specified - allowed:
@@ -752,15 +758,17 @@ def _marked_band(
         elif family is not FamilyId.DOUBLE_REVERSE or not args.info:
             raise ValueError("requires --spatial-band-start and --spatial-band-count")
     from number_compiler.api.radix_reverse_domain import (
+        marked_band_radix,
         radix_reverse_digit_bits,
-        radix_reverse_domain,
     )
     from number_compiler.api.spatial_band_observation import admit_bounds
 
     limit = require_integer(args.max_index_bits, "--max-index-bits", 1)
     start = require_integer(band_start, "radix window start")
     count = require_integer(band_count, "radix window count", 1, 4096)
-    radix, _multiplier = radix_reverse_domain(family)
+    radix = marked_band_radix(
+        family, args.base if family is FamilyId.REVERSE_ADD else None
+    )
     admit_bounds(
         start,
         count,

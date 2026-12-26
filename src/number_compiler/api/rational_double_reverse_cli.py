@@ -74,6 +74,7 @@ def execute_rational_double_reverse(
             start,
             count,
             request.family,
+            base=_source_base(request),
             max_steps=request.max_steps,
             max_state_bits=request.max_state_bits,
         )
@@ -172,17 +173,28 @@ def execute_square_root_double_reverse(
     return _publish_band(request, radix, request.start, digits)
 
 
+def _source_base(
+    request: RationalDoubleReverseRequest | SquareRootDoubleReverseRequest,
+) -> int | None:
+    if (
+        isinstance(request, RationalDoubleReverseRequest)
+        and request.family is FamilyId.REVERSE_ADD
+    ):
+        return request.base
+    return None
+
+
 def _band_radix(
     request: RationalDoubleReverseRequest | SquareRootDoubleReverseRequest,
     count: int,
 ) -> int:
     from number_compiler.api.radix_reverse_domain import (
+        marked_band_radix,
         radix_reverse_digit_bits,
-        radix_reverse_domain,
     )
     from number_compiler.resources.budget_exhausted import BudgetExhausted
 
-    radix, _multiplier = radix_reverse_domain(request.family)
+    radix = marked_band_radix(request.family, _source_base(request))
     count = require_integer(count, "radix window count", 1, 4096)
     if count * radix_reverse_digit_bits(radix) > request.presentation.max_output_bits:
         raise BudgetExhausted(

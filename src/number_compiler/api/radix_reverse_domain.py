@@ -28,6 +28,17 @@ def radix_reverse_domain(family: FamilyId) -> tuple[int, int]:
     return domains[family]
 
 
+def marked_band_radix(family: FamilyId, base: int | None) -> int:
+    """Resolve the source radix before admitting a marked digit window."""
+    from number_compiler.arithmetic.contracts.input_validation import require_integer
+
+    if family is FamilyId.REVERSE_ADD:
+        return require_integer(10 if base is None else base, "reverse-add base", 2)
+    if base is not None:
+        raise ValueError("only reverse-add accepts a variable source radix")
+    return radix_reverse_domain(family)[0]
+
+
 def radix_reverse_digit_bits(radix: int) -> int:
     """Return the per-digit charge for an already resolved reversal radix."""
     return radix.bit_length()
@@ -139,6 +150,7 @@ class RadixReverseAPI(ABC):
         *,
         max_steps: int = 4096,
         max_state_bits: int = 4096,
+        base: int | None = None,
     ) -> tuple[int, ...]:
         """Project the exact rational endpoint, with units at 0 and tenths at 1 in decimal."""
         from number_compiler.arithmetic.contracts.input_validation import (
@@ -146,12 +158,17 @@ class RadixReverseAPI(ABC):
         )
         from number_compiler.sequences.double_reverse.rational import rational_window
 
-        radix, _ = radix_reverse_domain(family)
+        radix = marked_band_radix(family, base)
         require_integer(start, "radix window start")
         require_integer(count, "radix window count", 1, 4096)
-        value = self.nth_rational_reverse(
-            seed, ticks, family, max_steps=max_steps, max_state_bits=max_state_bits
-        )
+        if family is FamilyId.REVERSE_ADD:
+            value = self.nth_rational_reverse_add(
+                seed, ticks, radix, max_steps=max_steps, max_state_bits=max_state_bits
+            )
+        else:
+            value = self.nth_rational_reverse(
+                seed, ticks, family, max_steps=max_steps, max_state_bits=max_state_bits
+            )
         return rational_window(value, radix, start, count)
 
     def nth_rational_double_reverse(

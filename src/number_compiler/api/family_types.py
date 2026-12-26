@@ -96,6 +96,9 @@ SPATIAL_BAND_OPTIONS = (
         ),
     ),
 )
+MARKED_BAND_OPTIONS = tuple(
+    (name, replace(option, information=())) for name, option in SPATIAL_BAND_OPTIONS
+)
 SPATIAL_BAND_FIELDS = tuple(name for name, _ in SPATIAL_BAND_OPTIONS)
 
 

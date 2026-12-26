@@ -185,10 +185,12 @@ def rational_window(
     digits: list[int] = []
     if integer_count:
         shift = 1 - start - integer_count
-        block = 0 if shift >= whole.bit_length() else whole // radix**shift
-        digits.extend(
-            reversed(digits_lsd(block % radix**integer_count, radix, integer_count))
-        )
+        # A variable reverse-add radix can be wider than the entire endpoint.
+        digit_bits = radix.bit_length() - 1
+        block = 0 if shift * digit_bits >= whole.bit_length() else whole // radix**shift
+        if integer_count * digit_bits < block.bit_length():
+            block %= radix**integer_count
+        digits.extend(reversed(digits_lsd(block, radix, integer_count)))
     if start > 1 and remainder:
         remainder = (
             remainder * pow(radix, start - 1, value.denominator) % value.denominator

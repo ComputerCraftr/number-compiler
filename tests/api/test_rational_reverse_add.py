@@ -177,3 +177,77 @@ def test_reverse_add_root_source_enforces_caps(
             == 2
         )
         capsys.readouterr()
+
+
+def test_reverse_add_band_reads_reissued_endpoint() -> None:
+    from number_compiler.arithmetic.contracts.family_identity import FamilyId
+
+    band = NumberCompiler(shared_cache=False).rational_reverse_band
+    for radix, tick, expected in (
+        (10, 1, Fraction(794, 91)),
+        (10, 2, Fraction(1224, 91)),
+        (8, 2, Fraction(32, 7)),
+    ):
+        for start in (-3, 0, 37):
+            assert band(
+                Fraction(8, 7), tick, start, 8, FamilyId.REVERSE_ADD, base=radix
+            ) == tuple(
+                int(expected * Fraction(radix) ** i) % radix
+                for i in range(start, start + 8)
+            )
+    assert (
+        band(Fraction(1, 2), 0, -4095, 4096, FamilyId.REVERSE_ADD, base=2**4096)
+        == (0,) * 4096
+    )
+    with pytest.raises(ValueError, match="variable source radix"):
+        band(Fraction(8, 7), 2, 0, 1, FamilyId.DOUBLE_REVERSE, base=8)
+
+
+@pytest.mark.parametrize(
+    "flags,reason",
+    [
+        (["--spatial-band-start", "1"], "requires --spatial-band-start"),
+        (
+            [
+                "--spatial-band-count",
+                "2",
+                "--spatial-band-start",
+                "0",
+                "--output-base",
+                "8",
+            ],
+            "unsupported option",
+        ),
+        (
+            [
+                "--spatial-band-count",
+                "2",
+                "--spatial-band-start",
+                "0",
+                "--max-output-bits",
+                "7",
+            ],
+            "--max-output-bits",
+        ),
+        (
+            [
+                "--spatial-band-count",
+                "2",
+                "--spatial-band-start",
+                "0",
+                "--max-steps",
+                "0",
+            ],
+            "--max-steps",
+        ),
+    ],
+)
+def test_exact_reverse_add_band_guards(
+    flags: list[str], reason: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert (
+        main(["reverse-add", "--seed", "8/7", "--nth", "2", *flags], shared_cache=False)
+        == 2
+    )
+    output = capsys.readouterr()
+    assert not output.out and reason in output.err
