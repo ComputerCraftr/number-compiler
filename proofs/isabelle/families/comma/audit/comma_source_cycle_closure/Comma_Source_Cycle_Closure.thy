@@ -113,8 +113,80 @@ proof
   qed
 qed
 
+text \<open>For either ordered slot at any checked cyclic edge, the
+other physical child has a finite literal continuation bound.  This
+does not use the off-cycle semantic THE operator or assert that its
+domain has been discharged.\<close>
+
+theorem comma_source_cycle_other_child_literal_bounded:
+  fixes q following other :: comma_boundary_state
+  assumes pair: "((q,crossings,digit),(following,next_crossings,next_digit)) \<in>
+      set (zip comma_source_live_cycle_candidate
+        (tl comma_source_live_cycle_candidate @ [hd comma_source_live_cycle_candidate]))"
+    and child: "other \<in> set (comma_semantic_total_children q)"
+    and different: "other \<noteq> following"
+    and exponent: "5 \<le> p" and phase: "p mod 924 = snd (snd other)"
+  shows "\<exists>bound. \<forall>weight\<ge>bound. \<forall>target.
+    \<not> comma_literal_path weight (comma_boundary_value other p) target"
+proof -
+  let ?r = "(snd (snd q)+crossings) mod 924"
+  have step: "comma_point_cycle_step (q,crossings,digit) (following,next_crossings,next_digit)"
+    using comma_source_live_cycle_checked pair
+    by (auto simp: comma_point_cycle_trace_obligations_def list_all_iff)
+  have following_phase: "snd (snd following) = ?r"
+    using step by (auto simp: comma_point_cycle_step_def Let_def split: prod.splits)
+  note children = comma_source_cycle_ordered_physical_children[OF pair]
+  have form: "other = (Comma_N,digit,?r) \<or> other = (Comma_Z,digit,?r)"
+    using child by (simp add: children)
+  have other_phase: "snd (snd other) = ?r" using form by auto
+  have selected_phase: "p mod 924 = snd (snd following)"
+    using phase other_phase following_phase by simp
+  obtain parent where carrier: "parent \<in> comma_marker_carrier"
+    and both: "\<And>north. comma_marker_edge parent (Comma_Marker_Boundary north digit ?r)"
+    and unique: "\<And>candidate candidate_p. \<lbrakk>comma_marker_edge parent candidate;
+      comma_marker_live_rep (candidate,candidate_p)\<rbrakk> \<Longrightarrow>
+      candidate = comma_marker_from_boundary following"
+    by (rule comma_source_cycle_edge_selects_unique_live_marker[OF pair exponent selected_phase]) blast
+  have marker: "comma_marker_from_boundary other =
+      Comma_Marker_Boundary (fst other = Comma_N) digit ?r"
+    using form by auto
+  have edge: "comma_marker_edge parent (comma_marker_from_boundary other)"
+    unfolding marker by (rule both)
+  have other_carrier: "comma_marker_from_boundary other \<in> comma_marker_carrier"
+    by (rule comma_marker_edge_closed[OF carrier edge])
+  have other_valid: "comma_boundary_valid other"
+    using other_carrier
+    by (cases other; auto simp: comma_marker_carrier_def comma_boundary_valid_def
+      split: prod.splits comma_boundary_kind.splits)
+  have injective: "comma_marker_from_boundary x = comma_marker_from_boundary y \<Longrightarrow> x=y"
+    for x y :: comma_boundary_state
+  proof -
+    obtain a b c where x: "x = (a,b,c)" by (cases x) auto
+    obtain d e f where y: "y = (d,e,f)" by (cases y) auto
+    assume "comma_marker_from_boundary x = comma_marker_from_boundary y"
+    then show "x = y" by (cases a; cases d; simp_all add: x y)
+  qed
+  have nonlive: "\<not> comma_marker_live_rep (comma_marker_from_boundary other,p)"
+  proof
+    assume live: "comma_marker_live_rep (comma_marker_from_boundary other,p)"
+    have "comma_marker_from_boundary other = comma_marker_from_boundary following"
+      by (rule unique[OF edge live])
+    then have "other = following" by (rule injective)
+    with different show False by contradiction
+  qed
+  have physical: "comma_chart_value p (comma_marker_source (comma_marker_from_boundary other)) =
+      comma_boundary_value other p"
+    using comma_chart_initial_refines_boundary[OF other_valid, of p]
+      comma_marker_from_boundary_source(2)[of other] by simp
+  have bounded: "\<not> comma_literal_unbounded (comma_boundary_value other p)"
+    using nonlive other_carrier exponent phase physical
+    by (simp add: comma_marker_live_rep_def comma_marker_from_boundary_source(1))
+  show ?thesis using bounded unfolding comma_literal_unbounded_def by blast
+qed
+
 ML \<open>
-  val checked = @{thms comma_cycle_source_unique_successor comma_cycle_source_nontermination};
+  val checked = @{thms comma_cycle_source_unique_successor comma_cycle_source_nontermination
+    comma_source_cycle_other_child_literal_bounded};
   val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
     "Source cycle semantic closure" checked;
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
