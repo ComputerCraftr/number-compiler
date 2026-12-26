@@ -26,6 +26,9 @@ from number_compiler.sequences.xor_rev8.fixed_marker_check import (
 from number_compiler.sequences.xor_rev8.fixed_marker_native import (
     native_marker_response,
 )
+from number_compiler.sequences.xor_rev8.fixed_marker_source import (
+    FixedMarkerSourceCache,
+)
 from number_compiler.sequences.xor_rev8.issued_cut import bounded_power
 
 
@@ -67,6 +70,7 @@ def fixed_marker_band(
     max_tail_digits: int,
     certify_high: bool = False,
     allow_native: bool = True,
+    _source_cache: FixedMarkerSourceCache | None = None,
 ) -> FixedMarkerBand:
     """Refine the lower carry only as far as the demanded band requires."""
     validate_fixed_marker_request(
@@ -75,6 +79,10 @@ def fixed_marker_band(
     require_integer(max_work, "maximum fixed-marker work", 1)
     if type(certify_high) is not bool:
         raise TypeError("high-support selector must be boolean")
+    if _source_cache is not None:
+        if type(_source_cache) is not FixedMarkerSourceCache:
+            raise TypeError("invalid fixed-marker source cache")
+        _source_cache.validate(source, max_state_bits)
     spent = 0
 
     def charge(units: int) -> None:
@@ -137,7 +145,11 @@ def fixed_marker_band(
                     )
         whole, remainder = divmod(source.numerator, source.denominator)
     elif type(source) is PiOffset:
-        whole = pi_scaled_floor(source, 0, max_state_bits, charge)
+        whole = (
+            pi_scaled_floor(source, 0, max_state_bits, charge)
+            if _source_cache is None
+            else _source_cache.pi_floor(source, 0, charge, pi_scaled_floor)
+        )
         remainder = 0
     elif type(source) is RootSeed:
         charge(
@@ -155,11 +167,22 @@ def fixed_marker_band(
         raise BudgetExhausted("fixed-marker integer width exceeds 4096 digits")
     charge(whole_width * (whole.bit_length() + 1))
     whole_digits: list[int] = []
-    while whole:
-        whole, digit = divmod(whole, 8)
-        whole_digits.append(digit)
+    if _source_cache is not None and _source_cache.whole_digits is not None:
+        whole_digits.extend(_source_cache.whole_digits)
+    else:
+        while whole:
+            whole, digit = divmod(whole, 8)
+            whole_digits.append(digit)
+        if _source_cache is not None:
+            _source_cache.whole_digits = tuple(whole_digits)
     width = len(whole_digits)
     fraction_digits: list[int] = []
+
+    def decode_fraction(encoded: int, count: int) -> tuple[int, list[int]]:
+        digits = [0] * count
+        for index in range(count - 1, -1, -1):
+            encoded, digits[index] = divmod(encoded, 8)
+        return encoded, digits
 
     def ensure_fraction(count_needed: int) -> None:
         nonlocal remainder, fraction_digits
@@ -174,31 +197,67 @@ def fixed_marker_band(
                 (count_needed - len(fraction_digits))
                 * (source.denominator.bit_length() + 8)
             )
-            while len(fraction_digits) < count_needed:
-                scaled = scale_product(remainder, 8, max_state_bits, label="xor-octal")
-                digit, remainder = divmod(scaled, source.denominator)
-                fraction_digits.append(digit)
+            fraction_target = (
+                fraction_digits
+                if _source_cache is None
+                else _source_cache.fractional_digits
+            )
+            tail = (
+                remainder
+                if _source_cache is None or _source_cache.rational_remainder is None
+                else _source_cache.rational_remainder
+            )
+            while len(fraction_target) < count_needed:
+                scaled = scale_product(tail, 8, max_state_bits, label="xor-octal")
+                digit, tail = divmod(scaled, source.denominator)
+                fraction_target.append(digit)
+            if _source_cache is None:
+                remainder = tail
+            else:
+                _source_cache.rational_remainder = tail
+                fraction_digits.extend(
+                    fraction_target[len(fraction_digits) : count_needed]
+                )
             return
         # Irrational prefixes grow on demand and must extend prior digits.
         target_count = max(count_needed, min(4096, max(8, 2 * len(fraction_digits))))
         if 4 * target_count > max_state_bits:
             target_count = count_needed
         if isinstance(source, PiOffset):
-            encoded = pi_scaled_floor(source, target_count, max_state_bits, charge)
-            extended = [0] * target_count
-            for index in range(target_count - 1, -1, -1):
-                encoded, extended[index] = divmod(encoded, 8)
+            encoded = (
+                pi_scaled_floor(source, target_count, max_state_bits, charge)
+                if _source_cache is None
+                else _source_cache.pi_floor(
+                    source, target_count, charge, pi_scaled_floor
+                )
+            )
+            if (
+                _source_cache is not None
+                and target_count in _source_cache.decoded_targets
+            ):
+                extended = _source_cache.fractional_digits[:target_count]
+                encoded = whole_value
+            else:
+                encoded, extended = decode_fraction(encoded, target_count)
             if (
                 encoded != whole_value
                 or extended[: len(fraction_digits)] != fraction_digits
             ):
                 raise ValueError("pi digit source changed a committed prefix")
+            if _source_cache is not None:
+                _source_cache.remember_digits(extended, target_count)
             fraction_digits = extended
             return
         charge(
             3 * estimate_source_work(source.radicand, source.degree, target_count, 8)
             + 8 * target_count
         )
+        if _source_cache is not None and target_count in _source_cache.decoded_targets:
+            extended = _source_cache.fractional_digits[:target_count]
+            if extended[: len(fraction_digits)] != fraction_digits:
+                raise ValueError("root digit source changed a committed prefix")
+            fraction_digits = extended
+            return
         scale = radix_scale(
             8, source.degree * target_count, max_state_bits, label="xor-octal"
         )
@@ -220,13 +279,13 @@ def fixed_marker_band(
         )
         if not lower <= target < upper:
             raise ValueError("root digit source fails its exact integer bracket")
-        extended = [0] * target_count
-        for index in range(target_count - 1, -1, -1):
-            encoded, extended[index] = divmod(encoded, 8)
+        encoded, extended = decode_fraction(encoded, target_count)
         if encoded != whole_value:
             raise ValueError("root source integer anchor changed")
         if extended[: len(fraction_digits)] != fraction_digits:
             raise ValueError("root digit source changed a committed prefix")
+        if _source_cache is not None:
+            _source_cache.remember_digits(extended, target_count)
         fraction_digits = extended
 
     first_product: list[int] = []

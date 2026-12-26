@@ -1,0 +1,66 @@
+"""Query-local source prefix reuse for checked fixed-marker reads."""
+
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from fractions import Fraction
+
+from number_compiler.arithmetic.fields.certified_pi import PiOffset
+from number_compiler.sequences.double_reverse.radix_window import RootSeed
+
+
+@dataclass(slots=True)
+class FixedMarkerSourceCache:
+    """Retain only source-issued prefixes within one high-support query."""
+
+    source: Fraction | RootSeed | PiOffset
+    max_state_bits: int
+    whole_digits: tuple[int, ...] | None = None
+    fractional_digits: list[int] = field(default_factory=list[int])
+    rational_remainder: int | None = None
+    decoded_targets: set[int] = field(default_factory=set[int])
+    pi_floors: dict[int, tuple[int, int]] = field(
+        default_factory=dict[int, tuple[int, int]]
+    )
+
+    def validate(self, source: Fraction | RootSeed | PiOffset, bits: int) -> None:
+        if (
+            type(source) is not type(self.source)
+            or source != self.source
+            or bits != self.max_state_bits
+        ):
+            raise ValueError("fixed-marker source cache binding changed")
+
+    def remember_digits(self, digits: list[int], target: int) -> None:
+        shared = self.fractional_digits
+        if (
+            shared[: min(len(shared), len(digits))]
+            != digits[: min(len(shared), len(digits))]
+        ):
+            raise ValueError("fixed-marker cached source prefix changed")
+        if len(digits) > len(shared):
+            self.fractional_digits = list(digits)
+        self.decoded_targets.add(target)
+
+    def pi_floor(
+        self,
+        source: PiOffset,
+        digits: int,
+        charge: Callable[[int], None],
+        floor: Callable[[PiOffset, int, int, Callable[[int], None]], int],
+    ) -> int:
+        """Replay a successful enclosure's logical charge without term tape."""
+        entry = self.pi_floors.get(digits)
+        if entry is not None:
+            value, cost = entry
+            charge(cost)
+            return value
+        total = 0
+
+        def metered(units: int) -> None:
+            nonlocal total
+            charge(units)
+            total += units
+
+        value = floor(source, digits, self.max_state_bits, metered)
+        self.pi_floors[digits] = (value, total)
+        return value

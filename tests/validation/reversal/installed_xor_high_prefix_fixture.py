@@ -9,7 +9,6 @@ import sys
 from fractions import Fraction
 from pathlib import Path
 from types import FrameType
-from typing import cast
 from unittest.mock import patch
 
 import number_compiler
@@ -61,6 +60,8 @@ def main() -> None:
 
     def issue_divmod(left: int, right: int) -> tuple[int, int]:
         counts["producer_divmods"] += 1
+        if type(source) is Fraction and right == source.denominator:
+            counts["source_acquisitions"] += 1
         return builtins.divmod(left, right)
 
     def check_divmod(left: int, right: int) -> tuple[int, int]:
@@ -83,15 +84,21 @@ def main() -> None:
             counts["reads"] += 1
         elif frame.f_code.co_name == "check_fixed_marker_witness":
             counts["checks"] += 1
-        elif frame.f_code.co_name == "ensure_fraction":
-            values = frame.f_locals
-            needed, current = values.get("count_needed"), values.get("fraction_digits")
-            if (
-                type(needed) is int
-                and type(current) is list
-                and needed > len(cast(list[object], current))
-            ):
-                counts["source_acquisitions"] += 1
+        elif (
+            type(source) is RootSeed
+            and frame.f_code.co_name == "integer_root"
+            and frame.f_back is not None
+            and frame.f_back.f_code.co_name == "ensure_fraction"
+        ):
+            counts["source_acquisitions"] += 1
+        elif (
+            type(source) is PiOffset
+            and frame.f_code.co_name == "pi_scaled_floor"
+            and frame.f_back is not None
+            and frame.f_back.f_code.co_name
+            in ("fixed_marker_band", "ensure_fraction", "pi_floor")
+        ):
+            counts["source_acquisitions"] += 1
 
     os.environ["NUMBER_COMPILER_REV8_WORD_RAM"] = "1"
     previous = sys.getprofile()
@@ -124,6 +131,17 @@ def main() -> None:
         raise ValueError("installed high-support result or independent checks differ")
     if counts["native_calls"] != (1 if args.mode == "native" else 0):
         raise ValueError("installed high-support native crossing count differs")
+    # Fixed 12+12 digit observations: these are measured logical operations,
+    # including all four independent checks and the pure fallback's 12 steps.
+    source_limit = {"rational": 17, "root": 2, "pi": 3}[args.source]
+    producer_limit = {"rational": 79, "root": 84, "pi": 97}[args.source]
+    checker_limit = {"rational": 88, "root": 111, "pi": 128}[args.source]
+    if not (
+        0 < counts["source_acquisitions"] <= source_limit
+        and 0 < counts["producer_divmods"] <= producer_limit
+        and 0 < counts["checker_divmods"] <= checker_limit
+    ):
+        raise ValueError("installed high-support source work exceeded its bound")
     console = Path(sys.executable).with_name("number-compiler")
     command = [
         str(console),

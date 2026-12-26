@@ -11,6 +11,9 @@ from number_compiler.sequences.xor_rev8.fixed_marker_band import (
     FixedMarkerBand,
     fixed_marker_band,
 )
+from number_compiler.sequences.xor_rev8.fixed_marker_source import (
+    FixedMarkerSourceCache,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -88,6 +91,7 @@ class XorRealValue:
         work = (self.max_work - high_scan - fractional_digits - 130) // 4
         if work < 1:
             raise BudgetExhausted("real source query exceeds work budget")
+        source_cache = FixedMarkerSourceCache(self.source, self.max_state_bits)
 
         def read(
             start: int, count: int, *, certify_high: bool = False
@@ -102,6 +106,7 @@ class XorRealValue:
                 max_tail_digits=self.max_tail_digits,
                 certify_high=certify_high,
                 allow_native=certify_high,
+                _source_cache=source_cache,
             )
 
         width = read(0, 1).integer_width
