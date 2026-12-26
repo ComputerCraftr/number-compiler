@@ -374,3 +374,8 @@ session Comma_Boundary_Fork_Trace in "comma_boundary_fork_trace" = Comma_Source_
   options [document = false, quick_and_dirty = false]
   sessions Comma_Normalized_Source_Round Comma_Semantic_Total_Macro
   theories Comma_Boundary_Fork_Trace
+
+session Comma_Physical_Fork_Choice in "comma_physical_fork_choice" = Comma_Marker_Global_Unique +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Ordered_Future_Literal Comma_Boundary_Fork_Trace Comma_Semantic_Total_Macro
+  theories Comma_Physical_Survival Comma_Physical_Fork_Choice
