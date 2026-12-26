@@ -3,9 +3,11 @@ theory Clang_Source_Files
   keywords "clang_source_file" :: thy_load
 begin
 
-text \<open>This load command makes the exact source bytes a theory dependency.
-It is not a C++ parser, compiler certificate, or proof that an AST denotes the
-source. That frontend and its provenance remain an explicit trust boundary.\<close>
+text \<open>This load command checks the source lines using Isabelle's file
+reader and makes the file a theory dependency. The line-normalized digest is
+not a byte-exact digest. This command is not a C++ parser, compiler certificate,
+or proof that an AST denotes the source. That frontend and its provenance
+remain an explicit trust boundary.\<close>
 
 ML \<open>
   fun check_clang_source (read_file, expected) thy =
