@@ -3,16 +3,19 @@
 from __future__ import annotations
 
 import os
+from typing import cast
 
 from number_compiler.arithmetic.contracts.input_validation import is_exact_object_tuple
 from number_compiler.kernels import reflected_multiply_module
+from number_compiler.resources.ledger import ResourceLedger
+from number_compiler.resources.metric_keys import arithmetic_automata as keys
 
 from .padded_edge import FIVE_PADDED_EDGE, FIVE_PADDED_EDGE_PHASES, FIVE_PADDED_WAKE
 
 
 def native_wake_query(
-    decimal: str, pairs: int, start: int, count: int
-) -> tuple[bytes, int, bytes | None, int] | None:
+    decimal: str, pairs: int, start: int, count: int, ledger: ResourceLedger
+) -> tuple[bytes, int, tuple[int, ...] | None, int] | None:
     """Return a checked mover and proposed band, or decline before the call."""
     if (
         os.environ.get("NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_NATIVE") != "1"
@@ -23,6 +26,12 @@ def native_wake_query(
         return None
     call = getattr(reflected_multiply_module(), "five_wake_query", None)
     if not callable(call):
+        return None
+    boundary = len(decimal) - len(FIVE_PADDED_EDGE) - (2 * pairs + 1)
+    if boundary < 1:
+        return None
+    ledger.bump(keys.REFLECTED_STRIP_WAKE_NATIVE_PRECHECK_DIGITS)
+    if decimal[boundary] != "3":
         return None
     raw: object = call(
         decimal,
@@ -48,12 +57,12 @@ def native_wake_query(
         or (
             band is not None
             and (
-                type(band) is not bytes
+                not is_exact_object_tuple(band)
                 or len(band) != count
-                or any(digit > 9 for digit in band)
+                or any(type(digit) is not int or not 0 <= digit <= 9 for digit in band)
                 or mover - len(FIVE_PADDED_EDGE) < 2 * pairs + 1
             )
         )
     ):
         raise ValueError("invalid native five wake packet")
-    return digits, mover, band, visits
+    return digits, mover, cast(tuple[int, ...] | None, band), visits

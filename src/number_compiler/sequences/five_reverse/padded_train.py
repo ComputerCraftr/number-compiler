@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar
 
@@ -138,7 +139,7 @@ class FivePaddedWake:
     source: FiveReverseSource
     pairs: int
     clearance: int
-    native_band: tuple[int, bytes] | None = None
+    native_band: tuple[int, tuple[int, ...]] | None = None
 
     @property
     def retained_nodes(self) -> int:
@@ -178,7 +179,7 @@ class FivePaddedWake:
                     len(self.native_band[1]),
                 ):
                     ledger.bump(keys.REFLECTED_STRIP_WAKE_NATIVE_BAND_HITS)
-                    return tuple(self.native_band[1])
+                    return self.native_band[1]
                 return tuple(
                     digit(position) for position in range(start, start + count)
                 )
@@ -202,8 +203,24 @@ def issue_five_padded_train(
         or source.seed % (10 ** len(FIVE_PADDED_EDGE)) != FIVE_PADDED_LOW_SUFFIX
     ):
         return None
+    # The optional native result owns a tuple until it is adopted or discarded.
+    output_capacity = (
+        wake_request[1]
+        if (
+            wake_request is not None
+            and 1 <= wake_request[1] <= 4096
+            and ledger.max_nodes is None
+            and ledger.max_cache_entries is None
+            and os.environ.get("NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_NATIVE") == "1"
+        )
+        else 0
+    )
     try:
-        with ledger.reservation(scratch_owner, entries=8, nodes=5 * width_bound + 384):
+        with ledger.reservation(
+            scratch_owner,
+            entries=8 + output_capacity,
+            nodes=5 * width_bound + 384 + output_capacity,
+        ):
             try:
                 decimal = str(source.seed)
             except ValueError:
@@ -218,7 +235,7 @@ def issue_five_padded_train(
             ):
                 from .native_wake import native_wake_query
 
-                packet = native_wake_query(decimal, ticks // 2, *wake_request)
+                packet = native_wake_query(decimal, ticks // 2, *wake_request, ledger)
             if packet is None:
                 digits = (
                     digit_word(decimal[::-1])

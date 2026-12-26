@@ -68,24 +68,30 @@ inline PyObject *call(PyObject * /*unused*/, PyObject *args) {
     const Py_ssize_t total = phase_size + wake_length + 1;
     PyObject *result = Py_None;
     Py_INCREF(result);
-    if (mover - edge_size >= (2 * pairs) + 1 && start <= total &&
-        count <= total - start) {
+    if (mover - edge_size >= (2 * pairs) + 1 && size - 1 - mover < 4 &&
+        start <= total && count <= total - start) {
         Py_DECREF(result);
-        result = PyBytes_FromStringAndSize(nullptr, count);
+        result = PyTuple_New(count);
         if (result == nullptr) {
             Py_DECREF(packed);
             return nullptr;
         }
-        char *out = PyBytes_AS_STRING(result);
         for (int index = 0; index < count; ++index) {
             const Py_ssize_t pos = static_cast<Py_ssize_t>(start) + index;
+            unsigned char digit = 3;
             if (pos < phase_size) {
-                out[index] = phase[pos];
+                digit = static_cast<unsigned char>(phase[pos]);
             } else if (pos < phase_size + wake_length) {
-                out[index] = wake[(pos - phase_size) % wake_size];
-            } else {
-                out[index] = 3;
+                digit = static_cast<unsigned char>(
+                    wake[(pos - phase_size) % wake_size]);
             }
+            PyObject *item = PyLong_FromLong(static_cast<long>(digit));
+            if (item == nullptr) {
+                Py_DECREF(result);
+                Py_DECREF(packed);
+                return nullptr;
+            }
+            PyTuple_SET_ITEM(result, index, item);
         }
     }
     return Py_BuildValue("NnNn", packed, mover, result, size);

@@ -116,3 +116,7 @@ REFLECTED_STRIP_WAKE_NATIVE_CHECK_DIGITS: Final = (
 REFLECTED_STRIP_WAKE_NATIVE_DECIMAL_DIGITS: Final = (
     "reflected_strip_wake_native_decimal_digits"
 )
+
+REFLECTED_STRIP_WAKE_NATIVE_PRECHECK_DIGITS: Final = (
+    "reflected_strip_wake_native_precheck_digits"
+)
