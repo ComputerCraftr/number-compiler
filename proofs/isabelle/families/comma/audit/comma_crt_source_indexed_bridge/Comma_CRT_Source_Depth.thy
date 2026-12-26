@@ -653,7 +653,7 @@ proof -
     map (\<lambda>C. comma_source_fibers summary `` {C})
       (map (comma_crt_source_class summary) (comma_semantic_total_children r))"
     using ordered by (induction rule: list_all2_induct) (auto dest: comma_source_fibers_same_class)
-  then show ?thesis by simp
+  then show ?thesis by (simp only: map_map comp_def)
 qed
 
 ML \<open>
