@@ -31,6 +31,7 @@ def test_caller_guard_terms_and_tampering() -> None:
     template = (root / XOR_CALLER_TEMPLATE).read_text()
     theory = render_xor_caller_theory(template, caller, row)
     assert "@XOR_" not in theory
+    assert theory.encode() == (root / XOR_CALLER_TEMPLATE.with_suffix("")).read_bytes()
     assert all(term in theory for term in terms)
     assert extent in theory
     with pytest.raises(ValueError, match="marker"):
