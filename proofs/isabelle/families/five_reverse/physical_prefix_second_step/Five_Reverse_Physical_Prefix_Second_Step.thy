@@ -208,7 +208,7 @@ lemma five_source_fourth_digit_parity_example:
   "five_reverse_step 2589123 mod 10000 = five_physical_prefix_border 258 (9 mod 2)"
   "five_reverse_step 2580123 mod 10000 \<noteq> five_reverse_step 2589123 mod 10000"
   by (simp_all add: five_reverse_step_def decimal_reverse.simps decimal_digit_count.simps
-      five_physical_prefix_border_def five_fixed_reverse.simps)
+      five_physical_prefix_border_def five_fixed_reverse.simps five_fixed_reverse.simps(2)[of 2] five_fixed_reverse.simps(2)[of 1] five_fixed_reverse.simps(2)[of 0])
 
 ML \<open>
   val checked = @{thms five_fixed_reverse_low_block five_physical_second_step_split
