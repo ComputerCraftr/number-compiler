@@ -15,6 +15,7 @@ from devtools.checks.durable_receipts import contains_volatile_reference
 from devtools.checks.installed_distribution import wheel_package_bytes
 from devtools.verification.clang_carry_join import digest_bytes, git_source_bytes
 from devtools.verification.clang_carry_link import abi_options
+from devtools.verification.clang_xor_caller_ast import verify_xor_caller_ast
 from devtools.verification.clang_xor_word_ast import elaborate_octal_one_row
 from number_compiler.kernels._native_build import CXX_STANDARD
 
@@ -194,6 +195,19 @@ def verify_xor_binding_capture(
         if size is None or f"#define {size} 8" not in macros.splitlines():
             raise ValueError("unsupported uint64 ABI")
     terms = elaborate_octal_one_row(tree)
+    raw_caller: object = record.get("xor_caller_ast")
+    if not isinstance(raw_caller, dict):
+        raise ValueError("missing XOR caller typed AST")
+    caller = normalize_xor_source_locations(
+        cast(dict[str, Any], raw_caller), capture_root
+    )
+    caller_location: object = caller.get("loc")
+    if (
+        not isinstance(caller_location, dict)
+        or cast(dict[str, object], caller_location).get("file") != XOR_HEADER
+    ):
+        raise ValueError("XOR caller declaration header mismatch")
+    verify_xor_caller_ast(caller, tree)
     location: object = tree.get("loc")
     if (
         not isinstance(location, dict)
@@ -241,7 +255,7 @@ def verify_xor_binding_capture(
         entries.append((identity, actual))
     if not {XOR_SOURCE, XOR_HEADER}.issubset(project):
         raise ValueError("missing XOR source or header dependency")
-    if contains_volatile_reference(json.dumps(tree)):
+    if contains_volatile_reference(json.dumps([tree, caller])):
         raise ValueError("XOR AST contains a volatile path")
     if digest_bytes(wheel.read_bytes()) != expected_wheel_sha256:
         raise ValueError("XOR wheel digest mismatch")
@@ -318,6 +332,7 @@ def verify_xor_binding_capture(
         "wheel_member": member,
         "wheel_member_sha256": link["output_sha256"],
         "ast": tree,
+        "caller_ast": caller,
         "hol_digits": terms[0],
         "hol_outlet": terms[1],
     }

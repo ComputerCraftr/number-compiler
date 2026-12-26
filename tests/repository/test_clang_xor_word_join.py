@@ -80,6 +80,7 @@ def test_xor_binding_join_rejects_tampering(
             )
         ),
         "xor_one_row_ast": tree,
+        "xor_caller_ast": clang_ast("octal_word", source=_HEADER, cwd=root),
         "object": str(obj),
         "object_sha256": _sha(obj.read_bytes()),
         "dependencies": [
@@ -140,6 +141,10 @@ def test_xor_binding_join_rejects_tampering(
         )
 
     assert verify(record, [link])["wheel_member"] == member
+    missing_caller = copy.deepcopy(record)
+    del missing_caller["xor_caller_ast"]
+    with pytest.raises(ValueError, match="caller typed AST"):
+        verify(missing_caller, [link])
     modified = copy.deepcopy(record)
     modified["environment"]["SDKROOT"] = "/wrong/sdk"
     with pytest.raises(ValueError, match="environment changed"):

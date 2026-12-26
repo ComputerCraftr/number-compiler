@@ -1,11 +1,14 @@
 """The XOR row importer only accepts the actual supported typed operation."""
 
 import copy
+import json
 from pathlib import Path
 from typing import Any, cast
 
 import pytest
 
+from devtools.clang_carry_compiler import select_xor_namespace
+from devtools.verification.clang_xor_caller_ast import verify_xor_caller_ast
 from devtools.verification.clang_xor_word_ast import elaborate_octal_one_row
 from devtools.verification.clang_xor_word_hol import render_octal_word_theory
 from tests.support.native_cpp import clang_ast
@@ -73,3 +76,36 @@ def test_actual_octal_row_ast_and_mutations() -> None:
     altered_header = clang_ast("octal_word::one_row", source="-", source_text=modified)
     with pytest.raises(ValueError):
         elaborate_octal_one_row(altered_header)
+
+
+def test_selected_caller_ast_guards_and_delegation() -> None:
+    root = Path(__file__).resolve().parents[2]
+    header = (root / _HEADER).read_text()
+    namespace = clang_ast("octal_word", source=_HEADER, cwd=root)
+    row = clang_ast("octal_word::one_row", source=_HEADER, cwd=root)
+    verify_xor_caller_ast(namespace, row)
+    for before, after in (
+        ("width > 20", "width > 19"),
+        ("inlet >= mode", "inlet > mode"),
+        (
+            "return one_row(source, reflected, mode, inlet, bounds)",
+            "return one_row(reflected, source, mode, inlet, bounds)",
+        ),
+    ):
+        assert before in header
+        altered = clang_ast(
+            "octal_word", source="-", source_text=header.replace(before, after)
+        )
+        with pytest.raises(ValueError):
+            verify_xor_caller_ast(altered, row)
+
+
+def test_caller_namespace_stream_requires_unique_declaration() -> None:
+    namespace = {"kind": "NamespaceDecl", "name": "octal_word"}
+    unrelated = {"kind": "FunctionDecl", "name": "octal_word_selected_action"}
+    encoded = (json.dumps(unrelated) + json.dumps(namespace)).encode()
+    assert select_xor_namespace(encoded) == namespace
+    with pytest.raises(ValueError, match="one octal word namespace"):
+        select_xor_namespace(encoded + json.dumps(namespace).encode())
+    with pytest.raises(ValueError, match="one octal word namespace"):
+        select_xor_namespace(json.dumps(unrelated).encode())

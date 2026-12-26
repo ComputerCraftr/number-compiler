@@ -13,6 +13,7 @@ from typing import Any, cast
 from devtools.checks.installed_distribution import wheel_package_bytes
 from devtools.runs import run_reported
 from devtools.verification.clang_carry_join import git_source_bytes, verify_portable
+from devtools.verification.clang_xor_caller_ast import verify_xor_caller_ast
 from devtools.verification.clang_xor_word_ast import elaborate_octal_one_row
 from devtools.verification.clang_xor_word_join import XOR_HEADER, XOR_SOURCE
 
@@ -85,6 +86,20 @@ def authenticated_octal_word_theory(
     ):
         raise ValueError("invalid XOR source AST")
     digits, outlet = elaborate_octal_one_row(tree)
+    # Historical row-only receipts retain their original scope. A caller
+    # claim is checked only when its same-build typed capture is present.
+    caller = xor.get("caller_ast")
+    if caller is not None:
+        if not isinstance(caller, dict):
+            raise ValueError("invalid XOR caller typed AST")
+        caller_fields = cast(dict[str, Any], caller)
+        caller_location: object = caller_fields.get("loc")
+        if (
+            not isinstance(caller_location, dict)
+            or cast(dict[str, object], caller_location).get("file") != XOR_HEADER
+        ):
+            raise ValueError("invalid XOR caller declaration header")
+        verify_xor_caller_ast(caller_fields, tree)
     if xor.get("hol_digits") != digits or xor.get("hol_outlet") != outlet:
         raise ValueError("XOR AST elaboration changed")
     theory = render_octal_word_theory((repo / XOR_TEMPLATE).read_text(), tree)

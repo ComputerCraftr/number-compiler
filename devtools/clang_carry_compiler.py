@@ -14,6 +14,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from typing import Any, cast
 
 
 def run(command: list[str]) -> bytes:
@@ -145,6 +146,30 @@ def link(compiler: Path, directory: Path, args: list[str], obj: Path) -> int:
     return 0
 
 
+def select_xor_namespace(data: bytes) -> dict[str, Any]:
+    """Decode concatenated filtered AST JSON and select the unique namespace."""
+    text = data.decode("utf-8")
+    decoder = json.JSONDecoder()
+    position = 0
+    matches: list[dict[str, Any]] = []
+    while position < len(text):
+        while position < len(text) and text[position].isspace():
+            position += 1
+        if position == len(text):
+            break
+        value, position = decoder.raw_decode(text, position)
+        if isinstance(value, dict):
+            fields = cast(dict[str, Any], value)
+            if (
+                fields.get("kind") == "NamespaceDecl"
+                and fields.get("name") == "octal_word"
+            ):
+                matches.append(fields)
+    if len(matches) != 1:
+        raise ValueError("expected one octal word namespace")
+    return matches[0]
+
+
 def capture_xor_binding(compiler: Path, directory: Path, args: list[str]) -> int:
     """Capture the inline XOR row from the actual production binding compile."""
     inspect = inspection_args(args)
@@ -163,6 +188,18 @@ def capture_xor_binding(compiler: Path, directory: Path, args: list[str]) -> int
     tree = json.loads(ast)
     if tree.get("kind") != "FunctionDecl" or tree.get("name") != "one_row":
         raise ValueError("expected exactly one selected octal row")
+    caller_ast = run(
+        [
+            str(compiler),
+            *inspect,
+            "-fsyntax-only",
+            "-Xclang",
+            "-ast-dump=json",
+            "-Xclang",
+            "-ast-dump-filter=octal_word",
+        ]
+    )
+    caller = select_xor_namespace(caller_ast)
     completed = subprocess.run([str(compiler), *args], check=False)
     if completed.returncode:
         return completed.returncode
@@ -196,6 +233,7 @@ def capture_xor_binding(compiler: Path, directory: Path, args: list[str]) -> int
             "target": run([str(compiler), "-dumpmachine"]).decode("utf-8").strip(),
             "predefined_macros": macros.decode("utf-8"),
             "xor_one_row_ast": tree,
+            "xor_caller_ast": caller,
             "dependencies": files,
             "object": str(obj),
             "object_sha256": hashlib.sha256(obj.read_bytes()).hexdigest(),
