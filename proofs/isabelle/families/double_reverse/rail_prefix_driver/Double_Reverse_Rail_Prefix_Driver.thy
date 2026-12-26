@@ -36,7 +36,8 @@ proof -
         aperture_row (take 150 (rev (rail_151_row n))) 0 False"
       by (rule rail_left_zero_prefix[OF dec]) (use fit next_fit in arith)+
     show ?thesis using prefix False
-      by (simp add: rail_151_prefix_def rail_151_prefix_action_def step)
+      by (simp only: rail_151_prefix_def rail_151_prefix_action_def
+        even_Suc False not_False_eq_True if_True if_False step)
   next
     case True
     note width = rail_151_width[OF True]
@@ -50,7 +51,8 @@ proof -
           1 # take (150-1) (aperture_row (take 150 (rail_151_row n)) 0 True)"
         by (rule rail_growing_prefix[OF dec _ _ growth]) (use fit in arith)+
       show ?thesis using prefix True growing
-        by (simp add: rail_151_prefix_def rail_151_prefix_action_def step)
+        by (simp only: rail_151_prefix_def rail_151_prefix_action_def
+          even_Suc True growing not_True_eq_False if_True if_False step)
     next
       case stable_phase: False
       have stable: "length (reflected_physical_word 2 (rail_151_row n)) =
@@ -60,9 +62,11 @@ proof -
           aperture_row (take 150 (rail_151_row n))
             (5 * threshold5_digit (rail_151_row n ! 150)) True"
         by (rule rail_right_prefix_feedback[OF dec fit stable])
+      have cut_index: "(151::nat) - 1 = 150" by simp
       show ?thesis using prefix True stable_phase
-        by (simp add: rail_151_prefix_def rail_151_prefix_action_def rail_151_digit_def
-          rail_digit_def step)
+        by (simp only: rail_151_prefix_def rail_151_prefix_action_def rail_151_digit_def
+          rail_digit_def cut_index even_Suc True stable_phase not_True_eq_False
+          if_True if_False step)
     qed
   qed
 qed
@@ -74,7 +78,12 @@ lemma rail_151_digit_period:
 
 lemma rail_151_prefix_action_period:
   "rail_151_prefix_action (n+384) prefix = rail_151_prefix_action n prefix"
-  by (simp add: rail_151_prefix_action_def rail_151_digit_period)
+proof -
+  have parity: "even (n+384) = even n" by simp
+  have phase: "(n+384) mod 4 = n mod 4" by (simp add: mod_add_eq)
+  show ?thesis
+    by (simp only: rail_151_prefix_action_def parity phase rail_151_digit_period)
+qed
 
 lemma rail_151_prefix_period:
   assumes returned: "rail_151_prefix 384 = rail_151_prefix 0"
@@ -98,8 +107,9 @@ proof -
     case 0 then show ?case by simp
   next
     case (Suc k)
-    have "a + 384 * Suc k = (a + 384*k) + 384" by (simp add: algebra_simps)
-    then show ?case using rail_151_prefix_period[OF returned, of "a+384*k"] Suc.IH by simp
+    have index: "a + 384 * Suc k = (a + 384*k) + 384" by (simp add: algebra_simps)
+    show ?case
+      by (simp only: index rail_151_prefix_period[OF returned] Suc.IH)
   qed
   have decomposition: "n mod 384 + 384 * (n div 384) = n"
     using mod_mult_div_eq[of n 384] by (simp add: add.commute mult.commute)
