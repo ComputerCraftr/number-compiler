@@ -43,7 +43,8 @@ class Source {
   public:
     Source(unsigned numerator, unsigned denominator)
         : denominator_(denominator), remainder_(numerator),
-          digit_cost_(std::bit_width(denominator) + 8U) {}
+          digit_cost_(static_cast<unsigned>(std::bit_width(denominator)) + 8U) {
+    }
 
     bool band(int start, unsigned count, unsigned max_tail, Band &out) {
         out.count = count;
@@ -93,7 +94,8 @@ class Source {
         unsigned prefix = 0, denominator = 1;
         bool resolved = false;
         for (unsigned used = 1; used <= max_tail && used <= max_lower; ++used) {
-            out.issuer_work += std::bit_width(denominator) + 1U;
+            out.issuer_work +=
+                static_cast<unsigned>(std::bit_width(denominator)) + 1U;
             denominator *= 8U;
             unsigned digit = 0;
             if (!first_digit(-start + static_cast<int>(used) - 1, digit))
@@ -178,7 +180,7 @@ inline bool issue(unsigned numerator, unsigned denominator, unsigned high,
         const auto i = high - 1U;
         const auto d = hi.right[i];
         const auto left = hi.left[i];
-        const auto other = left ^ hi.output[i];
+        const auto other = static_cast<unsigned>(left ^ hi.output[i]);
         const auto scaled = 2U * d;
         const auto first = (scaled + ((left + 8U - (scaled % 8U)) % 8U)) / 8U;
         const auto second = (scaled + ((other + 8U - (scaled % 8U)) % 8U)) / 8U;
