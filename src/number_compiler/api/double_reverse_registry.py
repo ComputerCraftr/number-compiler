@@ -49,6 +49,7 @@ def double_reverse_spec(
                 ObservationId.TEMPORAL_ACCUMULATOR,
                 ObservationId.TEMPORAL_CLOCK,
                 ObservationId.TEMPORAL_CARRY_SAFETY,
+                ObservationId.TEMPORAL_SCC,
                 ObservationId.SPATIAL_STENCIL,
                 ObservationId.SPATIAL_DIGIT_BAND,
                 ObservationId.SPATIAL_HERMITE,

@@ -129,6 +129,7 @@ class ObservationId(StrEnum):
     TEMPORAL_RADIX_WALSH = "temporal.radix-walsh"
     TEMPORAL_CLOSED_FORM = "temporal.closed-form"
     TEMPORAL_CARRY_SAFETY = "temporal.carry-safety"
+    TEMPORAL_SCC = "temporal.scc"
     TEMPORAL_ACCUMULATOR = "temporal.accumulator"
     TEMPORAL_INNOVATION_BORROW = "temporal.innovation-borrow"
     TEMPORAL_SPACETIME = "temporal.spacetime"
@@ -291,6 +292,7 @@ _CATEGORIES: Final[dict[ObservationCategory, tuple[ObservationId, ...]]] = {
         ObservationId.TEMPORAL_RADIX_WALSH,
         ObservationId.TEMPORAL_CLOSED_FORM,
         ObservationId.TEMPORAL_CARRY_SAFETY,
+        ObservationId.TEMPORAL_SCC,
         ObservationId.TEMPORAL_ACCUMULATOR,
         ObservationId.TEMPORAL_INNOVATION_BORROW,
         ObservationId.TEMPORAL_SPACETIME,

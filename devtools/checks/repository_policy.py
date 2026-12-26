@@ -9,12 +9,15 @@ from __future__ import annotations
 import ast
 import os
 import sys
-from collections.abc import Generator, Mapping
+from collections.abc import Callable, Generator, Iterable, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
+from functools import lru_cache
 from importlib.util import resolve_name as resolve_import_name
 from pathlib import Path
+from runpy import run_path
 from time import perf_counter
+from typing import cast
 
 from devtools.checks import source_discovery
 from number_compiler.kernels._native_build import (
@@ -693,7 +696,7 @@ def recursion_cycles(
                 if target in graph:
                     graph[key].add(target)
 
-    return _cycles(graph)
+    return policy_cycles(graph)
 
 
 def _resolve_call(
@@ -766,52 +769,27 @@ def _resolve_call(
     return target
 
 
-def _cycles(graph: dict[str, set[str]]) -> tuple[tuple[str, ...], ...]:
-    # Iterative Kosaraju: first produce reverse postorder.
-    seen: set[str] = set()
-    finish: list[str] = []
-    for root_key_1 in sorted(graph):
-        if root_key_1 in seen:
-            continue
-        stack: list[tuple[str, bool]] = [(root_key_1, False)]
-        while stack:
-            node, expanded = stack.pop()
-            if expanded:
-                finish.append(node)
-                continue
-            if node in seen:
-                continue
-            seen.add(node)
-            stack.append((node, True))
-            for child in sorted(graph[node], reverse=True):
-                if child not in seen:
-                    stack.append((child, False))
+@lru_cache(maxsize=1)
+def _cycle_operation() -> Callable[
+    [Mapping[str, Iterable[str]]], tuple[frozenset[str], ...]
+]:
+    # Load the checkout-owned standalone primitive without importing an installed
+    # package from a different revision or requiring src on the module path.
+    path = (
+        Path(__file__).resolve().parents[2]
+        / "src/number_compiler/arithmetic/automata/strong_components.py"
+    )
+    return cast(
+        Callable[[Mapping[str, Iterable[str]]], tuple[frozenset[str], ...]],
+        run_path(str(path))["cyclic_components"],
+    )
 
-    reverse: dict[str, set[str]] = {key: set() for key in graph}
-    for source, targets in graph.items():
-        for target in targets:
-            reverse[target].add(source)
 
-    assigned: set[str] = set()
-    cycles: list[tuple[str, ...]] = []
-    for root_key_2 in reversed(finish):
-        if root_key_2 in assigned:
-            continue
-        component: list[str] = []
-        reverse_stack = [root_key_2]
-        assigned.add(root_key_2)
-        while reverse_stack:
-            node = reverse_stack.pop()
-            component.append(node)
-            for parent in reverse[node]:
-                if parent not in assigned:
-                    assigned.add(parent)
-                    reverse_stack.append(parent)
-        if len(component) > 1 or (
-            len(component) == 1 and component[0] in graph[component[0]]
-        ):
-            cycles.append(tuple(sorted(component)))
-    return tuple(sorted(cycles))
+def policy_cycles(graph: dict[str, set[str]]) -> tuple[tuple[str, ...], ...]:
+    cyclic_components = _cycle_operation()
+    return tuple(
+        sorted(tuple(sorted(component)) for component in cyclic_components(graph))
+    )
 
 
 def repository_policy_report(root: Path) -> dict[str, object]:

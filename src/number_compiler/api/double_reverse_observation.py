@@ -118,6 +118,11 @@ def admit(context: QueryContext) -> None:
 def observe(context: QueryContext, name: ObservationId) -> Packet:
     """Demand either an admitted pointed cylinder or completed endpoint ports."""
 
+    if name is ObservationId.TEMPORAL_SCC:
+        from number_compiler.api.scc_observation import observation
+
+        return publish_observation(context, name, observation(context))
+
     if name is ObservationId.SPATIAL_DIGIT_BAND:
         from number_compiler.api.spatial_band_observation import observe as observe_band
         from number_compiler.api.spatial_band_observation import publish_band

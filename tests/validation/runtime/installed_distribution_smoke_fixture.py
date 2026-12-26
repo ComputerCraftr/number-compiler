@@ -22,28 +22,31 @@ def _replace(owner: object, name: str, value: object) -> None:
         object.__setattr__(owner, name, value)
 
 
+def _installed_cli(*args: str) -> tuple[int, str, str]:
+    """Capture the installed entry once, with its real parser and registry."""
+    from number_compiler.api.cli import main
+
+    stdout, stderr = StringIO(), StringIO()
+    with redirect_stdout(stdout), redirect_stderr(stderr):
+        status = main(list(args))
+    return status, stdout.getvalue(), stderr.getvalue()
+
+
 def _lucas_cli_controls() -> None:
     """Exercise both installed rule families without lowering a huge word."""
     from unittest.mock import patch
 
-    from number_compiler.api.cli import main
     from number_compiler.api.elementary_payloads import LucasWordPayload
 
-    def query(*args: str) -> tuple[int, str, str]:
-        stdout, stderr = StringIO(), StringIO()
-        with redirect_stdout(stdout), redirect_stderr(stderr):
-            status = main(list(args))
-        return status, stdout.getvalue(), stderr.getvalue()
-
     for family, value in (("rule60", "15"), ("rule90", "85")):
-        status, output, error = query(family, "--nth", "3")
+        status, output, error = _installed_cli(family, "--nth", "3")
         assert (status, output.strip(), error) == (0, value, "")
-        status, output, error = query(
+        status, output, error = _installed_cli(
             family, "--nth", "3", "--format", "json", "--max-output-bits", "3"
         )
         refusal = json.loads(output)
         assert status == 2 and not error and refusal["status"] == "budget_exhausted"
-        status, output, error = query(
+        status, output, error = _installed_cli(
             family, "--nth-power10", "0", "--format", "json", "--info", "metrics"
         )
         packet = json.loads(output)
@@ -53,11 +56,11 @@ def _lucas_cli_controls() -> None:
             and packet["info"]["metrics"]["index"]
             == {"encoding": "power10", "exponent": 0}
         )
-    status, output, error = query(
+    status, output, error = _installed_cli(
         "rule90", "--nth", "3", "--format", "symbolic", "--max-index-bits", "1"
     )
     assert status == 2 and not output and "max-index-bits" in error
-    status, output, error = query(
+    status, output, error = _installed_cli(
         "rule90",
         "--nth",
         "16",
@@ -74,7 +77,7 @@ def _lucas_cli_controls() -> None:
         json.loads(output)["info"]["number-theory.primality"]["method"]
         == "fermat-candidate-budget"
     )
-    status, output, error = query(
+    status, output, error = _installed_cli(
         "rule90",
         "--nth",
         "64",
@@ -90,7 +93,7 @@ def _lucas_cli_controls() -> None:
     with patch.object(
         LucasWordPayload, "materialize", side_effect=AssertionError("eager Lucas row")
     ):
-        status, output, error = query(
+        status, output, error = _installed_cli(
             "rule60",
             "--nth",
             str(huge),
@@ -104,10 +107,74 @@ def _lucas_cli_controls() -> None:
         factor = json.loads(output)["info"]["number-theory.factor"]
         assert factor["classification"] == "composite"
         assert factor["factor"] == {"family": "fermat", "index": 90}
-        status, output, error = query(
+        status, output, error = _installed_cli(
             "rule90", "--nth", str(huge), "--format", "symbolic"
         )
         assert (status, output.strip(), error) == (0, f"rule90[{huge}]", "")
+
+
+def _scc_cli_controls() -> None:
+    """Separate bounded candidate graphs from physical repeat authority."""
+    from unittest.mock import patch
+
+    from number_compiler.sequences.double_reverse import (
+        boundary_graph_observation as two,
+    )
+    from number_compiler.sequences.five_reverse import prefix_graph_observation as five
+
+    with (
+        patch.object(
+            two, "boundary_graph_observation", wraps=two.boundary_graph_observation
+        ) as two_graph,
+        patch.object(
+            five, "prefix_graph_observation", wraps=five.prefix_graph_observation
+        ) as five_graph,
+    ):
+        for family in ("rule60", "rule90"):
+            status, output, error = _installed_cli(family, "--nth", "3")
+            assert status == 0 and output.strip() and not error
+        assert two_graph.call_count == five_graph.call_count == 0
+        for family, seed, scope, expected_states in (
+            ("2rev10", "17781568", "candidate nonshrinking two-face graph", 9000),
+            ("5rev10", "2580003", "conditional projected prefix menu", 170),
+        ):
+            status, output, error = _installed_cli(
+                family,
+                "--seed",
+                seed,
+                "--nth",
+                "0",
+                "--no-value",
+                "--format",
+                "json",
+                "--info",
+                "temporal.scc",
+            )
+            assert status == 0 and not error
+            packet = json.loads(output)["info"]["temporal.scc"]
+            candidate = packet["candidate"]
+            guard = packet["source_guard"]
+            assert packet["execution_authority"] is False
+            assert (
+                candidate["scope"] == scope and candidate["states"] == expected_states
+            )
+            assert candidate["states"] <= candidate["state_bound"]
+            assert candidate["edges"] <= candidate["edge_bound"]
+            assert (
+                candidate["work_bound"] > 0
+                and candidate["physical_repeat_certified"] is False
+            )
+            assert guard["status"] == "available" and guard["repeat_certified"] is False
+            if family == "2rev10":
+                assert len(candidate["components"]) == 4
+                assert guard["scope"] == "literal seed border"
+            else:
+                assert candidate["initial"] == 258
+                assert any(
+                    258 in component["states"] for component in candidate["components"]
+                )
+                assert guard["scope"] == "literal seed finite two-step prefix"
+        assert two_graph.call_count == five_graph.call_count == 1
 
 
 def run() -> None:
@@ -118,6 +185,7 @@ def run() -> None:
     assert any(Path(api.__file__).resolve().is_relative_to(root) for root in roots)
     assert all(hasattr(api, name) for name in api.__all__)
     _lucas_cli_controls()
+    _scc_cli_controls()
     assert not hasattr(api, "ComposedBlockEffect")
     assert api.ReverseAddPoweredTerm(196, 0).digit(0) == 6
     for removed in ("classical_ceiling", "digit_power"):

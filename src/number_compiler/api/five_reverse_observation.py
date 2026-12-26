@@ -40,6 +40,11 @@ def admit(context: QueryContext) -> None:
 
 
 def observe(context: QueryContext, name: ObservationId) -> dict[str, JsonValue]:
+    if name is ObservationId.TEMPORAL_SCC:
+        from number_compiler.api.observation_adapters import publish_observation
+        from number_compiler.api.scc_observation import observation
+
+        return publish_observation(context, name, observation(context))
     if name is ObservationId.SPATIAL_HERMITE:
         from number_compiler.api.five_reverse_hermite import observe as observe_hermite
 

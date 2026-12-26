@@ -6,6 +6,7 @@ from itertools import product
 
 import pytest
 
+from number_compiler.arithmetic.automata.strong_components import cyclic_components
 from number_compiler.sequences.double_reverse.boundary_cycles import (
     CANDIDATE_COMPONENTS,
     BoundaryStep,
@@ -31,48 +32,11 @@ def _audit_cyclic_components(
     follow = {
         source: tuple(step.target for step in steps) for source, steps in graph.items()
     }
-    reverse: dict[tuple[int, int, int, int], list[tuple[int, int, int, int]]] = {
-        source: [] for source in graph
-    }
-    for source, targets in follow.items():
-        for target in targets:
-            reverse[target].append(source)
-    visited: set[tuple[int, int, int, int]] = set()
-    order: list[tuple[int, int, int, int]] = []
-    for source in graph:
-        if source in visited:
-            continue
-        visited.add(source)
-        stack = [(source, 0)]
-        while stack:
-            vertex, index = stack[-1]
-            if index == len(follow[vertex]):
-                stack.pop()
-                order.append(vertex)
-                continue
-            child = follow[vertex][index]
-            stack[-1] = (vertex, index + 1)
-            if child not in visited:
-                visited.add(child)
-                stack.append((child, 0))
-    assigned: set[tuple[int, int, int, int]] = set()
-    groups: list[frozenset[tuple[int, int, int, int]]] = []
-    for source in reversed(order):
-        if source in assigned:
-            continue
-        assigned.add(source)
-        group = {source}
-        reverse_stack = [source]
-        while reverse_stack:
-            vertex = reverse_stack.pop()
-            for previous in reverse[vertex]:
-                if previous not in assigned:
-                    assigned.add(previous)
-                    group.add(previous)
-                    reverse_stack.append(previous)
-        if len(group) > 1 or source in follow[source]:
-            groups.append(frozenset(group))
-    return tuple(sorted(groups, key=lambda group: (-len(group), sorted(group))))
+    return tuple(
+        sorted(
+            cyclic_components(follow), key=lambda group: (-len(group), sorted(group))
+        )
+    )
 
 
 def test_exact_9000_state_boundary_graph_has_four_cyclic_components() -> None:

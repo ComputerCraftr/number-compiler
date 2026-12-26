@@ -81,6 +81,7 @@ def five_reverse_spec(modulus: OptionSpec, dyadic_bits: OptionSpec) -> FamilySpe
             (
                 ObservationId.METRICS,
                 ObservationId.TEMPORAL_BANK,
+                ObservationId.TEMPORAL_SCC,
                 ObservationId.ARITHMETIC_MODULAR,
                 ObservationId.ARITHMETIC_HASSE,
                 ObservationId.TEMPORAL_CLOSED_FORM,
