@@ -17,7 +17,7 @@ def _digest(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def _abi_options(args: list[str]) -> tuple[str, ...]:
+def abi_options(args: list[str]) -> tuple[str, ...]:
     result: list[str] = []
     index = 0
     while index < len(args):
@@ -54,7 +54,7 @@ def verify_engine_links(
         or Path(obj).name != "reflected_multiply_engine.o"
     ):
         raise ValueError("compile object mismatch")
-    compile_abi = _abi_options(compile_args)
+    compile_abi = abi_options(compile_args)
     members = wheel_package_bytes(wheel)
     results: dict[str, str] = {}
     for link in links:
@@ -77,7 +77,7 @@ def verify_engine_links(
             or str((cwd / args[output_index]).resolve(strict=False)) != link["output"]
             or link.get("object") != obj
             or link.get("object_sha256") != obj_digest
-            or _abi_options(args) != compile_abi
+            or abi_options(args) != compile_abi
         ):
             raise ValueError("link object or ABI mismatch")
         output_name = Path(link["output"]).name

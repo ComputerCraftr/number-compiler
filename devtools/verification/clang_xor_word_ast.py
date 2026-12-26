@@ -4,7 +4,7 @@ A parsed AST is not authenticated build evidence or a C++ refinement proof.
 The caller must bind it to the production compiler, inputs, object and wheel.
 """
 
-from typing import Any
+from typing import Any, cast
 
 from devtools.verification.clang_carry_ast import ast_children, check_no_macro
 
@@ -14,9 +14,13 @@ _U32 = {"unsigned int", "const unsigned int"}
 
 def _type(node: dict[str, Any]) -> str:
     value = node.get("type")
-    if not isinstance(value, dict) or not isinstance(value.get("qualType"), str):
+    if not isinstance(value, dict):
         raise ValueError("missing typed XOR AST node")
-    return value["qualType"]
+    fields = cast(dict[str, object], value)
+    qualtype = fields.get("qualType")
+    if not isinstance(qualtype, str):
+        raise ValueError("missing typed XOR AST node")
+    return qualtype
 
 
 def _expr(node: dict[str, Any], names: dict[str, str], *, depth: int = 0) -> object:
@@ -186,9 +190,12 @@ def elaborate_octal_one_row(tree: dict[str, Any]) -> tuple[str, str]:
             if value in expressions:
                 return render(expressions[value])
             return {"bounds.mask": "mask", "bounds.bits": "bits"}.get(value, value)
-        if not isinstance(value, tuple) or len(value) != 3:
+        if not isinstance(value, tuple):
             raise ValueError("unsupported XOR expression projection")
-        op, lhs, rhs = value
+        parts = cast(tuple[object, ...], value)
+        if len(parts) != 3:
+            raise ValueError("unsupported XOR expression projection")
+        op, lhs, rhs = parts
         left, right = render(lhs), render(rhs)
         if op in ("+", "*"):
             return f"(({left} {op} {right}) mod 2^64)"

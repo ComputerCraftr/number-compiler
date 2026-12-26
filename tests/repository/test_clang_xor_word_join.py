@@ -11,6 +11,7 @@ from typing import Any
 import pytest
 
 from devtools.verification import clang_xor_word_join as join
+from devtools.verification.clang_xor_word_ast import elaborate_octal_one_row
 from tests.support.native_cpp import clang_ast, require_clangxx
 
 _SOURCE = "src/number_compiler/kernels/native_reverse/bindings.cpp"
@@ -110,8 +111,12 @@ def test_xor_binding_join_rejects_tampering(
             return (root / command[1].split(":", 1)[1]).read_bytes()
         raise AssertionError(command)
 
-    monkeypatch.setattr(join, "_git", git)
-    monkeypatch.setattr(join, "wheel_package_bytes", lambda _path: {member: linked})
+    monkeypatch.setattr(join, "git_source_bytes", git)
+
+    def wheel_members(_path: Path) -> dict[str, bytes]:
+        return {member: linked}
+
+    monkeypatch.setattr(join, "wheel_package_bytes", wheel_members)
 
     def verify(value: dict[str, Any], links: list[dict[str, Any]]) -> dict[str, Any]:
         return join.verify_xor_binding_capture(
@@ -153,9 +158,9 @@ def test_emitted_xor_theory_requires_exact_authenticated_bytes(
 
     root = Path(__file__).resolve().parents[2]
     tree = clang_ast("octal_word::one_row", source=_HEADER, cwd=root)
-    template = (root / hol._TEMPLATE).read_text()
+    template = (root / hol.XOR_TEMPLATE).read_text()
     theory = hol.render_octal_word_theory(template, tree)
-    digits, outlet = hol.elaborate_octal_one_row(tree)
+    digits, outlet = elaborate_octal_one_row(tree)
     wheel = tmp_path / "test.whl"
     wheel.write_bytes(b"wheel")
     member = "number_compiler/kernels/_reverse_quotients.test.so"
@@ -173,7 +178,7 @@ def test_emitted_xor_theory_requires_exact_authenticated_bytes(
         "hol_outlet": outlet,
         "theory_sha256": _sha(theory.encode()),
     }
-    proposal = {
+    proposal: dict[str, Any] = {
         "source_commit": commit,
         "source_tree": "b" * 40,
         "wheel_sha256": _sha(wheel.read_bytes()),
@@ -200,8 +205,12 @@ def test_emitted_xor_theory_requires_exact_authenticated_bytes(
         raise AssertionError(command)
 
     monkeypatch.setattr(hol, "verify_portable", verify_outer)
-    monkeypatch.setattr(hol, "_git", git)
-    monkeypatch.setattr(hol, "wheel_package_bytes", lambda _path: {member: linked})
+    monkeypatch.setattr(hol, "git_source_bytes", git)
+
+    def wheel_members(_path: Path) -> dict[str, bytes]:
+        return {member: linked}
+
+    monkeypatch.setattr(hol, "wheel_package_bytes", wheel_members)
     emitted = tmp_path / "XOR_Imported_Word_Row.thy"
     emitted.write_text(theory)
     assert hol.verify_emitted_octal_word_theory(

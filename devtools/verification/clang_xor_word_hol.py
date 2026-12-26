@@ -8,16 +8,16 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from devtools.checks.installed_distribution import wheel_package_bytes
-from devtools.verification.clang_carry_join import _git, verify_portable
+from devtools.verification.clang_carry_join import git_source_bytes, verify_portable
 from devtools.verification.clang_xor_word_ast import elaborate_octal_one_row
-from devtools.verification.clang_xor_word_join import _HEADER, _SOURCE
+from devtools.verification.clang_xor_word_join import XOR_HEADER, XOR_SOURCE
 
 _DIGITS = "@XOR_WORD_DIGITS@"
 _OUTLET = "@XOR_WORD_OUTLET@"
-_TEMPLATE = Path(
+XOR_TEMPLATE = Path(
     "proofs/isabelle/families/xor_rev8/clang_word/XOR_Imported_Word_Row.thy.in"
 )
 
@@ -35,8 +35,11 @@ def authenticated_octal_word_theory(
 ) -> str:
     """Reconstruct theory only from an independently authenticated wheel join."""
     verify_portable(proposal, repo, wheel, expected_sha256=expected_sha256)
-    xor = proposal.get("xor_binding")
-    if not isinstance(xor, dict) or xor.get("schema") != 1:
+    raw_xor: object = proposal.get("xor_binding")
+    if not isinstance(raw_xor, dict):
+        raise ValueError("missing authenticated XOR binding")
+    xor = cast(dict[str, Any], raw_xor)
+    if xor.get("schema") != 1:
         raise ValueError("missing authenticated XOR binding")
     commit = proposal["source_commit"]
     if any(
@@ -44,20 +47,22 @@ def authenticated_octal_word_theory(
         for name in ("source_commit", "source_tree", "wheel_sha256")
     ):
         raise ValueError("XOR binding source or wheel differs from join")
-    if _git(repo, "rev-parse", "HEAD").decode().strip() != commit or _git(
+    if git_source_bytes(
+        repo, "rev-parse", "HEAD"
+    ).decode().strip() != commit or git_source_bytes(
         repo, "status", "--porcelain", "--untracked-files=normal"
     ):
         raise ValueError("XOR theory requires the clean captured source revision")
-    for path in (_SOURCE, _HEADER, _TEMPLATE):
+    for path in (XOR_SOURCE, XOR_HEADER, XOR_TEMPLATE):
         live = (repo / path).read_bytes()
-        if live != _git(
+        if live != git_source_bytes(
             repo,
             "show",
             f"{commit}:{path.as_posix() if isinstance(path, Path) else path}",
         ):
             raise ValueError("live XOR input differs from captured source")
-    member = xor.get("wheel_member")
-    digest = xor.get("wheel_member_sha256")
+    member: object = xor.get("wheel_member")
+    digest: object = xor.get("wheel_member_sha256")
     if (
         not isinstance(member, str)
         or not member.startswith("number_compiler/kernels/_reverse_quotients.")
@@ -68,13 +73,20 @@ def authenticated_octal_word_theory(
     members = wheel_package_bytes(wheel)
     if member not in members or hashlib.sha256(members[member]).hexdigest() != digest:
         raise ValueError("XOR wheel member changed")
-    tree = xor.get("ast")
-    if not isinstance(tree, dict) or tree.get("loc", {}).get("file") != _HEADER:
+    raw_tree: object = xor.get("ast")
+    if not isinstance(raw_tree, dict):
+        raise ValueError("invalid XOR source AST")
+    tree = cast(dict[str, Any], raw_tree)
+    location: object = tree.get("loc")
+    if (
+        not isinstance(location, dict)
+        or cast(dict[str, object], location).get("file") != XOR_HEADER
+    ):
         raise ValueError("invalid XOR source AST")
     digits, outlet = elaborate_octal_one_row(tree)
     if xor.get("hol_digits") != digits or xor.get("hol_outlet") != outlet:
         raise ValueError("XOR AST elaboration changed")
-    theory = render_octal_word_theory((repo / _TEMPLATE).read_text(), tree)
+    theory = render_octal_word_theory((repo / XOR_TEMPLATE).read_text(), tree)
     if hashlib.sha256(theory.encode()).hexdigest() != xor.get("theory_sha256"):
         raise ValueError("XOR theory digest differs from authenticated join")
     return theory

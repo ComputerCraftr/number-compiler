@@ -26,6 +26,13 @@ def test_actual_octal_row_ast_and_mutations() -> None:
     ).read_text()
     theory = render_octal_word_theory(template, tree)
     assert digits in theory and outlet in theory and "@XOR_WORD_" not in theory
+    assert "lemma clang_xor_" not in theory
+    check = (
+        root
+        / "proofs/isabelle/families/xor_rev8/clang_word/XOR_Imported_Word_Check.thy.in"
+    ).read_text()
+    assert "imports XOR_Imported_Word_Row" in check
+    assert "lemma clang_xor_one_row_guarded_word:" in check
     with pytest.raises(ValueError, match="exactly one marker"):
         render_octal_word_theory(template.replace("@XOR_WORD_DIGITS@", ""), tree)
 
