@@ -690,8 +690,9 @@ PyObject *xor_rational_query_action(PyObject * /*unused*/, PyObject *args) {
     std::array<unsigned long, 6> values{};
     values[5] = 2;
     for (std::size_t index = 0; index < values.size(); ++index) {
-        if (fields[index] == nullptr)
+        if (fields[index] == nullptr) {
             continue;
+        }
         if (PyLong_CheckExact(fields[index]) == 0) {
             PyErr_SetString(PyExc_TypeError,
                             "rational query requires exact integers");
