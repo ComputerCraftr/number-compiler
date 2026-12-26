@@ -221,13 +221,13 @@ proof -
   proof (cases "n mod 4 = 2")
     case True
     have ix: "14 + 4*?k = 384 + n" using True div_mult_mod_eq[of n 4] by arith
-    have value: "bs ! (n mod 384) = 1" using p2 by (simp only: ix mod_add_self1)
-    show ?thesis by (subst if_P[OF True], rule value)
+    have slot_birth: "bs ! (n mod 384) = 1" using p2 by (simp only: ix mod_add_self1)
+    show ?thesis by (subst if_P[OF True], rule slot_birth)
   next
     case False
     have ix: "12 + 4*?k = 384 + n" using False choices div_mult_mod_eq[of n 4] by arith
-    have value: "bs ! (n mod 384) = 0" using p0 by (simp only: ix mod_add_self1)
-    show ?thesis by (subst if_not_P[OF False], rule value)
+    have slot_birth: "bs ! (n mod 384) = 0" using p0 by (simp only: ix mod_add_self1)
+    show ?thesis by (subst if_not_P[OF False], rule slot_birth)
   qed
 qed
 
