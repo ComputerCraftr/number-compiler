@@ -785,3 +785,7 @@ session Double_Reverse_Seed196_Terminal_Cover in seed196_terminal_cover = Double
 session Double_Reverse_Quadratic_Y1_CF in quadratic_y1_cf = Double_Reverse_Quadratic_Y1_Irrational +
   options [document = false, quick_and_dirty = false]
   theories Double_Reverse_Quadratic_Y1_CF
+
+session Double_Reverse_Quadratic_Y1_CF_Contraction in quadratic_y1_cf_contraction = Double_Reverse_Quadratic_Y1_CF +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Quadratic_Y1_CF_Contraction
