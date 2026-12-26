@@ -74,3 +74,8 @@ session Five_Reverse_Odd_Head_Width in odd_head_width = Five_Reverse_Zero_Strip_
 session Five_Reverse_Zero_Strip_Odd_Head in zero_strip_odd_head = Five_Reverse_Odd_Head_Width +
   options [document = false, quick_and_dirty = false]
   theories Five_Reverse_Zero_Strip_Odd_Head
+
+session Five_Reverse_Physical_Prefix_Second_Step in physical_prefix_second_step = Five_Reverse_Physical_Prefix_Width +
+  options [document = false, quick_and_dirty = false]
+  sessions Five_Reverse_Prefix_Guard_Check
+  theories Five_Reverse_Physical_Prefix_Second_Step
