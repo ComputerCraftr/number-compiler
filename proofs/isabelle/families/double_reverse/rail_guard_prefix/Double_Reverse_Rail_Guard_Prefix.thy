@@ -92,15 +92,23 @@ local_setup \<open>fn lthy =>
         REPEAT_DETERM (resolve_tac context [@{thm admit_cons}] 1 THEN
           SOLVED' (simp_tac pack) 1) THEN
         TRY (resolve_tac context [@{thm admit_nil}] 1 THEN simp_tac context 1) end
-    val with_near = discharge pending (admit @{thm admit_from_take[where n=161]})
-    val with_admissions = discharge with_near (admit @{thm admit_from_take[where n=12]})
+
+    fun admission th rule =
+      Goal.prove ctxt [] [] (Thm.term_of (Thm.cprem_of th 1))
+        (fn {context,...} => admit rule context)
+    val near = admission pending @{thm admit_from_take[where n=161]}
+    val with_near = Thm.implies_elim pending near
+    val far = admission with_near @{thm admit_from_take[where n=12]}
+    val with_admissions = Thm.implies_elim with_near far
     val result = discharge with_admissions (fn context =>
       simp_tac (context |> Simplifier.add_simps
         @{thms guard_fixed_heads_def t_d0_def list_all_iff}) 1)
     val _ = if Thm.nprems_of result = 0 andalso null (Thm_Deps.all_oracles [result])
       andalso not (Thm_Deps.has_skip_proof [result]) then ()
       else error "Untrusted fixed guard prefix return"
-  in #2 (Local_Theory.note ((@{binding seed196_guard_prefix_return},[]),[result]) lthy) end
+    val (_, bound) = Local_Theory.note
+      ((@{binding rail_151_guard_inputs},[]),[chain,near,far]) lthy
+  in #2 (Local_Theory.note ((@{binding seed196_guard_prefix_return},[]),[result]) bound) end
 \<close>
 
 corollary rail_151_prefix_return:

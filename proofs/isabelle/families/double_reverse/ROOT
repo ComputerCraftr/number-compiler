@@ -801,4 +801,4 @@ session Double_Reverse_Rail_Prefix_Driver in rail_prefix_driver = Double_Reverse
 
 session Double_Reverse_Rail_Guard_Prefix in rail_guard_prefix = Double_Reverse_Rail_Prefix_Driver +
   options [document = false, quick_and_dirty = false]
-  theories Double_Reverse_Rail_Guard_Prefix
+  theories Double_Reverse_Rail_Guard_Prefix Double_Reverse_Rail_Guard_Windows
