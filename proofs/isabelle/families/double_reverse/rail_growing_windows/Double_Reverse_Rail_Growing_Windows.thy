@@ -104,8 +104,94 @@ proof -
   qed
 qed
 
+text \<open>The phase index may wrap. The source advances in physical time even
+when the finite cover returns. Only the stable right step needs feedback
+from the aperture. The image may be enlarged by checked row inclusion.\<close>
+
+theorem rail_coupled_phase_run:
+  fixes right grow :: "'a \<Rightarrow> bool" and next_phase :: "'a \<Rightarrow> 'a"
+    and buckets :: "'a \<Rightarrow> nat \<Rightarrow> nat list list"
+    and prefix :: "'a \<Rightarrow> nat list" and digit :: "'a \<Rightarrow> nat"
+    and word :: "nat \<Rightarrow> nat list"
+  assumes pos: "0 < cut" "0 < count"
+    and physical: "\<And>n. word (Suc n) = reflected_physical_word 2 (word n)"
+    and dec: "\<And>n. reflected_decimal (word n)"
+    and room: "\<And>n. cut + count + 4 < length (word n)"
+    and width: "\<And>n. right ((next_phase ^^ n) start) \<Longrightarrow>
+      length (word (Suc n)) = (if grow ((next_phase ^^ n) start)
+        then Suc (length (word n)) else length (word n))"
+    and entry: "rail_coupled cut count (buckets start) (prefix start)
+      (if right start then word 0 else rev (word 0))"
+    and flip: "\<And>p. right (next_phase p) = (\<not> right p)"
+    and readout: "\<And>p u. u \<in> set (buckets p 0) \<Longrightarrow> hd u = digit p"
+    and driver: "\<And>p. prefix (next_phase p) =
+      (if right p then
+        if grow p then 1 # take (cut-1) (aperture_row (prefix p) 0 True)
+        else aperture_row (prefix p) (5 * threshold5_digit (digit p)) True
+       else aperture_row (prefix p) 0 False)"
+    and image: "\<And>p i. i < count \<Longrightarrow>
+      set ((if right p then
+         if grow p then rail_coupled_growing_bucket (prefix p) (buckets p)
+         else rail_coupled_right_bucket count (buckets p)
+        else rail_coupled_left_bucket (prefix p) (buckets p)) i)
+      \<subseteq> set (buckets (next_phase p) i)"
+  shows "rail_coupled cut count (buckets ((next_phase ^^ n) start))
+      (prefix ((next_phase ^^ n) start))
+      (if right ((next_phase ^^ n) start) then word n else rev (word n))"
+proof (induction n)
+  case 0
+  show ?case using entry by simp
+next
+  case (Suc n)
+  let ?p = "(next_phase ^^ n) start"
+  let ?b = "buckets ?p"
+  let ?x = "prefix ?p"
+  let ?out = "if right ?p then rev (word (Suc n)) else word (Suc n)"
+  let ?step = "if right ?p then
+      if grow ?p then rail_coupled_growing_bucket ?x ?b
+      else rail_coupled_right_bucket count ?b
+    else rail_coupled_left_bucket ?x ?b"
+  have fit: "cut + count + 4 \<le> length (word n)" using room[of n] by simp
+  have step: "rail_coupled cut count ?step (prefix (next_phase ?p)) ?out"
+  proof (cases "right ?p")
+    case False
+    have input: "rail_coupled cut count ?b ?x (rev (word n))"
+      using Suc.IH False by simp
+    have out: "cut + count + 4 \<le> length (reflected_physical_word 2 (word n))"
+      using room[of "Suc n"] by (simp add: physical)
+    show ?thesis using rail_coupled_left[OF dec pos fit out input]
+      by (simp only: False driver physical if_False)
+  next
+    case facing: True
+    have input: "rail_coupled cut count ?b ?x (word n)"
+      using Suc.IH facing by simp
+    have size = width[OF facing]
+    show ?thesis
+    proof (cases "grow ?p")
+      case growing: True
+      have growth: "length (reflected_physical_word 2 (word n)) = Suc (length (word n))"
+        using size by (simp only: physical growing if_True)
+      show ?thesis using rail_coupled_growing_right[OF dec pos fit growth input]
+        by (simp only: facing growing driver physical if_True)
+    next
+      case False
+      have stable: "length (reflected_physical_word 2 (word n)) = length (word n)"
+        using size by (simp only: physical False if_False)
+      have first: "seed37_five_window (word n) cut \<in> set (?b 0)"
+        using input pos(2) unfolding rail_coupled_def by auto
+      have feedback = readout[OF first]
+      show ?thesis using rail_coupled_stable_right[OF dec pos(2) room stable input]
+        by (simp only: facing False driver physical feedback if_True if_False)
+    qed
+  qed
+  have lifted: "rail_coupled cut count (buckets (next_phase ?p)) (prefix (next_phase ?p)) ?out"
+    using step image[of ?p] unfolding rail_coupled_def by blast
+  show ?case using lifted by (simp add: funpow.simps flip)
+qed
+
 ML \<open>
-  val checked = @{thms rail_coupled_growing_bucket_def rail_growing_later_window rail_coupled_growing_right};
+  val checked = @{thms rail_coupled_growing_bucket_def rail_growing_later_window rail_coupled_growing_right
+    rail_coupled_phase_run};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Untrusted growing rail windows";
 \<close>
