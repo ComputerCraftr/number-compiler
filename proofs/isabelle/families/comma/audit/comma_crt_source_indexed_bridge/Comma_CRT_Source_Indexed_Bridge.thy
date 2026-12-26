@@ -621,12 +621,15 @@ proof -
   let ?event = "comma_summary_chart_control phase (comma_finite_initial q)"
   have shape: "comma_sector_base_admitted ?event"
     using comma_crt_boundary_chart_base_admitted[OF valid] by (simp only: q prod.sel)
-  have resume: "comma_decade_summary_resume (comma_graph_summary_height summary)
-      (comma_graph_summary_terminal summary) phase ?event \<noteq> None"
-    using shape
-    by (cases ?event)
-      (auto simp: comma_decade_root_admitted_def Let_def
-        split: comma_finite_position.splits if_splits)
+  have defined: "comma_decade_summary_resume height terminal phase event \<noteq> None"
+    if admitted: "comma_sector_base_admitted event" for height terminal event
+  proof (cases event)
+    case (Comma_Round_Cross pos)
+    then show ?thesis using admitted
+      by (cases pos) (auto simp: comma_decade_root_admitted_def Let_def)
+  qed (use admitted in auto)
+  note resume = defined[OF shape, of "comma_graph_summary_height summary"
+    "comma_graph_summary_terminal summary"]
   have link: "map_option (case_prod comma_summary_outcome)
       (comma_crt_boundary_summary summary (comma_summary_clock_of phase)
         (comma_crt_chart_projection phase ?event)) =
