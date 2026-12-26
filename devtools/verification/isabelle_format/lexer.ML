@@ -36,15 +36,27 @@ fun ml_kind kind =
   | ML_Lex.Error _ => error "invalid ML token" | ML_Lex.EOF => error "unexpected ML EOF");
 fun ml text =
   let
-    val ts = ML_Lex.tokenize_no_range text;
-    val _ = List.app (fn tok => ignore (ml_kind (ML_Lex.kind_of tok))) ts;
-    val _ = if String.concat (map ML_Lex.content_of ts) = text then ()
-      else error "ML token source did not round-trip";
-    fun space tok = (case ML_Lex.kind_of tok of ML_Lex.Space => true | _ => false);
-    fun key tok = record (ml_kind (ML_Lex.kind_of tok) ^ ":") (ML_Lex.content_of tok);
-    val mask = String.concat (map (fn tok => chars (if space tok then #"S" else #"P")
-      (ML_Lex.content_of tok)) ts);
-  in (mask, String.concat (map key (filter_out space ts))) end;
+    val items = ML_Lex.read_text {check_strings = false} (text, Position.start);
+    val symbols = Vector.fromList (Symbol.explode text);
+    val count = Vector.length symbols;
+    fun index pos = the (Position.offset_of pos) - 1;
+    fun raw (a, b) =
+      let val lo = index a and hi = Int.min (count, index b)
+      in if lo >= hi then "" else String.concat (map (fn i => Vector.sub (symbols, i)) (lo upto (hi-1))) end;
+    fun piece item =
+      (case item of
+        Antiquote.Text tok =>
+          let val kind = ML_Lex.kind_of tok
+          in (ml_kind kind, (case kind of ML_Lex.Space => true | _ => false), raw (ML_Lex.range_of tok)) end
+      | Antiquote.Control {range, ...} => ("control", false, raw range)
+      | Antiquote.Antiq {range, ...} => ("antiquote", false, raw range));
+    val parts = filter_out (fn (_, _, source) => source = "") (map piece items);
+    val _ = if String.concat (map #3 parts) = text then ()
+      else error "ML token and antiquotation source did not round-trip";
+    val mask = String.concat (map (fn (_, space, source) => chars (if space then #"S" else #"P") source) parts);
+    val key = String.concat (map (fn (tag, _, source) => record (tag ^ ":") source)
+      (filter_out (fn (_, space, _) => space) parts));
+  in (mask, key) end;
 fun check item =
   (case space_explode " " item of
     [name, mode] =>

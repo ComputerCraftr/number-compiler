@@ -50,3 +50,30 @@ def test_only_new_whitespace_is_refused() -> None:
         (6, "trailing whitespace"),
         (8, "extra blank line"),
     )
+
+
+def test_ml_antiquotation_protects_nested_content_and_checks_exterior() -> None:
+    source = b"val t = @{term \\<open>True  \n\n\n\\<close>};  \n\n\nval x = 1\n"
+    cleaned = source.replace(b"};  \n\n\n", b"};\n\n")
+    changed_antiquote = cleaned.replace(b"True", b"False")
+    changed_comment = b"val x = @{term \\<open>True (* changed *)\\<close>}\n"
+    original_comment = changed_comment.replace(b"changed", b"original")
+    cases = tuple(
+        (value, "ml")
+        for value in (
+            source,
+            cleaned,
+            changed_antiquote,
+            changed_comment,
+            original_comment,
+        )
+    )
+    rows = lex_batch(repository_root(), DEFAULT_ISABELLE, cases)
+    assert whitespace_debt(source, rows[0][0]) == {
+        (3, "trailing whitespace"),
+        (5, "extra blank line"),
+    }
+    assert not whitespace_debt(cleaned, rows[1][0])
+    assert rows[0][1] == rows[1][1]
+    assert rows[1][1] != rows[2][1]
+    assert rows[3][1] != rows[4][1]
