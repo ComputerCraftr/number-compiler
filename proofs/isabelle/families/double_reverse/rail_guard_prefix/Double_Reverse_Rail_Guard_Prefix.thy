@@ -26,7 +26,8 @@ proof -
     using xadmit yadmit unfolding guard_admits_def by auto
   show ?thesis
   proof (rule nth_equalityI)
-    show "length (take k xs) = length (take k ys)" using kg lens by simp
+    have "k \<le> length xs" "k \<le> length ys" using kg lens by arith+
+    then show "length (take k xs) = length (take k ys)" by simp
   next
     fix i assume idx: "i < length (take k xs)"
     have ik: "i < k" using idx by simp
@@ -36,8 +37,10 @@ proof -
       using xadmit ig unfolding guard_admits_def by blast
     have yin: "word_triple ys i \<in> set (g ! i)"
       using yadmit ig unfolding guard_admits_def by blast
+    have pos: "i < length (take k g)" using ik ig by simp
+    have member: "g ! i \<in> set (take k g)" using nth_mem[OF pos] ik by simp
     have fixed_i: "\<forall>a \<in> set (g ! i). \<forall>b \<in> set (g ! i). t_d0 a = t_d0 b"
-      using heads ik kg by (auto simp: list_all_iff nth_mem nth_take)
+      using heads member unfolding list_all_iff by blast
     have equal: "t_d0 (word_triple xs i) = t_d0 (word_triple ys i)"
       using fixed_i xin yin by blast
     have xd: "t_d0 (word_triple xs i) = xs ! i"
@@ -103,8 +106,7 @@ local_setup \<open>fn lthy =>
 corollary rail_151_prefix_return:
   "rail_151_prefix 384 = rail_151_prefix 0"
   using seed196_guard_prefix_return
-  by (simp only: rail_151_prefix_def even_numeral if_True add.right_neutral
-      add.commute[of 3005 384] funpow_add comp_apply)
+  by (simp add: rail_151_prefix_def add.commute[of 3005 384] funpow_add)
 
 corollary rail_151_source_driver_closed:
   "rail_151_prefix (Suc p mod 384) =
