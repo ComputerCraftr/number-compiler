@@ -1,0 +1,162 @@
+"""Count source/check work and native crossings for installed XOR high support."""
+
+import argparse
+import builtins
+import json
+import os
+import subprocess
+import sys
+from fractions import Fraction
+from pathlib import Path
+from types import FrameType
+from typing import cast
+from unittest.mock import patch
+
+import number_compiler
+from number_compiler import NumberCompiler
+from number_compiler.arithmetic.carry import octal_spatial_action
+from number_compiler.arithmetic.fields.certified_pi import PiOffset
+from number_compiler.sequences.double_reverse.radix_window import RootSeed
+from number_compiler.sequences.xor_rev8 import fixed_marker_band, fixed_marker_check
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--mode", choices=("native", "pure"), required=True)
+    parser.add_argument("--source", choices=("rational", "root", "pi"), required=True)
+    parser.add_argument("--multiplier", type=int, choices=(2, 3), required=True)
+    args = parser.parse_args()
+    if (
+        not Path(number_compiler.__file__)
+        .resolve()
+        .is_relative_to(Path(sys.prefix).resolve())
+    ):
+        raise ValueError("package is not installed in the active environment")
+    sources: dict[str, Fraction | RootSeed | PiOffset] = {
+        "rational": Fraction(8, 7),
+        "root": RootSeed(2, Fraction(2)),
+        "pi": PiOffset(120),
+    }
+    source = sources[args.source]
+    seed = {"rational": "8/7", "root": "sqrt(2)", "pi": "120+pi"}[args.source]
+    os.environ.pop("NUMBER_COMPILER_REV8_WORD_RAM", None)
+    expected = (
+        NumberCompiler(shared_cache=False)
+        .xor_real(source, args.multiplier)
+        .high_support(high_scan=12, fractional_digits=12)
+    )
+    selected = octal_spatial_action.octal_selected_kernel()
+    all_rows = octal_spatial_action.octal_word_kernel()
+    if (selected is not None or all_rows is not None) != (args.mode == "native"):
+        raise ValueError("native octal inventory does not match wheel kind")
+    native = selected if selected is not None else all_rows
+    counts = {
+        "reads": 0,
+        "checks": 0,
+        "source_acquisitions": 0,
+        "producer_divmods": 0,
+        "checker_divmods": 0,
+        "native_calls": 0,
+    }
+
+    def issue_divmod(left: int, right: int) -> tuple[int, int]:
+        counts["producer_divmods"] += 1
+        return builtins.divmod(left, right)
+
+    def check_divmod(left: int, right: int) -> tuple[int, int]:
+        counts["checker_divmods"] += 1
+        return builtins.divmod(left, right)
+
+    def counted_native(*values: int) -> object:
+        counts["native_calls"] += 1
+        if native is None:
+            raise AssertionError("native octal kernel is absent")
+        return native(*values)
+
+    def profile(frame: FrameType, event: str, _arg: object) -> None:
+        if event != "call":
+            return
+        if (
+            frame.f_code.co_name == "fixed_marker_band"
+            and frame.f_code.co_filename.endswith("/xor_rev8/fixed_marker_band.py")
+        ):
+            counts["reads"] += 1
+        elif frame.f_code.co_name == "check_fixed_marker_witness":
+            counts["checks"] += 1
+        elif frame.f_code.co_name == "ensure_fraction":
+            values = frame.f_locals
+            needed, current = values.get("count_needed"), values.get("fraction_digits")
+            if (
+                type(needed) is int
+                and type(current) is list
+                and needed > len(cast(list[object], current))
+            ):
+                counts["source_acquisitions"] += 1
+
+    os.environ["NUMBER_COMPILER_REV8_WORD_RAM"] = "1"
+    previous = sys.getprofile()
+    with (
+        patch.object(fixed_marker_band, "divmod", issue_divmod, create=True),
+        patch.object(fixed_marker_check, "divmod", check_divmod, create=True),
+        patch.object(
+            octal_spatial_action,
+            "octal_selected_kernel",
+            lambda: counted_native if selected is not None else None,
+        ),
+        patch.object(
+            octal_spatial_action,
+            "octal_word_kernel",
+            lambda: (
+                counted_native if selected is None and all_rows is not None else None
+            ),
+        ),
+    ):
+        try:
+            sys.setprofile(profile)
+            actual = (
+                NumberCompiler(shared_cache=False)
+                .xor_real(source, args.multiplier)
+                .high_support(high_scan=12, fractional_digits=12)
+            )
+        finally:
+            sys.setprofile(previous)
+    if actual != expected or counts["checks"] != 4 or counts["reads"] != 4:
+        raise ValueError("installed high-support result or independent checks differ")
+    if counts["native_calls"] != (1 if args.mode == "native" else 0):
+        raise ValueError("installed high-support native crossing count differs")
+    console = Path(sys.executable).with_name("number-compiler")
+    command = [
+        str(console),
+        f"xor{args.multiplier}rev8",
+        "--seed",
+        seed,
+        "--nth",
+        "2",
+        "--format",
+        "json",
+    ]
+    packet = json.loads(
+        subprocess.run(
+            command, check=True, capture_output=True, text=True, timeout=30
+        ).stdout
+    )
+    if packet["floor"] != str(actual.floor_value):
+        raise ValueError("installed console floor differs from checked owner")
+    print(
+        json.dumps(
+            {
+                "mode": args.mode,
+                "source": args.source,
+                "multiplier": args.multiplier,
+                "floor": str(actual.floor_value),
+                "integer": actual.integer_component,
+                "zero_from": actual.zero_from_exponent,
+                **counts,
+            },
+            sort_keys=True,
+        )
+    )
+
+
+if __name__ == "__main__":
+    main()

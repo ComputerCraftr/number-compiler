@@ -316,7 +316,7 @@ def fixed_marker_band(
         tuple(output),
         initial_carry,
     )
-    check_fixed_marker_witness(
+    checked_start_carry = check_fixed_marker_witness(
         source,
         multiplier,
         start,
@@ -331,14 +331,11 @@ def fixed_marker_band(
         if start < width:
             raise ValueError("high-support check must start above the integer marker")
         charge(start + count + 1)
-        first = 0
-        for position in range(start):
-            digit = (
-                whole_digits[width - 1 - position]
-                if position < width
-                else fraction_digits[position - width]
-            )
-            first, _ = divmod(multiplier * digit + first, 8)
+        if type(checked_start_carry) is not int or not (
+            0 <= checked_start_carry < multiplier
+        ):
+            raise ValueError("high-support prefix carry was not checked")
+        first = checked_start_carry
         second = initial_carry
         for offset, (left, right) in enumerate(pairs):
             if first == second:

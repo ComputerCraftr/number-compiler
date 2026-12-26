@@ -67,8 +67,12 @@ def check_fixed_marker_witness(
     max_state_bits: int,
     max_tail_digits: int,
     charge: Callable[[int], None],
-) -> None:
-    """Fail closed before a caller can return a source or carry mismatch."""
+) -> int | None:
+    """Check the full witness and return the verified carry at ``start``.
+
+    A negative or uncovered start has no corresponding carry.  The result is
+    published only after every source, seam and output check has succeeded.
+    """
     validate_fixed_marker_request(
         multiplier, start, count, max_state_bits, max_tail_digits
     )
@@ -203,6 +207,7 @@ def check_fixed_marker_witness(
             raise ValueError("fixed-marker witness root bracket mismatch")
     width = len(whole)
     carry = 0
+    start_carry: int | None = 0 if start == 0 else None
     for position, observed in enumerate(product):
         if position < width:
             digit = whole[width - 1 - position]
@@ -213,6 +218,8 @@ def check_fixed_marker_witness(
         carry, expected = divmod(multiplier * digit + carry, 8)
         if observed != expected:
             raise ValueError("fixed-marker witness first product mismatch")
+        if position + 1 == start:
+            start_carry = carry
 
     def first(exponent: int) -> int:
         if exponent < 0:
@@ -254,3 +261,4 @@ def check_fixed_marker_witness(
         carry, digit = divmod(multiplier * pair[1] + carry, 8)
         if output[index] != pair[0] ^ digit:
             raise ValueError("fixed-marker witness output mismatch")
+    return start_carry
