@@ -151,19 +151,30 @@ def _next_projected_guard(
             return None
         outcomes: set[tuple[int, int, int, int]] = set()
         try:
+            middles: list[tuple[int, int, int]] = []
             for first_inlet in range(5):
                 owner.resource_ledger.bump(FIVE_REVERSE_PREFIX_PORT_COMPOSITIONS)
-                middle_head, middle_tail, first_growth = advance_guarded_border(
-                    head, tail, first_inlet
-                )
-                if middle_tail % 10 == 0:
+                middle = advance_guarded_border(head, tail, first_inlet)
+                if middle[1] % 10 == 0:
                     return None
+                middles.append(middle)
+            for index, (middle_head, middle_tail, first_growth) in enumerate(middles):
                 for second_inlet in range(5):
                     owner.resource_ledger.bump(FIVE_REVERSE_PREFIX_PORT_COMPOSITIONS)
                     final_head, final_tail, second_growth = advance_guarded_border(
                         middle_head, middle_tail, second_inlet
                     )
                     outcomes.add((final_head, final_tail, first_growth, second_growth))
+                # Both transitions grew and every observed inlet agrees.  The
+                # remaining identical middle states have the same ordered action.
+                if (
+                    index == 0
+                    and first_growth == 1
+                    and all(middle == middles[0] for middle in middles)
+                    and len(outcomes) == 1
+                    and next(iter(outcomes))[3] == 1
+                ):
+                    break
         except ValueError:
             return None
         if len(outcomes) != 1:

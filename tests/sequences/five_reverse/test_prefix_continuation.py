@@ -101,7 +101,7 @@ def test_six_widths_use_two_physical_ticks_and_bounded_ordered_ports() -> None:
         assert selected.physical_post_admission_steps == 0
         counts = term.resource_ledger.snapshot().counters
         assert counts[FIVE_REVERSE_PORTABLE_ATTEMPTED_TICKS] == 2
-        assert counts[FIVE_REVERSE_PREFIX_PORT_COMPOSITIONS] == 30
+        assert counts[FIVE_REVERSE_PREFIX_PORT_COMPOSITIONS] == 10
         assert counts[FIVE_REVERSE_PREFIX_WIDE_GUARD_DIGIT_BOUND] == 8
 
 
@@ -161,6 +161,36 @@ def test_six_widths_refuse_failed_wide_guard_and_ambiguous_ports(
                 LucasPhaseDemand(6), WidthChannel.BIRTH
             ).residue_mod9
             is None
+        )
+
+
+def test_six_widths_refuse_second_inlet_disagreement(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.sequences.five_reverse import ports
+
+    original = ports.advance_guarded_border
+    calls = 0
+
+    def ambiguous_second(head: int, tail: int, inlet: int) -> tuple[int, int, int]:
+        nonlocal calls
+        calls += 1
+        next_head, next_tail, growth = original(head, tail, inlet)
+        return next_head, next_tail + int(calls > 5 and inlet == 4), growth
+
+    monkeypatch.setattr(ports, "advance_guarded_border", ambiguous_second)
+    with FiveReverseTerm(2580003, 0, max_steps=6, max_state_bits=128) as term:
+        assert (
+            term.selected_pair_width(
+                LucasPhaseDemand(6), WidthChannel.BIRTH
+            ).residue_mod9
+            is None
+        )
+        assert (
+            term.resource_ledger.snapshot().counters[
+                FIVE_REVERSE_PREFIX_PORT_COMPOSITIONS
+            ]
+            <= 30
         )
 
 
