@@ -50,7 +50,8 @@ class Source {
     bool band(int start, unsigned count, unsigned max_tail, Band &out) {
         out.count = count;
         if (multiplier_ == 3U) {
-            const auto bits = std::bit_width(denominator_);
+            const auto bits =
+                static_cast<unsigned>(std::bit_width(denominator_));
             out.issuer_work += bits * bits;
         }
         unsigned carry = 0;
