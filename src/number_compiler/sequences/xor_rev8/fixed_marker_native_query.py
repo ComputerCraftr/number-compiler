@@ -6,6 +6,7 @@ import os
 from fractions import Fraction
 from typing import cast
 
+from number_compiler.arithmetic.fields.certified_pi import PiOffset, pi_scaled_floor
 from number_compiler.resources.budget_exhausted import BudgetExhausted
 from number_compiler.sequences.double_reverse.radix_window import (
     RootSeed,
@@ -219,8 +220,77 @@ def root_query(
     )
 
 
+def pi_query(
+    source: object,
+    multiplier: int,
+    high: int,
+    fraction: int,
+    bits: int,
+    work: int,
+    max_tail: int,
+) -> tuple[int, int, tuple[int, ...], int | None] | None:
+    """Propose a bounded Machin source; every band remains independently checked."""
+    if (
+        os.environ.get("NUMBER_COMPILER_EXPERIMENTAL_XOR_PI_QUERY") != "1"
+        or type(source) is not PiOffset
+        or source.offset > 4095
+        or multiplier not in (2, 3)
+        or not 1 <= high <= 20
+        or not 1 <= fraction <= 24
+        or bits < 256
+        or work < 100_000
+        or not 8 <= max_tail <= 512
+    ):
+        return None
+    from number_compiler.kernels import octal_word_module
+
+    kernel = getattr(octal_word_module(), "xor_pi_query_action", None)
+    if not callable(kernel):
+        return None
+    packet = kernel(source.offset, high, fraction, max_tail, multiplier)
+    if packet is None:
+        return None
+    (
+        raw_bands,
+        limit,
+        source_digits,
+        selected,
+        integer,
+        whole,
+        refinements,
+        divisions,
+        division_chunks,
+    ) = _fields(packet, 9)
+    if (
+        type(whole) is not int
+        or whole != source.offset + 3
+        or type(refinements) is not int
+        or not 2 <= refinements <= 4
+        or type(divisions) is not int
+        or not 1 <= divisions <= 10_000
+        or type(division_chunks) is not int
+        or division_chunks != 6 * divisions
+    ):
+        raise ValueError("invalid native XOR pi source accounting")
+    return _checked_query(
+        source,
+        multiplier,
+        high,
+        fraction,
+        bits,
+        work,
+        max_tail,
+        whole,
+        raw_bands,
+        limit,
+        source_digits,
+        selected,
+        integer,
+    )
+
+
 def _checked_query(
-    source: Fraction | RootSeed,
+    source: Fraction | RootSeed | PiOffset,
     multiplier: int,
     high: int,
     fraction: int,
@@ -247,6 +317,22 @@ def _checked_query(
         or selected != 2 + (fraction + 19) // 20 + int(width > 0)
     ):
         raise ValueError("invalid native XOR query geometry")
+
+    pi_costs: dict[int, int] = {}
+
+    def pi_cost(precision: int) -> int:
+        if precision not in pi_costs:
+            total = 0
+
+            def charge_pi(units: int) -> None:
+                nonlocal total
+                total += units
+
+            if not isinstance(source, PiOffset):
+                raise TypeError("pi cost requires pi source")
+            pi_scaled_floor(source, precision, bits, charge_pi)
+            pi_costs[precision] = total
+        return pi_costs[precision]
 
     checked: list[FixedMarkerWitness] = []
     observed_lengths: list[int] = []
@@ -297,6 +383,11 @@ def _checked_query(
                 + len(raw_fraction) * (source.denominator.bit_length() + 9)
                 + (source.denominator.bit_length() ** 2 if multiplier == 3 else 0)
             )
+        elif isinstance(source, PiOffset):
+            if len(raw_fraction) not in (8, 16, 32):
+                raise ValueError("native XOR pi precision differs")
+            # The independent witness below measures the actual source cost.
+            expected_work = None
         else:
             if len(raw_fraction) not in (8, 16, 32):
                 raise ValueError("native XOR root precision differs")
@@ -312,7 +403,9 @@ def _checked_query(
                     if precision <= len(raw_fraction)
                 )
             )
-        if issuer_work != expected_work or issuer_work > work:
+        if (
+            expected_work is not None and issuer_work != expected_work
+        ) or issuer_work > work:
             raise ValueError("native XOR rational issuer charge differs")
         witness = FixedMarkerWitness(
             tuple(whole_digits),
@@ -340,7 +433,23 @@ def _checked_query(
             max_state_bits=bits,
             max_tail_digits=max_tail,
             charge=charge,
+            _pi_cost_observer=pi_costs.__setitem__
+            if isinstance(source, PiOffset)
+            else None,
         )
+        if isinstance(source, PiOffset):
+            expected_work = (
+                common_work
+                + len(raw_fraction)
+                + pi_cost(0)
+                + sum(
+                    pi_cost(precision)
+                    for precision in (8, 16, 32)
+                    if precision <= len(raw_fraction)
+                )
+            )
+            if issuer_work != expected_work:
+                raise ValueError("native XOR pi issuer charge differs")
         if index == 1:
             charge(width + high + 1)
             if type(checked_start) is not int or not 0 <= checked_start < multiplier:

@@ -102,10 +102,10 @@ def main() -> None:
             counts["source_acquisitions"] += 1
         elif (
             type(source) is PiOffset
-            and frame.f_code.co_name == "pi_scaled_floor"
+            and frame.f_code.co_name == "certified_scaled_floor"
             and frame.f_back is not None
             and frame.f_back.f_code.co_name
-            in ("fixed_marker_band", "ensure_fraction", "pi_floor")
+            in ("fixed_marker_band", "ensure_fraction", "certified_floor")
         ):
             counts["source_acquisitions"] += 1
 

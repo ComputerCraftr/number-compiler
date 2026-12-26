@@ -5,7 +5,12 @@ from fractions import Fraction
 
 from number_compiler.arithmetic.carry.octal_word import octal_scalar_step
 from number_compiler.arithmetic.contracts.input_validation import require_integer
-from number_compiler.arithmetic.fields.certified_pi import PiOffset, pi_scaled_floor
+from number_compiler.arithmetic.fields.certified_real import (
+    AffineRoot,
+    CertifiedReal,
+    EOffset,
+    certified_scaled_floor,
+)
 from number_compiler.resources.budget_exhausted import BudgetExhausted
 from number_compiler.sequences.double_reverse.radix_window import (
     RootSeed,
@@ -86,7 +91,7 @@ def checked_high_zero_from(
 
 
 def fixed_marker_band(
-    source: Fraction | RootSeed | PiOffset,
+    source: Fraction | RootSeed | CertifiedReal,
     multiplier: int,
     start: int,
     count: int,
@@ -174,11 +179,13 @@ def fixed_marker_band(
                         "periodic 52/25 source needs an explicit two-sided phase contract"
                     )
         whole, remainder = divmod(source.numerator, source.denominator)
-    elif type(source) is PiOffset:
+    elif isinstance(source, CertifiedReal):
         whole = (
-            pi_scaled_floor(source, 0, max_state_bits, charge)
+            certified_scaled_floor(source, 0, max_state_bits, charge)
             if _source_cache is None
-            else _source_cache.pi_floor(source, 0, charge, pi_scaled_floor)
+            else _source_cache.certified_floor(
+                source, 0, charge, certified_scaled_floor
+            )
         )
         remainder = 0
     elif type(source) is RootSeed:
@@ -194,7 +201,9 @@ def fixed_marker_band(
         root_anchor = whole
         remainder = 0
     else:
-        raise TypeError("fixed-marker source must be Fraction, RootSeed or PiOffset")
+        raise TypeError(
+            "fixed-marker source must be Fraction, RootSeed or CertifiedReal"
+        )
     whole_value = whole
     whole_width = (whole.bit_length() + 2) // 3
     if whole_width > 4096:
@@ -253,14 +262,19 @@ def fixed_marker_band(
             return
         # Irrational prefixes grow on demand and must extend prior digits.
         target_count = max(count_needed, min(4096, max(8, 2 * len(fraction_digits))))
-        if 4 * target_count > max_state_bits:
+        # Squared scales and factorial intermediates can exceed the state
+        # budget for a speculative prefix even when the demand itself fits.
+        if (
+            isinstance(source, (AffineRoot, EOffset))
+            or 4 * target_count > max_state_bits
+        ):
             target_count = count_needed
-        if isinstance(source, PiOffset):
+        if isinstance(source, CertifiedReal):
             encoded = (
-                pi_scaled_floor(source, target_count, max_state_bits, charge)
+                certified_scaled_floor(source, target_count, max_state_bits, charge)
                 if _source_cache is None
-                else _source_cache.pi_floor(
-                    source, target_count, charge, pi_scaled_floor
+                else _source_cache.certified_floor(
+                    source, target_count, charge, certified_scaled_floor
                 )
             )
             if (
@@ -275,7 +289,7 @@ def fixed_marker_band(
                 encoded != whole_value
                 or extended[: len(fraction_digits)] != fraction_digits
             ):
-                raise ValueError("pi digit source changed a committed prefix")
+                raise ValueError("certified digit source changed a committed prefix")
             if _source_cache is not None:
                 _source_cache.remember_digits(extended, target_count)
             fraction_digits = extended

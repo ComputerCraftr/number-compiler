@@ -1,0 +1,174 @@
+#ifndef NUMBER_COMPILER_NATIVE_COMMON_CERTIFIED_PI_HPP
+#define NUMBER_COMPILER_NATIVE_COMMON_CERTIFIED_PI_HPP
+
+#include "unsigned_limbs.hpp"
+#include <bit>
+#include <cstddef>
+#include <cstdint>
+#include <limits>
+
+namespace number_compiler::native::certified_pi {
+using Word = Limbs<3>;
+struct Stats {
+    unsigned divisions{};
+    unsigned division_chunks{};
+};
+inline bool add_word(Word &left, const Word &right) {
+    std::uint64_t carry = 0;
+    for (std::size_t position = 0; position < left.size(); ++position) {
+        left[position] = number_compiler::native::add(left[position],
+                                                      right[position], carry);
+    }
+    return carry == 0;
+}
+inline bool subtract_word(Word &left, const Word &right) {
+    std::uint64_t borrow = 0;
+    for (std::size_t position = 0; position < left.size(); ++position) {
+        left[position] = number_compiler::native::subtract(
+            left[position], right[position], borrow);
+    }
+    return borrow == 0;
+}
+inline bool multiply_small(Word &word, unsigned factor) {
+    std::uint64_t carry = 0;
+    for (auto &limb : word) {
+        limb = number_compiler::native::multiply_add(limb, factor, carry);
+    }
+    return carry == 0;
+}
+inline unsigned bit_length(const Word &word) {
+    for (std::size_t position = word.size(); position > 0; --position) {
+        if (word[position - 1] != 0U) {
+            return static_cast<unsigned>(64U * (position - 1U)) +
+                   static_cast<unsigned>(std::bit_width(word[position - 1]));
+        }
+    }
+    return 0;
+}
+inline unsigned divide_small(Word &word, unsigned divisor, Stats &context) {
+    unsigned remainder = 0;
+    // Each 32-bit chunk keeps (remainder << 32) within uint64_t.
+    for (std::size_t position = word.size(); position > 0; --position) {
+        const std::uint64_t high =
+            (static_cast<std::uint64_t>(remainder) << 32U) |
+            (word[position - 1] >> 32U);
+        const auto high_quotient = high / divisor;
+        remainder = static_cast<unsigned>(high % divisor);
+        const std::uint64_t low =
+            (static_cast<std::uint64_t>(remainder) << 32U) |
+            (word[position - 1] & 0xffffffffULL);
+        const auto low_quotient = low / divisor;
+        remainder = static_cast<unsigned>(low % divisor);
+        word[position - 1] = (high_quotient << 32U) | low_quotient;
+        context.division_chunks += 2U;
+    }
+    ++context.divisions;
+    return remainder;
+}
+inline bool increment(Word &word) {
+    Word one{1U, 0U, 0U};
+    return add_word(word, one);
+}
+
+struct Bounds {
+    Word lower{};
+    Word upper{};
+};
+
+inline bool atan_bounds(unsigned divisor, const Word &scale, Bounds &bounds,
+                        Stats &context, unsigned &cost) {
+    Word quotient = scale;
+    bool sticky = divide_small(quotient, divisor, context) != 0U;
+    Word power{divisor, 0U, 0U};
+    unsigned index = 0;
+    while (true) {
+        const unsigned odd = (2U * index) + 1U;
+        Word term = quotient;
+        const bool remainder = divide_small(term, odd, context) != 0U || sticky;
+        if (bit_length(term) == 0U) {
+            break;
+        }
+        cost += bit_length(scale) + bit_length(power) + 1U;
+        Word ceiling = term;
+        if (remainder && !increment(ceiling)) {
+            return false;
+        }
+        if ((index & 1U) != 0U) {
+            if (!subtract_word(bounds.lower, ceiling) ||
+                !subtract_word(bounds.upper, term)) {
+                return false;
+            }
+        } else if (!add_word(bounds.lower, term) ||
+                   !add_word(bounds.upper, ceiling)) {
+            return false;
+        }
+        ++index;
+        Word next = quotient;
+        const bool first = divide_small(next, divisor, context) != 0U;
+        const bool second = divide_small(next, divisor, context) != 0U;
+        if (bit_length(next) == 0U) {
+            break;
+        }
+        sticky = sticky || first || second;
+        quotient = next;
+        if (!multiply_small(power, divisor * divisor)) {
+            return false;
+        }
+    }
+    if ((index & 1U) != 0U) {
+        Word one{1U, 0U, 0U};
+        return subtract_word(bounds.lower, one);
+    }
+    return increment(bounds.upper);
+}
+
+// Calculate one extra-eight-digit directed enclosure, for any radix that
+// fits this fixed limb envelope. Ambiguous or overflowing cases decline.
+inline bool floor(unsigned offset, unsigned radix, unsigned digits,
+                  Word &result, unsigned &cost, Stats &total) {
+    Stats stats{};
+    if (radix < 2U || radix > 36U || digits > 32U || offset > 4095U) {
+        return false;
+    }
+    Word scale{1U, 0U, 0U};
+    for (unsigned position = 0; position < digits + 8U; ++position) {
+        if (!multiply_small(scale, radix)) {
+            return false;
+        }
+    }
+    cost = (static_cast<unsigned>(std::bit_width(radix - 1U)) * (digits + 8U)) +
+           static_cast<unsigned>(std::bit_width(offset)) + 1U;
+    Bounds five{}, two_three_nine{};
+    if (!atan_bounds(5U, scale, five, stats, cost) ||
+        !atan_bounds(239U, scale, two_three_nine, stats, cost) ||
+        !multiply_small(five.lower, 16U) || !multiply_small(five.upper, 16U) ||
+        !multiply_small(two_three_nine.lower, 4U) ||
+        !multiply_small(two_three_nine.upper, 4U) ||
+        !subtract_word(five.lower, two_three_nine.upper) ||
+        !subtract_word(five.upper, two_three_nine.lower)) {
+        return false;
+    }
+    Word anchor = scale;
+    if (!multiply_small(anchor, offset) || !add_word(five.lower, anchor) ||
+        !add_word(five.upper, anchor)) {
+        return false;
+    }
+    for (unsigned position = 0; position < 8U; ++position) {
+        divide_small(five.lower, radix, stats);
+        divide_small(five.upper, radix, stats);
+    }
+    if (five.lower != five.upper) {
+        return false;
+    }
+    constexpr unsigned limit = std::numeric_limits<unsigned>::max();
+    if (total.divisions > limit - stats.divisions ||
+        total.division_chunks > limit - stats.division_chunks) {
+        return false;
+    }
+    total.divisions += stats.divisions;
+    total.division_chunks += stats.division_chunks;
+    result = five.lower;
+    return true;
+}
+} // namespace number_compiler::native::certified_pi
+#endif

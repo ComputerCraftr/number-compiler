@@ -4,7 +4,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from fractions import Fraction
 
-from number_compiler.arithmetic.fields.certified_pi import PiOffset
+from number_compiler.arithmetic.fields.certified_real import CertifiedReal
 from number_compiler.sequences.double_reverse.radix_window import RootSeed
 from number_compiler.sequences.xor_rev8.fixed_marker_check import FixedMarkerWitness
 
@@ -26,7 +26,7 @@ def marker_whole_digits(
 class CheckedMarkerView:
     """One completely checked view and its per-read logical work."""
 
-    source: Fraction | RootSeed | PiOffset
+    source: Fraction | RootSeed | CertifiedReal
     max_state_bits: int
     multiplier: int
     start: int
@@ -39,19 +39,19 @@ class CheckedMarkerView:
 class FixedMarkerSourceCache:
     """Retain only source-issued prefixes within one high-support query."""
 
-    source: Fraction | RootSeed | PiOffset
+    source: Fraction | RootSeed | CertifiedReal
     max_state_bits: int
     root_whole: int | None = None
     whole_digits: tuple[int, ...] | None = None
     fractional_digits: list[int] = field(default_factory=list[int])
     rational_remainder: int | None = None
     decoded_targets: set[int] = field(default_factory=set[int])
-    pi_floors: dict[int, tuple[int, int]] = field(
+    certified_floors: dict[int, tuple[int, int]] = field(
         default_factory=dict[int, tuple[int, int]]
     )
     last_checked: CheckedMarkerView | None = None
 
-    def validate(self, source: Fraction | RootSeed | PiOffset, bits: int) -> None:
+    def validate(self, source: Fraction | RootSeed | CertifiedReal, bits: int) -> None:
         if (
             type(source) is not type(self.source)
             or source != self.source
@@ -70,15 +70,15 @@ class FixedMarkerSourceCache:
             self.fractional_digits = list(digits)
         self.decoded_targets.add(target)
 
-    def pi_floor(
+    def certified_floor(
         self,
-        source: PiOffset,
+        source: CertifiedReal,
         digits: int,
         charge: Callable[[int], None],
-        floor: Callable[[PiOffset, int, int, Callable[[int], None]], int],
+        floor: Callable[[CertifiedReal, int, int, Callable[[int], None]], int],
     ) -> int:
         """Replay a successful enclosure's logical charge without term tape."""
-        entry = self.pi_floors.get(digits)
+        entry = self.certified_floors.get(digits)
         if entry is not None:
             value, cost = entry
             charge(cost)
@@ -91,5 +91,5 @@ class FixedMarkerSourceCache:
             total += units
 
         value = floor(source, digits, self.max_state_bits, metered)
-        self.pi_floors[digits] = (value, total)
+        self.certified_floors[digits] = (value, total)
         return value

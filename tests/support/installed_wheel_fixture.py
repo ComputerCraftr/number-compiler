@@ -72,3 +72,19 @@ def assert_budget_refusal(
     assert set(refusal) == {"status", "error"}
     assert refusal["status"] == "budget_exhausted"
     assert message in refusal["error"]["message"]
+
+
+def run_installed_console(
+    interpreter: str, cwd: Path, *args: str, expected: int = 0, timeout: int = 30
+) -> subprocess.CompletedProcess[str]:
+    result = subprocess.run(
+        console_command(interpreter, *args),
+        cwd=cwd,
+        env=installed_environment(),
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+        check=False,
+    )
+    assert result.returncode == expected, result
+    return result

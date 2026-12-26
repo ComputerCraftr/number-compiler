@@ -2,6 +2,7 @@
 
 import json
 import subprocess
+from functools import partial
 from pathlib import Path
 from typing import Literal
 
@@ -9,9 +10,9 @@ import pytest
 
 from devtools.checks.installed_environment import installed_environment
 from tests.support.installed_wheel_fixture import (
-    console_command,
     find_installed_interpreter,
     fixture_command,
+    run_installed_console,
 )
 
 pytestmark = pytest.mark.validation
@@ -24,20 +25,7 @@ def test_installed_checked_band_and_refusals(
     python = find_installed_interpreter(mode)
     if python is None:
         pytest.skip("set the appropriate installed wheel interpreter")
-    env = installed_environment()
-
-    def cli(*args: str, expected: int) -> subprocess.CompletedProcess[str]:
-        result = subprocess.run(
-            console_command(python, *args),
-            cwd=tmp_path,
-            env=env,
-            capture_output=True,
-            text=True,
-            timeout=30,
-            check=False,
-        )
-        assert result.returncode == expected, result
-        return result
+    cli = partial(run_installed_console, python, tmp_path)
 
     for family, seed, start, count, digits in (
         ("xor2rev8", "8/7", "-2", "3", [5, 5, 5]),
@@ -293,7 +281,7 @@ def test_installed_checked_band_and_refusals(
     process = subprocess.run(
         fixture_command(python, fixture),
         cwd=tmp_path,
-        env=env,
+        env=installed_environment(),
         capture_output=True,
         text=True,
         timeout=30,

@@ -51,7 +51,7 @@ if TYPE_CHECKING:
         LucasPhaseDemand,
         SelectedWidth,
     )
-    from number_compiler.arithmetic.fields.certified_pi import PiOffset
+    from number_compiler.arithmetic.fields.certified_real import CertifiedReal
     from number_compiler.arithmetic.formula.formula import FormulaRoot
     from number_compiler.arithmetic.functions.state_reduction import (
         ReverseAddGrowthState,
@@ -780,7 +780,7 @@ class NumberCompiler(RadixReverseAPI):
 
     def xor_real(
         self,
-        source: Fraction | RootSeed | PiOffset,
+        source: Fraction | RootSeed | CertifiedReal,
         multiplier: int,
         *,
         max_steps: int = 4096,
@@ -797,7 +797,7 @@ class NumberCompiler(RadixReverseAPI):
 
     def xor_fixed_marker_band(
         self,
-        source: Fraction | RootSeed | PiOffset,
+        source: Fraction | RootSeed | CertifiedReal,
         multiplier: int,
         start: int,
         count: int,

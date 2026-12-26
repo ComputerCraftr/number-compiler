@@ -8,6 +8,7 @@ import statistics
 import subprocess
 import sys
 import time
+from collections.abc import Callable
 from fractions import Fraction
 from functools import partial
 from math import isqrt
@@ -31,6 +32,26 @@ def check_imports() -> None:
         raise AssertionError("rational query loaded spatial grammar")
 
 
+def profile_console(
+    console: str,
+    arguments: list[str],
+    profile: Callable[[FrameType, str, object], None],
+    counts: dict[str, int],
+    resolver: Callable[[], ModuleType | None],
+) -> int:
+    sys.argv = [console, *arguments]
+    try:
+        sys.setprofile(profile)
+        runpy.run_path(console, run_name="__main__")
+    except SystemExit as error:
+        return int(error.code or 0)
+    finally:
+        sys.setprofile(None)
+        kernels.octal_word_module = resolver
+        print(json.dumps(counts, sort_keys=True), file=sys.stderr)
+    return 0
+
+
 def traced_child(arguments: list[str]) -> None:
     """Run the installed console entry under a profile in this child only."""
     console = str(Path(sys.executable).with_name("number-compiler"))
@@ -45,16 +66,7 @@ def traced_child(arguments: list[str]) -> None:
         if event == "call" and frame.f_code.co_name == "check_fixed_marker_witness":
             calls["checks"] += 1
 
-    sys.argv = [console, *arguments]
-    result = 0
-    try:
-        sys.setprofile(profile)
-        runpy.run_path(console, run_name="__main__")
-    except SystemExit as error:
-        result = int(error.code or 0)
-    finally:
-        sys.setprofile(None)
-        print(json.dumps(calls, sort_keys=True), file=sys.stderr)
+    result = profile_console(console, arguments, profile, calls, octal_word_module)
     if arguments[:3] == ["xor2rev8", "--seed", "1/7"]:
         check_imports()
     raise SystemExit(result)
@@ -278,17 +290,7 @@ def root_trace_child(arguments: list[str]) -> None:
         if event == "call" and frame.f_code.co_name == "check_fixed_marker_witness":
             calls["checks"] += 1
 
-    sys.argv = [console, *arguments]
-    result = 0
-    try:
-        sys.setprofile(profile)
-        runpy.run_path(console, run_name="__main__")
-    except SystemExit as error:
-        result = int(error.code or 0)
-    finally:
-        sys.setprofile(None)
-        kernels.octal_word_module = original_resolver
-        print(json.dumps(calls, sort_keys=True), file=sys.stderr)
+    result = profile_console(console, arguments, profile, calls, original_resolver)
     raise SystemExit(result)
 
 
@@ -417,6 +419,110 @@ def root_main() -> None:
     )
 
 
+def pi_trace_child(arguments: list[str]) -> None:
+    """Profile the actual installed pi entry and its independent checks."""
+    console = str(Path(sys.executable).with_name("number-compiler"))
+    counts = {"native": 0, "checks": 0, "refinements": 0, "divisions": 0, "chunks": 0}
+    kernel = getattr(octal_word_module(), "xor_pi_query_action", None)
+    resolver = kernels.octal_word_module
+    if callable(kernel):
+
+        def counted(*args: object) -> object:
+            packet: object = kernel(*args)
+            if type(packet) is not tuple:
+                return packet
+            fields = cast(tuple[object, ...], packet)
+            if len(fields) == 9:
+                for key, value in zip(
+                    ("refinements", "divisions", "chunks"), fields[6:9], strict=True
+                ):
+                    if type(value) is not int:
+                        raise ValueError("invalid pi counter")
+                    counts[key] += value
+            return fields
+
+        proxy = ModuleType("pi_probe")
+        vars(proxy)["xor_pi_query_action"] = counted
+        kernels.octal_word_module = lambda: proxy
+
+    def profile(frame: FrameType, event: str, arg: object) -> None:
+        if event == "c_call" and getattr(arg, "__name__", "") == "xor_pi_query_action":
+            counts["native"] += 1
+        if event == "call" and frame.f_code.co_name == "check_fixed_marker_witness":
+            counts["checks"] += 1
+
+    result = profile_console(console, arguments, profile, counts, resolver)
+    raise SystemExit(result)
+
+
+def pi_main() -> None:
+    from number_compiler.arithmetic.fields.certified_pi import PiOffset
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--mode", choices=("native", "pure"), required=True)
+    args = parser.parse_args()
+    native = installed_inventory(args.mode, "xor_pi_query_action")
+    flag = "NUMBER_COMPILER_EXPERIMENTAL_XOR_PI_QUERY"
+    run_pi = partial(run_console, flag=flag, child="--traced-pi-child")
+    records: list[dict[str, object]] = []
+    for family in ("xor2rev8", "xor3rev8"):
+        command = cli_args("120+pi", family)
+        off = run_pi(command, False)
+        on = run_pi(command, True)
+        traced = run_pi(command, True, traced=True)
+        counts = json.loads(traced[2].splitlines()[-1])
+        if off[0] != 0 or off[:2] != on[:2] or on[:2] != traced[:2]:
+            raise ValueError("installed XOR pi output differs")
+        packet = json.loads(on[1])
+        expected = (
+            (277, "551633205051367512517517")
+            if family == "xor2rev8"
+            else (3751, "400656605402166551234270")
+        )
+        if (int(packet["integer_component"]), packet["fractional_octal"]) != expected:
+            raise ValueError("installed XOR pi oracle differs")
+        if counts["native"] != int(native) or counts["checks"] != 3:
+            raise ValueError("installed XOR pi entry or independent checks differ")
+        if native and (
+            counts["refinements"] != 4
+            or not 1 <= counts["divisions"] <= 10_000
+            or counts["chunks"] != 6 * counts["divisions"]
+        ):
+            raise ValueError("installed XOR pi source work differs")
+        refusal = run_pi(
+            cli_args("1+pi", family, "--xor-tail-limit", "1"), True, traced=True
+        )
+        refusal_counts = json.loads(refusal[2].splitlines()[-1])
+        if family == "xor2rev8" and (refusal[0] == 0 or refusal_counts["native"] != 0):
+            raise ValueError("pi early refusal reached native entry")
+        multiplier = int(family[3])
+        warm: dict[str, int] = {}
+        for label, enabled in (("off", False), ("on", True), ("polluted", True)):
+            if enabled:
+                os.environ[flag] = "1"
+            else:
+                os.environ.pop(flag, None)
+            compiler = NumberCompiler(shared_cache=False)
+            if label == "polluted":
+                compiler.xor_real(PiOffset(1), multiplier).high_support()
+            durations: list[int] = []
+            for _ in range(5):
+                started = time.perf_counter_ns()
+                compiler.xor_real(PiOffset(120), multiplier).high_support()
+                durations.append(time.perf_counter_ns() - started)
+            warm[label] = int(statistics.median(durations))
+        records.append(
+            {
+                "family": family,
+                "counts": counts,
+                "cold_off_ns": off[3],
+                "cold_on_ns": on[3],
+                "warm_ns": warm,
+            }
+        )
+    print(json.dumps({"mode": args.mode, "cases": records}, sort_keys=True))
+
+
 if __name__ == "__main__":
     if sys.argv[1:] == ["--source-child"]:
         from number_compiler.api.cli import main as cli_main
@@ -426,6 +532,11 @@ if __name__ == "__main__":
         check_imports()
     elif len(sys.argv) > 1 and sys.argv[1] == "--traced-root-child":
         root_trace_child(sys.argv[2:])
+    elif len(sys.argv) > 1 and sys.argv[1] == "--traced-pi-child":
+        pi_trace_child(sys.argv[2:])
+    elif len(sys.argv) > 2 and sys.argv[1:3] == ["--kind", "pi"]:
+        del sys.argv[1:3]
+        pi_main()
     elif len(sys.argv) > 2 and sys.argv[1:3] == ["--kind", "root"]:
         del sys.argv[1:3]
         root_main()

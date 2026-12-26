@@ -5,6 +5,7 @@
 #include "octal_word_action.hpp"
 #include "reflected_multiply_engine.hpp"
 #include "small_radix.hpp"
+#include "xor_pi_binding.hpp"
 #include "xor_rational_query.hpp"
 #include "xor_root_source.hpp"
 
@@ -859,6 +860,12 @@ PyObject *xor_root_query_action(PyObject * /*unused*/, PyObject *args) {
 }
 
 PyMethodDef methods[] = {
+    {
+        "xor_pi_query_action",
+        xor_pi_binding::call<xor_query_bands, translate_exception>,
+        METH_VARARGS,
+        "Propose a bounded, independently checked pi source query.",
+    },
     {
         "xor_root_query_action",
         xor_root_query_action,

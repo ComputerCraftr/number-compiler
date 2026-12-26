@@ -6,7 +6,11 @@ from math import isqrt
 
 from number_compiler.arithmetic.carry.ordered_radix_response import OrderedRadixResponse
 from number_compiler.arithmetic.contracts.input_validation import require_integer
-from number_compiler.arithmetic.fields.certified_pi import PiOffset, pi_scaled_floor
+from number_compiler.arithmetic.fields.certified_real import (
+    CertifiedReal,
+    certified_scaled_floor,
+    source_bits,
+)
 from number_compiler.resources.budget_exhausted import BudgetExhausted
 from number_compiler.sequences.double_reverse.parent_relative_rails import (
     relative_cell_with_carry,
@@ -113,7 +117,7 @@ def estimate_source_work(
 
 
 def root_even_band(
-    radicand: Fraction | PiOffset,
+    radicand: Fraction | CertifiedReal,
     ticks: int,
     start: int,
     count: int,
@@ -137,13 +141,16 @@ def root_even_band(
         check_fraction_size(
             radicand, max_state_bits, f"{label} root seed exceeds --max-state-bits"
         )
-    elif type(radicand) is PiOffset:
-        require_radix_tick(ticks, max_steps, max_state_bits, decimal=label == "2rev10")
-        require_integer(radicand.offset, "pi integer offset", 0)
-        if radicand.offset.bit_length() > max_state_bits:
-            raise BudgetExhausted(f"{label} pi source exceeds --max-state-bits")
     else:
-        raise ValueError("radix window requires an exact Fraction or PiOffset")
+        try:
+            bits = source_bits(radicand)
+        except TypeError as error:
+            raise ValueError(
+                "radix window requires an exact Fraction or certified real"
+            ) from error
+        require_radix_tick(ticks, max_steps, max_state_bits, decimal=label == "2rev10")
+        if bits > max_state_bits:
+            raise BudgetExhausted(f"{label} real source exceeds --max-state-bits")
     require_integer(start, "radix window start")
     require_integer(count, "radix window count", 1, 4096)
     require_integer(max_work, "maximum radix-window work", 1)
@@ -165,15 +172,17 @@ def root_even_band(
     spent = width + pairs * (count + pairs - 1)
     if spent > max_work:
         raise BudgetExhausted(f"{label} dependency window exceeds the radix work limit")
-    if isinstance(radicand, PiOffset):
+    if isinstance(radicand, CertifiedReal):
 
         def charge(units: int) -> None:
             nonlocal spent
             if units > max_work - spent:
-                raise BudgetExhausted(f"{label} pi source exceeds the radix work limit")
+                raise BudgetExhausted(
+                    f"{label} real source exceeds the radix work limit"
+                )
             spent += units
 
-        encoded = pi_scaled_floor(
+        encoded = certified_scaled_floor(
             radicand, max(0, exponent), max_state_bits, charge, radix=radix
         )
         if exponent < 0:

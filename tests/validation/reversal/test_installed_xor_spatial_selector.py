@@ -1,0 +1,71 @@
+"""Installed XOR real windows preserve signed coordinate and legacy ordering."""
+
+import json
+from functools import partial
+from pathlib import Path
+from typing import Literal
+
+import pytest
+
+from tests.support.installed_wheel_fixture import (
+    find_installed_interpreter,
+    run_installed_console,
+)
+
+pytestmark = pytest.mark.validation
+
+
+@pytest.mark.parametrize("mode", ("native", "pure"))
+def test_installed_xor_spatial_and_legacy_windows(
+    mode: Literal["native", "pure"], tmp_path: Path
+) -> None:
+    python = find_installed_interpreter(mode)
+    if python is None:
+        pytest.skip("set the appropriate installed wheel interpreter")
+    cli = partial(run_installed_console, python, tmp_path)
+
+    for family in ("xor2rev8", "xor3rev8"):
+        for seed in ("1/7", "sqrt(2)", "120+pi"):
+            base = (family, "--seed", seed, "--nth", "2", "--format", "json")
+            spatial = ("--spatial-band-start", "-1", "--spatial-band-count", "5")
+            canonical = json.loads(cli(*base, *spatial).stdout)["info"][
+                "spatial.digit-band"
+            ]
+            legacy = json.loads(
+                cli(
+                    *base, "--xor-real-band-start", "-3", "--xor-real-band-count", "5"
+                ).stdout
+            )
+            assert canonical["start"] == -1
+            assert canonical["coordinate"] == "radix_relative_left_to_right"
+            assert canonical["digits"] == list(reversed(legacy["digits"]))
+            assert legacy["start_exponent"] == -3
+            assert legacy["finite_high_support_proved"] is False
+            cli(*base, *spatial, "--xor-real-band-start", "-3", expected=2)
+
+
+@pytest.mark.parametrize("mode", ("native", "pure"))
+def test_installed_certified_real_windows(
+    mode: Literal["native", "pure"], tmp_path: Path
+) -> None:
+    from tests.api.test_certified_band_cli import (
+        DOMAINS,
+        SEEDS,
+        marked_window,
+        window_args,
+    )
+    from tests.support.installed_wheel_fixture import installed_interpreter
+
+    python = installed_interpreter(mode)
+    for family, radix, multiplier in DOMAINS:
+        for seed in SEEDS:
+            result = run_installed_console(
+                python, tmp_path, *window_args(family, seed), timeout=10
+            )
+            packet = json.loads(result.stdout)
+            assert packet["family"] == family and packet["output_base"] == radix
+            assert packet["info"]["spatial.digit-band"] == {
+                "coordinate": "radix_relative_left_to_right",
+                "start": -7,
+                "digits": marked_window(seed, radix, multiplier),
+            }

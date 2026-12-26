@@ -7,7 +7,7 @@ from fractions import Fraction
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from number_compiler.arithmetic.fields.certified_pi import PiOffset
+    from number_compiler.arithmetic.fields.certified_real import CertifiedReal
 
 from number_compiler.api.query_types import TermQuery
 from number_compiler.arithmetic.contracts.family_identity import FamilyId
@@ -239,7 +239,7 @@ class RadixReverseAPI(ABC):
 
     def root_reverse_band(
         self,
-        radicand: Fraction | PiOffset,
+        radicand: Fraction | CertifiedReal,
         degree: int,
         ticks: int,
         start: int,
@@ -250,7 +250,7 @@ class RadixReverseAPI(ABC):
         max_state_bits: int = 4096,
         max_work: int = 1_000_000,
     ) -> tuple[int, ...]:
-        """Read an exact irrational root window in a supported radix family."""
+        """Read an exact irrational digit window in a supported radix family."""
         from number_compiler.sequences.double_reverse.radix_window import root_even_band
 
         radix, multiplier = radix_reverse_domain(family)

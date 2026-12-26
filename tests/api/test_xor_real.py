@@ -144,10 +144,18 @@ def pi_radix_reference(
     radix: int, multiplier: int, start: int, count: int, offset: int = 120
 ) -> list[int]:
     low, high = _independent_pi_bounds(56)
+    return enclosed_radix_reference(
+        radix, multiplier, start, count, offset + low, offset + high
+    )
+
+
+def enclosed_radix_reference(
+    radix: int, multiplier: int, start: int, count: int, low: Fraction, high: Fraction
+) -> list[int]:
     exponent = start + count
     assert exponent >= 0
-    lower = ((offset + low) * radix**exponent).__floor__()
-    assert lower == ((offset + high) * radix**exponent).__floor__()
+    lower = (low * radix**exponent).__floor__()
+    assert lower == (high * radix**exponent).__floor__()
     row = [0] * (count + 2)
     for index in range(len(row) - 1, -1, -1):
         lower, row[index] = divmod(lower, radix)

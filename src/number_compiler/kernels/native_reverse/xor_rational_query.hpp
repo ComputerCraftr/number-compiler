@@ -47,6 +47,7 @@ struct Proposal {
 
 using RootRefine = bool (*)(void *, unsigned,
                             std::array<std::uint8_t, max_digits> &);
+using PrecisionCost = unsigned (*)(void *);
 
 class Source {
   public:
@@ -67,13 +68,24 @@ class Source {
         set_whole();
     }
 
+    Source(unsigned multiplier, unsigned whole, RootRefine refine,
+           void *context, unsigned initial_cost, PrecisionCost precision_cost)
+        : denominator_(1U), remainder_(0U), multiplier_(multiplier),
+          whole_value_(whole), digit_cost_(0U), root_refine_(refine),
+          root_context_(context), initial_cost_(initial_cost),
+          precision_cost_(precision_cost) {
+        set_whole();
+    }
+
     bool band(int start, unsigned count, unsigned max_tail, Band &out) {
         out.count = count;
         out.whole_size = width_;
         out.whole = whole_;
         out.issuer_work +=
             width_ * (static_cast<unsigned>(std::bit_width(whole_value_)) + 1U);
-        if (root_refine_ != nullptr) {
+        if (precision_cost_ != nullptr) {
+            out.issuer_work += initial_cost_;
+        } else if (root_refine_ != nullptr) {
             out.issuer_work +=
                 (2U * root_work(static_cast<unsigned>(
                           std::bit_width(root_numerator_)))) +
@@ -97,9 +109,14 @@ class Source {
                     if (target > max_digits) {
                         return false;
                     }
-                    out.issuer_work += root_precision_work(target);
+                    if (precision_cost_ == nullptr) {
+                        out.issuer_work += root_precision_work(target);
+                    }
                     if (!root_refine_(root_context_, target, digits_)) {
                         return false;
+                    }
+                    if (precision_cost_ != nullptr) {
+                        out.issuer_work += precision_cost_(root_context_);
                     }
                     global_size_ = std::max(global_size_, target);
                     while (out.fraction_size < target) {
@@ -261,6 +278,8 @@ class Source {
     unsigned root_numerator_{};
     RootRefine root_refine_{};
     void *root_context_{};
+    unsigned initial_cost_{};
+    PrecisionCost precision_cost_{};
 };
 
 inline bool issue_source(Source &source, unsigned high, unsigned fractional,

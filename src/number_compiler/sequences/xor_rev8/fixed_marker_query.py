@@ -3,7 +3,7 @@
 from fractions import Fraction
 
 from number_compiler.arithmetic.carry.octal_word import octal_scalar_step
-from number_compiler.arithmetic.fields.certified_pi import PiOffset
+from number_compiler.arithmetic.fields.certified_real import CertifiedReal
 from number_compiler.sequences.double_reverse.radix_window import RootSeed
 from number_compiler.sequences.xor_rev8.fixed_marker_source import CheckedMarkerView
 
@@ -12,7 +12,7 @@ def checked_integer_prefix(
     first: CheckedMarkerView | None,
     high: CheckedMarkerView | None,
     *,
-    source: Fraction | RootSeed | PiOffset,
+    source: Fraction | RootSeed | CertifiedReal,
     max_state_bits: int,
     width: int,
     limit: int,

@@ -1,11 +1,13 @@
 """Lazy exact digit observations of the two-step octal XOR real sheet."""
 
 import os
+from collections.abc import Callable
 from dataclasses import dataclass
 from fractions import Fraction
 
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 from number_compiler.arithmetic.fields.certified_pi import PiOffset
+from number_compiler.arithmetic.fields.certified_real import CertifiedReal
 from number_compiler.resources.budget_exhausted import BudgetExhausted
 from number_compiler.sequences.double_reverse.radix_window import RootSeed
 from number_compiler.sequences.xor_rev8.fixed_marker_band import (
@@ -40,7 +42,7 @@ class XorRealValue:
     scalar or a promise to resolve every carry within the supplied budget.
     """
 
-    source: Fraction | RootSeed | PiOffset
+    source: Fraction | RootSeed | CertifiedReal
     multiplier: int
     max_steps: int = 4096
     max_state_bits: int = 4096
@@ -51,14 +53,16 @@ class XorRealValue:
         if type(self.source) is Fraction:
             if self.source < 0 or self.source.denominator == 1:
                 raise ValueError("integer sources use the dynamic-width XOR owner")
-        elif type(self.source) is PiOffset:
+        elif isinstance(self.source, CertifiedReal):
             pass
         elif type(self.source) is RootSeed:
             if type(self.source.radicand) is not Fraction or self.source.radicand < 0:
                 raise ValueError("root source must be a nonnegative exact fraction")
             require_integer(self.source.degree, "root degree", 1, 64)
         else:
-            raise TypeError("XOR real source must be Fraction, RootSeed or PiOffset")
+            raise TypeError(
+                "XOR real source must be Fraction, RootSeed or certified real"
+            )
         if type(self.multiplier) is not int or self.multiplier not in (2, 3):
             raise ValueError("octal XOR multiplier must be 2 or 3")
         require_integer(self.max_steps, "maximum steps", 0)
@@ -93,6 +97,13 @@ class XorRealValue:
         work = (self.max_work - high_scan - fractional_digits - 130) // 4
         if work < 1:
             raise BudgetExhausted("real source query exceeds work budget")
+        native_query: (
+            Callable[
+                [object, int, int, int, int, int, int],
+                tuple[int, int, tuple[int, ...], int | None] | None,
+            ]
+            | None
+        ) = None
         if (
             type(self.source) is Fraction
             and os.environ.get("NUMBER_COMPILER_EXPERIMENTAL_XOR_RATIONAL_QUERY") == "1"
@@ -101,18 +112,8 @@ class XorRealValue:
                 rational_query,
             )
 
-            proposal = rational_query(
-                self.source,
-                self.multiplier,
-                high_scan,
-                fractional_digits,
-                self.max_state_bits,
-                work,
-                self.max_tail_digits,
-            )
-            if proposal is not None:
-                return XorRealHighSupport(*proposal)
-        if (
+            native_query = rational_query
+        elif (
             type(self.source) is RootSeed
             and os.environ.get("NUMBER_COMPILER_EXPERIMENTAL_XOR_ROOT_QUERY") == "1"
         ):
@@ -120,7 +121,18 @@ class XorRealValue:
                 root_query,
             )
 
-            proposal = root_query(
+            native_query = root_query
+        elif (
+            type(self.source) is PiOffset
+            and os.environ.get("NUMBER_COMPILER_EXPERIMENTAL_XOR_PI_QUERY") == "1"
+        ):
+            from number_compiler.sequences.xor_rev8.fixed_marker_native_query import (
+                pi_query,
+            )
+
+            native_query = pi_query
+        if native_query is not None:
+            proposal = native_query(
                 self.source,
                 self.multiplier,
                 high_scan,

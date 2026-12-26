@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from number_compiler.api.cli_types import PresentationOptions
-from number_compiler.api.observation_types import OutputFormat
+from number_compiler.api.observation_types import ObservationId, OutputFormat
 from number_compiler.api.observation_types import OutputFormat as OutputFormatId
 from number_compiler.arithmetic.contracts.family_identity import FamilyId
 from number_compiler.arithmetic.contracts.input_validation import require_integer
@@ -18,7 +18,7 @@ from number_compiler.resources.budget_exhausted import BudgetExhausted
 if TYPE_CHECKING:
     from fractions import Fraction
 
-    from number_compiler.arithmetic.fields.certified_pi import PiOffset
+    from number_compiler.arithmetic.fields.certified_real import CertifiedReal
     from number_compiler.sequences.double_reverse.radix_window import RootSeed
 
 
@@ -101,7 +101,7 @@ def execute_xor_issued_cut(request: XorIssuedCutRequest, *, shared_cache: bool) 
 @dataclass(frozen=True, slots=True)
 class XorFixedMarkerBandRequest:
     family: FamilyId
-    source: Fraction | RootSeed | PiOffset
+    source: Fraction | RootSeed | CertifiedReal
     start: int
     count: int
     max_steps: int
@@ -110,6 +110,7 @@ class XorFixedMarkerBandRequest:
     max_tail_digits: int
     presentation: PresentationOptions
     ordinary: bool = False
+    spatial_start: int | None = None
 
 
 def execute_xor_fixed_marker_band(
@@ -156,6 +157,26 @@ def execute_xor_fixed_marker_band(
         )
         return 0
     band = value.band(request.start, request.count)
+    if request.spatial_start is not None:
+        from number_compiler.api.observation_types import IndexUnit
+        from number_compiler.api.output_schema import query_result
+
+        packet = query_result(
+            family=request.family.value,
+            index=2,
+            index_unit=IndexUnit.ITERATIONS.value,
+            output_base=8,
+            value=None,
+            info={
+                ObservationId.SPATIAL_DIGIT_BAND.value: {
+                    "digits": list(reversed(band.digits)),
+                    "start": request.spatial_start,
+                    "coordinate": "radix_relative_left_to_right",
+                }
+            },
+        )
+        print(json.dumps(packet, sort_keys=True))
+        return 0
     print(
         json.dumps(
             {
@@ -182,6 +203,9 @@ def normalize_xor_ordinary_seed(args: argparse.Namespace) -> None:
         or args.xor_cut_places is not None
         or args.xor_real_band_start is not None
         or args.xor_real_band_count is not None
+        or {"spatial_band_start", "spatial_band_count"}
+        & set(getattr(args, "_specified", {}))
+        or args.info == [ObservationId.SPATIAL_DIGIT_BAND.value]
     ):
         return
     from fractions import Fraction
@@ -221,19 +245,25 @@ def xor_request_from_args(
     parser: argparse.ArgumentParser,
 ) -> XorFixedMarkerBandRequest | XorIssuedCutRequest | None:
     """Admit only explicitly requested, scoped XOR source observations."""
-    if args.xor_real_band_start is not None or args.xor_real_band_count is not None:
+    specified = set(getattr(args, "_specified", {}))
+    spatial = {"spatial_band_start", "spatial_band_count"}
+    legacy = {"xor_real_band_start", "xor_real_band_count"}
+    canonical = type(args.seed) is not int and (
+        bool(specified & spatial)
+        or args.info == [ObservationId.SPATIAL_DIGIT_BAND.value]
+    )
+    legacy_requested = (
+        args.xor_real_band_start is not None or args.xor_real_band_count is not None
+    )
+    if canonical or legacy_requested:
         from fractions import Fraction
 
-        from number_compiler.arithmetic.fields.certified_pi import PiOffset
-        from number_compiler.sequences.double_reverse.radix_window import (
-            RootSeed,
-        )
+        from number_compiler.arithmetic.fields.certified_real import CertifiedReal
+        from number_compiler.sequences.double_reverse.radix_window import RootSeed
 
         allowed = {
             "seed",
             "nth",
-            "xor_real_band_start",
-            "xor_real_band_count",
             "xor_tail_limit",
             "xor_max_cut_work",
             "format",
@@ -241,42 +271,67 @@ def xor_request_from_args(
             "max_index_bits",
             "max_fallback_steps",
             "max_state_bits",
-        }
+        } | (spatial | {"no_value"} if canonical else legacy)
+        selected = spatial if canonical else legacy
         if (
             args.nth is None
-            or args.info
-            or args.xor_real_band_start is None
-            or args.xor_real_band_count is None
-            or set(getattr(args, "_specified", {})) - allowed
+            or (
+                args.info not in ([], [ObservationId.SPATIAL_DIGIT_BAND.value])
+                if canonical
+                else bool(args.info)
+            )
+            or not selected <= specified
+            or (canonical and legacy_requested)
+            or specified - allowed
         ):
             raise ValueError(
                 "fixed-marker band needs both bounds and a two-step JSON query"
             )
-        if not isinstance(args.seed, (Fraction, RootSeed, PiOffset)):
+        if not isinstance(args.seed, Fraction | RootSeed | CertifiedReal):
             raise ValueError("fixed-marker band requires a noninteger exact source")
         limit = require_integer(args.max_index_bits, "--max-index-bits", 1)
         if parse_index(args.nth, limit) != 2:
             raise ValueError("fixed-marker band requires exactly two ticks")
+        if canonical:
+            from number_compiler.api.spatial_band_observation import admit_bounds
+
+            spatial_start = require_integer(
+                args.spatial_band_start, "radix window start"
+            )
+            count = require_integer(args.spatial_band_count, "digit band count", 1, 128)
+            admit_bounds(
+                spatial_start,
+                count,
+                limit,
+                max_output_bits=args.max_output_bits,
+                bits_per_digit=3,
+            )
+            start = -(spatial_start + count - 1)
+        else:
+            spatial_start = None
+            start = args.xor_real_band_start
+            count = require_integer(
+                args.xor_real_band_count, "digit band count", 1, 128
+            )
+        start = require_integer(start, "octal exponent start", -4096, 4096)
         return XorFixedMarkerBandRequest(
             family,
             args.seed,
-            require_integer(
-                args.xor_real_band_start, "octal exponent start", -4096, 4096
-            ),
-            require_integer(args.xor_real_band_count, "digit band count", 1, 128),
+            start,
+            count,
             args.max_fallback_steps,
             args.max_state_bits,
             args.xor_max_cut_work,
             args.xor_tail_limit,
             PresentationOptions(
-                format=OutputFormatId(args.format),
-                max_output_bits=args.max_output_bits,
+                format=OutputFormatId(args.format), max_output_bits=args.max_output_bits
             ),
+            spatial_start=spatial_start,
         )
     if args.xor_cut_places is not None:
-        from number_compiler.arithmetic.fields.certified_pi import PiOffset
+        from number_compiler.arithmetic.fields.certified_real import CertifiedReal
 
-        if isinstance(args.seed, PiOffset):
+        if isinstance(args.seed, CertifiedReal):
             raise ValueError("finite XOR cutoff requires an integer, fraction or root")
         allowed = {
             "seed",
@@ -315,7 +370,7 @@ def xor_request_from_args(
     if args.seed is not None and type(args.seed) is not int:
         from fractions import Fraction
 
-        from number_compiler.arithmetic.fields.certified_pi import PiOffset
+        from number_compiler.arithmetic.fields.certified_real import CertifiedReal
         from number_compiler.sequences.double_reverse.radix_window import RootSeed
 
         allowed = {
@@ -330,7 +385,7 @@ def xor_request_from_args(
             "max_state_bits",
         }
         if (
-            not isinstance(args.seed, (Fraction, RootSeed, PiOffset))
+            not isinstance(args.seed, Fraction | RootSeed | CertifiedReal)
             or args.nth is None
             or args.info
             or set(getattr(args, "_specified", {})) - allowed

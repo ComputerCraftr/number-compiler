@@ -15,6 +15,11 @@ from number_compiler.api.cli_oeis import (
     OEISRequest,
     oeis_command,
 )
+from number_compiler.api.cli_radix_seed import (
+    cli_integer,
+    cli_radix_marked_seed,
+    cli_rational,
+)
 from number_compiler.api.cli_types import (
     IndexPresentation,
     NoObservations,
@@ -67,14 +72,10 @@ from number_compiler.arithmetic.contracts.input_validation import require_intege
 from number_compiler.resources.budget_exhausted import BudgetExhausted
 
 if TYPE_CHECKING:
-    from fractions import Fraction
-
     from number_compiler.api.xor_issued_cut_cli import (
         XorFixedMarkerBandRequest,
         XorIssuedCutRequest,
     )
-    from number_compiler.arithmetic.fields.certified_pi import PiOffset
-    from number_compiler.sequences.double_reverse.radix_window import RootSeed
 
 
 def cli_index_token(text: str) -> str:
@@ -123,72 +124,6 @@ def power10_index(exponent: int, max_bits: int) -> int:
         if remaining:
             factor = _index_product(factor, factor, max_bits)
     return value
-
-
-def cli_integer(text: str) -> int:
-    digits = text[1:] if text and text[0] in "+-" else text
-    if not digits or any(char < "0" or char > "9" for char in digits):
-        raise argparse.ArgumentTypeError("expected an ASCII integer")
-    try:
-        return int(text, 10)
-    except ValueError as exc:
-        raise argparse.ArgumentTypeError("integer token exceeds parser budget") from exc
-
-
-def cli_rational(text: str) -> Fraction:
-    """Parse a bounded exact fraction at the external input boundary."""
-    from fractions import Fraction
-
-    if len(text) > 2475 or text.count("/") != 1:
-        raise argparse.ArgumentTypeError("expected a bounded fraction P/Q")
-    numerator, denominator = map(cli_integer, text.split("/"))
-    if denominator <= 0:
-        raise argparse.ArgumentTypeError("fraction denominator must be positive")
-    return Fraction(numerator, denominator)
-
-
-def cli_radix_marked_seed(text: str) -> int | Fraction | RootSeed | PiOffset:
-    """Parse bounded exact marked seeds without changing integer dispatch."""
-    if text == "pi" or text.endswith("+pi"):
-        from number_compiler.arithmetic.fields.certified_pi import PiOffset
-
-        offset = 0 if text == "pi" else cli_integer(text[:-3])
-        if offset < 0:
-            raise argparse.ArgumentTypeError("pi offset must be nonnegative")
-        return PiOffset(offset)
-    if text.startswith(("root(", "sqrt(")) and text.endswith(")"):
-        from number_compiler.sequences.double_reverse.radix_window import RootSeed
-
-        radicand = text[5:-1]
-        degree = 2
-        if text.startswith("root("):
-            degree_text, separator, radicand = radicand.partition(",")
-            if not separator or "," in radicand:
-                raise argparse.ArgumentTypeError(
-                    "root requires degree and rational radicand"
-                )
-            degree = cli_integer(degree_text)
-            if not 1 <= degree <= 64:
-                raise argparse.ArgumentTypeError("root degree must be in 1..64")
-        if "/" not in radicand:
-            radicand += "/1"
-        return RootSeed(degree, cli_rational(radicand))
-    if "/" in text:
-        value = cli_rational(text)
-    elif "." in text:
-        from fractions import Fraction
-
-        if len(text) > 2475 or text.count(".") != 1:
-            raise argparse.ArgumentTypeError("expected a bounded exact decimal")
-        whole, fraction = text.split(".")
-        if not fraction.isascii() or not fraction.isdecimal():
-            raise argparse.ArgumentTypeError("expected decimal digits after the point")
-        if whole in {"", "+", "-"}:
-            whole += "0"
-        value = Fraction(cli_integer(whole + fraction), 10 ** len(fraction))
-    else:
-        return cli_integer(text)
-    return value.numerator if value.denominator == 1 else value
 
 
 def cli_integer_vector(text: str) -> tuple[int, ...]:
@@ -591,9 +526,9 @@ def parse_request(
 
             if isinstance(args.seed, Fraction):
                 return _rational_double_reverse_request(args, demanded_family)
-            from number_compiler.arithmetic.fields.certified_pi import PiOffset
+            from number_compiler.arithmetic.fields.certified_real import CertifiedReal
 
-            if isinstance(args.seed, PiOffset):
+            if isinstance(args.seed, CertifiedReal):
                 return _square_root_double_reverse_request(args, demanded_family)
             if isinstance(args.seed, RootSeed):
                 root = exact_root(
@@ -625,9 +560,7 @@ def parse_request(
         ) and {"spatial_band_start", "spatial_band_count"} & set(
             getattr(args, "_specified", {})
         ):
-            raise ValueError(
-                "spatial band bounds require an irrational root or pi source"
-            )
+            raise ValueError("spatial band bounds require an irrational digit source")
         request = _request_from_args(args, capabilities)
         if route is not None and public_name in route.aliases:
             return replace(request, public_name=public_name)
@@ -799,9 +732,9 @@ def _square_root_double_reverse_request(
         "spatial_band_count",
         "no_value",
     }
-    from number_compiler.arithmetic.fields.certified_pi import PiOffset
+    from number_compiler.arithmetic.fields.certified_real import CertifiedReal
 
-    is_pi = isinstance(args.seed, PiOffset)
+    is_enclosed = isinstance(args.seed, CertifiedReal)
     specified = set(getattr(args, "_specified", {}))
     spatial = {"spatial_band_start", "spatial_band_count"}
     legacy = {"root_band_start", "root_band_count"}
@@ -829,8 +762,10 @@ def _square_root_double_reverse_request(
     else:
         band_start = getattr(args, "root_band_start", None)
         band_count = getattr(args, "root_band_count", None)
-    default_pi = is_pi and not specified & (spatial | legacy) and not args.info
-    if not specified & (spatial | legacy) and not default_pi:
+    default_enclosed = (
+        is_enclosed and not specified & (spatial | legacy) and not args.info
+    )
+    if not specified & (spatial | legacy) and not default_enclosed:
         if family is FamilyId.DOUBLE_REVERSE and args.info:
             band_start, band_count = args.spatial_band_start, args.spatial_band_count
         else:
@@ -839,15 +774,15 @@ def _square_root_double_reverse_request(
 
     limit = require_integer(args.max_index_bits, "--max-index-bits", 1)
     ticks = bounded_index(args.nth, limit)
-    if default_pi:
-        from number_compiler.api.rational_double_reverse_cli import pi_default_window
+    if default_enclosed:
+        from number_compiler.api.rational_double_reverse_cli import real_default_window
 
-        band_start, band_count = pi_default_window(args.seed.offset, ticks)
+        band_start, band_count = real_default_window(args.seed, ticks)
     start = require_integer(band_start, "radix window start")
     count = require_integer(band_count, "radix window count", 1, 4096)
     admit_bounds(start, count, limit, max_output_bits=args.max_output_bits)
     return SquareRootDoubleReverseRequest(
-        args.seed if is_pi else args.seed.radicand,
+        args.seed if is_enclosed else args.seed.radicand,
         ticks,
         PresentationOptions(
             format=OutputFormatId(args.format),
@@ -858,7 +793,7 @@ def _square_root_double_reverse_request(
         args.max_state_bits,
         start,
         count,
-        1 if is_pi else args.seed.degree,
+        1 if is_enclosed else args.seed.degree,
         family,
         (
             1_000_000

@@ -9,7 +9,11 @@ from unittest.mock import patch
 import pytest
 
 from number_compiler import NumberCompiler
-from number_compiler.arithmetic.fields.certified_pi import PiOffset, pi_scaled_floor
+from number_compiler.arithmetic.fields.certified_pi import PiOffset
+from number_compiler.arithmetic.fields.certified_real import (
+    CertifiedReal,
+    certified_scaled_floor,
+)
 from number_compiler.resources.budget_exhausted import BudgetExhausted
 from number_compiler.sequences.double_reverse.radix_window import (
     RootSeed,
@@ -75,8 +79,8 @@ def test_query_reuses_acquisition_without_changing_witnesses(
             patch.object(fixed_marker_band, "integer_root", wraps=integer_root) as root,
             patch.object(
                 fixed_marker_band,
-                "pi_scaled_floor",
-                wraps=pi_scaled_floor,
+                "certified_scaled_floor",
+                wraps=certified_scaled_floor,
             ) as pi,
             patch.object(
                 fixed_marker_band,
@@ -221,7 +225,7 @@ def test_cache_preserves_state_and_tail_refusals(
 def test_source_cache_lifetime_is_one_high_support_query() -> None:
     value = NumberCompiler(shared_cache=False).xor_real(PiOffset(120), 2)
     with patch.object(
-        fixed_marker_band, "pi_scaled_floor", wraps=pi_scaled_floor
+        fixed_marker_band, "certified_scaled_floor", wraps=certified_scaled_floor
     ) as pi:
         first = value.high_support(high_scan=12, fractional_digits=12)
         first_calls = pi.call_count
@@ -235,7 +239,7 @@ def test_pi_enclosure_only_caches_success_and_replays_total_charge() -> None:
     calls = 0
 
     def floor(
-        _source: PiOffset, _digits: int, _bits: int, charge: Callable[[int], None]
+        _source: CertifiedReal, _digits: int, _bits: int, charge: Callable[[int], None]
     ) -> int:
         nonlocal calls
         calls += 1
@@ -253,13 +257,13 @@ def test_pi_enclosure_only_caches_success_and_replays_total_charge() -> None:
         return charge
 
     with pytest.raises(BudgetExhausted):
-        cache.pi_floor(source, 8, limited(5), floor)
-    assert cache.pi_floors == {}
-    assert cache.pi_floor(source, 8, limited(6), floor) == 42
-    assert cache.pi_floors == {8: (42, 6)} and calls == 2
+        cache.certified_floor(source, 8, limited(5), floor)
+    assert cache.certified_floors == {}
+    assert cache.certified_floor(source, 8, limited(6), floor) == 42
+    assert cache.certified_floors == {8: (42, 6)} and calls == 2
     with pytest.raises(BudgetExhausted):
-        cache.pi_floor(source, 8, limited(5), floor)
-    assert cache.pi_floor(source, 8, limited(6), floor) == 42 and calls == 2
+        cache.certified_floor(source, 8, limited(5), floor)
+    assert cache.certified_floor(source, 8, limited(6), floor) == 42 and calls == 2
 
 
 @pytest.mark.parametrize(
