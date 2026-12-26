@@ -63,7 +63,7 @@ proof -
       prefix*10 + (5*?exposed + ?inlet)"
     using block prefix by (simp add: algebra_simps)
   have next_div: "?y div 10^(h+1) = (?y div 10^h) div 10"
-    using div_mult2_eq[of ?y "10^h" 10] by (simp add: power_add)
+    by (simp only: power_add power_one_right div_mult2_eq)
   have next_prefix: "?y div 10^(h+1) = prefix + (5*?exposed + ?inlet) div 10"
     using next_div physical_prefix raw by simp
   let ?digit = "prefix div 100"
@@ -74,7 +74,11 @@ proof -
   have digit_high: "(?y div 10^(h+1)) div 100 \<le> (prefix+4) div 100"
     by (rule div_le_mono[OF high])
   have top_div: "?y div 10^(h+3) = (?y div 10^(h+1)) div 100"
-    using div_mult2_eq[of ?y "10^(h+1)" 100] by (simp add: power_add)
+    proof -
+    have factor: "(10::nat)^(h+3) = 10^(h+1)*100"
+      by (simp add: power_add algebra_simps)
+    show ?thesis by (simp only: factor div_mult2_eq)
+  qed
   have top: "?y div 10^(h+3) = ?digit"
     using top_div digit_low digit_high interval(3) by arith
   have one: "1 \<le> ?digit" using div_le_mono[OF interval(1), of 100] by simp
