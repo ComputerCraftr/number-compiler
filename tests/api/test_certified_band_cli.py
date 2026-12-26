@@ -24,7 +24,11 @@ SEEDS = ("phi", "(1+sqrt(5))/2", "e", "120+e")
 
 def marked_window(seed: str, radix: int, multiplier: int) -> list[int]:
     """Bracket the first pair's source independently of CLI precision selection."""
-    if seed in ("phi", "(1+sqrt(5))/2"):
+    if seed == "sqrt(2)":
+        scale = 8**150
+        low = Fraction(isqrt(2 * scale**2), scale)
+        high = low + Fraction(1, scale)
+    elif seed in ("phi", "(1+sqrt(5))/2"):
         scale = 8**150
         root = isqrt(5 * scale**2)
         low = Fraction(scale + root, 2 * scale)

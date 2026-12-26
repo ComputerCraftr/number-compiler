@@ -6,6 +6,7 @@ from typing import NoReturn
 
 import pytest
 
+from number_compiler.arithmetic.fields.certified_floor_cache import PiFloorCheck
 from number_compiler.arithmetic.fields.certified_pi import PiOffset
 from number_compiler.resources.budget_exhausted import BudgetExhausted
 from number_compiler.sequences.double_reverse.radix_window import RootSeed
@@ -236,9 +237,9 @@ def test_pi_floor_cache_binds_source_and_replays_only_successful_cost() -> None:
 
     source = PiOffset(120)
     with patch.object(
-        module, "certified_scaled_floor", wraps=certified_scaled_floor
+        certified_real, "certified_scaled_floor", wraps=certified_scaled_floor
     ) as issue:
-        cache = module.PiFloorCheck(source, 4096)
+        cache = PiFloorCheck(source, 4096)
 
         def limited(budget: int) -> Callable[[int], None]:
             def charge(units: int) -> None:
@@ -250,28 +251,31 @@ def test_pi_floor_cache_binds_source_and_replays_only_successful_cost() -> None:
             return charge
 
         with pytest.raises(BudgetExhausted, match="source charge"):
-            cache.read(source, 8, 4096, limited(1))
+            cache.read(source, 8, 4096, limited(1), radix=8)
         assert issue.call_count == 1
         costs: list[int] = []
-        expected = cache.read(source, 8, 4096, costs.append)
+        expected = cache.read(source, 8, 4096, costs.append, radix=8)
         assert issue.call_count == 2
         replay: list[int] = []
-        assert cache.read(source, 8, 4096, replay.append) == expected
+        assert cache.read(source, 8, 4096, replay.append, radix=8) == expected
         assert issue.call_count == 2 and replay == [sum(costs)]
         with pytest.raises(BudgetExhausted, match="source charge"):
-            cache.read(source, 8, 4096, limited(sum(costs) - 1))
+            cache.read(source, 8, 4096, limited(sum(costs) - 1), radix=8)
         with pytest.raises(ValueError, match="binding changed"):
-            cache.read(PiOffset(120), 8, 4096, costs.append)
+            cache.read(PiOffset(120), 8, 4096, costs.append, radix=8)
         with pytest.raises(ValueError, match="binding changed"):
-            cache.read(source, 8, 4095, costs.append)
+            cache.read(source, 8, 4095, costs.append, radix=8)
+        with pytest.raises(ValueError, match="binding changed"):
+            cache.read(source, 8, 4096, costs.append, radix=10)
         with patch.object(certified_real, "pi_scaled_floor", return_value=0):
             with pytest.raises(ValueError, match="binding changed"):
-                cache.read(source, 8, 4096, costs.append)
+                cache.read(source, 8, 4096, costs.append, radix=8)
 
 
 def test_pi_floor_cache_preserves_each_checked_band_and_tamper_rejection() -> None:
     from unittest.mock import patch
 
+    from number_compiler.arithmetic.fields import certified_real
     from number_compiler.arithmetic.fields.certified_real import certified_scaled_floor
 
     source = PiOffset(120)
@@ -281,7 +285,7 @@ def test_pi_floor_cache_preserves_each_checked_band_and_tamper_rejection() -> No
         start: int,
         count: int,
         witness: module.FixedMarkerWitness,
-        cache: module.PiFloorCheck | None = None,
+        cache: PiFloorCheck | None = None,
     ) -> tuple[int | None, int]:
         charges: list[int] = []
         answer = module.check_fixed_marker_witness(
@@ -300,10 +304,12 @@ def test_pi_floor_cache_preserves_each_checked_band_and_tamper_rejection() -> No
     observations: list[
         tuple[int, int, module.FixedMarkerWitness, tuple[int | None, int]]
     ] = [(*band, verify(*band)) for band in bands]
+    with pytest.raises(ValueError, match="binding changed"):
+        verify(*bands[0], cache=PiFloorCheck(source, 4096, radix=10))
     with patch.object(
-        module, "certified_scaled_floor", wraps=certified_scaled_floor
+        certified_real, "certified_scaled_floor", wraps=certified_scaled_floor
     ) as issue:
-        cache = module.PiFloorCheck(source, 4096)
+        cache = PiFloorCheck(source, 4096)
         for start, count, witness, baseline in observations:
             assert verify(start, count, witness, cache) == baseline
         assert issue.call_count == len(

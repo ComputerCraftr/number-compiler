@@ -7,10 +7,10 @@ from unittest.mock import patch
 import pytest
 
 from number_compiler import NumberCompiler, kernels
+from number_compiler.arithmetic.fields import certified_real
 from number_compiler.arithmetic.fields.certified_pi import PiOffset
 from number_compiler.arithmetic.fields.certified_real import certified_scaled_floor
 from number_compiler.resources.budget_exhausted import BudgetExhausted
-from number_compiler.sequences.xor_rev8 import fixed_marker_check as check_owner
 from number_compiler.sequences.xor_rev8 import fixed_marker_native_query
 from number_compiler.sequences.xor_rev8.fixed_marker_check import (
     check_fixed_marker_witness,
@@ -50,7 +50,7 @@ def test_pi_native_entry_is_exact_and_checked(
             wraps=check_fixed_marker_witness,
         ) as checked,
         patch.object(
-            check_owner, "certified_scaled_floor", wraps=certified_scaled_floor
+            certified_real, "certified_scaled_floor", wraps=certified_scaled_floor
         ) as floor,
     ):
         actual = (

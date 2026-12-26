@@ -1,17 +1,76 @@
 """Opt-in native one-pair action on an already issued finite window."""
 
+import sys
 from collections.abc import Callable
 from typing import cast
 
 from number_compiler.kernels import reflected_multiply_module
 
 OpenHAction = Callable[[bytes, int, int, bool], object]
+CheckedRadixAction = Callable[[int, int, int, int], object]
 
 
 def resolve_open_h_pair() -> OpenHAction | None:
     """Resolve a local kernel only; it issues no source or seam authority."""
     action = getattr(reflected_multiply_module(), "open_even_h_pair", None)
     return cast(OpenHAction, action) if callable(action) else None
+
+
+def resolve_checked_radix_window() -> CheckedRadixAction | None:
+    """Resolve the optional window kernel; source authority stays with Python."""
+    action = getattr(reflected_multiply_module(), "checked_radix_window", None)
+    return cast(CheckedRadixAction, action) if callable(action) else None
+
+
+def checked_radix_window(
+    encoded: int, radix: int, multiplier: int, width: int, action: CheckedRadixAction
+) -> tuple[int, ...] | None:
+    """Check the native digit decomposition of an already certified floor."""
+    packet = action(encoded, radix, multiplier, width)
+    if packet is None:
+        return None
+    if type(packet) is not tuple:
+        raise ValueError("invalid checked radix window packet")
+    fields = cast(tuple[object, ...], packet)
+    if len(fields) != 7:
+        raise ValueError("invalid checked radix window response")
+    digits, quotient, output, divisions, chunks, pairs, transfers = fields
+    if (
+        type(digits) is not bytes
+        or len(digits) != width
+        or type(quotient) is not int
+        or quotient < 0
+        or quotient > encoded
+        or type(output) is not bytes
+        or len(output) != width - 2
+        or type(divisions) is not int
+        or divisions != width
+        or type(chunks) is not int
+        or chunks != 6 * width
+        or type(pairs) is not int
+        or pairs != (width - 1) // 2
+        or type(transfers) is not int
+        or transfers != (0 if sys.version_info >= (3, 13) else 2)
+        or any(d >= radix for d in digits)
+        or any(d >= radix for d in output)
+    ):
+        raise ValueError("invalid checked radix window response")
+    value = quotient
+    for digit in digits:
+        value = value * radix + digit
+        if value > encoded:
+            raise ValueError("checked radix window source mismatch")
+    if value != encoded:
+        raise ValueError("checked radix window source mismatch")
+    from number_compiler.arithmetic.carry.ordered_radix_response import (
+        OrderedRadixResponse,
+    )
+
+    if output != bytes(
+        OrderedRadixResponse(radix, multiplier).open_window(bytearray(digits))
+    ):
+        raise ValueError("checked radix window action mismatch")
+    return tuple(output)
 
 
 def try_open_h_pair(

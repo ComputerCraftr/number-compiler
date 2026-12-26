@@ -2,10 +2,12 @@
 #define NUMBER_COMPILER_NATIVE_COMMON_CERTIFIED_PI_HPP
 
 #include "unsigned_limbs.hpp"
+#include <array>
 #include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <span>
 
 namespace number_compiler::native::certified_pi {
 using Word = Limbs<3>;
@@ -168,6 +170,89 @@ inline bool floor(unsigned offset, unsigned radix, unsigned digits,
     total.divisions += stats.divisions;
     total.division_chunks += stats.division_chunks;
     result = five.lower;
+    return true;
+}
+// Convert an already checked floor without issuing another source request.
+template <typename Byte>
+inline void extract_digits(Word &word, unsigned radix, std::span<Byte> digits,
+                           Stats &stats) {
+    for (std::size_t position = digits.size(); position > 0; --position) {
+        digits[position - 1U] =
+            static_cast<Byte>(divide_small(word, radix, stats));
+    }
+}
+
+inline constexpr unsigned max_source_digits = 32U;
+struct SourceContext {
+    const unsigned offset;
+    const unsigned radix{8U};
+    unsigned precision{};
+    unsigned source_cost{};
+    unsigned refinements{};
+    Stats stats{};
+    std::array<unsigned, max_source_digits + 1U> costs{};
+    std::array<bool, max_source_digits + 1U> present{};
+    std::array<std::uint8_t, max_source_digits> committed{};
+};
+
+inline unsigned octal_digit(const Word &word, unsigned bit) {
+    const auto limb = bit / 64U;
+    const auto offset = bit % 64U;
+    std::uint64_t value = word[limb] >> offset;
+    if (offset > 61U && limb + 1U < word.size()) {
+        value |= word[limb + 1U] << (64U - offset);
+    }
+    return static_cast<unsigned>(value & 7U);
+}
+
+// The caller supplies each demanded precision; no future prefix is issued.
+inline bool refine(SourceContext &context, unsigned target,
+                   std::array<std::uint8_t, max_source_digits> &digits) {
+    if (target > max_source_digits) {
+        return false;
+    }
+    if (context.present[target]) {
+        context.source_cost = context.costs[target];
+        digits = context.committed;
+        return true;
+    }
+    auto proposal = digits;
+    Word value{};
+    unsigned cost = 0;
+    if (!floor(context.offset, context.radix, target, value, cost,
+               context.stats)) {
+        return false;
+    }
+    if (context.radix == 8U) {
+        for (unsigned position = 0; position < target; ++position) {
+            proposal[position] = static_cast<std::uint8_t>(
+                octal_digit(value, 3U * (target - 1U - position)));
+        }
+    } else {
+        extract_digits(value, context.radix,
+                       std::span<std::uint8_t>(proposal.data(), target),
+                       context.stats);
+        if (value != Word{context.offset + 3U, 0U, 0U}) {
+            return false;
+        }
+    }
+    for (unsigned position = 0;
+         position < target && position < context.precision; ++position) {
+        if (context.committed[position] != proposal[position]) {
+            return false;
+        }
+    }
+    if (target > context.precision) {
+        context.committed = proposal;
+        context.precision = target;
+    } else if (target == 0U && value != Word{context.offset + 3U, 0U, 0U}) {
+        return false;
+    }
+    digits = proposal;
+    context.source_cost = cost;
+    context.costs[target] = cost;
+    context.present[target] = true;
+    ++context.refinements;
     return true;
 }
 } // namespace number_compiler::native::certified_pi

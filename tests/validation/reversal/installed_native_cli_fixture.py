@@ -126,6 +126,46 @@ def c0_terminal_work(
         print("C0_TERMINAL", json.dumps([calls, prefix_scans]), file=sys.stderr)
 
 
+def certified_window_work(
+    run: Callable[[list[str]], int], args: list[str], owned: frozenset[Path]
+) -> int:
+    from number_compiler.arithmetic.fields.certified_real import certified_scaled_floor
+    from number_compiler.kernels import reflected_multiply_module
+    from number_compiler.sequences.double_reverse import open_h_pair, radix_window
+
+    module = reflected_multiply_module()
+    if module is not None:
+        assert_owned_module(owned, module)
+    window = getattr(module, "checked_radix_window", None)
+    local = getattr(module, "open_even_h_pair", None)
+    floors = (
+        certified_scaled_floor.__code__,
+        vars(radix_window)["_root_decimal_floor"].__code__,
+    )
+    work = dict(floors=0, entries=0, accepted=0, local=0)
+
+    def profile(frame: FrameType, event: str, value: object) -> None:
+        if event == "call" and frame.f_code in floors:
+            work["floors"] += 1
+        elif event == "c_call" and value is window:
+            work["entries"] += 1
+        elif event == "c_call" and value is local:
+            work["local"] += 1
+        elif (
+            event == "return"
+            and frame.f_code is open_h_pair.checked_radix_window.__code__
+            and value is not None
+        ):
+            work["accepted"] += 1
+
+    sys.setprofile(profile)
+    try:
+        return run(args)
+    finally:
+        sys.setprofile(None)
+        print("RADIX_WORK", json.dumps(work), file=sys.stderr)
+
+
 def main() -> int:
     import number_compiler
 
@@ -135,7 +175,13 @@ def main() -> int:
         (
             None
             if mode.removesuffix("-source")
-            in ("reflected", "pointed", "pointed-api", "c0-terminal")
+            in (
+                "reflected",
+                "pointed",
+                "pointed-api",
+                "c0-terminal",
+                "certified-window",
+            )
             else import_module("number_compiler.kernels._reverse_quotients")
         ),
     )
@@ -160,6 +206,8 @@ def main() -> int:
         return profile_pointed_receiver(
             pointed_receiver_api if mode == "pointed-api" else run, args
         )
+    if mode == "certified-window":
+        return certified_window_work(run, args, owned)
     if mode == "c0-terminal":
         return c0_terminal_work(run, args, owned)
     if mode == "cartier-suffix":

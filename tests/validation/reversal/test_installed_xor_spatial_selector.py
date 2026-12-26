@@ -53,12 +53,16 @@ def test_installed_certified_real_windows(
         window_args,
     )
     from tests.support.installed_wheel_fixture import installed_interpreter
+    from tests.validation.reversal.test_installed_pi_radix import measured_window
 
     python = installed_interpreter(mode)
     for family, radix, multiplier in DOMAINS:
-        for seed in SEEDS:
-            result = run_installed_console(
-                python, tmp_path, *window_args(family, seed), timeout=10
+        for seed in (*SEEDS, "sqrt(2)"):
+            args = window_args(family, seed)
+            result = (
+                run_installed_console(python, tmp_path, *args, timeout=10)
+                if radix == 8
+                else measured_window(python, tmp_path, mode, *args)
             )
             packet = json.loads(result.stdout)
             assert packet["family"] == family and packet["output_base"] == radix

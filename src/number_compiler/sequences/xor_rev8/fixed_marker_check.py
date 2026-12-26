@@ -5,9 +5,8 @@ from dataclasses import dataclass
 from fractions import Fraction
 
 from number_compiler.arithmetic.contracts.input_validation import require_integer
-from number_compiler.arithmetic.fields import certified_real
 from number_compiler.arithmetic.fields.certified_floor_cache import (
-    cached_certified_floor,
+    PiFloorCheck,
 )
 from number_compiler.arithmetic.fields.certified_pi import PiOffset
 from number_compiler.arithmetic.fields.certified_real import (
@@ -86,42 +85,6 @@ class RootCanonicalityCheck:
                     "fixed-marker root witness must use the canonical rational source"
                 )
             self._checked = True
-
-
-class PiFloorCheck:
-    """Per-query, independently issued Pi floors bound to one exact source."""
-
-    __slots__ = ("_source", "_offset", "_bits", "_checker", "_producer", "_floors")
-
-    def __init__(self, source: PiOffset, max_state_bits: int) -> None:
-        self._source = source
-        self._offset = source.offset
-        self._bits = max_state_bits
-        self._checker = certified_scaled_floor
-        self._producer = getattr(certified_real, "pi_scaled_floor", None)
-        self._floors: dict[int, tuple[int, int]] = {}
-
-    def read(
-        self,
-        source: PiOffset,
-        digits: int,
-        max_state_bits: int,
-        charge: Callable[[int], None],
-    ) -> int:
-        if (
-            source is not self._source
-            or source.offset != self._offset
-            or max_state_bits != self._bits
-            or certified_scaled_floor is not self._checker
-            or getattr(certified_real, "pi_scaled_floor", None) is not self._producer
-        ):
-            raise ValueError("fixed-marker Pi floor binding changed")
-        return cached_certified_floor(
-            self._floors,
-            digits,
-            charge,
-            lambda metered: self._checker(source, digits, max_state_bits, metered),
-        )
 
 
 def _checked_digit_sequence(digits: tuple[int, ...]) -> bool:
@@ -294,7 +257,9 @@ def check_fixed_marker_witness(
         if _pi_floor is not None:
             if type(_pi_floor) is not PiFloorCheck or type(source) is not PiOffset:
                 raise TypeError("invalid fixed-marker Pi floor owner")
-            expected_floor = _pi_floor.read(source, k, max_state_bits, charge_pi)
+            expected_floor = _pi_floor.read(
+                source, k, max_state_bits, charge_pi, radix=8
+            )
         else:
             expected_floor = certified_scaled_floor(
                 source, k, max_state_bits, charge_pi

@@ -2,6 +2,7 @@
 
 import json
 import subprocess
+import sys
 from pathlib import Path
 from typing import Literal
 
@@ -12,6 +13,7 @@ from tests.api.test_xor_real import pi_radix_reference
 from tests.support.installed_wheel_fixture import (
     console_command,
     find_installed_interpreter,
+    fixture_command,
 )
 
 pytestmark = pytest.mark.validation
@@ -26,6 +28,82 @@ def assert_integer_part(
     for digit in digits[: 1 - start]:
         value = radix * value + digit
     assert value == expected
+
+
+def measured_window(
+    python: str,
+    cwd: Path,
+    mode: str,
+    *args: str,
+    enabled: bool = True,
+    eligible: bool = True,
+) -> subprocess.CompletedProcess[str]:
+    env = installed_environment()
+    env["NUMBER_COMPILER_EXPERIMENTAL_CERTIFIED_RADIX_WINDOW"] = str(int(enabled))
+    env["NUMBER_COMPILER_EXPERIMENTAL_OPEN_H"] = "0"
+    fixture = Path(__file__).with_name("installed_native_cli_fixture.py")
+    result = subprocess.run(
+        fixture_command(python, fixture, "certified-window", *args),
+        cwd=cwd,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=True,
+    )
+    (work,) = (
+        json.loads(line.removeprefix("RADIX_WORK "))
+        for line in result.stderr.splitlines()
+        if line.startswith("RADIX_WORK ")
+    )
+    expected = int(
+        mode == "native" and enabled and eligible and sys.byteorder == "little"
+    )
+    assert work == dict(floors=1, entries=expected, accepted=expected, local=0)
+    return result
+
+
+@pytest.mark.parametrize("mode", ("native", "pure"))
+@pytest.mark.parametrize("family", ("2rev10", "5rev10"))
+@pytest.mark.parametrize(
+    ("ticks", "start", "count", "eligible"),
+    ((2, 0, 8, True), (2, 60, 8, False), (4, 0, 8, False), (2, -20, 5, True)),
+)
+def test_installed_pi_window_admission_and_fallback(
+    mode: Literal["native", "pure"],
+    family: str,
+    ticks: int,
+    start: int,
+    count: int,
+    eligible: bool,
+    tmp_path: Path,
+) -> None:
+    python = find_installed_interpreter(mode)
+    if python is None:
+        pytest.skip("set the appropriate installed wheel interpreter")
+    args = (
+        family,
+        "--seed",
+        "120+pi",
+        "--nth",
+        str(ticks),
+        "--format",
+        "json",
+        "--spatial-band-start",
+        str(start),
+        "--spatial-band-count",
+        str(count),
+    )
+    off = measured_window(
+        python, tmp_path, mode, *args, enabled=False, eligible=eligible
+    )
+    on = measured_window(python, tmp_path, mode, *args, enabled=True, eligible=eligible)
+    assert json.loads(on.stdout) == json.loads(off.stdout)
+    digits = json.loads(on.stdout)["info"]["spatial.digit-band"]["digits"]
+    if ticks == 2 and start >= 0:
+        assert digits == pi_radix_reference(10, int(family[0]), start, count)
+    elif start < 0:
+        assert digits == [0] * count
 
 
 @pytest.mark.parametrize("mode", ("native", "pure"))
@@ -46,23 +124,17 @@ def test_installed_pi_radix_windows(
     ):
         multiplier = int(family[0])
         for offset in (120, 997):
-            result = subprocess.run(
-                console_command(
-                    python,
-                    family,
-                    "--seed",
-                    f"{offset}+pi",
-                    "--nth",
-                    "2",
-                    "--format",
-                    "json",
-                ),
-                cwd=tmp_path,
-                env=env,
-                capture_output=True,
-                text=True,
-                timeout=30,
-                check=True,
+            result = measured_window(
+                python,
+                tmp_path,
+                mode,
+                family,
+                "--seed",
+                f"{offset}+pi",
+                "--nth",
+                "2",
+                "--format",
+                "json",
             )
             packet = json.loads(result.stdout)
             assert packet["family"] == family and packet["output_base"] == radix

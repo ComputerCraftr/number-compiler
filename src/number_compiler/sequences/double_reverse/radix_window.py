@@ -6,6 +6,8 @@ from math import isqrt
 
 from number_compiler.arithmetic.carry.ordered_radix_response import OrderedRadixResponse
 from number_compiler.arithmetic.contracts.input_validation import require_integer
+from number_compiler.arithmetic.fields.certified_floor_cache import PiFloorCheck
+from number_compiler.arithmetic.fields.certified_pi import PiOffset
 from number_compiler.arithmetic.fields.certified_real import (
     CertifiedReal,
     certified_scaled_floor,
@@ -182,9 +184,14 @@ def root_even_band(
                 )
             spent += units
 
-        encoded = certified_scaled_floor(
-            radicand, max(0, exponent), max_state_bits, charge, radix=radix
-        )
+        if type(radicand) is PiOffset:
+            encoded = PiFloorCheck(radicand, max_state_bits, radix=radix).read(
+                radicand, max(0, exponent), max_state_bits, charge, radix=radix
+            )
+        else:
+            encoded = certified_scaled_floor(
+                radicand, max(0, exponent), max_state_bits, charge, radix=radix
+            )
         if exponent < 0:
             power = -exponent
             if power >= encoded.bit_length():
@@ -203,6 +210,30 @@ def root_even_band(
         encoded = _root_decimal_floor(
             radicand, degree, exponent, max_state_bits, radix, label
         )
+        spent += source_work
+    if pairs == 1 and encoded.bit_length() <= 192:
+        import os
+        import sys
+
+        if (
+            os.environ.get("NUMBER_COMPILER_EXPERIMENTAL_CERTIFIED_RADIX_WINDOW") == "1"
+            and sys.byteorder == "little"
+            and 4 <= radix <= 16
+            and radix % 2 == 0
+            and width >= 3
+            and 8 * width <= max_work - spent
+        ):
+            from number_compiler.sequences.double_reverse.open_h_pair import (
+                checked_radix_window,
+                resolve_checked_radix_window,
+            )
+
+            action = resolve_checked_radix_window()
+            if action is not None:
+                spent += 8 * width
+                result = checked_radix_window(encoded, radix, multiplier, width, action)
+                if result is not None:
+                    return result
     row = bytearray(width)
     for index in range(width - 1, -1, -1):
         encoded, row[index] = divmod(encoded, radix)

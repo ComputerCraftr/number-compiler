@@ -6,6 +6,7 @@ import os
 from fractions import Fraction
 from typing import cast
 
+from number_compiler.arithmetic.fields.certified_floor_cache import PiFloorCheck
 from number_compiler.arithmetic.fields.certified_pi import PiOffset
 from number_compiler.resources.budget_exhausted import BudgetExhausted
 from number_compiler.sequences.double_reverse.radix_window import (
@@ -16,7 +17,6 @@ from number_compiler.sequences.double_reverse.radix_window import (
 from number_compiler.sequences.xor_rev8.fixed_marker_band import checked_high_zero_from
 from number_compiler.sequences.xor_rev8.fixed_marker_check import (
     FixedMarkerWitness,
-    PiFloorCheck,
     RootCanonicalityCheck,
     check_fixed_marker_witness,
 )
@@ -335,7 +335,7 @@ def _checked_query(
 
             if type(source) is not PiOffset or pi_floor is None:
                 raise TypeError("pi cost requires pi source")
-            pi_floor.read(source, precision, bits, charge_pi)
+            pi_floor.read(source, precision, bits, charge_pi, radix=8)
             pi_costs[precision] = total
         return pi_costs[precision]
 

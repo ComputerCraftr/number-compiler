@@ -1,0 +1,94 @@
+#ifndef NUMBER_COMPILER_CHECKED_RADIX_WINDOW_BINDING_HPP
+#define NUMBER_COMPILER_CHECKED_RADIX_WINDOW_BINDING_HPP
+
+#include "../native_common/certified_pi.hpp"
+#include "../native_common/python_unsigned_limbs.hpp"
+#include "open_even_h.hpp"
+#include <Python.h>
+#include <bit>
+#include <cstddef>
+#include <new>
+#include <span>
+#include <string>
+
+namespace checked_radix_window_binding {
+inline PyObject *call(PyObject * /*unused*/, PyObject *args) {
+    PyObject *encoded = nullptr;
+    PyObject *radix_object = nullptr;
+    PyObject *multiplier_object = nullptr;
+    PyObject *width_object = nullptr;
+    if (PyArg_ParseTuple(args, "OOOO:checked_radix_window", &encoded,
+                         &radix_object, &multiplier_object,
+                         &width_object) == 0) {
+        return nullptr;
+    }
+    if (PyLong_CheckExact(encoded) == 0 ||
+        PyLong_CheckExact(radix_object) == 0 ||
+        PyLong_CheckExact(multiplier_object) == 0 ||
+        PyLong_CheckExact(width_object) == 0) {
+        PyErr_SetString(PyExc_TypeError,
+                        "checked window requires exact integers");
+        return nullptr;
+    }
+    const long radix = PyLong_AsLong(radix_object);
+    if (PyErr_Occurred() != nullptr) {
+        return nullptr;
+    }
+    const long multiplier = PyLong_AsLong(multiplier_object);
+    if (PyErr_Occurred() != nullptr) {
+        return nullptr;
+    }
+    const long width = PyLong_AsLong(width_object);
+    if (PyErr_Occurred() != nullptr) {
+        return nullptr;
+    }
+    if (radix < 4 || radix > 16 || radix % 2 != 0 || multiplier < 2 ||
+        multiplier > radix || radix % multiplier != 0 || width < 3 ||
+        width > 4098) {
+        PyErr_SetString(PyExc_ValueError, "invalid open H window geometry");
+        return nullptr;
+    }
+    if constexpr (std::endian::native != std::endian::little) {
+        Py_RETURN_NONE;
+    }
+    number_compiler::native::certified_pi::Word word{};
+    const Py_ssize_t transferred =
+        number_compiler::native::read_unsigned_limbs(encoded, word);
+    if (transferred < 0) {
+        return nullptr;
+    }
+    if (static_cast<std::size_t>(transferred) > sizeof(word)) {
+        Py_RETURN_NONE;
+    }
+    try {
+        std::string window(static_cast<std::size_t>(width), '\0');
+        number_compiler::native::certified_pi::Stats stats{};
+        number_compiler::native::certified_pi::extract_digits(
+            word, static_cast<unsigned>(radix),
+            std::span<char>(window.data(), window.size()), stats);
+        const auto response =
+            open_even_h::apply(window, static_cast<int>(radix),
+                               static_cast<int>(multiplier), false);
+        PyObject *quotient =
+            number_compiler::native::write_unsigned_limbs(word);
+        if (quotient == nullptr) {
+            return nullptr;
+        }
+#if PY_VERSION_HEX >= 0x030D0000
+        // These count Python method callbacks, not CPython C-API transfers.
+        constexpr unsigned python_transfer_callbacks = 0;
+#else
+        constexpr unsigned python_transfer_callbacks = 2;
+#endif
+        return Py_BuildValue("(y#Ny#IIII)", window.data(),
+                             static_cast<Py_ssize_t>(window.size()), quotient,
+                             response.digits.data(),
+                             static_cast<Py_ssize_t>(response.digits.size()),
+                             stats.divisions, stats.division_chunks,
+                             response.pairs, python_transfer_callbacks);
+    } catch (const std::bad_alloc &) {
+        return PyErr_NoMemory();
+    }
+}
+} // namespace checked_radix_window_binding
+#endif

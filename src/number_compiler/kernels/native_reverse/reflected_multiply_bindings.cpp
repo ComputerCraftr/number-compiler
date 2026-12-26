@@ -2,11 +2,12 @@
 #include "c0_diagonal_aperture.hpp"
 #include "c0_pointed_aperture.hpp"
 #include "c0_suffix_residual.hpp"
+#include "checked_radix_window_binding.hpp"
 #include "decimal_edges.hpp"
 #include "five_wake_binding.hpp"
+#include "open_even_h.hpp"
 #include "open_period_fixed_binding.hpp"
 #include "open_period_source_binding.hpp"
-#include "packed_even_h.hpp"
 #include "periodic_edge_sweep.hpp"
 #include "periodic_rotor_binding.hpp"
 #include "q19_birth64.hpp"
@@ -203,48 +204,14 @@ PyObject *open_even_h_pair(PyObject * /*unused*/, PyObject *args) {
         }
     }
     try {
-        std::string result;
-        std::string ports;
-        result.reserve(static_cast<std::size_t>(size - 2));
-        const bool emit_ports = ports_object == Py_True;
-        if (emit_ports) {
-            ports.reserve(static_cast<std::size_t>(size - 2));
-        }
-        const int base = static_cast<int>(radix);
-        const int mul = static_cast<int>(multiplier);
-        const int divisor = base / mul;
-        const auto digit = [data](Py_ssize_t index) {
-            return static_cast<int>(static_cast<unsigned char>(data[index]));
-        };
-        const auto emit =
-            [&](const reflected_multiply::packed_even_h::Pair &pair,
-                bool high) {
-                result.push_back(static_cast<char>(high ? pair.cell / base
-                                                        : pair.cell % base));
-                if (emit_ports) {
-                    const auto &port = high ? pair.high : pair.low;
-                    ports.push_back(static_cast<char>(
-                        reflected_multiply::packed_even_h::token(port, mul,
-                                                                 divisor)));
-                }
-            };
-        Py_ssize_t index = 0;
-        for (; index + 3 < size; index += 2) {
-            const auto pair = reflected_multiply::packed_even_h::pair(
-                digit(index) + (base * digit(index + 1)),
-                digit(index + 2) + (base * digit(index + 3)), base, mul);
-            emit(pair, false);
-            emit(pair, true);
-        }
-        if (index + 2 < size) {
-            const auto pair = reflected_multiply::packed_even_h::pair(
-                digit(index) + (base * digit(index + 1)), digit(index + 2),
-                base, mul);
-            emit(pair, false);
-        }
-        return Py_BuildValue(
-            "y#y#", result.data(), static_cast<Py_ssize_t>(result.size()),
-            ports.data(), static_cast<Py_ssize_t>(ports.size()));
+        const auto response = open_even_h::apply(
+            std::string_view(data, static_cast<std::size_t>(size)),
+            static_cast<int>(radix), static_cast<int>(multiplier),
+            ports_object == Py_True);
+        return Py_BuildValue("y#y#", response.digits.data(),
+                             static_cast<Py_ssize_t>(response.digits.size()),
+                             response.ports.data(),
+                             static_cast<Py_ssize_t>(response.ports.size()));
     } catch (const std::bad_alloc &) {
         return PyErr_NoMemory();
     }
@@ -902,6 +869,12 @@ PyMethodDef methods[] = {
         open_period_source_binding::call,
         METH_VARARGS,
         "Propose a bounded open period and ordered H response.",
+    },
+    {
+        "checked_radix_window",
+        checked_radix_window_binding::call,
+        METH_VARARGS,
+        "Decompose a checked integer and advance its bounded open H window.",
     },
     {
         "open_even_h_pair",
