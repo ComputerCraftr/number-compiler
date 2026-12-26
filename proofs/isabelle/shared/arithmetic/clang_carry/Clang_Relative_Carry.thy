@@ -39,8 +39,8 @@ lemma clang_relative_cell_bounds:
   assumes multiplier: "multiplier = 2 \<or> multiplier = 5"
     and digits: "left < 10" "digit < 10" "right < 10"
   defines "base \<equiv> 10 div multiplier"
-    and "a \<equiv> multiplier * (digit mod base) + left div base"
-    and "b \<equiv> multiplier * (right mod base) + digit div base"
+    and "a \<equiv> multiplier * (digit mod (10 div multiplier)) + left div (10 div multiplier)"
+    and "b \<equiv> multiplier * (right mod (10 div multiplier)) + digit div (10 div multiplier)"
   shows "0 < base \<and> a < 10 \<and> b < 10 \<and>
     multiplier * (digit mod base) < 10 \<and>
     multiplier * (right mod base) < 10 \<and>
@@ -53,8 +53,11 @@ proof (cases "multiplier = 2")
     using digits by (simp_all add: div_less_iff_less_mult)
   have mods: "digit mod 5 < 5" "right mod 5 < 5" "a mod 5 < 5"
     by simp_all
+  have ab: "a = 2 * (digit mod 5) + left div 5"
+    "b = 2 * (right mod 5) + digit div 5"
+    using True by (simp_all add: a_def b_def)
   have aa: "a < 10" and bb: "b < 10"
-    using divs mods True q by (simp_all only: a_def b_def True q; linarith)
+    using divs mods ab by linarith+
   have bdiv: "b div 5 < 2" using bb by (simp add: div_less_iff_less_mult)
   show ?thesis using True q aa bb mods bdiv by (simp only: True q; linarith)
 next
@@ -65,8 +68,11 @@ next
     using digits by (simp_all add: div_less_iff_less_mult)
   have mods: "digit mod 2 < 2" "right mod 2 < 2" "a mod 2 < 2"
     by simp_all
+  have ab: "a = 5 * (digit mod 2) + left div 2"
+    "b = 5 * (right mod 2) + digit div 2"
+    using five by (simp_all add: a_def b_def)
   have aa: "a < 10" and bb: "b < 10"
-    using divs mods five q by (simp_all only: a_def b_def five q; linarith)
+    using divs mods ab by linarith+
   have bdiv: "b div 2 < 5" using bb by (simp add: div_less_iff_less_mult)
   show ?thesis using five q aa bb mods bdiv by (simp only: five q; linarith)
 qed
