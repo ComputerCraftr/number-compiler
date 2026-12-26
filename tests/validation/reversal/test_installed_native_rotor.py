@@ -61,8 +61,12 @@ def test_installed_rotor_and_console(
         assert counters["reflected_h_rotor_splices"] == 1
         assert counters["reflected_h_rotor_compositions"] == 8
         assert counters["reflected_h_cyclic_native_skipped"] == 127
-        assert counters["reflected_h_rotor_inlet_cells"] == 1200
-        assert counters["reflected_h_rotor_period_comparisons"] == 1214
+        # The prepared inlet is shared by admission and execution.
+        # Each packed cell owns two decimal digits of the 300 motifs.
+        assert counters["reflected_h_periodic_plan_preparations"] == 1
+        assert counters["reflected_h_periodic_plan_reuses"] == 1
+        assert counters["reflected_h_rotor_inlet_cells"] == 600
+        assert counters["reflected_h_rotor_period_comparisons"] == 607
         assert counters["reflected_h_rotor_source_cells"] == 258
         assert counters["reflected_h_rotor_edge_cells"] == 41024
         assert counters["reflected_h_rotor_stack_array_bytes"] == 8288
@@ -145,3 +149,47 @@ def test_installed_rotor_preserves_first_budget_refusal(
         outputs.append((result.returncode, result.stdout, result.stderr))
     assert outputs[0] == outputs[1]
     assert outputs[0][0] != 0
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize("multiplier", (2, 5))
+def test_installed_rotor_distinct_checked_slp_fringes(
+    multiplier: int, tmp_path: Path
+) -> None:
+    fixture = Path(__file__).with_name("installed_rotor_probe.py")
+    result = subprocess.run(
+        fixture_command(
+            installed_interpreter("native"),
+            fixture,
+            "--multiplier",
+            str(multiplier),
+            "--mode",
+            "native",
+            "--case",
+            "slp-fringes",
+            "--cache",
+            "fresh",
+        ),
+        cwd=tmp_path,
+        env=installed_environment(),
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=60,
+    )
+    packet = json.loads(result.stdout)
+    assert packet == {
+        "source_parts": [2, 2, 2],
+        "source_length": 604,
+        "output_length": 732,
+        "full_literal_match": True,
+        "native_calls": 1,
+        "cap_refused_before_native": True,
+        "stats": {
+            "splices": 1,
+            "compositions": 8,
+            "source_cells": 262,
+            "edge_visits": 41536,
+            "witness_comparisons": 8,
+        },
+    }

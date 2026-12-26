@@ -21,11 +21,128 @@ from number_compiler.api.reverse_payloads import (
 )
 
 
+def distinct_fringe_probe(multiplier: int, module: object) -> None:
+    """Check a finite SLP source, both physical fringes, and cap refusal."""
+    from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
+    from number_compiler.arithmetic.automata.temporal_cone import (
+        CarrySpacetimePower,
+        TemporalSquareScratchCapacityRefused,
+        TemporalSquareScratchReservation,
+    )
+    from number_compiler.arithmetic.carry.reflected_h_periodic import (
+        periodic_cell_parts,
+        periodic_kernels,
+        periodic_rotor_kernel,
+    )
+    from number_compiler.arithmetic.carry.reflected_h_power import padded_h_cell
+    from number_compiler.arithmetic.carry.reflected_h_slp_summary import (
+        exact_periodic_cell_source,
+    )
+    from number_compiler.resources.ledger import ResourceLedger
+    from number_compiler.resources.owned_memo import LedgerReservation
+
+    motif = (14, 85) if multiplier == 2 else (15, 84)
+    source: tuple[int, ...] = (23, 41) + motif * 300 + (62, 37)
+    parts = periodic_cell_parts(source)
+    if parts is None or parts != (2, 2, 2):
+        raise ValueError("source fringe or repeated middle changed")
+    calls: list[str] = []
+
+    def profile(_frame: FrameType, event: str, arg: object) -> None:
+        if event == "c_call" and getattr(arg, "__self__", None) is module:
+            name = getattr(arg, "__name__", None)
+            if type(name) is str:
+                calls.append(name)
+
+    def execute(cap: int | None) -> tuple[tuple[int, ...] | None, dict[str, int]]:
+        ledger = ResourceLedger(max_nodes=cap, max_cache_entries=cap)
+        owner = ledger.register("distinct-rotor", "scratch")
+        arena = LedgerSLPArena(ledger, "distinct-rotor", "grammar")
+        try:
+            root = exact_periodic_cell_source(arena, source, parts)
+            if arena.materialize(root) != source:
+                raise AssertionError("SLP did not preserve the checked source")
+            actions = periodic_kernels(multiplier)
+            rotor = periodic_rotor_kernel(multiplier)
+            if actions is None or rotor is None:
+                raise ValueError("installed native rotor missing")
+            with TemporalSquareScratchReservation(
+                LedgerReservation(ledger, owner)
+            ) as scratch:
+                bank = CarrySpacetimePower(
+                    scratch,
+                    None,
+                    None,
+                    cell_action=lambda left, right: padded_h_cell(
+                        left, right, multiplier
+                    ),
+                    ring_batch=actions[0],
+                    ring_edges=actions[1],
+                    ring_rotor=rotor,
+                )
+                try:
+                    result = bank.advance_blocks_slp(arena, root, 128)
+                    output = arena.materialize(result)
+                    stats = bank.stats
+                    return output, {
+                        "splices": stats.cyclic_rotor_splices,
+                        "compositions": stats.cyclic_rotor_compositions,
+                        "source_cells": stats.cyclic_rotor_source_cells,
+                        "edge_visits": stats.cyclic_rotor_edge_cells,
+                        "witness_comparisons": stats.cyclic_rotor_witness_comparisons,
+                    }
+                finally:
+                    bank.release_temporary_storage()
+        except TemporalSquareScratchCapacityRefused:
+            if cap is None:
+                raise
+            return None, {}
+        finally:
+            arena.dispose()
+            ledger.mark_disposed(owner)
+
+    try:
+        sys.setprofile(profile)
+        actual, stats = execute(None)
+        if calls != ["periodic_rotor_splice"]:
+            raise AssertionError("expected one real native rotor entry")
+        calls.clear()
+        refused, _ = execute(80)
+        if refused is not None or calls:
+            raise AssertionError("scratch cap did not refuse before native work")
+    finally:
+        sys.setprofile(None)
+    expected: tuple[int, ...] = source + (0,) * 128
+    for _ in range(128):
+        expected = tuple(
+            padded_h_cell(expected[index - 1] if index else 0, value, multiplier)
+            for index, value in enumerate(expected)
+        )
+    if actual != expected:
+        raise AssertionError("native SLP differs from literal finite sweeps")
+    print(
+        json.dumps(
+            {
+                "source_parts": list(parts),
+                "source_length": len(source),
+                "output_length": len(expected),
+                "full_literal_match": True,
+                "native_calls": 1,
+                "cap_refused_before_native": True,
+                "stats": stats,
+            },
+            sort_keys=True,
+        )
+    )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--multiplier", type=int, choices=(2, 5), required=True)
     parser.add_argument("--mode", choices=("native", "pure"), required=True)
-    parser.add_argument("--case", choices=("rotor", "short", "miss"), required=True)
+    parser.add_argument(
+        "--case", choices=("rotor", "short", "miss", "slp-fringes"), required=True
+    )
     parser.add_argument("--cache", choices=("fresh", "polluted"), required=True)
     args = parser.parse_args()
     if (
@@ -61,6 +178,11 @@ def main() -> None:
         raise ValueError("native rotor binding missing")
     if args.mode == "pure" and module is not None:
         raise ValueError("pure wheel unexpectedly has native binding")
+    if args.case == "slp-fringes":
+        if args.mode != "native" or module is None:
+            raise ValueError("distinct fringe test requires the native rotor")
+        distinct_fringe_probe(args.multiplier, module)
+        return
     motif = (
         ("4158" if args.multiplier == 2 else "5148") if args.case != "miss" else "1234"
     )
