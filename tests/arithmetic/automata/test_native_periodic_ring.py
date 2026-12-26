@@ -14,11 +14,14 @@ from number_compiler.resources.owned_memo import LedgerReservation
 
 @pytest.mark.parametrize("walk_mode", ("off", "on", "blocked", "limit", "capped"))
 @pytest.mark.parametrize("multiplier", (2, 5))
-@pytest.mark.parametrize("span", (1, 2, 4, 8, 16))
+@pytest.mark.parametrize(
+    ("span", "repetitions"), ((1, 32), (2, 32), (4, 32), (8, 32), (16, 32), (64, 33))
+)
 @pytest.mark.parametrize("fringe", (((), ()), ((7, 3), (9, 0))))
 def test_native_seam_interface_matches_literal(
     multiplier: int,
     span: int,
+    repetitions: int,
     fringe: tuple[tuple[int, ...], tuple[int, ...]],
     walk_mode: str,
     monkeypatch: pytest.MonkeyPatch,
@@ -73,12 +76,12 @@ def test_native_seam_interface_matches_literal(
     arena = LedgerSLPArena(ledger, "native-periodic-test", "grammar")
     prefix, suffix = fringe
     motif = (11, 64, 27)
-    source = prefix + motif * 32 + suffix
+    source = prefix + motif * repetitions + suffix
     try:
         root = arena.concat_many(
             (
                 arena.word(prefix),
-                arena.repeat(arena.word(motif), 32),
+                arena.repeat(arena.word(motif), repetitions),
                 arena.word(suffix),
             )
         )
@@ -98,8 +101,12 @@ def test_native_seam_interface_matches_literal(
                 assert arena.materialize(output) == bank.advance_blocks(source, span)
                 counters = ledger.counters
                 expected_digits = 2 * span + len(prefix) + len(suffix) + len(motif)
+                overlap = max(0, 2 * span - len(motif) * repetitions)
                 if walk_mode == "on":
-                    assert counters["reflected_h_source_walk_digits"] == expected_digits
+                    assert (
+                        counters["reflected_h_source_walk_digits"]
+                        == expected_digits - overlap
+                    )
                     assert (
                         0
                         < counters["reflected_h_source_walk_nodes"]

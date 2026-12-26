@@ -96,14 +96,19 @@ def _walk_periodic_fringes(
         try:
             with closing(walk(root, 0, left_len)) as symbols:
                 left = bytes(symbols)
-            with closing(walk(root, right_start, cells)) as symbols:
-                right = bytes(symbols)
+            # Both halos address the same authenticated root. Reuse only the
+            # actual overlap; the unshared suffix still has its own walk.
+            overlap = max(0, left_len - right_start)
+            with closing(walk(root, max(left_len, right_start), cells)) as symbols:
+                right = (
+                    left[right_start:] + bytes(symbols) if overlap else bytes(symbols)
+                )
             with closing(walk(motif, 0, motif_length)) as symbols:
                 word = tuple(symbols)
         except _FringeWalkLimit:
             arena.ledger.bump(carry_keys.REFLECTED_H_SOURCE_WALK_FALLBACKS)
             return None
-        arena.ledger.bump(carry_keys.REFLECTED_H_SOURCE_WALK_DIGITS, digits)
+        arena.ledger.bump(carry_keys.REFLECTED_H_SOURCE_WALK_DIGITS, digits - overlap)
         return left, right, word
     finally:
         arena.ledger.bump(carry_keys.REFLECTED_H_SOURCE_WALK_TASKS, tasks)
