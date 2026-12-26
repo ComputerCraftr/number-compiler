@@ -26,11 +26,41 @@ proof (unfold rail4_componentwise_def, intro allI impI)
   have following: "U ! Suc i \<subseteq> V ! Suc i" if "i < 13"
     using sub that by (auto simp: rail4_componentwise_def)
   show "rail4_image right grow edge U ! i \<subseteq> rail4_image right grow edge V ! i"
-    unfolding rail4_image_def
-    apply (simp only: at_index)
-    using here previous following ix
-    by (cases "right \<and> \<not> grow"; cases "i=0"; cases "i=13";
-        auto intro!: join_mono image_mono; (blast | arith))
+  proof (cases "right \<and> \<not> grow")
+    case True
+    note forward = True
+    show ?thesis
+    proof (cases "i = 13")
+      case True
+      have last: "U ! 13 \<subseteq> V ! 13" using here True by simp
+      show ?thesis
+        by (simp only: rail4_image_def at_index if_P[OF forward] if_P[OF True];
+            use last in blast)
+    next
+      case False
+      have lt: "i < 13" using ix False by arith
+      show ?thesis
+        by (simp only: rail4_image_def at_index if_P[OF forward] if_not_P[OF False];
+            rule join_mono[OF here following[OF lt]])
+    qed
+  next
+    case False
+    note backward = False
+    show ?thesis
+    proof (cases "i = 0")
+      case True
+      have zero: "U ! 0 \<subseteq> V ! 0" using here True by simp
+      show ?thesis
+        by (simp only: rail4_image_def at_index if_not_P[OF backward] if_P[OF True];
+            rule image_mono[OF zero])
+    next
+      case False
+      have pos: "0 < i" using False by simp
+      show ?thesis
+        by (simp only: rail4_image_def at_index if_not_P[OF backward] if_not_P[OF False];
+            rule join_mono[OF previous[OF pos] here])
+    qed
+  qed
 qed
 
 lemma rail4_block_componentwise:
