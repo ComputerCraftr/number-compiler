@@ -25,7 +25,6 @@ lemma emit_step_fixed_block:
   using assms
   by (induction n) (auto simp: emit_step_append Let_def)
 
-
 ML \<open>
   val checked = @{thms emit_step_append emit_step_fixed_block};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)

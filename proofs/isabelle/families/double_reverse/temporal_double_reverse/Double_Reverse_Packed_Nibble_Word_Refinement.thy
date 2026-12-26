@@ -664,7 +664,6 @@ lemma double_reverse_packed_nibble_source_planes_tuple:
   using double_reverse_packed_nibble_planes_source_exact[OF digits]
   by (simp add: double_reverse_packed_nibble_source_planes_def)
 
-
 definition double_reverse_nibble_source_base :: "nat list \<Rightarrow> nat list" where
   "double_reverse_nibble_source_base source_digits =
     map double_reverse_nibble_base
@@ -769,7 +768,6 @@ next
         double_reverse_nibble_lane_result_def)
 qed
 
-
 lemma double_reverse_nibble_base_at_most_eight:
   assumes decimal: "d < 10"
   shows "double_reverse_nibble_base d \<le> 8"
@@ -858,7 +856,6 @@ proof (intro allI impI)
     using lane_bound
     by (simp only: candidate_value overflow_value)
 qed
-
 
 ML \<open>
   val checked = @{thms

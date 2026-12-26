@@ -140,7 +140,6 @@ corollary double_reverse_slp_shift_cells_exact:
       (double_reverse_source_slp_word source)"
   by (rule double_reverse_adjacent_slp_exact)
 
-
 theorem reflected_compiled_slp_interval_exact:
   assumes multiplier: "m = 2 \<or> m = 5"
     and interval: "start_index \<le> end_index"

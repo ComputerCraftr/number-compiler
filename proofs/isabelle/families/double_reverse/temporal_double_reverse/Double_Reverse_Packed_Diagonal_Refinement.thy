@@ -639,7 +639,6 @@ proof -
     by simp
 qed
 
-
 definition double_reverse_unpack16 :: "nat \<Rightarrow> int \<Rightarrow> nat list" where
   "double_reverse_unpack16 width packed_word =
     map (\<lambda>i. nat (double_reverse_packed_nibble_value packed_word i))
@@ -844,7 +843,6 @@ proof -
   show ?thesis
     by (rule trans[OF state_matches integer_exact])
 qed
-
 
 theorem double_reverse_packed_diagonal_causal_window_exact:
   assumes extent: "start + window_width + 2*steps \<le> length source"

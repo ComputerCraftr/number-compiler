@@ -120,7 +120,6 @@ lemma six_seam_11:
   using seam_right[where u="([1, 4, 3, 5, 1, 2, 0, 4, 3, 5, 1, 2]::nat list)" and x="([0]::nat list)" and a="([0, 4, 3, 5, 1, 2]::nat list)" and c="([4, 3, 5, 1, 2, 0]::nat list)" and q="([0, 4, 3, 5, 1, 0, 4, 2, 4, 1, 3, 1, 4, 2, 4, 1, 3]::nat list)" and v="([4, 3, 5, 1, 0]::nat list)" and b="([1, 4, 2, 4, 1, 3]::nat list)" and d="([4, 2, 4, 1, 3, 1]::nat list)" and y="([4, 2, 4, 1, 3, 1, 4, 2, 4, 1, 3]::nat list)" and r="([1, 4, 2, 4, 1, 3, 3]::nat list)" and n=n]
   by (simp add: append_assoc)
 
-
 ML \<open>
   val checked = @{thms repeat_conjugate_left repeat_conjugate_right seam_left seam_right six_seam_0 six_seam_1 six_seam_2 six_seam_3 six_seam_4 six_seam_5 six_seam_6 six_seam_7 six_seam_8 six_seam_9 six_seam_10 six_seam_11};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)

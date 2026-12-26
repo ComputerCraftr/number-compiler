@@ -136,7 +136,6 @@ lemma six_drop_leading_zero_value:
   "six_msd_value (dropWhile ((=) 0) xs) = six_msd_value xs"
   by (induction xs) (auto simp: six_msd_value_def six_lsd_value_append)
 
-
 lemma six_physical_known:
   assumes "emit_step six_digit 0 xs = (carry, out)"
   shows "six_physical xs = (let raw = (if carry = 0 then [] else [carry]) @ rev out;

@@ -352,7 +352,6 @@ proof -
     by (rule double_reverse_physical_mixed_adic_projection_step[OF edge inward projection])
 qed
 
-
 definition double_reverse_word_border :: "nat list \<Rightarrow> double_reverse_boundary_edge" where
   "double_reverse_word_border word =
     (hd word, hd (tl word), hd (tl (rev word)), last word)"

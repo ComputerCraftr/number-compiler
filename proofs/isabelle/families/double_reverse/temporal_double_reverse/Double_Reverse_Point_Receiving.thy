@@ -260,7 +260,6 @@ ML \<open>
   val _ = if Thm_Deps.has_skip_proof checked then error "interior skips proofs" else ();
 \<close>
 
-
 definition rev10_gate_pair :: "nat \<Rightarrow> nat \<Rightarrow> nat \<times> nat" where
   "rev10_gate_pair s d =
     (let x = 2 * (s mod 5) + d div 5

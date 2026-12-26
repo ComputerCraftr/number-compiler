@@ -386,7 +386,6 @@ proof -
         simp)
 qed
 
-
 lemma six_iter_add:
   "six_iter (n + k) = (six_physical ^^ k) (six_iter n)"
   by (induction k) (simp_all add: add_Suc_right)
@@ -552,7 +551,6 @@ proof -
     apply (subst six_seed_phase_10)
     by (cases j) (simp_all only: six_phase_10_zero six_phase_10_positive)
 qed
-
 
 ML \<open>
   val checked = @{thms six_iter_add funpow_twelve_explicit six_cycle_step_zero six_cycle_step_positive six_seed_cycle six_left_carry_6 six_left_carry_7 six_left_carry_8 six_left_carry_9 six_left_carry_10 six_left_carry_11 six_right_carry_6 six_right_carry_7 six_right_carry_8 six_right_carry_9 six_right_carry_10 six_right_carry_11 six_phase_6_zero six_phase_6_positive six_phase_7_zero six_phase_7_positive six_phase_8_zero six_phase_8_positive six_phase_9_zero six_phase_9_positive six_phase_10_zero six_phase_10_positive six_phase_11_zero six_phase_11_positive six_seed_phase_0 six_seed_phase_1 six_seed_phase_2 six_seed_phase_3 six_seed_phase_4 six_seed_phase_5 six_seed_phase_6 six_seed_phase_7 six_seed_phase_8 six_seed_phase_9 six_seed_phase_10 six_seed_phase_11};

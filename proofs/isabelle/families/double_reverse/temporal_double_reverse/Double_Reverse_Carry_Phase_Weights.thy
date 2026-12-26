@@ -672,7 +672,6 @@ proof -
   show ?thesis using result by simp
 qed
 
-
 ML \<open>
   val checked = @{thms double_reverse_f5_weighted_counts_join
     double_reverse_f5_power_phase
