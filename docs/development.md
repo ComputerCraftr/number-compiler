@@ -805,6 +805,17 @@ imports or mix different semantic contracts.
 
 ## Execution and proof ownership
 
+Count proof failures by goal and hypotheses across commits. After three
+failures, record the exact obligation and assumptions, then change the
+proof decomposition, induction or type bridge before retrying. On a fourth
+failure, report the unmet side condition and give the slot to an independent
+checked foundation. Keep each receipt with its original revision.
+
+For a powered route, compare composition with a small literal oracle and
+bound actual registry work. Exercise fallback and the first intermediate budget
+refusal separately. An admitted seed-one base-six request must execute no
+chronological steps.
+
 Production `arithmetic` owns parameterized mathematical laws, `hashlife` owns
 generic scheduler/application machinery, and `resources` owns accounting and
 lifetimes. Those layers must not import `sequences`, including through local or

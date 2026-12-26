@@ -190,3 +190,22 @@ recomputes the source prefix, first product, lower prefix, ordered digit
 pairs, carry interval and output digits. The Isabelle issuer theorem checks
 the mathematical witness model. The Python implementation and its resource
 accounting have separate executable tests.
+
+## Checked source and native-query scope
+
+For the fixed-marker two-tick oracle, `120+pi` has integer part 123 decimal,
+which is 173 in octal. The checked octal prefixes are `425.551633…` for ×2
+and `7247.400656…` for ×3. Equality of the two carries above the finite
+integer part proves subsequent equality and zero output; equal residues alone
+are used only with the checked common high digit. Isabelle's signed Machin
+bounds and equal-endpoint quotient theorem connect the stated enclosure to an
+exact floor. Python's acquisition loop, early break and budget accounting
+remain separately tested executable behavior.
+
+The explicit `NUMBER_COMPILER_EXPERIMENTAL_XOR_RATIONAL_QUERY=1` route admits
+bounded proper positive rational inputs for both ×2 and ×3, denominator at most
+255. It uses one native query and three independent Python witness checks.
+For ×3, a denominator divisible by 3 or a synchronization longer than the
+admitted bound falls back. It is disabled by default. The compiled-source
+capture at `bebdcbdec` binds the selected call to `std::bit_width`; it does
+not verify the standard library implementation or machine code.

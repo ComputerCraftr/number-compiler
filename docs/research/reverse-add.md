@@ -1125,3 +1125,15 @@ Reversing the same finite approximation twice gives a different limit.
 A terminating fraction keeps its minimal initial radix scale through the
 integer steps. The same rule applies when a repeating source first terminates.
 Step and state budgets apply to both paths.
+
+### Open source phase boundary
+
+Exact rationals, including perfect roots, use the existing reverse-add route.
+Nonperfect roots and π offsets still need a source-linked reversal phase. For
+fractional radix-`b` digits `d_n`, normalized reversed cuts obey
+`r_n = (d_n + r_(n-1)) / b`. If all cuts converged, the integer digits
+`d_n = b*r_n - r_(n-1)` would converge and thus eventually be constant,
+making the source rational. A whole-period subsequence works for a repeating
+rational; it does not specify an observation or phase for an irrational
+source. The strict expected-failure diagnostic in
+`tests/api/pi_reverse_add_obligation.py` is not an acceptance receipt.

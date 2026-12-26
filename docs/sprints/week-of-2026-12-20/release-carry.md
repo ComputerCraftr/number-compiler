@@ -8,7 +8,7 @@ Period: 2026-12-20 through 2026-12-26 (Sunday–Saturday).
 
 Make release checks resumable without treating a partial run as a pass, and
 use certified small boundaries only for the reads they actually cover. This
-record covers work through December 24.
+record covers scoped work through December 26.
 
 ## Changes
 
@@ -69,6 +69,70 @@ selection rules and opt-out.
 - **√2.** Linear and quadratic witness work remains research
   (`2b9d2a7c3`). The unconditional assembly of all eight witnesses and
   the output binding remain open.
+
+## December 25–26: scoped integration and evidence
+
+- The source quotient's ordered action, finite depth and dead closure are
+  checked (`3f535bd32`). A global one-live-child theorem and historical
+  selector correspondence remain open. The [Comma research record](../../research/comma.md)
+  distinguishes the offline comparison from kernel authority.
+- The ×5 physical border work checks the fourth-digit parity controls and
+  derives the first suffix (`c4a179cc6`). The subsequent three-digit physical
+  faces and next inlet are reissued under the actual width (`edb7f6988`);
+  neither establishes autonomous repetition.
+- The opt-in bounded rational XOR query supports both ×2 and ×3 for proper
+  positive fractions with denominator at most 255 (`1c9f10204`, `01e609572`).
+  It independently checks three witnesses. A ×3 denominator divisible by 3
+  or unresolved long synchronization falls back. Default admission remains
+  off: the cold CLI measured about 115 ms without it and 117 ms with it.
+  The installed native staged unit run checked 17,350 cases in 127.38 s. The
+  cold import assertion uses the tracked console fixture (`0b715b233`).
+  The Clang capture binds the source call to `std::bit_width` only; it does
+  not verify the standard library implementation (`bebdcbdec`).
+- The 11-file reversal whitespace batch `966eae355` used native token and
+  command-span comparisons and checked eight sessions. Earlier `5eda8b1cc`
+  checked two leaves; `ad44114e3` checked three leaves and rejected a changed
+  comment. At `2524ba862`, 193 candidates passed outer token comparison, and
+  a 24-theory batch checked ten affected sessions. Standalone ML and the
+  remaining candidate theories were not covered by those proof checks.
+- The incoming-commit policy at `fbba8dd77` applies to the main landing
+  range. The release certificate at `76c4c2b8e` is not extended by later
+  scoped evidence. Proof and dispatch checks, including failure escalation
+  and resource deadlines, are defined in the [development guide](../../development.md).
+
+### Other measured boundaries
+
+At `8f217707c`, the wide ×5 example at tick 2049 matched the full
+121,281-digit oracle after preparing one inlet; it still counted 2,625,712
+local cells. The rotating interior example powered 127 skipped transitions,
+while its fringes used 41,024 chronological cell updates (`a6bc93a67`).
+Neither figure is a whole-query logarithmic bound. The pure-period 1/257
+native query acquired 256 digits and used 257 local cells in one call per
+pair. Its native API was faster on measured long inputs, but the cold CLI
+was about 2% slower and short calls about 5% slower (`5e8a6b51b`,
+`d5588c72b`).
+
+For the fixed-marker XOR issuer, installed rational, root and π controls
+used three checked reads, with one opt-in native call on the native wheel and
+none on pure (`3501ef51d`). Source-prefix reuse reduced acquisition calls
+from 385 to 114 without removing 23 independent witness checks (`9fff5f242`).
+The earlier ×2-only rational API measured 75–77 µs versus 130–138 µs without
+the experiment, while cold console medians increased from 115 to 132 ms
+(`eac03c3fe`). These are scoped measurements, not guarantees for other inputs.
+
+The height quotient cleanup removed repeated literal inputs without replacing
+the four mask checks (`d9ec09b4f`, `bead25999`). Shared carry arithmetic was
+reused by Antihydra and Comma (`4b136a566`, `de7377d75`); the Comma Vieta
+check did not validate all 319 declared descendants. The six-step Mahler
+safety fold retains all seven interval bounds and its finite residue
+partition (`b5d9330af`).
+
+## Historical ledger
+
+The [previous proof-to-production ledger at `8d09fd7e0`](https://github.com/ComputerCraftr/number-compiler/blob/8d09fd7e0d430b57c0b5ca0f50895d03bcf3ec2f/docs/proved-to-production.md)
+retains the detailed donor lineage, earlier scoped measurements and historical
+proof-work audit. The current ledger is a status index; this pinned record does
+not extend any release receipt or change an open proof boundary.
 
 ## Established results
 

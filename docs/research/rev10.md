@@ -505,3 +505,56 @@ first copy consumes the incoming seam. Every subsequent copy consumes the
 exit of the preceding copy. Reading the other end of a word changes the input
 order. Physical zero trimming occurs before the final multiplication, which
 may itself produce a trailing zero.
+
+## Physical rail and height boundaries
+
+The six finite RUP sources cover 12/108, 37/188, 97/157, 97/158,
+196/151 and 196/152. Their commitment signs and clause order are checked;
+source-table equality and decoded inclusion do not by themselves identify a
+physical window. The reconstructed source trace and two laps are bounded
+chronological work, not an all-future theorem. At `e57f56063` the six inputs
+contributed 1,536 commitment signs. At `eb48db0c3` a shared ordered row join
+replaced the Python HOL renderer; 222 words and 136 rows were compared to the
+prior revision. At `da6ac391c` a shared block owner retained 2,968 clauses,
+279 selected clauses and separate original and remapped hints across four
+refutations. These are finite certificate checks, not a replacement for source
+phase, feedback or both exterior inlet transitions.
+
+For 196/151 the guard fixes all 150 leading digits at ticks 3005 and 3389
+(`433faff67`). The physical prefix driver therefore returns every 384 ticks;
+its lap endpoint windows lie in the decoded anchor rows. The first two coupled
+steps admit both exterior bits, but do not establish all intermediate bucket
+images or equality of phase covers. For 196/152, the independently checked
+768-tick physical return and overlap lift place all thirteen five-digit
+windows in their anchor rows at each lap (`4ca7a0e77`); the narrower terminal
+image inclusion is separate. Seed 12 has ten ordered windows at every
+576-tick lap from tick 1576. Seed 37's tick-3181 entry covers its 17 windows;
+its full lap and trace equivalence remain open.
+
+The four height witnesses share a scale and bracket. At `bead25999` the
+kernel checked each quotient and bounded remainder for
+`Z_i = (2^i * T) div 1000`, where `T = floor(sqrt(2) * 10^1002)`, removing
+4,001 literal digits and two 1,001-digit scale expansions. The downstream
+mask sessions were not part of that check. Each of four 999-digit masks has
+its own nine-digit block checks in four shards; the leading-zero counts are
+6, 0, 0 and 3. The 36 matrix coefficients and their Gram and determinant
+obligations remain distinct.
+
+For the padded two-step output `8*sqrt(2) - 198*height_mask 1`,
+`cb8ac40bb` proves irrationality, including the alternate all-nines case.
+The ordinary continued fraction has a positive fractional remainder at every
+step (`dd688f381`), hence does not terminate. Equal coefficient tails give
+equal complete quotients (`1fa24cc80`); a repeated positive-index quotient
+implies a nonzero integer quadratic relation (`4c481c104`, `465ba066c`).
+These facts do not establish non-eventual periodicity or exclude membership
+in ℚ(√2). The Y1 bound excludes only relations whose coefficients have
+absolute value at most `10^332`. An aperiodic-mask existence result does not
+identify mask 1, and the five-mask equivalence retains a conjectural premise.
+The Mahler coefficient machinery has no source theorem binding it to this
+ordinary continued fraction.
+
+The five-reverse width observer remains a one-shot source-bound admission.
+Equal width effects for 2580003 and 2580004 have clearances 4 and 3; 25801
+reaches head 312 but fails its next inlet. The 2800503360 and 2800509360
+sources also share the retained head and low port while producing different
+next heads. These controls prevent a width-only repeat claim.
