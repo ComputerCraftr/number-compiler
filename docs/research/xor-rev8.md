@@ -199,7 +199,13 @@ and `7247.400656…` for ×3. Equality of the two carries above the finite
 integer part proves subsequent equality and zero output; equal residues alone
 are used only with the checked common high digit. Isabelle's signed Machin
 bounds and equal-endpoint quotient theorem connect the stated enclosure to an
-exact floor. Python's acquisition loop, early break and budget accounting
+exact floor. Their generic arithmetic lives in the shared
+[arctangent bounds](../../proofs/isabelle/shared/arithmetic/real_source/Shared_Atan_Bounds.thy),
+[scaled Machin enclosure](../../proofs/isabelle/shared/arithmetic/real_source/Shared_Machin_Scaled.thy),
+[floor](../../proofs/isabelle/shared/arithmetic/real_source/Shared_Machin_Floor.thy), and
+[loop-step](../../proofs/isabelle/shared/arithmetic/real_source/Shared_Atan_Loop.thy)
+theories; the octal witness and source binding remain XOR-specific. Python's
+acquisition loop, early break and budget accounting
 remain separately tested executable behavior.
 
 The explicit `NUMBER_COMPILER_EXPERIMENTAL_XOR_RATIONAL_QUERY=1` route admits

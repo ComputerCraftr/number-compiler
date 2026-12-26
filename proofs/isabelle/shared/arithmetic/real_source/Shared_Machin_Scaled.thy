@@ -1,5 +1,5 @@
-theory XOR_Reverse_Octal_Pi_Scaled
-  imports XOR_Reverse_Octal_Pi_Witness.XOR_Reverse_Octal_Pi_Witness
+theory Shared_Machin_Scaled
+  imports Shared_Atan_Bounds
 begin
 
 text \<open>The finite signed quotient arithmetic used by the pi source.
@@ -183,7 +183,7 @@ proof -
   obtain h where n: "n = 2*h" using even by (rule evenE)
   have positive: "(0::real) < 1 / real q" and upper: "(1::real) / real q \<le> 1"
     using q by (simp_all add: divide_le_eq)
-  note bounds = octal_pi_arctan_bounds[OF positive upper, of h]
+  note bounds = real_atan_alternating_bounds[OF positive upper, of h]
   show "atan_exact_partial q n \<le> arctan (1 / real q)"
     using bounds(1) by (simp add: atan_exact_partial_def n mult.commute)
   show "arctan (1 / real q) \<le> atan_exact_partial q n +
@@ -201,8 +201,8 @@ proof -
   have next_power: "2*Suc h = Suc n" using n by arith
   have positive: "(0::real) < 1 / real q" and upper: "(1::real) / real q \<le> 1"
     using q by (simp_all add: divide_le_eq)
-  note lower = octal_pi_arctan_bounds(1)[OF positive upper, of "Suc h"]
-  note upper_bound = octal_pi_arctan_bounds(2)[OF positive upper, of h]
+  note lower = real_atan_alternating_bounds(1)[OF positive upper, of "Suc h"]
+  note upper_bound = real_atan_alternating_bounds(2)[OF positive upper, of h]
   have lower': "(\<Sum>k<Suc n. (-1)^k *
       (1 / real (k*2+1) * (1 / real q)^(k*2+1))) \<le> arctan (1 / real q)"
     using lower by (simp only: next_power)

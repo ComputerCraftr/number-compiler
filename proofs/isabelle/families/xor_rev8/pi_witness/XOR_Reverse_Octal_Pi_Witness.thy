@@ -1,5 +1,6 @@
 theory XOR_Reverse_Octal_Pi_Witness
   imports XOR_Reverse_Octal_Enclosed_Source.XOR_Reverse_Octal_Enclosed_Source
+    Shared_Real_Source.Shared_Atan_Bounds
 begin
 
 text \<open>One bounded source prefix from the actual fixed-marker issuer at
@@ -7,26 +8,6 @@ text \<open>One bounded source prefix from the actual fixed-marker issuer at
 witnesses; no Python refinement or general Machin implementation theorem is
 asserted. The finite issuer core is checked independently of the source;
 the proved enclosure binds its source digits to pi itself.\<close>
-
-lemma octal_pi_arctan_bounds:
-  fixes x :: real
-  assumes x: "0 < x" "x \<le> 1"
-  shows "(\<Sum>k<2*n. (-1)^k * (1 / real (k*2+1) * x^(k*2+1))) \<le> arctan x"
-    "arctan x \<le> (\<Sum>k<2*n+1. (-1)^k * (1 / real (k*2+1) * x^(k*2+1)))"
-proof -
-  have unit: "\<bar>x\<bar> \<le> 1" using x by simp
-  have zero: "(\<lambda>k. 1 / real (k*2+1) * x^(k*2+1)) \<longlonglongrightarrow> 0"
-    by (rule zeroseq_arctan_series[OF unit])
-  have mono: "monoseq (\<lambda>k. 1 / real (k*2+1) * x^(k*2+1))"
-    by (rule monoseq_arctan_series[OF unit])
-  have pos: "0 < 1 / real (0*2+1) * x^(0*2+1)" using x by simp
-  note alternating = summable_Leibniz(2)[OF zero mono, THEN mp, OF pos, THEN spec, of n]
-  note series = arctan_series[OF unit]
-  show "(\<Sum>k<2*n. (-1)^k * (1 / real (k*2+1) * x^(k*2+1))) \<le> arctan x"
-    using alternating by (simp add: series)
-  show "arctan x \<le> (\<Sum>k<2*n+1. (-1)^k * (1 / real (k*2+1) * x^(k*2+1)))"
-    using alternating by (simp add: series)
-qed
 
 lemma octal_pi_eight_place_bounds:
   "(314159265/100000000::real) \<le> pi"
@@ -36,7 +17,7 @@ proof -
     using machin by simp
   show "(314159265/100000000::real) \<le> pi" "pi < (314159266/100000000::real)"
     unfolding ident
-    using octal_pi_arctan_bounds[of "1/5" 4] octal_pi_arctan_bounds[of "1/239" 4]
+    using real_atan_alternating_bounds[of "1/5" 4] real_atan_alternating_bounds[of "1/239" 4]
     by (simp_all add: eval_nat_numeral)
 qed
 
@@ -148,7 +129,7 @@ lemma octal_pi_120_wrong_prefix:
   using octal_pi_120_eight_place_floor by simp
 
 ML \<open>
-  val checked = @{thms octal_pi_arctan_bounds octal_pi_eight_place_bounds
+  val checked = @{thms real_atan_alternating_bounds octal_pi_eight_place_bounds
     octal_pi_120_eight_place_floor octal_pi_120_positive octal_pi_120_witness2_def
     octal_pi_120_witness3_def octal_pi_120_witness_floor octal_pi_120_witness_source
     octal_pi_120_decode octal_pi_120_product octal_pi_120_core octal_pi_120_source

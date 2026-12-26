@@ -1,5 +1,5 @@
-theory XOR_Reverse_Octal_Pi_Loop_Step
-  imports XOR_Reverse_Octal_Pi_Scaled.XOR_Reverse_Octal_Pi_Scaled
+theory Shared_Atan_Loop
+  imports Shared_Machin_Scaled
 begin
 
 text \<open>The integer state of a single arctangent loop step, before the

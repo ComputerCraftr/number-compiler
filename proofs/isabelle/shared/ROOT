@@ -180,3 +180,12 @@ session Rail_RUP_196_152_Source in "arithmetic/rail_rup_196_152_source" = Rail_R
 session Clang_Relative_Carry in "arithmetic/clang_carry" = Shared_Carry_Dynamics +
   options [document = false, quick_and_dirty = false]
   theories Clang_Imported_Relative_Cell Clang_Relative_Carry
+
+
+session Shared_Real_Source in "arithmetic/real_source" = HOL +
+  options [document = false, quick_and_dirty = false]
+  theories
+    Shared_Atan_Bounds
+    Shared_Machin_Scaled
+    Shared_Machin_Floor
+    Shared_Atan_Loop
