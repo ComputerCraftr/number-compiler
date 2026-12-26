@@ -148,18 +148,18 @@ proof -
   have lower_mult: "10^(?d-1) * 10^h \<le> high * 10^h"
     by (rule mult_le_mono1[OF lower_high])
   have lower: "10^((?d-1)+h) \<le> high * 10^h + rest"
-    using lower_mult by (simp add: power_add)
+    by (subst power_add, rule order_trans[OF lower_mult], rule le_add1)
   have next: "high + 1 \<le> 10^?d" using upper_high by arith
   have upper_mult: "(high+1) * 10^h \<le> 10^?d * 10^h"
     by (rule mult_le_mono1[OF next])
   have upper_partial: "high*10^h+rest < (high+1)*10^h"
-    using rest by (simp add: add_mult)
+    using rest by (simp only: add_mult mult_1_left add_less_cancel_left)
   have exponent: "Suc ((?d-1)+h) = ?d+h" using dpos by arith
   have upper: "high*10^h+rest < 10^(Suc ((?d-1)+h))"
-    using upper_partial upper_mult by (simp add: exponent power_add)
+    by (subst exponent, subst power_add, rule less_le_trans[OF upper_partial upper_mult])
   have width: "decimal_digit_count (high*10^h+rest) = Suc ((?d-1)+h)"
     by (rule five_decimal_count_between_powers[OF lower upper])
-  show ?thesis using width exponent by simp
+  show ?thesis by (rule trans[OF width exponent])
 qed
 
 theorem five_source_prefix_ordered_carry:
