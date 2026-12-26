@@ -87,7 +87,9 @@ def main() -> None:
         elif frame.f_code.co_name == "check_fixed_marker_witness":
             counts["checks"] += 1
         elif frame.f_code.co_name == "octal_scalar_step" and frame.f_back is not None:
-            if frame.f_back.f_code.co_filename.endswith("/xor_rev8/fixed_marker_query.py"):
+            if frame.f_back.f_code.co_filename.endswith(
+                "/xor_rev8/fixed_marker_query.py"
+            ):
                 counts["seam_steps"] += 1
             else:
                 counts["producer_scalar_steps"] += 1
@@ -148,11 +150,15 @@ def main() -> None:
     source_limit = {"rational": 17, "root": 2, "pi": 3}[args.source]
     producer_limit = {"rational": 80, "root": 85, "pi": 97}[args.source]
     checker_limit = {"rational": 88, "root": 111, "pi": 128}[args.source]
+    producer_work = (
+        counts["producer_divmods"]
+        + counts["producer_scalar_steps"]
+        + counts["seam_steps"]
+    )
     if not (
         0 < counts["source_acquisitions"] <= source_limit
         and counts["seam_steps"] == actual.zero_from_exponent
-        and 0 < counts["producer_divmods"] + counts["producer_scalar_steps"]
-        + counts["seam_steps"] <= producer_limit
+        and 0 < producer_work <= producer_limit
         and 0 < counts["checker_divmods"] <= checker_limit
     ):
         raise ValueError("installed high-support source work exceeded its bound")
