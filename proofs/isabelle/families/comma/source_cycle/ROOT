@@ -672,3 +672,8 @@ session Comma_Packed_Entry_Band in "writer/comma_packed_entry_band" = Comma_Sour
 session Comma_Mixed_Rational_Band in "writer/comma_mixed_rational_band" = Comma_Packed_Entry_Band +
   options [document = false, quick_and_dirty = false]
   theories Comma_Mixed_Rational_Band
+
+
+session Comma_Marker_Global_Unique in "live_cycle/comma_marker_global_unique" = Comma_Marker_Rejected_Exit +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Marker_Global_Unique
