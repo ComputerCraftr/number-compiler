@@ -13,6 +13,12 @@ from tests.support.native_cpp import clang_ast
 _HEADER = "src/number_compiler/kernels/native_reverse/octal_word_action.hpp"
 
 
+def _declaration(node: dict[str, Any], index: int) -> dict[str, Any]:
+    body = cast(list[dict[str, Any]], node["inner"])[-1]
+    statements = cast(list[dict[str, Any]], body["inner"])
+    return cast(list[dict[str, Any]], statements[index]["inner"])[0]
+
+
 def test_actual_octal_row_ast_and_mutations() -> None:
     root = Path(__file__).resolve().parents[2]
     tree = clang_ast("octal_word::one_row", source=_HEADER, cwd=root)
@@ -37,9 +43,7 @@ def test_actual_octal_row_ast_and_mutations() -> None:
         render_octal_word_theory(template.replace("@XOR_WORD_DIGITS@", ""), tree)
 
     altered = copy.deepcopy(tree)
-    body = cast(list[dict[str, Any]], altered["inner"])[-1]
-    statements = cast(list[dict[str, Any]], body["inner"])
-    declaration = cast(list[dict[str, Any]], statements[1]["inner"])[0]
+    declaration = _declaration(altered, 1)
     operation = cast(list[dict[str, Any]], declaration["inner"])[0]
     operation["opcode"] = "|"
     with pytest.raises(ValueError):
@@ -51,9 +55,7 @@ def test_actual_octal_row_ast_and_mutations() -> None:
         elaborate_octal_one_row(mistyped)
 
     deep = copy.deepcopy(tree)
-    body = cast(list[dict[str, Any]], deep["inner"])[-1]
-    statements = cast(list[dict[str, Any]], body["inner"])
-    declaration = cast(list[dict[str, Any]], statements[0]["inner"])[0]
+    declaration = _declaration(deep, 0)
     expression = cast(list[dict[str, Any]], declaration["inner"])[0]
     for _ in range(60):
         expression = {
