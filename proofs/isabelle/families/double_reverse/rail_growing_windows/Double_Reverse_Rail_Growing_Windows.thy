@@ -195,9 +195,106 @@ next
   show ?case using lifted by (simp add: funpow.simps flip split: if_splits)
 qed
 
+text \<open>For the far chart at tick 3005 only even offsets use the
+right-facing rule. Reindex the certified four-column pattern without
+expanding its list. The wrap at the end of the 384 phases is included.\<close>
+
+lemma rail_even_birth_at:
+  assumes pattern: "seed196_four_birth_pattern bs" and facing: "even n"
+  shows "bs ! (n mod 384) = (if n mod 4 = 2 then 1 else 0)"
+proof -
+  let ?k = "n div 4 + 93"
+  have small: "?k mod 96 < 96" by simp
+  have pair: "bs ! ((12+4*(?k mod 96)) mod 384) = 0"
+    "bs ! ((14+4*(?k mod 96)) mod 384) = 1"
+    using pattern small unfolding seed196_four_birth_pattern_def by auto
+  have p0: "bs ! ((12+4*?k) mod 384) = 0"
+    using pair(1) seed196_block_phase_mod[of ?k 1]
+    by (simp add: add.assoc add.commute add.left_commute)
+  have p2: "bs ! ((14+4*?k) mod 384) = 1"
+    using pair(2) seed196_block_phase_mod[of ?k 3]
+    by (simp add: add.assoc add.commute add.left_commute)
+  have parity: "even (n mod 4)" using even_mod_even[of 4 n] facing by simp
+  have choices: "n mod 4 = 0 \<or> n mod 4 = 2"
+    using parity by presburger
+  show ?thesis
+  proof (cases "n mod 4 = 2")
+    case True
+    have ix: "14 + 4*?k = 384 + n" using True div_mult_mod_eq[of n 4] by arith
+    show ?thesis using p2 by (simp only: ix mod_add_self1 True if_True)
+  next
+    case False
+    have ix: "12 + 4*?k = 384 + n" using False choices div_mult_mod_eq[of n 4] by arith
+    show ?thesis using p0 by (simp only: ix mod_add_self1 False if_False)
+  qed
+qed
+
+abbreviation rail_151_row where
+  "rail_151_row n \<equiv> (reflected_physical_word 2 ^^ (3005+n)) [6,9,1]"
+
+lemma rail_151_width:
+  assumes facing: "even n"
+  shows "length (rail_151_row (Suc n)) =
+    (if n mod 4 = 2 then Suc (length (rail_151_row n)) else length (rail_151_row n))"
+proof -
+  note step = seed196_certified_growth[of n]
+  note birth = rail_even_birth_at[OF seed196_births_four_pattern facing]
+  show ?thesis by (simp only: step birth, simp split: if_splits)
+qed
+
+lemma rail_151_room:
+  "150 + 6 + 4 < length (rail_151_row n)"
+proof -
+  have bound: "150 + 6 + 4 < (1501::nat) + x + y" for x y by arith
+  show ?thesis by (subst seed196_cut151_future[THEN conjunct1], rule bound)
+qed
+
+theorem rail_151_physical_schedule:
+  fixes buckets :: "nat \<Rightarrow> nat \<Rightarrow> nat list list"
+    and prefix :: "nat \<Rightarrow> nat list" and digit :: "nat \<Rightarrow> nat"
+  assumes anchor: "buckets 0 = (\<lambda>i. snd (rail_196_151_source_decoded_rows ! i))"
+    and initial: "prefix 0 = take 150 nested_origin"
+    and readout: "\<And>p u. u \<in> set (buckets p 0) \<Longrightarrow> hd u = digit p"
+    and driver: "\<And>p. prefix (Suc p mod 384) =
+      (if even p then
+        if p mod 4 = 2 then 1 # take (150-1) (aperture_row (prefix p) 0 True)
+        else aperture_row (prefix p) (5 * threshold5_digit (digit p)) True
+       else aperture_row (prefix p) 0 False)"
+    and image: "\<And>p i. i < 6 \<Longrightarrow>
+      set ((if even p then
+         if p mod 4 = 2 then rail_coupled_growing_bucket (prefix p) (buckets p)
+         else rail_coupled_right_bucket 6 (buckets p)
+        else rail_coupled_left_bucket (prefix p) (buckets p)) i)
+      \<subseteq> set (buckets (Suc p mod 384) i)"
+  shows "rail_coupled 150 6 (buckets (n mod 384)) (prefix (n mod 384))
+      (if even n then rail_151_row n else rev (rail_151_row n))"
+proof -
+  let ?next = "\<lambda>p::nat. Suc p mod 384"
+  have phase: "(?next ^^ k) 0 = k mod 384" for k
+    by (induction k) (simp_all add: funpow.simps mod_Suc_eq)
+  have par: "even (k mod 384) = even k" for k :: nat by (rule even_mod_even) simp
+  have grow: "(k mod 384) mod 4 = k mod 4" for k :: nat by (rule mod_mod_cancel) simp
+  have step: "rail_151_row (Suc k) = reflected_physical_word 2 (rail_151_row k)" for k
+    by (simp only: add_Suc_right funpow.simps comp_apply)
+  have width: "length (rail_151_row (Suc k)) =
+      (if ((?next ^^ k) 0) mod 4 = 2 then Suc (length (rail_151_row k))
+       else length (rail_151_row k))" if "even ((?next ^^ k) 0)" for k
+    using that by (simp only: phase par grow rail_151_width)
+  have entry: "rail_coupled 150 6 (buckets 0) (prefix 0)
+      (if even (0::nat) then rail_151_row 0 else rev (rail_151_row 0))"
+    using seed196_rup_anchor_coupled by (simp only: anchor initial even_zero if_True add_0)
+  have flip: "even (?next p) = (\<not> even p)" for p by (simp only: par even_Suc)
+  note run = rail_coupled_phase_run[where cut=150 and count=6 and start="0::nat"
+      and next_phase="?next" and right=even and grow="\<lambda>p. p mod 4 = 2"
+      and word="\<lambda>k. rail_151_row k" and n=n,
+      OF _ _ step seed196_physical_decimal rail_151_room width entry flip readout driver image]
+  show ?thesis using run by (simp only: phase par; simp)
+qed
+
 ML \<open>
   val checked = @{thms rail_coupled_growing_bucket_def rail_growing_later_window rail_coupled_growing_right
-    rail_coupled_enlarge rail_coupled_phase_run};
+    rail_coupled_enlarge rail_coupled_phase_run rail_even_birth_at rail_151_width
+    rail_151_room rail_151_physical_schedule};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Untrusted growing rail windows";
 \<close>
