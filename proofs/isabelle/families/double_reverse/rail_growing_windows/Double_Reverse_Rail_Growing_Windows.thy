@@ -221,11 +221,13 @@ proof -
   proof (cases "n mod 4 = 2")
     case True
     have ix: "14 + 4*?k = 384 + n" using True div_mult_mod_eq[of n 4] by arith
-    show ?thesis using p2 by (simp add: ix True)
+    have value: "bs ! (n mod 384) = 1" using p2 by (simp only: ix mod_add_self1)
+    show ?thesis by (subst if_P[OF True], rule value)
   next
     case False
     have ix: "12 + 4*?k = 384 + n" using False choices div_mult_mod_eq[of n 4] by arith
-    show ?thesis using p0 by (simp add: ix False)
+    have value: "bs ! (n mod 384) = 0" using p0 by (simp only: ix mod_add_self1)
+    show ?thesis by (subst if_not_P[OF False], rule value)
   qed
 qed
 
@@ -271,7 +273,12 @@ theorem rail_151_physical_schedule:
 proof -
   let ?next = "\<lambda>p::nat. Suc p mod 384"
   have phase: "(?next ^^ k) 0 = k mod 384" for k
-    by (induction k) (simp_all add: funpow.simps mod_Suc_eq)
+    proof (induction k)
+    case 0 show ?case by simp
+  next
+    case (Suc k)
+    show ?case by (simp only: funpow.simps comp_apply Suc.IH mod_Suc_eq)
+  qed
   have par: "even (k mod 384) = even k" for k :: nat by (rule even_mod_even) simp
   have grow: "(k mod 384) mod 4 = k mod 4" for k :: nat by (rule mod_mod_cancel) simp
   have step: "rail_151_row (Suc k) = reflected_physical_word 2 (rail_151_row k)" for k
@@ -279,16 +286,20 @@ proof -
   have width: "length (rail_151_row (Suc k)) =
       (if ((?next ^^ k) 0) mod 4 = 2 then Suc (length (rail_151_row k))
        else length (rail_151_row k))" if "even ((?next ^^ k) 0)" for k
-    using that by (simp only: phase par grow rail_151_width)
+    proof -
+    have facing: "even k" using that by (simp only: phase par)
+    show ?thesis by (simp only: phase grow rail_151_width[OF facing])
+  qed
   have entry: "rail_coupled 150 6 (buckets 0) (prefix 0)
       (if even (0::nat) then rail_151_row 0 else rev (rail_151_row 0))"
     using seed196_rup_anchor_coupled by (simp only: anchor initial even_zero if_True add.right_neutral)
   have flip: "even (?next p) = (\<not> even p)" for p by (simp only: par even_Suc)
+  have pos: "0 < (150::nat)" "0 < (6::nat)" by simp_all
   note run = rail_coupled_phase_run[where cut=150 and count=6 and start="0::nat"
       and next_phase="?next" and right=even and grow="\<lambda>p. p mod 4 = 2"
       and word="\<lambda>k. rail_151_row k" and n=n,
-      OF _ _ step seed196_physical_decimal rail_151_room width entry flip readout driver image]
-  show ?thesis using run by (simp only: phase par; simp)
+      OF pos step seed196_physical_decimal rail_151_room width entry flip readout driver image]
+  show ?thesis using run by (simp only: phase par)
 qed
 
 ML \<open>
