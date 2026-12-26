@@ -153,7 +153,7 @@ proof -
   have upper_mult: "(high+1) * 10^h \<le> 10^?d * 10^h"
     by (rule mult_le_mono1[OF successor_bound])
   have upper_partial: "high*10^h+rest < (high+1)*10^h"
-    using rest by (simp only: add_mult mult_1_left add_less_cancel_left)
+    using rest by (simp only: distrib_right mult_1_left add_less_cancel_left)
   have exponent: "Suc ((?d-1)+h) = ?d+h" using dpos by arith
   have upper: "high*10^h+rest < 10^(Suc ((?d-1)+h))"
     by (subst exponent, subst power_add, rule less_le_trans[OF upper_partial upper_mult])
