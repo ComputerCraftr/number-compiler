@@ -382,6 +382,46 @@ def test_wake_rejects_a_changed_clearance_digit_and_changed_binding() -> None:
             set_private_test_attribute(adapter, "_train", receipt)
 
 
+def test_wake_rechecks_both_source_faces_crop_and_horizon() -> None:
+    from number_compiler.sequences.five_reverse.padded_edge import five_padded_origin
+    from number_compiler.sequences.five_reverse.padded_train import FivePaddedWake
+
+    seed = int(("512966670" + "3" * 25 + "111")[::-1])
+    expected, _ = _literal(seed, 24)
+    with FiveReverseTerm(seed, 24, max_steps=24, max_state_bits=4096) as term:
+        assert term.read_digit_band(0, 25) == expected[:25]
+        adapter = private_test_attribute(term, "_adapter")
+        receipt = private_test_attribute(adapter, "_train")
+        binding = private_test_attribute(adapter, "_train_binding")
+        assert isinstance(receipt, FivePaddedWake)
+        guard = receipt.guard
+        assert guard.source_width == len(str(seed))
+        assert guard.high_digit == 1
+        assert guard.first_unproved == len("512966670") + 25
+        assert guard.crop == five_padded_origin(12)
+        assert guard.clock.physical_ticks == 24
+        variants = (
+            replace(receipt, guard=replace(guard, source_width=guard.first_unproved)),
+            replace(receipt, guard=replace(guard, high_digit=0)),
+            replace(receipt, guard=replace(guard, crop=guard.crop + 1)),
+            replace(receipt, guard=replace(guard, output_limit=guard.output_limit + 1)),
+            replace(
+                receipt,
+                clearance=24,
+                guard=replace(guard, first_unproved=guard.first_unproved - 1),
+            ),
+        )
+        try:
+            for altered in variants:
+                set_private_test_attribute(adapter, "_train", altered)
+                set_private_test_attribute(adapter, "_train_binding", altered.binding())
+                with pytest.raises(ValueError, match="physical guard changed"):
+                    term.read_digit_band(0, 25)
+        finally:
+            set_private_test_attribute(adapter, "_train", receipt)
+            set_private_test_attribute(adapter, "_train_binding", binding)
+
+
 def _assert_wake_budget_refusal(cap: str) -> None:
     seed = int(("512966670" + "3" * 25 + "111")[::-1])
     with FiveReverseTerm(

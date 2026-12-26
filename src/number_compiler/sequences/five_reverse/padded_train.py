@@ -15,6 +15,15 @@ from number_compiler.arithmetic.automata.padded_contacts import (
     read_padded_band,
 )
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
+from number_compiler.arithmetic.fields.consumer_pullback import PrefixSafety
+from number_compiler.arithmetic.fields.prefix_channels import (
+    GuardPrecision,
+    PhysicalPrefixClock,
+    PrefixChannel,
+    PrefixMarginUnit,
+    PrefixSelection,
+    select_prefix_channels,
+)
 from number_compiler.arithmetic.fields.radix import iter_digits_lsd
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.metric_keys import arithmetic_automata as keys
@@ -130,6 +139,68 @@ class FivePaddedTrain:
             return None
 
 
+def _wake_selection(clearance: int, pairs: int) -> PrefixSelection:
+    return select_prefix_channels(
+        (
+            PrefixChannel(
+                "wake-physical-clearance",
+                PrefixMarginUnit.DECIMAL_DIGIT,
+                clearance - 1,
+                PrefixSafety(-2, -2),
+                pairs,
+                GuardPrecision.CONSERVATIVE,
+            ),
+        ),
+        pairs,
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class FiveWakeTemporalGuard:
+    """Physical faces and finite noncontact of one source-issued wake."""
+
+    source_width: int
+    high_digit: int
+    first_unproved: int
+    crop: int
+    output_limit: int
+    clock: PhysicalPrefixClock
+
+    def binding(self) -> tuple[object, ...]:
+        return (
+            self.source_width,
+            self.high_digit,
+            self.first_unproved,
+            self.crop,
+            self.output_limit,
+            self.clock.ticks_per_copy,
+            self.clock.tick_budget,
+            self.clock.selection.copies,
+            self.clock.selection.channel_limits,
+        )
+
+    def validate(self, pairs: int, clearance: int) -> None:
+        cycles, phase = divmod(pairs, len(FIVE_PADDED_EDGE_PHASES))
+        expected_limit = (
+            len(FIVE_PADDED_EDGE_PHASES[phase]) + cycles * len(FIVE_PADDED_WAKE) + 1
+        )
+        if (
+            clearance < 1
+            or self.source_width <= self.first_unproved
+            or not 1 <= self.high_digit <= 9
+            or self.first_unproved != len(FIVE_PADDED_EDGE) + clearance
+            or self.crop != five_padded_origin(pairs)
+            or self.crop >= self.first_unproved
+            or self.output_limit != expected_limit
+            or self.clock.ticks_per_copy != 2
+            or self.clock.selection.copies != pairs
+            or self.clock.physical_ticks != 2 * pairs
+            or self.clock.physical_ticks > self.clock.tick_budget
+            or self.clock.selection != _wake_selection(clearance, pairs)
+        ):
+            raise ValueError("five-reversal wake physical guard changed")
+
+
 @dataclass(frozen=True, slots=True)
 class FivePaddedWake:
     """A source-bound wake with finite physical clearance through one horizon."""
@@ -139,14 +210,21 @@ class FivePaddedWake:
     source: FiveReverseSource
     pairs: int
     clearance: int
+    guard: FiveWakeTemporalGuard
     native_band: tuple[int, tuple[int, ...]] | None = None
 
     @property
     def retained_nodes(self) -> int:
-        return 4 + (len(self.native_band[1]) if self.native_band is not None else 0)
+        return 12 + (len(self.native_band[1]) if self.native_band is not None else 0)
 
     def binding(self) -> tuple[object, ...]:
-        return self.source, self.pairs, self.clearance, self.native_band
+        return (
+            self.source,
+            self.pairs,
+            self.clearance,
+            self.guard.binding(),
+            self.native_band,
+        )
 
     def read(
         self,
@@ -158,10 +236,11 @@ class FivePaddedWake:
     ) -> tuple[int, ...] | None:
         if pairs != self.pairs:
             raise ValueError("five-reversal wake horizon changed")
+        self.guard.validate(pairs, self.clearance)
         cycles, phase = divmod(pairs, len(FIVE_PADDED_EDGE_PHASES))
         edge = FIVE_PADDED_EDGE_PHASES[phase]
         wake_length = cycles * len(FIVE_PADDED_WAKE)
-        if start + count > len(edge) + wake_length + 1:
+        if start + count > self.guard.output_limit:
             return None
 
         def digit(position: int) -> int:
@@ -310,17 +389,34 @@ def issue_five_padded_train(
                 pairs = ticks // 2
                 clearance = mover - len(FIVE_PADDED_EDGE)
                 if (
-                    clearance >= 2 * pairs + 1
+                    clearance >= 1
                     and ledger.max_nodes is None
                     and ledger.max_cache_entries is None
                 ):
+                    selection = _wake_selection(clearance, pairs)
+                    if selection.copies != pairs:
+                        return None
+                    clock = PhysicalPrefixClock(selection, 2, term.max_steps)
+                    phase = pairs % len(FIVE_PADDED_EDGE_PHASES)
+                    guard = FiveWakeTemporalGuard(
+                        len(digits),
+                        digits[-1],
+                        mover,
+                        five_padded_origin(pairs),
+                        len(FIVE_PADDED_EDGE_PHASES[phase])
+                        + (pairs // len(FIVE_PADDED_EDGE_PHASES))
+                        * len(FIVE_PADDED_WAKE)
+                        + 1,
+                        clock,
+                    )
+                    guard.validate(pairs, clearance)
                     verify_padded_edge(ledger)
                     cached_band = (
                         (wake_request[0], native_band)
                         if (wake_request is not None and native_band is not None)
                         else None
                     )
-                    wake = FivePaddedWake(source, pairs, clearance, cached_band)
+                    wake = FivePaddedWake(source, pairs, clearance, guard, cached_band)
                     ledger.reserve(scratch_owner, entries=1, nodes=wake.retained_nodes)
                     ledger.bump(keys.REFLECTED_STRIP_WAKE_SOURCE_DIGITS, mover)
                     ledger.bump(keys.REFLECTED_STRIP_WAKE_ADMISSIONS)
