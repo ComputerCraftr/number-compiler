@@ -93,8 +93,13 @@ def _expression(node: dict[str, Any], names: dict[str, str]) -> object:
     return values[0]
 
 
-def check_relative_cell(tree: dict[str, Any]) -> None:
-    """Check one exact typed expression tree; accept no alternative semantics."""
+def elaborate_relative_cell(tree: dict[str, Any]) -> str:
+    """Lower the supported, checked AST into a typed HOL expression.
+
+    The caller must separately authenticate the compiler capture.  The result
+    uses named C++ division and remainder operators, whose signed semantics
+    and overflow preconditions are obligations of the consuming theory.
+    """
     check_no_macro(tree)
     if (
         tree.get("kind") != "FunctionDecl"
@@ -126,6 +131,7 @@ def check_relative_cell(tree: dict[str, Any]) -> None:
         ("+", ("*", "multiplier", ("%", "digit", "base")), ("/", "left", "base")),
         ("+", ("*", "multiplier", ("%", "right", "base")), ("/", "digit", "base")),
     )
+    bindings: list[tuple[str, object]] = []
     for statement, name, expression in zip(
         statements[:2],
         ("left_intermediate", "right_intermediate"),
@@ -147,6 +153,7 @@ def check_relative_cell(tree: dict[str, Any]) -> None:
             or _expression(values[0], names) != expression
         ):
             raise ValueError("unexpected intermediate")
+        bindings.append((name, _expression(values[0], names)))
         names[declaration["id"]] = name
     result = statements[2]
     values = ast_children(result)
@@ -161,3 +168,41 @@ def check_relative_cell(tree: dict[str, Any]) -> None:
         )
     ):
         raise ValueError("unexpected return")
+    result_expression = _expression(values[0], names)
+
+    def render(expression: object) -> str:
+        pending = [(expression, False)]
+        rendered: list[str] = []
+        while pending:
+            item, complete = pending.pop()
+            if isinstance(item, str):
+                rendered.append(item)
+            elif isinstance(item, tuple) and len(item) == 3:
+                operator, left, right = item
+                if operator not in ("+", "*", "/", "%"):
+                    raise ValueError("unsupported elaborated operator")
+                if complete:
+                    right_text, left_text = rendered.pop(), rendered.pop()
+                    if operator in ("+", "*"):
+                        rendered.append(f"({left_text} {operator} {right_text})")
+                    else:
+                        name = "clang_cxx_div" if operator == "/" else "clang_cxx_rem"
+                        rendered.append(f"({name} {left_text} {right_text})")
+                else:
+                    pending.extend(((item, True), (right, False), (left, False)))
+            else:
+                raise ValueError("invalid elaborated expression")
+        if len(rendered) != 1:
+            raise ValueError("invalid elaborated expression")
+        return rendered[0]
+
+    return (
+        "(let "
+        + "; ".join(f"{name} = {render(expression)}" for name, expression in bindings)
+        + f" in {render(result_expression)})"
+    )
+
+
+def check_relative_cell(tree: dict[str, Any]) -> None:
+    """Check one exact typed expression tree; accept no alternative semantics."""
+    elaborate_relative_cell(tree)

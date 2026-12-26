@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 
+from devtools.verification.clang_carry_hol import relative_cell_theory
 from devtools.verification.clang_carry_join import (
     HEADER,
     SOURCE,
@@ -111,6 +112,9 @@ def test_portable_capture_requires_exact_inputs(tmp_path: Path) -> None:
     def seal(value: dict[str, object]) -> str:
         return digest(json.dumps(value, sort_keys=True, separators=(",", ":")).encode())
 
+    theory = relative_cell_theory(result, repo, wheel, expected_sha256=seal(result))
+    assert result["hol_expression_ast"] in theory
+    assert "definition clang_imported_relative_cell" in theory
     verify_portable(result, repo, wheel, expected_sha256=seal(result))
     wheel.write_bytes(b"changed wheel")
     with pytest.raises(ValueError, match="wheel"):
@@ -126,6 +130,12 @@ def test_portable_capture_requires_exact_inputs(tmp_path: Path) -> None:
     altered["hol_proposal"] = "0"
     with pytest.raises(ValueError, match="elaboration"):
         verify_portable(altered, repo, wheel, expected_sha256=seal(altered))
+    altered = copy.deepcopy(result)
+    altered["hol_expression_ast"] = "0"
+    with pytest.raises(ValueError, match="AST elaboration"):
+        verify_portable(altered, repo, wheel, expected_sha256=seal(altered))
+    with pytest.raises(ValueError, match="AST elaboration"):
+        relative_cell_theory(altered, repo, wheel, expected_sha256=seal(altered))
     altered = copy.deepcopy(result)
     altered["source_dependencies"][0] = ("../escape", "0" * 64)
     with pytest.raises(ValueError, match="source dependency"):

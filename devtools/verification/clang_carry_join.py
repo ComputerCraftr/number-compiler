@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from devtools.checks.durable_receipts import contains_volatile_reference
-from devtools.verification.clang_carry_ast import check_relative_cell
+from devtools.verification.clang_carry_ast import elaborate_relative_cell
 from devtools.verification.clang_carry_caller import check_dense_wave
 from devtools.verification.clang_carry_link import verify_portable_engine_links
 
@@ -98,7 +98,7 @@ def portable_capture(
     for macro in ("#define __CHAR_BIT__ 8", "#define __SIZEOF_INT__ 4"):
         if macro not in macros.splitlines():
             raise ValueError("unsupported integer ABI")
-    check_relative_cell(record["relative_cell_ast"])
+    hol_expression = elaborate_relative_cell(record["relative_cell_ast"])
     caller = check_dense_wave(record["dense_wave_ast"])
     location = record["relative_cell_ast"].get("loc", {})
     if location.get("file") != HEADER:
@@ -138,7 +138,7 @@ def portable_capture(
     if contains_volatile_reference(json.dumps([ast, caller])):
         raise ValueError("AST contains a volatile path")
     return {
-        "schema": 2,
+        "schema": 3,
         "source_commit": commit,
         "source_tree": tree,
         "wheel_sha256": _digest(wheel.read_bytes()),
@@ -163,6 +163,7 @@ def portable_capture(
         "caller_scope": "dense-wave physical ticks modulo four equals two",
         "elaboration": "clang-relative-cell-v1",
         "hol_proposal": HOL_PROPOSAL,
+        "hol_expression_ast": hol_expression,
         "trusted_frontend": "clang-json-and-narrow-python-checker",
     }
 
@@ -178,7 +179,7 @@ def verify_portable(
     if _digest(_canonical(proposal)) != expected_sha256:
         raise ValueError("portable join digest mismatch")
     if (
-        proposal.get("schema") not in (1, 2)
+        proposal.get("schema") not in (1, 2, 3)
         or proposal.get("elaboration") != "clang-relative-cell-v1"
         or proposal.get("hol_proposal") != HOL_PROPOSAL
     ):
@@ -199,7 +200,7 @@ def verify_portable(
             or verification.get("wheel_sha256") != proposal["wheel_sha256"]
         ):
             raise ValueError("wheel verification mismatch")
-        if proposal["schema"] == 2:
+        if proposal["schema"] in (2, 3):
             verify_portable_engine_links(proposal["engine_links"], wheel)
     dependencies = proposal["source_dependencies"]
     names: set[str] = set()
@@ -214,10 +215,12 @@ def verify_portable(
     ast = proposal["ast"]
     if _digest(_canonical(ast)) != proposal["ast_sha256"]:
         raise ValueError("AST digest mismatch")
-    check_relative_cell(ast)
+    expression = elaborate_relative_cell(ast)
+    if proposal["schema"] == 3 and proposal.get("hol_expression_ast") != expression:
+        raise ValueError("AST elaboration mismatch")
     if ast.get("loc", {}).get("file") != HEADER:
         raise ValueError("AST header mismatch")
-    if proposal["schema"] == 2:
+    if proposal["schema"] in (2, 3):
         caller = proposal["caller_ast"]
         if _digest(_canonical(caller)) != proposal["caller_ast_sha256"]:
             raise ValueError("caller AST digest mismatch")
