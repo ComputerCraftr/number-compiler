@@ -189,3 +189,7 @@ session Shared_Real_Source in "arithmetic/real_source" = HOL +
     Shared_Machin_Scaled
     Shared_Machin_Floor
     Shared_Atan_Loop
+
+session Shared_Machin_Radix_Readout in "arithmetic/machin_radix_readout" = Shared_Real_Source +
+  options [document = false, quick_and_dirty = false]
+  theories Shared_Machin_Radix_Readout
