@@ -32,8 +32,6 @@ lemma clang_xor_word_mask_bound:
     and clear: "x AND ((2^64-1) XOR (2^bits-1)) = 0"
   shows "x < 2^bits"
 proof -
-  have high_mask: "x AND (semiring_bit_operations.mask 64 XOR semiring_bit_operations.mask bits) = 0"
-    using clear by (simp only: mask_eq_exp_minus_1)
   have bounded: "take_bit 64 x = x"
     using word by (simp only: take_bit_nat_eq_self_iff)
   have truncated: "take_bit bits x = x"
@@ -41,10 +39,10 @@ proof -
     fix i assume "possible_bit TYPE(nat) i"
     have hi: "bit x i \<Longrightarrow> i < 64"
       using bounded by (metis bit_take_bit_iff)
-    have zero: "\<not> bit (x AND (semiring_bit_operations.mask 64 XOR semiring_bit_operations.mask bits)) i"
-      using high_mask by simp
+    have zero: "\<not> bit (x AND ((2^64-1) XOR (2^bits-1))) i"
+      using clear by simp
     show "bit (take_bit bits x) i \<longleftrightarrow> bit x i"
-      using hi zero width by (auto simp: bit_simps)
+      using hi zero width by (auto simp: bit_simps flip: mask_eq_exp_minus_1)
   qed
   show ?thesis using truncated by (simp only: take_bit_nat_eq_self_iff)
 qed
