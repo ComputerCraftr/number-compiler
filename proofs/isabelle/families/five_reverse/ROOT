@@ -70,3 +70,7 @@ session Five_Reverse_Zero_Strip_Inlet in zero_strip_inlet = Five_Reverse_Zero_St
 session Five_Reverse_Odd_Head_Width in odd_head_width = Five_Reverse_Zero_Strip_Inlet +
   options [document = false, quick_and_dirty = false]
   theories Five_Reverse_Odd_Head_Width
+
+session Five_Reverse_Zero_Strip_Odd_Head in zero_strip_odd_head = Five_Reverse_Odd_Head_Width +
+  options [document = false, quick_and_dirty = false]
+  theories Five_Reverse_Zero_Strip_Odd_Head
