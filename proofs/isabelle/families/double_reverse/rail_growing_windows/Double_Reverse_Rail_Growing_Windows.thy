@@ -185,8 +185,8 @@ next
     qed
   qed
   have lifted: "rail_coupled cut count (buckets (next_phase ?p)) (prefix (next_phase ?p)) ?out"
-    using step image[of ?p] unfolding rail_coupled_def by blast
-  show ?case using lifted by (simp add: funpow.simps flip)
+    using step image[where p=?p] unfolding rail_coupled_def by blast
+  show ?case using lifted by (simp add: funpow.simps flip split: if_splits)
 qed
 
 ML \<open>
