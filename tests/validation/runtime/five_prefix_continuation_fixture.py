@@ -13,7 +13,12 @@ from number_compiler.sequences.five_reverse.term import FiveReverseTerm
 def main() -> None:
     compiler = NumberCompiler()
     original = FiveReverseTerm.source_transfer_with_target
-    for seed, horizon, residue in ((2580003, 4, 3), (2580003, 6, 3), (25801, 4, None)):
+    for seed, horizon, residue in (
+        (2580003, 4, 3),
+        (2580003, 6, 3),
+        (2580003, 7, 4),
+        (25801, 4, None),
+    ):
         query = FiveReverseTermQuery(
             horizon, seed=seed, max_steps=horizon, max_state_bits=128
         )

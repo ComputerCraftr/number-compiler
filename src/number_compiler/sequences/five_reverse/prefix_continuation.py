@@ -109,8 +109,8 @@ def issue_prefix_continuation(
 
 def _next_projected_guard(
     owner: FiveReverseTerm, receipt: FivePrefixContinuation
-) -> PrefixGuardResult | None:
-    """Reissue one width guard from bounded ordered ports, without a next row."""
+) -> tuple[PrefixGuardResult, int] | None:
+    """Reissue a width guard and its exact low port without a next row."""
     from .ports import FiveBorderPort, advance_guarded_border
 
     target = receipt.target_guard
@@ -187,27 +187,30 @@ def _next_projected_guard(
             or final_tail == 0
         ):
             return None
+        low_port = final_tail
         trailing = 0
         while final_tail % 10 == 0:
             final_tail //= 10
             trailing += 1
-        return guard_from_source_parts(
+        guard = guard_from_source_parts(
             following_width, 3, wide.exact_prefix, trailing, final_tail % 10
         )
+        return None if guard is None else (guard, low_port)
 
 
 def selected_continued_width(
     owner: FiveReverseTerm, demand: LucasPhaseDemand, channel: WidthChannel
 ) -> SelectedWidth:
-    """Select up to six widths from finite source-bound guarded pairs."""
+    """Select up to seven widths from finite source-bound guarded pairs."""
     from .ports import FiveBorderPort
 
     if type(demand) is not LucasPhaseDemand or type(channel) is not WidthChannel:
         raise TypeError("continued width needs its typed phase demand")
-    if demand.has_selection_at_or_after(6):
+    if demand.has_selection_at_or_after(7):
         return SelectedWidth(None, 0, reason="later width needs a closed source seam")
+    needs_seventh = demand.has_selection_at_or_after(6)
     needs_extra = demand.has_selection_at_or_after(4)
-    horizon = 6 if needs_extra else 4
+    horizon = 7 if needs_seventh else 6 if needs_extra else 4
     if owner.max_steps < horizon:
         return SelectedWidth(None, 0, reason="continuation exceeds the step budget")
     receipt, admission_ticks = owner.prefix_continuation_attempt(3)
@@ -219,7 +222,8 @@ def selected_continued_width(
         )
     initial = receipt.initial
     target = receipt.target_guard
-    projected = _next_projected_guard(owner, receipt) if needs_extra else None
+    projected_port = _next_projected_guard(owner, receipt) if needs_extra else None
+    projected = None if projected_port is None else projected_port[0]
     if needs_extra and projected is None:
         return SelectedWidth(
             None, 2, reason="later selected width needs a closed source seam"
@@ -304,6 +308,34 @@ def selected_continued_width(
         ):
             return SelectedWidth(None, 2, reason="physical width menu is not singleton")
         widths += (projected.first_width, projected.second_widths[0])
+    if needs_seventh:
+        if projected is None or projected_port is None:
+            return SelectedWidth(
+                None, 2, reason="later width needs a closed source seam"
+            )
+        low_port = projected_port[1]
+        # One stripped zero leaves the next two source digits in the low port.
+        # Multiplication by five admits every possible interior carry in 0..4.
+        if low_port % 10 != 0 or low_port % 100 == 0:
+            return SelectedWidth(
+                None, 2, reason="later width needs a closed source seam"
+            )
+        digits = low_port // 10 % 100
+        prefix = 5 * (10 * (digits % 10) + digits // 10)
+        if (
+            prefix < 100
+            or prefix + 4 >= 1000
+            or prefix // 100 != (prefix + 4) // 100
+            or prefix // 100 % 2 != 1
+            or projected.first_width != projected.source_width
+            or (3322 * (widths[-1] + 1) + 999) // 1000 > owner.max_state_bits
+        ):
+            return SelectedWidth(
+                None, 2, reason="later width needs a closed source seam"
+            )
+        # An odd leading digit makes the following physical product end in 5;
+        # its next reversal therefore grows by exactly one decimal digit.
+        widths += (widths[-1] + 1,)
     residue = sum(
         channel.select(widths[tick + 1] - widths[tick])
         for tick in range(horizon)
