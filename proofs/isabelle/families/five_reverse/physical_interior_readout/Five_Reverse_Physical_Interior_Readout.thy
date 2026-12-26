@@ -1,5 +1,6 @@
 theory Five_Reverse_Physical_Interior_Readout
   imports Five_Reverse_Physical_Zero_Reissue.Five_Reverse_Physical_Zero_Reissue
+    Five_Reverse.Five_Reverse_Point_Fringe
 begin
 
 text \<open>The physical source supplies the demanded interior digit and the
@@ -582,6 +583,196 @@ proof -
     using two reverse2 by simp
 qed
 
+text \<open>Raw coordinates retain the actual accumulated low trim. The
+following endpoint bounds concern the physical stencil; a moving wake is
+still required to be issued by the source, rather than inferred here.\<close>
+
+definition five_clearance_step :: "(int \<Rightarrow> nat) \<Rightarrow> int \<Rightarrow> nat" where
+  "five_clearance_step f x = five_point_stencil (f (x-2)) (f (x-1)) (f x)"
+
+lemma five_clearance_physical_step:
+  assumes dec: "reflected_decimal w"
+    and border: "five_point_border (reflected_padded_source w 0) (reflected_padded_source w 1)"
+    and trim: "t = five_point_trim (reflected_padded_source w 0) (reflected_padded_source w 1)"
+  shows "fringe_cell (five_point_two_word w) (x - int (origin+t)) =
+    five_clearance_step (\<lambda>j. fringe_cell w (j - int origin)) x"
+  using fringe_two_word[OF dec border trim, of "x - int (origin+t)"]
+  by (simp add: five_clearance_step_def algebra_simps)
+
+lemma five_clearance_high_birth:
+  "five_point_stencil d 0 0 = 2*(d mod 2)"
+  by (simp add: five_point_stencil_def mod2_eq_if split: if_splits)
+
+lemma five_clearance_high_alive:
+  assumes pos: "0 < d"
+  shows "five_point_stencil a b d \<noteq> 0 \<or>
+    five_point_stencil b d 0 \<noteq> 0 \<or> five_point_stencil d 0 0 \<noteq> 0"
+proof (cases "even d")
+  case False
+  then show ?thesis by (simp add: five_clearance_high_birth odd_iff_mod_2_eq_one)
+next
+  case True
+  obtain k where dk: "d = 2*k" using True by (elim evenE)
+  show ?thesis
+  proof (cases "2 \<le> 5 * (b mod 2) + k")
+    case True
+    then have "0 < (5 * (b mod 2) + k) div 2" by arith
+    then have "five_point_stencil b d 0 \<noteq> 0"
+      by (simp add: five_point_stencil_def dk)
+    then show ?thesis by blast
+  next
+    case False
+    have "k = 1" "b mod 2 = 0" using False pos dk by arith+
+    then show ?thesis by (simp add: five_point_stencil_def dk)
+  qed
+qed
+
+lemma five_clearance_step_tail:
+  assumes tail: "\<And>x. J < x \<Longrightarrow> f x = 0" and x: "J+2 < x"
+  shows "five_clearance_step f x = 0"
+proof -
+  have "f (x-2)=0" "f (x-1)=0" "f x=0" using tail x by auto
+  then show ?thesis by (simp add: five_clearance_step_def five_point_stencil_def)
+qed
+
+lemma five_clearance_step_nonretreat:
+  assumes last: "f J \<noteq> 0"
+    and tail: "\<And>x. J < x \<Longrightarrow> f x = 0"
+  shows "\<exists>x\<ge>J. five_clearance_step f x \<noteq> 0"
+proof -
+  have alive: "five_point_stencil (f (J-2)) (f (J-1)) (f J) \<noteq> 0 \<or>
+      five_point_stencil (f (J-1)) (f J) 0 \<noteq> 0 \<or>
+      five_point_stencil (f J) 0 0 \<noteq> 0"
+    by (rule five_clearance_high_alive) (use last in simp)
+  have zero: "f (1+J)=0" "f (J+1)=0" "f (J+2)=0" using tail by auto
+  consider "five_point_stencil (f (J-2)) (f (J-1)) (f J) \<noteq> 0"
+    | "five_point_stencil (f (J-1)) (f J) 0 \<noteq> 0"
+    | "five_point_stencil (f J) 0 0 \<noteq> 0" using alive by blast
+  then show ?thesis
+  proof cases
+    case 1 then show ?thesis by (intro exI[of _ J]) (simp add: five_clearance_step_def)
+  next
+    case 2 then show ?thesis using zero
+      by (intro exI[of _ "J+1"]) (simp add: five_clearance_step_def)
+  next
+    case 3 then show ?thesis using zero
+      by (intro exI[of _ "J+2"]) (simp add: five_clearance_step_def)
+  qed
+qed
+
+lemma five_clearance_two_step_tail:
+  assumes tail: "\<And>x. J < x \<Longrightarrow> f x = 0" and x: "J+3 < x"
+  shows "five_clearance_step (five_clearance_step f) x = 0"
+proof -
+  let ?g = "five_clearance_step f"
+  have high: "?g (J+2) = 2*(f J mod 2)"
+    using tail[of "1+J"] tail[of "J+2"]
+    by (simp add: five_clearance_step_def five_clearance_high_birth)
+  have later: "\<And>y. J+2 < y \<Longrightarrow> ?g y = 0"
+    by (rule five_clearance_step_tail[OF tail])
+  show ?thesis
+  proof (cases "x = J+4")
+    case True
+    have at: "five_clearance_step ?g x =
+        five_point_stencil (?g (J+2)) (?g (J+3)) (?g (J+4))"
+      unfolding five_clearance_step_def using True by (simp add: algebra_simps)
+    have zeros: "?g (J+3) = 0" "?g (J+4) = 0" by (rule later, simp)+
+    show ?thesis by (simp only: at high zeros five_clearance_high_birth) simp
+  next
+    case False
+    have far: "J+2+2 < x" using x False by arith
+    show ?thesis by (rule five_clearance_step_tail[where f="?g" and J="J+2" and x=x, OF later far])
+  qed
+qed
+
+lemma five_clearance_all_phases_lower:
+  fixes J :: "nat \<Rightarrow> int" and B0 :: int
+  assumes monotone: "\<And>t. t < N \<Longrightarrow> J t \<le> J (Suc t)"
+    and bound: "t \<le> N"
+  shows "J 0 - B0 - 2*int t \<le> J t - (B0 + 2*int t)"
+proof -
+  have "J 0 \<le> J t" using bound
+  proof (induction t)
+    case 0 then show ?case by simp
+  next
+    case (Suc t)
+    have "t < N" using Suc.prems by simp
+    then show ?case using Suc.IH Suc.prems monotone[of t] by auto
+  qed
+  then show ?thesis by simp
+qed
+
+lemma five_clearance_pair_upper:
+  fixes J :: "nat \<Rightarrow> int" and B0 :: int
+  assumes pair: "\<And>t. t+2 \<le> N \<Longrightarrow> J (t+2) \<le> J t+3"
+    and bound: "2*k \<le> N"
+  shows "J (2*k) - (B0+2*int (2*k)) \<le> J 0-B0-int k"
+proof -
+  have "J (2*k) \<le> J 0+3*int k" using bound
+  proof (induction k)
+    case 0 then show ?case by simp
+  next
+    case (Suc k)
+    have b: "2*k+2 \<le> N" using Suc.prems by simp
+    have prev: "2*k \<le> N" using b by arith
+    have step: "J (2*k+2) \<le> J (2*k)+3" by (rule pair[OF b])
+    show ?case using Suc.IH[OF prev] step by simp
+  qed
+  then show ?thesis by simp
+qed
+
+text \<open>The endpoint is the last occupied column in the untrimmed
+coordinates. Its bounds follow from the step equation and support alone.
+The moving cut below is meaningful while the source issues that motion.\<close>
+
+theorem five_clearance_run:
+  fixes F :: "nat \<Rightarrow> int \<Rightarrow> nat" and J :: "nat \<Rightarrow> int"
+    and B :: int
+  assumes step: "\<And>i. i < N \<Longrightarrow> F (Suc i) = five_clearance_step (F i)"
+    and live: "\<And>i. i \<le> N \<Longrightarrow> F i (J i) \<noteq> 0"
+    and tail: "\<And>i x. i \<le> N \<Longrightarrow> J i < x \<Longrightarrow> F i x = 0"
+    and t: "t \<le> N"
+  shows "J 0 - B - 2*int t \<le> J t - (B + 2*int t)"
+    and "J t - (B + 2*int t) \<le> J 0 - B - int (t div 2)"
+proof -
+  have one: "J i \<le> J (Suc i) \<and> J (Suc i) \<le> J i + 2" if h: "i < N" for i
+  proof -
+    have le: "i \<le> N" and su: "Suc i \<le> N" using h by simp_all
+    obtain y where y: "J i \<le> y" "five_clearance_step (F i) y \<noteq> 0"
+      using five_clearance_step_nonretreat[where f="F i" and J="J i", OF live[OF le] tail[OF le]] by blast
+    have "y \<le> J (Suc i)" using y(2) tail[OF su, of y] step[OF h] by force
+    moreover have "J (Suc i) \<le> J i + 2"
+      using live[OF su] five_clearance_step_tail[where f="F i" and J="J i", OF tail[OF le], of "J (Suc i)"]
+      by (force simp only: step[OF h] not_le)
+    ultimately show ?thesis using y(1) by arith
+  qed
+  show "J 0 - B - 2*int t \<le> J t - (B + 2*int t)"
+    by (rule five_clearance_all_phases_lower[OF _ t]) (use one in blast)
+  have pair: "J (i+2) \<le> J i+3" if h: "i+2 \<le> N" for i
+  proof -
+    have le: "i \<le> N" and lt: "i < N" and su: "Suc i < N" using h by arith+
+    have pair_step: "F (i+2) = five_clearance_step (five_clearance_step (F i))"
+      using step[OF su] step[OF lt] by simp
+    show ?thesis using live[OF h] five_clearance_two_step_tail[where f="F i" and J="J i", OF tail[OF le], of "J (i+2)"]
+      by (force simp only: pair_step not_le)
+  qed
+  let ?k = "t div 2"
+  have even_le: "2*?k \<le> N" using t by arith
+  have upper: "J (2*?k) - (B+2*int (2*?k)) \<le> J 0-B-int ?k"
+    by (rule five_clearance_pair_upper[where J=J and N=N and k="?k", OF pair even_le])
+  show "J t - (B + 2*int t) \<le> J 0 - B - int (t div 2)"
+  proof (cases "t = 2*?k")
+    case True then show ?thesis using upper by metis
+  next
+    case False
+    have odd: "t = Suc (2*?k)" using False by arith
+    have lt: "2*?k < N" using odd t by arith
+    have a: "J t \<le> J (2*?k) + 2" using one[OF lt] odd by metis
+    have b: "int t = int (2*?k) + 1" using arg_cong[OF odd, of int] by simp
+    show ?thesis using upper a b by linarith
+  qed
+qed
+
 ML \<open>
   val checked = @{thms five_normalized_interior_readout five_zero_strip_interior_readout
     five_trailing_zeroes_interior_readout five_physical_zeroes_reissue_interior
@@ -591,7 +782,10 @@ ML \<open>
     five_physical_horizon_guard_nonempty five_physical_horizon_guard_step
     five_physical_horizon_orbit
     five_physical_horizon_issued_action
-    five_interior_distinguishing_controls five_normalized_interior_control_transport};
+    five_interior_distinguishing_controls five_normalized_interior_control_transport
+    five_clearance_physical_step five_clearance_high_birth five_clearance_high_alive
+    five_clearance_step_tail five_clearance_step_nonretreat five_clearance_two_step_tail
+    five_clearance_all_phases_lower five_clearance_pair_upper five_clearance_run};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Untrusted physical interior readout";
 \<close>
