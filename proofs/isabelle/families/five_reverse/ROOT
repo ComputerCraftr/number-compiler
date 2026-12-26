@@ -88,3 +88,8 @@ session Five_Reverse_Physical_Ordered_Inlet in physical_ordered_inlet = Five_Rev
 session Five_Reverse_Physical_Ordered_Action in physical_ordered_action = Five_Reverse_Physical_Ordered_Inlet +
   options [document = false, quick_and_dirty = false]
   theories Five_Reverse_Physical_Ordered_Action
+
+session Five_Reverse_Physical_Ordered_Two_Steps in physical_ordered_two_steps = Five_Reverse_Physical_Ordered_Action +
+  options [document = false, quick_and_dirty = false]
+  sessions Five_Reverse_Odd_Head_Width
+  theories Five_Reverse_Physical_Ordered_Two_Steps
