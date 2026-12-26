@@ -35,8 +35,8 @@ mathematical contract. The CLI needs separate source, route and budget checks.
 | Coupled square-root output prefixes | `b321d0bd2`, `ea4acbe07`, `aee332f2d` | Independent mask parents certify prefix bounds, integer endpoint intervals and six squared endpoints for √8, √32 and √128. | Y2 and Y3 still need source approximations and Gram bounds. |
 | First coupled matrix | `415ebec5b`, `451a9fbf3`, `91b4d6cb0`, `6c6cd3342`, `1948c3d92` | Optional Y1 sessions check two transformed rows, determinant −1, all three Gram entries, first two minor bounds and the source approximation. | At `3efa327b9`, Isabelle checked the third minor and excluded nonzero integer relations A + BY + DY² = 0 for the padded two-pass output Y from 2√2 when each absolute coefficient is at most 10^332. Higher coefficients and the other outputs remain separate obligations. |
 | Y2 and Y3 witness inputs | `31ad4af0a` | Independent optional sessions define the donor matrix coefficients and approximants and check symbolic decimal scales. | Row, determinant, source-error and final nonrelation checks remain separate; input definitions alone do not certify a witness. |
-| Clang carry caller checks | `364026d14`, `fe73a6794` | The scoped compiler tests share compiler discovery and check the supported caller and native link identity. | This is a checked capture and join, not a HOL theorem proving compiler or whole-program refinement. |
-| Five-reverse odd-head growth | `355eacd5a` | The source interval implies a third-step width increase. Both wheels selected seven widths for 2580003 in Python using two physical steps and ten ordered port compositions. | The theorem does not establish those assumptions for arbitrary sources or authorize indefinite reuse. |
+| Clang carry caller checks | `364026d14`, `fe73a6794` | The scoped compiler tests share compiler discovery and check the supported caller and native link identity. | At `8ef28d904` the checked AST reproduces the registered scalar definition. Isabelle checks signed arithmetic for guarded decimal cells and the remainder-two interior of `dense_wave`. The compiler and importer are trusted. Padding and odd ticks remain outside the theorem. |
+| Five-reverse odd-head growth | `355eacd5a` | The source interval implies a third-step width increase. Both wheels selected seven widths for 2580003 in Python using two physical steps and ten ordered port compositions. | At `bc7f7abd7` the same rule covers two-digit intervals, including the installed 45506097 case. Repetition remains open. The sources 2800503360 and 2800509360 share the retained head and low port but yield different next heads. |
 | Prior scoped ledger | `487a9cb69` | The published ledger records the bounded Y1 result and verified ordered-port controls. | Its receipt is scoped to those results and is not a release-wide proof receipt. |
 | Octal π enclosure | `8c26194c9`, `566827728` | Isabelle proves that the input 120 + π starts with octal 173.11037552. Both actual fixed-marker issuers returned this source prefix. | At `ad3343a2a` the concrete issuer checks column zero for both multipliers. At `5eb941eda` the signed Machin bounds follow from both divisor stop conditions. At `d5724d476` equal endpoint quotients certify the exact radix floor and connect it to the checked octal band. At `df39ce084` the signed arctangent step and current-guard exit bounds are checked. Python execution, early break and budget refinement remain open. |
 | Ordered affine and digit interfaces | `defaadfb9` | Proof adapters cover base-six folds, signed iteration and decimal carry order. | Consumer-specific source and guard premises remain separate. |
@@ -48,7 +48,9 @@ by transferring tail periodicity through the inverse stencil and excluding
 the alternate all-nines expansion. At `dd688f381` the ordinary continued
 fraction was proved to have a strictly positive fractional remainder at
 every step. This proves nontermination. Non-eventual periodicity remains
-open. For every index `N` and period `P > 0`, some `n >= N` has different
+open. At `1fa24cc80` a two-step contraction proved that equal coefficient
+tails imply equal complete quotients. For each proposed preperiod `N` and period
+`P > 0`, the remaining goal is to find some `n >= N` with different
 coefficients at `n` and `n + P`. The Y1 certificate excludes only quadratic
 relations whose three coefficients are bounded by `10^332`. It leaves
 membership in ℚ(√2) unresolved. Unbounded partial quotients would be a sufficient stronger
@@ -98,6 +100,9 @@ fixed-marker action for admitted words of 8–20 columns. Both installed
 wheels agreed on the rational, root and π controls. Python still acquires
 the source and independently checks the witness. A call for an individual
 digit can reuse an existing carry and does not count as a new carry step.
+At `9fff5f242`, the installed fixture made 114 acquisition calls instead of
+385. The 23 independent witness checks remained. Local timings were nearly
+flat.
 
 ## Shared proof interfaces
 
@@ -251,3 +256,8 @@ passed. This comparison covers only these two files.
 At `ad44114e3`, three further leaves passed the non-space token and
 command-span comparison, including comment text. A changed comment
 failed the comparison. The edits remove nine blank lines.
+
+At `2524ba862` all 193 candidate theories passed the outer token comparison.
+The scoped batch removed 139 repeated blank runs from 24 theories and checked
+ten affected sessions. Standalone ML, contextual parentheses and the other
+theories remain separate.
