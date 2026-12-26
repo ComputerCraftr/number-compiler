@@ -402,3 +402,113 @@ def _selected() -> object:
             _pattern("ReturnStmt", "", "", call),
         ),
     )
+
+
+def _guard_expression(root: dict[str, Any]) -> str:
+    """Translate the already shape-checked unsigned guard expression."""
+    operators = {
+        "||": "\\<or>",
+        "&&": "\\<and>",
+        "==": "=",
+        "!=": "\\<noteq>",
+        "<": "<",
+        ">": ">",
+        ">=": "\\<ge>",
+        "*": "*",
+        "-": "-",
+        "|": "OR",
+        "&": "AND",
+    }
+    values: list[str] = []
+    pending: list[tuple[dict[str, Any], bool]] = [(root, False)]
+    while pending:
+        node, finished = pending.pop()
+        kind = node.get("kind")
+        children = ast_children(node)
+        if finished:
+            if kind == "UnaryOperator":
+                value = values.pop()
+                values.append(f"((2^64 - 1) XOR {value})")
+            elif kind == "BinaryOperator":
+                right = values.pop()
+                left = values.pop()
+                opcode = node.get("opcode")
+                if opcode == "<<":
+                    values.append(f"({left} * 2^{right})")
+                elif isinstance(opcode, str) and opcode in operators:
+                    values.append(f"({left} {operators[opcode]} {right})")
+                else:
+                    raise ValueError("unsupported XOR caller operator")
+            else:
+                raise ValueError("unsupported XOR caller expression")
+        elif kind in (
+            "ParenExpr",
+            "ImplicitCastExpr",
+            "CXXFunctionalCastExpr",
+            "InitListExpr",
+        ):
+            if len(children) != 1:
+                raise ValueError("invalid XOR caller expression wrapper")
+            pending.append((children[0], False))
+        elif kind == "IntegerLiteral":
+            literal_value: object = node.get("value")
+            if (
+                not isinstance(literal_value, str)
+                or not literal_value.isdecimal()
+                or children
+            ):
+                raise ValueError("invalid XOR caller literal")
+            values.append(literal_value)
+        elif kind == "DeclRefExpr":
+            ref: object = node.get("referencedDecl")
+            if not isinstance(ref, dict):
+                raise ValueError("invalid XOR caller reference")
+            name: object = cast(dict[str, object], ref).get("name")
+            if (
+                not isinstance(name, str)
+                or name
+                not in ("source", "reflected", "width", "mode", "inlet", "bits", "mask")
+                or children
+            ):
+                raise ValueError("unknown XOR caller variable")
+            values.append(name)
+        elif kind in ("BinaryOperator", "UnaryOperator"):
+            if len(children) != (2 if kind == "BinaryOperator" else 1):
+                raise ValueError("invalid XOR caller operator arity")
+            if kind == "UnaryOperator" and node.get("opcode") != "~":
+                raise ValueError("unsupported XOR caller unary operator")
+            pending.append((node, True))
+            pending.extend((child, False) for child in reversed(children))
+        else:
+            raise ValueError("unsupported XOR caller expression node")
+    if len(values) != 1:
+        raise ValueError("invalid XOR caller expression stack")
+    return values[0]
+
+
+def elaborate_xor_caller_guards(
+    namespace: dict[str, Any], row: dict[str, Any]
+) -> tuple[str, str, str, str, str]:
+    """Return AST-derived bits, mask, two geometry failures and selected failure."""
+    verify_xor_caller_ast(namespace, row)
+    functions = {
+        node.get("name"): node
+        for node in ast_children(namespace)
+        if node.get("kind") == "FunctionDecl"
+        and node.get("name") in ("geometry", "selected")
+    }
+    geometry = ast_children(ast_children(functions["geometry"])[-1])
+    selected = ast_children(ast_children(functions["selected"])[-1])
+    bits = ast_children(ast_children(geometry[1])[0])[0]
+    mask = ast_children(ast_children(geometry[2])[0])[0]
+    expressions = (
+        bits,
+        mask,
+        ast_children(geometry[0])[0],
+        ast_children(geometry[3])[0],
+        ast_children(selected[1])[0],
+    )
+    return cast(
+        tuple[str, str, str, str, str],
+        tuple(_guard_expression(expr) for expr in expressions),
+    )

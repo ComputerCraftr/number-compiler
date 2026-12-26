@@ -1,0 +1,35 @@
+theory XOR_Imported_Caller
+  imports XOR_Imported_Word_Check
+begin
+
+unbundle bit_operations_syntax
+
+text \<open>Guard expressions are emitted from the checked typed C++ caller.
+  Natural inputs are restricted to the corresponding unsigned widths; the
+  remaining connection to CPython and machine code is not asserted here.\<close>
+definition clang_xor_selected_bits :: "nat \<Rightarrow> nat" where
+  "clang_xor_selected_bits width = @XOR_CALLER_BITS@"
+
+definition clang_xor_selected_mask :: "nat \<Rightarrow> nat" where
+  "clang_xor_selected_mask bits = @XOR_CALLER_MASK@"
+
+definition clang_xor_selected_admitted :: "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> bool" where
+  "clang_xor_selected_admitted source reflected width mode inlet \<longleftrightarrow>
+    source < 2^64 \<and> reflected < 2^64 \<and> width < 2^32 \<and> mode < 2^32 \<and> inlet < 2^32 \<and>
+    (let bits = clang_xor_selected_bits width; mask = clang_xor_selected_mask bits in
+      \<not> @XOR_GEOMETRY_FAILURE@ \<and> \<not> @XOR_EXTENT_FAILURE@ \<and> \<not> @XOR_SELECTED_FAILURE@)"
+
+definition clang_xor_selected_response :: "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> (nat \<times> nat) option" where
+  "clang_xor_selected_response source reflected width mode inlet =
+    (if clang_xor_selected_admitted source reflected width mode inlet then
+      (let bits = clang_xor_selected_bits width; mask = clang_xor_selected_mask bits in
+        Some (clang_xor_word_digits source reflected mode inlet mask,
+          clang_xor_word_outlet reflected mode inlet bits)) else None)"
+
+ML \<open>
+  val checked = @{thms clang_xor_selected_bits_def clang_xor_selected_mask_def
+    clang_xor_selected_admitted_def clang_xor_selected_response_def};
+  val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
+    then () else error "Untrusted XOR caller definitions";
+\<close>
+end

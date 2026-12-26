@@ -24,6 +24,10 @@ from devtools.checks.durable_receipts import (
 from devtools.runs import run_reported
 from devtools.verification.clang_carry_join import portable_capture
 from devtools.verification.clang_carry_link import verify_engine_links
+from devtools.verification.clang_xor_caller_hol import (
+    XOR_CALLER_TEMPLATE,
+    render_xor_caller_theory,
+)
 from devtools.verification.clang_xor_word_hol import render_octal_word_theory
 from devtools.verification.clang_xor_word_join import verify_xor_binding_capture
 
@@ -155,9 +159,18 @@ def main() -> int:
             xor_projection["theory_sha256"] = hashlib.sha256(
                 theory.encode()
             ).hexdigest()
+            caller_theory = render_xor_caller_theory(
+                (source / XOR_CALLER_TEMPLATE).read_text(),
+                xor_projection["caller_ast"],
+                xor_projection["ast"],
+            )
+            xor_projection["caller_theory_sha256"] = hashlib.sha256(
+                caller_theory.encode()
+            ).hexdigest()
             if contains_volatile_reference(json.dumps(xor_projection)):
                 raise ValueError("XOR evidence contains a volatile path")
             (output / "XOR_Imported_Word_Row.thy").write_text(theory)
+            (output / "XOR_Imported_Caller.thy").write_text(caller_theory)
             portable["xor_binding"] = xor_projection
         if (
             verification.get("wheel_sha256") != portable["wheel_sha256"]
