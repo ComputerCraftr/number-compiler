@@ -739,3 +739,13 @@ session Double_Reverse_Quadratic_Y1_Cross in quadratic_y1_cross = Double_Reverse
 session Double_Reverse_Quadratic_Y1_Approx in quadratic_y1_approx = Double_Reverse_Quadratic_Y1_Cross +
   options [document = false, quick_and_dirty = false]
   theories Double_Reverse_Quadratic_Y1_Approx
+
+session Double_Reverse_Quadratic_Y1_Third_Minor in quadratic_y1_third_minor = Double_Reverse_Quadratic_Y1_Approx +
+  options [document = false, quick_and_dirty = false]
+  sessions Double_Reverse_Quadratic_Y1_Det
+  theories Double_Reverse_Quadratic_Y1_Third_Minor
+
+session Double_Reverse_Quadratic_Y1_Certificate in quadratic_y1_certificate = Double_Reverse_Quadratic_Y1_Third_Minor +
+  options [document = false, quick_and_dirty = false]
+  sessions Double_Reverse_Quadratic_General_Sound Double_Reverse_Height_Assembly
+  theories Double_Reverse_Quadratic_Y1_Certificate

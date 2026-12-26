@@ -66,4 +66,6 @@ OPTIONAL_QUADRATIC_SESSIONS = {
     "Double_Reverse_Quadratic_Y1_Source_Product": "families/double_reverse/quadratic_y1_source_product",
     "Double_Reverse_Quadratic_Y1_Cross": "families/double_reverse/quadratic_y1_cross",
     "Double_Reverse_Quadratic_Y1_Approx": "families/double_reverse/quadratic_y1_approx",
+    "Double_Reverse_Quadratic_Y1_Third_Minor": "families/double_reverse/quadratic_y1_third_minor",
+    "Double_Reverse_Quadratic_Y1_Certificate": "families/double_reverse/quadratic_y1_certificate",
 }

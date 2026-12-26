@@ -51,6 +51,8 @@ EXPECTED_OPTIONAL_SESSIONS = (
     "Double_Reverse_Quadratic_Y1_Source_Product",
     "Double_Reverse_Quadratic_Y1_Cross",
     "Double_Reverse_Quadratic_Y1_Approx",
+    "Double_Reverse_Quadratic_Y1_Third_Minor",
+    "Double_Reverse_Quadratic_Y1_Certificate",
     "Double_Reverse_Quadratic_Endpoint_Tools",
     "Double_Reverse_Quadratic_Y1_Lower",
     "Double_Reverse_Quadratic_Y1_Upper",
@@ -351,3 +353,19 @@ def test_y1_approximation_inherits_minors_without_determinant_replay() -> None:
         assert "Double_Reverse_Quadratic_Y1_Det" not in closure
         _assert_other_mask_prefixes_absent(closure, 1)
         parent = target
+
+
+def test_y1_certificate_joins_only_its_checked_witness() -> None:
+    sessions, by_name = _quadratic_session_index()
+    third = "Double_Reverse_Quadratic_Y1_Third_Minor"
+    certificate = "Double_Reverse_Quadratic_Y1_Certificate"
+    assert by_name[third].parent == "Double_Reverse_Quadratic_Y1_Approx"
+    assert by_name[certificate].parent == third
+    closure = set(session_dependency_closure(sessions, (certificate,)))
+    assert {
+        "Double_Reverse_Quadratic_Y1_Det",
+        "Double_Reverse_Quadratic_General_Sound",
+        "Double_Reverse_Height_Assembly",
+        third,
+    } <= closure
+    _assert_other_mask_prefixes_absent(closure, 1)
