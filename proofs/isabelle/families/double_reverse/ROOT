@@ -777,3 +777,8 @@ session Double_Reverse_Quadratic_Y3_Inputs in quadratic_y3_inputs = Double_Rever
 session Double_Reverse_Quadratic_Y1_Irrational in quadratic_y1_irrational = Double_Reverse_Quadratic_Y123_Source +
   options [document = false, quick_and_dirty = false]
   theories Double_Reverse_Quadratic_Y1_Irrational
+
+session Double_Reverse_Seed196_Terminal_Cover in seed196_terminal_cover = Double_Reverse_Seed196_Observe +
+  options [document = false, quick_and_dirty = false]
+  sessions Double_Reverse_Seed196_Five_Projection
+  theories Double_Reverse_Seed196_Terminal_Cover
