@@ -1,5 +1,6 @@
 """Lazy exact digit observations of the two-step octal XOR real sheet."""
 
+import os
 from dataclasses import dataclass
 from fractions import Fraction
 
@@ -92,6 +93,22 @@ class XorRealValue:
         work = (self.max_work - high_scan - fractional_digits - 130) // 4
         if work < 1:
             raise BudgetExhausted("real source query exceeds work budget")
+        if os.environ.get("NUMBER_COMPILER_EXPERIMENTAL_XOR_RATIONAL_QUERY") == "1":
+            from number_compiler.sequences.xor_rev8.fixed_marker_native_query import (
+                rational_query,
+            )
+
+            proposal = rational_query(
+                self.source,
+                self.multiplier,
+                high_scan,
+                fractional_digits,
+                self.max_state_bits,
+                work,
+                self.max_tail_digits,
+            )
+            if proposal is not None:
+                return XorRealHighSupport(*proposal)
         source_cache = FixedMarkerSourceCache(self.source, self.max_state_bits)
 
         def read(

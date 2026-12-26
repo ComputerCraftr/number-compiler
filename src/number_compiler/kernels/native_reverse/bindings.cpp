@@ -5,6 +5,7 @@
 #include "octal_word_action.hpp"
 #include "reflected_multiply_engine.hpp"
 #include "small_radix.hpp"
+#include "xor_rational_query.hpp"
 
 #include <array>
 #include <cstddef>
@@ -640,7 +641,92 @@ PyObject *octal_word_selected_action(PyObject * /*unused*/, PyObject *args) {
     }
 }
 
+PyObject *xor_query_band(const xor_rational_query::Band &band) {
+    PyObject *result = PyTuple_New(8);
+    if (result == nullptr)
+        return nullptr;
+    const std::array<const std::uint8_t *, 5> arrays = {
+        band.fraction.data(), band.product.data(), band.lower.data(),
+        band.left.data(), band.right.data()};
+    const std::array<unsigned, 5> sizes = {band.fraction_size,
+                                           band.product_size, band.lower_size,
+                                           band.count, band.count};
+    for (std::size_t i = 0; i < arrays.size(); ++i) {
+        auto *value = PyBytes_FromStringAndSize(
+            reinterpret_cast<const char *>(arrays[i]), sizes[i]);
+        if (value == nullptr) {
+            Py_DECREF(result);
+            return nullptr;
+        }
+        PyTuple_SET_ITEM(result, static_cast<Py_ssize_t>(i), value);
+    }
+    auto *output = PyBytes_FromStringAndSize(
+        reinterpret_cast<const char *>(band.output.data()), band.count);
+    auto *incoming = PyLong_FromUnsignedLong(band.incoming);
+    auto *work = PyLong_FromUnsignedLong(band.issuer_work);
+    if (output == nullptr || incoming == nullptr || work == nullptr) {
+        Py_XDECREF(output);
+        Py_XDECREF(incoming);
+        Py_XDECREF(work);
+        Py_DECREF(result);
+        return nullptr;
+    }
+    PyTuple_SET_ITEM(result, 5, output);
+    PyTuple_SET_ITEM(result, 6, incoming);
+    PyTuple_SET_ITEM(result, 7, work);
+    return result;
+}
+
+PyObject *xor_rational_query_action(PyObject * /*unused*/, PyObject *args) {
+    std::array<PyObject *, 5> fields{};
+    if (PyArg_ParseTuple(args, "OOOOO:xor_rational_query_action", fields.data(),
+                         &fields[1], &fields[2], &fields[3], &fields[4]) == 0)
+        return nullptr;
+    std::array<unsigned long, 5> values{};
+    for (std::size_t i = 0; i < values.size(); ++i) {
+        if (PyLong_CheckExact(fields[i]) == 0) {
+            PyErr_SetString(PyExc_TypeError,
+                            "rational query requires exact integers");
+            return nullptr;
+        }
+        values[i] = PyLong_AsUnsignedLong(fields[i]);
+        if (PyErr_Occurred() != nullptr)
+            return nullptr;
+    }
+    if (values[0] > 255 || values[1] > 255 || values[2] > 20 ||
+        values[3] > 24 || values[4] > 512)
+        Py_RETURN_NONE;
+    xor_rational_query::Proposal proposal;
+    try {
+        if (!xor_rational_query::issue(static_cast<unsigned>(values[0]),
+                                       static_cast<unsigned>(values[1]),
+                                       static_cast<unsigned>(values[2]),
+                                       static_cast<unsigned>(values[3]),
+                                       static_cast<unsigned>(values[4]),
+                                       proposal))
+            Py_RETURN_NONE;
+        PyObject *bands = PyTuple_New(3);
+        if (bands == nullptr)
+            return nullptr;
+        for (std::size_t i = 0; i < proposal.bands.size(); ++i) {
+            auto *band = xor_query_band(proposal.bands[i]);
+            if (band == nullptr) {
+                Py_DECREF(bands);
+                return nullptr;
+            }
+            PyTuple_SET_ITEM(bands, static_cast<Py_ssize_t>(i), band);
+        }
+        return Py_BuildValue("(NIII)", bands, proposal.synchronized,
+                             proposal.source_digits, proposal.selected_actions);
+    } catch (...) {
+        translate_exception(std::current_exception());
+        return nullptr;
+    }
+}
+
 PyMethodDef methods[] = {
+    {"xor_rational_query_action", xor_rational_query_action, METH_VARARGS,
+     "Issue bounded source-linked XOR rational query proposals."},
     {
         "guarded_cartier_band",
         guarded_cartier_band,
