@@ -382,6 +382,15 @@ session Double_Reverse_Seed12_Slices in seed12_slices = Double_Reverse_Seed12_En
   options [document = false, quick_and_dirty = false]
   theories Double_Reverse_Seed12_Slices
 
+session Double_Reverse_Rail_Entry_General in rail_entry_general = HOL +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Rail_Entry_General
+
+session Double_Reverse_Seed12_RUP_Entry in seed12_rup_entry = Double_Reverse_Seed12_Slices +
+  options [document = false, quick_and_dirty = false]
+  sessions Double_Reverse_Rail_Entry_General Rail_RUP_12_108_Source
+  theories Double_Reverse_Seed12_RUP_Entry
+
 session Double_Reverse_Seed12_Closure in seed12_closure = Double_Reverse_Seed12_Slices +
   options [document = false, quick_and_dirty = false]
   sessions Double_Reverse_Overlap_Checker
