@@ -15,6 +15,7 @@ from uuid import uuid4
 
 import pytest
 
+from devtools.checks.host_platform import host_platform
 from devtools.checks.process_guard import DEADLINE_ENV, guard_context_is_live
 from devtools.checks.test_run_evidence import PROVENANCE_MODE_ENV
 from devtools.checks.validation_policy import PYTEST_RUNNER_ENV, PYTHON_TEST_SECONDS
@@ -170,6 +171,11 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
             raise pytest.UsageError("explicit_exhaustive requires exhaustive")
     if any(item.get_closest_marker("timeout") is not None for item in items):
         raise pytest.UsageError("per-test timeout markers are forbidden")
+    host = host_platform()
+    excluded = [item for item in items if not host.eligible(item.nodeid)]
+    if excluded:
+        excluded[0].config.hook.pytest_deselected(items=excluded)
+        items[:] = [item for item in items if host.eligible(item.nodeid)]
 
 
 @pytest.hookimpl(hookwrapper=True)

@@ -10,6 +10,7 @@ from types import MappingProxyType
 import pytest
 
 from devtools.checks import isabelle_syntax
+from devtools.checks.host_platform import host_platform
 from devtools.checks.isabelle_registry import discover_sessions
 from devtools.checks.proof_index_report_handoff import (
     load_summary as load_proof_index_summary,
@@ -25,6 +26,7 @@ from devtools.checks.test_run_evidence import (
     GIT_OBJECT_FORMAT_BEFORE,
     GIT_TREE_AFTER,
     GIT_TREE_BEFORE,
+    HOST_CAPABILITIES,
     MANIFEST,
     NODE_ID,
     PROVENANCE_MODE,
@@ -204,6 +206,7 @@ def execution_evidence(
     record_testsuite_property(
         PROVENANCE_MODE, os.environ.get(PROVENANCE_MODE_ENV, "development")
     )
+    record_testsuite_property(HOST_CAPABILITIES, host_platform().manifest())
     record_testsuite_property(GIT_COMMIT_BEFORE, before.commit)
     record_testsuite_property(GIT_TREE_BEFORE, before.tree)
     record_testsuite_property(GIT_OBJECT_FORMAT_BEFORE, before.object_format)

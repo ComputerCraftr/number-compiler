@@ -21,10 +21,6 @@ from devtools.checks.darwin_isabelle_containment import DarwinIsabelleContainmen
 from devtools.checks.guard_output import OutputObserver, OutputSink
 from tests.support.private_attributes import private_test_attribute
 
-pytestmark = pytest.mark.skipif(
-    sys.platform != "darwin", reason="Darwin kernel peer identity"
-)
-
 
 @pytest.fixture
 def fake_isabelle(tmp_path: Path) -> tuple[tuple[str, ...], dict[str, str]]:

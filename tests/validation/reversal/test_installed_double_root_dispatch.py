@@ -4,15 +4,14 @@ from __future__ import annotations
 
 import hashlib
 import json
-import platform
 import subprocess
 from pathlib import Path
 from typing import Any, Literal, cast
 
 import pytest
 
+from devtools.checks.host_platform import host_platform
 from devtools.checks.installed_environment import installed_environment
-from tests.support.host_platform import host_platform
 from tests.support.installed_wheel_fixture import (
     console_command,
     find_installed_interpreter,
@@ -31,7 +30,7 @@ def test_installed_bounded_source_action_reuses_issued_receipt(
         pytest.skip("set the appropriate installed wheel interpreter")
     fixture = Path(__file__).with_name("rev10_bounded_action_fixture.py")
     result = subprocess.run(
-        fixture_command(python, fixture),
+        fixture_command(python, fixture, mode),
         env=installed_environment(),
         cwd=tmp_path,
         capture_output=True,
@@ -49,8 +48,6 @@ def _run(
     python = find_installed_interpreter("pure" if pure else "native")
     if python is None:
         pytest.skip("set the appropriate installed wheel interpreter")
-    if not pure and host_platform().machine != "arm64":
-        pytest.skip("automatic extended root dispatch is admitted on ARM64")
     env = installed_environment()
     if enabled:
         env.pop("NUMBER_COMPILER_ENABLE_REFLECTED_MULTIPLY", None)
@@ -128,8 +125,11 @@ def test_installed_root_dispatch_and_optout(
     assert automatic["value"] == fallback["value"]
     assert hashlib.sha256(automatic["value"].encode()).hexdigest() == digest
     work = automatic["info"]["metrics"]["execution_metrics"]["construction"]
-    assert work["composite_applications"] == 1
-    assert dict(work["packed_diagonal_work"])["row_evaluations"] == 0
+    rows = dict(work["packed_diagonal_work"])["row_evaluations"]
+    if host_platform().extended_root:
+        assert work["composite_applications"] == 1 and rows == 0
+    else:
+        assert rows > 0
     fallback_work = fallback["info"]["metrics"]["execution_metrics"]["construction"]
     assert dict(fallback_work["packed_diagonal_work"])["row_evaluations"] > 0
 
@@ -155,8 +155,9 @@ def test_installed_pure_wheel_keeps_exact_fallback() -> None:
 def test_installed_mixed_adic_can_refuse_from_two_terminal_cones() -> None:
     native = find_installed_interpreter("native")
     pure = find_installed_interpreter("pure")
-    if native is None or pure is None or platform.machine() != "arm64":
-        pytest.skip("requires native and pure ARM64 wheels")
+    if native is None or pure is None:
+        pytest.skip("requires native and pure wheels")
+    cones = host_platform().darwin_arm
     fixture = Path(__file__).with_name("installed_native_cli_fixture.py")
     env = installed_environment()
     env.pop("NUMBER_COMPILER_ENABLE_REFLECTED_MULTIPLY", None)
@@ -213,7 +214,7 @@ def test_installed_mixed_adic_can_refuse_from_two_terminal_cones() -> None:
         exact, pure_work = run(pure, seed, 4096, depth)
         result, native_work = run(native, seed, 4096, depth)
         assert pure_work == [[], 1]
-        assert native_work == [
+        expected_work = [
             [
                 [
                     len(terminal),
@@ -224,6 +225,7 @@ def test_installed_mixed_adic_can_refuse_from_two_terminal_cones() -> None:
             ],
             0,
         ]
+        assert native_work == (expected_work if cones else pure_work)
         assert result == exact
 
     for source, bits, expected_calls in (
@@ -233,5 +235,5 @@ def test_installed_mixed_adic_can_refuse_from_two_terminal_cones() -> None:
     ):
         result, work = run(native, source, bits)
         exact, _ = run(pure, source, bits)
-        assert len(work[0]) == expected_calls and work[1] == 1
+        assert len(work[0]) == (expected_calls if cones else 0) and work[1] == 1
         assert result == exact

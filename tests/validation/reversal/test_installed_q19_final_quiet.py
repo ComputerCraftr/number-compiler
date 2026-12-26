@@ -5,7 +5,7 @@ from typing import Literal
 
 import pytest
 
-from tests.support.host_platform import host_platform
+from devtools.checks.host_platform import host_platform
 from tests.support.installed_wheel_fixture import run_installed_wheel_fixture
 
 

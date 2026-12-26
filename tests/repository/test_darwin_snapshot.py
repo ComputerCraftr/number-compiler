@@ -2,7 +2,6 @@
 
 import os
 import subprocess
-import sys
 import time
 
 import pytest
@@ -19,8 +18,7 @@ def test_invalid_snapshot_never_authorizes_retirement(
         tuple(darwin_snapshot.process_rows())
 
 
-@pytest.mark.skipif(sys.platform != "darwin", reason="Darwin process table ABI")
-def test_snapshot_binds_child_and_zombie_without_ps() -> None:
+def test_snapshot_binds_child_and_zombie() -> None:
     with subprocess.Popen(
         ["/bin/cat"], stdin=subprocess.PIPE, start_new_session=True
     ) as child:

@@ -105,7 +105,7 @@ def test_installed_cf_coefficients(
 @pytest.mark.validation
 def test_installed_cf_streamed_budget(tmp_path: Path) -> None:
     """Exercise native stream geometry on supported CPUs and a portable face elsewhere."""
-    from tests.support.host_platform import host_platform
+    from devtools.checks.host_platform import host_platform
 
     python = installed_interpreter("native")
     host = host_platform()

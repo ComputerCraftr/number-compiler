@@ -630,7 +630,14 @@ to bound their respective worker plans. Without `--workers`, `unit` and `p0`
 use one pytest process. `--suite serial-baseline` provides a complete unfiltered
 single-process check under the suite deadline. Its evidence is separate from
 release acceptance. Live Linux subreaper cases are collected on Linux.
-The simulated procfs controls run on every host.
+Darwin kernel peer tests are selected only on macOS before partitioning.
+The simulated procfs and live process snapshot controls run on both hosts.
+Each worker records normalized host capabilities alongside its exact node
+manifest. Missing or mismatched capabilities invalidate the evidence.
+ARM64 includes Linux aarch64 for extended root dispatch. The mixed-adic
+terminal shortcut requires macOS ARM64. Other hosts check the fallback
+against the same answers. Missing required extensions and unexpected skips
+still fail verification.
 
 Merged `all.xml` records `parallel-plan-release` and the authoritative
 collection order. The completion summary binds every worker's exact assignment,

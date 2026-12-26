@@ -1,14 +1,15 @@
 """Read the terminal C0 border with two bounded physical cones."""
 
 import os
-import platform
-import sys
 from collections.abc import Callable
 from contextlib import ExitStack
 from typing import cast
 
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
-from number_compiler.kernels import reflected_multiply_module
+from number_compiler.kernels import (
+    decimal_edge_platform_supported,
+    reflected_multiply_module,
+)
 from number_compiler.resources.ledger import ResourceLedger
 
 from .boundary_cycles import CANDIDATE_COMPONENTS
@@ -29,8 +30,7 @@ def terminal_border(
         or seed <= 0
         or not 1536 <= seed.bit_length() <= max_state_bits
         or not 32 <= ticks <= 64
-        or sys.platform != "darwin"
-        or platform.machine() != "arm64"
+        or not decimal_edge_platform_supported()
         or os.environ.get("NUMBER_COMPILER_ENABLE_REFLECTED_MULTIPLY", "1") != "1"
     ):
         return None

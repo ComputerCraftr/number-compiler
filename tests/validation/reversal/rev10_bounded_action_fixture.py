@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 import number_compiler
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
+from number_compiler.kernels import reflected_multiply_module
 from number_compiler.sequences.double_reverse import temporal_carry_spacetime as carry
 from number_compiler.sequences.double_reverse.power import DoubleReverseTerm
 
@@ -15,6 +16,10 @@ assert number_compiler.__file__ is not None
 assert (
     Path(number_compiler.__file__).resolve().is_relative_to(Path(sys.prefix).resolve())
 )
+
+mode = sys.argv[1]
+assert mode in ("native", "pure")
+assert (reflected_multiply_module() is not None) == (mode == "native")
 
 ticks = 512
 with DoubleReverseTerm(

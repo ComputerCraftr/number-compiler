@@ -11,6 +11,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
+from devtools.checks.host_platform import host_platform
 from devtools.checks.pytest_commands import RELEASE_MARK, UNIT_MARK
 from devtools.checks.validation_policy import PYTHON_MEMORY_BYTES, PYTHON_SUITE_SECONDS
 from devtools.git_source import GitSource, git_source
@@ -30,6 +31,7 @@ GIT_DIRTY_BEFORE = "number_compiler_git_dirty_before"
 GIT_DIRTY_AFTER = "number_compiler_git_dirty_after"
 PROVENANCE_MODE = "number_compiler_provenance_mode"
 PROVENANCE_MODE_ENV = "NUMBER_COMPILER_EVIDENCE_MODE"
+HOST_CAPABILITIES = "number_compiler_host_capabilities"
 MANIFEST = "number_compiler_test_manifest"
 NODE_ID = "number_compiler_nodeid"
 EXECUTION_MODE = "number_compiler_execution_mode"
@@ -301,6 +303,11 @@ def _validate_junit_suite(
         raise ValueError("test evidence has no complete unique collection manifest")
     if not manifest or len(set(manifest)) != len(manifest):
         raise ValueError("test evidence has no complete unique collection manifest")
+    host = host_platform()
+    if properties.get(HOST_CAPABILITIES) != host.manifest() or not all(
+        host.eligible(node) for node in manifest
+    ):
+        raise ValueError("test evidence has missing or incompatible host capabilities")
     tests: dict[str, float] = {}
     for case in suite.findall("testcase"):
         if any(case.find(tag) is not None for tag in ("failure", "error", "skipped")):

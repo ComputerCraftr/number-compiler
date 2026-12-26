@@ -6,8 +6,8 @@ from typing import cast
 
 import pytest
 
+from devtools.checks.host_platform import HostPlatform, host_platform
 from devtools.checks.installed_environment import installed_environment
-from tests.support.host_platform import HostPlatform, host_platform
 from tests.support.installed_wheel_fixture import (
     console_command,
     find_installed_interpreter,

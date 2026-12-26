@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from devtools.checks import test_run_evidence as evidence
+from devtools.checks.host_platform import host_platform
 from devtools.checks.pytest_plan import PARALLEL_SHARD, SERIAL_SHARD, Shard
 from devtools.checks.pytest_shard_completion import COVERAGE_MODE, validate_and_merge
 from devtools.git_source import GitSource
@@ -39,6 +40,7 @@ def _write_attempt(root: Path, shard: Shard, source: GitSource) -> None:
         evidence.GIT_DIRTY_AFTER: "false",
         evidence.PROVENANCE_MODE: "acceptance",
         evidence.EXECUTION_MODE: shard.mode,
+        evidence.HOST_CAPABILITIES: host_platform().manifest(),
         evidence.MANIFEST: json.dumps([n for n, _ in shard.nodes]),
     }
     for key, value in values.items():

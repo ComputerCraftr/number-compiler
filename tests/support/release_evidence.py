@@ -10,6 +10,7 @@ from typing import TypeAlias
 
 import pytest
 
+from devtools.checks.host_platform import host_platform
 from devtools.checks.test_run_evidence import (
     GIT_COMMIT_AFTER,
     GIT_COMMIT_BEFORE,
@@ -19,6 +20,7 @@ from devtools.checks.test_run_evidence import (
     GIT_OBJECT_FORMAT_BEFORE,
     GIT_TREE_AFTER,
     GIT_TREE_BEFORE,
+    HOST_CAPABILITIES,
     MANIFEST,
     NODE_ID,
     PROVENANCE_MODE,
@@ -61,6 +63,7 @@ def report(
         (GIT_DIRTY_BEFORE, "false"),
         (GIT_DIRTY_AFTER, "false"),
         (PROVENANCE_MODE, "acceptance"),
+        (HOST_CAPABILITIES, host_platform().manifest()),
         (MANIFEST, json.dumps(nodes)),
     ):
         ET.SubElement(properties, "property", name=name, value=value)

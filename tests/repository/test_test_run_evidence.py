@@ -13,6 +13,7 @@ import pytest
 from devtools.checks.test_run_evidence import (
     EXECUTION_MODE,
     GIT_TREE_AFTER,
+    HOST_CAPABILITIES,
     MANIFEST,
     classify_execution_mode,
     validate_evidence,
@@ -412,3 +413,21 @@ def _required(parent: ET.Element[str], path: str) -> ET.Element[str]:
     child = parent.find(path)
     assert child is not None, path
     return child
+
+
+@pytest.mark.parametrize("missing", (True, False))
+def test_release_rejects_missing_or_foreign_host(
+    report: EvidenceReport, missing: bool
+) -> None:
+    root, path, suite, nodes = report
+    properties = _required(suite, "properties")
+    host = _required(properties, f"property[@name='{HOST_CAPABILITIES}']")
+    if missing:
+        properties.remove(host)
+    else:
+        value = json.loads(host.attrib["value"])
+        value["darwin_peer"] = not value["darwin_peer"]
+        host.set("value", json.dumps(value, sort_keys=True))
+    save(path, suite)
+    with pytest.raises(ValueError, match="host capabilities"):
+        validate_evidence(path, root, nodes)

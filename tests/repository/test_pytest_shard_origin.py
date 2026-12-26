@@ -17,6 +17,7 @@ from devtools.checks import pytest_resume_execution as execution
 from devtools.checks import pytest_shard_origin as origin
 from devtools.checks.durable_receipts import AnchoredRun
 from devtools.checks.guard_output import GuardResult
+from devtools.checks.host_platform import host_platform
 from devtools.checks.pytest_plan import Shard
 from devtools.checks.pytest_resume_plan import bounded_shards
 from devtools.checks.test_run_evidence import (
@@ -29,6 +30,7 @@ from devtools.checks.test_run_evidence import (
     GIT_OBJECT_FORMAT_BEFORE,
     GIT_TREE_AFTER,
     GIT_TREE_BEFORE,
+    HOST_CAPABILITIES,
     MANIFEST,
     NODE_ID,
     PROVENANCE_MODE,
@@ -125,6 +127,7 @@ def _junit(attempt: Path) -> None:
         (GIT_DIRTY_BEFORE, "false"),
         (GIT_DIRTY_AFTER, "false"),
         (PROVENANCE_MODE, "acceptance"),
+        (HOST_CAPABILITIES, host_platform().manifest()),
         (MANIFEST, json.dumps([NODE])),
         (EXECUTION_MODE, "parallel-worker"),
     ):
