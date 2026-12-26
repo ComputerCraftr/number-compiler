@@ -43,7 +43,7 @@ proof -
       (rail4_image False False (5*c) (rail4_image True False 0 (rail4_image False False (5*a) V)))"
     by (rule rail4_image_componentwise[OF second])
   show ?thesis using rail4_image_componentwise[OF third, where right=True and grow=True and edge=d]
-    by (simp only: rail4_block_def port Let_def)
+    by (simp only: rail4_block_def port Let_def prod.case)
 qed
 
 lemma rail4_terminal_retained:
@@ -100,7 +100,7 @@ next
       (rail4_block (seed196_physical_port k) (rail4_iterate (192+k)))
       (rail4_block (seed196_physical_port k) (rail4_iterate k))"
     by (rule rail4_block_componentwise[OF Suc.IH])
-  show ?case using step port by simp
+  show ?case using step by (simp only: add_Suc_right rail4_iterate.simps port)
 qed
 
 corollary seed196_physical_phase_cover:
