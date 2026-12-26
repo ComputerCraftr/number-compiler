@@ -26,6 +26,56 @@ definition clang_xor_selected_response :: "nat \<Rightarrow> nat \<Rightarrow> n
         Some (clang_xor_word_digits source reflected mode inlet mask,
           clang_xor_word_outlet reflected mode inlet bits)) else None)"
 
+text \<open>The standard-library bit-width is modeled as the least power-of-two
+  bound, including zero. The typed call and arithmetic are source-derived;
+  correctness of the particular standard-library implementation is a
+  separate trust obligation.\<close>
+definition clang_xor_bit_width :: "nat \<Rightarrow> nat" where
+  "clang_xor_bit_width digits = (LEAST n. digits < 2^n)"
+
+definition clang_xor_word_extent :: "nat \<Rightarrow> nat" where
+  "clang_xor_word_extent digits = @XOR_WORD_EXTENT@"
+
+definition clang_xor_selected_response_extent ::
+  "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> (nat \<times> nat \<times> nat) option" where
+  "clang_xor_selected_response_extent source reflected width mode inlet =
+    (case clang_xor_selected_response source reflected width mode inlet of
+      None \<Rightarrow> None | Some (digits,outlet) \<Rightarrow> Some (digits,outlet,clang_xor_word_extent digits))"
+
+lemma clang_xor_bit_width_zero: "clang_xor_bit_width 0 = 0"
+  unfolding clang_xor_bit_width_def by (rule Least_equality) simp_all
+
+lemma clang_xor_extent_zero: "clang_xor_word_extent 0 = 0"
+  by (simp add: clang_xor_word_extent_def clang_xor_bit_width_zero)
+
+lemma clang_xor_bit_width_bound:
+  assumes "digits < 2^bits"
+  shows "clang_xor_bit_width digits \<le> bits"
+  unfolding clang_xor_bit_width_def by (rule Least_le[OF assms])
+
+lemma clang_xor_extent_bound:
+  assumes "digits < 2^(3*width)"
+  shows "clang_xor_word_extent digits \<le> width"
+proof -
+  have bits: "clang_xor_bit_width digits \<le> 3*width"
+    by (rule clang_xor_bit_width_bound[OF assms])
+  have numerator: "clang_xor_bit_width digits + 2 \<le> 3*width+2" using bits by simp
+  have quotient: "(clang_xor_bit_width digits + 2) div 3 \<le> width"
+    using div_le_mono[OF numerator, of 3] by simp
+  show ?thesis unfolding clang_xor_word_extent_def
+    by (rule order_trans[OF mod_le_dividend quotient])
+qed
+
+lemma clang_xor_extent_signed_intermediate:
+  assumes digits: "digits < 2^(3*width)" and width: "width \<le> 20"
+  shows "clang_xor_bit_width digits + 2 < 2^31"
+proof -
+  have bits: "clang_xor_bit_width digits \<le> 3*width"
+    by (rule clang_xor_bit_width_bound[OF digits])
+  have "clang_xor_bit_width digits + 2 \<le> 62" using bits width by linarith
+  then show ?thesis by linarith
+qed
+
 lemma clang_xor_word_mask_bound:
   fixes x :: nat
   assumes word: "x < 2^64" and width: "bits \<le> 64"
@@ -108,11 +158,34 @@ proof -
       clang_xor_selected_mask_def by (simp only: if_True Let_def mult_1)
 qed
 
+corollary clang_xor_admitted_ordered_response_extent:
+  assumes admitted: "clang_xor_selected_admitted source reflected width mode inlet"
+    and word: "reflected = xor_oct_value ds" and length: "length ds = width"
+    and block: "xor_oct_mul_block mode ds inlet = (out, product_digits)"
+  defines "digits \<equiv> take_bit (3*width) (source XOR (mode*reflected+inlet))"
+  shows "clang_xor_selected_response_extent source reflected width mode inlet =
+      Some (digits,out,clang_xor_word_extent digits)"
+    and "clang_xor_word_extent digits \<le> width"
+proof -
+  have response: "clang_xor_selected_response source reflected width mode inlet = Some (digits,out)"
+    using clang_xor_admitted_ordered_response[OF admitted word length block]
+    unfolding digits_def .
+  show "clang_xor_selected_response_extent source reflected width mode inlet =
+      Some (digits,out,clang_xor_word_extent digits)"
+    unfolding clang_xor_selected_response_extent_def response by simp
+  have "digits < 2^(3*width)" unfolding digits_def by simp
+  then show "clang_xor_word_extent digits \<le> width" by (rule clang_xor_extent_bound)
+qed
+
 ML \<open>
   val checked = @{thms clang_xor_selected_bits_def clang_xor_selected_mask_def
     clang_xor_selected_admitted_def clang_xor_selected_response_def
     clang_xor_word_mask_bound clang_xor_selected_admission_bounds
-    clang_xor_admitted_ordered_response};
+    clang_xor_admitted_ordered_response clang_xor_bit_width_def
+    clang_xor_word_extent_def clang_xor_selected_response_extent_def
+    clang_xor_bit_width_zero clang_xor_extent_zero clang_xor_bit_width_bound
+    clang_xor_extent_bound clang_xor_extent_signed_intermediate
+    clang_xor_admitted_ordered_response_extent};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Untrusted XOR caller definitions";
 \<close>

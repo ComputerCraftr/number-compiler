@@ -134,6 +134,11 @@ def _expr(node: dict[str, Any], names: dict[str, str]) -> object:
                 or len(nested) != 1
                 or nested[0].get("kind") != "DeclRefExpr"
                 or nested[0].get("referencedDecl", {}).get("name") != "bit_width"
+                or nested[0].get("referencedDecl", {}).get("type", {}).get("qualType")
+                not in (
+                    "int (unsigned long) noexcept",
+                    "int (unsigned long long) noexcept",
+                )
             ):
                 raise ValueError("unsupported XOR extent call")
             pending.append((current, True, depth))
@@ -272,3 +277,51 @@ def elaborate_octal_one_row(tree: dict[str, Any]) -> tuple[str, str]:
         return values[0]
 
     return render(expressions["digits"]), f"({render(actual[1])} mod 2^32)"
+
+
+def elaborate_octal_one_row_extent(tree: dict[str, Any]) -> str:
+    """Project the checked extent field, conditional on std::bit_width semantics."""
+    elaborate_octal_one_row(tree)
+    nodes = ast_children(tree)
+    names = {node["id"]: node["name"] for node in nodes[:5]}
+    statements = ast_children(nodes[5])
+    for statement in statements[:2]:
+        declaration = ast_children(statement)[0]
+        names[declaration["id"]] = declaration["name"]
+    field = ast_children(ast_children(statements[2])[0])[2]
+    expression = _expr(field, names)
+    pending: list[tuple[object, bool]] = [(expression, False)]
+    values: list[str] = []
+    while pending:
+        value, complete = pending.pop()
+        if complete:
+            operation = cast(tuple[object, ...], value)
+            if operation[0] == "bit_width":
+                values.append(f"(clang_xor_bit_width {values.pop()})")
+            else:
+                right = values.pop()
+                left = values.pop()
+                opcode = operation[0]
+                if not isinstance(opcode, str):
+                    raise ValueError("invalid XOR extent opcode")
+                symbol = {"+": "+", "/": "div"}.get(opcode)
+                if symbol is None:
+                    raise ValueError("unsupported XOR extent operation")
+                values.append(f"({left} {symbol} {right})")
+        elif isinstance(value, str):
+            if value != "digits":
+                raise ValueError("unbound XOR extent variable")
+            values.append(value)
+        elif isinstance(value, int):
+            values.append(str(value))
+        elif isinstance(value, tuple):
+            operation = cast(tuple[object, ...], value)
+            if len(operation) not in (2, 3):
+                raise ValueError("invalid XOR extent expression")
+            pending.append((operation, True))
+            pending.extend((arg, False) for arg in reversed(operation[1:]))
+        else:
+            raise ValueError("unsupported XOR extent expression")
+    if len(values) != 1:
+        raise ValueError("invalid XOR extent expression stack")
+    return f"({values[0]} mod 2^32)"

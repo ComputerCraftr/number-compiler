@@ -9,6 +9,7 @@ from typing import Any, cast
 
 from devtools.verification.clang_carry_join import git_source_bytes
 from devtools.verification.clang_xor_caller_ast import elaborate_xor_caller_guards
+from devtools.verification.clang_xor_word_ast import elaborate_octal_one_row_extent
 from devtools.verification.clang_xor_word_hol import authenticated_octal_word_theory
 
 XOR_CALLER_TEMPLATE = Path(
@@ -20,6 +21,7 @@ _MARKERS = (
     "@XOR_GEOMETRY_FAILURE@",
     "@XOR_EXTENT_FAILURE@",
     "@XOR_SELECTED_FAILURE@",
+    "@XOR_WORD_EXTENT@",
 )
 
 
@@ -27,7 +29,10 @@ def render_xor_caller_theory(
     template: str, caller: dict[str, Any], row: dict[str, Any]
 ) -> str:
     """Fill caller terms only after checking the typed caller and row."""
-    terms = elaborate_xor_caller_guards(caller, row)
+    terms = (
+        *elaborate_xor_caller_guards(caller, row),
+        elaborate_octal_one_row_extent(row),
+    )
     for marker, term in zip(_MARKERS, terms, strict=True):
         if template.count(marker) != 1:
             raise ValueError("XOR caller template requires each marker once")
