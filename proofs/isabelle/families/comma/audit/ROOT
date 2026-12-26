@@ -369,3 +369,8 @@ session Comma_CRT_Source_Indexed_Bridge in "comma_crt_source_indexed_bridge" = C
   options [document = false, quick_and_dirty = false]
   sessions Comma_CRT_Source_Indexed_Transport
   theories Comma_CRT_Source_Indexed_Bridge Comma_CRT_Source_Depth
+
+session Comma_Boundary_Fork_Trace in "comma_boundary_fork_trace" = Comma_Source_Point_Trace_From_Summary +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Normalized_Source_Round Comma_Semantic_Total_Macro
+  theories Comma_Boundary_Fork_Trace
