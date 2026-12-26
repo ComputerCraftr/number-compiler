@@ -256,15 +256,19 @@ def test_scaled_output_endpoints_stay_independent_and_optional() -> None:
         _assert_other_mask_prefixes_absent(closure, i)
 
 
-def test_endpoint_squares_use_shared_checker_without_sibling_witnesses() -> None:
-    sessions, by_name = _quadratic_session_index()
-    helper = "Double_Reverse_Quadratic_Endpoint_Tools"
-    assert by_name[helper].parent == "Double_Reverse_Height_Extension"
+def _assert_no_height_witnesses(sessions: tuple[Session, ...], helper: str) -> None:
     helper_closure = set(session_dependency_closure(sessions, (helper,)))
     assert "Double_Reverse_Height_Rows" not in helper_closure
     assert not any(
         name.startswith("Double_Reverse_Height_Bits") for name in helper_closure
     )
+
+
+def test_endpoint_squares_use_shared_checker_without_sibling_witnesses() -> None:
+    sessions, by_name = _quadratic_session_index()
+    helper = "Double_Reverse_Quadratic_Endpoint_Tools"
+    assert by_name[helper].parent == "Double_Reverse_Height_Extension"
+    _assert_no_height_witnesses(sessions, helper)
     for i in (1, 2, 3):
         lower = f"Double_Reverse_Quadratic_Y{i}_Lower"
         upper = f"Double_Reverse_Quadratic_Y{i}_Upper"
@@ -399,6 +403,4 @@ def test_y1_irrationality_leaf_uses_source_without_witness_inputs() -> None:
     sessions, by_name = _quadratic_session_index()
     target = "Double_Reverse_Quadratic_Y1_Irrational"
     assert by_name[target].parent == "Double_Reverse_Quadratic_Y123_Source"
-    closure = set(session_dependency_closure(sessions, (target,)))
-    assert "Double_Reverse_Height_Rows" not in closure
-    assert not any(name.startswith("Double_Reverse_Height_Bits") for name in closure)
+    _assert_no_height_witnesses(sessions, target)
