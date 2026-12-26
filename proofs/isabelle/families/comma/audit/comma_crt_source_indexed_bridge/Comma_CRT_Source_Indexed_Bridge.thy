@@ -226,8 +226,19 @@ proof -
   have ordered: "list_all2 (\<lambda>q r. (q,r) \<in> comma_crt_physical_refinement summary n)
       (comma_semantic_total_children q) (comma_semantic_total_children r)"
     by (rule comma_crt_physical_refinement_stable_ordered(2)[OF stable related])
-  show ?thesis using ordered child
-    by (auto simp: list_all2_conv_all_nth in_set_conv_nth)
+  obtain i where index: "i < length (comma_semantic_total_children r)"
+    and value: "comma_semantic_total_children r ! i = r'"
+    using child by (auto simp: in_set_conv_nth)
+  have lengths: "length (comma_semantic_total_children q) =
+      length (comma_semantic_total_children r)"
+    by (rule list_all2_lengthD[OF ordered])
+  have left: "comma_semantic_total_children q ! i \<in>
+      set (comma_semantic_total_children q)"
+    using index lengths by (intro nth_mem) simp
+  have pair: "(comma_semantic_total_children q ! i, r') \<in>
+      comma_crt_physical_refinement summary n"
+    using list_all2_nthD[OF ordered, of i] index lengths value by simp
+  show ?thesis using left pair by blast
 qed
 
 lemma comma_crt_physical_related_termination:
@@ -253,7 +264,8 @@ next
   next
     case False
     show ?thesis
-    proof (rule comma_all_branches_terminate.branch[OF False])
+    proof (rule comma_all_branches_terminate.branch[where
+        children=comma_semantic_total_children and q=r, OF False])
       fix r' assume child: "r' \<in> set (comma_semantic_total_children r)"
       obtain q' where q': "q' \<in> set (comma_semantic_total_children q)"
         "(q',r') \<in> comma_crt_physical_refinement summary n"
