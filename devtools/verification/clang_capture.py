@@ -93,6 +93,18 @@ def main() -> int:
         "schema": 1,
         "cwd": os.getcwd(),
         "argv": [str(compiler), *args],
+        "environment": {
+            name: os.environ.get(name)
+            for name in (
+                "SDKROOT",
+                "MACOSX_DEPLOYMENT_TARGET",
+                "DEVELOPER_DIR",
+                "CPATH",
+                "CPLUS_INCLUDE_PATH",
+                "COMPILER_PATH",
+                "ARCHFLAGS",
+            )
+        },
         "compiler": str(compiler.resolve(strict=True)),
         "compiler_sha256": hashlib.sha256(compiler.read_bytes()).hexdigest(),
         "version": run([str(compiler), "--version"]).decode("utf-8"),
