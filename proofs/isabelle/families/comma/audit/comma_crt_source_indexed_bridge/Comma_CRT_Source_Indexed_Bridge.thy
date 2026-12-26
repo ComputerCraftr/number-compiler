@@ -149,14 +149,7 @@ lemma comma_crt_physical_refinement_stable_ordered:
 
 lemma comma_crt_valid_states_finite:
   "finite {q :: comma_boundary_state. comma_boundary_valid q}"
-proof -
-  have domain: "{q :: comma_boundary_state. comma_boundary_valid q} \<subseteq>
-      (UNIV :: comma_boundary_kind set) \<times> ({2..9} \<times> {..<924})"
-    by (auto simp: comma_boundary_valid_def split: prod.splits)
-  have "finite ((UNIV :: comma_boundary_kind set) \<times> ({2..9} \<times> {..<924}))"
-    by simp
-  then show ?thesis using domain by (rule finite_subset)
-qed
+  by (subst comma_boundary_states_set[symmetric], rule finite_set)
 
 lemma comma_crt_physical_refinement_finite:
   "finite (comma_crt_physical_refinement summary n)"
@@ -166,7 +159,7 @@ proof -
     using comma_crt_physical_refinement_valid by auto
   have "finite ({q. comma_boundary_valid q} \<times> {q. comma_boundary_valid q})"
     using comma_crt_valid_states_finite by simp
-  then show ?thesis using subset by (rule finite_subset)
+  then show ?thesis by (rule finite_subset[OF subset])
 qed
 
 lemma comma_crt_physical_refinement_stabilizes:
@@ -186,7 +179,11 @@ proof (rule ccontr)
   qed
   have bound: "card (comma_crt_physical_refinement summary n) + n \<le>
       card (comma_crt_physical_refinement summary 0)" for n
-    by (induction n) (use strict in auto)
+    proof (induction n)
+    case 0 show ?case by simp
+  next
+    case (Suc n) show ?case using Suc.IH strict[of n] by arith
+  qed
   show False using bound[of "Suc (card (comma_crt_physical_refinement summary 0))"] by simp
 qed
 
