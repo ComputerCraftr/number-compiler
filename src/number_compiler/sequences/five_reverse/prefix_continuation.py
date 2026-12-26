@@ -198,6 +198,26 @@ def _next_projected_guard(
         return None if guard is None else (guard, low_port)
 
 
+def _one_zero_odd_head(low_port: int, source_width: int, first_width: int) -> bool:
+    """Bound every carry using a source-issued low port after one zero strip."""
+    if low_port <= 0 or low_port >= 1000 or low_port % 10 != 0 or low_port % 100 == 0:
+        return False
+    digits = low_port // 10 % 100
+    prefix = 5 * (10 * (digits % 10) + digits // 10)
+    scale = 100 if prefix >= 100 else 10
+    if (
+        prefix < scale
+        or prefix + 4 >= 10 * scale
+        or prefix // scale != (prefix + 4) // scale
+        or prefix // scale % 2 != 1
+        or first_width != source_width - 1 + int(scale == 100)
+        or source_width < 5
+        or (scale == 10 and source_width < 8)
+    ):
+        return False
+    return True
+
+
 def selected_continued_width(
     owner: FiveReverseTerm, demand: LucasPhaseDemand, channel: WidthChannel
 ) -> SelectedWidth:
@@ -313,28 +333,18 @@ def selected_continued_width(
             return SelectedWidth(
                 None, 2, reason="later width needs a closed source seam"
             )
-        low_port = projected_port[1]
-        # One stripped zero leaves the next two source digits in the low port.
-        # Multiplication by five admits every possible interior carry in 0..4.
-        if low_port % 10 != 0 or low_port % 100 == 0:
-            return SelectedWidth(
-                None, 2, reason="later width needs a closed source seam"
-            )
-        digits = low_port // 10 % 100
-        prefix = 5 * (10 * (digits % 10) + digits // 10)
+        interval = _one_zero_odd_head(
+            projected_port[1], projected.source_width, projected.first_width
+        )
         if (
-            prefix < 100
-            or prefix + 4 >= 1000
-            or prefix // 100 != (prefix + 4) // 100
-            or prefix // 100 % 2 != 1
-            or projected.first_width != projected.source_width
+            not interval
             or (3322 * (widths[-1] + 1) + 999) // 1000 > owner.max_state_bits
         ):
             return SelectedWidth(
                 None, 2, reason="later width needs a closed source seam"
             )
-        # An odd leading digit makes the following physical product end in 5;
-        # its next reversal therefore grows by exactly one decimal digit.
+        # The interval covers every exposed digit and inlet; the common odd
+        # head makes the next physical product end in five.
         widths += (widths[-1] + 1,)
     residue = sum(
         channel.select(widths[tick + 1] - widths[tick])

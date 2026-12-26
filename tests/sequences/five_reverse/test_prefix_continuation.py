@@ -105,8 +105,9 @@ def test_six_widths_use_two_physical_ticks_and_bounded_ordered_ports() -> None:
         assert counts[FIVE_REVERSE_PREFIX_WIDE_GUARD_DIGIT_BOUND] == 8
 
 
-def test_seven_widths_use_the_source_port_with_bounded_work() -> None:
-    with FiveReverseTerm(2580003, 0, max_steps=7, max_state_bits=128) as term:
+@pytest.mark.parametrize("seed", [2580003, 45506097])
+def test_seven_widths_use_the_source_port_with_bounded_work(seed: int) -> None:
+    with FiveReverseTerm(seed, 0, max_steps=7, max_state_bits=128) as term:
         selected = term.selected_pair_width(LucasPhaseDemand(7), WidthChannel.BIRTH)
         counts = term.resource_ledger.snapshot().counters
         assert selected.residue_mod9 == 4
@@ -114,7 +115,7 @@ def test_seven_widths_use_the_source_port_with_bounded_work() -> None:
         assert selected.physical_post_admission_steps == 0
         assert counts[FIVE_REVERSE_PORTABLE_ATTEMPTED_TICKS] == 2
         assert counts[FIVE_REVERSE_PREFIX_PORT_COMPOSITIONS] == 10
-    with FiveReverseTerm(2580003, 0, max_steps=6, max_state_bits=128) as term:
+    with FiveReverseTerm(seed, 0, max_steps=6, max_state_bits=128) as term:
         assert (
             term.selected_pair_width(
                 LucasPhaseDemand(7), WidthChannel.BIRTH
@@ -139,6 +140,7 @@ def test_six_widths_check_step_and_bit_limits_before_ordered_work() -> None:
             assert counts.get(FIVE_REVERSE_PREFIX_PORT_COMPOSITIONS, 0) == 0
 
 
+@pytest.mark.parametrize("seed", [2580003, 45506097])
 @pytest.mark.parametrize("channel", list(WidthChannel))
 @pytest.mark.parametrize(
     ("horizon", "demand"),
@@ -150,16 +152,16 @@ def test_six_widths_check_step_and_bit_limits_before_ordered_work() -> None:
     ],
 )
 def test_selected_widths_match_literal_physical_ticks(
-    channel: WidthChannel, horizon: int, demand: LucasPhaseDemand
+    seed: int, channel: WidthChannel, horizon: int, demand: LucasPhaseDemand
 ) -> None:
-    value = 2580003
+    value = seed
     widths: list[int] = []
     for tick in range(horizon):
         following = 5 * int(str(value)[::-1])
         if demand.contains(tick):
             widths.append(channel.select(len(str(following)) - len(str(value))))
         value = following
-    with FiveReverseTerm(2580003, 0, max_steps=horizon, max_state_bits=128) as term:
+    with FiveReverseTerm(seed, 0, max_steps=horizon, max_state_bits=128) as term:
         selected = term.selected_pair_width(demand, channel)
     assert selected.residue_mod9 == sum(widths) % 9
 
@@ -196,9 +198,10 @@ def test_six_widths_refuse_failed_wide_guard_and_ambiguous_ports(
         )
 
 
+@pytest.mark.parametrize("seed", [2580003, 45506097])
 @pytest.mark.parametrize("horizon", [6, 7])
 def test_widths_refuse_second_inlet_disagreement(
-    monkeypatch: pytest.MonkeyPatch, horizon: int
+    monkeypatch: pytest.MonkeyPatch, horizon: int, seed: int
 ) -> None:
     from number_compiler.sequences.five_reverse import ports
 
@@ -212,7 +215,7 @@ def test_widths_refuse_second_inlet_disagreement(
         return next_head, next_tail + int(calls > 5 and inlet == 4), growth
 
     monkeypatch.setattr(ports, "advance_guarded_border", ambiguous_second)
-    with FiveReverseTerm(2580003, 0, max_steps=horizon, max_state_bits=128) as term:
+    with FiveReverseTerm(seed, 0, max_steps=horizon, max_state_bits=128) as term:
         assert (
             term.selected_pair_width(
                 LucasPhaseDemand(horizon), WidthChannel.BIRTH

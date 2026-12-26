@@ -17,6 +17,7 @@ def main() -> None:
         (2580003, 4, 3),
         (2580003, 6, 3),
         (2580003, 7, 4),
+        (45506097, 7, 4),
         (25801, 4, None),
     ):
         query = FiveReverseTermQuery(
