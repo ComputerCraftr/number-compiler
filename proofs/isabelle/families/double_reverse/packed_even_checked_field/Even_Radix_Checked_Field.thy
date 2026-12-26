@@ -148,9 +148,10 @@ proof -
     using trans[OF trace expanded] by simp
   have cast: "real ?word * real q = real numerator * real ?scale"
     using identity by (simp only: of_nat_mult[symmetric] mult.commute)
-  have qreal: "(real q) \<noteq> 0" using qpos by simp
-  have sreal: "(real ?scale) \<noteq> 0"
-    by (rule gr_implies_not_zero, rule of_nat_0_less_iff[THEN iffD2, OF scale])
+  have positive_cast: "real k \<noteq> 0" if "0 < k" for k :: nat
+    using that by simp
+  note qreal = positive_cast[OF qpos]
+  note sreal = positive_cast[OF scale]
   have result: "0 + real ?word / real ?scale = real numerator / real q"
     by (rule even_checked_fractional_ratio[where whole=0 and remainder="real numerator", OF qreal sreal])
        (use cast in simp_all)
