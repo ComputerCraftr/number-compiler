@@ -350,6 +350,165 @@ proof -
     using guard by (simp only: prefix_summary_guard_iff)
 qed
 
+text \<open>The horizon guard is a finite source-issued clearance claim.
+It makes no periodicity or powered-action assertion: each ordered inlet is
+read from the actual source at the requested physical tick.\<close>
+
+lemma five_product_single_zero:
+  fixes r :: nat
+  assumes "r mod 10 \<noteq> 0"
+  shows "(5*r) mod 10 \<noteq> 0 \<or> ((5*r) div 10) mod 10 \<noteq> 0"
+  using assms by presburger
+
+lemma five_strip_from_suffix:
+  fixes y :: nat
+  assumes suffix: "y mod 10 \<noteq> 0 \<or> (y div 10) mod 10 \<noteq> 0"
+  obtains m z where "y = 10^z*m" "z \<le> 1" "0 < m" "m mod 10 \<noteq> 0"
+proof (cases "y mod 10 = 0")
+  case True
+  have norm: "(y div 10) mod 10 \<noteq> 0" using suffix True by simp
+  have pos: "0 < y div 10" using norm by presburger
+  have eq: "y = 10^1*(y div 10)" using div_mult_mod_eq[of y 10] True by (simp add: mult.commute)
+  show thesis by (rule that[OF eq order_refl pos norm])
+next
+  case False
+  have pos: "0 < y" using False by presburger
+  show thesis by (rule that[where z=0 and m=y]) (use pos False in simp_all)
+qed
+
+theorem five_normalized_successor_strip:
+  fixes n h :: nat
+  assumes positive: "0 < n" and normalized: "n mod 10 \<noteq> 0"
+    and width: "decimal_digit_count n = 3+h" and clearance: "4 \<le> h"
+  obtains m z h2 where
+    "five_reverse_step n = 10^z*m" "z \<le> 1" "0 < m" "m mod 10 \<noteq> 0"
+    "decimal_digit_count m = 3+h2" "h \<le> Suc h2"
+proof -
+  let ?y = "five_reverse_step n"
+  have units: "decimal_reverse n mod 10 \<noteq> 0"
+    by (rule five_decimal_reverse_units_nonzero[OF positive])
+  have suffix: "?y mod 10 \<noteq> 0 \<or> (?y div 10) mod 10 \<noteq> 0"
+    using five_product_single_zero[OF units] by (simp only: five_reverse_step_def)
+  obtain m z where factor: "?y = 10^z*m" and zbound: "z \<le> 1"
+    and mpos: "0 < m" and mnorm: "m mod 10 \<noteq> 0"
+    by (rule five_strip_from_suffix[OF suffix])
+  have next_width: "decimal_digit_count ?y =
+      3+h+(if 2 \<le> n mod 10 then 1 else 0)"
+    using five_physical_first_width_from_stripped_source
+      [where source=n and n=n and z=0 and k="2+h", OF _ positive normalized]
+      width by simp
+  have strip_width: "decimal_digit_count ?y = decimal_digit_count m+z"
+  proof -
+    have eq: "?y = m * 10^z + 0" using factor by (metis mult.commute add_0_right)
+    have count: "decimal_digit_count (m * 10^z + 0) = decimal_digit_count m+z"
+      by (rule five_prefix_positive_high_width[OF mpos]) simp
+    show ?thesis by (rule trans[OF arg_cong[OF eq, where f=decimal_digit_count] count])
+  qed
+  let ?h2 = "decimal_digit_count m-3"
+  have mwidth: "decimal_digit_count m = 3+?h2"
+    using next_width strip_width zbound clearance by (cases "2 \<le> n mod 10"; simp_all; arith)
+  have loss: "h \<le> Suc ?h2"
+    using next_width strip_width zbound mwidth by (cases "2 \<le> n mod 10"; simp_all; arith)
+  show thesis by (rule that[OF factor zbound mpos mnorm mwidth loss])
+qed
+
+definition five_physical_horizon_guard :: "nat \<Rightarrow> nat \<Rightarrow> bool" where
+  "five_physical_horizon_guard source remaining \<longleftrightarrow>
+    (\<exists>n z h. source = 10^z*n \<and> 0 < n \<and> n mod 10 \<noteq> 0 \<and>
+      decimal_digit_count n = 3+h \<and> 4+remaining \<le> h)"
+
+lemma five_physical_horizon_guard_nonempty:
+  "\<exists>source. five_physical_horizon_guard source horizon"
+proof -
+  let ?p = "(10::nat)^(6+horizon)"
+  let ?source = "?p+1"
+  have power: "0 < ?p" by simp
+  have lower: "?p \<le> ?source" by simp
+  have upper: "?source < 10^(Suc (6+horizon))"
+    using power by (simp only: power_Suc; arith)
+  have width: "decimal_digit_count ?source = 3+(4+horizon)"
+    using five_decimal_count_between_powers[OF lower upper] by simp
+  have multiple: "?p = 10 * (10::nat)^(5+horizon)" by (simp add: power_add)
+  have normalized: "?source mod 10 \<noteq> 0"
+    by (subst multiple) presburger
+  show ?thesis unfolding five_physical_horizon_guard_def
+    by (rule exI[of _ ?source], rule exI[of _ ?source], rule exI[of _ 0], rule exI[of _ "4+horizon"])
+      (use width normalized in simp)
+qed
+
+lemma five_physical_horizon_guard_step:
+  assumes "five_physical_horizon_guard source (Suc remaining)"
+  shows "five_physical_horizon_guard (five_reverse_step source) remaining"
+proof -
+  obtain n z h where source: "source = 10^z*n" and positive: "0 < n"
+    and normalized: "n mod 10 \<noteq> 0" and width: "decimal_digit_count n = 3+h"
+    and enough: "4+Suc remaining \<le> h"
+    using assms unfolding five_physical_horizon_guard_def by blast
+  have clearance: "4 \<le> h" using enough by arith
+  obtain m v h2 where target: "five_reverse_step n = 10^v*m"
+    and mpos: "0 < m" and mnorm: "m mod 10 \<noteq> 0"
+    and mwidth: "decimal_digit_count m = 3+h2" and loss: "h \<le> Suc h2"
+    using five_normalized_successor_strip[OF positive normalized width clearance] by blast
+  have step: "five_reverse_step source = five_reverse_step n"
+    unfolding source five_reverse_step_def
+    by (simp only: five_decimal_reverse_trailing_zeros[OF positive, of z])
+  have bound: "4+remaining \<le> h2" using enough loss by arith
+  have eq: "five_reverse_step source = 10^v*m" by (rule trans[OF step target])
+  show ?thesis unfolding five_physical_horizon_guard_def
+    by (rule exI[of _ m], rule exI[of _ v], rule exI[of _ h2])
+      (intro conjI eq mpos mnorm mwidth bound)
+qed
+
+lemma five_physical_horizon_orbit:
+  assumes guard: "five_physical_horizon_guard seed horizon" and bound: "i \<le> horizon"
+  shows "five_physical_horizon_guard (five_reverse_orbit i seed) (horizon-i)"
+  using bound
+proof (induction i)
+  case 0
+  then show ?case using guard by simp
+next
+  case (Suc i)
+  have ibound: "i \<le> horizon" using Suc.prems by simp
+  have previous: "five_physical_horizon_guard (five_reverse_orbit i seed) (horizon-i)"
+    by (rule Suc.IH[OF ibound])
+  have remaining: "horizon-i = Suc (horizon-Suc i)" using Suc.prems by arith
+  have "five_physical_horizon_guard (five_reverse_step (five_reverse_orbit i seed)) (horizon-Suc i)"
+    by (rule five_physical_horizon_guard_step) (use previous remaining in simp)
+  then show ?case by simp
+qed
+
+theorem five_physical_horizon_issued_action:
+  assumes guard: "five_physical_horizon_guard seed horizon" and bound: "i \<le> horizon"
+  obtains n z h where
+    "five_reverse_orbit i seed = 10^z*n" "0 < n" "n mod 10 \<noteq> 0"
+    "decimal_digit_count n = 3+h" "4+(horizon-i) \<le> h"
+    "five_physical_ordered_inlet n h < 5"
+    "five_reverse_guarded_border_action (n div 10^h) (n mod 1000)
+      (five_physical_ordered_inlet n h) =
+      Some ((five_reverse_orbit (Suc i) seed div 10^(h+(if 2 \<le> n mod 10 then 1 else 0)),
+        five_reverse_orbit (Suc i) seed mod 1000), (if 2 \<le> n mod 10 then 1 else 0))"
+proof -
+  let ?source = "five_reverse_orbit i seed"
+  obtain n z h where source: "?source = 10^z*n" and positive: "0 < n"
+    and normalized: "n mod 10 \<noteq> 0" and width: "decimal_digit_count n = 3+h"
+    and enough: "4+(horizon-i) \<le> h"
+    using five_physical_horizon_orbit[OF guard bound]
+    unfolding five_physical_horizon_guard_def by blast
+  have clearance: "4 \<le> h" using enough by arith
+  let ?growth = "if 2 \<le> n mod 10 then 1 else 0"
+  let ?inlet = "five_physical_ordered_inlet n h"
+  have step: "five_reverse_step ?source = five_reverse_step n"
+    unfolding source five_reverse_step_def
+    by (simp only: five_decimal_reverse_trailing_zeros[OF positive, of z])
+  note one = five_physical_zero_reissue[OF refl positive normalized width clearance]
+  have issued: "?inlet < 5" using one(2) by simp
+  have action: "five_reverse_guarded_border_action (n div 10^h) (n mod 1000) ?inlet =
+      Some ((five_reverse_orbit (Suc i) seed div 10^(h+?growth),
+        five_reverse_orbit (Suc i) seed mod 1000), ?growth)"
+    using one(1,5,11) step by simp
+  show thesis by (rule that[OF source positive normalized width enough issued action])
+qed
+
 text \<open>These controls have the same normalized faces, width and phase,
 but their source-issued next inlets differ. They do not define a table or
 claim that a finite chart determines its unobserved interior.\<close>
@@ -428,7 +587,10 @@ ML \<open>
     five_trailing_zeroes_interior_readout five_physical_zeroes_reissue_interior
     five_physical_inlet_fourth_digit five_physical_next_inlet_from_source_interior
     five_physical_next_fourth_high five_continuation_prefix_guard_append
-    five_physical_stripped_continuation
+    five_physical_stripped_continuation five_product_single_zero five_normalized_successor_strip
+    five_physical_horizon_guard_nonempty five_physical_horizon_guard_step
+    five_physical_horizon_orbit
+    five_physical_horizon_issued_action
     five_interior_distinguishing_controls five_normalized_interior_control_transport};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Untrusted physical interior readout";
