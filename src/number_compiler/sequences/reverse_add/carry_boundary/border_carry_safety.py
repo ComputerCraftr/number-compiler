@@ -183,6 +183,16 @@ class BilateralCyclePort:
     def admits(self, middle: CarryFn) -> bool:
         return middle in self.admitted_middle
 
+    def restrict_middle(self, middle: CarryFn) -> BilateralCyclePort:
+        """Narrow to a caller-authenticated middle without issuing authority."""
+        if not self.admits(middle):
+            raise AssertionError(
+                "issued border edge rejects its source middle transfer"
+            )
+        return BilateralCyclePort(
+            self.source, self.target, self.growth, self.low_carry, (middle,)
+        )
+
 
 def bilateral_cycle_letter(
     source: BorderTile, target: BorderTile, growth: int

@@ -141,6 +141,33 @@ def test_live_owner_certifies_initial_middle_transfer_and_releases() -> None:
             assert ledger.entries == ledger.nodes == 0
 
 
+def test_wrong_window_seam_is_rejected_without_changing_outer_port(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ledger = ResourceLedger()
+    owner = ReversePairQ19OutputOwner(ledger, digits_lsd(17071, 10), base=10)
+    try:
+        cert = owner.certify_border_growth(owner.initial, steps=1, window_digits=2)
+        outer = cert.bilateral_carry_ports()
+        window = cert.bilateral_window_ports()
+        assert outer[0] is not None and outer[0].admitted_middle == (CarryFn.CONST1,)
+        assert window[0] is not None and window[0].admitted_middle == (CarryFn.CONST0,)
+        assert window[0].target == _tile(34142, 2)
+
+        def crossed_transfer(
+            _owner: object, *, window_digits: int | None = None
+        ) -> CarryFn:
+            return CarryFn.CONST1
+
+        monkeypatch.setattr(type(cert), "initial_middle_transfer", crossed_transfer)
+        assert cert.bilateral_carry_ports() == outer
+        with pytest.raises(AssertionError, match="rejects its source middle transfer"):
+            cert.bilateral_window_ports()
+    finally:
+        owner.dispose()
+        assert ledger.entries == ledger.nodes == 0
+
+
 def test_full_k_tile_trace_never_invents_a_window() -> None:
     with source_196_generation_79_border() as (x, _ledger, _owner, cert):
         assert len(cert.window_tiles) == 10

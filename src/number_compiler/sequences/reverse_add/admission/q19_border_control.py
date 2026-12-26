@@ -303,17 +303,7 @@ class CertifiedBorderGrowth:
                     BorderTile(1, *old), BorderTile(1, *new), growth
                 )
                 if index == 0 and initial_middle is not None:
-                    if not port.admits(initial_middle):
-                        raise AssertionError(
-                            "issued first border edge rejects its Q19 middle transfer"
-                        )
-                    port = BilateralCyclePort(
-                        port.source,
-                        port.target,
-                        port.growth,
-                        port.low_carry,
-                        (initial_middle,),
-                    )
+                    port = port.restrict_middle(initial_middle)
                 result.append(port)
         return tuple(result)
 
@@ -337,17 +327,7 @@ class CertifiedBorderGrowth:
                 continue
             port = bilateral_cycle_letter(old, new, growth)
             if index == 0 and initial_middle is not None:
-                if not port.admits(initial_middle):
-                    raise AssertionError(
-                        "issued first window edge rejects its Q19 middle transfer"
-                    )
-                port = BilateralCyclePort(
-                    port.source,
-                    port.target,
-                    port.growth,
-                    port.low_carry,
-                    (initial_middle,),
-                )
+                port = port.restrict_middle(initial_middle)
             result.append(port)
         return tuple(result)
 
