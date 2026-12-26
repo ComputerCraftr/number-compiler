@@ -1,0 +1,164 @@
+"""Compare the installed XOR rational query and its actual console route."""
+
+import argparse
+import json
+import os
+import runpy
+import statistics
+import subprocess
+import sys
+import time
+from fractions import Fraction
+from pathlib import Path
+from types import FrameType
+
+import number_compiler
+from number_compiler import NumberCompiler
+from number_compiler.arithmetic.carry.octal_spatial_action import octal_word_module
+from number_compiler.resources.budget_exhausted import BudgetExhausted
+
+_FLAG = "NUMBER_COMPILER_EXPERIMENTAL_XOR_RATIONAL_QUERY"
+
+
+def traced_child(arguments: list[str]) -> None:
+    """Run the installed console entry under a profile in this child only."""
+    console = str(Path(sys.executable).with_name("number-compiler"))
+    calls = {"native": 0, "checks": 0}
+
+    def profile(frame: FrameType, event: str, arg: object) -> None:
+        if (
+            event == "c_call"
+            and getattr(arg, "__name__", "") == "xor_rational_query_action"
+        ):
+            calls["native"] += 1
+        if event == "call" and frame.f_code.co_name == "check_fixed_marker_witness":
+            calls["checks"] += 1
+
+    sys.argv = [console, *arguments]
+    result = 0
+    try:
+        sys.setprofile(profile)
+        runpy.run_path(console, run_name="__main__")
+    except SystemExit as error:
+        result = int(error.code or 0)
+    finally:
+        sys.setprofile(None)
+        print(json.dumps(calls, sort_keys=True), file=sys.stderr)
+    raise SystemExit(result)
+
+
+def run_console(
+    arguments: list[str], enabled: bool, *, traced: bool = False
+) -> tuple[int, str, str, int]:
+    env = os.environ.copy()
+    env.pop(_FLAG, None)
+    if enabled:
+        env[_FLAG] = "1"
+    console = str(Path(sys.executable).with_name("number-compiler"))
+    command = (
+        [sys.executable, "-I", "-B", __file__, "--traced-child", *arguments]
+        if traced
+        else [console, *arguments]
+    )
+    started = time.perf_counter_ns()
+    result = subprocess.run(
+        command, env=env, capture_output=True, text=True, timeout=30
+    )
+    elapsed = time.perf_counter_ns() - started
+    return result.returncode, result.stdout, result.stderr, elapsed
+
+
+def cli_args(seed: str, family: str = "xor2rev8", *extra: str) -> list[str]:
+    return [family, "--seed", seed, "--nth", "2", "--format", "json", *extra]
+
+
+def boundary() -> int:
+    """Find the ordinary API's first successful work budget without tracing."""
+    low, high = 1, 100_000
+    while high - low > 1:
+        mid = (low + high) // 2
+        try:
+            NumberCompiler(shared_cache=False).xor_real(
+                Fraction(1, 7), 2, max_work=mid
+            ).high_support()
+        except BudgetExhausted:
+            low = mid
+        else:
+            high = mid
+    return high
+
+
+def main() -> None:
+    if len(sys.argv) > 1 and sys.argv[1] == "--traced-child":
+        traced_child(sys.argv[2:])
+        return
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--mode", choices=("native", "pure"), required=True)
+    args = parser.parse_args()
+    if (
+        not Path(number_compiler.__file__)
+        .resolve()
+        .is_relative_to(Path(sys.prefix).resolve())
+    ):
+        raise ValueError("package is not installed in the active environment")
+    module = octal_word_module()
+    native = callable(getattr(module, "xor_rational_query_action", None))
+    if native != (args.mode == "native"):
+        raise ValueError("installed rational query native inventory differs")
+    os.environ.pop(_FLAG, None)
+    os.environ.pop("NUMBER_COMPILER_REV8_WORD_RAM", None)
+    records: list[dict[str, object]] = []
+    for seed in ("1/3", "1/7", "5/19"):
+        command = cli_args(seed)
+        off = run_console(command, False)
+        on = run_console(command, True)
+        trace = run_console(command, True, traced=True)
+        if off[0] != 0 or on[0] != 0 or off[1] != on[1] or trace[:2] != on[:2]:
+            raise ValueError("installed XOR CLI result differs")
+        counts = json.loads(trace[2].splitlines()[-1])
+        if counts != {"native": int(native), "checks": 3}:
+            raise ValueError("installed XOR CLI native/check counts differ")
+        timings: list[list[int]] = [[], []]
+        for pair in range(7):
+            for enabled in (False, True) if pair % 2 == 0 else (True, False):
+                result = run_console(command, enabled)
+                if result[:2] != off[:2]:
+                    raise ValueError("timed XOR CLI output differs")
+                timings[int(enabled)].append(result[3])
+        records.append(
+            {
+                "seed": seed,
+                "counts": counts,
+                "off_ns": statistics.median(timings[0]),
+                "on_ns": statistics.median(timings[1]),
+            }
+        )
+    cutoff = boundary()
+    for command in (
+        cli_args("1/7", "xor2rev8", "--xor-max-cut-work", str(cutoff - 1)),
+        cli_args("1/7", "xor2rev8", "--xor-max-cut-work", str(cutoff)),
+        cli_args("1/7", "xor2rev8", "--max-state-bits", "127"),
+        cli_args("2/5", "xor2rev8", "--xor-tail-limit", "1"),
+        cli_args("8/7"),
+        cli_args("1/7", "xor3rev8"),
+        cli_args("sqrt(2)"),
+        cli_args("120+pi"),
+    ):
+        off = run_console(command, False)
+        on = run_console(command, True)
+        trace = run_console(command, True, traced=True)
+        if (
+            off[:2] != on[:2]
+            or trace[:2] != on[:2]
+            or json.loads(trace[2].splitlines()[-1])["native"]
+        ):
+            raise ValueError("installed XOR fallback or refusal differs")
+    print(
+        json.dumps(
+            {"mode": args.mode, "boundary": cutoff, "cases": records}, sort_keys=True
+        )
+    )
+
+
+if __name__ == "__main__":
+    main()
