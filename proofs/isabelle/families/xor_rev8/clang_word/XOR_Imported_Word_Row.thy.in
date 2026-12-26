@@ -15,4 +15,10 @@ definition clang_xor_word_digits :: "nat \<Rightarrow> nat \<Rightarrow> nat \<R
 definition clang_xor_word_outlet :: "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat" where
   "clang_xor_word_outlet reflected mode inlet bits = @XOR_WORD_OUTLET@"
 
+ML \<open>
+  val checked = @{thms clang_xor_word_digits_def clang_xor_word_outlet_def};
+  val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
+    then () else error "Untrusted imported XOR definitions";
+\<close>
+
 end
