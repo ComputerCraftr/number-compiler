@@ -303,22 +303,28 @@ protected tokens. Keep comments, strings, cartouches and embedded ML intact.
 Use structured proofs and align apply scripts by open subgoals. Indentation
 and isolated parentheses require contextual review.
 
-For semantic review, use the [Isabelle2026 linter](https://github.com/isabelle-prover/isabelle-linter/releases/tag/Isabelle2026-v1.0.0)
+Ordinary proof landings require the [Isabelle2026 linter](https://github.com/isabelle-prover/isabelle-linter/releases/tag/Isabelle2026-v1.0.0)
 at commit `146d9fc0bbd304dd6f15fdb607331f7d81e92723`. Build its
 `linter_base` component from that commit's GitHub source tarball in an
 isolated Isabelle user home. Within the existing proof turn, after a
-successful affected session build and before retiring its stable checkout, run
+successful build, run this guarded command for each changed session owner.
+Keep the same clean commit, warm heaps and stable checkout. Export a fresh
+durable directory outside the checkout as `NUMBER_COMPILER_ISABELLE_LINT_RECEIPTS`
+for both the issuer and the landing command.
 
 ```sh
 python -m devtools.checks.isabelle_semantic_lint "$SESSION" \
-  --isabelle "$ISABELLE" --output "$NEW_REPORT_DIR"
+  --isabelle "$ISABELLE" --receipt \
+  --output "$NUMBER_COMPILER_ISABELLE_LINT_RECEIPTS/$SESSION"
 ```
 
 The command checks the installed sources and the seven AFP mandatory rules,
 requires fresh heaps and a PIDE report for every theory, and returns nonzero
-for existing findings too. Review the JSON against the base findings and fix
-new violations. Upstream lint calls the build manager internally, so use
-the same warm session and lease. Keep kernel, oracle and export checks in force.
+for existing findings too. The landing command checks each report against
+its recorded origin and refuses missing or changed evidence. The initial
+`git diff --check origin/main` remains available before the proof build.
+Upstream lint invokes the build manager internally. A rebuild invalidates
+the report. Keep kernel, oracle and export checks in force.
 
 For a proof identifier rename, run the affected registered Isabelle sessions
 and check cache freshness. Keep the independent quality and repository policy

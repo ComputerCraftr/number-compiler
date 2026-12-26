@@ -45,7 +45,9 @@ def landing_identity(
         raise ValueError("cannot verify incoming main history") from error
 
 
-def preflight(scope: str, base: str, candidate: str) -> None:
+def preflight(
+    scope: str, base: str, candidate: str, command: tuple[str, ...] = ()
+) -> None:
     if scope not in SCOPES:
         raise ValueError("unknown landing scope")
     if Path(git("rev-parse", "--show-toplevel").decode()) != Path.cwd():
@@ -59,6 +61,10 @@ def preflight(scope: str, base: str, candidate: str) -> None:
 
         if check_changed(Path.cwd(), base):
             raise ValueError("new Isabelle whitespace violations")
+        if scope != "release" and command != ("git", "diff", "--check", "origin/main"):
+            from devtools.checks.isabelle_lint_landing import require_receipts
+
+            require_receipts(Path.cwd(), base, candidate)
     print(
         f"commit-policy verified {scope} {base}..{candidate}",
         file=sys.stderr,
@@ -70,7 +76,7 @@ def main() -> None:
     if len(sys.argv) < 6 or sys.argv[4] != "--":
         sys.exit("expected SCOPE BASE_SHA CANDIDATE_SHA -- COMMAND [ARGS...]")
     try:
-        preflight(sys.argv[1], sys.argv[2], sys.argv[3])
+        preflight(sys.argv[1], sys.argv[2], sys.argv[3], tuple(sys.argv[5:]))
         os.execvp(sys.argv[5], sys.argv[5:])
     except (OSError, ValueError, SubprocessError) as error:
         sys.exit(f"main landing refused: {error}")

@@ -3,17 +3,21 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 
-from devtools.checks.isabelle_preflight import proof_build_command
+from devtools.checks.isabelle_preflight import freshness_status, proof_build_command
 from devtools.checks.isabelle_registry import discover_sessions
 from devtools.checks.isabelle_session_inventory import (
     ISABELLE_TOOL_ENVIRONMENT,
     isabelle_environment_command,
 )
+from devtools.checks.isabelle_session_watchdog import parse_session_inventory
+from devtools.checks.isabelle_syntax import session_parent_closure
 from devtools.checks.process_guard import run_guarded
 from devtools.checks.validation_policy import ISABELLE_OPTIONS
-from devtools.paths import isabelle_root
+from devtools.git_source import git_source
+from devtools.paths import isabelle_root, repository_root
 from devtools.runs import run_reported
 
 REVISION = "146d9fc0bbd304dd6f15fdb607331f7d81e92723"
@@ -75,11 +79,26 @@ def verify_report(report: Path, theories: set[str], log: str, status: int) -> in
     return status
 
 
-def check_session(executable: str, session: str, output: Path) -> int:
+def check_session(
+    executable: str, session: str, output: Path, *, receipt: bool = False
+) -> int:
+    repo = repository_root()
+    source = git_source(repo) if receipt else None
+    if source is not None and source.dirty:
+        raise ValueError("lint receipt requires a clean source")
     root = isabelle_root()
-    selected = next((s for s in discover_sessions(root) if s.name == session), None)
+    declared = discover_sessions(root)
+    selected = next((s for s in declared if s.name == session), None)
     if selected is None:
         raise ValueError("unregistered proof session")
+    if receipt:
+        from devtools.checks.durable_receipts import require_durable_receipt_root
+        from devtools.checks.process_guard import guard_context_is_live
+
+        if not guard_context_is_live(os.environ):
+            raise ValueError("lint receipt requires a live guarded turn")
+
+        require_durable_receipt_root(output, repo)
     output.mkdir(parents=True, exist_ok=False)
 
     def invoke(label: str, cmd: tuple[str, ...]) -> tuple[int, str]:
@@ -111,7 +130,30 @@ def check_session(executable: str, session: str, output: Path) -> int:
     if rules.strip().split(", ") != sorted(MANDATORY):
         raise ValueError("unexpected AFP mandatory rules")
     selection = ("-d", str(root), session)
-    invoke("fresh", proof_build_command(executable, selection, no_build=True))
+    _, inventory_log = invoke(
+        "inventory",
+        isabelle_environment_command(
+            executable, ISABELLE_TOOL_ENVIRONMENT, ("sessions", "-b", *selection)
+        ),
+    )
+    required = session_parent_closure(declared, (session,))
+    inventory = parse_session_inventory(inventory_log, required)
+    local = {item.name for item in declared}
+    if (set(inventory) & local) - set(required):
+        raise ValueError("unexpected local session in lint inventory")
+    _, fresh_log = invoke(
+        "fresh", proof_build_command(executable, selection, no_build=True)
+    )
+    freshness_status(
+        fresh_log,
+        inventory,
+        {
+            "cleanup_confirmed": True,
+            "git_state_stable_for_mode": source is None or git_source(repo) == source,
+            "process_outcome": "completed",
+            "child_returncode": 0,
+        },
+    )
     report = output / "lint.json"
     options = tuple(token for option in ISABELLE_OPTIONS for token in ("-o", option))
     status, log = invoke(
@@ -131,9 +173,16 @@ def check_session(executable: str, session: str, output: Path) -> int:
             *selection,
         ),
     )
-    return verify_report(
+    result = verify_report(
         report, {f"{session}.{name}" for name in selected.theories}, log, status
     )
+    if receipt and result == 0:
+        from devtools.checks.isabelle_lint_landing import issue_origin
+
+        if source is None or git_source(repo) != source:
+            raise ValueError("lint source changed during execution")
+        issue_origin(repo, output, session, source.as_dict())
+    return result
 
 
 def main() -> int:
@@ -141,8 +190,13 @@ def main() -> int:
     parser.add_argument("session")
     parser.add_argument("--isabelle", required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument(
+        "--receipt",
+        action="store_true",
+        help="issue durable clean-source landing receipt",
+    )
     args = parser.parse_args()
-    return check_session(args.isabelle, args.session, args.output)
+    return check_session(args.isabelle, args.session, args.output, receipt=args.receipt)
 
 
 if __name__ == "__main__":

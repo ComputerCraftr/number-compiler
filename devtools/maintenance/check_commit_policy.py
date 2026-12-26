@@ -133,12 +133,18 @@ def exercise(tmp: Path) -> None:
     if "--proof-format" in sys.argv:
         lexer = Path("devtools/verification/isabelle_format/lexer.ML")
         proof = linked / "proofs/isabelle/Example.thy"
-        for gap, refusal in (("\n\n", ""), ("\n\n\n", "new Isabelle whitespace")):
+        env.pop("NUMBER_COMPILER_ISABELLE_LINT_RECEIPTS", None)
+        for gap, refusal in (
+            ("\n\n", "missing mandatory Isabelle lint"),
+            ("\n\n\n", "new Isabelle whitespace"),
+        ):
             (linked / lexer).parent.mkdir(parents=True, exist_ok=True)
             (linked / lexer).write_bytes((source / lexer).read_bytes())
             proof.parent.mkdir(parents=True, exist_ok=True)
             proof.write_text(f"theory Example imports Main begin{gap}end\n")
-            run("git", "add", str(lexer), str(proof), cwd=linked)
+            registry = proof.with_name("ROOT")
+            registry.write_text("session Example = HOL +\n  theories Example\n")
+            run("git", "add", str(lexer), str(proof), str(registry), cwd=linked)
             run(*commit, "test(proofs): check whitespace", cwd=linked)
             tip = run("git", "rev-parse", "HEAD", cwd=linked)
             stage("proof", old, tip, linked, refusal)
