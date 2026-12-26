@@ -613,11 +613,43 @@ proof -
       (use chart readout in \<open>simp_all add: q\<close>)
 qed
 
+lemma comma_crt_source_label_present:
+  assumes valid: "comma_boundary_valid q"
+  shows "\<exists>height terminal. comma_crt_physical_label summary q = Some (height,terminal)"
+proof -
+  obtain kind digit phase where q: "q = (kind,digit,phase)" by (cases q) auto
+  let ?event = "comma_summary_chart_control phase (comma_finite_initial q)"
+  have shape: "comma_sector_base_admitted ?event"
+    using comma_crt_boundary_chart_base_admitted[OF valid] by (simp only: q prod.sel)
+  have resume: "comma_decade_summary_resume (comma_graph_summary_height summary)
+      (comma_graph_summary_terminal summary) phase ?event \<noteq> None"
+    using shape
+    by (cases ?event)
+      (auto simp: comma_decade_root_admitted_def Let_def
+        split: comma_finite_position.splits if_splits)
+  have link: "map_option (case_prod comma_summary_outcome)
+      (comma_crt_boundary_summary summary (comma_summary_clock_of phase)
+        (comma_crt_chart_projection phase ?event)) =
+      comma_decade_summary_resume (comma_graph_summary_height summary)
+        (comma_graph_summary_terminal summary) phase ?event"
+    by (rule comma_crt_boundary_summary_resume[OF shape])
+  have readout: "comma_crt_boundary_summary summary (comma_summary_clock_of phase)
+      (comma_crt_chart_projection phase ?event) \<noteq> None"
+    using link resume by auto
+  have projection: "comma_crt_projected_head_readout summary
+      (comma_crt_source_control_reader comma_crt_checked_head_controls)
+      (comma_crt_source_output_reader summary comma_crt_checked_head_controls) q"
+    by (rule comma_crt_source_head_projection[OF valid])
+  show ?thesis using projection readout
+    unfolding q comma_crt_projected_head_readout_def comma_crt_physical_label_def
+      comma_future_reader_output_at_def
+    by (auto split: option.splits prod.splits)
+qed
+
 theorem comma_crt_source_coarse_ordered_action:
   assumes checked: "comma_semantic_summary_checked (comma_graph_summary_height summary)
       (comma_graph_summary_terminal summary)"
     and valid: "comma_boundary_valid q"
-    and label: "comma_crt_physical_label summary q = Some (height,terminal)"
   shows "comma_crt_source_control_lookup summary (comma_crt_source_class summary q) =
       Some (Some (comma_crt_coarse_control (comma_semantic_total_macro q)),
         comma_all_branches_terminate comma_semantic_total_children q,
@@ -626,6 +658,9 @@ theorem comma_crt_source_coarse_ordered_action:
       comma_future_ordered_children (comma_crt_source_action_children summary)
         (comma_crt_source_class summary q)"
 proof -
+  obtain height terminal where label:
+    "comma_crt_physical_label summary q = Some (height,terminal)"
+    using comma_crt_source_label_present[OF valid] by blast
   note action = comma_crt_source_ordered_action[OF checked valid]
   note outcome = comma_crt_source_label_outcome[OF checked valid label]
   show "comma_crt_source_control_lookup summary (comma_crt_source_class summary q) =
@@ -736,7 +771,8 @@ ML \<open>
     comma_crt_source_classes_finite comma_crt_source_class_registered
     comma_crt_source_representative_related comma_crt_source_registered_payload
     comma_crt_source_registered_children comma_crt_source_ordered_action
-    comma_crt_source_label_outcome comma_crt_source_coarse_ordered_action
+    comma_crt_source_label_outcome comma_crt_source_label_present
+    comma_crt_source_coarse_ordered_action
     comma_crt_source_quotient_termination};
   val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
     "registered source to indexed future" checked;
