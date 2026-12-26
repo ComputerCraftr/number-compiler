@@ -48,6 +48,9 @@ EXPECTED_OPTIONAL_SESSIONS = (
     "Double_Reverse_Quadratic_Y1_GramCross",
     "Double_Reverse_Quadratic_Y1_Threshold",
     "Double_Reverse_Quadratic_Y1_Minors",
+    "Double_Reverse_Quadratic_Y1_Source_Product",
+    "Double_Reverse_Quadratic_Y1_Cross",
+    "Double_Reverse_Quadratic_Y1_Approx",
     "Double_Reverse_Quadratic_Endpoint_Tools",
     "Double_Reverse_Quadratic_Y1_Lower",
     "Double_Reverse_Quadratic_Y1_Upper",
@@ -335,3 +338,16 @@ def test_y1_minor_chain_keeps_determinant_independent() -> None:
         "Double_Reverse_Quadratic_Y1_Gram11",
         ("Diag", "GramCross", "Threshold", "Minors"),
     )
+
+
+def test_y1_approximation_inherits_minors_without_determinant_replay() -> None:
+    sessions, by_name = _quadratic_session_index()
+    parent = "Double_Reverse_Quadratic_Y1_Minors"
+    for suffix in ("Source_Product", "Cross", "Approx"):
+        target = f"Double_Reverse_Quadratic_Y1_{suffix}"
+        assert by_name[target].parent == parent
+        closure = set(session_dependency_closure(sessions, (target,)))
+        assert "Double_Reverse_Quadratic_Y1_Minors" in closure
+        assert "Double_Reverse_Quadratic_Y1_Det" not in closure
+        _assert_other_mask_prefixes_absent(closure, 1)
+        parent = target

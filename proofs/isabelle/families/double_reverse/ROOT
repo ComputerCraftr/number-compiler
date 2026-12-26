@@ -722,3 +722,15 @@ session Double_Reverse_Quadratic_Y1_Threshold in quadratic_y1_threshold = Double
 session Double_Reverse_Quadratic_Y1_Minors in quadratic_y1_minors = Double_Reverse_Quadratic_Y1_Threshold +
   options [document = false, quick_and_dirty = false]
   theories Double_Reverse_Quadratic_Y1_Minors
+
+session Double_Reverse_Quadratic_Y1_Source_Product in quadratic_y1_source_product = Double_Reverse_Quadratic_Y1_Minors +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Quadratic_Y1_Source_Product
+
+session Double_Reverse_Quadratic_Y1_Cross in quadratic_y1_cross = Double_Reverse_Quadratic_Y1_Source_Product +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Quadratic_Y1_Cross
+
+session Double_Reverse_Quadratic_Y1_Approx in quadratic_y1_approx = Double_Reverse_Quadratic_Y1_Cross +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Quadratic_Y1_Approx
