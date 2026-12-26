@@ -817,3 +817,8 @@ session Double_Reverse_Rail_Guard_Prefix in rail_guard_prefix = Double_Reverse_R
   options [document = false, quick_and_dirty = false]
   sessions Double_Reverse_Rail_Guard_Projection
   theories Double_Reverse_Rail_Guard_Prefix Double_Reverse_Rail_Guard_Windows
+
+session Double_Reverse_Seed37_RUP_Entry in seed37_rup_entry = Double_Reverse_Seed37_Physical_Entry +
+  options [document = false, quick_and_dirty = false]
+  sessions Double_Reverse_Rail_Entry_General Rail_RUP_37_188_Source
+  theories Double_Reverse_Seed37_RUP_Entry
