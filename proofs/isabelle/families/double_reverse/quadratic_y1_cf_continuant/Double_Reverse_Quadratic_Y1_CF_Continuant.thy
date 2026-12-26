@@ -61,7 +61,8 @@ proof -
     by (rule arg_cong[OF y1_cf_step[of n], where f="\<lambda>x. x * y1_cf_complete (Suc n)"])
   have inv: "inverse (y1_cf_complete (Suc n)) * y1_cf_complete (Suc n) = 1"
     by (rule left_inverse[OF nz])
-  show ?thesis using eq by (simp only: add_mult_distrib inv)
+  show ?thesis
+    by (rule trans[OF eq], subst distrib_right, subst inv, rule refl)
 qed
 
 lemma y1_cf_continuant_transport:
