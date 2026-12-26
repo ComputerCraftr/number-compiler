@@ -82,6 +82,42 @@ for complete partial-function composition. Constructing that function on a
 recursive source region, and bounding its normalization, remain separate work.
 See the [finite-interface proof scope](../proofs.md#complete-finite-interface-admission).
 
+### Finite face contraction and recursive packet recovery
+
+[Binary face contraction](../../src/number_compiler/arithmetic/automata/pointed_cauchy.py)
+starts from one state and accepts at most 4,096 layers. Edge maps must be
+integral, linear and independent of the deformation variable. The evaluator
+works modulo $p^s$ for $p$ in $\{2,3,5\}$ and $1\le s\le4097$. After removing
+common powers, a support gap of at most three uses a finite Cauchy plan.
+A wider gap invokes the charged evaluator directly at $w=1$. Zero
+interpolation nodes therefore says nothing about the cost of that evaluation.
+[Lucas tensor elimination](../../src/number_compiler/arithmetic/automata/lucas_tensor.py)
+bounds the width of intermediate factors separately.
+
+The [October 25 quantitative contraction argument](https://github.com/openai/math/blob/main/preprints/The-Exponential-Time-Hypothesis-is-False-October-25-2026/build/quantitative-contraction.tex)
+deforms packet interactions $W_{xy}(T)$ and uses integrality to recover the
+answer from truncated local expansions (Hermite jets). In its notation, at
+valuation $i$ the jet length is $h\max(0,u-i)$. A nonempty jet uses precision
+$p_t=p+8hD_t+8M(a+1)$. The analysis depends on recursively shrinking groups
+and a depth-first schedule. Evaluating a finite graph at one endpoint neither
+constructs those child contractions nor establishes their precision bounds.
+
+For a reversal source, a packet would have to preserve both ordered seam
+responses for every legal inlet, including phase, width, trim and minimum
+clearance. The return check must reconstruct an admitted successor and match
+the physical output at the cut. For a continued fraction the corresponding
+output is the matrix action in digit order. Matching the set of factors
+alone loses that order. A recursive implementation would also have to prove
+that child groups shrink and charge acquisition, precision and live storage.
+
+The [formalization scope](https://github.com/openai/math/blob/main/lean/docs/378.md)
+distinguishes two fixed-width counting bounds. Up to polynomial factors,
+Lean proves $2^{O_k(n(\log\log n)^2/\sqrt{\log n})}$ time and polynomial
+space for canonically encoded $k$-CNF. The manuscript gives
+$2^{O_k(n\log\log n/\sqrt{\log n})}$ time, improving to
+$2^{O_{k,D}(n/\sqrt{\log n})}$ for at most $Dn$ clauses. Neither bound
+applies to the finite source operations above.
+
 ## Composition versus construction
 
 Append, repeat, and binary powering laws prove how supplied summaries compose.
