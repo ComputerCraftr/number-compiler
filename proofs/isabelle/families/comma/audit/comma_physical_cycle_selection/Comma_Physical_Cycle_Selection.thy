@@ -38,6 +38,82 @@ next
   show ?case using count equal by simp
 qed
 
+lemma comma_point_decade_control:
+  assumes entry: "position = Comma_Entry 1 0 x" and small: "x \<le> 90"
+  shows "comma_decade_control (Comma_Decade phase x) =
+    comma_decade_decode phase (comma_decisive_endpoint_round phase position)"
+proof -
+  have admitted: "comma_round_admitted position" using entry small by (auto; arith)
+  show ?thesis
+    by (simp only: comma_decisive_endpoint_round_refines_close[OF admitted]
+        comma_decade_control.simps entry[symmetric]; simp split: prod.splits)
+qed
+
+lemma comma_point_trace_decade_summary:
+  fixes initial :: nat
+  assumes trace: "comma_source_point_trace phase position crossings terminal"
+    and entry: "position = Comma_Entry 1 0 initial" and bound: "initial \<le> 90"
+  shows "comma_decade_exact_summary (Comma_Decade phase initial) crossings terminal"
+  using trace entry bound
+proof (induction arbitrary: initial rule: comma_source_point_trace.induct)
+  case (fork phase position a)
+  show ?case by (rule comma_decade_exact_summary.fork)
+    (simp only: comma_point_decade_control[OF fork.prems] fork.hyps(2) comma_decade_decode.simps)
+next
+  case (landmine phase position)
+  show ?case by (rule comma_decade_exact_summary.landmine)
+    (simp only: comma_point_decade_control[OF landmine.prems] landmine.hyps(2) comma_decade_decode.simps)
+next
+  case (cross phase x position prior_crossings terminal)
+  have control: "comma_decade_control (Comma_Decade phase initial) =
+      Comma_Decade_Continue (Comma_Decade ((phase+1) mod 924) x)"
+    by (subst comma_point_decade_control[OF cross.prems], simp add: cross.hyps(3) cross.hyps(2))
+  show ?case by (rule comma_decade_exact_summary.crossing[OF control])
+    (rule cross.IH[OF refl cross.hyps(2)])
+qed
+
+lemma comma_cycle_step_semantic_fork:
+  fixes q :: comma_boundary_state
+  assumes valid: "comma_boundary_valid q"
+    and trace: "comma_source_point_trace (snd (snd q)) (comma_finite_initial q)
+      crossings (Comma_Terminal_Fork digit)"
+  shows "comma_semantic_total_macro q = Comma_Fork_At digit crossings"
+proof -
+  obtain kind a r where q: "q = (kind,a,r)" by (cases q) auto
+  have admitted: "comma_round_admitted (comma_finite_initial q)"
+    using valid by (cases kind; auto simp: q comma_finite_initial_def comma_boundary_valid_def)
+  obtain n t event where close:
+    "comma_round_close r (comma_finite_initial q) = (n,t,event)"
+    by (cases "comma_round_close r (comma_finite_initial q)") auto
+  have event: "comma_decisive_endpoint_round r (comma_finite_initial q) = event"
+    using comma_decisive_endpoint_round_refines_close[OF admitted, of r] close by simp
+  note view = comma_source_point_trace_first_step[OF trace]
+  consider (fork) "crossings = 0" "event = Comma_Round_Fork digit 0"
+    | (cross) x prior where "x \<le> 90" "crossings = Suc prior"
+      "event = Comma_Round_Cross (Comma_Entry 1 1 x)"
+      "comma_source_point_trace ((r+1) mod 924) (Comma_Entry 1 0 x) prior
+        (Comma_Terminal_Fork digit)"
+    using view event by (auto simp: q)
+  then have semantics: "comma_boundary_summary_semantics q (Comma_Fork_At digit crossings)"
+  proof cases
+    case fork
+    then show ?thesis using valid close by (auto simp: q comma_boundary_summary_semantics_def)
+  next
+    case (cross x prior)
+    have summary: "comma_decade_exact_summary (Comma_Decade ((r+1) mod 924) x)
+        prior (Comma_Terminal_Fork digit)"
+      by (rule comma_point_trace_decade_summary[OF cross(4)]) (use cross in simp_all)
+    have domain: "comma_decade_admitted (Comma_Decade ((r+1) mod 924) x)"
+      using cross(1) by simp
+    show ?thesis using valid close cross domain
+      apply (simp add: q comma_boundary_summary_semantics_def Let_def)
+      apply (rule exI[where x=prior])
+      apply (rule exI[where x="Comma_Terminal_Fork digit"])
+      using summary by simp
+  qed
+  show ?thesis by (rule comma_semantic_total_macro_agrees[OF semantics])
+qed
+
 lemma comma_cycle_unbounded_nonterminating:
   fixes q :: comma_boundary_state
   assumes checked: "comma_semantic_summary_checked height terminal"
@@ -55,31 +131,6 @@ proof
     by (rule comma_semantic_terminating_no_infinite_literal_path[OF _ finite valid exponent phase])
       (rule defined)
   show False using no_path comma_literal_unbounded_infinite_path[OF live] by contradiction
-qed
-
-lemma comma_cycle_step_semantic_fork:
-  fixes q :: comma_boundary_state
-  assumes checked: "comma_semantic_summary_checked height terminal"
-    and valid: "comma_boundary_valid q"
-    and live: "\<not> comma_all_branches_terminate comma_semantic_total_children q"
-    and trace: "comma_source_point_trace (snd (snd q)) (comma_finite_initial q)
-      crossings (Comma_Terminal_Fork digit)"
-  shows "comma_semantic_total_macro q = Comma_Fork_At digit crossings"
-proof (cases "comma_semantic_total_macro q")
-  case (Comma_Landmine_At n)
-  have "comma_semantic_total_children q = []"
-    by (simp add: comma_semantic_total_children_def Comma_Landmine_At)
-  then have "comma_all_branches_terminate comma_semantic_total_children q"
-    by (rule comma_all_branches_terminate.terminal)
-  with live show ?thesis by contradiction
-next
-  case (Comma_Fork_At a n)
-  have actual: "comma_source_point_trace (snd (snd q)) (comma_finite_initial q)
-      n (Comma_Terminal_Fork a)"
-    by (rule comma_boundary_fork_source_point_trace[OF checked valid Comma_Fork_At])
-  have equal: "crossings = n \<and> Comma_Terminal_Fork digit = Comma_Terminal_Fork a"
-    by (rule comma_source_point_trace_functional[OF trace actual])
-  show ?thesis using Comma_Fork_At equal by simp
 qed
 
 theorem comma_checked_cycle_selects_unique_physical_child:
@@ -137,7 +188,7 @@ proof -
     by (rule comma_cycle_unbounded_nonterminating[OF checked next_valid _ next_phase next_unbounded])
       (use exponent in simp)
   have fork: "comma_semantic_total_macro q = Comma_Fork_At digit crossings"
-    by (rule comma_cycle_step_semantic_fork[OF checked valid live trace])
+    by (rule comma_cycle_step_semantic_fork[OF valid trace])
   have child: "following \<in> set (comma_semantic_total_children q)"
     using step fork
     by (cases following; auto simp: comma_point_cycle_step_def comma_semantic_total_children_def Let_def split: prod.splits comma_boundary_kind.splits)
@@ -148,7 +199,7 @@ proof -
 qed
 
 ML \<open>
-  val checked = @{thms comma_source_point_trace_functional
+  val checked = @{thms comma_source_point_trace_functional comma_point_trace_decade_summary
     comma_cycle_unbounded_nonterminating comma_cycle_step_semantic_fork
     comma_checked_cycle_selects_unique_physical_child};
   val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
