@@ -31,6 +31,7 @@ from devtools.experiments.comma.comma_c1_audit import (
 )
 from devtools.experiments.comma.comma_semantic_quotients import (
     build_future_graph,
+    ordered_live_states,
     ordered_losing_depths,
 )
 from number_compiler.arithmetic.contracts.input_validation import (
@@ -437,14 +438,10 @@ def class_rank_candidate(
     return ranks
 
 
-def chart_candidate_record() -> dict[str, object]:
-    """Offline M204 diagnostic from ordered chart actions, without an ML table.
-
-    Unlike the completed-return audit this route observes only the terminal
-    fork digit and ordered shifted targets. It cannot issue occurrence weights.
-    """
-    from devtools.experiments.comma import comma_future_candidate_codec as codec
-
+def _chart_candidate_parts() -> tuple[
+    tuple[int, ...], tuple[Control, ...], tuple[ClassRow, ...]
+]:
+    """Build one source-derived ordered quotient for either candidate format."""
     graph = build_future_graph()
     labels: tuple[Control, ...] = tuple(
         ("landmine", None) if north is None else ("fork", graph.states[north].a)
@@ -452,16 +449,47 @@ def chart_candidate_record() -> dict[str, object]:
     )
     ids = minimize_finite_observer(graph.transitions, labels).class_ids
     controls, children = _quotient_rows(graph.transitions, labels, ids)
-    ranks = class_rank_candidate(controls, children)
-    return {
-        "format": codec.FUTURE_CANDIDATE_FORMAT,
-        "authority": codec.FUTURE_CANDIDATE_AUTHORITY,
-        "state_universe": codec.FUTURE_SOURCE_UNIVERSE,
-        **future_artifact.source_mdd_fields(ids),
-        "controls": [list(control) for control in controls],
-        "ordered_children": [list(row) for row in children],
-        "class_rank_candidate": list(ranks),
-    }
+    return ids, controls, children
+
+
+def _chart_candidate_base() -> tuple[
+    dict[str, object], tuple[Control, ...], tuple[ClassRow, ...]
+]:
+    from devtools.experiments.comma import comma_future_candidate_codec as codec
+
+    ids, controls, children = _chart_candidate_parts()
+    return (
+        {
+            "authority": codec.FUTURE_CANDIDATE_AUTHORITY,
+            "state_universe": codec.FUTURE_SOURCE_UNIVERSE,
+            **future_artifact.source_mdd_fields(ids),
+            "controls": [list(control) for control in controls],
+            "ordered_children": [list(row) for row in children],
+        },
+        controls,
+        children,
+    )
+
+
+def chart_candidate_record() -> dict[str, object]:
+    """Build the ranked v3 offline diagnostic; it carries no source authority."""
+    from devtools.experiments.comma import comma_future_candidate_codec as codec
+
+    record, controls, children = _chart_candidate_base()
+    record["format"] = codec.FUTURE_CANDIDATE_FORMAT
+    record["class_rank_candidate"] = list(class_rank_candidate(controls, children))
+    return record
+
+
+def chart_live_graph_record() -> dict[str, object]:
+    """Build the untrusted v4 ordered proposal without computing ranks."""
+    from number_compiler.sequences.comma.future_live_graph import LIVE_GRAPH_FORMAT
+
+    record, _controls, children = _chart_candidate_base()
+    live = ordered_live_states(children, partial=True)
+    record["format"] = LIVE_GRAPH_FORMAT
+    record["live_classes"] = [index in live for index in range(len(children))]
+    return record
 
 
 def reencode_candidate(

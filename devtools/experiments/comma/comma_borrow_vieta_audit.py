@@ -27,7 +27,7 @@ from devtools.experiments.comma.comma_semantic_quotients import (
     CommaFutureGraph,
     build_future_graph,
     build_future_temporal_quotient,
-    ordered_losing_depths,
+    ordered_live_states,
 )
 from number_compiler.arithmetic.functions.finite_observer import (
     class_members,
@@ -426,8 +426,7 @@ def greatest_live_fixed_point(graph: CommaFutureGraph) -> frozenset[int]:
     size = len(graph.states)
     if len(graph.transitions) != size:
         raise ValueError("future transitions do not cover the graph")
-    depths = ordered_losing_depths(graph.transitions, partial=True)
-    return frozenset(index for index, depth in enumerate(depths) if depth is None)
+    return ordered_live_states(graph.transitions, partial=True)
 
 
 def _pointed_vieta_audit_from_live(

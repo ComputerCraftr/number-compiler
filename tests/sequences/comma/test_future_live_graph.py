@@ -6,17 +6,15 @@ from typing import cast
 
 import pytest
 
-from devtools.experiments.comma.comma_borrow_vieta_audit import (
-    greatest_live_fixed_point,
-)
+import devtools.experiments.comma.comma_semantic_future_candidate as candidate_module
+import devtools.experiments.comma.comma_semantic_quotients as quotient_module
 from devtools.experiments.comma.comma_live_graph_export import (
     read_staged_live_graph,
     stage_live_graph_bytes,
 )
 from devtools.experiments.comma.comma_semantic_future_candidate import (
-    chart_candidate_record,
+    chart_live_graph_record,
 )
-from devtools.experiments.comma.comma_semantic_quotients import CommaFutureGraph
 from number_compiler.sequences.comma.boundary_quotient import BoundaryState
 from number_compiler.sequences.comma.future_live_graph import (
     LIVE_GRAPH_FORMAT,
@@ -29,11 +27,24 @@ from tests.sequences.comma.support.comma_future_provider_fixture import (
 
 
 def _graph_record() -> dict[str, object]:
-    record = candidate_record()
-    del record["class_rank_candidate"]
+    record = candidate_record(ranked=False)
     record["format"] = LIVE_GRAPH_FORMAT
     record["live_classes"] = [False, False, True]
     return record
+
+
+@pytest.mark.parametrize("partial", [False, True])
+def test_rank_free_queue_matches_ranked_survivors_with_ordered_slots(
+    partial: bool,
+) -> None:
+    # Repeated edges, a partial fork, a dead chain and a live cycle all matter.
+    rows = ((None, None), (0, 0), (0, None), (4, 0), (3, 3))
+    ranked = quotient_module.ordered_losing_depths(rows, partial=partial)
+    assert quotient_module.ordered_live_states(rows, partial=partial) == frozenset(
+        index for index, rank in enumerate(ranked) if rank is None
+    )
+    with pytest.raises(ValueError, match="leaves the graph"):
+        quotient_module.ordered_live_states(((True, None),), partial=partial)
 
 
 def test_rank_free_graph_selects_the_exact_ordered_live_slot() -> None:
@@ -147,20 +158,23 @@ def test_source_selection_refuses_mutation_during_work_charging() -> None:
         graph.select_source(source, charge_work=mutate)
 
 
-def test_rank_free_graph_accepts_authored_class_proposal_without_rank() -> None:
-    record = chart_candidate_record()
-    children = cast(list[list[int | None]], record["ordered_children"])
-    edges = tuple((row[0], row[1]) for row in children)
-    states = tuple(BoundaryState("N", 2, 0) for _ in edges)
-    live = greatest_live_fixed_point(CommaFutureGraph(states, edges, (0,) * len(edges)))
-    del record["class_rank_candidate"]
-    record["format"] = LIVE_GRAPH_FORMAT
-    record["live_classes"] = [index in live for index in range(len(edges))]
+def test_rank_free_graph_accepts_authored_class_proposal_without_rank(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def reject_rank(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("rank evaluation is forbidden on the v4 path")
 
+    monkeypatch.setattr(candidate_module, "class_rank_candidate", reject_rank)
+    monkeypatch.setattr(candidate_module, "ordered_losing_depths", reject_rank)
+    monkeypatch.setattr(quotient_module, "ordered_losing_depths", reject_rank)
+    record = chart_live_graph_record()
+    assert "class_rank_candidate" not in record
     graph = parse_live_graph_candidate(record, charge_work=lambda _amount: None)
     assert len(graph.rows) == 4716
     assert sum(row.live for row in graph.rows) == 314
-    for index in live:
+    for index, row in enumerate(graph.rows):
+        if not row.live:
+            continue
         slot, target = graph.selected_live_child(
             index, charge_work=lambda _amount: None
         )

@@ -314,14 +314,13 @@ class CommaFutureRankAudit:
     all_five_bit_words: bool
 
 
-def ordered_losing_depths(
-    rows: tuple[tuple[int | None, int | None], ...], *, partial: bool = False
-) -> tuple[int | None, ...]:
-    """Compute finite depths in FIFO level order, counting repeated slots twice.
-
-    The partial liveness audit ignores missing edges. A complete fork needs
-    both slots to receive a finite rank, even if one target is missing.
-    """
+def _ordered_losing_remaining(
+    rows: tuple[tuple[int | None, int | None], ...],
+    *,
+    partial: bool,
+    depths: list[int | None] | None,
+) -> list[int]:
+    """Prune finite-dead nodes once, optionally retaining their depths."""
     size = len(rows)
     remaining = [0] * size
     reverse: list[list[int]] = [[] for _ in range(size)]
@@ -335,25 +334,47 @@ def ordered_losing_depths(
                 raise ValueError("future edge leaves the graph")
             remaining[source] += 1
             reverse[target].append(source)
-
         if not partial and remaining[source] == 1:
             remaining[source] = 2
-    depths: list[int | None] = [None] * size
     queue = deque(index for index, count in enumerate(remaining) if count == 0)
-    for terminal in queue:
-        depths[terminal] = 0
+    if depths is not None:
+        for terminal in queue:
+            depths[terminal] = 0
     while queue:
         child = queue.popleft()
-        depth = depths[child]
-        if depth is None:
-            raise AssertionError("unranked future child entered the losing queue")
         for predecessor in reverse[child]:
             remaining[predecessor] -= 1
             if remaining[predecessor] == 0:
-                # The last child removed has the maximum finite depth.
-                depths[predecessor] = depth + 1
+                if depths is not None:
+                    depth = depths[child]
+                    if depth is None:
+                        raise AssertionError(
+                            "unranked future child entered the losing queue"
+                        )
+                    depths[predecessor] = depth + 1
                 queue.append(predecessor)
+    return remaining
+
+
+def ordered_losing_depths(
+    rows: tuple[tuple[int | None, int | None], ...], *, partial: bool = False
+) -> tuple[int | None, ...]:
+    """Compute finite depths, counting repeated slots twice.
+
+    The partial liveness audit ignores missing edges. A complete fork needs
+    both slots to receive a finite rank, even if one target is missing.
+    """
+    depths: list[int | None] = [None] * len(rows)
+    _ordered_losing_remaining(rows, partial=partial, depths=depths)
     return tuple(depths)
+
+
+def ordered_live_states(
+    rows: tuple[tuple[int | None, int | None], ...], *, partial: bool = False
+) -> frozenset[int]:
+    """Find survivors without computing or allocating losing ranks."""
+    remaining = _ordered_losing_remaining(rows, partial=partial, depths=None)
+    return frozenset(index for index, count in enumerate(remaining) if count)
 
 
 def future_losing_ranks(graph: CommaFutureGraph) -> tuple[int | None, ...]:
