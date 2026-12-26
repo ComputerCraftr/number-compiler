@@ -773,3 +773,7 @@ session Double_Reverse_Quadratic_Y3_Inputs in quadratic_y3_inputs = Double_Rever
   options [document = false, quick_and_dirty = false]
   sessions Double_Reverse_Height_Rows
   theories Double_Reverse_Quadratic_Y3_Inputs
+
+session Double_Reverse_Quadratic_Y1_Irrational in quadratic_y1_irrational = Double_Reverse_Quadratic_Y123_Source +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Quadratic_Y1_Irrational

@@ -29,6 +29,7 @@ EXPECTED_OPTIONAL_SESSIONS = (
     "Double_Reverse_Quadratic_Interval_Adapter",
     "Double_Reverse_Quadratic_Source",
     "Double_Reverse_Quadratic_Y123_Source",
+    "Double_Reverse_Quadratic_Y1_Irrational",
     "Double_Reverse_Quadratic_Decimal_Prefix",
     "Double_Reverse_Quadratic_Mask_Prefix",
     "Double_Reverse_Quadratic_Y1_Prefix",
@@ -392,3 +393,12 @@ def test_quadratic_interval_bindings_keep_witnesses_independent() -> None:
         input_closure = set(session_dependency_closure(sessions, (inputs,)))
         assert {target, "Double_Reverse_Height_Rows"} <= input_closure
         _assert_other_mask_prefixes_absent(input_closure, i)
+
+
+def test_y1_irrationality_leaf_uses_source_without_witness_inputs() -> None:
+    sessions, by_name = _quadratic_session_index()
+    target = "Double_Reverse_Quadratic_Y1_Irrational"
+    assert by_name[target].parent == "Double_Reverse_Quadratic_Y123_Source"
+    closure = set(session_dependency_closure(sessions, (target,)))
+    assert "Double_Reverse_Height_Rows" not in closure
+    assert not any(name.startswith("Double_Reverse_Height_Bits") for name in closure)

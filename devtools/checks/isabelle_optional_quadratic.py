@@ -36,6 +36,7 @@ OPTIONAL_QUADRATIC_SESSIONS = {
     "Double_Reverse_Quadratic_Sound": "families/double_reverse/quadratic_sound",
     "Double_Reverse_Quadratic_Source": "families/double_reverse/quadratic_source",
     "Double_Reverse_Quadratic_Y123_Source": "families/double_reverse/quadratic_y123_source",
+    "Double_Reverse_Quadratic_Y1_Irrational": "families/double_reverse/quadratic_y1_irrational",
     "Double_Reverse_Quadratic_Decimal_Prefix": "families/double_reverse/quadratic_decimal_prefix",
     "Double_Reverse_Quadratic_Y1_Prefix": "families/double_reverse/quadratic_y1_prefix",
     "Double_Reverse_Quadratic_Y2_Prefix": "families/double_reverse/quadratic_y2_prefix",
