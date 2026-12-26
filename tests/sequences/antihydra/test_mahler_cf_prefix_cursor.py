@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from random import Random
 
 import pytest
@@ -39,6 +40,8 @@ def test_bit_bound_never_crosses_possible_cut() -> None:
 
 
 def test_exact_cut_and_no_unrequested_fold(monkeypatch: pytest.MonkeyPatch) -> None:
+    from number_compiler.sequences.antihydra import mahler_cf_low_period as low
+
     monkeypatch.setenv("NUMBER_COMPILER_ENABLE_CF_RECIPROCAL", "1")
     monkeypatch.setenv("NUMBER_COMPILER_ENABLE_CF_CONTINUANT", "1")
     monkeypatch.setenv("NUMBER_COMPILER_ENABLE_CF_DYADIC", "1")
@@ -49,6 +52,7 @@ def test_exact_cut_and_no_unrequested_fold(monkeypatch: pytest.MonkeyPatch) -> N
     touched: list[int] = []
     original_post = tiles.ReciprocalTile.__post_init__
     original_segment = tiles.ReciprocalTile.segment
+    original_interval = low.low_interval_response
 
     def source_offset(tile: tiles.ReciprocalTile) -> int:
         assert tile.first_exponent is not None
@@ -69,8 +73,21 @@ def test_exact_cut_and_no_unrequested_fold(monkeypatch: pytest.MonkeyPatch) -> N
             )
         return original_segment(tile, begin, length)
 
+    def interval(
+        exponent: int,
+        length: int,
+        trailing: int,
+        *,
+        reserve_bits: Callable[[int], None],
+    ) -> Matrix2:
+        start = sum(len(str(5**n)) for n in range(1, exponent))
+        start += len(str(5**exponent)) - trailing - length
+        touched.extend(range(start, start + length))
+        return original_interval(exponent, length, trailing, reserve_bits=reserve_bits)
+
     monkeypatch.setattr(tiles.ReciprocalTile, "__post_init__", post)
     monkeypatch.setattr(tiles.ReciprocalTile, "segment", segment)
+    monkeypatch.setattr(low, "low_interval_response", interval)
     ledger = ResourceLedger()
     result = cf.continued_fraction_cylinder(4096, 20000, ledger=ledger)
     assert result == expected and result["coefficient_count"] == 540

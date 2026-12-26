@@ -312,6 +312,35 @@ class Pow5OrderedBlockSource(Pow5DigitReceiver):
                 and 0 < length <= CLIP_LETTERS
             ):
                 return self._reciprocal_clip(self._tile, epoch, start, length)
+            geometry = (
+                self._tile.settled_interior_geometry(start, length)
+                if self._tile.last_prefixes is None
+                and not self._tile.row_prefixes
+                and not (
+                    start == 0
+                    and self._tile.first_row_prefix is not None
+                    and self._tile.first_row_prefix[0] == length
+                )
+                else None
+            )
+            if geometry is not None:
+                from number_compiler.hashlife.execution.dyadic_return_runs import (
+                    RunArithmeticWorkspace,
+                )
+                from number_compiler.sequences.antihydra.mahler_cf_low_period import (
+                    low_interval_response,
+                )
+
+                scratch = RunArithmeticWorkspace.for_ledger(
+                    self.ledger, "mahler-cf-ordered-interval"
+                )
+                with scratch.scope():
+                    return low_interval_response(
+                        geometry[0],
+                        length,
+                        geometry[1],
+                        reserve_bits=scratch.require_bits,
+                    )
             return self._tile.segment(start, length)
         if self._word is not None:
             if start == 0 and length == count:

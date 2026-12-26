@@ -38,6 +38,54 @@ def literal_segment(tile: ReciprocalTile, begin: int, length: int) -> Matrix2:
     return literal_action(digits[start : start + length])
 
 
+def test_reciprocal_interior_uses_bound_forward_source(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.sequences.antihydra import mahler_cf_reciprocal_tile as owner
+
+    ledger = ResourceLedger()
+    with Pow5OrderedBlockSource(ledger, reciprocal=True, shared_cache=False) as source:
+        for _ in range(29):
+            source.next_block(1, 100)
+        block = source.next_block(2, 100, prefix_limit=1)
+        words = (str(5**30), str(5**31))
+        original = owner.reciprocal_row_interval
+        calls: list[int] = []
+
+        def observed(q: int, t: int, width: int, start: int, count: int) -> int:
+            calls.append(t)
+            return original(q, t, width, start, count)
+
+        monkeypatch.setattr(owner, "reciprocal_row_interval", observed)
+        for row, word in enumerate(words):
+            start = len(word) - 12
+            position = start + (len(words[0]) if row else 0)
+            assert block.segment(position, 4) == literal_action(word[start : start + 4])
+        assert calls == []
+        edge = len(words[0]) - 2
+        assert block.segment(edge, 4) == literal_action(words[0][-2:] + words[1][:2])
+        assert calls
+        with pytest.raises(ValueError, match="stale or foreign"):
+            replace(block, _epoch=-1).segment(3, 4)
+        source.next_block(1, 100)
+        with pytest.raises(ValueError, match="stale or foreign"):
+            block.segment(3, 4)
+    assert ledger.nodes == ledger.entries == 0
+
+
+def test_reciprocal_interior_reserves_before_action() -> None:
+    ledger = ResourceLedger()
+    with Pow5OrderedBlockSource(ledger, reciprocal=True, shared_cache=False) as source:
+        for _ in range(29):
+            source.next_block(1, 100)
+        block = source.next_block(1, 100, prefix_limit=1)
+        retained = ledger.nodes
+        ledger.tighten_limits(retained, ledger.max_cache_entries)
+        with pytest.raises(BlockContextBudgetExceeded):
+            block.segment(len(str(5**30)) - 12, 4)
+        assert ledger.nodes == retained
+
+
 def _assert_all_segments(block: Pow5OrderedBlock, word: str, *, first: int = 0) -> None:
     for start in range(first, len(word) + 1):
         for end in range(start, len(word) + 1):
