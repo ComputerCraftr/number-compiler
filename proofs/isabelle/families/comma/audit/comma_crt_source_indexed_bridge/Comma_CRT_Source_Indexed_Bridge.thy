@@ -227,7 +227,7 @@ proof -
       (comma_semantic_total_children q) (comma_semantic_total_children r)"
     by (rule comma_crt_physical_refinement_stable_ordered(2)[OF stable related])
   obtain i where index: "i < length (comma_semantic_total_children r)"
-    and value: "comma_semantic_total_children r ! i = r'"
+    and at_index: "comma_semantic_total_children r ! i = r'"
     using child by (auto simp: in_set_conv_nth)
   have lengths: "length (comma_semantic_total_children q) =
       length (comma_semantic_total_children r)"
@@ -237,7 +237,7 @@ proof -
     using index lengths by (intro nth_mem) simp
   have pair: "(comma_semantic_total_children q ! i, r') \<in>
       comma_crt_physical_refinement summary n"
-    using list_all2_nthD[OF ordered, of i] index lengths value by simp
+    using list_all2_nthD[OF ordered, of i] index lengths at_index by simp
   show ?thesis using left pair by blast
 qed
 
