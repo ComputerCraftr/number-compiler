@@ -134,8 +134,9 @@ next
   have anchor: "snd (rail_196_151_source_decoded_rows ! (6+i)) =
       snd (rail_196_151_source_decoded_rows ! i)"
     using rail_151_guard_rows ix unfolding rail_151_guard_projection_def list_all_iff by auto
-  show ?thesis using rail_151_return_image[OF ix, of n]
-    rail_196_151_source_words_included[rule_format, OF valid] anchor Suc by blast
+  note image = rail_151_return_image[OF ix, of n]
+  note included = rail_196_151_source_words_included[rule_format, OF valid]
+  show ?thesis using subsetD[OF included image] by (simp only: anchor Suc)
 qed
 
 ML \<open>
