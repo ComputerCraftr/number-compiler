@@ -42,7 +42,7 @@ proof -
     have zero: "\<not> bit (x AND ((2^64-1) XOR (2^bits-1))) i"
       using clear by simp
     show "bit (take_bit bits x) i \<longleftrightarrow> bit x i"
-      using hi zero width by (auto simp: bit_simps flip: mask_eq_exp_minus_1)
+      using hi zero width by (auto simp: bit_simps mask_eq_exp_minus_1[symmetric])
   qed
   show ?thesis using truncated by (simp only: take_bit_nat_eq_self_iff)
 qed
@@ -56,7 +56,7 @@ proof -
     "mode = 2 \<or> mode = 3" "inlet < mode"
     "(source OR reflected) AND ((2^64-1) XOR (2^(3*width)-1)) = 0"
     using admitted unfolding clang_xor_selected_admitted_def clang_xor_selected_bits_def
-      clang_xor_selected_mask_def by (simp only: Let_def not_less not_le one_mult; blast)+
+      clang_xor_selected_mask_def by (simp only: Let_def not_less not_le mult_1; blast)+
   have bits: "3*width \<le> 64" using facts(4) by linarith
   have source_clear: "source AND ((2^64-1) XOR (2^(3*width)-1)) = 0"
   proof (rule bit_eqI)
@@ -95,7 +95,7 @@ proof -
     by (rule clang_xor_selected_ordered_outlet[OF bounds word length block])
   show ?thesis using admitted row outlet
     unfolding clang_xor_selected_response_def clang_xor_selected_bits_def
-      clang_xor_selected_mask_def by (simp only: if_True Let_def one_mult)
+      clang_xor_selected_mask_def by (simp only: if_True Let_def mult_1)
 qed
 
 ML \<open>
