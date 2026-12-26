@@ -72,6 +72,7 @@ def test_installed_five_wake_and_clearance(
         assert work.get("wake_native_calls", 0) == int(native_call)
         if native_call:
             assert work["wake_native_source_digits"] == len(str(seed))
+            assert work["wake_native_decimal_digits"] == len(str(seed))
             expected_output = count if hit else 0
             assert work.get("wake_native_output_digits", 0) == expected_output
             assert work.get("wake_native_check_digits", 0) == expected_output

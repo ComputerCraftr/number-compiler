@@ -11,13 +11,13 @@ from .padded_edge import FIVE_PADDED_EDGE, FIVE_PADDED_EDGE_PHASES, FIVE_PADDED_
 
 
 def native_wake_query(
-    digits: bytes, pairs: int, start: int, count: int
-) -> tuple[int, bytes | None, int] | None:
+    decimal: str, pairs: int, start: int, count: int
+) -> tuple[bytes, int, bytes | None, int] | None:
     """Return a checked mover and proposed band, or decline before the call."""
     if (
         os.environ.get("NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_NATIVE") != "1"
         or not 1 <= pairs <= 2048
-        or not 1 <= count <= len(digits) <= 4096
+        or not 1 <= count <= len(decimal) <= 4096
         or not 0 <= start <= 4096
     ):
         return None
@@ -25,7 +25,7 @@ def native_wake_query(
     if not callable(call):
         return None
     raw: object = call(
-        digits,
+        decimal,
         FIVE_PADDED_EDGE,
         FIVE_PADDED_EDGE_PHASES[pairs % len(FIVE_PADDED_EDGE_PHASES)],
         FIVE_PADDED_WAKE,
@@ -33,14 +33,18 @@ def native_wake_query(
         start,
         count,
     )
-    if not is_exact_object_tuple(raw) or len(raw) != 3:
+    if not is_exact_object_tuple(raw) or len(raw) != 4:
         raise ValueError("invalid native five wake packet")
-    mover, band, visits = raw
+    digits, mover, band, visits = raw
     if (
-        type(mover) is not int
-        or not len(FIVE_PADDED_EDGE) <= mover < len(digits)
+        type(digits) is not bytes
+        or len(digits) != len(decimal)
+        or digits[: len(FIVE_PADDED_EDGE)] != FIVE_PADDED_EDGE
+        or digits[-1] != ord(decimal[0]) - ord("0")
+        or type(mover) is not int
+        or not len(FIVE_PADDED_EDGE) <= mover < len(decimal)
         or type(visits) is not int
-        or visits != len(digits)
+        or visits != len(decimal)
         or (
             band is not None
             and (
@@ -52,4 +56,4 @@ def native_wake_query(
         )
     ):
         raise ValueError("invalid native five wake packet")
-    return mover, band, visits
+    return digits, mover, band, visits

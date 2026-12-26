@@ -205,9 +205,28 @@ def issue_five_padded_train(
     try:
         with ledger.reservation(scratch_owner, entries=8, nodes=5 * width_bound + 384):
             try:
-                digits = digit_word(str(source.seed)[::-1])
+                decimal = str(source.seed)
             except ValueError:
-                digits = bytes(iter_digits_lsd(source.seed, 10))
+                decimal = None
+            packet = None
+            if (
+                decimal is not None
+                and wake_request is not None
+                and ledger.max_nodes is None
+                and ledger.max_cache_entries is None
+                and (3322 * (len(decimal) + ticks) + 999) // 1000 <= term.max_state_bits
+            ):
+                from .native_wake import native_wake_query
+
+                packet = native_wake_query(decimal, ticks // 2, *wake_request)
+            if packet is None:
+                digits = (
+                    digit_word(decimal[::-1])
+                    if decimal is not None
+                    else bytes(iter_digits_lsd(source.seed, 10))
+                )
+            else:
+                digits, _mover, _band, _visits = packet
             ledger.bump(keys.REFLECTED_STRIP_CONTACT_PACKED_DIGITS, len(digits))
             # Every physical step adds at most one digit. The integral
             # envelope bounds each intermediate row as well as the endpoint.
@@ -216,22 +235,14 @@ def issue_five_padded_train(
             end = len(digits) - 1
             if not matches(digits, 0, FIVE_PADDED_EDGE, end):
                 return None
-            packet = None
-            if (
-                wake_request is not None
-                and ledger.max_nodes is None
-                and ledger.max_cache_entries is None
-            ):
-                from .native_wake import native_wake_query
-
-                packet = native_wake_query(digits, ticks // 2, *wake_request)
             native_band = None
             if packet is None:
                 mover = background_end(digits, len(FIVE_PADDED_EDGE), end)
             else:
-                mover, native_band, visits = packet
+                _digits, mover, native_band, visits = packet
                 ledger.bump(keys.REFLECTED_STRIP_WAKE_NATIVE_CALLS)
                 ledger.bump(keys.REFLECTED_STRIP_WAKE_NATIVE_SOURCE_DIGITS, visits)
+                ledger.bump(keys.REFLECTED_STRIP_WAKE_NATIVE_DECIMAL_DIGITS, visits)
                 if native_band is not None:
                     ledger.bump(
                         keys.REFLECTED_STRIP_WAKE_NATIVE_OUTPUT_DIGITS, len(native_band)

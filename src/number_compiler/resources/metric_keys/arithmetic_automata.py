@@ -112,3 +112,7 @@ REFLECTED_STRIP_WAKE_NATIVE_BAND_HITS: Final = "reflected_strip_wake_native_band
 REFLECTED_STRIP_WAKE_NATIVE_CHECK_DIGITS: Final = (
     "reflected_strip_wake_native_check_digits"
 )
+
+REFLECTED_STRIP_WAKE_NATIVE_DECIMAL_DIGITS: Final = (
+    "reflected_strip_wake_native_decimal_digits"
+)
