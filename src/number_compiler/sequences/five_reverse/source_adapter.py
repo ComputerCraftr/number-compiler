@@ -25,7 +25,7 @@ if TYPE_CHECKING:
     from number_compiler.arithmetic.carry.reflected_h_power import PeriodicPhysicalPlan
 
     from .open_staircase import FivePaddedFront
-    from .padded_train import FiveOrderedStageBand, FivePaddedTrain
+    from .padded_train import FiveOrderedStageBand, FivePaddedTrain, FivePaddedWake
     from .staircase_ring import FivePaddedStaircase
     from .term import FiveReverseTerm
     from .translated_run import FiveTranslatedRun
@@ -88,9 +88,13 @@ class FiveReverseSourceAdapter:
         self._edges: FiveEdgeOwner | None = None
         self._translation: FiveTranslatedRun | None = None
         self._translation_checked = False
-        self._train: FivePaddedTrain | FivePaddedFront | FivePaddedStaircase | None = (
-            None
-        )
+        self._train: (
+            FivePaddedTrain
+            | FivePaddedWake
+            | FivePaddedFront
+            | FivePaddedStaircase
+            | None
+        ) = None
         self._train_binding: tuple[object, ...] | None = None
         self._train_checked = False
 
@@ -277,7 +281,9 @@ class FiveReverseSourceAdapter:
         self,
         source: FiveReverseSource,
         scratch_owner: int,
-    ) -> FivePaddedTrain | FivePaddedFront | FivePaddedStaircase | None:
+    ) -> (
+        FivePaddedTrain | FivePaddedWake | FivePaddedFront | FivePaddedStaircase | None
+    ):
         if not self._train_checked:
             from .padded_train import issue_five_padded_train
 

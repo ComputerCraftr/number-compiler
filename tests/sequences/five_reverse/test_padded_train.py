@@ -295,3 +295,103 @@ def test_physical_train_band_reads_each_ordered_inlet_once(
     monkeypatch.setattr(FiveReverseTerm, "_endpoint_value", _forbid)
     with FiveReverseTerm(seed, ticks, max_state_bits=8000) as term:
         assert_ordered_band(term, expected, start, count, visits)
+
+
+@pytest.mark.parametrize("clearance", (23, 24, 25))
+def test_source_issued_wake_requires_full_physical_clearance(clearance: int) -> None:
+    seed = int(("512966670" + "3" * clearance + "111")[::-1])
+    expected, _origin = _literal(seed, 24)
+    with FiveReverseTerm(seed, 24, max_state_bits=4096) as term:
+        assert term.read_digit_band(0, 25) == expected[:25]
+        counters = term.resource_ledger.counters
+        assert counters.get("reflected_strip_wake_band_hits", 0) == int(clearance == 25)
+        assert counters.get("reflected_strip_wake_admissions", 0) == int(
+            clearance == 25
+        )
+        assert counters.get("five_reverse_portable_attempted_ticks", 0) == (
+            0 if clearance == 25 else 24
+        )
+        assert counters["reflected_strip_contact_packed_digits"] == len(str(seed))
+        if clearance == 23:
+            assert expected[24] == 5
+        if clearance == 25:
+            assert counters["reflected_strip_wake_source_digits"] == 34
+            assert term.digit(25) == expected[25] == 3
+            assert counters["reflected_strip_wake_digit_hits"] == 1
+
+
+@pytest.mark.parametrize("pairs", range(8, 19))
+def test_source_issued_wake_phases_preserve_every_proved_digit(pairs: int) -> None:
+    from number_compiler.sequences.five_reverse.padded_edge import (
+        FIVE_PADDED_EDGE_PHASES,
+        FIVE_PADDED_WAKE,
+    )
+
+    seed = int(("512966670" + "3" * (2 * pairs + 1) + "111")[::-1])
+    expected, _origin = _literal(seed, 2 * pairs)
+    count = (
+        len(FIVE_PADDED_EDGE_PHASES[pairs % 6])
+        + len(FIVE_PADDED_WAKE) * (pairs // 6)
+        + 1
+    )
+    with FiveReverseTerm(seed, 2 * pairs, max_state_bits=4096) as term:
+        assert term.read_digit_band(0, count) == expected[:count]
+        assert term.resource_ledger.counters["reflected_strip_wake_band_hits"] == 1
+        assert not term.resource_ledger.counters.get(
+            "five_reverse_portable_attempted_ticks"
+        )
+
+
+def test_wake_output_beyond_sentinel_uses_exact_fallback() -> None:
+    seed = int(("512966670" + "3" * 25 + "111")[::-1])
+    expected, _origin = _literal(seed, 24)
+    with FiveReverseTerm(seed, 24, max_state_bits=4096) as term:
+        assert term.read_digit_band(0, 27) == expected[:27]
+        assert term.resource_ledger.counters["reflected_strip_wake_admissions"] == 1
+        assert not term.resource_ledger.counters.get("reflected_strip_wake_band_hits")
+        assert (
+            term.resource_ledger.counters["five_reverse_portable_attempted_ticks"] == 24
+        )
+
+
+def test_wake_rejects_a_changed_clearance_digit_and_changed_binding() -> None:
+    from number_compiler.sequences.five_reverse.padded_train import FivePaddedWake
+
+    word = "512966670" + "3" * 25 + "111"
+    changed = word[:20] + "4" + word[21:]
+    seed = int(changed[::-1])
+    expected, _origin = _literal(seed, 24)
+    with FiveReverseTerm(seed, 24, max_state_bits=4096) as term:
+        assert term.read_digit_band(0, 25) == expected[:25]
+        assert not term.resource_ledger.counters.get("reflected_strip_wake_admissions")
+        assert (
+            term.resource_ledger.counters["five_reverse_portable_attempted_ticks"] == 24
+        )
+
+    seed = int(word[::-1])
+    with FiveReverseTerm(seed, 24, max_state_bits=4096) as term:
+        term.read_digit_band(0, 25)
+        adapter = private_test_attribute(term, "_adapter")
+        receipt = private_test_attribute(adapter, "_train")
+        assert isinstance(receipt, FivePaddedWake)
+        set_private_test_attribute(adapter, "_train", replace(receipt, clearance=26))
+        try:
+            with pytest.raises(ValueError, match="binding changed"):
+                term.read_digit_band(0, 25)
+        finally:
+            set_private_test_attribute(adapter, "_train", receipt)
+
+
+@pytest.mark.parametrize("cap", ("state", "nodes", "entries"))
+def test_wake_preserves_preexisting_resource_refusals(cap: str) -> None:
+    seed = int(("512966670" + "3" * 25 + "111")[::-1])
+    with FiveReverseTerm(
+        seed,
+        24,
+        max_state_bits=seed.bit_length() if cap == "state" else 4096,
+        max_context_nodes=100 if cap == "nodes" else None,
+        max_cache_entries=10 if cap == "entries" else None,
+    ) as term:
+        with pytest.raises(BlockContextBudgetExceeded):
+            term.read_digit_band(0, 25)
+        assert not term.resource_ledger.counters.get("reflected_strip_wake_admissions")

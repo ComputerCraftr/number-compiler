@@ -20,7 +20,9 @@ from number_compiler.resources.metric_keys import arithmetic_automata as keys
 
 from .padded_edge import (
     FIVE_PADDED_EDGE,
+    FIVE_PADDED_EDGE_PHASES,
     FIVE_PADDED_LOW_SUFFIX,
+    FIVE_PADDED_WAKE,
     FivePairedStage,
     five_padded_cell,
     five_padded_origin,
@@ -127,9 +129,56 @@ class FivePaddedTrain:
             return None
 
 
+@dataclass(frozen=True, slots=True)
+class FivePaddedWake:
+    """A source-bound wake with finite physical clearance through one horizon."""
+
+    retained_nodes: ClassVar[int] = 4
+    digit_counter: ClassVar[str] = keys.REFLECTED_STRIP_WAKE_DIGIT_HITS
+    band_counter: ClassVar[str] = keys.REFLECTED_STRIP_WAKE_BAND_HITS
+    source: FiveReverseSource
+    pairs: int
+    clearance: int
+
+    def binding(self) -> tuple[object, ...]:
+        return self.source, self.pairs, self.clearance
+
+    def read(
+        self,
+        start: int,
+        count: int,
+        pairs: int,
+        ledger: ResourceLedger,
+        scratch_owner: int,
+    ) -> tuple[int, ...] | None:
+        if pairs != self.pairs:
+            raise ValueError("five-reversal wake horizon changed")
+        cycles, phase = divmod(pairs, len(FIVE_PADDED_EDGE_PHASES))
+        edge = FIVE_PADDED_EDGE_PHASES[phase]
+        wake_length = cycles * len(FIVE_PADDED_WAKE)
+        if start + count > len(edge) + wake_length + 1:
+            return None
+
+        def digit(position: int) -> int:
+            if position < len(edge):
+                return edge[position]
+            position -= len(edge)
+            if position < wake_length:
+                return FIVE_PADDED_WAKE[position % len(FIVE_PADDED_WAKE)]
+            return 3
+
+        try:
+            with ledger.reservation(scratch_owner, entries=count, nodes=count):
+                return tuple(
+                    digit(position) for position in range(start, start + count)
+                )
+        except BlockContextBudgetExceeded:
+            return None
+
+
 def issue_five_padded_train(
     adapter: FiveReverseSourceAdapter, scratch_owner: int
-) -> FivePaddedTrain | FivePaddedFront | FivePaddedStaircase | None:
+) -> FivePaddedTrain | FivePaddedWake | FivePaddedFront | FivePaddedStaircase | None:
     """Scan the original word once and check the local train and trim laws."""
     term, source, ledger = adapter.term, adapter.source, adapter.ledger
     ticks = term.generation
@@ -195,7 +244,22 @@ def issue_five_padded_train(
                         raise
                     ledger.bump(keys.REFLECTED_STRIP_FRONT_SOURCE_DIGITS, mover)
                     ledger.bump(keys.REFLECTED_STRIP_FRONT_ADMISSIONS)
-                return front
+                    return front
+                pairs = ticks // 2
+                clearance = mover - len(FIVE_PADDED_EDGE)
+                if (
+                    clearance >= 2 * pairs + 1
+                    and ledger.max_nodes is None
+                    and ledger.max_cache_entries is None
+                ):
+                    verify_padded_edge(ledger)
+                    ledger.reserve(
+                        scratch_owner, entries=1, nodes=FivePaddedWake.retained_nodes
+                    )
+                    ledger.bump(keys.REFLECTED_STRIP_WAKE_SOURCE_DIGITS, mover)
+                    ledger.bump(keys.REFLECTED_STRIP_WAKE_ADMISSIONS)
+                    return FivePaddedWake(source, pairs, clearance)
+                return None
             ledger.bump(keys.REFLECTED_STRIP_CONTACT_SOURCE_DIGITS, mover)
             station = background_end(digits, mover + len(_MOVER), end)
             ledger.bump(keys.REFLECTED_STRIP_CONTACT_SOURCE_DIGITS, station - mover)

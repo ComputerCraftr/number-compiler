@@ -82,7 +82,7 @@ FIVE_PADDED_EDGE_PHASES = tuple(
         ),
     )
 )
-_WAKE = digit_word("32966670")
+FIVE_PADDED_WAKE = digit_word("32966670")
 _TRIM = (0, 1, 0, 2, 0, 1)
 _ORIGINS = (0, 0, 1, 1, 3, 3)
 FIVE_PADDED_EDGE = FIVE_PADDED_EDGE_PHASES[0]
@@ -105,8 +105,8 @@ def verify_padded_edge(ledger: ResourceLedger) -> None:
         if any(reflected[:-1]) or not reflected[-1]:
             raise ArithmeticError("five-reversal units edge lost its actual trim")
         for repeats in (0, 1):
-            source = before + _WAKE * repeats + CLEAR * 4
-            receiver = bytes(shift) + after + _WAKE * (repeats + wraps)
+            source = before + FIVE_PADDED_WAKE * repeats + CLEAR * 4
+            receiver = bytes(shift) + after + FIVE_PADDED_WAKE * (repeats + wraps)
             output = padded_sheet(source, five_padded_cell, ledger, exterior=0)
             # Authenticate the overlapping one-column intermediate seam at
             # the physical trim, before retaining the source action.
@@ -122,13 +122,15 @@ def verify_padded_edge(ledger: ResourceLedger) -> None:
         # After a nonempty wake, inserting a full motif preserves the
         # two previous digits needed by the stencil. The receiving insertion
         # lies inside its final motif, two columns before the old wake end.
-        position = len(before) + len(_WAKE) - shift
-        tail_begin = len(after) + wraps * len(_WAKE)
-        if position != tail_begin + len(_WAKE) - 2:
+        position = len(before) + len(FIVE_PADDED_WAKE) - shift
+        tail_begin = len(after) + wraps * len(FIVE_PADDED_WAKE)
+        if position != tail_begin + len(FIVE_PADDED_WAKE) - 2:
             raise ArithmeticError("five-reversal wake insertion changes phase")
     require_padded_word(
-        padded_sheet(_WAKE[-2:] + _WAKE, five_padded_cell, ledger)[-len(_WAKE) :],
-        _WAKE[-2:] + _WAKE[:-2],
+        padded_sheet(
+            FIVE_PADDED_WAKE[-2:] + FIVE_PADDED_WAKE, five_padded_cell, ledger
+        )[-len(FIVE_PADDED_WAKE) :],
+        FIVE_PADDED_WAKE[-2:] + FIVE_PADDED_WAKE[:-2],
     )
 
 
