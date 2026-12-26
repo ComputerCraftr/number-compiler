@@ -107,7 +107,7 @@ class FiveSelectedWidthMixin(FiveSpatialHermiteMixin):
         selected_first = demand.contains(0)
         selected_second = demand.contains(1)
         if demand.has_selection_at_or_after(2):
-            if not demand.has_selection_at_or_after(7):
+            if not demand.has_selection_at_or_after(8):
                 from .prefix_continuation import selected_continued_width
 
                 return selected_continued_width(

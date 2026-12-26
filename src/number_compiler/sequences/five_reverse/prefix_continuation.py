@@ -225,16 +225,17 @@ def _one_zero_odd_head(low_port: int, source_width: int, first_width: int) -> bo
 def selected_continued_width(
     owner: FiveReverseTerm, demand: LucasPhaseDemand, channel: WidthChannel
 ) -> SelectedWidth:
-    """Select up to seven widths from finite source-bound guarded pairs."""
+    """Select up to eight widths from finite source-bound guarded pairs."""
     from .ports import FiveBorderPort
 
     if type(demand) is not LucasPhaseDemand or type(channel) is not WidthChannel:
         raise TypeError("continued width needs its typed phase demand")
-    if demand.has_selection_at_or_after(7):
+    if demand.has_selection_at_or_after(8):
         return SelectedWidth(None, 0, reason="later width needs a closed source seam")
+    needs_eighth = demand.has_selection_at_or_after(7)
     needs_seventh = demand.has_selection_at_or_after(6)
     needs_extra = demand.has_selection_at_or_after(4)
-    horizon = 7 if needs_seventh else 6 if needs_extra else 4
+    horizon = 8 if needs_eighth else 7 if needs_seventh else 6 if needs_extra else 4
     if owner.max_steps < horizon:
         return SelectedWidth(None, 0, reason="continuation exceeds the step budget")
     receipt, admission_ticks = owner.prefix_continuation_attempt(3)
@@ -366,6 +367,19 @@ def selected_continued_width(
             )
         # The interval covers every exposed digit and inlet; the common odd
         # head makes the next physical product end in five.
+        widths += (widths[-1] + 1,)
+    if needs_eighth:
+        if (
+            projected is None
+            or projected_port is None
+            or any(head // 100 % 2 == 0 for head in projected.per_carry)
+            or (3322 * (widths[-1] + 1) + 999) // 1000 > owner.max_state_bits
+        ):
+            return SelectedWidth(
+                None, 2, reason="later width needs a closed source seam"
+            )
+        # Every admitted tick-six head is odd, so tick seven ends in five;
+        # the following reversal has a nonzero high digit and grows.
         widths += (widths[-1] + 1,)
     residue = sum(
         channel.select(widths[tick + 1] - widths[tick])

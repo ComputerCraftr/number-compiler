@@ -375,3 +375,94 @@ def test_registered_continuation_consumes_both_typed_clearance_channels(
     assert observed == [(("initial-nonoverlap", 3), ("target-nonoverlap", 4))]
     _refused_continuation(compiler)
     assert len(observed) == 1
+
+
+@pytest.mark.parametrize("seed", [2580003, 45506097])
+@pytest.mark.parametrize("channel", list(WidthChannel))
+def test_eighth_width_uses_source_guarded_odd_heads(
+    seed: int, channel: WidthChannel
+) -> None:
+    value = seed
+    changes: list[int] = []
+    for _ in range(8):
+        following = 5 * int(str(value)[::-1])
+        changes.append(channel.select(len(str(following)) - len(str(value))))
+        value = following
+    with FiveReverseTerm(seed, 0, max_steps=8, max_state_bits=128) as term:
+        result = term.selected_pair_width(LucasPhaseDemand(8), channel)
+        assert result.residue_mod9 == sum(changes) % 9
+        assert result.physical_admission_steps == 2
+        assert result.physical_post_admission_steps == 0
+        assert (
+            term.resource_ledger.snapshot().counters[
+                FIVE_REVERSE_PREFIX_PORT_COMPOSITIONS
+            ]
+            == 10
+        )
+    with FiveReverseTerm(seed, 0, max_steps=7, max_state_bits=128) as term:
+        assert (
+            term.selected_pair_width(LucasPhaseDemand(8), channel).residue_mod9 is None
+        )
+        assert (
+            term.resource_ledger.snapshot().counters.get(
+                FIVE_REVERSE_PREFIX_PORT_COMPOSITIONS, 0
+            )
+            == 0
+        )
+
+
+def test_eighth_width_rejects_short_and_changed_source(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    with FiveReverseTerm(25801, 0, max_steps=8, max_state_bits=128) as term:
+        assert (
+            term.selected_pair_width(
+                LucasPhaseDemand(8), WidthChannel.BIRTH
+            ).residue_mod9
+            is None
+        )
+        assert (
+            term.resource_ledger.snapshot().counters.get(
+                FIVE_REVERSE_PREFIX_PORT_COMPOSITIONS, 0
+            )
+            == 0
+        )
+    with FiveReverseTerm(2580003, 0, max_steps=8, max_state_bits=128) as term:
+        receipt = term.admit_prefix_continuation(3)
+        assert receipt is not None
+        # The changed interior digit preserves the target's low three digits,
+        # decimal width, and residue modulo 45; it is not the issued source.
+        forged = replace(receipt, target=receipt.target + 45000)
+        assert forged.target % 1000 == receipt.target % 1000
+        assert forged.target % 45 == receipt.target % 45
+        monkeypatch.setattr(
+            FiveReverseTerm,
+            "prefix_continuation_attempt",
+            lambda _self, _width: (forged, 2),
+        )
+        assert (
+            term.selected_pair_width(
+                LucasPhaseDemand(8), WidthChannel.BIRTH
+            ).residue_mod9
+            is None
+        )
+
+
+def test_zero_strip_same_three_digit_border_needs_exposed_digit() -> None:
+    left, right = 2800503360, 2800509360
+    assert str(left)[:3] == str(right)[:3] == "280"
+    assert left % 1000 == right % 1000 == 360
+    assert (left // 1000) % 10 == 3
+    assert (right // 1000) % 10 == 9
+    assert 5 * int(str(left)[::-1]) == 3165250410
+    assert 5 * int(str(right)[::-1]) == 3195250410
+
+
+def test_registered_eighth_width_uses_the_source_reissue() -> None:
+    compiler = NumberCompiler()
+    for seed, expected in ((2580003, 5), (45506097, 5), (25801, None)):
+        query = FiveReverseTermQuery(8, seed=seed, max_steps=8, max_state_bits=128)
+        result = compiler.project_reversal_phase(query, LucasPhaseDemand(8), "birth")
+        assert isinstance(result, SelectedWidth)
+        assert result.residue_mod9 == expected
+        assert result.physical_admission_steps == 2
