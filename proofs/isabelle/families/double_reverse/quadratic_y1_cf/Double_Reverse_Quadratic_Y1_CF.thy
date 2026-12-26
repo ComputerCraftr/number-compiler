@@ -23,7 +23,7 @@ lemma y1_cf_remainder_positive: "0 < frac (y1_cf_complete n)"
 proof -
   have irrational: "frac (y1_cf_complete n) \<notin> \<rat>"
     using y1_cf_complete_irrational[of n] by simp
-  have nonzero: "frac (y1_cf_complete n) \<noteq> 0" using irrational by auto
+  have nonzero: "frac (y1_cf_complete n) \<noteq> 0" using irrational by (metis Rats_0)
   have "0 \<le> frac (y1_cf_complete n)" by simp
   then show ?thesis using nonzero by linarith
 qed
