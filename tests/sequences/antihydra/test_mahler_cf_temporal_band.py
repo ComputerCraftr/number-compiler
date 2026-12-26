@@ -81,7 +81,7 @@ def test_dyadic_inlet_refuses_budget_before_any_row(
     def forbidden(*_args: object, **_kwargs: object) -> None:
         raise AssertionError("an under-budget query opened its dyadic inlet")
 
-    monkeypatch.setattr(temporal, "pow", forbidden, raising=False)
+    monkeypatch.setattr(temporal, "known_exponent_unit_suffix", forbidden)
     ledger = ResourceLedger()
     packet = temporal.temporal_band(
         1000, 18, 4, 100, 25, ledger=ledger, max_observer_terms=399
@@ -89,6 +89,24 @@ def test_dyadic_inlet_refuses_budget_before_any_row(
     assert packet["status"] == "unavailable"
     assert ledger.nodes == ledger.entries == 0
     assert "mahler_cf_temporal_dyadic_rows" not in ledger.counters
+
+
+def test_ordered_fold_uses_shared_forward_source(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    original = temporal.known_exponent_unit_suffix
+    calls: list[tuple[int, int, int, int]] = []
+
+    def checked(base: int, exponent: int, precision: int, *, max_bits: int) -> int:
+        calls.append((base, exponent, precision, max_bits))
+        assert base == 5
+        return original(5, exponent, precision, max_bits=max_bits)
+
+    monkeypatch.setattr(temporal, "known_exponent_unit_suffix", checked)
+    action, prefix = temporal.fold_temporal_rows(19, 8, 5, 25, 12, 4)
+    assert calls == [(5, 11, 8, 8)]
+    assert action == tuple(sum(literal_temporal_band(19, 8, 5, 12, 25), ()))
+    assert prefix == tuple(sum(literal_temporal_band(19, 8, 5, 4, 25), ()))
 
 
 def test_half_sheet_uses_its_actual_acquisition_budget(

@@ -7,6 +7,9 @@ from typing import TYPE_CHECKING
 
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.contracts.input_validation import require_integer
+from number_compiler.arithmetic.fields.dyadic_unit_phase import (
+    known_exponent_unit_suffix,
+)
 from number_compiler.hashlife.execution.dyadic_return_runs import RunArithmeticWorkspace
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.metric_keys import antihydra as _keys
@@ -25,7 +28,7 @@ def fold_temporal_rows(
     # where d is the discarded lower width. The remaining dyadic phase
     # retains the exact fractional inlet while the source advances.
     radix = 1 << cut
-    residue = pow(5, (start - cut) % (1 << (cut - 2)), radix)
+    residue = known_exponent_unit_suffix(5, start - cut, cut, max_bits=cut)
     scale = 5**width
     discard = 1 << (cut - width)
     first_place = 10 ** (width - 1)

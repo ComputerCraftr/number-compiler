@@ -13,6 +13,9 @@ if TYPE_CHECKING:
     from .mahler_cf_lucas_carry import LucasCarryReadout, LucasPeriodReadout
 
 from number_compiler.arithmetic.contracts.input_validation import require_integer
+from number_compiler.arithmetic.fields.dyadic_unit_phase import (
+    known_exponent_unit_suffix,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -26,9 +29,16 @@ class SettledPow5Inlet:
     def __post_init__(self) -> None:
         require_integer(self.cut, "settled cut", 4, 18)
         require_integer(self.exponent, "settled exponent", self.cut)
-        modulus = 1 << self.cut
-        phase = (self.exponent - self.cut) % self.period
-        object.__setattr__(self, "unit", pow(5, phase, modulus))
+        object.__setattr__(self, "unit", self._expected_unit())
+
+    def _expected_unit(self) -> int:
+        return known_exponent_unit_suffix(
+            5, self.exponent - self.cut, self.cut, max_bits=self.cut
+        )
+
+    def _require_unit(self, label: str) -> None:
+        if self.unit != self._expected_unit():
+            raise ValueError(f"settled {label} inlet binding changed")
 
     @property
     def period(self) -> int:
@@ -65,8 +75,7 @@ class SettledPow5Inlet:
         """Pull an ordered form back through this exact settled inlet."""
         from .mahler_cf_covector import settled_covector
 
-        if self.unit != pow(5, (self.exponent - self.cut) % self.period, 1 << self.cut):
-            raise ValueError("settled CF inlet binding changed")
+        self._require_unit("CF")
         return settled_covector(
             self.exponent,
             self.cut,
@@ -94,8 +103,7 @@ class SettledPow5Inlet:
         """Use the authenticated settled source law on a selected phase face."""
         from .mahler_cf_lucas_carry import settled_lucas_defect
 
-        if self.unit != pow(5, (self.exponent - self.cut) % self.period, 1 << self.cut):
-            raise ValueError("settled Lucas inlet binding changed")
+        self._require_unit("Lucas")
         return settled_lucas_defect(
             self.exponent,
             self.cut,
@@ -121,8 +129,7 @@ class SettledPow5Inlet:
         """Prove the least F5 projective return of this settled source chart."""
         from .mahler_cf_lucas_carry import settled_lucas_period
 
-        if self.unit != pow(5, (self.exponent - self.cut) % self.period, 1 << self.cut):
-            raise ValueError("settled Lucas inlet binding changed")
+        self._require_unit("Lucas")
         return settled_lucas_period(
             self.exponent,
             self.cut,

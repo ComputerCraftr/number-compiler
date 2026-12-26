@@ -153,9 +153,8 @@ def main() -> None:
         source_guard = (
             patch.object(
                 temporal,
-                "pow",
+                "known_exponent_unit_suffix",
                 side_effect=AssertionError("source opened"),
-                create=True,
             )
             if forbid_source
             else contextlib.nullcontext()
