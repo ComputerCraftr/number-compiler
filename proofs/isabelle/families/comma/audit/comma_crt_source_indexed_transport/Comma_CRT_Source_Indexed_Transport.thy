@@ -22,8 +22,7 @@ theorem comma_crt_indexed_physical_head_transport:
       (comma_future_labeled_graph_rows (comma_future_indexed_action_rows payloads)) cid =
       Some (snd (payloads ! cid))"
     "map (comma_future_reader_class_of class_reader) (comma_semantic_total_children q) =
-      List.map_filter (\<lambda>slot. if slot=0 then fst (snd (snd (payloads ! cid)))
-        else snd (snd (snd (payloads ! cid)))) [0,1]"
+      comma_future_ordered_children (\<lambda>_. snd (snd (payloads ! cid))) cid"
 proof -
   note action = comma_crt_projected_head_class_action[OF valid checked projection binding]
   have present: "comma_future_reader_output_at output_reader q \<noteq> None"
@@ -39,11 +38,22 @@ proof -
       Some (snd (payloads ! cid))"
     using bound by (simp add: comma_crt_indexed_action_class_lookup)
   show "map (comma_future_reader_class_of class_reader) (comma_semantic_total_children q) =
-      List.map_filter (\<lambda>slot. if slot=0 then fst (snd (snd (payloads ! cid)))
-        else snd (snd (snd (payloads ! cid)))) [0,1]"
-    using action(4) bound
-    by (simp add: cid_def comma_future_ordered_children_def comma_future_edge_def
-      comma_future_class_children_def comma_crt_indexed_action_class_lookup)
+      comma_future_ordered_children (\<lambda>_. snd (snd (payloads ! cid))) cid"
+  proof (rule trans[OF action(4)])
+    have slots: "comma_future_class_children
+        (comma_future_labeled_graph_rows (comma_future_indexed_action_rows payloads)) cid =
+        snd (snd (payloads ! cid))"
+      using bound by (simp add: comma_future_class_children_def
+        comma_crt_indexed_action_class_lookup split: prod.splits)
+    show "comma_future_ordered_children
+        (comma_future_class_children (comma_future_labeled_graph_rows
+          (comma_future_indexed_action_rows payloads)))
+        (comma_future_reader_class_of class_reader q) =
+        comma_future_ordered_children (\<lambda>_. snd (snd (payloads ! cid))) cid"
+      unfolding comma_future_ordered_children_def
+      by (rule arg_cong[where f="\<lambda>edges. List.map_filter edges [0,1]"],
+          rule ext, simp only: cid_def[symmetric] comma_future_edge_def slots)
+  qed
 qed
 
 text \<open>Historical class numbers are local keys. If two authenticated
