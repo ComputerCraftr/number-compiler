@@ -6,7 +6,6 @@ import os
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import cache
-from importlib import import_module
 from types import ModuleType
 from typing import cast
 
@@ -36,12 +35,9 @@ _WORD_COLUMNS = "xor_rev8_spatial_word_columns"
 
 def octal_word_module() -> ModuleType | None:
     """Resolve the optional native module for either octal action shape."""
-    try:
-        return import_module("number_compiler.kernels._reverse_quotients")
-    except ModuleNotFoundError as error:
-        if error.name != "number_compiler.kernels._reverse_quotients":
-            raise
-        return None
+    from number_compiler.kernels import octal_word_module as load_module
+
+    return load_module()
 
 
 @cache

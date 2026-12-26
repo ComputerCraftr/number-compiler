@@ -14,7 +14,7 @@ from types import FrameType
 
 import number_compiler
 from number_compiler import NumberCompiler
-from number_compiler.arithmetic.carry.octal_spatial_action import octal_word_module
+from number_compiler.kernels import octal_word_module
 from number_compiler.resources.budget_exhausted import BudgetExhausted
 
 _FLAG = "NUMBER_COMPILER_EXPERIMENTAL_XOR_RATIONAL_QUERY"

@@ -43,7 +43,7 @@ def rational_query(
         or work < 10_000
     ):
         return None
-    from number_compiler.arithmetic.carry.octal_spatial_action import octal_word_module
+    from number_compiler.kernels import octal_word_module
 
     module = octal_word_module()
     kernel = getattr(module, "xor_rational_query_action", None)

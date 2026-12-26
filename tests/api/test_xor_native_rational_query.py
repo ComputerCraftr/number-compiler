@@ -7,8 +7,7 @@ from unittest.mock import patch
 
 import pytest
 
-from number_compiler import NumberCompiler
-from number_compiler.arithmetic.carry import octal_spatial_action
+from number_compiler import NumberCompiler, kernels
 from number_compiler.resources.budget_exhausted import BudgetExhausted
 from number_compiler.sequences.xor_rev8 import fixed_marker_native_query
 from number_compiler.sequences.xor_rev8.fixed_marker_check import (
@@ -23,7 +22,7 @@ def test_rational_query_real_native_one_crossing(
 ) -> None:
     monkeypatch.delenv("NUMBER_COMPILER_EXPERIMENTAL_XOR_RATIONAL_QUERY", raising=False)
     expected = NumberCompiler(shared_cache=False).xor_real(source, 2).high_support()
-    module = octal_spatial_action.octal_word_module()
+    module = kernels.octal_word_module()
     assert module is not None
     kernel = getattr(module, "xor_rational_query_action", None)
     assert callable(kernel)
@@ -40,7 +39,7 @@ def test_rational_query_real_native_one_crossing(
     monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_XOR_RATIONAL_QUERY", "1")
     with (
         patch.object(
-            octal_spatial_action,
+            kernels,
             "octal_word_module",
             return_value=SimpleNamespace(xor_rational_query_action=counted),
         ),
@@ -58,7 +57,7 @@ def test_rational_query_real_native_one_crossing(
 def test_native_rational_query_rejects_forged_high_band(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    module = octal_spatial_action.octal_word_module()
+    module = kernels.octal_word_module()
     assert module is not None
     kernel = getattr(module, "xor_rational_query_action", None)
     assert callable(kernel)
@@ -76,7 +75,7 @@ def test_native_rational_query_rejects_forged_high_band(
 
     monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_XOR_RATIONAL_QUERY", "1")
     monkeypatch.setattr(
-        octal_spatial_action,
+        kernels,
         "octal_word_module",
         lambda: SimpleNamespace(xor_rational_query_action=forged),
     )
@@ -93,7 +92,7 @@ def test_rational_query_rejects_untrusted_geometry_and_low_budget(
         return ()
 
     monkeypatch.setattr(
-        octal_spatial_action,
+        kernels,
         "octal_word_module",
         lambda: SimpleNamespace(xor_rational_query_action=malformed),
     )
@@ -103,3 +102,32 @@ def test_rational_query_rejects_untrusted_geometry_and_low_budget(
         NumberCompiler(shared_cache=False).xor_real(
             Fraction(1, 7), 2, max_work=1
         ).high_support()
+
+
+def test_optional_octal_resolver_rejects_nested_import_failure() -> None:
+    missing = ModuleNotFoundError(
+        "missing optional kernel", name="number_compiler.kernels._reverse_quotients"
+    )
+    nested = ModuleNotFoundError("missing nested dependency", name="other_dependency")
+    with patch.object(kernels, "import_module", side_effect=missing):
+        assert kernels.octal_word_module() is None
+    with patch.object(kernels, "import_module", side_effect=nested):
+        with pytest.raises(ModuleNotFoundError, match="nested dependency"):
+            kernels.octal_word_module()
+
+
+def test_rational_cli_does_not_import_spatial_grammar(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import subprocess
+    import sys
+
+    monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_XOR_RATIONAL_QUERY", "1")
+    code = (
+        "import sys; from number_compiler.api.cli import main; "
+        "assert main(['xor2rev8','--seed','1/7','--nth','2','--format','json']) == 0; "
+        "assert 'number_compiler.arithmetic.carry.octal_spatial_action' not in sys.modules"
+    )
+    subprocess.run(
+        [sys.executable, "-B", "-c", code], check=True, capture_output=True, timeout=30
+    )

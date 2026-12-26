@@ -31,6 +31,11 @@ def _optional_module(name: str) -> ModuleType | None:
         return None
 
 
+def octal_word_module() -> ModuleType | None:
+    """Load the optional shared octal kernel without a spatial grammar."""
+    return _optional_module("number_compiler.kernels._reverse_quotients")
+
+
 def reflected_multiply_module() -> ModuleType | None:
     """Load the optional reflected multiplier for a demanded source action."""
     return _optional_module("number_compiler.kernels._reflected_multiply")
