@@ -445,6 +445,11 @@ session Even_Radix_Open_Pair in packed_even_open = Even_Radix_Finite_Word +
   options [document = false, quick_and_dirty = false]
   theories Even_Radix_Open_Pair
 
+session Even_Radix_Machin_Open in packed_even_machin = Even_Radix_Open_Pair +
+  options [document = false, quick_and_dirty = false]
+  sessions Shared_Machin_Radix_Readout
+  theories Even_Radix_Machin_Open
+
 session Even_Radix_Open_Period in packed_even_open_period = Even_Radix_Open_Pair +
   options [document = false, quick_and_dirty = false]
   theories Even_Radix_Open_Period

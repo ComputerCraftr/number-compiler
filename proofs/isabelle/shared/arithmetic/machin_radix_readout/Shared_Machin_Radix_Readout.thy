@@ -7,6 +7,28 @@ its length, every digit and the quotient-plus-Horner decomposition have been
 checked against the certified Machin floor. This is an arithmetic source
 contract, not a claim about an executable issuer or its resource bounds.\<close>
 
+lemma radix_horner_foldl:
+  fixes radix :: nat
+  shows "foldl (\<lambda>value digit. radix*value+digit) 0 word =
+    horner_sum id radix (rev word)"
+  unfolding horner_sum_foldr by (simp add: foldl_conv_foldr add.commute)
+
+lemma radix_enclosure_floor:
+  fixes x lo hi :: real and radix :: nat
+  assumes radix: "0 < radix" and lower: "lo \<le> x" and upper: "x < hi"
+    and cell_lower: "real r \<le> (real radix)^k * lo"
+    and cell_upper: "(real radix)^k * hi \<le> real (Suc r)"
+  shows "floor ((real radix)^k * x) = int r"
+proof (rule floor_unique)
+  have scale: "0 < (real radix)^k" using radix by simp
+  have low: "(real radix)^k * lo \<le> (real radix)^k * x"
+    using lower by (rule mult_left_mono) simp
+  have high: "(real radix)^k * x < (real radix)^k * hi"
+    using upper scale by (rule mult_strict_left_mono)
+  show "of_int (int r) \<le> (real radix)^k * x" using order_trans[OF cell_lower low] by simp
+  show "(real radix)^k * x < of_int (int r) + 1" using less_le_trans[OF high cell_upper] by simp
+qed
+
 lemma radix_horner_digits_bound:
   fixes radix :: nat
   assumes valid: "\<forall>d\<in>set word. d < radix"
@@ -206,7 +228,8 @@ proof (rule atan_next_guard_exit[OF q])
 qed
 
 ML \<open>
-  val checked = @{thms radix_horner_digits_bound machin_radix_checked_horner_readout
+  val checked = @{thms radix_horner_foldl radix_enclosure_floor radix_horner_digits_bound
+    machin_radix_checked_horner_readout
     atan_floor_count_step atan_signed_floor_count_identity atan_floor_count_enclosure
     atan_nested_quotient_and_sticky atan_two_division_sticky
     atan_native_current_zero_guard atan_native_next_zero_guard};

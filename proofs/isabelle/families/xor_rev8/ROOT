@@ -32,17 +32,13 @@ session XOR_Reverse_Octal_Exact_Source_Sound in issuer_source_sound = XOR_Revers
 
 session XOR_Reverse_Octal_Enclosed_Source in enclosed_source = XOR_Reverse_Octal_Exact_Source_Sound +
   options [document = false, quick_and_dirty = false]
-  theories XOR_Reverse_Octal_Enclosed_Source
+  sessions Shared_Machin_Radix_Readout
+  theories XOR_Reverse_Octal_Enclosed_Source XOR_Reverse_Octal_Pi_Floor
 
 session XOR_Reverse_Octal_Pi_Witness in pi_witness = XOR_Reverse_Octal_Enclosed_Source +
   options [document = false, quick_and_dirty = false]
   sessions Shared_Real_Source
   theories XOR_Reverse_Octal_Pi_Witness
-
-session XOR_Reverse_Octal_Pi_Floor in pi_floor = XOR_Reverse_Octal_Pi_Witness +
-  options [document = false, quick_and_dirty = false]
-  sessions Shared_Real_Source
-  theories XOR_Reverse_Octal_Pi_Floor
 
 session XOR_Imported_Word_Check in clang_word = XOR_Reverse_Octal_Carry_Sync +
   options [document = false, quick_and_dirty = false]

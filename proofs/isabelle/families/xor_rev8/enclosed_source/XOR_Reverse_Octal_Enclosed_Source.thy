@@ -1,5 +1,6 @@
 theory XOR_Reverse_Octal_Enclosed_Source
   imports XOR_Reverse_Octal_Exact_Source_Sound.XOR_Reverse_Octal_Exact_Source_Sound
+    Shared_Machin_Radix_Readout.Shared_Machin_Radix_Readout
 begin
 
 text \<open>The enclosure must come from an independently established source.
@@ -13,15 +14,8 @@ lemma octal_enclosure_floor:
     and cell_lower: "real r \<le> (8::real)^k * lo"
     and cell_upper: "(8::real)^k * hi \<le> real (Suc r)"
   shows "floor ((8::real)^k * x) = int r"
-proof (rule floor_unique)
-  have scale: "0 < (8::real)^k" by simp
-  have low: "(8::real)^k * lo \<le> (8::real)^k * x"
-    using lower by (rule mult_left_mono) simp
-  have high: "(8::real)^k * x < (8::real)^k * hi"
-    using upper scale by (rule mult_strict_left_mono)
-  show "of_int (int r) \<le> (8::real)^k * x" using order_trans[OF cell_lower low] by simp
-  show "(8::real)^k * x < of_int (int r) + 1" using less_le_trans[OF high cell_upper] by simp
-qed
+  using radix_enclosure_floor[where radix=8 and x=x and lo=lo and hi=hi and r=r and k=k]
+    lower upper cell_lower cell_upper by simp
 
 lemma octal_pi_offset_enclosure_floor:
   fixes lo hi :: real
@@ -97,10 +91,21 @@ lemma octal_pi_offset_negative_control:
   "floor (real (120::nat) + pi) \<noteq> (122::int)"
   using octal_pi_offset_positive_control by simp
 
+lemma octal_encode_horner:
+  "octal_encode xs = horner_sum id (8::nat) (rev xs)"
+  unfolding octal_encode_def by (rule radix_horner_foldl)
+
+lemma octal_issuer_encoded_fraction_split:
+  "octal_issuer_encoded w = octal_encode (rev (whole_lsd w)) * 8^(length (fraction_msd w)) +
+    horner_sum id 8 (rev (fraction_msd w))"
+  unfolding octal_issuer_encoded_def octal_encode_horner
+  by (simp add: horner_sum_append algebra_simps)
+
 ML \<open>
   val checked = @{thms octal_enclosure_floor octal_pi_offset_enclosure_floor
     octal_pi_offset_issuer_sound octal_enclosure_positive_control octal_enclosure_crossing_negative
-    octal_pi_offset_positive_control octal_pi_offset_negative_control};
+    octal_pi_offset_positive_control octal_pi_offset_negative_control
+    octal_encode_horner octal_issuer_encoded_fraction_split};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Untrusted enclosed-source issuer bridge";
 \<close>
