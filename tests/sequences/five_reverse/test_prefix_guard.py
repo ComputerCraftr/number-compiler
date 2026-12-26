@@ -17,12 +17,27 @@ def _literal(seed: int) -> int:
     return 5 * int(str(first)[::-1])
 
 
-@pytest.mark.parametrize("seed", (10500, 11000))
-def test_physical_width_and_nonoverlap_refusals(seed: int) -> None:
-    expected = {10500: (2505, 25260), 11000: (55, 275)}
-    first = 5 * int(str(seed)[::-1])
-    assert (first, _literal(seed)) == expected[seed]
-    assert source_prefix_after_two(seed, 2, max_state_bits=64) is None
+def test_physical_width_and_nonoverlap_at_zero_strip_boundary() -> None:
+    assert (5 * int("10500"[::-1]), _literal(10500)) == (2505, 25260)
+    result = source_prefix_after_two(10500, 2, max_state_bits=64)
+    assert result is not None
+    assert result.initial_nonoverlap_clearance == 0
+    assert result.first_width == 4
+    assert result.second_widths == (5, 5, 5, 5, 5)
+    assert result.exact_prefix == 25
+    assert (5 * int("11000"[::-1]), _literal(11000)) == (55, 275)
+    assert source_prefix_after_two(11000, 2, max_state_bits=64) is None
+
+
+@pytest.mark.parametrize("source", (2589003, 25890030))
+def test_decimal_digit_nine_issues_its_actual_parity_face(source: int) -> None:
+    first = 5 * int(str(source)[::-1])
+    assert first == 15049260
+    assert _literal(source) == 31470255
+    result = source_prefix_after_two(source, 3, max_state_bits=128)
+    assert result is not None
+    assert result.first_border == first % 10000 == 9260
+    assert result.exact_prefix == 314
 
 
 def test_bounded_literal_source_menus() -> None:
@@ -92,6 +107,7 @@ def test_observer_is_source_bound_and_ledgered() -> None:
 
 def test_invalid_or_narrow_source_refuses() -> None:
     assert source_prefix_after_two(25801, 3, max_state_bits=15) is None
+    assert source_prefix_after_two(2589003, 3, max_state_bits=24) is None
     with pytest.raises(ValueError):
         source_prefix_after_two(25801, True, max_state_bits=64)
     with pytest.raises(ValueError):

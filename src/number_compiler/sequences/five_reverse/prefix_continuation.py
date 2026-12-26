@@ -52,6 +52,13 @@ class FivePrefixContinuation:
     target: int
     target_guard: PrefixGuardResult
     transfer: FiveSourceTransfer
+    # Keep the exact issued integer by reference. Residue and faces alone
+    # cannot distinguish an interior replacement that preserves both seams.
+    _issued_target: int | None = field(default=None, init=False, repr=False)
+
+    def has_issued_target(self) -> bool:
+        """Reject replacement of the physical target without replaying the pair."""
+        return self.target == self._issued_target
 
     def require_owner(self, owner: FiveReverseTerm) -> None:
         """Check issuer lifetime and identity without replaying the pair."""
@@ -106,9 +113,11 @@ def issue_prefix_continuation(
         target // 10 ** (target_width - width) not in initial.per_carry
     ):
         raise ArithmeticError("physical target differs from the prefix menu")
-    return FivePrefixContinuation(
+    receipt = FivePrefixContinuation(
         ref(owner), issuer, initial, target, target_guard, transfer
-    ), 2
+    )
+    object.__setattr__(receipt, "_issued_target", target)
+    return receipt, 2
 
 
 def _next_projected_guard(
@@ -151,7 +160,9 @@ def _next_projected_guard(
             100 * port.high_digits[0] + 10 * port.high_digits[1] + port.high_digits[2]
         )
         tail = port.low_digits[0] + 10 * port.low_digits[1] + 100 * port.low_digits[2]
-        if tail % 10 == 0:
+        # The reversed leading digit determines whether the first output
+        # ends in zero, independently of every possible interior inlet.
+        if tail % 10 == 0 or port.high_digits[0] % 2 == 0:
             return None
         outcomes: set[tuple[int, int, int, int]] = set()
         try:
@@ -280,6 +291,8 @@ def selected_continued_width(
         )
     if first_source != transfer.initial_port or second_target != transfer.terminal_port:
         raise ValueError("prefix continuation has a mismatched endpoint seam")
+    if not receipt.has_issued_target():
+        return SelectedWidth(None, 2, reason="continuation target differs from issue")
     projected_port = _next_projected_guard(owner, receipt) if needs_extra else None
     projected = None if projected_port is None else projected_port[0]
     if needs_extra and projected is None:

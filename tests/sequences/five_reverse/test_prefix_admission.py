@@ -66,7 +66,11 @@ def test_no_admission_when_width_or_source_is_refused() -> None:
     with FiveReverseTerm(11000, 0, max_steps=2, max_state_bits=64) as term:
         assert term.admit_source_prefix(2) is None
     with FiveReverseTerm(10500, 0, max_steps=2, max_state_bits=64) as term:
-        assert term.admit_source_prefix(2) is None
+        admission = term.admit_source_prefix(2)
+        assert admission is not None and admission.exact_prefix(term) == 25
+        assert admission.validate(term).initial_nonoverlap_clearance == 0
+        with pytest.raises(ValueError, match="lacks a source-bound guard"):
+            admission.prefix_selection(term, 2)
 
 
 def test_singleton_head_does_not_reissue_the_source_guard() -> None:
@@ -81,7 +85,11 @@ def test_singleton_head_does_not_reissue_the_source_guard() -> None:
         with pytest.raises(ValueError, match="lacks a source-bound guard"):
             admission.prefix_selection(term, 2)
     with FiveReverseTerm(31225, 0, max_steps=2, max_state_bits=64) as target:
-        assert target.admit_source_prefix(3) is None
+        next_admission = target.admit_source_prefix(3)
+        assert next_admission is not None
+        assert next_admission.exact_prefix(target) == 280
+        with pytest.raises(ValueError, match="lacks a source-bound guard"):
+            next_admission.prefix_selection(target, 2)
 
 
 def test_width_effect_does_not_map_next_source_clearance() -> None:

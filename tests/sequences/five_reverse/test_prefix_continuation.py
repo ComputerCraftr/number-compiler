@@ -128,10 +128,52 @@ def test_selected_width_checks_phase_and_endpoint_before_port_work() -> None:
 
 def test_continuation_stops_at_first_guard_or_budget_refusal() -> None:
     with FiveReverseTerm(25801, 0, max_steps=4, max_state_bits=128) as term:
-        assert term.admit_prefix_continuation(3) is None
+        receipt = term.admit_prefix_continuation(3)
+        assert receipt is not None and receipt.target == 31225
+        assert receipt.target_guard.exact_prefix == 280
+        receipt.validate(term)
     with FiveReverseTerm(2580003, 0, max_steps=3, max_state_bits=128) as term:
         with pytest.raises(BlockContextBudgetExceeded, match="remaining step budget"):
             term.admit_prefix_continuation(3)
+
+
+@pytest.mark.parametrize("digit", range(2, 10))
+@pytest.mark.parametrize("zeros", (0, 1))
+def test_source_digit_parity_reissues_only_bounded_physical_widths(
+    digit: int, zeros: int
+) -> None:
+    source = (2580003 + 1000 * digit) * 10**zeros
+    value = source
+    widths = [len(str(value))]
+    values = [value]
+    for _ in range(9):
+        value = 5 * int(str(value)[::-1])
+        values.append(value)
+        widths.append(len(str(value)))
+    with FiveReverseTerm(source, 0, max_steps=9, max_state_bits=128) as term:
+        initial = term.admit_source_prefix(3)
+        assert initial is not None
+        assert initial.exact_prefix(term) == int(str(values[2])[:3])
+        receipt = term.admit_prefix_continuation(3)
+        assert receipt is not None and receipt.target == values[2]
+        assert receipt.target_guard.exact_prefix == int(str(values[4])[:3])
+        receipt.validate(term)
+        for horizon in range(2, 10):
+            for channel in WidthChannel:
+                selected = term.selected_pair_width(LucasPhaseDemand(horizon), channel)
+                expected = (
+                    sum(
+                        channel.select(after - before)
+                        for before, after in zip(
+                            widths[:horizon], widths[1 : horizon + 1], strict=True
+                        )
+                    )
+                    % 9
+                )
+                if selected.residue_mod9 is not None:
+                    assert selected.residue_mod9 == expected
+                if horizon == 9:
+                    assert selected.residue_mod9 is None
 
 
 def test_six_widths_use_two_physical_ticks_and_bounded_ordered_ports() -> None:
@@ -297,14 +339,14 @@ def test_initial_guard_refusal_does_not_open_the_transfer(
         raise AssertionError("rejected source opened a physical transfer")
 
     monkeypatch.setattr(FiveReverseTerm, "source_transfer_with_target", fail)
-    with FiveReverseTerm(31225, 0, max_steps=4, max_state_bits=128) as term:
-        assert term.admit_prefix_continuation(3) is None
+    with FiveReverseTerm(11000, 0, max_steps=4, max_state_bits=128) as term:
+        assert term.admit_prefix_continuation(2) is None
 
 
 def _refused_continuation(compiler: NumberCompiler) -> SelectedWidth:
     refused = compiler.project_reversal_phase(
-        FiveReverseTermQuery(4, seed=25801, max_steps=4, max_state_bits=128),
-        LucasPhaseDemand(4),
+        FiveReverseTermQuery(6, seed=25801, max_steps=6, max_state_bits=128),
+        LucasPhaseDemand(6),
         "birth",
     )
     assert isinstance(refused, SelectedWidth)

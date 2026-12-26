@@ -554,7 +554,9 @@ The Mahler coefficient machinery has no source theorem binding it to this
 ordinary continued fraction.
 
 The five-reverse width observer remains a one-shot source-bound admission.
-Equal width effects for 2580003 and 2580004 have clearances 4 and 3; 25801
-reaches head 312 but fails its next inlet. The 2800503360 and 2800509360
+Equal width effects for 2580003 and 2580004 have clearances 4 and 3. The
+source 25801 reaches 31225, where its fourth digit 2 supplies parity 0; a
+fresh source-owned one-shot guard admits the next prefix 280. This does not
+authorize indefinite repetition. The 2800503360 and 2800509360
 sources also share the retained head and low port while producing different
 next heads. These controls prevent a width-only repeat claim.

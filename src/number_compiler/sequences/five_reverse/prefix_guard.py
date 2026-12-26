@@ -101,7 +101,8 @@ def guard_from_source_parts(
     if reversed_width < width + 1:
         return None
     first_width = reversed_width + int(leading_reversed >= 2)
-    result = prefix_transition(high // 10, width, high % 10)
+    # The next source digit contributes its parity to the first low face.
+    result = prefix_transition(high // 10, width, (high % 10) % 2)
     if result is None:
         return None
     a, b, c, d, e = (n + first_width - width - 1 for n in result.border_widths)

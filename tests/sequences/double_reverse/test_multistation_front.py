@@ -192,9 +192,22 @@ def test_five_front_requires_the_leading_port_for_selected_width() -> None:
         assert response.residue_mod9 == (widths[2] - widths[1]) % 9
         selected.append(response.residue_mod9)
 
-        later = project_selected_phase(
+        for _ in range(2):
+            value = 5 * int(str(value)[::-1])
+            widths.append(len(str(value)))
+        pair = project_selected_phase(
             FiveReverseTermQuery(4, seed=seed, max_state_bits=10000),
             LucasPhaseDemand(4, required=1),
+            "width",
+        )
+        assert isinstance(pair, SelectedWidth)
+        assert pair.residue_mod9 == (widths[2] - widths[1] + widths[4] - widths[3]) % 9
+        assert pair.physical_admission_steps == 2
+        assert pair.physical_post_admission_steps == 0
+
+        later = project_selected_phase(
+            FiveReverseTermQuery(6, seed=seed, max_state_bits=10000),
+            LucasPhaseDemand(6, required=1),
             "width",
         )
         assert isinstance(later, SelectedWidth)
