@@ -109,6 +109,18 @@ proof -
     by (rule clang_xor_selected_guarded(2)[OF width mode inlet source reflected])
 qed
 
+lemma xor_oct_ordered_block_division:
+  assumes source: "reflected = xor_oct_value ds"
+    and block: "xor_oct_mul_block mode ds inlet = (out, product_digits)"
+    and bound: "xor_oct_value product_digits < 8^length ds"
+    and scale: "(2::nat)^bits = 8^length ds"
+  shows "(mode*reflected+inlet) div 2^bits = out"
+proof -
+  have exact: "mode*reflected+inlet = xor_oct_value product_digits + 8^length ds*out"
+    using xor_oct_mul_exact[where m=mode and ds=ds and c=inlet] source block by simp
+  show ?thesis using bound by (simp add: exact scale)
+qed
+
 lemma clang_xor_word_outlet_from_ordered_block:
   fixes source :: nat
   assumes source: "source < 2^64" and reflected: "reflected < 2^64"
@@ -121,12 +133,46 @@ lemma clang_xor_word_outlet_from_ordered_block:
     and width: "(2::nat)^bits = 8^length ds"
   shows "clang_xor_word_outlet reflected mode inlet bits = out"
 proof -
-  have exact: "mode*reflected+inlet = xor_oct_value product_digits + 8^length ds*out"
-    using xor_oct_mul_exact[of mode ds inlet] source_word block by simp
   have divided: "(mode*reflected+inlet) div 2^bits = out"
-    using word_bound by (simp add: exact width)
+    by (rule xor_oct_ordered_block_division[OF source_word block word_bound width])
   show ?thesis using clang_xor_one_row_guarded_word(2)[OF source reflected mode inlet bits multiply product outlet]
     divided by simp
+qed
+
+text \<open>The low-first block is the existing ordered carry owner. These facts
+connect its actual product digits to the imported row without assuming a
+separate bound on the block result. The native selected control flow and
+its mask test are not part of the captured row.\<close>
+lemma xor_oct_mul_block_digits_bounded:
+  "\<forall>d \<in> set (snd (xor_oct_mul_block m ds c)). d < 8"
+  by (induction ds arbitrary: c) (auto split: prod.splits)
+
+lemma xor_oct_value_bounded:
+  assumes "\<forall>d \<in> set ds. d < 8"
+  shows "xor_oct_value ds < 8^length ds"
+  using assms by (induction ds) (simp_all; linarith)
+
+theorem clang_xor_selected_ordered_outlet:
+  fixes source reflected width mode inlet :: nat
+  assumes width: "1 \<le> width" "width \<le> 20"
+    and mode: "mode = 2 \<or> mode = 3" and inlet: "inlet < mode"
+    and source: "source < 2^(3*width)" and reflected: "reflected < 2^(3*width)"
+    and word: "reflected = xor_oct_value ds" and length: "length ds = width"
+    and block: "xor_oct_mul_block mode ds inlet = (out, product_digits)"
+  shows "clang_xor_word_outlet reflected mode inlet (3*width) = out"
+proof -
+  have digits: "\<forall>d \<in> set product_digits. d < 8"
+    using xor_oct_mul_block_digits_bounded[where m=mode and ds=ds and c=inlet] block by simp
+  have product_length: "length product_digits = length ds"
+    using xor_oct_mul_length[where m=mode and ds=ds and c=inlet] block by simp
+  have bounded: "xor_oct_value product_digits < 8^length ds"
+    using xor_oct_value_bounded[OF digits] product_length by simp
+  have scale: "(2::nat)^(3*width) = 8^length ds"
+    using length by (simp add: power_mult)
+  have divided: "(mode*reflected+inlet) div 2^(3*width) = out"
+    by (rule xor_oct_ordered_block_division[OF word block bounded scale])
+  show ?thesis
+    using clang_xor_selected_guarded(2)[OF width mode inlet source reflected] divided by simp
 qed
 
 lemma clang_xor_one_row_single_column:
@@ -161,7 +207,9 @@ ML \<open>
   val checked = @{thms clang_xor_word_digits_def clang_xor_word_outlet_def
     clang_xor_one_row_guarded_word clang_xor_word_outlet_from_ordered_block
     clang_xor_one_row_single_column clang_xor_selected_guarded
-    clang_xor_selected_signed_source};
+    clang_xor_selected_signed_source xor_oct_ordered_block_division
+    xor_oct_mul_block_digits_bounded
+    xor_oct_value_bounded clang_xor_selected_ordered_outlet};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Untrusted imported XOR row";
 \<close>
