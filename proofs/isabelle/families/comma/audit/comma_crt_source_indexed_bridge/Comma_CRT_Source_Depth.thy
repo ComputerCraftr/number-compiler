@@ -262,7 +262,8 @@ next
   qed
   have subsets: "set (?physical q) \<subseteq> ?physical_levels \<longleftrightarrow>
       set (?quotient (?class q)) \<subseteq> ?quotient_levels"
-    using ordered related by auto
+    unfolding ordered[symmetric] set_map
+    using related by blast
   have previous: "q \<in> ?physical_levels \<longleftrightarrow> ?class q \<in> ?quotient_levels"
     by (rule Suc.IH[OF Suc.prems])
   have registered: "?class q \<in> comma_crt_source_classes summary"
@@ -324,11 +325,23 @@ proof -
   have admitted: "comma_crt_source_class summary q \<in> comma_crt_source_classes summary"
     by (rule comma_crt_source_class_registered[OF valid])
   note ordered = comma_crt_source_ordered_action(2)[OF checked valid]
+  let ?action = "comma_future_ordered_children (comma_crt_source_action_children summary)"
+  let ?class = "comma_crt_source_class summary"
   show ?thesis
-    using admitted ordered
-    by (cases "comma_semantic_total_macro q")
-      (auto simp: comma_semantic_total_children_def D_def
-        intro: comma_source_depth_terminal comma_source_depth_fork)
+  proof (cases "comma_semantic_total_macro q")
+    case (Comma_Landmine_At delta)
+    have empty: "?action (?class q) = []"
+      using ordered[symmetric] by (simp add: comma_semantic_total_children_def Comma_Landmine_At)
+    show ?thesis using comma_source_depth_terminal[where children="?action", OF admitted empty]
+      by (simp add: D_def Comma_Landmine_At)
+  next
+    case (Comma_Fork_At digit delta)
+    let ?phase = "(snd (snd q) + delta) mod 924"
+    have pair: "?action (?class q) = [?class (Comma_N,digit,?phase), ?class (Comma_Z,digit,?phase)]"
+      using ordered[symmetric] by (simp add: comma_semantic_total_children_def Comma_Fork_At)
+    show ?thesis using comma_source_depth_fork[where children="?action", OF admitted pair]
+      by (simp add: D_def Comma_Fork_At)
+  qed
 qed
 
 text \<open>This depth is source-derived. Equality to an independently supplied
