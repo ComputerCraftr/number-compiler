@@ -1,7 +1,9 @@
 """Native fixed-marker words remain bound to the checked source witness."""
 
+import sys
 from collections.abc import Callable
 from fractions import Fraction
+from types import FrameType
 from typing import cast
 
 import pytest
@@ -13,6 +15,42 @@ from number_compiler.resources.budget_exhausted import BudgetExhausted
 from number_compiler.sequences.double_reverse.radix_window import RootSeed
 from tests.support.octal_word_fixture import install_octal_word_spy, octal_word_oracle
 from tests.support.private_attributes import private_test_attribute
+
+
+@pytest.mark.parametrize("multiplier", (2, 3))
+@pytest.mark.parametrize(
+    ("source", "expected_acquisitions"),
+    ((Fraction(8, 7), 3), (RootSeed(2, Fraction(2)), 3), (PiOffset(120), 1)),
+)
+def test_query_reuses_first_product_without_reopening_source(
+    monkeypatch: pytest.MonkeyPatch,
+    source: Fraction | RootSeed | PiOffset,
+    expected_acquisitions: int,
+    multiplier: int,
+) -> None:
+    compiler = NumberCompiler(shared_cache=False)
+    monkeypatch.delenv("NUMBER_COMPILER_REV8_WORD_RAM", raising=False)
+    expected = compiler.xor_fixed_marker_band(source, multiplier, -4, 12)
+    native_calls = install_octal_word_spy(monkeypatch)
+    acquisitions = checker = 0
+
+    def observe(frame: FrameType, event: str, _arg: object) -> None:
+        nonlocal acquisitions, checker
+        if event == "call" and frame.f_code.co_name == "first_product_digit":
+            acquisitions += 1
+        elif event == "call" and frame.f_code.co_name == "check_fixed_marker_witness":
+            checker += 1
+
+    previous = sys.getprofile()
+    sys.setprofile(observe)
+    try:
+        actual = compiler.xor_fixed_marker_band(source, multiplier, -4, 12)
+    finally:
+        sys.setprofile(previous)
+    assert actual == expected
+    assert len(native_calls) == 1
+    assert acquisitions == expected_acquisitions
+    assert checker == 1
 
 
 @pytest.mark.parametrize("multiplier", (2, 3))
@@ -59,11 +97,16 @@ def test_native_query_rejects_bad_unselected_row() -> None:
 
 @pytest.mark.parametrize("multiplier", (2, 3))
 @pytest.mark.parametrize("single", (False, True))
+@pytest.mark.parametrize(
+    "source", (Fraction(8, 7), RootSeed(2, Fraction(2)), PiOffset(120))
+)
 def test_native_query_preserves_first_work_refusal(
-    monkeypatch: pytest.MonkeyPatch, multiplier: int, single: bool
+    monkeypatch: pytest.MonkeyPatch,
+    multiplier: int,
+    single: bool,
+    source: Fraction | RootSeed | PiOffset,
 ) -> None:
     compiler = NumberCompiler(shared_cache=False)
-    source = Fraction(8, 7)
 
     def first_success() -> int:
         low, high = 0, 1_000_000

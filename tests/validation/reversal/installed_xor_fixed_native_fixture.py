@@ -64,6 +64,8 @@ def run() -> None:
                 before = calls
                 before_rows = decoded_rows
                 before_digits = decoded_digits
+                before_scans = source_scans
+                before_checker = checker
                 with (
                     patch.object(
                         octal_spatial_action,
@@ -77,6 +79,10 @@ def run() -> None:
                     ),
                 ):
                     actual = compiler.xor_fixed_marker_band(source, multiplier, -4, 12)
+                    assert source_scans - before_scans == (
+                        1 if isinstance(source, PiOffset) else 3
+                    )
+                    assert checker - before_checker == 1
                     compiler.xor_fixed_marker_band(source, multiplier, -4, 21)
                 assert actual == reference
                 assert calls - before == int(available)

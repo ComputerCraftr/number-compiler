@@ -258,7 +258,11 @@ def fixed_marker_band(
     def first_xor(exponent: int) -> int:
         if exponent < 0:
             return source_digit(exponent)
-        return source_digit(exponent) ^ first_product_digit(exponent)
+        digit = source_digit(exponent)
+        # The committed first-product prefix is append-only for this query.
+        if exponent < len(first_product):
+            return digit ^ first_product[exponent]
+        return digit ^ first_product_digit(exponent)
 
     def reflected_first(exponent: int) -> int:
         return first_xor(width - 1 - exponent)
