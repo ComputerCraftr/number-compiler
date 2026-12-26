@@ -305,7 +305,6 @@ proof -
     by (simp only: shifted suminf_mult[OF summed])
   have split: "(\<Sum>j. ?f j) = (\<Sum>j. ?f (j+?p)) + (\<Sum>j<?p. ?f j)"
     by (rule suminf_split_initial_segment[OF summed])
-  have small: "?rho^?p < 1" using rho p by (simp add: power_less_one_iff)
   have prefix: "(\<Sum>j<?p. ?f j) =
       real (even_owner_reverse_scan b 0 ?word) / (real b)^?p"
   proof -
@@ -325,10 +324,24 @@ proof -
   have nat_scale: "real (b^?p-1) = (real b)^?p - 1"
     using of_nat_diff[OF pow_le] by simp
   have scale_pos: "0 < b^?p - 1" using pow by simp
-  have scale: "(real b)^?p - 1 \<noteq> 0"
-    using even_checked_positive_cast[OF scale_pos] by (simp only: nat_scale)
-  show ?thesis using split summed_shift small prefix b_real scale
-    by (simp add: nat_scale power_divide field_simps; linarith)
+  let ?S = "(\<Sum>j. ?f j)"
+  let ?W = "real (even_owner_reverse_scan b 0 ?word)"
+  let ?B = "(real b)^?p"
+  have nz: "?B \<noteq> 0" using b_real by simp
+  have fixed: "?S = (?S + ?W) / ?B"
+  proof -
+    have "?S = ?rho^?p * ?S + ?W / ?B"
+      by (rule trans[OF split], simp only: summed_shift prefix)
+    also have "... = (?S + ?W) / ?B"
+      by (simp add: power_divide add_divide_distrib)
+    finally show ?thesis .
+  qed
+  have product: "?S * ?B = ?S + ?W" by (rule eq_divide_imp[OF nz fixed])
+  show ?thesis
+  proof (rule eq_divide_imp[OF even_checked_positive_cast[OF scale_pos]])
+    show "?S * real (b^?p-1) = ?W"
+      by (simp only: nat_scale right_diff_distrib product mult_1_right add_diff_cancel_left)
+  qed
 qed
 
 theorem even_checked_proper_source_carry_field:
