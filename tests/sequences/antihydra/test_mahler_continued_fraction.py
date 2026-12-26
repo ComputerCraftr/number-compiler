@@ -31,7 +31,10 @@ def literal_band_matrix(
 ) -> tuple[tuple[int, int], tuple[int, int]]:
     digits: list[int] = []
     for offset in range(rows):
-        value = int.__pow__(5, exponent + offset) // 10 ** (cut + offset - width)
+        modulus = 10 ** (cut + offset)
+        value = int.__pow__(5, exponent + offset, modulus) // 10 ** (
+            cut + offset - width
+        )
         value %= 10**width
         digits.extend(int(digit) for digit in f"{value:0{width}d}")
     return literal_matrix(digits)
@@ -72,14 +75,7 @@ def test_ordered_band_consumes_known_exponent_suffix(
     packet = continued_fraction_band(
         exponent, cut, width, rows, ledger=ResourceLedger()
     )
-    digits: list[int] = []
-    for index in range(rows):
-        modulus = 10 ** (cut + index)
-        band = (
-            pow(5, exponent + index, modulus) // (10 ** (cut + index - width))
-        ) % 10**width
-        digits.extend(int(digit) for digit in f"{band:0{width}d}")
-    assert packet["matrix"] == literal_matrix(digits)
+    assert packet["matrix"] == literal_band_matrix(exponent, cut, width, rows)
     assert calls == [(exponent - cut, cut + rows - 1, cut + rows - 1)]
     assert Matrix2.digit(2).multiply(Matrix2.digit(3)) != Matrix2.digit(3).multiply(
         Matrix2.digit(2)
