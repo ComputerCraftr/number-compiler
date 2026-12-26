@@ -14,7 +14,7 @@ def test_wrapper_captures_real_clang_and_fresh_nonce(tmp_path: Path) -> None:
     if compiler is None:
         pytest.skip("Clang is required for the source import pilot")
     root = Path(__file__).resolve().parents[2]
-    wrapper = root / "devtools/verification/clang_capture.py"
+    wrapper = root / "devtools/clang_carry_compiler.py"
     source = tmp_path / "reflected_multiply_engine.cpp"
     source.write_text("constexpr int relative_cell(int value) { return value + 1; }\n")
     environment = {

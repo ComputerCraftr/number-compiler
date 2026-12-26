@@ -11,6 +11,8 @@ def _children(node: dict[str, Any]) -> list[dict[str, Any]]:
     value: object = node.get("inner", [])
     if not isinstance(value, list):
         raise ValueError("malformed AST children")
+    if len(cast(list[object], value)) > 256:
+        raise ValueError("AST child list exceeds budget")
     result: list[dict[str, Any]] = []
     for item in cast(list[object], value):
         if not isinstance(item, dict):
@@ -23,38 +25,72 @@ def _children(node: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def _no_macro(node: object) -> None:
-    if isinstance(node, dict):
-        if "expansionLoc" in node or "spellingLoc" in node:
-            raise ValueError("macro expansion is outside the supported subset")
-        for value in cast(dict[object, object], node).values():
-            _no_macro(value)
-    elif isinstance(node, list):
-        for value in cast(list[object], node):
-            _no_macro(value)
+    pending: list[object] = [node]
+    visited = 0
+    while pending:
+        visited += 1
+        if visited > 16384:
+            raise ValueError("AST exceeds macro-scan budget")
+        current = pending.pop()
+        if isinstance(current, dict):
+            if "expansionLoc" in current or "spellingLoc" in current:
+                raise ValueError("macro expansion is outside the supported subset")
+            if (
+                len(cast(dict[object, object], current)) + len(pending) + visited
+                > 16384
+            ):
+                raise ValueError("AST exceeds macro-scan budget")
+            pending.extend(cast(dict[object, object], current).values())
+        elif isinstance(current, list):
+            if len(cast(list[object], current)) + len(pending) + visited > 16384:
+                raise ValueError("AST exceeds macro-scan budget")
+            pending.extend(cast(list[object], current))
 
 
 def _expression(node: dict[str, Any], names: dict[str, str]) -> object:
-    kind = node.get("kind")
-    children = _children(node)
-    if node.get("type", {}).get("qualType") not in ("int", "const int"):
-        raise ValueError("unsupported expression type")
-    if kind in ("ParenExpr", "ImplicitCastExpr"):
-        if len(children) != 1 or (
-            kind == "ImplicitCastExpr" and node.get("castKind") != "LValueToRValue"
-        ):
-            raise ValueError("unsupported cast")
-        return _expression(children[0], names)
-    if kind == "DeclRefExpr" and not children:
-        reference = node.get("referencedDecl", {})
-        identifier = reference.get("id")
-        if identifier not in names or reference.get("name") != names[identifier]:
-            raise ValueError("unknown declaration")
-        return names[identifier]
-    if kind == "BinaryOperator" and node.get("opcode") in ("+", "*", "/", "%"):
-        if len(children) != 2:
-            raise ValueError("invalid binary expression")
-        return (node["opcode"], *(_expression(child, names) for child in children))
-    raise ValueError("unsupported expression")
+    pending: list[tuple[dict[str, Any], bool]] = [(node, False)]
+    values: list[object] = []
+    visited = 0
+    while pending:
+        visited += 1
+        if visited > 256:
+            raise ValueError("AST exceeds expression budget")
+        current, complete = pending.pop()
+        kind = current.get("kind")
+        if complete:
+            if len(values) < 2:
+                raise ValueError("incomplete binary expression")
+            right = values.pop()
+            left = values.pop()
+            values.append((current["opcode"], left, right))
+            continue
+        children = _children(current)
+        if current.get("type", {}).get("qualType") not in ("int", "const int"):
+            raise ValueError("unsupported expression type")
+        if kind in ("ParenExpr", "ImplicitCastExpr"):
+            if len(children) != 1 or (
+                kind == "ImplicitCastExpr"
+                and current.get("castKind") != "LValueToRValue"
+            ):
+                raise ValueError("unsupported cast")
+            pending.append((children[0], False))
+        elif kind == "DeclRefExpr" and not children:
+            reference = current.get("referencedDecl", {})
+            identifier = reference.get("id")
+            if identifier not in names or reference.get("name") != names[identifier]:
+                raise ValueError("unknown declaration")
+            values.append(names[identifier])
+        elif kind == "BinaryOperator" and current.get("opcode") in ("+", "*", "/", "%"):
+            if len(children) != 2:
+                raise ValueError("invalid binary expression")
+            pending.append((current, True))
+            pending.append((children[1], False))
+            pending.append((children[0], False))
+        else:
+            raise ValueError("unsupported expression")
+    if len(values) != 1:
+        raise ValueError("invalid expression result")
+    return values[0]
 
 
 def check_relative_cell(tree: dict[str, Any]) -> None:

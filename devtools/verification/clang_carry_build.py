@@ -19,6 +19,7 @@ from devtools.checks.durable_receipts import (
     contains_volatile_reference,
     require_durable_receipt_root,
 )
+from devtools.runs import run_reported
 from devtools.verification.clang_carry_join import portable_capture
 
 
@@ -34,7 +35,9 @@ def main() -> int:
     source = args.source.resolve(strict=True)
     output = require_durable_receipt_root(args.output, source)
     output.mkdir(mode=0o700, parents=False, exist_ok=False)
-    wrapper = Path(__file__).with_name("clang_capture.py").resolve(strict=True)
+    wrapper = (Path(__file__).resolve().parents[1] / "clang_carry_compiler.py").resolve(
+        strict=True
+    )
     compiler = args.compiler.resolve(strict=True)
     wrapper_sha256 = hashlib.sha256(wrapper.read_bytes()).hexdigest()
     if hashlib.sha256(compiler.read_bytes()).hexdigest() != args.compiler_sha256:
@@ -147,4 +150,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(run_reported(main))

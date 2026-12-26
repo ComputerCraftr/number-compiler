@@ -1,5 +1,6 @@
 """The proposal checker refuses altered or unsupported typed carry expressions."""
 
+import copy
 import json
 import shutil
 import subprocess
@@ -52,7 +53,8 @@ def test_typed_carry_ast_rejects_macro_changed_operator_and_unsupported() -> Non
         "inline unsigned relative_matches", 1
     )[0]
     function = "constexpr int relative_cell" + function
-    check_relative_cell(clang_ast_for_source(function))
+    original = clang_ast_for_source(function)
+    check_relative_cell(original)
     variants = (
         "#define base renamed_base\n" + function,
         function.replace("digit % base", "digit / base", 1),
@@ -61,3 +63,18 @@ def test_typed_carry_ast_rejects_macro_changed_operator_and_unsupported() -> Non
     for variant in variants:
         with pytest.raises(ValueError):
             check_relative_cell(clang_ast_for_source(variant))
+    cyclic = copy.deepcopy(original)
+    cyclic["cycle"] = cyclic
+    with pytest.raises(ValueError, match="macro-scan budget"):
+        check_relative_cell(cyclic)
+    deep = copy.deepcopy(original)
+    body = cast(list[dict[str, object]], deep["inner"])[-1]
+    statements = cast(list[dict[str, object]], body["inner"])
+    first = cast(list[dict[str, object]], statements[0]["inner"])[0]
+    values = cast(list[dict[str, object]], first["inner"])
+    value: dict[str, object] = values[0]
+    for _ in range(300):
+        value = {"kind": "ParenExpr", "type": {"qualType": "int"}, "inner": [value]}
+    values[0] = value
+    with pytest.raises(ValueError, match="expression budget"):
+        check_relative_cell(deep)
