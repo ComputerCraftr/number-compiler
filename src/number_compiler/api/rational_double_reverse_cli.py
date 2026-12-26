@@ -46,6 +46,7 @@ class RationalDoubleReverseRequest:
     max_state_bits: int
     family: FamilyId = FamilyId.DOUBLE_REVERSE
     base: int = 10
+    band: tuple[int, int] | None = None
 
 
 def execute_rational_double_reverse(
@@ -64,6 +65,19 @@ def execute_rational_double_reverse(
             f"noninteger {request.family.value} supports value or JSON output"
         )
     compiler = NumberCompiler(max_cached_terms=0, shared_cache=shared_cache)
+    if request.band is not None:
+        start, count = request.band
+        radix = _band_radix(request, count)
+        digits = compiler.rational_reverse_band(
+            request.seed,
+            request.index,
+            start,
+            count,
+            request.family,
+            max_steps=request.max_steps,
+            max_state_bits=request.max_state_bits,
+        )
+        return _publish_band(request, radix, start, digits)
     if request.family is FamilyId.REVERSE_ADD:
         value = compiler.nth_rational_reverse_add(
             request.seed,
@@ -134,29 +148,14 @@ class SquareRootDoubleReverseRequest:
 def execute_square_root_double_reverse(
     request: SquareRootDoubleReverseRequest, *, shared_cache: bool
 ) -> int:
-    import sys
-
-    from number_compiler.api.json_output import json_integers
     from number_compiler.api.number_api import NumberCompiler
-    from number_compiler.api.observation_types import IndexUnit, ObservationId
-    from number_compiler.api.output_schema import JsonValue, query_result
-    from number_compiler.resources.budget_exhausted import BudgetExhausted
 
     if request.presentation.format is OutputFormat.SYMBOLIC:
         if request.family is FamilyId.DOUBLE_REVERSE:
             raise ValueError("square-root 2rev10 supports a decimal band or JSON")
         raise ValueError(f"root {request.family.value} supports a radix band or JSON")
-    from number_compiler.api.radix_reverse_domain import (
-        radix_reverse_digit_bits,
-        radix_reverse_domain,
-    )
-
-    radix, _multiplier = radix_reverse_domain(request.family)
-    count = require_integer(request.count, "radix window count", 1, 4096)
-    if count * radix_reverse_digit_bits(radix) > request.presentation.max_output_bits:
-        raise BudgetExhausted(
-            f"{request.family.value} digit band exceeds --max-output-bits"
-        )
+    count = request.count
+    radix = _band_radix(request, count)
     digits = NumberCompiler(
         max_cached_terms=0, shared_cache=shared_cache
     ).root_reverse_band(
@@ -170,10 +169,44 @@ def execute_square_root_double_reverse(
         max_state_bits=request.max_state_bits,
         max_work=request.max_work,
     )
+    return _publish_band(request, radix, request.start, digits)
+
+
+def _band_radix(
+    request: RationalDoubleReverseRequest | SquareRootDoubleReverseRequest,
+    count: int,
+) -> int:
+    from number_compiler.api.radix_reverse_domain import (
+        radix_reverse_digit_bits,
+        radix_reverse_domain,
+    )
+    from number_compiler.resources.budget_exhausted import BudgetExhausted
+
+    radix, _multiplier = radix_reverse_domain(request.family)
+    count = require_integer(count, "radix window count", 1, 4096)
+    if count * radix_reverse_digit_bits(radix) > request.presentation.max_output_bits:
+        raise BudgetExhausted(
+            f"{request.family.value} digit band exceeds --max-output-bits"
+        )
+    return radix
+
+
+def _publish_band(
+    request: RationalDoubleReverseRequest | SquareRootDoubleReverseRequest,
+    radix: int,
+    start: int,
+    digits: tuple[int, ...],
+) -> int:
+    import sys
+
+    from number_compiler.api.json_output import json_integers
+    from number_compiler.api.observation_types import IndexUnit, ObservationId
+    from number_compiler.api.output_schema import JsonValue, query_result
+
     info: dict[str, dict[str, JsonValue]] = {
         ObservationId.SPATIAL_DIGIT_BAND.value: {
             "digits": list(digits),
-            "start": request.start,
+            "start": start,
             "coordinate": "radix_relative_left_to_right",
         },
     }

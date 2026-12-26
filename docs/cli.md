@@ -94,7 +94,21 @@ period for each pair of ticks. This bounded evaluation leaves future equivalence
 periodicity open.
 Integer seeds continue to use the existing integer route and defaults.
 
-Odd ticks and integer-orbit observers are not available on fractional seeds.
+For `2rev10`, `5rev10`, `2rev6`, `3rev6` and `2rev14`, pass both spatial
+bounds to read the exact fractional endpoint in the family's radix. Roots
+that reduce to noninteger fractions follow this same route. For example,
+
+```sh
+number-compiler 2rev10 --seed 1/7 --nth 2 --spatial-band-start 0 --spatial-band-count 7 --format json
+```
+
+The endpoint is `37/65`. The band begins at the units digit and reads
+`[0, 5, 6, 9, 2, 3, 0]`. The evaluator computes the exact endpoint first,
+then advances its remainder directly to the requested fractional place.
+Terminating expansions use trailing zeros. Integer inputs retain their
+units-first integer observations.
+
+Odd ticks and integer-orbit observers are not available on fractional multiply/reverse seeds.
 This endpoint is capped by `--max-steps`, `--max-state-bits`, and
 `--max-output-bits`. Refusals publish no partial value.
 

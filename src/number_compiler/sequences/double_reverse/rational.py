@@ -169,6 +169,36 @@ def _next(remainder: int, denominator: int, radix: int) -> tuple[int, int]:
     return digit, following
 
 
+def rational_window(
+    value: Fraction, radix: int, start: int, count: int
+) -> tuple[int, ...]:
+    """Read only the requested places of a checked nonnegative endpoint.
+
+    Skip the fractional prefix by advancing its remainder modulo the
+    denominator. Integer places above the numerator's bit width are zero,
+    so a distant negative coordinate never creates a giant power.
+    """
+    from number_compiler.arithmetic.fields.radix import digits_lsd
+
+    whole, remainder = divmod(value.numerator, value.denominator)
+    integer_count = min(count, max(0, 1 - start))
+    digits: list[int] = []
+    if integer_count:
+        shift = 1 - start - integer_count
+        block = 0 if shift >= whole.bit_length() else whole // radix**shift
+        digits.extend(
+            reversed(digits_lsd(block % radix**integer_count, radix, integer_count))
+        )
+    if start > 1 and remainder:
+        remainder = (
+            remainder * pow(radix, start - 1, value.denominator) % value.denominator
+        )
+    for _ in range(count - integer_count):
+        digit, remainder = _next(remainder, value.denominator, radix)
+        digits.append(digit)
+    return tuple(digits)
+
+
 def _canonical_period(
     value: Fraction,
     radix: int,

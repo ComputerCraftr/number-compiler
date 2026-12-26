@@ -110,3 +110,120 @@ def test_generic_radix_parameters_require_exact_integers() -> None:
     for radix, bits in ((10.0, 128), (10, 128.0), (True, 128)):
         with pytest.raises((TypeError, ValueError)):
             radix_scale(radix, 1, bits)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    ("family", "base", "endpoint"),
+    (
+        ("2rev10", 10, Fraction(37, 65)),
+        ("5rev10", 10, Fraction(457, 182)),
+        ("2rev6", 6, Fraction(5, 21)),
+        ("3rev6", 6, Fraction(2, 7)),
+        ("2rev14", 14, Fraction(4, 7)),
+    ),
+)
+def test_marked_fraction_window_matches_exact_value(
+    family: str, base: int, endpoint: Fraction, capsys: pytest.CaptureFixture[str]
+) -> None:
+    compiler = NumberCompiler(shared_cache=False)
+    for start in (-10, -2, 0, 7):
+        expected = [
+            int(endpoint * Fraction(base) ** i) % base for i in range(start, start + 9)
+        ]
+        assert compiler.rational_reverse_band(
+            Fraction(1, 7), 2, start, 9, FamilyId(family)
+        ) == tuple(expected)
+        for seed in ("1/7", "sqrt(1/49)"):
+            assert (
+                main(
+                    [
+                        family,
+                        "--seed",
+                        seed,
+                        "--nth",
+                        "2",
+                        "--format",
+                        "json",
+                        "--spatial-band-start",
+                        str(start),
+                        "--spatial-band-count",
+                        "9",
+                    ],
+                    shared_cache=False,
+                )
+                == 0
+            )
+            result = json.loads(capsys.readouterr().out)
+            assert result["value"] is None and result["output_base"] == base
+            assert result["info"]["spatial.digit-band"] == {
+                "coordinate": "radix_relative_left_to_right",
+                "start": start,
+                "digits": expected,
+            }
+
+
+def test_rational_window_skips_unrequested_places(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.sequences.double_reverse import rational
+
+    calls = 0
+
+    def read(remainder: int, denominator: int) -> tuple[int, int]:
+        nonlocal calls
+        calls += 1
+        return divmod(10 * remainder, denominator)
+
+    monkeypatch.setattr(rational, "_decimal_step_proposal", read)
+    compiler = NumberCompiler(shared_cache=False)
+    index = 10**100 + 1
+    seed = Fraction(1, 7)
+    family = FamilyId.DOUBLE_REVERSE
+    assert compiler.rational_reverse_band(seed, 0, -index, 5, family) == (0,) * 5
+    assert calls == 0
+    assert compiler.rational_reverse_band(seed, 0, index, 6, family) == tuple(
+        int("142857"[(index - 1 + offset) % 6]) for offset in range(6)
+    )
+    assert calls == 6
+    assert compiler.rational_reverse_band(Fraction(253, 2), 0, -2, 7, family) == (
+        1,
+        2,
+        6,
+        5,
+        0,
+        0,
+        0,
+    )
+
+
+def test_rational_window_refuses_before_evaluation(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def forbidden(*_args: object, **_kwargs: object) -> Fraction:
+        pytest.fail("invalid band evaluated the orbit")
+
+    monkeypatch.setattr(NumberCompiler, "nth_rational_reverse", forbidden)
+    args = [
+        "3rev6",
+        "--seed",
+        "1/7",
+        "--nth",
+        "2",
+        "--format",
+        "json",
+        "--spatial-band-start",
+        "-2",
+    ]
+    assert main(args, shared_cache=False) == 2
+    assert "requires --spatial-band-start" in capsys.readouterr().err
+    args.extend(("--spatial-band-count", "5"))
+    for option, value in (("--max-output-bits", "14"), ("--max-index-bits", "1")):
+        assert main([*args, option, value], shared_cache=False) == 2
+        assert json.loads(capsys.readouterr().out)["status"] == "budget_exhausted"
+    for option, value in (
+        ("--output-base", "10"),
+        ("--max-radix-work", "1"),
+        ("--info", "metrics"),
+    ):
+        assert main([*args, option, value], shared_cache=False) == 2
+        capsys.readouterr()

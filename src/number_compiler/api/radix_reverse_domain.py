@@ -129,6 +129,31 @@ class RadixReverseAPI(ABC):
             integer_owner=integer_owner,
         )
 
+    def rational_reverse_band(
+        self,
+        seed: Fraction,
+        ticks: int,
+        start: int,
+        count: int,
+        family: FamilyId,
+        *,
+        max_steps: int = 4096,
+        max_state_bits: int = 4096,
+    ) -> tuple[int, ...]:
+        """Project the exact rational endpoint, with units at 0 and tenths at 1 in decimal."""
+        from number_compiler.arithmetic.contracts.input_validation import (
+            require_integer,
+        )
+        from number_compiler.sequences.double_reverse.rational import rational_window
+
+        radix, _ = radix_reverse_domain(family)
+        require_integer(start, "radix window start")
+        require_integer(count, "radix window count", 1, 4096)
+        value = self.nth_rational_reverse(
+            seed, ticks, family, max_steps=max_steps, max_state_bits=max_state_bits
+        )
+        return rational_window(value, radix, start, count)
+
     def nth_rational_double_reverse(
         self,
         seed: Fraction,

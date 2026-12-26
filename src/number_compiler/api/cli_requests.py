@@ -678,6 +678,9 @@ def _nth_index(args: argparse.Namespace, limit: int) -> tuple[int, IndexPresenta
     )
 
 
+_RADIX_BAND = frozenset({"spatial_band_start", "spatial_band_count"})
+
+
 def _rational_double_reverse_request(
     args: argparse.Namespace,
     family: FamilyId = FamilyId.DOUBLE_REVERSE,
@@ -692,9 +695,19 @@ def _rational_double_reverse_request(
         "max_index_bits",
         "output_base",
     }
+    specified = set(getattr(args, "_specified", {}))
+    band = None
     if family is FamilyId.REVERSE_ADD:
         allowed.add("base")
-    if args.nth is None or args.info or set(getattr(args, "_specified", {})) - allowed:
+    elif specified & _RADIX_BAND or args.info == [
+        ObservationId.SPATIAL_DIGIT_BAND.value
+    ]:
+        allowed.remove("output_base")
+        allowed.update(_RADIX_BAND, {"no_value"})
+        if specified - allowed:
+            raise ValueError("unsupported option for an exact rational digit band")
+        band = _marked_band(args, family)
+    if args.nth is None or (args.info and band is None) or specified - allowed:
         if family is FamilyId.DOUBLE_REVERSE:
             raise ValueError("noninteger 2rev10 supports only even --nth value queries")
         raise ValueError(f"noninteger {family.value} supports only --nth value queries")
@@ -706,12 +719,56 @@ def _rational_double_reverse_request(
             format=OutputFormatId(args.format),
             output_base=args.output_base,
             max_output_bits=args.max_output_bits,
+            no_value=band is not None,
         ),
         args.max_steps,
         args.max_state_bits,
         family,
         args.base if family is FamilyId.REVERSE_ADD else 10,
+        band,
     )
+
+
+def _marked_band(
+    args: argparse.Namespace, family: FamilyId, *, default_tick: int | None = None
+) -> tuple[int, int]:
+    if args.info not in ([], [ObservationId.SPATIAL_DIGIT_BAND.value]):
+        raise ValueError("a marked band supports only spatial.digit-band")
+    specified = set(getattr(args, "_specified", {}))
+    if (
+        specified & _RADIX_BAND
+        and not _RADIX_BAND <= specified
+        and not (family is FamilyId.DOUBLE_REVERSE and args.info)
+    ):
+        raise ValueError("requires --spatial-band-start and --spatial-band-count")
+    band_start, band_count = args.spatial_band_start, args.spatial_band_count
+    if not specified & _RADIX_BAND:
+        if default_tick is not None and not args.info:
+            from number_compiler.api.rational_double_reverse_cli import (
+                real_default_window,
+            )
+
+            band_start, band_count = real_default_window(args.seed, default_tick)
+        elif family is not FamilyId.DOUBLE_REVERSE or not args.info:
+            raise ValueError("requires --spatial-band-start and --spatial-band-count")
+    from number_compiler.api.radix_reverse_domain import (
+        radix_reverse_digit_bits,
+        radix_reverse_domain,
+    )
+    from number_compiler.api.spatial_band_observation import admit_bounds
+
+    limit = require_integer(args.max_index_bits, "--max-index-bits", 1)
+    start = require_integer(band_start, "radix window start")
+    count = require_integer(band_count, "radix window count", 1, 4096)
+    radix, _multiplier = radix_reverse_domain(family)
+    admit_bounds(
+        start,
+        count,
+        limit,
+        max_output_bits=args.max_output_bits,
+        bits_per_digit=radix_reverse_digit_bits(radix),
+    )
+    return start, count
 
 
 def _square_root_double_reverse_request(
@@ -726,55 +783,23 @@ def _square_root_double_reverse_request(
         "max_steps",
         "max_state_bits",
         "max_index_bits",
-        "spatial_band_start",
-        "spatial_band_count",
+        *_RADIX_BAND,
         "no_value",
     }
     from number_compiler.arithmetic.fields.certified_real import CertifiedReal
 
     is_enclosed = isinstance(args.seed, CertifiedReal)
     specified = set(getattr(args, "_specified", {}))
-    spatial = {"spatial_band_start", "spatial_band_count"}
     allowed.add("max_radix_work")
-    if args.nth is None or args.info not in (
-        [],
-        [ObservationId.SPATIAL_DIGIT_BAND.value],
-    ):
+    if args.nth is None:
         raise ValueError("root source requires --nth and a digit-band selection")
     if specified - allowed:
         raise ValueError("unsupported option for root source")
-    if (
-        specified & spatial
-        and not spatial <= specified
-        and not (family is FamilyId.DOUBLE_REVERSE and args.info)
-    ):
-        raise ValueError("requires --spatial-band-start and --spatial-band-count")
-    band_start, band_count = args.spatial_band_start, args.spatial_band_count
-    default_enclosed = is_enclosed and not specified & spatial and not args.info
-    if not specified & spatial and not default_enclosed:
-        if family is not FamilyId.DOUBLE_REVERSE or not args.info:
-            raise ValueError("requires --spatial-band-start and --spatial-band-count")
-    from number_compiler.api.radix_reverse_domain import (
-        radix_reverse_digit_bits,
-        radix_reverse_domain,
+    ticks = bounded_index(
+        args.nth, require_integer(args.max_index_bits, "--max-index-bits", 1)
     )
-    from number_compiler.api.spatial_band_observation import admit_bounds
-
-    limit = require_integer(args.max_index_bits, "--max-index-bits", 1)
-    ticks = bounded_index(args.nth, limit)
-    if default_enclosed:
-        from number_compiler.api.rational_double_reverse_cli import real_default_window
-
-        band_start, band_count = real_default_window(args.seed, ticks)
-    start = require_integer(band_start, "radix window start")
-    count = require_integer(band_count, "radix window count", 1, 4096)
-    radix, _multiplier = radix_reverse_domain(family)
-    admit_bounds(
-        start,
-        count,
-        limit,
-        max_output_bits=args.max_output_bits,
-        bits_per_digit=radix_reverse_digit_bits(radix),
+    start, count = _marked_band(
+        args, family, default_tick=ticks if is_enclosed else None
     )
     return SquareRootDoubleReverseRequest(
         args.seed if is_enclosed else args.seed.radicand,

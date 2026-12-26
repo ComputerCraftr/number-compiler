@@ -71,3 +71,42 @@ def test_installed_certified_real_windows(
                 "start": -7,
                 "digits": marked_window(seed, radix, multiplier),
             }
+
+
+@pytest.mark.parametrize("mode", ("native", "pure"))
+def test_installed_rational_and_perfect_root_bands(
+    mode: Literal["native", "pure"], tmp_path: Path
+) -> None:
+    from fractions import Fraction
+
+    from tests.api.test_certified_band_cli import DOMAINS
+    from tests.support.installed_wheel_fixture import installed_interpreter
+
+    cli = partial(run_installed_console, installed_interpreter(mode), tmp_path)
+    for family, radix, _ in DOMAINS:
+        if radix == 8:
+            continue  # Covered above by the fixed-marker sheet reference.
+        for fraction, root in (("1/7", "sqrt(1/49)"), ("1/2", "root(3,1/8)")):
+            args = (family, "--nth", "2", "--format", "json", "--seed")
+            endpoint = Fraction(json.loads(cli(*args, fraction).stdout)["value"])
+            expected = [
+                int(endpoint * Fraction(radix) ** i) % radix for i in range(-2, 6)
+            ]
+            for source in (fraction, root):
+                result = json.loads(
+                    cli(
+                        *args,
+                        source,
+                        "--spatial-band-start",
+                        "-2",
+                        "--spatial-band-count",
+                        "8",
+                    ).stdout
+                )
+                assert result["value"] is None
+                assert result["output_base"] == radix
+                assert result["info"]["spatial.digit-band"] == {
+                    "coordinate": "radix_relative_left_to_right",
+                    "start": -2,
+                    "digits": expected,
+                }
