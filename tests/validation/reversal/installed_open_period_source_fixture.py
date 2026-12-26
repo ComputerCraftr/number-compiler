@@ -81,7 +81,7 @@ def main() -> None:
                 if isinstance(source, bytes) and isinstance(output, bytes):
                     native_source_digits += len(source)
                     native_h_cells += len(output)
-        return cast(object, proposal)
+        return proposal
 
     patch.object(rational, "_next", counted_next).start()
     if callable(native):
