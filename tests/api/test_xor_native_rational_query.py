@@ -135,3 +135,49 @@ def test_rational_cli_does_not_import_spatial_grammar(
         capture_output=True,
         timeout=30,
     )
+
+
+@pytest.mark.requires_native
+@pytest.mark.parametrize("source", (Fraction(1, 7), Fraction(2, 5), Fraction(4, 7)))
+def test_three_rational_query_one_entry_matches_checked_fallback(
+    source: Fraction, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("NUMBER_COMPILER_EXPERIMENTAL_XOR_RATIONAL_QUERY", raising=False)
+    expected = NumberCompiler(shared_cache=False).xor_real(source, 3).high_support()
+    module = kernels.octal_word_module()
+    assert module is not None
+    kernel = getattr(module, "xor_rational_query_action", None)
+    assert callable(kernel)
+    calls: list[tuple[int, ...]] = []
+
+    def counted(*args: int) -> object:
+        calls.append(args)
+        return kernel(*args)
+
+    monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_XOR_RATIONAL_QUERY", "1")
+    monkeypatch.setattr(
+        kernels,
+        "octal_word_module",
+        lambda: SimpleNamespace(xor_rational_query_action=counted),
+    )
+    with patch.object(
+        fixed_marker_native_query,
+        "check_fixed_marker_witness",
+        wraps=check_fixed_marker_witness,
+    ) as checked:
+        actual = NumberCompiler(shared_cache=False).xor_real(source, 3).high_support()
+    assert actual == expected and len(calls) == 1 and calls[0][-1] == 3
+    assert checked.call_count == 3
+
+
+def test_three_exceptional_cycle_refuses_before_native_lookup(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_XOR_RATIONAL_QUERY", "1")
+
+    def forbidden() -> None:
+        raise AssertionError("exceptional source entered native resolution")
+
+    monkeypatch.setattr(kernels, "octal_word_module", forbidden)
+    with pytest.raises(ValueError, match="two-sided phase"):
+        NumberCompiler(shared_cache=False).xor_real(Fraction(1, 3), 3).high_support()

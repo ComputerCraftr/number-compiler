@@ -41,13 +41,18 @@ struct Proposal {
 
 class Source {
   public:
-    Source(unsigned numerator, unsigned denominator)
+    Source(unsigned numerator, unsigned denominator, unsigned multiplier)
         : denominator_(denominator), remainder_(numerator),
+          multiplier_(multiplier),
           digit_cost_(static_cast<unsigned>(std::bit_width(denominator)) + 8U) {
     }
 
     bool band(int start, unsigned count, unsigned max_tail, Band &out) {
         out.count = count;
+        if (multiplier_ == 3U) {
+            const auto bits = std::bit_width(denominator_);
+            out.issuer_work += bits * bits;
+        }
         unsigned carry = 0;
         const auto fraction_digit = [&](unsigned pos, unsigned &digit) {
             if (pos >= max_digits) {
@@ -80,7 +85,7 @@ class Source {
                     return false;
                 }
                 ++out.issuer_work;
-                const auto value = (2U * input) + carry;
+                const auto value = (multiplier_ * input) + carry;
                 carry = value / 8U;
                 out.product[out.product_size++] =
                     static_cast<std::uint8_t>(value % 8U);
@@ -106,8 +111,8 @@ class Source {
             }
             out.lower[out.lower_size++] = static_cast<std::uint8_t>(digit);
             prefix = (8U * prefix) + digit;
-            const auto low = 2U * prefix / denominator;
-            const auto high = 2U * (prefix + 1U) / denominator;
+            const auto low = multiplier_ * prefix / denominator;
+            const auto high = multiplier_ * (prefix + 1U) / denominator;
             if (low == high) {
                 out.incoming = low;
                 resolved = true;
@@ -139,7 +144,7 @@ class Source {
                          << (3U * offset);
             }
             const auto row =
-                octal_word::selected(left, right, length, 2U, inlet);
+                octal_word::selected(left, right, length, multiplier_, inlet);
             inlet = row.outlet;
             ++out.selected_actions;
             for (unsigned offset = 0; offset < length; ++offset) {
@@ -157,19 +162,23 @@ class Source {
   private:
     unsigned denominator_;
     unsigned remainder_;
+    unsigned multiplier_;
     unsigned digit_cost_;
     unsigned global_size_{};
     std::array<std::uint8_t, max_digits> digits_{};
 };
 
 inline bool issue(unsigned numerator, unsigned denominator, unsigned high,
-                  unsigned fractional, unsigned max_tail, Proposal &out) {
+                  unsigned fractional, unsigned max_tail, unsigned multiplier,
+                  Proposal &out) {
     if (numerator == 0 || numerator >= denominator || denominator > 255 ||
         high == 0 || high > max_band || fractional == 0 ||
-        fractional > max_band || max_tail == 0) {
+        fractional > max_band || max_tail == 0 ||
+        (multiplier != 2U && multiplier != 3U) ||
+        (multiplier == 3U && denominator % 3U == 0U)) {
         return false;
     }
-    Source source(numerator, denominator);
+    Source source(numerator, denominator, multiplier);
     if (!source.band(0, 1, max_tail, out.bands[0])) {
         return false;
     }
@@ -192,7 +201,7 @@ inline bool issue(unsigned numerator, unsigned denominator, unsigned high,
         const auto digit = hi.right[index];
         const auto left = hi.left[index];
         const auto other = static_cast<unsigned>(left ^ hi.output[index]);
-        const auto scaled = 2U * digit;
+        const auto scaled = multiplier * digit;
         const auto first = (scaled + ((left + 8U - (scaled % 8U)) % 8U)) / 8U;
         const auto second = (scaled + ((other + 8U - (scaled % 8U)) % 8U)) / 8U;
         if (first != second) {
@@ -200,8 +209,7 @@ inline bool issue(unsigned numerator, unsigned denominator, unsigned high,
         }
         out.synchronized = high;
     }
-    // For multiplier two, unequal carries synchronize after one digit.
-    // Decline instead of constructing an extra integer-band proposal.
+    // Longer integer-band proposals are not issued by this bounded owner.
     if (out.synchronized > 1) {
         return false;
     }

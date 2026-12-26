@@ -116,8 +116,15 @@ def main() -> None:
     os.environ.pop(_FLAG, None)
     os.environ.pop("NUMBER_COMPILER_REV8_WORD_RAM", None)
     records: list[dict[str, object]] = []
-    for seed in ("1/3", "1/7", "5/19"):
-        command = cli_args(seed)
+    for family, seed in (
+        ("xor2rev8", "1/3"),
+        ("xor2rev8", "1/7"),
+        ("xor2rev8", "5/19"),
+        ("xor3rev8", "1/7"),
+        ("xor3rev8", "2/5"),
+        ("xor3rev8", "4/7"),
+    ):
+        command = cli_args(seed, family)
         off = run_console(command, False)
         on = run_console(command, True)
         trace = run_console(command, True, traced=True)
@@ -136,6 +143,7 @@ def main() -> None:
         records.append(
             {
                 "seed": seed,
+                "family": family,
                 "counts": counts,
                 "off_ns": statistics.median(timings[0]),
                 "on_ns": statistics.median(timings[1]),
@@ -148,7 +156,8 @@ def main() -> None:
         (cli_args("1/7", "xor2rev8", "--max-state-bits", "127"), False),
         (cli_args("2/5", "xor2rev8", "--xor-tail-limit", "1"), True),
         (cli_args("8/7"), False),
-        (cli_args("1/7", "xor3rev8"), False),
+        (cli_args("1/3", "xor3rev8"), False),
+        (cli_args("5/19", "xor3rev8"), True),
         (cli_args("sqrt(2)"), False),
         (cli_args("120+pi"), False),
     ):

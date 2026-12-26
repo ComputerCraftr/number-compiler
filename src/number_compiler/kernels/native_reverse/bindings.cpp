@@ -681,13 +681,17 @@ PyObject *xor_query_band(const xor_rational_query::Band &band) {
 }
 
 PyObject *xor_rational_query_action(PyObject * /*unused*/, PyObject *args) {
-    std::array<PyObject *, 5> fields{};
-    if (PyArg_ParseTuple(args, "OOOOO:xor_rational_query_action", fields.data(),
-                         &fields[1], &fields[2], &fields[3], &fields[4]) == 0) {
+    std::array<PyObject *, 6> fields{};
+    if (PyArg_ParseTuple(args, "OOOOO|O:xor_rational_query_action",
+                         fields.data(), &fields[1], &fields[2], &fields[3],
+                         &fields[4], &fields[5]) == 0) {
         return nullptr;
     }
-    std::array<unsigned long, 5> values{};
+    std::array<unsigned long, 6> values{};
+    values[5] = 2;
     for (std::size_t index = 0; index < values.size(); ++index) {
+        if (fields[index] == nullptr)
+            continue;
         if (PyLong_CheckExact(fields[index]) == 0) {
             PyErr_SetString(PyExc_TypeError,
                             "rational query requires exact integers");
@@ -699,7 +703,8 @@ PyObject *xor_rational_query_action(PyObject * /*unused*/, PyObject *args) {
         }
     }
     if (values[0] > 255 || values[1] > 255 || values[2] > 20 ||
-        values[3] > 24 || values[4] > 512) {
+        values[3] > 24 || values[4] > 512 ||
+        (values[5] != 2 && values[5] != 3)) {
         Py_RETURN_NONE;
     }
     xor_rational_query::Proposal proposal;
@@ -709,6 +714,7 @@ PyObject *xor_rational_query_action(PyObject * /*unused*/, PyObject *args) {
                                        static_cast<unsigned>(values[2]),
                                        static_cast<unsigned>(values[3]),
                                        static_cast<unsigned>(values[4]),
+                                       static_cast<unsigned>(values[5]),
                                        proposal)) {
             Py_RETURN_NONE;
         }

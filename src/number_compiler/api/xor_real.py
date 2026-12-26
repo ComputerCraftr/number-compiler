@@ -95,7 +95,6 @@ class XorRealValue:
             raise BudgetExhausted("real source query exceeds work budget")
         if (
             type(self.source) is Fraction
-            and self.multiplier == 2
             and os.environ.get("NUMBER_COMPILER_EXPERIMENTAL_XOR_RATIONAL_QUERY") == "1"
         ):
             from number_compiler.sequences.xor_rev8.fixed_marker_native_query import (

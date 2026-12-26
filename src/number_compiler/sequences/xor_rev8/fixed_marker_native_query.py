@@ -36,7 +36,8 @@ def rational_query(
         os.environ.get("NUMBER_COMPILER_EXPERIMENTAL_XOR_RATIONAL_QUERY") != "1"
         or type(source) is not Fraction
         or not 0 < source.numerator < source.denominator <= 255
-        or multiplier != 2
+        or multiplier not in (2, 3)
+        or (multiplier == 3 and source.denominator % 3 == 0)
         or not 1 <= high <= 20
         or not 1 <= fraction <= 24
         or bits < 128
@@ -49,7 +50,9 @@ def rational_query(
     kernel = getattr(module, "xor_rational_query_action", None)
     if not callable(kernel):
         return None
-    packet = kernel(source.numerator, source.denominator, high, fraction, max_tail)
+    packet = kernel(
+        source.numerator, source.denominator, high, fraction, max_tail, multiplier
+    )
     if packet is None:
         return None
     raw_bands, proposed_limit, source_digits, selected = _fields(packet, 4)
@@ -98,7 +101,8 @@ def rational_query(
             raise ValueError("invalid native XOR rational band extent")
         length = len(lower)
         expected_work = (
-            len(raw_fraction) * (source.denominator.bit_length() + 9)
+            (source.denominator.bit_length() ** 2 if multiplier == 3 else 0)
+            + len(raw_fraction) * (source.denominator.bit_length() + 9)
             + 2 * len(product)
             + length
             + 3 * count
@@ -138,7 +142,9 @@ def rational_query(
             charge(high + 1)
             if checked_start != 0:
                 raise ValueError("high-support prefix carry was not checked")
-            limit = checked_high_zero_from(0, 2, witness.band_pairs, witness.output)
+            limit = checked_high_zero_from(
+                0, multiplier, witness.band_pairs, witness.output
+            )
             if limit != proposed_limit:
                 raise ValueError("native XOR high synchronization differs")
             if (
