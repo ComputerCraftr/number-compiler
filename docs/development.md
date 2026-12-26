@@ -430,6 +430,9 @@ Every main landing must start with the tracked command below, even in a
 fresh clone without hooks. Choose `docs`, `proof`, `runtime`, `tooling` or
 `release`. Run from the clean candidate with full commit IDs and pass the
 required gate command and its arguments after `--`. The preflight checks
+for scoped landings that the exact clean candidate is a named local branch in
+a registered, persistent worktree outside temporary and archive storage. The
+complete release scope also accepts a clean detached checkout. It checks
 the reviewed base against live `origin/main` and verifies each incoming
 subject and parent before starting the command. For a release of the
 already published tip the incoming range is empty.

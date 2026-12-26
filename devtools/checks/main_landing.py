@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 from subprocess import SubprocessError
 
+from devtools.checks.durable_receipts import require_active_handoff
 from devtools.maintenance.commit_policy import MAIN, batch, git
 
 SCOPES = ("docs", "proof", "runtime", "tooling", "release")
@@ -49,6 +50,9 @@ def preflight(scope: str, base: str, candidate: str) -> None:
         raise ValueError("unknown landing scope")
     if Path(git("rev-parse", "--show-toplevel").decode()) != Path.cwd():
         raise ValueError("run at the repository root")
+    if scope != "release":
+        branch = git("symbolic-ref", "-q", "HEAD").decode()
+        require_active_handoff(Path.cwd(), Path.cwd(), candidate, branch=branch)
     landing_identity(Path.cwd(), candidate, base)
     print(
         f"commit-policy verified {scope} {base}..{candidate}",

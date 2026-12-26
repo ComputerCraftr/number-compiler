@@ -36,6 +36,8 @@ def exercise(tmp: Path) -> None:
     run("git", "config", "user.name", "Hook test")
     run("git", "config", "user.email", "hook@example.invalid")
     run("git", "remote", "add", "origin", str(remote))
+    (repo / "tracked.txt").write_text("clean\n")
+    run("git", "add", "tracked.txt")
     commit = ("git", "commit", "--allow-empty", "-m")
     push = ("git", "push", "origin")
     run(*commit, "Historical subject")
@@ -57,6 +59,7 @@ def exercise(tmp: Path) -> None:
         if (hooks / name).read_bytes() != script.read_bytes():
             raise AssertionError("reviewed hook was not upgraded")
     run("git", "worktree", "add", "--detach", str(linked), old)
+    run("git", "switch", "-c", "landing-fixture", cwd=linked)
     run(sys.executable, str(script), "install", cwd=linked)
     for invalid in (
         "No prefix",
@@ -111,6 +114,21 @@ def exercise(tmp: Path) -> None:
 
     for scope in ("docs", "proof", "runtime", "tooling", "release"):
         stage(scope, old, new, linked)
+    (linked / "untracked.txt").write_text("dirty\n")
+    stage("proof", old, new, linked, "dirty")
+    (linked / "untracked.txt").unlink()
+    (linked / "tracked.txt").write_text("changed\n")
+    stage("proof", old, new, linked, "dirty")
+    run("git", "checkout", "--", "tracked.txt", cwd=linked)
+    stage("proof", old, first, linked, "changed")
+    run("git", "switch", "--detach", cwd=linked)
+    stage("proof", old, new, linked, "main landing refused")
+    stage("release", old, new, linked)
+    run("git", "switch", "landing-fixture", cwd=linked)
+    with tempfile.TemporaryDirectory(prefix="landing-volatile-") as volatile:
+        clone = Path(volatile) / "clone"
+        run("git", "clone", "-q", "--no-local", str(remote), str(clone), cwd=tmp)
+        stage("proof", old, old, clone, "temporary")
     print("verified all five main landing scopes")
     run(*check, old, new)
     run(*push, "HEAD:main", cwd=linked)
@@ -233,5 +251,7 @@ def exercise(tmp: Path) -> None:
 
 
 if __name__ == "__main__":
-    with tempfile.TemporaryDirectory() as scratch:
+    parent = Path.home() / ".local/share/number-compiler/test-receipts"
+    parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with tempfile.TemporaryDirectory(prefix="landing-policy-", dir=parent) as scratch:
         exercise(Path(scratch))
