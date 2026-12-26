@@ -115,6 +115,12 @@ next
   show ?case by (simp only: scan calculation old power_Suc; simp add: algebra_simps)
 qed
 
+lemma even_checked_positive_cast:
+  fixes k :: nat
+  assumes "0 < k"
+  shows "real k \<noteq> 0"
+  using assms by simp
+
 lemma even_checked_first_return_ratio:
   fixes b numerator q :: nat and digits :: "nat list" and r :: "nat \<Rightarrow> nat"
   assumes base: "2 \<le> b" and proper: "0 < numerator" "numerator < q"
@@ -148,10 +154,8 @@ proof -
     using trans[OF trace expanded] by simp
   have cast: "real ?word * real q = real numerator * real ?scale"
     using identity by (simp only: of_nat_mult[symmetric] mult.commute)
-  have positive_cast: "real k \<noteq> 0" if "0 < k" for k :: nat
-    using that by simp
-  note qreal = positive_cast[OF qpos]
-  note sreal = positive_cast[OF scale]
+  note qreal = even_checked_positive_cast[OF qpos]
+  note sreal = even_checked_positive_cast[OF scale]
   have result: "0 + real ?word / real ?scale = real numerator / real q"
     by (rule even_checked_fractional_ratio[where whole=0 and remainder="real numerator", OF qreal sreal])
        (use cast in simp_all)
@@ -317,10 +321,12 @@ proof -
     show ?thesis using word sums by simp
   qed
   have pow: "1 < b^?p" by (rule one_less_power) (use base(2) p in auto)
-  have scale: "(real b)^?p - 1 \<noteq> 0" using pow by simp
   have pow_le: "1 \<le> b^?p" using pow by simp
   have nat_scale: "real (b^?p-1) = (real b)^?p - 1"
     using of_nat_diff[OF pow_le] by simp
+  have scale_pos: "0 < b^?p - 1" using pow by simp
+  have scale: "(real b)^?p - 1 \<noteq> 0"
+    using even_checked_positive_cast[OF scale_pos] by (simp only: nat_scale)
   show ?thesis using split summed_shift small prefix b_real scale
     by (simp add: nat_scale power_divide field_simps; linarith)
 qed
@@ -354,11 +360,9 @@ proof -
         real (b^(length digits)-1)"
     by (rule even_checked_periodic_carry_sum[where m=m and d=d and q=q and b=b
       and digits=digits and r=r, OF m d base q nonempty bound steps])
-  have positive_cast: "real k \<noteq> 0" if "0 < k" for k :: nat
-    using that by simp
-  note qreal = positive_cast[OF q]
-  note breal = positive_cast[OF bpos]
-  note sreal = positive_cast[OF scale]
+  note qreal = even_checked_positive_cast[OF q]
+  note breal = even_checked_positive_cast[OF bpos]
+  note sreal = even_checked_positive_cast[OF scale]
   have field: "(real m*real numerator*real b*real (b^(length digits)-1) -
       ((real b)^2-1)*real (even_owner_reverse_scan b 0 (map (\<lambda>digit. digit div d) digits))*real q) /
       (real q*real b*real (b^(length digits)-1)) =
