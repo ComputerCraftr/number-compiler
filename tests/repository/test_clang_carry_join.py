@@ -16,6 +16,7 @@ from devtools.verification.clang_carry_join import (
     portable_capture,
     verify_portable,
 )
+from number_compiler.kernels._native_build import CXX_STANDARD
 from tests.repository.test_clang_carry_ast import clang_ast_for_source
 from tests.repository.test_clang_carry_caller import dense_wave_ast
 from tests.support.native_cpp import require_clangxx
@@ -84,7 +85,7 @@ def test_portable_capture_requires_exact_inputs(tmp_path: Path) -> None:
         "version": version,
         "argv": [
             str(compiler),
-            "-std=c++20",
+            CXX_STANDARD,
             "-DNDEBUG",
             "-DPY_SSIZE_T_CLEAN",
             "-c",
@@ -149,6 +150,11 @@ def test_portable_capture_requires_exact_inputs(tmp_path: Path) -> None:
         check(record, nonce="other")
     with pytest.raises(ValueError, match="compiler"):
         check(record, target="other-target")
+    for option in ("-std=c++17", "--std=c++17", CXX_STANDARD, "-std"):
+        changed = copy.deepcopy(record)
+        changed["argv"].append(option)
+        with pytest.raises(ValueError, match="compiler invocation"):
+            check(changed)
     bad_macro = copy.deepcopy(record)
     bad_macro["argv"].append("-DNUMBER_COMPILER_REV10_DISPATCH_TEST")
     with pytest.raises(ValueError, match="macro configuration"):

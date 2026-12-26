@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 from number_compiler import DoubleReverseTermQuery, NumberCompiler
 from number_compiler.arithmetic.automata import staircase_ring as ring
+from number_compiler.kernels._native_build import CXX_STANDARD
 
 
 def compile_oracle(name: str, destination: Path) -> None:
@@ -19,7 +20,7 @@ def compile_oracle(name: str, destination: Path) -> None:
     subprocess.run(
         [
             "c++",
-            "-std=c++20",
+            CXX_STANDARD,
             "-O3",
             "-Wall",
             "-Wextra",

@@ -16,26 +16,15 @@ from tests.support.installed_wheel_fixture import (
     fixture_command,
     installed_interpreter,
 )
+from tests.support.native_cpp import compile_cpp
 
 
 @pytest.fixture(scope="module")
 def oracle(tmp_path_factory: pytest.TempPathFactory) -> Path:
     binary = tmp_path_factory.mktemp("packed-ring-oracle") / "literal"
     source = Path(__file__).with_name("packed_ring_literal_oracle.cpp")
-    subprocess.run(
-        [
-            "c++",
-            "-std=c++20",
-            "-O2",
-            "-Wall",
-            "-Wextra",
-            "-Werror",
-            str(source),
-            "-o",
-            str(binary),
-        ],
-        check=True,
-        timeout=60,
+    compile_cpp(
+        source, binary, compiler="c++", flags=("-O2", "-Wall", "-Wextra", "-Werror")
     )
     return binary
 

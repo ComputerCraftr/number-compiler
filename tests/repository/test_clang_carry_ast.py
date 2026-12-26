@@ -1,45 +1,17 @@
 """The proposal checker refuses altered or unsupported typed carry expressions."""
 
 import copy
-import json
-import subprocess
 from pathlib import Path
 from typing import cast
 
 import pytest
 
 from devtools.verification.clang_carry_ast import check_relative_cell
-from tests.support.native_cpp import require_clangxx
+from tests.support.native_cpp import clang_ast
 
 
 def clang_ast_for_source(source: str) -> dict[str, object]:
-    compiler = require_clangxx()
-    result = subprocess.run(
-        [
-            compiler,
-            "-x",
-            "c++",
-            "-std=c++20",
-            "-fsyntax-only",
-            "-Xclang",
-            "-ast-dump=json",
-            "-Xclang",
-            "-ast-dump-filter=relative_cell",
-            "-",
-        ],
-        input=source,
-        text=True,
-        check=True,
-        capture_output=True,
-        timeout=20,
-    )
-    parsed: object = json.loads(result.stdout)
-    if not isinstance(parsed, dict):
-        raise ValueError("Clang returned a non-object AST")
-    result_dict = cast(dict[object, object], parsed)
-    if not all(isinstance(key, str) for key in result_dict):
-        raise ValueError("Clang returned an invalid AST object")
-    return cast(dict[str, object], result_dict)
+    return clang_ast("relative_cell", source="-", source_text=source)
 
 
 def test_typed_carry_ast_rejects_macro_changed_operator_and_unsupported() -> None:

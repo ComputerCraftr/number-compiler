@@ -17,6 +17,7 @@ from number_compiler.arithmetic.automata.staircase_ring import (
     staircase_band,
 )
 from number_compiler.resources.ledger import ResourceLedger
+from tests.support.native_cpp import compile_cpp
 
 pytestmark = pytest.mark.validation
 
@@ -91,19 +92,11 @@ TICKS = (
 def test_checkpoint_terminal_against_independent_integer_orbit(tmp_path: Path) -> None:
     oracle_path = Path(__file__).with_name("staircase_checkpoint_oracle.cpp")
     binary = tmp_path / "staircase-checkpoint-oracle"
-    subprocess.run(
-        [
-            os.environ.get("CXX", "c++"),
-            "-std=c++20",
-            "-O3",
-            "-Wall",
-            "-Wextra",
-            "-Werror",
-            str(oracle_path),
-            "-o",
-            str(binary),
-        ],
-        check=True,
+    compile_cpp(
+        oracle_path,
+        binary,
+        compiler=os.environ.get("CXX", "c++"),
+        flags=("-O3", "-Wall", "-Wextra", "-Werror"),
         timeout=15,
     )
     result = subprocess.run(

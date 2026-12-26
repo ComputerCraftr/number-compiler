@@ -6,6 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from number_compiler.kernels._native_build import CXX_STANDARD
 from tests.support.native_cpp import require_clangxx
 
 
@@ -26,7 +27,7 @@ def test_wrapper_captures_real_clang_and_fresh_nonce(tmp_path: Path) -> None:
     }
     obj = tmp_path / "reflected_multiply_engine.o"
     subprocess.run(
-        [str(wrapper), "-std=c++20", "-c", str(source), "-o", str(obj)],
+        [str(wrapper), CXX_STANDARD, "-c", str(source), "-o", str(obj)],
         check=True,
         env=environment,
         timeout=20,

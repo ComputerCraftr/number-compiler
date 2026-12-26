@@ -1,38 +1,24 @@
 """Check the real caller's phase, zero padding, cell call and output shape."""
 
 import copy
-import json
-import subprocess
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 import pytest
 
 from devtools.verification.clang_carry_ast import ast_children
 from devtools.verification.clang_carry_caller import check_dense_wave
-from tests.support.native_cpp import require_clangxx
+from tests.support.native_cpp import clang_ast
 
 
 def dense_wave_ast() -> dict[str, Any]:
-    compiler = require_clangxx()
     root = Path(__file__).resolve().parents[2]
-    command = [
-        compiler,
-        "-std=c++20",
-        "-fsyntax-only",
-        "-Xclang",
-        "-ast-dump=json",
-        "-Xclang",
-        "-ast-dump-filter=dense_wave",
-        "src/number_compiler/kernels/native_reverse/reflected_multiply_engine.cpp",
-    ]
-    output = subprocess.run(
-        command, cwd=root, check=True, capture_output=True, text=True, timeout=30
-    ).stdout
-    data: object = json.loads(output)
-    if not isinstance(data, dict):
-        raise ValueError("Clang returned a non-object AST")
-    return cast(dict[str, Any], data)
+    return clang_ast(
+        "dense_wave",
+        source="src/number_compiler/kernels/native_reverse/reflected_multiply_engine.cpp",
+        cwd=root,
+        timeout=30,
+    )
 
 
 def test_dense_wave_remainder_two_shape_rejects_changed_caller() -> None:

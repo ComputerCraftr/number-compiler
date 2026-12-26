@@ -16,6 +16,7 @@ from devtools.checks.durable_receipts import contains_volatile_reference
 from devtools.verification.clang_carry_ast import elaborate_relative_cell
 from devtools.verification.clang_carry_caller import check_dense_wave
 from devtools.verification.clang_carry_link import verify_portable_engine_links
+from number_compiler.kernels._native_build import CXX_STANDARD
 
 SOURCE = "src/number_compiler/kernels/native_reverse/reflected_multiply_engine.cpp"
 HEADER = "src/number_compiler/kernels/native_reverse/relative_return.hpp"
@@ -45,7 +46,12 @@ def portable_capture(
     expected_compiler_sha256: str,
     expected_target: str,
 ) -> dict[str, Any]:
-    """Check inputs while they exist; return a projection without scratch paths."""
+    """Check inputs while they exist; return a projection without scratch paths.
+
+    The recorded target is the compiler's default ``-dumpmachine`` value;
+    effective target and SDK options remain part of the captured argv and link
+    checks, not an independently verified effective target assertion.
+    """
     if (
         record.get("schema") != 1
         or record.get("invocation_nonce") != nonce
@@ -84,7 +90,12 @@ def portable_capture(
         or Path(args[0]).resolve() != compiler.resolve()
         or args.count("-c") != 1
         or args.count(SOURCE) != 1
-        or args.count("-std=c++20") != 1
+        or [
+            arg
+            for arg in args
+            if arg in ("-std", "--std") or arg.startswith(("-std=", "--std="))
+        ]
+        != [CXX_STANDARD]
     ):
         raise ValueError("unexpected compiler invocation")
     defines = [arg for arg in args if arg.startswith("-D")]

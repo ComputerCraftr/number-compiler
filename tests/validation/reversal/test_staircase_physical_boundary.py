@@ -16,6 +16,7 @@ from number_compiler.arithmetic.automata.staircase_ring import (
     staircase_band,
 )
 from number_compiler.resources.ledger import ResourceLedger
+from tests.support.native_cpp import compile_cpp
 
 pytestmark = pytest.mark.validation
 
@@ -25,19 +26,11 @@ def test_seed1_nine_digit_staircase_does_not_authorize_physical_source(
 ) -> None:
     source = Path(__file__).with_name("staircase_physical_oracle.cpp")
     binary = tmp_path / "staircase-physical-oracle"
-    subprocess.run(
-        [
-            os.environ.get("CXX", "c++"),
-            "-std=c++20",
-            "-O3",
-            "-Wall",
-            "-Wextra",
-            "-Werror",
-            str(source),
-            "-o",
-            str(binary),
-        ],
-        check=True,
+    compile_cpp(
+        source,
+        binary,
+        compiler=os.environ.get("CXX", "c++"),
+        flags=("-O3", "-Wall", "-Wextra", "-Werror"),
         timeout=15,
     )
     result = subprocess.run(

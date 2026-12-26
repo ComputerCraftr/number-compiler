@@ -14,6 +14,7 @@ from tests.support.installed_wheel_fixture import (
     fixture_command,
     installed_interpreter,
 )
+from tests.support.native_cpp import compile_cpp
 
 
 @pytest.mark.validation
@@ -83,17 +84,12 @@ def test_installed_padded_contacts(
 def test_staircase_cycle_has_the_checked_first_return(tmp_path: Path) -> None:
     source = Path(__file__).with_name("staircase_cycle_oracle.cpp")
     binary = tmp_path / "staircase-cycle"
-    subprocess.run(
-        [
-            os.environ.get("CXX", "c++"),
-            "-std=c++20",
-            "-O3",
-            str(source),
-            "-o",
-            str(binary),
-        ],
+    compile_cpp(
+        source,
+        binary,
+        compiler=os.environ.get("CXX", "c++"),
+        flags=("-O3",),
         cwd=tmp_path,
-        check=True,
         timeout=15,
     )
     result = subprocess.run(
