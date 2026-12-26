@@ -56,8 +56,11 @@ proof -
       by (rule trans[OF fixed trans[OF transported blocks]])
     then show ?thesis by (simp only: three; simp)
   qed
+  have low_product: "five_reverse_step source =
+      1000*(5*five_fixed_reverse h ?lo) + 5*decimal_reverse_block3 head"
+    unfolding five_reverse_step_def reverse_low by (simp only: algebra_simps)
   show "five_reverse_step source mod 1000 = (5*decimal_reverse_block3 head) mod 1000"
-    unfolding five_reverse_step_def reverse_low by (simp add: algebra_simps)
+    unfolding low_product by simp
 qed
 
 theorem five_physical_reissued_inlet:
