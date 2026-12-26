@@ -12,6 +12,7 @@ from number_compiler.arithmetic.fields.certified_real import (
     source_bits,
 )
 from number_compiler.resources.budget_exhausted import BudgetExhausted
+from number_compiler.sequences.double_reverse import radix_window
 from number_compiler.sequences.double_reverse.radix_window import (
     RootSeed,
     estimate_root_work,
@@ -33,6 +34,54 @@ class FixedMarkerWitness:
     band_pairs: tuple[tuple[int, int], ...]
     output: tuple[int, ...]
     incoming: int
+
+
+class RootCanonicalityCheck:
+    """One query's successfully checked source canonicality, never a band result."""
+
+    __slots__ = (
+        "_source",
+        "_radicand",
+        "_degree",
+        "_bits",
+        "_checker",
+        "_integer_root",
+        "_isqrt",
+        "_checked",
+    )
+
+    def __init__(self, source: RootSeed, max_state_bits: int) -> None:
+        self._source = source
+        self._radicand = source.radicand
+        self._degree = source.degree
+        self._bits = max_state_bits
+        self._checker = exact_root
+        self._integer_root = radix_window.integer_root
+        self._isqrt = getattr(radix_window, "isqrt", None)
+        self._checked = False
+
+    def check(self, source: RootSeed, max_state_bits: int) -> None:
+        if (
+            source is not self._source
+            or source.radicand != self._radicand
+            or source.degree != self._degree
+            or max_state_bits != self._bits
+            or exact_root is not self._checker
+            or radix_window.integer_root is not self._integer_root
+            or getattr(radix_window, "isqrt", None) is not self._isqrt
+        ):
+            raise ValueError("fixed-marker root canonicality binding changed")
+        if not self._checked:
+            if (
+                self._checker(
+                    source.radicand, source.degree, max_state_bits, label="xor-octal"
+                )
+                is not None
+            ):
+                raise ValueError(
+                    "fixed-marker root witness must use the canonical rational source"
+                )
+            self._checked = True
 
 
 def _checked_digit_sequence(digits: tuple[int, ...]) -> bool:
@@ -73,6 +122,7 @@ def check_fixed_marker_witness(
     max_tail_digits: int,
     charge: Callable[[int], None],
     _pi_cost_observer: Callable[[int, int], None] | None = None,
+    _root_canonicality: RootCanonicalityCheck | None = None,
 ) -> int | None:
     """Check the full witness and return the verified carry at ``start``.
 
@@ -111,7 +161,11 @@ def check_fixed_marker_witness(
                 source.radicand.denominator.bit_length(), source.degree
             )
         )
-        if (
+        if _root_canonicality is not None:
+            if type(_root_canonicality) is not RootCanonicalityCheck:
+                raise TypeError("invalid fixed-marker root canonicality owner")
+            _root_canonicality.check(source, max_state_bits)
+        elif (
             exact_root(
                 source.radicand, source.degree, max_state_bits, label="xor-octal"
             )

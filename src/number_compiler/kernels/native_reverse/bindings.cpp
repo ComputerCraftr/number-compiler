@@ -804,7 +804,6 @@ PyObject *xor_root_query_action(PyObject * /*unused*/, PyObject *args) {
         static_cast<unsigned>(values[0]),
         static_cast<unsigned>(values[1]),
         0U,
-        fields[6],
     };
     unsigned p_root = 0, q_root = 0, whole = 0;
     if (!xor_root_source::small_sqrt(context, context.numerator, p_root) ||
@@ -847,12 +846,13 @@ PyObject *xor_root_query_action(PyObject * /*unused*/, PyObject *args) {
         if (bands == nullptr) {
             return nullptr;
         }
-        return Py_BuildValue("(NIIIIIIIIIIIIII)", bands, proposal.synchronized,
+        return Py_BuildValue("(NIIIIIIIIIIIIIII)", bands, proposal.synchronized,
                              proposal.source_digits, proposal.selected_actions,
                              proposal.integer_digits, whole, context.calls,
                              context.shifts, context.divisions, p_root, q_root,
                              context.native_divisions, context.digit_steps,
-                             context.trial_steps, context.limb_ops);
+                             context.trial_steps, context.limb_ops,
+                             context.anchor_trials);
     } catch (...) {
         translate_exception(std::current_exception());
         return nullptr;

@@ -216,7 +216,10 @@ def root_trace_child(arguments: list[str]) -> None:
         "native": 0,
         "checks": 0,
         "issuer_isqrt": 0,
+        "issuer_anchor_trials": 0,
         "python_isqrt": 0,
+        "normalization_isqrt": 0,
+        "checker_isqrt": 0,
         "issuer_shifts": 0,
         "issuer_divisions": 0,
         "issuer_native_divisions": 0,
@@ -237,7 +240,7 @@ def root_trace_child(arguments: list[str]) -> None:
             if type(packet) is not tuple:
                 return packet
             fields = cast(tuple[object, ...], packet)
-            if len(fields) == 15:
+            if len(fields) == 16:
                 (
                     roots,
                     shifts,
@@ -248,6 +251,7 @@ def root_trace_child(arguments: list[str]) -> None:
                     digits,
                     trials,
                     limb_ops,
+                    anchor_trials,
                 ) = fields[6:]
 
                 whole = fields[5]
@@ -261,9 +265,11 @@ def root_trace_child(arguments: list[str]) -> None:
                     and type(digits) is int
                     and type(trials) is int
                     and type(limb_ops) is int
+                    and type(anchor_trials) is int
                     and type(whole) is int
                 ):
                     calls["issuer_isqrt"] += roots
+                    calls["issuer_anchor_trials"] += anchor_trials
                     calls["issuer_shifts"] += shifts
                     calls["issuer_divisions"] += divisions
                     calls["issuer_native_divisions"] += native_divisions
@@ -287,6 +293,13 @@ def root_trace_child(arguments: list[str]) -> None:
             calls["native"] += 1
         if event == "c_call" and arg is isqrt:
             calls["python_isqrt"] += 1
+            caller = frame.f_back
+            if caller is not None and caller.f_back is not None:
+                owner = caller.f_back.f_code.co_name
+                if owner == "normalize_xor_ordinary_seed":
+                    calls["normalization_isqrt"] += 1
+                elif owner == "check":
+                    calls["checker_isqrt"] += 1
         if event == "call" and frame.f_code.co_name == "check_fixed_marker_witness":
             calls["checks"] += 1
 
@@ -325,8 +338,11 @@ def root_main() -> None:
             raise ValueError("installed XOR root CLI result or native entry differs")
         if expected_hit and (
             counts["checks"] != 3
-            or counts["python_isqrt"] != 4
-            or counts["issuer_isqrt"] != 1
+            or counts["python_isqrt"] != 2
+            or counts["normalization_isqrt"] != 1
+            or counts["checker_isqrt"] != 1
+            or counts["issuer_isqrt"] != 0
+            or counts["issuer_anchor_trials"] != 8
             or counts["issuer_shifts"] != 0
             or counts["issuer_divisions"] != 0
             or counts["issuer_digits"] != 32
@@ -376,9 +392,9 @@ def root_main() -> None:
         if off[0] != status or off[:3] != on[:3]:
             raise ValueError("installed XOR root refusal differs")
     warm: list[dict[str, object]] = []
-    for multiplier in (2, 3):
+    for multiplier, radicand in ((2, 2), (2, 8), (3, 2), (3, 8)):
         compiler = NumberCompiler(shared_cache=True)
-        source = RootSeed(2, Fraction(2))
+        source = RootSeed(2, Fraction(radicand))
         os.environ.pop(_ROOT_FLAG, None)
         expected = compiler.xor_real(source, multiplier).high_support()
         measurements: dict[str, list[int]] = {
@@ -407,6 +423,7 @@ def root_main() -> None:
                     measurements[label].append(elapsed)
         warm.append(
             {
+                "radicand": radicand,
                 "multiplier": multiplier,
                 **{
                     key + "_median_ns": statistics.median(values)

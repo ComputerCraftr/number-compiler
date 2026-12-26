@@ -185,7 +185,12 @@ def unit_options(unit: Path, common: list[str]) -> list[str]:
         options = [
             flag for flag in options if flag not in {"-fPIC", "-DPY_SSIZE_T_CLEAN"}
         ]
-        if unit in (_SHARED_SWAR, _UNSIGNED_LIMBS):
+        if unit in (
+            _SHARED_SWAR,
+            _UNSIGNED_LIMBS,
+            Path("tests/arithmetic/fields/native_certified_pi.cpp"),
+            Path("tests/arithmetic/fields/native_small_integer_root.cpp"),
+        ):
             options.extend(("-I", str(_COMMON_HEADERS.resolve())))
         if unit != _UNSIGNED_LIMBS:
             options.extend(("-I", str(_REVERSE_HEADERS.resolve())))

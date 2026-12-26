@@ -27,13 +27,13 @@ def _packet_fields(kernel: Callable[..., object], *args: object) -> list[object]
 @pytest.mark.parametrize(
     ("radicand", "multiplier", "work"),
     (
-        (Fraction(2), 2, (1, 0, 0, 1, 1, 1)),
-        (Fraction(2), 3, (1, 0, 0, 1, 1, 1)),
-        (Fraction(8), 2, (1, 0, 0, 2, 1, 1)),
-        (Fraction(8), 3, (1, 0, 0, 2, 1, 1)),
-        (Fraction(2, 9), 2, (2, 0, 0, 1, 3, 1)),
-        (Fraction(2, 3), 2, (2, 0, 0, 1, 1, 1)),
-        (Fraction(11, 5), 2, (3, 0, 0, 3, 2, 1)),
+        (Fraction(2), 2, (0, 0, 0, 1, 1, 1)),
+        (Fraction(2), 3, (0, 0, 0, 1, 1, 1)),
+        (Fraction(8), 2, (0, 0, 0, 2, 1, 1)),
+        (Fraction(8), 3, (0, 0, 0, 2, 1, 1)),
+        (Fraction(2, 9), 2, (0, 0, 0, 1, 3, 1)),
+        (Fraction(2, 3), 2, (0, 0, 0, 1, 1, 1)),
+        (Fraction(11, 5), 2, (0, 0, 0, 3, 2, 1)),
     ),
 )
 def test_root_query_uses_one_checked_native_entry(
@@ -83,6 +83,7 @@ def test_root_query_uses_one_checked_native_entry(
     assert fields[6:12] == work and fields[12] == 32
     assert type(trials) is int and 32 <= trials <= 256
     assert fields[14] == 8 * 32 + 6 * trials
+    assert fields[15] == (8 if radicand.denominator in (1, 9) else 12)
     if radicand in (2, 8):
         assert fields[3] == 5
 
@@ -189,6 +190,7 @@ def test_root_query_declines_changed_isqrt_before_lookup(
         (12, "limb work"),
         (13, "limb work"),
         (14, "limb work"),
+        (15, "root acquisition count"),
     ),
 )
 def test_root_anchor_tampering_is_rejected_before_checks(
@@ -265,7 +267,8 @@ def test_native_root_refines_only_the_demanded_prefix(
     assert type(packet) is tuple
     fields = cast(tuple[object, ...], packet)
     assert fields[2] == fields[12] == digits
-    assert fields[6:9] == (1, 0, 0)
+    assert fields[6:9] == (0, 0, 0)
+    assert fields[15] == 8
     assert type(fields[13]) is int and type(fields[14]) is int
     assert digits <= fields[13] <= 8 * digits
     assert fields[14] == 8 * digits + 6 * fields[13]

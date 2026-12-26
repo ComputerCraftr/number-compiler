@@ -1,6 +1,7 @@
 #ifndef NUMBER_COMPILER_NATIVE_REVERSE_XOR_ROOT_SOURCE_HPP
 #define NUMBER_COMPILER_NATIVE_REVERSE_XOR_ROOT_SOURCE_HPP
 
+#include "../native_common/small_integer_root.hpp"
 #include "../native_common/unsigned_limbs.hpp"
 #include "xor_rational_query.hpp"
 #include <Python.h>
@@ -22,8 +23,8 @@ struct Context {
     unsigned numerator;
     unsigned denominator;
     unsigned whole;
-    PyObject *isqrt;
     unsigned calls{};
+    unsigned anchor_trials{};
     unsigned shifts{};
     unsigned divisions{};
     unsigned native_divisions{};
@@ -36,38 +37,11 @@ struct Context {
     std::array<std::uint8_t, xor_rational_query::max_digits> committed{};
 };
 
-inline PyObject *square_root(Context &context, PyObject *value) {
-    auto *result = PyObject_CallOneArg(context.isqrt, value);
-    if (result != nullptr) {
-        ++context.calls;
-        if (PyLong_CheckExact(result) == 0) {
-            Py_DECREF(result);
-            PyErr_SetString(PyExc_TypeError,
-                            "root source returned a non-integer");
-            return nullptr;
-        }
-    }
-    return result;
-}
-
 inline bool small_sqrt(Context &context, unsigned value, unsigned &out) {
-    if (value < 2U) {
-        out = value;
-        return true;
-    }
-    Owned argument(PyLong_FromUnsignedLong(value));
-    if (argument.value == nullptr) {
+    if (value > 255U) {
         return false;
     }
-    Owned result(square_root(context, argument.value));
-    if (result.value == nullptr) {
-        return false;
-    }
-    const auto value_out = PyLong_AsUnsignedLong(result.value);
-    if (PyErr_Occurred() != nullptr || value_out > 255U) {
-        return false;
-    }
-    out = static_cast<unsigned>(value_out);
+    out = number_compiler::native::root_u8(value, context.anchor_trials);
     return true;
 }
 

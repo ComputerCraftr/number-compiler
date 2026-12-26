@@ -16,6 +16,7 @@ from number_compiler.sequences.double_reverse.radix_window import (
 from number_compiler.sequences.xor_rev8.fixed_marker_band import checked_high_zero_from
 from number_compiler.sequences.xor_rev8.fixed_marker_check import (
     FixedMarkerWitness,
+    RootCanonicalityCheck,
     check_fixed_marker_witness,
 )
 from number_compiler.sequences.xor_rev8.fixed_marker_query import checked_integer_prefix
@@ -151,7 +152,8 @@ def root_query(
         native_digits,
         native_trials,
         native_limb_ops,
-    ) = _fields(packet, 15)
+        anchor_trials,
+    ) = _fields(packet, 16)
     if (
         type(whole) is not int
         or not 0 <= whole <= 15
@@ -167,6 +169,7 @@ def root_query(
                 native_digits,
                 native_trials,
                 native_limb_ops,
+                anchor_trials,
             )
         )
     ):
@@ -185,8 +188,8 @@ def root_query(
         and 0 <= cast(int, root_divisions) <= 3
     ):
         raise ValueError("native XOR root acquisition count differs")
-    initial_calls = int(p >= 2) + int(q >= 2) + int(q_root * q_root != q and p >= 2 * q)
-    if root_calls != initial_calls:
+    expected_anchor_trials = 4 * (2 + int(q_root * q_root != q))
+    if root_calls != 0 or anchor_trials != expected_anchor_trials:
         raise ValueError("native XOR root acquisition count differs")
     if native_divisions != 1:
         raise ValueError("native XOR root division count differs")
@@ -334,6 +337,9 @@ def _checked_query(
             pi_costs[precision] = total
         return pi_costs[precision]
 
+    root_canonicality = (
+        RootCanonicalityCheck(source, bits) if type(source) is RootSeed else None
+    )
     checked: list[FixedMarkerWitness] = []
     observed_lengths: list[int] = []
     views: list[CheckedMarkerView] = []
@@ -433,6 +439,7 @@ def _checked_query(
             max_state_bits=bits,
             max_tail_digits=max_tail,
             charge=charge,
+            _root_canonicality=root_canonicality,
             _pi_cost_observer=pi_costs.__setitem__
             if isinstance(source, PiOffset)
             else None,
