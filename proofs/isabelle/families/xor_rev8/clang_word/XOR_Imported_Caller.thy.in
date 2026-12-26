@@ -51,7 +51,7 @@ lemma clang_xor_extent_zero: "clang_xor_word_extent 0 = 0"
 lemma clang_xor_bit_width_bound:
   assumes "digits < 2^bits"
   shows "clang_xor_bit_width digits \<le> bits"
-  unfolding clang_xor_bit_width_def by (rule Least_le[OF assms])
+  unfolding clang_xor_bit_width_def by (rule Least_le, rule assms)
 
 lemma clang_xor_extent_bound:
   assumes "digits < 2^(3*width)"
@@ -61,7 +61,7 @@ proof -
     by (rule clang_xor_bit_width_bound[OF assms])
   have numerator: "clang_xor_bit_width digits + 2 \<le> 3*width+2" using bits by simp
   have quotient: "(clang_xor_bit_width digits + 2) div 3 \<le> width"
-    using div_le_mono[OF numerator, of 3] by simp
+    using numerator by presburger
   show ?thesis unfolding clang_xor_word_extent_def
     by (rule order_trans[OF mod_le_dividend quotient])
 qed
@@ -73,7 +73,7 @@ proof -
   have bits: "clang_xor_bit_width digits \<le> 3*width"
     by (rule clang_xor_bit_width_bound[OF digits])
   have "clang_xor_bit_width digits + 2 \<le> 62" using bits width by linarith
-  then show ?thesis by linarith
+  then show ?thesis by (rule le_less_trans) simp
 qed
 
 lemma clang_xor_word_mask_bound:
