@@ -78,8 +78,69 @@ proof -
   show "length word = width \<and> (\<forall>d\<in>set word. d < radix)" using width valid by blast
 qed
 
+text \<open>The source loop may accumulate signed floor quotients once and
+count the nonzero remainders on their respective alternating sides. These
+are mathematical integer sums, not a proof of execution, charge accounting,
+or of either stopping guard.\<close>
+
+definition atan_floor_signed_sum :: "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> int" where
+  "atan_floor_signed_sum q scale n = (\<Sum>i<n.
+    if even i then int (scale div atan_divisor q i) else - int (scale div atan_divisor q i))"
+
+definition atan_negative_round_count :: "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat" where
+  "atan_negative_round_count q scale n = (\<Sum>i<n.
+    if odd i \<and> scale mod atan_divisor q i \<noteq> 0 then 1 else 0)"
+
+definition atan_positive_round_count :: "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat" where
+  "atan_positive_round_count q scale n = (\<Sum>i<n.
+    if even i \<and> scale mod atan_divisor q i \<noteq> 0 then 1 else 0)"
+
+lemma atan_floor_count_step:
+  "atan_floor_signed_sum q scale (Suc n) = atan_floor_signed_sum q scale n +
+    (if even n then int (scale div atan_divisor q n) else - int (scale div atan_divisor q n))"
+  "atan_negative_round_count q scale (Suc n) = atan_negative_round_count q scale n +
+    (if odd n \<and> scale mod atan_divisor q n \<noteq> 0 then 1 else 0)"
+  "atan_positive_round_count q scale (Suc n) = atan_positive_round_count q scale n +
+    (if even n \<and> scale mod atan_divisor q n \<noteq> 0 then 1 else 0)"
+  by (simp_all add: atan_floor_signed_sum_def atan_negative_round_count_def
+    atan_positive_round_count_def sum.lessThan_Suc)
+
+lemma atan_signed_floor_count_identity:
+  "atan_signed_lower q scale n = atan_floor_signed_sum q scale n - int (atan_negative_round_count q scale n)"
+  "atan_signed_upper q scale n = atan_floor_signed_sum q scale n + int (atan_positive_round_count q scale n)"
+proof -
+  have both: "atan_signed_lower q scale n = atan_floor_signed_sum q scale n - int (atan_negative_round_count q scale n) \<and>
+      atan_signed_upper q scale n = atan_floor_signed_sum q scale n + int (atan_positive_round_count q scale n)"
+  proof (induction n)
+    case 0
+    then show ?case by (simp add: atan_signed_lower_def atan_signed_upper_def
+      atan_floor_signed_sum_def atan_negative_round_count_def atan_positive_round_count_def)
+  next
+    case (Suc n)
+    show ?case using Suc.IH
+      by (cases "even n"; cases "scale mod atan_divisor q n = 0";
+        simp_all add: atan_signed_lower_def atan_signed_upper_def atan_floor_signed_sum_def
+          atan_negative_round_count_def atan_positive_round_count_def atan_ceiling_def
+          sum.lessThan_Suc; linarith)
+  qed
+  show "atan_signed_lower q scale n = atan_floor_signed_sum q scale n - int (atan_negative_round_count q scale n)"
+    "atan_signed_upper q scale n = atan_floor_signed_sum q scale n + int (atan_positive_round_count q scale n)"
+    using both by blast+
+qed
+
+theorem atan_floor_count_enclosure:
+  assumes q: "1 < q" and stop: "scale < atan_divisor q n"
+  shows "of_int (atan_floor_signed_sum q scale n - int (atan_negative_round_count q scale n) -
+      (if odd n then 1 else 0)) \<le> real scale * arctan (1 / real q)"
+    "real scale * arctan (1 / real q) \<le>
+      of_int (atan_floor_signed_sum q scale n + int (atan_positive_round_count q scale n) +
+        (if even n then 1 else 0))"
+  using atan_scaled_enclosure[OF q stop] atan_signed_floor_count_identity[where q=q and scale=scale and n=n]
+  by (simp_all add: of_int_diff of_int_add split: if_splits)
+
 ML \<open>
-  val checked = @{thms radix_horner_digits_bound machin_radix_checked_horner_readout};
+  val checked = @{thms radix_horner_digits_bound machin_radix_checked_horner_readout
+    atan_floor_count_step atan_signed_floor_count_identity atan_floor_count_enclosure};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Untrusted Machin radix readout";
 \<close>
