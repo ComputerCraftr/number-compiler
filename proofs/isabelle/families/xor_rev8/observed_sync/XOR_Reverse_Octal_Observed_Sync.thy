@@ -168,7 +168,7 @@ proof -
   have before: "octal_carry_run m ?original 0 (?width+offset) =
       octal_carry_run m (octal_source_digit x) (octal_carry_run m ?original 0 ?width) offset"
     by (subst octal_carry_run_shift, simp only: shifted)
-  have empty: "?source (?start + int k) = 0" by (simp add: octal_source_sheet_def)
+  have empty: "?source (int ?width + int (offset+k)) = 0" by (simp add: octal_source_sheet_def)
   have zero: "\<And>a::nat. 0 XOR a = a" by simp
   have first_digit: "?first (?start + int k) = octal_product_digit m (?common k)
       (octal_carry_run m ?common (octal_carry_run m ?original 0 (?width+offset)) k)"
@@ -196,9 +196,9 @@ proof -
   let ?reflected = "octal_fixed_reflect ?width ?first"
   let ?start = "int (?width+offset)"
   note incoming = octal_issuer_incoming_prefix[OF accepted digits]
-  have output: "returned_digits w ! k = octal_band_digit m ?first ?reflected ?start (incoming_carry w) k"
+  have returned: "returned_digits w ! k = octal_band_digit m ?first ?reflected ?start (incoming_carry w) k"
     by (subst incoming, rule octal_issuer_exact_source_sound(3)[OF accepted digits integer_bound within])
-  show ?thesis by (subst output, rule octal_shifted_sync_high_zero[OF digits checked later])
+  show ?thesis by (subst returned, rule octal_shifted_sync_high_zero[OF digits checked later])
 qed
 
 ML \<open>
