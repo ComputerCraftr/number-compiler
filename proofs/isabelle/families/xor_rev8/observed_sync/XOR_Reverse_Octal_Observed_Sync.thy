@@ -44,18 +44,18 @@ lemma octal_checked_high_outlets:
   assumes mode: "m = 2 \<or> m = 3" and digit: "d < 8"
     and carries: "a < m" "b < m"
   defines "left \<equiv> octal_product_digit m d a"
-    and "out \<equiv> left XOR octal_product_digit m d b"
+    and "out \<equiv> octal_product_digit m d a XOR octal_product_digit m d b"
     and "recover \<equiv> (\<lambda>r. (r + 8 - (m*d mod 8)) mod 8)"
   shows "(out = 0) \<longleftrightarrow> a = b"
     and "octal_carry_step m d a = (m*d + recover left) div 8"
     and "octal_carry_step m d b = (m*d + recover (left XOR out)) div 8"
 proof -
   show "(out = 0) \<longleftrightarrow> a = b"
-    unfolding out_def left_def by (rule octal_checked_high_residue(1)[OF mode digit carries])
+    unfolding out_def by (rule octal_checked_high_residue(1)[OF mode digit carries])
   have first: "recover left = a"
     unfolding recover_def left_def by (rule octal_checked_high_residue(2)[OF mode digit carries])
   have second_residue: "left XOR out = octal_product_digit m d b"
-    unfolding out_def by (rule bit_eqI) (simp add: bit_xor_iff)
+    unfolding out_def left_def by (rule bit_eqI) (auto simp: bit_xor_iff)
   have second: "recover (left XOR out) = b"
     unfolding recover_def second_residue
     by (rule octal_checked_high_residue(2)[OF mode digit carries(2) carries(1)])
