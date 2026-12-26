@@ -826,3 +826,7 @@ session Double_Reverse_Seed37_RUP_Entry in seed37_rup_entry = Double_Reverse_See
 session Double_Reverse_Rail_Source_Return in rail_source_return = Double_Reverse_Rail_Growing_Windows +
   options [document = false, quick_and_dirty = false]
   theories Double_Reverse_Rail_Source_Return
+
+session Double_Reverse_Seed37_Rail_Schedule in seed37_rail_schedule = Double_Reverse_Rail_Width_Transfer +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Seed37_Rail_Schedule
