@@ -3,6 +3,7 @@
 
 #include "packed_even_h.hpp"
 #include <Python.h>
+#include <cstddef>
 #include <cstdint>
 #include <new>
 #include <string>
@@ -16,25 +17,27 @@ inline PyObject *call(PyObject * /*unused*/, PyObject *args) {
                          &values[1], &values[2], &values[3], &values[4]) == 0) {
         return nullptr;
     }
-    std::uint64_t v[5] = {};
-    for (int i = 0; i < 5; ++i) {
-        if (PyLong_CheckExact(values[i]) == 0) {
+    std::uint64_t arguments[5] = {};
+    for (int slot = 0; slot < 5; ++slot) {
+        if (PyLong_CheckExact(values[slot]) == 0) {
             PyErr_SetString(PyExc_TypeError,
                             "open period needs exact integers");
             return nullptr;
         }
-        v[i] = PyLong_AsUnsignedLongLong(values[i]);
+        arguments[slot] = PyLong_AsUnsignedLongLong(values[slot]);
         if (PyErr_Occurred() != nullptr) {
             return nullptr;
         }
     }
-    const auto numerator = v[0], denominator = v[1], radix = v[2];
-    const auto multiplier = v[3], limit = v[4];
+    const auto numerator = arguments[0], denominator = arguments[1],
+               radix = arguments[2];
+    const auto multiplier = arguments[3], limit = arguments[4];
     const bool supported =
         (radix == 6 && (multiplier == 2 || multiplier == 3)) ||
         (radix == 10 && multiplier == 5) || (radix == 14 && multiplier == 2);
     if (!supported || numerator == 0 || numerator >= denominator ||
-        denominator >= (std::uint64_t{1} << 56) || limit < 128 || limit > 512) {
+        denominator >= (std::uint64_t{1} << 56U) || limit < 128 ||
+        limit > 512) {
         PyErr_SetString(PyExc_ValueError,
                         "invalid open period source geometry");
         return nullptr;
@@ -47,10 +50,8 @@ inline PyObject *call(PyObject * /*unused*/, PyObject *args) {
             const auto next = remainder * radix;
             digits.push_back(static_cast<char>(next / denominator));
             remainder = next % denominator;
-            if (remainder == 0 || digits.size() == limit) {
-                if (remainder != numerator) {
-                    Py_RETURN_NONE;
-                }
+            if (remainder == 0) {
+                Py_RETURN_NONE;
             }
         } while (remainder != numerator && digits.size() < limit);
         if (digits.size() < 128 || remainder != numerator) {
@@ -68,11 +69,11 @@ inline PyObject *call(PyObject * /*unused*/, PyObject *args) {
             const int middle = digit(index);
             const int right = digit((index + 1) % digits.size());
             const auto pair = reflected_multiply::packed_even_h::pair(
-                left + base * middle, right, base, mul);
+                left + (base * middle), right, base, mul);
             output.push_back(static_cast<char>(pair.cell % base));
         }
         const auto wrap = reflected_multiply::packed_even_h::pair(
-            digit(digits.size() - 1) + base * digit(0), digit(1), base, mul);
+            digit(digits.size() - 1) + (base * digit(0)), digit(1), base, mul);
         output.push_back(static_cast<char>(wrap.cell % base));
         return Py_BuildValue(
             "y#y#", digits.data(), static_cast<Py_ssize_t>(digits.size()),
