@@ -393,7 +393,6 @@ next
   then show "(2::int)^(q+E) dvd a*x+b-(2::int)^E*r" by (auto simp: dvd_def)
 qed
 
-
 lemma polynomial_word_append:
   fixes z :: "'a::comm_semiring_1"
   shows "poly (Poly (xs@ys)) z = poly (Poly xs) z + z^(length xs)*poly (Poly ys) z"

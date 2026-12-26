@@ -73,7 +73,6 @@ proof -
     by (simp only: words mahler_cf_word_append)
 qed
 
-
 text \<open>The last tile may retain prefix actions up to the irregular head
 of its second row. Removing the left prefix from a longer prefix selects
 exactly the requested physical letters, including a cut before a leading zero.\<close>

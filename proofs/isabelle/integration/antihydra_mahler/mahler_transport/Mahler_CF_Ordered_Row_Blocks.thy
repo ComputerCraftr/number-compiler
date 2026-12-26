@@ -213,7 +213,6 @@ theorem mahler_cf_lean_odd_pair_composition:
       (9 * innovation + 3 * modulus) x"
   using assms by (simp add: mahler_cf_lean_fraction_def field_simps algebra_simps)
 
-
 theorem mahler_cf_lean_scaled_guard_refinement:
   fixes gain scale low_bound high_bound innovation modulus :: real
   assumes gain: "0 < gain" and scale: "0 < scale"
@@ -235,7 +234,6 @@ proof -
       min (scale * high_bound) (2*innovation+modulus) / (2*(scale*gain))"
     using high_bound g by (simp only: min_divide_distrib_right if_P less_imp_le mult_pos_pos zero_less_numeral)
 qed
-
 
 text \<open>The packed temporal lane represents all intervening physical
 powers, in ascending chronological order. Each lane has a common decimal
@@ -326,7 +324,6 @@ theorem mahler_cf_packed_closed_form:
   shows "mahler_cf_pack_rows source base rows =
     5*source * (((5*base)^rows - 1) div (5*base - 1))"
   by (simp only: mahler_cf_packed_geometric geometric_sum_nat[OF assms])
-
 
 definition mahler_cf_packed_stream ::
   "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat list" where

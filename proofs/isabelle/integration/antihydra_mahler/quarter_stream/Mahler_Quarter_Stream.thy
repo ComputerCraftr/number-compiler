@@ -67,8 +67,6 @@ lemma mahler_heap_pop_preserves_order:
   shows "sorted (emitted @ (x # rest))"
   using assms by (auto simp: sorted_append intro: order_trans)
 
-
-
 lemma mahler_shifted_cyclic_interval:
   fixes modulus v h a :: int
   assumes "0 < modulus" "0 \<le> v" "v < modulus"
@@ -80,7 +78,6 @@ lemma mahler_shifted_cyclic_interval:
     and "\<not> ((h \<le> t \<and> t \<le> h+a) \<and>
       (t < a \<and> h \<le> t+modulus \<and> t+modulus \<le> h+a))"
   using assms unfolding t_def by (auto split: if_splits; arith)+
-
 
 lemma mahler_wrapped_translated_runs_sorted:
   fixes low high :: "int list" and shift modulus :: int
@@ -103,14 +100,12 @@ lemma mahler_fractional_splice_strict:
     \<longleftrightarrow> 0 < right_upper \<and> 2 * shift * innovation < gain * left_upper"
   using assms by (simp add: min_less_iff_conj zero_less_mult_iff)
 
-
 lemma mahler_fractional_splice_floor_cutoff:
   fixes shift upper innovation :: nat
   assumes "0 < shift" "0 < upper"
   shows "innovation \<le> (upper - 1) div (2 * shift) \<longleftrightarrow>
     2 * shift * innovation < upper"
   using assms by (simp add: less_eq_div_iff_mult_less_eq mult.commute; arith)
-
 
 text \<open>The rank zero denotes the full reset interval. A matched greedy
 prefix advances one rank; exceeding its next digit fails immediately.\<close>
@@ -157,7 +152,6 @@ next
   then show "(LEAST i. innovation \<le> cutoff i) \<le> rank" by (rule Least_le)
 qed
 
-
 text \<open>The scaled upper endpoint has a signed intermediate value. A
 nonpositive result is an empty half-open interval and stops the walk.\<close>
 
@@ -196,7 +190,6 @@ lemma mahler_ranked_threshold_monotone:
   shows "(gain * v - 1) div denominator \<le> (gain * w - 1) div denominator"
   by (rule div_le_mono) (use assms in \<open>simp add: diff_le_mono\<close>)
 
-
 lemma mahler_greedy_scaled_step:
   fixes upper scale digit :: int
   assumes "0 < scale" "0 < upper" "upper \<le> scale"
@@ -211,7 +204,6 @@ lemma mahler_greedy_scaled_step:
     show ?thesis using assms(1-4) digits unfolding boundary_def
       by (auto simp: min_def split: if_splits; arith)
   qed
-
 
 text \<open>A finite atlas response is a clipped affine action. The integer
 nonpositive sentinel records an empty strict inlet interval. A failed atlas
@@ -243,7 +235,6 @@ lemma mahler_clipped_affine_composition:
     min (min second_cap (second_gain*first_cap-second_debt))
       (second_gain*first_gain*inlet - (second_gain*first_debt + second_debt))"
   using assms by (simp add: min_mult_distrib_left min_diff_distrib_left min.assoc algebra_simps)
-
 
 type_synonym mahler_clipped_action = "int \<times> int \<times> int"
 
@@ -286,7 +277,6 @@ next
     mahler_clipped_then_exact[OF gain, of a x] by simp
 qed
 
-
 lemma mahler_atlas_table_step:
   fixes cap correction :: int and i digit :: nat
   shows "mahler_clipped_then (3^i, cap, 2*correction)
@@ -294,7 +284,6 @@ lemma mahler_atlas_table_step:
     (3^Suc i, min (2^Suc i) (3*cap-int digit*2^Suc i),
       2*(3*correction + int digit*2^i))"
   by (simp add: mahler_clipped_then_def power_Suc algebra_simps)
-
 
 lemma mahler_atlas_zero_sentinel:
   fixes cap :: int and i digit :: nat
@@ -305,7 +294,6 @@ proof -
   have "3*cap-int digit*2^Suc i \<le> 0" using assms nonnegative by arith
   then show ?thesis by simp
 qed
-
 
 lemma mahler_clipped_run_append:
   "mahler_clipped_run (as @ bs) x = mahler_clipped_run bs (mahler_clipped_run as x)"
@@ -354,7 +342,6 @@ next
   qed
 qed
 
-
 text \<open>Six-bit suffix buckets retain the lower f bits and rotate the
 upper coordinate modulo 64. The directory model assigns each occupied list
 position a prefix rank; repeated keys remain distinguishable by position.\<close>
@@ -392,7 +379,6 @@ lemma mahler_exact_occupancy_filter:
   shows "v - bucket*q < q \<and> 0 \<le> v - bucket*q"
   using assms by (simp add: algebra_simps; arith)
 
-
 lemma mahler_occupancy_rank_step:
   fixes occupied :: "bool list"
   assumes "i < length occupied" "occupied ! i"
@@ -405,7 +391,6 @@ lemma mahler_occupancy_empty_step:
   assumes "i < length occupied" "\<not> occupied ! i"
   shows "filter id (take (Suc i) occupied) = filter id (take i occupied)"
   using assms by (simp add: take_Suc_conv_app_nth)
-
 
 lemma mahler_occupancy_rank_strict:
   fixes occupied :: "bool list"
@@ -432,7 +417,6 @@ lemma mahler_occupancy_rank_injective:
   shows "i = j"
   using assms mahler_occupancy_rank_strict[of i j occupied]
     mahler_occupancy_rank_strict[of j i occupied] by (cases "i = j"; auto; arith)
-
 
 lemma mahler_wrapped_two_windows:
   fixes modulus q high v :: int
@@ -462,7 +446,6 @@ proof -
     by (simp only: prefix step append.assoc; simp)
 qed
 
-
 lemma mahler_suffix_rotation_delta:
   fixes high delta :: int
   shows "((high+delta) mod 64 - high) mod 64 = delta mod 64"
@@ -472,7 +455,6 @@ lemma mahler_occupancy_filter_complete:
   assumes "\<forall>x \<in> set xs. P x \<longrightarrow> Q x"
   shows "filter P (filter Q xs) = filter P xs"
   using assms by (induction xs) auto
-
 
 text \<open>The kneading numerator is the scaled greedy prefix of one.
 Strict comparison determines both reset and admissibility.\<close>
@@ -535,7 +517,6 @@ proof -
   have exponent: "n-j = Suc (n-Suc j)" using assms by arith
   show ?thesis by (simp only: exponent power_Suc; simp add: algebra_simps)
 qed
-
 
 lemma mahler_kneading_numerator_bounds:
   "0 < mahler_kneading_numerator d \<and> mahler_kneading_numerator d \<le> 2^d"

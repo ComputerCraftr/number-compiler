@@ -651,7 +651,6 @@ lemma mahler_cf_temporal_residue_step:
   "(5::nat) * (5^n mod 10^cut) mod 10^cut = 5^(Suc n) mod 10^cut"
   by (simp add: mod_mult_right_eq)
 
-
 theorem cf_half_row_mod5:
   assumes bounds: "4 \<le> c" "c \<le> n" "w \<le> c"
   shows "cf_int_matrix_mod 5 (mahler_cf_integer_word (mahler_cf_temporal_row c w (n + 2^(c-3)))) =

@@ -261,7 +261,6 @@ theorem mahler_cf_guard_compiler_correct:
   unfolding mahler_cf_guard_compile_def
   by (rule mahler_cf_guard_fold_invariant[OF mahler_cf_guard_initial_invariant])
 
-
 lemma mahler_cf_guard_fold_word:
   "cf_word (foldl mahler_cf_guard_step st batches) =
     cf_word st @ concat (map mahler_cf_batch_word batches)"

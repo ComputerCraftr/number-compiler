@@ -83,7 +83,6 @@ lemma jet_shift_add:
   "jet_shift L (jet_add a b) = jet_add (jet_shift L a) (jet_shift L b)"
   by (simp add: jet_shift_def jet_add_def algebra_simps)
 
-
 lemma jet_add_reduction:
   "jet_reduce (jet_add (jet_reduce a) (jet_reduce b)) = jet_reduce (jet_add a b)"
   by (simp add: jet_reduce_def jet_add_def mod_simps)

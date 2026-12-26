@@ -135,7 +135,6 @@ proof -
     using child bounds0 bounds1 by simp
 qed
 
-
 fun mahler_cf_extend ::
   "real \<times> real \<times> real \<times> real \<Rightarrow> nat \<Rightarrow>
     real \<times> real \<times> real \<times> real" where
@@ -145,7 +144,6 @@ fun mahler_cf_extend ::
 definition mahler_cf_prefix ::
   "nat list \<Rightarrow> real \<times> real \<times> real \<times> real" where
   "mahler_cf_prefix digits = fold (\<lambda>digit state. mahler_cf_extend state digit) digits (1,0,0,1)"
-
 
 fun mahler_cf_matrix_coordinates ::
   "nat ordered_matrix2 \<Rightarrow> real \<times> real \<times> real \<times> real" where
@@ -197,7 +195,6 @@ proof -
   then show "0 < q" "0 \<le> r"
     using assms by (simp_all add: mahler_cf_prefix_def)
 qed
-
 
 lemma mahler_cf_extend_nonsingular:
   fixes q r p s :: real
@@ -390,7 +387,6 @@ proof -
     by (simp add: append.assoc)
 qed
 
-
 text \<open>A source issuer supplies the chronological sequence of nested
 physical prefixes. The skip and search conclusions hold for that sequence
 without storing an occurrence word in an action identity.\<close>
@@ -519,7 +515,6 @@ proof -
   show "index \<le> h" using before present by (meson not_le)
 qed
 
-
 theorem mahler_cf_source_consumer_first_decisive:
   fixes gain innovation denominator :: real and prefix source :: "nat list"
     and is_complete :: bool and available :: nat
@@ -575,7 +570,6 @@ theorem mahler_cf_source_consumer_skip:
       \<not> mahler_cf_prefix_decides (prefix @ take i source)
         gain innovation denominator is_complete"
   using assms mahler_cf_physical_take_monotone by blast
-
 
 theorem mahler_cf_budget_unknown:
   "mahler_cf_first_decisive decided limit = None \<longleftrightarrow>
@@ -634,7 +628,6 @@ proof -
   qed
   show ?thesis using guard_iff_endpoint_bounds[OF admissible, of D extent] all by blast
 qed
-
 
 lemma mahler_cf_pulled_boundary:
   fixes q r p s u v n d :: real

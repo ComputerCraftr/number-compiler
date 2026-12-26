@@ -98,7 +98,6 @@ text \<open>The positive-prefix witnesses depend on the horizon. They do not
 supply one positive real safe at every horizon. They rule out a uniform finite
 exhaustion bound over all positive sources.\<close>
 
-
 text \<open>The root-shell coordinate is theta=2t=r^2. These definitions
 transport the actual source-selected guard, not an anonymous branch word.
 They are the real-valued specification of the exact rational guarded affine
@@ -145,7 +144,6 @@ proof -
     using source_event_exact_guard[OF assms(1) t, of k]
     unfolding root_shell_guard_def by (simp add: algebra_simps; linarith)
 qed
-
 
 theorem root_shell_source7_first_guard:
   "root_shell_guard 7 1 theta \<longleftrightarrow> 2/3 \<le> theta \<and> theta < 1"

@@ -8,7 +8,6 @@ The fractional coordinate is retained separately as a half-open interval.
 This finite example is the source-admitted two-copy 60/40 row used by the
 publisher. It does not assert a future for an arbitrary graph port.\<close>
 
-
 text \<open>Two sources separated by twenty complete dyadic cylinders have
 the same ordered integer digit and tens-parity ports, as well as the same
 fractional phase at every earlier position.\<close>
@@ -43,7 +42,6 @@ proof -
     using guard_high_fiber_translation[of D N "20*k" t]
     by (simp add: mult.commute)
 qed
-
 
 lemma mahler_graph_even_port_swap:
   fixes x y :: nat
@@ -173,7 +171,6 @@ proof -
       fractional_endpoint D j t < 1/10" if "j \<le> ?n" for j
     by (rule fraction_bounds[OF that])
 qed
-
 
 theorem mahler_graph_issued_powered_row:
   fixes D m :: nat and t :: real

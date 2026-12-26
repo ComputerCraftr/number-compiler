@@ -185,7 +185,6 @@ definition collatz_event_exponent :: "nat \<Rightarrow> nat \<Rightarrow> bool" 
   "collatz_event_exponent H q \<longleftrightarrow>
     odd H \<and> (\<exists>u. 3*H+1 = 2^q*u \<and> odd u)"
 
-
 text \<open>
   The odd-then-zero observation is not the source-safety selector. At source
   one their canonical exponents are respectively two and one. These finite

@@ -73,7 +73,6 @@ proof -
   finally show ?thesis .
 qed
 
-
 text \<open>The clipped upper word keeps the dyadic remainder of the original
 source.  Cancelling the settled powers of five before division preserves the
 same physical decimal digits and the subsequent ordered row consumer.\<close>
@@ -125,7 +124,6 @@ theorem mahler_cf_spatial_clipped_suffix_append:
         (5^columns * (5^((exponent-columns) mod
            dyadic_unit_phase_period 5 columns) mod 2^columns)))))"
   by (simp only: mahler_cf_word_append mahler_cf_settled_low_suffix[OF assms(1,2)])
-
 
 lemma mahler_cf_settled_low_return:
   fixes columns offset :: nat
@@ -373,7 +371,6 @@ proof -
   qed
 qed
 
-
 lemma mahler_cf_low_source_half_shift_three:
   assumes "3 \<le> n"
   shows "mahler_cf_word (mahler_cf_decimal_digits 3 (5^n mod 10^3)) =
@@ -408,7 +405,6 @@ coprimality assumption when 5 divides it.\<close>
 fun cf_observe :: "int \<Rightarrow> int \<Rightarrow> int \<Rightarrow> int \<Rightarrow> nat ordered_matrix2 \<Rightarrow> int" where
   "cf_observe u v w z (Ordered_Matrix2 a b c d) =
     u * int a + v * int b + w * int c + z * int d"
-
 
 fun cf_observe_int :: "int \<Rightarrow> int \<Rightarrow> int \<Rightarrow> int \<Rightarrow> int ordered_matrix2 \<Rightarrow> int" where
   "cf_observe_int u v w z (Ordered_Matrix2 a b c d) = u*a+v*b+w*c+z*d"
@@ -464,8 +460,6 @@ proof -
   show ?thesis unfolding difference using sign dvd by auto
 qed
 
-
-
 lemma cf_half_common_ordered_word:
   fixes m u v w z :: int and d d' :: nat
   assumes sign: "int d' - int d = 5 \<or> int d' - int d = -5"
@@ -500,7 +494,6 @@ proof -
   show "(y div p) mod 10 = ((x div p) + 5) mod 10"
     using positive by (simp add: split rearrange)
 qed
-
 
 lemma cf_half_digit_sign:
   fixes d d' :: nat
@@ -660,7 +653,6 @@ proof -
   qed
 qed
 
-
 lemma cf_25_singleton_actions:
   "mahler_cf_digit 2 = Ordered_Matrix2 3 1 1 0"
   "mahler_cf_digit 5 = Ordered_Matrix2 6 1 1 0"
@@ -730,7 +722,6 @@ next
         cf_source_four_phase[of "n+2"] n by (simp only: idx; simp)
   qed
 qed
-
 
 ML \<open>
   val checked = @{thms mahler_cf_settled_clipped_row mahler_cf_clipped_row_ordered_consumer cf_half_phase_unit cf_context_half_observer_delta cf_four_column_lattice mahler_cf_low_source_half_shift_three mahler_cf_lift_separation mahler_cf_ordered_row_moore_id

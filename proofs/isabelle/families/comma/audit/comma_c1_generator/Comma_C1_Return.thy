@@ -13,17 +13,14 @@ fun comma_c1_count :: "comma_c1_phase \<Rightarrow> nat \<Rightarrow> nat" where
 | "comma_c1_count C (Suc n) = comma_c1_count C n +
       (if comma_c1 (comma_c1_iter n C) then 1 else 0)"
 
-
 lemma comma_c1_count_zero:
   "comma_c1_count C 0 = 0"
   by simp
-
 
 lemma comma_c1_count_suc:
   "comma_c1_count C (Suc n) = comma_c1_count C n +
       (if comma_c1 (comma_c1_iter n C) then 1 else 0)"
   by simp
-
 
 lemma comma_c1_iter_add:
   "comma_c1_iter (m + n) C = comma_c1_iter n (comma_c1_iter m C)"
@@ -34,7 +31,6 @@ next
   case (Suc n)
   then show ?case by (simp add: add.assoc)
 qed
-
 
 lemma comma_c1_count_add:
   "comma_c1_count C (m + n) =
@@ -50,13 +46,11 @@ next
   show ?case using Suc.IH iter by (simp add: add.assoc)
 qed
 
-
 lemma comma_c1_iter_closed:
   assumes "comma_c1_phase_admitted C"
   shows "comma_c1_phase_admitted (comma_c1_iter n C)"
   using assms
   by (induction n) (simp_all add: comma_c1_step_closed)
-
 
 lemma comma_c1_iter_physical:
   assumes admitted: "comma_c1_phase_admitted C"
@@ -99,7 +93,6 @@ next
     by (simp add: comma_c1_count_suc algebra_simps)
 qed
 
-
 lemma comma_c1_count_displacement:
   assumes admitted: "comma_c1_phase_admitted C"
   shows "comma_c1_count C n =
@@ -137,7 +130,6 @@ definition comma_c1_displacement_prefix ::
      in n div L * comma_finite_period f d +
           comma_period_displacement f d (n mod L))"
 
-
 lemma comma_c1_displacement_prefix_refines:
   assumes "comma_c1_phase_admitted C"
   shows "comma_c1_displacement_prefix C n =
@@ -168,7 +160,6 @@ proof -
     using finite repeated by (simp add: Let_def)
 qed
 
-
 lemma comma_c1_cycle_tail_below_ten:
   assumes admitted: "comma_c1_phase_admitted C"
   shows "n mod comma_cycle_length (c1_sector C) < 10"
@@ -194,7 +185,6 @@ definition comma_c1_return :: "comma_c1_phase \<Rightarrow> nat \<Rightarrow> co
   "comma_c1_return C n =
     \<lparr>c1_target = comma_c1_iter n C, c1_count = comma_c1_count C n\<rparr>"
 
-
 lemma comma_c1_count_complete_cycles:
   assumes admitted: "comma_c1_phase_admitted C"
   shows "comma_c1_count C n =
@@ -203,7 +193,6 @@ lemma comma_c1_count_complete_cycles:
   using comma_c1_count_displacement[OF admitted, of n]
     comma_c1_displacement_prefix_refines[OF admitted, of n]
   by simp
-
 
 lemma comma_c1_return_displacement:
   assumes admitted: "comma_c1_phase_admitted C"
@@ -258,7 +247,6 @@ proof -
     using target count by simp
 qed
 
-
 lemma comma_c1_return_complete_cycles:
   assumes admitted: "comma_c1_phase_admitted C"
   shows "comma_c1_return C n =
@@ -277,7 +265,6 @@ proof -
     using comma_c1_return_displacement[OF admitted, of n] displacement
     by simp
 qed
-
 
 text \<open>The executable constructor uses complete cycles and a bounded tail.
 The iterated return above is its specification, not its evaluation recipe.\<close>
@@ -319,11 +306,9 @@ proof -
       balance quotient remainder phase)
 qed
 
-
 lemma comma_c1_return_zero:
   "comma_c1_return C 0 = \<lparr>c1_target = C, c1_count = 0\<rparr>"
   by (simp add: comma_c1_return_def)
-
 
 lemma comma_c1_return_one:
   "comma_c1_return C 1 =
@@ -338,7 +323,6 @@ definition comma_c1_return_compose ::
          B = comma_c1_return (c1_target A) n
      in \<lparr>c1_target = c1_target B,
           c1_count = c1_count A + c1_count B\<rparr>)"
-
 
 lemma comma_c1_return_compose_exact:
   "comma_c1_return_compose C m n = comma_c1_return C (m + n)"
@@ -357,7 +341,6 @@ proof -
     using target count by (simp add: comma_c1_return_def Let_def)
 qed
 
-
 lemma comma_c1_return_add:
   "comma_c1_return C (m + n) = comma_c1_return_compose C m n"
   by (simp add: comma_c1_return_compose_exact)
@@ -369,7 +352,6 @@ fun comma_c1_power2 :: "nat \<Rightarrow> comma_c1_phase \<Rightarrow> comma_c1_
          B = comma_c1_power2 k (c1_target A)
      in \<lparr>c1_target = c1_target B,
           c1_count = c1_count A + c1_count B\<rparr>)"
-
 
 lemma comma_c1_power2_exact:
   "comma_c1_power2 k C = comma_c1_return C (2 ^ k)"
@@ -401,7 +383,6 @@ definition comma_c1_source_admitted ::
 text \<open>This is strict interior admission, not a classifier at a fork.
 It reserves the competing-child seam, including the 118 to 199/200 fork.\<close>
 
-
 lemma comma_c1_source_guard:
   assumes admitted: "comma_c1_source_admitted C H p n" and positive: "0<n"
   shows "comma_phase_max_guard (c1_sector C)
@@ -419,7 +400,6 @@ proof -
   show ?thesis using admitted positive displacement guard
     by (simp add: comma_c1_source_admitted_def)
 qed
-
 
 lemma comma_c1_source_unique_child:
   assumes admitted: "comma_c1_source_admitted C H p n" and within: "j<n"
@@ -442,7 +422,6 @@ proof -
       v = comma_fixed_iter (c1_sector C) (Suc j) k"
     by (rule comma_phase_guard_unique_step(2)[OF source exponent guard within])
 qed
-
 
 lemma comma_c1_source_endpoint:
   assumes admitted: "comma_c1_source_admitted C H p n"
@@ -467,8 +446,6 @@ proof -
   note exact = comma_c1_iter_physical[OF phase, where H=H and n=n]
   show ?thesis using sector exact by (simp add: comma_c1_return_def)
 qed
-
-
 
 lemma comma_c1_source_path:
   assumes admitted: "comma_c1_source_admitted C H p n"

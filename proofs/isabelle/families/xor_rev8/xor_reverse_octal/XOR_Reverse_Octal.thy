@@ -164,7 +164,6 @@ proof -
     using carries by (elim disjE; simp add: xor_oct_carry3_def)
 qed
 
-
 text \<open>
 The following ordered block law uses units-first lists. Each source pair
 contains a physical source digit and the aligned digit of its reversal.
@@ -234,7 +233,6 @@ proof -
     by (simp add: xor_oct_block_def xor_oct_mul_append left right zip_append[OF length])
 qed
 
-
 definition xor_oct_pair_block ::
   "nat list \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<times> nat \<times> nat list" where
   "xor_oct_pair_block ds c9 c3 =
@@ -266,7 +264,6 @@ lemma xor_oct_product_cell_exact:
   fixes m d c :: nat
   shows "m * d + c = ((m * d + c) mod 8) + 8 * ((m * d + c) div 8)"
   by simp
-
 
 lemma xor_oct_mul_exact:
   "m * xor_oct_value ds + c =
@@ -343,7 +340,6 @@ lemma xor_oct_extent_append:
 lemma xor_oct_physical_reflection_length:
   "length (zip ds (rev ds)) = length ds"
   by simp
-
 
 lemma xor_oct_value_zeroes:
   assumes "\<forall>d\<in>set ds. d = 0"

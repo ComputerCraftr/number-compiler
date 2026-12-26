@@ -13,7 +13,6 @@ lemma cf_rotor_matching_drive_step:
       gain * (q*a - d*r) \<longleftrightarrow> physical_wrap = rotor_wrap"
   using assms by (simp add: algebra_simps mult_eq_0_iff; blast)
 
-
 text \<open>The signed threshold search moves backward through the inverse
 phase. Each capacity is monotone in the distance from the terminal cut.\<close>
 

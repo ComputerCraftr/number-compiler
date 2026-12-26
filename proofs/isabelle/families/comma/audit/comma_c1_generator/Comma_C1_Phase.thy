@@ -29,17 +29,14 @@ definition comma_c1_step :: "comma_c1_phase \<Rightarrow> comma_c1_phase" where
       c1_mod4 = (3 * c1_mod4 C + c1_sector C) mod 4,
       c1_mod25 = (11 * c1_mod25 C + c1_sector C) mod 25\<rparr>"
 
-
 lemma comma_c1_decode_mod4_divides: "(4::nat) dvd 100"
   by simp
-
 
 lemma comma_c1_decode_mod4_coefficients:
   fixes q4 q25 :: nat
   shows
   "25 * q4 + 76 * q25 = q4 + 4 * (6 * q4 + 19 * q25)"
   by (simp add: algebra_simps; arith)
-
 
 lemma comma_c1_decode_mod4_raw:
   fixes q4 q25 :: nat
@@ -60,24 +57,20 @@ proof -
     by (simp only: comma_c1_decode_mod4_coefficients residue)
 qed
 
-
 lemma comma_c1_decode_mod4:
   "comma_c1_decode q4 q25 mod 4 = q4 mod 4"
   unfolding comma_c1_decode_def
   by (simp only: mod_mod_cancel[OF comma_c1_decode_mod4_divides]
       comma_c1_decode_mod4_raw)
 
-
 lemma comma_c1_decode_mod25_divides: "(25::nat) dvd 100"
   by simp
-
 
 lemma comma_c1_decode_mod25_coefficients:
   fixes q4 q25 :: nat
   shows
   "25 * q4 + 76 * q25 = q25 + 25 * (q4 + 3 * q25)"
   by (simp add: algebra_simps; arith)
-
 
 lemma comma_c1_decode_mod25_raw:
   fixes q4 q25 :: nat
@@ -98,14 +91,11 @@ proof -
     by (simp only: comma_c1_decode_mod25_coefficients residue)
 qed
 
-
 lemma comma_c1_decode_mod25:
   "comma_c1_decode q4 q25 mod 25 = q25 mod 25"
   unfolding comma_c1_decode_def
   by (simp only: mod_mod_cancel[OF comma_c1_decode_mod25_divides]
       comma_c1_decode_mod25_raw)
-
-
 
 lemma comma_c1_decode_residue_expansion:
   fixes x :: nat
@@ -135,7 +125,6 @@ proof -
   with scale4 scale76 show ?thesis
     by (simp add: algebra_simps; arith)
 qed
-
 
 lemma comma_c1_decode_residue:
   "comma_c1_decode (x mod 4) (x mod 25) = x mod 100"
@@ -185,7 +174,6 @@ proof -
   qed
   show ?thesis by (simp add: comma_c1_decode_def congruent)
 qed
-
 
 lemma comma_c1_decode_roundtrip:
   assumes "q4 < 4" "q25 < 25"
@@ -255,7 +243,6 @@ proof -
     using decode y4 y25 by simp
 qed
 
-
 lemma comma_c1_step_refines_phase_step:
   assumes "x < 100" "C = comma_c1_phase_of f x"
   shows "comma_c1_decode (c1_mod4 (comma_c1_step C))
@@ -294,7 +281,6 @@ proof -
   qed
   show ?thesis using phase low decimal by simp
 qed
-
 
 definition comma_c0 :: "comma_c1_phase \<Rightarrow> bool" where
   "comma_c0 C \<longleftrightarrow>
@@ -404,7 +390,6 @@ proof -
     using crt c1quot split by simp
 qed
 
-
 lemma comma_decimal_high_mod10 [simp]:
   fixes H x :: nat
   shows "(100 * H + x) mod 10 = x mod 10"
@@ -508,7 +493,6 @@ next
   show ?case using step_digit append successor by simp
 qed
 
-
 lemma comma_c0_mechanical_step:
   assumes "1 \<le> c1_sector C" "c1_sector C \<le> 9"
   shows "(comma_c1_decode (c1_mod4 C) (c1_mod25 C) mod 10 +
@@ -556,7 +540,6 @@ proof -
     by (simp add: algebra_simps)
   show ?thesis by (simp only: succ carry quotient)
 qed
-
 
 ML \<open>
   val checked = @{thms comma_c1_decode_residue comma_c1_step_closed

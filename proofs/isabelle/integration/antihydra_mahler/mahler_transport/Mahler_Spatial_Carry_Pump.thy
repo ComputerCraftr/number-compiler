@@ -186,7 +186,6 @@ proof -
   show ?thesis by (simp only: exact split div_mult_mult1_if; simp)
 qed
 
-
 text \<open>
   Two centered Mahler steps expose a radix-four source fiber. The multiplier
   nine is a spatial carry action on that fiber, not a supplied temporal event
@@ -336,7 +335,6 @@ proof -
     and "mahler_orbit r 2 \<in> {0,3,5,8}"
     by (auto simp: mahler_radix_four_two_steps mahler_D_step_def)
 qed
-
 
 text \<open>
   Executable nine-port first-hole classification. A complete left summary is

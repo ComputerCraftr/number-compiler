@@ -37,11 +37,9 @@ definition comma_c1_suffix_delta :: "nat \<Rightarrow> nat \<Rightarrow> nat" wh
 definition comma_c1_digit_extra :: "nat \<Rightarrow> nat \<Rightarrow> nat" where
   "comma_c1_digit_extra d delta = (if 10 \<le> d + delta mod 10 then 1 else 0)"
 
-
 lemma comma_c1_suffix_delta_bound:
   "comma_c1_suffix_delta x y < 100"
   by (simp add: comma_c1_suffix_delta_def)
-
 
 lemma comma_c1_suffix_delta_borrow:
   assumes "x < 100" "y < 100"
@@ -71,7 +69,6 @@ next
   qed
   show ?thesis using b d le by arith
 qed
-
 
 lemma comma_c1_borrow_digit_identity:
   assumes xa: "xA < 100" and xb: "xB < 100"
@@ -111,7 +108,6 @@ proof -
   show ?thesis using digit_mod tq e_eq split by arith
 qed
 
-
 lemma comma_c1_borrow_balance_arithmetic:
   fixes xA xB d sA sB r t b e f :: nat
   assumes input: "xB + 100 * b = xA + d"
@@ -120,7 +116,6 @@ lemma comma_c1_borrow_balance_arithmetic:
   shows "xB + 10 * sB + f + 1 + 100 * (t + b + e) =
       xA + 10 * sA + f + 11 * d + 1"
   using input digits split by arith
-
 
 lemma comma_c1_borrow_raw_balance:
   assumes xa: "xA < 100" and xb: "xB < 100" and fpos: "1 \<le> f" and f: "f \<le> 8"
@@ -148,7 +143,6 @@ proof -
     by (simp add: algebra_simps)
 qed
 
-
 lemma comma_c1_borrow_output_balance_arithmetic:
   fixes rawA rawB cA cB xA xB b' delta' u offset :: nat
   assumes step: "rawB + 100 * u = rawA + offset"
@@ -157,7 +151,6 @@ lemma comma_c1_borrow_output_balance_arithmetic:
     and borrow: "xB + 100 * b' = xA + delta'"
   shows "offset + 100 * (cA + b') = delta' + 100 * (cB + u)"
   using step splitA splitB borrow by arith
-
 
 lemma comma_c1_borrow_output_balance:
   assumes xa: "xA < 100" and xb: "xB < 100" and fpos: "1 \<le> f" and f: "f \<le> 8"
@@ -197,7 +190,6 @@ proof -
         OF raw_associated a_split b_split out])
   show ?thesis using projected by (simp only: add.assoc)
 qed
-
 
 lemma comma_c1_borrow_delta_step:
   assumes xa: "xA < 100" and xb: "xB < 100" and fpos: "1 \<le> f" and f: "f \<le> 8"
@@ -247,7 +239,6 @@ proof -
       leftmod rightmod by simp
   then show ?thesis by simp
 qed
-
 
 lemma comma_c1_borrow_innovation_exact:
   assumes xa: "xA < 100" and xb: "xB < 100" and fpos: "1 \<le> f" and f: "f \<le> 8"
@@ -307,7 +298,6 @@ definition comma_c1_borrow_innovation ::
           (c1_mod25 (comma_c1_iter n P)))
         (comma_c1_decode (c1_mod4 (comma_c1_iter n Q))
           (c1_mod25 (comma_c1_iter n Q))))"
-
 
 lemma comma_c1_borrow_innovation_add:
   "comma_c1_borrow_innovation P Q (m + n) =
@@ -374,7 +364,6 @@ lemma comma_c1_borrow_ledger_append:
   unfolding comma_c1_borrow_ledger_def
   by (simp only: comma_c1_borrow_innovation_word_append
       blank_ledger_word_append)
-
 
 definition comma_c1_borrow_step_innovation_formula ::
     "comma_c1_phase \<Rightarrow> comma_c1_phase \<Rightarrow> int" where

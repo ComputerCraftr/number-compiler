@@ -23,7 +23,6 @@ locale comma_future_selector =
       r \<in> set (children q) \<Longrightarrow> r \<noteq> selected q \<Longrightarrow> dead r"
 begin
 
-
 lemma dead_terminates:
   assumes "valid q" "dead q"
   shows "comma_all_branches_terminate children q"
@@ -48,7 +47,6 @@ proof (induction q rule: wf_induct_rule[OF wellfounded, case_names less])
   qed
 qed
 
-
 lemma selected_orbit_live:
   assumes "valid q" "\<not> dead q"
   shows "valid ((selected ^^ n) q) \<and> \<not> dead ((selected ^^ n) q)"
@@ -65,7 +63,6 @@ next
   show ?case using admitted live by (simp add: funpow_Suc_right)
 qed
 
-
 lemma live_infinite_path:
   assumes "valid q" "\<not> dead q"
   shows "\<exists>path :: nat \<Rightarrow> 'a. path 0 = q \<and>
@@ -80,13 +77,11 @@ proof -
   show ?thesis by (rule exI[of _ ?path], rule conjI) (simp, rule edges)
 qed
 
-
 lemma live_not_terminating:
   assumes "valid q" "\<not> dead q"
   shows "\<not> comma_all_branches_terminate children q"
   using live_infinite_path[OF assms] comma_termination_excludes_infinite_path[where children=children and q=q]
   by blast
-
 
 lemma selector_complete:
   assumes "valid q"
@@ -96,7 +91,6 @@ lemma selector_complete:
   using dead_terminates[OF assms] live_not_terminating[OF assms]
     live_infinite_path[OF assms] comma_termination_excludes_infinite_path[where children=children and q=q]
   by blast
-
 
 lemma selected_unique_nonterminating:
   assumes admitted: "valid q" and live: "\<not> dead q"

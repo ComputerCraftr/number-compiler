@@ -196,7 +196,6 @@ theorem fractional_step_diamond_action:
   by (cases D rule: nat_mod_two_cases;
       simp add: fractional_endpoint_def mahler_D_step_def algebra_simps mod_Suc)
 
-
 text \<open>The executable constructor checks the routing equation below after
 solving its congruence. These rules preserve endpoint and complete prefix
 admission, including empty intervals, for all represented high fibers.\<close>
@@ -908,7 +907,6 @@ lemma mahler_step_doubled:
   by (cases D rule: nat_mod_two_cases;
       simp add: mahler_D_step_def algebra_simps mod_Suc)
 
-
 theorem source_selected_event_endpoint:
   assumes "odd u"
   shows "2*mahler_orbit (2^k*u) (Suc k) = 3^(Suc k)*u + 1"
@@ -938,7 +936,6 @@ proof -
     by (simp only: mahler_orbit.simps at_k mahler_step_doubled parity power_Suc mult.assoc)
 qed
 
-
 theorem source_selected_diamond_event:
   assumes "odd u"
   shows "4*fractional_endpoint (2^k*u) (Suc k) t = (3/2)^(Suc k)*(4*t)-2"
@@ -955,7 +952,6 @@ proof -
   show ?thesis unfolding fractional_endpoint_def
     using endpoint by (simp only: distrib_right scaled; simp add: algebra_simps; linarith)
 qed
-
 
 ML \<open>
   val _ = if null (Thm_Deps.all_oracles

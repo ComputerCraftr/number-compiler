@@ -260,7 +260,6 @@ lemma mahler_three_boundary_coordinates:
   "mahler_boundary_coordinates [True,False,False,True,False,True]=(35,93)"
   by (simp_all add: mahler_boundary_coordinates_def mahler_signed_carry_def)
 
-
 fun mahler_source_word :: "nat \<Rightarrow> nat \<Rightarrow> bool list" where
   "mahler_source_word D 0=[]"
 | "mahler_source_word D (Suc n)=mahler_source_word D n@[odd (mahler_orbit D n)]"

@@ -37,7 +37,6 @@ theorem mahler_cf_pow5_word_consumer:
   by (induction n) (auto simp: mahler_cf_mul5_word_value
       mahler_cf_mul5_word_digits power_Suc)
 
-
 text \<open>The selected-inlet compiler follows these shared ordered word laws.
 Only the inlet reached by the source is needed at a concatenation; a repeated
 nonempty word uses its first response followed by the stable response.\<close>
@@ -172,7 +171,6 @@ proof -
     by (simp only: step mahler_cf_pow5_word_consumer)
 qed
 
-
 text \<open>After the five-primary transient, a decimal suffix is a five
 power times its independently demanded dyadic residue.\<close>
 
@@ -255,7 +253,6 @@ proof -
     by (rule mod_mult_eq[symmetric])
   then show ?thesis using inv by (simp add: mult.assoc mod_mult_left_eq)
 qed
-
 
 ML \<open>
   val checked = @{thms mahler_cf_mul5_word_value mahler_cf_mul5_word_digits

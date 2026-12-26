@@ -12,7 +12,6 @@ definition comma_c1_mod25_raw :: "nat \<Rightarrow> nat \<Rightarrow> nat \<Righ
   "comma_c1_mod25_raw f q n =
     (1 + 10 * n) * q + f * (n + 5 * n * (n - 1))"
 
-
 lemma comma_c1_mod25_raw_succ:
   fixes f q n :: nat
   shows "11 * comma_c1_mod25_raw f q n + f =
@@ -20,14 +19,12 @@ lemma comma_c1_mod25_raw_succ:
       25 * (4 * n * q + 2 * n * (n - 1) * f)"
   by (cases n) (simp_all add: comma_c1_mod25_raw_def algebra_simps)
 
-
 lemma comma_c1_mod25_raw_shift25:
   fixes f q n :: nat
   shows "comma_c1_mod25_raw f q (n + 25) =
     comma_c1_mod25_raw f q n +
       25 * (10 * q + f * (10 * n + 121))"
   by (cases n) (simp_all add: comma_c1_mod25_raw_def algebra_simps)
-
 
 lemma comma_c1_mod25_raw_period_under50:
   fixes f q t :: nat
@@ -68,7 +65,6 @@ proof -
     show ?thesis using t_eq shift_mod by simp
   qed
 qed
-
 
 lemma comma_c1_mod25_iter_formula:
   assumes admitted: "comma_c1_phase_admitted C"
@@ -124,7 +120,6 @@ next
     using qstep Suc.IH absorb polynomial_mod by simp
 qed
 
-
 lemma comma_c1_mod4_first:
   fixes f q :: nat
   assumes "q < 4"
@@ -158,7 +153,6 @@ next
   show ?thesis using raw residue by simp
 qed
 
-
 lemma comma_c1_mod4_second:
   fixes f q :: nat
   assumes "q < 4"
@@ -185,7 +179,6 @@ proof -
   also have "... = q" using qbound multiple by simp
   finally show ?thesis .
 qed
-
 
 lemma comma_c1_mod4_iter_parity:
   assumes admitted: "comma_c1_phase_admitted C"
@@ -235,7 +228,6 @@ definition comma_c1_advance :: "comma_c1_phase \<Rightarrow> nat \<Rightarrow> c
                      else (c1_sector C + 4 - c1_mod4 C) mod 4),
           c1_mod25 = comma_c1_mod25_raw (c1_sector C) (c1_mod25 C) e mod 25\<rparr>)"
 
-
 lemma comma_c1_advance_refines_residue:
   assumes admitted: "comma_c1_phase_admitted C"
   shows "comma_c1_advance C n = comma_c1_iter (n mod 50) C"
@@ -263,7 +255,6 @@ proof -
     by (cases C) (simp add: comma_c1_advance_def Let_def)
 qed
 
-
 lemma comma_c1_mod25_raw50:
   fixes f q :: nat
   shows "comma_c1_mod25_raw f q 50 mod 25 = q mod 25"
@@ -279,7 +270,6 @@ proof -
   also have "... = q mod 25" using multiple by simp
   finally show ?thesis using raw by simp
 qed
-
 
 lemma comma_c1_iter_period50:
   assumes admitted: "comma_c1_phase_admitted C"
@@ -302,7 +292,6 @@ proof -
     by (rule comma_c1_phase.equality) (simp_all add: sector q4 q25)
 qed
 
-
 lemma comma_c1_iter_commute:
   "comma_c1_iter m (comma_c1_iter n C) =
     comma_c1_iter n (comma_c1_iter m C)"
@@ -315,7 +304,6 @@ proof -
     by (rule comma_c1_iter_add)
   show ?thesis using left right by (simp add: add.commute)
 qed
-
 
 lemma comma_c1_iter_multiple50:
   assumes period: "comma_c1_iter 50 C = C"
@@ -341,7 +329,6 @@ next
   show ?case using step Suc.IH exponent by (simp add: add.commute)
 qed
 
-
 lemma comma_c1_iter_mod50:
   assumes admitted: "comma_c1_phase_admitted C"
   shows "comma_c1_iter n C = comma_c1_iter (n mod 50) C"
@@ -362,7 +349,6 @@ proof -
     using split composition by metis
   show ?thesis using composed cycles by simp
 qed
-
 
 lemma comma_c1_count_multiple50:
   assumes admitted: "comma_c1_phase_admitted C"
@@ -386,7 +372,6 @@ next
     by (simp add: algebra_simps)
 qed
 
-
 lemma comma_c1_iter_period1600:
   assumes admitted: "comma_c1_phase_admitted C"
   shows "comma_c1_iter (n + 1600) C = comma_c1_iter n C"
@@ -408,7 +393,6 @@ proof -
     by (rule comma_c1_iter_add)
   show ?thesis using composition period1600 by simp
 qed
-
 
 lemma comma_c1_count_mod32_period1600:
   assumes admitted: "comma_c1_phase_admitted C"
@@ -435,7 +419,6 @@ proof -
   show ?thesis by (simp only: total mod_mult_self2)
 qed
 
-
 lemma comma_c1_return_pair_period1600:
   assumes admitted: "comma_c1_phase_admitted C"
   shows "c1_target (comma_c1_return C (n + 1600)) =
@@ -455,7 +438,6 @@ proof -
     by (simp add: comma_c1_return_def)
   show ?thesis using target count by simp
 qed
-
 
 lemma comma_c1_quotient_modulus:
   fixes A P M :: nat
@@ -568,7 +550,6 @@ lemma comma_c1_return_mod1600:
     comma_c1_count_mod32_mod1600[OF admitted, of n]
   by (simp add: comma_c1_return_def)
 
-
 lemma comma_c1_advance_refines_iter:
   assumes admitted: "comma_c1_phase_admitted C"
   shows "comma_c1_advance C n = comma_c1_iter n C"
@@ -579,7 +560,6 @@ proof -
     by (rule comma_c1_iter_mod50[OF admitted])
   show ?thesis using residue period by simp
 qed
-
 
 definition comma_c1_powered_return ::
   "comma_c1_phase \<Rightarrow> nat \<Rightarrow> comma_c1_return" where
@@ -607,7 +587,6 @@ proof -
     unfolding comma_c1_powered_return_def
     using target count by (simp add: Let_def comma_c1_return_def)
 qed
-
 
 lemma comma_c1_advance_remainder:
   fixes n :: nat

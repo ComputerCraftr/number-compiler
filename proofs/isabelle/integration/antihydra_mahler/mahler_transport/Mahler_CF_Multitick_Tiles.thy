@@ -127,7 +127,6 @@ lemma mahler_cf_adjacent_padding:
     mahler_cf_adjacent_columns[of 0 digits]
   by (simp add: mahler_cf_full_step_def append_assoc)
 
-
 fun mahler_cf_adjacent_iter :: "nat \<Rightarrow> nat list \<Rightarrow> nat list" where
   "mahler_cf_adjacent_iter 0 digits = digits"
 | "mahler_cf_adjacent_iter (Suc n) digits =
