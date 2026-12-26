@@ -144,3 +144,85 @@ def test_xor_binding_join_rejects_tampering(
     modified_link = dict(link, xor_binding_object_sha256="0" * 64)
     with pytest.raises(ValueError, match="link provenance"):
         verify(record, [modified_link])
+
+
+def test_emitted_xor_theory_requires_exact_authenticated_bytes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from devtools.verification import clang_xor_word_hol as hol
+
+    root = Path(__file__).resolve().parents[2]
+    tree = clang_ast("octal_word::one_row", source=_HEADER, cwd=root)
+    template = (root / hol._TEMPLATE).read_text()
+    theory = hol.render_octal_word_theory(template, tree)
+    digits, outlet = hol.elaborate_octal_one_row(tree)
+    wheel = tmp_path / "test.whl"
+    wheel.write_bytes(b"wheel")
+    member = "number_compiler/kernels/_reverse_quotients.test.so"
+    linked = b"linked"
+    commit = "a" * 40
+    xor = {
+        "schema": 1,
+        "source_commit": commit,
+        "source_tree": "b" * 40,
+        "wheel_sha256": _sha(wheel.read_bytes()),
+        "wheel_member": member,
+        "wheel_member_sha256": _sha(linked),
+        "ast": tree,
+        "hol_digits": digits,
+        "hol_outlet": outlet,
+        "theory_sha256": _sha(theory.encode()),
+    }
+    proposal = {
+        "source_commit": commit,
+        "source_tree": "b" * 40,
+        "wheel_sha256": _sha(wheel.read_bytes()),
+        "xor_binding": xor,
+    }
+    seal = _sha(json.dumps(proposal, sort_keys=True, separators=(",", ":")).encode())
+
+    def verify_outer(
+        value: dict[str, Any], _repo: Path, _wheel: Path, *, expected_sha256: str
+    ) -> None:
+        if (
+            _sha(json.dumps(value, sort_keys=True, separators=(",", ":")).encode())
+            != expected_sha256
+        ):
+            raise ValueError("portable join digest mismatch")
+
+    def git(_repo: Path, *command: str) -> bytes:
+        if command[0] == "status":
+            return b""
+        if command[0] == "rev-parse":
+            return commit.encode()
+        if command[0] == "show":
+            return (root / command[1].split(":", 1)[1]).read_bytes()
+        raise AssertionError(command)
+
+    monkeypatch.setattr(hol, "verify_portable", verify_outer)
+    monkeypatch.setattr(hol, "_git", git)
+    monkeypatch.setattr(hol, "wheel_package_bytes", lambda _path: {member: linked})
+    emitted = tmp_path / "XOR_Imported_Word_Row.thy"
+    emitted.write_text(theory)
+    assert hol.verify_emitted_octal_word_theory(
+        proposal, root, wheel, emitted, expected_sha256=seal
+    ) == _sha(theory.encode())
+    emitted.write_text(theory + "\n")
+    with pytest.raises(ValueError, match="differs from authenticated capture"):
+        hol.verify_emitted_octal_word_theory(
+            proposal, root, wheel, emitted, expected_sha256=seal
+        )
+    emitted.write_text(theory)
+    altered = copy.deepcopy(proposal)
+    altered["xor_binding"]["hol_outlet"] = "0"
+    altered_seal = _sha(
+        json.dumps(altered, sort_keys=True, separators=(",", ":")).encode()
+    )
+    with pytest.raises(ValueError, match="AST elaboration changed"):
+        hol.verify_emitted_octal_word_theory(
+            altered, root, wheel, emitted, expected_sha256=altered_seal
+        )
+    with pytest.raises(ValueError, match="join digest mismatch"):
+        hol.verify_emitted_octal_word_theory(
+            proposal, root, wheel, emitted, expected_sha256="0" * 64
+        )

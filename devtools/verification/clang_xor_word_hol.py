@@ -4,12 +4,22 @@ This renderer does not authenticate a compiler capture, build, object, wheel,
 caller or Python source. A separate source-linked join must provide that gate.
 """
 
+import argparse
+import hashlib
+import json
+from pathlib import Path
 from typing import Any
 
+from devtools.checks.installed_distribution import wheel_package_bytes
+from devtools.verification.clang_carry_join import _git, verify_portable
 from devtools.verification.clang_xor_word_ast import elaborate_octal_one_row
+from devtools.verification.clang_xor_word_join import _HEADER, _SOURCE
 
 _DIGITS = "@XOR_WORD_DIGITS@"
 _OUTLET = "@XOR_WORD_OUTLET@"
+_TEMPLATE = Path(
+    "proofs/isabelle/families/xor_rev8/clang_word/XOR_Imported_Word_Row.thy.in"
+)
 
 
 def render_octal_word_theory(template: str, tree: dict[str, Any]) -> str:
@@ -18,3 +28,91 @@ def render_octal_word_theory(template: str, tree: dict[str, Any]) -> str:
         raise ValueError("XOR template requires exactly one marker per expression")
     digits, outlet = elaborate_octal_one_row(tree)
     return template.replace(_DIGITS, digits).replace(_OUTLET, outlet)
+
+
+def authenticated_octal_word_theory(
+    proposal: dict[str, Any], repo: Path, wheel: Path, *, expected_sha256: str
+) -> str:
+    """Reconstruct theory only from an independently authenticated wheel join."""
+    verify_portable(proposal, repo, wheel, expected_sha256=expected_sha256)
+    xor = proposal.get("xor_binding")
+    if not isinstance(xor, dict) or xor.get("schema") != 1:
+        raise ValueError("missing authenticated XOR binding")
+    commit = proposal["source_commit"]
+    if any(
+        xor.get(name) != proposal.get(name)
+        for name in ("source_commit", "source_tree", "wheel_sha256")
+    ):
+        raise ValueError("XOR binding source or wheel differs from join")
+    if _git(repo, "rev-parse", "HEAD").decode().strip() != commit or _git(
+        repo, "status", "--porcelain", "--untracked-files=normal"
+    ):
+        raise ValueError("XOR theory requires the clean captured source revision")
+    for path in (_SOURCE, _HEADER, _TEMPLATE):
+        live = (repo / path).read_bytes()
+        if live != _git(
+            repo,
+            "show",
+            f"{commit}:{path.as_posix() if isinstance(path, Path) else path}",
+        ):
+            raise ValueError("live XOR input differs from captured source")
+    member = xor.get("wheel_member")
+    digest = xor.get("wheel_member_sha256")
+    if (
+        not isinstance(member, str)
+        or not member.startswith("number_compiler/kernels/_reverse_quotients.")
+        or not member.endswith(".so")
+        or not isinstance(digest, str)
+    ):
+        raise ValueError("invalid XOR wheel member identity")
+    members = wheel_package_bytes(wheel)
+    if member not in members or hashlib.sha256(members[member]).hexdigest() != digest:
+        raise ValueError("XOR wheel member changed")
+    tree = xor.get("ast")
+    if not isinstance(tree, dict) or tree.get("loc", {}).get("file") != _HEADER:
+        raise ValueError("invalid XOR source AST")
+    digits, outlet = elaborate_octal_one_row(tree)
+    if xor.get("hol_digits") != digits or xor.get("hol_outlet") != outlet:
+        raise ValueError("XOR AST elaboration changed")
+    theory = render_octal_word_theory((repo / _TEMPLATE).read_text(), tree)
+    if hashlib.sha256(theory.encode()).hexdigest() != xor.get("theory_sha256"):
+        raise ValueError("XOR theory digest differs from authenticated join")
+    return theory
+
+
+def verify_emitted_octal_word_theory(
+    proposal: dict[str, Any],
+    repo: Path,
+    wheel: Path,
+    emitted: Path,
+    *,
+    expected_sha256: str,
+) -> str:
+    """Reject stale or changed emitted bytes before and after a proof build."""
+    theory = authenticated_octal_word_theory(
+        proposal, repo, wheel, expected_sha256=expected_sha256
+    )
+    data = theory.encode()
+    if emitted.read_bytes() != data:
+        raise ValueError("emitted XOR theory differs from authenticated capture")
+    return hashlib.sha256(data).hexdigest()
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--join", type=Path, required=True)
+    parser.add_argument("--join-sha256", required=True)
+    parser.add_argument("--repo", type=Path, required=True)
+    parser.add_argument("--wheel", type=Path, required=True)
+    parser.add_argument("--theory", type=Path, required=True)
+    args = parser.parse_args()
+    proposal = json.loads(args.join.read_text())
+    digest = verify_emitted_octal_word_theory(
+        proposal, args.repo, args.wheel, args.theory, expected_sha256=args.join_sha256
+    )
+    print(json.dumps({"xor_theory_sha256": digest, "join_sha256": args.join_sha256}))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
