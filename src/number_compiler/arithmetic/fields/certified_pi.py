@@ -18,35 +18,36 @@ class PiOffset:
         require_integer(self.offset, "pi integer offset", 0)
 
 
-def _atan_scaled_bounds(
+def atan_scaled_bounds(
     denominator: int, scale: int, charge: Callable[[int], None]
 ) -> tuple[int, int]:
     """Enclose scale*atan(1/denominator) by signed alternating sums."""
+    require_integer(denominator, "arctangent denominator", 2)
+    require_integer(scale, "arctangent scale", 1)
     power = denominator
     square = denominator * denominator
-    lower = upper = index = 0
+    signed = negative_rounds = positive_rounds = index = 0
     while power <= scale // (2 * index + 1):
         charge(scale.bit_length() + power.bit_length() + 1)
         divisor = power * (2 * index + 1)
         quotient, remainder = divmod(scale, divisor)
-        ceiling = quotient + int(remainder != 0)
         if index % 2:
-            lower -= ceiling
-            upper -= quotient
+            signed -= quotient
+            negative_rounds += int(remainder != 0)
         else:
-            lower += quotient
-            upper += ceiling
+            signed += quotient
+            positive_rounds += int(remainder != 0)
         index += 1
         if power > scale // square:
             break
         power *= square
-    # The alternating remainder has the sign of the next term and its
-    # magnitude is below one scale unit, since the next divisor exceeds scale.
+    # Each remainder contributes one unit on its signed side. The first
+    # omitted alternating term contributes one further unit on its side.
     if index % 2:
-        lower -= 1
+        negative_rounds += 1
     else:
-        upper += 1
-    return lower, upper
+        positive_rounds += 1
+    return signed - negative_rounds, signed + positive_rounds
 
 
 def pi_scaled_floor(
@@ -70,8 +71,8 @@ def pi_scaled_floor(
             raise BudgetExhausted("pi prefix exceeds precision budget")
         charge((radix - 1).bit_length() * precision + source.offset.bit_length() + 1)
         scale = radix_scale(radix, precision, max_state_bits, label="pi-source")
-        lo5, hi5 = _atan_scaled_bounds(5, scale, charge)
-        lo239, hi239 = _atan_scaled_bounds(239, scale, charge)
+        lo5, hi5 = atan_scaled_bounds(5, scale, charge)
+        lo239, hi239 = atan_scaled_bounds(239, scale, charge)
         lo = scale_product(lo5, 16, max_state_bits, label="pi-source") - scale_product(
             hi239, 4, max_state_bits, label="pi-source"
         )

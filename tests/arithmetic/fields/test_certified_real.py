@@ -152,3 +152,52 @@ def test_pi_floor_cache_rejects_producer_identity_and_budget_changes(
     monkeypatch.setattr(certified_real, "pi_scaled_floor", certified_scaled_floor)
     with pytest.raises(ValueError, match="binding changed"):
         owner.read(source, 4, 4096, _ignore, radix=10)
+
+
+@pytest.mark.parametrize("denominator", (5, 239))
+@pytest.mark.parametrize("scale", (1, 5, 25, 100, 125, 10**25, 14**25))
+def test_pi_signed_round_counts_match_literal_term_bounds(
+    denominator: int, scale: int
+) -> None:
+    from number_compiler.arithmetic.fields.certified_pi import atan_scaled_bounds
+
+    terms = [
+        (index, denominator ** (2 * index + 1))
+        for index in range(scale.bit_length() + 1)
+        if (2 * index + 1) * denominator ** (2 * index + 1) <= scale
+    ]
+    fractions = [Fraction(scale, (2 * index + 1) * power) for index, power in terms]
+    lower = (
+        sum(
+            (term.numerator // term.denominator)
+            if index % 2 == 0
+            else (-term.numerator) // term.denominator
+            for index, term in enumerate(fractions)
+        )
+        - len(terms) % 2
+    )
+    upper = sum(
+        -(-term.numerator // term.denominator)
+        if index % 2 == 0
+        else -(term.numerator // term.denominator)
+        for index, term in enumerate(fractions)
+    ) + int(len(terms) % 2 == 0)
+    expected_charges = [
+        scale.bit_length() + power.bit_length() + 1 for _, power in terms
+    ]
+    charged: list[int] = []
+    assert atan_scaled_bounds(denominator, scale, charged.append) == (lower, upper)
+    assert charged == expected_charges
+    for stop in range(len(expected_charges)):
+        observed: list[int] = []
+
+        def refuse(
+            amount: int, entries: list[int] = observed, limit: int = stop
+        ) -> None:
+            entries.append(amount)
+            if len(entries) == limit + 1:
+                raise BudgetExhausted("term refused")
+
+        with pytest.raises(BudgetExhausted, match="term refused"):
+            atan_scaled_bounds(denominator, scale, refuse)
+        assert observed == expected_charges[: stop + 1]
