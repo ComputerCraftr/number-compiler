@@ -39,9 +39,9 @@ proof (cases "multiplier = 2")
   have mods: "digit mod 5 < 5" "right mod 5 < 5" "a mod 5 < 5"
     by simp_all
   have aa: "a < 10" and bb: "b < 10"
-    using divs mods True q by (simp_all add: a_def b_def; linarith)
+    using divs mods True q by (simp_all only: a_def b_def True q; linarith)
   have bdiv: "b div 5 < 2" using bb by (simp add: div_less_iff_less_mult)
-  show ?thesis using True q aa bb mods bdiv by (simp; linarith)
+  show ?thesis using True q aa bb mods bdiv by (simp only: True q; linarith)
 next
   case False
   then have five: "multiplier = 5" using multiplier by blast
@@ -51,9 +51,9 @@ next
   have mods: "digit mod 2 < 2" "right mod 2 < 2" "a mod 2 < 2"
     by simp_all
   have aa: "a < 10" and bb: "b < 10"
-    using divs mods five q by (simp_all add: a_def b_def; linarith)
+    using divs mods five q by (simp_all only: a_def b_def five q; linarith)
   have bdiv: "b div 2 < 5" using bb by (simp add: div_less_iff_less_mult)
-  show ?thesis using five q aa bb mods bdiv by (simp; linarith)
+  show ?thesis using five q aa bb mods bdiv by (simp only: five q; linarith)
 qed
 
 definition clang_relative_cell_int :: "int \<Rightarrow> int \<Rightarrow> int \<Rightarrow> int \<Rightarrow> int" where
