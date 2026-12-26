@@ -77,7 +77,6 @@ proof -
     by (simp add: power_Suc; linarith)
 qed
 
-
 text \<open>A finite source trace follows the actual quotient and remainder
 checks, starting from the numerator of a proper fraction. The returned
 remainder closes the source period; no shortest-period claim is needed.\<close>
@@ -96,7 +95,7 @@ next
   have prior: "k \<le> length digits" using below by simp
   have old: "q * even_owner_reverse_scan b 0 (take k digits) + r k = b^k * r 0"
     by (rule Suc.IH[OF prior])
-  have next: "b * r k = q * (digits ! k) + r (Suc k)"
+  have step: "b * r k = q * (digits ! k) + r (Suc k)"
     using div_mult_mod_eq[of "b*r k" q] steps[OF below]
     by (simp add: mult.commute add.commute)
   have scan: "even_owner_reverse_scan b 0 (take (Suc k) digits) =
@@ -105,7 +104,14 @@ next
   have calculation:
       "q * (even_owner_reverse_scan b 0 (take k digits) * b + digits ! k) + r (Suc k) =
         b * (q * even_owner_reverse_scan b 0 (take k digits) + r k)"
-    using next by (simp add: algebra_simps; linarith)
+  proof -
+    let ?word = "even_owner_reverse_scan b 0 (take k digits)"
+    have "q * (?word*b + digits ! k) + r (Suc k) = b*(q*?word) + (q*(digits ! k) + r (Suc k))"
+      by (simp add: algebra_simps)
+    also have "... = b*(q*?word) + b*r k" by (simp only: step[symmetric])
+    also have "... = b*(q*?word + r k)" by (simp only: distrib_left)
+    finally show ?thesis .
+  qed
   show ?case by (simp only: scan calculation old power_Suc; simp add: algebra_simps)
 qed
 
@@ -129,8 +135,16 @@ proof -
   have trace: "q * ?word + numerator = b^(length digits) * numerator"
     using even_checked_trace_value[OF steps, of "length digits"] start returned by simp
   have decomposition: "b^(length digits) = ?scale + 1" using pow by arith
+  have expanded: "b^(length digits) * numerator = numerator * ?scale + numerator"
+  proof -
+    have "b^(length digits) * numerator = (?scale+1)*numerator"
+      by (rule arg_cong[OF decomposition, where f="\<lambda>x. x*numerator"])
+    also have "... = numerator * ?scale + numerator"
+      by (simp only: distrib_right one_mult mult.commute)
+    finally show ?thesis .
+  qed
   have identity: "q * ?word = numerator * ?scale"
-    using trace decomposition by (simp add: algebra_simps; linarith)
+    using trans[OF trace expanded] by simp
   have cast: "real ?word * real q = real numerator * real ?scale"
     using identity by (simp only: of_nat_mult[symmetric] mult.commute)
   have qreal: "(real q) \<noteq> 0" using qpos by simp
@@ -171,7 +185,6 @@ lemma even_checked_first_return_wrap:
   shows "even_period_output m d units [] digits (length digits) =
     even_open_triple m d (last digits) (digits ! 0) (digits ! (1 mod length digits))"
   using even_period_wrap_seam[where prefix="[]" and m=m and d=d and units=units, OF assms] by simp
-qed
 
 ML \<open>
   val checked = @{thms even_checked_right_raw_field
