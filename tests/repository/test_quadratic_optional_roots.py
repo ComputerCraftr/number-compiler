@@ -26,6 +26,7 @@ EXPECTED_OPTIONAL_SESSIONS = (
     "Double_Reverse_Height_Mask",
     "Double_Reverse_Height_Stream",
     "Double_Reverse_Quadratic_Bridge",
+    "Double_Reverse_Quadratic_Interval_Adapter",
     "Double_Reverse_Quadratic_Source",
     "Double_Reverse_Quadratic_Y123_Source",
     "Double_Reverse_Quadratic_Decimal_Prefix",
@@ -58,8 +59,10 @@ EXPECTED_OPTIONAL_SESSIONS = (
     "Double_Reverse_Quadratic_Y1_Upper",
     "Double_Reverse_Quadratic_Y2_Lower",
     "Double_Reverse_Quadratic_Y2_Upper",
+    "Double_Reverse_Quadratic_Y2_Interval",
     "Double_Reverse_Quadratic_Y3_Lower",
     "Double_Reverse_Quadratic_Y3_Upper",
+    "Double_Reverse_Quadratic_Y3_Interval",
     "Double_Reverse_Quadratic_Y1_Error",
     "Double_Reverse_Quadratic_Y2_Error",
     "Double_Reverse_Quadratic_Y3_Error",
@@ -369,3 +372,16 @@ def test_y1_certificate_joins_only_its_checked_witness() -> None:
         third,
     } <= closure
     _assert_other_mask_prefixes_absent(closure, 1)
+
+
+def test_quadratic_interval_bindings_keep_witnesses_independent() -> None:
+    sessions, by_name = _quadratic_session_index()
+    helper = "Double_Reverse_Quadratic_Interval_Adapter"
+    assert by_name[helper].parent == "Double_Reverse_Quadratic_Bridge"
+    _assert_independent_helper(sessions, helper)
+    for i in (2, 3):
+        target = f"Double_Reverse_Quadratic_Y{i}_Interval"
+        assert by_name[target].parent == f"Double_Reverse_Quadratic_Y{i}_Upper"
+        closure = set(session_dependency_closure(sessions, (target,)))
+        assert {helper, f"Double_Reverse_Height_Bits{i}"} <= closure
+        _assert_other_mask_prefixes_absent(closure, i)

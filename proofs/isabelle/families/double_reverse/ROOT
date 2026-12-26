@@ -749,3 +749,17 @@ session Double_Reverse_Quadratic_Y1_Certificate in quadratic_y1_certificate = Do
   options [document = false, quick_and_dirty = false]
   sessions Double_Reverse_Quadratic_General_Sound Double_Reverse_Height_Assembly
   theories Double_Reverse_Quadratic_Y1_Certificate
+
+session Double_Reverse_Quadratic_Interval_Adapter in quadratic_interval_adapter = Double_Reverse_Quadratic_Bridge +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Quadratic_Interval_Adapter
+
+session Double_Reverse_Quadratic_Y2_Interval in quadratic_y2_interval = Double_Reverse_Quadratic_Y2_Upper +
+  options [document = false, quick_and_dirty = false]
+  sessions Double_Reverse_Quadratic_Interval_Adapter
+  theories Double_Reverse_Quadratic_Y2_Interval
+
+session Double_Reverse_Quadratic_Y3_Interval in quadratic_y3_interval = Double_Reverse_Quadratic_Y3_Upper +
+  options [document = false, quick_and_dirty = false]
+  sessions Double_Reverse_Quadratic_Interval_Adapter
+  theories Double_Reverse_Quadratic_Y3_Interval
