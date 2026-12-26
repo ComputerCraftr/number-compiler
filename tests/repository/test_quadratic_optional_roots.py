@@ -289,6 +289,23 @@ def test_y1_rows_are_optional_and_do_not_import_other_witnesses() -> None:
     _assert_other_mask_prefixes_absent(det_closure, 1)
 
 
+def _assert_y1_chain(
+    sessions: tuple[Session, ...],
+    by_name: dict[str, Session],
+    helper: str,
+    parent: str,
+    suffixes: tuple[str, ...],
+) -> None:
+    for suffix in suffixes:
+        target = f"Double_Reverse_Quadratic_Y1_{suffix}"
+        assert by_name[target].parent == parent
+        closure = set(session_dependency_closure(sessions, (target,)))
+        assert {helper, "Double_Reverse_Height_Bits1"} <= closure
+        assert "Double_Reverse_Quadratic_Y1_Det" not in closure
+        _assert_other_mask_prefixes_absent(closure, 1)
+        parent = target
+
+
 def test_y1_gram_chain_reuses_rows_without_other_witnesses() -> None:
     sessions, by_name = _quadratic_session_index()
     helper = "Double_Reverse_Height_Dot"
@@ -297,15 +314,13 @@ def test_y1_gram_chain_reuses_rows_without_other_witnesses() -> None:
     assert not any(
         name.startswith("Double_Reverse_Height_Bits") for name in helper_closure
     )
-    parent = "Double_Reverse_Quadratic_Y1_Row1"
-    for suffix in ("Gram00", "Gram01", "Gram11"):
-        target = f"Double_Reverse_Quadratic_Y1_{suffix}"
-        assert by_name[target].parent == parent
-        closure = set(session_dependency_closure(sessions, (target,)))
-        assert {helper, "Double_Reverse_Height_Bits1"} <= closure
-        assert "Double_Reverse_Quadratic_Y1_Det" not in closure
-        _assert_other_mask_prefixes_absent(closure, 1)
-        parent = target
+    _assert_y1_chain(
+        sessions,
+        by_name,
+        helper,
+        "Double_Reverse_Quadratic_Y1_Row1",
+        ("Gram00", "Gram01", "Gram11"),
+    )
 
 
 def test_y1_minor_chain_keeps_determinant_independent() -> None:
@@ -313,12 +328,10 @@ def test_y1_minor_chain_keeps_determinant_independent() -> None:
     helper = "Double_Reverse_Quadratic_Gram_Product"
     assert by_name[helper].parent == "Double_Reverse_Height_Extension"
     _assert_independent_helper(sessions, helper)
-    parent = "Double_Reverse_Quadratic_Y1_Gram11"
-    for suffix in ("Diag", "GramCross", "Threshold", "Minors"):
-        target = f"Double_Reverse_Quadratic_Y1_{suffix}"
-        assert by_name[target].parent == parent
-        closure = set(session_dependency_closure(sessions, (target,)))
-        assert {helper, "Double_Reverse_Height_Bits1"} <= closure
-        assert "Double_Reverse_Quadratic_Y1_Det" not in closure
-        _assert_other_mask_prefixes_absent(closure, 1)
-        parent = target
+    _assert_y1_chain(
+        sessions,
+        by_name,
+        helper,
+        "Double_Reverse_Quadratic_Y1_Gram11",
+        ("Diag", "GramCross", "Threshold", "Minors"),
+    )
