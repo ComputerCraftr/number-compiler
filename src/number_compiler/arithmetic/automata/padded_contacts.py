@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from typing import NamedTuple
 
@@ -201,9 +201,18 @@ def read_padded_band(
     cell: Callable[[int, int, int], int],
     ledger: ResourceLedger,
 ) -> tuple[int, ...]:
+    """Read an ordered band from a stable source-owned padded chart."""
     if last:
         ledger.bump(keys.REFLECTED_STRIP_CONTACT_LOCAL_CELLS, count)
-        return tuple(
-            cell(read(i - 2), read(i - 1), read(i)) for i in range(begin, begin + count)
-        )
+        if count == 0:
+            return ()
+
+        def ordered_cells() -> Iterator[int]:
+            left, middle = read(begin - 2), read(begin - 1)
+            for position in range(begin, begin + count):
+                right = read(position)
+                yield cell(left, middle, right)
+                left, middle = middle, right
+
+        return tuple(ordered_cells())
     return tuple(read(i) for i in range(begin, begin + count))

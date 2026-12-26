@@ -276,3 +276,22 @@ def test_physical_bit_limit_is_checked_before_the_band_is_issued() -> None:
         assert not term.resource_ledger.counters.get(
             "reflected_strip_contact_admissions"
         )
+
+
+def test_physical_train_band_reads_each_ordered_inlet_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.arithmetic.automata.padded_contacts import PaddedTrainLaw
+    from tests.support.padded_source_reads import (
+        assert_ordered_band,
+        record_padded_reads,
+    )
+
+    seed = int(_source()[::-1])
+    ticks, count = 26, 32
+    expected, origin = _literal(seed, ticks)
+    start = 700 - origin
+    visits = record_padded_reads(monkeypatch, PaddedTrainLaw, "reader")
+    monkeypatch.setattr(FiveReverseTerm, "_endpoint_value", _forbid)
+    with FiveReverseTerm(seed, ticks, max_state_bits=8000) as term:
+        assert_ordered_band(term, expected, start, count, visits)

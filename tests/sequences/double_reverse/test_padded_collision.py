@@ -40,12 +40,8 @@ def _forbid(*_args: object, **_kwargs: object) -> Never:
     pytest.fail("an admitted padded band opened a temporal child or endpoint")
 
 
-@pytest.mark.parametrize("gap", (0, 2))
-def test_train_channels_keep_both_phases_through_the_second_contact(
-    gap: int, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    station = 608 + gap
-    seed = int(
+def _train_source(gap: int = 0) -> int:
+    return int(
         (
             "2433"
             + "3" * 600
@@ -57,6 +53,14 @@ def test_train_channels_keep_both_phases_through_the_second_contact(
             + "3371"
         )[::-1]
     )
+
+
+@pytest.mark.parametrize("gap", (0, 2))
+def test_train_channels_keep_both_phases_through_the_second_contact(
+    gap: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    station = 608 + gap
+    seed = _train_source(gap)
     monkeypatch.setattr(DoubleReverseTerm, "prepare_endpoint", _forbid)
     monkeypatch.setattr(DoubleReverseTemporalHashlife, "pointed_window", _forbid)
     for block, raw_cut in (
@@ -195,3 +199,21 @@ def test_cyclic_inlet_does_not_authenticate_the_open_train_seam() -> None:
     # Same reflected staircase head at column zero, different left inlet.
     assert padded_cell(3, 3, 9) == 5
     assert padded_cell(1, 0, 9) == 2
+
+
+def test_physical_band_reads_each_ordered_inlet_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.sequences.double_reverse import padded_collision
+    from tests.support.padded_source_reads import (
+        assert_ordered_band,
+        record_padded_reads,
+    )
+
+    seed = _train_source()
+    ticks, start, count = 22, _units(602, 22), 28
+    expected = _literal(seed, ticks)
+    visits = record_padded_reads(monkeypatch, padded_collision, "_window_reader")
+    monkeypatch.setattr(DoubleReverseTerm, "prepare_endpoint", _forbid)
+    with DoubleReverseTerm(seed, ticks, max_state_bits=8192) as term:
+        assert_ordered_band(term, expected, start, count, visits)
