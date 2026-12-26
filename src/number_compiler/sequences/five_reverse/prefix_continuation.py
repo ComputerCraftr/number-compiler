@@ -13,12 +13,8 @@ from number_compiler.arithmetic.automata.hasse_phase import (
 )
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.contracts.scoped_handles import ArenaToken
-from number_compiler.arithmetic.fields.consumer_pullback import PrefixSafety
 from number_compiler.arithmetic.fields.prefix_channels import (
-    GuardPrecision,
     PhysicalPrefixClock,
-    PrefixChannel,
-    PrefixMarginUnit,
     select_prefix_channels,
 )
 from number_compiler.resources.metric_keys.five_reverse import (
@@ -26,6 +22,7 @@ from number_compiler.resources.metric_keys.five_reverse import (
     FIVE_REVERSE_PREFIX_WIDE_GUARD_DIGIT_BOUND,
 )
 
+from . import prefix_admission
 from .ports import FiveSourceTransfer, source_residue45
 from .prefix_guard import (
     PrefixGuardResult,
@@ -308,14 +305,7 @@ def selected_continued_width(
     checked_clearances = tuple(c for c in clearances if c is not None)
     selection = select_prefix_channels(
         tuple(
-            PrefixChannel(
-                name,
-                PrefixMarginUnit.DECIMAL_DIGIT,
-                clearance,
-                PrefixSafety(),
-                1,
-                GuardPrecision.CONSERVATIVE,
-            )
+            prefix_admission.five_nonoverlap_channel(name, clearance)
             for name, clearance in zip(
                 ("initial-nonoverlap", "target-nonoverlap", "projected-nonoverlap")[
                     : len(checked_clearances)

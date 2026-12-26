@@ -36,6 +36,18 @@ if TYPE_CHECKING:
 FIVE_PREFIX_SIGNATURE_TAG: Final[str] = "5rev10-prefix-conditional-v1"
 
 
+def five_nonoverlap_channel(name: str, clearance: int) -> PrefixChannel:
+    """Describe one source-issued nonoverlap guard, without repeat authority."""
+    return PrefixChannel(
+        name,
+        PrefixMarginUnit.DECIMAL_DIGIT,
+        clearance,
+        PrefixSafety(),
+        1,
+        GuardPrecision.CONSERVATIVE,
+    )
+
+
 @dataclass(frozen=True, slots=True)
 class FivePrefixSignature:
     """Structural finite prefix map; source coordinates stay with the issuer."""
@@ -144,13 +156,8 @@ class FivePrefixAdmission:
             raise ValueError("source-bound nonoverlap guard is missing")
         return select_prefix_channels(
             (
-                PrefixChannel(
-                    "five-prefix-nonoverlap",
-                    PrefixMarginUnit.DECIMAL_DIGIT,
-                    result.initial_nonoverlap_clearance,
-                    PrefixSafety(),
-                    1,
-                    GuardPrecision.CONSERVATIVE,
+                five_nonoverlap_channel(
+                    "five-prefix-nonoverlap", result.initial_nonoverlap_clearance
                 ),
             ),
             requested,

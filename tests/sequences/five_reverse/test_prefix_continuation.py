@@ -396,16 +396,31 @@ def test_registered_continuation_consumes_both_typed_clearance_channels(
         PrefixSelection,
         select_prefix_channels,
     )
+    from number_compiler.sequences.five_reverse import prefix_admission as admission
     from number_compiler.sequences.five_reverse import prefix_continuation as pc
 
     original = select_prefix_channels
+    original_channel = admission.five_nonoverlap_channel
     observed: list[tuple[tuple[str, int], ...]] = []
+    issued: list[tuple[str, int]] = []
 
     def traced(channels: tuple[PrefixChannel, ...], requested: int) -> PrefixSelection:
         observed.append(tuple((channel.name, channel.balance) for channel in channels))
         return original(channels, requested)
 
+    def channel(name: str, clearance: int) -> PrefixChannel:
+        issued.append((name, clearance))
+        return original_channel(name, clearance)
+
+    monkeypatch.setattr(admission, "five_nonoverlap_channel", channel)
     monkeypatch.setattr(pc, "select_prefix_channels", traced)
+    with FiveReverseTerm(2580003, 0, max_steps=4, max_state_bits=128) as term:
+        first = term.admit_source_prefix(3)
+        assert first is not None and first.prefix_selection(term, 1).copies == 1
+        with pytest.raises(ValueError, match="lacks a source-bound guard"):
+            first.prefix_selection(term, 2)
+    with pytest.raises(ValueError, match="nonnegative"):
+        original_channel("invalid", -1)
     compiler = NumberCompiler()
     result = compiler.project_reversal_phase(
         FiveReverseTermQuery(4, seed=2580003, max_steps=4, max_state_bits=128),
@@ -415,6 +430,11 @@ def test_registered_continuation_consumes_both_typed_clearance_channels(
     assert isinstance(result, SelectedWidth)
     assert result.residue_mod9 == 3
     assert observed == [(("initial-nonoverlap", 3), ("target-nonoverlap", 4))]
+    assert issued == [
+        ("five-prefix-nonoverlap", 3),
+        ("initial-nonoverlap", 3),
+        ("target-nonoverlap", 4),
+    ]
     _refused_continuation(compiler)
     assert len(observed) == 1
 
