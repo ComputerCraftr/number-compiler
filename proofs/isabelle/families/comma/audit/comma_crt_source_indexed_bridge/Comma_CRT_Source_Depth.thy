@@ -200,11 +200,11 @@ next
 qed
 
 lemma comma_source_termination_has_level:
-  assumes termination: "comma_all_branches_terminate children q"
+  assumes terminated: "comma_all_branches_terminate children q"
     and admitted: "q \<in> states"
     and closed: "\<And>x y. x \<in> states \<Longrightarrow> y \<in> set (children x) \<Longrightarrow> y \<in> states"
   shows "\<exists>n. q \<in> comma_losing_levels children states n"
-  using termination admitted
+  using terminated admitted
 proof (induction rule: comma_all_branches_terminate.induct)
   case (terminal q)
   then show ?case by (intro exI[of _ 0]) simp
