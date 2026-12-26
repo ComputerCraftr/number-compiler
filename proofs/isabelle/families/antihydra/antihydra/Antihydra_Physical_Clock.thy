@@ -70,7 +70,6 @@ lemma literal_return_time_append:
   by (induction m arbitrary: H balance)
      (simp_all add: antihydra_family_balance_def antihydra_family_balance_Suc algebra_simps)
 
-
 theorem antihydra_blank_failed_terminal_shape:
   assumes before: "antihydra_block_safe 8 0 n"
     and failed: "\<not> antihydra_block_safe 8 0 (Suc n)"

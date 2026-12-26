@@ -132,7 +132,6 @@ lemma section_entry_ports:
   by (auto simp: ah_section_def ah_read_def ah_step_def ah_write_def;
       presburger)+
 
-
 definition ah_sweep_shape ::
   "int \<Rightarrow> nat \<Rightarrow> int \<Rightarrow> nat \<Rightarrow> ah_configuration \<Rightarrow> bool" where
   "ah_sweep_shape s a m j c \<longleftrightarrow>
@@ -153,7 +152,6 @@ proof -
     using sec bound by (simp add: ah_sweep_shape_def ah_section_def empty)
 qed
 
-
 lemma section_marks_left_of_head:
   assumes sec: "ah_section s a b c" and mark: "i \<in> ah_ones c"
   shows "i < ah_head c"
@@ -164,7 +162,6 @@ proof -
   have nonnegative: "0 \<le> int b" by simp
   show ?thesis using head bounds nonnegative by linarith
 qed
-
 
 lemma section_observes_E0:
   assumes sec: "ah_section s a b c"
@@ -207,8 +204,6 @@ lemma literal_east_turn:
     "ah_ones d = insert (ah_head c) (ah_ones c - {ah_head c-1})"
   using live control blank left
   by (simp add: d_def ah_step_def ah_read_def ah_write_def algebra_simps; auto)+
-
-
 
 lemma literal_north_turn:
   assumes live: "\<not> ah_halted c"
@@ -585,8 +580,6 @@ corollary admitted_word_has_no_early_halt_port:
     expand_word_has_no_halt_port[of w] bound expand_word_length[of w]
   by (metis nth_mem)
 
-
-
 lemma literal_replay_no_internal_section:
   assumes replay: "literal_replay ps c = Some c'"
     and after: "0 < n" and before: "n < length ps"
@@ -778,7 +771,6 @@ lemma terminal_admission_preserves_exact_boundary:
     "ah_control (ah_step c') = ah_control c'"
   using assms observed_port_components[of c']
   by (simp_all add: literal_terminal_admitted_def ah_step_def ah_read_def)
-
 
 text \<open>The tape-interval induction admits the prescribed sweeps and suffix V
 from every source section in their domain. Each admitted port reads and writes

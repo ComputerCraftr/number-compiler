@@ -6,7 +6,6 @@ text \<open>The interval at the end of suffix V leaves the B head on the
 separator for an even source and on the adjacent mark for an odd source.
 These lemmas check the following literal writes and halt boundary.\<close>
 
-
 definition suffix_v_exit ::
   "int \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> ah_configuration \<Rightarrow> bool" where
   "suffix_v_exit s a k e c \<longleftrightarrow>
@@ -15,7 +14,6 @@ definition suffix_v_exit ::
      ah_ones c = {i. s-int a \<le> i \<and> i < s} \<union>
        {i. s+1 \<le> i \<and> i \<le> s+int e} \<union>
        {i. s+2+int e \<le> i \<and> i \<le> s+3*int k+int e+1}"
-
 
 lemma suffix_v_exit_of_west:
   assumes "0 < k"
@@ -116,8 +114,6 @@ proof -
     by (auto simp: d_def ah_step_def ah_read_def ah_write_def)
 qed
 
-
-
 theorem odd_live_tail_admitted:
   assumes exit: "suffix_v_exit s a k 1 c" and positive: "0 < a" "0 < k"
   shows "\<exists>d. literal_replay (expand_word ([(PB1,1)] @ suffix_w True k)) c = Some d \<and>
@@ -209,7 +205,6 @@ proof -
   show ?thesis using replay target_section by blast
 qed
 
-
 lemma section_marks_left_of_head:
   assumes "ah_section s a b c" "x \<in> ah_ones c"
   shows "x < ah_head c"
@@ -257,7 +252,6 @@ proof -
   qed
 qed
 
-
 lemma odd_live_tail_no_internal_section:
   assumes exit: "suffix_v_exit s a k 1 c" and positive: "0 < a" "0 < k"
     and after: "0<t"
@@ -301,7 +295,6 @@ definition odd_terminal_v_shape ::
      ah_control c = StateB \<and> \<not> ah_halted c \<and>
      ah_head c = s+1 \<and>
      ah_ones c = {s+1} \<union> {i. s+3 \<le> i \<and> i \<le> s+3*int k+2}"
-
 
 lemma odd_zero_west_terminal_shape:
   assumes west: "ah_sweep_west_shape s 0 (s+3) (k-1) c" and k: "0 < k"
@@ -368,7 +361,6 @@ proof -
     using halt_boundary_does_not_move_or_write[OF _ _ live] by simp_all
 qed
 
-
 theorem literal_odd_terminal_macro:
   assumes sec: "ah_section s 0 (2*k+1) c" and positive: "1 \<le> k"
   shows "\<exists>d. literal_terminal_admitted (odd_terminal_word k) c d \<and>
@@ -399,7 +391,6 @@ proof -
   show ?thesis using replay terminal
     by (auto simp: literal_terminal_admitted_def)
 qed
-
 
 theorem literal_odd_terminal_no_internal_section:
   assumes sec: "ah_section s 0 (2*k+1) c" and positive: "1 \<le> k"

@@ -85,7 +85,6 @@ definition d4_g3 :: "int => int" where
 text \<open>Closed P2 coefficient views keep the carry proofs from repeatedly
 expanding the complete D2 innovation expression.\<close>
 
-
 lemma d4_p2_m3:
   assumes width: "m = 3"
   shows "d4_p2 m a b i =
@@ -94,7 +93,6 @@ lemma d4_p2_m3:
   using width
   by (simp add: width d4_p2_def d2_p1_def d2_beta0_def d2_e0_def
       d2_source_def d2_q0_def d2_q1_def split: if_splits; arith)
-
 
 lemma d4_p2_m4:
   assumes width: "m = 4"
@@ -106,7 +104,6 @@ lemma d4_p2_m4:
   by (simp add: width d4_p2_def d2_p1_def d2_beta0_def d2_e0_def
       d2_source_def d2_q0_def d2_q1_def split: if_splits; arith)
 
-
 lemma d4_p2_m5:
   assumes width: "m = 5"
   shows "d4_p2 m a b i =
@@ -116,7 +113,6 @@ lemma d4_p2_m5:
   using width
   by (simp add: width d4_p2_def d2_p1_def d2_beta0_def d2_e0_def
       d2_source_def d2_q0_def d2_q1_def split: if_splits; arith)
-
 
 lemma d4_p2_wide:
   assumes width: "6 \<le> m"
@@ -176,7 +172,6 @@ next
   qed
 qed
 
-
 lemma d4_q2_terminal:
   assumes extent: "3 \<le> m" and edge: "5 \<le> a" "a \<le> 8"
       and interior: "8 \<le> b" "b \<le> 9"
@@ -191,14 +186,12 @@ lemma d4_g2_zero:
   unfolding d4_c2_def
   using d4_q2_terminal[OF extent edge interior] by simp
 
-
 lemma d4_q3_terminal:
   assumes extent: "3 \<le> m" and edge: "5 \<le> a" "a \<le> 8"
       and interior: "8 \<le> b" "b \<le> 9"
   shows "d4_q3 m a b (int m) = d4_g3 a"
   unfolding d4_q3_def d4_g3_def
   using extent edge interior by (split if_splits) (simp_all; arith)
-
 
 text \<open>
   The P2 formulas follow from the checked D2 innovation expression.  The

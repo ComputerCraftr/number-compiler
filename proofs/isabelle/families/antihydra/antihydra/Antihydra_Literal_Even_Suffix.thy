@@ -40,7 +40,6 @@ proof -
     by (intro exI[of _ d]) (simp add: algebra_simps)
 qed
 
-
 definition even_left_end_shape ::
   "int \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> ah_configuration \<Rightarrow> bool" where
   "even_left_end_shape s a k c \<longleftrightarrow>
@@ -118,7 +117,6 @@ proof -
     using run(2,3,4,5) interval by (simp add: even_expanded_shape_def)
   show ?thesis using joined expanded by blast
 qed
-
 
 lemma even_expanded_is_not_section:
   assumes shape: "even_expanded_shape s a k c" and positive: "0 < k"
@@ -286,7 +284,6 @@ proof -
      apply (simp only: word joined)
     by (rule right(2))
 qed
-
 
 theorem even_post_V_no_early_section:
   assumes source: "even_v_shape s a k c" and positive: "0 < k"

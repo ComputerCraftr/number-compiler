@@ -3,8 +3,6 @@ theory Comma_Run_Moore
     Comma_Run_Cycle_Data.Comma_Run_Cycle_Data
 begin
 
-
-
 text \<open>
 The source-20 survivor itinerary is represented at its maximal homogeneous-run
 boundary.  The auxiliary source schedule records one one-bit entry prefix,
@@ -17,7 +15,6 @@ occurrence payload.
 definition comma_nine_run_schedule :: "comma_branch_run list" where
   "comma_nine_run_schedule =
     (False,1) # take 139 comma_nine_run_cycle @ [(False,1)]"
-
 
 text \<open>
 For a deterministic cyclic Moore machine, a merge of two states is exactly a
@@ -35,7 +32,6 @@ definition comma_run_moore_fixed :: "comma_branch_run list \<Rightarrow> bool" w
     list_all (\<lambda>d. list_ex (\<lambda>k.
       runs ! k \<noteq> runs ! ((k+d) mod length runs)) [0..<length runs])
       [1..<length runs]"
-
 
 definition comma_run_moore_certificate ::
   "comma_branch_run list \<Rightarrow> nat list \<Rightarrow> bool" where
@@ -99,7 +95,6 @@ lemma comma_nine_run_cycle_moore_certificate:
   unfolding comma_run_moore_certificate_def comma_nine_run_cycle_def
     comma_nine_run_moore_witnesses_def
   by code_simp
-
 
 theorem comma_nine_run_cycle_moore_fixed:
   "comma_run_moore_fixed comma_nine_run_cycle"
@@ -179,7 +174,6 @@ lemma comma_safe_choice_path_append:
   by (induction rule: comma_safe_choice_path.induct)
     (auto intro: comma_safe_choice_path.intros simp: add.assoc)
 
-
 lemma comma_safe_choice_path_is_surviving_delta_path:
   assumes "comma_safe_choice_path live choices n q final_state delta"
   shows "comma_semantic_surviving_delta_path live n q final_state delta"
@@ -201,7 +195,6 @@ next
     by (rule comma_semantic_surviving_delta_path.step
       [OF defined macro member live step.IH])
 qed
-
 
 lemma comma_summary_survivor_step_sound:
   assumes summary: "comma_semantic_summary_checked height terminal"
@@ -252,7 +245,6 @@ proof -
     by (auto simp: comma_safe_choice_edge_def Let_def split: if_splits)
 qed
 
-
 text \<open>
 The release proof is built in maximal homogeneous runs.  A run certificate is
 one already-proved homogeneous safe-choice action, so the concrete source-20
@@ -287,7 +279,6 @@ next
     by (rule comma_semantic_surviving_delta_path_append[OF first step.IH])
   then show ?case .
 qed
-
 
 lemma comma_safe_choice_edge_other_not_live:
   assumes edge: "comma_safe_choice_edge live choice q target d"
@@ -353,7 +344,6 @@ ML \<open>
       comma_safe_choice_edge_other_not_live})
     then () else error "Comma run-Moore layer depends on an oracle";
 \<close>
-
 
 ML \<open>
   val _ = Comma_Proof_Dependency_Audit.require_paths @{context}

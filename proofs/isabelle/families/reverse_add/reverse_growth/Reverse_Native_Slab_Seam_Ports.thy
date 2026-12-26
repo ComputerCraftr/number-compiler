@@ -119,7 +119,6 @@ proof -
   qed
 qed
 
-
 text \<open>The source interval supplies both physical seam ports and the
 four-tick clock. The index bounds below refer to the original physical source;
 no intermediate row or selected port is assumed by the caller.\<close>

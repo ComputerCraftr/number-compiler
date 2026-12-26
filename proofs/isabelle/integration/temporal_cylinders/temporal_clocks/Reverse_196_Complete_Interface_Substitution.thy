@@ -371,7 +371,6 @@ lemma weak_actions_diverge_after_square:
   by (simp add: chronological_partial_image_def weak_first_action_def
       weak_second_action_def)
 
-
 corollary saturated_interface_portwise_consumer_congruence:
   assumes same_admission: "\<And>source. first_admitted source = second_admitted source"
       and same_port: "\<And>source port. first_admitted source \<Longrightarrow>

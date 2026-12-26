@@ -315,7 +315,6 @@ next
     by (simp only: antihydra_repeat_gain.simps power_Suc)
 qed
 
-
 fun antihydra_cyclic_repeat_gain :: "nat \<Rightarrow> nat \<Rightarrow> nat" where
   "antihydra_cyclic_repeat_gain atom 0 = 0"
 | "antihydra_cyclic_repeat_gain atom (Suc r) =

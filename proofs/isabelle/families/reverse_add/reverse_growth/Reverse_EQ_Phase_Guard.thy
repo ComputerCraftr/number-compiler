@@ -151,7 +151,6 @@ proof -
     by simp
 qed
 
-
 text \<open>The ordered mask action keeps both inlet carries.  The right inlet
 is transported through the suffix before a cell is evaluated.  This also
 makes the overlap between adjacent grammar fragments explicit.\<close>
@@ -219,7 +218,6 @@ proof -
       reverse_eq_phase_source_no_growth_eq[OF prefix suffix cell branch] scan
     by simp
 qed
-
 
 type_synonym reverse_eq_action =
   "(bool \<Rightarrow> bool) \<times> (bool \<Rightarrow> bool) \<times>
@@ -327,7 +325,6 @@ proof -
     by (simp add: carry_out_append carry_out_def domain_def)
 qed
 
-
 lemma reverse_eq_mask_reset_clips_remote_inlet:
   assumes reset: "reset < 19" "reset \<noteq> 9"
   shows "take (length prefix)
@@ -344,7 +341,6 @@ proof -
   show ?thesis using reverse_eq_mask_append[of left right prefix "reset # suffix"]
     by (simp add: reset_carry)
 qed
-
 
 lemma reverse_eq_phase_seventeen_digit:
   "reverse_eq_phase_digit 17 carry = 7 + carry_bit carry"

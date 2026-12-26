@@ -2,7 +2,6 @@ theory Reverse_EQ_Clock_Transport
   imports Reverse_EQ_Phase_Guard
 begin
 
-
 text \<open>These observations retain the actual pair source, both ordered
 carry inlets, and the physical source clock.  The temporal theorem describes
 one selected interior cell at each physical generation.\<close>
@@ -127,7 +126,6 @@ proof (rule nth_equalityI)
   then show "step source ! i = replicate (length source) 9 ! i"
     using reverse_eq_mask_quiet_source_cell[OF valid quiet bound] bound by simp
 qed
-
 
 theorem reverse_eq_grammar_complete_endpoint:
   assumes valid: "valid_pair (reverse_eq_source_word source)"
