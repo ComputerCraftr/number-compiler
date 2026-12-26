@@ -16,6 +16,8 @@ theorem comma_source_cycle_edge_selects_unique_live_marker:
   obtains parent where
     "comma_marker_walk crossings (comma_marker_from_boundary q) parent"
     "parent \<in> comma_marker_carrier"
+    "\<And>north. comma_marker_edge parent
+      (Comma_Marker_Boundary north digit ((snd (snd q)+crossings) mod 924))"
     "comma_marker_edge parent (comma_marker_from_boundary following)"
     "comma_literal_unbounded (comma_boundary_value following p)"
     "comma_marker_live_rep (comma_marker_from_boundary following,p)"
@@ -71,12 +73,80 @@ proof -
   have unique: "other = ?marker" if edge: "comma_marker_edge parent other"
       and other_live: "comma_marker_live_rep (other,other_p)" for other other_p
     by (rule comma_marker_live_successor_unique[OF parent_carrier edge selected_edge other_live live])
-  show thesis by (rule that[OF walk parent_carrier selected_edge unbounded live])
+  have both: "comma_marker_edge parent
+      (Comma_Marker_Boundary slot digit ((snd (snd q)+crossings) mod 924))" for slot
+    using north zero by (cases slot) simp_all
+  show thesis by (rule that[OF walk parent_carrier both selected_edge unbounded live])
     (rule unique)
 qed
 
+text \<open>The response is specified from the source state alone. The trace
+determines the crossing count and fork digit. Both ordered slots exist,
+but only one can have a live representative at the shifted exponent.
+No row index, class number or elapsed weight is a selector input.\<close>
+
+definition comma_source_fork_response where
+  "comma_source_fork_response q n d slot \<longleftrightarrow>
+    comma_source_point_trace (snd (snd q)) (comma_finite_initial q)
+      n (Comma_Terminal_Fork d) \<and>
+    (\<exists>p. comma_marker_live_rep
+      (Comma_Marker_Boundary slot d ((snd (snd q)+n) mod 924),p))"
+
+theorem comma_source_cycle_response_iff:
+  assumes pair: "((q,crossings,digit),(following,next_crossings,next_digit)) \<in>
+      set (zip comma_source_live_cycle_candidate
+        (tl comma_source_live_cycle_candidate @ [hd comma_source_live_cycle_candidate]))"
+  shows "comma_source_fork_response q n d slot \<longleftrightarrow>
+    n = crossings \<and> d = digit \<and> slot = (fst following = Comma_N)"
+proof -
+  let ?r = "(snd (snd q)+crossings) mod 924"
+  let ?marker = "comma_marker_from_boundary following"
+  let ?p = "924 + ?r"
+  have step: "comma_point_cycle_step (q,crossings,digit) (following,next_crossings,next_digit)"
+    using comma_source_live_cycle_checked pair
+    by (auto simp: comma_point_cycle_trace_obligations_def list_all_iff)
+  have trace: "comma_source_point_trace (snd (snd q)) (comma_finite_initial q)
+      crossings (Comma_Terminal_Fork digit)"
+    and phase: "snd (snd following) = ?r"
+    and marker: "?marker = Comma_Marker_Boundary (fst following = Comma_N) digit ?r"
+    using step by (cases following; auto simp: comma_point_cycle_step_def Let_def split: prod.splits)+
+  have bound: "5 \<le> ?p" by simp
+  have residue: "?p mod 924 = snd (snd following)" by (simp add: phase)
+  show ?thesis
+  proof (rule comma_source_cycle_edge_selects_unique_live_marker[OF pair bound residue])
+    fix parent
+    assume "comma_marker_walk crossings (comma_marker_from_boundary q) parent"
+      and "parent \<in> comma_marker_carrier"
+      and both: "\<And>b. comma_marker_edge parent (Comma_Marker_Boundary b digit ?r)"
+      and "comma_marker_edge parent ?marker"
+      and "comma_literal_unbounded (comma_boundary_value following ?p)"
+      and live: "comma_marker_live_rep (?marker,?p)"
+      and unique: "\<And>other p. \<lbrakk>comma_marker_edge parent other;
+        comma_marker_live_rep (other,p)\<rbrakk> \<Longrightarrow> other = ?marker"
+    show ?thesis
+    proof
+      assume response: "comma_source_fork_response q n d slot"
+      have same: "n = crossings \<and> Comma_Terminal_Fork d = Comma_Terminal_Fork digit"
+        by (rule comma_source_point_trace_functional[OF _ trace])
+          (use response in \<open>auto simp: comma_source_fork_response_def\<close>)
+      obtain p where candidate: "comma_marker_live_rep (Comma_Marker_Boundary slot digit ?r,p)"
+        using response same unfolding comma_source_fork_response_def by auto
+      have selected: "Comma_Marker_Boundary slot digit ?r = ?marker"
+        by (rule unique[OF both candidate])
+      show "n = crossings \<and> d = digit \<and> slot = (fst following = Comma_N)"
+        using same selected marker by simp
+    next
+      assume exact: "n = crossings \<and> d = digit \<and> slot = (fst following = Comma_N)"
+      show "comma_source_fork_response q n d slot"
+        unfolding comma_source_fork_response_def
+        using exact trace live marker by auto
+    qed
+  qed
+qed
+
 ML \<open>
-  val checked = @{thms comma_source_cycle_edge_selects_unique_live_marker};
+  val checked = @{thms comma_source_cycle_edge_selects_unique_live_marker
+    comma_source_cycle_response_iff};
   val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
     "Checked source cycle physical marker selection" checked;
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
