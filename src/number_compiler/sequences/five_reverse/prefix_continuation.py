@@ -26,7 +26,7 @@ from number_compiler.resources.metric_keys.five_reverse import (
     FIVE_REVERSE_PREFIX_WIDE_GUARD_DIGIT_BOUND,
 )
 
-from .ports import FiveSourceTransfer
+from .ports import FiveSourceTransfer, source_residue45
 from .prefix_guard import (
     PrefixGuardResult,
     decimal_width,
@@ -242,6 +242,41 @@ def selected_continued_width(
         )
     initial = receipt.initial
     target = receipt.target_guard
+    if receipt._owner() is not owner:
+        raise ValueError("prefix continuation belongs to another owner")
+    owner.require_prefix_issuer(receipt._issuer)
+    transfer = receipt.transfer
+    if (
+        transfer.source_index != 0
+        or transfer.steps != 2
+        or transfer.start_phase != source_residue45(owner.seed, 0)
+        or transfer.terminal_phase != source_residue45(owner.seed, 2)
+        or transfer.terminal_phase != receipt.target % 45
+    ):
+        raise ValueError("prefix continuation has a mismatched physical phase")
+    trace = receipt.transfer.trace
+    if len(trace) != 2:
+        raise ArithmeticError("continuation lost its exact physical port trace")
+    first_source, first_target = trace[0].source, trace[0].target
+    second_source, second_target = trace[1].source, trace[1].target
+    if (
+        not isinstance(first_source, FiveBorderPort)
+        or not isinstance(first_target, FiveBorderPort)
+        or not isinstance(second_source, FiveBorderPort)
+        or not isinstance(second_target, FiveBorderPort)
+    ):
+        raise ArithmeticError("continuation lost its exact physical port trace")
+    if (
+        first_source.decimal_width != initial.source_width
+        or first_target.decimal_width != initial.first_width
+        or second_source != first_target
+        or second_target.decimal_width != target.source_width
+    ):
+        raise ArithmeticError(
+            "continuation physical seams disagree with guarded widths"
+        )
+    if first_source != transfer.initial_port or second_target != transfer.terminal_port:
+        raise ValueError("prefix continuation has a mismatched endpoint seam")
     projected_port = _next_projected_guard(owner, receipt) if needs_extra else None
     projected = None if projected_port is None else projected_port[0]
     if needs_extra and projected is None:
@@ -291,27 +326,6 @@ def selected_continued_width(
         return SelectedWidth(None, 2, reason="physical width menu is not singleton")
     if initial.second_widths[0] != target.source_width:
         raise ArithmeticError("continuation target width differs from its source guard")
-    trace = receipt.transfer.trace
-    if len(trace) != 2:
-        raise ArithmeticError("continuation lost its exact physical port trace")
-    first_source, first_target = trace[0].source, trace[0].target
-    second_source, second_target = trace[1].source, trace[1].target
-    if (
-        not isinstance(first_source, FiveBorderPort)
-        or not isinstance(first_target, FiveBorderPort)
-        or not isinstance(second_source, FiveBorderPort)
-        or not isinstance(second_target, FiveBorderPort)
-    ):
-        raise ArithmeticError("continuation lost its exact physical port trace")
-    if (
-        first_source.decimal_width != initial.source_width
-        or first_target.decimal_width != initial.first_width
-        or second_source != first_target
-        or second_target.decimal_width != target.source_width
-    ):
-        raise ArithmeticError(
-            "continuation physical seams disagree with guarded widths"
-        )
     widths: tuple[int, ...] = (
         initial.source_width,
         initial.first_width,

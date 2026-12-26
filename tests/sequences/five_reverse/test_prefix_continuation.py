@@ -85,6 +85,46 @@ def test_continuation_rejects_target_phase_clearance_and_port_mutations() -> Non
                 receipt.validate(foreign)
 
 
+def test_selected_width_checks_phase_and_endpoint_before_port_work(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    with FiveReverseTerm(2580003, 0, max_steps=6, max_state_bits=128) as term:
+        receipt = term.admit_prefix_continuation(3)
+        assert receipt is not None
+        endpoint = receipt.transfer.terminal_port
+        assert isinstance(endpoint, FiveBorderPort)
+        forged = (
+            replace(
+                receipt,
+                transfer=replace(
+                    receipt.transfer,
+                    start_phase=(receipt.transfer.start_phase + 1) % 45,
+                ),
+            ),
+            replace(
+                receipt,
+                transfer=replace(
+                    receipt.transfer,
+                    terminal_port=replace(endpoint, high_digits=(3, 1, 3)),
+                ),
+            ),
+        )
+        for bad in forged:
+            monkeypatch.setattr(
+                FiveReverseTerm,
+                "prefix_continuation_attempt",
+                lambda _self, _width, item=bad: (item, 2),
+            )
+            with pytest.raises(ValueError, match="mismatched"):
+                term.selected_pair_width(LucasPhaseDemand(6), WidthChannel.BIRTH)
+            assert (
+                term.resource_ledger.snapshot().counters.get(
+                    FIVE_REVERSE_PREFIX_PORT_COMPOSITIONS, 0
+                )
+                == 0
+            )
+
+
 def test_continuation_stops_at_first_guard_or_budget_refusal() -> None:
     with FiveReverseTerm(25801, 0, max_steps=4, max_state_bits=128) as term:
         assert term.admit_prefix_continuation(3) is None
