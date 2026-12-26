@@ -123,11 +123,15 @@ def test_rational_cli_does_not_import_spatial_grammar(
     import sys
 
     monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_XOR_RATIONAL_QUERY", "1")
-    code = (
-        "import sys; from number_compiler.api.cli import main; "
-        "assert main(['xor2rev8','--seed','1/7','--nth','2','--format','json']) == 0; "
-        "assert 'number_compiler.arithmetic.carry.octal_spatial_action' not in sys.modules"
-    )
     subprocess.run(
-        [sys.executable, "-B", "-c", code], check=True, capture_output=True, timeout=30
+        [
+            sys.executable,
+            "-B",
+            "-m",
+            "tests.validation.reversal.installed_xor_rational_query_fixture",
+            "--source-child",
+        ],
+        check=True,
+        capture_output=True,
+        timeout=30,
     )

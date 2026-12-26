@@ -20,6 +20,12 @@ from number_compiler.resources.budget_exhausted import BudgetExhausted
 _FLAG = "NUMBER_COMPILER_EXPERIMENTAL_XOR_RATIONAL_QUERY"
 
 
+def check_imports() -> None:
+    """Ensure the rational query does not load unrelated spatial owners."""
+    if "number_compiler.arithmetic.carry.octal_spatial_action" in sys.modules:
+        raise AssertionError("rational query loaded spatial grammar")
+
+
 def traced_child(arguments: list[str]) -> None:
     """Run the installed console entry under a profile in this child only."""
     console = str(Path(sys.executable).with_name("number-compiler"))
@@ -44,6 +50,8 @@ def traced_child(arguments: list[str]) -> None:
     finally:
         sys.setprofile(None)
         print(json.dumps(calls, sort_keys=True), file=sys.stderr)
+    if arguments[:3] == ["xor2rev8", "--seed", "1/7"]:
+        check_imports()
     raise SystemExit(result)
 
 
@@ -162,4 +170,11 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:] == ["--source-child"]:
+        from number_compiler.api.cli import main as cli_main
+
+        if cli_main(cli_args("1/7")) != 0:
+            raise AssertionError("rational source query failed")
+        check_imports()
+    else:
+        main()
