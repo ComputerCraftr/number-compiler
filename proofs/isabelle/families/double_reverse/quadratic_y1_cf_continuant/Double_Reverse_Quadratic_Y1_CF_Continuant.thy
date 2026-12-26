@@ -54,12 +54,12 @@ lemma y1_cf_step_homogeneous:
     of_int (y1_cf_coefficient n) * y1_cf_complete (Suc n) + 1"
 proof -
   have nz: "y1_cf_complete (Suc n) \<noteq> 0"
-    using y1_cf_complete_after_first[of n] by simp
+    using y1_cf_complete_after_first[of n] by linarith
   have eq: "y1_cf_complete n * y1_cf_complete (Suc n) =
       (of_int (y1_cf_coefficient n) + inverse (y1_cf_complete (Suc n))) *
         y1_cf_complete (Suc n)"
     by (rule arg_cong[OF y1_cf_step[of n], where f="\<lambda>x. x * y1_cf_complete (Suc n)"])
-  show ?thesis using eq nz by (simp add: algebra_simps)
+  show ?thesis using eq by (simp only: add_mult_distrib inverse_mult_cancel[OF nz])
 qed
 
 lemma y1_cf_continuant_transport:
@@ -93,7 +93,7 @@ proof -
   have lower: "1 \<le> C" by (rule y1_cf_continuant_lower_left[OF start positive matrix])
   let ?x = "y1_cf_complete n"
   have fixed: "of_int A * ?x + of_int B = ?x * (of_int C * ?x + of_int D)"
-    using y1_cf_continuant_transport[of n p] by (simp only: matrix repeated)
+    using y1_cf_continuant_transport[of n p] by (simp add: matrix repeated)
   have poly: "of_int C * ?x^2 + of_int (D-A) * ?x + of_int (-B) = 0"
   proof -
     have eq: "of_int C * ?x^2 + of_int (D-A) * ?x + of_int (-B) =
@@ -101,7 +101,7 @@ proof -
       by (simp add: power2_eq_square algebra_simps)
     show ?thesis using fixed eq by simp
   qed
-  show ?thesis using lower poly by (intro exI[of _ C] exI[of _ "D-A"] exI[of _ "-B"]) auto
+  show ?thesis using lower poly by (rule exI[of _ C], rule exI[of _ "D-A"], rule exI[of _ "-B"]) auto
 qed
 
 ML \<open>
