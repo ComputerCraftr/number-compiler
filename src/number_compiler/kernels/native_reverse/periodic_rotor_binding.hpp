@@ -8,13 +8,65 @@
 #include <cstdint>
 
 namespace periodic_rotor_binding {
+struct ConeResult {
+    bool used{};
+    bool interrupted{};
+    unsigned long long comparisons{};
+    unsigned long long visits{};
+};
+
+inline ConeResult sweep_guarded_cones(
+    std::array<std::uint8_t, 4096> &left, std::array<std::uint8_t, 4096> &right,
+    const std::array<std::uint8_t, 32> &word, std::size_t left_size,
+    std::size_t right_size, std::size_t word_size, unsigned span,
+    unsigned rotation, int right_phase, unsigned factor) {
+    ConeResult result;
+    if (right_phase < 0 || static_cast<std::size_t>(right_phase) >= word_size) {
+        return result;
+    }
+    const auto width = static_cast<std::size_t>(span);
+    const auto left_prefix = left_size - width;
+    const auto right_suffix = right_size - width;
+    const auto phase = static_cast<std::size_t>(right_phase);
+    for (std::size_t index = 0; index < width; ++index) {
+        ++result.comparisons;
+        if (left[left_prefix + index] != word[index % word_size]) {
+            return result;
+        }
+        ++result.comparisons;
+        if (right[index] != word[(phase + index) % word_size]) {
+            return result;
+        }
+    }
+    result.used = true;
+    for (std::size_t step = 0; step < width; ++step) {
+        const auto frontier = left_prefix + step;
+        const auto temporal_shift = rotation * step;
+        left[frontier] = word[(step + temporal_shift) % word_size];
+        periodic_edge_sweep::sweep(left, frontier + 1, factor);
+        result.visits += static_cast<unsigned long long>(frontier + 1);
+        const auto inlet =
+            word[(phase + width - 1 + temporal_shift) % word_size];
+        const auto active = right_suffix + step + 1;
+        periodic_edge_sweep::sweep_with_inlet(right, width, active, inlet,
+                                              factor);
+        result.visits += static_cast<unsigned long long>(active);
+        if ((step % 128U) == 127U && PyErr_CheckSignals() < 0) {
+            result.interrupted = true;
+            return result;
+        }
+    }
+    return result;
+}
+
 inline PyObject *call(PyObject * /*unused*/, PyObject *args) {
     const char *left = nullptr, *right = nullptr, *word = nullptr;
     Py_ssize_t left_size = 0, right_size = 0, word_size = 0;
-    int multiplier = 0, span = 0;
-    if (PyArg_ParseTuple(args, "y#y#y#ii:periodic_rotor_splice", &left,
+    int multiplier = 0, span = 0, right_phase = -1;
+    const bool phase_supplied = PyTuple_Size(args) == 6;
+    if (PyArg_ParseTuple(args, "y#y#y#ii|i:periodic_rotor_splice", &left,
                          &left_size, &right, &right_size, &word, &word_size,
-                         &multiplier, &span) == 0) {
+                         &multiplier, &span, &right_phase) == 0) {
         return nullptr;
     }
     if ((multiplier != 2 && multiplier != 5) || span < 1 || span > 1024 ||
@@ -106,19 +158,42 @@ inline PyObject *call(PyObject * /*unused*/, PyObject *args) {
             return nullptr;
         }
     }
-    for (int step = 0; step < span; ++step) {
-        periodic_edge_sweep::sweep(lhs, static_cast<std::size_t>(left_size),
-                                   factor);
-        periodic_edge_sweep::sweep(
-            rhs, static_cast<std::size_t>(right_size + step + 1), factor);
-        if ((step % 128) == 127 && PyErr_CheckSignals() < 0) {
+    ConeResult cones;
+    if (phase_supplied) {
+        cones = sweep_guarded_cones(
+            lhs, rhs, input, static_cast<std::size_t>(left_size),
+            static_cast<std::size_t>(right_size),
+            static_cast<std::size_t>(word_size), span_unsigned,
+            static_cast<unsigned>(rotation), right_phase, factor);
+        if (cones.interrupted) {
             return nullptr;
         }
     }
+    if (!cones.used) {
+        for (int step = 0; step < span; ++step) {
+            periodic_edge_sweep::sweep(lhs, static_cast<std::size_t>(left_size),
+                                       factor);
+            periodic_edge_sweep::sweep(
+                rhs, static_cast<std::size_t>(right_size + step + 1), factor);
+            if ((step % 128) == 127 && PyErr_CheckSignals() < 0) {
+                return nullptr;
+            }
+        }
+    }
     const auto span_count = static_cast<unsigned long long>(span);
-    const auto visits =
+    const auto legacy_visits =
         (span_count * static_cast<unsigned long long>(left_size + right_size)) +
         ((span_count * (span_count + 1ULL)) / 2ULL);
+    const auto visits = cones.used ? cones.visits : legacy_visits;
+    if (phase_supplied) {
+        return Py_BuildValue(
+            "(y#y#y#iiiiKKiK)", reinterpret_cast<const char *>(lhs.data()),
+            left_size, reinterpret_cast<const char *>(rhs.data() + span),
+            right_size, reinterpret_cast<const char *>(output.data()),
+            word_size, 1, span - 1, static_cast<int>(composed), span, visits,
+            witness_comparisons, static_cast<int>(cones.used),
+            cones.comparisons);
+    }
     return Py_BuildValue(
         "(y#y#y#iiiiKK)", reinterpret_cast<const char *>(lhs.data()), left_size,
         reinterpret_cast<const char *>(rhs.data() + span), right_size,

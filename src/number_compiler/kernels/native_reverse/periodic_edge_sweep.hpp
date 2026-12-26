@@ -15,12 +15,18 @@ inline std::uint8_t cell(unsigned previous, unsigned current,
 }
 
 template <typename Cells>
-inline void sweep(Cells &cells, std::size_t size, unsigned multiplier) {
+inline void sweep_with_inlet(Cells &cells, std::size_t begin, std::size_t size,
+                             unsigned inlet, unsigned multiplier) {
     for (auto index = size; index > 0; --index) {
-        const auto position = index - 1;
-        cells[position] = cell(position == 0 ? 0 : cells[position - 1],
+        const auto position = begin + index - 1;
+        cells[position] = cell(index == 1 ? inlet : cells[position - 1],
                                cells[position], multiplier);
     }
+}
+
+template <typename Cells>
+inline void sweep(Cells &cells, std::size_t size, unsigned multiplier) {
+    sweep_with_inlet(cells, 0, size, 0, multiplier);
 }
 } // namespace periodic_edge_sweep
 #endif

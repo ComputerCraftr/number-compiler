@@ -42,3 +42,9 @@ REFLECTED_H_SOURCE_WALK_NODES: Final = "reflected_h_source_walk_nodes"
 REFLECTED_H_SOURCE_WALK_DIGITS: Final = "reflected_h_source_walk_digits"
 REFLECTED_H_SOURCE_WALK_FALLBACKS: Final = "reflected_h_source_walk_fallbacks"
 REFLECTED_H_SOURCE_POINT_DIGITS: Final = "reflected_h_source_point_digits"
+
+REFLECTED_H_ROTOR_CONE_SPLICES: Final = "reflected_h_rotor_cone_splices"
+REFLECTED_H_ROTOR_CONE_FALLBACKS: Final = "reflected_h_rotor_cone_fallbacks"
+REFLECTED_H_ROTOR_CONE_HALO_COMPARISONS: Final = (
+    "reflected_h_rotor_cone_halo_comparisons"
+)

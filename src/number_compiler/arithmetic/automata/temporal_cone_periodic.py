@@ -239,9 +239,19 @@ def advance_periodic_blocks_slp(
                         else None
                     )
                     if rotation is not None and cyclic_power.splice is not None:
-                        proposal = cyclic_power.splice(
-                            left_cells, right_cells, bytes(word), span
+                        use_cones = (
+                            os.environ.get("NUMBER_COMPILER_EXPERIMENTAL_H_EDGE_CONES")
+                            == "1"
                         )
+                        if use_cones:
+                            right_phase = (run_length - span) % motif_length
+                            proposal = cyclic_power.splice(
+                                left_cells, right_cells, bytes(word), span, right_phase
+                            )
+                        else:
+                            proposal = cyclic_power.splice(
+                                left_cells, right_cells, bytes(word), span
+                            )
                         if proposal is None:
                             raise ValueError("native rotor rejected verified source")
                         if proposal is not None:
@@ -249,7 +259,7 @@ def advance_periodic_blocks_slp(
                                 raise ValueError("invalid native rotor response")
                             packet = cast(tuple[object, ...], proposal)
                             if (
-                                len(packet) != 9
+                                len(packet) != (11 if use_cones else 9)
                                 or any(type(item) is not bytes for item in packet[:3])
                                 or any(type(item) is not int for item in packet[3:])
                             ):
@@ -258,9 +268,24 @@ def advance_periodic_blocks_slp(
                             right_out = cast(bytes, packet[1])
                             rotor_pointed = cast(bytes, packet[2])
                             expected = bytes(rotate_ring(word, (rotation + 1) * span))
-                            visits = (
-                                span * (left_len + right_len) + span * (span + 1) // 2
-                            )
+                            cone_used = packet[9] if use_cones else 0
+                            halo_comparisons = packet[10] if use_cones else 0
+                            if use_cones and (
+                                cone_used not in (0, 1)
+                                or type(halo_comparisons) is not int
+                                or not 1 <= halo_comparisons <= 2 * span
+                                or (cone_used == 1 and halo_comparisons != 2 * span)
+                            ):
+                                raise ValueError("invalid native rotor cone accounting")
+                            if cone_used == 1:
+                                visits = span * (
+                                    left_len + right_len - 2 * span
+                                ) + span * (span + 1)
+                            else:
+                                visits = (
+                                    span * (left_len + right_len)
+                                    + span * (span + 1) // 2
+                                )
                             if (
                                 len(left_out) != left_len
                                 or len(right_out) != right_len
@@ -275,6 +300,16 @@ def advance_periodic_blocks_slp(
                             ):
                                 raise ValueError(
                                     "invalid native rotor accounting or seam"
+                                )
+                            if use_cones:
+                                arena.ledger.bump(
+                                    carry_keys.REFLECTED_H_ROTOR_CONE_HALO_COMPARISONS,
+                                    cast(int, halo_comparisons),
+                                )
+                                arena.ledger.bump(
+                                    carry_keys.REFLECTED_H_ROTOR_CONE_SPLICES
+                                    if cone_used == 1
+                                    else carry_keys.REFLECTED_H_ROTOR_CONE_FALLBACKS
                                 )
                             cyclic_power.splice_hits += 1
                             cyclic_power.splice_compositions += span.bit_length()

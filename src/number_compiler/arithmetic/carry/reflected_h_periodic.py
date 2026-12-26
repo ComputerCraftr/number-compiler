@@ -71,8 +71,16 @@ def periodic_rotor_kernel(multiplier: int) -> Callable[..., object] | None:
     if not callable(kernel):
         return None
 
-    def splice(left: bytes, right: bytes, word: bytes, span: int) -> object:
-        return kernel(left, right, word, multiplier, span)
+    def splice(
+        left: bytes,
+        right: bytes,
+        word: bytes,
+        span: int,
+        right_phase: int | None = None,
+    ) -> object:
+        if right_phase is None:
+            return kernel(left, right, word, multiplier, span)
+        return kernel(left, right, word, multiplier, span, right_phase)
 
     return splice
 
