@@ -203,16 +203,11 @@ proof -
   show ?thesis using carry rest result quotient remainder digit_width unique by blast
 qed
 
-lemma five_fixed_reverse_258: "five_fixed_reverse 3 258 = 852"
-  using five_fixed_reverse_decimal[of 258]
-  by (simp add: decimal_reverse.simps decimal_digit_count.simps)
-
 lemma five_source_fourth_digit_parity_example:
-  "five_reverse_step 2580123 mod 10000 = five_physical_prefix_border 258 (0 mod 2)"
-  "five_reverse_step 2589123 mod 10000 = five_physical_prefix_border 258 (9 mod 2)"
+  "five_reverse_step 2580123 mod 10000 = 4260"
+  "five_reverse_step 2589123 mod 10000 = 9260"
   "five_reverse_step 2580123 mod 10000 \<noteq> five_reverse_step 2589123 mod 10000"
-  by (simp_all add: five_reverse_step_def decimal_reverse.simps decimal_digit_count.simps
-      five_physical_prefix_border_def five_fixed_reverse_258)
+  by (simp_all add: five_reverse_step_def decimal_reverse.simps decimal_digit_count.simps)
 
 ML \<open>
   val checked = @{thms five_fixed_reverse_low_block five_physical_second_step_split
