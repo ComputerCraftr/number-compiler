@@ -22,8 +22,12 @@ proof -
   have product: "(5 * decimal_reverse x) mod 10 =
       (5 * (decimal_reverse x mod 10)) mod 10"
     by (rule mod_mult_right_eq[symmetric])
+  have reduced: "(5 * decimal_reverse x) mod 10 = (5 * digit) mod 10"
+    by (rule trans[OF product]) (simp only: rev)
+  have five: "(5 * digit) mod 10 = 5"
+    using cases by (elim disjE; simp)
   have last: "five_reverse_step x mod 10 = 5"
-    using cases by (elim disjE; simp add: five_reverse_step_def product rev)
+    unfolding five_reverse_step_def by (rule trans[OF reduced five])
   show "five_reverse_step x mod 10 = 5" by (rule last)
   have nonzero: "0 < five_reverse_step x" using last by (cases "five_reverse_step x") auto
   obtain h where width: "decimal_digit_count (five_reverse_step x) = Suc h"
