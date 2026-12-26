@@ -79,3 +79,8 @@ session Five_Reverse_Physical_Prefix_Second_Step in physical_prefix_second_step 
   options [document = false, quick_and_dirty = false]
   sessions Five_Reverse_Prefix_Guard_Check
   theories Five_Reverse_Physical_Prefix_Second_Step
+
+session Five_Reverse_Physical_Ordered_Inlet in physical_ordered_inlet = Five_Reverse_Physical_Prefix_Second_Step +
+  options [document = false, quick_and_dirty = false]
+  sessions Five_Reverse_Zero_Strip_Inlet
+  theories Five_Reverse_Physical_Ordered_Inlet
