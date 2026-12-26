@@ -63,7 +63,7 @@ lemma rail196_152_anchor_projection:
     rail_196_152_source_rows_def rail_shared_anchor_rows_def
     rail_196_152_source_anchor_def rail_196_152_source_entry_def
     rail_196_152_source_image_def rail_196_152_source_words_def seed196_anchor_def
-  by (simp add: image_insert image_empty)
+  by (simp add: image_insert image_empty insert_commute)
 
 lemma rail196_152_anchor_local_joins:
   "rail5_local_join_complete rail196_152_anchor5"
