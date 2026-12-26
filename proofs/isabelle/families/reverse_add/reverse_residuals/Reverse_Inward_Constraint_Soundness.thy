@@ -323,10 +323,11 @@ definition reverse_add_column_candidate_admitted ::
 lemma reverse_add_column_candidate_rows_exact:
   "set (reverse_add_column_candidate_rows d0 d1 d2 d3 d4) =
     {row. reverse_add_column_candidate_admitted d0 d1 d2 d3 d4 row}"
-proof (rule set_eqI; simp only: mem_Collect_eq)
+proof (rule set_eqI)
   fix row
   show "row \<in> set (reverse_add_column_candidate_rows d0 d1 d2 d3 d4) \<longleftrightarrow>
-      reverse_add_column_candidate_admitted d0 d1 d2 d3 d4 row"
+      row \<in> {r. reverse_add_column_candidate_admitted d0 d1 d2 d3 d4 r}"
+    unfolding mem_Collect_eq
   proof
     assume member:
       "row \<in> set (reverse_add_column_candidate_rows d0 d1 d2 d3 d4)"
