@@ -1,0 +1,144 @@
+"""Fresh-capture proposal binding rejects changed inputs and false joins."""
+
+import copy
+import hashlib
+import json
+import shutil
+import subprocess
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from devtools.verification.clang_carry_join import (
+    HEADER,
+    SOURCE,
+    portable_capture,
+    verify_portable,
+)
+from tests.repository.test_clang_carry_ast import _ast
+
+
+def test_portable_capture_requires_exact_inputs(tmp_path: Path) -> None:
+    compiler_name = shutil.which("clang++")
+    if compiler_name is None:
+        pytest.skip("Clang is required for the source import pilot")
+    compiler = Path(compiler_name).resolve()
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    actual_header = Path(__file__).resolve().parents[2] / HEADER
+    header = actual_header.read_bytes()
+    source = b"// source fixture\n"
+    for name, data in ((HEADER, header), (SOURCE, source)):
+        target = repo / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+    subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
+    subprocess.run(
+        [
+            "git",
+            "-C",
+            str(repo),
+            "-c",
+            "user.name=Fixture",
+            "-c",
+            "user.email=fixture@example.invalid",
+            "commit",
+            "-qm",
+            "fixture",
+        ],
+        check=True,
+    )
+    commit = subprocess.run(
+        ["git", "-C", str(repo), "rev-parse", "HEAD"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    function = (
+        header.decode()
+        .split("constexpr int relative_cell", 1)[1]
+        .split("inline unsigned relative_matches", 1)[0]
+    )
+    ast = _ast("constexpr int relative_cell" + function)
+    ast["loc"] = {"file": HEADER}
+    stage = tmp_path / "stage"
+    wheel = tmp_path / "candidate.whl"
+    wheel.write_bytes(b"fixture wheel")
+
+    def digest(data: bytes) -> str:
+        return hashlib.sha256(data).hexdigest()
+
+    compiler_sha = digest(compiler.read_bytes())
+    version = subprocess.run(
+        [str(compiler), "--version"], check=True, capture_output=True, text=True
+    ).stdout
+    record: dict[str, Any] = {
+        "schema": 1,
+        "invocation_nonce": "fresh",
+        "cwd": str(stage),
+        "compiler": str(compiler),
+        "compiler_sha256": compiler_sha,
+        "target": "fixture-target",
+        "version": version,
+        "argv": [str(compiler), "-std=c++20", "-c", SOURCE],
+        "environment": {},
+        "predefined_macros": "#define __CHAR_BIT__ 8\n#define __SIZEOF_INT__ 4\n",
+        "relative_cell_ast": ast,
+        "dependencies": [
+            {"path": str(stage / name), "sha256": digest(data)}
+            for name, data in ((HEADER, header), (SOURCE, source))
+        ],
+    }
+
+    def check(
+        value: dict[str, Any], nonce: str = "fresh", target: str = "fixture-target"
+    ) -> dict[str, Any]:
+        return portable_capture(value, repo, commit, nonce, wheel, compiler_sha, target)
+
+    result = check(record)
+    assert result["dependency_count"] == 2
+    assert str(tmp_path) not in str(result)
+
+    def seal(value: dict[str, object]) -> str:
+        return digest(json.dumps(value, sort_keys=True, separators=(",", ":")).encode())
+
+    verify_portable(result, repo, wheel, expected_sha256=seal(result))
+    wheel.write_bytes(b"changed wheel")
+    with pytest.raises(ValueError, match="wheel"):
+        verify_portable(result, repo, wheel, expected_sha256=seal(result))
+    wheel.write_bytes(b"fixture wheel")
+    altered = copy.deepcopy(result)
+    altered["ast_sha256"] = "0" * 64
+    with pytest.raises(ValueError, match="AST"):
+        verify_portable(altered, repo, wheel, expected_sha256=seal(altered))
+    with pytest.raises(ValueError, match="join digest"):
+        verify_portable(result, repo, wheel, expected_sha256="0" * 64)
+    altered = copy.deepcopy(result)
+    altered["hol_proposal"] = "0"
+    with pytest.raises(ValueError, match="elaboration"):
+        verify_portable(altered, repo, wheel, expected_sha256=seal(altered))
+    altered = copy.deepcopy(result)
+    altered["source_dependencies"][0] = ("../escape", "0" * 64)
+    with pytest.raises(ValueError, match="source dependency"):
+        verify_portable(altered, repo, wheel, expected_sha256=seal(altered))
+    with pytest.raises(ValueError, match="nonce"):
+        check(record, nonce="other")
+    with pytest.raises(ValueError, match="compiler"):
+        check(record, target="other-target")
+    changed = copy.deepcopy(record)
+    changed["dependencies"][0]["sha256"] = "0" * 64
+    with pytest.raises(ValueError, match="dependency"):
+        check(changed)
+    missing = copy.deepcopy(record)
+    missing["dependencies"].pop()
+    with pytest.raises(ValueError, match="missing source"):
+        check(missing)
+    changed = copy.deepcopy(record)
+    changed["relative_cell_ast"]["inner"][-1]["inner"][-1]["inner"][0]["opcode"] = "-"
+    with pytest.raises(ValueError):
+        check(changed)
+    (repo / SOURCE).write_bytes(b"changed")
+    with pytest.raises(ValueError, match="dirty"):
+        check(record)

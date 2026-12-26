@@ -91,6 +91,7 @@ def main() -> int:
         raise ValueError("compiler inputs changed during compilation")
     record = {
         "schema": 1,
+        "invocation_nonce": os.environ.get("NC_CAPTURE_NONCE"),
         "cwd": os.getcwd(),
         "argv": [str(compiler), *args],
         "environment": {

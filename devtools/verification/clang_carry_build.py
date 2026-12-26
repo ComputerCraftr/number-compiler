@@ -1,0 +1,146 @@
+"""Run a native package build and join its fresh carry capture to the wheel.
+
+Run under the repository's process guard. This scoped diagnostic is not a
+release acceptance and does not certify the Clang frontend or C++ semantics.
+"""
+
+import argparse
+import hashlib
+import json
+import os
+import secrets
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+from devtools.checks.durable_receipts import require_durable_receipt_root
+from devtools.verification.clang_carry_join import portable_capture
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source", type=Path, required=True)
+    parser.add_argument("--commit", required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--compiler", type=Path, required=True)
+    parser.add_argument("--compiler-sha256", required=True)
+    parser.add_argument("--target", required=True)
+    args = parser.parse_args()
+    source = args.source.resolve(strict=True)
+    output = require_durable_receipt_root(args.output, source)
+    output.mkdir(mode=0o700, parents=False, exist_ok=False)
+    wrapper = Path(__file__).with_name("clang_capture.py").resolve(strict=True)
+    compiler = args.compiler.resolve(strict=True)
+    wrapper_sha256 = hashlib.sha256(wrapper.read_bytes()).hexdigest()
+    if hashlib.sha256(compiler.read_bytes()).hexdigest() != args.compiler_sha256:
+        raise ValueError("compiler digest mismatch")
+    head = subprocess.run(
+        ["git", "-C", str(source), "rev-parse", "HEAD"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    status = subprocess.run(
+        ["git", "-C", str(source), "status", "--porcelain", "--untracked-files=normal"],
+        check=True,
+        capture_output=True,
+    ).stdout
+    if head != args.commit or status:
+        raise ValueError("package source does not match the clean requested commit")
+    nonce = secrets.token_hex(32)
+    with tempfile.TemporaryDirectory(
+        prefix="clang-carry-job-", dir=output.parent
+    ) as scratch:
+        capture_dir = Path(scratch) / "capture"
+        capture_dir.mkdir(mode=0o700)
+        package_output = Path(scratch) / "package"
+        environment = {
+            **os.environ,
+            "CXX": str(wrapper),
+            "NC_CAPTURE_CXX": str(compiler),
+            "NC_CAPTURE_DIR": str(capture_dir),
+            "NC_CAPTURE_NONCE": nonce,
+            "PYTHONDONTWRITEBYTECODE": "1",
+        }
+        subprocess.run(
+            [
+                sys.executable,
+                "-B",
+                "-m",
+                "devtools.checks.package_release",
+                "--all-native-extensions",
+                "--output-dir",
+                str(package_output),
+            ],
+            cwd=source,
+            env=environment,
+            check=True,
+        )
+        captures = list(capture_dir.glob("clang-carry-*.json"))
+        if len(captures) != 1:
+            raise ValueError("expected exactly one fresh carry capture")
+        raw = captures[0].read_bytes()
+        record = json.loads(raw)
+        if hashlib.sha256(wrapper.read_bytes()).hexdigest() != wrapper_sha256:
+            raise ValueError("capture wrapper changed during the package build")
+        package = package_output / "checks/package_release"
+        verification = json.loads((package / "verification.json").read_text())
+        wheels = list(package.glob("*.whl"))
+        if len(wheels) != 1:
+            raise ValueError("expected exactly one verified wheel")
+        portable = portable_capture(
+            record,
+            source,
+            args.commit,
+            nonce,
+            wheels[0],
+            args.compiler_sha256,
+            args.target,
+        )
+        if (
+            verification.get("wheel_sha256") != portable["wheel_sha256"]
+            or verification.get("wheel") != wheels[0].name
+        ):
+            raise ValueError("wheel verification digest mismatch")
+        semantic_verification = dict(verification)
+        semantic_verification.pop("installed_python", None)
+        semantic_verification.pop("wheel_file_identity", None)
+        smoke = dict(semantic_verification["smoke"])
+        smoke.pop("installed_path", None)
+        semantic_verification["smoke"] = smoke
+        if any(
+            path in json.dumps(semantic_verification)
+            for path in ("/tmp/", "/private/tmp/", "/var/folders/", scratch)
+        ):
+            raise ValueError("wheel verification contains an unresolved scratch path")
+        retained_wheel = output / wheels[0].name
+        shutil.copyfile(wheels[0], retained_wheel)
+        if (
+            hashlib.sha256(retained_wheel.read_bytes()).hexdigest()
+            != portable["wheel_sha256"]
+        ):
+            raise ValueError("retained wheel digest mismatch")
+        portable.update(
+            {
+                "scope": "scoped-native-package-diagnostic",
+                "wheel": retained_wheel.name,
+                "capture_sha256": hashlib.sha256(raw).hexdigest(),
+                "capture_wrapper_sha256": wrapper_sha256,
+                "wheel_verification": semantic_verification,
+                "wheel_verification_sha256": hashlib.sha256(
+                    (package / "verification.json").read_bytes()
+                ).hexdigest(),
+            }
+        )
+        canonical = json.dumps(portable, sort_keys=True, separators=(",", ":")).encode()
+        (output / "clang-carry-join.json").write_text(
+            json.dumps(portable, sort_keys=True, indent=2) + "\n"
+        )
+        print(f"clang-carry-join-sha256: {hashlib.sha256(canonical).hexdigest()}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

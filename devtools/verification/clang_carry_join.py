@@ -1,0 +1,202 @@
+"""Verify a fresh Clang capture and construct its portable wheel proposal.
+
+This is an evidence check, not an Isabelle theorem or a release seal. Its
+caller must control the package process and provide the nonce used by that
+process; existing captures without such a join cannot be upgraded.
+"""
+
+import hashlib
+import json
+import re
+import subprocess
+from pathlib import Path
+from typing import Any
+
+from devtools.verification.clang_carry_ast import check_relative_cell
+
+SOURCE = "src/number_compiler/kernels/native_reverse/reflected_multiply_engine.cpp"
+HEADER = "src/number_compiler/kernels/native_reverse/relative_return.hpp"
+HOL_PROPOSAL = "m * ((m * (d mod q) + l div q) mod q) + (m * (r mod q) + d div q) div q"
+
+
+def _digest(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def _git(repo: Path, *args: str) -> bytes:
+    return subprocess.run(
+        ["git", "-C", str(repo), *args], check=True, stdout=subprocess.PIPE
+    ).stdout
+
+
+def _canonical(value: object) -> bytes:
+    return json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
+
+
+def portable_capture(
+    record: dict[str, Any],
+    repo: Path,
+    commit: str,
+    nonce: str,
+    wheel: Path,
+    expected_compiler_sha256: str,
+    expected_target: str,
+) -> dict[str, Any]:
+    """Check inputs while they exist; return a projection without scratch paths."""
+    if (
+        record.get("schema") != 1
+        or record.get("invocation_nonce") != nonce
+        or not nonce
+    ):
+        raise ValueError("capture nonce mismatch")
+    if re.fullmatch(r"[0-9a-f]{40}", commit) is None:
+        raise ValueError("expected a full SHA-1 commit")
+    if _git(repo, "rev-parse", "HEAD").decode().strip() != commit:
+        raise ValueError("wrong source revision")
+    if _git(repo, "status", "--porcelain", "--untracked-files=normal"):
+        raise ValueError("source checkout is dirty")
+    tree = _git(repo, "rev-parse", f"{commit}^{{tree}}").decode().strip()
+    compiler = Path(record["compiler"])
+    if (
+        _digest(compiler.read_bytes()) != record["compiler_sha256"]
+        or record["compiler_sha256"] != expected_compiler_sha256
+        or record["target"] != expected_target
+    ):
+        raise ValueError("compiler changed")
+    if (
+        subprocess.run(
+            [str(compiler), "--version"], check=True, stdout=subprocess.PIPE
+        ).stdout.decode()
+        != record["version"]
+    ):
+        raise ValueError("compiler version changed")
+    args = record["argv"]
+    if (
+        not isinstance(args, list)
+        or not all(isinstance(arg, str) for arg in args)
+        or len(args) < 2
+        or Path(args[0]).resolve() != compiler.resolve()
+        or args.count("-c") != 1
+        or args.count(SOURCE) != 1
+        or args.count("-std=c++20") != 1
+    ):
+        raise ValueError("unexpected compiler invocation")
+    macros = record["predefined_macros"]
+    for macro in ("#define __CHAR_BIT__ 8", "#define __SIZEOF_INT__ 4"):
+        if macro not in macros.splitlines():
+            raise ValueError("unsupported integer ABI")
+    check_relative_cell(record["relative_cell_ast"])
+    location = record["relative_cell_ast"].get("loc", {})
+    if location.get("file") != HEADER:
+        raise ValueError("carry declaration is not from the expected header")
+    root = Path(record["cwd"])
+    if not root.is_absolute():
+        raise ValueError("capture source root is not absolute")
+    entries = []
+    project = set()
+    seen: dict[str, str] = {}
+    for dependency in record["dependencies"]:
+        path = Path(dependency["path"])
+        if not path.is_absolute():
+            raise ValueError("invalid dependency")
+        if str(path) in seen:
+            if seen[str(path)] != dependency["sha256"]:
+                raise ValueError("conflicting duplicate dependency")
+            continue
+        seen[str(path)] = dependency["sha256"]
+        try:
+            relative = path.relative_to(root).as_posix()
+        except ValueError:
+            identity = "external:" + _digest(str(path).encode())
+            actual = _digest(path.read_bytes())
+        else:
+            if ".." in Path(relative).parts:
+                raise ValueError("escaping project dependency")
+            project.add(relative)
+            identity = "source:" + relative
+            actual = _digest(_git(repo, "show", f"{commit}:{relative}"))
+        if actual != dependency["sha256"]:
+            raise ValueError("dependency changed")
+        entries.append((identity, actual))
+    if not {SOURCE, HEADER}.issubset(project):
+        raise ValueError("missing source or carry header dependency")
+    ast = record["relative_cell_ast"]
+    if any(
+        path in json.dumps(ast) for path in ("/tmp/", "/private/tmp/", "/var/folders/")
+    ):
+        raise ValueError("AST contains a volatile path")
+    return {
+        "schema": 1,
+        "source_commit": commit,
+        "source_tree": tree,
+        "wheel_sha256": _digest(wheel.read_bytes()),
+        "compiler_sha256": record["compiler_sha256"],
+        "compiler_version_sha256": _digest(record["version"].encode()),
+        "target": record["target"],
+        "environment_sha256": _digest(_canonical(record["environment"])),
+        "argv_sha256": _digest(_canonical(args)),
+        "macros_sha256": _digest(macros.encode()),
+        "dependencies_sha256": _digest(_canonical(sorted(entries))),
+        "dependency_count": len(entries),
+        "dependency_occurrences": len(record["dependencies"]),
+        "source_dependencies": sorted(
+            (identity.removeprefix("source:"), digest)
+            for identity, digest in entries
+            if identity.startswith("source:")
+        ),
+        "ast_sha256": _digest(_canonical(ast)),
+        "ast": ast,
+        "elaboration": "clang-relative-cell-v1",
+        "hol_proposal": HOL_PROPOSAL,
+        "trusted_frontend": "clang-json-and-narrow-python-checker",
+    }
+
+
+def verify_portable(
+    proposal: dict[str, Any], repo: Path, wheel: Path, *, expected_sha256: str
+) -> None:
+    """Recheck a caller-authenticated join, source, wheel and typed proposal.
+
+    The digest must come from an independently retained guarded receipt. This
+    check cannot reconstruct or recheck the original external header files.
+    """
+    if _digest(_canonical(proposal)) != expected_sha256:
+        raise ValueError("portable join digest mismatch")
+    if (
+        proposal.get("schema") != 1
+        or proposal.get("elaboration") != "clang-relative-cell-v1"
+        or proposal.get("hol_proposal") != HOL_PROPOSAL
+    ):
+        raise ValueError("elaboration mismatch")
+    commit = proposal["source_commit"]
+    if (
+        _git(repo, "rev-parse", f"{commit}^{{tree}}").decode().strip()
+        != proposal["source_tree"]
+    ):
+        raise ValueError("source tree mismatch")
+    if _digest(wheel.read_bytes()) != proposal["wheel_sha256"]:
+        raise ValueError("wheel mismatch")
+    if proposal.get("scope") == "scoped-native-package-diagnostic":
+        verification = proposal.get("wheel_verification", {})
+        if (
+            proposal.get("wheel") != wheel.name
+            or verification.get("wheel") != wheel.name
+            or verification.get("wheel_sha256") != proposal["wheel_sha256"]
+        ):
+            raise ValueError("wheel verification mismatch")
+    dependencies = proposal["source_dependencies"]
+    names = set()
+    for path, digest in dependencies:
+        if path in names or path.startswith("/") or ".." in Path(path).parts:
+            raise ValueError("invalid source dependency")
+        names.add(path)
+        if _digest(_git(repo, "show", f"{commit}:{path}")) != digest:
+            raise ValueError("source dependency mismatch")
+    if not {SOURCE, HEADER}.issubset(names):
+        raise ValueError("missing source dependency")
+    ast = proposal["ast"]
+    if _digest(_canonical(ast)) != proposal["ast_sha256"]:
+        raise ValueError("AST digest mismatch")
+    check_relative_cell(ast)
+    if ast.get("loc", {}).get("file") != HEADER:
+        raise ValueError("AST header mismatch")
