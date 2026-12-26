@@ -10,6 +10,7 @@ from pathlib import Path
 
 def exercise(tmp: Path) -> None:
     script = Path(__file__).with_name("commit_policy.py").resolve()
+    source_repo = script.parents[2]
     repo = tmp / "repo"
     remote = tmp / "remote.git"
     linked = tmp / "linked"
@@ -38,9 +39,23 @@ def exercise(tmp: Path) -> None:
     commit = ("git", "commit", "--allow-empty", "-m")
     push = ("git", "push", "origin")
     run(*commit, "Historical subject")
+    run(*commit, "Historical subject")
     run(*push, "main")
     old = run("git", "rev-parse", "HEAD")
+    hooks = repo / ".git" / "hooks"
+    previous = subprocess.check_output(
+        ["git", "show", "50a71ca95:devtools/maintenance/commit_policy.py"],
+        cwd=source_repo,
+        env=env,
+    )
+    for name in ("commit-msg", "pre-push"):
+        target = hooks / name
+        target.write_bytes(previous)
+        target.chmod(0o755)
     run(sys.executable, str(script), "install")
+    for name in ("commit-msg", "pre-push"):
+        if (hooks / name).read_bytes() != script.read_bytes():
+            raise AssertionError("reviewed hook was not upgraded")
     run("git", "worktree", "add", "--detach", str(linked), old)
     run(sys.executable, str(script), "install", cwd=linked)
     for invalid in (
@@ -49,6 +64,8 @@ def exercise(tmp: Path) -> None:
         "fix(): blank",
         "feat:  ",
         "Fix: uppercase",
+        "fixup! fix: old subject",
+        "squash! fix: old subject",
     ):
         run(*commit, invalid, refused="expected type")
     run(*commit, "oops", cwd=linked, refused="expected type")
@@ -97,6 +114,57 @@ def exercise(tmp: Path) -> None:
     print("verified all five main landing scopes")
     run(*check, old, new)
     run(*push, "HEAD:main", cwd=linked)
+    # Each rejection exercises the real pre-push hook and the actual Stage 0
+    # entry with hooks disabled; historical debt remains outside the range.
+    run(*commit, "docs: record the guard", "--no-verify", cwd=linked)
+    adjacent = run("git", "rev-parse", "HEAD", cwd=linked)
+    stage("proof", new, adjacent, linked, f"{new} and {adjacent}")
+    run(*push, "HEAD:main", cwd=linked, refused=f"{new} and {adjacent}")
+    run("git", "reset", "--hard", new, cwd=linked)
+    run(*commit, "fix: repeated subject", "--no-verify", cwd=linked)
+    duplicate_first = run("git", "rev-parse", "HEAD", cwd=linked)
+    run(*commit, "fix: repeated subject", "--no-verify", cwd=linked)
+    duplicate_last = run("git", "rev-parse", "HEAD", cwd=linked)
+    stage(
+        "proof", new, duplicate_last, linked, f"{duplicate_first} and {duplicate_last}"
+    )
+    run(
+        *push,
+        "HEAD:main",
+        cwd=linked,
+        refused=f"{duplicate_first} and {duplicate_last}",
+    )
+    run("git", "reset", "--hard", new, cwd=linked)
+    run(*commit, "fix: repeated subject", cwd=linked)
+    run(*commit, "test: intervening subject", cwd=linked)
+    run(*commit, "fix: repeated subject", cwd=linked)
+    nonadjacent = run("git", "rev-parse", "HEAD", cwd=linked)
+    stage("proof", new, nonadjacent, linked)
+    run(*check, new, nonadjacent)
+    run("git", "reset", "--hard", new, cwd=linked)
+    run(
+        "git",
+        "commit",
+        "--allow-empty",
+        "--cleanup=verbatim",
+        "-m",
+        "fix: exact bytes ",
+        cwd=linked,
+    )
+    run(
+        "git",
+        "commit",
+        "--allow-empty",
+        "--cleanup=verbatim",
+        "-m",
+        "fix: exact bytes",
+        cwd=linked,
+    )
+    distinct_bytes = run("git", "rev-parse", "HEAD", cwd=linked)
+    stage("proof", new, distinct_bytes, linked)
+    run(*check, new, distinct_bytes)
+    run("git", "reset", "--hard", new, cwd=linked)
+    print("verified duplicate boundary, in-batch, nonadjacent and exact subject bytes")
     run(*commit, "bad bypass", "--no-verify", cwd=linked)
     bad = run("git", "rev-parse", "HEAD", cwd=linked)
     run(*commit, "test: cover a buried bad commit", cwd=linked)
@@ -149,6 +217,16 @@ def exercise(tmp: Path) -> None:
     print("verified development merge and force-with-lease")
     if run("git", "rev-parse", "main", cwd=remote) != new:
         raise AssertionError("remote main moved on rejection")
+    for name in ("commit-msg", "pre-push"):
+        target = hooks / name
+        target.write_bytes(b"unreviewed hook\n")
+        run(sys.executable, str(script), "install", refused="review existing hook")
+        target.unlink()
+        target.symlink_to(script)
+        run(sys.executable, str(script), "install", refused="review existing hook")
+        target.unlink()
+        target.write_bytes(script.read_bytes())
+        target.chmod(0o755)
     print(
         "verified linked hooks, linear batch, old-history boundary and unchanged rejected tip"
     )

@@ -401,9 +401,10 @@ use `perf(rev10): reuse reflected boundary actions` or
 | `chore` | Maintain repository tooling or metadata |
 
 Install the two local Git hooks once per clone from the checkout root.
-Linked worktrees share that installation. The installer refuses a custom
-hooks directory or a different existing hook. Review any conflict before
-replacing a hook. The scripts require Python 3.11 or newer and Git.
+Linked worktrees share that installation. Rerun the installer to upgrade
+the previous reviewed version. It refuses a custom hooks directory, symlink
+or unknown hook. Review conflicts before replacing any hook. The scripts
+require Python 3.11 or newer and Git.
 
 ```sh
 python3 devtools/maintenance/commit_policy.py install
@@ -416,6 +417,14 @@ commit newly introduced to `refs/heads/main`, including commits made with
 `git commit --no-verify`. It rejects merges, deletion, creation and
 non-fast-forward updates of main. Development branches retain their existing
 push policy. These local checks can be bypassed by disabling Git hooks.
+
+Before freezing a candidate, compare the topic with current `origin/main`
+using `git cherry` and review replays with `git range-diff`. Fold repair
+iterations into their logical unpublished change and give independent changes
+distinct subjects. Both pre-push and the landing command reject adjacent
+byte-identical subjects, including a repeat of the remote tip. Earlier
+history and nonadjacent matches are outside that check. Amendments may retain
+their subject. Keep published main intact.
 
 Every main landing must start with the tracked command below, even in a
 fresh clone without hooks. Choose `docs`, `proof`, `runtime`, `tooling` or

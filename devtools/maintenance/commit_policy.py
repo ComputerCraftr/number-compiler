@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Number Compiler commit policy. Run directly or install as shared Git hooks."""
 
+import hashlib
 import os
 import re
 import subprocess
@@ -13,6 +14,10 @@ SUBJECT = re.compile(
     rb"(?:\([a-zA-Z0-9][a-zA-Z0-9._/-]*\))?!?: \S[^\r\n]*"
 )
 MAIN = "refs/heads/main"
+# The previously published hook, reviewed for replacement.
+PREVIOUS_HOOK_SHA256 = (
+    "e314840a80fd67df44b128e695f1d0df78f86eef3d6d849d5498b2ed987c7efb"
+)
 
 
 def git(*args: str, repo: Path | None = None) -> bytes:
@@ -48,14 +53,29 @@ def batch(old: str, new: str, repo: Path | None = None) -> None:
         raise ValueError("complete history required")
     if read("merge-base", old, new).decode() != old:
         raise ValueError("non-fast-forward update")
+
+    def raw_subject(commit: str) -> bytes:
+        raw = subprocess.check_output(
+            ["git", "--no-replace-objects", "cat-file", "commit", commit],
+            cwd=repo,
+            timeout=30,
+        )
+        return raw.partition(b"\n\n")[2].partition(b"\n")[0]
+
+    previous_id, previous_subject = old, raw_subject(old)
     for row in read(
         "rev-list", "--reverse", "--parents", old + ".." + new
     ).splitlines():
         commit, *parents = row.decode().split()
         if len(parents) != 1:
             raise ValueError(f"{commit}: merge or extra root in landing")
-        raw = read("cat-file", "commit", commit)
-        subject(raw.partition(b"\n\n")[2], commit)
+        current_subject = raw_subject(commit)
+        subject(current_subject, commit)
+        if current_subject == previous_subject:
+            raise ValueError(
+                f"{previous_id} and {commit}: adjacent subjects match; consolidate commits"
+            )
+        previous_id, previous_subject = commit, current_subject
 
 
 def push() -> None:
@@ -78,18 +98,28 @@ def install() -> None:
     targets = [hooks / name for name in ("commit-msg", "pre-push")]
     data = Path(__file__).read_bytes()
     for target in targets:
-        if target.is_symlink() or (target.exists() and target.read_bytes() != data):
+        if target.is_symlink():
             raise ValueError(f"review existing hook first: {target}")
+        if target.exists():
+            existing = target.read_bytes()
+            if (
+                existing != data
+                and hashlib.sha256(existing).hexdigest() != PREVIOUS_HOOK_SHA256
+            ):
+                raise ValueError(f"review existing hook first: {target}")
     for target in targets:
-        if not target.exists():
+        if not target.exists() or target.read_bytes() != data:
             with tempfile.NamedTemporaryFile(dir=hooks, delete=False) as handle:
                 handle.write(data)
                 tmp = Path(handle.name)
             try:
                 tmp.chmod(0o755)
-                os.link(tmp, target)
+                if target.exists():
+                    os.replace(tmp, target)
+                else:
+                    os.link(tmp, target)
             finally:
-                tmp.unlink()
+                tmp.unlink(missing_ok=True)
         if not os.access(target, os.X_OK) or target.read_bytes() != data:
             raise ValueError(f"hook installation failed: {target}")
         print(target)
