@@ -336,7 +336,7 @@ proof -
       by (simp add: power_divide add_divide_distrib)
     finally show ?thesis .
   qed
-  have product: "?S * ?B = ?S + ?W" by (rule eq_divide_imp[OF nz fixed])
+  have product: "?S * ?B = ?S + ?W" by (rule iffD1[OF nonzero_eq_divide_eq[OF nz] fixed])
   show ?thesis
   proof (rule eq_divide_imp[OF even_checked_positive_cast[OF scale_pos]])
     show "?S * real (b^?p-1) = ?W"
