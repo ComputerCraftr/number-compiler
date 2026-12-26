@@ -411,7 +411,7 @@ definition comma_source_fibers where
 lemma comma_source_fiber_step_mono:
   "mono (comma_source_fiber_step summary)"
 proof (rule monoI)
-  fix A B assume sub: "A \<subseteq> B"
+  fix A B :: "comma_boundary_state set rel" assume sub: "A \<subseteq> B"
   show "comma_source_fiber_step summary A \<subseteq> comma_source_fiber_step summary B"
   proof
     fix pair assume member: "pair \<in> comma_source_fiber_step summary A"
@@ -436,7 +436,7 @@ lemma comma_source_fibers_unfold:
 lemma comma_source_fibers_largest:
   assumes "R \<subseteq> comma_source_fiber_step summary R"
   shows "R \<subseteq> comma_source_fibers summary"
-  unfolding comma_source_fibers_def by (rule gfp_upperbound[OF assms])
+  unfolding comma_source_fibers_def by (rule gfp_upperbound, rule assms)
 
 lemma comma_source_quotient_children_closed:
   assumes checked: "comma_semantic_summary_checked (comma_graph_summary_height summary)
@@ -569,9 +569,8 @@ lemma comma_source_fibers_equiv:
       (comma_graph_summary_terminal summary)"
   shows "equiv (comma_crt_source_classes summary) (comma_source_fibers summary)"
   unfolding equiv_def refl_on_def sym_def trans_def
-  using comma_source_fibers_reflexive[OF checked]
-    comma_source_fibers_observations(1,2) comma_source_fibers_symmetric
-    comma_source_fibers_transitive by blast
+  by (auto intro: comma_source_fibers_reflexive[OF checked] comma_source_fibers_symmetric
+      dest: comma_source_fibers_observations(1,2) elim: comma_source_fibers_transitive)
 
 lemma comma_source_fibers_liveness:
   assumes pair: "(C,D) \<in> comma_source_fibers summary"
