@@ -789,3 +789,8 @@ session Double_Reverse_Quadratic_Y1_CF in quadratic_y1_cf = Double_Reverse_Quadr
 session Double_Reverse_Quadratic_Y1_CF_Contraction in quadratic_y1_cf_contraction = Double_Reverse_Quadratic_Y1_CF +
   options [document = false, quick_and_dirty = false]
   theories Double_Reverse_Quadratic_Y1_CF_Contraction
+
+session Double_Reverse_Quadratic_Y1_CF_Continuant in quadratic_y1_cf_continuant = Double_Reverse_Quadratic_Y1_CF_Contraction +
+  options [document = false, quick_and_dirty = false]
+  sessions Shared_Carry_Dynamics
+  theories Double_Reverse_Quadratic_Y1_CF_Continuant

@@ -32,6 +32,7 @@ EXPECTED_OPTIONAL_SESSIONS = (
     "Double_Reverse_Quadratic_Y1_Irrational",
     "Double_Reverse_Quadratic_Y1_CF",
     "Double_Reverse_Quadratic_Y1_CF_Contraction",
+    "Double_Reverse_Quadratic_Y1_CF_Continuant",
     "Double_Reverse_Quadratic_Decimal_Prefix",
     "Double_Reverse_Quadratic_Mask_Prefix",
     "Double_Reverse_Quadratic_Y1_Prefix",
@@ -411,4 +412,7 @@ def test_y1_irrationality_leaf_uses_source_without_witness_inputs() -> None:
     contraction = "Double_Reverse_Quadratic_Y1_CF_Contraction"
     assert by_name[contraction].parent == cf
     assert cf in session_dependency_closure(sessions, (contraction,))
+    continuant = "Double_Reverse_Quadratic_Y1_CF_Continuant"
+    assert by_name[continuant].parent == contraction
+    assert contraction in session_dependency_closure(sessions, (continuant,))
     _assert_no_height_witnesses(sessions, target)

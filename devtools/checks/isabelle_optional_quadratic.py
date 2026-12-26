@@ -39,6 +39,7 @@ OPTIONAL_QUADRATIC_SESSIONS = {
     "Double_Reverse_Quadratic_Y1_Irrational": "families/double_reverse/quadratic_y1_irrational",
     "Double_Reverse_Quadratic_Y1_CF": "families/double_reverse/quadratic_y1_cf",
     "Double_Reverse_Quadratic_Y1_CF_Contraction": "families/double_reverse/quadratic_y1_cf_contraction",
+    "Double_Reverse_Quadratic_Y1_CF_Continuant": "families/double_reverse/quadratic_y1_cf_continuant",
     "Double_Reverse_Quadratic_Decimal_Prefix": "families/double_reverse/quadratic_decimal_prefix",
     "Double_Reverse_Quadratic_Y1_Prefix": "families/double_reverse/quadratic_y1_prefix",
     "Double_Reverse_Quadratic_Y2_Prefix": "families/double_reverse/quadratic_y2_prefix",
