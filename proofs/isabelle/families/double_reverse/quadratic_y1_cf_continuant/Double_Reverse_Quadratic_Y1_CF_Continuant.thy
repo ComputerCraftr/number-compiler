@@ -110,9 +110,96 @@ proof -
     rule conjI[OF nonzero poly])
 qed
 
+
+text \<open>Clear the nonzero fractional remainder one step at a time. The
+leading coefficient may vanish, so nonzeroness is retained jointly.\<close>
+lemma y1_cf_backward_coefficients_nonzero:
+  fixes A B C a :: int
+  assumes "A \<noteq> 0 \<or> B \<noteq> 0 \<or> C \<noteq> 0"
+  shows "C \<noteq> 0 \<or> B-2*a*C \<noteq> 0 \<or> A-a*B+a^2*C \<noteq> 0"
+  using assms by (cases "C=0"; cases "B=0"; simp_all)
+
+lemma y1_cf_quadratic_backstep:
+  fixes A B C :: int
+  assumes rel: "of_int A * (y1_cf_complete (Suc n))^2 +
+    of_int B * y1_cf_complete (Suc n) + of_int C = 0"
+  shows "of_int C * (y1_cf_complete n)^2 +
+    of_int (B-2*y1_cf_coefficient n*C) * y1_cf_complete n +
+    of_int (A-y1_cf_coefficient n*B+(y1_cf_coefficient n)^2*C) = 0"
+proof -
+  let ?x = "y1_cf_complete n"
+  let ?a = "of_int (y1_cf_coefficient n) :: real"
+  let ?t = "frac ?x"
+  have nz: "?t \<noteq> 0" by (rule y1_cf_never_terminates)
+  have split: "?x = ?a+?t" by (simp add: y1_cf_coefficient_def frac_def)
+  have inv: "inverse ?t * ?t = 1" using nz by simp
+  have inv_square: "(inverse ?t)^2 * ?t^2 = 1"
+    by (simp only: power_mult_distrib[symmetric] inv power_one)
+  have inv_linear: "inverse ?t * ?t^2 = ?t"
+    by (simp only: power2_eq_square mult.assoc[symmetric] inv mult_1_left)
+  have clear: "(of_int A * (inverse ?t)^2 + of_int B * inverse ?t + of_int C)*?t^2 =
+      of_int A + of_int B*?t + of_int C*?t^2"
+    by (simp only: distrib_right mult.assoc inv_square inv_linear mult_1_right)
+  have zero: "of_int A + of_int B*?t + of_int C*?t^2 = 0"
+    using rel unfolding y1_cf_complete.simps clear[symmetric] by simp
+  have rearrange: "of_int C * (?a+?t)^2 +
+      of_int (B-2*y1_cf_coefficient n*C) * (?a+?t) +
+      of_int (A-y1_cf_coefficient n*B+(y1_cf_coefficient n)^2*C) =
+      of_int A + of_int B*?t + of_int C*?t^2"
+    by (simp add: power2_eq_square algebra_simps)
+  have polynomial: "of_int C * ?x^2 +
+      of_int (B-2*y1_cf_coefficient n*C) * ?x +
+      of_int (A-y1_cf_coefficient n*B+(y1_cf_coefficient n)^2*C) =
+      of_int A + of_int B*?t + of_int C*?t^2"
+    by (rule trans[OF _ rearrange], rule arg_cong[OF split])
+  show ?thesis using polynomial zero by simp
+qed
+
+lemma y1_cf_quadratic_back_to_output:
+  fixes A B C :: int
+  assumes nonzero: "A \<noteq> 0 \<or> B \<noteq> 0 \<or> C \<noteq> 0"
+    and rel: "of_int A * (y1_cf_complete n)^2 + of_int B * y1_cf_complete n + of_int C = 0"
+  shows "\<exists>A B C :: int. (A \<noteq> 0 \<or> B \<noteq> 0 \<or> C \<noteq> 0) \<and>
+    of_int A * (quadratic_seed_output 1 0 2)^2 +
+      of_int B * quadratic_seed_output 1 0 2 + of_int C = 0"
+  using nonzero rel
+proof (induction n arbitrary: A B C)
+  case 0
+  then show ?case by (intro exI[of _ A] exI[of _ B] exI[of _ C]) simp
+next
+  case (Suc n)
+  have nz: "C \<noteq> 0 \<or> B-2*y1_cf_coefficient n*C \<noteq> 0 \<or>
+      A-y1_cf_coefficient n*B+(y1_cf_coefficient n)^2*C \<noteq> 0"
+    by (rule y1_cf_backward_coefficients_nonzero[OF Suc.prems(1)])
+  have eq: "of_int C * (y1_cf_complete n)^2 +
+      of_int (B-2*y1_cf_coefficient n*C) * y1_cf_complete n +
+      of_int (A-y1_cf_coefficient n*B+(y1_cf_coefficient n)^2*C) = 0"
+    by (rule y1_cf_quadratic_backstep[OF Suc.prems(2)])
+  show ?case by (rule Suc.IH[OF nz eq])
+qed
+
+theorem y1_cf_periodic_coefficients_imply_quadratic:
+  assumes positive: "0 < p"
+    and periodic: "\<And>j. n \<le> j \<Longrightarrow> y1_cf_coefficient (j+p) = y1_cf_coefficient j"
+  shows "\<exists>A B C :: int. (A \<noteq> 0 \<or> B \<noteq> 0 \<or> C \<noteq> 0) \<and>
+    of_int A * (quadratic_seed_output 1 0 2)^2 +
+      of_int B * quadratic_seed_output 1 0 2 + of_int C = 0"
+proof -
+  have repeated: "y1_cf_complete (Suc n+p) = y1_cf_complete (Suc n)"
+    by (rule y1_cf_periodic_coefficients_repeat_quotient) (use periodic in auto)
+  have start: "1 \<le> Suc n" by simp
+  obtain A B C :: int where nz: "A \<noteq> 0" and rel:
+      "of_int A * (y1_cf_complete (Suc n))^2 + of_int B * y1_cf_complete (Suc n) + of_int C = 0"
+    using y1_cf_repeated_quotient_quadratic[OF start positive repeated] by blast
+  have joint: "A \<noteq> 0 \<or> B \<noteq> 0 \<or> C \<noteq> 0" using nz by simp
+  show ?thesis by (rule y1_cf_quadratic_back_to_output[OF joint rel])
+qed
+
 ML \<open>
   val checked = @{thms y1_cf_continuant_nonnegative y1_cf_continuant_lower_left
-    y1_cf_step_homogeneous y1_cf_continuant_transport y1_cf_repeated_quotient_quadratic};
+    y1_cf_step_homogeneous y1_cf_continuant_transport y1_cf_repeated_quotient_quadratic
+    y1_cf_backward_coefficients_nonzero y1_cf_quadratic_backstep y1_cf_quadratic_back_to_output
+    y1_cf_periodic_coefficients_imply_quadratic};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Untrusted Y1 continuant relation";
 \<close>
