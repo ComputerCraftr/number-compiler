@@ -15,11 +15,14 @@ struct Action {
     std::array<Row, 27> rows{};
     unsigned count{};
 };
-// One native word holds at most twenty octal columns. The full products
-// by nine and three (including their incoming carries) fit in uint64_t.
-// Each row is an ordered, correlated response to one legal carry inlet.
-inline Action compile(std::uint64_t source, std::uint64_t reflected,
-                      unsigned width, unsigned mode) {
+
+struct Geometry {
+    unsigned bits;
+    std::uint64_t mask;
+};
+
+inline Geometry geometry(std::uint64_t source, std::uint64_t reflected,
+                         unsigned width, unsigned mode) {
     if (width < 1 || width > 20 || (mode != 2 && mode != 3 && mode != 93)) {
         throw std::invalid_argument("invalid octal word action geometry");
     }
@@ -28,19 +31,42 @@ inline Action compile(std::uint64_t source, std::uint64_t reflected,
     if (((source | reflected) & ~mask) != 0) {
         throw std::invalid_argument("octal word outside admitted extent");
     }
+    return {bits, mask};
+}
+
+inline Row one_row(std::uint64_t source, std::uint64_t reflected, unsigned mode,
+                   unsigned inlet, Geometry bounds) {
+    const auto product = (mode * reflected) + inlet;
+    const auto digits = (source ^ product) & bounds.mask;
+    return {digits, static_cast<unsigned>(product >> bounds.bits),
+            static_cast<unsigned>((std::bit_width(digits) + 2) / 3)};
+}
+
+// The fixed-marker proposal supplies one inlet; its witness is checked later.
+inline Row selected(std::uint64_t source, std::uint64_t reflected,
+                    unsigned width, unsigned mode, unsigned inlet) {
+    const auto bounds = geometry(source, reflected, width, mode);
+    if (mode == 93 || inlet >= mode) {
+        throw std::invalid_argument("invalid selected octal carry inlet");
+    }
+    return one_row(source, reflected, mode, inlet, bounds);
+}
+// One native word holds at most twenty octal columns. The full products
+// by nine and three (including their incoming carries) fit in uint64_t.
+// Each row is an ordered, correlated response to one legal carry inlet.
+inline Action compile(std::uint64_t source, std::uint64_t reflected,
+                      unsigned width, unsigned mode) {
+    const auto bounds = geometry(source, reflected, width, mode);
+    const auto bits = bounds.bits;
+    const auto mask = bounds.mask;
     Action result;
     result.count = mode == 93 ? 27 : mode;
     if (mode != 93) {
         // These tiny physical leaves retain the direct word multiplication.
         // The hardware addition propagates the inlet through runs of sevens.
         for (unsigned inlet = 0; inlet < result.count; ++inlet) {
-            const auto product = (mode * reflected) + inlet;
-            const auto digits = (source ^ product) & mask;
-            result.rows[inlet] = {
-                digits,
-                static_cast<unsigned>(product >> bits),
-                static_cast<unsigned>((std::bit_width(digits) + 2) / 3),
-            };
+            result.rows[inlet] =
+                one_row(source, reflected, mode, inlet, bounds);
         }
     } else {
         // The paired control has independent nine and three receiving ports.

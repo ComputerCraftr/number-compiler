@@ -3,16 +3,17 @@
 from collections.abc import Callable
 
 OctalWordKernel = Callable[..., tuple[tuple[int, int, int], ...]]
+OctalSelectedKernel = Callable[..., tuple[int, int, int]]
 OctalWordRow = tuple[tuple[int, ...], int, int]
+_PackedRow = tuple[int, int, int]
 
 
-def octal_word_response(
-    kernel: OctalWordKernel,
+def _pack_sources(
     source: tuple[int, ...],
     reflected: tuple[int, ...],
     mode: int,
-) -> tuple[OctalWordRow, ...]:
-    """Pack one ordered word and validate and decode every carry response."""
+) -> tuple[int, int, int, int]:
+    """Validate and pack one bounded pair of octal source words."""
     width = len(source)
     if not 1 <= width <= 20 or len(reflected) != width or mode not in (2, 3, 93):
         raise ValueError("invalid native octal interval")
@@ -22,22 +23,81 @@ def octal_word_response(
         raise ValueError("invalid native octal digit")
     x = sum(digit << (3 * i) for i, digit in enumerate(source))
     y = sum(digit << (3 * i) for i, digit in enumerate(reflected))
-    raw = kernel(x, y, width, mode)
     states = 27 if mode == 93 else mode
+    return x, y, width, states
+
+
+def _check_row(row: _PackedRow, width: int, states: int) -> None:
+    digits, outlet, extent = row
+    if (
+        type(digits) is not int
+        or type(outlet) is not int
+        or type(extent) is not int
+        or not 0 <= digits < 1 << (3 * width)
+        or not 0 <= outlet < states
+        or extent != (digits.bit_length() + 2) // 3
+    ):
+        raise RuntimeError("invalid native octal action row")
+
+
+def _checked_packed_rows(
+    kernel: OctalWordKernel,
+    source: tuple[int, ...],
+    reflected: tuple[int, ...],
+    mode: int,
+) -> tuple[_PackedRow, ...]:
+    """Pack the source and validate every untrusted native carry row."""
+    x, y, width, states = _pack_sources(source, reflected, mode)
+    raw = kernel(x, y, width, mode)
     if len(raw) != states:
         raise RuntimeError("invalid native octal action receipt")
-    rows: list[OctalWordRow] = []
-    for digits, outlet, extent in raw:
-        if (
-            type(digits) is not int
-            or type(outlet) is not int
-            or type(extent) is not int
-            or not 0 <= digits < 1 << (3 * width)
-            or not 0 <= outlet < states
-            or extent != (digits.bit_length() + 2) // 3
-        ):
-            raise RuntimeError("invalid native octal action row")
-        rows.append(
-            (tuple((digits >> (3 * i)) & 7 for i in range(width)), outlet, extent)
-        )
-    return tuple(rows)
+    for row in raw:
+        _check_row(row, width, states)
+    return raw
+
+
+def _decode_row(row: _PackedRow, width: int) -> OctalWordRow:
+    digits, outlet, extent = row
+    return tuple((digits >> (3 * i)) & 7 for i in range(width)), outlet, extent
+
+
+def octal_word_response(
+    kernel: OctalWordKernel,
+    source: tuple[int, ...],
+    reflected: tuple[int, ...],
+    mode: int,
+) -> tuple[OctalWordRow, ...]:
+    """Pack one ordered word and validate and decode every carry response."""
+    rows = _checked_packed_rows(kernel, source, reflected, mode)
+    return tuple(_decode_row(row, len(source)) for row in rows)
+
+
+def octal_word_selected_response(
+    kernel: OctalWordKernel,
+    source: tuple[int, ...],
+    reflected: tuple[int, ...],
+    mode: int,
+    inlet: int,
+) -> OctalWordRow:
+    """Validate all native rows and decode only the already selected inlet."""
+    states = 27 if mode == 93 else mode
+    if type(inlet) is not int or not 0 <= inlet < states:
+        raise ValueError("invalid native octal inlet")
+    rows = _checked_packed_rows(kernel, source, reflected, mode)
+    return _decode_row(rows[inlet], len(source))
+
+
+def octal_word_single_native_response(
+    kernel: OctalSelectedKernel,
+    source: tuple[int, ...],
+    reflected: tuple[int, ...],
+    mode: int,
+    inlet: int,
+) -> OctalWordRow:
+    """Check one native product for an inlet proposed by the caller."""
+    if mode not in (2, 3) or type(inlet) is not int or not 0 <= inlet < mode:
+        raise ValueError("invalid selected native octal inlet")
+    x, y, width, states = _pack_sources(source, reflected, mode)
+    row = kernel(x, y, width, mode, inlet)
+    _check_row(row, width, states)
+    return _decode_row(row, width)

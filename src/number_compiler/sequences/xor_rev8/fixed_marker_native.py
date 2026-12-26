@@ -12,18 +12,28 @@ def native_marker_response(
         or not 8 <= len(pairs) <= 20
     ):
         return None
-    from number_compiler.arithmetic.carry.octal_spatial_action import octal_word_kernel
-
-    kernel = octal_word_kernel()
-    if kernel is None:
-        return None
-    from number_compiler.arithmetic.carry.octal_word import octal_word_response
-
-    rows = octal_word_response(
-        kernel,
-        tuple(left for left, _ in pairs),
-        tuple(right for _, right in pairs),
-        multiplier,
+    from number_compiler.arithmetic.carry.octal_spatial_action import (
+        octal_selected_kernel,
+        octal_word_kernel,
     )
-    digits, _, _ = rows[incoming]
+    from number_compiler.arithmetic.carry.octal_word import (
+        octal_word_selected_response,
+        octal_word_single_native_response,
+    )
+
+    selected = octal_selected_kernel()
+    kernel = octal_word_kernel() if selected is None else None
+    if selected is None and kernel is None:
+        return None
+    source = tuple(left for left, _ in pairs)
+    reflected = tuple(right for _, right in pairs)
+    if selected is not None:
+        digits, _, _ = octal_word_single_native_response(
+            selected, source, reflected, multiplier, incoming
+        )
+    else:
+        assert kernel is not None
+        digits, _, _ = octal_word_selected_response(
+            kernel, source, reflected, multiplier, incoming
+        )
     return list(digits)

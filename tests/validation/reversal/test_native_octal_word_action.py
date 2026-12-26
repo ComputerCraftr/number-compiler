@@ -14,6 +14,32 @@ from number_compiler.resources.ledger import ResourceLedger
 from tests.arithmetic.carry.test_octal_spatial_action import literal, octal_inlets
 
 
+@pytest.mark.parametrize("mode", (2, 3))
+@pytest.mark.parametrize("width", (1, 8, 20))
+def test_single_native_word_matches_all_inlet_owner(mode: int, width: int) -> None:
+    native = pytest.importorskip("number_compiler.kernels._reverse_quotients")
+    if not hasattr(native, "octal_word_selected_action"):
+        pytest.skip("single-inlet native entry is unavailable")
+    source = sum(((3 * index + 1) % 8) << (3 * index) for index in range(width))
+    reflected = sum(((5 * index + 2) % 8) << (3 * index) for index in range(width))
+    rows = native.octal_word_action(source, reflected, width, mode)
+    for inlet, expected in enumerate(rows):
+        assert (
+            native.octal_word_selected_action(source, reflected, width, mode, inlet)
+            == expected
+        )
+    for fields in (
+        (True, 0, width, mode, 0),
+        (-1, 0, width, mode, 0),
+        (0, 0, width, mode, 1 << 80),
+        (0, 0, 21, mode, 0),
+        (0, 0, width, 93, 0),
+        (0, 0, width, mode, mode),
+    ):
+        with pytest.raises((TypeError, ValueError, OverflowError)):
+            native.octal_word_selected_action(*fields)
+
+
 @pytest.mark.parametrize("mode", (2, 3, 93))
 def test_word_actions_and_all_inlets(
     mode: int, monkeypatch: pytest.MonkeyPatch

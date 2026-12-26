@@ -6,6 +6,7 @@
 #include "reflected_multiply_engine.hpp"
 #include "small_radix.hpp"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <exception>
@@ -602,6 +603,42 @@ PyObject *octal_word_action(PyObject * /*unused*/, PyObject *args) {
     }
 }
 
+PyObject *octal_word_selected_action(PyObject * /*unused*/, PyObject *args) {
+    std::array<PyObject *, 5> fields{};
+    if (PyArg_ParseTuple(args, "OOOOO:octal_word_selected_action", &fields[0],
+                         &fields[1], &fields[2], &fields[3], &fields[4]) == 0) {
+        return nullptr;
+    }
+    std::array<unsigned long long, 5> values{};
+    for (std::size_t index = 0; index < 5; ++index) {
+        if (PyLong_CheckExact(fields[index]) == 0) {
+            PyErr_SetString(PyExc_TypeError,
+                            "octal action requires exact integers");
+            return nullptr;
+        }
+        values[index] = PyLong_AsUnsignedLongLong(fields[index]);
+        if (PyErr_Occurred() != nullptr) {
+            return nullptr;
+        }
+    }
+    if (values[2] < 1 || values[2] > 20 || (values[3] != 2 && values[3] != 3) ||
+        values[4] >= values[3]) {
+        PyErr_SetString(PyExc_ValueError, "invalid selected octal action");
+        return nullptr;
+    }
+    try {
+        const auto row = octal_word::selected(
+            values[0], values[1], static_cast<unsigned>(values[2]),
+            static_cast<unsigned>(values[3]), static_cast<unsigned>(values[4]));
+        return Py_BuildValue("(KII)",
+                             static_cast<unsigned long long>(row.digits),
+                             row.outlet, row.extent);
+    } catch (...) {
+        translate_exception(std::current_exception());
+        return nullptr;
+    }
+}
+
 PyMethodDef methods[] = {
     {
         "guarded_cartier_band",
@@ -614,6 +651,12 @@ PyMethodDef methods[] = {
         octal_word_action,
         METH_VARARGS,
         "Compile a bounded packed octal receiving action.",
+    },
+    {
+        "octal_word_selected_action",
+        octal_word_selected_action,
+        METH_VARARGS,
+        "Compile one bounded packed octal receiving action.",
     },
     {
         "multiply_macro_profiled",

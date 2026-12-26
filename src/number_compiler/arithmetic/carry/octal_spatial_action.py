@@ -7,6 +7,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from functools import cache
 from importlib import import_module
+from types import ModuleType
 from typing import cast
 
 from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
@@ -33,16 +34,28 @@ _WORD_HITS = "xor_rev8_spatial_word_hits"
 _WORD_COLUMNS = "xor_rev8_spatial_word_columns"
 
 
-@cache
-def octal_word_kernel() -> Callable[..., tuple[tuple[int, int, int], ...]] | None:
-    """Resolve the optional shared native octal word action once."""
+def octal_word_module() -> ModuleType | None:
+    """Resolve the optional native module for either octal action shape."""
     try:
-        module = import_module("number_compiler.kernels._reverse_quotients")
+        return import_module("number_compiler.kernels._reverse_quotients")
     except ModuleNotFoundError as error:
         if error.name != "number_compiler.kernels._reverse_quotients":
             raise
         return None
+
+
+@cache
+def octal_word_kernel() -> Callable[..., tuple[tuple[int, int, int], ...]] | None:
+    """Resolve the optional shared native octal word action once."""
+    module = octal_word_module()
     return getattr(module, "octal_word_action", None)
+
+
+@cache
+def octal_selected_kernel() -> Callable[..., tuple[int, int, int]] | None:
+    """Resolve the optional one-inlet native action without changing fallback."""
+    module = octal_word_module()
+    return getattr(module, "octal_word_selected_action", None)
 
 
 @dataclass(frozen=True, slots=True)

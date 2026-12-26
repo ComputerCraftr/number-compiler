@@ -28,4 +28,5 @@ def install_octal_word_spy(monkeypatch: pytest.MonkeyPatch) -> list[tuple[int, .
 
     monkeypatch.setenv("NUMBER_COMPILER_REV8_WORD_RAM", "1")
     monkeypatch.setattr(octal_spatial_action, "octal_word_kernel", lambda: kernel)
+    monkeypatch.setattr(octal_spatial_action, "octal_selected_kernel", lambda: None)
     return calls
