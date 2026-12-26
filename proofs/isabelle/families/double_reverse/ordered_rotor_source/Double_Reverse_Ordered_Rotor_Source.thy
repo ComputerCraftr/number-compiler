@@ -38,7 +38,8 @@ next
     by (simp only: Suc.IH shift)
   also have "... = reflected_five_rotor ((position + int ticks) + 1)"
     by (rule reflected_five_rotor_step)
-  also have "... = reflected_five_rotor (position + int (Suc ticks))" by simp
+  also have "... = reflected_five_rotor (position + int (Suc ticks))"
+    by (rule arg_cong[where f=reflected_five_rotor]) (simp only: of_nat_Suc; linarith)
   finally show ?case .
 qed
 
