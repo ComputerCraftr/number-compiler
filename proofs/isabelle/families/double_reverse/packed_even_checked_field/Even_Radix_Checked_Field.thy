@@ -210,7 +210,7 @@ proof -
   have next_remainder: "r (Suc j mod ?p) = r (Suc (j mod ?p))"
   proof (cases "Suc (j mod ?p) = ?p")
     case True
-    then show ?thesis using start returned by (simp only: mod_Suc if_True)
+    then show ?thesis using start returned by (simp add: mod_Suc)
   next
     case False
     then show ?thesis by (simp only: mod_Suc if_False)
@@ -276,7 +276,9 @@ proof -
     have digit: "digits ! ?i = (b * r ?i) div q" using steps[OF idx] by simp
     have incoming: "0 < m" by (rule m)
     have carry: "digits ! ?i div d < m"
-      by (rule even_checked_trace_digit_carry(2)[OF m d base(1) q idx bound[OF idx] incoming digit])
+      by (rule even_checked_trace_digit_carry(2)[where m=m and d=d and q=q and b=b
+        and digits=digits and r=r and j="?i" and incoming=0,
+        OF m d base(1) q idx bound[OF idx] incoming digit])
     show ?thesis using carry by (simp add: even_period_source_def)
   qed
   have majorant: "summable (\<lambda>j. real m * (?rho * ?rho^j))"
@@ -350,7 +352,8 @@ proof -
   have carry: "(\<Sum>j. even_checked_periodic_carry_term b d digits j) =
       real (even_owner_reverse_scan b 0 (map (\<lambda>digit. digit div d) digits)) /
         real (b^(length digits)-1)"
-    by (rule even_checked_periodic_carry_sum[OF m d base q nonempty bound steps])
+    by (rule even_checked_periodic_carry_sum[where m=m and d=d and q=q and b=b
+      and digits=digits and r=r, OF m d base q nonempty bound steps])
   have field: "(real m*real numerator*real b*real (b^(length digits)-1) -
       ((real b)^2-1)*real (even_owner_reverse_scan b 0 (map (\<lambda>digit. digit div d) digits))*real q) /
       (real q*real b*real (b^(length digits)-1)) =
