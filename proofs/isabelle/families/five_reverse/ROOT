@@ -51,6 +51,10 @@ session Five_Reverse_Ordered_Width_Source in ordered_width_source = Five_Reverse
   sessions Five_Reverse_Prefix_Guard_Check
   theories Five_Reverse_Ordered_Width_Source
 
+session Five_Reverse_Growing_Inlets in growing_inlets = Five_Reverse_Ordered_Width_Source +
+  options [document = false, quick_and_dirty = false]
+  theories Five_Reverse_Growing_Inlets
+
 session Five_Reverse_Ordered_Port_Local in directed_ports = Five_Reverse +
   options [document = false, quick_and_dirty = false]
   theories Five_Reverse_Ordered_Port_Local
