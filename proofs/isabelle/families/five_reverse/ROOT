@@ -84,3 +84,7 @@ session Five_Reverse_Physical_Ordered_Inlet in physical_ordered_inlet = Five_Rev
   options [document = false, quick_and_dirty = false]
   sessions Five_Reverse_Zero_Strip_Inlet
   theories Five_Reverse_Physical_Ordered_Inlet
+
+session Five_Reverse_Physical_Ordered_Action in physical_ordered_action = Five_Reverse_Physical_Ordered_Inlet +
+  options [document = false, quick_and_dirty = false]
+  theories Five_Reverse_Physical_Ordered_Action
