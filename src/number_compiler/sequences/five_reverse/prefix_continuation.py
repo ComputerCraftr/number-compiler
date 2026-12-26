@@ -12,10 +12,16 @@ from number_compiler.arithmetic.automata.hasse_phase import (
     WidthChannel,
 )
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
+from number_compiler.arithmetic.contracts.family_identity import FamilyId
 from number_compiler.arithmetic.contracts.scoped_handles import ArenaToken
 from number_compiler.arithmetic.fields.prefix_channels import (
     PhysicalPrefixClock,
     select_prefix_channels,
+)
+from number_compiler.hashlife.interfaces.border_macros import (
+    BorderTemporalSpan,
+    BorderTemporalUnit,
+    require_exact_temporal_port_join,
 )
 from number_compiler.resources.metric_keys.five_reverse import (
     FIVE_REVERSE_PREFIX_PORT_COMPOSITIONS,
@@ -288,6 +294,34 @@ def selected_continued_width(
         )
     if first_source != transfer.initial_port or second_target != transfer.terminal_port:
         raise ValueError("prefix continuation has a mismatched endpoint seam")
+    phases = tuple(source_residue45(owner.seed, tick) for tick in range(3))
+    if (
+        first_source.residue45,
+        first_target.residue45,
+        second_source.residue45,
+        second_target.residue45,
+    ) != (phases[0], phases[1], phases[1], phases[2]):
+        raise ValueError("prefix continuation has a mismatched physical phase")
+
+    def span(offset: int, source_phase: int, endpoint_phase: int) -> BorderTemporalSpan:
+        return BorderTemporalSpan(
+            family=FamilyId.FIVE_REVERSE,
+            owner=owner,
+            unit=BorderTemporalUnit.PHYSICAL_TICKS,
+            radix=45,
+            position=1,
+            offset=offset,
+            steps=1,
+            duration_limit=owner.max_steps,
+            clock_horizon=owner.max_steps,
+            source_residue=source_phase,
+            endpoint_residue=endpoint_phase,
+        )
+
+    require_exact_temporal_port_join(
+        span(0, first_source.residue45, first_target.residue45),
+        span(1, second_source.residue45, second_target.residue45),
+    )
     if not receipt.has_issued_target():
         return SelectedWidth(None, 2, reason="continuation target differs from issue")
     projected_port = _next_projected_guard(owner, receipt) if needs_extra else None

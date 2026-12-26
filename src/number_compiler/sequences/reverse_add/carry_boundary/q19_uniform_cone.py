@@ -360,6 +360,9 @@ class CertifiedUniformCone:
         """Source-guarded temporal join without constructing middle sources."""
         if type(steps) is not int or steps < 0:
             raise ValueError("macro extension needs a nonnegative duration")
+        self.validate()
+        if owner is not self.owner:
+            raise ValueError("uniform cone extension requires its original owner")
         return authorize_uniform_cone(
             owner,
             self.source,

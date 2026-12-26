@@ -258,6 +258,8 @@ def test_uniform_cell_records_are_live_owner_checked_observations(
     assert ledger.entries == ledger.nodes == 0
     with pytest.raises(ValueError, match="disposed"):
         _ = cert.coefficient
+    with pytest.raises(ValueError, match="disposed"):
+        cert.extend(owner, 1)
 
 
 def test_uniform_square_refuses_insufficient_remaining_halo() -> None:
@@ -271,6 +273,34 @@ def test_uniform_square_refuses_insufficient_remaining_halo() -> None:
     finally:
         owner.dispose()
         assert ledger.entries == ledger.nodes == 0
+
+
+def test_uniform_extension_rejects_altered_and_foreign_receipts_before_reissue(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.sequences.reverse_add.carry_boundary import q19_uniform_cone
+
+    start = int("1" * 200)
+    ledger = ResourceLedger()
+    owner = ReversePairQ19OutputOwner(ledger, digits_lsd(start, 10), base=10)
+    foreign = ReversePairQ19OutputOwner(
+        ResourceLedger(), digits_lsd(start, 10), base=10
+    )
+    try:
+        action = owner.authorize_temporal_cell(owner.initial, steps=8, coordinate=100)
+
+        def no_reissue(*_args: object, **_kwargs: object) -> None:
+            pytest.fail("invalid receipt entered source halo admission")
+
+        monkeypatch.setattr(q19_uniform_cone, "_derive_uniform_cone", no_reissue)
+        with pytest.raises(ValueError, match="original owner"):
+            action.extend(foreign, 1)
+        object.__setattr__(action, "source_ingress", 1 - action.source_ingress)
+        with pytest.raises(ValueError, match="altered"):
+            action.extend(owner, 1)
+    finally:
+        owner.dispose()
+        foreign.dispose()
 
 
 def test_exhaustive_uniform_moore_closure() -> None:

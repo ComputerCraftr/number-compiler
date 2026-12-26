@@ -92,6 +92,9 @@ def test_selected_width_checks_phase_and_endpoint_before_port_work() -> None:
         assert receipt is not None
         endpoint = receipt.transfer.terminal_port
         assert isinstance(endpoint, FiveBorderPort)
+        first, second = receipt.transfer.trace
+        assert isinstance(first.target, FiveBorderPort)
+        middle = replace(first.target, residue45=(first.target.residue45 + 1) % 45)
         forged = (
             replace(
                 receipt,
@@ -105,6 +108,16 @@ def test_selected_width_checks_phase_and_endpoint_before_port_work() -> None:
                 transfer=replace(
                     receipt.transfer,
                     terminal_port=replace(endpoint, high_digits=(3, 1, 3)),
+                ),
+            ),
+            replace(
+                receipt,
+                transfer=replace(
+                    receipt.transfer,
+                    trace=(
+                        replace(first, target=middle),
+                        replace(second, source=middle),
+                    ),
                 ),
             ),
         )
@@ -177,8 +190,19 @@ def test_source_digit_parity_reissues_only_bounded_physical_widths(
 
 
 def test_six_widths_use_two_physical_ticks_and_bounded_ordered_ports() -> None:
+    from number_compiler.hashlife.interfaces.border_macros import (
+        require_exact_temporal_port_join,
+    )
+    from number_compiler.sequences.five_reverse import prefix_continuation
+
     with FiveReverseTerm(2580003, 0, max_steps=6, max_state_bits=128) as term:
-        selected = term.selected_pair_width(LucasPhaseDemand(6), WidthChannel.BIRTH)
+        with patch.object(
+            prefix_continuation,
+            "require_exact_temporal_port_join",
+            wraps=require_exact_temporal_port_join,
+        ) as join:
+            selected = term.selected_pair_width(LucasPhaseDemand(6), WidthChannel.BIRTH)
+        assert join.call_count == 1
         assert selected.residue_mod9 == 3
         assert selected.physical_admission_steps == 2
         assert selected.physical_post_admission_steps == 0
