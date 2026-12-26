@@ -281,7 +281,7 @@ proof -
   next
     case (Suc k)
     have d: "?common k < 8" by (rule octal_source_digit_bound)
-    show ?case using mode Suc.IH octal_carry2_range[OF d] octal_carry3_range[OF d] by auto
+    show ?case using mode Suc.IH[OF inlet] octal_carry2_range[OF d] octal_carry3_range[OF d] by auto
   qed
   have origin: "octal_carry_run m ?original 0 (?width+offset) < m"
     using mode octal_first_carry2_bound[OF integer_bound, of ?width x "?width+offset"]
