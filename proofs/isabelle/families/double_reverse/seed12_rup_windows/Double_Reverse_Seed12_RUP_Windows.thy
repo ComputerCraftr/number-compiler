@@ -44,7 +44,7 @@ theorem rail_108_all_laps:
     \<in> set (snd (rail_12_108_source_decoded_rows ! i))"
 proof (rule rail_guard_all_laps[where window="\<lambda>n. take 5 (drop (107+i) (rail_108_face n))",
     OF rail_108_guard_rows rail_12_108_source_words_included ix])
-  have room: "5 \<le> 121 - (107+i)" using ix by arith
+  have room: "5 \<le> 121 - 107 - i" using ix by arith
   have entry: "take 5 (drop i (drop 107 (take 121 (rev seed12_origin)))) =
     take 5 (drop (107+i) (rev seed12_origin))"
     by (simp only: drop_drop add.commute[of i 107] drop_take take_take min_absorb1[OF room])
