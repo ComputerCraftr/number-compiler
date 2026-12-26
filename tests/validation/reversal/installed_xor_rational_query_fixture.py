@@ -134,15 +134,15 @@ def main() -> None:
             }
         )
     cutoff = boundary()
-    for command in (
-        cli_args("1/7", "xor2rev8", "--xor-max-cut-work", str(cutoff - 1)),
-        cli_args("1/7", "xor2rev8", "--xor-max-cut-work", str(cutoff)),
-        cli_args("1/7", "xor2rev8", "--max-state-bits", "127"),
-        cli_args("2/5", "xor2rev8", "--xor-tail-limit", "1"),
-        cli_args("8/7"),
-        cli_args("1/7", "xor3rev8"),
-        cli_args("sqrt(2)"),
-        cli_args("120+pi"),
+    for command, attempted in (
+        (cli_args("1/7", "xor2rev8", "--xor-max-cut-work", str(cutoff - 1)), False),
+        (cli_args("1/7", "xor2rev8", "--xor-max-cut-work", str(cutoff)), False),
+        (cli_args("1/7", "xor2rev8", "--max-state-bits", "127"), False),
+        (cli_args("2/5", "xor2rev8", "--xor-tail-limit", "1"), True),
+        (cli_args("8/7"), False),
+        (cli_args("1/7", "xor3rev8"), False),
+        (cli_args("sqrt(2)"), False),
+        (cli_args("120+pi"), False),
     ):
         off = run_console(command, False)
         on = run_console(command, True)
@@ -151,6 +151,7 @@ def main() -> None:
             off[:2] != on[:2]
             or trace[:2] != on[:2]
             or json.loads(trace[2].splitlines()[-1])["native"]
+            != int(native and attempted)
         ):
             raise ValueError("installed XOR fallback or refusal differs")
     print(
