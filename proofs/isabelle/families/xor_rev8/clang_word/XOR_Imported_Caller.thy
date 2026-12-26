@@ -63,7 +63,7 @@ proof -
   have quotient: "(clang_xor_bit_width digits + 2) div 3 \<le> width"
     using numerator by presburger
   show ?thesis unfolding clang_xor_word_extent_def
-    by (rule order_trans[OF mod_le_dividend quotient])
+    by (rule order_trans[OF mod_less_eq_dividend quotient])
 qed
 
 lemma clang_xor_extent_signed_intermediate:
@@ -173,7 +173,7 @@ proof -
   show "clang_xor_selected_response_extent source reflected width mode inlet =
       Some (digits,out,clang_xor_word_extent digits)"
     unfolding clang_xor_selected_response_extent_def response by simp
-  have "digits < 2^(3*width)" unfolding digits_def by simp
+  have "digits < 2^(3*width)" unfolding digits_def by (rule take_bit_nat_less_exp)
   then show "clang_xor_word_extent digits \<le> width" by (rule clang_xor_extent_bound)
 qed
 
