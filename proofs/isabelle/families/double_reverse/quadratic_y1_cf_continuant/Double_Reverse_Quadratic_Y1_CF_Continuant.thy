@@ -59,7 +59,9 @@ proof -
       (of_int (y1_cf_coefficient n) + inverse (y1_cf_complete (Suc n))) *
         y1_cf_complete (Suc n)"
     by (rule arg_cong[OF y1_cf_step[of n], where f="\<lambda>x. x * y1_cf_complete (Suc n)"])
-  show ?thesis using eq by (simp only: add_mult_distrib inverse_mult_cancel[OF nz])
+  have inv: "inverse (y1_cf_complete (Suc n)) * y1_cf_complete (Suc n) = 1"
+    by (rule left_inverse[OF nz])
+  show ?thesis using eq by (simp only: add_mult_distrib inv)
 qed
 
 lemma y1_cf_continuant_transport:
@@ -101,7 +103,9 @@ proof -
       by (simp add: power2_eq_square algebra_simps)
     show ?thesis using fixed eq by simp
   qed
-  show ?thesis using lower poly by (rule exI[of _ C], rule exI[of _ "D-A"], rule exI[of _ "-B"]) auto
+  have nonzero: "C \<noteq> 0" using lower by linarith
+  show ?thesis by (rule exI[of _ C], rule exI[of _ "D-A"], rule exI[of _ "-B"],
+    rule conjI[OF nonzero poly])
 qed
 
 ML \<open>
