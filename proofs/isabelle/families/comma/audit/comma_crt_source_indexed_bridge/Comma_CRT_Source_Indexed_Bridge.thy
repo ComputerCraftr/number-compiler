@@ -179,7 +179,7 @@ proof (rule ccontr)
   qed
   have bound: "card (comma_crt_physical_refinement summary n) + n \<le>
       card (comma_crt_physical_refinement summary 0)" for n
-    proof (induction n)
+  proof (induction n)
     case 0 show ?case by simp
   next
     case (Suc n) show ?case using Suc.IH strict[of n] by arith
@@ -192,8 +192,21 @@ theorem comma_crt_physical_stable_congruence:
     comma_crt_physical_label summary q = comma_crt_physical_label summary r \<and>
     list_all2 (\<lambda>q r. (q,r) \<in> comma_crt_physical_refinement summary n)
       (comma_semantic_total_children q) (comma_semantic_total_children r)"
-  using comma_crt_physical_refinement_stabilizes
-    comma_crt_physical_refinement_stable_ordered by blast
+proof -
+  obtain n where stable: "comma_crt_physical_refinement summary (Suc n) =
+      comma_crt_physical_refinement summary n"
+    using comma_crt_physical_refinement_stabilizes[of summary] by blast
+  show ?thesis
+  proof (rule exI[of _ n], intro allI impI)
+    fix q r
+    assume member: "(q,r) \<in> comma_crt_physical_refinement summary n"
+    show "comma_crt_physical_label summary q = comma_crt_physical_label summary r \<and>
+        list_all2 (\<lambda>q r. (q,r) \<in> comma_crt_physical_refinement summary n)
+          (comma_semantic_total_children q) (comma_semantic_total_children r)"
+      by (rule conjI[OF comma_crt_physical_refinement_stable_ordered(1)[OF stable member]
+          comma_crt_physical_refinement_stable_ordered(2)[OF stable member]])
+  qed
+qed
 
 ML \<open>
   val checked = @{thms comma_crt_registered_source_indexed_transport
