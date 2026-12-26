@@ -1,0 +1,350 @@
+theory Comma_CRT_Source_Depth
+  imports Comma_CRT_Source_Indexed_Bridge
+begin
+
+text \<open>Depth is the least existing losing level of the actual ordered
+source action. It is not a historical class identifier or an imported rank.\<close>
+
+definition comma_source_depth :: "('a \<Rightarrow> 'a list) \<Rightarrow> 'a set \<Rightarrow> 'a \<Rightarrow> nat option" where
+  "comma_source_depth children states q =
+    (if \<exists>n. q \<in> comma_losing_levels children states n
+     then Some (LEAST n. q \<in> comma_losing_levels children states n) else None)"
+
+lemma comma_source_level_mono:
+  assumes "m \<le> n" "q \<in> comma_losing_levels children states m"
+  shows "q \<in> comma_losing_levels children states n"
+  using assms
+proof (induction n)
+  case 0
+  then show ?case by simp
+next
+  case (Suc n)
+  consider "m \<le> n" | "m = Suc n" using Suc.prems(1) by arith
+  then show ?case
+  proof cases
+    case 1
+    have "q \<in> comma_losing_levels children states n"
+      by (rule Suc.IH[OF 1 Suc.prems(2)])
+    then show ?thesis using comma_losing_levels_mono by blast
+  next
+    case 2
+    then show ?thesis using Suc.prems(2) by simp
+  qed
+qed
+
+lemma comma_source_depth_some:
+  "comma_source_depth children states q = Some n \<longleftrightarrow>
+    q \<in> comma_losing_levels children states n \<and>
+    (\<forall>k<n. q \<notin> comma_losing_levels children states k)"
+proof
+  assume result: "comma_source_depth children states q = Some n"
+  then have exists: "\<exists>k. q \<in> comma_losing_levels children states k"
+    and least: "(LEAST k. q \<in> comma_losing_levels children states k) = n"
+    by (auto simp: comma_source_depth_def split: if_splits)
+  have member: "q \<in> comma_losing_levels children states n"
+    using LeastI_ex[OF exists] least by simp
+  have minimal: "\<forall>k<n. q \<notin> comma_losing_levels children states k"
+    using not_less_Least[where P="\<lambda>k. q \<in> comma_losing_levels children states k"] least
+    by blast
+  show "q \<in> comma_losing_levels children states n \<and>
+      (\<forall>k<n. q \<notin> comma_losing_levels children states k)"
+    using member minimal by blast
+next
+  assume result: "q \<in> comma_losing_levels children states n \<and>
+      (\<forall>k<n. q \<notin> comma_losing_levels children states k)"
+  have least: "(LEAST k. q \<in> comma_losing_levels children states k) = n"
+  proof (rule Least_equality)
+    show "q \<in> comma_losing_levels children states n" using result by blast
+    fix k assume "q \<in> comma_losing_levels children states k"
+    then show "n \<le> k" using result by (metis not_less)
+  qed
+  show "comma_source_depth children states q = Some n"
+    using result least by (auto simp: comma_source_depth_def)
+qed
+
+lemma comma_source_depth_none:
+  "comma_source_depth children states q = None \<longleftrightarrow>
+    (\<forall>n. q \<notin> comma_losing_levels children states n)"
+  by (auto simp: comma_source_depth_def split: if_splits)
+
+lemma comma_source_level_children:
+  assumes member: "q \<in> comma_losing_levels children states n"
+    and nonempty: "children q \<noteq> []"
+  shows "set (children q) \<subseteq> comma_losing_levels children states n"
+  using member
+proof (induction n)
+  case 0
+  then show ?case using nonempty by simp
+next
+  case (Suc n)
+  then show ?case using comma_losing_levels_mono[of children states n] by auto
+qed
+
+lemma comma_source_level_fork:
+  assumes admitted: "q \<in> states" and fork: "children q = [north,zero]"
+  shows "q \<in> comma_losing_levels children states (Suc n) \<longleftrightarrow>
+    north \<in> comma_losing_levels children states n \<and>
+    zero \<in> comma_losing_levels children states n"
+proof
+  assume member: "q \<in> comma_losing_levels children states (Suc n)"
+  show "north \<in> comma_losing_levels children states n \<and>
+      zero \<in> comma_losing_levels children states n"
+  proof (cases "q \<in> comma_losing_levels children states n")
+    case True
+    then show ?thesis using comma_source_level_children[OF True] fork by auto
+  next
+    case False
+    then show ?thesis using member fork by auto
+  qed
+next
+  assume "north \<in> comma_losing_levels children states n \<and>
+    zero \<in> comma_losing_levels children states n"
+  then show "q \<in> comma_losing_levels children states (Suc n)"
+    using admitted fork by auto
+qed
+
+lemma comma_source_depth_terminal:
+  assumes "q \<in> states" "children q = []"
+  shows "comma_source_depth children states q = Some 0"
+  using assms by (auto simp: comma_source_depth_some)
+
+lemma comma_source_depth_fork_some:
+  assumes admitted: "q \<in> states" and fork: "children q = [north,zero]"
+    and left: "comma_source_depth children states north = Some a"
+    and right: "comma_source_depth children states zero = Some b"
+  shows "comma_source_depth children states q = Some (Suc (max a b))"
+proof (subst comma_source_depth_some, intro conjI)
+  have left_member: "north \<in> comma_losing_levels children states a"
+    and right_member: "zero \<in> comma_losing_levels children states b"
+    using left right by (auto simp: comma_source_depth_some)
+  have left_max: "north \<in> comma_losing_levels children states (max a b)"
+    by (rule comma_source_level_mono[OF _ left_member]) simp
+  have right_max: "zero \<in> comma_losing_levels children states (max a b)"
+    by (rule comma_source_level_mono[OF _ right_member]) simp
+  show "q \<in> comma_losing_levels children states (Suc (max a b))"
+    using comma_source_level_fork[OF admitted fork] left_max right_max by blast
+  show "\<forall>k<Suc (max a b). q \<notin> comma_losing_levels children states k"
+  proof (intro allI impI notI)
+    fix k assume bound: "k < Suc (max a b)"
+      and member: "q \<in> comma_losing_levels children states k"
+    show False
+    proof (cases k)
+      case 0
+      with member fork show False by simp
+    next
+      case (Suc n)
+      have children: "north \<in> comma_losing_levels children states n"
+        "zero \<in> comma_losing_levels children states n"
+        using comma_source_level_fork[OF admitted fork, of n] member Suc by blast+
+      have left_min: "\<And>j. j < a \<Longrightarrow> north \<notin> comma_losing_levels children states j"
+        using left by (auto simp: comma_source_depth_some)
+      have right_min: "\<And>j. j < b \<Longrightarrow> zero \<notin> comma_losing_levels children states j"
+        using right by (auto simp: comma_source_depth_some)
+      have "n < a \<or> n < b" using bound Suc by linarith
+      then show False using left_min right_min children by blast
+    qed
+  qed
+qed
+
+lemma comma_source_depth_fork_none:
+  assumes admitted: "q \<in> states" and fork: "children q = [north,zero]"
+    and absent: "comma_source_depth children states north = None \<or>
+      comma_source_depth children states zero = None"
+  shows "comma_source_depth children states q = None"
+proof (subst comma_source_depth_none, intro allI notI)
+  fix n assume member: "q \<in> comma_losing_levels children states n"
+  show False
+  proof (cases n)
+    case 0
+    with member fork show False by simp
+  next
+    case (Suc k)
+    then have children: "north \<in> comma_losing_levels children states k"
+      "zero \<in> comma_losing_levels children states k"
+      using member comma_source_level_fork[OF admitted fork, of k] by blast+
+    show False using absent children by (auto simp: comma_source_depth_none)
+  qed
+qed
+
+theorem comma_source_depth_fork:
+  assumes "q \<in> states" "children q = [north,zero]"
+  shows "comma_source_depth children states q =
+    (case (comma_source_depth children states north, comma_source_depth children states zero) of
+      (Some a, Some b) \<Rightarrow> Some (Suc (max a b)) | _ \<Rightarrow> None)"
+  using comma_source_depth_fork_some[OF assms] comma_source_depth_fork_none[OF assms]
+  by (cases "comma_source_depth children states north"; cases "comma_source_depth children states zero") auto
+
+lemma comma_source_level_uniform_list:
+  assumes "\<And>child. child \<in> set xs \<Longrightarrow> \<exists>n. child \<in> comma_losing_levels children states n"
+  shows "\<exists>n. set xs \<subseteq> comma_losing_levels children states n"
+  using assms
+proof (induction xs)
+  case Nil
+  then show ?case by simp
+next
+  case (Cons child xs)
+  obtain a where child: "child \<in> comma_losing_levels children states a"
+    using Cons.prems by auto
+  obtain b where tail: "set xs \<subseteq> comma_losing_levels children states b"
+    using Cons.IH Cons.prems by auto
+  have head_max: "child \<in> comma_losing_levels children states (max a b)"
+    by (rule comma_source_level_mono[OF _ child]) simp
+  have tail_max: "set xs \<subseteq> comma_losing_levels children states (max a b)"
+  proof
+    fix item assume "item \<in> set xs"
+    then have item: "item \<in> comma_losing_levels children states b" using tail by blast
+    show "item \<in> comma_losing_levels children states (max a b)"
+      by (rule comma_source_level_mono[OF _ item]) simp
+  qed
+  show ?case using head_max tail_max by auto
+qed
+
+lemma comma_source_termination_has_level:
+  assumes termination: "comma_all_branches_terminate children q"
+    and admitted: "q \<in> states"
+    and closed: "\<And>x y. x \<in> states \<Longrightarrow> y \<in> set (children x) \<Longrightarrow> y \<in> states"
+  shows "\<exists>n. q \<in> comma_losing_levels children states n"
+  using termination admitted
+proof (induction rule: comma_all_branches_terminate.induct)
+  case (terminal q)
+  then show ?case by (intro exI[of _ 0]) simp
+next
+  case (branch q)
+  have child_level: "\<exists>n. child \<in> comma_losing_levels children states n"
+    if child: "child \<in> set (children q)" for child
+    by (rule branch.IH[OF child closed[OF branch.prems child]])
+  obtain n where all: "set (children q) \<subseteq> comma_losing_levels children states n"
+    using comma_source_level_uniform_list[OF child_level] by blast
+  have "q \<in> comma_losing_levels children states (Suc n)"
+    using branch.hyps(1) branch.prems all by auto
+  then show ?case by blast
+qed
+
+lemma comma_source_depth_termination:
+  assumes "q \<in> states"
+    and "\<And>x y. x \<in> states \<Longrightarrow> y \<in> set (children x) \<Longrightarrow> y \<in> states"
+  shows "comma_source_depth children states q \<noteq> None \<longleftrightarrow>
+    comma_all_branches_terminate children q"
+  using comma_source_termination_has_level[OF _ assms]
+    comma_losing_levels_terminate
+  by (auto simp: comma_source_depth_none)
+
+lemma comma_crt_source_level_correspondence:
+  assumes checked: "comma_semantic_summary_checked (comma_graph_summary_height summary)
+      (comma_graph_summary_terminal summary)"
+    and valid: "comma_boundary_valid q"
+  shows "q \<in> comma_losing_levels comma_semantic_total_children (set comma_boundary_states) n \<longleftrightarrow>
+    comma_crt_source_class summary q \<in> comma_losing_levels
+      (comma_future_ordered_children (comma_crt_source_action_children summary))
+      (comma_crt_source_classes summary) n"
+  using valid
+proof (induction n arbitrary: q)
+  case 0
+  note ordered = comma_crt_source_ordered_action(2)[OF checked 0.prems]
+  note registered = comma_crt_source_class_registered[OF 0.prems, of summary]
+  show ?case using 0.prems ordered registered
+    by (auto simp: comma_boundary_states_set)
+next
+  case (Suc n)
+  let ?physical = comma_semantic_total_children
+  let ?quotient = "comma_future_ordered_children (comma_crt_source_action_children summary)"
+  let ?class = "comma_crt_source_class summary"
+  let ?physical_levels = "comma_losing_levels ?physical (set comma_boundary_states) n"
+  let ?quotient_levels = "comma_losing_levels ?quotient (comma_crt_source_classes summary) n"
+  have ordered: "map ?class (?physical q) = ?quotient (?class q)"
+    by (rule comma_crt_source_ordered_action(2)[OF checked Suc.prems])
+  have related: "child \<in> ?physical_levels \<longleftrightarrow> ?class child \<in> ?quotient_levels"
+    if child: "child \<in> set (?physical q)" for child
+  proof (rule Suc.IH)
+    show "comma_boundary_valid child"
+      by (rule comma_crt_registered_ordered_child_sources(1)[OF Suc.prems checked child])
+  qed
+  have subsets: "set (?physical q) \<subseteq> ?physical_levels \<longleftrightarrow>
+      set (?quotient (?class q)) \<subseteq> ?quotient_levels"
+    using ordered related by auto
+  have previous: "q \<in> ?physical_levels \<longleftrightarrow> ?class q \<in> ?quotient_levels"
+    by (rule Suc.IH[OF Suc.prems])
+  have registered: "?class q \<in> comma_crt_source_classes summary"
+    by (rule comma_crt_source_class_registered[OF Suc.prems])
+  show ?case using ordered subsets previous registered Suc.prems
+    by (auto simp: comma_boundary_states_set)
+qed
+
+theorem comma_crt_source_depth_correspondence:
+  assumes checked: "comma_semantic_summary_checked (comma_graph_summary_height summary)
+      (comma_graph_summary_terminal summary)"
+    and valid: "comma_boundary_valid q"
+  shows "comma_source_depth comma_semantic_total_children (set comma_boundary_states) q =
+    comma_source_depth (comma_future_ordered_children (comma_crt_source_action_children summary))
+      (comma_crt_source_classes summary) (comma_crt_source_class summary q)"
+  using comma_crt_source_level_correspondence[OF checked valid]
+  by (simp only: comma_source_depth_def)
+
+theorem comma_crt_physical_source_depth:
+  assumes checked: "comma_semantic_summary_checked (comma_graph_summary_height summary)
+      (comma_graph_summary_terminal summary)"
+    and valid: "comma_boundary_valid q"
+  shows "comma_source_depth comma_semantic_total_children (set comma_boundary_states) q \<noteq> None \<longleftrightarrow>
+    comma_all_branches_terminate comma_semantic_total_children q"
+proof (rule comma_source_depth_termination)
+  show "q \<in> set comma_boundary_states" using valid by (simp add: comma_boundary_states_set)
+  fix x y assume "x \<in> set comma_boundary_states" "y \<in> set (comma_semantic_total_children x)"
+  then show "y \<in> set comma_boundary_states"
+    using comma_crt_registered_ordered_child_sources(1)[OF _ checked]
+    by (auto simp: comma_boundary_states_set)
+qed
+
+corollary comma_crt_quotient_depth_termination:
+  assumes checked: "comma_semantic_summary_checked (comma_graph_summary_height summary)
+      (comma_graph_summary_terminal summary)"
+    and valid: "comma_boundary_valid q"
+  shows "comma_source_depth
+      (comma_future_ordered_children (comma_crt_source_action_children summary))
+      (comma_crt_source_classes summary) (comma_crt_source_class summary q) \<noteq> None \<longleftrightarrow>
+    comma_all_branches_terminate comma_semantic_total_children q"
+  using comma_crt_source_depth_correspondence[OF checked valid]
+    comma_crt_physical_source_depth[OF checked valid] by simp
+
+theorem comma_crt_source_depth_action:
+  assumes checked: "comma_semantic_summary_checked (comma_graph_summary_height summary)
+      (comma_graph_summary_terminal summary)"
+    and valid: "comma_boundary_valid q"
+  defines "D \<equiv> comma_source_depth
+    (comma_future_ordered_children (comma_crt_source_action_children summary))
+      (comma_crt_source_classes summary)"
+  shows "(case comma_semantic_total_macro q of
+    Comma_Landmine_At delta \<Rightarrow> D (comma_crt_source_class summary q) = Some 0
+  | Comma_Fork_At digit delta \<Rightarrow>
+      D (comma_crt_source_class summary q) =
+        (case (D (comma_crt_source_class summary (Comma_N,digit,(snd (snd q)+delta) mod 924)),
+               D (comma_crt_source_class summary (Comma_Z,digit,(snd (snd q)+delta) mod 924))) of
+          (Some a,Some b) \<Rightarrow> Some (Suc (max a b)) | _ \<Rightarrow> None))"
+proof -
+  have admitted: "comma_crt_source_class summary q \<in> comma_crt_source_classes summary"
+    by (rule comma_crt_source_class_registered[OF valid])
+  note ordered = comma_crt_source_ordered_action(2)[OF checked valid]
+  show ?thesis
+    using admitted ordered
+    by (cases "comma_semantic_total_macro q")
+      (auto simp: comma_semantic_total_children_def D_def
+        intro: comma_source_depth_terminal comma_source_depth_fork)
+qed
+
+text \<open>This depth is source-derived. Equality to an independently supplied
+historical rank or live bit still requires the corresponding row binding.\<close>
+
+ML \<open>
+  val facts = @{thms comma_source_level_mono comma_source_depth_some
+    comma_source_depth_none comma_source_level_children comma_source_level_fork
+    comma_source_depth_terminal comma_source_depth_fork_some comma_source_depth_fork_none
+    comma_source_depth_fork comma_source_level_uniform_list comma_source_termination_has_level
+    comma_source_depth_termination comma_crt_source_level_correspondence
+    comma_crt_source_depth_correspondence comma_crt_physical_source_depth
+    comma_crt_quotient_depth_termination comma_crt_source_depth_action};
+  val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
+    "source-derived ordered termination depth" facts;
+  val _ = if null (Thm_Deps.all_oracles facts) andalso not (Thm_Deps.has_skip_proof facts)
+    then () else error "Untrusted source depth";
+\<close>
+
+end

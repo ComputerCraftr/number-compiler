@@ -368,4 +368,4 @@ session Comma_CRT_Source_Indexed_Transport in "comma_crt_source_indexed_transpor
 session Comma_CRT_Source_Indexed_Bridge in "comma_crt_source_indexed_bridge" = Comma_CRT_Source_Head_Projection +
   options [document = false, quick_and_dirty = false]
   sessions Comma_CRT_Source_Indexed_Transport
-  theories Comma_CRT_Source_Indexed_Bridge
+  theories Comma_CRT_Source_Indexed_Bridge Comma_CRT_Source_Depth
