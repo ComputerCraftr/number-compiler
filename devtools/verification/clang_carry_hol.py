@@ -47,6 +47,12 @@ definition clang_imported_relative_cell ::
         + expression
         + r""""
 
+ML \<open>
+  val checked = @{thms clang_cxx_div_def clang_cxx_rem_def clang_imported_relative_cell_def};
+  val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
+    then () else error "Untrusted imported relative cell";
+\<close>
+
 end
 """
     )

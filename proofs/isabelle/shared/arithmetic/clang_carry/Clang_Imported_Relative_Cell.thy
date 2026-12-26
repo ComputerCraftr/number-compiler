@@ -18,4 +18,10 @@ definition clang_imported_relative_cell ::
   "clang_imported_relative_cell multiplier base left digit right =
     (let left_intermediate = ((multiplier * (clang_cxx_rem digit base)) + (clang_cxx_div left base)); right_intermediate = ((multiplier * (clang_cxx_rem right base)) + (clang_cxx_div digit base)) in ((multiplier * (clang_cxx_rem left_intermediate base)) + (clang_cxx_div right_intermediate base)))"
 
+ML \<open>
+  val checked = @{thms clang_cxx_div_def clang_cxx_rem_def clang_imported_relative_cell_def};
+  val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
+    then () else error "Untrusted imported relative cell";
+\<close>
+
 end
