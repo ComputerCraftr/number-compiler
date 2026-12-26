@@ -1,7 +1,6 @@
 #ifndef NUMBER_COMPILER_NATIVE_REVERSE_XOR_ROOT_SOURCE_HPP
 #define NUMBER_COMPILER_NATIVE_REVERSE_XOR_ROOT_SOURCE_HPP
 
-#include "../native_common/python_unsigned_limbs.hpp"
 #include "../native_common/unsigned_limbs.hpp"
 #include "xor_rational_query.hpp"
 #include <Python.h>
@@ -28,9 +27,13 @@ struct Context {
     unsigned shifts{};
     unsigned divisions{};
     unsigned native_divisions{};
-    std::array<bool, 3> known{};
-    std::array<std::array<std::uint8_t, xor_rational_query::max_digits>, 3>
-        cached{};
+    unsigned digit_steps{};
+    unsigned trial_steps{};
+    unsigned limb_ops{};
+    unsigned precision{};
+    number_compiler::native::Limbs<2> prefix{};
+    number_compiler::native::Limbs<2> remainder{};
+    std::array<std::uint8_t, xor_rational_query::max_digits> committed{};
 };
 
 inline PyObject *square_root(Context &context, PyObject *value) {
@@ -68,6 +71,83 @@ inline bool small_sqrt(Context &context, unsigned value, unsigned &out) {
     return true;
 }
 
+using Word = number_compiler::native::Limbs<2>;
+
+inline bool multiply_word(const Word &input, std::uint64_t gain, Word &out,
+                          unsigned &operations) {
+    std::uint64_t carry = 0;
+    for (std::size_t index = 0; index < out.size(); ++index) {
+        out[index] =
+            number_compiler::native::multiply_add(input[index], gain, carry);
+        ++operations;
+    }
+    return carry == 0;
+}
+
+inline bool add_small(Word &word, std::uint64_t value, unsigned &operations) {
+    std::uint64_t carry = 0;
+    word[0] = number_compiler::native::add(word[0], value, carry);
+    word[1] = number_compiler::native::add(word[1], 0U, carry);
+    operations += 2U;
+    return carry == 0;
+}
+
+inline bool no_greater(const Word &left, const Word &right) {
+    return left[1] < right[1] || (left[1] == right[1] && left[0] <= right[0]);
+}
+
+inline bool subtract_word(const Word &left, const Word &right, Word &out,
+                          unsigned &operations) {
+    std::uint64_t borrow = 0;
+    for (std::size_t index = 0; index < out.size(); ++index) {
+        out[index] = number_compiler::native::subtract(left[index],
+                                                       right[index], borrow);
+        ++operations;
+    }
+    return borrow == 0;
+}
+
+// At precision k: p * 64^k = q * prefix^2 + remainder.
+// For p,q <= 255 and k <= 32, prefix < 2^100 and remainder < 2^109;
+// every scaled remainder and trial cost therefore fits in two limbs.
+// limb_ops counts arithmetic primitives; trial_steps separately counts
+// each bounded two-limb comparison.
+inline bool root_digit(Context &context) {
+    Word scaled{};
+    if (!multiply_word(context.remainder, 64U, scaled, context.limb_ops)) {
+        return false;
+    }
+    for (unsigned trial = 8U; trial > 0U; --trial) {
+        const auto digit = trial - 1U;
+        ++context.trial_steps;
+        Word polynomial{}, cost{};
+        if (!multiply_word(context.prefix, 16ULL * digit, polynomial,
+                           context.limb_ops) ||
+            !add_small(polynomial, std::uint64_t{digit} * digit,
+                       context.limb_ops) ||
+            !multiply_word(polynomial, context.denominator, cost,
+                           context.limb_ops)) {
+            return false;
+        }
+        if (!no_greater(cost, scaled)) {
+            continue;
+        }
+        Word remainder{}, prefix{};
+        if (!subtract_word(scaled, cost, remainder, context.limb_ops) ||
+            !multiply_word(context.prefix, 8U, prefix, context.limb_ops) ||
+            !add_small(prefix, digit, context.limb_ops)) {
+            return false;
+        }
+        context.prefix = prefix;
+        context.remainder = remainder;
+        context.committed[context.precision++] =
+            static_cast<std::uint8_t>(digit);
+        ++context.digit_steps;
+        return true;
+    }
+    return false;
+}
+
 inline bool
 refine(void *opaque, unsigned target,
        std::array<std::uint8_t, xor_rational_query::max_digits> &digits) {
@@ -75,63 +155,22 @@ refine(void *opaque, unsigned target,
     if (target != 8U && target != 16U && target != 32U) {
         return false;
     }
-    unsigned slot = 0U;
-    if (target == 16U) {
-        slot = 1U;
-    } else if (target == 32U) {
-        slot = 2U;
-    }
-    if (context.known[slot]) {
-        digits = context.cached[slot];
-        return true;
-    }
-    Owned numerator(PyLong_FromUnsignedLong(context.numerator));
-    Owned shift(PyLong_FromUnsignedLong(6UL * target));
-    Owned denominator(PyLong_FromUnsignedLong(context.denominator));
-    if (numerator.value == nullptr || shift.value == nullptr ||
-        denominator.value == nullptr) {
-        return false;
-    }
-    ++context.shifts;
-    Owned scaled(PyNumber_Lshift(numerator.value, shift.value));
-    if (scaled.value == nullptr) {
-        return false;
-    }
-    ++context.divisions;
-    Owned quotient(PyNumber_FloorDivide(scaled.value, denominator.value));
-    if (quotient.value == nullptr) {
-        return false;
-    }
-    Owned root(square_root(context, quotient.value));
-    if (root.value == nullptr) {
-        return false;
-    }
-    number_compiler::native::Limbs<2> limbs{};
-    const auto used =
-        number_compiler::native::read_unsigned_limbs(root.value, limbs);
-    if (used < 0 || static_cast<std::size_t>(used) > sizeof(limbs)) {
-        return false;
-    }
-    const auto octet = [&limbs](unsigned position) -> unsigned {
-        const auto bit = 3U * position;
-        const auto limb = bit / 64U;
-        const auto shift_bits = bit % 64U;
-        auto value = limbs[limb] >> shift_bits;
-        if (shift_bits > 61U && limb + 1U < limbs.size()) {
-            value |= limbs[limb + 1U] << (64U - shift_bits);
+    if (context.precision == 0U) {
+        const auto square = context.whole * context.whole * context.denominator;
+        if (square > context.numerator) {
+            return false;
         }
-        return static_cast<unsigned>(value & 7U);
-    };
-    const auto whole = octet(target) + (8U * octet(target + 1U));
-    if (whole != context.whole) {
-        return false;
+        context.prefix[0] = context.whole;
+        context.remainder[0] = context.numerator - square;
     }
-    for (unsigned index = 0; index < target; ++index) {
-        digits[target - 1U - index] = static_cast<std::uint8_t>(octet(index));
+    while (context.precision < target) {
+        if (!root_digit(context)) {
+            return false;
+        }
     }
-    context.cached[slot] = digits;
-    context.known[slot] = true;
+    digits = context.committed;
     return true;
 }
+
 } // namespace xor_root_source
 #endif

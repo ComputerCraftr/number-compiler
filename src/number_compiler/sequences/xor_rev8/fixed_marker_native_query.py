@@ -84,7 +84,6 @@ def rational_query(
         source_digits,
         selected,
         proposed_integer,
-        None,
     )
 
 
@@ -148,7 +147,10 @@ def root_query(
         numerator_root,
         denominator_root,
         native_divisions,
-    ) = _fields(packet, 12)
+        native_digits,
+        native_trials,
+        native_limb_ops,
+    ) = _fields(packet, 15)
     if (
         type(whole) is not int
         or not 0 <= whole <= 15
@@ -161,6 +163,9 @@ def root_query(
                 numerator_root,
                 denominator_root,
                 native_divisions,
+                native_digits,
+                native_trials,
+                native_limb_ops,
             )
         )
     ):
@@ -180,8 +185,23 @@ def root_query(
     ):
         raise ValueError("native XOR root acquisition count differs")
     initial_calls = int(p >= 2) + int(q >= 2) + int(q_root * q_root != q and p >= 2 * q)
+    if root_calls != initial_calls:
+        raise ValueError("native XOR root acquisition count differs")
     if native_divisions != 1:
         raise ValueError("native XOR root division count differs")
+    if not (
+        type(source_digits) is int
+        and type(native_digits) is int
+        and type(native_trials) is int
+        and type(native_limb_ops) is int
+        and native_digits == source_digits
+        and 1 <= native_digits <= 32
+        and native_digits <= native_trials <= 8 * native_digits
+        and native_limb_ops == 8 * native_digits + 6 * native_trials
+        and root_shifts == 0
+        and root_divisions == 0
+    ):
+        raise ValueError("native XOR root limb work differs")
     return _checked_query(
         source,
         multiplier,
@@ -196,11 +216,6 @@ def root_query(
         source_digits,
         selected,
         proposed_integer,
-        (
-            cast(int, root_calls) - initial_calls,
-            cast(int, root_shifts),
-            cast(int, root_divisions),
-        ),
     )
 
 
@@ -218,7 +233,6 @@ def _checked_query(
     source_digits: object,
     selected: object,
     proposed_integer: object,
-    root_calls: tuple[int, int, int] | None,
 ) -> tuple[int, int, tuple[int, ...], int | None] | None:
     whole_digits = marker_whole_digits(whole)
     width = len(whole_digits)
@@ -370,10 +384,6 @@ def _checked_query(
         observed_lengths.append(len(raw_fraction))
     if max(observed_lengths) != source_digits:
         raise ValueError("native XOR source acquisition count differs")
-    if isinstance(source, RootSeed):
-        refinements = sum(precision <= source_digits for precision in (8, 16, 32))
-        if root_calls != (refinements, refinements, refinements):
-            raise ValueError("native XOR root acquisition count differs")
     if integer_digits is None:
         raise ValueError("native XOR integer projection is missing")
     integer = sum(digit << (3 * i) for i, digit in enumerate(integer_digits))

@@ -10,6 +10,7 @@ import sys
 import time
 from fractions import Fraction
 from functools import partial
+from math import isqrt
 from pathlib import Path
 from types import FrameType, ModuleType
 from typing import cast
@@ -203,9 +204,13 @@ def root_trace_child(arguments: list[str]) -> None:
         "native": 0,
         "checks": 0,
         "issuer_isqrt": 0,
+        "python_isqrt": 0,
         "issuer_shifts": 0,
         "issuer_divisions": 0,
         "issuer_native_divisions": 0,
+        "issuer_digits": 0,
+        "issuer_trials": 0,
+        "issuer_limb_ops": 0,
         "numerator_root": 0,
         "denominator_root": 0,
         "whole_root": 0,
@@ -220,10 +225,19 @@ def root_trace_child(arguments: list[str]) -> None:
             if type(packet) is not tuple:
                 return packet
             fields = cast(tuple[object, ...], packet)
-            if len(fields) == 12:
-                roots, shifts, divisions, numerator, denominator, native_divisions = (
-                    fields[6:]
-                )
+            if len(fields) == 15:
+                (
+                    roots,
+                    shifts,
+                    divisions,
+                    numerator,
+                    denominator,
+                    native_divisions,
+                    digits,
+                    trials,
+                    limb_ops,
+                ) = fields[6:]
+
                 whole = fields[5]
                 if (
                     type(roots) is int
@@ -232,12 +246,18 @@ def root_trace_child(arguments: list[str]) -> None:
                     and type(numerator) is int
                     and type(denominator) is int
                     and type(native_divisions) is int
+                    and type(digits) is int
+                    and type(trials) is int
+                    and type(limb_ops) is int
                     and type(whole) is int
                 ):
                     calls["issuer_isqrt"] += roots
                     calls["issuer_shifts"] += shifts
                     calls["issuer_divisions"] += divisions
                     calls["issuer_native_divisions"] += native_divisions
+                    calls["issuer_digits"] += digits
+                    calls["issuer_trials"] += trials
+                    calls["issuer_limb_ops"] += limb_ops
                     calls["numerator_root"] = numerator
                     calls["denominator_root"] = denominator
                     calls["whole_root"] = whole
@@ -253,6 +273,8 @@ def root_trace_child(arguments: list[str]) -> None:
             and getattr(arg, "__name__", "") == "xor_root_query_action"
         ):
             calls["native"] += 1
+        if event == "c_call" and arg is isqrt:
+            calls["python_isqrt"] += 1
         if event == "call" and frame.f_code.co_name == "check_fixed_marker_witness":
             calls["checks"] += 1
 
@@ -301,9 +323,13 @@ def root_main() -> None:
             raise ValueError("installed XOR root CLI result or native entry differs")
         if expected_hit and (
             counts["checks"] != 3
-            or counts["issuer_isqrt"] != 4
-            or counts["issuer_shifts"] != 3
-            or counts["issuer_divisions"] != 3
+            or counts["python_isqrt"] != 4
+            or counts["issuer_isqrt"] != 1
+            or counts["issuer_shifts"] != 0
+            or counts["issuer_divisions"] != 0
+            or counts["issuer_digits"] != 32
+            or not 32 <= counts["issuer_trials"] <= 256
+            or counts["issuer_limb_ops"] != 8 * 32 + 6 * counts["issuer_trials"]
             or counts["issuer_native_divisions"] != 1
             or counts["numerator_root"] != (1 if seed == "sqrt(2)" else 2)
             or counts["denominator_root"] != 1

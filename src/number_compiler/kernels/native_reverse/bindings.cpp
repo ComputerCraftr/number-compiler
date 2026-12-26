@@ -846,11 +846,12 @@ PyObject *xor_root_query_action(PyObject * /*unused*/, PyObject *args) {
         if (bands == nullptr) {
             return nullptr;
         }
-        return Py_BuildValue("(NIIIIIIIIIII)", bands, proposal.synchronized,
+        return Py_BuildValue("(NIIIIIIIIIIIIII)", bands, proposal.synchronized,
                              proposal.source_digits, proposal.selected_actions,
                              proposal.integer_digits, whole, context.calls,
                              context.shifts, context.divisions, p_root, q_root,
-                             context.native_divisions);
+                             context.native_divisions, context.digit_steps,
+                             context.trial_steps, context.limb_ops);
     } catch (...) {
         translate_exception(std::current_exception());
         return nullptr;

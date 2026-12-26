@@ -27,13 +27,13 @@ def _packet_fields(kernel: Callable[..., object], *args: object) -> list[object]
 @pytest.mark.parametrize(
     ("radicand", "multiplier", "work"),
     (
-        (Fraction(2), 2, (4, 3, 3, 1, 1, 1)),
-        (Fraction(2), 3, (4, 3, 3, 1, 1, 1)),
-        (Fraction(8), 2, (4, 3, 3, 2, 1, 1)),
-        (Fraction(8), 3, (4, 3, 3, 2, 1, 1)),
-        (Fraction(2, 9), 2, (5, 3, 3, 1, 3, 1)),
-        (Fraction(2, 3), 2, (5, 3, 3, 1, 1, 1)),
-        (Fraction(11, 5), 2, (6, 3, 3, 3, 2, 1)),
+        (Fraction(2), 2, (1, 0, 0, 1, 1, 1)),
+        (Fraction(2), 3, (1, 0, 0, 1, 1, 1)),
+        (Fraction(8), 2, (1, 0, 0, 2, 1, 1)),
+        (Fraction(8), 3, (1, 0, 0, 2, 1, 1)),
+        (Fraction(2, 9), 2, (2, 0, 0, 1, 3, 1)),
+        (Fraction(2, 3), 2, (2, 0, 0, 1, 1, 1)),
+        (Fraction(11, 5), 2, (3, 0, 0, 3, 2, 1)),
     ),
 )
 def test_root_query_uses_one_checked_native_entry(
@@ -77,9 +77,14 @@ def test_root_query_uses_one_checked_native_entry(
     assert_checked_query(actual, expected, packets, checked.call_count)
     packet = packets[0]
     assert type(packet) is tuple
-    assert packet[2] <= 32 and packet[6:] == work
+    fields = cast(tuple[object, ...], packet)
+    source_digits, trials = fields[2], fields[13]
+    assert type(source_digits) is int and source_digits <= 32
+    assert fields[6:12] == work and fields[12] == 32
+    assert type(trials) is int and 32 <= trials <= 256
+    assert fields[14] == 8 * 32 + 6 * trials
     if radicand in (2, 8):
-        assert packet[3] == 5
+        assert fields[3] == 5
 
 
 @pytest.mark.requires_native
@@ -181,6 +186,9 @@ def test_root_query_declines_changed_isqrt_before_lookup(
         (9, "numerator root anchor"),
         (10, "denominator root anchor"),
         (11, "division count"),
+        (12, "limb work"),
+        (13, "limb work"),
+        (14, "limb work"),
     ),
 )
 def test_root_anchor_tampering_is_rejected_before_checks(
@@ -238,3 +246,33 @@ def test_root_reuse_preserves_first_refusal(
     with pytest.raises(BudgetExhausted) as actual:
         NumberCompiler(shared_cache=False).xor_real(source, 2, **limits).high_support()
     assert str(actual.value) == str(reference.value)
+
+
+@pytest.mark.requires_native
+@pytest.mark.parametrize(
+    ("high", "fraction", "digits"), ((1, 1, 8), (8, 8, 16), (16, 24, 32))
+)
+def test_native_root_refines_only_the_demanded_prefix(
+    high: int, fraction: int, digits: int
+) -> None:
+    from math import isqrt
+
+    module = kernels.octal_word_module()
+    assert module is not None
+    kernel = getattr(module, "xor_root_query_action", None)
+    assert callable(kernel)
+    packet: object = kernel(2, 1, high, fraction, 128, 2, isqrt)
+    assert type(packet) is tuple
+    fields = cast(tuple[object, ...], packet)
+    assert fields[2] == fields[12] == digits
+    assert fields[6:9] == (1, 0, 0)
+    assert type(fields[13]) is int and type(fields[14]) is int
+    assert digits <= fields[13] <= 8 * digits
+    assert fields[14] == 8 * digits + 6 * fields[13]
+    bands = cast(tuple[tuple[object, ...], ...], fields[0])
+    for band in bands:
+        prefix = cast(bytes, band[0])
+        value = 1
+        for digit in prefix:
+            value = 8 * value + digit
+        assert value == isqrt(2 << (6 * len(prefix)))
