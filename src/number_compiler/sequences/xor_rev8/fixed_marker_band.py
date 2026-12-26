@@ -61,6 +61,26 @@ def closed_carry_interval(
     return low_product // denominator, high_product // denominator
 
 
+def _checked_high_zero_from(
+    start: int, multiplier: int, pairs: list[tuple[int, int]], output: list[int]
+) -> int | None:
+    """Project synchronization from a source-checked ordered response.
+
+    Both carry inlets are smaller than eight. For the same source digit,
+    equality of the two output residues is therefore equivalent to equality
+    of their inlets. Only the final outlets need recovery when no digit is zero.
+    """
+    try:
+        return start + output.index(0)
+    except ValueError:
+        left, source_digit = pairs[-1]
+        other = left ^ output[-1]
+        scaled = multiplier * source_digit
+        first = (scaled + (left - scaled) % 8) // 8
+        second = (scaled + (other - scaled) % 8) // 8
+        return start + len(output) if first == second else None
+
+
 def fixed_marker_band(
     source: Fraction | RootSeed | PiOffset,
     multiplier: int,
@@ -396,23 +416,7 @@ def fixed_marker_band(
             0 <= checked_start_carry < multiplier
         ):
             raise ValueError("high-support prefix carry was not checked")
-        first = checked_start_carry
-        second = initial_carry
-        for offset, (left, right) in enumerate(pairs):
-            if first == second:
-                zero_from = start + offset
-                break
-            digit = fraction_digits[start - width + offset]
-            first, first_digit = divmod(multiplier * digit + first, 8)
-            second, second_digit = divmod(multiplier * digit + second, 8)
-            if (
-                left != first_digit
-                or right != digit
-                or output[offset] != first_digit ^ second_digit
-            ):
-                raise ValueError("high-support source or carry mismatch")
-        if zero_from is None and first == second:
-            zero_from = start + count
+        zero_from = _checked_high_zero_from(start, multiplier, pairs, output)
     if _source_cache is not None:
         _source_cache.last_checked = CheckedMarkerView(
             source, max_state_bits, multiplier, start, count, spent, witness
