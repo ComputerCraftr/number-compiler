@@ -36,6 +36,16 @@ proof -
   show ?thesis using current unfolding successor_eq identity .
 qed
 
+lemma cf_pair_difference:
+  fixes u v b :: real
+  assumes du: "b*u+1 \<noteq> 0" and dv: "b*v+1 \<noteq> 0"
+  shows "u/(b*u+1) - v/(b*v+1) = (u-v)/((b*u+1)*(b*v+1))"
+proof -
+  have cancel: "u*(b*v+1) - v*(b*u+1) = u-v"
+    by (simp add: algebra_simps)
+  show ?thesis by (simp only: diff_frac_eq[OF du dv] cancel)
+qed
+
 lemma y1_cf_pair_contraction:
   assumes first: "y1_cf_coefficient n = y1_cf_coefficient m"
     and second: "y1_cf_coefficient (n+1) = y1_cf_coefficient (m+1)"
@@ -71,11 +81,13 @@ proof -
   have denpos: "0 < ?du*?dv" using den by linarith
   have du_ne: "?du \<noteq> 0" and dv_ne: "?dv \<noteq> 0" using du dv by auto
   have algebra: "?u/?du - ?v/?dv = (?u-?v)/(?du*?dv)"
-    using du_ne dv_ne by (simp add: field_simps algebra_simps)
-  have compare: "4*\<bar>?u-?v\<bar> \<le> (?du*?dv)*\<bar>?u-?v\<bar>"
-    by (rule mult_right_mono[OF den]) simp
+    by (rule cf_pair_difference[OF du_ne dv_ne])
   have fraction: "\<bar>?u-?v\<bar>/(?du*?dv) \<le> (1/4)*\<bar>?u-?v\<bar>"
-    using compare denpos by (simp add: field_simps algebra_simps)
+  proof -
+    have "\<bar>?u-?v\<bar>/(?du*?dv) \<le> \<bar>?u-?v\<bar>/4"
+      by (rule frac_le[OF abs_ge_zero order_refl _ den]) simp
+    then show ?thesis by (simp only: divide_inverse mult.commute mult_1_left mult_1_right)
+  qed
   have relation: "y1_cf_complete n-y1_cf_complete m = ?u/?du - ?v/?dv"
     using y1_cf_two_step[of n] y1_cf_two_step[of m] first second by simp
   show ?thesis unfolding relation algebra abs_divide
