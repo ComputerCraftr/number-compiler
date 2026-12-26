@@ -3,7 +3,7 @@
 
 Set CXX to this executable, NC_CAPTURE_CXX to the absolute real compiler,
 and NC_CAPTURE_DIR to an existing private directory. Only the reflected
-engine compilation is recorded. Capture failure fails the compilation.
+engine and XOR binding compilations are recorded. Capture failure fails the compilation.
 """
 
 import hashlib
@@ -79,6 +79,38 @@ def link(compiler: Path, directory: Path, args: list[str], obj: Path) -> int:
     if any(arg.startswith("@") for arg in args):
         raise ValueError("link response files are not supported")
     output = output_path(args)
+    binding_objects = (
+        [
+            Path(arg).resolve(strict=True)
+            for arg in args
+            if Path(arg).name == "bindings.o"
+        ]
+        if os.environ.get("NC_CAPTURE_XOR") == "1"
+        else []
+    )
+    if len(binding_objects) > 1:
+        raise ValueError("ambiguous XOR binding object")
+    binding_before = (
+        hashlib.sha256(binding_objects[0].read_bytes()).hexdigest()
+        if binding_objects
+        else None
+    )
+    binding_argv_digest = None
+    if binding_objects:
+        captures = list(directory.glob("clang-carry-xor-compile-*.json"))
+        if len(captures) != 1:
+            raise ValueError("missing or duplicate XOR compile capture")
+        capture = json.loads(captures[0].read_text())
+        if (
+            capture.get("invocation_nonce") != os.environ.get("NC_CAPTURE_NONCE")
+            or capture.get("object") != str(binding_objects[0])
+            or capture.get("object_sha256") != binding_before
+            or not isinstance(capture.get("argv"), list)
+        ):
+            raise ValueError("XOR compile capture does not match link")
+        binding_argv_digest = hashlib.sha256(
+            json.dumps(capture["argv"], separators=(",", ":")).encode()
+        ).hexdigest()
     before = hashlib.sha256(obj.read_bytes()).hexdigest()
     completed = subprocess.run([str(compiler), *args], check=False)
     if completed.returncode:
@@ -86,6 +118,12 @@ def link(compiler: Path, directory: Path, args: list[str], obj: Path) -> int:
     after = hashlib.sha256(obj.read_bytes()).hexdigest()
     if before != after:
         raise ValueError("shared object changed during linking")
+    if (
+        binding_objects
+        and hashlib.sha256(binding_objects[0].read_bytes()).hexdigest()
+        != binding_before
+    ):
+        raise ValueError("XOR binding object changed during linking")
     write_record(
         directory,
         "link",
@@ -97,8 +135,70 @@ def link(compiler: Path, directory: Path, args: list[str], obj: Path) -> int:
             "compiler_sha256": hashlib.sha256(compiler.read_bytes()).hexdigest(),
             "object": str(obj),
             "object_sha256": after,
+            "xor_binding_object": str(binding_objects[0]) if binding_objects else None,
+            "xor_binding_object_sha256": binding_before,
+            "xor_compile_argv_sha256": binding_argv_digest,
             "output": str(output),
             "output_sha256": hashlib.sha256(output.read_bytes()).hexdigest(),
+        },
+    )
+    return 0
+
+
+def capture_xor_binding(compiler: Path, directory: Path, args: list[str]) -> int:
+    """Capture the inline XOR row from the actual production binding compile."""
+    inspect = inspection_args(args)
+    before = snapshot(compiler, inspect)
+    ast = run(
+        [
+            str(compiler),
+            *inspect,
+            "-fsyntax-only",
+            "-Xclang",
+            "-ast-dump=json",
+            "-Xclang",
+            "-ast-dump-filter=octal_word::one_row",
+        ]
+    )
+    tree = json.loads(ast)
+    if tree.get("kind") != "FunctionDecl" or tree.get("name") != "one_row":
+        raise ValueError("expected exactly one selected octal row")
+    completed = subprocess.run([str(compiler), *args], check=False)
+    if completed.returncode:
+        return completed.returncode
+    files, macros = snapshot(compiler, inspect)
+    if before != (files, macros):
+        raise ValueError("XOR compiler inputs changed during compilation")
+    obj = output_path(args)
+    write_record(
+        directory,
+        "xor-compile",
+        {
+            "schema": 1,
+            "invocation_nonce": os.environ.get("NC_CAPTURE_NONCE"),
+            "cwd": os.getcwd(),
+            "argv": [str(compiler), *args],
+            "environment": {
+                name: os.environ.get(name)
+                for name in (
+                    "SDKROOT",
+                    "MACOSX_DEPLOYMENT_TARGET",
+                    "DEVELOPER_DIR",
+                    "CPATH",
+                    "CPLUS_INCLUDE_PATH",
+                    "COMPILER_PATH",
+                    "ARCHFLAGS",
+                )
+            },
+            "compiler": str(compiler.resolve(strict=True)),
+            "compiler_sha256": hashlib.sha256(compiler.read_bytes()).hexdigest(),
+            "version": run([str(compiler), "--version"]).decode("utf-8"),
+            "target": run([str(compiler), "-dumpmachine"]).decode("utf-8").strip(),
+            "predefined_macros": macros.decode("utf-8"),
+            "xor_one_row_ast": tree,
+            "dependencies": files,
+            "object": str(obj),
+            "object_sha256": hashlib.sha256(obj.read_bytes()).hexdigest(),
         },
     )
     return 0
@@ -114,6 +214,10 @@ def main() -> int:
     ):
         raise ValueError("capture compiler and existing directory must be absolute")
     args = sys.argv[1:]
+    if os.environ.get("NC_CAPTURE_XOR") == "1" and any(
+        Path(arg).name == "bindings.cpp" for arg in args
+    ):
+        return capture_xor_binding(compiler, directory, args)
     if not any(Path(arg).name == "reflected_multiply_engine.cpp" for arg in args):
         objects = [
             Path(arg).resolve(strict=False)

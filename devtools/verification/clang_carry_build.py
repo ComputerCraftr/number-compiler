@@ -24,6 +24,8 @@ from devtools.checks.durable_receipts import (
 from devtools.runs import run_reported
 from devtools.verification.clang_carry_join import portable_capture
 from devtools.verification.clang_carry_link import verify_engine_links
+from devtools.verification.clang_xor_word_hol import render_octal_word_theory
+from devtools.verification.clang_xor_word_join import verify_xor_binding_capture
 
 
 def main() -> int:
@@ -34,6 +36,7 @@ def main() -> int:
     parser.add_argument("--compiler", type=Path, required=True)
     parser.add_argument("--compiler-sha256", required=True)
     parser.add_argument("--target", required=True)
+    parser.add_argument("--include-xor", action="store_true")
     args = parser.parse_args()
     source = args.source.resolve(strict=True)
     output = require_durable_receipt_root(args.output, source)
@@ -84,6 +87,7 @@ def main() -> int:
             "NC_CAPTURE_DIR": str(capture_dir),
             "NC_CAPTURE_NONCE": nonce,
             "PYTHONDONTWRITEBYTECODE": "1",
+            "NC_CAPTURE_XOR": "1" if args.include_xor else "0",
         }
         subprocess.run(
             [
@@ -126,6 +130,34 @@ def main() -> int:
             args.target,
         )
         link_projection = verify_engine_links(record, links, wheels[0], nonce)
+        if args.include_xor:
+            xor_captures = list(capture_dir.glob("clang-carry-xor-compile-*.json"))
+            if len(xor_captures) != 1:
+                raise ValueError("expected exactly one XOR binding capture")
+            xor_record = json.loads(xor_captures[0].read_bytes())
+            xor_projection = verify_xor_binding_capture(
+                xor_record,
+                links,
+                source,
+                args.commit,
+                nonce,
+                wheels[0],
+                args.compiler_sha256,
+                args.target,
+                expected_wheel_sha256=portable["wheel_sha256"],
+            )
+            template = (
+                source
+                / "proofs/isabelle/families/xor_rev8/clang_word/XOR_Imported_Word_Row.thy.in"
+            ).read_text()
+            theory = render_octal_word_theory(template, xor_projection["ast"])
+            xor_projection["theory_sha256"] = hashlib.sha256(
+                theory.encode()
+            ).hexdigest()
+            if contains_volatile_reference(json.dumps(xor_projection)):
+                raise ValueError("XOR evidence contains a volatile path")
+            (output / "XOR_Imported_Word_Row.thy").write_text(theory)
+            portable["xor_binding"] = xor_projection
         if (
             verification.get("wheel_sha256") != portable["wheel_sha256"]
             or verification.get("wheel") != wheels[0].name

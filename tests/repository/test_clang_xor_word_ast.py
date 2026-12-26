@@ -7,6 +7,7 @@ from typing import Any, cast
 import pytest
 
 from devtools.verification.clang_xor_word_ast import elaborate_octal_one_row
+from devtools.verification.clang_xor_word_hol import render_octal_word_theory
 from tests.support.native_cpp import clang_ast
 
 _HEADER = "src/number_compiler/kernels/native_reverse/octal_word_action.hpp"
@@ -18,6 +19,15 @@ def test_actual_octal_row_ast_and_mutations() -> None:
     digits, outlet = elaborate_octal_one_row(tree)
     assert " XOR " in digits and " AND mask" in digits
     assert "mod 2^64" in digits and "div 2^bits" in outlet and "mod 2^32" in outlet
+
+    template = (
+        root
+        / "proofs/isabelle/families/xor_rev8/clang_word/XOR_Imported_Word_Row.thy.in"
+    ).read_text()
+    theory = render_octal_word_theory(template, tree)
+    assert digits in theory and outlet in theory and "@XOR_WORD_" not in theory
+    with pytest.raises(ValueError, match="exactly one marker"):
+        render_octal_word_theory(template.replace("@XOR_WORD_DIGITS@", ""), tree)
 
     altered = copy.deepcopy(tree)
     body = cast(list[dict[str, Any]], altered["inner"])[-1]

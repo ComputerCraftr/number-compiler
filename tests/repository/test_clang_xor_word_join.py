@@ -1,0 +1,146 @@
+"""The XOR join rejects changes to source, AST, argv and linked artifacts."""
+
+import copy
+import hashlib
+import json
+import os
+import subprocess
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from devtools.verification import clang_xor_word_join as join
+from tests.support.native_cpp import clang_ast, require_clangxx
+
+_SOURCE = "src/number_compiler/kernels/native_reverse/bindings.cpp"
+_HEADER = "src/number_compiler/kernels/native_reverse/octal_word_action.hpp"
+
+
+def _sha(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def test_xor_binding_join_rejects_tampering(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = Path(__file__).resolve().parents[2]
+    compiler = Path(require_clangxx()).resolve()
+    tree = clang_ast("octal_word::one_row", source=_HEADER, cwd=root)
+    commit = "a" * 40
+    obj = tmp_path / "bindings.o"
+    obj.write_bytes(b"binding-object")
+    output = tmp_path / "_reverse_quotients.test.so"
+    wheel = tmp_path / "test.whl"
+    wheel.write_bytes(b"wheel")
+    member = "number_compiler/kernels/" + output.name
+    linked = b"linked-native-module"
+    args = [
+        str(compiler),
+        "-std=c++20",
+        "-DNDEBUG",
+        "-DPY_SSIZE_T_CLEAN",
+        "-c",
+        _SOURCE,
+        "-o",
+        str(obj),
+    ]
+    link_args = [str(compiler), str(obj), "-o", str(output)]
+    environment = {
+        key: os.environ.get(key)
+        for key in (
+            "SDKROOT",
+            "MACOSX_DEPLOYMENT_TARGET",
+            "DEVELOPER_DIR",
+            "CPATH",
+            "CPLUS_INCLUDE_PATH",
+            "COMPILER_PATH",
+            "ARCHFLAGS",
+        )
+    }
+    record: dict[str, Any] = {
+        "schema": 1,
+        "invocation_nonce": "nonce",
+        "cwd": str(root),
+        "argv": args,
+        "environment": environment,
+        "compiler": str(compiler),
+        "compiler_sha256": _sha(compiler.read_bytes()),
+        "version": subprocess.run(
+            [str(compiler), "--version"], check=True, stdout=subprocess.PIPE
+        ).stdout.decode(),
+        "target": "test-target",
+        "predefined_macros": "\n".join(
+            (
+                "#define __CHAR_BIT__ 8",
+                "#define __SIZEOF_INT__ 4",
+                "#define __SIZEOF_LONG__ 8",
+                "#define __SIZEOF_LONG_LONG__ 8",
+            )
+        ),
+        "xor_one_row_ast": tree,
+        "object": str(obj),
+        "object_sha256": _sha(obj.read_bytes()),
+        "dependencies": [
+            {"path": str(root / p), "sha256": _sha((root / p).read_bytes())}
+            for p in (_SOURCE, _HEADER)
+        ],
+    }
+    link = {
+        "schema": 1,
+        "invocation_nonce": "nonce",
+        "cwd": str(root),
+        "argv": link_args,
+        "compiler_sha256": record["compiler_sha256"],
+        "xor_binding_object": str(obj),
+        "xor_binding_object_sha256": record["object_sha256"],
+        "xor_compile_argv_sha256": _sha(
+            json.dumps(args, separators=(",", ":")).encode()
+        ),
+        "output": str(output),
+        "output_sha256": _sha(linked),
+    }
+
+    def git(_repo: Path, *command: str) -> bytes:
+        if command[0] == "status":
+            return b""
+        if command[0] == "rev-parse":
+            return (commit if command[1] == "HEAD" else "b" * 40).encode()
+        if command[0] == "show":
+            return (root / command[1].split(":", 1)[1]).read_bytes()
+        raise AssertionError(command)
+
+    monkeypatch.setattr(join, "_git", git)
+    monkeypatch.setattr(join, "wheel_package_bytes", lambda _path: {member: linked})
+
+    def verify(value: dict[str, Any], links: list[dict[str, Any]]) -> dict[str, Any]:
+        return join.verify_xor_binding_capture(
+            value,
+            links,
+            root,
+            commit,
+            "nonce",
+            wheel,
+            record["compiler_sha256"],
+            "test-target",
+            expected_wheel_sha256=_sha(wheel.read_bytes()),
+        )
+
+    assert verify(record, [link])["wheel_member"] == member
+    modified = copy.deepcopy(record)
+    modified["argv"].append("-fwrapv")
+    with pytest.raises(ValueError, match="link provenance"):
+        verify(modified, [link])
+    modified = copy.deepcopy(record)
+    modified["dependencies"][1]["sha256"] = "0" * 64
+    with pytest.raises(ValueError, match="dependency changed"):
+        verify(modified, [link])
+    modified = copy.deepcopy(record)
+    modified["xor_one_row_ast"]["inner"][-1]["inner"][1]["inner"][0]["inner"][0][
+        "opcode"
+    ] = "|"
+    with pytest.raises(ValueError):
+        verify(modified, [link])
+    modified_link = dict(link, xor_binding_object_sha256="0" * 64)
+    with pytest.raises(ValueError, match="link provenance"):
+        verify(record, [modified_link])
