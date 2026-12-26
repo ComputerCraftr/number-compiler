@@ -47,21 +47,32 @@ proof -
   have exponent: "3*width \<le> 60" using width by linarith
   have scale: "(2::nat)^(3*width) \<le> 2^60"
     by (rule power_increasing[OF exponent]) simp
-  have source60: "source < 2^60" using source scale by linarith
-  have reflected60: "reflected < 2^60" using reflected scale by linarith
-  have source64: "source < 2^64" using source60 by linarith
-  have reflected64: "reflected < 2^64" using reflected60 by linarith
+  have maxword: "(2::nat)^60 \<le> 2^64" by simp
+  have source64: "source < 2^64"
+    by (rule less_le_trans[OF source le_trans[OF scale maxword]])
+  have reflected64: "reflected < 2^64"
+    by (rule less_le_trans[OF reflected le_trans[OF scale maxword]])
   have mode32: "mode < 2^32" using mode by auto
-  have inlet32: "inlet < 2^32" using inlet mode32 by linarith
+  have inlet32: "inlet < 2^32" by (rule less_trans[OF inlet mode32])
   have bits: "3*width < 64" using exponent by linarith
+  have bounded: "mode*reflected+inlet < mode*2^(3*width)"
+  proof -
+    have "mode*reflected+inlet < mode*Suc reflected" using inlet by simp
+    also have "... \<le> mode*2^(3*width)"
+      by (rule mult_le_mono2) (use reflected in simp)
+    finally show ?thesis .
+  qed
   have product64: "mode*reflected+inlet < 2^64"
-    using mode inlet reflected60 by (cases "mode=2"; simp_all; linarith)
+  proof -
+    have "mode*2^(3*width) \<le> 3*2^60"
+      by (rule mult_le_mono[OF _ scale]) (use mode in auto)
+    also have "... \<le> 2^64" by simp
+    finally show ?thesis by (rule less_le_trans[OF bounded])
+  qed
   have multiply64: "mode*reflected < 2^64"
     by (rule le_less_trans[OF le_add1 product64])
   have outlet32: "(mode*reflected+inlet) div 2^(3*width) < 2^32"
   proof -
-    have bounded: "mode*reflected+inlet < 2^(3*width)*mode"
-      using reflected inlet mode by (cases "mode=2"; simp_all; linarith)
     have "(mode*reflected+inlet) div 2^(3*width) < mode"
       using bounded by (simp add: div_less_iff_less_mult)
     then show ?thesis using mode32 by linarith
