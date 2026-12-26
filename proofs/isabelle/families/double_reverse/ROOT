@@ -780,5 +780,4 @@ session Double_Reverse_Quadratic_Y1_Irrational in quadratic_y1_irrational = Doub
 
 session Double_Reverse_Seed196_Terminal_Cover in seed196_terminal_cover = Double_Reverse_Seed196_Observe +
   options [document = false, quick_and_dirty = false]
-  sessions Double_Reverse_Seed196_Five_Projection
   theories Double_Reverse_Seed196_Terminal_Cover

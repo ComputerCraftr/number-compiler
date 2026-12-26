@@ -1,12 +1,11 @@
 theory Double_Reverse_Seed196_Terminal_Cover
   imports Double_Reverse_Seed196_Observe.Double_Reverse_Seed196_Observe
-    Double_Reverse_Seed196_Five_Projection.Double_Reverse_Seed196_Five_Projection
 begin
 
 text \<open>The already checked return yields a terminal cover, not just a
 Boolean. This leaf retains that cover and transports its componentwise
 inclusion along the actual periodic physical port. It does not identify the
-terminal four-window cover with the separately imported five-window RUP image.\<close>
+terminal four-window cover with the separately proved five-window RUP image.\<close>
 
 definition rail4_componentwise :: "nat list set list \<Rightarrow> nat list set list \<Rightarrow> bool" where
   "rail4_componentwise U V \<longleftrightarrow> (\<forall>i<14. U ! i \<subseteq> V ! i)"
@@ -48,10 +47,10 @@ proof -
 qed
 
 lemma rail4_terminal_retained:
-  obtains V where run: "rail4_run 192 0 rail4_initial = Some V"
-    and final: "map set V = rail4_iterate 192" "length V = 14"
-    and uniform: "\<And>i. i < 192 \<Longrightarrow> rail4_uniform (rail4_iterate i)"
-    and included: "rail4_included V"
+  obtains V where "rail4_run 192 0 rail4_initial = Some V"
+    "map set V = rail4_iterate 192" "length V = 14"
+    "\<And>i. i < 192 \<Longrightarrow> rail4_uniform (rail4_iterate i)"
+    "rail4_included V"
 proof -
   obtain V where run: "rail4_run 192 0 rail4_initial = Some V" and included: "rail4_included V"
     using rail4_return unfolding rail4_closed_def
@@ -107,10 +106,11 @@ corollary seed196_physical_phase_cover:
   "take 17 (seed196_152_aperture (seed196_152_row (192+k)) 0) \<in>
     seed196_cover (rail4_iterate k)"
 proof -
-  have inclusion: "seed196_cover (rail4_iterate (192+k)) \<subseteq> seed196_cover (rail4_iterate k)"
-    by (rule seed196_projected_cover_mono)
-      (use rail4_phase_transport[of k] in \<open>simp add: rail4_componentwise_def\<close>)
-  show ?thesis using seed196_cover_reachable[of "192+k"] inclusion by blast
+  have actual: "take 17 (seed196_152_aperture (seed196_152_row (192+k)) 0) \<in>
+      seed196_cover (rail4_iterate (192+k))"
+    using seed196_cover_reachable[of "192+k"] by simp
+  show ?thesis using actual rail4_phase_transport[of k]
+    unfolding seed196_cover_def rail4_componentwise_def by blast
 qed
 
 ML \<open>
