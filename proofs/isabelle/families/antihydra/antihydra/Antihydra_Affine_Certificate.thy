@@ -156,7 +156,8 @@ definition branch_certificate :: "affine_constraint set \<Rightarrow> affine_bra
 theorem certified_branch_preserves_chart:
   assumes inv: "chart_invariant S p" and cert: "branch_certificate S b"
   shows "chart_invariant S (apply_affine_branch b p)"
-proof (simp add: chart_invariant_def, intro ballI)
+  unfolding chart_invariant_def
+proof (intro ballI)
   fix target assume target: "target \<in> S"
   obtain w where witness:
       "farkas_certificate S w (pullback_constraint b target)"
