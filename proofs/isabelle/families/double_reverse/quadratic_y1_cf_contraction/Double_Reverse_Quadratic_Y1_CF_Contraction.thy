@@ -95,7 +95,7 @@ lemma y1_cf_equal_tail_distance:
 proof (induction k arbitrary: n m)
   case 0
   have first: "y1_cf_coefficient n = y1_cf_coefficient m"
-    using 0.prems[of 0] by simp
+    using "0.prems"[of 0] by simp
   show ?case using y1_cf_common_first_bound[OF first] by simp
 next
   case (Suc k)
