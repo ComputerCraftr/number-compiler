@@ -13,6 +13,15 @@ from devtools.checks import durable_receipts
 from tests.support.private_attributes import private_test_attribute
 
 
+def test_serialized_volatile_references_are_rejected() -> None:
+    for path in ("/tmp", "/private/tmp", "/var/folders", "/private/var/folders"):
+        assert durable_receipts.contains_volatile_reference(f'{{"path": "{path}"}}')
+        assert durable_receipts.contains_volatile_reference(f'{{"path": "{path}/x"}}')
+    assert not durable_receipts.contains_volatile_reference(
+        '{"path": "/usr/include/x"}'
+    )
+
+
 def _example_worktree(*_args: object) -> bytes:
     return b"worktree /example/worktree\0"
 

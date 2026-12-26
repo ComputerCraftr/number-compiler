@@ -13,6 +13,11 @@ _FORBIDDEN = tuple(
 )
 
 
+def contains_volatile_reference(text: str) -> bool:
+    """Detect volatile absolute paths in a serialized evidence value."""
+    return any(f"{path}/" in text or f'"{path}"' in text for path in _FORBIDDEN)
+
+
 def _absolute(path: Path) -> Path:
     return Path(os.path.abspath(os.fspath(path)))
 

@@ -12,6 +12,7 @@ import subprocess
 from pathlib import Path
 from typing import Any, cast
 
+from devtools.checks.durable_receipts import contains_volatile_reference
 from devtools.verification.clang_carry_ast import check_relative_cell
 
 SOURCE = "src/number_compiler/kernels/native_reverse/reflected_multiply_engine.cpp"
@@ -124,9 +125,7 @@ def portable_capture(
     if not {SOURCE, HEADER}.issubset(project):
         raise ValueError("missing source or carry header dependency")
     ast = record["relative_cell_ast"]
-    if any(
-        path in json.dumps(ast) for path in ("/tmp/", "/private/tmp/", "/var/folders/")
-    ):
+    if contains_volatile_reference(json.dumps(ast)):
         raise ValueError("AST contains a volatile path")
     return {
         "schema": 1,

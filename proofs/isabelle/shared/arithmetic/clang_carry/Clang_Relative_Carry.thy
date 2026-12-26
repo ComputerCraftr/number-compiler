@@ -1,11 +1,26 @@
 theory Clang_Relative_Carry
-  imports Clang_Source_Files Shared_Carry_Dynamics.Reflected_H_Cells
+  imports Shared_Carry_Dynamics.Reflected_H_Cells
 begin
 
-clang_source_file "../../../../../src/number_compiler/kernels/native_reverse/relative_return.hpp"
-  "05c27cff5c2365fcc51d6f7a5c792e77b2c0d95806c96d3260f301af0c4fde2e"
-clang_source_file "../../../../../src/number_compiler/kernels/native_reverse/reflected_multiply_engine.cpp"
-  "b11e5abd098648c38c213cd8fe7dc42c87845146123f0b9681072ebb466b53a8"
+external_file \<open>../../../../../src/number_compiler/kernels/native_reverse/relative_return.hpp\<close>
+external_file \<open>../../../../../src/number_compiler/kernels/native_reverse/reflected_multiply_engine.cpp\<close>
+
+local_setup \<open>fn lthy =>
+  let
+    val thy = Proof_Context.theory_of (Local_Theory.target_of lthy)
+    val root = Resources.master_directory thy +
+      Path.explode "../../../../../src/number_compiler/kernels/native_reverse"
+    fun check name limit expected =
+      let
+        val bytes = File_Stream.open_input (Bytes.read_stream (limit + 1)) (root + Path.basic name)
+        val _ = if Bytes.size bytes <= limit then () else error "Clang source exceeds byte budget"
+        val digest = Message_Digest.rep (SHA256.digest (Bytes.content bytes))
+      in if digest = expected then () else error ("Clang source digest mismatch: " ^ name) end
+    val _ = check "relative_return.hpp" 5000
+      "0aa5420b4093f64b1ae419f86b2d12a5c5e5b6af4a8a6bdfd59498dc8b0ac61f"
+    val _ = check "reflected_multiply_engine.cpp" 50000
+      "252a0c505dbe69abc3aa3a12485a45ffd1fdb7d1d497aec8be34a472e096ea7c"
+  in lthy end\<close>
 
 text \<open>The following is the mathematical proposal corresponding to the
 checked AST shape. It does not itself authenticate the AST, compilation

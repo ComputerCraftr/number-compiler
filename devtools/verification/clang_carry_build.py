@@ -15,7 +15,10 @@ import sys
 import tempfile
 from pathlib import Path
 
-from devtools.checks.durable_receipts import require_durable_receipt_root
+from devtools.checks.durable_receipts import (
+    contains_volatile_reference,
+    require_durable_receipt_root,
+)
 from devtools.verification.clang_carry_join import portable_capture
 
 
@@ -110,9 +113,10 @@ def main() -> int:
         smoke = dict(semantic_verification["smoke"])
         smoke.pop("installed_path", None)
         semantic_verification["smoke"] = smoke
-        if any(
-            path in json.dumps(semantic_verification)
-            for path in ("/tmp/", "/private/tmp/", "/var/folders/", scratch)
+        serialized_verification = json.dumps(semantic_verification)
+        if (
+            contains_volatile_reference(serialized_verification)
+            or scratch in serialized_verification
         ):
             raise ValueError("wheel verification contains an unresolved scratch path")
         retained_wheel = output / wheels[0].name
