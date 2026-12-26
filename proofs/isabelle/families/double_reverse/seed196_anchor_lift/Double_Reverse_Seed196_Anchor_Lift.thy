@@ -114,14 +114,73 @@ corollary seed196_152_physical_anchor_rows:
       (seed196_152_row (192*k)) 0))) \<in> rail196_152_anchor5 ! i"
   using seed196_152_physical_anchor_lift[of k] assms unfolding rail5_cover17_def by blast
 
-text \<open>This establishes membership in the anchor buckets. Membership in
-the smaller decoded return-image buckets requires a separate terminal-cover
-inclusion; it does not follow from the anchor inclusion alone.\<close>
+text \<open>The Boolean closure of the four-window run forgets its
+terminal buckets. Recover the endpoint from the checked midpoint, then
+compare it with the independent five-window image after projection.\<close>
+
+lemma rail196_152_terminal_projection:
+  "rail4_iterate 192 = rail5_project4 rail196_152_return5"
+proof -
+  have size: "(192::nat) = 96 + 96" by simp
+  have terminal: "(case rail4_run 192 0 rail4_initial of None \<Rightarrow> False
+      | Some V \<Rightarrow> map set V = rail5_project4 rail196_152_return5)"
+    apply (subst size)
+    apply (subst rail4_run_split)
+    apply (simp only: rail4_midpoint Option.bind.simps)
+    apply (tactic \<open>CONVERSION (Conv.top_sweep_conv
+      (fn ctxt => fn ct => case Thm.term_of ct of
+        Const (@{const_name rail4_run}, _) $ _ $ _ $ _ => Code_Simp.dynamic_conv ctxt ct
+      | _ => Conv.no_conv ct) @{context}) 1\<close>)
+    unfolding rail5_project4_def rail196_152_return5_def
+      rail_196_152_source_decoded_rows_def rail_decode_rows_def
+      rail_196_152_source_rows_def rail_shared_anchor_rows_def
+      rail_196_152_source_anchor_def rail_196_152_source_entry_def
+      rail_196_152_source_image_def rail_196_152_source_words_def
+    by (simp add: image_insert image_empty insert_commute)
+  obtain V where run: "rail4_run 192 0 rail4_initial = Some V"
+    and eq: "map set V = rail4_iterate 192"
+    using rail4_terminal_retained by blast
+  show ?thesis using terminal by (simp only: run option.case eq)
+qed
+
+lemma rail196_152_return_local_joins:
+  "rail5_local_join_complete rail196_152_return5"
+  unfolding rail5_local_join_complete_def rail5_project4_def rail196_152_return5_def
+    rail_196_152_source_decoded_rows_def rail_decode_rows_def
+    rail_196_152_source_rows_def rail_shared_anchor_rows_def
+    rail_196_152_source_anchor_def rail_196_152_source_entry_def
+    rail_196_152_source_image_def rail_196_152_source_words_def
+  by (simp add: upt_rec image_insert image_empty)
+
+theorem seed196_152_physical_return_lift:
+  "take 17 (seed196_152_aperture (seed196_152_row (192 * Suc k)) 0)
+     \<in> rail5_cover17 rail196_152_return5"
+proof -
+  have sub: "rail4_componentwise (rail4_iterate (192 * Suc k)) (rail4_iterate 192)"
+  proof (induction k)
+    case 0 then show ?case by (simp add: rail4_componentwise_def)
+  next
+    case (Suc k)
+    have step: "rail4_componentwise (rail4_iterate (192 + 192 * Suc k))
+        (rail4_iterate (192 * Suc k))" by (rule rail4_phase_transport)
+    have index: "192 * Suc (Suc k) = 192 + 192 * Suc k" by (simp add: algebra_simps)
+    show ?case unfolding index by (rule rail4_componentwise_trans[OF step Suc.IH])
+  qed
+  have reachable: "take 17 (seed196_152_aperture (seed196_152_row (192 * Suc k)) 0)
+      \<in> seed196_cover (rail4_iterate (192 * Suc k))"
+    using seed196_cover_reachable[of "192 * Suc k"] by blast
+  show ?thesis
+    apply (rule rail5_project4_cover_inverse[OF rail196_152_return_local_joins])
+    using reachable sub unfolding rail4_componentwise_def seed196_cover_def
+      rail196_152_terminal_projection by blast
+qed
 
 ML \<open>
   val checked = @{thms rail5_project4_cover_inverse rail196_152_anchor_projection
     rail196_152_anchor_local_joins rail4_componentwise_trans rail4_cycle_in_anchor
-    seed196_152_physical_anchor_lift seed196_152_physical_anchor_rows};
+    seed196_152_physical_anchor_lift seed196_152_physical_anchor_rows
+    rail196_152_terminal_projection rail196_152_return_local_joins
+    seed196_152_physical_return_lift};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Untrusted seed 196 anchor lift";
 \<close>
