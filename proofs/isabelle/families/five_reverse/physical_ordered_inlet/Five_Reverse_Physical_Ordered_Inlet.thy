@@ -60,7 +60,7 @@ proof -
       1000*(5*five_fixed_reverse h ?lo) + 5*decimal_reverse_block3 head"
     unfolding five_reverse_step_def reverse_low by (simp only: algebra_simps)
   show "five_reverse_step source mod 1000 = (5*decimal_reverse_block3 head) mod 1000"
-    unfolding low_product by simp
+    unfolding low_product by (rule mod_mult_self4)
 qed
 
 theorem five_physical_reissued_inlet:
