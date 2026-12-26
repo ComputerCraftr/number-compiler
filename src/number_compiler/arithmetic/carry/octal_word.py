@@ -8,6 +8,14 @@ OctalWordRow = tuple[tuple[int, ...], int, int]
 _PackedRow = tuple[int, int, int]
 
 
+def octal_scalar_step(
+    source: int, reflected: int, multiplier: int, inlet: int
+) -> tuple[int, int]:
+    """Advance one caller-validated ordered octal XOR carry cell."""
+    carry, digit = divmod(multiplier * reflected + inlet, 8)
+    return carry, source ^ digit
+
+
 def _pack_sources(
     source: tuple[int, ...],
     reflected: tuple[int, ...],

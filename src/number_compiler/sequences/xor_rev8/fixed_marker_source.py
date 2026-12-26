@@ -6,6 +6,20 @@ from fractions import Fraction
 
 from number_compiler.arithmetic.fields.certified_pi import PiOffset
 from number_compiler.sequences.double_reverse.radix_window import RootSeed
+from number_compiler.sequences.xor_rev8.fixed_marker_check import FixedMarkerWitness
+
+
+@dataclass(frozen=True, slots=True)
+class CheckedMarkerView:
+    """One completely checked view and its per-read logical work."""
+
+    source: Fraction | RootSeed | PiOffset
+    max_state_bits: int
+    multiplier: int
+    start: int
+    count: int
+    work: int
+    witness: FixedMarkerWitness
 
 
 @dataclass(slots=True)
@@ -21,6 +35,7 @@ class FixedMarkerSourceCache:
     pi_floors: dict[int, tuple[int, int]] = field(
         default_factory=dict[int, tuple[int, int]]
     )
+    last_checked: CheckedMarkerView | None = None
 
     def validate(self, source: Fraction | RootSeed | PiOffset, bits: int) -> None:
         if (

@@ -54,6 +54,8 @@ def main() -> None:
         "checks": 0,
         "source_acquisitions": 0,
         "producer_divmods": 0,
+        "producer_scalar_steps": 0,
+        "seam_steps": 0,
         "checker_divmods": 0,
         "native_calls": 0,
     }
@@ -84,6 +86,11 @@ def main() -> None:
             counts["reads"] += 1
         elif frame.f_code.co_name == "check_fixed_marker_witness":
             counts["checks"] += 1
+        elif frame.f_code.co_name == "octal_scalar_step" and frame.f_back is not None:
+            if frame.f_back.f_code.co_filename.endswith("/xor_rev8/fixed_marker_query.py"):
+                counts["seam_steps"] += 1
+            else:
+                counts["producer_scalar_steps"] += 1
         elif (
             type(source) is RootSeed
             and frame.f_code.co_name == "integer_root"
@@ -127,18 +134,25 @@ def main() -> None:
             )
         finally:
             sys.setprofile(previous)
-    if actual != expected or counts["checks"] != 4 or counts["reads"] != 4:
+    expected_reads = 3
+    if (
+        actual != expected
+        or counts["checks"] != expected_reads
+        or counts["reads"] != expected_reads
+    ):
         raise ValueError("installed high-support result or independent checks differ")
     if counts["native_calls"] != (1 if args.mode == "native" else 0):
         raise ValueError("installed high-support native crossing count differs")
-    # Fixed 12+12 digit observations: these are measured logical operations,
-    # including all four independent checks and the pure fallback's 12 steps.
+    # Fixed 12+12 digit observations: count the shared scalar action and seam
+    # separately, including the pure fallback's 12 high-band steps.
     source_limit = {"rational": 17, "root": 2, "pi": 3}[args.source]
-    producer_limit = {"rational": 79, "root": 84, "pi": 97}[args.source]
+    producer_limit = {"rational": 80, "root": 85, "pi": 97}[args.source]
     checker_limit = {"rational": 88, "root": 111, "pi": 128}[args.source]
     if not (
         0 < counts["source_acquisitions"] <= source_limit
-        and 0 < counts["producer_divmods"] <= producer_limit
+        and counts["seam_steps"] == actual.zero_from_exponent
+        and 0 < counts["producer_divmods"] + counts["producer_scalar_steps"]
+        + counts["seam_steps"] <= producer_limit
         and 0 < counts["checker_divmods"] <= checker_limit
     ):
         raise ValueError("installed high-support source work exceeded its bound")

@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from fractions import Fraction
 
+from number_compiler.arithmetic.carry.octal_word import octal_scalar_step
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 from number_compiler.arithmetic.fields.certified_pi import PiOffset, pi_scaled_floor
 from number_compiler.resources.budget_exhausted import BudgetExhausted
@@ -27,6 +28,7 @@ from number_compiler.sequences.xor_rev8.fixed_marker_native import (
     native_marker_response,
 )
 from number_compiler.sequences.xor_rev8.fixed_marker_source import (
+    CheckedMarkerView,
     FixedMarkerSourceCache,
 )
 from number_compiler.sequences.xor_rev8.issued_cut import bounded_power
@@ -361,8 +363,8 @@ def fixed_marker_band(
     if output is None:
         output = list[int]()
         for left, right in pairs:
-            incoming, product_digit = divmod(multiplier * right + incoming, 8)
-            output.append(left ^ product_digit)
+            incoming, digit = octal_scalar_step(left, right, multiplier, incoming)
+            output.append(digit)
     charge(
         len(whole_digits) + len(fraction_digits) + len(first_product) + used + 2 * count
     )
@@ -411,4 +413,8 @@ def fixed_marker_band(
                 raise ValueError("high-support source or carry mismatch")
         if zero_from is None and first == second:
             zero_from = start + count
+    if _source_cache is not None:
+        _source_cache.last_checked = CheckedMarkerView(
+            source, max_state_bits, multiplier, start, count, spent, witness
+        )
     return FixedMarkerBand(width, start, witness.output, used, zero_from)

@@ -11,6 +11,7 @@ from number_compiler.sequences.xor_rev8.fixed_marker_band import (
     FixedMarkerBand,
     fixed_marker_band,
 )
+from number_compiler.sequences.xor_rev8.fixed_marker_query import checked_integer_prefix
 from number_compiler.sequences.xor_rev8.fixed_marker_source import (
     FixedMarkerSourceCache,
 )
@@ -109,16 +110,36 @@ class XorRealValue:
                 _source_cache=source_cache,
             )
 
-        width = read(0, 1).integer_width
+        first = read(0, 1)
+        first_view = source_cache.last_checked if source_cache is not None else None
+        width = first.integer_width
         high = read(width, high_scan, certify_high=True)
+        high_view = source_cache.last_checked if source_cache is not None else None
         limit = high.zero_from_exponent
         if limit is None:
             raise BudgetExhausted("high carries did not synchronize within the scan")
+        if type(limit) is not int or not width <= limit <= width + high_scan:
+            raise ValueError("high support lies outside its checked scan")
         if limit > 128:
             raise BudgetExhausted("integer digit band exceeds the observation bound")
         integer = 0
         if limit:
-            for digit in reversed(read(0, limit).digits):
+            digits = checked_integer_prefix(
+                first_view,
+                high_view,
+                source=self.source,
+                max_state_bits=self.max_state_bits,
+                width=width,
+                limit=limit,
+                multiplier=self.multiplier,
+                work=work,
+                first_digits=first.digits,
+                high_digits=high.digits,
+            )
+            if digits is None:
+                # The one-digit view already passed the identical budget.
+                digits = first.digits if limit == 1 else read(0, limit).digits
+            for digit in reversed(digits):
                 integer = (integer << 3) | digit
                 if integer.bit_length() > self.max_state_bits:
                     raise BudgetExhausted("real integer component exceeds state budget")

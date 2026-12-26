@@ -38,7 +38,8 @@ def test_installed_high_support_uses_checked_prefix(
         timeout=30,
     )
     packet = json.loads(result.stdout)
-    assert packet["reads"] == packet["checks"] == 4
+    expected_reads = 3
+    assert packet["reads"] == packet["checks"] == expected_reads
     assert packet["source_acquisitions"] > 0
     assert packet["producer_divmods"] > 0 and packet["checker_divmods"] > 0
     assert packet["native_calls"] == (1 if mode == "native" else 0)
