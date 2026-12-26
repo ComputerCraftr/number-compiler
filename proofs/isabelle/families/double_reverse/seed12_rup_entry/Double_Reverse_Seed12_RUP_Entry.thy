@@ -9,10 +9,16 @@ canonical physical row. The first 107 digits form the driver prefix and the
 next 14 form the literal entry aperture. The imported RUP inclusion is used
 only for entry membership, not as a physical transition or return theorem.\<close>
 
-lemmas seed12_rup_rows = rail_12_108_source_decoded_rows_def rail_decode_rows_def
-  rail_12_108_source_rows_def rail_shared_anchor_rows_def rail_12_108_source_entry_def
-  rail_12_108_source_anchor_def rail_12_108_source_image_def
-  rail_12_108_source_prefix_source_def rail_12_108_source_prefix_target_def
+lemmas seed12_rup_rows =
+  rail_12_108_source_decoded_rows_def
+  rail_decode_rows_def
+  rail_12_108_source_rows_def
+  rail_shared_anchor_rows_def
+  rail_12_108_source_entry_def
+  rail_12_108_source_anchor_def
+  rail_12_108_source_image_def
+  rail_12_108_source_prefix_source_def
+  rail_12_108_source_prefix_target_def
 
 lemma seed12_rup_physical_prefix:
   "take 107 (rev seed12_origin) = rail_12_108_source_words ! 7"
@@ -41,8 +47,9 @@ theorem seed12_rup_physical_entry_covered:
 proof -
   have length: "length rail_12_108_source_decoded_rows = 21"
     by (simp add: seed12_rup_rows)
-  show ?thesis by (rule rail_entry_windows_covered[OF rail_12_108_source_words_included
-      seed12_rup_entry_windows _ assms]) (simp add: length)
+  show ?thesis
+    by (rule rail_entry_windows_covered[OF rail_12_108_source_words_included
+          seed12_rup_entry_windows _ assms]) (simp add: length)
 qed
 
 ML \<open>
