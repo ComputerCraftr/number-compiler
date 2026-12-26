@@ -2,18 +2,15 @@
 
 import json
 import os
-import shutil
 import subprocess
 import sys
 from pathlib import Path
 
-import pytest
+from tests.support.native_cpp import require_clangxx
 
 
 def test_wrapper_captures_real_clang_and_fresh_nonce(tmp_path: Path) -> None:
-    compiler = shutil.which("clang++")
-    if compiler is None:
-        pytest.skip("Clang is required for the source import pilot")
+    compiler = require_clangxx()
     root = Path(__file__).resolve().parents[2]
     wrapper = root / "devtools/clang_carry_compiler.py"
     source = tmp_path / "reflected_multiply_engine.cpp"

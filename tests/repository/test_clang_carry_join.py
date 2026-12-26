@@ -3,7 +3,6 @@
 import copy
 import hashlib
 import json
-import shutil
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -18,12 +17,11 @@ from devtools.verification.clang_carry_join import (
 )
 from tests.repository.test_clang_carry_ast import clang_ast_for_source
 from tests.repository.test_clang_carry_caller import dense_wave_ast
+from tests.support.native_cpp import require_clangxx
 
 
 def test_portable_capture_requires_exact_inputs(tmp_path: Path) -> None:
-    compiler_name = shutil.which("clang++")
-    if compiler_name is None:
-        pytest.skip("Clang is required for the source import pilot")
+    compiler_name = require_clangxx()
     compiler = Path(compiler_name).resolve()
     repo = tmp_path / "repo"
     repo.mkdir()

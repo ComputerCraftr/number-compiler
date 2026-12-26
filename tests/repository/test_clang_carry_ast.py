@@ -2,7 +2,6 @@
 
 import copy
 import json
-import shutil
 import subprocess
 from pathlib import Path
 from typing import cast
@@ -10,12 +9,11 @@ from typing import cast
 import pytest
 
 from devtools.verification.clang_carry_ast import check_relative_cell
+from tests.support.native_cpp import require_clangxx
 
 
 def clang_ast_for_source(source: str) -> dict[str, object]:
-    compiler = shutil.which("clang++")
-    if compiler is None:
-        pytest.skip("Clang is required for the source import pilot")
+    compiler = require_clangxx()
     result = subprocess.run(
         [
             compiler,

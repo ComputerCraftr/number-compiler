@@ -12,6 +12,14 @@ import pytest
 from number_compiler.kernels._native_build import CXX_STANDARD
 
 
+def require_clangxx() -> str:
+    """Find Clang for tests that inspect its typed AST."""
+    compiler = shutil.which("clang++")
+    if compiler is None:
+        pytest.skip("Clang is required for the source import pilot")
+    return compiler
+
+
 def run_cpp_control(
     source: Path,
     executable: Path,

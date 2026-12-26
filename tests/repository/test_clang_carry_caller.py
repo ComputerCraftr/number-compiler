@@ -2,7 +2,6 @@
 
 import copy
 import json
-import shutil
 import subprocess
 from pathlib import Path
 from typing import Any, cast
@@ -11,12 +10,11 @@ import pytest
 
 from devtools.verification.clang_carry_ast import ast_children
 from devtools.verification.clang_carry_caller import check_dense_wave
+from tests.support.native_cpp import require_clangxx
 
 
 def dense_wave_ast() -> dict[str, Any]:
-    compiler = shutil.which("clang++")
-    if compiler is None:
-        pytest.skip("Clang is required for the source import pilot")
+    compiler = require_clangxx()
     root = Path(__file__).resolve().parents[2]
     command = [
         compiler,
