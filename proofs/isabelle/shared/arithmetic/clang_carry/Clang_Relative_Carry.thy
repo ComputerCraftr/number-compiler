@@ -1,5 +1,5 @@
 theory Clang_Relative_Carry
-  imports Shared_Carry_Dynamics.Reflected_H_Cells
+  imports Clang_Imported_Relative_Cell
 begin
 
 external_file \<open>../../../../../src/number_compiler/kernels/native_reverse/relative_return.hpp\<close>
@@ -22,10 +22,9 @@ local_setup \<open>fn lthy =>
       "252a0c505dbe69abc3aa3a12485a45ffd1fdb7d1d497aec8be34a472e096ea7c"
   in lthy end\<close>
 
-text \<open>The following is the mathematical proposal corresponding to the
-checked AST shape. It does not itself authenticate the AST, compilation
-context, or call-site preconditions. All C++ intermediates require separate
-signed-integer refinement before this can be a source-correctness theorem.\<close>
+text \<open>The imported integer definition is produced by the checked Clang
+frontend. The source and compilation join is checked outside Isabelle; the
+kernel checks the arithmetic refinement under the stated premises.\<close>
 
 definition clang_relative_cell_nat :: "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat" where
   "clang_relative_cell_nat multiplier left digit right =
@@ -101,16 +100,27 @@ qed
 
 definition clang_relative_cell_int :: "int \<Rightarrow> int \<Rightarrow> int \<Rightarrow> int \<Rightarrow> int" where
   "clang_relative_cell_int multiplier left digit right =
-    (let base = 10 div multiplier;
-         left_intermediate = multiplier * (digit mod base) + left div base;
-         right_intermediate = multiplier * (right mod base) + digit div base
-     in multiplier * (left_intermediate mod base) + right_intermediate div base)"
+    clang_imported_relative_cell multiplier (10 div multiplier) left digit right"
+
+lemma clang_cxx_div_nat:
+  "clang_cxx_div (int a) (int b) = int (a div b)"
+  by (simp add: clang_cxx_div_def of_nat_div)
+
+lemma clang_cxx_rem_nat:
+  "clang_cxx_rem (int a) (int b) = int (a mod b)"
+proof -
+  have "(int a div int b) * int b + int a mod int b = int a"
+    by (rule div_mult_mod_eq)
+  then show ?thesis
+    by (simp add: clang_cxx_rem_def clang_cxx_div_nat of_nat_div of_nat_mod; linarith)
+qed
 
 lemma clang_relative_cell_int_cast:
   "clang_relative_cell_int (int multiplier) (int left) (int digit) (int right) =
     int (clang_relative_cell_nat multiplier left digit right)"
-  by (simp add: clang_relative_cell_int_def clang_relative_cell_nat_def
-      Let_def of_nat_div of_nat_mod)
+  by (simp add: clang_relative_cell_int_def clang_imported_relative_cell_def
+      clang_relative_cell_nat_def Let_def clang_cxx_div_nat clang_cxx_rem_nat
+      of_nat_div of_nat_mod)
 
 lemma clang_relative_cell_int_result_range:
   assumes "multiplier = 2 \<or> multiplier = 5"
@@ -150,9 +160,38 @@ proof -
   show ?thesis using actual by (simp only: gate)
 qed
 
+lemma clang_dense_wave_remainder_two_interior:
+  fixes multiplier position ticks :: nat
+  assumes phase: "ticks mod 4 = 2"
+    and index: "2 \<le> position" "position < length raw"
+    and multiplier: "multiplier = 2 \<or> multiplier = 5"
+    and digits: "raw ! (position - 2) < 10" "raw ! (position - 1) < 10"
+      "raw ! position < 10"
+  shows "clang_relative_cell_int (int multiplier) (int (raw ! (position - 2)))
+      (int (raw ! (position - 1))) (int (raw ! position)) =
+    int (reflected_H_digit multiplier ((!) raw) position)"
+    "0 \<le> clang_relative_cell_int (int multiplier) (int (raw ! (position - 2)))
+      (int (raw ! (position - 1))) (int (raw ! position))"
+    "clang_relative_cell_int (int multiplier) (int (raw ! (position - 2)))
+      (int (raw ! (position - 1))) (int (raw ! position)) < 2147483648"
+proof -
+  show "clang_relative_cell_int (int multiplier) (int (raw ! (position - 2)))
+      (int (raw ! (position - 1))) (int (raw ! position)) =
+    int (reflected_H_digit multiplier ((!) raw) position)"
+    using reflected_H_two_tick_interior[OF index(1), of multiplier "(!) raw"]
+    by (simp add: clang_relative_cell_int_cast clang_relative_cell_nat_def Let_def)
+  show "0 \<le> clang_relative_cell_int (int multiplier) (int (raw ! (position - 2)))
+      (int (raw ! (position - 1))) (int (raw ! position))"
+    by (rule clang_relative_cell_int_result_range(1)[OF multiplier digits])
+  show "clang_relative_cell_int (int multiplier) (int (raw ! (position - 2)))
+      (int (raw ! (position - 1))) (int (raw ! position)) < 2147483648"
+    by (rule clang_relative_cell_int_result_range(2)[OF multiplier digits])
+qed
+
 ML \<open>
   val checked = @{thms clang_relative_cell_bounds clang_relative_cell_int_cast
-    clang_relative_cell_int_result_range clang_relative_cell_refines_H_interior};
+    clang_relative_cell_int_result_range clang_relative_cell_refines_H_interior
+    clang_dense_wave_remainder_two_interior};
   val _ = if null (Thm_Deps.all_oracles checked) then () else error "oracle";
   val _ = if Thm_Deps.has_skip_proof checked then error "skipped proof" else ();
 \<close>

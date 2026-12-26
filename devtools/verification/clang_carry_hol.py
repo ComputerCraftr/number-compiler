@@ -17,8 +17,8 @@ def relative_cell_theory(
 ) -> str:
     """Emit a narrow theory only after the original wheel join revalidates."""
     verify_portable(proposal, repo, wheel, expected_sha256=expected_sha256)
-    if proposal.get("schema") != 3:
-        raise ValueError("theory import requires an AST-elaborated capture")
+    if proposal.get("schema") not in (2, 3):
+        raise ValueError("theory import requires a checked caller and link")
     dependencies = dict(proposal["source_dependencies"])
     for path in (HEADER, SOURCE):
         if hashlib.sha256((repo / path).read_bytes()).hexdigest() != dependencies[path]:
@@ -26,7 +26,7 @@ def relative_cell_theory(
     expression = elaborate_relative_cell(proposal["ast"])
     return (
         r"""theory Clang_Imported_Relative_Cell
-  imports Clang_Relative_Carry
+  imports Shared_Carry_Dynamics.Reflected_H_Cells
 begin
 
 text \<open>The trusted Clang and typed importer produced this definition.

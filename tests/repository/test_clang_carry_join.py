@@ -115,6 +115,11 @@ def test_portable_capture_requires_exact_inputs(tmp_path: Path) -> None:
     theory = relative_cell_theory(result, repo, wheel, expected_sha256=seal(result))
     assert result["hol_expression_ast"] in theory
     assert "definition clang_imported_relative_cell" in theory
+    tracked_theory = (
+        Path(__file__).resolve().parents[2]
+        / "proofs/isabelle/shared/arithmetic/clang_carry/Clang_Imported_Relative_Cell.thy"
+    )
+    assert theory == tracked_theory.read_text()
     verify_portable(result, repo, wheel, expected_sha256=seal(result))
     wheel.write_bytes(b"changed wheel")
     with pytest.raises(ValueError, match="wheel"):
