@@ -153,8 +153,8 @@ def test_checked_output_projects_all_short_ordered_carry_seams() -> None:
                     else:
                         seen.add("interior")
                     assert (
-                        fixed_marker_band._checked_high_zero_from(
-                            17, multiplier, pairs, output
+                        fixed_marker_band.checked_high_zero_from(
+                            17, multiplier, tuple(pairs), tuple(output)
                         )
                         == expected
                     )

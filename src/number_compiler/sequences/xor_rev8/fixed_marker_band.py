@@ -61,8 +61,11 @@ def closed_carry_interval(
     return low_product // denominator, high_product // denominator
 
 
-def _checked_high_zero_from(
-    start: int, multiplier: int, pairs: list[tuple[int, int]], output: list[int]
+def checked_high_zero_from(
+    start: int,
+    multiplier: int,
+    pairs: tuple[tuple[int, int], ...],
+    output: tuple[int, ...],
 ) -> int | None:
     """Project synchronization from a source-checked ordered response.
 
@@ -416,7 +419,9 @@ def fixed_marker_band(
             0 <= checked_start_carry < multiplier
         ):
             raise ValueError("high-support prefix carry was not checked")
-        zero_from = _checked_high_zero_from(start, multiplier, pairs, output)
+        zero_from = checked_high_zero_from(
+            start, multiplier, witness.band_pairs, witness.output
+        )
     if _source_cache is not None:
         _source_cache.last_checked = CheckedMarkerView(
             source, max_state_bits, multiplier, start, count, spent, witness
