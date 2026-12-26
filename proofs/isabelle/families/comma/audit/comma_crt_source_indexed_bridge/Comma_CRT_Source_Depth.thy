@@ -464,6 +464,74 @@ proof -
     using inside unfolding comma_source_fiber_step_def by auto
 qed
 
+lemma comma_source_fibers_symmetric:
+  assumes pair: "(C,D) \<in> comma_source_fibers summary"
+  shows "(D,C) \<in> comma_source_fibers summary"
+proof -
+  let ?B = "comma_source_fibers summary"
+  let ?R = "?B\<inverse>"
+  have post: "?R \<subseteq> comma_source_fiber_step summary ?R"
+  proof
+    fix p assume "p \<in> ?R"
+    then obtain x y where p: "p = (x,y)" and related: "(y,x) \<in> ?B"
+      by (cases p) auto
+    note facts = comma_source_fibers_observations[OF related]
+    have ordered: "list_all2 (\<lambda>x y. (x,y) \<in> ?R)
+        (comma_future_ordered_children (comma_crt_source_action_children summary) x)
+        (comma_future_ordered_children (comma_crt_source_action_children summary) y)"
+      using facts(5) by (auto simp: list_all2_conv_all_nth)
+    show "p \<in> comma_source_fiber_step summary ?R"
+      using facts(1-4) ordered unfolding p comma_source_fiber_step_def by auto
+  qed
+  have "?R \<subseteq> ?B" by (rule comma_source_fibers_largest[OF post])
+  then show ?thesis using pair by auto
+qed
+
+lemma comma_source_fibers_transitive:
+  assumes left: "(C,D) \<in> comma_source_fibers summary"
+    and right: "(D,E) \<in> comma_source_fibers summary"
+  shows "(C,E) \<in> comma_source_fibers summary"
+proof -
+  let ?B = "comma_source_fibers summary"
+  let ?R = "?B O ?B"
+  let ?children = "comma_future_ordered_children (comma_crt_source_action_children summary)"
+  have post: "?R \<subseteq> comma_source_fiber_step summary ?R"
+  proof
+    fix p assume "p \<in> ?R"
+    then obtain x y z where p: "p = (x,z)" and xy: "(x,y) \<in> ?B" and yz: "(y,z) \<in> ?B"
+      by (cases p) auto
+    note a = comma_source_fibers_observations[OF xy]
+    note b = comma_source_fibers_observations[OF yz]
+    have lengths: "length (?children x) = length (?children y)"
+      "length (?children y) = length (?children z)"
+      using a(5) b(5) by (auto simp: list_all2_conv_all_nth)
+    have point: "(?children x ! i, ?children z ! i) \<in> ?R"
+      if i: "i < length (?children x)" for i
+    proof -
+      have "(?children x ! i, ?children y ! i) \<in> ?B"
+        using a(5) i by (auto simp: list_all2_conv_all_nth)
+      moreover have "(?children y ! i, ?children z ! i) \<in> ?B"
+        using b(5) i lengths by (auto simp: list_all2_conv_all_nth)
+      ultimately show ?thesis by auto
+    qed
+    have ordered: "list_all2 (\<lambda>x z. (x,z) \<in> ?R) (?children x) (?children z)"
+      using lengths point by (auto simp: list_all2_conv_all_nth)
+    show "p \<in> comma_source_fiber_step summary ?R"
+      using a(1-4) b(1-4) ordered unfolding p comma_source_fiber_step_def by auto
+  qed
+  have "?R \<subseteq> ?B" by (rule comma_source_fibers_largest[OF post])
+  then show ?thesis using left right by auto
+qed
+
+lemma comma_source_fibers_equiv:
+  assumes checked: "comma_semantic_summary_checked (comma_graph_summary_height summary)
+      (comma_graph_summary_terminal summary)"
+  shows "equiv (comma_crt_source_classes summary) (comma_source_fibers summary)"
+  unfolding equiv_def refl_on_def sym_def trans_def
+  using comma_source_fibers_reflexive[OF checked]
+    comma_source_fibers_observations(1,2) comma_source_fibers_symmetric
+    comma_source_fibers_transitive by blast
+
 lemma comma_source_fibers_liveness:
   assumes pair: "(C,D) \<in> comma_source_fibers summary"
   shows "comma_source_depth (comma_future_ordered_children (comma_crt_source_action_children summary))
@@ -517,6 +585,37 @@ proof -
       comma_crt_source_ordered_action(2)[OF checked valid(2)] by simp
 qed
 
+text \<open>These fibers define ordered physical observations, not historical numeric
+selector identifiers. A source-to-historical morphism remains a separate obligation.\<close>
+
+lemma comma_source_fibers_same_class:
+  assumes related: "(C,D) \<in> comma_source_fibers summary"
+  shows "comma_source_fibers summary `` {C} = comma_source_fibers summary `` {D}"
+  using related comma_source_fibers_symmetric comma_source_fibers_transitive by blast
+
+theorem comma_source_fibers_physical_ordered_classes:
+  assumes checked: "comma_semantic_summary_checked (comma_graph_summary_height summary)
+      (comma_graph_summary_terminal summary)"
+    and valid: "comma_boundary_valid q" "comma_boundary_valid r"
+    and related: "(comma_crt_source_class summary q, comma_crt_source_class summary r)
+      \<in> comma_source_fibers summary"
+  shows "map (\<lambda>x. comma_source_fibers summary `` {comma_crt_source_class summary x})
+      (comma_semantic_total_children q) =
+    map (\<lambda>x. comma_source_fibers summary `` {comma_crt_source_class summary x})
+      (comma_semantic_total_children r)"
+proof -
+  have ordered: "list_all2 (\<lambda>x y. (x,y) \<in> comma_source_fibers summary)
+      (map (comma_crt_source_class summary) (comma_semantic_total_children q))
+      (map (comma_crt_source_class summary) (comma_semantic_total_children r))"
+    by (rule comma_source_fibers_physical_observations(4)[OF checked valid related])
+  have "map (\<lambda>C. comma_source_fibers summary `` {C})
+      (map (comma_crt_source_class summary) (comma_semantic_total_children q)) =
+    map (\<lambda>C. comma_source_fibers summary `` {C})
+      (map (comma_crt_source_class summary) (comma_semantic_total_children r))"
+    using ordered by (induction rule: list_all2_induct) (auto dest: comma_source_fibers_same_class)
+  then show ?thesis by simp
+qed
+
 ML \<open>
   val facts = @{thms comma_source_level_mono comma_source_depth_some
     comma_source_depth_none comma_source_level_children comma_source_level_fork
@@ -527,8 +626,10 @@ ML \<open>
     comma_crt_quotient_depth_termination comma_crt_source_depth_action
     comma_source_fiber_step_mono comma_source_fibers_unfold comma_source_fibers_largest
     comma_source_quotient_children_closed comma_source_fibers_reflexive
-    comma_source_fibers_observations comma_source_fibers_liveness
-    comma_source_fibers_physical_observations};
+    comma_source_fibers_observations comma_source_fibers_symmetric
+    comma_source_fibers_transitive comma_source_fibers_equiv comma_source_fibers_liveness
+    comma_source_fibers_physical_observations comma_source_fibers_same_class
+    comma_source_fibers_physical_ordered_classes};
   val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
     "source-derived ordered termination depth" facts;
   val _ = if null (Thm_Deps.all_oracles facts) andalso not (Thm_Deps.has_skip_proof facts)
