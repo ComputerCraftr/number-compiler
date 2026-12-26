@@ -54,6 +54,38 @@ def test_lifted_band_known_source_and_repeat(monkeypatch: pytest.MonkeyPatch) ->
     assert ledger.nodes == 0
 
 
+def test_ordered_band_consumes_known_exponent_suffix(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.arithmetic.fields import dyadic_unit_phase
+
+    original = dyadic_unit_phase.known_exponent_unit_suffix
+    calls: list[tuple[int, int, int]] = []
+
+    def observed(base: int, exponent: int, precision: int, *, max_bits: int) -> int:
+        assert base == 5
+        calls.append((exponent, precision, max_bits))
+        return original(5, exponent, precision, max_bits=max_bits)
+
+    monkeypatch.setattr(dyadic_unit_phase, "known_exponent_unit_suffix", observed)
+    exponent, cut, width, rows = 1 << 30, 5, 2, 2
+    packet = continued_fraction_band(
+        exponent, cut, width, rows, ledger=ResourceLedger()
+    )
+    digits: list[int] = []
+    for index in range(rows):
+        modulus = 10 ** (cut + index)
+        band = (
+            pow(5, exponent + index, modulus) // (10 ** (cut + index - width))
+        ) % 10**width
+        digits.extend(int(digit) for digit in f"{band:0{width}d}")
+    assert packet["matrix"] == literal_matrix(digits)
+    assert calls == [(exponent - cut, cut + rows - 1, cut + rows - 1)]
+    assert Matrix2.digit(2).multiply(Matrix2.digit(3)) != Matrix2.digit(3).multiply(
+        Matrix2.digit(2)
+    )
+
+
 def test_live_band_consumes_the_shared_ordered_compiler(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

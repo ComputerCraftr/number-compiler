@@ -153,6 +153,17 @@ class DyadicUnitPhase:
         )
 
 
+def known_exponent_unit_suffix(
+    base: UnitBase, exponent: int, precision: int, *, max_bits: int
+) -> int:
+    """Project a known forward exponent at a caller-bounded dyadic cut."""
+    max_bits = require_integer(max_bits, "dyadic suffix bit budget", 0)
+    precision = require_integer(precision, "dyadic precision", 1)
+    if precision > max_bits:
+        raise ValueError("dyadic suffix exceeds its bit budget")
+    return DyadicUnitPhase.from_exponent(base, exponent, precision).multiplier
+
+
 @dataclass(frozen=True, slots=True)
 class DyadicCarryCut:
     """Carry leaving a bounded low-column prefix at one bit cut."""
@@ -405,6 +416,7 @@ def dyadic_borrow_frontier(
 
 
 __all__ = [
+    "known_exponent_unit_suffix",
     "DyadicBorrowCut",
     "DyadicBorrowFrontier",
     "DyadicCarryCut",

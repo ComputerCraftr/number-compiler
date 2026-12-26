@@ -1,5 +1,7 @@
 import itertools
 
+import pytest
+
 from devtools.experiments.power_numbers.special_primality import (
     lucas_lehmer_test,
     pepin_test,
@@ -31,6 +33,21 @@ from number_compiler.sequences.power_numbers.numbers import (
     mersenne_number,
     mersenne_successor,
 )
+
+
+def test_fermat_previous_product_bounded_low_bits() -> None:
+    for index in range(7):
+        product = fermat_previous_product(index)
+        for width in (0, 1, 7, 32, 1024):
+            assert FermatNumberSpec(index).previous_product_low_bits(
+                width, max_bits=width
+            ) == product % (1 << width)
+    assert (
+        FermatNumberSpec(10**100).previous_product_low_bits(1024, max_bits=1024)
+        == (1 << 1024) - 1
+    )
+    with pytest.raises(ValueError, match="budget"):
+        FermatNumberSpec(5).previous_product_low_bits(65, max_bits=64)
 
 
 def _v2(value: int, bits: int) -> int:

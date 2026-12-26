@@ -11,7 +11,19 @@ from number_compiler.arithmetic.fields.dyadic_unit_phase import (
     DyadicUnitPhase,
     dyadic_borrow_frontier,
     dyadic_carry_frontier,
+    known_exponent_unit_suffix,
 )
+
+
+def test_forward_known_exponent_suffix_is_bounded() -> None:
+    for precision in (2, 7, 64, 1024):
+        exponent = (1 << 1100) + 37
+        assert known_exponent_unit_suffix(
+            5, exponent, precision, max_bits=precision
+        ) == pow(5, exponent, 1 << precision)
+    with pytest.raises(ValueError, match="budget"):
+        known_exponent_unit_suffix(5, 7, 32, max_bits=31)
+
 
 _UNIT_BASES: tuple[Literal[3, 5, 15], ...] = (3, 5, 15)
 

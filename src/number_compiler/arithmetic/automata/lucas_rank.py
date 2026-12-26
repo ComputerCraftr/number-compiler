@@ -108,6 +108,16 @@ def rule90_source_point(face: MaskedFace, bit: int) -> int:
     return int(bit % 2 == 0 and (bit // 2) & ~face.free == 0)
 
 
+def rule90_source_onset(face: MaskedFace, start: int) -> int | None:
+    """Return the first admitted source bit at or after a coordinate."""
+    if type(face) is not MaskedFace or face.fixed:
+        raise ValueError("Rule 90 source requires an unshifted masked face")
+    if type(start) is not int or start < 0:
+        raise ValueError("Rule 90 start must be a nonnegative integer")
+    coordinate = first_masked_coordinate(face.free, 0, (start + 1) // 2)
+    return None if coordinate is None else 2 * coordinate
+
+
 def rule90_source_window(
     face: MaskedFace, start: int, count: int, *, max_bits: int
 ) -> bytes:
@@ -118,4 +128,9 @@ def rule90_source_window(
         raise ValueError("invalid Rule 90 window")
     if count > max_bits:
         raise ValueError("Rule 90 window budget exceeded")
+    if not count:
+        return b""
+    onset = rule90_source_onset(face, start)
+    if onset is None or onset >= start + count:
+        return bytes(count)
     return bytes(rule90_source_point(face, start + offset) for offset in range(count))

@@ -75,9 +75,11 @@ def continuant_rows(matrix: Matrix2) -> tuple[tuple[int, int], tuple[int, int]]:
 def _lift_multiplier(offset: int, precision: int) -> int:
     if offset.bit_length() <= precision:
         return int.__pow__(5, offset, 1 << precision)
-    from number_compiler.arithmetic.fields.dyadic_unit_phase import DyadicUnitPhase
+    from number_compiler.arithmetic.fields.dyadic_unit_phase import (
+        known_exponent_unit_suffix,
+    )
 
-    return DyadicUnitPhase.from_exponent(5, offset, precision).multiplier
+    return known_exponent_unit_suffix(5, offset, precision, max_bits=precision)
 
 
 def validate_band_coordinates(exponent: int, cut: int, width: int, rows: int) -> None:
