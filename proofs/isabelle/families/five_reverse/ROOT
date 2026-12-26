@@ -93,3 +93,7 @@ session Five_Reverse_Physical_Ordered_Two_Steps in physical_ordered_two_steps = 
   options [document = false, quick_and_dirty = false]
   sessions Five_Reverse_Odd_Head_Width
   theories Five_Reverse_Physical_Ordered_Two_Steps
+
+session Five_Reverse_Physical_Zero_Reissue in physical_zero_reissue = Five_Reverse_Physical_Ordered_Action +
+  options [document = false, quick_and_dirty = false]
+  theories Five_Reverse_Physical_Zero_Reissue
