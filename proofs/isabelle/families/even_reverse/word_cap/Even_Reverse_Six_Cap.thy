@@ -72,7 +72,6 @@ lemma six_final_reversal_below_output:
   "six_msd_value (rev xs) \<le> six_msd_value (six_physical xs)"
   by (simp add: six_physical_numeric)
 
-
 lemma six_repeat_word_digits:
   assumes "list_all (\<lambda>d. d < 6) xs"
   shows "list_all (\<lambda>d. d < 6) (repeat_word xs n)"
@@ -155,7 +154,6 @@ proof -
   show ?thesis
     by (subst target, rule six_reversed_prefix_below_leading_one[OF conjunct2[OF prior] shorter])
 qed
-
 
 lemma six_seed_previous_values_below_target:
   assumes "12 \<le> n" "i < n"
