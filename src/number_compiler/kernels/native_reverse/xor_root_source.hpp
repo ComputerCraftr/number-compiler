@@ -27,6 +27,7 @@ struct Context {
     unsigned calls{};
     unsigned shifts{};
     unsigned divisions{};
+    unsigned native_divisions{};
     std::array<bool, 3> known{};
     std::array<std::array<std::uint8_t, xor_rational_query::max_digits>, 3>
         cached{};
@@ -47,6 +48,10 @@ inline PyObject *square_root(Context &context, PyObject *value) {
 }
 
 inline bool small_sqrt(Context &context, unsigned value, unsigned &out) {
+    if (value < 2U) {
+        out = value;
+        return true;
+    }
     Owned argument(PyLong_FromUnsignedLong(value));
     if (argument.value == nullptr) {
         return false;

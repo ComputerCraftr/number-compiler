@@ -1,5 +1,6 @@
 """Exact square-root native query proposals retain independent verification."""
 
+from collections.abc import Callable
 from fractions import Fraction
 from types import SimpleNamespace
 from typing import cast
@@ -16,13 +17,32 @@ from number_compiler.sequences.xor_rev8.fixed_marker_check import (
 from tests.support.xor_query import assert_checked_query, flipped_first_output
 
 
+def _packet_fields(kernel: Callable[..., object], *args: object) -> list[object]:
+    packet = kernel(*args)
+    assert type(packet) is tuple
+    return list(cast(tuple[object, ...], packet))
+
+
 @pytest.mark.requires_native
-@pytest.mark.parametrize("radicand", (2, 8))
-@pytest.mark.parametrize("multiplier", (2, 3))
+@pytest.mark.parametrize(
+    ("radicand", "multiplier", "work"),
+    (
+        (Fraction(2), 2, (4, 3, 3, 1, 1, 1)),
+        (Fraction(2), 3, (4, 3, 3, 1, 1, 1)),
+        (Fraction(8), 2, (4, 3, 3, 2, 1, 1)),
+        (Fraction(8), 3, (4, 3, 3, 2, 1, 1)),
+        (Fraction(2, 9), 2, (5, 3, 3, 1, 3, 1)),
+        (Fraction(2, 3), 2, (5, 3, 3, 1, 1, 1)),
+        (Fraction(11, 5), 2, (6, 3, 3, 3, 2, 1)),
+    ),
+)
 def test_root_query_uses_one_checked_native_entry(
-    radicand: int, multiplier: int, monkeypatch: pytest.MonkeyPatch
+    radicand: Fraction,
+    multiplier: int,
+    work: tuple[int, ...],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    source = RootSeed(2, Fraction(radicand))
+    source = RootSeed(2, radicand)
     monkeypatch.delenv("NUMBER_COMPILER_EXPERIMENTAL_XOR_ROOT_QUERY", raising=False)
     expected = (
         NumberCompiler(shared_cache=False).xor_real(source, multiplier).high_support()
@@ -57,7 +77,9 @@ def test_root_query_uses_one_checked_native_entry(
     assert_checked_query(actual, expected, packets, checked.call_count)
     packet = packets[0]
     assert type(packet) is tuple
-    assert packet[2] <= 32 and packet[3] == 5 and packet[6:] == (6, 3, 3)
+    assert packet[2] <= 32 and packet[6:] == work
+    if radicand in (2, 8):
+        assert packet[3] == 5
 
 
 @pytest.mark.requires_native
@@ -70,9 +92,7 @@ def test_root_query_rejects_forged_checked_band(
     assert callable(kernel)
 
     def forged(*args: object) -> object:
-        packet: object = kernel(*args)
-        assert type(packet) is tuple
-        fields = list(cast(tuple[object, ...], packet))
+        fields = _packet_fields(kernel, *args)
         bands = list(cast(tuple[tuple[object, ...], ...], fields[0]))
         high = list(bands[1])
         high[5] = flipped_first_output(high[5])
@@ -151,3 +171,70 @@ def test_root_query_declines_changed_isqrt_before_lookup(
         )
         is None
     )
+
+
+@pytest.mark.requires_native
+@pytest.mark.parametrize(
+    ("index", "message"),
+    (
+        (5, "whole root anchor"),
+        (9, "numerator root anchor"),
+        (10, "denominator root anchor"),
+        (11, "division count"),
+    ),
+)
+def test_root_anchor_tampering_is_rejected_before_checks(
+    index: int, message: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    module = kernels.octal_word_module()
+    assert module is not None
+    kernel = getattr(module, "xor_root_query_action", None)
+    assert callable(kernel)
+
+    def forged(*args: object) -> object:
+        fields = _packet_fields(kernel, *args)
+        value = fields[index]
+        assert type(value) is int
+        fields[index] = value + 1
+        return tuple(fields)
+
+    monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_XOR_ROOT_QUERY", "1")
+    monkeypatch.setattr(
+        kernels,
+        "octal_word_module",
+        lambda: SimpleNamespace(xor_root_query_action=forged),
+    )
+    with patch.object(
+        fixed_marker_native_query,
+        "check_fixed_marker_witness",
+        wraps=check_fixed_marker_witness,
+    ) as checked:
+        with pytest.raises(ValueError, match=message):
+            NumberCompiler(shared_cache=False).xor_real(
+                RootSeed(2, Fraction(2)), 2
+            ).high_support()
+    assert checked.call_count == 0
+
+
+@pytest.mark.requires_native
+@pytest.mark.parametrize(
+    "limits",
+    (
+        {"max_work": 1},
+        {"max_tail_digits": 1},
+        {"max_state_bits": 12},
+    ),
+)
+def test_root_reuse_preserves_first_refusal(
+    limits: dict[str, int], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from number_compiler.resources.budget_exhausted import BudgetExhausted
+
+    source = RootSeed(2, Fraction(2))
+    monkeypatch.delenv("NUMBER_COMPILER_EXPERIMENTAL_XOR_ROOT_QUERY", raising=False)
+    with pytest.raises(BudgetExhausted) as reference:
+        NumberCompiler(shared_cache=False).xor_real(source, 2, **limits).high_support()
+    monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_XOR_ROOT_QUERY", "1")
+    with pytest.raises(BudgetExhausted) as actual:
+        NumberCompiler(shared_cache=False).xor_real(source, 2, **limits).high_support()
+    assert str(actual.value) == str(reference.value)

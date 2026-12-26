@@ -145,13 +145,43 @@ def root_query(
         root_calls,
         root_shifts,
         root_divisions,
-    ) = _fields(packet, 9)
+        numerator_root,
+        denominator_root,
+        native_divisions,
+    ) = _fields(packet, 12)
     if (
         type(whole) is not int
         or not 0 <= whole <= 15
-        or any(type(v) is not int for v in (root_calls, root_shifts, root_divisions))
+        or any(
+            type(v) is not int
+            for v in (
+                root_calls,
+                root_shifts,
+                root_divisions,
+                numerator_root,
+                denominator_root,
+                native_divisions,
+            )
+        )
     ):
         raise ValueError("invalid native XOR root source anchor")
+    p_root, q_root = cast(int, numerator_root), cast(int, denominator_root)
+    p, q = source.radicand.numerator, source.radicand.denominator
+    if not (0 <= p_root <= 15 and p_root * p_root <= p < (p_root + 1) ** 2):
+        raise ValueError("native XOR numerator root anchor differs")
+    if not (0 < q_root <= 15 and q_root * q_root <= q < (q_root + 1) ** 2):
+        raise ValueError("native XOR denominator root anchor differs")
+    if not whole * whole * q <= p < (whole + 1) ** 2 * q:
+        raise ValueError("native XOR whole root anchor differs")
+    if not (
+        0 <= cast(int, root_calls) <= 6
+        and 0 <= cast(int, root_shifts) <= 3
+        and 0 <= cast(int, root_divisions) <= 3
+    ):
+        raise ValueError("native XOR root acquisition count differs")
+    initial_calls = int(p >= 2) + int(q >= 2) + int(q_root * q_root != q and p >= 2 * q)
+    if native_divisions != 1:
+        raise ValueError("native XOR root division count differs")
     return _checked_query(
         source,
         multiplier,
@@ -166,7 +196,11 @@ def root_query(
         source_digits,
         selected,
         proposed_integer,
-        (cast(int, root_calls), cast(int, root_shifts), cast(int, root_divisions)),
+        (
+            cast(int, root_calls) - initial_calls,
+            cast(int, root_shifts),
+            cast(int, root_divisions),
+        ),
     )
 
 
@@ -338,7 +372,7 @@ def _checked_query(
         raise ValueError("native XOR source acquisition count differs")
     if isinstance(source, RootSeed):
         refinements = sum(precision <= source_digits for precision in (8, 16, 32))
-        if root_calls != (3 + refinements, refinements, refinements):
+        if root_calls != (refinements, refinements, refinements):
             raise ValueError("native XOR root acquisition count differs")
     if integer_digits is None:
         raise ValueError("native XOR integer projection is missing")

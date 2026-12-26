@@ -205,6 +205,10 @@ def root_trace_child(arguments: list[str]) -> None:
         "issuer_isqrt": 0,
         "issuer_shifts": 0,
         "issuer_divisions": 0,
+        "issuer_native_divisions": 0,
+        "numerator_root": 0,
+        "denominator_root": 0,
+        "whole_root": 0,
     }
     module = octal_word_module()
     kernel = getattr(module, "xor_root_query_action", None)
@@ -216,16 +220,27 @@ def root_trace_child(arguments: list[str]) -> None:
             if type(packet) is not tuple:
                 return packet
             fields = cast(tuple[object, ...], packet)
-            if len(fields) == 9:
-                roots, shifts, divisions = fields[6:]
+            if len(fields) == 12:
+                roots, shifts, divisions, numerator, denominator, native_divisions = (
+                    fields[6:]
+                )
+                whole = fields[5]
                 if (
                     type(roots) is int
                     and type(shifts) is int
                     and type(divisions) is int
+                    and type(numerator) is int
+                    and type(denominator) is int
+                    and type(native_divisions) is int
+                    and type(whole) is int
                 ):
                     calls["issuer_isqrt"] += roots
                     calls["issuer_shifts"] += shifts
                     calls["issuer_divisions"] += divisions
+                    calls["issuer_native_divisions"] += native_divisions
+                    calls["numerator_root"] = numerator
+                    calls["denominator_root"] = denominator
+                    calls["whole_root"] = whole
             return fields
 
         proxy = ModuleType("root_probe")
@@ -286,9 +301,13 @@ def root_main() -> None:
             raise ValueError("installed XOR root CLI result or native entry differs")
         if expected_hit and (
             counts["checks"] != 3
-            or counts["issuer_isqrt"] != 6
+            or counts["issuer_isqrt"] != 4
             or counts["issuer_shifts"] != 3
             or counts["issuer_divisions"] != 3
+            or counts["issuer_native_divisions"] != 1
+            or counts["numerator_root"] != (1 if seed == "sqrt(2)" else 2)
+            or counts["denominator_root"] != 1
+            or counts["whole_root"] != (1 if seed == "sqrt(2)" else 2)
         ):
             raise ValueError("installed XOR root witness count differs")
         timings: list[list[int]] = [[], []]
