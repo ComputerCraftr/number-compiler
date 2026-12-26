@@ -134,21 +134,9 @@ class FermatNumberSpec:
 
     def previous_product_low_bits(self, width: int, *, max_bits: int) -> int:
         """Return a bounded low-bit projection of the previous-factor product."""
-        if any(
-            type(value) is not int or value < 0
-            for value in (self.index, width, max_bits)
-        ):
-            raise ValueError("invalid Fermat product projection")
-        if width > max_bits:
-            raise ValueError("Fermat product projection exceeds its bit budget")
-        if not width:
-            return 0
-        # F_0 ... F_(n-1) = 2^(2^n)-1. Compare symbolically before
-        # forming 2^n, which may be far wider than the requested projection.
-        bits = (
-            width if self.index >= width.bit_length() else min(width, 1 << self.index)
-        )
-        return (1 << bits) - 1
+        from .fermat_product import previous_product_low_bits
+
+        return previous_product_low_bits(self.index, width, max_bits=max_bits)
 
     def terminal_source_demand(self) -> SourceTerminalDemand:
         """Return a lazy, candidate-bound source obligation, never a proof bit."""
