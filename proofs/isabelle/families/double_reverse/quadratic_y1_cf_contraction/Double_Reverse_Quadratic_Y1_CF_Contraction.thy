@@ -17,12 +17,23 @@ lemma y1_cf_two_step:
 proof -
   let ?u = "y1_cf_complete (n+2)"
   let ?b = "of_int (y1_cf_coefficient (n+1)) :: real"
-  have u: "0 < ?u" using y1_cf_complete_after_first[of "Suc n"] by simp
+  have u_after: "1 < ?u" using y1_cf_complete_after_first[of "Suc n"] by simp
+  have u: "0 < ?u" using u_after by linarith
   have b: "1 \<le> ?b" using y1_cf_positive_coefficient[of n] by simp
   have den: "0 < ?b*?u+1" using u b by (intro add_pos_pos mult_pos_pos) auto
+  have u_ne: "?u \<noteq> 0" using u by simp
+  have den_ne: "?b*?u+1 \<noteq> 0" using den by simp
+  have bpos: "0 < ?b" using b by linarith
+  have inner: "0 < ?b+inverse ?u" using bpos u by (intro add_pos_pos) simp_all
+  have inner_ne: "?b+inverse ?u \<noteq> 0" using inner by simp
   have identity: "inverse (?b+inverse ?u) = ?u/(?b*?u+1)"
-    using u den by (simp add: inverse_eq_divide field_simps)
-  show ?thesis using y1_cf_step[of n] y1_cf_step[of "Suc n"] identity by simp
+    using u_ne den_ne inner_ne by (simp add: inverse_eq_divide field_simps)
+  have next: "y1_cf_complete (n+1) = ?b+inverse ?u"
+    using y1_cf_step[of "Suc n"] by simp
+  have current: "y1_cf_complete n = of_int (y1_cf_coefficient n) +
+      inverse (y1_cf_complete (n+1))"
+    using y1_cf_step[of n] by simp
+  show ?thesis using current unfolding next identity .
 qed
 
 lemma y1_cf_pair_contraction:
@@ -37,8 +48,10 @@ proof -
   let ?du = "?b*?u+1"
   let ?dv = "?b*?v+1"
   have b: "1 \<le> ?b" using y1_cf_positive_coefficient[of n] by simp
-  have u: "1 \<le> ?u" using y1_cf_complete_after_first[of "Suc n"] by simp
-  have v: "1 \<le> ?v" using y1_cf_complete_after_first[of "Suc m"] by simp
+  have u_after: "1 < ?u" using y1_cf_complete_after_first[of "Suc n"] by simp
+  have v_after: "1 < ?v" using y1_cf_complete_after_first[of "Suc m"] by simp
+  have u: "1 \<le> ?u" using u_after by linarith
+  have v: "1 \<le> ?v" using v_after by linarith
   have bu: "1 \<le> ?b*?u"
   proof -
     have "(1::real)*1 \<le> ?b*?u" by (rule mult_mono[OF b u]) (use b in auto)
@@ -56,8 +69,9 @@ proof -
     then show ?thesis by simp
   qed
   have denpos: "0 < ?du*?dv" using den by linarith
+  have du_ne: "?du \<noteq> 0" and dv_ne: "?dv \<noteq> 0" using du dv by auto
   have algebra: "?u/?du - ?v/?dv = (?u-?v)/(?du*?dv)"
-    using du dv by (simp add: field_simps algebra_simps)
+    using du_ne dv_ne by (simp add: field_simps algebra_simps)
   have compare: "4*\<bar>?u-?v\<bar> \<le> (?du*?dv)*\<bar>?u-?v\<bar>"
     by (rule mult_right_mono[OF den]) simp
   have fraction: "\<bar>?u-?v\<bar>/(?du*?dv) \<le> (1/4)*\<bar>?u-?v\<bar>"
@@ -80,7 +94,9 @@ lemma y1_cf_equal_tail_distance:
   using same
 proof (induction k arbitrary: n m)
   case 0
-  then show ?case using y1_cf_common_first_bound[of n m] by simp
+  have first: "y1_cf_coefficient n = y1_cf_coefficient m"
+    using 0.prems[of 0] by simp
+  show ?case using y1_cf_common_first_bound[OF first] by simp
 next
   case (Suc k)
   have shifted: "y1_cf_coefficient ((n+2)+j) = y1_cf_coefficient ((m+2)+j)" for j
