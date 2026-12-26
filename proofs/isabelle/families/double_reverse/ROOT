@@ -822,3 +822,7 @@ session Double_Reverse_Seed37_RUP_Entry in seed37_rup_entry = Double_Reverse_See
   options [document = false, quick_and_dirty = false]
   sessions Double_Reverse_Rail_Entry_General Rail_RUP_37_188_Source
   theories Double_Reverse_Seed37_RUP_Entry
+
+session Double_Reverse_Rail_Source_Return in rail_source_return = Double_Reverse_Rail_Growing_Windows +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Rail_Source_Return
