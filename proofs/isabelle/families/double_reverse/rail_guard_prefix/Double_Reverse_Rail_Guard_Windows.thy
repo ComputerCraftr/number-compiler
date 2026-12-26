@@ -36,10 +36,11 @@ proof -
   have seams: "word_triple w i mod 100 = word_triple w (i+1) div 10"
     "word_triple w (i+1) mod 100 = word_triple w (i+2) div 10"
     using a(6) b(5,6) c(5) by (simp_all add: word_triple_def add.assoc)
+  have base: "i \<le> length w" using fit by arith
   have len: "5 \<le> length (drop i w)" using fit by simp
   have digits: "seed37_five_window w i = [w!i,w!(i+1),w!(i+2),w!(i+3),w!(i+4)]"
     unfolding seed37_five_window_def
-    by (subst map_nth_upt0[OF len, symmetric]) (simp add: upt_rec nth_drop fit)
+    by (subst map_nth_upt0[OF len, symmetric]) (simp add: upt_rec nth_drop[OF base] numeral_eq_Suc)
   show ?thesis using rail_triple_join_member[OF inside seams] a(2,3,4) b(4) c(4)
     by (simp add: digits word_triple_def add.assoc)
 qed
@@ -75,8 +76,8 @@ definition rail_151_guard_projection where
   "rail_151_guard_projection g h \<longleftrightarrow>
     158 \<le> length g \<and> 158 \<le> length h \<and>
     list_all (\<lambda>i.
-      set (rail_triple_join g (150+i)) = set (snd (rail_196_151_source_decoded_rows ! i)) \<and>
-      set (rail_triple_join h (150+i)) = set (fst (rail_196_151_source_decoded_rows ! (6+i))) \<and>
+      rail_triple_join g (150+i) = snd (rail_196_151_source_decoded_rows ! i) \<and>
+      rail_triple_join h (150+i) = fst (rail_196_151_source_decoded_rows ! (6+i)) \<and>
       snd (rail_196_151_source_decoded_rows ! (6+i)) = snd (rail_196_151_source_decoded_rows ! i))
       [0..<6]"
 
@@ -97,8 +98,8 @@ proof -
   have adm: "guard_admits (rail_151_row (Suc k * 384)) h" using terminal row by metis
   have fit: "150+i+2 < length h" using projected ix
     unfolding rail_151_guard_projection_def by arith
-  have image: "set (rail_triple_join h (150+i)) =
-      set (fst (rail_196_151_source_decoded_rows ! (6+i)))"
+  have image: "rail_triple_join h (150+i) =
+      fst (rail_196_151_source_decoded_rows ! (6+i))"
     using projected ix unfolding rail_151_guard_projection_def list_all_iff by auto
   show ?thesis by (subst image[symmetric], rule rail_guard_five_window[OF seed196_physical_decimal adm fit])
 qed
@@ -109,7 +110,10 @@ local_setup \<open>fn lthy =>
       [@{thm rail_151_guard_inputs(1)}, @{thm cut151_near_closes},
        @{thm cut151_far_closes}, @{thm rail_151_guard_inputs(2)}, @{thm rail_151_guard_inputs(3)}]
     val projected = Goal.prove lthy [] [] (Thm.term_of (Thm.cprem_of pending 1))
-      (fn {context,...} => Code_Simp.dynamic_tac context 1)
+      (fn {context,...} => simp_tac (context |> Simplifier.add_simps
+        @{thms rail_151_guard_projection_def rail_triple_join_def
+          t_d0_def t_d1_def t_d2_def seed196_rup_rows
+          rail_196_151_source_words_def upt_rec}) 1)
     val (_, bound) = Local_Theory.note ((@{binding rail_151_guard_rows},[]),[projected]) lthy
   in #2 (Local_Theory.note ((@{binding rail_151_return_image},[]),
        [Thm.implies_elim pending projected]) bound) end
