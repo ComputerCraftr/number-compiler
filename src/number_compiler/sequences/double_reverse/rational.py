@@ -431,7 +431,10 @@ def evaluate_radix_rational(
             if admitted_fixed_period(seed, radix, multiplier, _next):
                 return seed
         for _ in range(ticks // 2):
-            seed = radix_repeating_pair(seed, radix, multiplier, max_bits)
+            following = radix_repeating_pair(seed, radix, multiplier, max_bits)
+            if following == seed:
+                return seed
+            seed = following
         return seed
     scale = radix_scale(radix, places, max_bits)
     if scale % seed.denominator:
@@ -585,8 +588,11 @@ def iterate_repeating(seed: Fraction, ticks: int, max_state_bits: int) -> Fracti
     for _ in range(ticks // 2):
         right = repeating_right_carry(value, max_state_bits)
         check_fraction_size(right, max_state_bits)
-        value = 2 * right
-        check_fraction_size(value, max_state_bits)
+        following = 2 * right
+        check_fraction_size(following, max_state_bits)
+        if following == value:
+            return value
+        value = following
     return value
 
 

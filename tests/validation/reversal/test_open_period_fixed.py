@@ -1,14 +1,19 @@
 """The fixed-period route is bounded and preserves the incumbent fallback."""
 
+import json
+import subprocess
 from fractions import Fraction
+from pathlib import Path
 from types import SimpleNamespace
-from typing import NoReturn, cast
+from typing import Literal, NoReturn, cast
 
 import pytest
 
+from devtools.checks.installed_environment import installed_environment
 from number_compiler.kernels import reflected_multiply_module
 from number_compiler.resources.budget_exhausted import BudgetExhausted
 from number_compiler.sequences.double_reverse import open_period_fixed, rational
+from tests.support.installed_wheel_fixture import fixture_command, installed_interpreter
 
 
 def _unexpected_integer(*_args: int) -> NoReturn:
@@ -162,12 +167,14 @@ def test_preperiod_source_never_opens_fixed_issuer(
     )
     calls: list[int] = []
 
-    def repeat(value: Fraction, *_args: int) -> Fraction:
+    original = rational.radix_repeating_pair
+
+    def repeat(value: Fraction, base: int, factor: int, bits: int) -> Fraction:
         calls.append(1)
-        return value
+        return original(value, base, factor, bits)
 
     monkeypatch.setattr(rational, "radix_repeating_pair", repeat)
-    assert _evaluate(Fraction(1, 6), 14, 2) == Fraction(1, 6)
+    assert _evaluate(Fraction(1, 6), 14, 2) == Fraction(29982937, 100842)
     assert len(calls) == 8
 
 
@@ -281,7 +288,7 @@ def test_fixed_admission_boundary_preserves_cap_and_work(
         lambda: SimpleNamespace(open_period_fixed_point=native),
     )
     assert _evaluate(seed, 14, 2, 127) == seed
-    assert len(source_calls) == 16 and native_calls == []
+    assert len(source_calls) == 2 and native_calls == []
     source_calls.clear()
     assert _evaluate(seed, 14, 2, 128) == seed
     assert source_calls == [2, 1] and native_calls == [1]
@@ -300,3 +307,77 @@ def test_real_fixed_binding_rejects_unsigned_aliases() -> None:
         kernel(2, 3, (1 << 64) + 14, 2)
     with pytest.raises(TypeError):
         kernel(True, 3, 14, 2)
+
+
+def test_stationary_pair_stops_after_checked_source(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("NUMBER_COMPILER_EXPERIMENTAL_OPEN_FIXED", raising=False)
+    calls: list[Fraction] = []
+    original = rational.radix_repeating_pair
+
+    def checked(value: Fraction, radix: int, multiplier: int, bits: int) -> Fraction:
+        calls.append(value)
+        return original(value, radix, multiplier, bits)
+
+    monkeypatch.setattr(rational, "radix_repeating_pair", checked)
+    assert _evaluate(Fraction(2, 3), 14, 2) == Fraction(2, 3)
+    assert calls == [Fraction(2, 3)]
+    calls.clear()
+    assert _evaluate(Fraction(1, 3), 14, 2) != Fraction(1, 3)
+    assert calls[0] == Fraction(1, 3)
+    assert len(calls) > 1
+
+
+def test_stationary_route_checks_original_budget(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("NUMBER_COMPILER_EXPERIMENTAL_OPEN_FIXED", raising=False)
+    monkeypatch.setattr(rational, "radix_repeating_pair", _unexpected_pair)
+    with pytest.raises(BudgetExhausted, match="radix-marked state"):
+        _evaluate(Fraction(2, 3), 14, 2, bits=1)
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize("mode", ("native", "pure"))
+@pytest.mark.parametrize(
+    ("family", "seed", "digits"),
+    (("2rev6", "4/31", 6), ("3rev6", "12/31", 6), ("2rev14", "2/3", 2)),
+)
+def test_installed_stationary_pair(
+    mode: Literal["native", "pure"], family: str, seed: str, digits: int, tmp_path: Path
+) -> None:
+    python = installed_interpreter(mode)
+    env = installed_environment()
+    env.pop("NUMBER_COMPILER_EXPERIMENTAL_OPEN_FIXED", None)
+    fixture = Path(__file__).with_name("installed_native_cli_fixture.py")
+    result = subprocess.run(
+        fixture_command(
+            python,
+            fixture,
+            "rational-return",
+            family,
+            "--seed",
+            seed,
+            "--nth",
+            "1000000",
+            "--max-steps",
+            "1000000",
+            "--format",
+            "json",
+        ),
+        env=env,
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=15,
+        check=True,
+    )
+    assert json.loads(result.stdout)["value"] == seed
+    (record,) = (
+        line for line in result.stderr.splitlines() if line.startswith("RETURN_WORK ")
+    )
+    assert json.loads(record.removeprefix("RETURN_WORK ")) == {
+        "pairs": 1,
+        "digits": digits,
+    }

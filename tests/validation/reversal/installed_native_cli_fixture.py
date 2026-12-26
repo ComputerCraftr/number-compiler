@@ -181,6 +181,7 @@ def main() -> int:
                 "pointed-api",
                 "c0-terminal",
                 "certified-window",
+                "rational-return",
             )
             else import_module("number_compiler.kernels._reverse_quotients")
         ),
@@ -206,6 +207,27 @@ def main() -> int:
         return profile_pointed_receiver(
             pointed_receiver_api if mode == "pointed-api" else run, args
         )
+    if mode == "rational-return":
+        from number_compiler.sequences.double_reverse import rational
+
+        assert_owned_module(owned, rational)
+        pair = rational.radix_repeating_pair.__code__
+        advance = vars(rational)["_next"].__code__
+        return_counts = dict(pairs=0, digits=0)
+
+        def count_return(frame: FrameType, event: str, _value: object) -> None:
+            if event == "call":
+                if frame.f_code is pair:
+                    return_counts["pairs"] += 1
+                elif frame.f_code is advance:
+                    return_counts["digits"] += 1
+
+        sys.setprofile(count_return)
+        try:
+            return run(args)
+        finally:
+            sys.setprofile(None)
+            print("RETURN_WORK", json.dumps(return_counts), file=sys.stderr)
     if mode == "certified-window":
         return certified_window_work(run, args, owned)
     if mode == "c0-terminal":
