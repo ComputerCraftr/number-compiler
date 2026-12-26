@@ -830,3 +830,7 @@ session Double_Reverse_Rail_Source_Return in rail_source_return = Double_Reverse
 session Double_Reverse_Seed37_Rail_Schedule in seed37_rail_schedule = Double_Reverse_Rail_Width_Transfer +
   options [document = false, quick_and_dirty = false]
   theories Double_Reverse_Seed37_Rail_Schedule
+
+session Double_Reverse_Rail_Compact_Lap in rail_compact_lap = Double_Reverse_Rail_Source_Return +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Rail_Compact_Lap
