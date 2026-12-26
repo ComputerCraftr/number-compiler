@@ -49,7 +49,10 @@ the alternate all-nines expansion. At `dd688f381` the ordinary continued
 fraction was proved to have a strictly positive fractional remainder at
 every step. This proves nontermination. Non-eventual periodicity remains
 open. At `1fa24cc80` a two-step contraction proved that equal coefficient
-tails imply equal complete quotients. For each proposed preperiod `N` and period
+tails imply equal complete quotients. At `4c481c104`, the ordered continuant
+shows that any repeated complete quotient at a positive index satisfies an
+integer quadratic relation with nonzero leading coefficient. This implication
+alone does not exclude a period. For each proposed preperiod `N` and period
 `P > 0`, the remaining goal is to find some `n >= N` with different
 coefficients at `n` and `n + P`. The Y1 certificate excludes only quadratic
 relations whose three coefficients are bounded by `10^332`. It leaves
@@ -103,6 +106,17 @@ digit can reuse an existing carry and does not count as a new carry step.
 At `9fff5f242`, the installed fixture made 114 acquisition calls instead of
 385. The 23 independent witness checks remained. Local timings were nearly
 flat.
+
+## Compiler input checks
+
+At `c100f1f24` the Clang controls and independent C++ oracles share the
+package standard while retaining their own optimizer and diagnostic flags.
+The capture validator rejects duplicate and conflicting standards.
+The recorded compiler default target alone cannot establish the effective
+target. At `af57ae5b9` the importer fills only the expression slot in a
+tracked theory template. The original production AST regenerated exactly
+the scalar checked at `8ef28d904`. The compiler fixture is a tracked C++
+source copied into the capture directory.
 
 ## Shared proof interfaces
 
