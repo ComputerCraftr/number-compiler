@@ -82,7 +82,9 @@ class MahlerFutureCarryPort:
             return None
         upper = 3 * ((target - 3) // 10) + 1
         if 3 * target + 1 != 10 * upper:
-            raise AssertionError("6305 outgoing carry is not source authentic")
+            raise AssertionError(
+                "three-border return outgoing carry is not source authentic"
+            )
         return upper
 
     @property
@@ -99,7 +101,9 @@ class MahlerFutureCarryPort:
             return None
         upper = 3 * ((source - 3) // 10) + 1
         if 3 * source + 1 != 10 * upper:
-            raise AssertionError("6305 outgoing carry is not source authentic")
+            raise AssertionError(
+                "three-border return outgoing carry is not source authentic"
+            )
         return upper, (upper & -upper).bit_length() - 1
 
     def pointed_harmonic_band(self, source: int) -> TwoOddHarmonicPoint | None:

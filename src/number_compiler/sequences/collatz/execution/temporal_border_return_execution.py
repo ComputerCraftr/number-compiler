@@ -208,7 +208,9 @@ def consume_border_return(
             or joined.port.endpoint(before) != border.endpoint
             or not joined.bridge.target.contains(border.endpoint)
         ):
-            raise ArithmeticError("6305 source-punctured port lost its endpoint pair")
+            raise ArithmeticError(
+                "three-border return source-punctured port lost its endpoint pair"
+            )
         ledger.bump(_collatz_keys.COLLATZ_LOW_BORDER_PAIR_MATRIX_CHECKS)
         if matrix.phase is not None:
             ledger.bump(_collatz_keys.COLLATZ_LOW_BORDER_NUMERATOR_PHASE_CHECKS)

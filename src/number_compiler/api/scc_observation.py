@@ -6,7 +6,12 @@ from dataclasses import asdict
 from typing import TYPE_CHECKING
 
 from number_compiler.api.output_schema import JsonValue
-from number_compiler.api.query_types import DoubleReverseTermQuery, FiveReverseTermQuery
+from number_compiler.api.query_types import (
+    CollatzTermQuery,
+    DoubleReverseTermQuery,
+    FiveReverseTermQuery,
+    ReverseAddTermQuery,
+)
 
 if TYPE_CHECKING:
     from number_compiler.api.cli_context import QueryContext
@@ -15,6 +20,10 @@ if TYPE_CHECKING:
 def observation(context: QueryContext) -> dict[str, JsonValue]:
     """Observe a graph only on explicit demand; source guard is a separate result."""
     query = context.request.execution
+    if isinstance(query, (CollatzTermQuery, ReverseAddTermQuery)):
+        from number_compiler.api.border_graph_observation import border_observation
+
+        return border_observation(query)
     if not isinstance(query, (DoubleReverseTermQuery, FiveReverseTermQuery)):
         raise TypeError("SCC observation requires a registered reversal source")
     source: dict[str, JsonValue] = {
@@ -25,7 +34,9 @@ def observation(context: QueryContext) -> dict[str, JsonValue]:
     if query.index == 0 and query.seed.bit_length() <= min(query.max_state_bits, 4096):
         if isinstance(query, DoubleReverseTermQuery):
             from number_compiler.sequences.double_reverse.boundary_cycles import (
+                boundary_steps,
                 candidate_component,
+                width_change,
             )
             from number_compiler.sequences.double_reverse.temporal_carry_safety import (
                 lift_from_digits,
@@ -34,7 +45,21 @@ def observation(context: QueryContext) -> dict[str, JsonValue]:
             digits = str(query.seed)
             if len(digits) >= 5:
                 border = lift_from_digits(digits)
+                relation = boundary_steps(border.edge)
+                selected = next(
+                    (
+                        step
+                        for step in relation.steps
+                        if step.inward_carry in (None, border.forced_inward_carry)
+                    ),
+                    None,
+                )
+                if selected is None and not relation.shrinking_frontier:
+                    raise ValueError("literal carry outside the two-face relation")
                 source = {
+                    "shrinking_frontier": relation.shrinking_frontier,
+                    "width_delta": width_change(digits),
+                    "selected_edge": None if selected is None else asdict(selected),
                     "status": "available",
                     "scope": "literal seed border",
                     "high": list(border.high),

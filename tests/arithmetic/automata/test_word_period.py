@@ -124,3 +124,10 @@ def test_least_rotation_matches_all_short_ternary_words() -> None:
     assert least_rotation_index((2, 1) * 8000) == 1
     with pytest.raises(ValueError, match="empty"):
         least_rotation_index(())
+
+
+def test_exact_cover_and_suffix_are_distinct_demands() -> None:
+    word = "111211121112111"
+    assert primitive_period(word)[0] == 15
+    assert anchored_prefix_period(word)[0] == 4
+    assert finite_suffix_period(word)[0] == (12, 1)

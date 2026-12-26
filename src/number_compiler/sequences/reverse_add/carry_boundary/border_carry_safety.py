@@ -16,6 +16,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
+from number_compiler.arithmetic.automata.strong_components import cyclic_components
 from number_compiler.arithmetic.carry.carry_monoid import (
     CarryFn,
     apply_carry_fn,
@@ -563,51 +564,72 @@ def conditional_window_return_from_trace(
     return ConditionalWindowReturn(tiles[:-1], tuple(ports), growth)
 
 
-def enumerate_one_digit_cycles() -> tuple[ConditionalBorderCycle, ...]:
-    """Discover all simple cycles of the 26-state core with carry requirements.
+def one_digit_graph() -> dict[Border1, tuple[tuple[Border1, int | None, int], ...]]:
+    """Return the finite post-step graph with its ordered carry/growth ports.
 
-    The canonical minimum state on a cycle is its first state. A merged
-    source/target edge represents h=both only if that is an exact one-digit
-    output equivalence, not a claimed identity of the inner digit strings.
+    Edges are candidate relations: their labels do not certify the source's
+    future middle carry or authorize physical repetition.
     """
-    states = universal_one_digit_states()
-    lookup = {state: i for i, state in enumerate(states)}
-    adjacency: list[list[tuple[int, int | None, int]]] = []
-    for state in states:
+    graph: dict[Border1, tuple[tuple[Border1, int | None, int], ...]] = {}
+    for state in universal_one_digit_states():
         safety = border_carry_port(BorderTile(1, *state))
         by_target: dict[Border1, list[CarrySafetyEdge]] = {}
         for edge in safety.edges:
             by_target.setdefault((edge.target.high, edge.target.low), []).append(edge)
-        row: list[tuple[int, int | None, int]] = []
-        for dst, edges in by_target.items():
+        row: list[tuple[Border1, int | None, int]] = []
+        for target, edges in by_target.items():
+            if any(edge.growth != edges[0].growth for edge in edges):
+                raise ArithmeticError("equal border targets disagree on growth")
             row.append(
                 (
-                    lookup[dst],
+                    target,
                     None if len(edges) == 2 else edges[0].carry_in,
                     edges[0].growth,
                 )
             )
-        adjacency.append(sorted(row))
+        graph[state] = tuple(sorted(row))
+    return graph
+
+
+def enumerate_one_digit_cycles() -> tuple[ConditionalBorderCycle, ...]:
+    """Discover every simple cycle within the cyclic candidate components.
+
+    The least state starts each cycle. Merged ingress remains an exact local
+    output equivalence, not a physical return or a future-carry certificate.
+    """
+    graph = one_digit_graph()
+    components = cyclic_components(
+        {state: tuple(target for target, _, _ in row) for state, row in graph.items()}
+    )
     cycles: list[ConditionalBorderCycle] = []
-    for start in range(len(states)):
-        stack: list[
-            tuple[int, tuple[int, ...], tuple[int | None, ...], tuple[int, ...]]
-        ] = [(start, (start,), (), ())]
-        while stack:
-            current, path, ports, growths = stack.pop()
-            for target, port, grow in adjacency[current]:
-                if target == start:
-                    cycles.append(
-                        ConditionalBorderCycle(
-                            tuple(states[i] for i in path),
-                            ports + (port,),
-                            growths + (grow,),
+    for component in components:
+        for start in sorted(component):
+            stack: list[
+                tuple[
+                    Border1,
+                    tuple[Border1, ...],
+                    tuple[int | None, ...],
+                    tuple[int, ...],
+                ]
+            ] = [(start, (start,), (), ())]
+            while stack:
+                current, path, ports, growths = stack.pop()
+                for target, port, grow in graph[current]:
+                    if target == start:
+                        cycles.append(
+                            ConditionalBorderCycle(
+                                path, ports + (port,), growths + (grow,)
+                            )
                         )
-                    )
-                elif target > start and target not in path:
-                    stack.append(
-                        (target, path + (target,), ports + (port,), growths + (grow,))
-                    )
+                    elif target in component and target > start and target not in path:
+                        stack.append(
+                            (
+                                target,
+                                path + (target,),
+                                ports + (port,),
+                                growths + (grow,),
+                            )
+                        )
     return tuple(sorted(cycles, key=lambda x: (x.steps, x.states, x.incoming)))
 
 
@@ -626,6 +648,7 @@ __all__ = [
     "conditional_return_from_trace",
     "conditional_window_return_from_trace",
     "enumerate_one_digit_cycles",
+    "one_digit_graph",
     "reverse_k",
     "universal_one_digit_states",
 ]

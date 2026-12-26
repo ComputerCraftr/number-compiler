@@ -199,7 +199,9 @@ class GuardedSkewCylinderPower:
         )
 
         if type(macro) is not BorderReturnMacro:
-            raise TypeError("6305 power requires its issued return macro")
+            raise TypeError(
+                "three-border return power requires its issued return macro"
+            )
         validate_border_return_macro(macro)
         factors = tuple(((bit,), count) for bit, count in macro.parts)
         clock = SkewQuadraticClock.factors(factors, precision)
@@ -293,7 +295,9 @@ class GuardedSkewCylinderPower:
         )
 
         if type(macro) is not BorderReturnMacro:
-            raise TypeError("6305 inspection requires its issued return macro")
+            raise TypeError(
+                "three-border return inspection requires its issued return macro"
+            )
         validate_border_return_macro(macro)
         factors = tuple(((bit,), count) for bit, count in macro.parts)
         clock = SkewQuadraticClock.factors(factors, precision)

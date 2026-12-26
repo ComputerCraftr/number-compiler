@@ -340,6 +340,11 @@ class QueryContext:
             from number_compiler.api.matrix_observation import observe_matrix
 
             return observe_matrix(self, name)
+        if name is ObservationId.TEMPORAL_SCC:
+            from number_compiler.api.observation_adapters import publish_observation
+            from number_compiler.api.scc_observation import observation
+
+            return publish_observation(self, name, observation(self))
         return self._observation_adapter().observe(self, name)
 
     def memoized_matrix_observation(

@@ -20,6 +20,7 @@ from number_compiler.sequences.reverse_add.carry_boundary.border_carry_safety im
     conditional_return_from_trace,
     conditional_window_return_from_trace,
     enumerate_one_digit_cycles,
+    one_digit_graph,
     reverse_k,
     universal_one_digit_states,
 )
@@ -95,6 +96,33 @@ def test_all_26_one_digit_states_and_96_cycles_have_exact_carry_guards() -> None
         replace(forged)
     with pytest.raises(ValueError):
         cycles[0].conditional_repeat(-1)
+
+
+def test_one_digit_graph_retains_independent_carry_and_growth_edges() -> None:
+    graph = one_digit_graph()
+    assert len(graph) == 26
+    assert sum(map(len, graph.values())) == 42
+    for (high, low), row in graph.items():
+        grouped: dict[tuple[int, int, int], set[int]] = {}
+        for carry in (0, 1):
+            total = high + low + carry
+            growth = int(total >= 10)
+            target = (total // 10 if growth else total, (high + low) % 10)
+            grouped.setdefault((*target, growth), set()).add(carry)
+        expected = {
+            ((a, b), None if carries == {0, 1} else next(iter(carries)), growth)
+            for (a, b, growth), carries in grouped.items()
+        }
+        assert set(row) == expected
+        assert all(target in graph for target, _, _ in row)
+    for cycle in enumerate_one_digit_cycles():
+        for index, state in enumerate(cycle.states):
+            edge = (
+                cycle.states[(index + 1) % cycle.steps],
+                cycle.incoming[index],
+                cycle.growth[index],
+            )
+            assert edge in graph[state]
 
 
 def test_k2_forces_leading_carry_safety_without_inventing_inner_port() -> None:

@@ -137,6 +137,8 @@ def _scc_cli_controls() -> None:
         for family, seed, scope, expected_states in (
             ("2rev10", "17781568", "candidate nonshrinking two-face graph", 9000),
             ("5rev10", "2580003", "conditional projected prefix menu", 170),
+            ("collatz", "6", "Collatz CRT lift-bit selector", 155),
+            ("reverse-add", "196", "decimal Q19 one-digit carry ports", 26),
         ):
             status, output, error = _installed_cli(
                 family,
@@ -168,6 +170,12 @@ def _scc_cli_controls() -> None:
             if family == "2rev10":
                 assert len(candidate["components"]) == 4
                 assert guard["scope"] == "literal seed border"
+            elif family == "collatz":
+                assert guard["selector"]["kind"] == "guarded-path"
+                assert guard["selector_admitted"] and guard["target"] == 3
+            elif family == "reverse-add":
+                assert candidate["borders"][guard["target"]] == [8, 7]
+                assert guard["high_carry"] == 1 and guard["growth"] == 0
             else:
                 assert candidate["initial"] == 258
                 assert any(

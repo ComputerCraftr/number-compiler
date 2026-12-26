@@ -48,7 +48,9 @@ def demanded_position_harmonics(
     """
     validate_border_return_macro(macro)
     if not macro.zero_tails:
-        raise ValueError("position harmonic needs an admitted 6305 return")
+        raise ValueError(
+            "position harmonic needs an admitted three-border return return"
+        )
     if type(radix) is not int or not 2 <= radix <= 64:
         raise ValueError("position radix must be 2..64")
     if type(position) is not int or position < 0:

@@ -703,7 +703,9 @@ def select_border_return_macro(
             upper_numerator = 3 * ((current - 3) // 10) + 1
             first_zero_tail = None
             if not (state.residue5 == 3 and not state.even):
-                raise AssertionError("bulk 6305 ring lost F5 or returned border")
+                raise AssertionError(
+                    "bulk three-border return ring lost F5 or returned border"
+                )
     last_upper_odd: int | None = None
     while returns_to_three and len(tails) < max_returns:
         account_operands(current)

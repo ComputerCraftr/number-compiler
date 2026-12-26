@@ -94,13 +94,16 @@ def test_dyadic_inlet_refuses_budget_before_any_row(
 def test_ordered_fold_uses_shared_forward_source(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    original = temporal.known_exponent_unit_suffix
+    from number_compiler.arithmetic.fields.dyadic_unit_phase import (
+        known_exponent_unit_suffix,
+    )
+
     calls: list[tuple[int, int, int, int]] = []
 
     def checked(base: int, exponent: int, precision: int, *, max_bits: int) -> int:
         calls.append((base, exponent, precision, max_bits))
         assert base == 5
-        return original(5, exponent, precision, max_bits=max_bits)
+        return known_exponent_unit_suffix(5, exponent, precision, max_bits=max_bits)
 
     monkeypatch.setattr(temporal, "known_exponent_unit_suffix", checked)
     action, prefix = temporal.fold_temporal_rows(19, 8, 5, 25, 12, 4)

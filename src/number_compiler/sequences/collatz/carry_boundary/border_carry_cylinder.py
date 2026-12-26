@@ -30,7 +30,9 @@ if TYPE_CHECKING:
 def next_6305_upper_numerator(upper_odd: int) -> int | None:
     """Return the next three-border numerator when the selected exit is 3."""
     if type(upper_odd) is not int or upper_odd <= 0 or upper_odd & 1 == 0:
-        raise ValueError("6305 upper odd coordinate must be a positive odd integer")
+        raise ValueError(
+            "three-border return upper odd coordinate must be a positive odd integer"
+        )
     if upper_odd & 3 != 3:
         return None
     return (9 * upper_odd + 1) >> 2
@@ -44,12 +46,16 @@ class Border6305CarryCylinder:
 
     def __post_init__(self) -> None:
         if type(self.upper_numerator) is not int or self.upper_numerator <= 0:
-            raise ValueError("6305 upper numerator must be a positive integer")
+            raise ValueError(
+                "three-border return upper numerator must be a positive integer"
+            )
 
     @classmethod
     def from_three_digit(cls, source: int) -> Border6305CarryCylinder:
         if not is_three_border_source(source):
-            raise ValueError("6305 carry requires an admitted three-ending source")
+            raise ValueError(
+                "three-border return carry requires an admitted three-ending source"
+            )
         return cls(three_border_upper_numerator(source))
 
     @property

@@ -371,7 +371,9 @@ class CenteredMotifPositionOrbit:
     def digit(self, tick: int, radix: int, position: int) -> int:
         """Random access to any admitted return source via modular powering."""
         if type(tick) is not int or not 0 <= tick <= self.repetitions:
-            raise ValueError("6305 observation tick is outside the admitted orbit")
+            raise ValueError(
+                "three-border return observation tick is outside the admitted orbit"
+            )
         if type(radix) is not int or not 2 <= radix <= 64:
             raise ValueError("digit radix must be in 2..64")
         if type(position) is not int or position < 0:
@@ -621,7 +623,9 @@ class ZeroTailFree6305Orbit(CenteredMotifPositionOrbit):
         )
 
         if not is_three_border_source(source):
-            raise ValueError("6305 orbit requires a positive 3-ending source")
+            raise ValueError(
+                "three-border return orbit requires a positive 3-ending source"
+            )
         odd_pair = DyadicTerminalFieldAction.one_run(2)
         super().__init__(source, repetitions, odd_pair, 2)
 

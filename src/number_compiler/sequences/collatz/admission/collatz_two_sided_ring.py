@@ -486,7 +486,7 @@ class CollatzTwoSidedCylinder(IntegerCylinder):
         by modular arithmetic; the count itself may be arbitrarily large.
         """
         if type(max_tail) is not int or not 1 <= max_tail <= 64:
-            raise ValueError("conditional 6305 tail bound must be 1..64")
+            raise ValueError("conditional three-border return tail bound must be 1..64")
         if ledger is not None and type(ledger) is not ResourceLedger:
             raise TypeError("conditional tail accounting needs a query ledger")
         _record_cylinder_operand_bits(
@@ -517,7 +517,9 @@ class CollatzTwoSidedCylinder(IntegerCylinder):
         if tail is not None:
             children.append((None, tail))
         if sum(child.count for _, child in children) != self.count:
-            raise ArithmeticError("conditional 6305 splitting lost source fibers")
+            raise ArithmeticError(
+                "conditional three-border return splitting lost source fibers"
+            )
         return tuple(children)
 
     def leading_binary(self, width: int) -> tuple[int, int] | None:

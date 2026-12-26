@@ -36,6 +36,7 @@ from number_compiler.sequences.double_reverse.protected_temporal_bank import (
 )
 from number_compiler.sequences.double_reverse.source_bound_bank import PointedBankSource
 from number_compiler.sequences.double_reverse.temporal_hashlife import growth_ports
+from tests.support.private_attributes import private_test_attribute
 
 
 def _literal(seed: int, physical_steps: int) -> int:
@@ -115,9 +116,13 @@ def test_open_period_scratch_is_bounded_and_released(
 ) -> None:
     _, first, second = _two_phase_ingress_fixture()
     ports = (first, second, first, second, first)
+    measure = cast(
+        Callable[[tuple[OpenRingPorts, ...], ResourceLedger, int], int | None],
+        private_test_attribute(open_temporal_ring, "_minimal_certified_period"),
+    )
     ledger = ResourceLedger(max_nodes=5)
     owner = ledger.register("test-open-period", "scratch")
-    assert open_temporal_ring._minimal_certified_period(ports, ledger, owner) == 2
+    assert measure(ports, ledger, owner) == 2
     assert ledger.nodes == 0
     assert ledger.counters["double_reverse_open_ring_period_comparisons"] > 0
 
@@ -126,12 +131,12 @@ def test_open_period_scratch_is_bounded_and_released(
 
     monkeypatch.setattr(open_temporal_ring, "anchored_prefix_period", fail)
     with pytest.raises(RuntimeError, match="period comparison failed"):
-        open_temporal_ring._minimal_certified_period(ports, ledger, owner)
+        measure(ports, ledger, owner)
     assert ledger.nodes == 0
     limited = ResourceLedger(max_nodes=4)
     limited_owner = limited.register("test-open-period-limit", "scratch")
     with pytest.raises(BlockContextBudgetExceeded):
-        open_temporal_ring._minimal_certified_period(ports, limited, limited_owner)
+        measure(ports, limited, limited_owner)
     assert limited.nodes == 0
 
 

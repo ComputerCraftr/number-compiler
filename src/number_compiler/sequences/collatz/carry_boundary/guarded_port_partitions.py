@@ -79,7 +79,9 @@ def future_tails(
     if type(max_tail) is not int or not 1 <= max_tail <= 64:
         raise ValueError("future border tail budget must be 1..64")
     if joined.bridge.target.forced_residue(10) != 3:
-        raise ValueError("next 6305 tails require a forced 3-ending border")
+        raise ValueError(
+            "next three-border return tails require a forced 3-ending border"
+        )
     output: list[tuple[int | None, GuardedPortJoin]] = []
     for tail, target in joined.bridge.target.conditional_next_tails(max_tail=max_tail):
         pulled = SourceCongruence(target.residue, target.modulus).pullback(

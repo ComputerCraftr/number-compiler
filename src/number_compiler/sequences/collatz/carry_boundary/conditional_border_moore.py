@@ -255,7 +255,9 @@ def _landing_parts(
         raise ArithmeticError("the declared tail fails its parity-word guard")
     target = base.transport(action)
     if target.forced_residue(5) != 3:
-        raise ArithmeticError("6305 carry broke the authenticated F5 border")
+        raise ArithmeticError(
+            "three-border return carry broke the authenticated F5 border"
+        )
     forced = target.forced_residue(10)
     if forced in (3, 8):
         return ((forced, base, target),)
@@ -272,7 +274,9 @@ def _landing_parts(
             raise ArithmeticError("outgoing border parity was not forced")
         result.append((border, child, image))
     if sum(part.count for _, part, _ in result) != inlet.count:
-        raise ArithmeticError("outgoing 6305 carry partition lost sources")
+        raise ArithmeticError(
+            "outgoing three-border return carry partition lost sources"
+        )
     return tuple(result)
 
 

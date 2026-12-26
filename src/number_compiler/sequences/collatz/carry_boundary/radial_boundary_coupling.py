@@ -297,9 +297,13 @@ def border_return_high_transitions(
     )
 
     if type(evaluator) is not GrowthArithmeticEvaluator:
-        raise TypeError("6305 high transitions require their growth evaluator")
+        raise TypeError(
+            "three-border return high transitions require their growth evaluator"
+        )
     if type(macro) is not BorderReturnMacro:
-        raise TypeError("6305 return observation needs its issued border action")
+        raise TypeError(
+            "three-border return return observation needs its issued border action"
+        )
     validate_border_return_macro(macro)
     return _border_return_high_transitions_admitted(
         macro,
@@ -320,7 +324,9 @@ def _border_return_high_transitions_admitted(
     from number_compiler.arithmetic.fields.two_adic import v2_positive
 
     if type(evaluator) is not GrowthArithmeticEvaluator:
-        raise TypeError("6305 high transitions require their growth evaluator")
+        raise TypeError(
+            "three-border return high transitions require their growth evaluator"
+        )
     if type(include_walsh64) is not bool:
         raise TypeError("affine carry Walsh demand must be Boolean")
     current = macro.source
@@ -337,11 +343,15 @@ def _border_return_high_transitions_admitted(
     radial_halvings = 0
     for zero_tail in macro.zero_tails:
         if current % 10 != 3:
-            raise ValueError("6305 return is detached from its 3 boundary")
+            raise ValueError(
+                "three-border return return is detached from its 3 boundary"
+            )
         if carry_cursor is None:
             carry_cursor = Border6305CarryCylinder.from_three_digit(current)
         if carry_cursor.zero_tail != zero_tail:
-            raise ValueError("6305 zero tail differs from its upper carry cursor")
+            raise ValueError(
+                "three-border return zero tail differs from its upper carry cursor"
+            )
         upper_odd = carry_cursor.upper_odd
         endpoint = carry_cursor.endpoint
         correction = carry_cursor.affine_binary_correction
@@ -358,9 +368,13 @@ def _border_return_high_transitions_admitted(
         ):
             source_residue, source_modulus = carry_cursor.source_congruence(3)
             if current % source_modulus != source_residue:
-                raise AssertionError("6305 source cylinder lost its lower carry")
+                raise AssertionError(
+                    "three-border return source cylinder lost its lower carry"
+                )
             if ((9 * current) >> tail_bits) + correction != endpoint:
-                raise AssertionError("6305 return carry disagrees with its endpoint")
+                raise AssertionError(
+                    "three-border return return carry disagrees with its endpoint"
+                )
             high = affine_high_digit_transport(
                 endpoint, 3 + (1 << (zero_tail + 1)), tail_bits, width
             )
@@ -405,7 +419,9 @@ def _border_return_high_transitions_admitted(
         carry_cursor = following
 
     if current % 10 not in (3, 8):
-        raise AssertionError("6305 return ended outside the admitted exit digits")
+        raise AssertionError(
+            "three-border return return ended outside the admitted exit digits"
+        )
     if (
         macro.exit_port
         in (
@@ -414,7 +430,9 @@ def _border_return_high_transitions_admitted(
         )
         and current != macro.endpoint
     ):
-        raise AssertionError("6305 return endpoint differs from its issued action")
+        raise AssertionError(
+            "three-border return return endpoint differs from its issued action"
+        )
     if (
         macro.exit_port
         in (
@@ -426,7 +444,7 @@ def _border_return_high_transitions_admitted(
         )
         and current % 10 != 8
     ):
-        raise AssertionError("6305 upper exit lacks its 8 precursor")
+        raise AssertionError("three-border return upper exit lacks its 8 precursor")
     return tuple(transitions)
 
 

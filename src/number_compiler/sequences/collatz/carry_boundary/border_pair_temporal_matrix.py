@@ -305,7 +305,9 @@ class UpperNumeratorF5Matrix:
     @classmethod
     def tail(cls, zero_tail: int) -> UpperNumeratorF5Matrix:
         if type(zero_tail) is not int or not 0 <= zero_tail < 160:
-            raise ValueError("6305 tail is outside the certified trace alphabet")
+            raise ValueError(
+                "three-border return tail is outside the certified trace alphabet"
+            )
         return cls(pow(2, -zero_tail, 5), 4, 1)
 
     @classmethod

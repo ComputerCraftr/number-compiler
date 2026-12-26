@@ -178,6 +178,7 @@ _CAPABILITY_ENTRIES: dict[FamilyId, FamilySpec] = {
             ("seed", "base"),
             (
                 ObservationId.METRICS,
+                ObservationId.TEMPORAL_SCC,
                 ObservationId.SPATIAL_MIRROR,
                 ObservationId.SPATIAL_CARRY_GRAM,
                 ObservationId.TEMPORAL_MACRO,
@@ -343,6 +344,7 @@ _CAPABILITY_ENTRIES: dict[FamilyId, FamilySpec] = {
             ("seed", "radix"),
             (
                 ObservationId.METRICS,
+                ObservationId.TEMPORAL_SCC,
                 ObservationId.TEMPORAL_MATRIX,
                 ObservationId.TEMPORAL_CLOCK,
                 ObservationId.TEMPORAL_ACCUMULATOR,

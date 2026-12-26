@@ -130,12 +130,14 @@ class ZeroTailFreeBorderRing:
     @classmethod
     def from_source(cls, source: int) -> ZeroTailFreeBorderRing:
         if not is_three_border_source(source):
-            raise ValueError("6305 harmonic ring requires a positive 3-ending source")
+            raise ValueError(
+                "three-border return harmonic ring requires a positive 3-ending source"
+            )
         return cls(source, zero_tail_return_capacity(source))
 
     def __post_init__(self) -> None:
         if not is_three_border_source(self.source):
-            raise ValueError("foreign 6305 source")
+            raise ValueError("foreign three-border return source")
         if (
             type(self.return_capacity) is not int
             or self.return_capacity < 0
@@ -149,7 +151,9 @@ class ZeroTailFreeBorderRing:
             return None
         pointed = TWO_ODD_HARMONIC_BAND.point_zero_tail_free_3_border(self.source)
         if self.return_capacity != pointed.return_to_three_capacity:
-            raise AssertionError("6305 return guard conflicts with harmonic headroom")
+            raise AssertionError(
+                "three-border return return guard conflicts with harmonic headroom"
+            )
         return pointed
 
     def admissible_count(self, *, ticks: int, returns: int) -> int:
@@ -498,7 +502,9 @@ def zero_tail_word_coefficients(tails: tuple[int, ...]) -> tuple[int, int, int]:
         or any(type(j) is not int or j < 0 or j > 4096 for j in tails)
         or sum(j + 2 for j in tails) > 8191
     ):
-        raise ValueError("6305 tail word exceeds the certified coefficient budget")
+        raise ValueError(
+            "three-border return tail word exceeds the certified coefficient budget"
+        )
     gain, offset, steps = 1, 0, 0
     for j in tails:
         offset = 9 * offset + (1 << steps) * (3 + (1 << (j + 1)))
@@ -670,7 +676,9 @@ class PeriodicTail6305Ring:
         )
         quotient: int = quotient_value
         if remainder or quotient <= 0 or quotient % 10 != 3:
-            raise AssertionError("periodic 6305 power lost its border certificate")
+            raise AssertionError(
+                "periodic three-border return power lost its border certificate"
+            )
         return quotient
 
     def scale(self, repetitions: int) -> HomogeneousGrowthScale:

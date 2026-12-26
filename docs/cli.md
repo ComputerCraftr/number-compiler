@@ -52,6 +52,8 @@ gives an unknown result.
 ```sh
 number-compiler rule60 --nth 3
 number-compiler rule90 --nth 3 --no-value --info number-theory.primality --format json
+number-compiler collatz --seed 6 --nth 0 --no-value --info temporal.scc --format json
+number-compiler reverse-add --seed 196 --nth 0 --no-value --info temporal.scc --format json
 number-compiler 2rev10 --seed 17781568 --nth 0 --no-value --info temporal.scc --format json
 number-compiler 5rev10 --seed 2580003 --nth 0 --no-value --info temporal.scc --format json
 ```
@@ -59,8 +61,16 @@ number-compiler 5rev10 --seed 2580003 --nth 0 --no-value --info temporal.scc --f
 The SCC report shows strongly connected components and exits in a bounded
 candidate graph. The double-reverse graph tracks both borders. Five-reverse
 uses a three-digit prefix and conditional inlet choices. The separate
-`source_guard` describes the literal seed at tick zero. A cycle in either
-graph alone cannot authorize skipping physical steps.
+`source_guard` describes the literal seed at tick zero. A cyclic component
+alone cannot authorize skipping physical steps.
+
+Collatz and decimal reverse/add accept this observation at `--nth 0` for
+seeds up to 4,096 bits. Collatz reports the two lift-bit successors of
+each CRT selector state. A guarded open path can start in a cyclic component.
+The first edge uses the accelerated step, so an odd seed takes two physical ticks.
+Reverse/add reports the post-step Q19 core. Each edge lists the target ID,
+incoming high carry (`null` admits both) and width growth. An initial border
+outside the core has no initial ID. A nonempty middle supplies the first carry.
 
 ## Exact rational `2rev10` seeds
 
@@ -891,7 +901,7 @@ The ordinary `temporal.open-ring` demand retains its 32-F-step limit.
 <!-- cli-capabilities:start -->
 | Family | Index unit | Parameters | Term information | Event information |
 | --- | --- | --- | --- | --- |
-| `reverse-add` | `iterations` | `--seed`, `--base` | `temporal`, `metrics`, `spatial.mirror`, `spatial.carry-gram`, `temporal.macro`, `temporal.matrix`, `arithmetic.hasse`, `arithmetic.modular`, `temporal.accumulator`, `temporal.mirrored-diagonal`, `temporal.open-ring`, `temporal.closed-form`, `temporal.stencil`, `spatial.bank-morphism`, `temporal.matrix.trace` | — |
+| `reverse-add` | `iterations` | `--seed`, `--base` | `temporal`, `metrics`, `temporal.scc`, `spatial.mirror`, `spatial.carry-gram`, `temporal.macro`, `temporal.matrix`, `arithmetic.hasse`, `arithmetic.modular`, `temporal.accumulator`, `temporal.mirrored-diagonal`, `temporal.open-ring`, `temporal.closed-form`, `temporal.stencil`, `spatial.bank-morphism`, `temporal.matrix.trace` | — |
 | `2rev6` | `iterations` | `--seed` | `metrics` | — |
 | `3rev6` | `iterations` | `--seed` | `metrics` | — |
 | `2rev14` | `iterations` | `--seed` | `metrics` | — |
@@ -899,7 +909,7 @@ The ordinary `temporal.open-ring` demand retains its 32-F-step limit.
 | `5rev10` | `iterations` | `--seed` | `temporal`, `metrics`, `temporal.bank`, `temporal.scc`, `arithmetic.modular`, `arithmetic.hasse`, `temporal.closed-form`, `temporal.matrix`, `spatial.digit-band`, `spatial.hermite`, `temporal.matrix.trace` | — |
 | `xor2rev8` | `iterations` | `--seed` | `spatial.digit-band`, `spatial.hermite`, `metrics` | — |
 | `xor3rev8` | `iterations` | `--seed` | `spatial.digit-band`, `spatial.hermite`, `metrics` | — |
-| `collatz` | `physical_iterations` | `--seed`, `--radix` | `temporal`, `metrics`, `temporal.matrix`, `temporal.clock`, `temporal.accumulator`, `temporal.diagonal-carry`, `temporal.carry-bellman`, `temporal.carry-hermite`, `temporal.macro`, `temporal.innovation-borrow`, `arithmetic.normalized-residue`, `temporal.matrix.trace` | `temporal`, `temporal.clock`, `arithmetic.modular`, `arithmetic.twisted`, `arithmetic.hasse`, `arithmetic.hensel`, `arithmetic.tropical`, `arithmetic.factor`, `safety.execution` |
+| `collatz` | `physical_iterations` | `--seed`, `--radix` | `temporal`, `metrics`, `temporal.scc`, `temporal.matrix`, `temporal.clock`, `temporal.accumulator`, `temporal.diagonal-carry`, `temporal.carry-bellman`, `temporal.carry-hermite`, `temporal.macro`, `temporal.innovation-borrow`, `arithmetic.normalized-residue`, `temporal.matrix.trace` | `temporal`, `temporal.clock`, `arithmetic.modular`, `arithmetic.twisted`, `arithmetic.hasse`, `arithmetic.hensel`, `arithmetic.tropical`, `arithmetic.factor`, `safety.execution` |
 | `antihydra` | `macro_returns_after_startup` | — | `temporal`, `metrics`, `temporal.matrix`, `arithmetic.raw-suffix`, `safety.seed-exclusion`, `safety.seed-count`, `safety.seed-range`, `arithmetic.borrow-span`, `safety.ledger`, `safety.certificate`, `temporal.clock`, `arithmetic.modular`, `spatial.tape`, `arithmetic.twisted`, `temporal.spacetime`, `temporal.diagonal-carry`, `arithmetic.hasse`, `arithmetic.gain-hasse`, `arithmetic.normalized-residue`, `arithmetic.hensel`, `arithmetic.mahler`, `arithmetic.continued-fraction`, `temporal.macro`, `arithmetic.tropical`, `arithmetic.factor`, `temporal.matrix.trace` | — |
 | `comma` | `oeis_index` | — | `temporal`, `metrics`, `temporal.clock`, `arithmetic.tropical`, `safety.certificate` | — |
 | `prime` | `prime_index` | `--start` | `metrics`, `arithmetic.hex-carry` | — |

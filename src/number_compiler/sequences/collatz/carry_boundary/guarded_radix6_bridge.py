@@ -818,7 +818,7 @@ def certify_return_trace_radix6_bridge(
     if trace.length == 0:
         return certify_guarded_radix6_bridge(inlet, action, 0, ledger=ledger)
     if inlet.forced_residue(10) != 3:
-        raise ValueError("6305 trace has no certified 3-border inlet")
+        raise ValueError("three-border return trace has no certified 3-border inlet")
     from number_compiler.sequences.collatz.carry_boundary.dyadic_terminal_cocycle import (
         DyadicTerminalFieldAction as Action,
     )

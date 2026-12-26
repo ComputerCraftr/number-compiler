@@ -137,3 +137,142 @@ def test_ordinary_queries_do_not_acquire_candidate_graphs(
     assert main(["2rev10", "--seed", "17781568", "--nth", "0"]) == 0
     assert main(["5rev10", "--seed", "2580003", "--nth", "0"]) == 0
     capsys.readouterr()
+
+
+@pytest.mark.parametrize(
+    ("seed", "kind", "admitted"),
+    [
+        (4, "closed-cycle", False),
+        (44, "closed-cycle", True),
+        (6, "guarded-path", True),
+        (163, "guarded-path", True),
+    ],
+)
+def test_selector_graph_preserves_open_ports_and_minimum(
+    seed: int,
+    kind: str,
+    admitted: bool,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert (
+        main(
+            [
+                "collatz",
+                "--seed",
+                str(seed),
+                "--nth",
+                "0",
+                "--no-value",
+                "--format",
+                "json",
+                "--info",
+                "temporal.scc",
+            ]
+        )
+        == 0
+    )
+    packet = json.loads(capsys.readouterr().out)["info"]["temporal.scc"]
+    candidate, guard = packet["candidate"], packet["source_guard"]
+    assert guard["selector"]["kind"] == kind
+    assert guard["selector_admitted"] is admitted
+    assert guard["lift_bit"] == seed // 160 % 2
+    assert (
+        guard["target"]
+        == candidate["successors_by_lift_bit"][guard["initial"]][guard["lift_bit"]]
+    )
+    assert packet["execution_authority"] is False
+
+
+@pytest.mark.parametrize("seed", [100, 196, 999, 810, 756021])
+def test_bilateral_first_edge_and_exterior_growth(
+    seed: int, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert (
+        main(
+            [
+                "reverse-add",
+                "--seed",
+                str(seed),
+                "--nth",
+                "0",
+                "--no-value",
+                "--format",
+                "json",
+                "--info",
+                "temporal.scc",
+            ]
+        )
+        == 0
+    )
+    packet = json.loads(capsys.readouterr().out)["info"]["temporal.scc"]
+    graph, guard = packet["candidate"], packet["source_guard"]
+    target = str(seed + int(str(seed)[::-1]))
+    assert graph["borders"][guard["target"]] == [int(target[0]), int(target[-1])]
+    assert guard["growth"] == len(target) - len(str(seed))
+    if guard["initial"] is not None:
+        assert any(
+            t == guard["target"]
+            and c in (None, guard["high_carry"])
+            and g == guard["growth"]
+            for t, c, g in graph["edges_by_source"][guard["initial"]]
+        )
+    assert not packet["execution_authority"]
+
+
+@pytest.mark.parametrize("family", ["reverse-add", "collatz"])
+def test_literal_scc_does_not_replay_a_nonzero_horizon(
+    family: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert (
+        main(
+            [
+                family,
+                "--seed",
+                "196",
+                "--nth",
+                "1",
+                "--no-value",
+                "--info",
+                "temporal.scc",
+            ]
+        )
+        == 2
+    )
+    assert "--nth 0" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("seed", "target"), [(17022, 44142), (17522, 45142), (123400, 8642), (120000, 42)]
+)
+def test_equal_borders_can_exit_or_shrink_differently(
+    seed: int, target: int, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert (
+        main(
+            [
+                "2rev10",
+                "--seed",
+                str(seed),
+                "--nth",
+                "0",
+                "--no-value",
+                "--format",
+                "json",
+                "--info",
+                "temporal.scc",
+            ]
+        )
+        == 0
+    )
+    packet = json.loads(capsys.readouterr().out)["info"]["temporal.scc"]
+    guard = packet["source_guard"]
+    assert target == 2 * int(str(seed)[::-1])
+    assert guard["width_delta"] == len(str(target)) - len(str(seed))
+    if seed in (123400, 120000):
+        assert guard["shrinking_frontier"] and guard["selected_edge"] is None
+        return
+    assert guard["candidate_component"] == 1
+    edge = guard["selected_edge"]
+    assert edge["inward_carry"] == int(seed == 17522)
+    assert tuple(edge["target"]) == boundary_cycles.edge_from_digits(str(target))
+    assert (tuple(edge["target"]) in CANDIDATE_COMPONENTS[1]) == (seed == 17522)
