@@ -165,7 +165,7 @@ next
     case facing: True
     have input: "rail_coupled cut count ?b ?x (word n)"
       using Suc.IH facing by simp
-    have size = width[OF facing]
+    note size = width[OF facing]
     show ?thesis
     proof (cases "grow ?p")
       case growing: True
@@ -179,7 +179,7 @@ next
         using size by (simp only: physical False if_False)
       have first: "seed37_five_window (word n) cut \<in> set (?b 0)"
         using input pos(2) unfolding rail_coupled_def by auto
-      have feedback = readout[OF first]
+      note feedback = readout[OF first]
       show ?thesis using rail_coupled_stable_right[OF dec pos(2) room stable input]
         by (simp only: facing False driver physical feedback if_True if_False)
     qed
