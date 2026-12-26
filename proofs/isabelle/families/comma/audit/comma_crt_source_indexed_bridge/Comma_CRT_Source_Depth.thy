@@ -25,7 +25,7 @@ next
     case 1
     have "q \<in> comma_losing_levels children states n"
       by (rule Suc.IH[OF 1 Suc.prems(2)])
-    then show ?thesis using comma_losing_levels_mono by blast
+    then show ?thesis by (rule subsetD[OF comma_losing_levels_mono[of children states n]])
   next
     case 2
     then show ?thesis using Suc.prems(2) by simp
