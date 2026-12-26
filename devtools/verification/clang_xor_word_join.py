@@ -4,6 +4,7 @@ The wrapper, compiler and package process are trusted capture components. This
 checks their identities and artifacts; it is not a compiler-correctness proof.
 """
 
+import copy
 import json
 import os
 import re
@@ -22,6 +23,40 @@ XOR_SOURCE = "src/number_compiler/kernels/native_reverse/bindings.cpp"
 XOR_HEADER = "src/number_compiler/kernels/native_reverse/octal_word_action.hpp"
 
 
+def normalize_xor_source_locations(tree: dict[str, Any], root: Path) -> dict[str, Any]:
+    """Project captured source paths without reading the retired build tree."""
+    result = copy.deepcopy(tree)
+    pending: list[object] = [result]
+    visited = 0
+    while pending:
+        current = pending.pop()
+        visited += 1
+        if visited > 16384:
+            raise ValueError("XOR AST location budget exceeded")
+        if isinstance(current, dict):
+            entries = cast(dict[str, Any], current)
+            for key, value in entries.items():
+                if (
+                    key == "file"
+                    and isinstance(value, str)
+                    and Path(value).is_absolute()
+                ):
+                    try:
+                        entries[key] = (
+                            Path(value)
+                            .resolve(strict=False)
+                            .relative_to(root)
+                            .as_posix()
+                        )
+                    except ValueError:
+                        pass
+                elif isinstance(value, (dict, list)):
+                    pending.append(cast(object, value))
+        elif isinstance(current, list):
+            pending.extend(cast(list[object], current))
+    return result
+
+
 def verify_xor_binding_capture(
     record: dict[str, Any],
     links: list[dict[str, Any]],
@@ -33,6 +68,7 @@ def verify_xor_binding_capture(
     target: str,
     *,
     expected_wheel_sha256: str,
+    engine_capture: dict[str, Any],
 ) -> dict[str, Any]:
     """Verify a fresh binding compile and its actual linked wheel member."""
     if (
@@ -50,8 +86,17 @@ def verify_xor_binding_capture(
         repo, "status", "--porcelain", "--untracked-files=normal"
     ):
         raise ValueError("XOR source is not the clean requested revision")
-    if Path(record["cwd"]).resolve(strict=True) != repo:
+    cwd: object = record.get("cwd")
+    engine_cwd: object = engine_capture.get("cwd")
+    if (
+        not isinstance(cwd, str)
+        or not Path(cwd).is_absolute()
+        or cwd != engine_cwd
+        or engine_capture.get("invocation_nonce") != nonce
+        or engine_capture.get("compiler_sha256") != compiler_digest
+    ):
         raise ValueError("XOR compile source root mismatch")
+    capture_root = Path(cwd).resolve(strict=False)
     environment = record.get("environment")
     expected_environment = {
         name: os.environ.get(name)
@@ -88,7 +133,6 @@ def verify_xor_binding_capture(
         or len(args) < 2
         or Path(args[0]).resolve(strict=True) != compiler
         or args.count("-c") != 1
-        or args.count(XOR_SOURCE) != 1
         or args.count("-o") != 1
         or [
             x
@@ -105,14 +149,23 @@ def verify_xor_binding_capture(
         )
     ):
         raise ValueError("unexpected XOR compiler invocation")
+    source_args = [
+        (capture_root / arg).resolve(strict=False)
+        for arg in args
+        if Path(arg).name == "bindings.cpp"
+    ]
+    if source_args != [(capture_root / XOR_SOURCE).resolve(strict=False)]:
+        raise ValueError("XOR compiler source mismatch")
     index = args.index("-o") + 1
     if index >= len(args):
         raise ValueError("missing XOR object output")
-    obj = (repo / args[index]).resolve(strict=True)
+    obj = (capture_root / args[index]).resolve(strict=False)
+    obj_digest: object = record.get("object_sha256")
     if (
         str(obj) != record.get("object")
         or obj.name != "bindings.o"
-        or digest_bytes(obj.read_bytes()) != record.get("object_sha256")
+        or not isinstance(obj_digest, str)
+        or re.fullmatch(r"[0-9a-f]{64}", obj_digest) is None
     ):
         raise ValueError("XOR binding object mismatch")
     macros = record.get("predefined_macros")
@@ -124,7 +177,7 @@ def verify_xor_binding_capture(
     raw_tree: object = record.get("xor_one_row_ast")
     if not isinstance(raw_tree, dict):
         raise ValueError("missing XOR typed AST")
-    tree = cast(dict[str, Any], raw_tree)
+    tree = normalize_xor_source_locations(cast(dict[str, Any], raw_tree), capture_root)
     raw_params: object = tree.get("inner", [])
     if not isinstance(raw_params, list):
         raise ValueError("missing XOR typed parameters")
@@ -171,14 +224,14 @@ def verify_xor_binding_capture(
         path = Path(dep_path)
         if not path.is_absolute():
             raise ValueError("relative XOR dependency")
-        path = path.resolve(strict=True)
+        path = path.resolve(strict=False)
         if str(path) in seen:
             if seen[str(path)] != digest:
                 raise ValueError("conflicting XOR dependency")
             continue
         seen[str(path)] = digest
         try:
-            relative = path.relative_to(repo).as_posix()
+            relative = path.relative_to(capture_root).as_posix()
         except ValueError:
             identity = "external:" + digest_bytes(str(path).encode())
             actual = digest_bytes(path.read_bytes())
@@ -188,7 +241,7 @@ def verify_xor_binding_capture(
             actual = digest_bytes(
                 git_source_bytes(repo, "show", f"{commit}:{relative}")
             )
-            if digest_bytes(path.read_bytes()) != actual:
+            if digest_bytes((repo / relative).read_bytes()) != actual:
                 raise ValueError("live XOR project input changed")
         if actual != digest:
             raise ValueError("XOR dependency changed")
@@ -221,7 +274,9 @@ def verify_xor_binding_capture(
         or abi_options(link_args) != abi_options(args)
     ):
         raise ValueError("XOR link provenance mismatch")
-    link_cwd = Path(link["cwd"]).resolve(strict=True)
+    link_cwd = Path(link["cwd"])
+    if not link_cwd.is_absolute() or link_cwd.resolve(strict=False) != capture_root:
+        raise ValueError("XOR link source root mismatch")
     object_args = [
         (link_cwd / item).resolve(strict=False)
         for item in link_args

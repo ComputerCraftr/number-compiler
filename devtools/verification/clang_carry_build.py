@@ -145,6 +145,7 @@ def main() -> int:
                 args.compiler_sha256,
                 args.target,
                 expected_wheel_sha256=portable["wheel_sha256"],
+                engine_capture=record,
             )
             template = (
                 source

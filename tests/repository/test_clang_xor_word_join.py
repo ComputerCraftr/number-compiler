@@ -118,7 +118,9 @@ def test_xor_binding_join_rejects_tampering(
 
     monkeypatch.setattr(join, "wheel_package_bytes", wheel_members)
 
-    def verify(value: dict[str, Any], links: list[dict[str, Any]]) -> dict[str, Any]:
+    def verify(
+        value: dict[str, Any], links: list[dict[str, Any]], *, engine_root: Path = root
+    ) -> dict[str, Any]:
         return join.verify_xor_binding_capture(
             value,
             links,
@@ -129,6 +131,11 @@ def test_xor_binding_join_rejects_tampering(
             record["compiler_sha256"],
             "test-target",
             expected_wheel_sha256=_sha(wheel.read_bytes()),
+            engine_capture={
+                "cwd": str(engine_root),
+                "invocation_nonce": "nonce",
+                "compiler_sha256": record["compiler_sha256"],
+            },
         )
 
     assert verify(record, [link])["wheel_member"] == member
@@ -149,6 +156,56 @@ def test_xor_binding_join_rejects_tampering(
     modified_link = dict(link, xor_binding_object_sha256="0" * 64)
     with pytest.raises(ValueError, match="link provenance"):
         verify(record, [modified_link])
+
+    scratch = (tmp_path / "retired-build").resolve()
+    scratch.mkdir()
+    scratch.rmdir()
+    retired_obj = scratch / "build/bindings.o"
+    retired_output = scratch / output.name
+    for source in (_SOURCE, str(scratch / _SOURCE)):
+        retired = copy.deepcopy(record)
+        retired["cwd"] = str(scratch)
+        retired["object"] = str(retired_obj)
+        retired["argv"] = [
+            str(compiler),
+            "-std=c++20",
+            "-DNDEBUG",
+            "-DPY_SSIZE_T_CLEAN",
+            "-c",
+            source,
+            "-o",
+            str(retired_obj),
+        ]
+        for item, path in zip(retired["dependencies"], (_SOURCE, _HEADER), strict=True):
+            item["path"] = str(scratch / path)
+        retired["xor_one_row_ast"]["loc"]["file"] = str(scratch / _HEADER)
+        retired["xor_one_row_ast"]["loc"]["includedFrom"] = {
+            "file": str(scratch / _SOURCE)
+        }
+        retired_link = dict(
+            link,
+            cwd=str(scratch),
+            argv=[str(compiler), str(retired_obj), "-o", str(retired_output)],
+            xor_binding_object=str(retired_obj),
+            xor_compile_argv_sha256=_sha(
+                json.dumps(retired["argv"], separators=(",", ":")).encode()
+            ),
+            output=str(retired_output),
+        )
+        result = verify(retired, [retired_link], engine_root=scratch)
+        assert result["ast"]["loc"]["file"] == _HEADER
+        assert result["ast"]["loc"]["includedFrom"]["file"] == _SOURCE
+        bad = dict(retired_link, xor_binding_object_sha256="0" * 64)
+        with pytest.raises(ValueError, match="link provenance"):
+            verify(retired, [bad], engine_root=scratch)
+        with pytest.raises(ValueError, match="source root mismatch"):
+            verify(retired, [retired_link], engine_root=root)
+        external = copy.deepcopy(retired)
+        external["dependencies"].append(
+            {"path": str(tmp_path / "gone-external.h"), "sha256": "0" * 64}
+        )
+        with pytest.raises(FileNotFoundError):
+            verify(external, [retired_link], engine_root=scratch)
 
 
 def test_emitted_xor_theory_requires_exact_authenticated_bytes(
