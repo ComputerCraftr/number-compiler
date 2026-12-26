@@ -138,9 +138,64 @@ def test_projective_cli_separates_parity_and_count(
             assert "count" not in packet
 
 
+def test_rule90_phase_face_uses_forward_coordinates_without_rows(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from number_compiler.arithmetic.automata import lucas_rank
+    from number_compiler.arithmetic.automata.lucas_rank import MaskedFace
+    from number_compiler.sequences.antihydra.mahler_pow5_ordered_blocks import (
+        Pow5OrderedBlockSource,
+    )
+    from tests.sequences.antihydra.test_mahler_cf_lucas_carry import (
+        literal_projective_mask,
+    )
+
+    face = MaskedFace(5)
+    assert tuple(
+        bit for bit in range(16) if lucas_rank.rule90_source_point(face, bit)
+    ) == (0, 2, 8, 10)
+    assert tuple(
+        u for u in range(32) if lucas_rank.rule90_source_point(face, 2 * u)
+    ) == (0, 1, 4, 5)
+    expected = literal_projective_mask(8, 4, (0, 1), face)
+    assert expected == 21
+
+    def forbidden(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("phase-only query materialized a source row")
+
+    monkeypatch.setattr(lucas_rank, "rule90_source_window", forbidden)
+    monkeypatch.setattr(Pow5OrderedBlockSource, "row_digits", forbidden)
+    assert (
+        main(
+            [
+                *_BASE,
+                "--continued-fraction-defect",
+                "8,8,4,0,1,5,0,0",
+                "--max-observer-terms",
+                "4096",
+            ]
+        )
+        == 0
+    )
+    packet = json.loads(capsys.readouterr().out)["info"][
+        "arithmetic.continued-fraction"
+    ]
+    assert packet["authority_scope"] == "settled-projective-defect"
+    assert (packet["exponent"], packet["free_mask"], packet["fixed_mask"]) == (8, 5, 0)
+    assert packet["parity"] == expected & 1
+    assert 0 < packet["work"]["coefficient_work"] <= 4096
+    assert "matrix" not in packet and "digits" not in packet
+
+
 @pytest.mark.parametrize(
     "coordinates",
-    ["9,9,5,0,1,31,1,0", "9,9,5,1,0,31,32,0", "9,9,5,0,1,31,32,6", "8,9,5,0,1,31,32,0"],
+    [
+        "9,9,5,0,1,31,1,0",
+        "9,9,5,1,0,31,32,0",
+        "9,9,5,0,1,31,32,6",
+        "8,9,5,0,1,31,32,0",
+        "8,8,4,0,1,32,0,0",
+    ],
 )
 def test_invalid_projective_inlet(
     coordinates: str, capsys: pytest.CaptureFixture[str]

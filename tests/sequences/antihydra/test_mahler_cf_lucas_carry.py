@@ -27,7 +27,9 @@ def _point(word: int, width: int, p: int) -> int:
     return xx * pow(yy, -1, 5) % 5 if yy else 5
 
 
-def _literal(cut: int, width: int, rows: tuple[int, int], face: MaskedFace) -> int:
+def literal_projective_mask(
+    cut: int, width: int, rows: tuple[int, int], face: MaskedFace
+) -> int:
     result = 0
     for u in range(1 << (cut - 3)):
         if u & ~face.free != face.fixed:
@@ -84,7 +86,7 @@ def test_random_physical_faces() -> None:
         face = MaskedFace(free, fixed)
         with LedgerReservation(ledger, owner) as scratch:
             result = settled_lucas_defect(cut, cut, width, rows, face, scratch)
-        assert result.parity_mask == _literal(cut, width, rows, face)
+        assert result.parity_mask == literal_projective_mask(cut, width, rows, face)
     assert ledger.nodes == ledger.entries == 0
 
 
@@ -118,7 +120,7 @@ def test_live_source_owner_without_suffix_actions_and_rollback() -> None:
             side_effect=AssertionError("suffix acquisition"),
         ):
             result = block.lucas_projective_defect(8, 5, (0, 1), face)
-            assert result.parity_mask == _literal(8, 5, (0, 1), face)
+            assert result.parity_mask == literal_projective_mask(8, 5, (0, 1), face)
             with pytest.raises(BlockContextBudgetExceeded):
                 block.lucas_projective_defect(8, 5, (0, 1), face, max_work=50)
         assert (ledger.nodes, ledger.entries) == before
