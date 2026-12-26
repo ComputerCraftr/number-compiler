@@ -39,10 +39,12 @@ proof -
     fix i assume "possible_bit TYPE(nat) i"
     have hi: "bit x i \<Longrightarrow> i < 64"
       using bounded by (metis bit_take_bit_iff)
+    have mask_bit: "\<And>n. bit ((2::nat)^n - 1) i \<longleftrightarrow> i < n"
+      by (simp only: mask_eq_exp_minus_1[symmetric] bit_mask_iff possible_bit_nat True_and)
     have zero: "\<not> bit (x AND ((2^64-1) XOR (2^bits-1))) i"
       using clear by simp
     show "bit (take_bit bits x) i \<longleftrightarrow> bit x i"
-      using hi zero width by (auto simp: bit_simps mask_eq_exp_minus_1[symmetric])
+      using hi zero unfolding bit_take_bit_iff bit_and_iff bit_xor_iff mask_bit by blast
   qed
   show ?thesis using truncated by (simp only: take_bit_nat_eq_self_iff)
 qed
@@ -55,8 +57,8 @@ proof -
   have facts: "source < 2^64" "reflected < 2^64" "1 \<le> width" "width \<le> 20"
     "mode = 2 \<or> mode = 3" "inlet < mode"
     "(source OR reflected) AND ((2^64-1) XOR (2^(3*width)-1)) = 0"
-    using admitted unfolding clang_xor_selected_admitted_def clang_xor_selected_bits_def
-      clang_xor_selected_mask_def by (simp only: Let_def not_less not_le mult_1; blast)+
+    using admitted[unfolded clang_xor_selected_admitted_def clang_xor_selected_bits_def
+      clang_xor_selected_mask_def Let_def mult_1 not_less not_le] by blast+
   have bits: "3*width \<le> 64" using facts(4) by linarith
   have source_clear: "source AND ((2^64-1) XOR (2^(3*width)-1)) = 0"
   proof (rule bit_eqI)
