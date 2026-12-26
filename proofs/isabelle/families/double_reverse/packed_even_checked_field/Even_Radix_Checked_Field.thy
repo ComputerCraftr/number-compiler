@@ -77,10 +77,107 @@ proof -
     by (simp add: power_Suc; linarith)
 qed
 
+
+text \<open>A finite source trace follows the actual quotient and remainder
+checks, starting from the numerator of a proper fraction. The returned
+remainder closes the source period; no shortest-period claim is needed.\<close>
+lemma even_checked_trace_value:
+  fixes b q :: nat and digits :: "nat list" and r :: "nat \<Rightarrow> nat"
+  assumes steps: "\<And>j. j < length digits \<Longrightarrow>
+      digits ! j = (b * r j) div q \<and> r (Suc j) = (b * r j) mod q"
+    and within: "k \<le> length digits"
+  shows "q * even_owner_reverse_scan b 0 (take k digits) + r k = b^k * r 0"
+  using within
+proof (induction k)
+  case 0 then show ?case by simp
+next
+  case (Suc k)
+  have below: "k < length digits" using Suc.prems by simp
+  have prior: "k \<le> length digits" using below by simp
+  have old: "q * even_owner_reverse_scan b 0 (take k digits) + r k = b^k * r 0"
+    by (rule Suc.IH[OF prior])
+  have next: "b * r k = q * (digits ! k) + r (Suc k)"
+    using div_mult_mod_eq[of "b*r k" q] steps[OF below]
+    by (simp add: mult.commute add.commute)
+  have scan: "even_owner_reverse_scan b 0 (take (Suc k) digits) =
+      even_owner_reverse_scan b 0 (take k digits) * b + digits ! k"
+    by (simp add: take_Suc_conv_app_nth[OF below] even_owner_reverse_scan_value algebra_simps)
+  have calculation:
+      "q * (even_owner_reverse_scan b 0 (take k digits) * b + digits ! k) + r (Suc k) =
+        b * (q * even_owner_reverse_scan b 0 (take k digits) + r k)"
+    using next by (simp add: algebra_simps; linarith)
+  show ?case by (simp only: scan calculation old power_Suc; simp add: algebra_simps)
+qed
+
+lemma even_checked_first_return_ratio:
+  fixes b numerator q :: nat and digits :: "nat list" and r :: "nat \<Rightarrow> nat"
+  assumes base: "2 \<le> b" and proper: "0 < numerator" "numerator < q"
+    and nonempty: "digits \<noteq> []"
+    and start: "r 0 = numerator" and returned: "r (length digits) = numerator"
+    and steps: "\<And>j. j < length digits \<Longrightarrow>
+      digits ! j = (b * r j) div q \<and> r (Suc j) = (b * r j) mod q"
+  shows "real (even_owner_reverse_scan b 0 digits) /
+      real (b^(length digits)-1) = real numerator / real q"
+    and "even_owner_reverse_scan b 0 digits < b^(length digits)-1"
+proof -
+  let ?word = "even_owner_reverse_scan b 0 digits"
+  let ?scale = "b^(length digits)-1"
+  have qpos: "0 < q" using proper by linarith
+  have length: "0 < length digits" using nonempty by simp
+  have pow: "1 < b^(length digits)" by (rule one_less_power) (use base length in auto)
+  have scale: "0 < ?scale" using pow by simp
+  have trace: "q * ?word + numerator = b^(length digits) * numerator"
+    using even_checked_trace_value[OF steps, of "length digits"] start returned by simp
+  have decomposition: "b^(length digits) = ?scale + 1" using pow by arith
+  have identity: "q * ?word = numerator * ?scale"
+    using trace decomposition by (simp add: algebra_simps; linarith)
+  have cast: "real ?word * real q = real numerator * real ?scale"
+    using identity by (simp only: of_nat_mult[symmetric] mult.commute)
+  have qreal: "(real q) \<noteq> 0" using qpos by simp
+  have sreal: "(real ?scale) \<noteq> 0" using scale by simp
+  have result: "0 + real ?word / real ?scale = real numerator / real q"
+    by (rule even_checked_fractional_ratio[where whole=0 and remainder="real numerator", OF qreal sreal])
+       (use cast in simp_all)
+  show "real ?word / real ?scale = real numerator / real q" using result by simp
+  have strict: "numerator * ?scale < q * ?scale"
+    by (rule mult_strict_right_mono[OF proper(2) scale])
+  have "?word * q < ?scale * q" using strict identity by (simp add: mult.commute)
+  then show "?word < ?scale" by simp
+qed
+
+lemma even_checked_trace_digit_carry:
+  fixes m d q b :: nat and digits :: "nat list" and r :: "nat \<Rightarrow> nat"
+  assumes m: "0 < m" and d: "0 < d" and base: "b = m*d" and q: "0 < q"
+    and at: "j < length digits" and bound: "r j < q" and incoming: "incoming < m"
+    and digit: "digits ! j = (b * r j) div q"
+  shows "digits ! j < b" "digits ! j div d < m"
+    "(m*(digits ! j)+incoming) div b = digits ! j div d"
+    "(m*(digits ! j)+incoming) mod b = m*(digits ! j mod d)+incoming"
+proof -
+  have bpos: "0 < b" using m d base by simp
+  have product: "b * r j < b * q" by (rule mult_strict_left_mono[OF bound bpos])
+  have digit_bound: "digits ! j < b" using product q unfolding digit
+    by (simp add: div_less_iff_less_mult mult.commute)
+  show "digits ! j < b" by (rule digit_bound)
+  have bound_md: "digits ! j < m*d" using digit_bound base by simp
+  show "digits ! j div d < m" by (rule even_h_port_quotient_bound[OF d bound_md])
+  show "(m*(digits ! j)+incoming) div b = digits ! j div d"
+    "(m*(digits ! j)+incoming) mod b = m*(digits ! j mod d)+incoming"
+    unfolding base by (rule generic_even_carry_quotient_and_digit[OF m d incoming])+
+qed
+
+lemma even_checked_first_return_wrap:
+  assumes "digits \<noteq> []"
+  shows "even_period_output m d units [] digits (length digits) =
+    even_open_triple m d (last digits) (digits ! 0) (digits ! (1 mod length digits))"
+  using even_period_wrap_seam[where prefix="[]" and m=m and d=d and units=units, OF assms] by simp
+qed
+
 ML \<open>
   val checked = @{thms even_checked_right_raw_field
     even_checked_reduction_preserves_ratio even_checked_fractional_ratio
-    even_checked_ratio_with_source_wrap
+    even_checked_ratio_with_source_wrap even_checked_trace_value
+    even_checked_first_return_ratio even_checked_trace_digit_carry even_checked_first_return_wrap
     even_checked_product_power_bound even_checked_sum_power_bound};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Untrusted open-period checked field";
