@@ -78,9 +78,10 @@ proof (rule rail4_terminal_retained)
     have subset: "set (V ! i) \<subseteq> set (rail4_initial ! i)"
       using included ix unfolding rail4_included_def list_all_iff by auto
     have lhs: "rail4_iterate 192 ! i = set (V ! i)"
-      using final ix by simp
+      using arg_cong[OF final(1), of "\<lambda>rows. rows ! i"] final(2) ix by simp
     have rhs: "seed196_anchor ! i = set (rail4_initial ! i)"
-      using rail4_initial_exact rail4_initial_length ix by simp
+      using arg_cong[OF rail4_initial_exact, of "\<lambda>rows. rows ! i"]
+        rail4_initial_length ix by simp
     show "rail4_iterate 192 ! i \<subseteq> seed196_anchor ! i"
       using subset by (simp only: lhs rhs)
   qed
