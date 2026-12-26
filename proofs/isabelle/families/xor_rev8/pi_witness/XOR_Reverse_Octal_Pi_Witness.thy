@@ -39,10 +39,9 @@ definition octal_pi_120_witness2 :: octal_issuer_witness where
       band_pairs = [(1,6)], returned_digits = [5], incoming_carry = 0\<rparr>"
 
 definition octal_pi_120_witness3 :: octal_issuer_witness where
-  "octal_pi_120_witness3 =
-    \<lparr>whole_lsd = [3,7,1], fraction_msd = [1,1,0,3,7,5,5,2],
-      first_product_lsd = [3,5,3,4], lower_prefix_msd = [4],
-      band_pairs = [(0,2)], returned_digits = [7], incoming_carry = 1\<rparr>"
+  "octal_pi_120_witness3 = octal_pi_120_witness2
+    \<lparr>first_product_lsd := [3,5,3,4], lower_prefix_msd := [4],
+      band_pairs := [(0,2)], returned_digits := [7], incoming_carry := 1\<rparr>"
 
 lemma octal_pi_120_witness_floor:
   assumes "w = octal_pi_120_witness2 \<or> w = octal_pi_120_witness3"
@@ -115,7 +114,7 @@ proof -
       (octal_fixed_reflect 3 (octal_first_xor_sheet 3 3
         (octal_source_sheet (120 + pi) 3 (octal_integer_digit (120 + pi))))) 0 1 [4] [(0,2)] [7] = Some [7]"
     using octal_issuer_checked_band_transfer[OF octal_pi_120_core(2) binding3]
-    by (simp add: octal_pi_120_witness3_def three)
+    by (simp add: octal_pi_120_witness2_def octal_pi_120_witness3_def three)
 qed
 
 lemma octal_pi_120_reversed_marker:
