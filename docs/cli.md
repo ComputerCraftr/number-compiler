@@ -41,6 +41,27 @@ groups term selection, presentation, resource limits, and
 observation controls. The observation groups reflect the registered scope of
 each control. Shared controls appear once, even when several views consume them.
 
+## Pascal rows and reversal components
+
+Starting from 1, Rule 60 takes the XOR of the current row with its one-bit
+left shift. Translated Rule 90 shifts by two bits. Row 3 gives 15 and 85,
+respectively. A primality request can identify a proper Fermat factor from
+the row index alone. A single selected factor beyond the checking budget
+gives an unknown result.
+
+```sh
+number-compiler rule60 --nth 3
+number-compiler rule90 --nth 3 --no-value --info number-theory.primality --format json
+number-compiler 2rev10 --seed 17781568 --nth 0 --no-value --info temporal.scc --format json
+number-compiler 5rev10 --seed 2580003 --nth 0 --no-value --info temporal.scc --format json
+```
+
+The SCC report shows strongly connected components and exits in a bounded
+candidate graph. The double-reverse graph tracks both borders. Five-reverse
+uses a three-digit prefix and conditional inlet choices. The separate
+`source_guard` describes the literal seed at tick zero. A cycle in either
+graph alone cannot authorize skipping physical steps.
+
 ## Exact rational `2rev10` seeds
 
 Choose an even physical tick for a fractional seed. These examples
@@ -859,14 +880,16 @@ The ordinary `temporal.open-ring` demand retains its 32-F-step limit.
 | `2rev6` | `iterations` | `--seed` | `metrics` | — |
 | `3rev6` | `iterations` | `--seed` | `metrics` | — |
 | `2rev14` | `iterations` | `--seed` | `metrics` | — |
-| `2rev10` | `iterations` | `--seed` | `temporal`, `metrics`, `temporal.matrix`, `temporal.closed-form`, `arithmetic.hasse`, `arithmetic.modular`, `temporal.accumulator`, `temporal.clock`, `temporal.carry-safety`, `spatial.stencil`, `spatial.digit-band`, `spatial.hermite`, `temporal.bank`, `temporal.open-ring`, `temporal.birth-layers`, `spatial.pair-bank`, `spatial.bank-morphism`, `spatial.bank-window`, `temporal.grammar`, `temporal.radix-walsh`, `arithmetic.radix25-shift`, `temporal.matrix.trace` | — |
-| `5rev10` | `iterations` | `--seed` | `temporal`, `metrics`, `temporal.bank`, `arithmetic.modular`, `arithmetic.hasse`, `temporal.closed-form`, `temporal.matrix`, `spatial.digit-band`, `spatial.hermite`, `temporal.matrix.trace` | — |
+| `2rev10` | `iterations` | `--seed` | `temporal`, `metrics`, `temporal.matrix`, `temporal.closed-form`, `arithmetic.hasse`, `arithmetic.modular`, `temporal.accumulator`, `temporal.clock`, `temporal.carry-safety`, `temporal.scc`, `spatial.stencil`, `spatial.digit-band`, `spatial.hermite`, `temporal.bank`, `temporal.open-ring`, `temporal.birth-layers`, `spatial.pair-bank`, `spatial.bank-morphism`, `spatial.bank-window`, `temporal.grammar`, `temporal.radix-walsh`, `arithmetic.radix25-shift`, `temporal.matrix.trace` | — |
+| `5rev10` | `iterations` | `--seed` | `temporal`, `metrics`, `temporal.bank`, `temporal.scc`, `arithmetic.modular`, `arithmetic.hasse`, `temporal.closed-form`, `temporal.matrix`, `spatial.digit-band`, `spatial.hermite`, `temporal.matrix.trace` | — |
 | `xor2rev8` | `iterations` | `--seed` | `spatial.digit-band`, `spatial.hermite`, `metrics` | — |
 | `xor3rev8` | `iterations` | `--seed` | `spatial.digit-band`, `spatial.hermite`, `metrics` | — |
 | `collatz` | `physical_iterations` | `--seed`, `--radix` | `temporal`, `metrics`, `temporal.matrix`, `temporal.clock`, `temporal.accumulator`, `temporal.diagonal-carry`, `temporal.carry-bellman`, `temporal.carry-hermite`, `temporal.macro`, `temporal.innovation-borrow`, `arithmetic.normalized-residue`, `temporal.matrix.trace` | `temporal`, `temporal.clock`, `arithmetic.modular`, `arithmetic.twisted`, `arithmetic.hasse`, `arithmetic.hensel`, `arithmetic.tropical`, `arithmetic.factor`, `safety.execution` |
 | `antihydra` | `macro_returns_after_startup` | — | `temporal`, `metrics`, `temporal.matrix`, `arithmetic.raw-suffix`, `safety.seed-exclusion`, `safety.seed-count`, `safety.seed-range`, `arithmetic.borrow-span`, `safety.ledger`, `safety.certificate`, `temporal.clock`, `arithmetic.modular`, `spatial.tape`, `arithmetic.twisted`, `temporal.spacetime`, `temporal.diagonal-carry`, `arithmetic.hasse`, `arithmetic.gain-hasse`, `arithmetic.normalized-residue`, `arithmetic.hensel`, `arithmetic.mahler`, `arithmetic.continued-fraction`, `temporal.macro`, `arithmetic.tropical`, `arithmetic.factor`, `temporal.matrix.trace` | — |
 | `comma` | `oeis_index` | — | `temporal`, `metrics`, `temporal.clock`, `arithmetic.tropical`, `safety.certificate` | — |
 | `prime` | `prime_index` | `--start` | `metrics`, `arithmetic.hex-carry` | — |
+| `rule60` | `iterations` | — | `metrics`, `number-theory.primality`, `number-theory.factor` | — |
+| `rule90` | `iterations` | — | `metrics`, `number-theory.primality`, `number-theory.factor` | — |
 | `fermat` | `fermat_index` | — | `temporal`, `metrics`, `temporal.matrix`, `number-theory.primality`, `number-theory.factor`, `number-theory.root`, `temporal.matrix.trace` | — |
 | `mersenne` | `mersenne_exponent` | — | `temporal`, `metrics`, `temporal.matrix`, `number-theory.primality`, `number-theory.factor`, `number-theory.root`, `temporal.matrix.trace` | — |
 | `comma-branches` | `comma_fork_index` | — | `metrics`, `safety.certificate` | — |
