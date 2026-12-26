@@ -177,8 +177,11 @@ def elaborate_relative_cell(tree: dict[str, Any]) -> str:
             item, complete = pending.pop()
             if isinstance(item, str):
                 rendered.append(item)
-            elif isinstance(item, tuple) and len(item) == 3:
-                operator, left, right = item
+            elif isinstance(item, tuple):
+                node = cast(tuple[object, ...], item)
+                if len(node) != 3:
+                    raise ValueError("malformed elaborated operator")
+                operator, left, right = node
                 if operator not in ("+", "*", "/", "%"):
                     raise ValueError("unsupported elaborated operator")
                 if complete:
@@ -189,7 +192,7 @@ def elaborate_relative_cell(tree: dict[str, Any]) -> str:
                         name = "clang_cxx_div" if operator == "/" else "clang_cxx_rem"
                         rendered.append(f"({name} {left_text} {right_text})")
                 else:
-                    pending.extend(((item, True), (right, False), (left, False)))
+                    pending.extend(((node, True), (right, False), (left, False)))
             else:
                 raise ValueError("invalid elaborated expression")
         if len(rendered) != 1:
