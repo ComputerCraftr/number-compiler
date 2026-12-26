@@ -130,6 +130,19 @@ def exercise(tmp: Path) -> None:
         run("git", "clone", "-q", "--no-local", str(remote), str(clone), cwd=tmp)
         stage("proof", old, old, clone, "temporary")
     print("verified all five main landing scopes")
+    if "--proof-format" in sys.argv:
+        lexer = Path("devtools/verification/isabelle_format/lexer.ML")
+        proof = linked / "proofs/isabelle/Example.thy"
+        for gap, refusal in (("\n\n", ""), ("\n\n\n", "new Isabelle whitespace")):
+            (linked / lexer).parent.mkdir(parents=True, exist_ok=True)
+            (linked / lexer).write_bytes((source / lexer).read_bytes())
+            proof.parent.mkdir(parents=True, exist_ok=True)
+            proof.write_text(f"theory Example imports Main begin{gap}end\n")
+            run("git", "add", str(lexer), str(proof), cwd=linked)
+            run(*commit, "test(proofs): check whitespace", cwd=linked)
+            tip = run("git", "rev-parse", "HEAD", cwd=linked)
+            stage("proof", old, tip, linked, refusal)
+            run("git", "reset", "--hard", new, cwd=linked)
     run(*check, old, new)
     run(*push, "HEAD:main", cwd=linked)
     # Each rejection exercises the real pre-push hook and the actual Stage 0

@@ -54,6 +54,11 @@ def preflight(scope: str, base: str, candidate: str) -> None:
         branch = git("symbolic-ref", "-q", "HEAD").decode()
         require_active_handoff(Path.cwd(), Path.cwd(), candidate, branch=branch)
     landing_identity(Path.cwd(), candidate, base)
+    if git("diff", "--name-only", base, candidate, "--", "proofs/isabelle"):
+        from devtools.checks.isabelle_format_ratchet import check_changed
+
+        if check_changed(Path.cwd(), base):
+            raise ValueError("new Isabelle whitespace violations")
     print(
         f"commit-policy verified {scope} {base}..{candidate}",
         file=sys.stderr,
