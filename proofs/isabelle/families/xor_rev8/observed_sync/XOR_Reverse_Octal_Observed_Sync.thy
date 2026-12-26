@@ -17,6 +17,54 @@ definition octal_issuer_shifted_sync ::
         0 (length (whole_lsd w)+offset)) n =
     octal_carry_run m (\<lambda>j. fraction_msd w ! (offset+j)) (incoming_carry w) n"
 
+text \<open>A checked high pair contains the first product residue and the
+common source digit. The checked output is that residue XOR the second one.
+The finite bounds below are the admitted octal multiplier and carry bounds;
+no claim about unchecked native output or source issuance is made.\<close>
+
+lemma octal_checked_high_residue:
+  assumes mode: "m = 2 \<or> m = 3" and digit: "d < 8"
+    and carries: "a < m" "b < m"
+  shows "(octal_product_digit m d a XOR octal_product_digit m d b = 0) \<longleftrightarrow> a = b"
+    and "(octal_product_digit m d a + 8 - (m*d mod 8)) mod 8 = a"
+proof -
+  have bounds: "a < 8" "b < 8" using mode carries by presburger+
+  have cancel: "(x XOR y = 0) \<longleftrightarrow> x = y" for x y :: nat
+  proof
+    assume eq: "x XOR y = 0"
+    show "x = y" by (rule bit_eqI) (use eq in \<open>metis bit_xor_iff bit_0\<close>)
+  qed simp
+  show "(octal_product_digit m d a XOR octal_product_digit m d b = 0) \<longleftrightarrow> a = b"
+    unfolding cancel octal_product_digit_def using bounds by presburger
+  show "(octal_product_digit m d a + 8 - (m*d mod 8)) mod 8 = a"
+    unfolding octal_product_digit_def using bounds by presburger
+qed
+
+lemma octal_checked_high_outlets:
+  assumes mode: "m = 2 \<or> m = 3" and digit: "d < 8"
+    and carries: "a < m" "b < m"
+  defines "left \<equiv> octal_product_digit m d a"
+    and "out \<equiv> left XOR octal_product_digit m d b"
+    and "recover \<equiv> (\<lambda>r. (r + 8 - (m*d mod 8)) mod 8)"
+  shows "(out = 0) \<longleftrightarrow> a = b"
+    and "octal_carry_step m d a = (m*d + recover left) div 8"
+    and "octal_carry_step m d b = (m*d + recover (left XOR out)) div 8"
+proof -
+  show "(out = 0) \<longleftrightarrow> a = b"
+    unfolding out_def left_def by (rule octal_checked_high_residue(1)[OF mode digit carries])
+  have first: "recover left = a"
+    unfolding recover_def left_def by (rule octal_checked_high_residue(2)[OF mode digit carries])
+  have second_residue: "left XOR out = octal_product_digit m d b"
+    unfolding out_def by (rule bit_eqI) (simp add: bit_xor_iff)
+  have second: "recover (left XOR out) = b"
+    unfolding recover_def second_residue
+    by (rule octal_checked_high_residue(2)[OF mode digit carries(2) carries(1)])
+  show "octal_carry_step m d a = (m*d + recover left) div 8"
+    by (simp add: first octal_carry_step_def)
+  show "octal_carry_step m d b = (m*d + recover (left XOR out)) div 8"
+    by (simp add: second octal_carry_step_def)
+qed
+
 lemma octal_issuer_shifted_whole_carry:
   assumes digits: "octal_issuer_source_digits w x integer"
     and bound: "offset \<le> length (fraction_msd w)"
@@ -202,7 +250,8 @@ proof -
 qed
 
 ML \<open>
-  val checked = @{thms octal_issuer_shifted_whole_carry octal_issuer_shifted_sync_runs
+  val checked = @{thms octal_checked_high_residue octal_checked_high_outlets
+    octal_issuer_shifted_whole_carry octal_issuer_shifted_sync_runs
     octal_issuer_shifted_sync_future octal_issuer_shifted_sync_from_floor
     octal_issuer_incoming_prefix octal_issuer_incoming_exact octal_shifted_sync_high_zero
     octal_issuer_shifted_sync_band_zero};
