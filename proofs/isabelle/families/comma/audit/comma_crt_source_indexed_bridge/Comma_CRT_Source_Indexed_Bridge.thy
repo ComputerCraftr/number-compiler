@@ -102,9 +102,109 @@ proof -
     by (rule comma_boundary_children_crt_order[OF refl])
 qed
 
+text \<open>Successive relations distinguish physical states by their actual
+source output and by their complete, ordered semantic children. This is a
+descending approximation; it does not assume an indexed class or a row
+binding. Finiteness proves stabilization, but the live bit and a usable
+resource bound are separate obligations.\<close>
+
+definition comma_crt_physical_label where
+  "comma_crt_physical_label summary q =
+    comma_future_reader_output_at
+      (comma_crt_source_output_reader summary comma_crt_checked_head_controls) q"
+
+primrec comma_crt_physical_refinement where
+  "comma_crt_physical_refinement summary 0 =
+    {(q,r). comma_boundary_valid q \<and> comma_boundary_valid r \<and>
+      comma_crt_physical_label summary q = comma_crt_physical_label summary r}"
+| "comma_crt_physical_refinement summary (Suc n) =
+    {(q,r) \<in> comma_crt_physical_refinement summary n.
+      list_all2 (\<lambda>q r. (q,r) \<in> comma_crt_physical_refinement summary n)
+        (comma_semantic_total_children q) (comma_semantic_total_children r)}"
+
+lemma comma_crt_physical_refinement_descends:
+  "comma_crt_physical_refinement summary (Suc n) \<subseteq>
+    comma_crt_physical_refinement summary n"
+  by auto
+
+lemma comma_crt_physical_refinement_valid:
+  assumes "(q,r) \<in> comma_crt_physical_refinement summary n"
+  shows "comma_boundary_valid q" "comma_boundary_valid r"
+  using assms
+  by (induction n) auto
+
+lemma comma_crt_physical_refinement_label:
+  assumes "(q,r) \<in> comma_crt_physical_refinement summary n"
+  shows "comma_crt_physical_label summary q = comma_crt_physical_label summary r"
+  using assms by (induction n) auto
+
+lemma comma_crt_physical_refinement_stable_ordered:
+  assumes stable: "comma_crt_physical_refinement summary (Suc n) =
+      comma_crt_physical_refinement summary n"
+    and member: "(q,r) \<in> comma_crt_physical_refinement summary n"
+  shows "comma_crt_physical_label summary q = comma_crt_physical_label summary r"
+    "list_all2 (\<lambda>q r. (q,r) \<in> comma_crt_physical_refinement summary n)
+      (comma_semantic_total_children q) (comma_semantic_total_children r)"
+  using comma_crt_physical_refinement_label[OF member] stable member by auto
+
+lemma comma_crt_valid_states_finite:
+  "finite {q :: comma_boundary_state. comma_boundary_valid q}"
+proof -
+  have domain: "{q :: comma_boundary_state. comma_boundary_valid q} \<subseteq>
+      (UNIV :: comma_boundary_kind set) \<times> ({2..9} \<times> {..<924})"
+    by (auto simp: comma_boundary_valid_def split: prod.splits)
+  have "finite ((UNIV :: comma_boundary_kind set) \<times> ({2..9} \<times> {..<924}))"
+    by simp
+  then show ?thesis using domain by (rule finite_subset)
+qed
+
+lemma comma_crt_physical_refinement_finite:
+  "finite (comma_crt_physical_refinement summary n)"
+proof -
+  have subset: "comma_crt_physical_refinement summary n \<subseteq>
+      {q. comma_boundary_valid q} \<times> {q. comma_boundary_valid q}"
+    using comma_crt_physical_refinement_valid by auto
+  have "finite ({q. comma_boundary_valid q} \<times> {q. comma_boundary_valid q})"
+    using comma_crt_valid_states_finite by simp
+  then show ?thesis using subset by (rule finite_subset)
+qed
+
+lemma comma_crt_physical_refinement_stabilizes:
+  "\<exists>n. comma_crt_physical_refinement summary (Suc n) =
+    comma_crt_physical_refinement summary n"
+proof (rule ccontr)
+  assume no: "\<not> (\<exists>n. comma_crt_physical_refinement summary (Suc n) =
+    comma_crt_physical_refinement summary n)"
+  have strict: "card (comma_crt_physical_refinement summary (Suc n)) <
+      card (comma_crt_physical_refinement summary n)" for n
+  proof -
+    have "comma_crt_physical_refinement summary (Suc n) <
+        comma_crt_physical_refinement summary n"
+      using comma_crt_physical_refinement_descends[of summary n] no by auto
+    then show ?thesis
+      by (rule psubset_card_mono[OF comma_crt_physical_refinement_finite])
+  qed
+  have bound: "card (comma_crt_physical_refinement summary n) + n \<le>
+      card (comma_crt_physical_refinement summary 0)" for n
+    by (induction n) (use strict in auto)
+  show False using bound[of "Suc (card (comma_crt_physical_refinement summary 0))"] by simp
+qed
+
+theorem comma_crt_physical_stable_congruence:
+  "\<exists>n. \<forall>q r. (q,r) \<in> comma_crt_physical_refinement summary n \<longrightarrow>
+    comma_crt_physical_label summary q = comma_crt_physical_label summary r \<and>
+    list_all2 (\<lambda>q r. (q,r) \<in> comma_crt_physical_refinement summary n)
+      (comma_semantic_total_children q) (comma_semantic_total_children r)"
+  using comma_crt_physical_refinement_stabilizes
+    comma_crt_physical_refinement_stable_ordered by blast
+
 ML \<open>
   val checked = @{thms comma_crt_registered_source_indexed_transport
-    comma_crt_registered_ordered_child_sources};
+    comma_crt_registered_ordered_child_sources
+    comma_crt_physical_refinement_descends comma_crt_physical_refinement_valid
+    comma_crt_physical_refinement_label comma_crt_physical_refinement_stable_ordered
+    comma_crt_valid_states_finite comma_crt_physical_refinement_finite
+    comma_crt_physical_refinement_stabilizes comma_crt_physical_stable_congruence};
   val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
     "registered source to indexed future" checked;
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)

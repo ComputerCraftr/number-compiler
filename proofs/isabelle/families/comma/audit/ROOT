@@ -369,7 +369,3 @@ session Comma_CRT_Source_Indexed_Bridge in "comma_crt_source_indexed_bridge" = C
   options [document = false, quick_and_dirty = false]
   sessions Comma_CRT_Source_Indexed_Transport
   theories Comma_CRT_Source_Indexed_Bridge
-
-session Comma_CRT_Physical_Refinement in "comma_crt_physical_refinement" = Comma_CRT_Source_Indexed_Bridge +
-  options [document = false, quick_and_dirty = false]
-  theories Comma_CRT_Physical_Refinement
