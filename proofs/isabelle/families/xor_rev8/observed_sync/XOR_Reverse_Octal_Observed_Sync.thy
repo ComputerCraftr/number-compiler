@@ -39,10 +39,22 @@ proof -
       then show "bit x n = bit y n" by (simp add: bit_xor_iff)
     qed
   qed simp
+  let ?r = "m*d mod 8"
+  have small: "?r < 8" by simp
+  have recover: "(octal_product_digit m d c + 8 - ?r) mod 8 = c" if le: "c < 8" for c
+  proof -
+    have "(octal_product_digit m d c + 8 - ?r) mod 8 =
+          ((?r+c) mod 8 + (8-?r)) mod 8"
+      unfolding octal_product_digit_def using small
+      by (simp only: mod_add_left_eq add_diff_assoc[OF less_imp_le[OF small]])
+    also have "... = (?r+c+(8-?r)) mod 8" by (rule mod_add_left_eq)
+    also have "... = (c+8) mod 8" using small by (simp only: add.commute[of ?r c] add.assoc add_diff_inverse[OF less_imp_le[OF small]])
+    also have "... = c" using le by simp
+    finally show ?thesis .
+  qed
   show "(octal_product_digit m d a XOR octal_product_digit m d b = 0) \<longleftrightarrow> a = b"
-    unfolding cancel octal_product_digit_def using bounds by presburger
-  show "(octal_product_digit m d a + 8 - (m*d mod 8)) mod 8 = a"
-    unfolding octal_product_digit_def using bounds by presburger
+    unfolding cancel using recover[OF bounds(1)] recover[OF bounds(2)] by metis
+  show "(octal_product_digit m d a + 8 - ?r) mod 8 = a" by (rule recover[OF bounds(1)])
 qed
 
 lemma octal_checked_high_outlets:
