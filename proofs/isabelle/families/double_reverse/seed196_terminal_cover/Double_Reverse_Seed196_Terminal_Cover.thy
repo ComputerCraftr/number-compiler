@@ -15,15 +15,22 @@ lemma rail4_image_componentwise:
   shows "rail4_componentwise (rail4_image right grow edge U) (rail4_image right grow edge V)"
 proof (unfold rail4_componentwise_def, intro allI impI)
   fix i :: nat assume ix: "i < 14"
+  have at_index: "map f [0..<14] ! i = f i" for f :: "nat \<Rightarrow> nat list set"
+    using ix by simp
+  have join_mono: "rail4_join r A B \<subseteq> rail4_join r C D"
+    if "A \<subseteq> C" "B \<subseteq> D" for A B C D r
+    using that unfolding rail4_join_def by blast
   have here: "U ! i \<subseteq> V ! i" using sub ix by (simp add: rail4_componentwise_def)
   have previous: "U ! (i-1) \<subseteq> V ! (i-1)" if "0 < i"
     using sub ix that by (auto simp: rail4_componentwise_def)
   have following: "U ! Suc i \<subseteq> V ! Suc i" if "i < 13"
     using sub that by (auto simp: rail4_componentwise_def)
   show "rail4_image right grow edge U ! i \<subseteq> rail4_image right grow edge V ! i"
+    unfolding rail4_image_def
+    apply (simp only: at_index)
     using here previous following ix
-    unfolding rail4_image_def rail4_join_def
-    by (auto simp: nth_map split: if_splits; (meson subsetD | arith))
+    by (cases "right \<and> \<not> grow"; cases "i=0"; cases "i=13";
+        auto intro!: join_mono image_mono; (blast | arith))
 qed
 
 lemma rail4_block_componentwise:
