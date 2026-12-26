@@ -58,7 +58,7 @@ proof -
   have second: "five_reverse_guarded_border_action middle_head middle_tail second =
       Some ((out_head, out_tail), 1)"
     using five_growing_border_inlet[OF middle(1,2,3) ports(2) second_growth] second_zero by simp
-  show ?thesis unfolding five_ordered_two_inlets_def by (simp only: first second option.case prod.case)
+  show ?thesis unfolding five_ordered_two_inlets_def by (simp add: first second)
 qed
 
 ML \<open>
