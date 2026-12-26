@@ -161,7 +161,6 @@ proof -
   show "repeating_pair_value whole x \<in> \<rat>" unfolding x_def by (rule repeating_pair_preserves_rational[OF pos])
 qed
 
-
 text \<open>The following arithmetic interface matches the checks on each
 proposed decimal source step and pair response. Source-language execution
 alignment remains a separate obligation.\<close>

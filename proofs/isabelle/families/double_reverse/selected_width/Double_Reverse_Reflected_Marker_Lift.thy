@@ -53,7 +53,6 @@ proof -
     using both by blast
 qed
 
-
 lemma reflected_digit_inverse:
   fixes current previous following :: "nat"
   assumes "current < 10" "previous < 10"
@@ -73,7 +72,6 @@ proof -
   show "(2 * (current mod 5) + previous div 5) mod 2 = previous div 5"
     using current previous by auto
 qed
-
 
 text \<open>The padded multiplication is the exact source operation used by
 \<^const>\<open>reflected_physical_word\<close>. These identities bind the incoming
@@ -118,7 +116,6 @@ proof -
     by (simp only: col1)
 qed
 
-
 lemma double_reverse_padded_source_append_zero:
   "reflected_padded_source (word @ [0]) index = reflected_padded_source word index"
   by (auto simp: reflected_padded_source_def nth_append; arith)
@@ -161,12 +158,10 @@ corollary double_reverse_physical_ordered_lift:
   using double_reverse_physical_reflection_seams(1)[OF assms]
   by (intro map_cong) auto
 
-
 text \<open>The parent-successor substitution below requires the actual
 successor cell and preserves the opposite threshold separately. The physical
 source must still authenticate its quiet/growth phase and the selected
 successor, including the next action. A marker match alone proves neither.\<close>
-
 
 lemma double_reverse_parent_successor_relative_sweep:
   fixes parent :: "int \<Rightarrow> nat" and index :: int and quiet :: nat

@@ -121,7 +121,6 @@ proof -
     front_calibrated_response[OF radix p, of "Suc t"] by simp
 qed
 
-
 lemma front_upstream_step:
   fixes source :: "int \<Rightarrow> nat" and j :: int
   assumes upstream:
@@ -230,8 +229,6 @@ next
   show ?case using local Suc.IH front_calibrated_response[OF radix phase, of ?t]
     by simp
 qed
-
-
 
 corollary front_one_step_physical_source:
   fixes source :: "int \<Rightarrow> nat" and k j :: int
