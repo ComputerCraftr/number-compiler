@@ -23,88 +23,126 @@ def _type(node: dict[str, Any]) -> str:
     return qualtype
 
 
-def _expr(node: dict[str, Any], names: dict[str, str], *, depth: int = 0) -> object:
-    if depth > 48:
-        raise ValueError("XOR AST expression exceeds depth budget")
-    kind = node.get("kind")
-    children = ast_children(node)
-    ty = _type(node)
-    if kind in ("ParenExpr", "ImplicitCastExpr", "CXXStaticCastExpr"):
-        if len(children) != 1:
-            raise ValueError("invalid XOR AST cast")
-        child_type = _type(children[0])
-        if kind == "ParenExpr" and ty != child_type:
-            raise ValueError("invalid XOR parenthesis type")
-        if kind == "ImplicitCastExpr":
-            cast = node.get("castKind")
-            if cast == "LValueToRValue":
-                if child_type.removeprefix("const ") != ty:
-                    raise ValueError("invalid XOR load type")
-            elif cast == "IntegralCast":
-                if not (
-                    (child_type in _U32 and ty in _U64)
-                    or (child_type in _U64 and ty in _U32)
-                    or (child_type == "int" and ty in _U32)
-                ):
-                    raise ValueError("unsupported XOR integer cast")
+def _expr(node: dict[str, Any], names: dict[str, str]) -> object:
+    pending: list[tuple[dict[str, Any], bool, int]] = [(node, False, 0)]
+    values: list[object] = []
+    visited = 0
+    while pending:
+        current, complete, depth = pending.pop()
+        visited += 1
+        if visited > 256 or depth > 48:
+            raise ValueError("XOR AST expression exceeds traversal budget")
+        kind = current.get("kind")
+        children = ast_children(current)
+        ty = _type(current)
+        if complete:
+            if kind == "BinaryOperator":
+                if len(values) < 2:
+                    raise ValueError("incomplete XOR binary expression")
+                right = values.pop()
+                left = values.pop()
+                values.append((current["opcode"], left, right))
+            elif kind == "MemberExpr":
+                if not values or values.pop() != "bounds":
+                    raise ValueError("unbound XOR geometry field")
+                values.append("bounds." + current["name"])
+            elif kind == "CallExpr":
+                if not values:
+                    raise ValueError("incomplete XOR extent call")
+                values.append(("bit_width", values.pop()))
             else:
-                raise ValueError("unsupported XOR implicit cast")
-        if kind == "CXXStaticCastExpr" and (
-            node.get("castKind") != "NoOp" or ty not in _U32
-        ):
-            raise ValueError("unsupported XOR explicit cast")
-        return _expr(children[0], names, depth=depth + 1)
-    if kind == "DeclRefExpr" and not children:
-        ref = node.get("referencedDecl", {})
-        ident = ref.get("id")
-        if ident not in names or ref.get("name") != names[ident] or _type(ref) != ty:
-            raise ValueError("unknown or mistyped XOR AST declaration")
-        return names[ident]
-    if kind == "IntegerLiteral" and not children and ty == "int":
-        value = node.get("value")
-        if value not in ("2", "3"):
-            raise ValueError("unexpected XOR literal")
-        return int(value)
-    if kind == "MemberExpr" and len(children) == 1:
-        name = node.get("name")
-        if name not in ("mask", "bits") or ty not in _U64 | _U32:
-            raise ValueError("unexpected XOR geometry field")
-        if _expr(children[0], names, depth=depth + 1) != "bounds":
-            raise ValueError("unbound XOR geometry field")
-        if (name == "mask" and ty not in _U64) or (name == "bits" and ty not in _U32):
-            raise ValueError("wrong XOR geometry type")
-        return "bounds." + name
-    if kind == "BinaryOperator" and len(children) == 2:
-        opcode = node.get("opcode")
-        if opcode not in ("+", "*", "^", "&", ">>", "/"):
-            raise ValueError("unsupported XOR AST operator")
-        operand_types = tuple(_type(child) for child in children)
-        if opcode in ("*", "^", "&"):
-            valid = ty in _U64 and all(item in _U64 for item in operand_types)
-        elif opcode == ">>":
-            valid = ty in _U64 and operand_types[0] in _U64 and operand_types[1] in _U32
-        elif opcode == "+":
-            valid = (ty in _U64 and all(item in _U64 for item in operand_types)) or (
-                ty == "int" and operand_types == ("int", "int")
-            )
+                raise ValueError("invalid XOR expression continuation")
+            continue
+        if kind in ("ParenExpr", "ImplicitCastExpr", "CXXStaticCastExpr"):
+            if len(children) != 1:
+                raise ValueError("invalid XOR AST cast")
+            child_type = _type(children[0])
+            if kind == "ParenExpr" and ty != child_type:
+                raise ValueError("invalid XOR parenthesis type")
+            if kind == "ImplicitCastExpr":
+                cast_kind = current.get("castKind")
+                if cast_kind == "LValueToRValue":
+                    if child_type.removeprefix("const ") != ty:
+                        raise ValueError("invalid XOR load type")
+                elif cast_kind == "IntegralCast":
+                    if not (
+                        (child_type in _U32 and ty in _U64)
+                        or (child_type in _U64 and ty in _U32)
+                        or (child_type == "int" and ty in _U32)
+                    ):
+                        raise ValueError("unsupported XOR integer cast")
+                else:
+                    raise ValueError("unsupported XOR implicit cast")
+            if kind == "CXXStaticCastExpr" and (
+                current.get("castKind") != "NoOp" or ty not in _U32
+            ):
+                raise ValueError("unsupported XOR explicit cast")
+            pending.append((children[0], False, depth + 1))
+        elif kind == "DeclRefExpr" and not children:
+            ref = current.get("referencedDecl", {})
+            ident = ref.get("id")
+            if (
+                ident not in names
+                or ref.get("name") != names[ident]
+                or _type(ref) != ty
+            ):
+                raise ValueError("unknown or mistyped XOR AST declaration")
+            values.append(names[ident])
+        elif kind == "IntegerLiteral" and not children and ty == "int":
+            value = current.get("value")
+            if value not in ("2", "3"):
+                raise ValueError("unexpected XOR literal")
+            values.append(int(value))
+        elif kind == "MemberExpr" and len(children) == 1:
+            name = current.get("name")
+            if name not in ("mask", "bits") or ty not in _U64 | _U32:
+                raise ValueError("unexpected XOR geometry field")
+            if (name == "mask" and ty not in _U64) or (
+                name == "bits" and ty not in _U32
+            ):
+                raise ValueError("wrong XOR geometry type")
+            pending.append((current, True, depth))
+            pending.append((children[0], False, depth + 1))
+        elif kind == "BinaryOperator" and len(children) == 2:
+            opcode = current.get("opcode")
+            if opcode not in ("+", "*", "^", "&", ">>", "/"):
+                raise ValueError("unsupported XOR AST operator")
+            operand_types = tuple(_type(child) for child in children)
+            if opcode in ("*", "^", "&"):
+                valid = ty in _U64 and all(item in _U64 for item in operand_types)
+            elif opcode == ">>":
+                valid = (
+                    ty in _U64 and operand_types[0] in _U64 and operand_types[1] in _U32
+                )
+            elif opcode == "+":
+                valid = (
+                    ty in _U64 and all(item in _U64 for item in operand_types)
+                ) or (ty == "int" and operand_types == ("int", "int"))
+            else:
+                valid = ty == "int" and operand_types == ("int", "int")
+            if not valid:
+                raise ValueError("wrong XOR arithmetic type")
+            pending.append((current, True, depth))
+            pending.append((children[1], False, depth + 1))
+            pending.append((children[0], False, depth + 1))
+        elif kind == "CallExpr" and len(children) == 2 and ty == "int":
+            callee = children[0]
+            nested = ast_children(callee)
+            if (
+                callee.get("kind") != "ImplicitCastExpr"
+                or callee.get("castKind") != "FunctionToPointerDecay"
+                or len(nested) != 1
+                or nested[0].get("kind") != "DeclRefExpr"
+                or nested[0].get("referencedDecl", {}).get("name") != "bit_width"
+            ):
+                raise ValueError("unsupported XOR extent call")
+            pending.append((current, True, depth))
+            pending.append((children[1], False, depth + 1))
         else:
-            valid = ty == "int" and operand_types == ("int", "int")
-        if not valid:
-            raise ValueError("wrong XOR arithmetic type")
-        return (opcode, *(_expr(c, names, depth=depth + 1) for c in children))
-    if kind == "CallExpr" and len(children) == 2 and ty == "int":
-        callee = children[0]
-        nested = ast_children(callee)
-        if (
-            callee.get("kind") != "ImplicitCastExpr"
-            or callee.get("castKind") != "FunctionToPointerDecay"
-            or len(nested) != 1
-            or nested[0].get("kind") != "DeclRefExpr"
-            or nested[0].get("referencedDecl", {}).get("name") != "bit_width"
-        ):
-            raise ValueError("unsupported XOR extent call")
-        return ("bit_width", _expr(children[1], names, depth=depth + 1))
-    raise ValueError("unsupported XOR AST expression")
+            raise ValueError("unsupported XOR AST expression")
+    if len(values) != 1:
+        raise ValueError("invalid XOR expression result")
+    return values[0]
 
 
 def elaborate_octal_one_row(tree: dict[str, Any]) -> tuple[str, str]:
@@ -186,24 +224,51 @@ def elaborate_octal_one_row(tree: dict[str, Any]) -> tuple[str, str]:
         raise ValueError("unexpected selected octal response")
 
     def render(value: object) -> str:
-        if isinstance(value, str):
-            if value in expressions:
-                return render(expressions[value])
-            return {"bounds.mask": "mask", "bounds.bits": "bits"}.get(value, value)
-        if not isinstance(value, tuple):
-            raise ValueError("unsupported XOR expression projection")
-        parts = cast(tuple[object, ...], value)
-        if len(parts) != 3:
-            raise ValueError("unsupported XOR expression projection")
-        op, lhs, rhs = parts
-        left, right = render(lhs), render(rhs)
-        if op in ("+", "*"):
-            return f"(({left} {op} {right}) mod 2^64)"
-        if op in ("^", "&"):
-            symbol = "XOR" if op == "^" else "AND"
-            return f"({left} {symbol} {right})"
-        if op == ">>":
-            return f"({left} div 2^{right})"
-        raise ValueError("unsupported XOR expression projection")
+        pending: list[tuple[object, bool, int]] = [(value, False, 0)]
+        values: list[str] = []
+        visited = 0
+        while pending:
+            current, complete, depth = pending.pop()
+            visited += 1
+            if visited > 256 or depth > 48:
+                raise ValueError("XOR expression projection exceeds traversal budget")
+            if complete:
+                parts = cast(tuple[object, ...], current)
+                if len(values) < 2:
+                    raise ValueError("incomplete XOR expression projection")
+                right = values.pop()
+                left = values.pop()
+                op = parts[0]
+                if op in ("+", "*"):
+                    values.append(f"(({left} {op} {right}) mod 2^64)")
+                elif op in ("^", "&"):
+                    symbol = "XOR" if op == "^" else "AND"
+                    values.append(f"({left} {symbol} {right})")
+                elif op == ">>":
+                    values.append(f"({left} div 2^{right})")
+                else:
+                    raise ValueError("unsupported XOR expression projection")
+                continue
+            if isinstance(current, str):
+                if current in expressions:
+                    pending.append((expressions[current], False, depth + 1))
+                else:
+                    values.append(
+                        {"bounds.mask": "mask", "bounds.bits": "bits"}.get(
+                            current, current
+                        )
+                    )
+                continue
+            if not isinstance(current, tuple):
+                raise ValueError("unsupported XOR expression projection")
+            parts = cast(tuple[object, ...], current)
+            if len(parts) != 3:
+                raise ValueError("unsupported XOR expression projection")
+            pending.append((parts, True, depth))
+            pending.append((parts[2], False, depth + 1))
+            pending.append((parts[1], False, depth + 1))
+        if len(values) != 1:
+            raise ValueError("invalid XOR expression projection")
+        return values[0]
 
     return render(expressions["digits"]), f"({render(actual[1])} mod 2^32)"

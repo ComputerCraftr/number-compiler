@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from devtools.checks.installed_distribution import wheel_package_bytes
+from devtools.runs import run_reported
 from devtools.verification.clang_carry_join import git_source_bytes, verify_portable
 from devtools.verification.clang_xor_word_ast import elaborate_octal_one_row
 from devtools.verification.clang_xor_word_join import XOR_HEADER, XOR_SOURCE
@@ -127,4 +128,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(run_reported(main))

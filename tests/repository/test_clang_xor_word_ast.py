@@ -50,6 +50,21 @@ def test_actual_octal_row_ast_and_mutations() -> None:
     with pytest.raises(ValueError):
         elaborate_octal_one_row(mistyped)
 
+    deep = copy.deepcopy(tree)
+    body = cast(list[dict[str, Any]], deep["inner"])[-1]
+    statements = cast(list[dict[str, Any]], body["inner"])
+    declaration = cast(list[dict[str, Any]], statements[0]["inner"])[0]
+    expression = cast(list[dict[str, Any]], declaration["inner"])[0]
+    for _ in range(60):
+        expression = {
+            "kind": "ParenExpr",
+            "type": {"qualType": "std::uint64_t"},
+            "inner": [expression],
+        }
+    declaration["inner"] = [expression]
+    with pytest.raises(ValueError, match="traversal budget"):
+        elaborate_octal_one_row(deep)
+
     source = (root / _HEADER).read_text()
     assert "source ^ product" in source
     modified = source.replace("source ^ product", "source | product", 1)
