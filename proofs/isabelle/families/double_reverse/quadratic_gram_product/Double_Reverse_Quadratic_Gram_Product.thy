@@ -24,5 +24,18 @@ fun certify lhs rhs left right binding lthy =
 end
 \<close>
 
+text \<open>Exercise the signed product owner across its first nonzero
+high and low limbs, then audit the checked product and its premises.\<close>
+definition quadratic_gram_boundary :: int where "quadratic_gram_boundary = 65537"
+local_setup \<open>Quadratic_Gram_Product.certify
+  @{term quadratic_gram_boundary} @{term quadratic_gram_boundary}
+  @{thm quadratic_gram_boundary_def} @{thm quadratic_gram_boundary_def}
+  @{binding quadratic_gram_boundary_product}\<close>
 
+ML \<open>
+  val checked = @{thms quadratic_gram_boundary_def quadratic_gram_boundary_product
+    height_product_split height_nat_int_product};
+  val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
+    then () else error "Untrusted Gram product helper";
+\<close>
 end
