@@ -108,6 +108,12 @@ text \<open>The phase index may wrap. The source advances in physical time even
 when the finite cover returns. Only the stable right step needs feedback
 from the aperture. The image may be enlarged by checked row inclusion.\<close>
 
+lemma rail_coupled_enlarge:
+  assumes "rail_coupled cut count buckets prefix chart"
+    and "\<And>i. i < count \<Longrightarrow> set (buckets i) \<subseteq> set (target i)"
+  shows "rail_coupled cut count target prefix chart"
+  using assms unfolding rail_coupled_def by blast
+
 theorem rail_coupled_phase_run:
   fixes right grow :: "'a \<Rightarrow> bool" and next_phase :: "'a \<Rightarrow> 'a"
     and buckets :: "'a \<Rightarrow> nat \<Rightarrow> nat list list"
@@ -185,13 +191,13 @@ next
     qed
   qed
   have lifted: "rail_coupled cut count (buckets (next_phase ?p)) (prefix (next_phase ?p)) ?out"
-    using step image[where p=?p] unfolding rail_coupled_def by blast
+    by (rule rail_coupled_enlarge[OF step], rule image, assumption)
   show ?case using lifted by (simp add: funpow.simps flip split: if_splits)
 qed
 
 ML \<open>
   val checked = @{thms rail_coupled_growing_bucket_def rail_growing_later_window rail_coupled_growing_right
-    rail_coupled_phase_run};
+    rail_coupled_enlarge rail_coupled_phase_run};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Untrusted growing rail windows";
 \<close>
