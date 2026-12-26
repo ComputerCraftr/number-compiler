@@ -74,6 +74,30 @@ proof -
       multiply64 product64 outlet32] .
 qed
 
+text \<open>Nonnegative signed source values can be converted to natural words
+without truncation. The CPython conversion and geometry branch still require
+a source-level binding.\<close>
+lemma clang_xor_selected_signed_source:
+  fixes source reflected :: int and width mode inlet :: nat
+  assumes nonnegative: "0 \<le> source" "0 \<le> reflected"
+    and extent: "source < int (2^(3*width))" "reflected < int (2^(3*width))"
+    and width: "1 \<le> width" "width \<le> 20"
+    and mode: "mode = 2 \<or> mode = 3" and inlet: "inlet < mode"
+  shows "int (nat source) = source \<and> int (nat reflected) = reflected"
+    and "clang_xor_word_outlet (nat reflected) mode inlet (3*width) =
+      (mode * nat reflected + inlet) div 2^(3*width)"
+proof -
+  have source: "nat source < 2^(3*width)"
+    using extent(1) nat_less_iff[OF nonnegative(1)] by simp
+  have reflected: "nat reflected < 2^(3*width)"
+    using extent(2) nat_less_iff[OF nonnegative(2)] by simp
+  show "int (nat source) = source \<and> int (nat reflected) = reflected"
+    using nonnegative by simp
+  show "clang_xor_word_outlet (nat reflected) mode inlet (3*width) =
+      (mode * nat reflected + inlet) div 2^(3*width)"
+    by (rule clang_xor_selected_guarded(2)[OF width mode inlet source reflected])
+qed
+
 lemma clang_xor_word_outlet_from_ordered_block:
   fixes source :: nat
   assumes source: "source < 2^64" and reflected: "reflected < 2^64"
@@ -125,7 +149,8 @@ qed
 ML \<open>
   val checked = @{thms clang_xor_word_digits_def clang_xor_word_outlet_def
     clang_xor_one_row_guarded_word clang_xor_word_outlet_from_ordered_block
-    clang_xor_one_row_single_column clang_xor_selected_guarded};
+    clang_xor_one_row_single_column clang_xor_selected_guarded
+    clang_xor_selected_signed_source};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Untrusted imported XOR row";
 \<close>
