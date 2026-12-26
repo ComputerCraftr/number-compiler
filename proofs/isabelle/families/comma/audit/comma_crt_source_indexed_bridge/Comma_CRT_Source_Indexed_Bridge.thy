@@ -320,18 +320,60 @@ lemma comma_crt_physical_refinement_trans:
     "(r,s) \<in> comma_crt_physical_refinement summary n"
   shows "(q,s) \<in> comma_crt_physical_refinement summary n"
   using assms
-  by (induction n arbitrary: q r s)
-    (auto simp: list_all2_conv_all_nth)
+proof (induction n arbitrary: q r s)
+  case 0
+  then show ?case by simp
+next
+  case (Suc n)
+  have qr: "(q,r) \<in> comma_crt_physical_refinement summary n"
+    and rs: "(r,s) \<in> comma_crt_physical_refinement summary n"
+    and left: "list_all2 (\<lambda>x y. (x,y) \<in> comma_crt_physical_refinement summary n)
+      (comma_semantic_total_children q) (comma_semantic_total_children r)"
+    and right: "list_all2 (\<lambda>x y. (x,y) \<in> comma_crt_physical_refinement summary n)
+      (comma_semantic_total_children r) (comma_semantic_total_children s)"
+    using Suc.prems by auto
+  have base: "(q,s) \<in> comma_crt_physical_refinement summary n"
+    by (rule Suc.IH[OF qr rs])
+  have lengths: "length (comma_semantic_total_children q) =
+      length (comma_semantic_total_children s)"
+    using list_all2_lengthD[OF left] list_all2_lengthD[OF right] by simp
+  have point: "(comma_semantic_total_children q ! i, comma_semantic_total_children s ! i)
+      \<in> comma_crt_physical_refinement summary n"
+    if bound: "i < length (comma_semantic_total_children q)" for i
+  proof -
+    have left_pair: "(comma_semantic_total_children q ! i,
+        comma_semantic_total_children r ! i) \<in> comma_crt_physical_refinement summary n"
+      by (rule list_all2_nthD[OF left bound])
+    have rb: "i < length (comma_semantic_total_children r)"
+      using bound list_all2_lengthD[OF left] by simp
+    have right_pair: "(comma_semantic_total_children r ! i,
+        comma_semantic_total_children s ! i) \<in> comma_crt_physical_refinement summary n"
+      by (rule list_all2_nthD[OF right rb])
+    show ?thesis by (rule Suc.IH[OF left_pair right_pair])
+  qed
+  have ordered: "list_all2 (\<lambda>x y. (x,y) \<in> comma_crt_physical_refinement summary n)
+      (comma_semantic_total_children q) (comma_semantic_total_children s)"
+    using lengths point by (simp add: list_all2_conv_all_nth)
+  show ?case using base ordered by simp
+qed
 
 lemma comma_crt_physical_refinement_equiv:
   assumes checked: "comma_semantic_summary_checked (comma_graph_summary_height summary)
       (comma_graph_summary_terminal summary)"
   shows "equiv {q. comma_boundary_valid q} (comma_crt_physical_refinement summary n)"
-  unfolding equiv_def refl_on_def sym_def trans_def
-  using comma_crt_physical_refinement_valid
-    comma_crt_physical_refinement_refl[OF checked]
-    comma_crt_physical_refinement_symmetric comma_crt_physical_refinement_trans
-  by blast
+proof (rule equivI)
+  show "comma_crt_physical_refinement summary n \<subseteq>
+      {q. comma_boundary_valid q} \<times> {q. comma_boundary_valid q}"
+    using comma_crt_physical_refinement_valid[where summary=summary and n=n] by auto
+  show "refl_on {q. comma_boundary_valid q} (comma_crt_physical_refinement summary n)"
+    unfolding refl_on_def using comma_crt_physical_refinement_refl[OF checked, where n=n] by auto
+  show "sym (comma_crt_physical_refinement summary n)"
+    unfolding sym_def using comma_crt_physical_refinement_symmetric[where summary=summary and n=n]
+    by blast
+  show "trans (comma_crt_physical_refinement summary n)"
+    unfolding trans_def using comma_crt_physical_refinement_trans[where summary=summary and n=n]
+    by blast
+qed
 
 theorem comma_crt_physical_quotient_observations:
   assumes checked: "comma_semantic_summary_checked (comma_graph_summary_height summary)
