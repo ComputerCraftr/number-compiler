@@ -1,7 +1,9 @@
 """New release receipts must survive cleanup of temporary worktrees."""
 
+import hashlib
 import os
 import stat
+import subprocess
 import tempfile
 from collections.abc import Callable
 from pathlib import Path
@@ -20,6 +22,73 @@ def test_serialized_volatile_references_are_rejected() -> None:
     assert not durable_receipts.contains_volatile_reference(
         '{"path": "/usr/include/x"}'
     )
+
+
+def test_active_handoff_requires_persistent_named_clean_source(tmp_path: Path) -> None:
+    parent = Path.home() / ".local/share/number-compiler/test-receipts"
+    parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with tempfile.TemporaryDirectory(prefix="handoff-", dir=parent) as name:
+        root = Path(name) / "source"
+        root.mkdir()
+
+        def git(*args: str) -> str:
+            return subprocess.check_output(
+                ("git", "-C", str(root), *args), text=True
+            ).strip()
+
+        git("init", "-q", "-b", "handoff-test")
+        git("config", "user.email", "fixture@example.invalid")
+        git("config", "user.name", "Fixture")
+        (root / "plan.txt").write_text("approved plan\n")
+        git("add", "plan.txt")
+        git("commit", "-q", "-m", "test: create handoff fixture")
+        revision = git("rev-parse", "HEAD")
+        digest = hashlib.sha256(b"approved plan\n").hexdigest()
+
+        def check(
+            *,
+            plan: Path | None = None,
+            plan_sha256: str | None = None,
+            archive_root: Path | None = None,
+        ) -> Path:
+            return durable_receipts.require_active_handoff(
+                root,
+                root,
+                revision,
+                branch="refs/heads/handoff-test",
+                plan=plan,
+                plan_sha256=plan_sha256,
+                archive_root=archive_root,
+            )
+
+        assert check(plan=Path("plan.txt"), plan_sha256=digest) == root.resolve()
+        with pytest.raises(ValueError, match="digest"):
+            check(plan=Path("plan.txt"), plan_sha256="0" * 64)
+        with pytest.raises(ValueError, match="archive"):
+            check(archive_root=root.parent)
+        with pytest.raises(ValueError, match="changed"):
+            durable_receipts.require_active_handoff(
+                root, root, "0" * 40, branch="refs/heads/handoff-test"
+            )
+        alias = tmp_path / "source"
+        alias.symlink_to(root, target_is_directory=True)
+        with pytest.raises(ValueError, match="temporary"):
+            durable_receipts.require_active_handoff(
+                root, alias, revision, branch="refs/heads/handoff-test"
+            )
+        with pytest.raises(ValueError, match="tracked"):
+            check(plan=Path("missing.txt"), plan_sha256=digest)
+        (root / "untracked.txt").write_text("dirty")
+        with pytest.raises(ValueError, match="dirty"):
+            check()
+        (root / "untracked.txt").unlink()
+        (root / "plan.txt").write_text("changed\n")
+        with pytest.raises(ValueError, match="dirty"):
+            check()
+        git("checkout", "--", "plan.txt")
+        git("checkout", "-q", "--detach")
+        with pytest.raises(ValueError, match="verified"):
+            check()
 
 
 def _example_worktree(*_args: object) -> bytes:

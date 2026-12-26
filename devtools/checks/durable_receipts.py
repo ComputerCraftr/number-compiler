@@ -8,6 +8,8 @@ import stat
 import subprocess
 from pathlib import Path
 
+from devtools.git_source import git_common_directory
+
 _FORBIDDEN = tuple(
     Path(p) for p in ("/tmp", "/private/tmp", "/var/folders", "/private/var/folders")
 )
@@ -72,15 +74,7 @@ def require_private_store(path: Path, repository: Path) -> Path:
     return root
 
 
-def require_durable_receipt_root(path: Path, repository: Path) -> Path:
-    """Reject temporary and all registered worktree paths, including aliases."""
-    lexical = _absolute(path)
-    canonical = lexical.resolve(strict=False)
-    for candidate in (lexical, canonical):
-        if any(
-            candidate == root or candidate.is_relative_to(root) for root in _FORBIDDEN
-        ):
-            raise ValueError("durable receipt path is under a temporary root")
+def _registered_worktrees(repository: Path) -> list[Path]:
     inventory = _git(repository, "worktree", "list", "--porcelain", "-z")
     roots: list[Path] = []
     for record in inventory.split(b"\0"):
@@ -91,6 +85,19 @@ def require_durable_receipt_root(path: Path, repository: Path) -> Path:
             )
     if not roots:
         raise ValueError("cannot identify registered Git worktrees")
+    return roots
+
+
+def require_durable_receipt_root(path: Path, repository: Path) -> Path:
+    """Reject temporary and all registered worktree paths, including aliases."""
+    lexical = _absolute(path)
+    canonical = lexical.resolve(strict=False)
+    for candidate in (lexical, canonical):
+        if any(
+            candidate == root or candidate.is_relative_to(root) for root in _FORBIDDEN
+        ):
+            raise ValueError("durable receipt path is under a temporary root")
+    roots = _registered_worktrees(repository)
     if any(
         canonical == root
         or canonical.is_relative_to(root)
@@ -101,6 +108,77 @@ def require_durable_receipt_root(path: Path, repository: Path) -> Path:
         raise ValueError("durable receipt path is inside a Git worktree")
     _inspect_secure_ancestors(lexical)
     return canonical
+
+
+def require_active_handoff(
+    repository: Path,
+    worktree: Path,
+    revision: str,
+    *,
+    branch: str,
+    plan: Path | None = None,
+    plan_sha256: str | None = None,
+    archive_root: Path | None = None,
+) -> Path:
+    """Verify a persistent, named, clean checkout before an active handoff."""
+    root = worktree.resolve(strict=True)
+    common = git_common_directory(root)
+    expected_common = git_common_directory(repository)
+    source_root = common.parent
+    archive = (
+        archive_root or source_root.with_name(source_root.name + "-run-archive")
+    ).resolve(strict=False)
+    for path in (_absolute(worktree), root, common):
+        if any(path == base or path.is_relative_to(base) for base in _FORBIDDEN):
+            raise ValueError("active handoff uses a temporary path")
+        if path == archive or path.is_relative_to(archive):
+            raise ValueError("active handoff uses an archive path")
+    if common != expected_common:
+        raise ValueError("active handoff belongs to a different Git repository")
+    registered = _registered_worktrees(root)
+    top = Path(os.fsdecode(_git(root, "rev-parse", "--show-toplevel")).strip()).resolve(
+        strict=True
+    )
+    if root != top or root not in registered:
+        raise ValueError("active handoff is not a registered worktree root")
+    if not branch.startswith("refs/heads/"):
+        raise ValueError("active handoff requires a named local branch")
+
+    def check_checkout() -> None:
+        try:
+            actual_branch = os.fsdecode(
+                _git(root, "symbolic-ref", "-q", "HEAD")
+            ).strip()
+            actual_revision = os.fsdecode(_git(root, "rev-parse", "HEAD")).strip()
+            dirty = _git(root, "status", "--porcelain", "--untracked-files=all")
+        except subprocess.CalledProcessError as error:
+            raise ValueError("active handoff checkout cannot be verified") from error
+        if actual_branch != branch or actual_revision != revision or dirty:
+            raise ValueError("active handoff checkout is detached, dirty, or changed")
+
+    check_checkout()
+    if (plan is None) != (plan_sha256 is None):
+        raise ValueError("active handoff plan and digest must be supplied together")
+    if plan is not None and plan_sha256 is not None:
+        if plan.is_absolute() or ".." in plan.parts or not plan.parts:
+            raise ValueError("active handoff plan must be a relative tracked path")
+        try:
+            _git(root, "ls-files", "--error-unmatch", "--", str(plan))
+            blob = _git(root, "show", f"HEAD:{plan.as_posix()}")
+        except subprocess.CalledProcessError as error:
+            raise ValueError("active handoff plan is not tracked at the tip") from error
+        candidate = root / plan
+        if (
+            candidate.is_symlink()
+            or not candidate.resolve(strict=True).is_relative_to(root)
+            or not candidate.is_file()
+            or candidate.read_bytes() != blob
+        ):
+            raise ValueError("active handoff plan differs from its tracked content")
+        if hashlib.sha256(blob).hexdigest() != plan_sha256:
+            raise ValueError("active handoff plan digest differs")
+    check_checkout()
+    return root
 
 
 def durable_receipt_root(repository: Path) -> Path:
