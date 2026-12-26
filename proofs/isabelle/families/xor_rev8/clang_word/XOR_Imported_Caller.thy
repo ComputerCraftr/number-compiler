@@ -40,7 +40,7 @@ proof -
     have hi: "bit x i \<Longrightarrow> i < 64"
       using bounded by (metis bit_take_bit_iff)
     have mask_bit: "\<And>n. bit ((2::nat)^n - 1) i \<longleftrightarrow> i < n"
-      by (simp only: mask_eq_exp_minus_1[symmetric] bit_mask_iff possible_bit_nat True_and)
+      by (simp only: mask_eq_exp_minus_1[symmetric] bit_mask_iff possible_bit_nat; blast)
     have zero: "\<not> bit (x AND ((2^64-1) XOR (2^bits-1))) i"
       using clear by simp
     show "bit (take_bit bits x) i \<longleftrightarrow> bit x i"
@@ -54,11 +54,19 @@ lemma clang_xor_selected_admission_bounds:
   shows "1 \<le> width" "width \<le> 20" "mode = 2 \<or> mode = 3"
     "inlet < mode" "source < 2^(3*width)" "reflected < 2^(3*width)"
 proof -
-  have facts: "source < 2^64" "reflected < 2^64" "1 \<le> width" "width \<le> 20"
-    "mode = 2 \<or> mode = 3" "inlet < mode"
-    "(source OR reflected) AND ((2^64-1) XOR (2^(3*width)-1)) = 0"
-    using admitted[unfolded clang_xor_selected_admitted_def clang_xor_selected_bits_def
-      clang_xor_selected_mask_def Let_def mult_1 not_less not_le] by blast+
+  note raw = admitted[unfolded clang_xor_selected_admitted_def]
+  note body = raw[THEN conjunct2, THEN conjunct2, THEN conjunct2, THEN conjunct2, THEN conjunct2]
+  note guards = body[unfolded Let_def clang_xor_selected_bits_def clang_xor_selected_mask_def mult_1_left]
+  note geometry = guards[THEN conjunct1, unfolded de_Morgan_disj]
+  note extent = guards[THEN conjunct2, THEN conjunct1]
+  note selected = guards[THEN conjunct2, THEN conjunct2, unfolded de_Morgan_disj]
+  have limits: "1 \<le> width" "width \<le> 20" "inlet < mode"
+    using geometry selected by (auto simp only: not_less not_le)
+  have multiplier: "mode = 2 \<or> mode = 3" using geometry selected by blast
+  have clear: "(source OR reflected) AND ((2^64-1) XOR (2^(3*width)-1)) = 0"
+    using extent by blast
+  note facts = raw[THEN conjunct1] raw[THEN conjunct2, THEN conjunct1]
+    limits(1,2) multiplier limits(3) clear
   have bits: "3*width \<le> 64" using facts(4) by linarith
   have source_clear: "source AND ((2^64-1) XOR (2^(3*width)-1)) = 0"
   proof (rule bit_eqI)
