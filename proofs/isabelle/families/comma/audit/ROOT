@@ -353,6 +353,10 @@ session Comma_CRT_North_Six in "comma_crt_north_six" = Comma_CRT_Known_Full_Head
   options [document = false, quick_and_dirty = false]
   theories Comma_CRT_North_Six
 
-session Comma_CRT_Paired_Heads in "comma_crt_paired_heads" = Comma_CRT_North_Six +
+session Comma_CRT_Zero_Six in "comma_crt_zero_six" = Comma_CRT_North_Six +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_CRT_Zero_Six
+
+session Comma_CRT_Paired_Heads in "comma_crt_paired_heads" = Comma_CRT_Zero_Six +
   options [document = false, quick_and_dirty = false]
   theories Comma_CRT_Paired_Heads
