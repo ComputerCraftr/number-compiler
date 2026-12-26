@@ -682,7 +682,10 @@ proof
       with branch.hyps(1) show False by contradiction
     qed
     show ?case
-    proof (rule comma_all_branches_terminate.branch[OF nonempty])
+    proof (rule comma_all_branches_terminate.branch)
+      show "comma_future_ordered_children (comma_crt_source_action_children summary)
+          (comma_crt_source_class summary q) \<noteq> []" by (rule nonempty)
+    next
       fix C assume "C \<in> set (comma_future_ordered_children
           (comma_crt_source_action_children summary) (comma_crt_source_class summary q))"
       then obtain child where child: "child \<in> set (comma_semantic_total_children q)"
@@ -700,7 +703,10 @@ next
       (comma_future_ordered_children (comma_crt_source_action_children summary))
       (comma_crt_source_class summary q)"
   show "comma_all_branches_terminate comma_semantic_total_children q"
-  proof (rule comma_ordered_class_termination[OF terminated valid])
+  proof (rule comma_ordered_class_termination[where
+      class_of="comma_crt_source_class summary" and admitted=comma_boundary_valid
+      and class_children="comma_future_ordered_children (comma_crt_source_action_children summary)",
+      OF terminated valid])
     fix r child
     assume admitted: "comma_boundary_valid r"
       and child: "child \<in> set (comma_semantic_total_children r)"
