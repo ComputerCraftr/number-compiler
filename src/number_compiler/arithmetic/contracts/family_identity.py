@@ -20,6 +20,8 @@ class FamilyId(StrEnum):
     ANTIHYDRA = "antihydra"
     A367620 = "a367620"
     PRIME = "prime"
+    RULE60 = "rule60"
+    RULE90 = "rule90"
     FERMAT = "fermat"
     MERSENNE = "mersenne"
 

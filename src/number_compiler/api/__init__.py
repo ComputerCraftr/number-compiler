@@ -43,6 +43,8 @@ if TYPE_CHECKING:
         MersenneTermQuery,
         PrimeTermQuery,
         ReverseAddTermQuery,
+        Rule60TermQuery,
+        Rule90TermQuery,
         TermQuery,
     )
     from number_compiler.api.xor_real import XorRealHighSupport, XorRealValue
@@ -64,6 +66,8 @@ __all__ = [
     "FamilyId",
     "FermatTermPayload",
     "FermatTermQuery",
+    "Rule60TermQuery",
+    "Rule90TermQuery",
     "FormulaTermPayload",
     "IndexEncoding",
     "IndexUnit",
@@ -105,6 +109,8 @@ _EXPORT_MODULES = {
     "FamilyId": "number_compiler.arithmetic.contracts.family_identity",
     "FermatTermPayload": "number_compiler.api.number_api",
     "FermatTermQuery": "number_compiler.api.query_types",
+    "Rule60TermQuery": "number_compiler.api.query_types",
+    "Rule90TermQuery": "number_compiler.api.query_types",
     "IndexEncoding": "number_compiler.api.observation_types",
     "IndexUnit": "number_compiler.api.observation_types",
     "FormulaTermPayload": "number_compiler.api.number_api",

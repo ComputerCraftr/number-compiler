@@ -12,6 +12,7 @@ from weakref import ref
 from number_compiler.api.comma_term import CommaTermPayload
 from number_compiler.api.elementary_payloads import (
     FermatTermPayload,
+    LucasWordPayload,
     MersenneTermPayload,
     ScalarTermPayload,
 )
@@ -336,6 +337,7 @@ TermPayload = (
     | AntihydraTermPayload
     | CommaTermPayload
     | FormulaTermPayload
+    | LucasWordPayload
     | FermatTermPayload
     | MersenneTermPayload
     | ScalarTermPayload
@@ -471,6 +473,7 @@ class ProjectedNumberTerm:
                 FormulaTermPayload,
                 FermatTermPayload,
                 MersenneTermPayload,
+                LucasWordPayload,
             ),
         ):
             return self.payload.digit(index)

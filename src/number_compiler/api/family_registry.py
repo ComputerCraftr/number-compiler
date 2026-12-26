@@ -58,6 +58,8 @@ from number_compiler.api.query_types import (
     MersenneTermQuery,
     PrimeTermQuery,
     ReverseAddTermQuery,
+    Rule60TermQuery,
+    Rule90TermQuery,
     Xor2Rev8TermQuery,
     Xor3Rev8TermQuery,
 )
@@ -679,6 +681,56 @@ _CAPABILITY_ENTRIES: dict[FamilyId, FamilySpec] = {
         scalar_value=AdapterBinding(
             "number_compiler.api.projections.prime_value", "value"
         ),
+    ),
+    FamilyId.RULE60: FamilySpec(
+        FamilyCapability(
+            IndexUnit.ITERATIONS,
+            (),
+            (
+                ObservationId.METRICS,
+                ObservationId.NUMBER_THEORY_PRIMALITY,
+                ObservationId.NUMBER_THEORY_FACTOR,
+            ),
+        ),
+        Rule60TermQuery,
+        AdapterBinding(
+            "number_compiler.api.projections.lucas_word", "project_lucas_word"
+        ),
+        _observation(
+            "prepare_noop",
+            "admit_noop",
+            "observe_lucas_primality",
+            module="number_compiler.api.lucas_word_observation",
+        ),
+        term_observation=ObservationValueBinding(
+            SpecialObservationOptions, ("max_candidate_bits",)
+        ),
+        observer_options=(("max_candidate_bits", OptionSpec(65, ())),),
+    ),
+    FamilyId.RULE90: FamilySpec(
+        FamilyCapability(
+            IndexUnit.ITERATIONS,
+            (),
+            (
+                ObservationId.METRICS,
+                ObservationId.NUMBER_THEORY_PRIMALITY,
+                ObservationId.NUMBER_THEORY_FACTOR,
+            ),
+        ),
+        Rule90TermQuery,
+        AdapterBinding(
+            "number_compiler.api.projections.lucas_word", "project_lucas_word"
+        ),
+        _observation(
+            "prepare_noop",
+            "admit_noop",
+            "observe_lucas_primality",
+            module="number_compiler.api.lucas_word_observation",
+        ),
+        term_observation=ObservationValueBinding(
+            SpecialObservationOptions, ("max_candidate_bits",)
+        ),
+        observer_options=(("max_candidate_bits", OptionSpec(65, ())),),
     ),
     FamilyId.FERMAT: FamilySpec(
         FamilyCapability(

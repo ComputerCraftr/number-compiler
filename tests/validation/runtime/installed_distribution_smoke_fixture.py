@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import sys
 import sysconfig
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from importlib.resources import files
 from importlib.util import find_spec
 from io import StringIO
@@ -22,6 +22,94 @@ def _replace(owner: object, name: str, value: object) -> None:
         object.__setattr__(owner, name, value)
 
 
+def _lucas_cli_controls() -> None:
+    """Exercise both installed rule families without lowering a huge word."""
+    from unittest.mock import patch
+
+    from number_compiler.api.cli import main
+    from number_compiler.api.elementary_payloads import LucasWordPayload
+
+    def query(*args: str) -> tuple[int, str, str]:
+        stdout, stderr = StringIO(), StringIO()
+        with redirect_stdout(stdout), redirect_stderr(stderr):
+            status = main(list(args))
+        return status, stdout.getvalue(), stderr.getvalue()
+
+    for family, value in (("rule60", "15"), ("rule90", "85")):
+        status, output, error = query(family, "--nth", "3")
+        assert (status, output.strip(), error) == (0, value, "")
+        status, output, error = query(
+            family, "--nth", "3", "--format", "json", "--max-output-bits", "3"
+        )
+        refusal = json.loads(output)
+        assert status == 2 and not error and refusal["status"] == "budget_exhausted"
+        status, output, error = query(
+            family, "--nth-power10", "0", "--format", "json", "--info", "metrics"
+        )
+        packet = json.loads(output)
+        assert (
+            status == 0
+            and not error
+            and packet["info"]["metrics"]["index"]
+            == {"encoding": "power10", "exponent": 0}
+        )
+    status, output, error = query(
+        "rule90", "--nth", "3", "--format", "symbolic", "--max-index-bits", "1"
+    )
+    assert status == 2 and not output and "max-index-bits" in error
+    status, output, error = query(
+        "rule90",
+        "--nth",
+        "16",
+        "--no-value",
+        "--format",
+        "json",
+        "--info",
+        "number-theory.primality",
+        "--max-candidate-bits",
+        "32",
+    )
+    assert status == 3 and not error
+    assert (
+        json.loads(output)["info"]["number-theory.primality"]["method"]
+        == "fermat-candidate-budget"
+    )
+    status, output, error = query(
+        "rule90",
+        "--nth",
+        "64",
+        "--no-value",
+        "--format",
+        "json",
+        "--info",
+        "number-theory.primality",
+    )
+    assert status == 3 and not error
+    assert json.loads(output)["info"]["number-theory.primality"]["status"] == "unknown"
+    huge = (1 << 100) | (1 << 90)
+    with patch.object(
+        LucasWordPayload, "materialize", side_effect=AssertionError("eager Lucas row")
+    ):
+        status, output, error = query(
+            "rule60",
+            "--nth",
+            str(huge),
+            "--no-value",
+            "--format",
+            "json",
+            "--info",
+            "number-theory.factor",
+        )
+        assert status == 0 and not error
+        factor = json.loads(output)["info"]["number-theory.factor"]
+        assert factor["classification"] == "composite"
+        assert factor["factor"] == {"family": "fermat", "index": 90}
+        status, output, error = query(
+            "rule90", "--nth", str(huge), "--format", "symbolic"
+        )
+        assert (status, output.strip(), error) == (0, f"rule90[{huge}]", "")
+
+
 def run() -> None:
     roots = tuple(
         Path(sysconfig.get_path(key)).resolve() for key in ("purelib", "platlib")
@@ -29,6 +117,7 @@ def run() -> None:
     assert api.__file__ is not None
     assert any(Path(api.__file__).resolve().is_relative_to(root) for root in roots)
     assert all(hasattr(api, name) for name in api.__all__)
+    _lucas_cli_controls()
     assert not hasattr(api, "ComposedBlockEffect")
     assert api.ReverseAddPoweredTerm(196, 0).digit(0) == 6
     for removed in ("classical_ceiling", "digit_power"):

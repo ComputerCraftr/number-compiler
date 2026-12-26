@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
+from number_compiler.arithmetic.automata.lucas_rank import (
+    MaskedFace,
+    rule90_source_point,
+)
 from number_compiler.arithmetic.contracts.exact_tree_context import source_reads_only
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 from number_compiler.arithmetic.fields.symbolic_extent import Extent
@@ -55,6 +59,47 @@ class MersenneTermPayload:
 
 
 @dataclass(frozen=True, slots=True)
+class LucasWordPayload:
+    """Forward Lucas source, with exact bounded lowering only on demand."""
+
+    index: int
+    spacing: int
+    face: MaskedFace = field(init=False, repr=False)
+
+    def __post_init__(self) -> None:
+        require_integer(self.index, "Lucas generation", 0)
+        if type(self.spacing) is not int or self.spacing not in (1, 2):
+            raise ValueError("invalid Lucas spacing")
+        if self.index.bit_length() > 4096:
+            raise ValueError("Lucas source exceeds 4096 bits")
+        object.__setattr__(self, "face", MaskedFace(self.index))
+
+    @property
+    def estimated_bit_length(self) -> int:
+        return self.spacing * self.index + 1
+
+    @source_reads_only
+    def digit(self, index: int) -> int:
+        index = require_integer(index, "digit coordinate")
+        if not 0 <= index < self.estimated_bit_length:
+            raise IndexError(index)
+        coordinate, remainder = divmod(index, self.spacing)
+        return rule90_source_point(self.face, 2 * coordinate) if remainder == 0 else 0
+
+    def materialize(self, *, max_bits: int) -> int:
+        max_bits = require_integer(max_bits, "output bit cap", 0)
+        if self.estimated_bit_length > max_bits:
+            raise ValueError("Lucas word exceeds output bit cap")
+        remaining = self.index
+        product = 1
+        while remaining:
+            bit = remaining & -remaining
+            product *= 1 + (1 << (self.spacing * bit))
+            remaining ^= bit
+        return product
+
+
+@dataclass(frozen=True, slots=True)
 class ScalarTermPayload:
     value: int
 
@@ -72,4 +117,9 @@ class ScalarTermPayload:
         return int(self.value)
 
 
-__all__ = ["FermatTermPayload", "MersenneTermPayload", "ScalarTermPayload"]
+__all__ = [
+    "FermatTermPayload",
+    "MersenneTermPayload",
+    "LucasWordPayload",
+    "ScalarTermPayload",
+]

@@ -41,6 +41,7 @@ from number_compiler.sequences.power_numbers.numbers import (
 )
 
 if TYPE_CHECKING:
+    from number_compiler.arithmetic.automata.lucas_rank import MaskedFace
     from number_compiler.arithmetic.formula.symmetry_frame import (
         ReverseAddSymmetryLinearAction,
     )
@@ -52,6 +53,9 @@ if TYPE_CHECKING:
         SpecialBranchMask,
     )
     from number_compiler.sequences.power_numbers.germ import SpecialGermConstraintState
+    from number_compiler.sequences.power_numbers.lucas_word_primality import (
+        LucasWordPrimality,
+    )
     from number_compiler.sequences.power_numbers.theorem_query import (
         SpecialTheoremResolution,
     )
@@ -507,6 +511,30 @@ class CanonicalSequenceCompiler:
             collect_etale_factor=collect_etale_factor,
             max_factor_products=max_factor_products,
             max_candidate_bits=max_candidate_bits,
+        )
+
+    def resolve_rule60_primality(
+        self, face: MaskedFace, *, max_candidate_bits: int = 65
+    ) -> LucasWordPrimality:
+        """Classify the adjacent Rule 60 source using this theorem owner."""
+        from number_compiler.sequences.power_numbers.lucas_word_primality import (
+            lucas_word_primality,
+        )
+
+        return lucas_word_primality(
+            face, offset=0, max_candidate_bits=max_candidate_bits, compiler=self
+        )
+
+    def resolve_rule90_primality(
+        self, face: MaskedFace, *, max_candidate_bits: int = 65
+    ) -> LucasWordPrimality:
+        """Classify the translated spaced Rule 90 source."""
+        from number_compiler.sequences.power_numbers.lucas_word_primality import (
+            lucas_word_primality,
+        )
+
+        return lucas_word_primality(
+            face, offset=1, max_candidate_bits=max_candidate_bits, compiler=self
         )
 
     def project_special_branch_values(

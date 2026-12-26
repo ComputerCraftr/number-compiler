@@ -227,6 +227,28 @@ class PrimeTermQuery:
 
 
 @dataclass(frozen=True, slots=True)
+class _LucasWordTermQuery:
+    index: int
+    family: ClassVar[FamilyId]
+    selector: ClassVar[SelectorId] = SelectorId.NTH
+
+    def __post_init__(self) -> None:
+        require_query_integer(self.index, "index", 0, name="Lucas generation")
+        if self.index.bit_length() > 4096:
+            raise QueryOptionError("index", "Lucas source exceeds 4096 bits")
+
+
+@dataclass(frozen=True, slots=True)
+class Rule60TermQuery(_LucasWordTermQuery):
+    family: ClassVar[FamilyId] = FamilyId.RULE60
+
+
+@dataclass(frozen=True, slots=True)
+class Rule90TermQuery(_LucasWordTermQuery):
+    family: ClassVar[FamilyId] = FamilyId.RULE90
+
+
+@dataclass(frozen=True, slots=True)
 class FermatTermQuery:
     index: int
 
@@ -299,6 +321,8 @@ TermQuery: TypeAlias = (
     | AntihydraTermQuery
     | CommaTermQuery
     | PrimeTermQuery
+    | Rule60TermQuery
+    | Rule90TermQuery
     | FermatTermQuery
     | MersenneTermQuery
 )
@@ -394,6 +418,8 @@ _TERM_QUERY_TYPES = (
     AntihydraTermQuery,
     CommaTermQuery,
     PrimeTermQuery,
+    Rule60TermQuery,
+    Rule90TermQuery,
     FermatTermQuery,
     MersenneTermQuery,
 )
@@ -416,6 +442,8 @@ __all__ = [
     "Xor3Rev8TermQuery",
     "ExecutionQuery",
     "FirstPalindromeQuery",
+    "Rule60TermQuery",
+    "Rule90TermQuery",
     "FermatTermQuery",
     "MersenneTermQuery",
     "PrimeTermQuery",

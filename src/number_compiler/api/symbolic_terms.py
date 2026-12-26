@@ -45,6 +45,8 @@ class SymbolicExpression:
             return f"antihydra_arithmetic(source=blank)[{coordinate}]"
         if self.family is FamilyId.PRIME:
             return f"prime_at_or_after(start={self.parameter})[{coordinate}]"
+        if self.family in (FamilyId.RULE60, FamilyId.RULE90):
+            return f"{self.family}[{coordinate}]"
         if self.family is FamilyId.FERMAT:
             power = coordinate if index_text is None else f"({coordinate})"
             return f"2^(2^{power})+1"
