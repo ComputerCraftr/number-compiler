@@ -7,7 +7,7 @@ establish a C++-to-HOL theorem. Those are separate prerequisites.
 from typing import Any, cast
 
 
-def _children(node: dict[str, Any]) -> list[dict[str, Any]]:
+def ast_children(node: dict[str, Any]) -> list[dict[str, Any]]:
     value: object = node.get("inner", [])
     if not isinstance(value, list):
         raise ValueError("malformed AST children")
@@ -24,7 +24,7 @@ def _children(node: dict[str, Any]) -> list[dict[str, Any]]:
     return result
 
 
-def _no_macro(node: object) -> None:
+def check_no_macro(node: object) -> None:
     pending: list[object] = [node]
     visited = 0
     while pending:
@@ -64,7 +64,7 @@ def _expression(node: dict[str, Any], names: dict[str, str]) -> object:
             left = values.pop()
             values.append((current["opcode"], left, right))
             continue
-        children = _children(current)
+        children = ast_children(current)
         if current.get("type", {}).get("qualType") not in ("int", "const int"):
             raise ValueError("unsupported expression type")
         if kind in ("ParenExpr", "ImplicitCastExpr"):
@@ -95,7 +95,7 @@ def _expression(node: dict[str, Any], names: dict[str, str]) -> object:
 
 def check_relative_cell(tree: dict[str, Any]) -> None:
     """Check one exact typed expression tree; accept no alternative semantics."""
-    _no_macro(tree)
+    check_no_macro(tree)
     if (
         tree.get("kind") != "FunctionDecl"
         or tree.get("name") != "relative_cell"
@@ -103,7 +103,7 @@ def check_relative_cell(tree: dict[str, Any]) -> None:
         or tree.get("constexpr") is not True
     ):
         raise ValueError("unexpected function declaration")
-    children = _children(tree)
+    children = ast_children(tree)
     parameters = ("multiplier", "base", "left", "digit", "right")
     if len(children) != 6:
         raise ValueError("unexpected function arity")
@@ -119,7 +119,7 @@ def check_relative_cell(tree: dict[str, Any]) -> None:
             raise ValueError("unexpected parameter")
         names[node["id"]] = name
     body = children[5]
-    statements = _children(body)
+    statements = ast_children(body)
     if body.get("kind") != "CompoundStmt" or len(statements) != 3:
         raise ValueError("unexpected body")
     expected = (
@@ -132,11 +132,11 @@ def check_relative_cell(tree: dict[str, Any]) -> None:
         expected,
         strict=True,
     ):
-        declarations = _children(statement)
+        declarations = ast_children(statement)
         if statement.get("kind") != "DeclStmt" or len(declarations) != 1:
             raise ValueError("unsupported declaration")
         declaration = declarations[0]
-        values = _children(declaration)
+        values = ast_children(declaration)
         if (
             declaration.get("kind") != "VarDecl"
             or declaration.get("name") != name
@@ -149,7 +149,7 @@ def check_relative_cell(tree: dict[str, Any]) -> None:
             raise ValueError("unexpected intermediate")
         names[declaration["id"]] = name
     result = statements[2]
-    values = _children(result)
+    values = ast_children(result)
     if (
         result.get("kind") != "ReturnStmt"
         or len(values) != 1

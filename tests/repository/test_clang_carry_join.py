@@ -17,6 +17,7 @@ from devtools.verification.clang_carry_join import (
     verify_portable,
 )
 from tests.repository.test_clang_carry_ast import clang_ast_for_source
+from tests.repository.test_clang_carry_caller import dense_wave_ast
 
 
 def test_portable_capture_requires_exact_inputs(tmp_path: Path) -> None:
@@ -82,10 +83,18 @@ def test_portable_capture_requires_exact_inputs(tmp_path: Path) -> None:
         "compiler_sha256": compiler_sha,
         "target": "fixture-target",
         "version": version,
-        "argv": [str(compiler), "-std=c++20", "-c", SOURCE],
+        "argv": [
+            str(compiler),
+            "-std=c++20",
+            "-DNDEBUG",
+            "-DPY_SSIZE_T_CLEAN",
+            "-c",
+            SOURCE,
+        ],
         "environment": {},
         "predefined_macros": "#define __CHAR_BIT__ 8\n#define __SIZEOF_INT__ 4\n",
         "relative_cell_ast": ast,
+        "dense_wave_ast": dense_wave_ast(),
         "dependencies": [
             {"path": str(stage / name), "sha256": digest(data)}
             for name, data in ((HEADER, header), (SOURCE, source))
@@ -127,6 +136,10 @@ def test_portable_capture_requires_exact_inputs(tmp_path: Path) -> None:
         check(record, nonce="other")
     with pytest.raises(ValueError, match="compiler"):
         check(record, target="other-target")
+    bad_macro = copy.deepcopy(record)
+    bad_macro["argv"].append("-DNUMBER_COMPILER_REV10_DISPATCH_TEST")
+    with pytest.raises(ValueError, match="macro configuration"):
+        check(bad_macro)
     changed = copy.deepcopy(record)
     changed["dependencies"][0]["sha256"] = "0" * 64
     with pytest.raises(ValueError, match="dependency"):

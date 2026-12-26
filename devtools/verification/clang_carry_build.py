@@ -9,9 +9,11 @@ import hashlib
 import json
 import os
 import secrets
+import shlex
 import shutil
 import subprocess
 import sys
+import sysconfig
 import tempfile
 from pathlib import Path
 
@@ -21,6 +23,7 @@ from devtools.checks.durable_receipts import (
 )
 from devtools.runs import run_reported
 from devtools.verification.clang_carry_join import portable_capture
+from devtools.verification.clang_carry_link import verify_engine_links
 
 
 def main() -> int:
@@ -55,6 +58,17 @@ def main() -> int:
     ).stdout
     if head != args.commit or status:
         raise ValueError("package source does not match the clean requested commit")
+    configured_linker = os.environ.get("LDCXXSHARED") or sysconfig.get_config_var(
+        "LDCXXSHARED"
+    )
+    if not isinstance(configured_linker, str):
+        raise ValueError("missing configured C++ linker")
+    linker_words = shlex.split(configured_linker)
+    if not linker_words:
+        raise ValueError("empty C++ linker command")
+    linker_executable = shutil.which(linker_words[0])
+    if linker_executable is None or Path(linker_executable).resolve() != compiler:
+        raise ValueError("configured C++ linker differs from captured compiler")
     nonce = secrets.token_hex(32)
     with tempfile.TemporaryDirectory(
         prefix="clang-carry-job-", dir=output.parent
@@ -65,6 +79,7 @@ def main() -> int:
         environment = {
             **os.environ,
             "CXX": str(wrapper),
+            "LDCXXSHARED": shlex.join([str(wrapper), *linker_words[1:]]),
             "NC_CAPTURE_CXX": str(compiler),
             "NC_CAPTURE_DIR": str(capture_dir),
             "NC_CAPTURE_NONCE": nonce,
@@ -84,11 +99,16 @@ def main() -> int:
             env=environment,
             check=True,
         )
-        captures = list(capture_dir.glob("clang-carry-*.json"))
+        captures = list(capture_dir.glob("clang-carry-compile-*.json"))
         if len(captures) != 1:
             raise ValueError("expected exactly one fresh carry capture")
         raw = captures[0].read_bytes()
         record = json.loads(raw)
+        link_captures = list(capture_dir.glob("clang-carry-link-*.json"))
+        if len(link_captures) != 2:
+            raise ValueError("expected exactly two fresh native link captures")
+        link_bytes = [path.read_bytes() for path in link_captures]
+        links = [json.loads(data) for data in link_bytes]
         if hashlib.sha256(wrapper.read_bytes()).hexdigest() != wrapper_sha256:
             raise ValueError("capture wrapper changed during the package build")
         package = package_output / "checks/package_release"
@@ -105,6 +125,7 @@ def main() -> int:
             args.compiler_sha256,
             args.target,
         )
+        link_projection = verify_engine_links(record, links, wheels[0], nonce)
         if (
             verification.get("wheel_sha256") != portable["wheel_sha256"]
             or verification.get("wheel") != wheels[0].name
@@ -134,6 +155,10 @@ def main() -> int:
                 "scope": "scoped-native-package-diagnostic",
                 "wheel": retained_wheel.name,
                 "capture_sha256": hashlib.sha256(raw).hexdigest(),
+                "link_capture_sha256": sorted(
+                    hashlib.sha256(data).hexdigest() for data in link_bytes
+                ),
+                "engine_links": link_projection,
                 "capture_wrapper_sha256": wrapper_sha256,
                 "wheel_verification": semantic_verification,
                 "wheel_verification_sha256": hashlib.sha256(

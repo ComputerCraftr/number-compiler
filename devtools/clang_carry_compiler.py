@@ -55,6 +55,55 @@ def snapshot(compiler: Path, inspect: list[str]) -> tuple[list[dict[str, str]], 
     return files, macros
 
 
+def output_path(args: list[str]) -> Path:
+    """Accept only the unambiguous compiler output spelling used by the build."""
+    if args.count("-o") != 1:
+        raise ValueError("expected exactly one compiler output")
+    index = args.index("-o")
+    if index + 1 >= len(args) or args[index + 1].startswith("-"):
+        raise ValueError("missing compiler output")
+    return Path(args[index + 1]).resolve(strict=False)
+
+
+def write_record(directory: Path, kind: str, record: dict[str, object]) -> None:
+    fd, filename = tempfile.mkstemp(
+        prefix=f"clang-carry-{kind}-", suffix=".json", dir=directory
+    )
+    with os.fdopen(fd, "w", encoding="utf-8") as output:
+        json.dump(record, output, sort_keys=True)
+        output.write("\n")
+    print(f"clang carry {kind} capture: {filename}", file=sys.stderr)
+
+
+def link(compiler: Path, directory: Path, args: list[str], obj: Path) -> int:
+    if any(arg.startswith("@") for arg in args):
+        raise ValueError("link response files are not supported")
+    output = output_path(args)
+    before = hashlib.sha256(obj.read_bytes()).hexdigest()
+    completed = subprocess.run([str(compiler), *args], check=False)
+    if completed.returncode:
+        return completed.returncode
+    after = hashlib.sha256(obj.read_bytes()).hexdigest()
+    if before != after:
+        raise ValueError("shared object changed during linking")
+    write_record(
+        directory,
+        "link",
+        {
+            "schema": 1,
+            "invocation_nonce": os.environ.get("NC_CAPTURE_NONCE"),
+            "argv": [str(compiler), *args],
+            "cwd": os.getcwd(),
+            "compiler_sha256": hashlib.sha256(compiler.read_bytes()).hexdigest(),
+            "object": str(obj),
+            "object_sha256": after,
+            "output": str(output),
+            "output_sha256": hashlib.sha256(output.read_bytes()).hexdigest(),
+        },
+    )
+    return 0
+
+
 def main() -> int:
     compiler = Path(os.environ["NC_CAPTURE_CXX"])
     directory = Path(os.environ["NC_CAPTURE_DIR"])
@@ -66,6 +115,15 @@ def main() -> int:
         raise ValueError("capture compiler and existing directory must be absolute")
     args = sys.argv[1:]
     if not any(Path(arg).name == "reflected_multiply_engine.cpp" for arg in args):
+        objects = [
+            Path(arg).resolve(strict=False)
+            for arg in args
+            if Path(arg).name == "reflected_multiply_engine.o"
+        ]
+        if objects:
+            if len(objects) != 1 or "-c" in args:
+                raise ValueError("unexpected shared-object link invocation")
+            return link(compiler, directory, args, objects[0])
         return subprocess.run([str(compiler), *args], check=False).returncode
     inspect = inspection_args(args)
     before = snapshot(compiler, inspect)
@@ -83,13 +141,28 @@ def main() -> int:
     tree = json.loads(ast)
     if tree.get("kind") != "FunctionDecl" or tree.get("name") != "relative_cell":
         raise ValueError("expected exactly one relative_cell declaration")
+    caller_ast = run(
+        [
+            str(compiler),
+            *inspect,
+            "-fsyntax-only",
+            "-Xclang",
+            "-ast-dump=json",
+            "-Xclang",
+            "-ast-dump-filter=dense_wave",
+        ]
+    )
+    caller = json.loads(caller_ast)
+    if caller.get("kind") != "FunctionDecl" or caller.get("name") != "dense_wave":
+        raise ValueError("expected exactly one dense_wave declaration")
     completed = subprocess.run([str(compiler), *args], check=False)
     if completed.returncode:
         return completed.returncode
     files, macros = snapshot(compiler, inspect)
     if before != (files, macros):
         raise ValueError("compiler inputs changed during compilation")
-    record = {
+    obj = output_path(args)
+    record: dict[str, object] = {
         "schema": 1,
         "invocation_nonce": os.environ.get("NC_CAPTURE_NONCE"),
         "cwd": os.getcwd(),
@@ -112,15 +185,12 @@ def main() -> int:
         "target": run([str(compiler), "-dumpmachine"]).decode("utf-8").strip(),
         "predefined_macros": macros.decode("utf-8"),
         "relative_cell_ast": tree,
+        "dense_wave_ast": caller,
         "dependencies": files,
+        "object": str(obj),
+        "object_sha256": hashlib.sha256(obj.read_bytes()).hexdigest(),
     }
-    fd, filename = tempfile.mkstemp(
-        prefix="clang-carry-", suffix=".json", dir=directory
-    )
-    with os.fdopen(fd, "w", encoding="utf-8") as output:
-        json.dump(record, output, sort_keys=True)
-        output.write("\n")
-    print(f"clang carry capture: {filename}", file=sys.stderr)
+    write_record(directory, "compile", record)
     return 0
 
 
