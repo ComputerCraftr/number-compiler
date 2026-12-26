@@ -403,3 +403,7 @@ session Comma_Projected_Marker_Choice in "comma_projected_marker_choice" = Comma
   options [document = false, quick_and_dirty = false]
   sessions Comma_Physical_Depth_Marker
   theories Comma_Projected_Marker_Choice
+
+session Comma_Source_Cycle_Closure in "comma_source_cycle_closure" = Comma_Source_Cycle_Marker_Selection +
+  options [document = false, quick_and_dirty = false]
+  theories Comma_Source_Cycle_Closure
