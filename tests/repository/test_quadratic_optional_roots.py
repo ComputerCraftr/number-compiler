@@ -60,9 +60,11 @@ EXPECTED_OPTIONAL_SESSIONS = (
     "Double_Reverse_Quadratic_Y2_Lower",
     "Double_Reverse_Quadratic_Y2_Upper",
     "Double_Reverse_Quadratic_Y2_Interval",
+    "Double_Reverse_Quadratic_Y2_Inputs",
     "Double_Reverse_Quadratic_Y3_Lower",
     "Double_Reverse_Quadratic_Y3_Upper",
     "Double_Reverse_Quadratic_Y3_Interval",
+    "Double_Reverse_Quadratic_Y3_Inputs",
     "Double_Reverse_Quadratic_Y1_Error",
     "Double_Reverse_Quadratic_Y2_Error",
     "Double_Reverse_Quadratic_Y3_Error",
@@ -385,3 +387,8 @@ def test_quadratic_interval_bindings_keep_witnesses_independent() -> None:
         closure = set(session_dependency_closure(sessions, (target,)))
         assert {helper, f"Double_Reverse_Height_Bits{i}"} <= closure
         _assert_other_mask_prefixes_absent(closure, i)
+        inputs = f"Double_Reverse_Quadratic_Y{i}_Inputs"
+        assert by_name[inputs].parent == target
+        input_closure = set(session_dependency_closure(sessions, (inputs,)))
+        assert {target, "Double_Reverse_Height_Rows"} <= input_closure
+        _assert_other_mask_prefixes_absent(input_closure, i)

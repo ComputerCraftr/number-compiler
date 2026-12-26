@@ -763,3 +763,13 @@ session Double_Reverse_Quadratic_Y3_Interval in quadratic_y3_interval = Double_R
   options [document = false, quick_and_dirty = false]
   sessions Double_Reverse_Quadratic_Interval_Adapter
   theories Double_Reverse_Quadratic_Y3_Interval
+
+session Double_Reverse_Quadratic_Y2_Inputs in quadratic_y2_inputs = Double_Reverse_Quadratic_Y2_Interval +
+  options [document = false, quick_and_dirty = false]
+  sessions Double_Reverse_Height_Rows
+  theories Double_Reverse_Quadratic_Y2_Inputs
+
+session Double_Reverse_Quadratic_Y3_Inputs in quadratic_y3_inputs = Double_Reverse_Quadratic_Y3_Interval +
+  options [document = false, quick_and_dirty = false]
+  sessions Double_Reverse_Height_Rows
+  theories Double_Reverse_Quadratic_Y3_Inputs
