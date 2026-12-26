@@ -80,6 +80,24 @@ next
   then show ?case using comma_losing_levels_mono[of children states n] by auto
 qed
 
+text \<open>Dead means all branches terminate. Its closure quantifies over every
+ordered child, not merely one selected child.\<close>
+
+lemma comma_source_depth_dead_child:
+  assumes dead: "comma_source_depth children states q \<noteq> None"
+    and child: "r \<in> set (children q)"
+  shows "comma_source_depth children states r \<noteq> None"
+proof -
+  obtain n where depth: "comma_source_depth children states q = Some n"
+    using dead by (cases "comma_source_depth children states q") auto
+  have member: "q \<in> comma_losing_levels children states n"
+    using depth comma_source_depth_some by blast
+  have nonempty: "children q \<noteq> []" using child by auto
+  have "r \<in> comma_losing_levels children states n"
+    using comma_source_level_children[OF member nonempty] child by blast
+  then show ?thesis by (auto simp: comma_source_depth_none)
+qed
+
 lemma comma_source_level_fork:
   assumes admitted: "q \<in> states" and fork: "children q = [north,zero]"
   shows "q \<in> comma_losing_levels children states (Suc n) \<longleftrightarrow>
@@ -173,6 +191,18 @@ theorem comma_source_depth_fork:
       (Some a, Some b) \<Rightarrow> Some (Suc (max a b)) | _ \<Rightarrow> None)"
   using comma_source_depth_fork_some[where children=children, OF assms] comma_source_depth_fork_none[where children=children, OF assms]
   by (cases "comma_source_depth children states north"; cases "comma_source_depth children states zero") auto
+
+text \<open>At a fork nontermination yields at least one live child. Exactly
+one requires the separate exclusion of two live children.\<close>
+
+lemma comma_source_depth_live_fork:
+  assumes admitted: "q \<in> states" and fork: "children q = [north,zero]"
+  shows "comma_source_depth children states q = None \<longleftrightarrow>
+    (comma_source_depth children states north = None \<or>
+     comma_source_depth children states zero = None)"
+  using comma_source_depth_fork[OF admitted fork]
+  by (cases "comma_source_depth children states north";
+      cases "comma_source_depth children states zero") auto
 
 lemma comma_source_level_uniform_list:
   assumes "\<And>child. child \<in> set xs \<Longrightarrow> \<exists>n. child \<in> comma_losing_levels children states n"
@@ -306,6 +336,17 @@ corollary comma_crt_quotient_depth_termination:
     comma_all_branches_terminate comma_semantic_total_children q"
   using comma_crt_source_depth_correspondence[OF checked valid]
     comma_crt_physical_source_depth[OF checked valid] by simp
+
+corollary comma_crt_source_depth_dead_closed:
+  assumes dead: "comma_source_depth
+      (comma_future_ordered_children (comma_crt_source_action_children summary))
+      (comma_crt_source_classes summary) C \<noteq> None"
+    and child: "D \<in> set (comma_future_ordered_children
+      (comma_crt_source_action_children summary) C)"
+  shows "comma_source_depth
+      (comma_future_ordered_children (comma_crt_source_action_children summary))
+      (comma_crt_source_classes summary) D \<noteq> None"
+  by (rule comma_source_depth_dead_child[OF dead child])
 
 theorem comma_crt_source_depth_action:
   assumes checked: "comma_semantic_summary_checked (comma_graph_summary_height summary)
@@ -618,12 +659,14 @@ qed
 
 ML \<open>
   val facts = @{thms comma_source_level_mono comma_source_depth_some
-    comma_source_depth_none comma_source_level_children comma_source_level_fork
+    comma_source_depth_none comma_source_level_children comma_source_depth_dead_child
+    comma_source_level_fork comma_source_depth_live_fork
     comma_source_depth_terminal comma_source_depth_fork_some comma_source_depth_fork_none
     comma_source_depth_fork comma_source_level_uniform_list comma_source_termination_has_level
     comma_source_depth_termination comma_crt_source_level_correspondence
     comma_crt_source_depth_correspondence comma_crt_physical_source_depth
-    comma_crt_quotient_depth_termination comma_crt_source_depth_action
+    comma_crt_quotient_depth_termination comma_crt_source_depth_dead_closed
+    comma_crt_source_depth_action
     comma_source_fiber_step_mono comma_source_fibers_unfold comma_source_fibers_largest
     comma_source_quotient_children_closed comma_source_fibers_reflexive
     comma_source_fibers_observations comma_source_fibers_symmetric
