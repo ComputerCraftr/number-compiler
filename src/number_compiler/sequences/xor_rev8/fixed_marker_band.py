@@ -30,6 +30,7 @@ from number_compiler.sequences.xor_rev8.fixed_marker_native import (
 from number_compiler.sequences.xor_rev8.fixed_marker_source import (
     CheckedMarkerView,
     FixedMarkerSourceCache,
+    marker_whole_digits,
 )
 from number_compiler.sequences.xor_rev8.issued_cut import bounded_power
 
@@ -203,9 +204,7 @@ def fixed_marker_band(
     if _source_cache is not None and _source_cache.whole_digits is not None:
         whole_digits.extend(_source_cache.whole_digits)
     else:
-        while whole:
-            whole, digit = divmod(whole, 8)
-            whole_digits.append(digit)
+        whole_digits.extend(marker_whole_digits(whole, divmod))
         if _source_cache is not None:
             _source_cache.whole_digits = tuple(whole_digits)
     width = len(whole_digits)

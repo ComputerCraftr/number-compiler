@@ -703,7 +703,7 @@ PyObject *xor_rational_query_action(PyObject * /*unused*/, PyObject *args) {
             return nullptr;
         }
     }
-    if (values[0] > 255 || values[1] > 255 || values[2] > 20 ||
+    if (values[0] > 65535 || values[1] > 255 || values[2] > 20 ||
         values[3] > 24 || values[4] > 512 ||
         (values[5] != 2 && values[5] != 3)) {
         Py_RETURN_NONE;
@@ -730,6 +730,11 @@ PyObject *xor_rational_query_action(PyObject * /*unused*/, PyObject *args) {
                 return nullptr;
             }
             PyTuple_SET_ITEM(bands, static_cast<Py_ssize_t>(index), band);
+        }
+        if (proposal.bands[0].whole_size != 0U) {
+            return Py_BuildValue(
+                "(NIIII)", bands, proposal.synchronized, proposal.source_digits,
+                proposal.selected_actions, proposal.integer_digits);
         }
         return Py_BuildValue("(NIII)", bands, proposal.synchronized,
                              proposal.source_digits, proposal.selected_actions);

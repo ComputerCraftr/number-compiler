@@ -120,9 +120,13 @@ def main() -> None:
         ("xor2rev8", "1/3"),
         ("xor2rev8", "1/7"),
         ("xor2rev8", "5/19"),
+        ("xor2rev8", "8/7"),
+        ("xor2rev8", "862/7"),
         ("xor3rev8", "1/7"),
         ("xor3rev8", "2/5"),
         ("xor3rev8", "4/7"),
+        ("xor3rev8", "8/7"),
+        ("xor3rev8", "862/7"),
     ):
         command = cli_args(seed, family)
         off = run_console(command, False)
@@ -155,7 +159,7 @@ def main() -> None:
         (cli_args("1/7", "xor2rev8", "--xor-max-cut-work", str(cutoff)), False),
         (cli_args("1/7", "xor2rev8", "--max-state-bits", "127"), False),
         (cli_args("2/5", "xor2rev8", "--xor-tail-limit", "1"), True),
-        (cli_args("8/7"), False),
+        (cli_args("65536/7"), False),
         (cli_args("1/3", "xor3rev8"), False),
         (cli_args("5/19", "xor3rev8"), True),
         (cli_args("sqrt(2)"), False),

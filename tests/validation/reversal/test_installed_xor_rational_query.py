@@ -28,7 +28,7 @@ def test_installed_xor_rational_query_console(
     )
     packet = json.loads(result.stdout)
     assert packet["mode"] == mode and packet["boundary"] > 0
-    assert len(packet["cases"]) == 6
+    assert len(packet["cases"]) == 10
     for case in packet["cases"]:
         assert case["counts"] == {"native": int(mode == "native"), "checks": 3}
         assert case["off_ns"] > 0 and case["on_ns"] > 0

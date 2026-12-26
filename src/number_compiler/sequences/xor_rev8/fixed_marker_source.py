@@ -9,6 +9,19 @@ from number_compiler.sequences.double_reverse.radix_window import RootSeed
 from number_compiler.sequences.xor_rev8.fixed_marker_check import FixedMarkerWitness
 
 
+def marker_whole_digits(
+    value: int, divide: Callable[[int, int], tuple[int, int]] = divmod
+) -> tuple[int, ...]:
+    """Convert a whole marker to units-first octal; zero is empty."""
+    if type(value) is not int or value < 0:
+        raise ValueError("fixed-marker whole must be a nonnegative integer")
+    digits: list[int] = []
+    while value:
+        value, digit = divide(value, 8)
+        digits.append(digit)
+    return tuple(digits)
+
+
 @dataclass(frozen=True, slots=True)
 class CheckedMarkerView:
     """One completely checked view and its per-read logical work."""

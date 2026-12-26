@@ -12,6 +12,11 @@ from number_compiler.sequences.xor_rev8.fixed_marker_check import (
     FixedMarkerWitness,
     check_fixed_marker_witness,
 )
+from number_compiler.sequences.xor_rev8.fixed_marker_query import checked_integer_prefix
+from number_compiler.sequences.xor_rev8.fixed_marker_source import (
+    CheckedMarkerView,
+    marker_whole_digits,
+)
 
 
 def _fields(value: object, size: int) -> tuple[object, ...]:
@@ -35,7 +40,8 @@ def rational_query(
     if (
         os.environ.get("NUMBER_COMPILER_EXPERIMENTAL_XOR_RATIONAL_QUERY") != "1"
         or type(source) is not Fraction
-        or not 0 < source.numerator < source.denominator <= 255
+        or not 0 < source.numerator <= 65535
+        or not 1 < source.denominator <= 255
         or multiplier not in (2, 3)
         or (multiplier == 3 and source.denominator % 3 == 0)
         or not 1 <= high <= 20
@@ -55,22 +61,30 @@ def rational_query(
     )
     if packet is None:
         return None
-    raw_bands, proposed_limit, source_digits, selected = _fields(packet, 4)
+    whole, _ = divmod(source.numerator, source.denominator)
+    whole_digits = marker_whole_digits(whole)
+    width = len(whole_digits)
+    fields = _fields(packet, 5 if width else 4)
+    raw_bands, proposed_limit, source_digits, selected = fields[:4]
+    proposed_integer = fields[4] if width else None
     bands = _fields(raw_bands, 3)
     if (
         type(proposed_limit) is not int
-        or proposed_limit not in (0, 1)
+        or not width <= proposed_limit <= width + 1
+        or (width > 0 and type(proposed_integer) is not int)
         or type(source_digits) is not int
         or not 1 <= source_digits <= 32
         or type(selected) is not int
-        or selected != 2 + (fraction + 19) // 20
+        or selected != 2 + (fraction + 19) // 20 + int(width > 0)
     ):
         raise ValueError("invalid native XOR rational query geometry")
 
     checked: list[FixedMarkerWitness] = []
     observed_lengths: list[int] = []
+    views: list[CheckedMarkerView] = []
+    integer_digits: tuple[int, ...] | None = None
     for index, (raw, start, count) in enumerate(
-        zip(bands, (0, 0, -fraction), (1, high, fraction), strict=True)
+        zip(bands, (0, width, -fraction), (1, high, fraction), strict=True)
     ):
         raw_fraction, product, lower, left, right, output, incoming, issuer_work = (
             _fields(raw, 8)
@@ -93,7 +107,7 @@ def rational_query(
         if (
             not 1 <= len(lower) <= min(max_tail, 8)
             or len(raw_fraction) > 32
-            or len(product) > 32
+            or len(product) > 32 + width
             or len(left) != count
             or len(right) != count
             or len(output) != count
@@ -102,6 +116,7 @@ def rational_query(
         length = len(lower)
         expected_work = (
             (source.denominator.bit_length() ** 2 if multiplier == 3 else 0)
+            + width * (whole.bit_length() + 2)
             + len(raw_fraction) * (source.denominator.bit_length() + 9)
             + 2 * len(product)
             + length
@@ -112,7 +127,7 @@ def rational_query(
         if issuer_work != expected_work or issuer_work > work:
             raise ValueError("native XOR rational issuer charge differs")
         witness = FixedMarkerWitness(
-            (),
+            tuple(whole_digits),
             tuple(raw_fraction),
             tuple(product),
             tuple(lower),
@@ -139,24 +154,51 @@ def rational_query(
             charge=charge,
         )
         if index == 1:
-            charge(high + 1)
-            if checked_start != 0:
+            charge(width + high + 1)
+            if type(checked_start) is not int or not 0 <= checked_start < multiplier:
                 raise ValueError("high-support prefix carry was not checked")
             limit = checked_high_zero_from(
-                0, multiplier, witness.band_pairs, witness.output
+                width, multiplier, witness.band_pairs, witness.output
             )
             if limit != proposed_limit:
                 raise ValueError("native XOR high synchronization differs")
-            if (
-                witness.incoming != checked[0].incoming
-                or witness.output[0] != checked[0].output[0]
-            ):
-                raise ValueError("native XOR checked band seam differs")
+            high_view = CheckedMarkerView(
+                source, bits, multiplier, width, high, spent, witness
+            )
+            integer_digits = (
+                checked_integer_prefix(
+                    views[0],
+                    high_view,
+                    source=source,
+                    max_state_bits=bits,
+                    width=width,
+                    limit=limit,
+                    multiplier=multiplier,
+                    work=work,
+                    first_digits=checked[0].output,
+                    high_digits=witness.output,
+                )
+                if limit
+                else ()
+            )
+            if integer_digits is None:
+                return None
+            if width:
+                encoded = sum(
+                    digit << (3 * i) for i, digit in enumerate(integer_digits)
+                )
+                if encoded != proposed_integer:
+                    raise ValueError("native XOR integer projection differs")
         checked.append(witness)
+        views.append(
+            CheckedMarkerView(source, bits, multiplier, start, count, spent, witness)
+        )
         observed_lengths.append(len(raw_fraction))
     if max(observed_lengths) != source_digits:
         raise ValueError("native XOR source acquisition count differs")
-    integer = checked[0].output[0] if proposed_limit else 0
+    if integer_digits is None:
+        raise ValueError("native XOR integer projection is missing")
+    integer = sum(digit << (3 * i) for i, digit in enumerate(integer_digits))
     fractional = tuple(reversed(checked[2].output))
     floor_value = integer if any(digit < 7 for digit in fractional) else None
     return integer, proposed_limit, fractional, floor_value

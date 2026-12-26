@@ -13,16 +13,20 @@
 // until the corresponding check succeeds.
 namespace xor_rational_query {
 constexpr unsigned max_digits = 32;
+constexpr unsigned max_whole = 5;
+constexpr unsigned max_product = max_digits + max_whole;
 constexpr unsigned max_band = 24;
 constexpr unsigned max_lower = 8;
 
 struct Band {
     std::array<std::uint8_t, max_digits> fraction{};
-    std::array<std::uint8_t, max_digits> product{};
+    std::array<std::uint8_t, max_whole> whole{};
+    std::array<std::uint8_t, max_product> product{};
     std::array<std::uint8_t, max_lower> lower{};
     std::array<std::uint8_t, max_band> left{};
     std::array<std::uint8_t, max_band> right{};
     std::array<std::uint8_t, max_band> output{};
+    unsigned whole_size{};
     unsigned fraction_size{};
     unsigned product_size{};
     unsigned lower_size{};
@@ -37,18 +41,28 @@ struct Proposal {
     unsigned synchronized{};
     unsigned source_digits{};
     unsigned selected_actions{};
+    unsigned integer_digits{};
 };
 
 class Source {
   public:
     Source(unsigned numerator, unsigned denominator, unsigned multiplier)
-        : denominator_(denominator), remainder_(numerator),
-          multiplier_(multiplier),
+        : denominator_(denominator), remainder_(numerator % denominator),
+          multiplier_(multiplier), whole_value_(numerator / denominator),
           digit_cost_(static_cast<unsigned>(std::bit_width(denominator)) + 8U) {
+        auto whole = whole_value_;
+        while (whole != 0U) {
+            whole_[width_++] = static_cast<std::uint8_t>(whole % 8U);
+            whole /= 8U;
+        }
     }
 
     bool band(int start, unsigned count, unsigned max_tail, Band &out) {
         out.count = count;
+        out.whole_size = width_;
+        out.whole = whole_;
+        out.issuer_work +=
+            width_ * (static_cast<unsigned>(std::bit_width(whole_value_)) + 1U);
         if (multiplier_ == 3U) {
             const auto bits =
                 static_cast<unsigned>(std::bit_width(denominator_));
@@ -77,12 +91,14 @@ class Source {
             return true;
         };
         const auto product_digit = [&](unsigned pos, unsigned &digit) {
-            if (pos >= max_digits) {
+            if (pos >= max_product) {
                 return false;
             }
             while (out.product_size <= pos) {
                 unsigned input = 0;
-                if (!fraction_digit(out.product_size, input)) {
+                if (out.product_size < width_) {
+                    input = whole_[width_ - 1U - out.product_size];
+                } else if (!fraction_digit(out.product_size - width_, input)) {
                     return false;
                 }
                 ++out.issuer_work;
@@ -95,10 +111,18 @@ class Source {
             return true;
         };
         const auto first_digit = [&](int position, unsigned &digit) {
-            return position < 0
-                       ? fraction_digit(static_cast<unsigned>(-position - 1),
-                                        digit)
-                       : product_digit(static_cast<unsigned>(position), digit);
+            if (position < 0) {
+                return fraction_digit(static_cast<unsigned>(-position - 1),
+                                      digit);
+            }
+            const auto pos = static_cast<unsigned>(position);
+            if (!product_digit(pos, digit)) {
+                return false;
+            }
+            if (pos < width_) {
+                digit ^= whole_[pos];
+            }
+            return true;
         };
         unsigned prefix = 0, denominator = 1;
         bool resolved = false;
@@ -107,7 +131,9 @@ class Source {
                 static_cast<unsigned>(std::bit_width(denominator)) + 1U;
             denominator *= 8U;
             unsigned digit = 0;
-            if (!first_digit(-start + static_cast<int>(used) - 1, digit)) {
+            if (!first_digit(static_cast<int>(width_) - start +
+                                 static_cast<int>(used) - 1,
+                             digit)) {
                 return false;
             }
             out.lower[out.lower_size++] = static_cast<std::uint8_t>(digit);
@@ -128,7 +154,8 @@ class Source {
             const auto position = start + static_cast<int>(index);
             unsigned left_digit = 0, right_digit = 0;
             if (!first_digit(position, left_digit) ||
-                !first_digit(-1 - position, right_digit)) {
+                !first_digit(static_cast<int>(width_) - 1 - position,
+                             right_digit)) {
                 return false;
             }
             out.left[index] = static_cast<std::uint8_t>(left_digit);
@@ -153,17 +180,21 @@ class Source {
                     (row.digits >> (3U * offset)) & 7U);
             }
         }
-        out.issuer_work += out.fraction_size + out.product_size +
-                           out.lower_size + (2U * count);
+        out.issuer_work += out.whole_size + out.fraction_size +
+                           out.product_size + out.lower_size + (2U * count);
         return true;
     }
 
     unsigned source_digits() const { return global_size_; }
+    unsigned width() const { return width_; }
 
   private:
     unsigned denominator_;
     unsigned remainder_;
     unsigned multiplier_;
+    unsigned whole_value_;
+    unsigned width_{};
+    std::array<std::uint8_t, max_whole> whole_{};
     unsigned digit_cost_;
     unsigned global_size_{};
     std::array<std::uint8_t, max_digits> digits_{};
@@ -172,10 +203,10 @@ class Source {
 inline bool issue(unsigned numerator, unsigned denominator, unsigned high,
                   unsigned fractional, unsigned max_tail, unsigned multiplier,
                   Proposal &out) {
-    if (numerator == 0 || numerator >= denominator || denominator > 255 ||
-        high == 0 || high > max_band || fractional == 0 ||
-        fractional > max_band || max_tail == 0 ||
-        (multiplier != 2U && multiplier != 3U) ||
+    if (numerator == 0 || numerator > 65535 || denominator <= 1U ||
+        denominator > 255 || numerator % denominator == 0U || high == 0 ||
+        high > max_band || fractional == 0 || fractional > max_band ||
+        max_tail == 0 || (multiplier != 2U && multiplier != 3U) ||
         (multiplier == 3U && denominator % 3U == 0U)) {
         return false;
     }
@@ -184,7 +215,8 @@ inline bool issue(unsigned numerator, unsigned denominator, unsigned high,
         return false;
     }
     out.selected_actions += out.bands[0].selected_actions;
-    if (!source.band(0, high, max_tail, out.bands[1])) {
+    if (!source.band(static_cast<int>(source.width()), high, max_tail,
+                     out.bands[1])) {
         return false;
     }
     out.selected_actions += out.bands[1].selected_actions;
@@ -210,9 +242,43 @@ inline bool issue(unsigned numerator, unsigned denominator, unsigned high,
         }
         out.synchronized = high;
     }
+    out.synchronized += source.width();
     // Longer integer-band proposals are not issued by this bounded owner.
-    if (out.synchronized > 1) {
+    if (out.synchronized > source.width() + 1U) {
         return false;
+    }
+    if (out.synchronized > 0U && source.width() == 0U) {
+        out.integer_digits = out.bands[0].output[0];
+    } else if (out.synchronized > 0U) {
+        const auto &first_band = out.bands[0];
+        if (out.synchronized > first_band.product_size ||
+            (out.synchronized > source.width() &&
+             out.synchronized - source.width() > first_band.fraction_size)) {
+            return false;
+        }
+        std::uint64_t left = 0, right = 0;
+        for (unsigned index = 0; index < out.synchronized; ++index) {
+            const auto first =
+                static_cast<unsigned>(first_band.product[index]) ^
+                (index < source.width() ? first_band.whole[index] : 0U);
+            const auto reflected_position =
+                static_cast<int>(source.width()) - 1 - static_cast<int>(index);
+            const auto reflected =
+                reflected_position < 0
+                    ? first_band.fraction[static_cast<unsigned>(
+                          -reflected_position - 1)]
+                    : static_cast<unsigned>(
+                          first_band.product[static_cast<unsigned>(
+                              reflected_position)]) ^
+                          first_band
+                              .whole[static_cast<unsigned>(reflected_position)];
+            left |= static_cast<std::uint64_t>(first) << (3U * index);
+            right |= static_cast<std::uint64_t>(reflected) << (3U * index);
+        }
+        const auto row = octal_word::selected(left, right, out.synchronized,
+                                              multiplier, first_band.incoming);
+        out.integer_digits = static_cast<unsigned>(row.digits);
+        ++out.selected_actions;
     }
     if (!source.band(-static_cast<int>(fractional), fractional, max_tail,
                      out.bands[2])) {
