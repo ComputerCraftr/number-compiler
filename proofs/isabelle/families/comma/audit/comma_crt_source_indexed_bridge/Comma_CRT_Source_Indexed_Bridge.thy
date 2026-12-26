@@ -674,7 +674,13 @@ proof
       by (rule comma_crt_source_ordered_action(2)[OF checked branch.prems])
     have nonempty: "comma_future_ordered_children (comma_crt_source_action_children summary)
         (comma_crt_source_class summary q) \<noteq> []"
-      using branch.hyps(1) by (simp only: ordered[symmetric] map_is_Nil_conv)
+    proof
+      assume empty: "comma_future_ordered_children (comma_crt_source_action_children summary)
+          (comma_crt_source_class summary q) = []"
+      have "comma_semantic_total_children q = []"
+        by (rule iffD1[OF map_is_Nil_conv trans[OF ordered empty]])
+      with branch.hyps(1) show False by contradiction
+    qed
     show ?case
     proof (rule comma_all_branches_terminate.branch[OF nonempty])
       fix C assume "C \<in> set (comma_future_ordered_children
