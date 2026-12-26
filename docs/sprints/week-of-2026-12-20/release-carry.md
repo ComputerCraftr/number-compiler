@@ -90,7 +90,9 @@ selection rules and opt-out.
   The Clang capture binds the source call to `std::bit_width` only; it does
   not verify the standard library implementation (`bebdcbdec`).
 - The 11-file reversal whitespace batch `966eae355` used native token and
-  command-span comparisons and checked eight sessions. Earlier `5eda8b1cc`
+  command-span comparisons and checked eight sessions. The second batch
+  (`4021168b2`) removed 47 blank lines in 11 files. Isabelle rebuilt 18
+  sessions and reused one of the seven requested roots. Earlier `5eda8b1cc`
   checked two leaves; `ad44114e3` checked three leaves and rejected a changed
   comment. At `2524ba862`, 193 candidates passed outer token comparison, and
   a 24-theory batch checked ten affected sessions. Standalone ML and the
