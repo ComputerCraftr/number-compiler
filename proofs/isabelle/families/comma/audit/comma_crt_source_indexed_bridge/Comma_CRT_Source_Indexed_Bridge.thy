@@ -570,6 +570,75 @@ proof -
     using comma_crt_source_registered_children[OF checked valid] that by auto
 qed
 
+text \<open>The older FutureCID observation retains only landmine versus fork
+and the fork digit. It does not retain the physical height, which still
+controls the phase shift and is kept in the source action.\<close>
+
+fun comma_crt_coarse_control where
+  "comma_crt_coarse_control (Comma_Landmine_At delta) = None"
+| "comma_crt_coarse_control (Comma_Fork_At digit delta) = Some digit"
+
+fun comma_crt_label_control where
+  "comma_crt_label_control None = None"
+| "comma_crt_label_control (Some (height,terminal)) =
+    Some (comma_crt_coarse_control (comma_summary_outcome height terminal))"
+
+definition comma_crt_source_control_lookup where
+  "comma_crt_source_control_lookup summary C =
+    map_option (\<lambda>(label,terminated,children).
+      (comma_crt_label_control label,terminated,children))
+      (comma_crt_source_action_lookup summary C)"
+
+lemma comma_crt_source_label_outcome:
+  assumes checked: "comma_semantic_summary_checked (comma_graph_summary_height summary)
+      (comma_graph_summary_terminal summary)"
+    and valid: "comma_boundary_valid q"
+    and label: "comma_crt_physical_label summary q = Some (height,terminal)"
+  shows "comma_semantic_total_macro q = comma_summary_outcome height terminal"
+proof -
+  obtain kind digit phase where q: "q = (kind,digit,phase)" by (cases q) auto
+  have projection: "comma_crt_projected_head_readout summary
+      (comma_crt_source_control_reader comma_crt_checked_head_controls)
+      (comma_crt_source_output_reader summary comma_crt_checked_head_controls) q"
+    by (rule comma_crt_source_head_projection[OF valid])
+  obtain control where chart: "comma_crt_chart_projection phase
+      (comma_summary_chart_control phase (comma_finite_initial q)) = control"
+    and readout: "comma_crt_boundary_summary summary (comma_summary_clock_of phase) control =
+      Some (height,terminal)"
+    using projection label
+    unfolding q comma_crt_projected_head_readout_def comma_crt_physical_label_def
+      comma_future_reader_output_at_def by auto
+  show ?thesis
+    by (rule comma_crt_projected_boundary_action(2)[OF valid checked])
+      (use chart readout in \<open>simp_all add: q\<close>)
+qed
+
+theorem comma_crt_source_coarse_ordered_action:
+  assumes checked: "comma_semantic_summary_checked (comma_graph_summary_height summary)
+      (comma_graph_summary_terminal summary)"
+    and valid: "comma_boundary_valid q"
+    and label: "comma_crt_physical_label summary q = Some (height,terminal)"
+  shows "comma_crt_source_control_lookup summary (comma_crt_source_class summary q) =
+      Some (Some (comma_crt_coarse_control (comma_semantic_total_macro q)),
+        comma_all_branches_terminate comma_semantic_total_children q,
+        map (comma_crt_source_class summary) (comma_semantic_total_children q))"
+    "map (comma_crt_source_class summary) (comma_semantic_total_children q) =
+      comma_future_ordered_children (comma_crt_source_action_children summary)
+        (comma_crt_source_class summary q)"
+proof -
+  note action = comma_crt_source_ordered_action[OF checked valid]
+  note outcome = comma_crt_source_label_outcome[OF checked valid label]
+  show "comma_crt_source_control_lookup summary (comma_crt_source_class summary q) =
+      Some (Some (comma_crt_coarse_control (comma_semantic_total_macro q)),
+        comma_all_branches_terminate comma_semantic_total_children q,
+        map (comma_crt_source_class summary) (comma_semantic_total_children q))"
+    using action(1) label outcome by (simp add: comma_crt_source_control_lookup_def)
+  show "map (comma_crt_source_class summary) (comma_semantic_total_children q) =
+      comma_future_ordered_children (comma_crt_source_action_children summary)
+        (comma_crt_source_class summary q)"
+    by (rule action(2))
+qed
+
 ML \<open>
   val checked = @{thms comma_crt_registered_source_indexed_transport
     comma_crt_registered_ordered_child_sources
@@ -584,7 +653,8 @@ ML \<open>
     comma_crt_source_stable_index_correct comma_crt_source_relation_equiv
     comma_crt_source_classes_finite comma_crt_source_class_registered
     comma_crt_source_representative_related comma_crt_source_registered_payload
-    comma_crt_source_registered_children comma_crt_source_ordered_action};
+    comma_crt_source_registered_children comma_crt_source_ordered_action
+    comma_crt_source_label_outcome comma_crt_source_coarse_ordered_action};
   val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
     "registered source to indexed future" checked;
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
