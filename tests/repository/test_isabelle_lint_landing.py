@@ -40,7 +40,9 @@ def test_changed_owners_include_new_theory_and_only_changed_root_session(
     monkeypatch.setattr(
         gate, "_git", Mock(return_value=b"M\0proofs/isabelle/y/opaque.ML\0")
     )
-    with pytest.raises(ValueError, match="unsupported"):
+    empty = gate.ProofSnapshot({}, {}, {}, frozenset())
+    monkeypatch.setattr(gate, "git_proof_snapshot", Mock(return_value=empty))
+    with pytest.raises(ValueError, match="unregistered or unreferenced"):
         gate.changed_owners(tmp_path, "base", "head")
 
 
@@ -175,3 +177,121 @@ def test_freshness_and_dispatch_fail_closed(
         "runtime", "base", "head", ("git", "push", "origin", "head:refs/heads/main")
     )
     calls.assert_called_once_with(tmp_path, "base", "head")
+
+
+def test_shared_ml_owners_and_unregistered_reference() -> None:
+    snapshot = gate.ProofSnapshot(
+        {"one/A.thy": "A", "two/B.thy": "B"},
+        {},
+        {"shared/x.ML": frozenset({"one/A.thy", "two/B.thy"})},
+        frozenset({"A", "B"}),
+    )
+    assert gate.resource_owners(snapshot, "shared/x.ML") == {"A", "B"}
+    invalid = gate.ProofSnapshot(
+        snapshot.owners,
+        {},
+        {"shared/x.ML": frozenset({"one/A.thy", "unregistered.thy"})},
+        snapshot.sessions,
+    )
+    with pytest.raises(ValueError, match="unregistered or unreferenced"):
+        gate.resource_owners(invalid, "shared/x.ML")
+    with pytest.raises(ValueError, match="unregistered or unreferenced"):
+        gate.resource_owners(snapshot, "shared/missing.ML")
+
+
+def test_deleted_theory_rejects_dangling_import(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    session = SimpleNamespace(name="A", directory=Path("x"), theories=("Kept",))
+    monkeypatch.setattr(gate, "discover_sessions", Mock(return_value=(session,)))
+    old = gate.ProofSnapshot(
+        {"proofs/isabelle/x/Old.thy": "A"}, {}, {}, frozenset({"A"})
+    )
+    new = gate.ProofSnapshot(
+        {}, {"Kept": ("proofs/isabelle/x/Kept.thy", ("Old",))}, {}, frozenset({"A"})
+    )
+    monkeypatch.setattr(gate, "git_proof_snapshot", Mock(side_effect=(old, new)))
+    monkeypatch.setattr(
+        gate, "_git", Mock(return_value=b"D\0proofs/isabelle/x/Old.thy\0")
+    )
+    with pytest.raises(ValueError, match="dangling"):
+        gate.changed_owners(tmp_path, "base", "head")
+
+
+def test_rename_and_ml_edit_cover_old_and_new_owners(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    sessions = (
+        SimpleNamespace(name="A", directory=Path("x"), theories=("New",)),
+        SimpleNamespace(name="B", directory=Path("y"), theories=("Other",)),
+    )
+    monkeypatch.setattr(gate, "discover_sessions", Mock(return_value=sessions))
+    old = gate.ProofSnapshot(
+        {"proofs/isabelle/x/Old.thy": "A", "proofs/isabelle/x/User.thy": "A"},
+        {"Old": ("proofs/isabelle/x/Old.thy", ())},
+        {"proofs/isabelle/shared/x.ML": frozenset({"proofs/isabelle/x/User.thy"})},
+        frozenset({"A", "B"}),
+    )
+    new = gate.ProofSnapshot(
+        {"proofs/isabelle/x/New.thy": "A", "proofs/isabelle/y/User.thy": "B"},
+        {"New": ("proofs/isabelle/x/New.thy", ())},
+        {"proofs/isabelle/shared/x.ML": frozenset({"proofs/isabelle/y/User.thy"})},
+        frozenset({"A", "B"}),
+    )
+    monkeypatch.setattr(gate, "git_proof_snapshot", Mock(side_effect=(old, new)))
+    monkeypatch.setattr(
+        gate,
+        "_git",
+        Mock(
+            return_value=(
+                b"D\0proofs/isabelle/x/Old.thy\0A\0proofs/isabelle/x/New.thy\0"
+                b"M\0proofs/isabelle/shared/x.ML\0"
+            )
+        ),
+    )
+    assert gate.changed_owners(tmp_path, "base", "head") == {"A", "B"}
+
+
+def test_retirement_requires_a_surviving_checked_owner(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    path = "proofs/isabelle/x/T.thy"
+    sessions = (
+        SimpleNamespace(
+            name="B",
+            directory=Path("x"),
+            theories=("T",),
+            parent="HOL",
+            dependencies=(),
+        ),
+    )
+    monkeypatch.setattr(gate, "discover_sessions", Mock(return_value=sessions))
+    old = gate.ProofSnapshot({path: "A"}, {"T": (path, ())}, {}, frozenset({"A", "B"}))
+    current = gate.ProofSnapshot({path: "B"}, {"T": (path, ())}, {}, frozenset({"B"}))
+
+    def select(snapshot: gate.ProofSnapshot) -> frozenset[str]:
+        monkeypatch.setattr(
+            gate, "git_proof_snapshot", Mock(side_effect=(old, snapshot))
+        )
+        monkeypatch.setattr(
+            gate,
+            "_git",
+            Mock(
+                side_effect=(
+                    b"M\0proofs/isabelle/ROOT\0",
+                    b"session A = HOL +\n  theories T\nsession B = HOL +\n",
+                    b"session B = HOL +\n  theories T\n",
+                )
+            ),
+        )
+        return gate.changed_owners(tmp_path, "base", "head")
+
+    assert select(current) == {"B"}
+    orphan = gate.ProofSnapshot({}, current.theories, {}, current.sessions)
+    with pytest.raises(ValueError, match="unowned"):
+        select(orphan)
+    dangling = gate.ProofSnapshot(
+        current.owners, {"T": (path, ("A.T",))}, {}, current.sessions
+    )
+    with pytest.raises(ValueError, match="still imported"):
+        select(dangling)

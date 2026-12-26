@@ -7,6 +7,7 @@ import json
 import os
 import re
 import subprocess
+from dataclasses import dataclass
 from pathlib import Path
 
 from devtools.checks.durable_receipts import (
@@ -14,7 +15,10 @@ from devtools.checks.durable_receipts import (
     require_durable_receipt_root,
     write_durable_receipt,
 )
+from devtools.checks.isabelle_proof_index import ml_file_references
 from devtools.checks.isabelle_registry import discover_sessions
+from devtools.checks.isabelle_syntax import parse_sessions, parse_theory_header
+from devtools.checks.ownership_policy import check_isabelle_resource_owner
 from devtools.git_source import git_source
 
 _ROOT = Path("proofs/isabelle")
@@ -39,6 +43,99 @@ def root_blocks(text: str) -> dict[str, str]:
     if len(matches) != len(blocks):
         raise ValueError("duplicate ROOT session")
     return blocks
+
+
+@dataclass(frozen=True)
+class ProofSnapshot:
+    owners: dict[str, str]
+    theories: dict[str, tuple[str, tuple[str, ...]]]
+    resources: dict[str, frozenset[str]]
+    sessions: frozenset[str]
+
+
+def git_proof_snapshot(root: Path, revision: str) -> ProofSnapshot:
+    """Read theory ownership and ML_file targets from exact Git blobs."""
+    inventory = _git(root, "ls-tree", "-rz", "--name-only", revision, "--", str(_ROOT))
+    paths = [os.fsdecode(p) for p in inventory.split(b"\0") if p]
+    selected = [p for p in paths if p.endswith(".thy") or Path(p).name == "ROOT"]
+    if any("\n" in p for p in selected):
+        raise ValueError("unsupported newline in proof path")
+    request = "".join(f"{revision}:{path}\n" for path in selected).encode()
+    output = subprocess.run(
+        ("git", "--no-replace-objects", "-C", str(root), "cat-file", "--batch"),
+        input=request,
+        check=True,
+        capture_output=True,
+        timeout=60,
+    ).stdout
+    blobs: dict[str, str] = {}
+    position = 0
+    for path in selected:
+        end = output.find(b"\n", position)
+        if end < 0:
+            raise ValueError("truncated proof blob header")
+        header = output[position:end].split()
+        if len(header) != 3 or header[1] != b"blob":
+            raise ValueError(f"missing proof blob: {path}")
+        size = int(header[2])
+        start = end + 1
+        payload = output[start : start + size]
+        if len(payload) != size or output[start + size : start + size + 1] != b"\n":
+            raise ValueError("truncated proof blob")
+        blobs[path] = payload.decode()
+        position = start + size + 1
+    if position != len(output):
+        raise ValueError("unexpected proof blob output")
+    owners: dict[str, str] = {}
+    session_names: set[str] = set()
+    for path, content in blobs.items():
+        if Path(path).name != "ROOT":
+            continue
+        for session in parse_sessions(content):
+            if session.name in session_names:
+                raise ValueError("duplicate registered session")
+            session_names.add(session.name)
+            for theory in session.theories:
+                theory_path = (
+                    Path(path).parent / session.directory / (theory + ".thy")
+                ).as_posix()
+                if theory_path in owners or theory_path not in blobs:
+                    raise ValueError("ambiguous or missing registered theory")
+                owners[theory_path] = session.name
+    theories: dict[str, tuple[str, tuple[str, ...]]] = {}
+    resources: dict[str, set[str]] = {}
+    inventory_set = set(paths)
+    proof_root = Path("/") / _ROOT
+    for path, content in blobs.items():
+        if not path.endswith(".thy"):
+            continue
+        theory, imports = parse_theory_header(content, Path(path))
+        if theory in theories or theory != Path(path).stem:
+            raise ValueError("ambiguous theory identity")
+        theories[theory] = (path, imports)
+        for ref in ml_file_references(content, Path(path)):
+            target = Path(os.path.normpath(str(Path(path).parent / ref)))
+            if target.is_absolute() or not target.is_relative_to(_ROOT):
+                raise ValueError("ML_file target escapes proof root")
+            if target.as_posix() not in inventory_set:
+                raise ValueError("missing ML_file target")
+            check_isabelle_resource_owner(
+                proof_root, Path("/") / path, Path("/") / target
+            )
+            resources.setdefault(target.as_posix(), set()).add(path)
+    return ProofSnapshot(
+        owners,
+        theories,
+        {p: frozenset(v) for p, v in resources.items()},
+        frozenset(session_names),
+    )
+
+
+def resource_owners(snapshot: ProofSnapshot, path: str) -> set[str]:
+    references = snapshot.resources.get(path, frozenset())
+    if not references or any(theory not in snapshot.owners for theory in references):
+        raise ValueError(f"unregistered or unreferenced ML_file: {path}")
+    return {snapshot.owners[theory] for theory in references}
 
 
 def changed_owners(root: Path, base: str, candidate: str) -> frozenset[str]:
@@ -66,29 +163,91 @@ def changed_owners(root: Path, base: str, candidate: str) -> frozenset[str]:
     if len(rows) % 2:
         raise ValueError("malformed Isabelle change inventory")
     owners: set[str] = set()
+    retired: set[str] = set()
+    before_snapshot: ProofSnapshot | None = None
+    after_snapshot: ProofSnapshot | None = None
+
+    def snapshots() -> tuple[ProofSnapshot, ProofSnapshot]:
+        nonlocal before_snapshot, after_snapshot
+        if before_snapshot is None or after_snapshot is None:
+            before_snapshot = git_proof_snapshot(root, base)
+            after_snapshot = git_proof_snapshot(root, candidate)
+        return before_snapshot, after_snapshot
+
     for index in range(0, len(rows), 2):
         status, raw = rows[index : index + 2]
         path = os.fsdecode(raw)
-        if status not in (b"A", b"M"):
+        if status not in (b"A", b"M", b"D"):
             raise ValueError(f"unsupported Isabelle source change: {path}")
         if path.endswith(".thy"):
-            if path not in paths:
-                raise ValueError(f"unregistered changed theory: {path}")
-            owners.add(paths[path])
+            if status == b"D":
+                old_snapshot, new_snapshot = snapshots()
+                old_owner = old_snapshot.owners.get(path)
+                if old_owner is None:
+                    raise ValueError(f"unregistered theory owner: {path}")
+                old_name = Path(path).stem
+                if old_name not in new_snapshot.theories and any(
+                    Path(name.split(".")[-1]).name == old_name
+                    for _, imports in new_snapshot.theories.values()
+                    for name in imports
+                ):
+                    raise ValueError(f"dangling removed theory import: {path}")
+                if old_owner in new_snapshot.sessions:
+                    owners.add(old_owner)
+                else:
+                    retired.add(old_owner)
+            else:
+                if path not in paths:
+                    raise ValueError(f"unregistered changed theory: {path}")
+                owners.add(paths[path])
+        elif Path(path).suffix.lower() in {".ml", ".sml"}:
+            old_snapshot, new_snapshot = snapshots()
+            ml_owners: set[str] = set()
+            if status != b"A":
+                ml_owners.update(resource_owners(old_snapshot, path))
+            if status != b"D":
+                ml_owners.update(resource_owners(new_snapshot, path))
+            retired.update(ml_owners - new_snapshot.sessions)
+            owners.update(ml_owners & new_snapshot.sessions)
         elif Path(path).name == "ROOT":
+            if status == b"D":
+                raise ValueError("retired ROOT requires explicit lint scope")
             before = (
                 "" if status == b"A" else _git(root, "show", f"{base}:{path}").decode()
             )
             after = _git(root, "show", f"{candidate}:{path}").decode()
             old, new = root_blocks(before), root_blocks(after)
-            if set(old) - set(new):
-                raise ValueError("removed sessions require explicit lint scope")
+            removed = set(old) - set(new)
+            retired.update(removed)
             changed = {name for name, block in new.items() if old.get(name) != block}
-            if not changed or not changed <= sessions.keys():
+            if not (changed or removed) or not changed <= sessions.keys():
                 raise ValueError("ambiguous ROOT edit")
             owners.update(changed)
         else:
             raise ValueError(f"unsupported Isabelle source change: {path}")
+    if retired:
+        before_tree, after_tree = snapshots()
+        if frozenset(retired) != before_tree.sessions - after_tree.sessions:
+            raise ValueError("incomplete session retirement")
+        if any(
+            retired.intersection((item.parent, *item.dependencies)) for item in declared
+        ):
+            raise ValueError("retired session still required")
+        replaced: set[str] = set()
+        for name, (path, _) in before_tree.theories.items():
+            if before_tree.owners.get(path) not in retired:
+                continue
+            if name in after_tree.theories:
+                new_path = after_tree.theories[name][0]
+                if new_path not in after_tree.owners:
+                    raise ValueError("retired session left an unowned theory")
+                owners.add(after_tree.owners[new_path])
+                replaced.add(before_tree.owners[path])
+        for _, imports in after_tree.theories.values():
+            if any(name.partition(".")[0] in retired for name in imports):
+                raise ValueError("retired session still imported")
+        if replaced != retired:
+            raise ValueError("each retired session needs a surviving theory owner")
     return frozenset(owners)
 
 
