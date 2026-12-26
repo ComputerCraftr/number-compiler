@@ -384,3 +384,8 @@ session Comma_Physical_Cycle_Selection in "comma_physical_cycle_selection" = Com
   options [document = false, quick_and_dirty = false]
   sessions Comma_Symbolic_Source_Cycle_Physical
   theories Comma_Physical_Cycle_Selection
+
+session Comma_Source_Cycle_Selection in "comma_source_cycle_selection" = Comma_Symbolic_Source_Live_Cycle_Assembly +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Physical_Cycle_Selection
+  theories Comma_Source_Cycle_Selection
