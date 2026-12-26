@@ -226,12 +226,34 @@ The empty product is 1. For `t = 2^j`, the two set bits are at positions
 0 through `2(2^k - 1)`, so `R_t = (4^(2^k) - 1)/3`. For positive `m`,
 `B_m = 2(4^m - 1)/3` equals `2R_(m-1)` exactly when `m` is a power of two.
 These factors describe a binary source. A primorial uses consecutive primes.
-The product identity proves neither factor discovery nor primality.
+The product identity proves neither factor discovery nor primality. It does
+show that `R_t` is composite whenever `t` has at least two set bits: split
+out one Fermat factor, leaving another factor greater than one. `R_0 = 1`,
+and a single set bit at `t = 2^i` gives precisely `F_(i+1)`; whether that
+Fermat number is prime remains a separate question.
+
+For `0 <= t < 2^k`, exactly `2^k - k - 1` indices have at least two
+set bits. The exceptions are zero and the `k` powers `2^0, ..., 2^(k-1)`,
+so at most `k` values in this range can be prime. The conclusion also holds
+for arbitrary initial segments: if `2^k <= N < 2^(k+1)`, at most `k+1`
+indices below `N` can yield a prime, giving a proportion at most
+`(k+1)/2^k`, which tends to zero. Thus composite values have density one;
+this does not assert primality for any of the remaining indices.
+
+The adjacent-bit variant starts with `H_0 = 1` and uses
+`H_(t+1) = H_t XOR (H_t << 1)`. Its submask support is the same, with
+positions `s` instead of `2s`, so its factors are `F_j` for the set bits
+`j` of `t`. The same multi-bit composite and density count applies. At the
+all-ones index, `H_(2^k - 1) = 2^(2^k) - 1`: this is 1 for `k = 0`,
+3 for `k = 1`, and composite for `k >= 2`. This statement concerns these
+particular indices, not arbitrary Mersenne numbers. The arithmetic lemma
+uses the submask sum; a separate recurrence-to-sum binding is needed to
+identify an executable adjacent-bit generator with it.
 
 Isabelle proves `rule90_lucas_submask` and `rule90_source_even_submask` in
 [Rule90_Source_Bridge](../../proofs/isabelle/shared/arithmetic/rule90/Rule90_Source_Bridge.thy),
-and `rule90_packed_source_sum`, `rule90_source_factor_product` and
-`rule90_half_base_iff_dyadic` in
+and `rule90_packed_source_sum`, `rule90_source_factor_product`,
+`rule90_two_bits_factor`, `rule90_multibit_count` and `rule90_half_base_iff_dyadic` in
 [Rule90_Arithmetic](../../proofs/isabelle/shared/arithmetic/rule90/Rule90_Arithmetic.thy).
 The [entry theory](../../proofs/isabelle/shared/arithmetic/rule90/Rule90_Entry.thy)
 proves `rule90_seed_one_entry_under_one_digit_contract` and
