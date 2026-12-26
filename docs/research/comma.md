@@ -257,22 +257,33 @@ source classes: it does not retain the full height. The source-derived least
 losing depth agrees with the physical depth; a fork has depth one plus the
 maximum of two finite child depths, and no finite depth if either child is
 unbounded (`f49189cac`). Finite-depth states have only finite-depth children,
-while a live fork has at least one live child (`3f535bd32`). Proving that it
-has exactly one at every phase is still separate.
+while a live fork has at least one live child (`3f535bd32`).
 
-The old M204 developer tables were removed at `5490a9604`. The offline
-comparison covers 14,784 source IDs and 4,716 classes, including dead
-classes, ordered edges and ranks. Its fingerprint is a compatibility check,
-not a kernel theorem or runtime selector. The 314 physical cycle traces and
-`round_witness.ML` remain separate. Indexed head binding needs the source,
-output and both ordered ports; the swap control for canonical keys 39 and
-628 is rejected (`fb6852626`). Historical class 3 and canonical key 628 have
-matching diagnostic signatures but their numbering is local to each graph.
-The proposal selects historical class 1 at North/2 phases 923 and 503,
-while the corresponding canonical crossings have heights 1 and 2. A valid
-many-to-one source-to-historical morphism must retain phase and preserve the
-observed control, liveness, rank and ordered slots; a converse reconstruction
-of full height from a historical ID is not required.
+A checked semantic summary gives the physical fork trace (`c9941c7d6`).
+The trace identifies a common parent and both ordered child markers.
+At the shifted phase, the marker represents an unbounded literal path
+exactly when the child's branches do not all terminate. Marker uniqueness
+(`36fd86460`) therefore gives exactly one nonterminating child at every
+valid nonterminating fork (`e2c457bde`). Both children can terminate at
+a finite fork. Neither conclusion requires a numerical rank.
+
+The old M204 developer tables were removed at `5490a9604`. The historical
+fingerprint was retired at `d965f9ff6`, followed by the v3 parser, rank
+payload and rank audit at `3b1d7745e`. The maintained offline comparison
+reconstructs
+14,784 source states and 4,716 classes, checking control, live/dead membership
+and both ordered edges up to a bijection of local class identifiers. This
+comparison alone cannot authorize a runtime selector. The physical
+least-depth theorem above remains distinct from that rank-free comparison.
+The 314 physical cycle traces and `round_witness.ML` remain separate. Indexed
+head binding still needs the source, output and both ordered ports. The swap
+control for canonical keys 39 and 628 is rejected (`fb6852626`). Historical
+class 3 and canonical key 628 have matching diagnostic signatures but their
+numbering is local to each graph. The historical proposal selected class 1 at
+North/2 phases 923 and 503, while the canonical crossings have heights 1 and
+2. A source-to-historical correspondence would therefore be many-to-one and
+must preserve phase, observed control, liveness and ordered slots. Recovering
+full height from a historical ID is not required.
 
 The release cycle issuer checks 314 point traces and their adjacent steps
 across 15 batches, accounting for 924 crossings. Its 140 runs and 139 shift
