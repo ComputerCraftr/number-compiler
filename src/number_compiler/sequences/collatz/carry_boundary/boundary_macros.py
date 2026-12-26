@@ -32,6 +32,7 @@ from number_compiler.sequences.collatz.carry_boundary.border_identity import (
     BoundaryPathKind,
     CycleEntryPhase,
     GuardedBorderPath,
+    selector_guard_for,
 )
 from number_compiler.sequences.collatz.carry_boundary.boundary_templates import (
     BoundaryActionTemplateMemo as _BoundaryActionTemplateMemo,
@@ -554,27 +555,16 @@ def validate_boundary_macro(macro: CollatzBoundaryMacro) -> None:
     if not macro.issuance_matches():
         raise ValueError("Collatz boundary macro changed after issuance")
     source = macro.source
+    if not selector_guard_for(macro.identity).admits_source(source):
+        raise ValueError("Collatz boundary macro has the wrong source guard")
     if macro.identity == ENTRY_421:
-        if source <= 4 or source % 40 != 4:
-            raise ValueError("quiet boundary macro has the wrong source guard")
         maximum = (v2_positive(source - 4) - 1) // 2
         normalized, odd, ticks = (
             2 * macro.repetitions + 1,
             macro.repetitions,
             3 * macro.repetitions + 1,
         )
-    elif macro.identity == ENTRY_4721:
-        if source % 40 != 14:
-            raise ValueError("growth boundary macro has the wrong source guard")
-        maximum = (v2_positive(source + 2) - 1) // 2
-        normalized, odd, ticks = (
-            2 * macro.repetitions + 1,
-            2 * macro.repetitions,
-            4 * macro.repetitions + 1,
-        )
-    elif macro.identity == ENTRY_0563:
-        if source % 40 != 30:
-            raise ValueError("0563 boundary macro has the wrong source guard")
+    elif macro.identity in (ENTRY_4721, ENTRY_0563):
         maximum = (v2_positive(source + 2) - 1) // 2
         normalized, odd, ticks = (
             2 * macro.repetitions + 1,
@@ -582,10 +572,6 @@ def validate_boundary_macro(macro: CollatzBoundaryMacro) -> None:
             4 * macro.repetitions + 1,
         )
     elif (phase := boundary_macro_26847_phase(macro.identity)) is not None:
-        guard_modulus = 160 >> phase
-        guard_residue = 112 >> phase
-        if source % guard_modulus != guard_residue:
-            raise ValueError("26847 boundary macro has the wrong phase guard")
         maximum = (phase + v2_positive(13 * source - (1 << (4 - phase))) - 1) // 4
         normalized, odd, ticks = (
             4 * macro.repetitions + 1 - phase,
@@ -593,18 +579,12 @@ def validate_boundary_macro(macro: CollatzBoundaryMacro) -> None:
             5 * macro.repetitions + 1 - phase,
         )
     elif macro.identity == PATH_630:
-        if source % 20 != 6:
-            raise ValueError("630 boundary macro has the wrong source guard")
         maximum = v2_positive(3 * ((source - 6) // 20) + 1)
         normalized, odd, ticks = macro.repetitions + 2, 1, macro.repetitions + 3
     elif macro.identity == PATH_305:
-        if source % 10 != 3:
-            raise ValueError("305 boundary macro has the wrong source guard")
         maximum = v2_positive(3 * ((source - 3) // 10) + 1)
         normalized, odd, ticks = macro.repetitions + 1, 1, macro.repetitions + 2
     else:
-        if source % 10 != 9:
-            raise ValueError("989 boundary macro has the wrong source guard")
         maximum = v2_positive(source + 1)
         normalized, odd, ticks = (
             macro.repetitions,

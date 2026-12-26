@@ -118,6 +118,31 @@ def test_guarded_macro_is_exact_and_issued_only_by_the_selector() -> None:
         validate_boundary_macro(forged)
 
 
+def test_boundary_validator_uses_issued_typed_guard(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.sequences.collatz.carry_boundary import boundary_macros
+
+    macro = select_boundary_macro(2174, 13)
+    assert macro is not None and macro.endpoint == _physical(2174, 13)
+    validate_boundary_macro(macro)
+
+    def mismatched_guard(_identity: object) -> BoundarySelectorGuard:
+        return BoundarySelectorGuard(15, 40, 1)
+
+    monkeypatch.setattr(boundary_macros, "selector_guard_for", mismatched_guard)
+    with pytest.raises(ValueError, match="wrong source guard"):
+        validate_boundary_macro(macro)
+
+
+def test_quiet_guard_requires_actual_minimum_source() -> None:
+    assert admit_boundary_macro_plan(4, 4, minimum_repetitions=1) is None
+    macro = select_boundary_macro(44, 4, minimum_repetitions=1)
+    assert macro is not None and macro.identity == ENTRY_421
+    assert macro.endpoint == _physical(44, 4) == 17
+    validate_boundary_macro(macro)
+
+
 def test_boundary_macro_rejects_rebound_same_endpoint_field_action() -> None:
     macro = select_boundary_macro(327679, 300, minimum_repetitions=2)
     assert macro is not None and macro.identity == ENTRY_89_AT_NINE
