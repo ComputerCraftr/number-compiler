@@ -210,6 +210,108 @@ proof -
     by (rule octal_issuer_shifted_sync_future[OF digits checked later])
 qed
 
+text \<open>The shifted high band reads one common source digit on both
+sides. This identity is mathematical source binding; it does not claim that
+an executable producer has been refined to the HOL issuer.\<close>
+
+lemma octal_shifted_band_product:
+  "octal_band_digit m
+      (octal_first_xor_sheet m width (octal_source_sheet x width integer))
+      (octal_fixed_reflect width (octal_first_xor_sheet m width
+        (octal_source_sheet x width integer)))
+      (int (width+offset)) incoming k =
+    (octal_product_digit m (octal_source_digit x (offset+k))
+       (octal_carry_run m (\<lambda>j. octal_source_digit x (offset+j))
+         (octal_carry_run m (\<lambda>j. octal_fixed_reflect width
+           (octal_source_sheet x width integer) (int j)) 0 (width+offset)) k)
+     XOR octal_product_digit m (octal_source_digit x (offset+k))
+       (octal_carry_run m (\<lambda>j. octal_source_digit x (offset+j)) incoming k))"
+proof -
+  let ?source = "octal_source_sheet x width integer"
+  let ?first = "octal_first_xor_sheet m width ?source"
+  let ?reflected = "octal_fixed_reflect width ?first"
+  let ?start = "int (width+offset)"
+  let ?original = "\<lambda>j. octal_fixed_reflect width ?source (int j)"
+  let ?common = "\<lambda>j. octal_source_digit x (offset+j)"
+  have coord: "\<And>j::nat. ?start + int j = int width + int (offset+j)" by (simp add: add.assoc)
+  have second: "\<And>j::nat. ?reflected (?start + int j) = ?common j"
+    by (simp only: coord octal_second_input_common_high)
+  have shifted: "(\<lambda>j. ?original (width+j)) = octal_source_digit x"
+    by (rule ext) (simp add: octal_fixed_reflect_source_high)
+  have before: "octal_carry_run m ?original 0 (width+offset) =
+      octal_carry_run m (octal_source_digit x) (octal_carry_run m ?original 0 width) offset"
+    by (subst octal_carry_run_shift, simp only: shifted)
+  have empty: "?source (int width + int (offset+k)) = 0" by (simp add: octal_source_sheet_def)
+  have zero: "\<And>a::nat. 0 XOR a = a" by simp
+  have first_digit: "?first (?start + int k) = octal_product_digit m (?common k)
+      (octal_carry_run m ?common (octal_carry_run m ?original 0 (width+offset)) k)"
+    unfolding octal_first_xor_sheet_def
+    by (simp only: empty zero coord octal_first_product_source_high before
+        octal_carry_run_shift[where w=offset and n=k])
+  show ?thesis unfolding octal_band_digit_def by (simp only: first_digit second)
+qed
+
+theorem octal_issuer_shifted_checked_zero_iff:
+  assumes accepted: "octal_issuer_core m (int (length (whole_lsd w)+offset)) count w"
+    and digits: "octal_issuer_source_digits w x integer"
+    and integer_bound: "\<And>j. integer j < 8"
+    and within: "k < count"
+  shows "(returned_digits w ! k = 0) \<longleftrightarrow>
+    octal_carry_run m (\<lambda>j. octal_source_digit x (offset+j))
+       (octal_carry_run m (\<lambda>j. octal_fixed_reflect (length (whole_lsd w))
+         (octal_source_sheet x (length (whole_lsd w)) integer) (int j))
+         0 (length (whole_lsd w)+offset)) k =
+    octal_carry_run m (\<lambda>j. octal_source_digit x (offset+j)) (incoming_carry w) k"
+proof -
+  let ?width = "length (whole_lsd w)"
+  let ?source = "octal_source_sheet x ?width integer"
+  let ?first = "octal_first_xor_sheet m ?width ?source"
+  let ?reflected = "octal_fixed_reflect ?width ?first"
+  let ?start = "int (?width+offset)"
+  note incoming = octal_issuer_incoming_prefix[OF accepted digits]
+  have returned: "returned_digits w ! k = octal_band_digit m ?first ?reflected ?start (incoming_carry w) k"
+    by (subst incoming, rule octal_issuer_exact_source_sound(3)[OF accepted digits integer_bound within])
+  have mode: "m = 2 \<or> m = 3" using accepted unfolding octal_issuer_core_def Let_def by auto
+  let ?common = "\<lambda>j. octal_source_digit x (offset+j)"
+  let ?original = "\<lambda>j. octal_fixed_reflect ?width ?source (int j)"
+  have run: "octal_carry_run m ?common c k < m" if inlet: "c < m" for c
+    using inlet
+  proof (induction k)
+    case 0 then show ?case by simp
+  next
+    case (Suc k)
+    have d: "?common k < 8" by (rule octal_source_digit_bound)
+    show ?case using mode Suc.IH octal_carry2_range[OF d] octal_carry3_range[OF d] by auto
+  qed
+  have origin: "octal_carry_run m ?original 0 (?width+offset) < m"
+    using mode octal_first_carry2_bound[OF integer_bound, of ?width x "?width+offset"]
+      octal_first_carry3_bound[OF integer_bound, of ?width x "?width+offset"] by auto
+  have inlet: "incoming_carry w < m"
+    using mode octal_issuer_incoming_exact[OF accepted digits integer_bound]
+      octal_exact_lower_carry_bound2 octal_exact_lower_carry_bound3 by metis
+  note first_bound = run[OF origin]
+  note second_bound = run[OF inlet]
+  show ?thesis using octal_checked_high_residue(1)[OF mode octal_source_digit_bound first_bound second_bound]
+    by (simp only: returned octal_shifted_band_product)
+qed
+
+theorem octal_checked_zero_fixes_high_tail:
+  assumes accepted: "octal_issuer_core m (int (length (whole_lsd w)+offset)) count w"
+    and digits: "octal_issuer_source_digits w x integer"
+    and integer_bound: "\<And>j. integer j < 8"
+    and within: "k < count" and observed: "returned_digits w ! k = 0"
+    and later: "k \<le> j"
+  defines "first \<equiv> octal_first_xor_sheet m (length (whole_lsd w))
+      (octal_source_sheet x (length (whole_lsd w)) integer)"
+  shows "octal_band_digit m first (octal_fixed_reflect (length (whole_lsd w)) first)
+    (int (length (whole_lsd w)+offset)) (incoming_carry w) j = 0"
+proof -
+  note equal = octal_issuer_shifted_checked_zero_iff[OF accepted digits integer_bound within,
+    THEN iffD1, OF observed]
+  show ?thesis unfolding first_def
+    by (simp only: octal_shifted_band_product octal_carry_equal_forever[OF equal later] xor_self_eq)
+qed
+
 lemma octal_shifted_sync_high_zero:
   assumes digits: "octal_issuer_source_digits w x integer"
     and checked: "octal_issuer_shifted_sync m w offset n"
@@ -218,35 +320,9 @@ lemma octal_shifted_sync_high_zero:
       (octal_source_sheet x (length (whole_lsd w)) integer)"
   shows "octal_band_digit m first (octal_fixed_reflect (length (whole_lsd w)) first)
     (int (length (whole_lsd w)+offset)) (incoming_carry w) k = 0"
-proof -
-  let ?width = "length (whole_lsd w)"
-  let ?source = "octal_source_sheet x ?width integer"
-  let ?first = "octal_first_xor_sheet m ?width ?source"
-  let ?reflected = "octal_fixed_reflect ?width ?first"
-  let ?start = "int (?width+offset)"
-  let ?original = "\<lambda>j. octal_fixed_reflect ?width ?source (int j)"
-  let ?common = "\<lambda>j. octal_source_digit x (offset+j)"
-  have coord: "\<And>j::nat. ?start + int j = int ?width + int (offset+j)" by (simp add: add.assoc)
-  have second: "\<And>j::nat. ?reflected (?start + int j) = ?common j"
-    by (simp only: coord octal_second_input_common_high)
-  have shifted: "(\<lambda>j. ?original (?width+j)) = octal_source_digit x"
-    by (rule ext) (simp add: octal_fixed_reflect_source_high)
-  have before: "octal_carry_run m ?original 0 (?width+offset) =
-      octal_carry_run m (octal_source_digit x) (octal_carry_run m ?original 0 ?width) offset"
-    by (subst octal_carry_run_shift, simp only: shifted)
-  have empty: "?source (int ?width + int (offset+k)) = 0" by (simp add: octal_source_sheet_def)
-  have zero: "\<And>a::nat. 0 XOR a = a" by simp
-  have first_digit: "?first (?start + int k) = octal_product_digit m (?common k)
-      (octal_carry_run m ?common (octal_carry_run m ?original 0 (?width+offset)) k)"
-    unfolding octal_first_xor_sheet_def
-    by (simp only: empty zero coord octal_first_product_source_high before
-        octal_carry_run_shift[where w=offset and n=k])
-  have equal: "octal_carry_run m ?common (octal_carry_run m ?original 0 (?width+offset)) k =
-      octal_carry_run m ?common (incoming_carry w) k"
-    by (rule octal_issuer_shifted_sync_future[OF digits checked later])
-  show ?thesis unfolding first_def octal_band_digit_def
-    by (simp only: first_digit second equal xor_self_eq)
-qed
+  unfolding first_def
+  by (simp only: octal_shifted_band_product
+      octal_issuer_shifted_sync_future[OF digits checked later] xor_self_eq)
 
 theorem octal_issuer_shifted_sync_band_zero:
   assumes accepted: "octal_issuer_core m (int (length (whole_lsd w)+offset)) count w"
@@ -271,7 +347,9 @@ ML \<open>
   val checked = @{thms octal_checked_high_residue octal_checked_high_outlets
     octal_issuer_shifted_whole_carry octal_issuer_shifted_sync_runs
     octal_issuer_shifted_sync_future octal_issuer_shifted_sync_from_floor
-    octal_issuer_incoming_prefix octal_issuer_incoming_exact octal_shifted_sync_high_zero
+    octal_issuer_incoming_prefix octal_issuer_incoming_exact octal_shifted_band_product
+    octal_issuer_shifted_checked_zero_iff octal_checked_zero_fixes_high_tail
+    octal_shifted_sync_high_zero
     octal_issuer_shifted_sync_band_zero};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Untrusted observed XOR synchronization";
