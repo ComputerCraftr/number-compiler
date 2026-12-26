@@ -10,6 +10,7 @@
 #include "open_period_source_binding.hpp"
 #include "periodic_edge_sweep.hpp"
 #include "periodic_rotor_binding.hpp"
+#include "pi_radix_window_binding.hpp"
 #include "q19_birth64.hpp"
 #include "raw_radix_faces_binding.hpp"
 #include "reflected_multiply_engine.hpp"
@@ -869,6 +870,12 @@ PyMethodDef methods[] = {
         open_period_source_binding::call,
         METH_VARARGS,
         "Propose a bounded open period and ordered H response.",
+    },
+    {
+        "pi_radix_window",
+        pi_radix_window_binding::call,
+        METH_VARARGS,
+        "Issue a bounded native pi floor and its checked open H proposal.",
     },
     {
         "checked_radix_window",

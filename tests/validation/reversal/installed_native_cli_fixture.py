@@ -137,23 +137,48 @@ def certified_window_work(
     if module is not None:
         assert_owned_module(owned, module)
     window = getattr(module, "checked_radix_window", None)
+    pi_window = getattr(module, "pi_radix_window", None)
+    if args[:1] == ["--tamper-pi-source"]:
+        del args[0]
+        if module is None or not callable(pi_window):
+            raise ValueError("native pi issuer is required for tamper control")
+
+        original_pi: Callable[..., object] = pi_window
+
+        def tampered(*fields: int) -> object:
+            proposal = original_pi(*fields)
+            if type(proposal) is not tuple:
+                raise ValueError("native pi proposal missing")
+            altered = list(cast(tuple[object, ...], proposal))
+            if len(altered) != 10:
+                raise ValueError("wrong pi response length")
+            altered[7] = cast(int, altered[7]) + 1
+            return tuple(altered)
+
+        vars(module)["pi_radix_window"] = tampered
     local = getattr(module, "open_even_h_pair", None)
     floors = (
         certified_scaled_floor.__code__,
         vars(radix_window)["_root_decimal_floor"].__code__,
     )
-    work = dict(floors=0, entries=0, accepted=0, local=0)
+    work = dict(floors=0, entries=0, pi_entries=0, accepted=0, local=0)
 
     def profile(frame: FrameType, event: str, value: object) -> None:
         if event == "call" and frame.f_code in floors:
             work["floors"] += 1
-        elif event == "c_call" and value is window:
+        elif event == "c_call" and (value is window or value is pi_window):
             work["entries"] += 1
+            if value is pi_window:
+                work["pi_entries"] += 1
         elif event == "c_call" and value is local:
             work["local"] += 1
         elif (
             event == "return"
-            and frame.f_code is open_h_pair.checked_radix_window.__code__
+            and frame.f_code
+            in (
+                open_h_pair.checked_radix_window.__code__,
+                open_h_pair.checked_pi_radix_window.__code__,
+            )
             and value is not None
         ):
             work["accepted"] += 1

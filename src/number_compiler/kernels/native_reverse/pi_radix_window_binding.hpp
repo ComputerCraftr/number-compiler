@@ -1,0 +1,56 @@
+#ifndef NUMBER_COMPILER_PI_RADIX_WINDOW_BINDING_HPP
+#define NUMBER_COMPILER_PI_RADIX_WINDOW_BINDING_HPP
+
+#include "../native_common/certified_pi.hpp"
+#include "checked_radix_window_binding.hpp"
+#include <Python.h>
+#include <array>
+#include <bit>
+#include <cstddef>
+
+namespace pi_radix_window_binding {
+inline PyObject *call(PyObject * /*unused*/, PyObject *args) {
+    std::array<PyObject *, 5> fields{};
+    if (PyArg_ParseTuple(args, "OOOOO:pi_radix_window", fields.data(),
+                         &fields[1], &fields[2], &fields[3], &fields[4]) == 0) {
+        return nullptr;
+    }
+    std::array<unsigned long, 5> values{};
+    for (std::size_t index = 0; index < fields.size(); ++index) {
+        if (PyLong_CheckExact(fields[index]) == 0) {
+            PyErr_SetString(PyExc_TypeError,
+                            "pi window requires exact integers");
+            return nullptr;
+        }
+        values[index] = PyLong_AsUnsignedLong(fields[index]);
+        if (PyErr_Occurred() != nullptr) {
+            return nullptr;
+        }
+    }
+    const auto offset = values[0];
+    const auto radix = values[1];
+    const auto exponent = values[2];
+    const auto multiplier = values[3];
+    const auto width = values[4];
+    if (offset > 4095U || radix < 4U || radix > 16U || radix % 2U != 0U ||
+        exponent > 32U || multiplier < 2U || multiplier > radix ||
+        radix % multiplier != 0U || width < 3U || width > 4098U) {
+        Py_RETURN_NONE;
+    }
+    if constexpr (std::endian::native != std::endian::little) {
+        Py_RETURN_NONE;
+    }
+    number_compiler::native::certified_pi::Word word{};
+    number_compiler::native::certified_pi::Stats stats{};
+    unsigned cost = 0;
+    if (!number_compiler::native::certified_pi::floor(
+            static_cast<unsigned>(offset), static_cast<unsigned>(radix),
+            static_cast<unsigned>(exponent), word, cost, stats)) {
+        Py_RETURN_NONE;
+    }
+    return checked_radix_window_binding::emit(
+        word, static_cast<long>(radix), static_cast<long>(multiplier),
+        static_cast<long>(width), cost, &stats);
+}
+} // namespace pi_radix_window_binding
+#endif

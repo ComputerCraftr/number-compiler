@@ -8,7 +8,7 @@ from unittest.mock import Mock
 import pytest
 
 from number_compiler.arithmetic.carry.ordered_radix_response import OrderedRadixResponse
-from number_compiler.arithmetic.fields.certified_pi import PiOffset
+from number_compiler.arithmetic.fields.certified_pi import PiOffset, pi_scaled_floor
 from number_compiler.arithmetic.fields.certified_real import (
     CertifiedReal,
     EOffset,
@@ -22,7 +22,7 @@ def install_window_probe(
 ) -> list[int]:
     calls: list[int] = []
 
-    def action(encoded: int, base: int, factor: int, width: int) -> object:
+    def action(encoded: int, base: int, factor: int, width: int) -> tuple[object, ...]:
         calls.append(encoded)
         q = encoded
         row = bytearray(width)
@@ -43,10 +43,28 @@ def install_window_probe(
             0 if sys.version_info >= (3, 13) else 2,
         )
 
+    def pi_action(
+        offset: int, base: int, exponent: int, factor: int, width: int
+    ) -> object:
+        charges: list[int] = []
+        encoded = pi_scaled_floor(
+            PiOffset(offset), exponent, 4096, charges.append, radix=base
+        )
+        packet = action(encoded, base, factor, width)
+        fields = list(packet)
+        if sys.version_info < (3, 13):
+            fields[6] = 1
+        return (
+            *fields,
+            sum(charges) + int(corruption == "pi_cost"),
+            1,
+            6 + int(corruption == "pi_stats"),
+        )
+
     monkeypatch.setattr(
         open_h_pair,
         "reflected_multiply_module",
-        lambda: SimpleNamespace(checked_radix_window=action),
+        lambda: SimpleNamespace(checked_radix_window=action, pi_radix_window=pi_action),
     )
     monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_CERTIFIED_RADIX_WINDOW", "1")
     return calls
@@ -92,4 +110,45 @@ def test_checked_window_refuses_corruption_and_unfunded_speculation(
         radix_window.root_even_band(EOffset(), 2, 0, 3, max_work=100, **kw)
     calls.clear()
     radix_window.root_even_band(EOffset(), 2, 0, 3, max_work=8, **kw)
+    assert not calls
+
+
+@pytest.mark.parametrize(
+    "corruption", ("source", "action", "work", "pi_cost", "pi_stats")
+)
+def test_native_pi_window_rejects_tampering(
+    monkeypatch: pytest.MonkeyPatch, corruption: str
+) -> None:
+    calls = install_window_probe(monkeypatch, corruption)
+    with pytest.raises(ValueError, match="(?:checked radix window|native pi)"):
+        radix_window.root_even_band(
+            PiOffset(120),
+            2,
+            0,
+            6,
+            max_steps=2,
+            max_state_bits=4096,
+            max_work=1_000_000,
+            radix=14,
+            multiplier=2,
+        )
+    assert len(calls) == 1
+
+
+def test_native_pi_window_negative_exponent_uses_pure_source(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls = install_window_probe(monkeypatch)
+    result = radix_window.root_even_band(
+        PiOffset(120),
+        2,
+        -20,
+        5,
+        max_steps=2,
+        max_state_bits=4096,
+        max_work=1_000_000,
+        radix=10,
+        multiplier=2,
+    )
+    assert result == (0, 0, 0, 0, 0)
     assert not calls

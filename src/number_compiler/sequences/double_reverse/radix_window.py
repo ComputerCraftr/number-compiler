@@ -174,6 +174,7 @@ def root_even_band(
     spent = width + pairs * (count + pairs - 1)
     if spent > max_work:
         raise BudgetExhausted(f"{label} dependency window exceeds the radix work limit")
+    pi_source_cost = 0
     if isinstance(radicand, CertifiedReal):
 
         def charge(units: int) -> None:
@@ -185,9 +186,11 @@ def root_even_band(
             spent += units
 
         if type(radicand) is PiOffset:
+            source_before = spent
             encoded = PiFloorCheck(radicand, max_state_bits, radix=radix).read(
                 radicand, max(0, exponent), max_state_bits, charge, radix=radix
             )
+            pi_source_cost = spent - source_before
         else:
             encoded = certified_scaled_floor(
                 radicand, max(0, exponent), max_state_bits, charge, radix=radix
@@ -223,17 +226,46 @@ def root_even_band(
             and width >= 3
             and 8 * width <= max_work - spent
         ):
-            from number_compiler.sequences.double_reverse.open_h_pair import (
-                checked_radix_window,
-                resolve_checked_radix_window,
-            )
+            if type(radicand) is PiOffset:
+                if (
+                    0 <= exponent <= 32
+                    and radicand.offset <= 4095
+                    and pi_source_cost + 8 * width <= max_work - spent
+                ):
+                    from number_compiler.sequences.double_reverse.open_h_pair import (
+                        checked_pi_radix_window,
+                        resolve_pi_radix_window,
+                    )
 
-            action = resolve_checked_radix_window()
-            if action is not None:
-                spent += 8 * width
-                result = checked_radix_window(encoded, radix, multiplier, width, action)
-                if result is not None:
-                    return result
+                    pi_action = resolve_pi_radix_window()
+                    if pi_action is not None:
+                        spent += pi_source_cost + 8 * width
+                        result = checked_pi_radix_window(
+                            radicand.offset,
+                            radix,
+                            exponent,
+                            multiplier,
+                            width,
+                            encoded,
+                            pi_source_cost,
+                            pi_action,
+                        )
+                        if result is not None:
+                            return result
+            else:
+                from number_compiler.sequences.double_reverse.open_h_pair import (
+                    checked_radix_window,
+                    resolve_checked_radix_window,
+                )
+
+                action = resolve_checked_radix_window()
+                if action is not None:
+                    spent += 8 * width
+                    result = checked_radix_window(
+                        encoded, radix, multiplier, width, action
+                    )
+                    if result is not None:
+                        return result
     row = bytearray(width)
     for index in range(width - 1, -1, -1):
         encoded, row[index] = divmod(encoded, radix)

@@ -8,6 +8,7 @@ from number_compiler.kernels import reflected_multiply_module
 
 OpenHAction = Callable[[bytes, int, int, bool], object]
 CheckedRadixAction = Callable[[int, int, int, int], object]
+PiRadixAction = Callable[[int, int, int, int, int], object]
 
 
 def resolve_open_h_pair() -> OpenHAction | None:
@@ -22,6 +23,51 @@ def resolve_checked_radix_window() -> CheckedRadixAction | None:
     return cast(CheckedRadixAction, action) if callable(action) else None
 
 
+def resolve_pi_radix_window() -> PiRadixAction | None:
+    """Resolve the native pi issuer; Python remains the source authority."""
+    action = getattr(reflected_multiply_module(), "pi_radix_window", None)
+    return cast(PiRadixAction, action) if callable(action) else None
+
+
+def checked_pi_radix_window(
+    offset: int,
+    radix: int,
+    exponent: int,
+    multiplier: int,
+    width: int,
+    encoded: int,
+    source_cost: int,
+    action: PiRadixAction,
+) -> tuple[int, ...] | None:
+    """Check a native pi proposal against an independent certified floor."""
+    packet = action(offset, radix, exponent, multiplier, width)
+    if packet is None:
+        return None
+    if type(packet) is not tuple:
+        raise ValueError("invalid native pi window response")
+    fields = cast(tuple[object, ...], packet)
+    if len(fields) != 10:
+        raise ValueError("invalid native pi window response")
+    cost, divisions, chunks = fields[7:]
+    if (
+        type(cost) is not int
+        or cost != source_cost
+        or type(divisions) is not int
+        or not 1 <= divisions <= 10000
+        or type(chunks) is not int
+        or chunks != 6 * divisions
+    ):
+        raise ValueError("invalid native pi source work")
+    return _check_window(
+        encoded,
+        radix,
+        multiplier,
+        width,
+        fields[:7],
+        0 if sys.version_info >= (3, 13) else 1,
+    )
+
+
 def checked_radix_window(
     encoded: int, radix: int, multiplier: int, width: int, action: CheckedRadixAction
 ) -> tuple[int, ...] | None:
@@ -31,7 +77,24 @@ def checked_radix_window(
         return None
     if type(packet) is not tuple:
         raise ValueError("invalid checked radix window packet")
-    fields = cast(tuple[object, ...], packet)
+    return _check_window(
+        encoded,
+        radix,
+        multiplier,
+        width,
+        cast(tuple[object, ...], packet),
+        0 if sys.version_info >= (3, 13) else 2,
+    )
+
+
+def _check_window(
+    encoded: int,
+    radix: int,
+    multiplier: int,
+    width: int,
+    fields: tuple[object, ...],
+    expected_transfers: int,
+) -> tuple[int, ...]:
     if len(fields) != 7:
         raise ValueError("invalid checked radix window response")
     digits, quotient, output, divisions, chunks, pairs, transfers = fields
@@ -50,7 +113,7 @@ def checked_radix_window(
         or type(pairs) is not int
         or pairs != (width - 1) // 2
         or type(transfers) is not int
-        or transfers != (0 if sys.version_info >= (3, 13) else 2)
+        or transfers != expected_transfers
         or any(d >= radix for d in digits)
         or any(d >= radix for d in output)
     ):

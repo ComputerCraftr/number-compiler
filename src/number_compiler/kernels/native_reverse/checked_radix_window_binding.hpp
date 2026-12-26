@@ -12,6 +12,52 @@
 #include <string>
 
 namespace checked_radix_window_binding {
+inline PyObject *
+emit(number_compiler::native::certified_pi::Word word, long radix,
+     long multiplier, long width, unsigned source_cost = 0,
+     const number_compiler::native::certified_pi::Stats *source_stats =
+         nullptr) {
+    try {
+        std::string window(static_cast<std::size_t>(width), '\0');
+        number_compiler::native::certified_pi::Stats stats{};
+        number_compiler::native::certified_pi::extract_digits(
+            word, static_cast<unsigned>(radix),
+            std::span<char>(window.data(), window.size()), stats);
+        const auto response =
+            open_even_h::apply(window, static_cast<int>(radix),
+                               static_cast<int>(multiplier), false);
+        PyObject *quotient =
+            number_compiler::native::write_unsigned_limbs(word);
+        if (quotient == nullptr) {
+            return nullptr;
+        }
+#if PY_VERSION_HEX >= 0x030D0000
+        // These count Python method callbacks, not CPython C-API transfers.
+        constexpr unsigned python_transfer_callbacks = 0;
+#else
+        const unsigned python_transfer_callbacks =
+            source_stats == nullptr ? 2U : 1U;
+#endif
+        if (source_stats != nullptr) {
+            return Py_BuildValue(
+                "(y#Ny#IIIIIII)", window.data(),
+                static_cast<Py_ssize_t>(window.size()), quotient,
+                response.digits.data(),
+                static_cast<Py_ssize_t>(response.digits.size()),
+                stats.divisions, stats.division_chunks, response.pairs,
+                python_transfer_callbacks, source_cost, source_stats->divisions,
+                source_stats->division_chunks);
+        }
+        return Py_BuildValue("(y#Ny#IIII)", window.data(),
+                             static_cast<Py_ssize_t>(window.size()), quotient,
+                             response.digits.data(),
+                             static_cast<Py_ssize_t>(response.digits.size()),
+                             stats.divisions, stats.division_chunks,
+                             response.pairs, python_transfer_callbacks);
+    } catch (const std::bad_alloc &) {
+        return PyErr_NoMemory();
+    }
+}
 inline PyObject *call(PyObject * /*unused*/, PyObject *args) {
     PyObject *encoded = nullptr;
     PyObject *radix_object = nullptr;
@@ -60,35 +106,7 @@ inline PyObject *call(PyObject * /*unused*/, PyObject *args) {
     if (static_cast<std::size_t>(transferred) > sizeof(word)) {
         Py_RETURN_NONE;
     }
-    try {
-        std::string window(static_cast<std::size_t>(width), '\0');
-        number_compiler::native::certified_pi::Stats stats{};
-        number_compiler::native::certified_pi::extract_digits(
-            word, static_cast<unsigned>(radix),
-            std::span<char>(window.data(), window.size()), stats);
-        const auto response =
-            open_even_h::apply(window, static_cast<int>(radix),
-                               static_cast<int>(multiplier), false);
-        PyObject *quotient =
-            number_compiler::native::write_unsigned_limbs(word);
-        if (quotient == nullptr) {
-            return nullptr;
-        }
-#if PY_VERSION_HEX >= 0x030D0000
-        // These count Python method callbacks, not CPython C-API transfers.
-        constexpr unsigned python_transfer_callbacks = 0;
-#else
-        constexpr unsigned python_transfer_callbacks = 2;
-#endif
-        return Py_BuildValue("(y#Ny#IIII)", window.data(),
-                             static_cast<Py_ssize_t>(window.size()), quotient,
-                             response.digits.data(),
-                             static_cast<Py_ssize_t>(response.digits.size()),
-                             stats.divisions, stats.division_chunks,
-                             response.pairs, python_transfer_callbacks);
-    } catch (const std::bad_alloc &) {
-        return PyErr_NoMemory();
-    }
+    return emit(word, radix, multiplier, width);
 }
 } // namespace checked_radix_window_binding
 #endif

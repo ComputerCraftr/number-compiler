@@ -59,7 +59,9 @@ def measured_window(
     expected = int(
         mode == "native" and enabled and eligible and sys.byteorder == "little"
     )
-    assert work == dict(floors=1, entries=expected, accepted=expected, local=0)
+    assert work == dict(
+        floors=1, entries=expected, pi_entries=expected, accepted=expected, local=0
+    )
     return result
 
 
@@ -67,7 +69,7 @@ def measured_window(
 @pytest.mark.parametrize("family", ("2rev10", "5rev10"))
 @pytest.mark.parametrize(
     ("ticks", "start", "count", "eligible"),
-    ((2, 0, 8, True), (2, 60, 8, False), (4, 0, 8, False), (2, -20, 5, True)),
+    ((2, 0, 8, True), (2, 60, 8, False), (4, 0, 8, False), (2, -20, 5, False)),
 )
 def test_installed_pi_window_admission_and_fallback(
     mode: Literal["native", "pure"],
@@ -312,3 +314,92 @@ def test_installed_xor_pi_anchor_crosses_three_digit_width(
         assert band["digits"] == list(reversed(expected))
         counts = json.loads(result.stderr.splitlines()[-1])
         assert counts["native"] == 0 and counts["checks"] == 1
+
+
+@pytest.mark.parametrize("mode", ("native", "pure"))
+def test_installed_pi_source_refuses_before_native_entry(
+    mode: Literal["native", "pure"], tmp_path: Path
+) -> None:
+    python = find_installed_interpreter(mode)
+    if python is None:
+        pytest.skip("set the appropriate installed wheel interpreter")
+    fixture = Path(__file__).with_name("installed_native_cli_fixture.py")
+    env = installed_environment()
+    env["NUMBER_COMPILER_EXPERIMENTAL_CERTIFIED_RADIX_WINDOW"] = "1"
+    result = subprocess.run(
+        fixture_command(
+            python,
+            fixture,
+            "certified-window",
+            "5rev10",
+            "--seed",
+            "120+pi",
+            "--nth",
+            "2",
+            "--spatial-band-start",
+            "0",
+            "--spatial-band-count",
+            "8",
+            "--max-radix-work",
+            "1",
+            "--format",
+            "json",
+        ),
+        cwd=tmp_path,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    assert result.returncode == 2
+    assert json.loads(result.stdout)["status"] == "budget_exhausted"
+    (work,) = (
+        json.loads(line.removeprefix("RADIX_WORK "))
+        for line in result.stderr.splitlines()
+        if line.startswith("RADIX_WORK ")
+    )
+    assert work["entries"] == work["pi_entries"] == 0
+
+
+def test_installed_pi_source_rejects_tampered_native_cost(tmp_path: Path) -> None:
+    python = find_installed_interpreter("native")
+    if python is None:
+        pytest.skip("set the native installed wheel interpreter")
+    fixture = Path(__file__).with_name("installed_native_cli_fixture.py")
+    env = installed_environment()
+    env["NUMBER_COMPILER_EXPERIMENTAL_CERTIFIED_RADIX_WINDOW"] = "1"
+    result = subprocess.run(
+        fixture_command(
+            python,
+            fixture,
+            "certified-window",
+            "--tamper-pi-source",
+            "5rev10",
+            "--seed",
+            "120+pi",
+            "--nth",
+            "2",
+            "--spatial-band-start",
+            "0",
+            "--spatial-band-count",
+            "8",
+            "--format",
+            "json",
+        ),
+        cwd=tmp_path,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    assert result.returncode != 0
+    assert result.stdout == ""
+    assert "invalid native pi source work" in result.stderr
+    (work,) = (
+        json.loads(line.removeprefix("RADIX_WORK "))
+        for line in result.stderr.splitlines()
+        if line.startswith("RADIX_WORK ")
+    )
+    assert work["pi_entries"] == 1 and work["accepted"] == 0
