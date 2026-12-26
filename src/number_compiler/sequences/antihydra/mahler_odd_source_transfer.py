@@ -16,9 +16,13 @@ from typing import TYPE_CHECKING
 from number_compiler.arithmetic.contracts.block_effect import (
     BlockContextBudgetExceeded,
 )
-from number_compiler.arithmetic.fields.two_adic import v2_nonzero, v2_positive
+from number_compiler.arithmetic.fields.two_adic import v2_positive
 from number_compiler.sequences.antihydra.mahler_border_identity import (
     MahlerOddMotifSignature,
+)
+from number_compiler.sequences.antihydra.mahler_odd_repeat import (
+    repeat_capacity,
+    repeated_prefix,
 )
 from number_compiler.sequences.antihydra.mahler_source_actions import (
     MAX_MAHLER_SOURCE_EXTENT,
@@ -279,16 +283,16 @@ def select_source_certified_odd_macro(
     candidates: list[tuple[int, int, int, int, tuple[int, ...]]] = []
     for period in range(1, min(4, len(exponents) // 2) + 1):
         motif = tuple(exponents[:period])
-        if exponents[period : 2 * period] != exponents[:period]:
+        if not repeated_prefix(exponents, period):
             continue
         motif_extent = sum(motif)
         if motif_extent * 2 > available:
             continue
         one_copy_endpoint = endpoints[period - 1]
         defect = current - one_copy_endpoint
-        if defect == 0:
+        capacity = repeat_capacity(motif_extent, defect)
+        if capacity is None:
             continue
-        capacity = (motif_extent + v2_nonzero(defect) - 1) // motif_extent
         repetitions = min(capacity, available // motif_extent)
         covered_extent = repetitions * motif_extent
         residual_steps = remaining_steps - prefix_steps - covered_extent

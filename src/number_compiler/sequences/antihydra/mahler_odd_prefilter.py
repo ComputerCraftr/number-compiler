@@ -13,6 +13,11 @@ apply to explicit longer-motif discovery (which uses the regular issuer).
 
 from __future__ import annotations
 
+from number_compiler.sequences.antihydra.mahler_odd_repeat import (
+    repeat_capacity,
+    repeated_prefix,
+)
+
 PREFILTER_BITS = 64
 PREFILTER_EVENTS = 8
 
@@ -73,7 +78,7 @@ def _may_repeat_low_suffix(
     # A repeated prefix is necessary but not sufficient; its Hensel capacity
     # and the bounded residual must also permit two complete copies.
     for period in range(1, min(4, max_events // 2) + 1):
-        if word[:period] != word[period : 2 * period]:
+        if not repeated_prefix(word, period):
             continue
         if remaining_steps is None or max_residual_steps is None:
             return True
@@ -84,10 +89,9 @@ def _may_repeat_low_suffix(
             continue
         after, known = states[period]
         difference = (first_odd - after) & ((1 << known) - 1)
-        if difference == 0:
+        capacity = repeat_capacity(motif_extent, difference)
+        if capacity is None:
             return True  # v2(defect) is not determined by the low suffix
-        v2difference = (difference & -difference).bit_length() - 1
-        capacity = (motif_extent + v2difference - 1) // motif_extent
         copies = min(capacity, available // motif_extent)
         if copies >= 2 and (
             remaining_steps - prefix_steps - copies * motif_extent <= max_residual_steps

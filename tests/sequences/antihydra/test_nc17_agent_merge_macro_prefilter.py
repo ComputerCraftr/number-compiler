@@ -12,10 +12,53 @@ from number_compiler.sequences.antihydra.mahler_odd_prefilter import (
     might_have_odd_macro_low_suffix,
     source_might_have_odd_macro,
 )
+from number_compiler.sequences.antihydra.mahler_odd_repeat import (
+    repeat_capacity,
+    repeated_prefix,
+)
 from number_compiler.sequences.antihydra.mahler_odd_source_transfer import (
     select_source_certified_odd_macro,
 )
 from tests.sequences.antihydra.support.mahler_harmonic_reference import source_for_motif
+
+
+@pytest.mark.parametrize("period", range(1, 5))
+def test_shared_repeated_prefix_and_finite_capacity(period: int) -> None:
+    motif = list(range(1, period + 1))
+    assert repeated_prefix(motif * 2, period)
+    assert not repeated_prefix(motif + motif[:-1], period)
+    assert not repeated_prefix(motif + [*motif[:-1], 9], period)
+    assert repeat_capacity(period, 0) is None
+    assert repeat_capacity(period, -(1 << (2 * period + 1))) == 3
+
+
+def test_exact_selector_preserves_event_and_scratch_accounting() -> None:
+    work: list[tuple[int, int]] = []
+    reserve: list[int] = []
+    source = source_for_motif((1, 2), 8)
+    selection = select_source_certified_odd_macro(
+        source,
+        32,
+        max_extent=32,
+        reserve_bits=reserve.append,
+        on_event_work=lambda events, bits: work.append((events, bits)),
+    )
+    assert selection is not None
+    assert (selection.repetitions, selection.extent) == (10, 30)
+    assert len(work) == 17 and len(reserve) == 16
+    assert work[0] == (0, source.bit_length())
+    current = source
+    for index in range(8):
+        exponent = 1 + index % 2
+        numerator = 3 * current + 1
+        assert (numerator & -numerator).bit_length() - 1 == exponent
+        bits = current.bit_length()
+        endpoint = 3 ** (exponent - 1) * (numerator >> exponent)
+        assert work[1 + 2 * index] == (1, bits)
+        assert work[2 + 2 * index] == (0, exponent.bit_length() + endpoint.bit_length())
+        assert reserve[2 * index] == 8 * (bits + 16)
+        assert reserve[2 * index + 1] == 8 * (bits + 2 * exponent + 16)
+        current = endpoint
 
 
 def test_2adic_filter_never_rejects_a_source_issued_macro() -> None:
