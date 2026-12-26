@@ -284,8 +284,8 @@ proof -
     show ?case using mode Suc.IH[OF inlet] octal_carry2_range[OF d] octal_carry3_range[OF d] by auto
   qed
   have origin: "octal_carry_run m ?original 0 (?width+offset) < m"
-    using mode octal_first_carry2_bound[OF integer_bound, of ?width x "?width+offset"]
-      octal_first_carry3_bound[OF integer_bound, of ?width x "?width+offset"] by auto
+    using mode octal_first_carry2_bound[where w="?width" and x=x and k="?width+offset", OF integer_bound]
+      octal_first_carry3_bound[where w="?width" and x=x and k="?width+offset", OF integer_bound] by auto
   have inlet: "incoming_carry w < m"
     using mode octal_issuer_incoming_exact[OF accepted digits integer_bound]
       octal_exact_lower_carry_bound2 octal_exact_lower_carry_bound3 by metis
