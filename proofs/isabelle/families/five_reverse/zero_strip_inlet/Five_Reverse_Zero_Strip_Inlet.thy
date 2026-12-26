@@ -25,7 +25,18 @@ qed
 lemma five_block3_low_tail:
   fixes n :: nat
   shows "decimal_reverse_block3 (n mod 1000) = decimal_reverse_block3 n"
-  by (simp add: decimal_reverse_block3_def div_mult2_eq)
+proof -
+  have split10: "n mod 1000 = 10*(n div 10 mod 100) + n mod 10"
+    using mod_mult2_eq[of n 10 100] by simp
+  have split100: "n mod 1000 = 100*(n div 100 mod 10) + n mod 100"
+    using mod_mult2_eq[of n 100 10] by simp
+  have div10: "n mod 1000 div 10 = n div 10 mod 100"
+    by (subst split10, simp)
+  have div100: "n mod 1000 div 100 = n div 100 mod 10"
+    by (subst split100, simp)
+  show ?thesis
+    by (simp add: decimal_reverse_block3_def div10 div100 mod_mod_cancel)
+qed
 
 theorem five_stripped_source_inlet:
   fixes source n h :: nat
@@ -48,9 +59,10 @@ proof -
   have tail: "five_fixed_reverse h (n div 1000) < 10^h"
     by (rule five_fixed_reverse_bound)
   have power: "0 < (10::nat)^h" by simp
+  have scaled: "5 * five_fixed_reverse h (n div 1000) < 5 * 10^h"
+    by (rule mult_strict_left_mono[OF tail]) simp
   have inlet: "inlet < 5"
-    unfolding inlet_def using tail power
-    by (simp add: div_less_iff_less_mult; nlinarith)
+    unfolding inlet_def using scaled power by (simp add: div_less_iff_less_mult)
   have product: "five_reverse_step source =
       (5 * decimal_reverse_block3 (n mod 1000)) * 10^h +
         5 * five_fixed_reverse h (n div 1000)"
