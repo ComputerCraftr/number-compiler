@@ -329,7 +329,12 @@ def selected_continued_width(
             return SelectedWidth(None, 2, reason="physical width menu is not singleton")
         widths += (projected.first_width, projected.second_widths[0])
     if needs_seventh:
-        if projected is None or projected_port is None:
+        if (
+            projected is None
+            or projected_port is None
+            or projected.source_width is None
+            or projected.first_width is None
+        ):
             return SelectedWidth(
                 None, 2, reason="later width needs a closed source seam"
             )
