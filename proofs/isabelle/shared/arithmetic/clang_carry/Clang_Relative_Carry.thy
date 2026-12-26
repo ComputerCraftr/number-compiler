@@ -59,7 +59,8 @@ proof (cases "multiplier = 2")
   have aa: "a < 10" and bb: "b < 10"
     using divs mods ab by linarith+
   have bdiv: "b div 5 < 2" using bb by (simp add: div_less_iff_less_mult)
-  show ?thesis using True q aa bb mods bdiv by (simp only: True q; linarith)
+  show ?thesis using True q aa bb mods bdiv
+    by (simp only: True q; intro conjI; linarith)
 next
   case False
   then have five: "multiplier = 5" using multiplier by blast
@@ -74,7 +75,8 @@ next
   have aa: "a < 10" and bb: "b < 10"
     using divs mods ab by linarith+
   have bdiv: "b div 2 < 5" using bb by (simp add: div_less_iff_less_mult)
-  show ?thesis using five q aa bb mods bdiv by (simp only: five q; linarith)
+  show ?thesis using five q aa bb mods bdiv
+    by (simp only: five q; intro conjI; linarith)
 qed
 
 definition clang_relative_cell_int :: "int \<Rightarrow> int \<Rightarrow> int \<Rightarrow> int \<Rightarrow> int" where
@@ -88,7 +90,7 @@ lemma clang_relative_cell_int_cast:
   "clang_relative_cell_int (int multiplier) (int left) (int digit) (int right) =
     int (clang_relative_cell_nat multiplier left digit right)"
   by (simp add: clang_relative_cell_int_def clang_relative_cell_nat_def
-      of_nat_div of_nat_mod)
+      Let_def of_nat_div of_nat_mod)
 
 lemma clang_relative_cell_int_result_range:
   assumes "multiplier = 2 \<or> multiplier = 5"
@@ -109,8 +111,24 @@ lemma clang_relative_cell_refines_H_interior:
   assumes "2 \<le> i"
   shows "reflected_relative_two (clang_relative_cell_nat multiplier)
       (\<lambda>j. source (nat j)) (int i) = reflected_H_digit multiplier source i"
-  using reflected_relative_two_checked_cell[OF assms]
-  by (simp add: clang_relative_cell_nat_def)
+proof -
+  have gate: "clang_relative_cell_nat multiplier =
+      (\<lambda>left middle right.
+        let q = 10 div multiplier;
+            x = multiplier * (middle mod q) + left div q;
+            y = multiplier * (right mod q) + middle div q
+        in multiplier * (x mod q) + y div q)"
+    by (rule ext)+ (simp add: clang_relative_cell_nat_def Let_def)
+  have actual: "reflected_relative_two
+      (\<lambda>left middle right.
+        let q = 10 div multiplier;
+            x = multiplier * (middle mod q) + left div q;
+            y = multiplier * (right mod q) + middle div q
+        in multiplier * (x mod q) + y div q)
+      (\<lambda>j. source (nat j)) (int i) = reflected_H_digit multiplier source i"
+    by (rule reflected_relative_two_checked_cell[OF assms])
+  show ?thesis using actual by (simp only: gate)
+qed
 
 ML \<open>
   val checked = @{thms clang_relative_cell_bounds clang_relative_cell_int_cast
