@@ -28,6 +28,7 @@ class FixedMarkerSourceCache:
 
     source: Fraction | RootSeed | PiOffset
     max_state_bits: int
+    root_whole: int | None = None
     whole_digits: tuple[int, ...] | None = None
     fractional_digits: list[int] = field(default_factory=list[int])
     rational_remainder: int | None = None

@@ -11,7 +11,11 @@ import pytest
 from number_compiler import NumberCompiler
 from number_compiler.arithmetic.fields.certified_pi import PiOffset, pi_scaled_floor
 from number_compiler.resources.budget_exhausted import BudgetExhausted
-from number_compiler.sequences.double_reverse.radix_window import RootSeed, integer_root
+from number_compiler.sequences.double_reverse.radix_window import (
+    RootSeed,
+    exact_root,
+    integer_root,
+)
 from number_compiler.sequences.xor_rev8 import fixed_marker_band, fixed_marker_check
 from number_compiler.sequences.xor_rev8.fixed_marker_source import (
     FixedMarkerSourceCache,
@@ -305,3 +309,101 @@ def test_query_cache_keeps_single_native_crossing(
         .high_support(high_scan=12, fractional_digits=12)
     )
     assert result == expected and len(calls) == 1
+
+
+def test_root_anchor_and_classification_are_published_only_after_check() -> None:
+    source = RootSeed(2, Fraction(2))
+    cache = FixedMarkerSourceCache(source, 8192)
+
+    def read(start: int, count: int) -> fixed_marker_band.FixedMarkerBand:
+        return fixed_marker_band.fixed_marker_band(
+            source,
+            2,
+            start,
+            count,
+            max_state_bits=8192,
+            max_work=1_000_000,
+            max_tail_digits=64,
+            allow_native=False,
+            _source_cache=cache,
+        )
+
+    with (
+        patch.object(fixed_marker_band, "exact_root", wraps=exact_root) as exact,
+        patch.object(fixed_marker_band, "integer_root", wraps=integer_root) as root,
+    ):
+        first = read(0, 1)
+        assert cache.root_whole == 1
+        second = read(first.integer_width, 12)
+        assert exact.call_count == 1
+        assert sum(call.args == (2, 2) for call in root.call_args_list) == 1
+    baseline = fixed_marker_band.fixed_marker_band(
+        source,
+        2,
+        first.integer_width,
+        12,
+        max_state_bits=8192,
+        max_work=1_000_000,
+        max_tail_digits=64,
+        allow_native=False,
+    )
+    assert second == baseline
+    cache.root_whole = 0
+    cache.whole_digits = None
+    with pytest.raises(ValueError):
+        read(0, 1)
+
+
+def test_root_classification_does_not_publish_after_failed_witness() -> None:
+    source = RootSeed(2, Fraction(2))
+    cache = FixedMarkerSourceCache(source, 8192)
+    with patch.object(
+        fixed_marker_band,
+        "check_fixed_marker_witness",
+        side_effect=ValueError("forged"),
+    ):
+        with pytest.raises(ValueError, match="forged"):
+            fixed_marker_band.fixed_marker_band(
+                source,
+                2,
+                0,
+                1,
+                max_state_bits=8192,
+                max_work=1_000_000,
+                max_tail_digits=64,
+                _source_cache=cache,
+            )
+    assert cache.root_whole is None
+
+
+def test_zero_root_anchor_is_reusable_without_normalizing_perfect_roots() -> None:
+    source = RootSeed(2, Fraction(1, 2))
+    cache = FixedMarkerSourceCache(source, 8192)
+    with patch.object(fixed_marker_band, "exact_root", wraps=exact_root) as exact:
+        for _ in range(2):
+            fixed_marker_band.fixed_marker_band(
+                source,
+                2,
+                0,
+                1,
+                max_state_bits=8192,
+                max_work=1_000_000,
+                max_tail_digits=64,
+                allow_native=False,
+                _source_cache=cache,
+            )
+        assert cache.root_whole == 0 and exact.call_count == 1
+    perfect = RootSeed(3, Fraction(1, 8))
+    perfect_cache = FixedMarkerSourceCache(perfect, 8192)
+    fixed_marker_band.fixed_marker_band(
+        perfect,
+        2,
+        0,
+        1,
+        max_state_bits=8192,
+        max_work=1_000_000,
+        max_tail_digits=64,
+        allow_native=False,
+        _source_cache=perfect_cache,
+    )
+    assert perfect_cache.root_whole is None

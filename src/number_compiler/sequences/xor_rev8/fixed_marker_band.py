@@ -108,6 +108,7 @@ def fixed_marker_band(
         if type(_source_cache) is not FixedMarkerSourceCache:
             raise TypeError("invalid fixed-marker source cache")
         _source_cache.validate(source, max_state_bits)
+    root_anchor: int | None = None
     spent = 0
 
     def charge(units: int) -> None:
@@ -134,9 +135,12 @@ def fixed_marker_band(
                 source.radicand.denominator.bit_length(), source.degree
             )
         )
-        perfect = exact_root(
-            source.radicand, source.degree, max_state_bits, label="xor-octal"
-        )
+        if _source_cache is not None and _source_cache.root_whole is not None:
+            perfect = None
+        else:
+            perfect = exact_root(
+                source.radicand, source.degree, max_state_bits, label="xor-octal"
+            )
         if perfect is not None:
             source = perfect
     if type(source) is Fraction:
@@ -180,9 +184,13 @@ def fixed_marker_band(
         charge(
             estimate_root_work(source.radicand.numerator.bit_length(), source.degree)
         )
-        whole = integer_root(
-            source.radicand.numerator // source.radicand.denominator, source.degree
-        )
+        if _source_cache is not None and _source_cache.root_whole is not None:
+            whole = _source_cache.root_whole
+        else:
+            whole = integer_root(
+                source.radicand.numerator // source.radicand.denominator, source.degree
+            )
+        root_anchor = whole
         remainder = 0
     else:
         raise TypeError("fixed-marker source must be Fraction, RootSeed or PiOffset")
@@ -423,6 +431,8 @@ def fixed_marker_band(
             start, multiplier, witness.band_pairs, witness.output
         )
     if _source_cache is not None:
+        if type(source) is RootSeed:
+            _source_cache.root_whole = root_anchor
         _source_cache.last_checked = CheckedMarkerView(
             source, max_state_bits, multiplier, start, count, spent, witness
         )
