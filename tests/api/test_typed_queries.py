@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from dataclasses import FrozenInstanceError
 from typing import cast
@@ -11,6 +12,7 @@ import pytest
 import number_compiler
 import number_compiler.api as public_api
 from number_compiler.api.cli_types import (
+    AntihydraObservationOptions,
     CollatzEventObservationOptions,
     CollatzTermObservationOptions,
     IndexPresentation,
@@ -179,3 +181,126 @@ def test_presentation_options_reject_noncanonical_values(
 ) -> None:
     with pytest.raises((TypeError, ValueError)):
         factory()
+
+
+@pytest.mark.parametrize("sign", [-1, 1])
+@pytest.mark.parametrize("width", [1, 256])
+def test_twisted_option_geometry_is_shared_across_families(
+    sign: int, width: int
+) -> None:
+    collatz = CollatzEventObservationOptions(
+        info=(ObservationId.ARITHMETIC_TWISTED,),
+        modulus=257,
+        twisted_width=width,
+        twisted_sign=sign,
+    )
+    antihydra = AntihydraObservationOptions(
+        info=(ObservationId.ARITHMETIC_TWISTED,),
+        modulus=257,
+        width=width,
+        sign=sign,
+    )
+    assert (collatz.modulus, collatz.twisted_width, collatz.twisted_sign) == (
+        antihydra.modulus,
+        antihydra.width,
+        antihydra.sign,
+    )
+
+
+@pytest.mark.parametrize("width", [0, 257])
+def test_twisted_option_width_refuses_outside_both_family_bounds(width: int) -> None:
+    with pytest.raises(ValueError):
+        CollatzEventObservationOptions(twisted_width=width)
+    with pytest.raises(ValueError):
+        AntihydraObservationOptions(
+            info=(ObservationId.ARITHMETIC_TWISTED,), width=width
+        )
+
+
+def test_twisted_option_family_specific_admission_is_preserved() -> None:
+    assert CollatzEventObservationOptions(modulus=1, precision=0).modulus == 1
+    with pytest.raises(ValueError, match="--modulus"):
+        AntihydraObservationOptions(modulus=1)
+    assert (
+        AntihydraObservationOptions(
+            info=(ObservationId.TEMPORAL_DIAGONAL_CARRY,), width=0
+        ).width
+        == 0
+    )
+    with pytest.raises(ValueError, match="full spatial width"):
+        AntihydraObservationOptions(
+            info=(
+                ObservationId.TEMPORAL_DIAGONAL_CARRY,
+                ObservationId.ARITHMETIC_TWISTED,
+            ),
+            width=0,
+        )
+    assert (
+        CollatzEventObservationOptions(
+            info=(ObservationId.ARITHMETIC_HENSEL,), precision=0
+        ).precision
+        == 0
+    )
+    with pytest.raises(ValueError, match="precision must be positive"):
+        AntihydraObservationOptions(
+            info=(ObservationId.ARITHMETIC_HENSEL,), precision=0
+        )
+    with pytest.raises(TypeError, match="integer"):
+        CollatzEventObservationOptions(twisted_sign=cast(int, True))
+    with pytest.raises(ValueError, match="cylinder signs"):
+        AntihydraObservationOptions(sign=0)
+
+
+@pytest.mark.parametrize(
+    ("args", "family"),
+    [
+        (
+            [
+                "collatz",
+                "--seed",
+                "3",
+                "--events",
+                "1",
+                "--info",
+                "arithmetic.twisted",
+                "--arithmetic-modulus",
+                "11",
+                "--arithmetic-twisted-width",
+                "3",
+                "--arithmetic-twisted-sign",
+                "1",
+                "--format",
+                "json",
+            ],
+            "collatz",
+        ),
+        (
+            [
+                "antihydra",
+                "--nth",
+                "1",
+                "--no-value",
+                "--info",
+                "arithmetic.twisted",
+                "--modulus",
+                "11",
+                "--spatial-width",
+                "3",
+                "--sign",
+                "1",
+                "--format",
+                "json",
+            ],
+            "antihydra",
+        ),
+    ],
+)
+def test_twisted_options_reach_public_cli(
+    args: list[str], family: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from number_compiler.api.cli import main
+
+    assert main(args, shared_cache=False) == 0
+    packet = json.loads(capsys.readouterr().out)
+    assert packet["family"] == family
+    assert packet["info"]["arithmetic.twisted"]["status"] == "available"

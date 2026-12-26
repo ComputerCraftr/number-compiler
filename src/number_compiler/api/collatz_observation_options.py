@@ -3,6 +3,9 @@
 from dataclasses import dataclass
 
 from number_compiler.api.observation_option_validation import (
+    validate_coefficient_modulus,
+    validate_cylinder_signs,
+    validate_cylinder_width,
     validate_info_names,
     validate_normalized_residue,
 )
@@ -107,15 +110,14 @@ class CollatzEventObservationOptions:
 
     def __post_init__(self) -> None:
         validate_info_names(self.info)
-        modulus = require_integer(self.modulus, "--modulus", 1)
-        if modulus.bit_length() > 4096:
-            raise ValueError("coefficient modulus exceeds bit budget")
-        require_integer(self.twisted_width, "--arithmetic-twisted-width", 1, 256)
+        validate_coefficient_modulus(self.modulus, minimum=1)
+        validate_cylinder_width(self.twisted_width, "--arithmetic-twisted-width")
         require_integer(self.hasse_order, "--arithmetic-hasse-order", 1, 8)
         require_integer(self.precision, "--precision", 0, 4096)
         require_integer(self.twisted_sign, "--arithmetic-twisted-sign")
-        if self.twisted_sign not in (-1, 1):
-            raise ValueError("cylinder sign must be -1 or +1")
+        validate_cylinder_signs(
+            self.twisted_sign, message="cylinder sign must be -1 or +1"
+        )
         require_integer(self.target, "--target")
         require_integer(self.s_weight, "--s-weight")
         require_integer(self.z_weight, "--z-weight")

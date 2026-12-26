@@ -11,6 +11,9 @@ from number_compiler.api.collatz_observation_options import (
 )
 from number_compiler.api.matrix_contracts import MatrixRequest
 from number_compiler.api.observation_option_validation import (
+    validate_coefficient_modulus,
+    validate_cylinder_signs,
+    validate_cylinder_width,
     validate_info_names,
     validate_normalized_residue,
 )
@@ -344,14 +347,11 @@ class AntihydraObservationOptions:
                 raise ValueError(
                     "--physical-certificate requires --info safety.certificate"
                 )
-        modulus = require_integer(self.modulus, "--modulus", 2)
-        if modulus.bit_length() > 4096:
-            raise ValueError("coefficient modulus exceeds bit budget")
-        require_integer(
+        modulus = validate_coefficient_modulus(self.modulus, minimum=2)
+        validate_cylinder_width(
             self.width,
             "--spatial-width",
-            0 if ObservationId.TEMPORAL_DIAGONAL_CARRY in self.info else 1,
-            256,
+            minimum=0 if ObservationId.TEMPORAL_DIAGONAL_CARRY in self.info else 1,
         )
         if self.width == 0 and {
             ObservationId.ARITHMETIC_TWISTED,
@@ -366,8 +366,9 @@ class AntihydraObservationOptions:
         require_integer(self.time_width, "--time-width", 1, 256)
         require_integer(self.time_sign, "--time-sign")
         require_integer(self.max_observer_terms, "--max-observer-terms", 0)
-        if self.sign not in (-1, 1) or self.time_sign not in (-1, 1):
-            raise ValueError("cylinder signs must be -1 or +1")
+        validate_cylinder_signs(
+            self.sign, self.time_sign, message="cylinder signs must be -1 or +1"
+        )
         if {
             ObservationId.ARITHMETIC_HENSEL,
             ObservationId.ARITHMETIC_MAHLER,
