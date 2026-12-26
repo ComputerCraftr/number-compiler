@@ -118,9 +118,14 @@ qed
 lemma clang_relative_cell_int_cast:
   "clang_relative_cell_int (int multiplier) (int left) (int digit) (int right) =
     int (clang_relative_cell_nat multiplier left digit right)"
-  by (simp add: clang_relative_cell_int_def clang_imported_relative_cell_def
-      clang_relative_cell_nat_def Let_def clang_cxx_div_nat clang_cxx_rem_nat
-      of_nat_div of_nat_mod)
+proof -
+  have radix: "(10::int) div int multiplier = int (10 div multiplier)"
+    by (simp add: of_nat_div)
+  show ?thesis
+    by (simp only: clang_relative_cell_int_def clang_imported_relative_cell_def
+        clang_relative_cell_nat_def Let_def radix clang_cxx_div_nat clang_cxx_rem_nat
+        of_nat_mult[symmetric] of_nat_add[symmetric])
+qed
 
 lemma clang_relative_cell_int_result_range:
   assumes "multiplier = 2 \<or> multiplier = 5"
