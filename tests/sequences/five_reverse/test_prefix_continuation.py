@@ -411,9 +411,7 @@ def test_eighth_width_uses_source_guarded_odd_heads(
         )
 
 
-def test_eighth_width_rejects_short_and_changed_source(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_eighth_width_rejects_short_and_changed_source() -> None:
     with FiveReverseTerm(25801, 0, max_steps=8, max_state_bits=128) as term:
         assert (
             term.selected_pair_width(
@@ -435,17 +433,15 @@ def test_eighth_width_rejects_short_and_changed_source(
         forged = replace(receipt, target=receipt.target + 45000)
         assert forged.target % 1000 == receipt.target % 1000
         assert forged.target % 45 == receipt.target % 45
-        monkeypatch.setattr(
-            FiveReverseTerm,
-            "prefix_continuation_attempt",
-            lambda _self, _width: (forged, 2),
-        )
-        assert (
-            term.selected_pair_width(
-                LucasPhaseDemand(8), WidthChannel.BIRTH
-            ).residue_mod9
-            is None
-        )
+        with patch.object(
+            FiveReverseTerm, "prefix_continuation_attempt", return_value=(forged, 2)
+        ):
+            assert (
+                term.selected_pair_width(
+                    LucasPhaseDemand(8), WidthChannel.BIRTH
+                ).residue_mod9
+                is None
+            )
 
 
 def test_zero_strip_same_three_digit_border_needs_exposed_digit() -> None:
