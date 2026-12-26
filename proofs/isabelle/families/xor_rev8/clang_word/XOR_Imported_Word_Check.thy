@@ -31,6 +31,49 @@ proof -
     using multiply product outlet by (simp only: mod_less)
 qed
 
+text \<open>The selected entry accepts widths 1--20 and modes 2 and 3.  The
+source and reflected premises express its admitted mask extent; identifying
+them with the C++ guard and Python conversion is a separate refinement.\<close>
+lemma clang_xor_selected_guarded:
+  fixes source reflected width mode inlet :: nat
+  assumes width: "1 \<le> width" "width \<le> 20"
+    and mode: "mode = 2 \<or> mode = 3" and inlet: "inlet < mode"
+    and source: "source < 2^(3*width)" and reflected: "reflected < 2^(3*width)"
+  shows "clang_xor_word_digits source reflected mode inlet (2^(3*width)-1) =
+      take_bit (3*width) (source XOR (mode*reflected+inlet))"
+    and "clang_xor_word_outlet reflected mode inlet (3*width) =
+      (mode*reflected+inlet) div 2^(3*width)"
+proof -
+  have exponent: "3*width \<le> 60" using width by linarith
+  have scale: "(2::nat)^(3*width) \<le> 2^60"
+    by (rule power_increasing[OF exponent]) simp
+  have source60: "source < 2^60" using source scale by linarith
+  have reflected60: "reflected < 2^60" using reflected scale by linarith
+  have source64: "source < 2^64" using source60 by linarith
+  have reflected64: "reflected < 2^64" using reflected60 by linarith
+  have mode32: "mode < 2^32" using mode by auto
+  have inlet32: "inlet < 2^32" using inlet mode32 by linarith
+  have bits: "3*width < 64" using exponent by linarith
+  have product64: "mode*reflected+inlet < 2^64"
+    using mode inlet reflected60 by (cases "mode=2"; simp_all; linarith)
+  have multiply64: "mode*reflected < 2^64"
+    by (rule le_less_trans[OF le_add1 product64])
+  have outlet32: "(mode*reflected+inlet) div 2^(3*width) < 2^32"
+  proof -
+    have bounded: "mode*reflected+inlet < 2^(3*width)*mode"
+      using reflected inlet mode by (cases "mode=2"; simp_all; linarith)
+    have "(mode*reflected+inlet) div 2^(3*width) < mode"
+      using bounded by (simp add: div_less_iff_less_mult)
+    then show ?thesis using mode32 by linarith
+  qed
+  show "clang_xor_word_digits source reflected mode inlet (2^(3*width)-1) =
+      take_bit (3*width) (source XOR (mode*reflected+inlet))"
+    "clang_xor_word_outlet reflected mode inlet (3*width) =
+      (mode*reflected+inlet) div 2^(3*width)"
+    using clang_xor_one_row_guarded_word[OF source64 reflected64 mode32 inlet32 bits
+      multiply64 product64 outlet32] .
+qed
+
 lemma clang_xor_word_outlet_from_ordered_block:
   fixes source :: nat
   assumes source: "source < 2^64" and reflected: "reflected < 2^64"
@@ -82,7 +125,7 @@ qed
 ML \<open>
   val checked = @{thms clang_xor_word_digits_def clang_xor_word_outlet_def
     clang_xor_one_row_guarded_word clang_xor_word_outlet_from_ordered_block
-    clang_xor_one_row_single_column};
+    clang_xor_one_row_single_column clang_xor_selected_guarded};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Untrusted imported XOR row";
 \<close>
