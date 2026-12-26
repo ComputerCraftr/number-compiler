@@ -3,6 +3,7 @@
 
 #include "octal_word_action.hpp"
 
+#include <algorithm>
 #include <array>
 #include <bit>
 #include <cstddef>
@@ -44,17 +45,26 @@ struct Proposal {
     unsigned integer_digits{};
 };
 
+using RootRefine = bool (*)(void *, unsigned,
+                            std::array<std::uint8_t, max_digits> &);
+
 class Source {
   public:
     Source(unsigned numerator, unsigned denominator, unsigned multiplier)
         : denominator_(denominator), remainder_(numerator % denominator),
           multiplier_(multiplier), whole_value_(numerator / denominator),
           digit_cost_(static_cast<unsigned>(std::bit_width(denominator)) + 8U) {
-        auto whole = whole_value_;
-        while (whole != 0U) {
-            whole_[width_++] = static_cast<std::uint8_t>(whole % 8U);
-            whole /= 8U;
-        }
+        set_whole();
+    }
+
+    Source(unsigned numerator, unsigned denominator, unsigned multiplier,
+           unsigned whole, RootRefine refine, void *context)
+        : denominator_(denominator), remainder_(0U), multiplier_(multiplier),
+          whole_value_(whole),
+          digit_cost_(static_cast<unsigned>(std::bit_width(denominator)) + 8U),
+          root_numerator_(numerator), root_refine_(refine),
+          root_context_(context) {
+        set_whole();
     }
 
     bool band(int start, unsigned count, unsigned max_tail, Band &out) {
@@ -63,7 +73,12 @@ class Source {
         out.whole = whole_;
         out.issuer_work +=
             width_ * (static_cast<unsigned>(std::bit_width(whole_value_)) + 1U);
-        if (multiplier_ == 3U) {
+        if (root_refine_ != nullptr) {
+            out.issuer_work +=
+                (2U * root_work(static_cast<unsigned>(
+                          std::bit_width(root_numerator_)))) +
+                root_work(static_cast<unsigned>(std::bit_width(denominator_)));
+        } else if (multiplier_ == 3U) {
             const auto bits =
                 static_cast<unsigned>(std::bit_width(denominator_));
             out.issuer_work += bits * bits;
@@ -74,17 +89,38 @@ class Source {
                 return false;
             }
             if (pos >= out.fraction_size) {
-                out.issuer_work += (pos + 1U - out.fraction_size) * digit_cost_;
-                while (global_size_ <= pos) {
-                    const auto scaled = 8U * remainder_;
-                    digits_[global_size_++] =
-                        static_cast<std::uint8_t>(scaled / denominator_);
-                    remainder_ = scaled % denominator_;
-                }
-                while (out.fraction_size <= pos) {
-                    out.fraction[out.fraction_size] =
-                        digits_[out.fraction_size];
-                    ++out.fraction_size;
+                if (root_refine_ != nullptr) {
+                    const auto next = pos + 1U > 2U * out.fraction_size
+                                          ? pos + 1U
+                                          : 2U * out.fraction_size;
+                    const auto target = next < 8U ? 8U : next;
+                    if (target > max_digits) {
+                        return false;
+                    }
+                    out.issuer_work += root_precision_work(target);
+                    if (!root_refine_(root_context_, target, digits_)) {
+                        return false;
+                    }
+                    global_size_ = std::max(global_size_, target);
+                    while (out.fraction_size < target) {
+                        out.fraction[out.fraction_size] =
+                            digits_[out.fraction_size];
+                        ++out.fraction_size;
+                    }
+                } else {
+                    out.issuer_work +=
+                        (pos + 1U - out.fraction_size) * digit_cost_;
+                    while (global_size_ <= pos) {
+                        const auto scaled = 8U * remainder_;
+                        digits_[global_size_++] =
+                            static_cast<std::uint8_t>(scaled / denominator_);
+                        remainder_ = scaled % denominator_;
+                    }
+                    while (out.fraction_size <= pos) {
+                        out.fraction[out.fraction_size] =
+                            digits_[out.fraction_size];
+                        ++out.fraction_size;
+                    }
                 }
             }
             digit = out.fraction[pos];
@@ -189,6 +225,30 @@ class Source {
     unsigned width() const { return width_; }
 
   private:
+    void set_whole() {
+        auto whole = whole_value_;
+        while (whole != 0U) {
+            whole_[width_++] = static_cast<std::uint8_t>(whole % 8U);
+            whole /= 8U;
+        }
+    }
+    static unsigned root_work(unsigned bits) {
+        return bits <= 1U ? 0U : ((bits + 1U) / 2U) * 2U;
+    }
+    unsigned root_precision_work(unsigned digits) const {
+        const auto scale_bits = 8U * digits;
+        const auto numerator_bits =
+            static_cast<unsigned>(std::bit_width(root_numerator_));
+        const auto denominator_bits =
+            static_cast<unsigned>(std::bit_width(denominator_));
+        const auto quotient_bits =
+            numerator_bits + scale_bits >= denominator_bits
+                ? numerator_bits + scale_bits - denominator_bits + 1U
+                : 0U;
+        const auto scale_work =
+            scale_bits * static_cast<unsigned>(std::bit_width(2U * digits));
+        return (3U * (scale_work + root_work(quotient_bits))) + (8U * digits);
+    }
     unsigned denominator_;
     unsigned remainder_;
     unsigned multiplier_;
@@ -198,19 +258,14 @@ class Source {
     unsigned digit_cost_;
     unsigned global_size_{};
     std::array<std::uint8_t, max_digits> digits_{};
+    unsigned root_numerator_{};
+    RootRefine root_refine_{};
+    void *root_context_{};
 };
 
-inline bool issue(unsigned numerator, unsigned denominator, unsigned high,
-                  unsigned fractional, unsigned max_tail, unsigned multiplier,
-                  Proposal &out) {
-    if (numerator == 0 || numerator > 65535 || denominator <= 1U ||
-        denominator > 255 || numerator % denominator == 0U || high == 0 ||
-        high > max_band || fractional == 0 || fractional > max_band ||
-        max_tail == 0 || (multiplier != 2U && multiplier != 3U) ||
-        (multiplier == 3U && denominator % 3U == 0U)) {
-        return false;
-    }
-    Source source(numerator, denominator, multiplier);
+inline bool issue_source(Source &source, unsigned high, unsigned fractional,
+                         unsigned max_tail, unsigned multiplier,
+                         Proposal &out) {
     if (!source.band(0, 1, max_tail, out.bands[0])) {
         return false;
     }
@@ -287,6 +342,33 @@ inline bool issue(unsigned numerator, unsigned denominator, unsigned high,
     out.selected_actions += out.bands[2].selected_actions;
     out.source_digits = source.source_digits();
     return true;
+}
+inline bool issue(unsigned numerator, unsigned denominator, unsigned high,
+                  unsigned fractional, unsigned max_tail, unsigned multiplier,
+                  Proposal &out) {
+    if (numerator == 0 || numerator > 65535 || denominator <= 1U ||
+        denominator > 255 || numerator % denominator == 0U || high == 0 ||
+        high > max_band || fractional == 0 || fractional > max_band ||
+        max_tail == 0 || (multiplier != 2U && multiplier != 3U) ||
+        (multiplier == 3U && denominator % 3U == 0U)) {
+        return false;
+    }
+    Source source(numerator, denominator, multiplier);
+    return issue_source(source, high, fractional, max_tail, multiplier, out);
+}
+
+inline bool issue_root(unsigned numerator, unsigned denominator, unsigned whole,
+                       unsigned high, unsigned fractional, unsigned max_tail,
+                       unsigned multiplier, RootRefine refine, void *context,
+                       Proposal &out) {
+    if (numerator == 0 || numerator > 255 || denominator == 0 ||
+        denominator > 255 || whole > 15 || high == 0 || high > 20 ||
+        fractional == 0 || fractional > max_band || max_tail == 0 ||
+        (multiplier != 2U && multiplier != 3U) || refine == nullptr) {
+        return false;
+    }
+    Source source(numerator, denominator, multiplier, whole, refine, context);
+    return issue_source(source, high, fractional, max_tail, multiplier, out);
 }
 } // namespace xor_rational_query
 #endif

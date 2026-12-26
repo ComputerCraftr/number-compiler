@@ -14,6 +14,7 @@ from number_compiler.sequences.xor_rev8.fixed_marker_check import (
     check_fixed_marker_witness,
 )
 from number_compiler.sequences.xor_rev8.fixed_marker_source import marker_whole_digits
+from tests.support.xor_query import assert_checked_query
 
 
 @pytest.mark.requires_native
@@ -53,7 +54,7 @@ def test_nonzero_marker_one_native_query_and_independent_checks(
             .xor_real(source, multiplier)
             .high_support()
         )
-    assert actual == expected and len(packets) == 1 and checker.call_count == 3
+    assert_checked_query(actual, expected, packets, checker.call_count)
     packet = packets[0]
     assert type(packet) is tuple
     fields = cast(tuple[object, ...], packet)

@@ -112,6 +112,25 @@ class XorRealValue:
             )
             if proposal is not None:
                 return XorRealHighSupport(*proposal)
+        if (
+            type(self.source) is RootSeed
+            and os.environ.get("NUMBER_COMPILER_EXPERIMENTAL_XOR_ROOT_QUERY") == "1"
+        ):
+            from number_compiler.sequences.xor_rev8.fixed_marker_native_query import (
+                root_query,
+            )
+
+            proposal = root_query(
+                self.source,
+                self.multiplier,
+                high_scan,
+                fractional_digits,
+                self.max_state_bits,
+                work,
+                self.max_tail_digits,
+            )
+            if proposal is not None:
+                return XorRealHighSupport(*proposal)
         source_cache = FixedMarkerSourceCache(self.source, self.max_state_bits)
 
         def read(

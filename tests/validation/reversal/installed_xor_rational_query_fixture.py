@@ -9,15 +9,19 @@ import subprocess
 import sys
 import time
 from fractions import Fraction
+from functools import partial
 from pathlib import Path
-from types import FrameType
+from types import FrameType, ModuleType
+from typing import cast
 
 import number_compiler
-from number_compiler import NumberCompiler
+from number_compiler import NumberCompiler, kernels
 from number_compiler.kernels import octal_word_module
 from number_compiler.resources.budget_exhausted import BudgetExhausted
+from number_compiler.sequences.double_reverse.radix_window import RootSeed
 
 _FLAG = "NUMBER_COMPILER_EXPERIMENTAL_XOR_RATIONAL_QUERY"
+_ROOT_FLAG = "NUMBER_COMPILER_EXPERIMENTAL_XOR_ROOT_QUERY"
 
 
 def check_imports() -> None:
@@ -56,15 +60,20 @@ def traced_child(arguments: list[str]) -> None:
 
 
 def run_console(
-    arguments: list[str], enabled: bool, *, traced: bool = False
+    arguments: list[str],
+    enabled: bool,
+    *,
+    traced: bool = False,
+    flag: str = _FLAG,
+    child: str = "--traced-child",
 ) -> tuple[int, str, str, int]:
     env = os.environ.copy()
-    env.pop(_FLAG, None)
+    env.pop(flag, None)
     if enabled:
-        env[_FLAG] = "1"
+        env[flag] = "1"
     console = str(Path(sys.executable).with_name("number-compiler"))
     command = (
-        [sys.executable, "-I", "-B", __file__, "--traced-child", *arguments]
+        [sys.executable, "-I", "-B", __file__, child, *arguments]
         if traced
         else [console, *arguments]
     )
@@ -96,6 +105,20 @@ def boundary() -> int:
     return high
 
 
+def installed_inventory(mode: str, action: str) -> bool:
+    """Authenticate the installed source and expected native entry."""
+    if (
+        not Path(number_compiler.__file__)
+        .resolve()
+        .is_relative_to(Path(sys.prefix).resolve())
+    ):
+        raise ValueError("package is not installed in the active environment")
+    native = callable(getattr(octal_word_module(), action, None))
+    if native != (mode == "native"):
+        raise ValueError("installed query native inventory differs")
+    return native
+
+
 def main() -> None:
     if len(sys.argv) > 1 and sys.argv[1] == "--traced-child":
         traced_child(sys.argv[2:])
@@ -103,16 +126,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--mode", choices=("native", "pure"), required=True)
     args = parser.parse_args()
-    if (
-        not Path(number_compiler.__file__)
-        .resolve()
-        .is_relative_to(Path(sys.prefix).resolve())
-    ):
-        raise ValueError("package is not installed in the active environment")
-    module = octal_word_module()
-    native = callable(getattr(module, "xor_rational_query_action", None))
-    if native != (args.mode == "native"):
-        raise ValueError("installed rational query native inventory differs")
+    native = installed_inventory(args.mode, "xor_rational_query_action")
     os.environ.pop(_FLAG, None)
     os.environ.pop("NUMBER_COMPILER_REV8_WORD_RAM", None)
     records: list[dict[str, object]] = []
@@ -182,6 +196,182 @@ def main() -> None:
     )
 
 
+def root_trace_child(arguments: list[str]) -> None:
+    """Observe actual native entry and independent checked witnesses."""
+    console = str(Path(sys.executable).with_name("number-compiler"))
+    calls = {
+        "native": 0,
+        "checks": 0,
+        "issuer_isqrt": 0,
+        "issuer_shifts": 0,
+        "issuer_divisions": 0,
+    }
+    module = octal_word_module()
+    kernel = getattr(module, "xor_root_query_action", None)
+    original_resolver = kernels.octal_word_module
+    if callable(kernel):
+
+        def counted(*args: object) -> object:
+            packet: object = kernel(*args)
+            if type(packet) is not tuple:
+                return packet
+            fields = cast(tuple[object, ...], packet)
+            if len(fields) == 9:
+                roots, shifts, divisions = fields[6:]
+                if (
+                    type(roots) is int
+                    and type(shifts) is int
+                    and type(divisions) is int
+                ):
+                    calls["issuer_isqrt"] += roots
+                    calls["issuer_shifts"] += shifts
+                    calls["issuer_divisions"] += divisions
+            return fields
+
+        proxy = ModuleType("root_probe")
+        vars(proxy)["xor_root_query_action"] = counted
+        kernels.octal_word_module = lambda: proxy
+
+    def profile(frame: FrameType, event: str, arg: object) -> None:
+        if (
+            event == "c_call"
+            and getattr(arg, "__name__", "") == "xor_root_query_action"
+        ):
+            calls["native"] += 1
+        if event == "call" and frame.f_code.co_name == "check_fixed_marker_witness":
+            calls["checks"] += 1
+
+    sys.argv = [console, *arguments]
+    result = 0
+    try:
+        sys.setprofile(profile)
+        runpy.run_path(console, run_name="__main__")
+    except SystemExit as error:
+        result = int(error.code or 0)
+    finally:
+        sys.setprofile(None)
+        kernels.octal_word_module = original_resolver
+        print(json.dumps(calls, sort_keys=True), file=sys.stderr)
+    raise SystemExit(result)
+
+
+def root_main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--mode", choices=("native", "pure"), required=True)
+    args = parser.parse_args()
+    native = installed_inventory(args.mode, "xor_root_query_action")
+    run_root = partial(run_console, flag=_ROOT_FLAG, child="--traced-root-child")
+    os.environ.pop(_ROOT_FLAG, None)
+    records: list[dict[str, object]] = []
+    for family, seed in (
+        ("xor2rev8", "sqrt(2)"),
+        ("xor3rev8", "sqrt(2)"),
+        ("xor2rev8", "sqrt(8)"),
+        ("xor3rev8", "sqrt(8)"),
+        ("xor2rev8", "120+pi"),
+        ("xor3rev8", "120+pi"),
+    ):
+        command = [family, "--seed", seed, "--nth", "2", "--format", "json"]
+        off = run_root(command, False)
+        on = run_root(command, True)
+        traced = run_root(command, True, traced=True)
+        expected_hit = native and seed != "120+pi"
+        counts = json.loads(traced[2].splitlines()[-1])
+        if (
+            off[0] != 0
+            or off[:2] != on[:2]
+            or on[:2] != traced[:2]
+            or counts["native"] != int(expected_hit)
+        ):
+            raise ValueError("installed XOR root CLI result or native entry differs")
+        if expected_hit and (
+            counts["checks"] != 3
+            or counts["issuer_isqrt"] != 6
+            or counts["issuer_shifts"] != 3
+            or counts["issuer_divisions"] != 3
+        ):
+            raise ValueError("installed XOR root witness count differs")
+        timings: list[list[int]] = [[], []]
+        for pair in range(3):
+            for enabled in (False, True) if pair % 2 == 0 else (True, False):
+                result = run_root(command, enabled)
+                if result[:2] != off[:2]:
+                    raise ValueError("timed root console output differs")
+                timings[int(enabled)].append(result[3])
+        records.append(
+            {
+                "family": family,
+                "seed": seed,
+                "counts": counts,
+                "cold_off_ns": off[3],
+                "cold_on_ns": on[3],
+                "paired_off_ns": statistics.median(timings[0]),
+                "paired_on_ns": statistics.median(timings[1]),
+            }
+        )
+    for extra, status in (
+        (("--max-state-bits", "255"), 0),
+        (("--xor-max-cut-work", "1"), 2),
+        (("--xor-tail-limit", "1"), 2),
+    ):
+        command = [
+            "xor2rev8",
+            "--seed",
+            "sqrt(2)",
+            "--nth",
+            "2",
+            "--format",
+            "json",
+            *extra,
+        ]
+        off = run_root(command, False)
+        on = run_root(command, True)
+        if off[0] != status or off[:3] != on[:3]:
+            raise ValueError("installed XOR root refusal differs")
+    warm: list[dict[str, object]] = []
+    for multiplier in (2, 3):
+        compiler = NumberCompiler(shared_cache=True)
+        source = RootSeed(2, Fraction(2))
+        os.environ.pop(_ROOT_FLAG, None)
+        expected = compiler.xor_real(source, multiplier).high_support()
+        measurements: dict[str, list[int]] = {
+            "warm_off": [],
+            "warm_on": [],
+            "polluted_off": [],
+            "polluted_on": [],
+        }
+        for polluted in (False, True):
+            for pair in range(8):
+                for enabled in (False, True) if pair % 2 == 0 else (True, False):
+                    if enabled:
+                        os.environ[_ROOT_FLAG] = "1"
+                    else:
+                        os.environ.pop(_ROOT_FLAG, None)
+                    if polluted:
+                        compiler.xor_real(Fraction(8, 7), multiplier).high_support()
+                    started = time.perf_counter_ns()
+                    actual = compiler.xor_real(source, multiplier).high_support()
+                    elapsed = time.perf_counter_ns() - started
+                    if actual != expected:
+                        raise ValueError("warm root result differs")
+                    label = ("polluted" if polluted else "warm") + (
+                        "_on" if enabled else "_off"
+                    )
+                    measurements[label].append(elapsed)
+        warm.append(
+            {
+                "multiplier": multiplier,
+                **{
+                    key + "_median_ns": statistics.median(values)
+                    for key, values in measurements.items()
+                },
+            }
+        )
+    print(
+        json.dumps({"mode": args.mode, "cases": records, "warm": warm}, sort_keys=True)
+    )
+
+
 if __name__ == "__main__":
     if sys.argv[1:] == ["--source-child"]:
         from number_compiler.api.cli import main as cli_main
@@ -189,5 +379,10 @@ if __name__ == "__main__":
         if cli_main(cli_args("1/7")) != 0:
             raise AssertionError("rational source query failed")
         check_imports()
+    elif len(sys.argv) > 1 and sys.argv[1] == "--traced-root-child":
+        root_trace_child(sys.argv[2:])
+    elif len(sys.argv) > 2 and sys.argv[1:3] == ["--kind", "root"]:
+        del sys.argv[1:3]
+        root_main()
     else:
         main()

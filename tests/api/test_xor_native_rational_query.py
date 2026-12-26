@@ -13,6 +13,7 @@ from number_compiler.sequences.xor_rev8 import fixed_marker_native_query
 from number_compiler.sequences.xor_rev8.fixed_marker_check import (
     check_fixed_marker_witness,
 )
+from tests.support.xor_query import flipped_first_output
 
 
 @pytest.mark.requires_native
@@ -80,9 +81,7 @@ def test_native_rational_query_rejects_forged_high_band(
             assert type(work) is int
             high[7] = work + 1
         else:
-            output = high[5]
-            assert type(output) is bytes
-            high[5] = bytes((output[0] ^ 1,)) + output[1:]
+            high[5] = flipped_first_output(high[5])
         return ((bands[0], tuple(high), bands[2]), limit, digits, actions)
 
     monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_XOR_RATIONAL_QUERY", "1")

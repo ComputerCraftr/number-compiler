@@ -7,6 +7,11 @@ from fractions import Fraction
 from typing import cast
 
 from number_compiler.resources.budget_exhausted import BudgetExhausted
+from number_compiler.sequences.double_reverse.radix_window import (
+    RootSeed,
+    estimate_root_work,
+    estimate_source_work,
+)
 from number_compiler.sequences.xor_rev8.fixed_marker_band import checked_high_zero_from
 from number_compiler.sequences.xor_rev8.fixed_marker_check import (
     FixedMarkerWitness,
@@ -62,11 +67,127 @@ def rational_query(
     if packet is None:
         return None
     whole, _ = divmod(source.numerator, source.denominator)
+    fields = _fields(packet, 5 if whole else 4)
+    raw_bands, proposed_limit, source_digits, selected = fields[:4]
+    proposed_integer = fields[4] if whole else None
+    return _checked_query(
+        source,
+        multiplier,
+        high,
+        fraction,
+        bits,
+        work,
+        max_tail,
+        whole,
+        raw_bands,
+        proposed_limit,
+        source_digits,
+        selected,
+        proposed_integer,
+        None,
+    )
+
+
+def root_query(
+    source: object,
+    multiplier: int,
+    high: int,
+    fraction: int,
+    bits: int,
+    work: int,
+    max_tail: int,
+) -> tuple[int, int, tuple[int, ...], int | None] | None:
+    """Attempt an exact bounded square-root source with the shared issuer."""
+    if (
+        os.environ.get("NUMBER_COMPILER_EXPERIMENTAL_XOR_ROOT_QUERY") != "1"
+        or type(source) is not RootSeed
+        or source.degree != 2
+        or type(source.radicand) is not Fraction
+        or not 0 < source.radicand.numerator <= 255
+        or not 1 <= source.radicand.denominator <= 255
+        or multiplier not in (2, 3)
+        or not 1 <= high <= 20
+        or not 1 <= fraction <= 24
+        or bits < 256
+        or work < 30_000
+    ):
+        return None
+    from math import isqrt as canonical_isqrt
+
+    from number_compiler.kernels import octal_word_module
+    from number_compiler.sequences.double_reverse import radix_window
+
+    source_isqrt = getattr(radix_window, "isqrt", None)
+    if source_isqrt is not canonical_isqrt:
+        return None
+    module = octal_word_module()
+    kernel = getattr(module, "xor_root_query_action", None)
+    if not callable(kernel):
+        return None
+    packet = kernel(
+        source.radicand.numerator,
+        source.radicand.denominator,
+        high,
+        fraction,
+        max_tail,
+        multiplier,
+        source_isqrt,
+    )
+    if packet is None:
+        return None
+    (
+        raw_bands,
+        proposed_limit,
+        source_digits,
+        selected,
+        proposed_integer,
+        whole,
+        root_calls,
+        root_shifts,
+        root_divisions,
+    ) = _fields(packet, 9)
+    if (
+        type(whole) is not int
+        or not 0 <= whole <= 15
+        or any(type(v) is not int for v in (root_calls, root_shifts, root_divisions))
+    ):
+        raise ValueError("invalid native XOR root source anchor")
+    return _checked_query(
+        source,
+        multiplier,
+        high,
+        fraction,
+        bits,
+        work,
+        max_tail,
+        whole,
+        raw_bands,
+        proposed_limit,
+        source_digits,
+        selected,
+        proposed_integer,
+        (cast(int, root_calls), cast(int, root_shifts), cast(int, root_divisions)),
+    )
+
+
+def _checked_query(
+    source: Fraction | RootSeed,
+    multiplier: int,
+    high: int,
+    fraction: int,
+    bits: int,
+    work: int,
+    max_tail: int,
+    whole: int,
+    raw_bands: object,
+    proposed_limit: object,
+    source_digits: object,
+    selected: object,
+    proposed_integer: object,
+    root_calls: tuple[int, int, int] | None,
+) -> tuple[int, int, tuple[int, ...], int | None] | None:
     whole_digits = marker_whole_digits(whole)
     width = len(whole_digits)
-    fields = _fields(packet, 5 if width else 4)
-    raw_bands, proposed_limit, source_digits, selected = fields[:4]
-    proposed_integer = fields[4] if width else None
     bands = _fields(raw_bands, 3)
     if (
         type(proposed_limit) is not int
@@ -77,7 +198,7 @@ def rational_query(
         or type(selected) is not int
         or selected != 2 + (fraction + 19) // 20 + int(width > 0)
     ):
-        raise ValueError("invalid native XOR rational query geometry")
+        raise ValueError("invalid native XOR query geometry")
 
     checked: list[FixedMarkerWitness] = []
     observed_lengths: list[int] = []
@@ -114,16 +235,35 @@ def rational_query(
         ):
             raise ValueError("invalid native XOR rational band extent")
         length = len(lower)
-        expected_work = (
-            (source.denominator.bit_length() ** 2 if multiplier == 3 else 0)
-            + width * (whole.bit_length() + 2)
-            + len(raw_fraction) * (source.denominator.bit_length() + 9)
+        common_work = (
+            width * (whole.bit_length() + 2)
             + 2 * len(product)
             + length
             + 3 * count
             + 3 * length * (length - 1) // 2
             + 2 * length
         )
+        if isinstance(source, Fraction):
+            expected_work = (
+                common_work
+                + len(raw_fraction) * (source.denominator.bit_length() + 9)
+                + (source.denominator.bit_length() ** 2 if multiplier == 3 else 0)
+            )
+        else:
+            if len(raw_fraction) not in (8, 16, 32):
+                raise ValueError("native XOR root precision differs")
+            expected_work = (
+                common_work
+                + len(raw_fraction)
+                + 2 * estimate_root_work(source.radicand.numerator.bit_length(), 2)
+                + estimate_root_work(source.radicand.denominator.bit_length(), 2)
+                + sum(
+                    3 * estimate_source_work(source.radicand, 2, precision, 8)
+                    + 8 * precision
+                    for precision in (8, 16, 32)
+                    if precision <= len(raw_fraction)
+                )
+            )
         if issuer_work != expected_work or issuer_work > work:
             raise ValueError("native XOR rational issuer charge differs")
         witness = FixedMarkerWitness(
@@ -196,6 +336,10 @@ def rational_query(
         observed_lengths.append(len(raw_fraction))
     if max(observed_lengths) != source_digits:
         raise ValueError("native XOR source acquisition count differs")
+    if isinstance(source, RootSeed):
+        refinements = sum(precision <= source_digits for precision in (8, 16, 32))
+        if root_calls != (3 + refinements, refinements, refinements):
+            raise ValueError("native XOR root acquisition count differs")
     if integer_digits is None:
         raise ValueError("native XOR integer projection is missing")
     integer = sum(digit << (3 * i) for i, digit in enumerate(integer_digits))
