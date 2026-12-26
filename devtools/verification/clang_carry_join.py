@@ -10,7 +10,7 @@ import json
 import re
 import subprocess
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from devtools.verification.clang_carry_ast import check_relative_cell
 
@@ -70,10 +70,13 @@ def portable_capture(
         != record["version"]
     ):
         raise ValueError("compiler version changed")
-    args = record["argv"]
+    raw_args: object = record["argv"]
+    if not isinstance(raw_args, list):
+        raise ValueError("unexpected compiler invocation")
+    objects = cast(list[object], raw_args)
+    args = [arg for arg in objects if isinstance(arg, str)]
     if (
-        not isinstance(args, list)
-        or not all(isinstance(arg, str) for arg in args)
+        len(args) != len(objects)
         or len(args) < 2
         or Path(args[0]).resolve() != compiler.resolve()
         or args.count("-c") != 1
@@ -92,8 +95,8 @@ def portable_capture(
     root = Path(record["cwd"])
     if not root.is_absolute():
         raise ValueError("capture source root is not absolute")
-    entries = []
-    project = set()
+    entries: list[tuple[str, str]] = []
+    project: set[str] = set()
     seen: dict[str, str] = {}
     for dependency in record["dependencies"]:
         path = Path(dependency["path"])
@@ -185,7 +188,7 @@ def verify_portable(
         ):
             raise ValueError("wheel verification mismatch")
     dependencies = proposal["source_dependencies"]
-    names = set()
+    names: set[str] = set()
     for path, digest in dependencies:
         if path in names or path.startswith("/") or ".." in Path(path).parts:
             raise ValueError("invalid source dependency")

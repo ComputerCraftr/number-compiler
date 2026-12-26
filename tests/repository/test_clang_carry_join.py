@@ -16,7 +16,7 @@ from devtools.verification.clang_carry_join import (
     portable_capture,
     verify_portable,
 )
-from tests.repository.test_clang_carry_ast import _ast
+from tests.repository.test_clang_carry_ast import clang_ast_for_source
 
 
 def test_portable_capture_requires_exact_inputs(tmp_path: Path) -> None:
@@ -61,7 +61,7 @@ def test_portable_capture_requires_exact_inputs(tmp_path: Path) -> None:
         .split("constexpr int relative_cell", 1)[1]
         .split("inline unsigned relative_matches", 1)[0]
     )
-    ast = _ast("constexpr int relative_cell" + function)
+    ast = clang_ast_for_source("constexpr int relative_cell" + function)
     ast["loc"] = {"file": HEADER}
     stage = tmp_path / "stage"
     wheel = tmp_path / "candidate.whl"

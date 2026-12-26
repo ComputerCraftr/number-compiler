@@ -21,7 +21,7 @@ def run(command: list[str]) -> bytes:
 
 
 def inspection_args(args: list[str]) -> list[str]:
-    result = []
+    result: list[str] = []
     skip = False
     for arg in args:
         if skip:
@@ -45,7 +45,7 @@ def snapshot(compiler: Path, inspect: list[str]) -> tuple[list[dict[str, str]], 
     prefix, separator, names = text.partition(":")
     if prefix != "capture" or not separator:
         raise ValueError("unexpected compiler dependency output")
-    files = []
+    files: list[dict[str, str]] = []
     for name in shlex.split(names):
         path = Path(name).resolve(strict=True)
         files.append(

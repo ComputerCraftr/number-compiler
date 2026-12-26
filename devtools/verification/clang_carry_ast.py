@@ -4,24 +4,32 @@ This checker does not authenticate the compiler, source, preprocessing, or
 establish a C++-to-HOL theorem. Those are separate prerequisites.
 """
 
-from typing import Any
+from typing import Any, cast
 
 
 def _children(node: dict[str, Any]) -> list[dict[str, Any]]:
-    value = node.get("inner", [])
-    if not isinstance(value, list) or not all(isinstance(item, dict) for item in value):
+    value: object = node.get("inner", [])
+    if not isinstance(value, list):
         raise ValueError("malformed AST children")
-    return value
+    result: list[dict[str, Any]] = []
+    for item in cast(list[object], value):
+        if not isinstance(item, dict):
+            raise ValueError("malformed AST child")
+        child = cast(dict[object, Any], item)
+        if not all(isinstance(key, str) for key in child):
+            raise ValueError("malformed AST key")
+        result.append(cast(dict[str, Any], child))
+    return result
 
 
 def _no_macro(node: object) -> None:
     if isinstance(node, dict):
         if "expansionLoc" in node or "spellingLoc" in node:
             raise ValueError("macro expansion is outside the supported subset")
-        for value in node.values():
+        for value in cast(dict[object, object], node).values():
             _no_macro(value)
     elif isinstance(node, list):
-        for value in node:
+        for value in cast(list[object], node):
             _no_macro(value)
 
 
