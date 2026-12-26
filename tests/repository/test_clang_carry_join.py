@@ -3,6 +3,7 @@
 import copy
 import hashlib
 import json
+import shutil
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -35,6 +36,11 @@ def test_portable_capture_requires_exact_inputs(tmp_path: Path) -> None:
         target = repo / name
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)
+    template = Path(
+        "proofs/isabelle/shared/arithmetic/clang_carry/Clang_Imported_Relative_Cell.thy.in"
+    )
+    (repo / template).parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(Path(__file__).resolve().parents[2] / template, repo / template)
     subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
     subprocess.run(
         [
@@ -174,3 +180,5 @@ def test_portable_capture_requires_exact_inputs(tmp_path: Path) -> None:
     (repo / SOURCE).write_bytes(b"changed")
     with pytest.raises(ValueError, match="dirty"):
         check(record)
+    with pytest.raises(ValueError, match="live theory source"):
+        relative_cell_theory(result, repo, wheel, expected_sha256=seal(result))

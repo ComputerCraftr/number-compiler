@@ -72,12 +72,14 @@ def compile_cpp(
     compiler: str,
     flags: tuple[str, ...],
     cwd: Path | None = None,
+    env: dict[str, str] | None = None,
     timeout: int = 60,
 ) -> None:
     """Compile an oracle using its caller's explicit compiler and QA overlay."""
     subprocess.run(
         [compiler, CXX_STANDARD, *flags, str(source), "-o", str(executable)],
         cwd=cwd,
+        env=env,
         check=True,
         timeout=timeout,
     )

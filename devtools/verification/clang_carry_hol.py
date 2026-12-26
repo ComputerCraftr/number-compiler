@@ -11,6 +11,18 @@ from typing import Any
 from devtools.verification.clang_carry_ast import elaborate_relative_cell
 from devtools.verification.clang_carry_join import HEADER, SOURCE, verify_portable
 
+_TEMPLATE = Path(
+    "proofs/isabelle/shared/arithmetic/clang_carry/Clang_Imported_Relative_Cell.thy.in"
+)
+_EXPRESSION_MARKER = "@CLANG_CARRY_EXPRESSION@"
+
+
+def render_relative_cell_theory(template: str, expression: str) -> str:
+    """Fill the single source-derived expression in the tracked theory template."""
+    if template.count(_EXPRESSION_MARKER) != 1:
+        raise ValueError("carry theory template must contain one expression marker")
+    return template.replace(_EXPRESSION_MARKER, expression)
+
 
 def relative_cell_theory(
     proposal: dict[str, Any], repo: Path, wheel: Path, *, expected_sha256: str
@@ -24,35 +36,4 @@ def relative_cell_theory(
         if hashlib.sha256((repo / path).read_bytes()).hexdigest() != dependencies[path]:
             raise ValueError("live theory source differs from the captured source")
     expression = elaborate_relative_cell(proposal["ast"])
-    return (
-        r"""theory Clang_Imported_Relative_Cell
-  imports Shared_Carry_Dynamics.Reflected_H_Cells
-begin
-
-text \<open>The trusted Clang and typed importer produced this definition.
-  Division by zero and signed overflow are excluded by the calling contract.
-  Kernel acceptance of this theory is a separate obligation.\<close>
-
-definition clang_cxx_div :: "int \<Rightarrow> int \<Rightarrow> int" where
-  "clang_cxx_div a b =
-    (if (a < 0) = (b < 0) then abs a div abs b else - (abs a div abs b))"
-
-definition clang_cxx_rem :: "int \<Rightarrow> int \<Rightarrow> int" where
-  "clang_cxx_rem a b = a - clang_cxx_div a b * b"
-
-definition clang_imported_relative_cell ::
-  "int \<Rightarrow> int \<Rightarrow> int \<Rightarrow> int \<Rightarrow> int \<Rightarrow> int" where
-  "clang_imported_relative_cell multiplier base left digit right =
-    """
-        + expression
-        + r""""
-
-ML \<open>
-  val checked = @{thms clang_cxx_div_def clang_cxx_rem_def clang_imported_relative_cell_def};
-  val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
-    then () else error "Untrusted imported relative cell";
-\<close>
-
-end
-"""
-    )
+    return render_relative_cell_theory((repo / _TEMPLATE).read_text(), expression)

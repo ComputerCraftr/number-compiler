@@ -6,7 +6,11 @@ from typing import cast
 
 import pytest
 
-from devtools.verification.clang_carry_ast import check_relative_cell
+from devtools.verification.clang_carry_ast import (
+    check_relative_cell,
+    elaborate_relative_cell,
+)
+from devtools.verification.clang_carry_hol import render_relative_cell_theory
 from tests.support.native_cpp import clang_ast
 
 
@@ -25,6 +29,19 @@ def test_typed_carry_ast_rejects_macro_changed_operator_and_unsupported() -> Non
     function = "constexpr int relative_cell" + function
     original = clang_ast_for_source(function)
     check_relative_cell(original)
+    owner = (
+        Path(__file__).resolve().parents[2]
+        / "proofs/isabelle/shared/arithmetic/clang_carry"
+    )
+    template = (owner / "Clang_Imported_Relative_Cell.thy.in").read_text()
+    expression = elaborate_relative_cell(original)
+    assert (
+        render_relative_cell_theory(template, expression)
+        == (owner / "Clang_Imported_Relative_Cell.thy").read_text()
+    )
+    for bad_template in ("", template + "@CLANG_CARRY_EXPRESSION@"):
+        with pytest.raises(ValueError, match="one expression marker"):
+            render_relative_cell_theory(bad_template, expression)
     variants = (
         "#define base renamed_base\n" + function,
         function.replace("digit % base", "digit / base", 1),

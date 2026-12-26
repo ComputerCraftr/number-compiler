@@ -2,12 +2,12 @@
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
-from number_compiler.kernels._native_build import CXX_STANDARD
-from tests.support.native_cpp import require_clangxx
+from tests.support.native_cpp import compile_cpp, require_clangxx
 
 
 def test_wrapper_captures_real_clang_and_fresh_nonce(tmp_path: Path) -> None:
@@ -15,10 +15,7 @@ def test_wrapper_captures_real_clang_and_fresh_nonce(tmp_path: Path) -> None:
     root = Path(__file__).resolve().parents[2]
     wrapper = root / "devtools/clang_carry_compiler.py"
     source = tmp_path / "reflected_multiply_engine.cpp"
-    source.write_text(
-        "constexpr int relative_cell(int value) { return value + 1; }\n"
-        "int dense_wave(int value) { return value; }\n"
-    )
+    shutil.copyfile(Path(__file__).with_name("clang_capture_fixture.cpp"), source)
     environment = {
         **os.environ,
         "NC_CAPTURE_CXX": str(Path(compiler).resolve()),
@@ -26,9 +23,11 @@ def test_wrapper_captures_real_clang_and_fresh_nonce(tmp_path: Path) -> None:
         "NC_CAPTURE_NONCE": "fixture-nonce",
     }
     obj = tmp_path / "reflected_multiply_engine.o"
-    subprocess.run(
-        [str(wrapper), CXX_STANDARD, "-c", str(source), "-o", str(obj)],
-        check=True,
+    compile_cpp(
+        source,
+        obj,
+        compiler=str(wrapper),
+        flags=("-c",),
         env=environment,
         timeout=20,
     )

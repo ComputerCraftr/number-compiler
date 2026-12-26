@@ -27,6 +27,7 @@ def test_compiler_profile_is_preserved(
     run.assert_called_once_with(
         [compiler, "-std=c++20", *flags, str(source), "-o", str(output)],
         cwd=cwd,
+        env=None,
         check=True,
         timeout=timeout,
     )
