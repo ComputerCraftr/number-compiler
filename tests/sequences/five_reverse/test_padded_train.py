@@ -395,3 +395,78 @@ def test_wake_preserves_preexisting_resource_refusals(cap: str) -> None:
         with pytest.raises(BlockContextBudgetExceeded):
             term.read_digit_band(0, 25)
         assert not term.resource_ledger.counters.get("reflected_strip_wake_admissions")
+
+
+@pytest.mark.parametrize("clearance", (23, 24, 25))
+def test_native_wake_reuses_source_scan_and_preserves_clearance(
+    clearance: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from types import SimpleNamespace
+
+    from number_compiler.sequences.five_reverse import native_wake, padded_train
+
+    calls: list[int] = []
+
+    def query(
+        digits: bytes,
+        edge: bytes,
+        phase: bytes,
+        wake: bytes,
+        pairs: int,
+        start: int,
+        count: int,
+    ) -> tuple[int, bytes | None, int]:
+        calls.append(len(digits))
+        mover = len(edge)
+        while mover < len(digits) - 1 and digits[mover] == 3:
+            mover += 1
+        output = phase + wake * (pairs // 6) + b"\x03"
+        band = (
+            output[start : start + count]
+            if mover - len(edge) >= 2 * pairs + 1
+            else None
+        )
+        return mover, band, len(digits)
+
+    monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_NATIVE", "1")
+    monkeypatch.setattr(
+        native_wake,
+        "reflected_multiply_module",
+        lambda: SimpleNamespace(five_wake_query=query),
+    )
+    monkeypatch.setattr(padded_train, "background_end", _forbid)
+    seed = int(("512966670" + "3" * clearance + "111")[::-1])
+    expected, _origin = _literal(seed, 24)
+    with FiveReverseTerm(seed, 24, max_state_bits=4096) as term:
+        assert term.read_digit_band(0, 25) == expected[:25]
+        counters = term.resource_ledger.counters
+        assert calls == [len(str(seed))]
+        assert counters["reflected_strip_wake_native_calls"] == 1
+        assert counters["reflected_strip_wake_native_source_digits"] == len(str(seed))
+        assert counters.get("reflected_strip_wake_native_band_hits", 0) == int(
+            clearance == 25
+        )
+
+
+@pytest.mark.parametrize(
+    "packet", ((1, b"\x03", 38), (34, b"\x0a", 38), (34, b"\x03", 37))
+)
+def test_native_wake_rejects_malformed_packet(
+    packet: tuple[object, object, object], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from types import SimpleNamespace
+
+    from number_compiler.sequences.five_reverse import native_wake
+
+    monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_NATIVE", "1")
+
+    def malformed(*_args: object) -> tuple[object, object, object]:
+        return packet
+
+    monkeypatch.setattr(
+        native_wake,
+        "reflected_multiply_module",
+        lambda: SimpleNamespace(five_wake_query=malformed),
+    )
+    with pytest.raises(ValueError, match="native five wake packet"):
+        native_wake.native_wake_query(b"\x03" * 38, 12, 0, 1)

@@ -281,13 +281,14 @@ class FiveReverseSourceAdapter:
         self,
         source: FiveReverseSource,
         scratch_owner: int,
+        wake_request: tuple[int, int] | None = None,
     ) -> (
         FivePaddedTrain | FivePaddedWake | FivePaddedFront | FivePaddedStaircase | None
     ):
         if not self._train_checked:
             from .padded_train import issue_five_padded_train
 
-            self._train = issue_five_padded_train(self, scratch_owner)
+            self._train = issue_five_padded_train(self, scratch_owner, wake_request)
             if self._train is not None:
                 self._train_binding = self._train.binding()
             self._train_checked = True
@@ -323,7 +324,9 @@ class FiveReverseSourceAdapter:
         *,
         front_only: bool = False,
     ) -> tuple[int, ...] | None:
-        train = self._checked_train(source, scratch_owner)
+        train = self._checked_train(
+            source, scratch_owner, None if front_only else (start, count)
+        )
         if train is None:
             return None
         if front_only:

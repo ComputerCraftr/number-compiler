@@ -133,15 +133,19 @@ class FivePaddedTrain:
 class FivePaddedWake:
     """A source-bound wake with finite physical clearance through one horizon."""
 
-    retained_nodes: ClassVar[int] = 4
     digit_counter: ClassVar[str] = keys.REFLECTED_STRIP_WAKE_DIGIT_HITS
     band_counter: ClassVar[str] = keys.REFLECTED_STRIP_WAKE_BAND_HITS
     source: FiveReverseSource
     pairs: int
     clearance: int
+    native_band: tuple[int, bytes] | None = None
+
+    @property
+    def retained_nodes(self) -> int:
+        return 4 + (len(self.native_band[1]) if self.native_band is not None else 0)
 
     def binding(self) -> tuple[object, ...]:
-        return self.source, self.pairs, self.clearance
+        return self.source, self.pairs, self.clearance, self.native_band
 
     def read(
         self,
@@ -169,6 +173,12 @@ class FivePaddedWake:
 
         try:
             with ledger.reservation(scratch_owner, entries=count, nodes=count):
+                if self.native_band is not None and (start, count) == (
+                    self.native_band[0],
+                    len(self.native_band[1]),
+                ):
+                    ledger.bump(keys.REFLECTED_STRIP_WAKE_NATIVE_BAND_HITS)
+                    return tuple(self.native_band[1])
                 return tuple(
                     digit(position) for position in range(start, start + count)
                 )
@@ -177,7 +187,9 @@ class FivePaddedWake:
 
 
 def issue_five_padded_train(
-    adapter: FiveReverseSourceAdapter, scratch_owner: int
+    adapter: FiveReverseSourceAdapter,
+    scratch_owner: int,
+    wake_request: tuple[int, int] | None = None,
 ) -> FivePaddedTrain | FivePaddedWake | FivePaddedFront | FivePaddedStaircase | None:
     """Scan the original word once and check the local train and trim laws."""
     term, source, ledger = adapter.term, adapter.source, adapter.ledger
@@ -204,7 +216,29 @@ def issue_five_padded_train(
             end = len(digits) - 1
             if not matches(digits, 0, FIVE_PADDED_EDGE, end):
                 return None
-            mover = background_end(digits, len(FIVE_PADDED_EDGE), end)
+            packet = None
+            if (
+                wake_request is not None
+                and ledger.max_nodes is None
+                and ledger.max_cache_entries is None
+            ):
+                from .native_wake import native_wake_query
+
+                packet = native_wake_query(digits, ticks // 2, *wake_request)
+            native_band = None
+            if packet is None:
+                mover = background_end(digits, len(FIVE_PADDED_EDGE), end)
+            else:
+                mover, native_band, visits = packet
+                ledger.bump(keys.REFLECTED_STRIP_WAKE_NATIVE_CALLS)
+                ledger.bump(keys.REFLECTED_STRIP_WAKE_NATIVE_SOURCE_DIGITS, visits)
+                if native_band is not None:
+                    ledger.bump(
+                        keys.REFLECTED_STRIP_WAKE_NATIVE_OUTPUT_DIGITS, len(native_band)
+                    )
+                    ledger.bump(
+                        keys.REFLECTED_STRIP_WAKE_NATIVE_CHECK_DIGITS, len(native_band)
+                    )
             if mover <= five_padded_origin(ticks // 2):
                 return None
             if not matches(digits, mover, _MOVER, end):
@@ -253,12 +287,16 @@ def issue_five_padded_train(
                     and ledger.max_cache_entries is None
                 ):
                     verify_padded_edge(ledger)
-                    ledger.reserve(
-                        scratch_owner, entries=1, nodes=FivePaddedWake.retained_nodes
+                    cached_band = (
+                        (wake_request[0], native_band)
+                        if (wake_request is not None and native_band is not None)
+                        else None
                     )
+                    wake = FivePaddedWake(source, pairs, clearance, cached_band)
+                    ledger.reserve(scratch_owner, entries=1, nodes=wake.retained_nodes)
                     ledger.bump(keys.REFLECTED_STRIP_WAKE_SOURCE_DIGITS, mover)
                     ledger.bump(keys.REFLECTED_STRIP_WAKE_ADMISSIONS)
-                    return FivePaddedWake(source, pairs, clearance)
+                    return wake
                 return None
             ledger.bump(keys.REFLECTED_STRIP_CONTACT_SOURCE_DIGITS, mover)
             station = background_end(digits, mover + len(_MOVER), end)

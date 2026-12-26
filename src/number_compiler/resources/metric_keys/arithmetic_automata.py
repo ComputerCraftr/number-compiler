@@ -99,3 +99,16 @@ REFLECTED_STRIP_STAIRCASE_CHECKPOINT_HITS: Final = (
 REFLECTED_STRIP_STAIRCASE_SOURCE_DIGITS: Final = (
     "reflected_strip_staircase_source_digits"
 )
+
+REFLECTED_STRIP_WAKE_NATIVE_CALLS: Final = "reflected_strip_wake_native_calls"
+REFLECTED_STRIP_WAKE_NATIVE_SOURCE_DIGITS: Final = (
+    "reflected_strip_wake_native_source_digits"
+)
+REFLECTED_STRIP_WAKE_NATIVE_OUTPUT_DIGITS: Final = (
+    "reflected_strip_wake_native_output_digits"
+)
+REFLECTED_STRIP_WAKE_NATIVE_BAND_HITS: Final = "reflected_strip_wake_native_band_hits"
+
+REFLECTED_STRIP_WAKE_NATIVE_CHECK_DIGITS: Final = (
+    "reflected_strip_wake_native_check_digits"
+)

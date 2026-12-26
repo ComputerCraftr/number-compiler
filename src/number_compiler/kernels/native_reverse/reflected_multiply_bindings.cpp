@@ -3,13 +3,14 @@
 #include "c0_pointed_aperture.hpp"
 #include "c0_suffix_residual.hpp"
 #include "decimal_edges.hpp"
+#include "five_wake_binding.hpp"
 #include "open_period_fixed_binding.hpp"
 #include "open_period_source_binding.hpp"
 #include "packed_even_h.hpp"
 #include "periodic_edge_sweep.hpp"
 #include "periodic_rotor_binding.hpp"
 #include "q19_birth64.hpp"
-#include "raw_radix_faces.hpp"
+#include "raw_radix_faces_binding.hpp"
 #include "reflected_multiply_engine.hpp"
 #include <Python.h>
 #include <algorithm>
@@ -22,11 +23,6 @@
 #include <string_view>
 
 namespace {
-std::uint8_t periodic_cell(int previous, int value, int multiplier) {
-    return periodic_edge_sweep::cell(static_cast<unsigned>(previous),
-                                     static_cast<unsigned>(value),
-                                     static_cast<unsigned>(multiplier));
-}
 // Exact circular base-100 H action. The input is a packed byte ring.
 PyObject *periodic_h_batch(PyObject * /*unused*/, PyObject *args) {
     const char *data = nullptr;
@@ -62,7 +58,9 @@ PyObject *periodic_h_batch(PyObject * /*unused*/, PyObject *args) {
             const int previous =
                 current[static_cast<std::size_t>((index + size - 1) % size)];
             const int value = current[idx];
-            next[idx] = periodic_cell(previous, value, multiplier);
+            next[idx] = periodic_edge_sweep::cell(
+                static_cast<unsigned>(previous), static_cast<unsigned>(value),
+                static_cast<unsigned>(multiplier));
         }
         current.swap(next);
         ++executed;
@@ -532,45 +530,6 @@ PyObject *cut_diagonal_inlet(PyObject * /*unused*/, PyObject *args) {
     }
 }
 
-PyObject *raw_radix_faces(PyObject * /*unused*/, PyObject *args) {
-    const char *data = nullptr, *support = nullptr;
-    Py_ssize_t size = 0, support_size = 0;
-    int multiplier = 0, t0 = 0, s0 = 0, n0 = 0, u0 = 0, t1 = 0, s1 = 0, n1 = 0,
-        u1 = 0;
-    unsigned long long cap = 0;
-    if (PyArg_ParseTuple(args, "y#y#iiiiiiiiiK", &data, &size, &support,
-                         &support_size, &multiplier, &t0, &s0, &n0, &u0, &t1,
-                         &s1, &n1, &u1, &cap) == 0) {
-        return nullptr;
-    }
-    try {
-        const auto result = reflected_multiply::raw_faces::issue(
-            std::string_view(data, static_cast<std::size_t>(size)), multiplier,
-            {{{t0, s0, n0, u0}, {t1, s1, n1, u1}}}, cap,
-            std::string_view(support, static_cast<std::size_t>(support_size)));
-        if (PyErr_CheckSignals() < 0) {
-            return nullptr;
-        }
-        return Py_BuildValue(
-            "(y#y#iiO(KKKKKK))", result.digits[0].data(),
-            static_cast<Py_ssize_t>(result.digits[0].size()),
-            result.digits[1].data(),
-            static_cast<Py_ssize_t>(result.digits[1].size()), result.units[0],
-            result.units[1], result.refused ? Py_True : Py_False,
-            static_cast<unsigned long long>(result.work),
-            static_cast<unsigned long long>(result.tiles),
-            static_cast<unsigned long long>(result.fringe),
-            static_cast<unsigned long long>(result.represented),
-            static_cast<unsigned long long>(result.visits),
-            static_cast<unsigned long long>(result.live_bytes));
-    } catch (const std::bad_alloc &) {
-        return PyErr_NoMemory();
-    } catch (const std::exception &error) {
-        PyErr_SetString(PyExc_ValueError, error.what());
-        return nullptr;
-    }
-}
-
 PyObject *suffix_residual(PyObject * /*unused*/, PyObject *args) {
     const char *data = nullptr;
     Py_ssize_t size = 0, offset = 0, max_cells = 0;
@@ -849,6 +808,12 @@ PyObject *q19_birth64_search(PyObject * /*unused*/, PyObject *args) {
 
 PyMethodDef methods[] = {
     {
+        "five_wake_query",
+        five_wake_binding::call,
+        METH_VARARGS,
+        "Check and read a finite five-reversal wake.",
+    },
+    {
         "q19_birth64_action",
         q19_birth64_action,
         METH_VARARGS,
@@ -862,7 +827,7 @@ PyMethodDef methods[] = {
     },
     {
         "raw_radix_faces",
-        raw_radix_faces,
+        raw_radix_faces_binding::call,
         METH_VARARGS,
         "Contract fixed-coordinate radix faces.",
     },

@@ -14,14 +14,30 @@ from tests.support.installed_wheel_fixture import (
 
 @pytest.mark.validation
 @pytest.mark.parametrize("mode", ("native", "pure"))
+@pytest.mark.parametrize("enabled", (False, True))
 def test_installed_five_wake_and_clearance(
-    mode: Literal["native", "pure"], tmp_path: Path
+    mode: Literal["native", "pure"],
+    tmp_path: Path,
+    enabled: bool,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    if enabled:
+        monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_NATIVE", "1")
+    else:
+        monkeypatch.delenv(
+            "NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_NATIVE", raising=False
+        )
     python = installed_interpreter(mode)
-    for clearance, count in ((23, 25), (24, 25), (25, 25), (25, 27)):
+    for clearance, ticks, count in (
+        (23, 24, 25),
+        (24, 24, 25),
+        (25, 24, 25),
+        (25, 24, 27),
+        (513, 256, 128),
+    ):
         seed = int(("512966670" + "3" * clearance + "111")[::-1])
         literal = seed
-        for _ in range(24):
+        for _ in range(ticks):
             literal = 5 * int(str(literal)[::-1])
         result = run_installed_console(
             python,
@@ -30,7 +46,7 @@ def test_installed_five_wake_and_clearance(
             "--seed",
             str(seed),
             "--nth",
-            "24",
+            str(ticks),
             "--info",
             "spatial.digit-band",
             "--info",
@@ -48,10 +64,20 @@ def test_installed_five_wake_and_clearance(
         assert info["spatial.digit-band"]["digits"] == str(literal)[::-1][:count]
         metrics = info["metrics"]["execution_metrics"]["construction"]
         work = dict(metrics["reflected_strip_work"])
-        assert work.get("wake_band_hits", 0) == int(clearance == 25 and count == 25)
-        assert work.get("wake_admissions", 0) == int(clearance == 25)
-        if clearance == 25:
+        admitted = clearance >= ticks + 1
+        hit = admitted and count <= (26 if ticks == 24 else 181)
+        assert work.get("wake_band_hits", 0) == int(hit)
+        assert work.get("wake_admissions", 0) == int(admitted)
+        native_call = enabled and mode == "native"
+        assert work.get("wake_native_calls", 0) == int(native_call)
+        if native_call:
+            assert work["wake_native_source_digits"] == len(str(seed))
+            expected_output = count if hit else 0
+            assert work.get("wake_native_output_digits", 0) == expected_output
+            assert work.get("wake_native_check_digits", 0) == expected_output
+            assert work.get("wake_native_band_hits", 0) == int(hit)
+        if clearance in (25, 513):
             assert work["contact_packed_digits"] == len(str(seed))
-            assert work["wake_source_digits"] == 34
+            assert work["wake_source_digits"] == clearance + 9
         if clearance == 23:
             assert info["spatial.digit-band"]["digits"][-1] == "5"
