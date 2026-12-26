@@ -291,7 +291,7 @@ proof -
       octal_exact_lower_carry_bound2 octal_exact_lower_carry_bound3 by metis
   note first_bound = run[OF origin]
   note second_bound = run[OF inlet]
-  show ?thesis using octal_checked_high_residue(1)[OF mode octal_source_digit_bound first_bound second_bound]
+  show ?thesis using octal_checked_high_residue(1)[OF mode octal_source_digit_bound[of x "offset+k"] first_bound second_bound]
     by (simp only: returned octal_shifted_band_product)
 qed
 
