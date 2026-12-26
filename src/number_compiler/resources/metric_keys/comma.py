@@ -36,6 +36,7 @@ COMMA_SEMANTIC_CYCLE_TRANSFER_BUILDS: Final = "comma_semantic_cycle_transfer_bui
 COMMA_SEMANTIC_FAILED_SOURCE_PUBLICATIONS: Final = (
     "comma_semantic_failed_source_publications"
 )
+COMMA_SEMANTIC_PERIOD_COMPARISONS: Final = "comma_semantic_period_comparisons"
 COMMA_SEMANTIC_OCCURRENCE_VISITS: Final = "comma_semantic_occurrence_visits"
 COMMA_SEMANTIC_SOURCE_PUBLICATIONS: Final = "comma_semantic_source_publications"
 COMMA_SYMBOLIC_CLOCK_SHIFT_CACHE_HITS: Final = "comma_symbolic_clock_shift_cache_hits"

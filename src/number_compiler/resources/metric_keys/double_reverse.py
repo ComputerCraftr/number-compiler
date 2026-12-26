@@ -355,6 +355,9 @@ DOUBLE_REVERSE_BINARY_SHIFT_PRIMITIVES: Final = "double_reverse_binary_shift_pri
 DOUBLE_REVERSE_PERIODIC_BANK_POINTED_REUSE: Final = (
     "double_reverse_periodic_bank_pointed_reuse"
 )
+DOUBLE_REVERSE_OPEN_RING_PERIOD_COMPARISONS: Final = (
+    "double_reverse_open_ring_period_comparisons"
+)
 DOUBLE_REVERSE_OPEN_RING_SOURCE_PORTS: Final = "double_reverse_open_ring_source_ports"
 DOUBLE_REVERSE_OPEN_RING_WINDOW_PUBLICATIONS: Final = (
     "double_reverse_open_ring_window_publications"

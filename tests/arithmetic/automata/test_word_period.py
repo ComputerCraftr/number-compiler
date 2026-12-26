@@ -6,6 +6,7 @@ from typing import cast
 import pytest
 
 from number_compiler.arithmetic.automata.word_period import (
+    anchored_prefix_period,
     canonical_primitive_rotation,
     canonical_primitive_text_rotation,
     finite_suffix_period,
@@ -76,6 +77,27 @@ def test_period_search_matches_all_short_binary_words() -> None:
                 found, comparisons = finite_suffix_period(word, min_repeats=repeats)
                 assert found == suffix
                 assert comparisons <= 2 * size
+
+
+def test_anchored_finite_period_matches_independent_short_oracle() -> None:
+    for size in range(10):
+        for word in product((0, 1), repeat=size):
+            expected = next(
+                (
+                    period
+                    for period in range(1, size // 2 + 1)
+                    if all(word[i] == word[i % period] for i in range(size))
+                ),
+                None,
+            )
+            found, comparisons = anchored_prefix_period(word)
+            assert found == expected
+            assert comparisons <= 2 * size
+    assert anchored_prefix_period((1, 2, 1, 2, 1))[0] == 2
+    assert primitive_period((1, 2, 1, 2, 1))[0] == 5
+    assert anchored_prefix_period(())[0] is None
+    assert anchored_prefix_period((1,))[0] is None
+    assert anchored_prefix_period((1, 2, 1, 3))[0] is None
 
 
 def test_large_finite_suffix_has_linear_symbol_comparisons() -> None:

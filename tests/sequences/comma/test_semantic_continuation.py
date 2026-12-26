@@ -14,6 +14,7 @@ from devtools.experiments.comma.comma_b1_quotient import (
     offset_orbit,
     offset_representatives,
 )
+from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.resources.fused_traversal_workspace import (
     FusedTraversalWorkspace,
     fused_traversal_workspace_owner_names,
@@ -21,6 +22,7 @@ from number_compiler.resources.fused_traversal_workspace import (
 from number_compiler.resources.ledger import OwnedMemo, ResourceLedger
 from number_compiler.sequences.comma import (
     boundary_chart,
+    semantic_period,
 )
 from number_compiler.sequences.comma import (
     semantic_continuation as semantic_owner,
@@ -59,6 +61,32 @@ def _record_chart_sources(monkeypatch: pytest.MonkeyPatch) -> list[BoundaryChart
 
     monkeypatch.setattr(semantic_owner, "chart_step", counted)
     return calls
+
+
+def test_semantic_period_scratch_is_bounded_and_released(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    action = semantic_owner.SemanticAction("identity")
+    actions = (action, action, action)
+    ledger = ResourceLedger(max_nodes=3)
+    owner = ledger.register("test-semantic-period", "scratch")
+    assert semantic_period.minimal_period(actions, ledger, owner) == 1
+    assert ledger.nodes == 0
+    assert ledger.counters["comma_semantic_period_comparisons"] > 0
+
+    def fail(_actions: object) -> tuple[int, int]:
+        raise RuntimeError("period comparison failed")
+
+    monkeypatch.setattr(semantic_period, "primitive_period", fail)
+    with pytest.raises(RuntimeError, match="period comparison failed"):
+        semantic_period.minimal_period(actions, ledger, owner)
+    assert ledger.nodes == 0
+
+    limited = ResourceLedger(max_nodes=2)
+    limited_owner = limited.register("test-semantic-period-limit", "scratch")
+    with pytest.raises(BlockContextBudgetExceeded):
+        semantic_period.minimal_period(actions, limited, limited_owner)
+    assert limited.nodes == 0
 
 
 def test_bounded_decade_occurrence_weight_codec() -> None:

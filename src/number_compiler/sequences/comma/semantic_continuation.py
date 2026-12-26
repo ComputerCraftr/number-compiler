@@ -34,6 +34,7 @@ from number_compiler.sequences.comma.domain import (
     canonical_entry_coordinate,
     decade_root_coordinate,
 )
+from number_compiler.sequences.comma.semantic_period import minimal_period
 
 if TYPE_CHECKING:
     from number_compiler.sequences.comma.semantic_power import (
@@ -564,16 +565,6 @@ def _raw_action(
     return _RawAction("goto", normalized, None, None, 0, occurrence)
 
 
-def _minimal_period(actions: tuple[SemanticAction, ...]) -> int:
-    period = len(actions)
-    for candidate in range(1, period + 1):
-        if period % candidate == 0 and all(
-            actions[index] == actions[index % candidate] for index in range(period)
-        ):
-            return candidate
-    raise AssertionError("comma semantic action period normalization failed")
-
-
 class SemanticContinuationArena:
     """Instance-scoped bottom-up CID compiler with no eager phase table."""
 
@@ -596,6 +587,9 @@ class SemanticContinuationArena:
             prefix + "-near-operators", "semantic_near_operator"
         )
         self._key_owner = self.ledger.register(prefix + "-keys", "semantic_interner")
+        self._period_owner = self.ledger.register(
+            prefix + "-period-scratch", "semantic_period_scratch"
+        )
         self._raw: LedgerDict[SourceState, tuple[_RawAction, ...]] = (
             self.ledger.make_dict(self._raw_owner, nodes_per_entry=1)
         )
@@ -806,7 +800,7 @@ class SemanticContinuationArena:
                     controls.append(action)
                     weighted.append(WeightedAction(action, raw.occurrence, raw.child))
                 full_controls = tuple(controls)
-                period = _minimal_period(full_controls)
+                period = minimal_period(full_controls, self.ledger, self._period_owner)
                 signature = (
                     period,
                     tuple(action.key() for action in full_controls[:period]),

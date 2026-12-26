@@ -135,6 +135,22 @@ def primitive_period(values: Sequence[object]) -> tuple[int, int]:
     return size, comparisons
 
 
+def anchored_prefix_period(values: Sequence[object]) -> tuple[int | None, int]:
+    """Find the least period of an anchored finite prefix with two full copies.
+
+    The final copy may be partial. This does not authorize any later input.
+    The comparison count records actual equality tests in the shared Z scan.
+    """
+    size = len(values)
+    if size < 2:
+        return None, 0
+    matches, comparisons = _prefix_matches(values)
+    for period in range(1, size // 2 + 1):
+        if matches[period] == size - period:
+            return period, comparisons
+    return None, comparisons
+
+
 def finite_suffix_period(
     values: Sequence[object], *, min_repeats: int = 3
 ) -> tuple[tuple[int, int] | None, int]:

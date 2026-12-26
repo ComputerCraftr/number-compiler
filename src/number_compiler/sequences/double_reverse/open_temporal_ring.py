@@ -12,10 +12,13 @@ a periodic model is not an infinite certificate for the underlying integer.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from number_compiler.arithmetic.automata.slp_walks import symbol_at
+from number_compiler.arithmetic.automata.word_period import anchored_prefix_period
+from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.metric_keys import double_reverse as _double_reverse_keys
 
 from ._temporal_bank_authority import (
@@ -247,14 +250,16 @@ class CertifiedOpenTemporalBank(SourceAuthorizedFrameWindow):
         return (tuple(f.scalar(selected) for f in self.frames), 1, ())
 
 
-def _minimal_certified_period(ports: tuple[OpenRingPorts, ...]) -> int | None:
-    """An exact *finite* ingress motif, not an infinite input oracle."""
-    # At least two copies are required: a one-off prefix is not a pump.
-    n = len(ports)
-    for p in range(1, n // 2 + 1):
-        if all(port == ports[i % p] for i, port in enumerate(ports)):
-            return p
-    return None
+def _minimal_certified_period(
+    ports: Sequence[OpenRingPorts], ledger: ResourceLedger, scratch_owner: int
+) -> int | None:
+    """Measure the finite, source-issued ingress without extending its horizon."""
+    with ledger.reservation(scratch_owner, nodes=len(ports)):
+        period, comparisons = anchored_prefix_period(ports)
+    ledger.bump(
+        _double_reverse_keys.DOUBLE_REVERSE_OPEN_RING_PERIOD_COMPARISONS, comparisons
+    )
+    return period
 
 
 def closed_driven_moore(
@@ -446,7 +451,7 @@ def certified_open_temporal_bank(
     source.ledger.bump(
         _double_reverse_keys.DOUBLE_REVERSE_OPEN_RING_SOURCE_PORTS, len(ports)
     )
-    candidate_p = _minimal_certified_period(tuple(ports))
+    candidate_p = _minimal_certified_period(ports, source.ledger, source.scratch_owner)
     moore_count: int | None = None
     preperiod: int | None = None
     cycle: int | None = None

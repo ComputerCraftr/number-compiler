@@ -9,6 +9,8 @@ from typing import cast
 
 import pytest
 
+from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
+from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.sequences.double_reverse import open_temporal_ring
 from number_compiler.sequences.double_reverse._temporal_bank_authority import (
     SourceAuthorizedRecord,
@@ -108,6 +110,31 @@ def test_open_ring_matches_both_boundaries_and_conditional_borrows(
             )
 
 
+def test_open_period_scratch_is_bounded_and_released(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _, first, second = _two_phase_ingress_fixture()
+    ports = (first, second, first, second, first)
+    ledger = ResourceLedger(max_nodes=5)
+    owner = ledger.register("test-open-period", "scratch")
+    assert open_temporal_ring._minimal_certified_period(ports, ledger, owner) == 2
+    assert ledger.nodes == 0
+    assert ledger.counters["double_reverse_open_ring_period_comparisons"] > 0
+
+    def fail(_ports: object) -> tuple[int | None, int]:
+        raise RuntimeError("period comparison failed")
+
+    monkeypatch.setattr(open_temporal_ring, "anchored_prefix_period", fail)
+    with pytest.raises(RuntimeError, match="period comparison failed"):
+        open_temporal_ring._minimal_certified_period(ports, ledger, owner)
+    assert ledger.nodes == 0
+    limited = ResourceLedger(max_nodes=4)
+    limited_owner = limited.register("test-open-period-limit", "scratch")
+    with pytest.raises(BlockContextBudgetExceeded):
+        open_temporal_ring._minimal_certified_period(ports, limited, limited_owner)
+    assert limited.nodes == 0
+
+
 def test_open_ring_period_one_has_source_bound_minimized_future() -> None:
     seed = int("17" + "9" * 90 + "88")
     with DoubleReverseTerm(seed, 24) as term:
@@ -192,7 +219,6 @@ def test_mismatched_moore_output_is_not_counted_as_publication(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from number_compiler.resources.metric_keys import double_reverse as metric_keys
-    from number_compiler.sequences.double_reverse import open_temporal_ring
 
     seed = int("17" + "9" * 90 + "88")
     called = False
