@@ -1,5 +1,6 @@
 """A native open-source proposal must retain source, seam and cap authority."""
 
+from collections.abc import Callable
 from fractions import Fraction
 from types import SimpleNamespace
 
@@ -36,24 +37,27 @@ def _proposal(
     return source, output
 
 
-@pytest.mark.parametrize("radix,multiplier", ((6, 2), (6, 3), (10, 5), (14, 2)))
-def test_source_route_checks_one_native_proposal_without_python_digit_replay(
-    monkeypatch: pytest.MonkeyPatch, radix: int, multiplier: int
+def _check_source_route(
+    monkeypatch: pytest.MonkeyPatch,
+    radix: int,
+    multiplier: int,
+    kernel: Callable[..., object],
 ) -> None:
     seed = Fraction(1, 257)
+    monkeypatch.delenv("NUMBER_COMPILER_EXPERIMENTAL_OPEN_SOURCE", raising=False)
+    monkeypatch.delenv("NUMBER_COMPILER_EXPERIMENTAL_OPEN_H", raising=False)
     baseline = rational.radix_repeating_pair(seed, radix, multiplier, 4096)
     calls = 0
 
-    def proposal(*args: int) -> tuple[bytes, bytes] | None:
+    def proposal(*args: int) -> object:
         nonlocal calls
         calls += 1
-        return _proposal(*args)
+        return kernel(*args)
 
     def no_replay(*_args: object) -> tuple[int, int]:
         raise AssertionError("source digit replay on admitted native path")
 
     monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_OPEN_SOURCE", "1")
-    monkeypatch.delenv("NUMBER_COMPILER_EXPERIMENTAL_OPEN_H", raising=False)
     monkeypatch.setattr(
         open_period_source,
         "reflected_multiply_module",
@@ -62,6 +66,13 @@ def test_source_route_checks_one_native_proposal_without_python_digit_replay(
     monkeypatch.setattr(rational, "_next", no_replay)
     assert rational.radix_repeating_pair(seed, radix, multiplier, 4096) == baseline
     assert calls == 1
+
+
+@pytest.mark.parametrize("radix,multiplier", ((6, 2), (6, 3), (10, 5), (14, 2)))
+def test_source_route_checks_one_native_proposal_without_python_digit_replay(
+    monkeypatch: pytest.MonkeyPatch, radix: int, multiplier: int
+) -> None:
+    _check_source_route(monkeypatch, radix, multiplier, _proposal)
 
 
 def test_source_route_rejects_forged_source_and_seam(
@@ -145,26 +156,4 @@ def test_real_native_period_source_has_one_crossing_and_no_python_replay(
     native = getattr(reflected_multiply_module(), "open_period_source", None)
     if not callable(native):
         pytest.skip("open period source native extension is unavailable")
-    seed = Fraction(1, 257)
-    monkeypatch.delenv("NUMBER_COMPILER_EXPERIMENTAL_OPEN_SOURCE", raising=False)
-    monkeypatch.delenv("NUMBER_COMPILER_EXPERIMENTAL_OPEN_H", raising=False)
-    baseline = rational.radix_repeating_pair(seed, radix, multiplier, 4096)
-    calls = 0
-
-    def checked_native(*args: int) -> object:
-        nonlocal calls
-        calls += 1
-        return native(*args)
-
-    def no_replay(*_args: object) -> tuple[int, int]:
-        raise AssertionError("admitted source was replayed in Python")
-
-    monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_OPEN_SOURCE", "1")
-    monkeypatch.setattr(
-        open_period_source,
-        "reflected_multiply_module",
-        lambda: SimpleNamespace(open_period_source=checked_native),
-    )
-    monkeypatch.setattr(rational, "_next", no_replay)
-    assert rational.radix_repeating_pair(seed, radix, multiplier, 4096) == baseline
-    assert calls == 1
+    _check_source_route(monkeypatch, radix, multiplier, native)
