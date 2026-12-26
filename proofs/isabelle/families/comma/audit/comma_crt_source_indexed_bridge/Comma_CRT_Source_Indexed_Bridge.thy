@@ -406,6 +406,112 @@ proof -
     by (auto simp: list_all2_conv_all_nth intro!: nth_equalityI)
 qed
 
+text \<open>The source quotient uses the least stable refinement. Its members
+are physical-state classes, not historical selector IDs. The termination
+component below records all-branch termination; it does not assume that a
+historical live bit has already been linked to that property.\<close>
+
+definition comma_crt_source_stable_index where
+  "comma_crt_source_stable_index summary =
+    (LEAST n. comma_crt_physical_refinement summary (Suc n) =
+      comma_crt_physical_refinement summary n)"
+
+definition comma_crt_source_relation where
+  "comma_crt_source_relation summary = comma_crt_physical_refinement summary
+    (comma_crt_source_stable_index summary)"
+
+definition comma_crt_source_classes where
+  "comma_crt_source_classes summary =
+    set comma_boundary_states // comma_crt_source_relation summary"
+
+definition comma_crt_source_class where
+  "comma_crt_source_class summary q = comma_crt_source_relation summary `` {q}"
+
+definition comma_crt_source_representative where
+  "comma_crt_source_representative C = (SOME q. q \<in> C)"
+
+definition comma_crt_source_class_payload where
+  "comma_crt_source_class_payload summary C =
+    (let q = comma_crt_source_representative C in
+      (comma_crt_physical_label summary q,
+       comma_all_branches_terminate comma_semantic_total_children q,
+       map (comma_crt_source_class summary) (comma_semantic_total_children q)))"
+
+lemma comma_crt_source_stable_index_correct:
+  "comma_crt_physical_refinement summary (Suc (comma_crt_source_stable_index summary)) =
+    comma_crt_source_relation summary"
+  unfolding comma_crt_source_stable_index_def comma_crt_source_relation_def
+  by (rule LeastI_ex[OF comma_crt_physical_refinement_stabilizes])
+
+lemma comma_crt_source_relation_equiv:
+  assumes checked: "comma_semantic_summary_checked (comma_graph_summary_height summary)
+      (comma_graph_summary_terminal summary)"
+  shows "equiv (set comma_boundary_states) (comma_crt_source_relation summary)"
+  unfolding comma_crt_source_relation_def comma_boundary_states_set
+  by (rule comma_crt_physical_refinement_equiv[OF checked])
+
+lemma comma_crt_source_classes_finite:
+  "finite (comma_crt_source_classes summary)"
+  unfolding comma_crt_source_classes_def quotient_def by simp
+
+lemma comma_crt_source_class_registered:
+  assumes valid: "comma_boundary_valid q"
+  shows "comma_crt_source_class summary q \<in> comma_crt_source_classes summary"
+  unfolding comma_crt_source_class_def comma_crt_source_classes_def
+  by (rule quotientI) (use valid in \<open>simp add: comma_boundary_states_set\<close>)
+
+lemma comma_crt_source_representative_related:
+  assumes checked: "comma_semantic_summary_checked (comma_graph_summary_height summary)
+      (comma_graph_summary_terminal summary)"
+    and valid: "comma_boundary_valid q"
+  shows "(q,comma_crt_source_representative (comma_crt_source_class summary q))
+    \<in> comma_crt_source_relation summary"
+proof -
+  have self: "(q,q) \<in> comma_crt_source_relation summary"
+    unfolding comma_crt_source_relation_def
+    by (rule comma_crt_physical_refinement_refl[OF checked valid])
+  have nonempty: "\<exists>r. r \<in> comma_crt_source_class summary q"
+    using self unfolding comma_crt_source_class_def by blast
+  have "comma_crt_source_representative (comma_crt_source_class summary q) \<in>
+      comma_crt_source_class summary q"
+    unfolding comma_crt_source_representative_def by (rule someI_ex[OF nonempty])
+  then show ?thesis unfolding comma_crt_source_class_def by blast
+qed
+
+theorem comma_crt_source_registered_payload:
+  assumes checked: "comma_semantic_summary_checked (comma_graph_summary_height summary)
+      (comma_graph_summary_terminal summary)"
+    and valid: "comma_boundary_valid q"
+  shows "comma_crt_source_class_payload summary (comma_crt_source_class summary q) =
+    (comma_crt_physical_label summary q,
+     comma_all_branches_terminate comma_semantic_total_children q,
+     map (comma_crt_source_class summary) (comma_semantic_total_children q))"
+proof -
+  have stable: "comma_crt_physical_refinement summary
+      (Suc (comma_crt_source_stable_index summary)) =
+      comma_crt_physical_refinement summary (comma_crt_source_stable_index summary)"
+    using comma_crt_source_stable_index_correct[of summary]
+    unfolding comma_crt_source_relation_def .
+  have related: "(q,comma_crt_source_representative (comma_crt_source_class summary q))
+      \<in> comma_crt_physical_refinement summary (comma_crt_source_stable_index summary)"
+    using comma_crt_source_representative_related[OF checked valid]
+    unfolding comma_crt_source_relation_def .
+  note observations = comma_crt_physical_quotient_observations[OF checked stable related]
+  show ?thesis
+    unfolding comma_crt_source_class_payload_def Let_def comma_crt_source_class_def
+      comma_crt_source_relation_def
+    using observations by simp
+qed
+
+lemma comma_crt_source_registered_children:
+  assumes checked: "comma_semantic_summary_checked (comma_graph_summary_height summary)
+      (comma_graph_summary_terminal summary)"
+    and valid: "comma_boundary_valid q"
+  shows "set (map (comma_crt_source_class summary) (comma_semantic_total_children q))
+    \<subseteq> comma_crt_source_classes summary"
+  using comma_crt_registered_ordered_child_sources(1)[OF valid checked]
+    comma_crt_source_class_registered by auto
+
 ML \<open>
   val checked = @{thms comma_crt_registered_source_indexed_transport
     comma_crt_registered_ordered_child_sources
@@ -416,7 +522,11 @@ ML \<open>
     comma_crt_physical_refinement_symmetric comma_crt_physical_related_child
     comma_crt_physical_related_termination comma_crt_physical_related_live_dead
     comma_crt_physical_refinement_refl comma_crt_physical_refinement_trans
-    comma_crt_physical_refinement_equiv comma_crt_physical_quotient_observations};
+    comma_crt_physical_refinement_equiv comma_crt_physical_quotient_observations
+    comma_crt_source_stable_index_correct comma_crt_source_relation_equiv
+    comma_crt_source_classes_finite comma_crt_source_class_registered
+    comma_crt_source_representative_related comma_crt_source_registered_payload
+    comma_crt_source_registered_children};
   val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
     "registered source to indexed future" checked;
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
