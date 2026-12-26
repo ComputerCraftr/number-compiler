@@ -6,7 +6,6 @@ checks their identities and artifacts; it is not a compiler-correctness proof.
 
 import copy
 import json
-import os
 import re
 import subprocess
 from pathlib import Path
@@ -98,19 +97,13 @@ def verify_xor_binding_capture(
         raise ValueError("XOR compile source root mismatch")
     capture_root = Path(cwd).resolve(strict=False)
     environment = record.get("environment")
-    expected_environment = {
-        name: os.environ.get(name)
-        for name in (
-            "SDKROOT",
-            "MACOSX_DEPLOYMENT_TARGET",
-            "DEVELOPER_DIR",
-            "CPATH",
-            "CPLUS_INCLUDE_PATH",
-            "COMPILER_PATH",
-            "ARCHFLAGS",
-        )
-    }
-    if environment != expected_environment:
+    # Build isolation may set SDK and deployment flags absent in the
+    # verifier process. Compare the two actual production invocations.
+    expected_environment = engine_capture.get("environment")
+    if (
+        not isinstance(expected_environment, dict)
+        or environment != expected_environment
+    ):
         raise ValueError("XOR compiler environment changed")
     compiler = Path(record["compiler"]).resolve(strict=True)
     if (
@@ -308,6 +301,9 @@ def verify_xor_binding_capture(
         .strip(),
         "compiler_sha256": compiler_digest,
         "target": target,
+        "environment_sha256": digest_bytes(
+            json.dumps(environment, sort_keys=True, separators=(",", ":")).encode()
+        ),
         "compile_argv_sha256": digest_bytes(
             json.dumps(args, separators=(",", ":")).encode()
         ),

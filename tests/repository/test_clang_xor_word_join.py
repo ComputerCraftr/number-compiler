@@ -133,12 +133,17 @@ def test_xor_binding_join_rejects_tampering(
             expected_wheel_sha256=_sha(wheel.read_bytes()),
             engine_capture={
                 "cwd": str(engine_root),
+                "environment": environment,
                 "invocation_nonce": "nonce",
                 "compiler_sha256": record["compiler_sha256"],
             },
         )
 
     assert verify(record, [link])["wheel_member"] == member
+    modified = copy.deepcopy(record)
+    modified["environment"]["SDKROOT"] = "/wrong/sdk"
+    with pytest.raises(ValueError, match="environment changed"):
+        verify(modified, [link])
     modified = copy.deepcopy(record)
     modified["argv"].append("-fwrapv")
     with pytest.raises(ValueError, match="link provenance"):
