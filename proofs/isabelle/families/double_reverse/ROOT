@@ -617,6 +617,11 @@ session Double_Reverse_Rail_Growing_Prefix in rail_growing_prefix = Double_Rever
   options [document = false, quick_and_dirty = false]
   theories Double_Reverse_Rail_Growing_Prefix
 
+session Double_Reverse_Rail_Growing_Windows in rail_growing_windows = Double_Reverse_Rail_Growing_Prefix +
+  options [document = false, quick_and_dirty = false]
+  sessions Double_Reverse_Seed37_Five_Windows
+  theories Double_Reverse_Rail_Growing_Windows
+
 session Double_Reverse_Quadratic_Endpoint_Tools in quadratic_endpoint_tools = Double_Reverse_Height_Extension +
   options [document = false, quick_and_dirty = false]
   theories Double_Reverse_Quadratic_Endpoint_Tools
