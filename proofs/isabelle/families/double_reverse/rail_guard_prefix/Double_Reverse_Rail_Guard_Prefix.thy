@@ -105,8 +105,13 @@ local_setup \<open>fn lthy =>
 
 corollary rail_151_prefix_return:
   "rail_151_prefix 384 = rail_151_prefix 0"
-  using seed196_guard_prefix_return
-  by (simp add: rail_151_prefix_def add.commute[of 3005 384] funpow_add)
+proof -
+  have row: "rail_151_row 384 = (reflected_physical_word 2 ^^ 384) nested_origin"
+    by (simp only: add.commute[of 3005 384] funpow_add comp_apply)
+  have parity: "even (384::nat)" "even (0::nat)" by simp_all
+  show ?thesis using seed196_guard_prefix_return
+    by (simp only: rail_151_prefix_def parity if_True row add.right_neutral)
+qed
 
 corollary rail_151_source_driver_closed:
   "rail_151_prefix (Suc p mod 384) =
