@@ -37,6 +37,7 @@ def measured_window(
     *args: str,
     enabled: bool = True,
     eligible: bool = True,
+    pi_source: bool = True,
 ) -> subprocess.CompletedProcess[str]:
     env = installed_environment()
     env["NUMBER_COMPILER_EXPERIMENTAL_CERTIFIED_RADIX_WINDOW"] = str(int(enabled))
@@ -60,7 +61,11 @@ def measured_window(
         mode == "native" and enabled and eligible and sys.byteorder == "little"
     )
     assert work == dict(
-        floors=1, entries=expected, pi_entries=expected, accepted=expected, local=0
+        floors=1,
+        entries=expected,
+        pi_entries=expected if pi_source else 0,
+        accepted=expected,
+        local=0,
     )
     return result
 

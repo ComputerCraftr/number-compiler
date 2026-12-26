@@ -62,7 +62,7 @@ def test_installed_certified_real_windows(
             result = (
                 run_installed_console(python, tmp_path, *args, timeout=10)
                 if radix == 8
-                else measured_window(python, tmp_path, mode, *args)
+                else measured_window(python, tmp_path, mode, *args, pi_source=False)
             )
             packet = json.loads(result.stdout)
             assert packet["family"] == family and packet["output_base"] == radix
