@@ -21,8 +21,9 @@ proof -
     by (simp add: add.commute)
   have hundreds: "(t + 100*exposed) div 100 = exposed"
     using div_mult_self2[of 100 t exposed] tail by simp
-  show ?thesis using digit t10
-    by (simp add: decimal_reverse_block3_def units tens hundreds algebra_simps)
+  show ?thesis
+    by (simp only: decimal_reverse_block3_def units tens hundreds;
+        simp add: digit t10 algebra_simps)
 qed
 
 theorem five_one_zero_odd_interval_growth:
