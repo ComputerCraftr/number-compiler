@@ -261,6 +261,95 @@ proof -
     using flat grown unfolding growth_def by (cases "2 \<le> n mod 10") simp_all
 qed
 
+text \<open>The following continuation consumes an actual physical target and
+its actual zero strip. Both ordered faces and the inlet are reissued from that
+source. The four width effects include stripping as well as growth; they
+summarize this admitted pair only and do not authorize a repeated action.\<close>
+
+lemma five_continuation_prefix_guard_append:
+  fixes balance :: int and xs ys :: "int list"
+  assumes "prefix_guard id balance xs"
+    "prefix_guard id (balance + fst (prefix_summary id xs)) ys"
+  shows "prefix_guard id balance (xs @ ys)"
+  using assms
+  by (simp add: prefix_summary_guard_iff prefix_summary_append min_def; linarith)
+
+theorem five_physical_stripped_continuation:
+  fixes source n h z m h2 v high digit low k :: nat
+  assumes source: "source = 10^z*n" and positive: "0 < n" and normalized: "n mod 10 \<noteq> 0"
+    and width: "decimal_digit_count n = 3+h" and clearance: "4 \<le> h"
+    and target: "five_reverse_step source = 10^v*m"
+    and target_positive: "0 < m" and target_normalized: "m mod 10 \<noteq> 0"
+    and target_width: "decimal_digit_count m = 3+h2" and target_clearance: "4 \<le> h2"
+    and alignment: "3+h = Suc (v+3)+k" and separate: "3 \<le> k"
+    and split: "n = (10*high+digit)*10^k+low"
+    and high: "high < 10^(v+3)" and digit: "digit < 10" and low: "low < 10^k"
+  defines "growth \<equiv> if 2 \<le> n mod 10 then 1 else 0"
+    and "growth2 \<equiv> if 2 \<le> m mod 10 then 1 else 0"
+    and "carry \<equiv> (5*five_fixed_reverse (v+3) high) div 10^(v+3)"
+    and "next_inlet \<equiv> five_physical_ordered_inlet m h2"
+  shows "decimal_digit_count source = 3+h+z"
+    "decimal_digit_count (five_reverse_step (five_reverse_step source)) = 3+h2+growth2"
+    "h2+v = h+growth"
+    "next_inlet = ((5*digit+carry) mod 10) div 2"
+    "five_reverse_guarded_border_action (m div 10^h2) (m mod 1000) next_inlet =
+      Some ((five_reverse_step (five_reverse_step source) div 10^(h2+growth2),
+        five_reverse_step (five_reverse_step source) mod 1000), growth2)"
+    "0 \<le> (int (h+z) - 4) + snd (prefix_summary id
+      [- int z, int growth, - int v, int growth2])"
+proof -
+  have inner_width: "decimal_digit_count n = Suc (v+3)+k" using width alignment by simp
+  have left: "3 \<le> v+3" by simp
+  note inner = five_trailing_zeroes_interior_readout
+    [OF source positive normalized inner_width split high digit low left separate]
+  show "decimal_digit_count source = 3+h+z" using inner(5) alignment by simp
+  note first = five_physical_zero_reissue[OF refl positive normalized width clearance]
+  have middle_step: "five_reverse_step source = five_reverse_step n" by (rule inner(3))
+  have middle_width: "decimal_digit_count (five_reverse_step source) = 3+h+growth"
+    using first(5,7) middle_step unfolding growth_def by simp
+  have strip_width: "decimal_digit_count (five_reverse_step source) = decimal_digit_count m+v"
+    using five_prefix_positive_high_width[where high=m and rest=0 and h=v, OF target_positive]
+    by (simp add: target mult.commute)
+  have relation: "h2+v = h+growth" using middle_width strip_width target_width by arith
+  show "h2+v = h+growth" by (rule relation)
+  have middle_quotient: "five_reverse_step source div 10^(v+3) = m div 1000"
+    unfolding target by (simp add: power_add mult.commute)
+  have target_digit: "(m div 1000) mod 10 = (5*digit+carry) mod 10"
+    using inner(4) middle_quotient unfolding carry_def by simp
+  have h2positive: "0 < h2" using target_clearance by arith
+  show "next_inlet = ((5*digit+carry) mod 10) div 2"
+    using five_physical_inlet_fourth_digit[OF h2positive, of m] target_digit
+    unfolding next_inlet_def by simp
+  have target_step: "five_reverse_step (five_reverse_step source) = five_reverse_step (10^v*m)"
+    by (rule arg_cong[OF target, where f=five_reverse_step])
+  have stripped_step: "five_reverse_step (10^v*m) = five_reverse_step m"
+    by (simp only: five_reverse_step_def five_decimal_reverse_trailing_zeros[OF target_positive, of v])
+  have second_step: "five_reverse_step (five_reverse_step source) = five_reverse_step m"
+    by (rule trans[OF target_step stripped_step])
+  note second = five_physical_zero_reissue[OF refl target_positive target_normalized
+    target_width target_clearance]
+  show "decimal_digit_count (five_reverse_step (five_reverse_step source)) = 3+h2+growth2"
+    using second(5,7) second_step unfolding growth2_def by simp
+  show "five_reverse_guarded_border_action (m div 10^h2) (m mod 1000) next_inlet =
+      Some ((five_reverse_step (five_reverse_step source) div 10^(h2+growth2),
+        five_reverse_step (five_reverse_step source) mod 1000), growth2)"
+    using second(1,5,11) second_step unfolding next_inlet_def growth2_def by simp
+  have relation_int: "int h2 + int v = int h + int growth"
+    using arg_cong[OF relation, where f="\<lambda>x::nat. int x"] by simp
+  have empty: "prefix_guard id b [] \<longleftrightarrow> 0 \<le> b" for b :: int
+    by (simp add: prefix_guard_def)
+  have first_clear: "(4::int) \<le> int h" using clearance by simp
+  have second_clear: "(4::int) \<le> int h2" using target_clearance by simp
+  have nonnegative: "0 \<le> int z" "0 \<le> int growth" "0 \<le> int v" "0 \<le> int growth2"
+    by simp_all
+  have guard: "prefix_guard id (int (h+z) - 4) [- int z, int growth, - int v, int growth2]"
+    using first_clear second_clear relation_int nonnegative
+    by (simp only: prefix_guard_cons empty id_apply of_nat_add; intro conjI; linarith)
+  show "0 \<le> (int (h+z) - 4) + snd (prefix_summary id
+      [- int z, int growth, - int v, int growth2])"
+    using guard by (simp only: prefix_summary_guard_iff)
+qed
+
 text \<open>These controls have the same normalized faces, width and phase,
 but their source-issued next inlets differ. They do not define a table or
 claim that a finite chart determines its unobserved interior.\<close>
@@ -338,7 +427,8 @@ ML \<open>
   val checked = @{thms five_normalized_interior_readout five_zero_strip_interior_readout
     five_trailing_zeroes_interior_readout five_physical_zeroes_reissue_interior
     five_physical_inlet_fourth_digit five_physical_next_inlet_from_source_interior
-    five_physical_next_fourth_high
+    five_physical_next_fourth_high five_continuation_prefix_guard_append
+    five_physical_stripped_continuation
     five_interior_distinguishing_controls five_normalized_interior_control_transport};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Untrusted physical interior readout";
