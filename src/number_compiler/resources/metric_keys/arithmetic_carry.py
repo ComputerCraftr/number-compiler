@@ -36,3 +36,9 @@ REFLECTED_H_ROTOR_STACK_ARRAY_BYTES: Final = "reflected_h_rotor_stack_array_byte
 REFLECTED_H_ROTOR_INLET_CELLS: Final = "reflected_h_rotor_inlet_cells"
 REFLECTED_H_ROTOR_PERIOD_COMPARISONS: Final = "reflected_h_rotor_period_comparisons"
 REFLECTED_H_ROTOR_WITNESS_COMPARISONS: Final = "reflected_h_rotor_witness_comparisons"
+
+REFLECTED_H_SOURCE_WALK_TASKS: Final = "reflected_h_source_walk_tasks"
+REFLECTED_H_SOURCE_WALK_NODES: Final = "reflected_h_source_walk_nodes"
+REFLECTED_H_SOURCE_WALK_DIGITS: Final = "reflected_h_source_walk_digits"
+REFLECTED_H_SOURCE_WALK_FALLBACKS: Final = "reflected_h_source_walk_fallbacks"
+REFLECTED_H_SOURCE_POINT_DIGITS: Final = "reflected_h_source_point_digits"

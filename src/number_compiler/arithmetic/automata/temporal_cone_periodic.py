@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+import os
+from collections.abc import Callable, Generator
+from contextlib import closing
 from math import gcd
 from typing import TYPE_CHECKING, Protocol, cast
 
@@ -12,7 +14,8 @@ from number_compiler.arithmetic.automata.cyclic_word_power import (
 )
 from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
 from number_compiler.arithmetic.automata.slp_interval import fold_slp_interval
-from number_compiler.arithmetic.automata.slp_walks import symbol_at
+from number_compiler.arithmetic.automata.slp_walks import iter_symbols, symbol_at
+from number_compiler.resources.metric_keys import arithmetic_carry as carry_keys
 
 if TYPE_CHECKING:
     from .temporal_cone_ring_tiles import RingTileCoordinates
@@ -24,6 +27,88 @@ class ScratchReservation(Protocol):
     def try_acquire(self, entries: int, nodes: int) -> bool: ...
 
     def release(self, entries: int = 1, nodes: int = 1) -> None: ...
+
+
+MAX_H_SOURCE_WALK_FRONTIER = 64
+
+
+class _FringeWalkLimit(Exception):
+    """Optional source walk exceeded its bounded task allowance."""
+
+
+def _walk_periodic_fringes(
+    arena: LedgerSLPArena,
+    root: int,
+    motif: int,
+    left_len: int,
+    right_start: int,
+    scratch: ScratchReservation,
+) -> tuple[bytes, bytes, tuple[int, ...]] | None:
+    """Read ordered source intervals with a separately reserved finite frontier."""
+    if os.environ.get("NUMBER_COMPILER_EXPERIMENTAL_H_INTERVAL_WALK") != "1":
+        return None
+    if arena.ledger.max_nodes is not None or arena.ledger.max_cache_entries is not None:
+        arena.ledger.bump(carry_keys.REFLECTED_H_SOURCE_WALK_FALLBACKS)
+        return None
+    frontier_limit = MAX_H_SOURCE_WALK_FRONTIER
+    if not scratch.try_acquire(frontier_limit, frontier_limit):
+        arena.ledger.bump(carry_keys.REFLECTED_H_SOURCE_WALK_FALLBACKS)
+        return None
+    cells = arena.nodes[root].length
+    motif_length = arena.nodes[motif].length
+    digits = left_len + cells - right_start + motif_length
+    task_limit = 8 * digits + 256
+    held = 0
+    tasks = 0
+    nodes = 0
+
+    def reserve() -> None:
+        nonlocal held
+        if held >= frontier_limit:
+            raise _FringeWalkLimit
+        held += 1
+
+    def release(count: int) -> None:
+        nonlocal held
+        held -= count
+        if held < 0:
+            raise RuntimeError("H source walk released unowned tasks")
+
+    def observe(is_node: bool) -> None:
+        nonlocal tasks, nodes
+        tasks += 1
+        nodes += int(is_node)
+        if tasks > task_limit:
+            raise _FringeWalkLimit
+
+    def walk(node: int, begin: int, end: int) -> Generator[int, None, None]:
+        return iter_symbols(
+            arena,
+            node,
+            begin=begin,
+            end=end,
+            on_task=observe,
+            reserve_task=reserve,
+            release_tasks=release,
+        )
+
+    try:
+        try:
+            with closing(walk(root, 0, left_len)) as symbols:
+                left = bytes(symbols)
+            with closing(walk(root, right_start, cells)) as symbols:
+                right = bytes(symbols)
+            with closing(walk(motif, 0, motif_length)) as symbols:
+                word = tuple(symbols)
+        except _FringeWalkLimit:
+            arena.ledger.bump(carry_keys.REFLECTED_H_SOURCE_WALK_FALLBACKS)
+            return None
+        arena.ledger.bump(carry_keys.REFLECTED_H_SOURCE_WALK_DIGITS, digits)
+        return left, right, word
+    finally:
+        arena.ledger.bump(carry_keys.REFLECTED_H_SOURCE_WALK_TASKS, tasks)
+        arena.ledger.bump(carry_keys.REFLECTED_H_SOURCE_WALK_NODES, nodes)
+        scratch.release(frontier_limit, frontier_limit)
 
 
 def advance_periodic_blocks_slp(
@@ -123,15 +208,31 @@ def advance_periodic_blocks_slp(
             charge = 4 * (left_len + right_len + span + motif_length)
             if scratch.try_acquire(charge, charge):
                 try:
-                    left_cells = bytes(
-                        symbol_at(arena, root, i) for i in range(left_len)
+                    intervals = _walk_periodic_fringes(
+                        arena, root, motif, left_len, right_start, scratch
                     )
-                    right_cells = bytes(
-                        symbol_at(arena, root, i) for i in range(right_start, cells)
-                    )
-                    word = tuple(
-                        symbol_at(arena, motif, i) for i in range(motif_length)
-                    )
+                    if intervals is None:
+                        left_cells = bytes(
+                            symbol_at(arena, root, i) for i in range(left_len)
+                        )
+                        right_cells = bytes(
+                            symbol_at(arena, root, i) for i in range(right_start, cells)
+                        )
+                        word = tuple(
+                            symbol_at(arena, motif, i) for i in range(motif_length)
+                        )
+                        if (
+                            os.environ.get(
+                                "NUMBER_COMPILER_EXPERIMENTAL_H_INTERVAL_WALK"
+                            )
+                            == "1"
+                        ):
+                            arena.ledger.bump(
+                                carry_keys.REFLECTED_H_SOURCE_POINT_DIGITS,
+                                left_len + right_len + motif_length,
+                            )
+                    else:
+                        left_cells, right_cells, word = intervals
                     rotation = (
                         cyclic_power.source_rotation(word)
                         if cyclic_power.splice is not None

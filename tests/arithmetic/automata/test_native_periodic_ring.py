@@ -12,11 +12,16 @@ from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.owned_memo import LedgerReservation
 
 
+@pytest.mark.parametrize("walk_mode", ("off", "on", "blocked", "limit", "capped"))
 @pytest.mark.parametrize("multiplier", (2, 5))
 @pytest.mark.parametrize("span", (1, 2, 4, 8, 16))
 @pytest.mark.parametrize("fringe", (((), ()), ((7, 3), (9, 0))))
 def test_native_seam_interface_matches_literal(
-    multiplier: int, span: int, fringe: tuple[tuple[int, ...], tuple[int, ...]]
+    multiplier: int,
+    span: int,
+    fringe: tuple[tuple[int, ...], tuple[int, ...]],
+    walk_mode: str,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     def action(left: int, right: int) -> int:
         return padded_h_cell(left, right, multiplier)
@@ -35,7 +40,35 @@ def test_native_seam_interface_matches_literal(
             b = [action(b[i - 1] if i else 0, value) for i, value in enumerate(b)]
         return bytes(a), bytes(b[steps:])
 
-    ledger = ResourceLedger()
+    if walk_mode == "off":
+        monkeypatch.delenv(
+            "NUMBER_COMPILER_EXPERIMENTAL_H_INTERVAL_WALK", raising=False
+        )
+    else:
+        monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_H_INTERVAL_WALK", "1")
+    if walk_mode == "limit":
+        from number_compiler.arithmetic.automata import temporal_cone_periodic
+
+        monkeypatch.setattr(temporal_cone_periodic, "MAX_H_SOURCE_WALK_FRONTIER", 1)
+    if walk_mode == "blocked":
+        original = TemporalSquareScratchReservation.try_acquire
+
+        def deny_frontier(
+            owner: TemporalSquareScratchReservation, entries: int, nodes: int
+        ) -> bool:
+            if entries == nodes == 64:
+                return False
+            return original(owner, entries, nodes)
+
+        monkeypatch.setattr(
+            TemporalSquareScratchReservation, "try_acquire", deny_frontier
+        )
+
+    ledger = (
+        ResourceLedger(max_nodes=1_000_000, max_cache_entries=1_000_000)
+        if walk_mode == "capped"
+        else ResourceLedger()
+    )
     owner = ledger.register("native-periodic-test", "scratch")
     arena = LedgerSLPArena(ledger, "native-periodic-test", "grammar")
     prefix, suffix = fringe
@@ -63,6 +96,27 @@ def test_native_seam_interface_matches_literal(
             try:
                 output = bank.advance_blocks_slp(arena, root, span)
                 assert arena.materialize(output) == bank.advance_blocks(source, span)
+                counters = ledger.counters
+                expected_digits = 2 * span + len(prefix) + len(suffix) + len(motif)
+                if walk_mode == "on":
+                    assert counters["reflected_h_source_walk_digits"] == expected_digits
+                    assert (
+                        0
+                        < counters["reflected_h_source_walk_nodes"]
+                        <= counters["reflected_h_source_walk_tasks"]
+                        <= 8 * expected_digits + 256
+                    )
+                    assert not counters.get("reflected_h_source_walk_fallbacks")
+                elif walk_mode in ("blocked", "limit", "capped"):
+                    assert counters["reflected_h_source_walk_fallbacks"] == 1
+                    assert (
+                        counters["reflected_h_source_point_digits"] == expected_digits
+                    )
+                    assert not counters.get("reflected_h_source_walk_digits")
+                    if walk_mode == "limit":
+                        assert counters["reflected_h_source_walk_tasks"] > 0
+                else:
+                    assert not counters.get("reflected_h_source_walk_tasks")
             finally:
                 bank.release_temporary_storage()
         assert ledger.account_usage(owner) == (0, 0)

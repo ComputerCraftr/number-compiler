@@ -90,6 +90,21 @@ def distinct_fringe_probe(multiplier: int, module: object) -> None:
                         "source_cells": stats.cyclic_rotor_source_cells,
                         "edge_visits": stats.cyclic_rotor_edge_cells,
                         "witness_comparisons": stats.cyclic_rotor_witness_comparisons,
+                        "source_walk_tasks": ledger.counters.get(
+                            "reflected_h_source_walk_tasks", 0
+                        ),
+                        "source_walk_nodes": ledger.counters.get(
+                            "reflected_h_source_walk_nodes", 0
+                        ),
+                        "source_walk_digits": ledger.counters.get(
+                            "reflected_h_source_walk_digits", 0
+                        ),
+                        "source_walk_fallbacks": ledger.counters.get(
+                            "reflected_h_source_walk_fallbacks", 0
+                        ),
+                        "source_point_digits": ledger.counters.get(
+                            "reflected_h_source_point_digits", 0
+                        ),
                     }
                 finally:
                     bank.release_temporary_storage()

@@ -128,8 +128,9 @@ def test_installed_rotor_preserves_first_budget_refusal(
         NUMBER_COMPILER_ENABLE_PERIODIC_NATIVE_X5="1",
     )
     outputs: list[tuple[int, str, str]] = []
-    for flag in ("0", "1"):
+    for flag, walk in (("0", "0"), ("0", "1"), ("1", "0"), ("1", "1")):
         env["NUMBER_COMPILER_EXPERIMENTAL_PERIODIC_ROTOR"] = flag
+        env["NUMBER_COMPILER_EXPERIMENTAL_H_INTERVAL_WALK"] = walk
         result = subprocess.run(
             console_command(
                 python,
@@ -147,16 +148,21 @@ def test_installed_rotor_preserves_first_budget_refusal(
             timeout=60,
         )
         outputs.append((result.returncode, result.stdout, result.stderr))
-    assert outputs[0] == outputs[1]
+    assert all(result == outputs[0] for result in outputs)
     assert outputs[0][0] != 0
 
 
 @pytest.mark.validation
 @pytest.mark.parametrize("multiplier", (2, 5))
+@pytest.mark.parametrize("interval_walk", (False, True))
 def test_installed_rotor_distinct_checked_slp_fringes(
-    multiplier: int, tmp_path: Path
+    multiplier: int, tmp_path: Path, interval_walk: bool
 ) -> None:
     fixture = Path(__file__).with_name("installed_rotor_probe.py")
+    environment = installed_environment()
+    environment["NUMBER_COMPILER_EXPERIMENTAL_H_INTERVAL_WALK"] = str(
+        int(interval_walk)
+    )
     result = subprocess.run(
         fixture_command(
             installed_interpreter("native"),
@@ -171,13 +177,24 @@ def test_installed_rotor_distinct_checked_slp_fringes(
             "fresh",
         ),
         cwd=tmp_path,
-        env=installed_environment(),
+        env=environment,
         capture_output=True,
         text=True,
         check=True,
         timeout=60,
     )
     packet = json.loads(result.stdout)
+    stats = packet["stats"]
+    tasks = stats.pop("source_walk_tasks")
+    nodes = stats.pop("source_walk_nodes")
+    digits = stats.pop("source_walk_digits")
+    fallbacks = stats.pop("source_walk_fallbacks")
+    point_digits = stats.pop("source_point_digits")
+    if interval_walk:
+        assert digits == 262 and fallbacks == point_digits == 0
+        assert 0 < nodes <= tasks <= 8 * digits + 256
+    else:
+        assert tasks == nodes == digits == fallbacks == point_digits == 0
     assert packet == {
         "source_parts": [2, 2, 2],
         "source_length": 604,
