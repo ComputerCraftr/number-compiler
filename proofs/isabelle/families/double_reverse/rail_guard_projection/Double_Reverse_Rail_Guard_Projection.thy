@@ -41,7 +41,7 @@ proof -
   have digits: "take 5 (drop i w) = [w!i,w!(i+1),w!(i+2),w!(i+3),w!(i+4)]"
     by (subst map_nth_upt0[OF len, symmetric]) (simp add: upt_rec nth_drop[OF base] numeral_eq_Suc)
   show ?thesis using rail_triple_join_member[OF inside seams] a(2,3,4) b(4) c(4)
-    by (simp add: digits word_triple_def numeral_eq_Suc)
+    by (subst digits, simp add: word_triple_def numeral_eq_Suc)
 qed
 
 text \<open>At each strictly positive lap the final guard applies before
