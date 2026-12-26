@@ -398,3 +398,8 @@ session Comma_Source_Cycle_Selection in "comma_source_cycle_selection" = Comma_S
 session Comma_Source_Cycle_Marker_Selection in "comma_source_cycle_marker_selection" = Comma_Source_Cycle_Selection +
   options [document = false, quick_and_dirty = false]
   theories Comma_Source_Cycle_Marker_Selection
+
+session Comma_Projected_Marker_Choice in "comma_projected_marker_choice" = Comma_CRT_Source_Indexed_Bridge +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Physical_Depth_Marker
+  theories Comma_Projected_Marker_Choice
