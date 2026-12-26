@@ -54,7 +54,14 @@ def test_rational_query_real_native_one_crossing(
 
 
 @pytest.mark.requires_native
+@pytest.mark.parametrize(
+    ("multiplier", "error", "checks"),
+    ((2, "output mismatch", 2), (3, "issuer charge", 1)),
+)
 def test_native_rational_query_rejects_forged_high_band(
+    multiplier: int,
+    error: str,
+    checks: int,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     module = kernels.octal_word_module()
@@ -68,9 +75,14 @@ def test_native_rational_query_rejects_forged_high_band(
         raw, limit, digits, actions = cast(tuple[object, ...], packet)
         bands = cast(tuple[tuple[object, ...], ...], raw)
         high = list(bands[1])
-        output = high[5]
-        assert type(output) is bytes
-        high[5] = bytes((output[0] ^ 1,)) + output[1:]
+        if multiplier == 3:
+            work = high[7]
+            assert type(work) is int
+            high[7] = work + 1
+        else:
+            output = high[5]
+            assert type(output) is bytes
+            high[5] = bytes((output[0] ^ 1,)) + output[1:]
         return ((bands[0], tuple(high), bands[2]), limit, digits, actions)
 
     monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_XOR_RATIONAL_QUERY", "1")
@@ -79,8 +91,16 @@ def test_native_rational_query_rejects_forged_high_band(
         "octal_word_module",
         lambda: SimpleNamespace(xor_rational_query_action=forged),
     )
-    with pytest.raises(ValueError, match="output mismatch"):
-        NumberCompiler(shared_cache=False).xor_real(Fraction(1, 7), 2).high_support()
+    with patch.object(
+        fixed_marker_native_query,
+        "check_fixed_marker_witness",
+        wraps=check_fixed_marker_witness,
+    ) as checked:
+        with pytest.raises(ValueError, match=error):
+            NumberCompiler(shared_cache=False).xor_real(
+                Fraction(1, 7), multiplier
+            ).high_support()
+    assert checked.call_count == checks
 
 
 def test_rational_query_rejects_untrusted_geometry_and_low_budget(
