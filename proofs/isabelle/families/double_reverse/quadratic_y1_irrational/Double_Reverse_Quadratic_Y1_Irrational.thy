@@ -30,12 +30,14 @@ proof -
     have lo: "0 \<le> field_value (?row n)" unfolding field_value_def
       by (rule suminf_nonneg[OF s]) (simp add: place_def)
     let ?g = "\<lambda>j. 9*(1/10::real)^j - place (?row n) j"
-    have sg: "summable ?g" by (intro summable_diff summable_mult s) simp
+    have geom: "summable (\<lambda>j. 9*(1/10::real)^j)"
+      by (rule summable_mult) simp
+    have sg: "summable ?g" by (rule summable_diff[OF geom s])
     have nonneg: "0 \<le> ?g j" for j
     proof -
       have d: "real (?row n j) \<le> 9" using bound[of n j] by simp
       show ?thesis unfolding place_def
-        by (rule diff_nonneg.mpr, rule mult_right_mono[OF d]) simp
+        by (rule diff_ge_0_iff_ge[THEN iffD2], rule mult_right_mono[OF d]) simp
     qed
     obtain j where ge: "n \<le> j" and lt: "b j < 9"
       using nonperiodic_decimal_has_non_nine[OF ap digits, of n] by blast
@@ -43,11 +45,13 @@ proof -
     proof -
       have d: "real (?row n (j-n)) < 9" using ge lt by simp
       show ?thesis unfolding place_def
-        by (rule diff_pos.mpr, rule mult_strict_right_mono[OF d]) simp
+        by (rule diff_gt_0_iff_gt[THEN iffD2], rule mult_strict_right_mono[OF d]) simp
     qed
     have sum_pos: "0 < (\<Sum>j. ?g j)" by (rule suminf_pos2[OF sg nonneg positive])
+    have diff_sum: "(\<Sum>j. ?g j) = (\<Sum>j. 9*(1/10::real)^j) - (\<Sum>j. place (?row n) j)"
+      by (rule suminf_diff[symmetric, OF geom s])
     have sum: "(\<Sum>j. ?g j) = 10 - field_value (?row n)"
-      unfolding field_value_def by (subst suminf_diff) (use s in \<open>simp_all add: suminf_geometric\<close>)
+      using diff_sum unfolding field_value_def by (simp add: suminf_mult suminf_geometric)
     show ?thesis using lo sum_pos sum by linarith
   qed
   have unit: "0 \<le> x \<and> x < 1" using range[of 0] by (simp add: x_def)
@@ -85,8 +89,13 @@ proof
   let ?source = "source_digit (2^1*sqrt 2)"
   have shift: "quadratic_padded_source 0 2 ?source (j+3) = ?source j" for j
     by (simp add: quadratic_padded_source_def)
+  have shift1: "quadratic_padded_source 0 2 ?source (Suc (j+3)) = ?source (Suc j)" for j
+    using shift[of "Suc j"] by simp
+  have shift2: "quadratic_padded_source 0 2 ?source (Suc (Suc (j+3))) = ?source (Suc (Suc j))" for j
+    using shift[of "Suc (Suc j)"] by simp
+  have orbit: "tail_orbit ?source 1 = tail_pass False (tail_pass True ?source)" by simp
   have output_shift: "y1_padded_output_stream (j+3) = tail_orbit ?source 1 j" for j
-    by (simp add: tail_pass_def shift add_Suc_right add.assoc)
+    unfolding orbit tail_pass_def by (simp only: if_True if_False shift shift1 shift2)
   have "tail_period p n (tail_orbit ?source 1)"
   proof (unfold tail_period_def, intro allI impI)
     fix j assume ge: "n \<le> j"
@@ -128,13 +137,13 @@ proof -
       using rational_source_cycle[OF pos, of a] by (simp only: val; blast)
     show False using rep decoded(3) y1_padded_output_stream_aperiodic[OF pp, of n] by simp
   qed
-  have output: "quadratic_seed_output 1 0 2 = 100 * ?x"
+  have output_value: "quadratic_seed_output 1 0 2 = 100 * ?x"
     by (simp only: quadratic_seed_output_def; simp)
   show ?thesis
   proof
     assume "quadratic_seed_output 1 0 2 \<in> \<rat>"
     then have "quadratic_seed_output 1 0 2 / 100 \<in> \<rat>" by simp
-    then show False using irr output by simp
+    then show False using irr output_value by simp
   qed
 qed
 
