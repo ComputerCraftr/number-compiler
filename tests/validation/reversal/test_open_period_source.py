@@ -124,6 +124,65 @@ def test_short_preperiod_and_small_cap_never_enter_native(
         rational.radix_repeating_pair(Fraction(1, 257), 6, 2, 128)
 
 
+def test_missing_backend_skips_repeated_failed_imports(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seed = Fraction(1, 257)
+    monkeypatch.delenv("NUMBER_COMPILER_EXPERIMENTAL_OPEN_SOURCE", raising=False)
+    monkeypatch.delenv("NUMBER_COMPILER_EXPERIMENTAL_OPEN_H", raising=False)
+    baseline = rational.radix_repeating_pair(seed, 6, 2, 4096)
+    monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_OPEN_SOURCE", "1")
+    calls = 0
+    installed = False
+
+    def loader() -> object:
+        nonlocal calls
+        calls += 1
+        return SimpleNamespace(open_period_source=_proposal) if installed else None
+
+    monkeypatch.setattr(open_period_source, "reflected_multiply_module", loader)
+    open_period_source.clear_open_period_source_backend()
+    try:
+        assert rational.radix_repeating_pair(seed, 6, 2, 4096) == baseline
+        assert rational.radix_repeating_pair(seed, 6, 2, 4096) == baseline
+        assert calls == 1
+
+        def alternate() -> object:
+            return SimpleNamespace(open_period_source=_proposal)
+
+        monkeypatch.setattr(open_period_source, "reflected_multiply_module", alternate)
+        assert rational.radix_repeating_pair(seed, 6, 2, 4096) == baseline
+        assert calls == 1
+        monkeypatch.setattr(open_period_source, "reflected_multiply_module", loader)
+        installed = True
+        open_period_source.clear_open_period_source_backend()
+        assert rational.radix_repeating_pair(seed, 6, 2, 4096) == baseline
+        assert calls == 2
+    finally:
+        open_period_source.clear_open_period_source_backend()
+
+
+def test_backend_import_errors_are_not_cached(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_OPEN_SOURCE", "1")
+    monkeypatch.delenv("NUMBER_COMPILER_EXPERIMENTAL_OPEN_H", raising=False)
+    calls = 0
+
+    def broken() -> object:
+        nonlocal calls
+        calls += 1
+        raise ModuleNotFoundError("missing native dependency", name="nested")
+
+    monkeypatch.setattr(open_period_source, "reflected_multiply_module", broken)
+    open_period_source.clear_open_period_source_backend()
+    try:
+        for _ in range(2):
+            with pytest.raises(ModuleNotFoundError, match="missing native dependency"):
+                rational.radix_repeating_pair(Fraction(1, 257), 6, 2, 4096)
+        assert calls == 2
+    finally:
+        open_period_source.clear_open_period_source_backend()
+
+
 @pytest.mark.parametrize("bits", (8, 127, 767, 768, 769, 1024))
 def test_source_route_matches_first_cap_refusal(
     monkeypatch: pytest.MonkeyPatch, bits: int
