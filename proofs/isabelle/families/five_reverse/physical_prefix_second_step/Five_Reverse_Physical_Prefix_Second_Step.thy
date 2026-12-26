@@ -149,9 +149,9 @@ proof -
     by (rule mult_le_mono1[OF lower_high])
   have lower: "10^((?d-1)+h) \<le> high * 10^h + rest"
     by (subst power_add, rule order_trans[OF lower_mult], rule le_add1)
-  have next: "high + 1 \<le> 10^?d" using upper_high by arith
+  have successor_bound: "high + 1 \<le> 10^?d" using upper_high by arith
   have upper_mult: "(high+1) * 10^h \<le> 10^?d * 10^h"
-    by (rule mult_le_mono1[OF next])
+    by (rule mult_le_mono1[OF successor_bound])
   have upper_partial: "high*10^h+rest < (high+1)*10^h"
     using rest by (simp only: add_mult mult_1_left add_less_cancel_left)
   have exponent: "Suc ((?d-1)+h) = ?d+h" using dpos by arith
