@@ -54,3 +54,7 @@ session XOR_Imported_Word_Check in clang_word = XOR_Reverse_Octal_Carry_Sync +
   options [document = false, quick_and_dirty = false]
   sessions XOR_Reverse_Octal
   theories XOR_Imported_Word_Row XOR_Imported_Word_Check
+
+session XOR_Reverse_Octal_Observed_Sync in observed_sync = XOR_Reverse_Octal_Issuer_Check +
+  options [document = false, quick_and_dirty = false]
+  theories XOR_Reverse_Octal_Observed_Sync
