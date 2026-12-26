@@ -283,9 +283,15 @@ def advance_periodic_blocks_slp(
                             ):
                                 raise ValueError("invalid native rotor cone accounting")
                             if cone_used == 1:
-                                visits = span * (
-                                    left_len + right_len - 2 * span
-                                ) + span * (span + 1)
+                                groups, remainder = divmod(span, 4)
+                                zero_retired = (
+                                    2 * groups * (groups - 1) + groups * remainder
+                                )
+                                visits = (
+                                    span * (left_len + right_len - 2 * span)
+                                    + span * (span + 1)
+                                    - zero_retired
+                                )
                             else:
                                 visits = (
                                     span * (left_len + right_len)

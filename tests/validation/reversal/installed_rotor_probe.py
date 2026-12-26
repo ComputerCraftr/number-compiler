@@ -91,6 +91,25 @@ def check_cones(multiplier: int, kernel: Callable[..., Any]) -> None:
                     "comparisons": comparisons,
                 }
             )
+    # Same rotor and zero exterior, distinct physical predecessors. Each
+    # response must follow its actual ordered source, even when early
+    # predecessor cells later both become zero.
+    left_first = bytes((0, 0)) + motif * (span // len(motif))
+    left_second = bytes((0, 5 if multiplier == 2 else 2)) + motif * (span // len(motif))
+    right = motif * (span // len(motif)) + bytes((62, 37))
+    check_case(kernel, left_first, right, motif, multiplier, span, 0)
+    check_case(kernel, left_second, right, motif, multiplier, span, 0)
+    first_packet = kernel(left_first, right, motif, multiplier, span, 0)
+    second_packet = kernel(left_second, right, motif, multiplier, span, 0)
+    if (
+        first_packet is None
+        or second_packet is None
+        or first_packet[0] == second_packet[0]
+    ):
+        raise AssertionError(
+            "different physical predecessors lost their ordered response"
+        )
+
     cells = [1, 66] if multiplier == 2 else [2, 6]
     while len(cells) < 15:
         cells.append(padded_h_cell(cells[-2], cells[-1], multiplier))

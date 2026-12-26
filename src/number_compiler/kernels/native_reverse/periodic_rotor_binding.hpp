@@ -1,6 +1,7 @@
 #ifndef NUMBER_COMPILER_PERIODIC_ROTOR_BINDING_HPP
 #define NUMBER_COMPILER_PERIODIC_ROTOR_BINDING_HPP
 
+#include "packed_even_h.hpp"
 #include "periodic_edge_sweep.hpp"
 #include <Python.h>
 #include <array>
@@ -8,6 +9,30 @@
 #include <cstdint>
 
 namespace periodic_rotor_binding {
+// The physical low exterior is zero. Four ordered steps under that inlet
+// erase every admitted base-100 cell; this is checked at compile time.
+constexpr bool zero_inlet_four_steps(unsigned factor) {
+    if (reflected_multiply::packed_even_h::pair(0, 0, 10,
+                                                static_cast<int>(factor))
+            .cell != 0) {
+        return false;
+    }
+    for (int initial = 0; initial < 100; ++initial) {
+        int value = initial;
+        for (unsigned step = 0; step < 4U; ++step) {
+            value = reflected_multiply::packed_even_h::pair(
+                        0, value, 10, static_cast<int>(factor))
+                        .cell;
+        }
+        if (value != 0) {
+            return false;
+        }
+    }
+    return true;
+}
+static_assert(zero_inlet_four_steps(2U));
+static_assert(zero_inlet_four_steps(5U));
+
 struct ConeResult {
     bool used{};
     bool interrupted{};
@@ -43,8 +68,14 @@ inline ConeResult sweep_guarded_cones(
         const auto frontier = left_prefix + step;
         const auto temporal_shift = rotation * step;
         left[frontier] = word[(step + temporal_shift) % word_size];
-        periodic_edge_sweep::sweep(left, frontier + 1, factor);
-        result.visits += static_cast<unsigned long long>(frontier + 1);
+        // At time step, floor(step/4) predecessor cells have received
+        // a zero inlet for four steps and remain zero. Keep the moving
+        // frontier, and supply that exact zero at the retained seam.
+        const auto retired = step / 4U;
+        const auto active_left = frontier + 1U - retired;
+        periodic_edge_sweep::sweep_with_inlet(left, retired, active_left, 0U,
+                                              factor);
+        result.visits += static_cast<unsigned long long>(active_left);
         const auto inlet =
             word[(phase + width - 1 + temporal_shift) % word_size];
         const auto active = right_suffix + step + 1;

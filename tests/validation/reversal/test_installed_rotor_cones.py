@@ -45,14 +45,14 @@ def test_installed_rotor_cones(
     assert packet["native"] is True
     assert len(packet["rows"]) == 10
     phase_good, phase_wrong = packet["phase_rows"]
-    assert phase_good == {"visits": 104, "cone": 1, "comparisons": 16}
+    assert phase_good == {"visits": 100, "cone": 1, "comparisons": 16}
     assert phase_wrong["cone"] == 0
     assert phase_wrong["visits"] == 8 * 20 + 8 * 9 // 2
     for row in packet["rows"]:
         extra = row["extra"]
         if row["variant"] in ("valid", "left-fringe", "right-fringe"):
             assert row["cone"] == 1
-            assert row["visits"] == 128 * 129 + 256 * extra
+            assert row["visits"] == 128 * 129 - 1984 + 256 * extra
             assert row["comparisons"] == 256
         else:
             assert row["cone"] == 0
@@ -104,7 +104,7 @@ def test_installed_source_route_enables_cones_only_on_request(
         assert counters["reflected_h_rotor_cone_splices"] == 1
         assert counters.get("reflected_h_rotor_cone_fallbacks", 0) == 0
         assert counters["reflected_h_rotor_cone_halo_comparisons"] == 256
-        assert counters["reflected_h_rotor_edge_cells"] == 16512
+        assert counters["reflected_h_rotor_edge_cells"] == 14528
     else:
         assert "periodic_rotor_splice" not in packet["calls"]
         assert counters.get("reflected_h_rotor_cone_splices", 0) == 0
