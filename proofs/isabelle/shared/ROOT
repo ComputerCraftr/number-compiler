@@ -176,3 +176,7 @@ session Rail_RUP_196_152_Source in "arithmetic/rail_rup_196_152_source" = Rail_R
   options [document = false, quick_and_dirty = false]
   sessions Rail_RUP_Source_Generic
   theories Rail_RUP_196_152_Source_Data Rail_RUP_196_152_Source
+
+session Clang_Relative_Carry in "arithmetic/clang_carry" = Shared_Carry_Dynamics +
+  options [document = false, quick_and_dirty = false]
+  theories Clang_Relative_Carry
