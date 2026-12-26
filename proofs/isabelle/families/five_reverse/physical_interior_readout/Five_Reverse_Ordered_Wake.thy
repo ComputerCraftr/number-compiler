@@ -439,6 +439,101 @@ proof -
     using first_width second_width by linarith
 qed
 
+text \<open>The closed prefix effect accounts for the full wake budget. One clear digit is reserved for
+the final physical sentinel. Admission remains bound to the actual source.\<close>
+
+definition five_wake_clear_effect :: blank_ledger where
+  "five_wake_clear_effect = \<lparr>blank_delta = -2, blank_minimum = -2, blank_maximum = 0\<rparr>"
+
+lemma five_wake_clear_effect_admitted:
+  "blank_ledger_admitted five_wake_clear_effect"
+  by (simp add: blank_ledger_admitted_def five_wake_clear_effect_def)
+
+lemma five_wake_clear_prefix_minimum:
+  "blank_minimum (blank_ledger_repeat t five_wake_clear_effect) = -2 * int t"
+proof -
+  have exact: "blank_delta (blank_ledger_repeat t five_wake_clear_effect) = -2 * int t \<and>
+      blank_minimum (blank_ledger_repeat t five_wake_clear_effect) = -2 * int t"
+  proof (induction t)
+    case 0
+    show ?case by (simp add: blank_ledger_identity_def)
+  next
+    case (Suc n)
+    have step: "-2 * int (Suc n) = -2 * int n + (-2)" by (simp add: algebra_simps)
+    have delta: "blank_delta (blank_ledger_repeat n five_wake_clear_effect) = -2 * int n"
+      and low: "blank_minimum (blank_ledger_repeat n five_wake_clear_effect) = -2 * int n"
+      using Suc.IH by blast+
+    have d: "blank_delta five_wake_clear_effect = -2"
+      and m: "blank_minimum five_wake_clear_effect = -2"
+      by (simp_all add: five_wake_clear_effect_def)
+    show ?case by (simp add: blank_ledger_then_def delta low d m step min_def algebra_simps)
+  qed
+  show ?thesis using exact by blast
+qed
+
+lemma five_wake_clear_guard_iff:
+  "0 \<le> int clearance - 1 + blank_minimum (blank_ledger_repeat T five_wake_clear_effect) \<longleftrightarrow>
+    2 * int T + 1 \<le> int clearance"
+  by (simp only: five_wake_clear_prefix_minimum; linarith)
+
+lemma five_wake_clear_admitted_prefix:
+  assumes budget: "2*T+1 \<le> clearance" and time: "t \<le> T"
+  shows "0 \<le> int clearance - 1 + blank_minimum (blank_ledger_repeat t five_wake_clear_effect)"
+proof -
+  have "int t \<le> int T" using time by simp
+  moreover have "2 * int T + 1 \<le> int clearance" using budget by simp
+  ultimately show ?thesis by (simp only: five_wake_clear_prefix_minimum; linarith)
+qed
+
+theorem five_wake_source_admitted_faces:
+  fixes clearance T t j :: nat and w suffix current middle :: "nat list" and trim :: nat and x :: int
+  assumes dec: "reflected_decimal w" and canonical: "reflected_trim_high w = w"
+    and source: "w = five_wake_edge 0 @ replicate clearance 3 @ suffix"
+    and budget: "2*T+1 \<le> clearance" and time: "t < T" and positive: "0 < j"
+    and cut: "2 \<le> j + five_wake_trim (t mod 6)"
+  defines "current \<equiv> (five_point_two_word ^^ t) w"
+    and "middle \<equiv> reflected_physical_word 5 current"
+    and "trim \<equiv> five_wake_trim (t mod 6)"
+  shows "0 \<le> int clearance - 1 + blank_minimum (blank_ledger_repeat t five_wake_clear_effect)"
+    "\<exists>tail. current = five_wake_issued (t mod 6) (t div 6) (T-t) @ tail"
+    "reflected_padded_source (five_point_two_word current) j =
+      5 * (five_stage_digit (reflected_padded_source current (j+trim-1))
+        (reflected_padded_source current (j+trim)) mod 2) +
+      five_stage_digit (reflected_padded_source current (j+trim-2))
+        (reflected_padded_source current (j+trim-1)) div 2"
+    "fringe_cell middle x =
+      5*(fringe_cell current (int (length current)-1-x) mod 2) +
+        fringe_cell current (int (length current)-x) div 2"
+    "int (length (five_point_two_word current)) = int (length current) + 2 - int trim -
+      int (five_point_trim (reflected_padded_source middle 0) (reflected_padded_source middle 1))"
+proof -
+  have phase: "(0::nat) < 6" by simp
+  have split_count: "clearance = (2*T+1) + (clearance-(2*T+1))" using budget by arith
+  have clear: "replicate clearance (3::nat) =
+      replicate (2*T+1) 3 @ replicate (clearance-(2*T+1)) 3"
+    by (subst split_count) (rule replicate_add)
+  have issued: "w = five_wake_issued 0 0 T @ (replicate (clearance-(2*T+1)) 3 @ suffix)"
+    using source by (simp only: five_wake_issued_def clear replicate_0 concat.simps append_Nil append_assoc)
+  have bound: "t \<le> T" using time by simp
+  show "0 \<le> int clearance - 1 + blank_minimum (blank_ledger_repeat t five_wake_clear_effect)"
+    by (rule five_wake_clear_admitted_prefix[OF budget bound])
+  show "\<exists>tail. current = five_wake_issued (t mod 6) (t div 6) (T-t) @ tail"
+    using five_wake_issued_horizon[OF phase dec issued bound] unfolding current_def by simp
+  have legal: "2 \<le> j + five_wake_trim ((0+t) mod 6)" using cut by simp
+  note physical = five_wake_physical_ordered_faces[OF phase dec canonical issued time positive legal]
+  show "reflected_padded_source (five_point_two_word current) j =
+      5 * (five_stage_digit (reflected_padded_source current (j+trim-1))
+        (reflected_padded_source current (j+trim)) mod 2) +
+      five_stage_digit (reflected_padded_source current (j+trim-2))
+        (reflected_padded_source current (j+trim-1)) div 2" using physical(3) by (simp only: current_def middle_def trim_def add_0_left)
+  show "fringe_cell middle x =
+      5*(fringe_cell current (int (length current)-1-x) mod 2) +
+        fringe_cell current (int (length current)-x) div 2" using physical(4)[where x=x] by (simp only: current_def middle_def trim_def add_0_left)
+  show "int (length (five_point_two_word current)) = int (length current) + 2 - int trim -
+      int (five_point_trim (reflected_padded_source middle 0) (reflected_padded_source middle 1))"
+    using physical(5) by (simp only: current_def middle_def trim_def add_0_left)
+qed
+
 ML \<open>
   val checked = @{thms five_wake_scan_append five_wake_scan_length five_wake_block five_wake_clear
     five_wake_blocks five_wake_conjugate five_wake_blocks_clear five_wake_phase_cases five_wake_edge_scan
@@ -446,7 +541,9 @@ ML \<open>
     five_wake_scan_digit five_wake_scan_fringe five_wake_finite_physical
     five_wake_issued_border_trim five_wake_prefix_from_fringe five_wake_issued_step
     five_wake_issued_horizon
-    five_wake_border_image five_wake_physical_ordered_faces};
+    five_wake_border_image five_wake_physical_ordered_faces
+    five_wake_clear_effect_admitted five_wake_clear_prefix_minimum five_wake_clear_guard_iff
+    five_wake_clear_admitted_prefix five_wake_source_admitted_faces};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Untrusted ordered wake";
 \<close>
