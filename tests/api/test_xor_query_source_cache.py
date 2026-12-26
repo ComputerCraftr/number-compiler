@@ -2,6 +2,7 @@
 
 import builtins
 from collections.abc import Callable
+from contextlib import AbstractContextManager, nullcontext
 from fractions import Fraction
 from unittest.mock import patch
 
@@ -18,8 +19,37 @@ from number_compiler.sequences.xor_rev8.fixed_marker_source import (
 from tests.support.octal_word_fixture import install_octal_word_spy
 
 
-def no_cache(_source: Fraction | RootSeed | PiOffset, _bits: int) -> None:
-    return None
+def source_mode(cached: bool) -> AbstractContextManager[object]:
+    """Disable reuse at the optional band boundary for the reference run."""
+    if cached:
+        return nullcontext()
+
+    def uncached(
+        source: Fraction | RootSeed | PiOffset,
+        multiplier: int,
+        start: int,
+        count: int,
+        *,
+        max_state_bits: int,
+        max_work: int,
+        max_tail_digits: int,
+        certify_high: bool,
+        allow_native: bool,
+        _source_cache: FixedMarkerSourceCache,
+    ) -> fixed_marker_band.FixedMarkerBand:
+        return fixed_marker_band.fixed_marker_band(
+            source,
+            multiplier,
+            start,
+            count,
+            max_state_bits=max_state_bits,
+            max_work=max_work,
+            max_tail_digits=max_tail_digits,
+            certify_high=certify_high,
+            allow_native=allow_native,
+        )
+
+    return patch("number_compiler.api.xor_real.fixed_marker_band", uncached)
 
 
 @pytest.mark.parametrize("multiplier", (2, 3))
@@ -31,7 +61,7 @@ def test_query_reuses_acquisition_without_changing_witnesses(
 ) -> None:
     def run(cached: bool) -> tuple[object, tuple[object, ...], tuple[int, ...]]:
         with (
-            patch("number_compiler.api.xor_real.FixedMarkerSourceCache") as factory,
+            source_mode(cached),
             patch.object(
                 fixed_marker_band, "divmod", side_effect=builtins.divmod, create=True
             ) as issued,
@@ -50,7 +80,6 @@ def test_query_reuses_acquisition_without_changing_witnesses(
                 wraps=fixed_marker_check.check_fixed_marker_witness,
             ) as witness,
         ):
-            factory.side_effect = FixedMarkerSourceCache if cached else no_cache
             value = NumberCompiler(shared_cache=False).xor_real(source, multiplier)
             result = value.high_support(high_scan=12, fractional_digits=12)
             witnesses = tuple(call.args[4] for call in witness.call_args_list)
@@ -66,7 +95,11 @@ def test_query_reuses_acquisition_without_changing_witnesses(
     result, witnesses, after = run(True)
     assert result == baseline
     if len(baseline_witnesses) == 4:
-        assert witnesses == (baseline_witnesses[0], baseline_witnesses[1], baseline_witnesses[3])
+        assert witnesses == (
+            baseline_witnesses[0],
+            baseline_witnesses[1],
+            baseline_witnesses[3],
+        )
     else:
         assert witnesses == baseline_witnesses
     assert len(witnesses) == 3 and after[1] <= before[1]
@@ -85,8 +118,7 @@ def test_query_cache_preserves_first_work_refusal(
     source: Fraction | RootSeed | PiOffset, multiplier: int
 ) -> None:
     def run(work: int, cached: bool) -> tuple[str, object]:
-        with patch("number_compiler.api.xor_real.FixedMarkerSourceCache") as factory:
-            factory.side_effect = FixedMarkerSourceCache if cached else no_cache
+        with source_mode(cached):
             try:
                 return "value", NumberCompiler(shared_cache=False).xor_real(
                     source, multiplier, max_work=work
@@ -146,8 +178,7 @@ def test_cache_matches_uncached_across_observation_shapes(
     source: Fraction | RootSeed | PiOffset, multiplier: int
 ) -> None:
     def run(scan: int, fraction: int, cached: bool) -> tuple[str, object]:
-        with patch("number_compiler.api.xor_real.FixedMarkerSourceCache") as factory:
-            factory.side_effect = FixedMarkerSourceCache if cached else no_cache
+        with source_mode(cached):
             try:
                 result = NumberCompiler(shared_cache=False).xor_real(source, multiplier)
                 return "value", result.high_support(
@@ -168,8 +199,7 @@ def test_cache_preserves_state_and_tail_refusals(
     source: Fraction | RootSeed | PiOffset, multiplier: int
 ) -> None:
     def run(bits: int, tail: int, cached: bool) -> tuple[str, object]:
-        with patch("number_compiler.api.xor_real.FixedMarkerSourceCache") as factory:
-            factory.side_effect = FixedMarkerSourceCache if cached else no_cache
+        with source_mode(cached):
             try:
                 value = NumberCompiler(shared_cache=False).xor_real(
                     source, multiplier, max_state_bits=bits, max_tail_digits=tail

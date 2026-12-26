@@ -111,10 +111,10 @@ class XorRealValue:
             )
 
         first = read(0, 1)
-        first_view = source_cache.last_checked if source_cache is not None else None
+        first_view = source_cache.last_checked
         width = first.integer_width
         high = read(width, high_scan, certify_high=True)
-        high_view = source_cache.last_checked if source_cache is not None else None
+        high_view = source_cache.last_checked
         limit = high.zero_from_exponent
         if limit is None:
             raise BudgetExhausted("high carries did not synchronize within the scan")
