@@ -45,3 +45,7 @@ session XOR_Reverse_Octal_Pi_Scaled in pi_scaled = XOR_Reverse_Octal_Pi_Witness 
 session XOR_Reverse_Octal_Pi_Floor in pi_floor = XOR_Reverse_Octal_Pi_Scaled +
   options [document = false, quick_and_dirty = false]
   theories XOR_Reverse_Octal_Pi_Floor
+
+session XOR_Reverse_Octal_Pi_Loop_Step in pi_loop_step = XOR_Reverse_Octal_Pi_Scaled +
+  options [document = false, quick_and_dirty = false]
+  theories XOR_Reverse_Octal_Pi_Loop_Step
