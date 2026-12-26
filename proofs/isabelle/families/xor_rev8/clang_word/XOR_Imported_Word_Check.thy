@@ -145,12 +145,29 @@ separate bound on the block result. The native selected control flow and
 its mask test are not part of the captured row.\<close>
 lemma xor_oct_mul_block_digits_bounded:
   "\<forall>d \<in> set (snd (xor_oct_mul_block m ds c)). d < 8"
-  by (induction ds arbitrary: c) (auto split: prod.splits)
+proof (induction ds arbitrary: c)
+  case Nil then show ?case by simp
+next
+  case (Cons d ds)
+  let ?next = "(m * d + c) div 8"
+  obtain out rest where result: "xor_oct_mul_block m ds ?next = (out, rest)"
+    by (cases "xor_oct_mul_block m ds ?next") auto
+  have "\<forall>x \<in> set rest. x < 8" using Cons.IH[of ?next] result by simp
+  then show ?case by (simp add: result)
+qed
 
 lemma xor_oct_value_bounded:
   assumes "\<forall>d \<in> set ds. d < 8"
   shows "xor_oct_value ds < 8^length ds"
-  using assms by (induction ds) (simp_all; linarith)
+  using assms
+proof (induction ds)
+  case Nil then show ?case by simp
+next
+  case (Cons d ds)
+  have h: "d < 8" and t: "\<forall>x \<in> set ds. x < 8" using Cons.prems by simp_all
+  have "d + 8 * xor_oct_value ds < 8 * 8^length ds" using h Cons.IH[OF t] by linarith
+  then show ?case by (simp only: xor_oct_value.simps length_Cons power_Suc)
+qed
 
 theorem clang_xor_selected_ordered_outlet:
   fixes source reflected width mode inlet :: nat
