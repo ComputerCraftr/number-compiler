@@ -138,9 +138,78 @@ theorem atan_floor_count_enclosure:
   using atan_scaled_enclosure[OF q stop] atan_signed_floor_count_identity[where q=q and scale=scale and n=n]
   by (simp_all add: of_int_diff of_int_add split: if_splits)
 
+text \<open>The native Machin implementation divides the retained quotient by
+the current odd factor and carries a sticky bit for earlier nonzero
+remainders. It then advances the power by two factors of q. The following
+natural-number facts describe that arithmetic; the bounded limb operations,
+the captured C++ control flow and resource accounting remain separate.\<close>
+
+lemma atan_nested_quotient_and_sticky:
+  fixes scale power factor :: nat
+  assumes power: "0 < power"
+  shows "(scale div power) div factor = scale div (power*factor)"
+    "(scale mod (power*factor) \<noteq> 0) \<longleftrightarrow>
+      (scale mod power \<noteq> 0 \<or> (scale div power) mod factor \<noteq> 0)"
+    "atan_ceiling scale (power*factor) = (scale div power) div factor +
+      (if scale mod power \<noteq> 0 \<or> (scale div power) mod factor \<noteq> 0 then 1 else 0)"
+proof -
+  have nonzero: "power \<noteq> 0" using power by simp
+  show "(scale div power) div factor = scale div (power*factor)"
+    by (simp only: div_mult2_eq)
+  show rem: "(scale mod (power*factor) \<noteq> 0) \<longleftrightarrow>
+      (scale mod power \<noteq> 0 \<or> (scale div power) mod factor \<noteq> 0)"
+    by (simp add: mod_mult2_eq nonzero disj_assoc disj_commute disj_left_commute)
+  show "atan_ceiling scale (power*factor) = (scale div power) div factor +
+      (if scale mod power \<noteq> 0 \<or> (scale div power) mod factor \<noteq> 0 then 1 else 0)"
+    using rem by (auto simp: atan_ceiling_def div_mult2_eq split: if_splits)
+qed
+
+lemma atan_two_division_sticky:
+  fixes scale power q :: nat
+  assumes power: "0 < power" and q: "0 < q"
+  shows "((scale div power) div q) div q = scale div (power*(q*q))"
+    "(scale mod (power*(q*q)) \<noteq> 0) \<longleftrightarrow>
+      (scale mod power \<noteq> 0 \<or> (scale div power) mod q \<noteq> 0 \<or>
+       ((scale div power) div q) mod q \<noteq> 0)"
+proof -
+  have p: "power \<noteq> 0" and nonzero: "q \<noteq> 0" using power q by simp_all
+  show "((scale div power) div q) div q = scale div (power*(q*q))"
+    by (simp only: div_mult2_eq)
+  show "(scale mod (power*(q*q)) \<noteq> 0) \<longleftrightarrow>
+      (scale mod power \<noteq> 0 \<or> (scale div power) mod q \<noteq> 0 \<or>
+       ((scale div power) div q) mod q \<noteq> 0)"
+    by (simp add: mod_mult2_eq p nonzero disj_assoc disj_commute disj_left_commute)
+qed
+
+lemma atan_native_current_zero_guard:
+  fixes q scale n power :: nat
+  assumes q: "0 < q" and power: "power = q^(2*n+1)"
+    and zero: "(scale div power) div (2*n+1) = 0"
+  shows "scale < atan_divisor q n"
+proof (rule atan_current_guard_exit)
+  have pos: "0 < power" using q power by simp
+  have small: "scale div (power*(2*n+1)) = 0" using zero by (simp only: div_mult2_eq)
+  show "scale div (2*n+1) < q^(2*n+1)"
+    using small pos by (simp add: div_eq_0_iff div_less_iff_less_mult power mult.commute)
+qed
+
+lemma atan_native_next_zero_guard:
+  fixes q scale n power :: nat
+  assumes q: "0 < q" and power: "power = q^(2*n+1)"
+    and zero: "((scale div power) div q) div q = 0"
+  shows "scale < atan_divisor q (Suc n)"
+proof (rule atan_next_guard_exit[OF q])
+  have pos: "0 < power" using q power by simp
+  have small: "scale div (power*(q*q)) = 0" using zero by (simp only: div_mult2_eq)
+  show "scale div (q*q) < q^(2*n+1)"
+    using small pos q by (simp add: div_eq_0_iff div_less_iff_less_mult power mult.commute)
+qed
+
 ML \<open>
   val checked = @{thms radix_horner_digits_bound machin_radix_checked_horner_readout
-    atan_floor_count_step atan_signed_floor_count_identity atan_floor_count_enclosure};
+    atan_floor_count_step atan_signed_floor_count_identity atan_floor_count_enclosure
+    atan_nested_quotient_and_sticky atan_two_division_sticky
+    atan_native_current_zero_guard atan_native_next_zero_guard};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Untrusted Machin radix readout";
 \<close>
