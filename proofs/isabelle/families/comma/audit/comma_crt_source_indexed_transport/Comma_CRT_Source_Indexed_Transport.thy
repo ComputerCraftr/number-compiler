@@ -30,7 +30,7 @@ proof -
     using binding by (cases q; auto simp: comma_future_head_row_binding_def
       comma_future_reader_output_at_def split: prod.splits)
   have bound: "cid < length payloads"
-    using action(3) present by (auto simp: cid_def comma_crt_indexed_labeled_output_lookup)
+    using action(3) present by (auto simp: cid_def comma_crt_indexed_labeled_output_lookup split: if_splits)
   show "cid < length payloads" by (rule bound)
   show "comma_future_reader_output_at output_reader q = Some (fst (payloads ! cid))"
     using action(3) bound by (simp add: cid_def comma_crt_indexed_labeled_output_lookup)
