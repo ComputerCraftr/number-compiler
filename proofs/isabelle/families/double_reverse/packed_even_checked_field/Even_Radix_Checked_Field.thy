@@ -305,7 +305,7 @@ proof -
   have prefix: "(\<Sum>j<?p. ?f j) =
       real (even_owner_reverse_scan b 0 ?word) / (real b)^?p"
   proof -
-    have term: "?f j = real (?word ! j) / (real b)^(Suc j)" if "j < ?p" for j
+    have summand: "?f j = real (?word ! j) / (real b)^(Suc j)" if "j < ?p" for j
       using that b_real by (simp add: even_checked_periodic_carry_term_def
         even_period_source_def power_divide)
     have word: "real (even_owner_reverse_scan b 0 ?word) / (real b)^?p =
@@ -313,7 +313,7 @@ proof -
       using even_checked_weighted_word[where b=b and digits="?word" and k="?p", OF bpos]
       by simp
     have sums: "(\<Sum>j<?p. ?f j) = (\<Sum>j<?p. real (?word ! j) / (real b)^(Suc j))"
-      by (rule sum.cong) (use term in auto)
+      by (rule sum.cong) (use summand in auto)
     show ?thesis using word sums by simp
   qed
   have pow: "1 < b^?p" by (rule one_less_power) (use base(2) p in auto)
@@ -354,13 +354,20 @@ proof -
         real (b^(length digits)-1)"
     by (rule even_checked_periodic_carry_sum[where m=m and d=d and q=q and b=b
       and digits=digits and r=r, OF m d base q nonempty bound steps])
+  have positive_cast: "real k \<noteq> 0" if "0 < k" for k :: nat
+    using that by simp
+  note qreal = positive_cast[OF q]
+  note breal = positive_cast[OF bpos]
+  note sreal = positive_cast[OF scale]
   have field: "(real m*real numerator*real b*real (b^(length digits)-1) -
       ((real b)^2-1)*real (even_owner_reverse_scan b 0 (map (\<lambda>digit. digit div d) digits))*real q) /
       (real q*real b*real (b^(length digits)-1)) =
       real m*(real numerator/real q) - (((real b)^2-1)/real b) *
         (real (even_owner_reverse_scan b 0 (map (\<lambda>digit. digit div d) digits)) /
           real (b^(length digits)-1))"
-    by (rule even_checked_right_raw_field) (use q bpos scale in simp_all)
+    apply (simp only: power2_eq_square)
+    apply (rule even_checked_right_raw_field[OF qreal breal sreal])
+    done
   show "real (even_owner_reverse_scan b 0 digits) / real (b^(length digits)-1) =
       real numerator / real q" by (rule ratio)
   show "(real m * (real m*real numerator*real b*real (b^(length digits)-1) -
