@@ -99,6 +99,8 @@ tenths at 1. Unlike integer digit bands, coordinates increase to the right
 of the radix point and can be negative. This query gives no temporal period
 claim. The corresponding API is `NumberCompiler().sqrt_double_reverse_band(Fraction(2), 2, 0, 16)`.
 
+The same `--spatial-band-start` and `--spatial-band-count` pair selects real-source windows for `5rev10`, `2rev6`, `3rev6`, and `2rev14`. These routes also accept `pi` offsets. Both bounds are required. The older `--root-band-start` and `--root-band-count` remain compatibility aliases for those families and cannot be mixed with the spatial pair. XOR real bands use a separate signed exponent selector and ordering.
+
 ## Exact nth-root `2rev10` seeds
 
 Use `root(degree,radicand)` with an exact nonnegative integer or fraction.

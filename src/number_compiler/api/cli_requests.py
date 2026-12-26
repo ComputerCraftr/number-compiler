@@ -618,6 +618,16 @@ def parse_request(
             getattr(args, "_specified", {})
         ):
             raise ValueError("root band bounds require an irrational root seed")
+        if demanded_family in (
+            FamilyId.TWO_REVERSE_SIX,
+            FamilyId.THREE_REVERSE_SIX,
+            FamilyId.TWO_REVERSE_FOURTEEN,
+        ) and {"spatial_band_start", "spatial_band_count"} & set(
+            getattr(args, "_specified", {})
+        ):
+            raise ValueError(
+                "spatial band bounds require an irrational root or pi source"
+            )
         request = _request_from_args(args, capabilities)
         if route is not None and public_name in route.aliases:
             return replace(request, public_name=public_name)
@@ -792,50 +802,39 @@ def _square_root_double_reverse_request(
     from number_compiler.arithmetic.fields.certified_pi import PiOffset
 
     is_pi = isinstance(args.seed, PiOffset)
-    if family is FamilyId.DOUBLE_REVERSE:
-        if (
-            args.nth is None
-            or (
-                args.info != [ObservationId.SPATIAL_DIGIT_BAND.value]
-                and not (is_pi and not args.info)
-            )
-            or set(getattr(args, "_specified", {})) - allowed
-        ):
-            raise ValueError(
-                "square-root 2rev10 needs even --nth and --info spatial.digit-band"
-            )
-        band_start, band_count = args.spatial_band_start, args.spatial_band_count
-        default_pi = (
-            is_pi
-            and not args.info
-            and not {"spatial_band_start", "spatial_band_count"}
-            & set(getattr(args, "_specified", {}))
+    specified = set(getattr(args, "_specified", {}))
+    spatial = {"spatial_band_start", "spatial_band_count"}
+    legacy = {"root_band_start", "root_band_count"}
+    allowed |= legacy | {"max_radix_work"}
+    if args.nth is None or args.info not in (
+        [],
+        [ObservationId.SPATIAL_DIGIT_BAND.value],
+    ):
+        raise ValueError("root source requires --nth and a digit-band selection")
+    if specified - allowed:
+        raise ValueError("unsupported option for root source")
+    if specified & spatial and specified & legacy:
+        raise ValueError("cannot mix spatial-band and root-band options")
+    selected = spatial if specified & spatial else legacy
+    if (
+        specified & selected
+        and not selected <= specified
+        and not (
+            family is FamilyId.DOUBLE_REVERSE and selected == spatial and args.info
         )
+    ):
+        raise ValueError("requires --spatial-band-start and --spatial-band-count")
+    if selected == spatial:
+        band_start, band_count = args.spatial_band_start, args.spatial_band_count
     else:
-        allowed = {
-            "seed",
-            "nth",
-            "format",
-            "max_output_bits",
-            "max_steps",
-            "max_state_bits",
-            "max_index_bits",
-            "root_band_start",
-            "root_band_count",
-            "max_radix_work",
-        }
-        if (
-            args.nth is None
-            or args.info
-            or set(getattr(args, "_specified", {})) - allowed
-        ):
-            raise ValueError("root source needs even --nth and root-band bounds")
-        band_start, band_count = args.root_band_start, args.root_band_count
-        default_pi = is_pi and band_start is None and band_count is None
-        if (band_start is None or band_count is None) and not default_pi:
-            raise ValueError(
-                "root source requires --root-band-start and --root-band-count"
-            )
+        band_start = getattr(args, "root_band_start", None)
+        band_count = getattr(args, "root_band_count", None)
+    default_pi = is_pi and not specified & (spatial | legacy) and not args.info
+    if not specified & (spatial | legacy) and not default_pi:
+        if family is FamilyId.DOUBLE_REVERSE and args.info:
+            band_start, band_count = args.spatial_band_start, args.spatial_band_count
+        else:
+            raise ValueError("requires --spatial-band-start and --spatial-band-count")
     from number_compiler.api.spatial_band_observation import admit_bounds
 
     limit = require_integer(args.max_index_bits, "--max-index-bits", 1)

@@ -1,5 +1,7 @@
 """Seed and band options shared by the radix-marked reversal families."""
 
+import argparse
+
 from number_compiler.api.observation_types import OptionSpec, OptionValueKind
 
 
@@ -18,8 +20,8 @@ MULTIPLY_SEED = marked_seed_option(
 ROOT_BAND_OPTIONS = (
     (
         "root_band_start",
-        OptionSpec(None, (), help="first root digit coordinate (units at zero)"),
+        OptionSpec(None, (), help=argparse.SUPPRESS),
     ),
-    ("root_band_count", OptionSpec(None, (), help="number of root digits")),
+    ("root_band_count", OptionSpec(None, (), help=argparse.SUPPRESS)),
     ("max_radix_work", OptionSpec(None, (), help="maximum exact root window work")),
 )

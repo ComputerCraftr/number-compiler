@@ -83,7 +83,7 @@ SPATIAL_BAND_OPTIONS = (
             0,
             (ObservationId.SPATIAL_DIGIT_BAND,),
             name="spatial_band_start",
-            help="first units-first source digit coordinate",
+            help="first digit coordinate (units-first for integers; radix-relative for real roots)",
         ),
     ),
     (

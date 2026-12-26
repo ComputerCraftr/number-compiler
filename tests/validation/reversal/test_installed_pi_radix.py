@@ -75,6 +75,35 @@ def test_installed_pi_radix_windows(
             )
             expected = expected_120 if offset == 120 else expected_997
             assert_integer_part(digits, start, radix, expected)
+            if offset == 120:
+                explicit = subprocess.run(
+                    console_command(
+                        python,
+                        family,
+                        "--seed",
+                        f"{offset}+pi",
+                        "--nth",
+                        "2",
+                        "--format",
+                        "json",
+                        "--spatial-band-start",
+                        "0",
+                        "--spatial-band-count",
+                        "8",
+                    ),
+                    cwd=tmp_path,
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    timeout=30,
+                    check=True,
+                )
+                selected = json.loads(explicit.stdout)["info"]["spatial.digit-band"]
+                assert selected["start"] == 0
+                assert selected["coordinate"] == "radix_relative_left_to_right"
+                assert selected["digits"] == pi_radix_reference(
+                    radix, multiplier, 0, 8, offset
+                )
             if family == "5rev10" and offset == 997:
                 assert "".join(map(str, digits[1 - start :])) == "5378709381499458"
                 first = next(index for index, digit in enumerate(digits) if digit)

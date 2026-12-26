@@ -64,7 +64,10 @@ def test_rational_refusals_and_integer_owner(
     capsys.readouterr()
     root = [family, "--seed", "root(3,2)", "--nth", "2"]
     assert main(root, shared_cache=False) == 2
-    assert "requires --root-band-start and --root-band-count" in capsys.readouterr().err
+    assert (
+        "requires --spatial-band-start and --spatial-band-count"
+        in capsys.readouterr().err
+    )
     flags = ["--root-band-start", "0", "--root-band-count", "8", "--format", "json"]
     assert main([*root, *flags], shared_cache=False) == 0
     band = json.loads(capsys.readouterr().out)["info"]["spatial.digit-band"]
