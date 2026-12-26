@@ -91,10 +91,10 @@ proof -
   obtain n where depth: "comma_source_depth children states q = Some n"
     using dead by (cases "comma_source_depth children states q") auto
   have member: "q \<in> comma_losing_levels children states n"
-    using depth comma_source_depth_some by blast
+    by (rule conjunct1[OF comma_source_depth_some[THEN iffD1, OF depth]])
   have nonempty: "children q \<noteq> []" using child by auto
   have "r \<in> comma_losing_levels children states n"
-    using comma_source_level_children[OF member nonempty] child by blast
+    by (rule subsetD[OF comma_source_level_children[OF member nonempty] child])
   then show ?thesis by (auto simp: comma_source_depth_none)
 qed
 
@@ -200,7 +200,7 @@ lemma comma_source_depth_live_fork:
   shows "comma_source_depth children states q = None \<longleftrightarrow>
     (comma_source_depth children states north = None \<or>
      comma_source_depth children states zero = None)"
-  using comma_source_depth_fork[OF admitted fork]
+  using comma_source_depth_fork[where children=children, OF admitted fork]
   by (cases "comma_source_depth children states north";
       cases "comma_source_depth children states zero") auto
 
