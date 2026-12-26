@@ -14,6 +14,7 @@ from number_compiler.arithmetic.carry.carry_monoid import (
 from number_compiler.arithmetic.fields.radix import digits_lsd
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.sequences.reverse_add.carry_boundary.border_carry_safety import (
+    BilateralCyclePort,
     BorderTile,
     bilateral_cycle_letter,
     border_bilateral_port,
@@ -163,6 +164,47 @@ def test_wrong_window_seam_is_rejected_without_changing_outer_port(
         assert cert.bilateral_carry_ports() == outer
         with pytest.raises(AssertionError, match="rejects its source middle transfer"):
             cert.bilateral_window_ports()
+    finally:
+        owner.dispose()
+        assert ledger.entries == ledger.nodes == 0
+
+
+def test_source_growth_inlet_checks_the_physical_seam_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.sequences.reverse_add.carry_boundary import (
+        diagonal_growth_bank,
+    )
+
+    ledger = ResourceLedger()
+    owner = ReversePairQ19OutputOwner(ledger, digits_lsd(17071, 10), base=10)
+    try:
+        cert = owner.certify_border_growth(owner.initial, steps=1, window_digits=2)
+        calls: list[int] = []
+
+        def observed(
+            source: BorderTile, target: BorderTile, growth: int
+        ) -> BilateralCyclePort:
+            calls.append(growth)
+            return bilateral_cycle_letter(source, target, growth)
+
+        monkeypatch.setattr(diagonal_growth_bank, "bilateral_cycle_letter", observed)
+        inlet = diagonal_growth_bank.source_growth_inlets(cert, 0, 1)[0]
+        assert inlet.bilateral_port is not None
+        assert inlet.bilateral_port.target == _tile(34142, 2)
+        assert inlet.bilateral_port.low_carry == 1
+        assert inlet.bilateral_port.admitted_middle == (CarryFn.CONST0,)
+        assert calls == [0]
+
+        def crossed_transfer(
+            _owner: object, *, window_digits: int | None = None
+        ) -> CarryFn:
+            return CarryFn.CONST1
+
+        monkeypatch.setattr(type(cert), "initial_middle_transfer", crossed_transfer)
+        with pytest.raises(AssertionError, match="rejects its source middle transfer"):
+            diagonal_growth_bank.source_growth_inlets(cert, 0, 1)
+        assert calls == [0, 0]
     finally:
         owner.dispose()
         assert ledger.entries == ledger.nodes == 0

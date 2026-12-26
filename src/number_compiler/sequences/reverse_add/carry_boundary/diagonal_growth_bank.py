@@ -355,22 +355,7 @@ def _source_bilateral_port(
     if tick == 0:
         initial_middle = certificate.initial_middle_transfer(window_digits=source.k)
         if initial_middle is not None:
-            if not candidate.admits(initial_middle):
-                raise AssertionError(
-                    "source border rejects its authenticated initial transfer"
-                )
-            candidate = BilateralCyclePort(
-                candidate.source,
-                candidate.target,
-                candidate.growth,
-                candidate.low_carry,
-                (initial_middle,),
-            )
-    if candidate.growth != growth:
-        raise AssertionError("bilateral port contradicts certified growth")
-    exact = bilateral_cycle_letter(candidate.source, candidate.target, growth)
-    if not set(candidate.admitted_middle) <= set(exact.admitted_middle):
-        raise AssertionError("bilateral middle maps lack a valid successor")
+            candidate = candidate.restrict_middle(initial_middle)
     return candidate
 
 
