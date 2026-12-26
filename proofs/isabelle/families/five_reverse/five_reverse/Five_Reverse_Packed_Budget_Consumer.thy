@@ -81,7 +81,6 @@ next
   show ?case unfolding rec by (rule five_bcd_valid_cons[OF output_digit valid_tail])
 qed
 
-
 theorem five_bcd_E_reflects_physical_odd:
   assumes "five_bcd_valid n packed"
   shows "five_bcd_decimal (Suc n) (five_bcd_E n packed) =
@@ -101,7 +100,6 @@ proof -
       mult_zero_left Nat.add_0_right)
   show ?thesis using five_bcd_E_decodes_physical[OF assms] reflected by simp
 qed
-
 
 ML \<open>
   val checked = @{thms five_decimal_safe_width five_decimal_impossible_width

@@ -34,7 +34,6 @@ definition reverse_laurent_switch_internal_mask ::
     decimal_list_value (rev (map carry_bit
       (butlast (reverse_laurent_replay_switch_word width False switches))))"
 
-
 lemma reverse_laurent_carry_trace_length:
   "length (reverse_laurent_carry_trace incoming runs) =
     punctured_run_width runs"

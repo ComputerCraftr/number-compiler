@@ -365,7 +365,6 @@ proof -
     by (simp only: comma_response_phase_rows_def)
 qed
 
-
 ML \<open>
   val _ = if null (Thm_Deps.all_oracles
     @{thms comma_response_after_rows_refine

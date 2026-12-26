@@ -66,7 +66,6 @@ theorem five_reverse_shared_continuant_rows:
       ordered_matrix2_identity (five_reverse_band_rows seed generation steps width)"
   by (simp only: five_reverse_compiled_band_def five_reverse_right_product_reverse)
 
-
 theorem five_reverse_shared_modular_band:
   "ordered_matrix2_mod m (five_reverse_compiled_band seed generation steps width) =
     ordered_matrix2_word_mod m

@@ -671,7 +671,6 @@ corollary five_bcd_bounded_pair_first_refusal:
   using five_bcd_bounded_pair_exact[OF assms(1)]
     five_physical_bounded_pair_first_refusal[OF assms(2)] by simp
 
-
 ML \<open>
   val checked = @{thms five_bcd_upper_word_and five_bcd_and_concatenation
     five_bcd_M_word_recursion five_bcd_E_word_recursion

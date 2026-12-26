@@ -200,5 +200,4 @@ ML \<open>
     else error "Collatz double-accumulator refinement depends on an oracle";
 \<close>
 
-
 end

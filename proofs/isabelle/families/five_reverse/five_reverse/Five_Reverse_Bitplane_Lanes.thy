@@ -43,7 +43,6 @@ theorem five_plane_source_carry_digit:
   using five_bcd_lane_carries(2)[OF assms(1,2)] assms(3,4)
   by (simp add: five_plane_add5_exact)
 
-
 text \<open>The concrete four-word bit operations are the same Boolean gates
 used by the executable add-five sheet.  This statement applies at every bit
 position, so it also covers unused positions outside a finite source word.\<close>

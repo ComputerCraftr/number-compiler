@@ -48,8 +48,6 @@ lemma empty_interval_identity_row:
   by (simp add: apply_wires_def domain_wires_def carry_bits_def
       carry_from_bits_def)
 
-
-
 lemma domain_wires_injective [simp]:
   "domain_wires a b = domain_wires c d \<longleftrightarrow> a=c \<and> b=d"
   by (cases a; cases b; cases c; cases d;
@@ -84,7 +82,6 @@ lemma nonempty_generators_idempotent:
   using assms
   by (auto simp: nonempty_collatz_generators_def compose_wires_def
       domain_wires_def fun_eq_iff comp_def)
-
 
 lemma f5_spatial_length_transport:
   assumes "a \<in> f5_spatial_alphabet_at n" "b \<in> f5_spatial_alphabet_at m"

@@ -225,7 +225,6 @@ proof -
   show ?thesis using five_plane_second_sheet_value[OF source decimal] by (simp only: word)
 qed
 
-
 fun five_plane_first_emit :: "nat list \<Rightarrow> nat \<Rightarrow> nat list" where
   "five_plane_first_emit [] previous = [5 * previous]"
 | "five_plane_first_emit (digit # rest) previous =

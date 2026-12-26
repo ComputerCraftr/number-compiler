@@ -184,7 +184,6 @@ theorem five_point_two_stages_physical:
   using five_point_two_interior[OF dec border positive inside trim]
   by (simp add: five_point_stencil_stage_join)
 
-
 lemma five_point_has_canonical_word:
   assumes "n>0"
   obtains word where "reflected_decimal word" "word\<noteq>[]" "last word>0"

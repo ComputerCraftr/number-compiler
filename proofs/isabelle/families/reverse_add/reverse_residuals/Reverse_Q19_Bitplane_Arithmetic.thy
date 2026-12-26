@@ -3,7 +3,6 @@ theory Reverse_Q19_Bitplane_Arithmetic
 begin
 unbundle bit_operations_syntax
 
-
 definition q19_plane_bool :: "bool \<Rightarrow> nat" where "q19_plane_bool b = (if b then 1 else 0)"
 definition q19_plane_five_num :: "bool \<Rightarrow> bool \<Rightarrow> bool \<Rightarrow> bool \<Rightarrow> bool \<Rightarrow> nat" where
   "q19_plane_five_num a b d e f = q19_plane_bool a + 2*q19_plane_bool b + 4*q19_plane_bool d + 8*q19_plane_bool e + 16*q19_plane_bool f"
@@ -19,7 +18,6 @@ definition q19_plane_digit_lanes ::
  in [k \<and> (t0 \<noteq> c), k \<and> (t1 \<noteq> (c \<and> t0)),
      k \<and> (t2 \<noteq> (c \<and> t0 \<and> t1)),
      k \<and> (t3 \<noteq> (c \<and> t0 \<and> t1 \<and> t2))])"
-
 
 definition q19_plane_digit :: "bool \<Rightarrow> bool \<Rightarrow> bool \<Rightarrow> bool \<Rightarrow> bool \<Rightarrow> bool \<Rightarrow> nat" where
  "q19_plane_digit a b d e f c = (let v = q19_plane_digit_lanes a b d e f c
@@ -244,7 +242,6 @@ proof -
     using index by simp
   show ?thesis using rr[OF bound] machine reversed by simp
 qed
-
 
 lemma q19_plane_digit_lanes_value:
   "q19_plane_four_num ((q19_plane_digit_lanes a b d e f c)!0)

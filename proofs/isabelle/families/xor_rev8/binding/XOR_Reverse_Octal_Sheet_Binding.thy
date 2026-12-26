@@ -268,7 +268,6 @@ proof -
   then show ?thesis using lo by simp
 qed
 
-
 lemma octal_resolved_prefix_issues_exact_carry:
   fixes m p k :: nat and t tail :: real
   assumes tail: "0 \<le> tail" "tail < 1"
@@ -632,7 +631,6 @@ next
     unfolding octal_fixed_reflect_def by (rule octal_source_sheet_bound[OF integer])
   show ?case using octal_carry2_range[OF digit Suc.IH] by simp
 qed
-
 
 definition octal_second_product_high ::
   "nat \<Rightarrow> nat \<Rightarrow> (int \<Rightarrow> nat) \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat" where

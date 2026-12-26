@@ -273,7 +273,6 @@ proof -
   show ?thesis using digit_path scalar_tick q19 by blast
 qed
 
-
 text \<open>The native endpoint stores the low-side digits and one symmetric
 half of the successor pair field.  These facts reconstruct the opposite digit
 without storing an intermediate row.  The source controls the birth bit.\<close>

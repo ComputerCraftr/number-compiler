@@ -57,7 +57,6 @@ next
     by (simp add: row_state_def add.assoc; blast)
 qed
 
-
 lemma comma_source_cycle_wrap_bounded:
   assumes exponent: "5 \<le> p" and phase: "p mod 924 = 10"
   shows "\<exists>duration\<ge>314. comma_literal_path duration

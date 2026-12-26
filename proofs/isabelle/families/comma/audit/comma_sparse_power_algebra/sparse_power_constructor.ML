@@ -181,7 +181,6 @@ struct
         | branch ({label,mask}:row) = [{label=label,mask=mask}:row]
     in maps branch left end
 
-
   fun list_term rows = HOLogic.mk_list wordT (map word_term rows)
 
   (* Exactly one equation for the whole table at each level.  No fiber proof

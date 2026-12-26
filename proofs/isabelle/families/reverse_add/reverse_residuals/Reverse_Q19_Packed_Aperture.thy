@@ -309,7 +309,6 @@ theorem q19_quiet_source_four_physical:
   "hd (digits (run step 3 q19_quiet_source_pairs)) = 8"
   by (simp_all add: q19_quiet_step_facts run.simps eval_nat_numeral)
 
-
 fun packed_tile_run where
   "packed_tile_run off lo hi tile [] = Some (lo,hi,tile)"
 | "packed_tile_run off lo hi tile ((born,start,finish)#actions) =

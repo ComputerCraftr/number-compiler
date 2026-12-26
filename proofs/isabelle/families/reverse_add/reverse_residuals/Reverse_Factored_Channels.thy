@@ -26,7 +26,6 @@ text \<open>The last theorem transports the already-proved arbitrary-length
 uniform-run control into the three exact channels.  It does not assert that
 the channel DAGs or their output residuals remain bounded under iteration.\<close>
 
-
 text \<open>Exact residual functions used by PlaneAlgebra's spatial request
 normalizer. Fixed inputs and repeated views are substituted simultaneously.
 The option value is part of the function: undefined inputs cannot be merged

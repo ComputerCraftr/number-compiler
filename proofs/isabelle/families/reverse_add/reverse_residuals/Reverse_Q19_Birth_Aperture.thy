@@ -69,7 +69,6 @@ next
     by (simp only: seg q19_bi_reference.simps Let_def IH prod.case source_tail born_tail born_digit)
 qed
 
-
 theorem q19_bi_physical_aperture_after_birth:
   assumes valid: "valid_pair source" and growth: "carry_out False source"
       and prefix: "take 2 source = [p,q]" and outer: "9 < p"
@@ -104,7 +103,6 @@ theorem q19_bi_physical_aperture_singleton:
       and singleton: "r = BI_Zero \<or> r = BI_One"
   shows "carry_out False (rev (drop 2 (step source))) = (r = BI_One)"
   by (rule q19_bi_physical_aperture_after_birth[OF valid growth prefix _ bound left right singleton]) simp
-
 
 ML \<open>
   val checked = @{thms q19_bi_reverse_drop_carry q19_bi_left_carry_step

@@ -278,7 +278,6 @@ proof
   show False using ff tf ft tt by simp
 qed
 
-
 ML \<open>
   val checked = @{thms slab_core_source_birth slab_core_second_reset
     slab_core_third_reset slab_core_1011_packet slab_core_1110_packet

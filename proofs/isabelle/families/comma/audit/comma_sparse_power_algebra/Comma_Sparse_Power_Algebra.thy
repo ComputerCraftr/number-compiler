@@ -92,7 +92,6 @@ next
       comma_sparse_data_power.simps)
 qed
 
-
 text \<open>Concrete certification uses one complete table equation per square.
 The out-of-domain value is explicit, so table lookup and functional powering
 have the same total semantics, including malformed live indices.\<close>

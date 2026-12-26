@@ -2,7 +2,6 @@ theory Comma_Sector_Mask_Smoke
   imports Comma_Sector_Mask_Audit.Comma_Sector_Mask_Constructor
 begin
 
-
 local_setup \<open>
   fn lthy =>
     let

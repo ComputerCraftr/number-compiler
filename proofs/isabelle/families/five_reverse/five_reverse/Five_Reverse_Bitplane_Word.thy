@@ -83,7 +83,6 @@ theorem five_plane_source_step:
   using five_plane_multiply_value[OF assms(1), of 0] assms(2)
   by (simp add: five_reverse_step_def)
 
-
 text \<open>The source words carry the physical decimal digits at equal bit
 positions.  The first executable sheet shifts the parity plane left by one;
 the other three planes supply the high part of the same source digit.\<close>

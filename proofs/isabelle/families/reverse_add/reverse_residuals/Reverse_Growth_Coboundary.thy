@@ -281,7 +281,6 @@ proof -
     using lower_start' upper_start' from_start to_end by arith
 qed
 
-
 text \<open>The executable chamber checks pair bounds and equality of the
 outgoing carry at the final endpoint. This conjunction is exactly an interval,
 so endpoint propagation applies to both signs of the affine coefficient.\<close>

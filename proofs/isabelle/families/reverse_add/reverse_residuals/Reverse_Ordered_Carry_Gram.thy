@@ -38,7 +38,6 @@ theorem gram_aligned_ordered_join:
   by (simp only: length_append gram_sum_split)
      (simp cong: gram_sum_cong add: gram_ports_left gram_ports_right)
 
-
 text \<open>The source issuer maps each Q19 symbol to its exact carry-domain
 representative before building its four conditional response rows. This
 normalization changes neither ordered inlet stream nor either boundary exit.\<close>
