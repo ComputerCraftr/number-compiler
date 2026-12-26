@@ -1,0 +1,346 @@
+theory Five_Reverse_Physical_Interior_Readout
+  imports Five_Reverse_Physical_Zero_Reissue.Five_Reverse_Physical_Zero_Reissue
+begin
+
+text \<open>The physical source supplies the demanded interior digit and the
+ordered carry entering its reflected product position. The two three-digit
+faces do not determine either value. This is a single source-bound readout,
+not an assertion of a repeated action or a closed SCC.\<close>
+
+theorem five_normalized_interior_readout:
+  fixes n high digit low a k :: nat
+  assumes positive: "0 < n" and normalized: "n mod 10 \<noteq> 0"
+    and width: "decimal_digit_count n = Suc a+k"
+    and split: "n = (10*high+digit)*10^k+low"
+    and high: "high < 10^a" and digit: "digit < 10" and low: "low < 10^k"
+    and separate: "3 \<le> a" "3 \<le> k"
+  defines "carry \<equiv> (5*five_fixed_reverse a high) div 10^a"
+  shows "(n div 10^k) mod 10 = digit"
+    "carry < 5"
+    "(five_reverse_step n div 10^a) mod 10 = (5*digit+carry) mod 10"
+    "3 \<le> a \<and> 3 \<le> k"
+proof -
+  have quotient: "n div 10^k = 10*high+digit"
+    unfolding split using low by simp
+  show "(n div 10^k) mod 10 = digit"
+    unfolding quotient using digit by simp
+  have carry_bound: "carry < 5"
+  proof -
+    have high_bound: "five_fixed_reverse a high < 10^a"
+      by (rule five_fixed_reverse_bound)
+    have scaled: "5*five_fixed_reverse a high < 5*10^a"
+      by (rule mult_strict_left_mono[OF high_bound]) simp
+    show ?thesis unfolding carry_def using scaled by (simp add: div_less_iff_less_mult)
+  qed
+  show "carry < 5" by (rule carry_bound)
+  have part: "five_fixed_reverse (Suc a) (10*high+digit) =
+      digit*10^a+five_fixed_reverse a high"
+    using five_fixed_reverse.simps(2)[of a "10*high+digit"] digit by simp
+  have transported: "five_fixed_reverse (Suc a+k) n =
+      five_fixed_reverse (Suc a+k) ((10*high+digit)*10^k+low)"
+    by (rule arg_cong[OF split])
+  have blocks: "five_fixed_reverse (Suc a+k) ((10*high+digit)*10^k+low) =
+      10^(Suc a)*five_fixed_reverse k low + five_fixed_reverse (Suc a) (10*high+digit)"
+    by (rule five_fixed_reverse_low_block[OF low])
+  have reverse: "decimal_reverse n =
+      10^(Suc a)*five_fixed_reverse k low + (digit*10^a+five_fixed_reverse a high)"
+    using five_fixed_reverse_decimal[of n] width transported blocks part by simp
+  have step: "five_reverse_step n =
+      (10*(5*five_fixed_reverse k low) + 5*digit)*10^a + 5*five_fixed_reverse a high"
+    unfolding five_reverse_step_def reverse by (simp only: power_Suc algebra_simps)
+  have digit_value: "five_reverse_step n div 10^a =
+      10*(5*five_fixed_reverse k low) + 5*digit + carry"
+    unfolding step carry_def by simp
+  show "(five_reverse_step n div 10^a) mod 10 = (5*digit+carry) mod 10"
+    unfolding digit_value by (subst add.assoc, subst add.commute, rule mod_mult_self2)
+  show "3 \<le> a \<and> 3 \<le> k" using separate by blast
+qed
+
+corollary five_zero_strip_interior_readout:
+  fixes source n high digit low a k :: nat
+  assumes source: "source = 10*n" and positive: "0 < n" and normalized: "n mod 10 \<noteq> 0"
+    and width: "decimal_digit_count n = Suc a+k"
+    and split: "n = (10*high+digit)*10^k+low"
+    and high: "high < 10^a" and digit: "digit < 10" and low: "low < 10^k"
+    and separate: "3 \<le> a" "3 \<le> k"
+  defines "carry \<equiv> (5*five_fixed_reverse a high) div 10^a"
+  shows "(source div 10^(k+1)) mod 10 = digit"
+    "carry < 5"
+    "(five_reverse_step source div 10^a) mod 10 = (5*digit+carry) mod 10"
+    "3 \<le> a \<and> 3 \<le> k"
+proof -
+  note interior = five_normalized_interior_readout[OF positive normalized width split high digit low separate]
+  have source_quotient: "source div 10^(k+1) = n div 10^k"
+    unfolding source by (simp add: power_add mult.commute)
+  show "(source div 10^(k+1)) mod 10 = digit"
+    using interior(1) source_quotient by simp
+  show "carry < 5" using interior(2) unfolding carry_def by simp
+  show "(five_reverse_step source div 10^a) mod 10 = (5*digit+carry) mod 10"
+    using interior(3) five_one_zero_reblock(4)[OF source positive normalized]
+    unfolding carry_def by simp
+  show "3 \<le> a \<and> 3 \<le> k" using separate by blast
+qed
+
+text \<open>An arbitrary run of physical trailing zeroes is stripped before
+reversal. The demanded source digit and its ordered carry are still issued
+from the same normalized source; no future inlet or repeat action is assumed.\<close>
+
+corollary five_trailing_zeroes_interior_readout:
+  fixes source n high digit low a k z :: nat
+  assumes source: "source = 10^z*n" and positive: "0 < n" and normalized: "n mod 10 \<noteq> 0"
+    and width: "decimal_digit_count n = Suc a+k"
+    and split: "n = (10*high+digit)*10^k+low"
+    and high: "high < 10^a" and digit: "digit < 10" and low: "low < 10^k"
+    and separate: "3 \<le> a" "3 \<le> k"
+  defines "carry \<equiv> (5*five_fixed_reverse a high) div 10^a"
+  shows "(source div 10^(z+k)) mod 10 = digit"
+    "carry < 5"
+    "five_reverse_step source = five_reverse_step n"
+    "(five_reverse_step source div 10^a) mod 10 = (5*digit+carry) mod 10"
+    "decimal_digit_count source = Suc a+k+z"
+    "3 \<le> a \<and> 3 \<le> k"
+proof -
+  note interior = five_normalized_interior_readout[OF positive normalized width split high digit low separate]
+  have source_quotient: "source div 10^(z+k) = n div 10^k"
+    unfolding source by (simp add: power_add mult.commute)
+  have step: "five_reverse_step source = five_reverse_step n"
+    unfolding source five_reverse_step_def
+    using five_decimal_reverse_trailing_zeros[OF positive, of z] by simp
+  have source_width: "decimal_digit_count source = decimal_digit_count n+z"
+    using five_prefix_positive_high_width[where high=n and rest=0 and h=z, OF positive]
+    by (simp add: source mult.commute)
+  show "(source div 10^(z+k)) mod 10 = digit"
+    using interior(1) source_quotient by simp
+  show "carry < 5" using interior(2) unfolding carry_def by simp
+  show "five_reverse_step source = five_reverse_step n" by (rule step)
+  show "(five_reverse_step source div 10^a) mod 10 = (5*digit+carry) mod 10"
+    using interior(3) step unfolding carry_def by simp
+  show "decimal_digit_count source = Suc a+k+z" using source_width width by simp
+  show "3 \<le> a \<and> 3 \<le> k" using separate by blast
+qed
+
+text \<open>Reissue is source-bound after an arbitrary zero strip. The next
+inlet below is issued from the actual physical output; its bound does not
+assert that an abbreviated face state determines its value or repeats.\<close>
+
+theorem five_physical_zeroes_reissue_interior:
+  fixes source n h z high digit low a k :: nat
+  assumes source: "source = 10^z*n" and positive: "0 < n" and normalized: "n mod 10 \<noteq> 0"
+    and width: "decimal_digit_count n = 3+h" and clearance: "4 \<le> h"
+    and alignment: "3+h = Suc a+k"
+    and split: "n = (10*high+digit)*10^k+low"
+    and high: "high < 10^a" and digit: "digit < 10" and low: "low < 10^k"
+    and separate: "3 \<le> a" "3 \<le> k"
+  defines "inlet \<equiv> five_physical_ordered_inlet n h"
+    and "growth \<equiv> if 2 \<le> n mod 10 then 1 else 0"
+    and "carry \<equiv> (5*five_fixed_reverse a high) div 10^a"
+  shows "inlet < 5"
+    "decimal_digit_count source = 3+h+z"
+    "decimal_digit_count (five_reverse_step source) = 3+h+growth"
+    "4 \<le> h \<and> 4 \<le> h+growth"
+    "five_reverse_guarded_border_action (n div 10^h) (n mod 1000) inlet =
+      Some ((five_reverse_step source div 10^(h+growth), five_reverse_step source mod 1000), growth)"
+    "(source div 10^(z+k)) mod 10 = digit"
+    "carry < 5"
+    "(five_reverse_step source div 10^a) mod 10 = (5*digit+carry) mod 10"
+    "five_physical_ordered_inlet (five_reverse_step source) (h+growth) < 5"
+proof -
+  note one = five_physical_zero_reissue[OF refl positive normalized width clearance]
+  have width_interior: "decimal_digit_count n = Suc a+k" using width alignment by simp
+  note interior = five_trailing_zeroes_interior_readout
+    [OF source positive normalized width_interior split high digit low separate]
+  have step: "five_reverse_step source = five_reverse_step n" using interior(3) .
+  have target_width: "decimal_digit_count (five_reverse_step source) = 3+h+growth"
+    using one(5,7) step unfolding growth_def by simp
+  show "inlet < 5" using one(2) unfolding inlet_def by simp
+  show "decimal_digit_count source = 3+h+z" using interior(5) alignment by simp
+  show "decimal_digit_count (five_reverse_step source) = 3+h+growth" by (rule target_width)
+  show "4 \<le> h \<and> 4 \<le> h+growth" using clearance unfolding growth_def by simp
+  show "five_reverse_guarded_border_action (n div 10^h) (n mod 1000) inlet =
+      Some ((five_reverse_step source div 10^(h+growth), five_reverse_step source mod 1000), growth)"
+    using one(1,5,11) step unfolding inlet_def growth_def by simp
+  show "(source div 10^(z+k)) mod 10 = digit" by (rule interior(1))
+  show "carry < 5" using interior(2) unfolding carry_def by simp
+  show "(five_reverse_step source div 10^a) mod 10 = (5*digit+carry) mod 10"
+    using interior(4) unfolding carry_def by simp
+  have target_width': "decimal_digit_count (five_reverse_step source) = 3+(h+growth)"
+    using target_width by (simp add: add.assoc)
+  show "five_physical_ordered_inlet (five_reverse_step source) (h+growth) < 5"
+    by (rule five_physical_two_face_inlet(1)[OF target_width'])
+qed
+
+lemma five_physical_inlet_fourth_digit:
+  assumes positive: "0 < h"
+  shows "five_physical_ordered_inlet source h = ((source div 1000) mod 10) div 2"
+proof -
+  obtain m where h: "h = Suc m" using positive by (cases h) auto
+  let ?q = "source div 1000"
+  let ?d = "?q mod 10"
+  let ?r = "five_fixed_reverse m (?q div 10)"
+  have digit: "?d < 10" by simp
+  have bound: "?r < 10^m" by (rule five_fixed_reverse_bound)
+  have scaled: "5*?r < 5*10^m" by (rule mult_strict_left_mono[OF bound]) simp
+  have carry: "(5*?r) div 10^m < 5" using scaled by (simp add: div_less_iff_less_mult)
+  have reverse: "five_fixed_reverse h ?q = ?d*10^m+?r"
+    unfolding h by (simp only: five_fixed_reverse.simps)
+  have quotient: "(5*five_fixed_reverse h ?q) div 10^m = 5*?d + (5*?r) div 10^m"
+    unfolding reverse by (simp only: distrib_left mult.assoc[symmetric]; simp)
+  have arithmetic: "(5*d+c) div 10 = d div 2" if "d < 10" "c < 5" for d c :: nat
+    using that by presburger
+  have halves: "(5*?d+(5*?r) div 10^m) div 10 = ?d div 2"
+    by (rule arithmetic[OF digit carry])
+  have scale: "(10::nat)^h = 10^m * 10" unfolding h by (rule power_Suc2)
+  show ?thesis unfolding five_physical_ordered_inlet_def
+    by (simp only: scale div_mult2_eq quotient halves)
+qed
+
+corollary five_physical_next_inlet_from_source_interior:
+  fixes source n h z high digit low k :: nat
+  assumes source: "source = 10^z*n" and positive: "0 < n" and normalized: "n mod 10 \<noteq> 0"
+    and width: "decimal_digit_count n = 3+h" and clearance: "4 \<le> h"
+    and alignment: "3+h = 4+k"
+    and split: "n = (10*high+digit)*10^k+low"
+    and high: "high < 10^3" and digit: "digit < 10" and low: "low < 10^k"
+    and separate: "3 \<le> k"
+  defines "carry \<equiv> (5*five_fixed_reverse 3 high) div 10^3"
+    and "growth \<equiv> if 2 \<le> n mod 10 then 1 else 0"
+  shows "five_physical_ordered_inlet (five_reverse_step source) (h+growth) =
+    (((5*digit+carry) mod 10) div 2)"
+proof -
+  have w: "decimal_digit_count n = Suc 3+k" using width alignment by simp
+  have readout: "(five_reverse_step source div 10^3) mod 10 = (5*digit+carry) mod 10"
+    using five_trailing_zeroes_interior_readout(4)
+      [where a=3, OF source positive normalized w split high digit low] separate
+    unfolding carry_def by simp
+  have pos: "0 < h+growth" using clearance by arith
+  show ?thesis using five_physical_inlet_fourth_digit[OF pos, of "five_reverse_step source"] readout by simp
+qed
+
+text \<open>The fourth high output digit comes from the opposite physical
+face. Growth keeps it in the existing three-digit low face and its issued
+inlet; flat width exposes the next low-side digit and its interior carry.
+These are single-step laws, not an assertion that the next demanded interior
+is contained in any finite repeating state.\<close>
+
+theorem five_physical_next_fourth_high:
+  fixes source n h z high digit low :: nat
+  assumes source: "source = 10^z*n" and positive: "0 < n" and normalized: "n mod 10 \<noteq> 0"
+    and width: "decimal_digit_count n = 3+h" and clearance: "4 \<le> h"
+    and split: "n = (10*high+digit)*10^3+low"
+    and high: "high < 10^(h-1)" and digit: "digit < 10" and low: "low < 10^3"
+  defines "growth \<equiv> if 2 \<le> n mod 10 then 1 else 0"
+    and "inlet \<equiv> five_physical_ordered_inlet n h"
+    and "carry \<equiv> (5*five_fixed_reverse (h-1) high) div 10^(h-1)"
+  shows "decimal_digit_count (five_reverse_step source) = 3+h+growth"
+    "(source div 10^(z+3)) mod 10 = digit"
+    "carry < 5"
+    "(five_reverse_step source div 10^(h+growth-1)) mod 10 =
+      (if growth = 0 then (5*digit+carry) mod 10
+       else (5*decimal_reverse_block3 (n mod 1000)+inlet) mod 10)"
+proof -
+  have inner_width: "decimal_digit_count n = Suc (h-1)+3"
+    using width clearance by arith
+  have separate: "3 \<le> h-1" using clearance by arith
+  have three: "3 \<le> (3::nat)" by simp
+  note inner = five_trailing_zeroes_interior_readout
+    [where k=3, OF source positive normalized inner_width split high digit low separate three]
+  have step: "five_reverse_step source = five_reverse_step n" by (rule inner(3))
+  note one = five_physical_zero_reissue[OF refl positive normalized width clearance]
+  show "decimal_digit_count (five_reverse_step source) = 3+h+growth"
+    using one(5,7) step unfolding growth_def by simp
+  show "(source div 10^(z+3)) mod 10 = digit" by (rule inner(1))
+  show "carry < 5" using inner(2) unfolding carry_def by simp
+  have flat: "(five_reverse_step source div 10^(h-1)) mod 10 = (5*digit+carry) mod 10"
+    using inner(4) unfolding carry_def .
+  have grown: "(five_reverse_step source div 10^h) mod 10 =
+      (5*decimal_reverse_block3 (n mod 1000)+inlet) mod 10"
+    using five_physical_two_face_inlet(2)[OF width] step unfolding inlet_def by simp
+  show "(five_reverse_step source div 10^(h+growth-1)) mod 10 =
+      (if growth = 0 then (5*digit+carry) mod 10
+       else (5*decimal_reverse_block3 (n mod 1000)+inlet) mod 10)"
+    using flat grown unfolding growth_def by (cases "2 \<le> n mod 10") simp_all
+qed
+
+text \<open>These controls have the same normalized faces, width and phase,
+but their source-issued next inlets differ. They do not define a table or
+claim that a finite chart determines its unobserved interior.\<close>
+lemma five_interior_distinguishing_controls:
+  "(316091041::nat) div 10^6 = 316" "(316100041::nat) div 10^6 = 316"
+  "(316091041::nat) mod 1000 = 41" "(316100041::nat) mod 1000 = 41"
+  "(316091041::nat) mod 45 = 16" "(316100041::nat) mod 45 = 16"
+  "five_physical_ordered_inlet 316091041 6 = 0"
+  "five_physical_ordered_inlet 316100041 6 = 0"
+  "five_reverse_step 316091041 = 700953065"
+  "five_reverse_step 316100041 = 700008065"
+  "(316091041::nat) div 10^3 mod 10 = 1"
+  "(316100041::nat) div 10^3 mod 10 = 0"
+  "(700953065::nat) div 10^5 mod 10 = 9"
+  "(700008065::nat) div 10^5 mod 10 = 0"
+  "(700953065::nat) div 10^6 = 700" "(700008065::nat) div 10^6 = 700"
+  "(700953065::nat) mod 1000 = 65" "(700008065::nat) mod 1000 = 65"
+  "(700953065::nat) mod 45 = 35" "(700008065::nat) mod 45 = 35"
+  "five_physical_ordered_inlet 700953065 6 = 1"
+  "five_physical_ordered_inlet 700008065 6 = 4"
+proof -
+  have r1: "five_fixed_reverse 6 316091 = 190613"
+    by (subst five_fixed_reverse_at_width) (simp_all add: decimal_digit_count.simps decimal_reverse.simps)
+  have r2: "five_fixed_reverse 6 316100 = 1613"
+    by (subst five_fixed_reverse_at_width) (simp_all add: decimal_digit_count.simps decimal_reverse.simps)
+  have r3: "five_fixed_reverse 6 700953 = 359007"
+    by (subst five_fixed_reverse_at_width) (simp_all add: decimal_digit_count.simps decimal_reverse.simps)
+  have r4: "five_fixed_reverse 6 700008 = 800007"
+    by (subst five_fixed_reverse_at_width) (simp_all add: decimal_digit_count.simps decimal_reverse.simps)
+  show "(316091041::nat) div 10^6 = 316" "(316100041::nat) div 10^6 = 316"
+    "(316091041::nat) mod 1000 = 41" "(316100041::nat) mod 1000 = 41"
+    "(316091041::nat) mod 45 = 16" "(316100041::nat) mod 45 = 16"
+    "five_physical_ordered_inlet 316091041 6 = 0"
+    "five_physical_ordered_inlet 316100041 6 = 0"
+    "five_reverse_step 316091041 = 700953065"
+    "five_reverse_step 316100041 = 700008065"
+    "(316091041::nat) div 10^3 mod 10 = 1"
+    "(316100041::nat) div 10^3 mod 10 = 0"
+    "(700953065::nat) div 10^5 mod 10 = 9"
+    "(700008065::nat) div 10^5 mod 10 = 0"
+    "(700953065::nat) div 10^6 = 700" "(700008065::nat) div 10^6 = 700"
+    "(700953065::nat) mod 1000 = 65" "(700008065::nat) mod 1000 = 65"
+    "(700953065::nat) mod 45 = 35" "(700008065::nat) mod 45 = 35"
+    "five_physical_ordered_inlet 700953065 6 = 1"
+    "five_physical_ordered_inlet 700008065 6 = 4"
+    by (simp_all add: five_physical_ordered_inlet_def r1 r2 r3 r4
+        five_reverse_step_def decimal_reverse.simps decimal_digit_count.simps)
+qed
+
+lemma five_normalized_interior_control_transport:
+  "(five_reverse_step 316091041 div 10^5) mod 10 = 9"
+  "(five_reverse_step 316100041 div 10^5) mod 10 = 0"
+proof -
+  have reverse1: "five_fixed_reverse 5 31609 = 90613"
+    by (subst five_fixed_reverse_at_width) (simp_all add: decimal_digit_count.simps decimal_reverse.simps)
+  have reverse2: "five_fixed_reverse 5 31610 = 1613"
+    by (subst five_fixed_reverse_at_width) (simp_all add: decimal_digit_count.simps decimal_reverse.simps)
+  have one: "(five_reverse_step 316091041 div 10^5) mod 10 =
+      (5*1+(5*five_fixed_reverse 5 31609) div 10^5) mod 10"
+    by (rule five_normalized_interior_readout(3)[where n=316091041 and high=31609
+        and digit=1 and low=41 and a=5 and k=3])
+      (simp_all add: decimal_digit_count.simps)
+  have two: "(five_reverse_step 316100041 div 10^5) mod 10 =
+      (5*0+(5*five_fixed_reverse 5 31610) div 10^5) mod 10"
+    by (rule five_normalized_interior_readout(3)[where n=316100041 and high=31610
+        and digit=0 and low=41 and a=5 and k=3])
+      (simp_all add: decimal_digit_count.simps)
+  show "(five_reverse_step 316091041 div 10^5) mod 10 = 9"
+    using one reverse1 by simp
+  show "(five_reverse_step 316100041 div 10^5) mod 10 = 0"
+    using two reverse2 by simp
+qed
+
+ML \<open>
+  val checked = @{thms five_normalized_interior_readout five_zero_strip_interior_readout
+    five_trailing_zeroes_interior_readout five_physical_zeroes_reissue_interior
+    five_physical_inlet_fourth_digit five_physical_next_inlet_from_source_interior
+    five_physical_next_fourth_high
+    five_interior_distinguishing_controls five_normalized_interior_control_transport};
+  val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
+    then () else error "Untrusted physical interior readout";
+\<close>
+end

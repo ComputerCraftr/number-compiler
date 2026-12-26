@@ -97,3 +97,7 @@ session Five_Reverse_Physical_Ordered_Two_Steps in physical_ordered_two_steps = 
 session Five_Reverse_Physical_Zero_Reissue in physical_zero_reissue = Five_Reverse_Physical_Ordered_Action +
   options [document = false, quick_and_dirty = false]
   theories Five_Reverse_Physical_Zero_Reissue
+
+session Five_Reverse_Physical_Interior_Readout in physical_interior_readout = Five_Reverse_Physical_Zero_Reissue +
+  options [document = false, quick_and_dirty = false]
+  theories Five_Reverse_Physical_Interior_Readout
