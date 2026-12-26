@@ -214,7 +214,6 @@ proof -
     by (simp add: five_clearance_step_def algebra_simps)
 qed
 
-
 text \<open>A finite issued source includes one additional clear sentinel. It
 keeps the final prefix visible through high-zero normalization; the clear
 budget is consumed rather than assumed anew at every physical step.\<close>
@@ -291,12 +290,6 @@ proof -
   show ?thesis by (rule five_wake_prefix_from_fringe[OF nonempty final_digit cells])
 qed
 
-lemma five_wake_two_word_decimal:
-  assumes "reflected_decimal w"
-  shows "reflected_decimal (five_point_two_word w)"
-  unfolding five_point_two_word_def
-  by (rule five_point_physical_decimal, rule five_point_physical_decimal[OF assms])
-
 theorem five_wake_issued_horizon:
   fixes p k T :: nat and w suffix :: "nat list"
   assumes phase: "p < 6" and dec: "reflected_decimal w"
@@ -318,7 +311,7 @@ next
   proof (induction t)
     case 0 show ?case by (simp add: dec)
   next
-    case (Suc t) show ?case by (simp add: five_wake_two_word_decimal Suc.IH)
+    case (Suc t) show ?case by (simp add: five_point_two_decimal Suc.IH)
   qed
   have rest: "T-t = Suc (T-Suc t)" using less by arith
   have issued: "(five_point_two_word ^^ t) w =
@@ -337,13 +330,123 @@ next
         \<open>simp only: funpow.simps comp_apply phase_step block_step add.assoc\<close>)
 qed
 
+text \<open>The wake issues the low border and its crop. The opposite face
+and both intermediate carry digits remain readings from the actual physical
+source; they are not inferred from the wake prefix.\<close>
+
+lemma five_wake_border_image:
+  assumes dec: "reflected_decimal w"
+    and border: "five_point_border (reflected_padded_source w 0) (reflected_padded_source w 1)"
+  shows "five_point_image (decimal_lsd_value w)"
+proof -
+  let ?n = "decimal_lsd_value w"
+  let ?a = "reflected_padded_source w 0"
+  let ?b = "reflected_padded_source w 1"
+  have first: "?n mod 10 = ?a" and second: "?n div 10 mod 10 = ?b"
+    using five_point_word_digit[OF dec, of 0] five_point_word_digit[OF dec, of 1]
+    by (simp_all add: five_point_digit_def)
+  have digits: "five_point_border (?n mod 10) (?n div 10 mod 10)"
+    using border by (simp only: first second)
+  have d: "(5::nat) dvd 10" by simp
+  have "(?n mod 10) mod 5 = 0" using digits by (auto simp: five_point_border_def)
+  then have five: "?n mod 5 = 0" by (simp only: mod_mod_cancel[OF d])
+  have r1: "?n mod 50 = 5*(?n div 5 mod 10)"
+    using mod_mult2_eq[of ?n 5 10] five by simp
+  have r2: "?n mod 50 = 10*((?n div 10 mod 10) mod 5)+?n mod 10"
+    using mod_mult2_eq[of ?n 10 5] by (simp add: mod_mod_cancel[OF d])
+  have units: "a=5 \<or> a=0 \<and> b\<noteq>0 \<and> b\<noteq>5 \<Longrightarrow>
+    b < 10 \<Longrightarrow> 10 * (b mod 5) + (a::nat) \<noteq> 0" for a b :: nat
+    by presburger
+  have nonzero: "?n mod 50 \<noteq> 0"
+    unfolding r2 by (rule units[OF digits[unfolded five_point_border_def]]) simp
+  have positive: "0 < ?n" using nonzero by (cases "?n") auto
+  show ?thesis using five positive nonzero r1 unfolding five_point_image_def by auto
+qed
+
+theorem five_wake_physical_ordered_faces:
+  fixes p k T t j :: nat and w suffix :: "nat list" and x :: int
+    and current middle :: "nat list" and trim :: nat
+  assumes phase: "p < 6" and dec: "reflected_decimal w"
+    and canonical: "reflected_trim_high w = w"
+    and source: "w = five_wake_issued p k T @ suffix"
+    and time: "t < T" and positive: "0 < j"
+    and cut: "2 \<le> j + five_wake_trim ((p+t) mod 6)"
+  defines "current \<equiv> (five_point_two_word ^^ t) w"
+    and "middle \<equiv> reflected_physical_word 5 current"
+    and "trim \<equiv> five_wake_trim ((p+t) mod 6)"
+  shows "five_point_border (reflected_padded_source current 0) (reflected_padded_source current 1)"
+    "five_point_trim (reflected_padded_source current 0) (reflected_padded_source current 1) = trim"
+    "reflected_padded_source (five_point_two_word current) j =
+      5 * (five_stage_digit (reflected_padded_source current (j+trim-1))
+        (reflected_padded_source current (j+trim)) mod 2) +
+      five_stage_digit (reflected_padded_source current (j+trim-2))
+        (reflected_padded_source current (j+trim-1)) div 2"
+    "fringe_cell middle x =
+      5*(fringe_cell current (int (length current)-1-x) mod 2) +
+        fringe_cell current (int (length current)-x) div 2"
+    "int (length (five_point_two_word current)) = int (length current) + 2 - int trim -
+      int (five_point_trim (reflected_padded_source middle 0) (reflected_padded_source middle 1))"
+proof -
+  let ?phase = "(p+t) mod 6"
+  have phase_bound: "?phase < 6" by simp
+  have bound: "t \<le> T" using time by simp
+  obtain rest where issued: "current =
+      five_wake_issued ?phase (k+(p+t) div 6) (T-t) @ rest"
+    using five_wake_issued_horizon[OF phase dec source bound] unfolding current_def by blast
+  have current_dec: "reflected_decimal current"
+    unfolding current_def
+  proof (induction t)
+    case 0 show ?case by (simp add: dec)
+  next
+    case (Suc t) show ?case by (simp add: five_point_two_decimal Suc.IH)
+  qed
+  have canonical_iterate: "reflected_trim_high ((five_point_two_word ^^ n) w) =
+      (five_point_two_word ^^ n) w" for n :: nat
+    by (cases n) (simp_all add: canonical five_point_two_canonical)
+  have current_canonical: "reflected_trim_high current = current"
+    unfolding current_def by (rule canonical_iterate)
+  have border: "five_point_border (reflected_padded_source current 0) (reflected_padded_source current 1)"
+    and actual: "five_point_trim (reflected_padded_source current 0) (reflected_padded_source current 1) = trim"
+    using five_wake_issued_border_trim[OF phase_bound issued] unfolding trim_def by blast+
+  show "five_point_border (reflected_padded_source current 0) (reflected_padded_source current 1)" by (rule border)
+  show "five_point_trim (reflected_padded_source current 0) (reflected_padded_source current 1) = trim" by (rule actual)
+  show "reflected_padded_source (five_point_two_word current) j =
+      5 * (five_stage_digit (reflected_padded_source current (j+trim-1))
+        (reflected_padded_source current (j+trim)) mod 2) +
+      five_stage_digit (reflected_padded_source current (j+trim-2))
+        (reflected_padded_source current (j+trim-1)) div 2"
+    by (rule five_point_two_stages_physical[OF current_dec border positive _ actual[symmetric]])
+      (use cut in \<open>simp only: trim_def\<close>)
+  show "fringe_cell middle x =
+      5*(fringe_cell current (int (length current)-1-x) mod 2) +
+        fringe_cell current (int (length current)-x) div 2"
+    unfolding middle_def by (rule fringe_step_five[OF current_dec])
+  have image: "five_point_image (decimal_lsd_value current)"
+    by (rule five_wake_border_image[OF current_dec border])
+  have middle_dec: "reflected_decimal middle"
+    unfolding middle_def by (rule five_point_physical_decimal[OF current_dec])
+  have middle_image: "five_point_image (decimal_lsd_value middle)"
+    unfolding middle_def by (rule fringe_image_step[OF current_dec current_canonical image])
+  have middle_border: "five_point_border (reflected_padded_source middle 0) (reflected_padded_source middle 1)"
+    by (rule fringe_image_border[OF middle_dec middle_image])
+  have first_width: "int (length middle) = int (length current) + 1 - int trim"
+    using fringe_step_width[OF current_dec border] actual unfolding middle_def by simp
+  have second_width: "int (length (five_point_two_word current)) = int (length middle) + 1 -
+      int (five_point_trim (reflected_padded_source middle 0) (reflected_padded_source middle 1))"
+    using fringe_step_width[OF middle_dec middle_border] unfolding middle_def five_point_two_word_def .
+  show "int (length (five_point_two_word current)) = int (length current) + 2 - int trim -
+      int (five_point_trim (reflected_padded_source middle 0) (reflected_padded_source middle 1))"
+    using first_width second_width by linarith
+qed
+
 ML \<open>
   val checked = @{thms five_wake_scan_append five_wake_scan_length five_wake_block five_wake_clear
     five_wake_blocks five_wake_conjugate five_wake_blocks_clear five_wake_phase_cases five_wake_edge_scan
     five_wake_edge_end five_wake_edge_trim five_wake_finite_scan
     five_wake_scan_digit five_wake_scan_fringe five_wake_finite_physical
     five_wake_issued_border_trim five_wake_prefix_from_fringe five_wake_issued_step
-    five_wake_two_word_decimal five_wake_issued_horizon};
+    five_wake_issued_horizon
+    five_wake_border_image five_wake_physical_ordered_faces};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Untrusted ordered wake";
 \<close>
