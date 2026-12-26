@@ -2,6 +2,8 @@ theory XOR_Reverse_Octal_Observed_Sync
   imports XOR_Reverse_Octal_Issuer_Check.XOR_Reverse_Octal_Issuer_Check
 begin
 
+unbundle bit_operations_syntax
+
 text \<open>The finite equality is checked on the issued prefix, including its
 actual offset above the marker. This is a HOL witness check, not a theorem
 about the Python checker or its resource accounting.\<close>
@@ -64,6 +66,31 @@ proof -
   show ?thesis using checked first second whole unfolding octal_issuer_shifted_sync_def by simp
 qed
 
+lemma octal_issuer_incoming_prefix:
+  assumes accepted: "octal_issuer_core m start count w"
+    and digits: "octal_issuer_source_digits w x integer"
+  defines "first \<equiv> octal_first_xor_sheet m (length (whole_lsd w))
+      (octal_source_sheet x (length (whole_lsd w)) integer)"
+    and "reflected \<equiv> octal_fixed_reflect (length (whole_lsd w)) first"
+  shows "incoming_carry w = (m * octal_lower_prefix (octal_lower_at start reflected)
+      (length (lower_prefix_msd w))) div (8^length (lower_prefix_msd w))"
+proof -
+  have binding: "octal_issuer_source_binding w first reflected start"
+    using octal_issuer_checked_source_binding[OF accepted digits]
+    unfolding reflected_def first_def by simp
+  have issued: "octal_checked_issued_band m first reflected start count
+      (lower_prefix_msd w) (band_pairs w) (returned_digits w) = Some (returned_digits w)"
+    by (rule octal_issuer_checked_band_transfer[OF accepted binding])
+  have prefix: "lower_prefix_msd w = map (octal_lower_at start reflected) [0..<length (lower_prefix_msd w)]"
+    by (rule octal_checked_issued_band_sound(1)[OF issued])
+  have encoded: "octal_encode (lower_prefix_msd w) =
+      octal_lower_prefix (octal_lower_at start reflected) (length (lower_prefix_msd w))"
+    unfolding octal_encode_def by (subst prefix, rule octal_fold_lower_prefix)
+  have incoming: "incoming_carry w = (m * octal_encode (lower_prefix_msd w)) div (8^length (lower_prefix_msd w))"
+    using accepted unfolding octal_issuer_core_def Let_def by auto
+  show ?thesis by (simp only: incoming encoded)
+qed
+
 lemma octal_issuer_incoming_exact:
   assumes accepted: "octal_issuer_core m start count w"
     and digits: "octal_issuer_source_digits w x integer"
@@ -72,26 +99,9 @@ lemma octal_issuer_incoming_exact:
       (octal_source_sheet x (length (whole_lsd w)) integer)"
     and "reflected \<equiv> octal_fixed_reflect (length (whole_lsd w)) first"
   shows "octal_exact_lower_carry m (octal_tail_value (octal_lower_at start reflected)) (incoming_carry w)"
-proof -
-  have binding: "octal_issuer_source_binding w first reflected start"
-    using octal_issuer_checked_source_binding[OF accepted digits]
-    unfolding first_def reflected_def by simp
-  have issued: "octal_checked_issued_band m first reflected start count
-      (lower_prefix_msd w) (band_pairs w) (returned_digits w) = Some (returned_digits w)"
-    by (rule octal_issuer_checked_band_transfer[OF accepted binding])
-  have prefix: "lower_prefix_msd w = map (octal_lower_at start reflected) [0..<length (lower_prefix_msd w)]"
-    by (rule octal_checked_issued_band_sound(1)[OF issued])
-  have encoded: "octal_encode (lower_prefix_msd w) =
-      octal_lower_prefix (octal_lower_at start reflected) (length (lower_prefix_msd w))"
-    unfolding octal_encode_def prefix by (rule octal_fold_lower_prefix)
-  have incoming: "incoming_carry w = (m * octal_encode (lower_prefix_msd w)) div (8^length (lower_prefix_msd w))"
-    using accepted unfolding octal_issuer_core_def Let_def by auto
-  have exact: "octal_exact_lower_carry m (octal_tail_value (octal_lower_at start reflected))
-      ((m * octal_lower_prefix (octal_lower_at start reflected) (length (lower_prefix_msd w))) div (8^length (lower_prefix_msd w)))"
-    using octal_issuer_exact_source_sound(2)[OF accepted digits integer_bound]
-    unfolding first_def reflected_def by simp
-  show ?thesis using exact incoming encoded by simp
-qed
+  using octal_issuer_exact_source_sound(2)[OF accepted digits integer_bound]
+    octal_issuer_incoming_prefix[OF accepted digits]
+  unfolding reflected_def first_def by simp
 
 lemma octal_issuer_shifted_sync_future:
   assumes digits: "octal_issuer_source_digits w x integer"
@@ -130,6 +140,44 @@ proof -
     by (rule octal_issuer_shifted_sync_future[OF digits checked later])
 qed
 
+lemma octal_shifted_sync_high_zero:
+  assumes digits: "octal_issuer_source_digits w x integer"
+    and checked: "octal_issuer_shifted_sync m w offset n"
+    and later: "n \<le> k"
+  defines "first \<equiv> octal_first_xor_sheet m (length (whole_lsd w))
+      (octal_source_sheet x (length (whole_lsd w)) integer)"
+  shows "octal_band_digit m first (octal_fixed_reflect (length (whole_lsd w)) first)
+    (int (length (whole_lsd w)+offset)) (incoming_carry w) k = 0"
+proof -
+  let ?width = "length (whole_lsd w)"
+  let ?source = "octal_source_sheet x ?width integer"
+  let ?first = "octal_first_xor_sheet m ?width ?source"
+  let ?reflected = "octal_fixed_reflect ?width ?first"
+  let ?start = "int (?width+offset)"
+  let ?original = "\<lambda>j. octal_fixed_reflect ?width ?source (int j)"
+  let ?common = "\<lambda>j. octal_source_digit x (offset+j)"
+  have coord: "\<And>j::nat. ?start + int j = int ?width + int (offset+j)" by (simp add: add.assoc)
+  have second: "\<And>j::nat. ?reflected (?start + int j) = ?common j"
+    by (simp only: coord octal_second_input_common_high)
+  have shifted: "(\<lambda>j. ?original (?width+j)) = octal_source_digit x"
+    by (rule ext) (simp add: octal_fixed_reflect_source_high)
+  have before: "octal_carry_run m ?original 0 (?width+offset) =
+      octal_carry_run m (octal_source_digit x) (octal_carry_run m ?original 0 ?width) offset"
+    by (subst octal_carry_run_shift, simp only: shifted)
+  have empty: "?source (?start + int k) = 0" by (simp add: octal_source_sheet_def)
+  have zero: "\<And>a::nat. 0 XOR a = a" by simp
+  have first_digit: "?first (?start + int k) = octal_product_digit m (?common k)
+      (octal_carry_run m ?common (octal_carry_run m ?original 0 (?width+offset)) k)"
+    unfolding octal_first_xor_sheet_def
+    by (simp only: empty zero coord octal_first_product_source_high before
+        octal_carry_run_shift[where w=offset and n=k])
+  have equal: "octal_carry_run m ?common (octal_carry_run m ?original 0 (?width+offset)) k =
+      octal_carry_run m ?common (incoming_carry w) k"
+    by (rule octal_issuer_shifted_sync_future[OF digits checked later])
+  show ?thesis unfolding first_def octal_band_digit_def
+    by (simp only: first_digit second equal xor_self_eq)
+qed
+
 theorem octal_issuer_shifted_sync_band_zero:
   assumes accepted: "octal_issuer_core m (int (length (whole_lsd w)+offset)) count w"
     and digits: "octal_issuer_source_digits w x integer"
@@ -143,42 +191,17 @@ proof -
   let ?first = "octal_first_xor_sheet m ?width ?source"
   let ?reflected = "octal_fixed_reflect ?width ?first"
   let ?start = "int (?width+offset)"
-  let ?original = "\<lambda>j. octal_fixed_reflect ?width ?source (int j)"
-  let ?common = "\<lambda>j. octal_source_digit x (offset+j)"
-  have binding: "octal_issuer_source_binding w ?first ?reflected ?start"
-    using octal_issuer_checked_source_binding[OF accepted digits] by simp
-  have issued: "octal_checked_issued_band m ?first ?reflected ?start count
-      (lower_prefix_msd w) (band_pairs w) (returned_digits w) = Some (returned_digits w)"
-    by (rule octal_issuer_checked_band_transfer[OF accepted binding])
-  have prefix: "lower_prefix_msd w = map (octal_lower_at ?start ?reflected) [0..<length (lower_prefix_msd w)]"
-    by (rule octal_checked_issued_band_sound(1)[OF issued])
-  have encoded: "octal_encode (lower_prefix_msd w) =
-      octal_lower_prefix (octal_lower_at ?start ?reflected) (length (lower_prefix_msd w))"
-    unfolding octal_encode_def prefix by (rule octal_fold_lower_prefix)
-  have incoming: "incoming_carry w = (m * octal_lower_prefix (octal_lower_at ?start ?reflected)
-      (length (lower_prefix_msd w))) div (8^length (lower_prefix_msd w))"
-    using accepted encoded unfolding octal_issuer_core_def Let_def by auto
+  note incoming = octal_issuer_incoming_prefix[OF accepted digits]
   have output: "returned_digits w ! k = octal_band_digit m ?first ?reflected ?start (incoming_carry w) k"
-    using octal_issuer_exact_source_sound(3)[OF accepted digits integer_bound within] incoming by simp
-  have second: "(\<lambda>j. ?reflected (?start + int j)) = ?common"
-    by (rule ext) (simp add: octal_second_input_common_high add.assoc)
-  have first: "?first (?start + int k) = octal_product_digit m (?common k)
-      (octal_carry_run m ?common (octal_carry_run m ?original 0 (?width+offset)) k)"
-    using octal_first_product_source_high[where m=m and w=?width and x=x and integer=integer and n="offset+k"]
-      octal_carry_run_shift[where m=m and ds=?original and c=0 and w="?width+offset" and n=k]
-    by (simp add: octal_first_xor_sheet_def octal_source_sheet_def
-        octal_fixed_reflect_source_high add.assoc)
-  have equal: "octal_carry_run m ?common (octal_carry_run m ?original 0 (?width+offset)) k =
-      octal_carry_run m ?common (incoming_carry w) k"
-    by (rule octal_issuer_shifted_sync_future[OF digits checked later])
-  show ?thesis using output first second equal
-    by (simp add: octal_band_digit_def)
+    by (subst incoming, rule octal_issuer_exact_source_sound(3)[OF accepted digits integer_bound within])
+  show ?thesis by (subst output, rule octal_shifted_sync_high_zero[OF digits checked later])
 qed
 
 ML \<open>
   val checked = @{thms octal_issuer_shifted_whole_carry octal_issuer_shifted_sync_runs
     octal_issuer_shifted_sync_future octal_issuer_shifted_sync_from_floor
-    octal_issuer_incoming_exact octal_issuer_shifted_sync_band_zero};
+    octal_issuer_incoming_prefix octal_issuer_incoming_exact octal_shifted_sync_high_zero
+    octal_issuer_shifted_sync_band_zero};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Untrusted observed XOR synchronization";
 \<close>
