@@ -32,7 +32,12 @@ proof -
   have cancel: "(x XOR y = 0) \<longleftrightarrow> x = y" for x y :: nat
   proof
     assume eq: "x XOR y = 0"
-    show "x = y" by (rule bit_eqI) (use eq in \<open>metis bit_xor_iff bit_0\<close>)
+    show "x = y"
+    proof (rule bit_eqI)
+      fix n
+      have "\<not> bit (x XOR y) n" by (simp add: eq)
+      then show "bit x n = bit y n" by (simp add: bit_xor_iff)
+    qed
   qed simp
   show "(octal_product_digit m d a XOR octal_product_digit m d b = 0) \<longleftrightarrow> a = b"
     unfolding cancel octal_product_digit_def using bounds by presburger
