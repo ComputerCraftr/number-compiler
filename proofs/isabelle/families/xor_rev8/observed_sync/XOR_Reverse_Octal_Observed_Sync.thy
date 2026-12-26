@@ -71,7 +71,9 @@ lemma octal_issuer_incoming_prefix:
     and digits: "octal_issuer_source_digits w x integer"
   defines "first \<equiv> octal_first_xor_sheet m (length (whole_lsd w))
       (octal_source_sheet x (length (whole_lsd w)) integer)"
-    and "reflected \<equiv> octal_fixed_reflect (length (whole_lsd w)) first"
+    and "reflected \<equiv> octal_fixed_reflect (length (whole_lsd w))
+      (octal_first_xor_sheet m (length (whole_lsd w))
+        (octal_source_sheet x (length (whole_lsd w)) integer))"
   shows "incoming_carry w = (m * octal_lower_prefix (octal_lower_at start reflected)
       (length (lower_prefix_msd w))) div (8^length (lower_prefix_msd w))"
 proof -
@@ -97,7 +99,9 @@ lemma octal_issuer_incoming_exact:
     and integer_bound: "\<And>j. integer j < 8"
   defines "first \<equiv> octal_first_xor_sheet m (length (whole_lsd w))
       (octal_source_sheet x (length (whole_lsd w)) integer)"
-    and "reflected \<equiv> octal_fixed_reflect (length (whole_lsd w)) first"
+    and "reflected \<equiv> octal_fixed_reflect (length (whole_lsd w))
+      (octal_first_xor_sheet m (length (whole_lsd w))
+        (octal_source_sheet x (length (whole_lsd w)) integer))"
   shows "octal_exact_lower_carry m (octal_tail_value (octal_lower_at start reflected)) (incoming_carry w)"
   using octal_issuer_exact_source_sound(2)[OF accepted digits integer_bound]
     octal_issuer_incoming_prefix[OF accepted digits]
