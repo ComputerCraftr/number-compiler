@@ -280,6 +280,19 @@ def radix_repeating_pair(
     """Check the ordered right-carry/left-multiply action on a repeating tail."""
     require_radix_domain(radix, multiplier)
     require_radix_inputs(value, 0, 0, max_bits)
+    if (
+        os.environ.get("NUMBER_COMPILER_EXPERIMENTAL_OPEN_SOURCE") == "1"
+        and os.environ.get("NUMBER_COMPILER_EXPERIMENTAL_OPEN_H") != "1"
+    ):
+        from number_compiler.sequences.double_reverse.open_period_source import (
+            try_open_period_source,
+        )
+
+        candidate = try_open_period_source(
+            value, radix, multiplier, max_bits, _checked_open_field_ratio
+        )
+        if candidate is not None:
+            return candidate
     action: Callable[[bytes, int, int, bool], object] | None = None
     window: bytearray | None = None
     if (radix, multiplier) in {

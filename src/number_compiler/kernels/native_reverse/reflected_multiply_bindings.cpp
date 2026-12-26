@@ -4,6 +4,7 @@
 #include "c0_suffix_residual.hpp"
 #include "decimal_edges.hpp"
 #include "open_period_fixed_binding.hpp"
+#include "open_period_source_binding.hpp"
 #include "packed_even_h.hpp"
 #include "periodic_edge_sweep.hpp"
 #include "periodic_rotor_binding.hpp"
@@ -930,6 +931,12 @@ PyMethodDef methods[] = {
         open_period_fixed_binding::call,
         METH_VARARGS,
         "Check a bounded source period and fixed-point carry seams.",
+    },
+    {
+        "open_period_source",
+        open_period_source_binding::call,
+        METH_VARARGS,
+        "Propose a bounded open period and ordered H response.",
     },
     {
         "open_even_h_pair",
