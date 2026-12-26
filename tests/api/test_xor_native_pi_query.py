@@ -8,7 +8,9 @@ import pytest
 
 from number_compiler import NumberCompiler, kernels
 from number_compiler.arithmetic.fields.certified_pi import PiOffset
+from number_compiler.arithmetic.fields.certified_real import certified_scaled_floor
 from number_compiler.resources.budget_exhausted import BudgetExhausted
+from number_compiler.sequences.xor_rev8 import fixed_marker_check as check_owner
 from number_compiler.sequences.xor_rev8 import fixed_marker_native_query
 from number_compiler.sequences.xor_rev8.fixed_marker_check import (
     check_fixed_marker_witness,
@@ -41,17 +43,23 @@ def test_pi_native_entry_is_exact_and_checked(
         "octal_word_module",
         lambda: SimpleNamespace(xor_pi_query_action=counted),
     )
-    with patch.object(
-        fixed_marker_native_query,
-        "check_fixed_marker_witness",
-        wraps=check_fixed_marker_witness,
-    ) as checked:
+    with (
+        patch.object(
+            fixed_marker_native_query,
+            "check_fixed_marker_witness",
+            wraps=check_fixed_marker_witness,
+        ) as checked,
+        patch.object(
+            check_owner, "certified_scaled_floor", wraps=certified_scaled_floor
+        ) as floor,
+    ):
         actual = (
             NumberCompiler(shared_cache=False)
             .xor_real(source, multiplier)
             .high_support()
         )
     assert_checked_query(actual, expected, packets, checked.call_count)
+    assert sorted(call.args[1] for call in floor.call_args_list) == [0, 8, 16, 32]
     fields = cast(tuple[object, ...], packets[0])
     assert fields[2] == 32 and fields[6] == 4
     divisions, chunks = fields[7:9]

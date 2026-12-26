@@ -439,7 +439,17 @@ def root_main() -> None:
 def pi_trace_child(arguments: list[str]) -> None:
     """Profile the actual installed pi entry and its independent checks."""
     console = str(Path(sys.executable).with_name("number-compiler"))
-    counts = {"native": 0, "checks": 0, "refinements": 0, "divisions": 0, "chunks": 0}
+    counts = {
+        "native": 0,
+        "checks": 0,
+        "refinements": 0,
+        "divisions": 0,
+        "chunks": 0,
+        "floor_0": 0,
+        "floor_8": 0,
+        "floor_16": 0,
+        "floor_32": 0,
+    }
     kernel = getattr(octal_word_module(), "xor_pi_query_action", None)
     resolver = kernels.octal_word_module
     if callable(kernel):
@@ -467,6 +477,10 @@ def pi_trace_child(arguments: list[str]) -> None:
             counts["native"] += 1
         if event == "call" and frame.f_code.co_name == "check_fixed_marker_witness":
             counts["checks"] += 1
+        if event == "call" and frame.f_code.co_name == "pi_scaled_floor":
+            precision = frame.f_locals.get("digits")
+            if type(precision) is int and f"floor_{precision}" in counts:
+                counts[f"floor_{precision}"] += 1
 
     result = profile_console(console, arguments, profile, counts, resolver)
     raise SystemExit(result)
@@ -502,6 +516,7 @@ def pi_main() -> None:
             raise ValueError("installed XOR pi entry or independent checks differ")
         if native and (
             counts["refinements"] != 4
+            or any(counts[f"floor_{precision}"] != 1 for precision in (0, 8, 16, 32))
             or not 1 <= counts["divisions"] <= 10_000
             or counts["chunks"] != 6 * counts["divisions"]
         ):

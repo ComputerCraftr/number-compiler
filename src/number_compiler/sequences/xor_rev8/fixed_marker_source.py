@@ -4,6 +4,9 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from fractions import Fraction
 
+from number_compiler.arithmetic.fields.certified_floor_cache import (
+    cached_certified_floor,
+)
 from number_compiler.arithmetic.fields.certified_real import CertifiedReal
 from number_compiler.sequences.double_reverse.radix_window import RootSeed
 from number_compiler.sequences.xor_rev8.fixed_marker_check import FixedMarkerWitness
@@ -78,18 +81,9 @@ class FixedMarkerSourceCache:
         floor: Callable[[CertifiedReal, int, int, Callable[[int], None]], int],
     ) -> int:
         """Replay a successful enclosure's logical charge without term tape."""
-        entry = self.certified_floors.get(digits)
-        if entry is not None:
-            value, cost = entry
-            charge(cost)
-            return value
-        total = 0
-
-        def metered(units: int) -> None:
-            nonlocal total
-            charge(units)
-            total += units
-
-        value = floor(source, digits, self.max_state_bits, metered)
-        self.certified_floors[digits] = (value, total)
-        return value
+        return cached_certified_floor(
+            self.certified_floors,
+            digits,
+            charge,
+            lambda metered: floor(source, digits, self.max_state_bits, metered),
+        )

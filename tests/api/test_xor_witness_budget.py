@@ -1,11 +1,14 @@
 """Budget the XOR witness validation before scanning its digit fields."""
 
+from collections.abc import Callable
 from fractions import Fraction
 from typing import NoReturn
 
 import pytest
 
+from number_compiler.arithmetic.fields.certified_pi import PiOffset
 from number_compiler.resources.budget_exhausted import BudgetExhausted
+from number_compiler.sequences.double_reverse.radix_window import RootSeed
 from number_compiler.sequences.xor_rev8 import fixed_marker_check as module
 
 
@@ -33,6 +36,49 @@ def test_witness_budget_refuses_before_digit_scan(
         )
 
 
+def _checked_bands(
+    source: RootSeed | PiOffset, width: int
+) -> list[tuple[int, int, module.FixedMarkerWitness]]:
+    from unittest.mock import patch
+
+    from number_compiler.sequences.xor_rev8 import fixed_marker_band as band_owner
+
+    with patch.object(
+        band_owner,
+        "check_fixed_marker_witness",
+        wraps=module.check_fixed_marker_witness,
+    ) as checked:
+        for start, count in ((0, 1), (width, 8), (-8, 8)):
+            band_owner.fixed_marker_band(
+                source,
+                2,
+                start,
+                count,
+                max_state_bits=4096,
+                max_work=1_000_000,
+                max_tail_digits=512,
+                allow_native=False,
+            )
+    assert checked.call_count == 3
+
+    bands: list[tuple[int, int, module.FixedMarkerWitness]] = []
+    for call in checked.call_args_list:
+        start, count, witness = call.args[2:5]
+        assert isinstance(witness, module.FixedMarkerWitness)
+        bands.append((start, count, witness))
+    return bands
+
+
+def _tampered_fraction(witness: module.FixedMarkerWitness) -> module.FixedMarkerWitness:
+    from dataclasses import replace
+
+    assert witness.fraction_msd
+    return replace(
+        witness,
+        fraction_msd=((witness.fraction_msd[0] + 1) % 8, *witness.fraction_msd[1:]),
+    )
+
+
 @pytest.mark.parametrize("radicand", (2, 8))
 def test_root_source_cache_replays_charge_and_keeps_checks_independent(
     radicand: int,
@@ -40,7 +86,6 @@ def test_root_source_cache_replays_charge_and_keeps_checks_independent(
     from unittest.mock import patch
 
     from number_compiler.sequences.double_reverse.radix_window import (
-        RootSeed,
         exact_root,
     )
 
@@ -86,7 +131,6 @@ def test_root_source_cache_never_caches_perfect_or_refused_check() -> None:
     from unittest.mock import patch
 
     from number_compiler.sequences.double_reverse.radix_window import (
-        RootSeed,
         exact_root,
     )
 
@@ -141,33 +185,14 @@ def test_root_source_cache_never_caches_perfect_or_refused_check() -> None:
 def test_root_cached_canonicality_keeps_independent_band_brackets(
     radicand: int,
 ) -> None:
-    from dataclasses import replace
     from unittest.mock import patch
 
     from number_compiler.sequences.double_reverse.radix_window import (
-        RootSeed,
         exact_root,
     )
-    from number_compiler.sequences.xor_rev8 import fixed_marker_band as band_owner
 
     source = RootSeed(2, Fraction(radicand))
-    with patch.object(
-        band_owner,
-        "check_fixed_marker_witness",
-        wraps=module.check_fixed_marker_witness,
-    ) as checked:
-        for start, count in ((0, 1), (1, 8), (-8, 8)):
-            band_owner.fixed_marker_band(
-                source,
-                2,
-                start,
-                count,
-                max_state_bits=4096,
-                max_work=1_000_000,
-                max_tail_digits=512,
-                allow_native=False,
-            )
-    assert checked.call_count == 3
+    bands = _checked_bands(source, 1)
 
     def verify(
         start: int,
@@ -191,22 +216,99 @@ def test_root_cached_canonicality_keeps_independent_band_brackets(
 
     observations: list[
         tuple[int, int, module.FixedMarkerWitness, tuple[int | None, list[int]]]
-    ] = []
-    for call in checked.call_args_list:
-        start, count, witness = call.args[2:5]
-        assert isinstance(witness, module.FixedMarkerWitness)
-        observations.append((start, count, witness, verify(start, count, witness)))
+    ] = [(*band, verify(*band)) for band in bands]
     with patch.object(module, "exact_root", wraps=exact_root) as exact:
         cache = module.RootCanonicalityCheck(source, 4096)
         for start, count, witness, baseline in observations:
             assert verify(start, count, witness, cache) == baseline
         assert exact.call_count == 1
-        witness = observations[0][2]
-        assert witness.fraction_msd
-        changed = replace(
-            witness,
-            fraction_msd=((witness.fraction_msd[0] + 1) % 8, *witness.fraction_msd[1:]),
-        )
+        changed = _tampered_fraction(observations[0][2])
         with pytest.raises(ValueError, match="root bracket mismatch"):
             verify(0, 1, changed, cache)
         assert exact.call_count == 1
+
+
+def test_pi_floor_cache_binds_source_and_replays_only_successful_cost() -> None:
+    from unittest.mock import patch
+
+    from number_compiler.arithmetic.fields import certified_real
+    from number_compiler.arithmetic.fields.certified_real import certified_scaled_floor
+
+    source = PiOffset(120)
+    with patch.object(
+        module, "certified_scaled_floor", wraps=certified_scaled_floor
+    ) as issue:
+        cache = module.PiFloorCheck(source, 4096)
+
+        def limited(budget: int) -> Callable[[int], None]:
+            def charge(units: int) -> None:
+                nonlocal budget
+                if units > budget:
+                    raise BudgetExhausted("source charge")
+                budget -= units
+
+            return charge
+
+        with pytest.raises(BudgetExhausted, match="source charge"):
+            cache.read(source, 8, 4096, limited(1))
+        assert issue.call_count == 1
+        costs: list[int] = []
+        expected = cache.read(source, 8, 4096, costs.append)
+        assert issue.call_count == 2
+        replay: list[int] = []
+        assert cache.read(source, 8, 4096, replay.append) == expected
+        assert issue.call_count == 2 and replay == [sum(costs)]
+        with pytest.raises(BudgetExhausted, match="source charge"):
+            cache.read(source, 8, 4096, limited(sum(costs) - 1))
+        with pytest.raises(ValueError, match="binding changed"):
+            cache.read(PiOffset(120), 8, 4096, costs.append)
+        with pytest.raises(ValueError, match="binding changed"):
+            cache.read(source, 8, 4095, costs.append)
+        with patch.object(certified_real, "pi_scaled_floor", return_value=0):
+            with pytest.raises(ValueError, match="binding changed"):
+                cache.read(source, 8, 4096, costs.append)
+
+
+def test_pi_floor_cache_preserves_each_checked_band_and_tamper_rejection() -> None:
+    from unittest.mock import patch
+
+    from number_compiler.arithmetic.fields.certified_real import certified_scaled_floor
+
+    source = PiOffset(120)
+    bands = _checked_bands(source, 3)
+
+    def verify(
+        start: int,
+        count: int,
+        witness: module.FixedMarkerWitness,
+        cache: module.PiFloorCheck | None = None,
+    ) -> tuple[int | None, int]:
+        charges: list[int] = []
+        answer = module.check_fixed_marker_witness(
+            source,
+            2,
+            start,
+            count,
+            witness,
+            max_state_bits=4096,
+            max_tail_digits=512,
+            charge=charges.append,
+            _pi_floor=cache,
+        )
+        return answer, sum(charges)
+
+    observations: list[
+        tuple[int, int, module.FixedMarkerWitness, tuple[int | None, int]]
+    ] = [(*band, verify(*band)) for band in bands]
+    with patch.object(
+        module, "certified_scaled_floor", wraps=certified_scaled_floor
+    ) as issue:
+        cache = module.PiFloorCheck(source, 4096)
+        for start, count, witness, baseline in observations:
+            assert verify(start, count, witness, cache) == baseline
+        assert issue.call_count == len(
+            {len(row[2].fraction_msd) for row in observations}
+        )
+        changed = _tampered_fraction(observations[0][2])
+        with pytest.raises(ValueError, match="pi prefix mismatch"):
+            verify(observations[0][0], observations[0][1], changed, cache)

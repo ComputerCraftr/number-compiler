@@ -5,6 +5,10 @@ from dataclasses import dataclass
 from fractions import Fraction
 
 from number_compiler.arithmetic.contracts.input_validation import require_integer
+from number_compiler.arithmetic.fields import certified_real
+from number_compiler.arithmetic.fields.certified_floor_cache import (
+    cached_certified_floor,
+)
 from number_compiler.arithmetic.fields.certified_pi import PiOffset
 from number_compiler.arithmetic.fields.certified_real import (
     CertifiedReal,
@@ -84,6 +88,42 @@ class RootCanonicalityCheck:
             self._checked = True
 
 
+class PiFloorCheck:
+    """Per-query, independently issued Pi floors bound to one exact source."""
+
+    __slots__ = ("_source", "_offset", "_bits", "_checker", "_producer", "_floors")
+
+    def __init__(self, source: PiOffset, max_state_bits: int) -> None:
+        self._source = source
+        self._offset = source.offset
+        self._bits = max_state_bits
+        self._checker = certified_scaled_floor
+        self._producer = getattr(certified_real, "pi_scaled_floor", None)
+        self._floors: dict[int, tuple[int, int]] = {}
+
+    def read(
+        self,
+        source: PiOffset,
+        digits: int,
+        max_state_bits: int,
+        charge: Callable[[int], None],
+    ) -> int:
+        if (
+            source is not self._source
+            or source.offset != self._offset
+            or max_state_bits != self._bits
+            or certified_scaled_floor is not self._checker
+            or getattr(certified_real, "pi_scaled_floor", None) is not self._producer
+        ):
+            raise ValueError("fixed-marker Pi floor binding changed")
+        return cached_certified_floor(
+            self._floors,
+            digits,
+            charge,
+            lambda metered: self._checker(source, digits, max_state_bits, metered),
+        )
+
+
 def _checked_digit_sequence(digits: tuple[int, ...]) -> bool:
     return all(type(digit) is int and 0 <= digit < 8 for digit in digits)
 
@@ -123,6 +163,7 @@ def check_fixed_marker_witness(
     charge: Callable[[int], None],
     _pi_cost_observer: Callable[[int, int], None] | None = None,
     _root_canonicality: RootCanonicalityCheck | None = None,
+    _pi_floor: PiFloorCheck | None = None,
 ) -> int | None:
     """Check the full witness and return the verified carry at ``start``.
 
@@ -250,7 +291,15 @@ def check_fixed_marker_witness(
             charge(units)
             pi_cost += units
 
-        if certified_scaled_floor(source, k, max_state_bits, charge_pi) != encoded:
+        if _pi_floor is not None:
+            if type(_pi_floor) is not PiFloorCheck or type(source) is not PiOffset:
+                raise TypeError("invalid fixed-marker Pi floor owner")
+            expected_floor = _pi_floor.read(source, k, max_state_bits, charge_pi)
+        else:
+            expected_floor = certified_scaled_floor(
+                source, k, max_state_bits, charge_pi
+            )
+        if expected_floor != encoded:
             label = "pi" if isinstance(source, PiOffset) else "real source"
             raise ValueError(f"fixed-marker witness {label} prefix mismatch")
         if _pi_cost_observer is not None:

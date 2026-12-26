@@ -6,7 +6,7 @@ import os
 from fractions import Fraction
 from typing import cast
 
-from number_compiler.arithmetic.fields.certified_pi import PiOffset, pi_scaled_floor
+from number_compiler.arithmetic.fields.certified_pi import PiOffset
 from number_compiler.resources.budget_exhausted import BudgetExhausted
 from number_compiler.sequences.double_reverse.radix_window import (
     RootSeed,
@@ -16,6 +16,7 @@ from number_compiler.sequences.double_reverse.radix_window import (
 from number_compiler.sequences.xor_rev8.fixed_marker_band import checked_high_zero_from
 from number_compiler.sequences.xor_rev8.fixed_marker_check import (
     FixedMarkerWitness,
+    PiFloorCheck,
     RootCanonicalityCheck,
     check_fixed_marker_witness,
 )
@@ -322,6 +323,7 @@ def _checked_query(
         raise ValueError("invalid native XOR query geometry")
 
     pi_costs: dict[int, int] = {}
+    pi_floor = PiFloorCheck(source, bits) if type(source) is PiOffset else None
 
     def pi_cost(precision: int) -> int:
         if precision not in pi_costs:
@@ -331,9 +333,9 @@ def _checked_query(
                 nonlocal total
                 total += units
 
-            if not isinstance(source, PiOffset):
+            if type(source) is not PiOffset or pi_floor is None:
                 raise TypeError("pi cost requires pi source")
-            pi_scaled_floor(source, precision, bits, charge_pi)
+            pi_floor.read(source, precision, bits, charge_pi)
             pi_costs[precision] = total
         return pi_costs[precision]
 
@@ -440,6 +442,7 @@ def _checked_query(
             max_tail_digits=max_tail,
             charge=charge,
             _root_canonicality=root_canonicality,
+            _pi_floor=pi_floor,
             _pi_cost_observer=pi_costs.__setitem__
             if isinstance(source, PiOffset)
             else None,
