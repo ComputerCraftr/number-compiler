@@ -87,3 +87,68 @@ def test_certified_source_checks_state_and_propagates_work_refusal() -> None:
     with pytest.raises(BudgetExhausted, match="work refused"):
         certified_scaled_floor(EOffset(), 2, 4096, refuse)
     assert len(seen) == 1 and seen[0] > 0
+
+
+@pytest.mark.parametrize(
+    ("radix", "digits", "other_radix", "other_digits", "expected", "other_expected"),
+    (
+        (10, 1, 8, 1, 31, 25),
+        (10, 4, 6, 5, 31415, 24429),
+        (10, 11, 14, 9, 314159265358, 64908592792),
+    ),
+)
+def test_pi_floor_cache_rejects_cross_radix_precision_aliases(
+    radix: int,
+    digits: int,
+    other_radix: int,
+    other_digits: int,
+    expected: int,
+    other_expected: int,
+) -> None:
+    from number_compiler.arithmetic.fields.certified_floor_cache import PiFloorCheck
+
+    source = PiOffset(0)
+    costs: list[int] = []
+    owner = PiFloorCheck(source, 4096, radix=radix)
+    first = owner.read(source, digits, 4096, costs.append, radix=radix)
+    assert first == expected
+    original_cost = sum(costs)
+    costs.clear()
+    with pytest.raises(ValueError, match="binding changed"):
+        owner.read(source, other_digits, 4096, costs.append, radix=other_radix)
+    assert costs == []
+    other = PiFloorCheck(source, 4096, radix=other_radix)
+    actual = other.read(source, other_digits, 4096, costs.append, radix=other_radix)
+    assert actual == other_expected
+    naive_projection = first * other_radix**other_digits // radix**digits
+    assert naive_projection == other_expected - 1
+    replay: list[int] = []
+    assert owner.read(source, digits, 4096, replay.append, radix=radix) == first
+    assert replay == [original_cost]
+
+
+def test_pi_floor_cache_rejects_producer_identity_and_budget_changes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.arithmetic.fields import certified_real
+    from number_compiler.arithmetic.fields.certified_floor_cache import PiFloorCheck
+
+    source = PiOffset(120)
+    owner = PiFloorCheck(source, 4096, radix=10)
+    charges: list[int] = []
+    result = owner.read(source, 4, 4096, charges.append, radix=10)
+    total = sum(charges)
+    assert total > 0
+
+    def refuse(amount: int) -> None:
+        if amount > total - 1:
+            raise BudgetExhausted("cache work refused")
+
+    with pytest.raises(BudgetExhausted, match="cache work refused"):
+        owner.read(source, 4, 4096, refuse, radix=10)
+    assert owner.read(source, 4, 4096, _ignore, radix=10) == result
+    with pytest.raises(ValueError, match="binding changed"):
+        owner.read(source, 4, 4095, _ignore, radix=10)
+    monkeypatch.setattr(certified_real, "pi_scaled_floor", certified_scaled_floor)
+    with pytest.raises(ValueError, match="binding changed"):
+        owner.read(source, 4, 4096, _ignore, radix=10)

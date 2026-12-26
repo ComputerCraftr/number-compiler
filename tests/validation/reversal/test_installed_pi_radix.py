@@ -218,3 +218,97 @@ def test_installed_pi_radix_windows(
                 assert_integer_part(truncated, shifted_start, radix, 5002)
                 with pytest.raises(AssertionError):
                     assert_integer_part(truncated, shifted_start, radix, expected)
+
+
+@pytest.mark.parametrize("mode", ("native", "pure"))
+@pytest.mark.parametrize(
+    ("family", "radix", "expected_start", "whole_below", "whole_above"),
+    (
+        ("2rev10", 10, -11, 1798, 4000),
+        ("5rev10", 10, -11, 2999, 25002),
+        ("2rev6", 6, -9, 358, 864),
+        ("3rev6", 6, -9, 430, 1944),
+        ("2rev14", 14, -13, 5094, 10976),
+    ),
+)
+def test_installed_pi_anchor_crosses_three_digit_width(
+    mode: Literal["native", "pure"],
+    family: str,
+    radix: int,
+    expected_start: int,
+    whole_below: int,
+    whole_above: int,
+    tmp_path: Path,
+) -> None:
+    python = find_installed_interpreter(mode)
+    if python is None:
+        pytest.skip("set the appropriate installed wheel interpreter")
+    for offset in (radix**3 - 4, radix**3 - 3):
+        result = measured_window(
+            python,
+            tmp_path,
+            mode,
+            family,
+            "--seed",
+            f"{offset}+pi",
+            "--nth",
+            "2",
+            "--format",
+            "json",
+        )
+        band = json.loads(result.stdout)["info"]["spatial.digit-band"]
+        assert band["digits"] == pi_radix_reference(
+            radix, int(family[0]), band["start"], len(band["digits"]), offset
+        )
+        assert band["start"] == expected_start
+        assert band["start"] + len(band["digits"]) == 17
+        expected_whole = whole_below if offset == radix**3 - 4 else whole_above
+        assert_integer_part(band["digits"], band["start"], radix, expected_whole)
+
+
+@pytest.mark.parametrize("mode", ("native", "pure"))
+@pytest.mark.parametrize("family", ("xor2rev8", "xor3rev8"))
+def test_installed_xor_pi_anchor_crosses_three_digit_width(
+    mode: Literal["native", "pure"], family: str, tmp_path: Path
+) -> None:
+    from tests.api.test_xor_fixed_marker_band import finite_sheet_reference
+    from tests.api.test_xor_real import octal_window_reference_source
+
+    python = find_installed_interpreter(mode)
+    if python is None:
+        pytest.skip("set the appropriate installed wheel interpreter")
+    pi_lower = octal_window_reference_source("120+pi") - 120
+    fixture = Path(__file__).with_name("installed_xor_rational_query_fixture.py")
+    env = installed_environment()
+    env["NUMBER_COMPILER_EXPERIMENTAL_XOR_PI_QUERY"] = "1"
+    for offset in (8**3 - 4, 8**3 - 3):
+        result = subprocess.run(
+            fixture_command(
+                python,
+                fixture,
+                "--traced-pi-child",
+                family,
+                "--seed",
+                f"{offset}+pi",
+                "--nth",
+                "2",
+                "--spatial-band-start",
+                "-4",
+                "--spatial-band-count",
+                "8",
+                "--format",
+                "json",
+            ),
+            cwd=tmp_path,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=True,
+        )
+        band = json.loads(result.stdout)["info"]["spatial.digit-band"]
+        expected = finite_sheet_reference(offset + pi_lower, int(family[3]), -3, 8)
+        assert band["start"] == -4
+        assert band["digits"] == list(reversed(expected))
+        counts = json.loads(result.stderr.splitlines()[-1])
+        assert counts["native"] == 0 and counts["checks"] == 1
