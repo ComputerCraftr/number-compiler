@@ -552,6 +552,90 @@ proof -
     using physical(5) by (simp only: current_def middle_def trim_def add_0_left)
 qed
 
+text \<open>The opposite physical face can remove two digits: in particular,
+an intermediate low pair 0,1 has trim two.  Thus the six-pair width
+estimate uses the full trim bound, and does not assume a high-face return.\<close>
+
+theorem five_wake_six_pair_width_noncontact:
+  fixes w suffix :: "nat list" and clearance :: nat
+  assumes dec: "reflected_decimal w"
+    and canonical: "reflected_trim_high w = w"
+    and source: "w = five_wake_edge 0 @ replicate clearance 3 @ suffix"
+    and budget: "13 \<le> clearance"
+    and high: "suffix \<noteq> []"
+  shows "int (length w) - 4 \<le> int (length ((five_point_two_word ^^ 6) w))"
+    "int (length ((five_point_two_word ^^ 6) w)) \<le> int (length w) + 8"
+    "int (length (five_wake_edge 0) + clearance) - 4 <
+       int (length ((five_point_two_word ^^ 6) w))"
+proof -
+  let ?W = "\<lambda>t. int (length ((five_point_two_word ^^ t) w))"
+  have budget6: "2*6+1 \<le> clearance" using budget by simp
+  have step: "?W t - int (five_wake_trim (t mod 6)) \<le> ?W (Suc t) \<and>
+      ?W (Suc t) \<le> ?W t + 2 - int (five_wake_trim (t mod 6))"
+    if time: "t < 6" for t :: nat
+  proof -
+    have law: "?W (Suc t) = ?W t + 2 - int (five_wake_trim (t mod 6)) -
+        int (five_point_trim
+          (reflected_padded_source (reflected_physical_word 5 ((five_point_two_word ^^ t) w)) 0)
+          (reflected_padded_source (reflected_physical_word 5 ((five_point_two_word ^^ t) w)) 1))"
+      using five_wake_source_admitted_faces(5)[where j=2,
+          OF dec canonical source budget6 time]
+      by (simp only: funpow.simps comp_apply; simp)
+    have trim_bound: "five_point_trim a b \<le> 2" for a b
+      by (simp add: five_point_trim_def)
+    note bound = trim_bound[of
+        "reflected_padded_source (reflected_physical_word 5 ((five_point_two_word ^^ t) w)) 0"
+        "reflected_padded_source (reflected_physical_word 5 ((five_point_two_word ^^ t) w)) 1"]
+    show ?thesis using law bound by linarith
+  qed
+  let ?loss = "\<lambda>n. \<Sum>t<n. int (five_wake_trim (t mod 6))"
+  have prefix: "?W 0 - ?loss n \<le> ?W n \<and> ?W n \<le> ?W 0 + 2 * int n - ?loss n"
+    if "n \<le> 6" for n :: nat
+    using that
+  proof (induction n)
+    case 0 then show ?case by simp
+  next
+    case (Suc n)
+    have time: "n < 6" using Suc.prems by simp
+    have prev: "n \<le> 6" using time by simp
+    have loss: "?loss (Suc n) = ?loss n + int (five_wake_trim (n mod 6))"
+      by (rule sum.lessThan_Suc)
+    have count: "int (Suc n) = int n + 1" by simp
+    note lower = conjunct1[OF Suc.IH[OF prev]] and upper = conjunct2[OF Suc.IH[OF prev]]
+    note lo = conjunct1[OF step[OF time]] and hi = conjunct2[OF step[OF time]]
+    show ?case
+      unfolding loss count
+    proof (rule conjI)
+      show "?W 0 - (?loss n + int (five_wake_trim (n mod 6))) \<le> ?W (Suc n)"
+        using lower lo by linarith
+      show "?W (Suc n) \<le> ?W 0 + 2 * (int n + 1) - (?loss n + int (five_wake_trim (n mod 6)))"
+      proof -
+        have "?W (Suc n) \<le> ?W n + 2 - int (five_wake_trim (n mod 6))" by (rule hi)
+        also have "... \<le> (?W 0 + 2 * int n - ?loss n) + 2 - int (five_wake_trim (n mod 6))"
+          by (rule diff_right_mono, rule add_right_mono, rule upper)
+        also have "... = ?W 0 + 2 * (int n + 1) - (?loss n + int (five_wake_trim (n mod 6)))"
+          by (simp add: algebra_simps)
+        finally show ?thesis .
+      qed
+    qed
+  qed
+  have expand: "(\<Sum>j<numeral k. f j) =
+      (\<Sum>j<pred_numeral k. f j) + f (pred_numeral k)" for k and f :: "nat \<Rightarrow> int"
+    by (subst numeral_eq_Suc, rule sum.lessThan_Suc)
+  have one: "(\<Sum>j<(1::nat). f j) = f 0" for f :: "nat \<Rightarrow> int"
+    by (simp add: sum.lessThan_Suc)
+  have total: "?loss 6 = 4"
+    by (simp add: expand one five_wake_trim_def)
+  have bounds: "?W 0 - 4 \<le> ?W 6 \<and> ?W 6 \<le> ?W 0 + 8"
+    using prefix[of 6, OF order_refl] by (simp only: total; simp add: algebra_simps)
+  have room: "length (five_wake_edge 0) + clearance < length w"
+    using source high by (cases suffix) simp_all
+  show "int (length w) - 4 \<le> ?W 6" using bounds by simp
+  show "?W 6 \<le> int (length w) + 8" using bounds by simp
+  show "int (length (five_wake_edge 0) + clearance) - 4 < ?W 6"
+    using bounds room by (simp only: funpow_0 id_apply; linarith)
+qed
+
 ML \<open>
   val checked = @{thms five_wake_scan_append five_wake_scan_length five_wake_block five_wake_clear
     five_wake_blocks five_wake_conjugate five_wake_blocks_clear five_wake_phase_cases five_wake_edge_scan
@@ -561,7 +645,8 @@ ML \<open>
     five_wake_issued_horizon
     five_wake_border_image five_wake_physical_ordered_faces
     five_wake_clear_effect_admitted five_wake_clear_prefix_minimum five_wake_clear_guard_iff
-    five_wake_clear_admitted_prefix five_wake_source_admitted_faces};
+    five_wake_clear_admitted_prefix five_wake_source_admitted_faces
+    five_wake_six_pair_width_noncontact};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Untrusted ordered wake";
 \<close>
