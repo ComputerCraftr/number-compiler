@@ -100,4 +100,6 @@ session Five_Reverse_Physical_Zero_Reissue in physical_zero_reissue = Five_Rever
 
 session Five_Reverse_Physical_Interior_Readout in physical_interior_readout = Five_Reverse_Physical_Zero_Reissue +
   options [document = false, quick_and_dirty = false]
-  theories Five_Reverse_Physical_Interior_Readout
+  theories
+    Five_Reverse_Physical_Interior_Readout
+    Five_Reverse_Ordered_Wake

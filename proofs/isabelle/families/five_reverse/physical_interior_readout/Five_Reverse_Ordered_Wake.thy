@@ -1,0 +1,225 @@
+theory Five_Reverse_Ordered_Wake
+  imports Five_Reverse_Physical_Interior_Readout
+begin
+
+text \<open>The following finite source grammar has a two-digit ordered seam.
+It consumes two actual clear cells per pair; exhausting the clear budget
+provides no next-step authority. The high suffix remains an arbitrary
+physical source and is not an infinite clear exterior.\<close>
+
+fun five_wake_scan :: "nat \<Rightarrow> nat \<Rightarrow> nat list \<Rightarrow> nat list \<times> (nat \<times> nat)" where
+  "five_wake_scan a b [] = ([], (a,b))"
+| "five_wake_scan a b (c#cs) =
+    (let result = five_wake_scan b c cs in
+      (five_point_stencil a b c # fst result, snd result))"
+
+lemma five_wake_scan_append:
+  "five_wake_scan a b (xs@ys) =
+    (let first = five_wake_scan a b xs;
+         second = five_wake_scan (fst (snd first)) (snd (snd first)) ys
+     in (fst first @ fst second, snd second))"
+  by (induction xs arbitrary: a b) (simp_all add: Let_def split: prod.splits)
+
+lemma five_wake_scan_length [simp]:
+  "length (fst (five_wake_scan a b xs)) = length xs"
+  by (induction xs arbitrary: a b) (simp_all add: Let_def split: prod.splits)
+
+definition five_wake_A :: "nat list" where
+  "five_wake_A = [3,2,9,6,6,6]"
+definition five_wake_L :: "nat list" where
+  "five_wake_L = [7,0]"
+definition five_wake_word :: "nat list" where
+  "five_wake_word = five_wake_A @ five_wake_L"
+
+lemma five_wake_block:
+  "five_wake_scan 7 0 five_wake_word = (five_wake_L @ five_wake_A,(7,0))"
+  by (simp add: five_wake_word_def five_wake_A_def five_wake_L_def
+      five_point_stencil_def Let_def)
+
+lemma five_wake_clear:
+  "five_wake_scan 3 3 (replicate n 3) = (replicate n 3,(3,3))"
+  by (induction n) (simp_all add: five_point_stencil_def Let_def)
+
+lemma five_wake_blocks:
+  "five_wake_scan 7 0 (concat (replicate n five_wake_word)) =
+    (concat (replicate n (five_wake_L @ five_wake_A)),(7,0))"
+  by (induction n)
+    (simp_all add: five_wake_scan_append five_wake_block Let_def)
+
+lemma five_wake_conjugate:
+  "concat (replicate n (five_wake_L @ five_wake_A)) @ five_wake_L =
+    five_wake_L @ concat (replicate n five_wake_word)"
+  by (induction n) (simp_all add: five_wake_word_def append_assoc)
+
+lemma five_wake_blocks_clear:
+  "five_wake_scan 7 0 (concat (replicate n five_wake_word) @
+      [3,3] @ replicate m 3) =
+    (five_wake_L @ concat (replicate n five_wake_word) @ replicate m 3,(3,3))"
+proof -
+  have first: "five_wake_scan 7 0 ([3,3] @ replicate m 3) = (five_wake_L @ replicate m 3,(3,3))"
+    by (simp add: five_wake_L_def five_point_stencil_def Let_def five_wake_clear)
+  note link = arg_cong[OF five_wake_conjugate[of n], where f="\<lambda>w. w @ replicate m 3"]
+  show ?thesis
+    apply (subst five_wake_scan_append)
+    using link by (simp only: five_wake_blocks first Let_def fst_conv snd_conv append_assoc)
+qed
+
+definition five_wake_edge :: "nat \<Rightarrow> nat list" where
+  "five_wake_edge p =
+    [[5,1,2,9,6,6,6,7,0], [0,6,2] @ five_wake_word, [5,6,5,0] @ five_wake_word,
+      [0,1,4,6,7,0] @ five_wake_word, [5,8,6,6,7,0] @ five_wake_word,
+      [0,6,9,6,6,6,7,0] @ five_wake_word] ! p"
+
+definition five_wake_trim :: "nat \<Rightarrow> nat" where
+  "five_wake_trim p = [0,1,0,2,0,1] ! p"
+
+lemma five_wake_phase_cases:
+  fixes p :: nat
+  assumes "p < 6"
+  shows "p=0 \<or> p=1 \<or> p=2 \<or> p=3 \<or> p=4 \<or> p=5"
+  using assms by arith
+
+lemma five_wake_edge_scan:
+  assumes "p < 6"
+  shows "five_wake_scan 0 0 (five_wake_edge p) =
+    (replicate (five_wake_trim p) 0 @
+      take (length (five_wake_edge ((p+1) mod 6))-2)
+        (five_wake_edge ((p+1) mod 6)) @
+      (if p=5 then five_wake_L @ five_wake_A else []), (7,0))"
+proof -
+  have two: "replicate 2 (0::nat) = [0,0]" by (simp add: numeral_eq_Suc)
+  show ?thesis using five_wake_phase_cases[OF assms]
+    by (elim disjE; simp add: five_wake_edge_def five_wake_trim_def five_wake_word_def
+        five_wake_A_def five_wake_L_def five_point_stencil_def Let_def two)
+qed
+
+lemma five_wake_edge_end:
+  assumes "p < 6"
+  shows "take (length (five_wake_edge p)-2) (five_wake_edge p) @ five_wake_L = five_wake_edge p"
+  using five_wake_phase_cases[OF assms]
+  by (elim disjE; simp add: five_wake_edge_def five_wake_word_def five_wake_A_def five_wake_L_def)
+
+lemma five_wake_edge_trim:
+  assumes "p < 6"
+  shows "five_point_trim (five_wake_edge p ! 0) (five_wake_edge p ! 1) = five_wake_trim p"
+  using five_wake_phase_cases[OF assms]
+  by (elim disjE; simp add: five_wake_edge_def five_wake_trim_def five_wake_word_def
+      five_wake_A_def five_wake_L_def five_point_trim_def)
+
+theorem five_wake_finite_scan:
+  assumes phase: "p < 6"
+  shows "five_wake_scan 0 0
+      (five_wake_edge p @ concat (replicate k five_wake_word) @ [3,3] @ replicate m 3) =
+    (replicate (five_wake_trim p) 0 @ five_wake_edge ((p+1) mod 6) @
+      concat (replicate (k + (if p=5 then 1 else 0)) five_wake_word) @ replicate m 3,(3,3))"
+proof -
+  have next_phase: "(p+1) mod 6 < 6" by simp
+  have finish: "take (length (five_wake_edge ((p+1) mod 6))-2)
+      (five_wake_edge ((p+1) mod 6)) @ five_wake_L = five_wake_edge ((p+1) mod 6)"
+    by (rule five_wake_edge_end[OF next_phase])
+  let ?E = "five_wake_edge ((p+1) mod 6)"
+  let ?U = "take (length ?E - 2) ?E"
+  let ?R = "concat (replicate k five_wake_word) @ replicate m 3"
+  have rest: "?U @ (if p=5 then five_wake_L @ five_wake_A else []) @ five_wake_L @ ?R =
+      ?E @ concat (replicate (k + (if p=5 then 1 else 0)) five_wake_word) @ replicate m 3"
+  proof (cases "p=5")
+    case True
+    have suffix: "?U @ five_wake_L @ five_wake_word @ ?R = ?E @ five_wake_word @ ?R"
+      by (subst append_assoc[symmetric], subst finish, rule refl)
+    show ?thesis using True suffix by (simp add: five_wake_word_def append_assoc)
+  next
+    case False
+    have suffix: "?U @ five_wake_L @ ?R = ?E @ ?R"
+      by (subst append_assoc[symmetric], subst finish, rule refl)
+    show ?thesis using False suffix by simp
+  qed
+  show ?thesis
+    apply (subst five_wake_scan_append)
+    apply (simp only: five_wake_edge_scan[OF phase] Let_def fst_conv snd_conv five_wake_blocks_clear)
+    by (simp only: append_assoc rest)
+qed
+
+lemma five_wake_scan_digit:
+  assumes "i < length xs"
+  shows "fst (five_wake_scan a b xs) ! i =
+    five_point_stencil (if i=0 then a else if i=1 then b else xs ! (i-2))
+      (if i=0 then b else xs ! (i-1)) (xs ! i)"
+  using assms
+proof (induction xs arbitrary: a b i)
+  case Nil then show ?case by simp
+next
+  case (Cons c cs)
+  show ?case
+  proof (cases i)
+    case 0 then show ?thesis by (simp add: Let_def split: prod.splits)
+  next
+    case (Suc j)
+    have less: "j < length cs" using Suc Cons.prems by simp
+    note digit = Cons.IH[OF less, of b c]
+    show ?thesis using Suc digit
+      by (cases j) (simp_all add: Let_def numeral_eq_Suc)
+  qed
+qed
+
+lemma five_wake_scan_fringe:
+  assumes "i < length xs"
+  shows "fst (five_wake_scan 0 0 xs) ! i = five_clearance_step (fringe_cell xs) (int i)"
+proof -
+  have read_back: "fringe_cell xs (int i - int d) =
+      (if i < d then 0 else xs ! (i-d))" for d :: nat
+  proof (cases "i < d")
+    case True then show ?thesis by (simp add: fringe_cell_def)
+  next
+    case False
+    have inside: "i-d < length xs" using assms by arith
+    have offset: "int i - int d = int (i-d)" using False by simp
+    show ?thesis by (simp only: offset fringe_cell_nat reflected_padded_source_def
+        inside False if_True if_False)
+  qed
+  have prev: "i < 2 \<longleftrightarrow> i=0 \<or> i=1" by arith
+  show ?thesis
+    unfolding five_clearance_step_def
+    using five_wake_scan_digit[OF assms, of 0 0] read_back[of 0] read_back[of 1] read_back[of 2] assms
+    by (cases "i=0"; cases "i=1"; simp add: prev)
+qed
+
+theorem five_wake_finite_physical:
+  fixes p k m :: nat and suffix :: "nat list"
+  fixes source target w :: "nat list"
+  defines "source \<equiv> five_wake_edge p @ concat (replicate k five_wake_word) @ [3,3] @ replicate m 3"
+    and "target \<equiv> five_wake_edge ((p+1) mod 6) @
+      concat (replicate (k + (if p=5 then 1 else 0)) five_wake_word) @ replicate m 3"
+    and "w \<equiv> source @ suffix"
+  assumes phase: "p < 6" and dec: "reflected_decimal w"
+    and border: "five_point_border (reflected_padded_source w 0) (reflected_padded_source w 1)"
+    and actual_trim: "five_point_trim (reflected_padded_source w 0) (reflected_padded_source w 1) = five_wake_trim p"
+    and j: "j < length target"
+  shows "fringe_cell (five_point_two_word w) (int j) = target ! j"
+proof -
+  have scan: "five_wake_scan 0 0 source = (replicate (five_wake_trim p) 0 @ target,(3,3))"
+    unfolding source_def target_def by (rule five_wake_finite_scan[OF phase])
+  have lengths: "length source = five_wake_trim p + length target"
+    using arg_cong[OF scan, where f="\<lambda>q. length (fst q)"] by simp
+  have index: "j + five_wake_trim p < length source" using j lengths by arith
+  have source_scan: "fst (five_wake_scan 0 0 source) ! (j + five_wake_trim p) = target ! j"
+    using scan j by (simp add: nth_append)
+  have source_prefix: "fst (five_wake_scan 0 0 w) ! (j + five_wake_trim p) = target ! j"
+    unfolding w_def using source_scan index
+    by (simp add: five_wake_scan_append Let_def nth_append split: prod.splits)
+  have within: "j + five_wake_trim p < length w" using index unfolding w_def by simp
+  have raw: "five_clearance_step (fringe_cell w) (int (j + five_wake_trim p)) = target ! j"
+    using five_wake_scan_fringe[OF within] source_prefix by simp
+  show ?thesis
+    using fringe_two_word[OF dec border actual_trim[symmetric], of "int j"] raw
+    by (simp add: five_clearance_step_def algebra_simps)
+qed
+
+ML \<open>
+  val checked = @{thms five_wake_scan_append five_wake_scan_length five_wake_block five_wake_clear
+    five_wake_blocks five_wake_conjugate five_wake_blocks_clear five_wake_phase_cases five_wake_edge_scan
+    five_wake_edge_end five_wake_edge_trim five_wake_finite_scan
+    five_wake_scan_digit five_wake_scan_fringe five_wake_finite_physical};
+  val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
+    then () else error "Untrusted ordered wake";
+\<close>
+end
