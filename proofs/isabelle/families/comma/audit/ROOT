@@ -387,7 +387,7 @@ session Comma_Physical_Depth_Marker in "comma_physical_depth_marker" = Comma_Phy
 session Comma_Physical_Cycle_Selection in "comma_physical_cycle_selection" = Comma_Physical_Fork_Choice +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Symbolic_Source_Cycle_Physical
-  theories Comma_Physical_Cycle_Selection
+  theories Comma_Physical_Cycle_Selection Comma_Bounded_Source_Trace
 
 session Comma_Source_Cycle_Selection in "comma_source_cycle_selection" = Comma_Symbolic_Source_Live_Cycle_Assembly +
   options [document = false, quick_and_dirty = false]

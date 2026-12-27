@@ -1,5 +1,6 @@
 theory Comma_Source_Cycle_Closure
   imports Comma_Source_Cycle_Marker_Selection.Comma_Source_Cycle_Marker_Selection
+    Comma_Physical_Cycle_Selection.Comma_Bounded_Source_Trace
 begin
 
 text \<open>Restrict the semantic child relation to the checked source cycle.
@@ -184,9 +185,78 @@ proof -
   show ?thesis using bounded unfolding comma_literal_unbounded_def by blast
 qed
 
+text \<open>The physical sibling's literal bound supplies its own semantic
+macro domains by well-founded induction, preserving both ordered children.\<close>
+
+theorem comma_source_cycle_other_child_terminates:
+  fixes q following other :: comma_boundary_state
+  assumes pair: "((q,crossings,digit),(following,next_crossings,next_digit)) \<in>
+      set (zip comma_source_live_cycle_candidate
+        (tl comma_source_live_cycle_candidate @ [hd comma_source_live_cycle_candidate]))"
+    and child: "other \<in> set (comma_semantic_total_children q)"
+    and different: "other \<noteq> following"
+  shows "comma_all_branches_terminate comma_semantic_total_children other"
+proof -
+  have step: "comma_point_cycle_step (q,crossings,digit) (following,next_crossings,next_digit)"
+    using comma_source_live_cycle_checked pair
+    by (auto simp: comma_point_cycle_trace_obligations_def list_all_iff)
+  have valid_q: "comma_boundary_valid q"
+    using step by (auto simp: comma_point_cycle_step_def Let_def split: prod.splits)
+  have trace: "comma_source_point_trace (snd (snd q)) (comma_finite_initial q)
+      crossings (Comma_Terminal_Fork digit)"
+    using step by (auto simp: comma_point_cycle_step_def Let_def split: prod.splits)
+  have domain: "comma_semantic_macro_defined q"
+    by (rule comma_source_trace_total_boundary(1)[OF valid_q trace])
+  have valid: "comma_boundary_valid other"
+    using comma_semantic_total_children_valid[OF domain valid_q] child by blast
+  let ?p = "comma_boundary_sample_exponent other"
+  note sample = comma_boundary_sample_admitted[OF valid]
+  have phase: "?p mod 924 = snd (snd other)"
+    using sample(2) by (cases other; simp split: prod.splits)
+  obtain B where bound: "\<And>weight target. B \<le> weight \<Longrightarrow>
+      \<not> comma_literal_path weight (comma_boundary_value other ?p) target"
+    using comma_source_cycle_other_child_literal_bounded[OF pair child different sample(1) phase]
+    by blast
+  show ?thesis by (rule comma_literal_bounded_boundary_terminates[where B=B, OF valid sample(1) phase])
+    (rule bound, assumption)
+qed
+
+theorem comma_cycle_unique_nonterminating_child:
+  assumes member: "comma_cycle_source_member q"
+  shows "\<exists>!r. r \<in> set (comma_semantic_total_children q) \<and>
+    \<not> comma_all_branches_terminate comma_semantic_total_children r"
+proof -
+  obtain n d r k e where pair: "((q,n,d),(r,k,e)) \<in> set (zip comma_source_live_cycle_candidate
+      (tl comma_source_live_cycle_candidate @ [hd comma_source_live_cycle_candidate]))"
+    and step: "comma_point_cycle_step (q,n,d) (r,k,e)"
+    and following: "comma_cycle_source_member r"
+    by (rule comma_cycle_source_edge[OF member])
+  note children = comma_source_cycle_ordered_physical_children[OF pair]
+  have child: "r \<in> set (comma_semantic_total_children q)"
+    using step by (cases r; auto simp: children comma_point_cycle_step_def Let_def split: prod.splits)
+  show ?thesis
+  proof (rule ex1I[where a=r])
+    show "r \<in> set (comma_semantic_total_children q) \<and>
+        \<not> comma_all_branches_terminate comma_semantic_total_children r"
+      by (rule conjI[OF child comma_cycle_source_nontermination[OF following]])
+  next
+    fix s
+    assume live: "s \<in> set (comma_semantic_total_children q) \<and>
+        \<not> comma_all_branches_terminate comma_semantic_total_children s"
+    show "s=r"
+    proof (rule ccontr)
+      assume "s \<noteq> r"
+      then have "comma_all_branches_terminate comma_semantic_total_children s"
+        by (rule comma_source_cycle_other_child_terminates[OF pair live[THEN conjunct1]])
+      with live show False by simp
+    qed
+  qed
+qed
+
 ML \<open>
   val checked = @{thms comma_cycle_source_unique_successor comma_cycle_source_nontermination
-    comma_source_cycle_other_child_literal_bounded};
+    comma_source_cycle_other_child_literal_bounded
+    comma_source_cycle_other_child_terminates comma_cycle_unique_nonterminating_child};
   val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
     "Source cycle semantic closure" checked;
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
