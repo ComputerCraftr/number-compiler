@@ -22,14 +22,14 @@ def require_clangxx() -> str:
     return compiler
 
 
-def clang_ast(
+def _clang_stream(
     filter_name: str,
     *,
     source: str,
     source_text: str | None = None,
     cwd: Path | None = None,
     timeout: int = 20,
-) -> dict[str, Any]:
+) -> bytes:
     """Inspect a file or stdin using Clang's typed JSON AST."""
     if (source == "-") != (source_text is not None):
         raise ValueError("stdin requires source text and file input does not")
@@ -49,14 +49,28 @@ def clang_ast(
     )
     result = subprocess.run(
         command,
-        input=source_text,
+        input=source_text.encode() if source_text is not None else None,
         cwd=cwd,
-        text=True,
         check=True,
         capture_output=True,
         timeout=timeout,
     )
-    parsed: object = json.loads(result.stdout)
+    return result.stdout
+
+
+def clang_ast(
+    filter_name: str,
+    *,
+    source: str,
+    source_text: str | None = None,
+    cwd: Path | None = None,
+    timeout: int = 20,
+) -> dict[str, Any]:
+    """Inspect a file or stdin using Clang's typed JSON AST."""
+    stream = _clang_stream(
+        filter_name, source=source, source_text=source_text, cwd=cwd, timeout=timeout
+    )
+    parsed: object = json.loads(stream)
     if not isinstance(parsed, dict):
         raise ValueError("Clang returned a non-object AST")
     parsed_dict = cast(dict[object, Any], parsed)
@@ -128,21 +142,7 @@ def xor_source_constructors(cwd: Path, source: str) -> dict[str, dict[str, Any]]
     """Read both exact constructor overloads from a real concatenated Clang stream."""
     from devtools.clang_carry_compiler import select_xor_declaration
 
-    stream = subprocess.run(
-        [
-            require_clangxx(),
-            CXX_STANDARD,
-            "-fsyntax-only",
-            "-Xclang",
-            "-ast-dump=json",
-            "-Xclang",
-            "-ast-dump-filter=xor_rational_query::Source::Source",
-            source,
-        ],
-        cwd=cwd,
-        check=True,
-        capture_output=True,
-    ).stdout
+    stream = _clang_stream("xor_rational_query::Source::Source", source=source, cwd=cwd)
     return {
         name: select_xor_declaration(
             stream, "CXXConstructorDecl", "Source", signature=signature
@@ -155,3 +155,23 @@ def xor_source_constructors(cwd: Path, source: str) -> dict[str, dict[str, Any]]
             ),
         )
     }
+
+
+def xor_entry_capture(
+    root: Path, source: str
+) -> tuple[bytes, dict[str, dict[str, Any]]]:
+    """Share actual source overloads, range constants and whole-digit storage."""
+    from devtools.clang_carry_compiler import select_xor_declaration
+
+    raw = _clang_stream("xor_rational_query::issue", source=source, cwd=root)
+    entry = {
+        name: select_xor_declaration(raw, "FunctionDecl", name)
+        for name in ("issue", "issue_root")
+    }
+    for name in ("max_band", "max_whole", "max_lower"):
+        entry[name] = clang_ast(f"xor_rational_query::{name}", source=source, cwd=root)
+    entry["set_whole"] = clang_ast(
+        "xor_rational_query::Source::set_whole", source=source, cwd=root
+    )
+    entry.update(xor_source_constructors(root, source))
+    return raw, entry

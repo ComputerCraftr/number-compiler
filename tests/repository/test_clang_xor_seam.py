@@ -105,38 +105,12 @@ def test_actual_xor_seam_and_mutations() -> None:
 
 
 def test_entry_capture_actual_declarations_and_mutations() -> None:
-    import subprocess
-
     from devtools.clang_carry_compiler import select_xor_declaration
     from devtools.verification.clang_xor_seam import verify_xor_entry_capture
-    from tests.support.native_cpp import require_clangxx, xor_source_constructors
+    from tests.support.native_cpp import xor_entry_capture
 
     root = Path(__file__).resolve().parents[2]
-    raw = subprocess.run(
-        [
-            require_clangxx(),
-            "-std=c++20",
-            "-fsyntax-only",
-            "-Xclang",
-            "-ast-dump=json",
-            "-Xclang",
-            "-ast-dump-filter=xor_rational_query::issue",
-            _QUERY,
-        ],
-        cwd=root,
-        check=True,
-        capture_output=True,
-    ).stdout
-    entry = {
-        name: select_xor_declaration(raw, "FunctionDecl", name)
-        for name in ("issue", "issue_root")
-    }
-    for name in ("max_band", "max_whole", "max_lower"):
-        entry[name] = clang_ast(f"xor_rational_query::{name}", source=_QUERY, cwd=root)
-    entry["set_whole"] = clang_ast(
-        "xor_rational_query::Source::set_whole", source=_QUERY, cwd=root
-    )
-    entry.update(xor_source_constructors(root, _QUERY))
+    raw, entry = xor_entry_capture(root, _QUERY)
     verify_xor_entry_capture(entry)
     with pytest.raises(ValueError, match="expected one"):
         select_xor_declaration(raw, "FunctionDecl", "missing")

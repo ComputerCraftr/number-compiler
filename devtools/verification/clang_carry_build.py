@@ -28,6 +28,10 @@ from devtools.verification.clang_xor_caller_hol import (
     XOR_CALLER_TEMPLATE,
     render_xor_caller_theory,
 )
+from devtools.verification.clang_xor_source_hol import (
+    XOR_WHOLE_TEMPLATE,
+    render_xor_whole_theory,
+)
 from devtools.verification.clang_xor_word_hol import render_octal_word_theory
 from devtools.verification.clang_xor_word_join import verify_xor_binding_capture
 
@@ -167,10 +171,17 @@ def main() -> int:
             xor_projection["caller_theory_sha256"] = hashlib.sha256(
                 caller_theory.encode()
             ).hexdigest()
+            whole_theory = render_xor_whole_theory(
+                (source / XOR_WHOLE_TEMPLATE).read_text(), xor_projection["entry_ast"]
+            )
+            xor_projection["whole_theory_sha256"] = hashlib.sha256(
+                whole_theory.encode()
+            ).hexdigest()
             if contains_volatile_reference(json.dumps(xor_projection)):
                 raise ValueError("XOR evidence contains a volatile path")
             (output / "XOR_Imported_Word_Row.thy").write_text(theory)
             (output / "XOR_Imported_Caller.thy").write_text(caller_theory)
+            (output / "XOR_Imported_Whole_Loop.thy").write_text(whole_theory)
             portable["xor_binding"] = xor_projection
         if (
             verification.get("wheel_sha256") != portable["wheel_sha256"]

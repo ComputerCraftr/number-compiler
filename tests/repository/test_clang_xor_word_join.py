@@ -10,10 +10,9 @@ from typing import Any
 
 import pytest
 
-from devtools.clang_carry_compiler import select_xor_declaration
 from devtools.verification import clang_xor_word_join as join
 from devtools.verification.clang_xor_word_ast import elaborate_octal_one_row
-from tests.support.native_cpp import clang_ast, require_clangxx, xor_source_constructors
+from tests.support.native_cpp import clang_ast, require_clangxx, xor_entry_capture
 
 _SOURCE = "src/number_compiler/kernels/native_reverse/bindings.cpp"
 _HEADER = "src/number_compiler/kernels/native_reverse/octal_word_action.hpp"
@@ -61,31 +60,7 @@ def test_xor_binding_join_rejects_tampering(
             "ARCHFLAGS",
         )
     }
-    issue_stream = subprocess.run(
-        [
-            str(compiler),
-            "-std=c++20",
-            "-fsyntax-only",
-            "-Xclang",
-            "-ast-dump=json",
-            "-Xclang",
-            "-ast-dump-filter=xor_rational_query::issue",
-            _QUERY,
-        ],
-        cwd=root,
-        check=True,
-        capture_output=True,
-    ).stdout
-    entry = {
-        name: select_xor_declaration(issue_stream, "FunctionDecl", name)
-        for name in ("issue", "issue_root")
-    }
-    for name in ("max_band", "max_whole", "max_lower"):
-        entry[name] = clang_ast(f"xor_rational_query::{name}", source=_QUERY, cwd=root)
-    entry["set_whole"] = clang_ast(
-        "xor_rational_query::Source::set_whole", source=_QUERY, cwd=root
-    )
-    entry.update(xor_source_constructors(root, _QUERY))
+    _, entry = xor_entry_capture(root, _QUERY)
     record: dict[str, Any] = {
         "schema": 1,
         "invocation_nonce": "nonce",
