@@ -201,10 +201,23 @@ if "_reverse_quotients" in requested:
                     "reflected_multiply_engine.cpp",
                 )
             ],
-            depends=[shared_hash, shared_word, shared_init]
+            depends=[
+                shared_hash,
+                shared_word,
+                shared_init,
+                "src/number_compiler/kernels/native_common/certified_affine_root.hpp",
+                "src/number_compiler/kernels/native_common/certified_root.hpp",
+                "src/number_compiler/kernels/native_common/certified_pi.hpp",
+                "src/number_compiler/kernels/native_common/small_integer_root.hpp",
+                "src/number_compiler/kernels/native_common/unsigned_limbs.hpp",
+            ]
             + [
                 source + name
                 for name in (
+                    "xor_affine_binding.hpp",
+                    "xor_root_source.hpp",
+                    "xor_rational_query.hpp",
+                    "xor_pi_binding.hpp",
                     "causal_add.hpp",
                     "small_radix.hpp",
                     "octal_word_action.hpp",

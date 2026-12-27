@@ -1,4 +1,5 @@
 #include "../native_common/module_init.h"
+#include "xor_affine_binding.hpp"
 #include <Python.h>
 
 #include "causal_add.hpp"
@@ -860,6 +861,12 @@ PyObject *xor_root_query_action(PyObject * /*unused*/, PyObject *args) {
 }
 
 PyMethodDef methods[] = {
+    {
+        "xor_affine_query_action",
+        xor_affine_binding::call<xor_query_bands, translate_exception>,
+        METH_VARARGS,
+        "Propose a bounded independently checked affine-root query.",
+    },
     {
         "xor_pi_query_action",
         xor_pi_binding::call<xor_query_bands, translate_exception>,

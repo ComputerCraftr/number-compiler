@@ -8,6 +8,10 @@ from typing import cast
 
 from number_compiler.arithmetic.fields.certified_floor_cache import PiFloorCheck
 from number_compiler.arithmetic.fields.certified_pi import PiOffset
+from number_compiler.arithmetic.fields.certified_real import (
+    AffineRoot,
+    certified_scaled_floor,
+)
 from number_compiler.resources.budget_exhausted import BudgetExhausted
 from number_compiler.sequences.double_reverse.radix_window import (
     RootSeed,
@@ -293,8 +297,92 @@ def pi_query(
     )
 
 
+def affine_query(
+    source: object,
+    multiplier: int,
+    high: int,
+    fraction: int,
+    bits: int,
+    work: int,
+    max_tail: int,
+) -> tuple[int, int, tuple[int, ...], int | None] | None:
+    """Propose a bounded (a + sqrt(c))/d source; the witness remains independent."""
+    if (
+        os.environ.get("NUMBER_COMPILER_EXPERIMENTAL_XOR_ROOT_QUERY") != "1"
+        or type(source) is not AffineRoot
+        or source.b != 1
+        or source.a > 15
+        or source.c > 255
+        or source.d > 15
+        or multiplier not in (2, 3)
+        or not 1 <= high <= 20
+        or not 1 <= fraction <= 24
+        or bits < 256
+        or work < 100_000
+        or not 8 <= max_tail <= 512
+    ):
+        return None
+    from number_compiler.kernels import octal_word_module
+
+    kernel = getattr(octal_word_module(), "xor_affine_query_action", None)
+    if not callable(kernel):
+        return None
+    packet = kernel(source.a, source.c, source.d, high, fraction, max_tail, multiplier)
+    if packet is None:
+        return None
+    (
+        raw_bands,
+        limit,
+        source_digits,
+        selected,
+        integer,
+        whole,
+        refinements,
+        divisions,
+        chunks,
+        root_digits,
+        trials,
+        limb_ops,
+        anchor_trials,
+    ) = _fields(packet, 13)
+    if (
+        type(whole) is not int
+        or not 0 <= whole <= 30
+        or type(refinements) is not int
+        or not 2 <= refinements <= 4
+        or type(divisions) is not int
+        or not 1 <= divisions <= 100
+        or type(chunks) is not int
+        or chunks != 6 * divisions
+        or type(root_digits) is not int
+        or root_digits != source_digits
+        or type(trials) is not int
+        or not root_digits <= trials <= 8 * root_digits
+        or type(limb_ops) is not int
+        or limb_ops != 8 * root_digits + 6 * trials
+        or type(anchor_trials) is not int
+        or anchor_trials != 4
+    ):
+        raise ValueError("invalid native XOR affine source accounting")
+    return _checked_query(
+        source,
+        multiplier,
+        high,
+        fraction,
+        bits,
+        work,
+        max_tail,
+        whole,
+        raw_bands,
+        limit,
+        source_digits,
+        selected,
+        integer,
+    )
+
+
 def _checked_query(
-    source: Fraction | RootSeed | PiOffset,
+    source: Fraction | RootSeed | PiOffset | AffineRoot,
     multiplier: int,
     high: int,
     fraction: int,
@@ -322,22 +410,25 @@ def _checked_query(
     ):
         raise ValueError("invalid native XOR query geometry")
 
-    pi_costs: dict[int, int] = {}
+    real_costs: dict[int, int] = {}
     pi_floor = PiFloorCheck(source, bits) if type(source) is PiOffset else None
 
-    def pi_cost(precision: int) -> int:
-        if precision not in pi_costs:
+    def real_cost(precision: int) -> int:
+        if precision not in real_costs:
             total = 0
 
             def charge_pi(units: int) -> None:
                 nonlocal total
                 total += units
 
-            if type(source) is not PiOffset or pi_floor is None:
-                raise TypeError("pi cost requires pi source")
-            pi_floor.read(source, precision, bits, charge_pi, radix=8)
-            pi_costs[precision] = total
-        return pi_costs[precision]
+            if type(source) is PiOffset and pi_floor is not None:
+                pi_floor.read(source, precision, bits, charge_pi, radix=8)
+            elif type(source) is AffineRoot:
+                certified_scaled_floor(source, precision, bits, charge_pi, radix=8)
+            else:
+                raise TypeError("real cost requires a supported source")
+            real_costs[precision] = total
+        return real_costs[precision]
 
     root_canonicality = (
         RootCanonicalityCheck(source, bits) if type(source) is RootSeed else None
@@ -391,9 +482,9 @@ def _checked_query(
                 + len(raw_fraction) * (source.denominator.bit_length() + 9)
                 + (source.denominator.bit_length() ** 2 if multiplier == 3 else 0)
             )
-        elif isinstance(source, PiOffset):
+        elif isinstance(source, (PiOffset, AffineRoot)):
             if len(raw_fraction) not in (8, 16, 32):
-                raise ValueError("native XOR pi precision differs")
+                raise ValueError("native XOR real precision differs")
             # The independent witness below measures the actual source cost.
             expected_work = None
         else:
@@ -443,23 +534,23 @@ def _checked_query(
             charge=charge,
             _root_canonicality=root_canonicality,
             _pi_floor=pi_floor,
-            _pi_cost_observer=pi_costs.__setitem__
-            if isinstance(source, PiOffset)
+            _pi_cost_observer=real_costs.__setitem__
+            if isinstance(source, (PiOffset, AffineRoot))
             else None,
         )
-        if isinstance(source, PiOffset):
+        if isinstance(source, (PiOffset, AffineRoot)):
             expected_work = (
                 common_work
                 + len(raw_fraction)
-                + pi_cost(0)
+                + real_cost(0)
                 + sum(
-                    pi_cost(precision)
+                    real_cost(precision)
                     for precision in (8, 16, 32)
                     if precision <= len(raw_fraction)
                 )
             )
             if issuer_work != expected_work:
-                raise ValueError("native XOR pi issuer charge differs")
+                raise ValueError("native XOR real issuer charge differs")
         if index == 1:
             charge(width + high + 1)
             if type(checked_start) is not int or not 0 <= checked_start < multiplier:

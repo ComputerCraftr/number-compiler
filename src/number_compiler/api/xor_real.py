@@ -7,7 +7,7 @@ from fractions import Fraction
 
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 from number_compiler.arithmetic.fields.certified_pi import PiOffset
-from number_compiler.arithmetic.fields.certified_real import CertifiedReal
+from number_compiler.arithmetic.fields.certified_real import AffineRoot, CertifiedReal
 from number_compiler.resources.budget_exhausted import BudgetExhausted
 from number_compiler.sequences.double_reverse.radix_window import RootSeed
 from number_compiler.sequences.xor_rev8.fixed_marker_band import (
@@ -122,6 +122,15 @@ class XorRealValue:
             )
 
             native_query = root_query
+        elif (
+            type(self.source) is AffineRoot
+            and os.environ.get("NUMBER_COMPILER_EXPERIMENTAL_XOR_ROOT_QUERY") == "1"
+        ):
+            from number_compiler.sequences.xor_rev8.fixed_marker_native_query import (
+                affine_query,
+            )
+
+            native_query = affine_query
         elif (
             type(self.source) is PiOffset
             and os.environ.get("NUMBER_COMPILER_EXPERIMENTAL_XOR_PI_QUERY") == "1"

@@ -486,6 +486,18 @@ def pi_trace_child(arguments: list[str]) -> None:
     raise SystemExit(result)
 
 
+def compare_real_console(
+    command: list[str], *, flag: str, child: str
+) -> tuple[str, dict[str, int], int, int]:
+    run = partial(run_console, flag=flag, child=child)
+    off = run(command, False)
+    on = run(command, True)
+    traced = run(command, True, traced=True)
+    if off[0] != 0 or off[:2] != on[:2] or on[:2] != traced[:2]:
+        raise ValueError("installed XOR real output differs")
+    return on[1], json.loads(traced[2].splitlines()[-1]), off[3], on[3]
+
+
 def pi_main() -> None:
     from number_compiler.arithmetic.fields.certified_pi import PiOffset
 
@@ -498,13 +510,10 @@ def pi_main() -> None:
     records: list[dict[str, object]] = []
     for family in ("xor2rev8", "xor3rev8"):
         command = cli_args("120+pi", family)
-        off = run_pi(command, False)
-        on = run_pi(command, True)
-        traced = run_pi(command, True, traced=True)
-        counts = json.loads(traced[2].splitlines()[-1])
-        if off[0] != 0 or off[:2] != on[:2] or on[:2] != traced[:2]:
-            raise ValueError("installed XOR pi output differs")
-        packet = json.loads(on[1])
+        payload, counts, off_ns, on_ns = compare_real_console(
+            command, flag=flag, child="--traced-pi-child"
+        )
+        packet = json.loads(payload)
         expected = (
             (277, "551633205051367512517517")
             if family == "xor2rev8"
@@ -547,11 +556,77 @@ def pi_main() -> None:
             {
                 "family": family,
                 "counts": counts,
-                "cold_off_ns": off[3],
-                "cold_on_ns": on[3],
+                "cold_off_ns": off_ns,
+                "cold_on_ns": on_ns,
                 "warm_ns": warm,
             }
         )
+    print(json.dumps({"mode": args.mode, "cases": records}, sort_keys=True))
+
+
+def affine_trace_child(arguments: list[str]) -> None:
+    """Trace the installed affine source entry and its independent checks."""
+    console = str(Path(sys.executable).with_name("number-compiler"))
+    calls = {"native": 0, "checks": 0}
+
+    def profile(frame: FrameType, event: str, arg: object) -> None:
+        if (
+            event == "c_call"
+            and getattr(arg, "__name__", "") == "xor_affine_query_action"
+        ):
+            calls["native"] += 1
+        if event == "call" and frame.f_code.co_name == "check_fixed_marker_witness":
+            calls["checks"] += 1
+
+    result = profile_console(console, arguments, profile, calls, octal_word_module)
+    raise SystemExit(result)
+
+
+def affine_main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--mode", choices=("native", "pure"), required=True)
+    args = parser.parse_args()
+    native = installed_inventory(args.mode, "xor_affine_query_action")
+    run_affine = partial(run_console, flag=_ROOT_FLAG, child="--traced-affine-child")
+    os.environ.pop("NUMBER_COMPILER_EXPERIMENTAL_XOR_PI_QUERY", None)
+    records: list[dict[str, object]] = []
+    for family in ("xor2rev8", "xor3rev8"):
+        for seed in ("phi", "sqrt(2)", "e", "120+pi", "997+pi"):
+            command = [family, "--seed", seed, "--nth", "2", "--format", "json"]
+            _, counts, off_ns, on_ns = compare_real_console(
+                command, flag=_ROOT_FLAG, child="--traced-affine-child"
+            )
+            hit = native and seed == "phi"
+            if counts["native"] != int(hit) or (hit and counts["checks"] != 3):
+                raise ValueError("installed affine source or witness count differs")
+            records.append(
+                {
+                    "family": family,
+                    "seed": seed,
+                    "counts": counts,
+                    "cold_off_ns": off_ns,
+                    "cold_on_ns": on_ns,
+                }
+            )
+        for extra, status in (
+            (("--max-state-bits", "255"), 0),
+            (("--xor-max-cut-work", "1"), 2),
+            (("--xor-tail-limit", "1"), 2),
+        ):
+            command = [
+                family,
+                "--seed",
+                "phi",
+                "--nth",
+                "2",
+                "--format",
+                "json",
+                *extra,
+            ]
+            off = run_affine(command, False)
+            on = run_affine(command, True)
+            if off[0] != status or off[:2] != on[:2]:
+                raise ValueError("installed affine refusal differs")
     print(json.dumps({"mode": args.mode, "cases": records}, sort_keys=True))
 
 
@@ -562,10 +637,15 @@ if __name__ == "__main__":
         if cli_main(cli_args("1/7")) != 0:
             raise AssertionError("rational source query failed")
         check_imports()
+    elif len(sys.argv) > 1 and sys.argv[1] == "--traced-affine-child":
+        affine_trace_child(sys.argv[2:])
     elif len(sys.argv) > 1 and sys.argv[1] == "--traced-root-child":
         root_trace_child(sys.argv[2:])
     elif len(sys.argv) > 1 and sys.argv[1] == "--traced-pi-child":
         pi_trace_child(sys.argv[2:])
+    elif len(sys.argv) > 2 and sys.argv[1:3] == ["--kind", "affine"]:
+        del sys.argv[1:3]
+        affine_main()
     elif len(sys.argv) > 2 and sys.argv[1:3] == ["--kind", "pi"]:
         del sys.argv[1:3]
         pi_main()
