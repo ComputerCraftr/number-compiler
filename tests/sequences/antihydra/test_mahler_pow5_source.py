@@ -1,6 +1,7 @@
 """Independent decimal and authority checks for the finite CF source."""
 
 from dataclasses import replace
+from unittest.mock import patch
 
 import pytest
 
@@ -100,17 +101,57 @@ def test_rows_and_ordered_intervals_match_integer_oracle(shared: bool) -> None:
 def test_suffix_clock_does_not_walk_source_digits(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    from number_compiler.sequences.antihydra import mahler_cf_low_period
+
     with Pow5CFSource(ResourceLedger()) as source:
         row = source.next_row()
         for _ in range(29):
             row = source.next_row()
-        expected = str(5**30)[-4:]
+        expected = str(5**30)
 
         def forbidden(*_args: object, **_kwargs: object) -> None:
             raise AssertionError("source subtree must not be folded")
 
-        monkeypatch.setattr(source, "checked_segment", forbidden)
-        assert row.segment(row.width - 4, 4) == literal_matrix(expected)
+        with patch.object(
+            mahler_cf_low_period,
+            "low_suffix_response",
+            wraps=mahler_cf_low_period.low_suffix_response,
+        ) as response:
+            monkeypatch.setattr(source, "checked_segment", forbidden)
+            for length in (1, 4, 5, 6, 7, 12, 16):
+                assert row.segment(row.width - length, length) == literal_matrix(
+                    expected[-length:]
+                )
+            assert [call.args[1] for call in response.call_args_list] == [
+                1,
+                4,
+                5,
+                6,
+                7,
+                12,
+                16,
+            ]
+            with pytest.raises(ValueError, match="stale or foreign"):
+                replace(row, _exponent=31).segment(row.width - 8, 8)
+            assert response.call_count == 7
+            source.ledger.tighten_limits(
+                source.ledger.nodes, source.ledger.max_cache_entries
+            )
+            with pytest.raises(BlockContextBudgetExceeded):
+                row.segment(row.width - 8, 8)
+            assert response.call_count == 7
+
+
+def test_long_suffix_keeps_authenticated_source_fold() -> None:
+    with Pow5CFSource(ResourceLedger()) as source:
+        row = source.next_row()
+        for _ in range(29):
+            row = source.next_row()
+        with patch.object(
+            source, "checked_segment", wraps=source.checked_segment
+        ) as fold:
+            assert row.segment(row.width - 17, 17) == literal_matrix(str(5**30)[-17:])
+            assert fold.call_count == 1
 
 
 def test_interior_clock_uses_authenticated_source_without_folding(
@@ -201,3 +242,22 @@ def test_failed_compaction_revokes_and_cleans_source(
     with pytest.raises(RuntimeError, match="closed"):
         source.next_row()
     assert ledger.nodes == 0
+
+
+def test_settled_forward_suffixes_preserve_phase_and_zero_digits(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    with Pow5CFSource(ResourceLedger()) as source:
+
+        def forbidden(*_args: object, **_kwargs: object) -> None:
+            raise AssertionError("settled suffix must not fold source")
+
+        monkeypatch.setattr(source, "checked_segment", forbidden)
+        for exponent in range(1, 41):
+            row = source.next_row()
+            literal = str(5**exponent)
+            for length in (5, 6, 7, 12, 16):
+                if length <= row.width and length <= exponent:
+                    assert row.segment(row.width - length, length) == literal_matrix(
+                        literal[-length:]
+                    )

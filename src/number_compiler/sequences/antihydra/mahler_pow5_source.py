@@ -402,7 +402,11 @@ class Pow5CFRow:
         with scratch.scope():
             scratch.require_bits(32 * (length * 4 + self.width * 4 + 128))
             # The bounded suffix clock shares only a source-authenticated cut.
-            if length <= 4 and start + length == self.width and self.exponent >= length:
+            if (
+                length <= 16
+                and start + length == self.width
+                and self.exponent >= length
+            ):
                 from number_compiler.sequences.antihydra.mahler_cf_low_period import (
                     low_suffix_response,
                 )
