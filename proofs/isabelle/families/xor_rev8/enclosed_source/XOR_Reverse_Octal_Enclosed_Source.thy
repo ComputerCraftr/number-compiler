@@ -1,6 +1,7 @@
 theory XOR_Reverse_Octal_Enclosed_Source
   imports XOR_Reverse_Octal_Exact_Source_Sound.XOR_Reverse_Octal_Exact_Source_Sound
     Shared_Machin_Radix_Readout.Shared_Machin_Radix_Readout
+    XOR_Imported_Word_Check.XOR_Imported_Word_Check
 begin
 
 text \<open>The enclosure must come from an independently established source.
@@ -236,6 +237,84 @@ proof -
   show "fraction_msd w = ?fraction" by (rule conjunct2[OF both])
 qed
 
+lemma octal_produced_incoming_bound:
+  assumes produced: "octal_witness_produce m encoded width fractional start count lower_count = Some w"
+  shows "incoming_carry w < m"
+proof -
+  have core: "octal_issuer_core m start count w"
+    by (rule octal_witness_produce_checked(2)[OF produced])
+  have mode: "m = 2 \<or> m = 3"
+    and valid: "\<forall>d\<in>set (lower_prefix_msd w). d < 8"
+    and incoming: "incoming_carry w =
+      (m * octal_encode (lower_prefix_msd w)) div (8^length (lower_prefix_msd w))"
+    using core unfolding octal_issuer_core_def Let_def by (auto simp: list_all_iff)
+  have prefix_bound: "octal_encode (lower_prefix_msd w) < 8^length (lower_prefix_msd w)"
+    using radix_horner_digits_bound[where word="rev (lower_prefix_msd w)" and radix=8] valid
+    by (simp add: octal_encode_def radix_horner_foldl)
+  have positive: "0 < m" using mode by auto
+  have product: "m * octal_encode (lower_prefix_msd w) < m * 8^length (lower_prefix_msd w)"
+    by (rule mult_less_mono2[OF prefix_bound positive])
+  show ?thesis unfolding incoming using product
+    by (simp add: div_less_iff_less_mult mult.commute)
+qed
+
+text \<open>Each checked source pair determines the corresponding imported row
+and next carry. The row relation assumes a checked producer result.
+Native issuer execution and machine code require separate verification.\<close>
+
+theorem octal_produced_ordered_imported_rows:
+  assumes produced: "octal_witness_produce m encoded width fractional start count lower_count = Some w"
+    and index: "i < count"
+  defines "carry \<equiv> octal_carry_run m (\<lambda>j. snd (band_pairs w ! j)) (incoming_carry w) i"
+  shows "length (returned_digits w) = count"
+    "clang_xor_word_digits (fst (band_pairs w ! i)) (snd (band_pairs w ! i)) m carry 7 =
+      returned_digits w ! i"
+    "clang_xor_word_outlet (snd (band_pairs w ! i)) m carry 3 =
+      octal_carry_run m (\<lambda>j. snd (band_pairs w ! j)) (incoming_carry w) (Suc i)"
+proof -
+  have core: "octal_issuer_core m start count w"
+    by (rule octal_witness_produce_checked(2)[OF produced])
+  have mode: "m = 2 \<or> m = 3"
+    and pair_digits: "\<forall>pair\<in>set (band_pairs w). fst pair < 8 \<and> snd pair < 8"
+    using core unfolding octal_issuer_core_def Let_def
+    by (auto simp: list_all_iff split: prod.splits)
+  have length_pairs: "length (band_pairs w) = count"
+    by (rule octal_issuer_core_components(2)[OF core])
+  have within: "i < length (band_pairs w)" using index length_pairs by simp
+  have carry_bound: "octal_carry_run m (\<lambda>j. snd (band_pairs w ! j)) (incoming_carry w) j < m"
+    if bound: "j \<le> count" for j
+    using bound
+  proof (induction j)
+    case 0
+    show ?case by (simp add: octal_produced_incoming_bound[OF produced])
+  next
+    case (Suc j)
+    have pos: "j < length (band_pairs w)" using Suc.prems length_pairs by simp
+    have digit: "snd (band_pairs w ! j) < 8"
+      using pair_digits nth_mem[OF pos] by blast
+    have previous: "octal_carry_run m (\<lambda>j. snd (band_pairs w ! j)) (incoming_carry w) j < m"
+      by (rule Suc.IH) (use Suc.prems in simp)
+    show ?case using mode previous digit octal_carry2_range octal_carry3_range by auto
+  qed
+  have a: "fst (band_pairs w ! i) < 8" and b: "snd (band_pairs w ! i) < 8"
+    using pair_digits nth_mem[OF within] by blast+
+  have inlet: "carry < m" unfolding carry_def by (rule carry_bound) (use index in simp)
+  note row = clang_xor_one_row_single_column[OF a b mode inlet]
+  have returned: "returned_digits w = octal_emit_pairs m (incoming_carry w) (band_pairs w)"
+    by (rule octal_issuer_core_components(5)[OF core])
+  have digit: "returned_digits w ! i = fst (band_pairs w ! i) XOR
+      octal_product_digit m (snd (band_pairs w ! i)) carry"
+    using octal_emit_pairs_nth[where n=i and xs="band_pairs w" and m=m and carry="incoming_carry w", OF within]
+      returned unfolding carry_def by simp
+  show "length (returned_digits w) = count"
+    by (rule octal_issuer_core_components(3)[OF core])
+  show "clang_xor_word_digits (fst (band_pairs w ! i)) (snd (band_pairs w ! i)) m carry 7 =
+      returned_digits w ! i" using row(1) digit by simp
+  show "clang_xor_word_outlet (snd (band_pairs w ! i)) m carry 3 =
+      octal_carry_run m (\<lambda>j. snd (band_pairs w ! j)) (incoming_carry w) (Suc i)"
+    using row(2) unfolding carry_def by simp
+qed
+
 text \<open>A successful proposal is still bound to the intended source by
 the independent Machin enclosure. No concrete witness, literal digit list,
 or implementation-refinement assumption is needed in this interface.\<close>
@@ -420,7 +499,8 @@ lemma octal_pi_120_wrong_prefix:
   using octal_pi_120_eight_place_floor by simp
 
 ML \<open>
-  val checked = @{thms octal_witness_product_checked octal_witness_produce_def octal_witness_produce_checked octal_witness_produce_source_fields machin_octal_produced_source
+  val checked = @{thms octal_witness_product_checked octal_witness_produce_def octal_witness_produce_checked octal_witness_produce_source_fields octal_produced_incoming_bound
+    octal_produced_ordered_imported_rows machin_octal_produced_source
     octal_witness_produce_rejects_empty octal_witness_produce_rejects_factor octal_pi_120_cell octal_pi_120_eight_place_floor
     octal_pi_120_witness2_def octal_pi_120_witness3_def
     octal_pi_120_producer_fields octal_pi_120_fields octal_pi_120_produced
