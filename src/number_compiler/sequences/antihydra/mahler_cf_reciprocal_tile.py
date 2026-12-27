@@ -216,7 +216,7 @@ class ReciprocalTile:
     def settled_interior_geometry(
         self, begin: int, length: int
     ) -> tuple[int, int] | None:
-        """Describe a bounded single-row cut; the issuer grants authority."""
+        """Describe a bounded settled row cut; the issuer grants authority."""
         if not self.sealed or self.first_exponent is None or not 2 <= length <= 16:
             return None
         row, position = self._row_position(begin)
@@ -226,7 +226,7 @@ class ReciprocalTile:
         trailing = width - position - length
         depth = trailing + length
         exponent = self.first_exponent + row
-        if trailing == 0 or not 6 < depth <= 16 or exponent < depth:
+        if not 6 < depth <= 16 or exponent < depth:
             return None
         return exponent, trailing
 

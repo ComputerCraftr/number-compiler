@@ -554,3 +554,73 @@ def test_settled_six_column_cursor_packs_only_on_exact_handoff(
         assert spatial_widths == [6]
         assert calls == [5**8]
     assert ledger.nodes == ledger.entries == 0
+
+
+@pytest.mark.parametrize("width", (7, 12, 16, 17))
+@pytest.mark.parametrize("exponent", (28, 30, 31, 32))
+def test_deferred_suffix_full_product_uses_only_its_authenticated_action(
+    width: int, exponent: int
+) -> None:
+    from number_compiler.sequences.antihydra import (
+        mahler_cf_low_period as low,
+    )
+    from number_compiler.sequences.antihydra import (
+        mahler_cf_reciprocal_tile as tile_owner,
+    )
+
+    ledger = ResourceLedger()
+    with Pow5OrderedBlockSource(ledger, reciprocal=True, shared_cache=False) as source:
+        for _ in range(exponent - 1):
+            source.next_block(1, 100)
+        row = str(5**exponent)
+        source.next_block(1, len(row) - width)
+        block = source.next_block(1, width, prefix_limit=1)
+        with (
+            patch.object(
+                low, "low_interval_response", wraps=low.low_interval_response
+            ) as action,
+            patch.object(
+                tile_owner,
+                "reciprocal_row_interval",
+                wraps=tile_owner.reciprocal_row_interval,
+            ) as fallback,
+        ):
+            assert block.product == literal_action(row[-width:])
+            assert block.segment(0, width) == literal_action(row[-width:])
+            if width <= 16:
+                assert action.call_count == 2
+                assert all(
+                    call.args == (exponent, width, 0) for call in action.call_args_list
+                )
+                assert fallback.call_count == 0
+            else:
+                assert action.call_count == 0
+                assert fallback.call_count > 0
+            with pytest.raises(ValueError, match="stale or foreign"):
+                _ = replace(block, _epoch=-1).product
+        source.next_block(1, 100)
+        with pytest.raises(ValueError, match="stale or foreign"):
+            _ = block.product
+    assert ledger.nodes == ledger.entries == 0
+
+
+def test_deferred_suffix_product_keeps_funded_tile_fallback() -> None:
+    from number_compiler.arithmetic.fields import dyadic_unit_phase
+
+    ledger = ResourceLedger()
+    with Pow5OrderedBlockSource(ledger, reciprocal=True, shared_cache=False) as source:
+        for _ in range(29):
+            source.next_block(1, 100)
+        row = str(5**30)
+        source.next_block(1, len(row) - 12)
+        block = source.next_block(1, 12, prefix_limit=1)
+        retained = ledger.nodes
+        ledger.tighten_limits(retained, ledger.max_cache_entries)
+        with patch.object(
+            dyadic_unit_phase,
+            "known_exponent_unit_suffix",
+            side_effect=AssertionError("unfunded forward action"),
+        ):
+            assert block.product == literal_action(row[-12:])
+        assert ledger.nodes == retained
+    assert ledger.nodes == ledger.entries == 0

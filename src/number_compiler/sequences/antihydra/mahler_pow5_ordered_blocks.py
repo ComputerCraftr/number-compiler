@@ -284,7 +284,9 @@ class Pow5OrderedBlockSource(Pow5DigitReceiver):
         if self._macro is not None:
             return self._macro.product
         if self._tile is not None:
-            return self._tile.product
+            if self._tile.retained_product is not None:
+                return self._tile.retained_product
+            return self.checked_segment(block, epoch, 0, self._tile.length)
         if self._word_product is not None:
             return self._word_product
         assert self._values is not None
@@ -334,13 +336,21 @@ class Pow5OrderedBlockSource(Pow5DigitReceiver):
                 scratch = RunArithmeticWorkspace.for_ledger(
                     self.ledger, "mahler-cf-ordered-interval"
                 )
-                with scratch.scope():
-                    return low_interval_response(
-                        geometry[0],
-                        length,
-                        geometry[1],
-                        reserve_bits=scratch.require_bits,
-                    )
+                try:
+                    with scratch.scope():
+                        return low_interval_response(
+                            geometry[0],
+                            length,
+                            geometry[1],
+                            reserve_bits=scratch.require_bits,
+                        )
+                except BlockContextBudgetExceeded:
+                    if geometry[1] != 0:
+                        raise
+                    # The original source-owned tile already reserved its
+                    # exact fallback. A speculative suffix action must not
+                    # turn a previously funded full product into a refusal.
+                    return self._tile.segment(start, length)
             return self._tile.segment(start, length)
         if self._word is not None:
             if start == 0 and length == count:

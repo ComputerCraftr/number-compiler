@@ -11,6 +11,7 @@ from devtools.checks.installed_environment import installed_environment
 from tests.support.installed_wheel_fixture import (
     assert_budget_refusal,
     console_command,
+    fixture_command,
     installed_interpreter,
     module_command,
 )
@@ -100,6 +101,25 @@ def test_installed_cf_coefficients(
             assert packet["work"]["native"] is (mode == "native")
         if key == "parity":
             assert "count" not in packet
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize("mode", ("native", "pure"))
+def test_installed_forward_cf_full_action(
+    mode: Literal["native", "pure"], tmp_path: Path
+) -> None:
+    subprocess.run(
+        fixture_command(
+            installed_interpreter(mode),
+            Path(__file__).with_name("forward_cf_full_action_fixture.py"),
+        ),
+        cwd=tmp_path,
+        env=installed_environment(),
+        text=True,
+        capture_output=True,
+        check=True,
+        timeout=30,
+    )
 
 
 @pytest.mark.validation
