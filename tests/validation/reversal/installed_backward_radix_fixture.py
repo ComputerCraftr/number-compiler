@@ -1,0 +1,192 @@
+"""Exercise the installed backward radix source and reverse/add consumer."""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+from collections.abc import Callable
+from contextlib import redirect_stdout
+from fractions import Fraction
+from importlib.metadata import distribution
+from io import StringIO
+from pathlib import Path
+from types import FrameType
+
+import number_compiler
+from number_compiler.arithmetic.fields.backward_radix import (
+    backward_radix_work_bound,
+    checked_backward_band,
+)
+from number_compiler.kernels import reverse_quotients_module
+from number_compiler.sequences.double_reverse import rational
+
+_FLAG = "NUMBER_COMPILER_EXPERIMENTAL_BACKWARD_RADIX"
+
+
+def trace_source(calls: dict[str, int]) -> Callable[[FrameType, str, object], None]:
+
+    def trace(frame: FrameType, event: str, value: object) -> None:
+        if (
+            event == "c_call"
+            and getattr(value, "__name__", "") == "backward_radix_band"
+        ):
+            calls["native"] += 1
+        if (
+            event == "call"
+            and frame.f_code.co_name == "_next"
+            and frame.f_globals.get("__name__") == rational.__name__
+        ):
+            calls["forward"] += 1
+
+    return trace
+
+
+def main() -> None:
+    mode = sys.argv[1]
+    if mode not in ("native", "pure"):
+        raise ValueError("expected installed native or pure mode")
+    if (
+        not Path(number_compiler.__file__)
+        .resolve()
+        .is_relative_to(Path(sys.prefix).resolve())
+    ):
+        raise ValueError("number-compiler is not installed in this environment")
+    module = reverse_quotients_module()
+    native = callable(getattr(module, "backward_radix_band", None))
+    if native != (mode == "native"):
+        raise ValueError("installed backward radix inventory differs")
+    if module is not None:
+        location = getattr(module, "__file__", None)
+        if type(location) is not str or not Path(location).resolve().is_relative_to(
+            Path(sys.prefix).resolve()
+        ):
+            raise ValueError("native backward radix module is not installed")
+    (entry_point,) = distribution("number-compiler").entry_points.select(
+        group="console_scripts", name="number-compiler"
+    )
+    cli = entry_point.load()
+    records: list[dict[str, object]] = []
+    for radix, seed, first, second, forward, native_second in (
+        (12, "1/360", "2333/10440", "11693/10440", 6, 2),
+        (10, "10/13", "73/91", "145/91", 6, 2),
+        (10, "1/11", "1", "2", 2, 1),
+    ):
+        for tick, expected in ((1, first), (2, second)):
+            answers: list[object] = []
+            for enabled in (False, True):
+                if enabled:
+                    os.environ[_FLAG] = "1"
+                else:
+                    os.environ.pop(_FLAG, None)
+                calls = {"native": 0, "forward": 0}
+
+                output = StringIO()
+                with redirect_stdout(output):
+                    sys.setprofile(trace_source(calls))
+                    try:
+                        status = cli(
+                            [
+                                "reverse-add",
+                                "--seed",
+                                seed,
+                                "--nth",
+                                str(tick),
+                                "--base",
+                                str(radix),
+                                "--format",
+                                "json",
+                            ]
+                        )
+                    finally:
+                        sys.setprofile(None)
+                if status != 0:
+                    raise ValueError("installed reverse/add request failed")
+                packet = json.loads(output.getvalue())
+                if packet["value"] != expected:
+                    raise ValueError("installed reverse/add result differs")
+                hits = (1 if tick == 1 else native_second) if enabled and native else 0
+                forward_count = forward if tick == 1 or seed == "1/11" else 2 * forward
+                if calls != {"native": hits, "forward": forward_count}:
+                    raise ValueError(
+                        f"installed reverse/add source work differs: {calls}"
+                    )
+                answers.append(packet)
+                records.append(
+                    {
+                        "radix": radix,
+                        "seed": seed,
+                        "tick": tick,
+                        "enabled": enabled,
+                        "calls": calls,
+                    }
+                )
+            if answers[0] != answers[1]:
+                raise ValueError("installed reverse/add fallback changed result")
+    os.environ[_FLAG] = "1"
+    source = Fraction(3, 11)
+    start, count, radix = 2**40 + 17, 24, 10
+    bound = backward_radix_work_bound(count, start, source.denominator)
+    calls = {"native": 0, "forward": 0}
+
+    sys.setprofile(trace_source(calls))
+    try:
+        band = checked_backward_band(source, radix, start, count, max_work=bound)
+    finally:
+        sys.setprofile(None)
+    if calls != {"native": int(native), "forward": 0}:
+        raise ValueError("far backward band traversed its source period")
+    if native:
+        if band is None or band.digit_steps != count or band.power_products != 43:
+            raise ValueError("far backward band did not use bounded jump work")
+        forward = (
+            source.numerator
+            * pow(radix, start, source.denominator)
+            % source.denominator
+        )
+        if (
+            forward * band.initial_remainder % source.denominator
+            != source.numerator**2 % source.denominator
+        ):
+            raise ValueError("far backward source seam differs")
+        state = band.initial_remainder
+        for digit in band.digits:
+            prior = state * pow(radix, -1, source.denominator) % source.denominator
+            if radix * prior != state + digit * source.denominator:
+                raise ValueError("far backward ordered digit differs")
+            state = prior
+        if state != band.final_remainder:
+            raise ValueError("far backward final seam differs")
+        zero = checked_backward_band(Fraction(10, 13), 10, 0, 6, max_work=100_000)
+        if zero is None or zero.digits != (0, 3, 2, 9, 6, 7):
+            raise ValueError("leading-zero reverse period differs")
+    elif band is not None:
+        raise ValueError("pure wheel unexpectedly produced a native band")
+    calls["native"] = 0
+    sys.setprofile(trace_source(calls))
+    try:
+        refused = checked_backward_band(source, radix, start, count, max_work=bound - 1)
+        noncoprime = checked_backward_band(Fraction(1, 6), 10, 0, 8, max_work=100_000)
+        integer = checked_backward_band(Fraction(2), 10, 0, 8, max_work=100_000)
+    finally:
+        sys.setprofile(None)
+    if any(item is not None for item in (refused, noncoprime, integer)) or calls != {
+        "native": 0,
+        "forward": 0,
+    }:
+        raise ValueError("unfunded backward band entered native code")
+    print(
+        json.dumps(
+            {
+                "mode": mode,
+                "cases": records,
+                "far_jump_calls": int(native),
+                "far_jump_products": 43 if native else 0,
+            },
+            sort_keys=True,
+        )
+    )
+
+
+if __name__ == "__main__":
+    main()

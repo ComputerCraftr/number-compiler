@@ -1,7 +1,10 @@
 """Canonical repeating reverse-add has its own exact rational boundary."""
 
 import json
+from collections.abc import Callable
 from fractions import Fraction
+from types import SimpleNamespace
+from typing import cast
 
 import pytest
 
@@ -14,6 +17,7 @@ from number_compiler.resources.budget_exhausted import BudgetExhausted
     ("source", "expected"),
     (
         (Fraction(1, 3), Fraction(2, 3)),
+        (Fraction(1, 13), Fraction(37, 91)),
         (Fraction(8, 7), Fraction(794, 91)),
         (Fraction(1, 11), Fraction(1)),
         (Fraction(1, 6), Fraction(5, 6)),
@@ -41,6 +45,210 @@ def test_mixed_width_six_digit_truncation() -> None:
     # the whole-period reverse limit used by the rational action.
     assert Fraction(1_142_857 + 7_582_411, 1_000_000) == Fraction(2_181_317, 250_000)
     assert Fraction(2_181_317, 250_000) < Fraction(794, 91)
+
+
+@pytest.mark.parametrize("half_width", (1, 31, 513))
+def test_reverse_add_neutral_carries_keep_the_incoming_boundary(
+    half_width: int,
+) -> None:
+    from number_compiler.arithmetic.carry.carry_monoid import (
+        CarryFn,
+        scan_carry_automaton,
+    )
+
+    word = (0,) * half_width + (5,) + (9,) * half_width
+    coefficients = tuple(a + b for a, b in zip(word, reversed(word), strict=True))
+    assert coefficients == (9,) * half_width + (10,) + (9,) * half_width
+    result = scan_carry_automaton(coefficients)
+    assert result.boundaries == (0,) * (half_width + 1) + (1,) * (half_width + 1)
+    assert result.final_effect is CarryFn.CONST1
+    neutral = scan_carry_automaton((9,) * (2 * half_width), incoming=1)
+    assert neutral.final_effect is CarryFn.ID
+    assert neutral.boundaries == (1,) * (2 * half_width + 1)
+
+
+def _backward_backend(
+    calls: list[tuple[int, int, int, int, int]], returned_digits: list[bytes]
+) -> Callable[[int, int, int, int, int], tuple[object, ...]]:
+    from tests.support.backward_radix import proposal
+
+    def backward(
+        a: int, q: int, radix: int, start: int, count: int
+    ) -> tuple[object, ...]:
+        calls.append((a, q, radix, start, count))
+        assert start == 0
+        packet = proposal(a, q, radix, start, count)
+        returned_digits.append(packet[0])
+        return packet
+
+    return backward
+
+
+@pytest.mark.parametrize(
+    ("source", "expected", "boundary", "period", "forward_steps"),
+    (
+        (Fraction(1, 3), Fraction(2, 3), Fraction(1, 3), 1, 1),
+        (Fraction(1, 13), Fraction(37, 91), Fraction(1, 13), 6, 6),
+        (Fraction(1, 6), Fraction(5, 6), Fraction(2, 3), 1, 2),
+        (Fraction(8, 7), Fraction(794, 91), Fraction(1, 7), 6, 6),
+    ),
+)
+def test_reverse_add_uses_checked_backward_period(
+    monkeypatch: pytest.MonkeyPatch,
+    source: Fraction,
+    expected: Fraction,
+    boundary: Fraction,
+    period: int,
+    forward_steps: int,
+) -> None:
+    import number_compiler.kernels as kernels
+    from number_compiler.sequences.double_reverse import rational
+
+    calls: list[tuple[int, int, int, int, int]] = []
+    returned_digits: list[bytes] = []
+    original_next = cast(
+        Callable[[int, int, int], tuple[int, int]], vars(rational)["_next"]
+    )
+    forward: list[int] = []
+
+    def step(remainder: int, denominator: int, radix: int) -> tuple[int, int]:
+        forward.append(remainder)
+        return original_next(remainder, denominator, radix)
+
+    monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_BACKWARD_RADIX", "1")
+    monkeypatch.setattr(
+        kernels,
+        "reverse_quotients_module",
+        lambda: SimpleNamespace(
+            backward_radix_band=_backward_backend(calls, returned_digits)
+        ),
+    )
+    monkeypatch.setattr(rational, "_next", step)
+    assert (
+        NumberCompiler(shared_cache=False).nth_rational_reverse_add(source, 1)
+        == expected
+    )
+    assert calls == [(boundary.numerator, boundary.denominator, 10, 0, period)]
+    assert len(forward) == forward_steps
+    if source == Fraction(1, 13):
+        assert returned_digits == [bytes((3, 2, 9, 6, 7, 0))]
+
+
+def test_reverse_add_backward_source_refuses_tampered_digits(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import number_compiler.kernels as kernels
+
+    def bad(*_args: object) -> tuple[object, ...]:
+        return b"\x04", 1, 1, 1, 2, 0, 1
+
+    monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_BACKWARD_RADIX", "1")
+    monkeypatch.setattr(
+        kernels,
+        "reverse_quotients_module",
+        lambda: SimpleNamespace(backward_radix_band=bad),
+    )
+    with pytest.raises(ValueError, match="backward radix"):
+        NumberCompiler(shared_cache=False).nth_rational_reverse_add(Fraction(1, 3), 1)
+
+
+@pytest.mark.parametrize(
+    ("source", "radix", "first", "second", "expected_calls", "expected_digits"),
+    (
+        (
+            Fraction(1, 360),
+            12,
+            Fraction(2333, 10440),
+            Fraction(11693, 10440),
+            ((2, 5, 12, 0, 4), (26, 145, 12, 0, 4)),
+            (bytes((2, 7, 9, 4)), bytes((10, 9, 1, 2))),
+        ),
+        (
+            Fraction(10, 13),
+            10,
+            Fraction(73, 91),
+            Fraction(145, 91),
+            ((10, 13, 10, 0, 6), (73, 91, 10, 0, 6)),
+            (bytes((0, 3, 2, 9, 6, 7)), bytes((7, 9, 1, 2, 0, 8))),
+        ),
+        (
+            Fraction(1, 11),
+            10,
+            Fraction(1),
+            Fraction(2),
+            ((1, 11, 10, 0, 2),),
+            (bytes((9, 0)),),
+        ),
+        (
+            Fraction(8, 7),
+            10,
+            Fraction(794, 91),
+            Fraction(1224, 91),
+            ((1, 7, 10, 0, 6), (66, 91, 10, 0, 6)),
+            (bytes((7, 5, 8, 2, 4, 1)), bytes((4, 7, 2, 5, 2, 7))),
+        ),
+    ),
+)
+def test_backward_period_reissues_preperiod_and_integer_phase(
+    monkeypatch: pytest.MonkeyPatch,
+    source: Fraction,
+    radix: int,
+    first: Fraction,
+    second: Fraction,
+    expected_calls: tuple[tuple[int, int, int, int, int], ...],
+    expected_digits: tuple[bytes, ...],
+) -> None:
+    import number_compiler.kernels as kernels
+
+    calls: list[tuple[int, int, int, int, int]] = []
+    digits: list[bytes] = []
+    monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_BACKWARD_RADIX", "1")
+    monkeypatch.setattr(
+        kernels,
+        "reverse_quotients_module",
+        lambda: SimpleNamespace(backward_radix_band=_backward_backend(calls, digits)),
+    )
+    compiler = NumberCompiler(shared_cache=False)
+    assert compiler.nth_rational_reverse_add(source, 1, base=radix) == first
+    calls.clear()
+    digits.clear()
+    assert compiler.nth_rational_reverse_add(source, 2, base=radix) == second
+    assert tuple(calls) == expected_calls
+    assert tuple(digits) == expected_digits
+
+
+def test_backward_period_decline_keeps_bounded_exact_fallback(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import number_compiler.kernels as kernels
+    from number_compiler.sequences.double_reverse import rational
+
+    original_next = cast(
+        Callable[[int, int, int], tuple[int, int]], vars(rational)["_next"]
+    )
+    forward: list[int] = []
+    calls: list[int] = []
+
+    def step(remainder: int, denominator: int, radix: int) -> tuple[int, int]:
+        forward.append(remainder)
+        return original_next(remainder, denominator, radix)
+
+    def decline(*_args: object) -> None:
+        calls.append(1)
+        return None
+
+    monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_BACKWARD_RADIX", "1")
+    monkeypatch.setattr(
+        kernels,
+        "reverse_quotients_module",
+        lambda: SimpleNamespace(backward_radix_band=decline),
+    )
+    monkeypatch.setattr(rational, "_next", step)
+    assert NumberCompiler(shared_cache=False).nth_rational_reverse_add(
+        Fraction(1, 13), 1
+    ) == Fraction(37, 91)
+    assert calls == [1]
+    assert len(forward) == 12
 
 
 def test_finite_marker_and_reissued_phase() -> None:

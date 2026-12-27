@@ -208,10 +208,14 @@ def _canonical_period(
     digit_map: Callable[[int], int],
     *,
     keep_prefix: bool,
-) -> tuple[int, int, int, int, int]:
+    keep_period: bool = True,
+    factors: tuple[int, int] | None = None,
+) -> tuple[int, int, int, int, int, int]:
     """Check the canonical preperiod, first-return phase and exact period width."""
     whole, remainder = divmod(value.numerator, value.denominator)
-    prefix, residual = radix_factors(value.denominator, radix)
+    prefix, residual = (
+        factors if factors is not None else radix_factors(value.denominator, radix)
+    )
     if residual == 1:
         raise ValueError("terminating source requires its fixed marker")
     cap = max_bits // radix.bit_length()
@@ -231,12 +235,13 @@ def _canonical_period(
         if prefix + width >= cap:
             raise BudgetExhausted("radix period exceeds --max-state-bits")
         digit, remainder = _next(remainder, value.denominator, radix)
-        period_value = radix * period_value + digit_map(digit)
+        if keep_period:
+            period_value = radix * period_value + digit_map(digit)
         width += 1
         if not remainder:
             raise ValueError("noncanonical terminating source")
         if remainder == boundary:
-            return whole, prefix, before, period_value, width
+            return whole, prefix, before, period_value, width, boundary
 
 
 # Upper bound on each newly formed integer in the optional raw-field path.
@@ -353,7 +358,7 @@ def radix_repeating_pair(
         digit_map = capture
     try:
         threshold = radix // multiplier
-        whole, prefix, before, period_digits, period = _canonical_period(
+        whole, prefix, before, period_digits, period, _boundary = _canonical_period(
             value, radix, max_bits, digit_map, keep_prefix=True
         )
         if window is not None:
@@ -486,6 +491,12 @@ def evaluate_radix_rational(
 
 def periodic_reverse_add_step(value: Fraction, radix: int, max_bits: int) -> Fraction:
     """Reverse the canonical whole-period cut in its anchored physical width."""
+    return _periodic_reverse_add_step(value, radix, max_bits, None)
+
+
+def _periodic_reverse_add_step(
+    value: Fraction, radix: int, max_bits: int, factors: tuple[int, int] | None
+) -> Fraction:
     if type(value) is not Fraction or value < 0:
         raise ValueError("reverse-add seed must be a nonnegative exact Fraction")
     require_integer(radix, "reverse-add radix", 2)
@@ -493,16 +504,81 @@ def periodic_reverse_add_step(value: Fraction, radix: int, max_bits: int) -> Fra
     _fraction_cap(value, max_bits)
     if radix.bit_length() > max_bits:
         raise BudgetExhausted("reverse-add radix exceeds --max-state-bits")
-    whole, _prefix, _before, period_value, width = _canonical_period(
-        value, radix, max_bits, lambda digit: digit, keep_prefix=False
+    factors = (
+        factors if factors is not None else radix_factors(value.denominator, radix)
+    )
+    _, residual = factors
+    backward_candidate = (
+        os.environ.get("NUMBER_COMPILER_EXPERIMENTAL_BACKWARD_RADIX") == "1"
+        and 2 <= radix <= 36
+        and 1 < residual <= 2**31 - 1
+        and (residual <= 4097 or max_bits // radix.bit_length() <= 4096)
+    )
+    if backward_candidate:
+        from number_compiler.kernels import reverse_quotients_module
+
+        backward_candidate = callable(
+            getattr(reverse_quotients_module(), "backward_radix_band", None)
+        )
+    whole, _prefix, _before, period_value, width, boundary = _canonical_period(
+        value,
+        radix,
+        max_bits,
+        lambda digit: digit,
+        keep_prefix=False,
+        keep_period=not backward_candidate,
+        factors=factors,
     )
     reversed_period = 0
-    remaining = period_value
-    for _ in range(width):
-        remaining, digit = divmod(remaining, radix)
-        reversed_period = (
-            scale_product(reversed_period, radix, max_bits, label="reverse-add") + digit
+    band = None
+    if backward_candidate:
+        from number_compiler.arithmetic.fields.backward_radix import (
+            backward_radix_work_bound,
+            checked_backward_band,
         )
+
+        source = Fraction(boundary, value.denominator)
+        # This allowance covers the band proposal and checker only. The
+        # first-return search above and endpoint fold below remain separate.
+        band = checked_backward_band(
+            source,
+            radix,
+            0,
+            width,
+            max_work=backward_radix_work_bound(width, 0, source.denominator),
+        )
+        if band is not None and (
+            band.source != source
+            or band.radix != radix
+            or band.start != 0
+            or len(band.digits) != width
+            or band.initial_remainder != source.numerator
+            or band.final_remainder != band.initial_remainder
+        ):
+            raise ValueError("reverse-add backward period differs from its source seam")
+    if band is None:
+        if backward_candidate:
+            # A declined proposal is replayed only over the already bounded
+            # period; it does not repeat first-return discovery.
+            remainder = boundary
+            for _ in range(width):
+                digit, remainder = _next(remainder, value.denominator, radix)
+                period_value = radix * period_value + digit
+            if remainder != boundary:
+                raise ValueError("reverse-add fallback lost its source phase")
+        remaining = period_value
+        for _ in range(width):
+            remaining, digit = divmod(remaining, radix)
+            reversed_period = (
+                scale_product(reversed_period, radix, max_bits, label="reverse-add")
+                + digit
+            )
+    else:
+        for digit in band.digits:
+            reversed_period = (
+                scale_product(reversed_period, radix, max_bits, label="reverse-add")
+                + digit
+            )
     integer_width = 0
     while whole:
         whole //= radix
@@ -542,7 +618,9 @@ def evaluate_rational_reverse_add(
     for index in range(ticks):
         places, residual = radix_factors(value.denominator, radix)
         if residual != 1:
-            value = periodic_reverse_add_step(value, radix, max_bits)
+            value = _periodic_reverse_add_step(
+                value, radix, max_bits, (places, residual)
+            )
             continue
         scale = radix_scale(radix, places, max_bits)
         if scale % value.denominator:

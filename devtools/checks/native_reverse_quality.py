@@ -191,6 +191,7 @@ def unit_options(unit: Path, common: list[str]) -> list[str]:
             Path("tests/arithmetic/fields/native_certified_pi.cpp"),
             Path("tests/arithmetic/fields/native_certified_affine.cpp"),
             Path("tests/arithmetic/fields/native_certified_e.cpp"),
+            Path("tests/arithmetic/fields/native_backward_radix.cpp"),
             Path("tests/arithmetic/fields/native_small_integer_root.cpp"),
         ):
             options.extend(("-I", str(_COMMON_HEADERS.resolve())))

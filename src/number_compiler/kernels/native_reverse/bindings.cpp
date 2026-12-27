@@ -1,4 +1,5 @@
 #include "../native_common/module_init.h"
+#include "backward_radix_binding.hpp"
 #include "xor_affine_binding.hpp"
 #include <Python.h>
 
@@ -756,6 +757,12 @@ PyObject *xor_rational_query_action(PyObject * /*unused*/, PyObject *args) {
 }
 
 PyMethodDef methods[] = {
+    {
+        "backward_radix_band",
+        backward_radix_binding::call,
+        METH_VARARGS,
+        "Propose bounded backward radix digits and exact seam remainders.",
+    },
     {
         "xor_e_query_action",
         xor_transcendental_binding::call<true, xor_query_bands,

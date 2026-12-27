@@ -218,6 +218,7 @@ if "_reverse_quotients" in requested:
                 shared_hash,
                 shared_word,
                 shared_init,
+                "src/number_compiler/kernels/native_common/backward_radix.hpp",
                 "src/number_compiler/kernels/native_common/certified_affine_root.hpp",
                 "src/number_compiler/kernels/native_common/certified_e.hpp",
                 "src/number_compiler/kernels/native_common/certified_root.hpp",
@@ -228,6 +229,7 @@ if "_reverse_quotients" in requested:
             + [
                 source + name
                 for name in (
+                    "backward_radix_binding.hpp",
                     "xor_affine_binding.hpp",
                     "xor_root_binding.hpp",
                     "xor_root_source.hpp",
