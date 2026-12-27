@@ -579,6 +579,33 @@ def _path_destination(value: object) -> Path:
     return Path(value)
 
 
+def _cleanup_comparison(review: dict[str, object]) -> dict[str, object]:
+    """Compare target-bound and actionable evidence after a fresh full scan.
+
+    The full inventory digest remains in the immutable review as historical
+    evidence. New unrelated ordinary files and internal links cannot change a
+    dependency on this target; the live scan still rejects direct references,
+    hard links and aliases before this comparison.
+    """
+    references = string_keyed_mapping(review.get("references"))
+    if (
+        references is None
+        or set(references) != {"groups", "inventory_sha256"}
+        or type(references.get("inventory_sha256")) is not str
+    ):
+        raise ValueError("compact reference inventory is invalid")
+    groups = string_keyed_mapping(references.get("groups"))
+    if groups is None:
+        raise ValueError("compact reference groups are invalid")
+    result = dict(review)
+    result["references"] = {
+        "groups": {
+            name: value for name, value in groups.items() if name != "internal_file"
+        }
+    }
+    return result
+
+
 def apply_cleanup(
     repository: Path,
     receipt: Path,
@@ -616,7 +643,7 @@ def apply_cleanup(
         observed = cleanup_snapshot(
             repository, compact_receipt, target, lease_fd=fd, own_review=receipt
         )
-        if observed != reviewed:
+        if _cleanup_comparison(observed) != _cleanup_comparison(reviewed):
             raise ValueError("compact record retirement review is stale")
         references = string_keyed_mapping(reviewed.get("references"))
         groups = (

@@ -621,6 +621,8 @@ def test_replay_cleanup_revalidates_and_retires_only_generated_wheel(
         compact.verify(root, compact_index)
     inventory_file.write_bytes(original_inventory)
 
+    original_archive_references = replay.archive_references
+
     def checked_inventory(
         repository: Path,
         archive: Path,
@@ -633,10 +635,9 @@ def test_replay_cleanup_revalidates_and_retires_only_generated_wheel(
         assert repository == root and target in (inventory_file, review)
         assert roots == tuple(sorted((tmp_path, outside)))
         assert archive == tmp_path.parent and evidence
-        return {
-            "groups": {"unavailable": {"count": 1, "digest": "0" * 64}},
-            "inventory_sha256": "fixture-scan",
-        }
+        return original_archive_references(
+            repository, archive, target, evidence, roots=roots, emit=emit
+        )
 
     monkeypatch.setattr(replay, "archive_references", checked_inventory)
     unexpected = compact_index.with_name(compact_index.name + ".inventory.review.json")
@@ -674,6 +675,40 @@ def test_replay_cleanup_revalidates_and_retires_only_generated_wheel(
         completed_record = compact_index.with_name(
             compact_index.name + "." + field + ".completion.json"
         )
+        # The reviewed record itself stays byte- and identity-bound.
+        target_stat = target.stat()
+        target_bytes = target.read_bytes()
+        target.chmod(stat.S_IMODE(target_stat.st_mode) | 0o200)
+        target.write_bytes(target_bytes + b"tamper")
+        with pytest.raises(ValueError, match="changed|differs"):
+            compact.apply_cleanup(
+                root, reviewed, completed_record, acknowledge_external=True
+            )
+        target.write_bytes(target_bytes)
+        os.utime(target, ns=(target_stat.st_atime_ns, target_stat.st_mtime_ns))
+        target.chmod(stat.S_IMODE(target_stat.st_mode))
+        # Unrelated proof logs change the full store digest but not the target.
+        unrelated = tmp_path / "later-proof.log"
+        unrelated.write_text("new proof output for " + field)
+        alias = tmp_path / "later-target-alias"
+        alias.symlink_to(target)
+        with pytest.raises(ValueError, match="alias references"):
+            compact.apply_cleanup(
+                root, reviewed, completed_record, acknowledge_external=True
+            )
+        alias.unlink()
+        consumer = tmp_path / "later-target-consumer"
+        consumer.write_text(str(target))
+        with pytest.raises(ValueError, match="references recovery wheel"):
+            compact.apply_cleanup(
+                root, reviewed, completed_record, acknowledge_external=True
+            )
+        consumer.write_text(_sha(target))
+        with pytest.raises(ValueError, match="stale"):
+            compact.apply_cleanup(
+                root, reviewed, completed_record, acknowledge_external=True
+            )
+        consumer.unlink()
         with pytest.raises(ValueError, match="reconciliation acknowledgement"):
             compact.apply_cleanup(root, reviewed, completed_record)
         compact.apply_cleanup(
