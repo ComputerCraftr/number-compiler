@@ -58,4 +58,11 @@ def test_installed_xor_affine_query(
     mode: Literal["native", "pure"], tmp_path: Path
 ) -> None:
     packet = json.loads(_run_fixture(mode, tmp_path, "--kind", "affine"))
-    assert packet["mode"] == mode and len(packet["cases"]) == 10
+    assert packet["mode"] == mode and len(packet["cases"]) == 12
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize("mode", ("native", "pure"))
+def test_installed_xor_e_query(mode: Literal["native", "pure"], tmp_path: Path) -> None:
+    packet = json.loads(_run_fixture(mode, tmp_path, "--kind", "e"))
+    assert packet["mode"] == mode and len(packet["cases"]) == 12

@@ -564,15 +564,36 @@ def pi_main() -> None:
     print(json.dumps({"mode": args.mode, "cases": records}, sort_keys=True))
 
 
-def affine_trace_child(arguments: list[str]) -> None:
-    """Trace the installed affine source entry and its independent checks."""
+def real_trace_child(arguments: list[str], kind: str) -> None:
+    """Trace the installed certified source entry and independent checks."""
     console = str(Path(sys.executable).with_name("number-compiler"))
     calls = {"native": 0, "checks": 0}
+    if kind == "e" and arguments[:1] == ["--tamper-e-source"]:
+        del arguments[0]
+        original = getattr(octal_word_module(), "xor_e_query_action", None)
+        if not callable(original):
+            raise ValueError("native e issuer is required for tamper control")
+
+        def changed(*fields: int) -> object:
+            packet = original(*fields)
+            if type(packet) is not tuple:
+                raise ValueError("native e proposal missing")
+            bands, *accounting = cast(tuple[object, ...], packet)
+            first, *later = cast(tuple[object, ...], bands)
+            source, *response = cast(tuple[object, ...], first)
+            if not isinstance(source, bytes) or not source:
+                raise ValueError("expected nonempty native e source")
+            forged = bytes([source[0] ^ 1]) + source[1:]
+            return (((forged, *response), *later), *accounting)
+
+        proxy = ModuleType("e_tamper_probe")
+        vars(proxy)["xor_e_query_action"] = changed
+        kernels.octal_word_module = lambda: proxy
 
     def profile(frame: FrameType, event: str, arg: object) -> None:
         if (
             event == "c_call"
-            and getattr(arg, "__name__", "") == "xor_affine_query_action"
+            and getattr(arg, "__name__", "") == f"xor_{kind}_query_action"
         ):
             calls["native"] += 1
         if event == "call" and frame.f_code.co_name == "check_fixed_marker_witness":
@@ -582,23 +603,33 @@ def affine_trace_child(arguments: list[str]) -> None:
     raise SystemExit(result)
 
 
-def affine_main() -> None:
+def real_main(kind: str) -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--mode", choices=("native", "pure"), required=True)
     args = parser.parse_args()
-    native = installed_inventory(args.mode, "xor_affine_query_action")
-    run_affine = partial(run_console, flag=_ROOT_FLAG, child="--traced-affine-child")
-    os.environ.pop("NUMBER_COMPILER_EXPERIMENTAL_XOR_PI_QUERY", None)
+    native = installed_inventory(args.mode, f"xor_{kind}_query_action")
+    flag = (
+        _ROOT_FLAG if kind == "affine" else "NUMBER_COMPILER_EXPERIMENTAL_XOR_E_QUERY"
+    )
+    run_real = partial(run_console, flag=flag, child=f"--traced-{kind}-child")
+    for other in (
+        _ROOT_FLAG,
+        "NUMBER_COMPILER_EXPERIMENTAL_XOR_PI_QUERY",
+        "NUMBER_COMPILER_EXPERIMENTAL_XOR_E_QUERY",
+    ):
+        os.environ.pop(other, None)
     records: list[dict[str, object]] = []
     for family in ("xor2rev8", "xor3rev8"):
-        for seed in ("phi", "sqrt(2)", "e", "120+pi", "997+pi"):
+        for seed in ("phi", "sqrt(2)", "e", "120+e", "120+pi", "997+pi"):
             command = [family, "--seed", seed, "--nth", "2", "--format", "json"]
             _, counts, off_ns, on_ns = compare_real_console(
-                command, flag=_ROOT_FLAG, child="--traced-affine-child"
+                command, flag=flag, child=f"--traced-{kind}-child"
             )
-            hit = native and seed == "phi"
+            hit = native and (
+                seed == "phi" if kind == "affine" else seed in ("e", "120+e")
+            )
             if counts["native"] != int(hit) or (hit and counts["checks"] != 3):
-                raise ValueError("installed affine source or witness count differs")
+                raise ValueError("installed real source or witness count differs")
             records.append(
                 {
                     "family": family,
@@ -608,6 +639,23 @@ def affine_main() -> None:
                     "cold_on_ns": on_ns,
                 }
             )
+        if native and kind == "e":
+            tamper = run_real(
+                [
+                    "--tamper-e-source",
+                    family,
+                    "--seed",
+                    "e",
+                    "--nth",
+                    "2",
+                    "--format",
+                    "json",
+                ],
+                True,
+                traced=True,
+            )
+            if tamper[0] != 2 or "prefix mismatch" not in tamper[2]:
+                raise ValueError("installed e source tamper was accepted")
         for extra, status in (
             (("--max-state-bits", "255"), 0),
             (("--xor-max-cut-work", "1"), 2),
@@ -616,17 +664,17 @@ def affine_main() -> None:
             command = [
                 family,
                 "--seed",
-                "phi",
+                "phi" if kind == "affine" else "e",
                 "--nth",
                 "2",
                 "--format",
                 "json",
                 *extra,
             ]
-            off = run_affine(command, False)
-            on = run_affine(command, True)
+            off = run_real(command, False)
+            on = run_real(command, True)
             if off[0] != status or off[:2] != on[:2]:
-                raise ValueError("installed affine refusal differs")
+                raise ValueError("installed real refusal differs")
     print(json.dumps({"mode": args.mode, "cases": records}, sort_keys=True))
 
 
@@ -638,14 +686,19 @@ if __name__ == "__main__":
             raise AssertionError("rational source query failed")
         check_imports()
     elif len(sys.argv) > 1 and sys.argv[1] == "--traced-affine-child":
-        affine_trace_child(sys.argv[2:])
+        real_trace_child(sys.argv[2:], "affine")
+    elif len(sys.argv) > 1 and sys.argv[1] == "--traced-e-child":
+        real_trace_child(sys.argv[2:], "e")
     elif len(sys.argv) > 1 and sys.argv[1] == "--traced-root-child":
         root_trace_child(sys.argv[2:])
     elif len(sys.argv) > 1 and sys.argv[1] == "--traced-pi-child":
         pi_trace_child(sys.argv[2:])
     elif len(sys.argv) > 2 and sys.argv[1:3] == ["--kind", "affine"]:
         del sys.argv[1:3]
-        affine_main()
+        real_main("affine")
+    elif len(sys.argv) > 2 and sys.argv[1:3] == ["--kind", "e"]:
+        del sys.argv[1:3]
+        real_main("e")
     elif len(sys.argv) > 2 and sys.argv[1:3] == ["--kind", "pi"]:
         del sys.argv[1:3]
         pi_main()

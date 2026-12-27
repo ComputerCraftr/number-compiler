@@ -317,42 +317,40 @@ inline bool issue_source(Source &source, unsigned high, unsigned fractional,
         out.synchronized = high;
     }
     out.synchronized += source.width();
-    // Longer integer-band proposals are not issued by this bounded owner.
-    if (out.synchronized > source.width() + 1U) {
+    // The projection fits ten octal digits in the unsigned return field.
+    // Join the low row to the already issued high row at the physical marker.
+    const auto width = source.width();
+    if (out.synchronized > 10U || (width == 0U && out.synchronized > 1U)) {
         return false;
     }
-    if (out.synchronized > 0U && source.width() == 0U) {
-        out.integer_digits = out.bands[0].output[0];
-    } else if (out.synchronized > 0U) {
-        const auto &first_band = out.bands[0];
-        if (out.synchronized > first_band.product_size ||
-            (out.synchronized > source.width() &&
-             out.synchronized - source.width() > first_band.fraction_size)) {
+    const auto &first_band = out.bands[0];
+    if (width == 0U) {
+        if (out.synchronized != 0U) {
+            out.integer_digits = first_band.output[0];
+        }
+    } else {
+        if (width > first_band.product_size ||
+            out.synchronized - width > first_band.fraction_size) {
             return false;
         }
         std::uint64_t left = 0, right = 0;
-        for (unsigned index = 0; index < out.synchronized; ++index) {
-            const auto first =
-                static_cast<unsigned>(first_band.product[index]) ^
-                (index < source.width() ? first_band.whole[index] : 0U);
-            const auto reflected_position =
-                static_cast<int>(source.width()) - 1 - static_cast<int>(index);
-            const auto reflected =
-                reflected_position < 0
-                    ? first_band.fraction[static_cast<unsigned>(
-                          -reflected_position - 1)]
-                    : static_cast<unsigned>(
-                          first_band.product[static_cast<unsigned>(
-                              reflected_position)]) ^
-                          first_band
-                              .whole[static_cast<unsigned>(reflected_position)];
-            left |= static_cast<std::uint64_t>(first) << (3U * index);
-            right |= static_cast<std::uint64_t>(reflected) << (3U * index);
+        for (unsigned index = 0; index < width; ++index) {
+            const auto digit = static_cast<std::uint64_t>(
+                first_band.product[index] ^ first_band.whole[index]);
+            left |= digit << (3U * index);
+            right |= digit << (3U * (width - 1U - index));
         }
-        const auto row = octal_word::selected(left, right, out.synchronized,
-                                              multiplier, first_band.incoming);
+        const auto row = octal_word::selected(left, right, width, multiplier,
+                                              first_band.incoming);
+        if (row.outlet != hi.incoming) {
+            return false;
+        }
         out.integer_digits = static_cast<unsigned>(row.digits);
         ++out.selected_actions;
+        for (unsigned index = width; index < out.synchronized; ++index) {
+            out.integer_digits |=
+                static_cast<unsigned>(hi.output[index - width]) << (3U * index);
+        }
     }
     if (!source.band(-static_cast<int>(fractional), fractional, max_tail,
                      out.bands[2])) {

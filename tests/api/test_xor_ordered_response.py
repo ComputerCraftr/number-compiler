@@ -8,6 +8,7 @@ import pytest
 
 from number_compiler import NumberCompiler
 from number_compiler.arithmetic.fields.certified_pi import PiOffset
+from number_compiler.arithmetic.fields.certified_real import EOffset
 from number_compiler.resources.budget_exhausted import BudgetExhausted
 from number_compiler.sequences.double_reverse.radix_window import RootSeed
 from number_compiler.sequences.xor_rev8.fixed_marker_band import fixed_marker_band
@@ -82,10 +83,11 @@ def test_inconsistent_high_seam_cannot_select_first_view() -> None:
 
 @pytest.mark.parametrize("multiplier", (2, 3))
 @pytest.mark.parametrize(
-    "source", (Fraction(8, 7), RootSeed(2, Fraction(2)), PiOffset(120))
+    "source",
+    (Fraction(8, 7), RootSeed(2, Fraction(2)), PiOffset(120), EOffset(), EOffset(120)),
 )
 def test_checked_views_compose_and_preserve_exact_third_read_cost(
-    source: Fraction | RootSeed | PiOffset, multiplier: int
+    source: Fraction | RootSeed | PiOffset | EOffset, multiplier: int
 ) -> None:
     cache = FixedMarkerSourceCache(source, 8192)
     first = fixed_marker_band(
@@ -129,8 +131,10 @@ def test_checked_views_compose_and_preserve_exact_third_read_cost(
     )
     third_view = cache.last_checked
     assert third_view is not None
-    cost = first_view.work + 7 * (limit - 1)
-    assert third_view.work == cost
+    extra = max(0, limit - len(first_view.witness.first_product_lsd))
+    if isinstance(source, EOffset) and multiplier == 3:
+        assert limit == first.integer_width + 2
+    cost = first_view.work + 7 * (limit - 1) + 3 * extra
 
     def compose(work: int, later: CheckedMarkerView) -> tuple[int, ...] | None:
         return checked_integer_prefix(
@@ -146,6 +150,15 @@ def test_checked_views_compose_and_preserve_exact_third_read_cost(
             high_digits=high.digits,
         )
 
+    if limit - first.integer_width > len(first_view.witness.fraction_msd):
+        # The scalar source requested just one digit. A longer prefix would
+        # require a new floor and cannot be priced as a product extension.
+        assert source == EOffset(120) and multiplier == 3
+        assert compose(third_view.work, high_view) is None
+        assert third_view.work == 418
+        assert third.digits == (2, 4, 2, 7, 1)
+        return
+    assert third_view.work == cost
     assert compose(cost, high_view) == third.digits
     assert compose(cost - 1, high_view) is None
     with pytest.raises(BudgetExhausted):

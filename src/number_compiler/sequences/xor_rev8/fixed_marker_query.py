@@ -25,7 +25,9 @@ def checked_integer_prefix(
 
     For the covered case the omitted zero-start read has exactly the first
     read's charge plus seven units for each additional digit: one issue unit,
-    two witness units and four independent-check units. An insufficient budget
+    two witness units and four independent-check units. Extending the checked
+    product within the same source precision adds three units per digit for
+    generation, witness storage and independent checking. An insufficient budget
     declines so the original read remains the first-refusal authority.
     """
     if first is None or high is None:
@@ -66,10 +68,14 @@ def checked_integer_prefix(
         common = min(len(a), len(b))
         if a[:common] != b[:common]:
             raise ValueError("checked fixed-marker source seam changed")
+    product = left.first_product_lsd
+    extra = max(0, limit - len(product))
+    if extra:
+        product = right.first_product_lsd
     if (
-        limit > len(left.first_product_lsd)
+        limit > len(product)
         or max(0, limit - width) > len(left.fraction_msd)
-        or first.work + 7 * (limit - 1) > work
+        or first.work + 7 * (limit - 1) + 3 * extra > work
         or limit > work
     ):
         return None
@@ -78,7 +84,7 @@ def checked_integer_prefix(
         if exponent < 0:
             return left.fraction_msd[-exponent - 1]
         source = left.whole_lsd[exponent] if exponent < width else 0
-        return source ^ left.first_product_lsd[exponent]
+        return source ^ product[exponent]
 
     carry = left.incoming
     output: list[int] = []

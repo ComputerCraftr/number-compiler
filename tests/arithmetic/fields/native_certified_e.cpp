@@ -1,0 +1,53 @@
+#include "certified_e.hpp"
+#include <array>
+#include <cstdint>
+#include <iostream>
+#include <limits>
+
+namespace source = number_compiler::native::certified_e;
+
+int main() {
+    for (const unsigned offset : std::array{0U, 120U, 4095U}) {
+        for (const unsigned radix : std::array{6U, 8U, 10U}) {
+            source::Context context{offset, radix};
+            std::array<std::uint8_t, 32> digits{};
+            for (const unsigned width : std::array{0U, 8U, 16U, 32U}) {
+                const auto prior = context;
+                const auto prior_digits = digits;
+                const bool accepted = source::refine(&context, width, digits);
+                std::cout << offset << ' ' << radix << ' ' << width << ' '
+                          << accepted << ' ' << context.source_cost << ' ';
+                if (width == 0U || !accepted) {
+                    std::cout << '-';
+                } else {
+                    for (unsigned index = 0; index < width; ++index) {
+                        std::cout << static_cast<unsigned>(digits[index]);
+                    }
+                }
+                std::cout << '\n';
+                if (!accepted &&
+                    (context.refinements != prior.refinements ||
+                     context.stats.divisions != prior.stats.divisions ||
+                     digits != prior_digits)) {
+                    return 1;
+                }
+            }
+            const auto divisions = context.stats.divisions;
+            const auto refinements = context.refinements;
+            if (!source::refine(&context, 8U, digits) ||
+                context.stats.divisions != divisions ||
+                context.refinements != refinements ||
+                source::refine(&context, 7U, digits)) {
+                return 2;
+            }
+        }
+    }
+    source::Context overflow{0U, 8U};
+    overflow.stats.divisions = std::numeric_limits<unsigned>::max();
+    std::array<std::uint8_t, 32> digits{};
+    if (source::refine(&overflow, 8U, digits) || overflow.present[8] ||
+        overflow.refinements != 0U ||
+        overflow.stats.divisions != std::numeric_limits<unsigned>::max()) {
+        return 3;
+    }
+}

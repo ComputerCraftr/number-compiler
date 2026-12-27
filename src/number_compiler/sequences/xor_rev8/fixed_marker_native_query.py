@@ -10,6 +10,7 @@ from number_compiler.arithmetic.fields.certified_floor_cache import PiFloorCheck
 from number_compiler.arithmetic.fields.certified_pi import PiOffset
 from number_compiler.arithmetic.fields.certified_real import (
     AffineRoot,
+    EOffset,
     certified_scaled_floor,
 )
 from number_compiler.resources.budget_exhausted import BudgetExhausted
@@ -381,8 +382,83 @@ def affine_query(
     )
 
 
+def e_query(
+    source: object,
+    multiplier: int,
+    high: int,
+    fraction: int,
+    bits: int,
+    work: int,
+    max_tail: int,
+) -> tuple[int, int, tuple[int, ...], int | None] | None:
+    """Propose a bounded e source; the certified witness remains independent."""
+    if (
+        os.environ.get("NUMBER_COMPILER_EXPERIMENTAL_XOR_E_QUERY") != "1"
+        or type(source) is not EOffset
+        or source.offset > 4095
+        or multiplier not in (2, 3)
+        or not 1 <= high <= 20
+        or not 1 <= fraction <= 24
+        or bits < 256
+        or work < 100_000
+        or not 8 <= max_tail <= 512
+    ):
+        return None
+    from number_compiler.kernels import octal_word_module
+
+    kernel = getattr(octal_word_module(), "xor_e_query_action", None)
+    if not callable(kernel):
+        return None
+    packet = kernel(source.offset, high, fraction, max_tail, multiplier)
+    if packet is None:
+        return None
+    (
+        raw_bands,
+        limit,
+        source_digits,
+        selected,
+        integer,
+        whole,
+        refinements,
+        divisions,
+        chunks,
+        factorial_steps,
+        multiplications,
+    ) = _fields(packet, 11)
+    if (
+        type(whole) is not int
+        or whole != source.offset + 2
+        or type(refinements) is not int
+        or not 2 <= refinements <= 4
+        or type(divisions) is not int
+        or not 1 <= divisions <= 10_000
+        or type(chunks) is not int
+        or chunks != 6 * divisions
+        or type(factorial_steps) is not int
+        or not refinements <= factorial_steps <= 256
+        or type(multiplications) is not int
+        or not 1 <= multiplications <= 100_000
+    ):
+        raise ValueError("invalid native XOR e source accounting")
+    return _checked_query(
+        source,
+        multiplier,
+        high,
+        fraction,
+        bits,
+        work,
+        max_tail,
+        whole,
+        raw_bands,
+        limit,
+        source_digits,
+        selected,
+        integer,
+    )
+
+
 def _checked_query(
-    source: Fraction | RootSeed | PiOffset | AffineRoot,
+    source: Fraction | RootSeed | PiOffset | AffineRoot | EOffset,
     multiplier: int,
     high: int,
     fraction: int,
@@ -401,7 +477,7 @@ def _checked_query(
     bands = _fields(raw_bands, 3)
     if (
         type(proposed_limit) is not int
-        or not width <= proposed_limit <= width + 1
+        or not width <= proposed_limit <= (min(10, width + high) if width else 1)
         or (width > 0 and type(proposed_integer) is not int)
         or type(source_digits) is not int
         or not 1 <= source_digits <= 32
@@ -423,7 +499,7 @@ def _checked_query(
 
             if type(source) is PiOffset and pi_floor is not None:
                 pi_floor.read(source, precision, bits, charge_pi, radix=8)
-            elif type(source) is AffineRoot:
+            elif isinstance(source, (AffineRoot, EOffset)):
                 certified_scaled_floor(source, precision, bits, charge_pi, radix=8)
             else:
                 raise TypeError("real cost requires a supported source")
@@ -482,7 +558,7 @@ def _checked_query(
                 + len(raw_fraction) * (source.denominator.bit_length() + 9)
                 + (source.denominator.bit_length() ** 2 if multiplier == 3 else 0)
             )
-        elif isinstance(source, (PiOffset, AffineRoot)):
+        elif isinstance(source, (PiOffset, AffineRoot, EOffset)):
             if len(raw_fraction) not in (8, 16, 32):
                 raise ValueError("native XOR real precision differs")
             # The independent witness below measures the actual source cost.
@@ -535,10 +611,10 @@ def _checked_query(
             _root_canonicality=root_canonicality,
             _pi_floor=pi_floor,
             _pi_cost_observer=real_costs.__setitem__
-            if isinstance(source, (PiOffset, AffineRoot))
+            if isinstance(source, (PiOffset, AffineRoot, EOffset))
             else None,
         )
-        if isinstance(source, (PiOffset, AffineRoot)):
+        if isinstance(source, (PiOffset, AffineRoot, EOffset)):
             expected_work = (
                 common_work
                 + len(raw_fraction)
