@@ -217,6 +217,25 @@ lemma octal_witness_produce_checked:
   using assms unfolding octal_witness_produce_def
   by (auto simp: Let_def split: if_splits)
 
+lemma octal_witness_produce_source_fields:
+  assumes "octal_witness_produce m encoded width fractional start count lower_count = Some w"
+  shows "whole_lsd w = map (\<lambda>i. (encoded div 8^(fractional+i)) mod 8) [0..<width]"
+    "fraction_msd w = rev (map (\<lambda>i. (encoded div 8^i) mod 8) [0..<fractional])"
+proof -
+  let ?out = "octal_witness_produce m encoded width fractional start count lower_count"
+  let ?fields = "\<lambda>v. (whole_lsd v, fraction_msd v)"
+  let ?whole = "map (\<lambda>i. (encoded div 8^(fractional+i)) mod 8) [0..<width]"
+  let ?fraction = "rev (map (\<lambda>i. (encoded div 8^i) mod 8) [0..<fractional])"
+  have projected: "map_option ?fields ?out =
+      (if ?out = None then None else Some (?whole, ?fraction))"
+    unfolding octal_witness_produce_def
+    by (simp add: Let_def split: if_splits)
+  have both: "whole_lsd w = ?whole \<and> fraction_msd w = ?fraction"
+    using projected by (simp only: assms option.map option.distinct if_False option.inject prod.inject)
+  show "whole_lsd w = ?whole" by (rule conjunct1[OF both])
+  show "fraction_msd w = ?fraction" by (rule conjunct2[OF both])
+qed
+
 text \<open>A successful proposal is still bound to the intended source by
 the independent Machin enclosure. No concrete witness, literal digit list,
 or implementation-refinement assumption is needed in this interface.\<close>
@@ -301,7 +320,6 @@ lemma octal_pi_120_producer_fields:
     whole_lsd w = [3,7,1] \<and> fraction_msd w = [1,1,0,3,7,5,5,2] \<and>
     lower_prefix_msd w = [2] \<and> band_pairs w = [(1,6)] \<and> returned_digits w = [5]"
   "\<exists>w. octal_witness_produce 3 2065973098 3 8 0 1 1 = Some w \<and>
-    whole_lsd w = [3,7,1] \<and> fraction_msd w = [1,1,0,3,7,5,5,2] \<and>
     lower_prefix_msd w = [4] \<and> band_pairs w = [(0,2)] \<and> returned_digits w = [7]"
   by (simp_all add: octal_witness_produce_def octal_issuer_core_def octal_issuer_encoded_def
       octal_encode_def octal_issuer_reflected_def octal_issuer_first_def
@@ -331,7 +349,10 @@ lemma octal_pi_120_fields:
   "lower_prefix_msd octal_pi_120_witness3 = [4]"
   "band_pairs octal_pi_120_witness3 = [(0,2)]"
   "returned_digits octal_pi_120_witness3 = [7]"
-  using octal_pi_120_producer_fields octal_pi_120_produced by auto
+  using octal_pi_120_producer_fields octal_pi_120_produced
+    octal_witness_produce_source_fields[OF octal_pi_120_produced(1)]
+    octal_witness_produce_source_fields[OF octal_pi_120_produced(2)]
+  by auto
 
 lemma octal_pi_120_core:
   "octal_issuer_core 2 0 1 octal_pi_120_witness2"
@@ -422,7 +443,7 @@ lemma octal_pi_120_wrong_prefix:
   using octal_pi_120_eight_place_floor by simp
 
 ML \<open>
-  val checked = @{thms octal_witness_product_checked octal_witness_produce_def octal_witness_produce_checked machin_octal_produced_source
+  val checked = @{thms octal_witness_product_checked octal_witness_produce_def octal_witness_produce_checked octal_witness_produce_source_fields machin_octal_produced_source
     octal_witness_produce_rejects_empty octal_witness_produce_rejects_factor octal_pi_120_cell octal_pi_120_checked octal_pi_120_source octal_pi_120_eight_place_floor
     octal_pi_120_witness2_def octal_pi_120_witness3_def
     octal_pi_120_producer_fields octal_pi_120_fields octal_pi_120_encoded octal_pi_120_core octal_pi_120_produced
