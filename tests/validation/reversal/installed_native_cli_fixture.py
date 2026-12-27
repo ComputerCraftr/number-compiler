@@ -139,6 +139,15 @@ def certified_window_work(
     window = getattr(module, "checked_radix_window", None)
     pi_window = getattr(module, "pi_radix_window", None)
     real_window = getattr(module, "certified_real_radix_window", None)
+    track_packed = args[:1] == ["--track-packed-radix"]
+    packed_code = None
+    if track_packed:
+        del args[0]
+        from number_compiler.sequences.double_reverse.packed_radix_window import (
+            packed_radix_window,
+        )
+
+        packed_code = packed_radix_window.__code__
     if args[:1] == ["--tamper-pi-source"]:
         del args[0]
         if module is None or not callable(pi_window):
@@ -163,9 +172,13 @@ def certified_window_work(
         vars(radix_window)["_root_decimal_floor"].__code__,
     )
     work = dict(floors=0, entries=0, pi_entries=0, real_entries=0, accepted=0, local=0)
+    if track_packed:
+        work["packed"] = 0
 
     def profile(frame: FrameType, event: str, value: object) -> None:
-        if event == "call" and frame.f_code in floors:
+        if event == "call" and packed_code is not None and frame.f_code is packed_code:
+            work["packed"] += 1
+        elif event == "call" and frame.f_code in floors:
             work["floors"] += 1
         elif event == "c_call" and (
             value is window or value is pi_window or value is real_window

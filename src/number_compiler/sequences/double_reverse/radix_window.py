@@ -287,6 +287,29 @@ def root_even_band(
                 ):
                     packed_check = True
                     packed_work = proposed_work
+            # The scalar checker owns small rows; this is only a performance
+            # admission for an already optional native proposal.
+            elif (
+                (radix, multiplier) != (10, 2)
+                and 2 <= multiplier <= 5
+                and radix <= 14
+                and multiplier * radix - 1 < 128
+                and pairs * (width - pairs - 1) >= pairs * (8 + 4 * (multiplier - 1))
+            ):
+                from number_compiler.sequences.double_reverse.packed_radix_window import (
+                    packed_radix_work,
+                )
+
+                proposed_work = packed_radix_work(width, pairs, multiplier)
+                source_recheck = (
+                    source_cost if isinstance(radicand, CertifiedReal) else 0
+                )
+                if (
+                    8 * width + 1 <= max_state_bits
+                    and proposed_work <= max_work - spent - native_work - source_recheck
+                ):
+                    packed_check = True
+                    packed_work = proposed_work
             if type(radicand) is PiOffset:
                 if (
                     0 <= exponent <= 32

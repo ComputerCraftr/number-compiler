@@ -287,14 +287,21 @@ def _check_window(
     if value != encoded:
         raise ValueError("checked radix window source mismatch")
     if packed_check:
-        if (radix, multiplier) != (10, 2) or temporal_pairs < 2:
-            raise ValueError("packed check requires a decimal two-reversal halo")
-        from .temporal_packed_diagonal import packed_diagonal_middle
+        if (radix, multiplier) == (10, 2):
+            if temporal_pairs < 2:
+                raise ValueError("packed check requires a decimal two-reversal halo")
+            from .temporal_packed_diagonal import packed_diagonal_middle
 
-        checked_word = packed_diagonal_middle(
-            _pack_decimal_nibbles(digits), temporal_pairs, source_width=width
-        )
-        matches = checked_word == _pack_decimal_nibbles(output)
+            checked_word = packed_diagonal_middle(
+                _pack_decimal_nibbles(digits), temporal_pairs, source_width=width
+            )
+            matches = checked_word == _pack_decimal_nibbles(output)
+        else:
+            from .packed_radix_window import packed_radix_window
+
+            matches = output == packed_radix_window(
+                digits, radix, multiplier, temporal_pairs
+            )
     else:
         from number_compiler.arithmetic.carry.ordered_radix_response import (
             OrderedRadixResponse,
