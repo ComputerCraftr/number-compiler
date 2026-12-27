@@ -72,8 +72,8 @@ def test_two_tick_work_and_budget_refusal(monkeypatch: pytest.MonkeyPatch) -> No
     assert compiler.rational_reverse_band(
         Fraction(1, 13), 2, 1, 8, FamilyId.REVERSE_ADD
     ) == (8, 0, 2, 1, 9, 7, 8, 0)
-    assert calls == [(13, 0, 6), (91, 0, 16)]
-    assert len(forward) == 6
+    assert calls == [(13, 0, 24)]
+    assert len(forward) == 0
     calls.clear()
     forward.clear()
     with pytest.raises(BudgetExhausted, match="radix period"):

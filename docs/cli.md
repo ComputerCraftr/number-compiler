@@ -123,8 +123,10 @@ The optional native backward source is enabled with
 proper repeating fraction, it can supply the backward period for a
 reverse-add endpoint. A one-tick fractional `reverse-add` band beginning at
 coordinate 1 or later can also use it to read selected digits directly.
-For two ticks, the general route still requires the full first endpoint.
-The evaluator can select a window from that endpoint for the second tick.
+For two ticks, a checked band can supply both carry directions when the
+first sum stays below one and the surrounding columns resolve both carries.
+Otherwise the evaluator computes the first endpoint before selecting the
+second band.
 If the first result terminates, the existing finite-marker rules apply.
 A reduced denominator dividing `b - 1` gives a repeated digit `d`.
 When `2*d < b - 1` and the state budget suffices, one checked source digit
@@ -134,7 +136,8 @@ The general selected route requires base 2–36, a denominator at most `2^31-1`
 coprime to the base, a bounded start and at most 4,096 source digits including
 carry lookahead. The conservative complete-endpoint bit bound must also fit
 `--max-state-bits`. A neutral lookahead resolves to the canonical carry only
-after checking the full bound of `q - 1` columns for denominator `q`.
+after checking either `q - 1` columns or a positive length `L` with
+`b^L mod q = 1`.
 If the carry remains unresolved or native support is missing, the evaluator
 uses the exact endpoint path. All normal step, state and output limits still apply.
 The guarantee covers the selected window only.

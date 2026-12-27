@@ -14,7 +14,7 @@ from number_compiler.sequences.reverse_add.periodic_window import (
     WindowDecline,
     periodic_reverse_add_window,
 )
-from tests.support.backward_radix import proposal
+from tests.support.backward_radix import altered_proposal, proposal
 
 
 @pytest.mark.parametrize("radix", (6, 8, 10, 14))
@@ -87,21 +87,10 @@ def test_selected_route_and_tampered_source(monkeypatch: pytest.MonkeyPatch) -> 
     )
     assert calls == [8]
 
-    def altered(
-        a: int, q: int, radix: int, start: int, count: int
-    ) -> tuple[object, ...]:
-        fields = list(proposal(a, q, radix, start, count))
-        original = fields[0]
-        assert isinstance(original, bytes)
-        digits = bytearray(original)
-        digits[0] = (digits[0] + 1) % radix
-        fields[0] = bytes(digits)
-        return tuple(fields)
-
     monkeypatch.setattr(
         kernels,
         "reverse_quotients_module",
-        lambda: SimpleNamespace(backward_radix_band=altered),
+        lambda: SimpleNamespace(backward_radix_band=altered_proposal),
     )
     with pytest.raises(ValueError, match="backward radix"):
         periodic_reverse_add_window(Fraction(1, 7), 10, 1, 4, 4096)

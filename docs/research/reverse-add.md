@@ -1145,6 +1145,22 @@ declines and the exact endpoint route remains authoritative. The direct
 selected route applies only to the guarded proper, coprime rational source.
 An irrational source would require an independently authenticated backward coordinate.
 
+For a positive funded length `L`, the check `b^L mod q = 1` returns both
+source remainders to their starting phases. A multiple of the period works.
+To conclude that the carry is one from this return, every column in that
+interval must also be neutral. For example, the two sums for decimal
+`1/11` are both nine, so the sum is exactly one.
+
+For two ticks, extend the source digits periodically with the first fractional
+digit at index one. The raw sums `S_j = d_j + d_(1-j)` obey `S_j = S_(1-j)`.
+When the first sum is strictly below one, the reflected digit at the second
+tick therefore uses the same raw column as the forward digit. Its incoming
+carry comes from the nearest decisive column on the opposite side. Two
+ordered passes over the checked band locate those neighbors. Adding the
+two normalized digits gives the next raw column, to which the same suffix
+carry rule applies. An unresolved face or integer boundary sends the query
+back to the exact endpoint calculation.
+
 When `q` divides `b-1`, the single digit `d = p(b-1)/q` repeats. If `2d < b-1`,
 the first sum remains proper and repeats `2d`. The next sum is `4d/(b-1)`,
 so its fractional digit is `4d mod (b-1)`, including zero at an integer.

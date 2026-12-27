@@ -130,10 +130,14 @@ def main() -> None:
     # The first source has a six-digit exact endpoint cycle 901098.
     # The final case is deliberately unresolved by the one-digit lookahead.
     selected_records: list[dict[str, object]] = []
-    for seed, start, count, expected_digits in (
-        ("1/7", 1, 8, [9, 0, 1, 0, 9, 8, 9, 0]),
-        ("1/7", 2**40 + 17, 8, [1, 0, 9, 8, 9, 0, 1, 0]),
-        ("1/11", 1, 1, [0]),
+    for seed, start, count, expected_digits, scalar_steps, native_steps in (
+        ("1/7", 1, 8, [9, 0, 1, 0, 9, 8, 9, 0], 14, 0),
+        ("1/7", 2**40 + 17, 8, [1, 0, 9, 8, 9, 0, 1, 0], 14, 0),
+        ("1/11", 1, 1, [0], 3, 3),
+        ("1/11", 1, 2, [0, 0], 4, 0),
+        ("203/15873", 1, 6, [0] * 6, 12, 0),
+        ("11789/999999", 1, 6, [9, 9, 8, 8, 9, 9], 12, 0),
+        ("13789/999999", 1, 6, [0, 0, 1, 1, 0, 0], 12, 0),
     ):
         answers = []
         for enabled in (False, True):
@@ -160,15 +164,11 @@ def main() -> None:
                 raise ValueError("installed reverse/add window failed")
             if packet["info"]["spatial.digit-band"]["digits"] != expected_digits:
                 raise ValueError("installed reverse/add window differs")
-            fast = enabled and native and seed == "1/7"
-            expected_calls = (
-                {"native": 1, "forward": 0}
-                if fast
-                else {
-                    "native": 1 if enabled and native and seed == "1/11" else 0,
-                    "forward": 3 if seed == "1/11" else 14,
-                }
-            )
+            active = enabled and native
+            expected_calls = {
+                "native": int(active),
+                "forward": native_steps if active else scalar_steps,
+            }
             if calls != expected_calls:
                 raise ValueError(f"installed reverse/add window work differs: {calls}")
             answers.append(packet)
@@ -179,8 +179,8 @@ def main() -> None:
             raise ValueError("selected reverse/add fallback changed result")
     for seed, expected_digits, scalar_steps, first_steps, native_entries in (
         ("1/9", [4] * 8, 10, 0, 1),
-        ("1/7", [7, 9, 1, 2, 0, 8, 7, 9], 20, 6, 2),
-        ("1/13", [8, 0, 2, 1, 9, 7, 8, 0], 20, 6, 2),
+        ("1/7", [7, 9, 1, 2, 0, 8, 7, 9], 20, 0, 1),
+        ("1/13", [8, 0, 2, 1, 9, 7, 8, 0], 20, 0, 1),
         ("1/11", [0] * 8, 10, 10, 1),
     ):
         answers = []
@@ -221,6 +221,55 @@ def main() -> None:
             )
         if answers[0] != answers[1]:
             raise ValueError("two-tick reverse/add fallback changed result")
+    for seed, start, digits, scalar_steps, native_entries in (
+        ("1/983", 1, [7, 0, 8, 3, 1, 4, 5, 8], 1972, 1),
+        ("1/983", 2**40 + 17, [9, 5, 5, 4, 4, 0, 4, 6], 1972, 1),
+        ("6/19", 2**40 + 17, [6, 0, 8, 9, 8, 7, 1, 6], 44, 2),
+    ):
+        answers = []
+        for enabled in (False, True):
+            if enabled:
+                os.environ[_FLAG] = "1"
+            else:
+                os.environ.pop(_FLAG, None)
+            status, packet, calls = request(
+                [
+                    "reverse-add",
+                    "--seed",
+                    seed,
+                    "--nth",
+                    "2",
+                    "--spatial-band-start",
+                    str(start),
+                    "--spatial-band-count",
+                    "8",
+                    "--max-state-bits",
+                    "8192",
+                    "--format",
+                    "json",
+                ]
+            )
+            if status != 0 or packet["info"]["spatial.digit-band"]["digits"] != digits:
+                raise ValueError("paired reverse/add window differs")
+            expected_calls = (
+                {"native": native_entries, "forward": 0}
+                if enabled and native
+                else {"native": 0, "forward": scalar_steps}
+            )
+            if calls != expected_calls:
+                raise ValueError(f"paired reverse/add source work differs: {calls}")
+            answers.append(packet)
+            selected_records.append(
+                {
+                    "seed": seed,
+                    "start": start,
+                    "tick": 2,
+                    "enabled": enabled,
+                    "calls": calls,
+                }
+            )
+        if answers[0] != answers[1]:
+            raise ValueError("paired reverse/add fallback changed result")
     os.environ[_FLAG] = "1"
     status, packet, calls = request(
         [

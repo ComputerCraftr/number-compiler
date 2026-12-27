@@ -213,6 +213,15 @@ class RadixReverseAPI(ABC):
                         )
                         if repeated is not None:
                             return repeated
+                        from number_compiler.sequences.reverse_add.periodic_pair import (
+                            checked_two_tick_periodic_band,
+                        )
+
+                        paired = checked_two_tick_periodic_band(
+                            seed, radix, start, count, max_state_bits
+                        )
+                        if paired is not None:
+                            return paired
                         from number_compiler.sequences.reverse_add.periodic_window import (
                             WindowDecline,
                             periodic_reverse_add_window,

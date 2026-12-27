@@ -9,7 +9,7 @@ sets the release and validation requirements. Dated receipts belong in the
 
 | Proved artifact | Donor ref | Actual CLI or product status | Exact blocker |
 | --- | --- | --- | --- |
-| Source-checked backward radix and selected rational readout | `3c7938508`, `91b599995`, `aeeb14de8`, `24c6a6865` | Opt-in native proposals check the source phase and ordered remainders. Tick one or two can use bounded carry lookahead. Tick two uses the first endpoint except for the checked period-one shortcut. | Other source shapes and unresolved lookahead use the exact fallback. Native refinement and orbit closure remain open. |
+| Source-checked backward radix and selected rational readout | `3c7938508`, `91b599995`, `aeeb14de8`, `24c6a6865` | Opt-in native proposals check the source phase and ordered remainders. Tick one or two can use bounded carry lookahead. Tick two can project both faces directly for a proper first sum with resolved carries. | Other source shapes and unresolved lookahead use the exact fallback. Native refinement and orbit closure remain open. |
 | Seed-one base-six affine phases | `b293f70ee`, `0b441b88d` | `3rev6` powers the admitted seed from tick 12; other seeds use bounded evaluation. | No further seed-one blocker. |
 | Finite H chart and workspace | `08b3454b9` | Bounded native `2rev6` and `2rev14` on measured inputs. | A finite chart does not prove a powered return. |
 | Decimal periodic action and typed margins | `7add8107c`, `e32ae49f0` | Selected wide `5rev10` requests and single-use prefix admission. | A repeat needs source-bound phase, inlets, zero stripping and clearance; a fresh finite guard is not a repeat certificate. |

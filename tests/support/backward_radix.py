@@ -17,3 +17,15 @@ def proposal(
         euclid += 1
     products = start.bit_count() + max(0, start.bit_length() - 1)
     return bytes(digits), initial, state, inverse, euclid, products, count
+
+
+def altered_proposal(
+    a: int, q: int, radix: int, start: int, count: int
+) -> tuple[object, ...]:
+    fields = list(proposal(a, q, radix, start, count))
+    original = fields[0]
+    assert isinstance(original, bytes)
+    digits = bytearray(original)
+    digits[0] = (digits[0] + 1) % radix
+    fields[0] = bytes(digits)
+    return tuple(fields)
