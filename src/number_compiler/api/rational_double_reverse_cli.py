@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from number_compiler.api.cli_types import PresentationOptions
 from number_compiler.api.observation_types import OutputFormat
 from number_compiler.arithmetic.contracts.family_identity import FamilyId
 from number_compiler.arithmetic.contracts.input_validation import require_integer
+from number_compiler.arithmetic.fields.morphism_core import AffineCocycle
 
 if TYPE_CHECKING:
     import argparse
@@ -228,7 +229,7 @@ def _publish_band(
     }
     if isinstance(request, MarkedReverseRequest):
         state = request.state
-        action = state.action
+        action = request.action
         info[ObservationId.SPATIAL_DIGIT_BAND.value].update(
             source=state.source_label(),
             backward_source=state.backward_source.value,
@@ -236,6 +237,8 @@ def _publish_band(
             coefficient=action.multiplier,
             offset=action.addend,
         )
+        if request.shift:
+            info[ObservationId.SPATIAL_DIGIT_BAND.value]["denominator"] = 2
     if request.presentation.format is OutputFormat.JSON:
         packet = query_result(
             family=request.family.value,
@@ -259,6 +262,18 @@ class MarkedReverseRequest:
     max_steps: int
     max_state_bits: int
     max_work: int
+    action: AffineCocycle[int] = field(init=False)
+    shift: int = field(init=False)
+
+    def __post_init__(self) -> None:
+        action, shift = self.state.resolved_action(
+            *self.band,
+            max_steps=self.max_steps,
+            max_state_bits=self.max_state_bits,
+            max_work=self.max_work,
+        )
+        object.__setattr__(self, "action", action)
+        object.__setattr__(self, "shift", shift)
 
     @property
     def family(self) -> FamilyId:
@@ -273,9 +288,6 @@ def marked_reverse_request(
     args: argparse.Namespace, band: tuple[int, int]
 ) -> MarkedReverseRequest:
     from number_compiler.api.marked_reverse import MarkedReverseAction
-    from number_compiler.arithmetic.fields.certified_real import (
-        validate_signed_affine_binary,
-    )
 
     allowed = {
         "seed",
@@ -297,18 +309,7 @@ def marked_reverse_request(
     state = MarkedReverseAction(
         args.seed, args.base, args.backward_source, args._admitted_nth
     )
-    source, radical = state.source()
     work = 1_000_000 if args.max_radix_work is None else args.max_radix_work
-    action = state.action
-    validate_signed_affine_binary(
-        source,
-        action.multiplier,
-        action.addend,
-        *band,
-        max_state_bits=args.max_state_bits,
-        max_work=work,
-        quadratic_radicand=radical,
-    )
     return MarkedReverseRequest(
         state,
         band,
@@ -326,10 +327,11 @@ def marked_reverse_request(
 
 def execute_marked_reverse(request: MarkedReverseRequest) -> int:
     start, count = request.band
-    digits = request.state.band(
+    digits = request.state.read_resolved_band(
+        request.action,
+        request.shift,
         start,
         count,
-        max_steps=request.max_steps,
         max_state_bits=request.max_state_bits,
         max_work=request.max_work,
     )

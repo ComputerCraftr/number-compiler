@@ -218,3 +218,82 @@ def test_complement_source_authenticated_carry_prefix() -> None:
                 1 << digits,
             )
             assert actual == prefix_change == correction
+
+
+def test_marked_zero_third_tick_uses_limit_and_dyadic_boundary() -> None:
+    from number_compiler.api.marked_reverse import MarkedReverseAction
+    from number_compiler.arithmetic.contracts.backward_source import BackwardSource
+
+    compiler = NumberCompiler(shared_cache=False)
+    for source in (Fraction(5, 4), Fraction(3, 2), Fraction(7, 4), Fraction(7, 5)):
+        f = source - 1
+        high = int(2 * f >= 1)
+        limit = 3 * source if high else (5 * source - 3) / 2
+        action = MarkedReverseAction(source, 2, BackwardSource.ZERO_PADDED, 3)
+        start, count = -2, 12
+        expected = tuple(
+            (limit * 2**position).__floor__() % 2
+            if position >= 0
+            else (limit / 2**-position).__floor__() % 2
+            for position in range(start, start + count)
+        )
+        assert (
+            action.band(start, count, max_steps=3, max_state_bits=512, max_work=100_000)
+            == expected
+        )
+        # Literal finite periodic sources approach from the specified padded side.
+        n = 12
+        scale = 2**n
+        prefix = (f * scale).__floor__()
+        approximant = 1 + Fraction(2 * scale * prefix, 2 * scale**2 - 1)
+        assert abs(_actual(compiler, approximant, 3) - limit) < Fraction(1, 100)
+    # A finite dyadic orbit is a different source from its marked lift.
+    assert _actual(compiler, Fraction(3, 2), 3) == 9
+
+
+def test_marked_third_tick_source_guards_and_quadratic_phase() -> None:
+    import pytest
+
+    from number_compiler.api.marked_reverse import MarkedReverseAction
+    from number_compiler.arithmetic.contracts.backward_source import BackwardSource
+    from number_compiler.arithmetic.fields.certified_real import golden_ratio
+    from number_compiler.resources.budget_exhausted import BudgetExhausted
+    from number_compiler.sequences.double_reverse.radix_window import RootSeed
+
+    options = dict(max_steps=3, max_state_bits=512, max_work=100_000)
+    for seed, high in ((RootSeed(2, Fraction(2)), False), (golden_ratio(), True)):
+        marked = MarkedReverseAction(seed, 2, BackwardSource.ZERO_PADDED, 3)
+        action, shift = marked.resolved_action(0, 8, **options)
+        assert (action.multiplier, action.addend, shift) == (
+            (3, 0, 0) if high else (5, -3, -1)
+        )
+        with pytest.raises(BudgetExhausted):
+            marked.band(0, 8, max_steps=2, max_state_bits=512, max_work=100_000)
+        with pytest.raises(BudgetExhausted):
+            marked.band(0, 8, max_steps=3, max_state_bits=512, max_work=1)
+    with pytest.raises(ValueError):
+        MarkedReverseAction(Fraction(3, 2), 2, BackwardSource.COMPLEMENT_REFLECTED, 3)
+
+
+def test_marked_third_tick_native_is_opt_in() -> None:
+    from unittest.mock import patch
+
+    from number_compiler.api.marked_reverse import MarkedReverseAction
+    from number_compiler.arithmetic.contracts.backward_source import BackwardSource
+
+    state = MarkedReverseAction(Fraction(5, 4), 2, BackwardSource.ZERO_PADDED, 3)
+    with (
+        patch.dict(
+            "os.environ", {"NUMBER_COMPILER_EXPERIMENTAL_SIGNED_BINARY_NATIVE": "0"}
+        ),
+        patch(
+            "number_compiler.arithmetic.fields.signed_affine_binary_native.try_signed_affine_binary",
+            side_effect=AssertionError("disabled native affine was entered"),
+        ),
+    ):
+        assert state.band(0, 4, max_steps=3, max_state_bits=512, max_work=100_000) == (
+            1,
+            1,
+            0,
+            1,
+        )

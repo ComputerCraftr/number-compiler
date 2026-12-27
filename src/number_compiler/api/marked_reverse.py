@@ -27,15 +27,22 @@ class MarkedReverseAction:
 
     def __post_init__(self) -> None:
         require_integer(self.base, "marked source base", 2, 2)
-        require_integer(self.tick, "marked source tick", 0, 2)
+        require_integer(self.tick, "marked source tick", 0, 3)
         if (
             type(self.backward_source) is not BackwardSource
             or self.backward_source is BackwardSource.INVERSE_RESIDUE
         ):
             raise ValueError("expected an explicit binary backward source")
+        if (
+            self.tick == 3
+            and self.backward_source is BackwardSource.COMPLEMENT_REFLECTED
+        ):
+            raise ValueError("complement-reflected source supports ticks 0..2")
 
     @property
     def action(self) -> AffineCocycle[int]:
+        if self.tick == 3:
+            raise ValueError("tick three requires a budgeted source phase")
         if not self.tick:
             return AffineCocycle(1, 0)
         if self.backward_source is BackwardSource.COMPLEMENT_REFLECTED:
@@ -53,6 +60,65 @@ class MarkedReverseAction:
         raise ValueError(
             "binary backward source requires an exact rational or quadratic root"
         )
+
+    def resolved_action(
+        self,
+        start: int,
+        count: int,
+        *,
+        max_steps: int,
+        max_state_bits: int,
+        max_work: int,
+    ) -> tuple[AffineCocycle[int], int]:
+        """Preflight the source and resolve the tick-three marked phase."""
+        from number_compiler.arithmetic.fields.certified_real import (
+            AffineRoot,
+            validate_signed_affine_binary,
+        )
+
+        if self.tick > require_integer(max_steps, "maximum steps", 0):
+            raise BudgetExhausted("marked source tick exceeds --max-steps")
+        source, radical = self.source()
+        validate_signed_affine_binary(
+            source,
+            1,
+            0,
+            start,
+            count,
+            max_state_bits=max_state_bits,
+            max_work=max_work,
+            quadratic_radicand=radical,
+        )
+        if self.tick != 3:
+            action, shift = self.action, 0
+        else:
+            if isinstance(source, Fraction):
+                high = (
+                    (4 * source.numerator >= 9 * source.denominator)
+                    if radical
+                    else (2 * source.numerator >= 3 * source.denominator)
+                )
+            else:
+                assert isinstance(source, AffineRoot)
+                boundary = 3 * source.d - 2 * source.a
+                high = (
+                    boundary <= 0
+                    or 4 * source.b * source.b * source.c >= boundary * boundary
+                )
+            action, shift = (
+                (AffineCocycle(3, 0), 0) if high else (AffineCocycle(5, -3), -1)
+            )
+        validate_signed_affine_binary(
+            source,
+            action.multiplier,
+            action.addend,
+            start + shift,
+            count,
+            max_state_bits=max_state_bits,
+            max_work=max_work,
+            quadratic_radicand=radical,
+        )
+        return action, shift
 
     def source_label(self) -> str:
         from number_compiler.arithmetic.fields.certified_real import (
@@ -76,19 +142,42 @@ class MarkedReverseAction:
         max_state_bits: int,
         max_work: int,
     ) -> tuple[int, ...]:
+        action, shift = self.resolved_action(
+            start,
+            count,
+            max_steps=max_steps,
+            max_state_bits=max_state_bits,
+            max_work=max_work,
+        )
+        return self.read_resolved_band(
+            action,
+            shift,
+            start,
+            count,
+            max_state_bits=max_state_bits,
+            max_work=max_work,
+        )
+
+    def read_resolved_band(
+        self,
+        action: AffineCocycle[int],
+        shift: int,
+        start: int,
+        count: int,
+        *,
+        max_state_bits: int,
+        max_work: int,
+    ) -> tuple[int, ...]:
         from number_compiler.arithmetic.fields.certified_real import (
             signed_affine_binary_band,
         )
 
-        if self.tick > require_integer(max_steps, "maximum steps", 0):
-            raise BudgetExhausted("marked source tick exceeds --max-steps")
         source, radical = self.source()
-        action = self.action
         return signed_affine_binary_band(
             source,
             action.multiplier,
             action.addend,
-            start,
+            start + shift,
             count,
             max_state_bits=max_state_bits,
             max_work=max_work,

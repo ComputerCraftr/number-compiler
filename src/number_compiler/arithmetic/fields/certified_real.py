@@ -169,7 +169,7 @@ def _signed_binary_plan(
     require_integer(max_work, "maximum affine work", 1)
     if type(quadratic_radicand) is not bool:
         raise TypeError("quadratic_radicand must be a boolean")
-    if (coefficient, offset) not in ((1, 0), (-1, 4), (3, 0), (2, -1)):
+    if (coefficient, offset) not in ((1, 0), (-1, 4), (3, 0), (2, -1), (5, -3)):
         raise ValueError("unsupported signed affine binary action")
     if type(source) not in (Fraction, AffineRoot):
         raise TypeError("binary source must be an exact fraction or affine root")

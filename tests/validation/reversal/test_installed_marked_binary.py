@@ -17,8 +17,8 @@ pytestmark = pytest.mark.validation
 
 
 def _source_bounds(seed: str) -> tuple[Fraction, Fraction]:
-    if seed == "3/2":
-        return Fraction(3, 2), Fraction(3, 2)
+    if seed in ("3/2", "5/4"):
+        return Fraction(seed), Fraction(seed)
     scale = 1 << 256
     radicand = 2 if seed == "sqrt(2)" else 5
     root = isqrt(radicand * scale * scale)
@@ -27,10 +27,18 @@ def _source_bounds(seed: str) -> tuple[Fraction, Fraction]:
 
 
 def _expected(
-    seed: str, coefficient: int, offset: int, start: int, count: int
+    seed: str,
+    coefficient: int,
+    offset: int,
+    start: int,
+    count: int,
+    denominator: int = 1,
 ) -> list[int]:
     lower, upper = _source_bounds(seed)
-    endpoints = (coefficient * lower + offset, coefficient * upper + offset)
+    endpoints = (
+        (coefficient * lower + offset) / denominator,
+        (coefficient * upper + offset) / denominator,
+    )
     lo, hi = min(endpoints), max(endpoints)
     result: list[int] = []
     for position in range(start, start + count):
@@ -144,3 +152,85 @@ def test_installed_rational_seed_without_marked_source(
     )
     band = json.loads(result.stdout)["info"]["spatial.digit-band"]
     assert band["digits"] == _expected("3/2", 1, 0, -2, 16)
+
+
+@pytest.mark.parametrize("mode", ("native", "pure"))
+@pytest.mark.parametrize(
+    "seed,coefficient,offset,denominator",
+    (
+        ("5/4", 5, -3, 2),
+        ("sqrt(2)", 5, -3, 2),
+        ("3/2", 3, 0, 1),
+        ("phi", 3, 0, 1),
+    ),
+)
+def test_installed_zero_padded_third_tick(
+    mode: Literal["native", "pure"],
+    seed: str,
+    coefficient: int,
+    offset: int,
+    denominator: int,
+    tmp_path: Path,
+) -> None:
+    python = installed_interpreter(mode)
+    common = (
+        "reverse-add",
+        "--base",
+        "2",
+        "--seed",
+        seed,
+        "--nth",
+        "3",
+        "--backward-source",
+        "zero_padded",
+        "--format",
+        "json",
+        "--info",
+        "spatial.digit-band",
+        "--no-value",
+    )
+    for start, count in ((-2, 16), (0, 8), (80, 12)):
+        result = run_installed_console(
+            python,
+            tmp_path,
+            *common,
+            "--spatial-band-start",
+            str(start),
+            "--spatial-band-count",
+            str(count),
+        )
+        band = json.loads(result.stdout)["info"]["spatial.digit-band"]
+        assert band["source"] == seed and band["backward_source"] == "zero_padded"
+        assert band["tick"] == 3 and band["start"] == start
+        assert band["coefficient"] == coefficient and band["offset"] == offset
+        assert band.get("denominator", 1) == denominator
+        assert band["digits"] == _expected(
+            seed, coefficient, offset, start, count, denominator
+        )
+
+
+@pytest.mark.parametrize("mode", ("native", "pure"))
+def test_installed_marked_clock_limits(
+    mode: Literal["native", "pure"], tmp_path: Path
+) -> None:
+    python = installed_interpreter(mode)
+    for source, tick in (("zero_padded", "4"), ("complement_reflected", "3")):
+        result = run_installed_console(
+            python,
+            tmp_path,
+            "reverse-add",
+            "--base",
+            "2",
+            "--seed",
+            "3/2",
+            "--nth",
+            tick,
+            "--backward-source",
+            source,
+            "--spatial-band-start",
+            "0",
+            "--spatial-band-count",
+            "8",
+            expected=2,
+        )
+        assert "Traceback" not in result.stderr

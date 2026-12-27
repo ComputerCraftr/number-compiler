@@ -62,7 +62,8 @@ def admit_marked_tick(
             raise BudgetExhausted("marked source tick exceeds --max-steps")
         if args.backward_source is not BackwardSource.INVERSE_RESIDUE:
             require_integer(args.base, "marked binary --base", 2, 2)
-            require_integer(tick, "marked binary --nth", 0, 2)
+            limit = 3 if args.backward_source is BackwardSource.ZERO_PADDED else 2
+            require_integer(tick, "marked binary --nth", 0, limit)
         return tick
     ordinary = {
         FamilyId.DOUBLE_REVERSE,

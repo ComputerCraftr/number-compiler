@@ -115,7 +115,7 @@ def test_reverse_add_keeps_odd_rational_and_perfect_root() -> None:
 @pytest.mark.parametrize(
     ("seed", "base", "tick", "extra"),
     [
-        ("sqrt(2)", "2", "3", []),
+        ("sqrt(2)", "2", "4", []),
         ("phi", "2", "-1", []),
         ("phi", "2", "bad", []),
         ("phi", "3", "1", []),

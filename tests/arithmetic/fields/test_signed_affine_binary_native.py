@@ -151,3 +151,78 @@ def test_native_eligibility_and_preflight_keep_fallback(
         certified_real.signed_affine_binary_band(
             source, 1, 0, 0, 8, max_state_bits=1024, max_work=1
         )
+
+
+@pytest.mark.parametrize(
+    "source,coefficient,offset,start",
+    (
+        (Fraction(5, 4), 5, -3, -3),
+        (Fraction(3, 2), 3, 0, -2),
+        (Fraction(19, 10), 5, -3, -3),
+    ),
+)
+def test_native_marked_affine_checks_exact_packet_and_digits(
+    source: Fraction,
+    coefficient: int,
+    offset: int,
+    start: int,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    count = 10
+    places = max(0, start + count - 1)
+    magnitude = coefficient << places
+    floor, remainder = divmod(source.numerator * magnitude, source.denominator)
+    value = floor + (offset << places)
+    digits = bytes(
+        (value >> (places - position)) & 1 for position in range(start, start + count)
+    )
+    packet = (floor, int(remainder == 0), digits, 0, 0, 0, 0, 1, 0)
+    calls: list[tuple[int, ...]] = []
+
+    def action(*args: int) -> tuple[object, ...]:
+        calls.append(args)
+        return packet
+
+    expected = certified_real.signed_affine_binary_band(
+        source, coefficient, offset, start, count, max_state_bits=512, max_work=100_000
+    )
+    monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_SIGNED_BINARY_NATIVE", "1")
+    monkeypatch.setattr(
+        kernels,
+        "reflected_multiply_module",
+        lambda: SimpleNamespace(signed_affine_binary=action),
+    )
+    assert (
+        certified_real.signed_affine_binary_band(
+            source,
+            coefficient,
+            offset,
+            start,
+            count,
+            max_state_bits=512,
+            max_work=100_000,
+        )
+        == expected
+    )
+    assert len(calls) == 1 and calls[0][5:9] == (coefficient, offset, start, count)
+    forged = list(packet)
+    forged[0] = floor + 1
+
+    def altered(*_args: int) -> tuple[object, ...]:
+        return tuple(forged)
+
+    monkeypatch.setattr(
+        kernels,
+        "reflected_multiply_module",
+        lambda: SimpleNamespace(signed_affine_binary=altered),
+    )
+    with pytest.raises(ValueError, match="native signed binary"):
+        certified_real.signed_affine_binary_band(
+            source,
+            coefficient,
+            offset,
+            start,
+            count,
+            max_state_bits=512,
+            max_work=100_000,
+        )

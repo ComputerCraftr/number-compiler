@@ -35,7 +35,8 @@ inline PyObject *call(PyObject * /*unused*/, PyObject *args) {
                count = values[8];
     const bool supported =
         ((gain == 1 && offset == 0) || (gain == -1 && offset == 4) ||
-         (gain == 3 && offset == 0) || (gain == 2 && offset == -1));
+         (gain == 3 && offset == 0) || (gain == 2 && offset == -1) ||
+         (gain == 5 && offset == -3));
     if (kind < 0 || kind > 2 || numerator_part < 0 || numerator_part > 255 ||
         root_factor < 0 || root_factor > 255 || radicand < 0 ||
         radicand > 255 || denominator < 1 || denominator > 255 || start < -32 ||

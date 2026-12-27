@@ -49,7 +49,7 @@ def try_signed_affine_binary(
     if (
         type(floor) is not int
         or floor < 0
-        or floor.bit_length() > places + 3
+        or floor.bit_length() > places + (2 * abs(coefficient)).bit_length()
         or type(exact) is not int
         or exact not in (0, 1)
         or type(digits) is not bytes

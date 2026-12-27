@@ -41,7 +41,8 @@ sets the release and validation requirements. Dated receipts belong in the
 
 Open π offsets work for the five multiply/reverse families over requested
 windows. Reverse-add accepts exact rationals and perfect roots. Explicit binary
-[backward sources](cli.md) admit quadratic inputs in (1,2) through tick two.
+[backward sources](cli.md) admit quadratic inputs in (1,2) through tick two
+and a third tick for the zero-padded source.
 Unmarked irrational reversal and later marked ticks remain open. See
 [reverse-add research](research/reverse-add.md) and
 [octal XOR research](research/xor-rev8.md).

@@ -126,8 +126,12 @@ def signed_binary_checks(mode: str, cli_main: Callable[..., int]) -> int:
         pass
     else:
         raise AssertionError("unfunded source was accepted")
-    for seed in ("sqrt(2)", "phi", "3/2"):
-        for law in ("complement_reflected", "zero_padded"):
+    for seed in ("sqrt(2)", "phi", "3/2", "5/4"):
+        for law, tick in (
+            ("complement_reflected", "1"),
+            ("zero_padded", "1"),
+            ("zero_padded", "3"),
+        ):
             args = [
                 "reverse-add",
                 "--base",
@@ -135,7 +139,7 @@ def signed_binary_checks(mode: str, cli_main: Callable[..., int]) -> int:
                 "--seed",
                 seed,
                 "--nth",
-                "1",
+                tick,
                 "--backward-source",
                 law,
                 "--format",

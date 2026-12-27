@@ -145,13 +145,17 @@ Omitting the option keeps both terminating and repeating rational behavior.
 For binary sources strictly between 1 and 2, choose a [marked approximation
 law](research/reverse-add.md#two-exact-binary-approximation-phases) to read
 an exact rational, quadratic square root or `phi`. The JSON band gives the
-original source, law, tick and coefficients of the exact value `a*x+b`.
+original source, law, tick and coefficients of the exact value `(a*x+b)/d`.
+An omitted `denominator` means that `d=1`.
 Position zero is the units bit. The default band runs from −2 through 16.
 
-| Backward source | Tick 0 | Tick 1 | Tick 2 |
-| --- | --- | --- | --- |
-| `complement_reflected` | x | 4−x | 3x |
-| `zero_padded` | x | x | 2x−1 |
+| Backward source | Tick 0 | Tick 1 | Tick 2 | Tick 3 |
+| --- | --- | --- | --- | --- |
+| `complement_reflected` | x | 4−x | 3x | unavailable |
+| `zero_padded` | x | x | 2x−1 | (5x−3)/2 below 3/2, otherwise 3x |
+
+At exactly 3/2 the terminating binary prefix selects the upper branch.
+The marked third tick gives 9/2. Ordinary finite reverse-add gives 9.
 
 ```sh
 number-compiler reverse-add --base 2 --seed 'sqrt(2)' --backward-source complement_reflected --nth 1 --format json
