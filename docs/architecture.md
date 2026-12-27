@@ -3,8 +3,19 @@
 ## From source to result
 
 A sequence query starts with a source, such as seed 120 for `2rev10`. Its
-first step reverses the digits to 21 and doubles them to 42. The source owner
-checks which exact shortcuts apply before a requested value or digit is read.
+first step reverses the digits to 21 and doubles them to 42. A query follows
+these ownership boundaries:
+
+1. The **source** identifies the actual seed, coordinates and clock.
+2. A **guard** checks the source, seams and resource bounds for an action.
+3. A **canonical action** describes the admitted ordered transformation.
+4. The **scheduler** composes or executes actions within their budgets.
+5. A **readout** projects the requested value or digits.
+
+A guard certifies only its stated source and demand. An action or a finite
+prefix does not by itself authorize a later return or a broader scheduler route.
+For concrete routes and open premises, see [from proof to production](proved-to-production.md)
+and the family research links in the [documentation index](index.md).
 
 ## Package responsibilities
 

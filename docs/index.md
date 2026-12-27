@@ -46,7 +46,10 @@ its scope, and a route to the mathematics. [Documentation placement](development
 
 - [Formal proof index, assumptions and build commands](proofs.md)
 - [Balanced dyadic constructor: production refinement map](proofs/balanced-dyadic-refinement.md)
-- [Development, validation and resource limits](development.md)
+- [Development task index](development.md)
+- [Environment and native execution](development-environment.md)
+- [Validation, release commands and limits](development-validation.md)
+- [Artifact retention and release operations](development-retention.md)
 
 ## Current status
 

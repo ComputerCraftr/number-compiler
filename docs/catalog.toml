@@ -750,3 +750,27 @@ kind = "sprint-topic"
 topic = "release-carry"
 status = "current"
 week_start = "2026-12-20"
+
+[[document]]
+id = "development-environment"
+path = "docs/development-environment.md"
+kind = "guide"
+topic = "development-environment"
+status = "current"
+date = "2026-12-26"
+
+[[document]]
+id = "development-validation"
+path = "docs/development-validation.md"
+kind = "guide"
+topic = "development-validation"
+status = "current"
+date = "2026-12-26"
+
+[[document]]
+id = "development-retention"
+path = "docs/development-retention.md"
+kind = "guide"
+topic = "development-retention"
+status = "current"
+date = "2026-12-26"
