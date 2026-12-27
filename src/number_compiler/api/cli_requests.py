@@ -69,6 +69,7 @@ from number_compiler.api.xor_issued_cut_cli import (
     normalize_xor_ordinary_seed,
     xor_request_from_args,
 )
+from number_compiler.api.y1_cf_observation import Y1CFRequest, y1_cf_request
 from number_compiler.arithmetic.contracts.family_identity import (
     FamilyId,
     family_id,
@@ -443,6 +444,7 @@ def parse_request(
     | MarkedReverseRequest
     | RationalDoubleReverseRequest
     | SquareRootDoubleReverseRequest
+    | Y1CFRequest
     | XorIssuedCutRequest
     | XorFixedMarkerBandRequest
     | None
@@ -489,6 +491,14 @@ def parse_request(
                 args, route, capabilities[route.family]
             )
             return replace(oeis_request, public_name=public_name)
+        if demanded_family is FamilyId.DOUBLE_REVERSE and (
+            ObservationId.ARITHMETIC_CONTINUED_FRACTION in args.info
+            or any(
+                name.startswith("continued_fraction_")
+                for name in getattr(args, "_specified", {})
+            )
+        ):
+            return y1_cf_request(args, bounded_index)
         args._admitted_nth = admit_marked_tick(args, demanded_family, bounded_index)
         if demanded_family is FamilyId.XOR2REV8 or demanded_family is FamilyId.XOR3REV8:
             normalize_xor_ordinary_seed(args)

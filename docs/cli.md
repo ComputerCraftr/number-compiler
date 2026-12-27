@@ -225,6 +225,16 @@ The source checks integer square-root bounds or a rational series enclosure
 before issuing digits. An unresolved carry or exhausted budget stops the query.
 Reverse-add supports exact rational seeds and roots that simplify to rationals.
 
+## Finite continued fraction of the padded √8 output
+
+The ordinary continued fraction of the two-step `2rev10` output from `sqrt(8)` can be read from a bounded exact source interval.
+
+```sh
+number-compiler 2rev10 --seed 'sqrt(8)' --nth 2 --no-value --info arithmetic.continued-fraction --continued-fraction-source-digits 9 --continued-fraction-coefficients 9 --format json
+```
+
+The source digit and requested coefficient budgets are charged before source acquisition. `--continued-fraction-max-source-digits` and `--continued-fraction-max-coefficients` bound those demands. `--max-state-bits` also limits the source calculation. When the interval crosses an integer boundary, the observation returns the certified partial prefix with `complete: false` and exits 3. This finite readout makes no claim about eventual periodicity.
+
 ## Exact nth-root `2rev10` seeds
 
 Use `root(degree,radicand)` with an exact nonnegative integer or fraction.
@@ -247,7 +257,7 @@ The registered controls below accompany the selectors and `--info` on the
 | Output and presentation | `--format`, `--output-base`, `--no-value` |
 | Resource limits | `--max-output-bits`, `--max-index-bits`, `--max-steps`, `--max-state-bits` |
 | Observation options | `--spatial-pair-bank-position`, `--spatial-bank-morphism-count`, `--temporal-grammar-period`, `--arithmetic-radix-places` |
-| Arithmetic observation options | `--arithmetic-modular-kind`, `--hasse-mask`, `--cartier-forbidden`, `--hasse-channel`, `--arithmetic-dyadic-bits` |
+| Arithmetic observation options | `--arithmetic-modular-kind`, `--hasse-mask`, `--cartier-forbidden`, `--hasse-channel`, `--arithmetic-dyadic-bits`, `--continued-fraction-max-coefficients`, `--continued-fraction-source-digits`, `--continued-fraction-coefficients`, `--continued-fraction-max-source-digits` |
 | Temporal observation options | `--temporal-clock-detail`, `--temporal-accumulator-kind`, `--temporal-closed-form-kind`, `--temporal-matrix-kind`, `--temporal-matrix-steps`, `--temporal-matrix-pair-depth`, `--temporal-matrix-band-width`, `--temporal-matrix-coefficients`, `--temporal-matrix-modulus`, `--temporal-prefix-horizon`, `--temporal-period-samples`, `--temporal-defect-digits`, `--temporal-period-stride`, `--temporal-period-depth`, `--temporal-period-max-lag`, `--temporal-period-drivers`, `--temporal-closed-form-modulus`, `--temporal-open-ring-lookback`, `--temporal-grammar-position`, `--temporal-walsh-start` |
 | Spatial observation options | `--spatial-stencil-position`, `--spatial-band-start`, `--spatial-band-count` |
 <!-- cli-2rev10-groups:end -->
@@ -1031,7 +1041,7 @@ The ordinary `temporal.open-ring` demand retains its 32-F-step limit.
 | `2rev6` | `iterations` | `--seed` | `metrics` | — |
 | `3rev6` | `iterations` | `--seed` | `metrics` | — |
 | `2rev14` | `iterations` | `--seed` | `metrics` | — |
-| `2rev10` | `iterations` | `--seed` | `temporal`, `metrics`, `temporal.matrix`, `temporal.closed-form`, `arithmetic.hasse`, `arithmetic.modular`, `temporal.accumulator`, `temporal.clock`, `temporal.carry-safety`, `temporal.scc`, `spatial.stencil`, `spatial.digit-band`, `spatial.hermite`, `temporal.bank`, `temporal.open-ring`, `temporal.birth-layers`, `spatial.pair-bank`, `spatial.bank-morphism`, `spatial.bank-window`, `temporal.grammar`, `temporal.radix-walsh`, `arithmetic.radix25-shift`, `temporal.matrix.trace` | — |
+| `2rev10` | `iterations` | `--seed` | `temporal`, `metrics`, `temporal.matrix`, `temporal.closed-form`, `arithmetic.hasse`, `arithmetic.modular`, `temporal.accumulator`, `temporal.clock`, `temporal.carry-safety`, `temporal.scc`, `spatial.stencil`, `spatial.digit-band`, `spatial.hermite`, `temporal.bank`, `temporal.open-ring`, `temporal.birth-layers`, `spatial.pair-bank`, `spatial.bank-morphism`, `spatial.bank-window`, `temporal.grammar`, `temporal.radix-walsh`, `arithmetic.radix25-shift`, `arithmetic.continued-fraction`, `temporal.matrix.trace` | — |
 | `5rev10` | `iterations` | `--seed` | `temporal`, `metrics`, `temporal.bank`, `temporal.scc`, `arithmetic.modular`, `arithmetic.hasse`, `temporal.closed-form`, `temporal.matrix`, `spatial.digit-band`, `spatial.hermite`, `temporal.matrix.trace` | — |
 | `xor2rev8` | `iterations` | `--seed` | `spatial.digit-band`, `spatial.hermite`, `metrics` | — |
 | `xor3rev8` | `iterations` | `--seed` | `spatial.digit-band`, `spatial.hermite`, `metrics` | — |

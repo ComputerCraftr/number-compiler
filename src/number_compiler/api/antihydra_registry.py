@@ -3,6 +3,9 @@
 from dataclasses import replace
 
 from number_compiler.api.cli_types import AntihydraObservationOptions
+from number_compiler.api.continued_fraction_options import (
+    CONTINUED_FRACTION_MAX_COEFFICIENTS,
+)
 from number_compiler.api.family_observation_views import (
     NORMALIZED_RESIDUE_OPTIONS,
     family_observation_views,
@@ -333,14 +336,7 @@ def antihydra_spec(common_options: tuple[tuple[str, OptionSpec], ...]) -> Family
                     help="reference phase R,Q and inner CUT,WIDTH,ROWS for a fixed temporal band",
                 ),
             ),
-            (
-                "continued_fraction_max_coefficients",
-                OptionSpec(
-                    None,
-                    (ObservationId.ARITHMETIC_CONTINUED_FRACTION,),
-                    help="coefficient limit 1..100000 (cylinder default 20000, polynomial default 4096)",
-                ),
-            ),
+            CONTINUED_FRACTION_MAX_COEFFICIENTS,
             (
                 "max_observer_terms",
                 OptionSpec(

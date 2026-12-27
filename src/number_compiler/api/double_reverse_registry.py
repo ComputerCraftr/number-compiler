@@ -4,6 +4,9 @@ from collections.abc import Mapping
 from dataclasses import replace
 
 from number_compiler.api.cli_types import DoubleReverseObservationOptions
+from number_compiler.api.continued_fraction_options import (
+    CONTINUED_FRACTION_MAX_COEFFICIENTS,
+)
 from number_compiler.api.family_observation_views import family_observation_views
 from number_compiler.api.family_types import (
     SPATIAL_BAND_FIELDS,
@@ -62,6 +65,7 @@ def double_reverse_spec(
                 ObservationId.TEMPORAL_GRAMMAR,
                 ObservationId.TEMPORAL_RADIX_WALSH,
                 ObservationId.ARITHMETIC_RADIX25_SHIFT,
+                ObservationId.ARITHMETIC_CONTINUED_FRACTION,
             ),
         ),
         DoubleReverseTermQuery,
@@ -101,6 +105,34 @@ def double_reverse_spec(
         observer_options=(
             MULTIPLY_SEED,
             *PHASE_OPTIONS,
+            CONTINUED_FRACTION_MAX_COEFFICIENTS,
+            *(
+                (
+                    name,
+                    OptionSpec(
+                        default,
+                        (ObservationId.ARITHMETIC_CONTINUED_FRACTION,),
+                        help=help_text,
+                    ),
+                )
+                for name, default, help_text in (
+                    (
+                        "continued_fraction_source_digits",
+                        None,
+                        "decimal source digits for the sqrt(8) Y1 CF",
+                    ),
+                    (
+                        "continued_fraction_coefficients",
+                        None,
+                        "number of guarded Y1 CF coefficients",
+                    ),
+                    (
+                        "continued_fraction_max_source_digits",
+                        512,
+                        "maximum charged source digits",
+                    ),
+                )
+            ),
             *(
                 (
                     name,
