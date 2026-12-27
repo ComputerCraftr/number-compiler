@@ -193,6 +193,24 @@ class RadixReverseAPI(ABC):
         require_integer(start, "radix window start")
         require_integer(count, "radix window count", 1, 4096)
         if family is FamilyId.REVERSE_ADD:
+            if (
+                radix == 2
+                and type(seed) is Fraction
+                and type(ticks) is int
+                and ticks >= 128
+                and type(max_steps) is int
+                and max_steps >= ticks
+                and type(max_state_bits) is int
+                and max_state_bits >= 1
+                and start >= 1
+            ):
+                from number_compiler.arithmetic.fields.binary_contracting_return import (
+                    contracting_binary_fraction,
+                )
+
+                fractional = contracting_binary_fraction(seed, ticks, max_state_bits)
+                if fractional is not None:
+                    return rational_window(fractional, radix, start, count)
             if type(ticks) is int and ticks == 2 and start >= 1:
                 import os
                 from math import gcd

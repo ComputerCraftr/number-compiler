@@ -621,6 +621,14 @@ def evaluate_rational_reverse_add(
     if ticks > max_steps:
         raise BudgetExhausted("reverse-add tick exceeds --max-steps")
     _fraction_cap(seed, max_bits)
+    if radix == 2 and ticks >= 128:
+        from number_compiler.arithmetic.fields.binary_contracting_return import (
+            contracting_binary_endpoint,
+        )
+
+        contracted = contracting_binary_endpoint(seed, ticks, max_bits)
+        if contracted is not None:
+            return contracted
     value = seed
     for index in range(ticks):
         places, residual = radix_factors(value.denominator, radix)

@@ -18,9 +18,9 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from number_compiler.arithmetic.fields.bit_reversal import reverse_dense_bits
 from number_compiler.sequences.reverse_add.execution.q19_broadword_publisher import (
     PackedQ19,
-    reverse_dense_bits,
 )
 
 

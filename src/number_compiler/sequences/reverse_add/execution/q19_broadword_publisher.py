@@ -14,6 +14,8 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 
+from number_compiler.arithmetic.fields.bit_reversal import reverse_dense_bits
+
 
 def pack_q19_pair_lanes(values: Iterable[int]) -> int:
     """Pack an already authenticated stream of pair sums into six-bit lanes."""
@@ -68,23 +70,6 @@ def _prefix_carries(
     if reversed_order:
         result = reverse_dense_bits(result, 6 * count) >> 5
     return result
-
-
-_BYTE_REVERSE = bytes(int(f"{b:08b}"[::-1], 2) for b in range(256))
-
-
-def reverse_dense_bits(bits: int, width: int) -> int:
-    """Reflect a packed Boolean digit plane without visiting decimal columns."""
-    if type(width) is not int or width < 0:
-        raise ValueError("bit-plane width must be nonnegative")
-    if type(bits) is not int or bits < 0 or bits >> width:
-        raise ValueError("bit plane exceeds its width")
-    if not width:
-        return 0
-    nbytes = (width + 7) // 8
-    return int.from_bytes(
-        bits.to_bytes(nbytes, "little").translate(_BYTE_REVERSE), "big"
-    ) >> (8 * nbytes - width)
 
 
 def _compaction_steps(count: int) -> tuple[tuple[int, int], ...]:
