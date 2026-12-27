@@ -74,6 +74,26 @@ proof -
   show ?thesis by (rule binary_marked_repeat_reflected_ratio) (use base repeated in auto)
 qed
 
+text \<open>A reduced period is accepted only with an exact whole-word
+repetition witness. Its cut remains at the same word boundary; the theorem
+makes no claim that an unverified shorter word is primitive.\<close>
+
+lemma binary_marked_checked_period_reduction:
+  fixes issued period :: "int list"
+  assumes cut: "issued = concat (replicate copies period)"
+    and nonempty: "period \<noteq> []" and copies: "0 < copies"
+  shows "of_int (binary_coefficient_value (rev issued)) /
+      ((2::real)^length issued-1) =
+    of_int (binary_coefficient_value (rev period)) / ((2::real)^length period-1)"
+proof -
+  have lengths: "length issued = copies * length period"
+    using cut by (simp only: binary_carry_word_repeat_length)
+  have powers: "(2::real)^length issued = ((2::real)^length period)^copies"
+    by (simp only: lengths mult.commute[of copies] power_mult)
+  show ?thesis
+    by (subst powers, subst cut, rule binary_marked_nonempty_repeated_period[OF nonempty copies])
+qed
+
 lemma binary_marked_half_prefix_phase:
   fixes B P :: nat
   assumes positive: "0 < B" and bound: "P < 2*B"
@@ -467,6 +487,97 @@ proof -
       binary_coefficient_value (rev (tail @ rev (d#tail) @ [0,d]))" by (rule original(6))
 qed
 
+text \<open>The reversed second numerators are derived from the same
+source prefix as the forward cuts. The wide and original words remain
+distinct; no externally supplied reversed numerator is used.\<close>
+
+lemma binary_marked_source_second_reflection:
+  fixes d A P :: int and tail :: "int list"
+  assumes A_def: "A = 2^(Suc (length tail))"
+    and P_def: "P = binary_coefficient_value (rev (d#tail))"
+  shows "2*binary_coefficient_value ((tail@[0]) @ rev (d#tail) @ [0,d]) =
+      2*binary_coefficient_value tail + 2*A*P + 4*A*A*d"
+    "2*binary_coefficient_value (tail @ rev (d#tail) @ [0,d]) =
+      2*binary_coefficient_value tail + A*P + 2*A*A*d"
+proof -
+  let ?n = "Suc (length tail)"
+  have qwidth: "length (tail@[0]) = ?n" by simp
+  have rwidth: "length (rev (d#tail)) = ?n" by simp
+  have oldwidth: "length tail+1 = ?n" by simp
+  have qzero: "binary_coefficient_value (tail@[0]) = binary_coefficient_value tail"
+    by (simp add: binary_coefficient_append)
+  have rvalue: "binary_coefficient_value (rev (d#tail)) = P" by (simp only: P_def)
+  have exponent_wide: "2*?n+1 = ?n+?n+1" by arith
+  have exponent_old: "2*?n = ?n+?n" by arith
+  have power_wide: "(2::int)^(2*?n+Suc 0) = 2*A*A"
+    by (simp only: One_nat_def[symmetric] exponent_wide A_def power_add power_one; simp add: algebra_simps)
+  have power_old: "(2::int)^(2*?n) = A*A"
+    unfolding exponent_old A_def by (simp add: power_add algebra_simps)
+  have scale: "2*(2::int)^(?n-1) = A" unfolding A_def by (simp add: power_Suc)
+  have wide: "binary_coefficient_value ((tail@[0]) @ rev (d#tail) @ [0,d]) =
+      binary_coefficient_value tail + A*P + 2*A*A*d"
+    using binary_marked_wide_second_reverse_value
+      [where Q="tail@[0]" and R="rev (d#tail)" and n="?n" and m="Suc 0" and h=d,
+        OF qwidth rwidth]
+    by (simp only: replicate.simps append_Cons append_Nil qzero rvalue A_def[symmetric] power_wide One_nat_def)
+  have original: "binary_coefficient_value (tail @ rev (d#tail) @ [0,d]) =
+      binary_coefficient_value tail + 2^(?n-1)*P + A*A*d"
+    using binary_marked_original_second_reverse_value
+      [where Q=tail and R="rev (d#tail)" and n="?n" and h=d, OF oldwidth rwidth]
+    by (simp only: rvalue power_old)
+  show "2*binary_coefficient_value ((tail@[0]) @ rev (d#tail) @ [0,d]) =
+      2*binary_coefficient_value tail + 2*A*P + 4*A*A*d"
+    by (simp only: wide; simp add: algebra_simps)
+  show "2*binary_coefficient_value (tail @ rev (d#tail) @ [0,d]) =
+      2*binary_coefficient_value tail + A*P + 2*A*A*d"
+    by (simp only: original; simp add: A_def power_Suc algebra_simps)
+qed
+
+text \<open>The source prefix uses a half-open binary cell. Its first bit
+therefore selects the scalar half boundary exactly, including equality on
+the high side; mere convergence of approximants would not suffice there.\<close>
+
+lemma binary_marked_source_half_branch:
+  fixes d A B P :: int and tail :: "int list" and f :: real
+  assumes digit: "d=0 \<or> d=1" and digits: "set tail \<subseteq> {0,1}"
+    and a_source: "A = 2^(Suc (length tail))"
+    and b_source: "B = 2^(length tail)"
+    and p_source: "P = binary_coefficient_value (rev (d#tail))"
+    and lower: "of_int P / of_int A \<le> f"
+    and upper: "f < of_int (P+1) / of_int A"
+  shows "d = (if f < 1/2 then 0 else 1)"
+proof -
+  note fields = binary_marked_source_prefix_fields[OF digit digits a_source b_source p_source]
+  have bpos: "0 < (of_int B::real)" using fields(1) by simp
+  have apos: "0 < (of_int A::real)" using fields(1,2) by simp
+  have b_nonzero: "(of_int B::real) \<noteq> 0" using bpos by simp
+  have cancelled: "((of_int B::real)*1)/(of_int B*2) = 1/2"
+    by (rule nonzero_mult_divide_mult_cancel_left[OF b_nonzero])
+  have half: "(of_int B::real)/of_int A = 1/2"
+    using cancelled fields(2) by (simp add: mult.commute)
+  have branch: "P<B \<longleftrightarrow> f<1/2"
+  proof
+    assume small: "P<B"
+    have integer: "P+1 \<le> B" using small by arith
+    have cast: "(of_int (P+1)::real) \<le> of_int B" using integer by simp
+    have quotient: "(of_int (P+1)::real)/of_int A \<le> of_int B/of_int A"
+      by (rule divide_right_mono[OF cast]) (use apos in auto)
+    show "f<1/2" using upper quotient half by linarith
+  next
+    assume small: "f<1/2"
+    show "P<B"
+    proof (rule ccontr)
+      assume "\<not> P<B"
+      then have integer: "B \<le> P" by simp
+      have cast: "(of_int B::real) \<le> of_int P" using integer by simp
+      have quotient: "(of_int B::real)/of_int A \<le> of_int P/of_int A"
+        by (rule divide_right_mono[OF cast]) (use apos in auto)
+      show False using quotient lower small half by linarith
+    qed
+  qed
+  show ?thesis using fields(5) branch by simp
+qed
+
 lemma binary_marked_prefix_cell_error:
   fixes B P f x :: real
   assumes positive: "0 < B"
@@ -545,6 +656,176 @@ lemma binary_zero_padded_issued_steps:
     "binary_periodic_marked_step 1 (1+f+2*r) reflected_second = 1+2*f+4*r"
   using second by (simp_all add: binary_periodic_marked_step_def algebra_simps)
 
+text \<open>The third reflected quantity is the value of the second source
+word. The doubled form avoids division or rounding in the issued integer
+certificate; it applies separately to the two different period lengths.\<close>
+
+lemma binary_marked_source_third_numerators:
+  fixes d A P :: int and tail :: "int list"
+  assumes A_def: "A = 2^(Suc (length tail))"
+    and P_def: "P = binary_coefficient_value (rev (d#tail))"
+  shows "4*binary_coefficient_value ((tail@[0]) @ rev (d#tail) @ [0,d]) =
+      4*binary_coefficient_value tail + 4*A*P + 2*((4*A*A-1)+1)*d"
+    "4*binary_coefficient_value (tail @ rev (d#tail) @ [0,d]) =
+      4*binary_coefficient_value tail + 2*A*P + 2*((2*A*A-1)+1)*d"
+proof -
+  note issued = binary_marked_source_second_reflection[OF A_def P_def]
+  show "4*binary_coefficient_value ((tail@[0]) @ rev (d#tail) @ [0,d]) =
+      4*binary_coefficient_value tail + 4*A*P + 2*((4*A*A-1)+1)*d"
+    using issued(1) by (simp add: algebra_simps; linarith)
+  show "4*binary_coefficient_value (tail @ rev (d#tail) @ [0,d]) =
+      4*binary_coefficient_value tail + 2*A*P + 2*((2*A*A-1)+1)*d"
+    using issued(2) by (simp add: algebra_simps; linarith)
+qed
+
+lemma binary_marked_third_from_issued_numerator:
+  fixes W T N R D :: real and h :: int
+  assumes phase: "h=0 \<or> h=1" and nonzero: "D \<noteq> 0"
+    and issued: "4*W = 4*T+N+2*(D+1)*of_int h"
+  shows "binary_periodic_marked_step (if h=0 then 1 else 2)
+      (1+2*(N/D)+4*(R/D)) (W/D) =
+    (if h=0 then 1+(5/2)*(N/D)+4*(R/D)+2*(T/D)
+     else 3+3*(N/D)+4*(R/D)+4*(T/D)+2/D)"
+proof (cases "h=0")
+  case True
+  then show ?thesis using issued nonzero
+    by (simp add: binary_periodic_marked_step_def field_simps algebra_simps; linarith)
+next
+  case False
+  have one: "h=1" using phase False by blast
+  show ?thesis using issued nonzero one False
+    by (simp add: binary_periodic_marked_step_def field_simps algebra_simps; linarith)
+qed
+
+theorem binary_marked_source_third_issued_formula:
+  fixes d A P R T Wwide Wold :: int and tail :: "int list"
+    and Dwide Dold Nwide Nold :: real
+  assumes digit: "d=0 \<or> d=1"
+    and A_def: "A = 2^(Suc (length tail))"
+    and P_def: "P = binary_coefficient_value (rev (d#tail))"
+    and R_def: "R = binary_coefficient_value (d#tail)"
+    and T_def: "T = binary_coefficient_value tail"
+    and Wwide_def: "Wwide = binary_coefficient_value ((tail@[0]) @ rev (d#tail) @ [0,d])"
+    and Wold_def: "Wold = binary_coefficient_value (tail @ rev (d#tail) @ [0,d])"
+    and Dwide_def: "Dwide = of_int (4*A*A-1)" and Dold_def: "Dold = of_int (2*A*A-1)"
+    and Nwide_def: "Nwide = of_int (4*A*P)" and Nold_def: "Nold = of_int (2*A*P)"
+  shows "binary_periodic_marked_step (if d=0 then 1 else 2)
+      (1+2*(Nwide/Dwide)+4*(of_int R/Dwide)) (of_int Wwide/Dwide) =
+    (if d=0 then 1+(5/2)*(Nwide/Dwide)+4*(of_int R/Dwide)+2*(of_int T/Dwide)
+     else 3+3*(Nwide/Dwide)+4*(of_int R/Dwide)+4*(of_int T/Dwide)+2/Dwide)"
+    "binary_periodic_marked_step (if d=0 then 1 else 2)
+      (1+2*(Nold/Dold)+4*(of_int R/Dold)) (of_int Wold/Dold) =
+    (if d=0 then 1+(5/2)*(Nold/Dold)+4*(of_int R/Dold)+2*(of_int T/Dold)
+     else 3+3*(Nold/Dold)+4*(of_int R/Dold)+4*(of_int T/Dold)+2/Dold)"
+proof -
+  note issued = binary_marked_source_third_numerators[OF A_def P_def]
+  have apos: "0 < A" unfolding A_def by simp
+  have square: "0 < A*A" by (rule mult_pos_pos[OF apos apos])
+  have wdenom: "4*A*A-1 \<noteq> 0" using square by (simp only: mult.assoc; linarith)
+  have odenom: "2*A*A-1 \<noteq> 0" using square by (simp only: mult.assoc; linarith)
+  have cast_nonzero: "(of_int z::real) \<noteq> 0" if "z \<noteq> 0" for z :: int
+    using that by simp
+  have wide_nonzero: "Dwide \<noteq> 0"
+    unfolding Dwide_def by (rule cast_nonzero[OF wdenom])
+  have old_nonzero: "Dold \<noteq> 0"
+    unfolding Dold_def by (rule cast_nonzero[OF odenom])
+  have cast_issue: "4*(of_int w::real) = 4*of_int t+of_int num+2*(of_int den+1)*of_int h"
+    if "4*w = 4*t+num+2*(den+1)*h" for w t num den h :: int
+    using arg_cong[OF that, where f="of_int :: int \<Rightarrow> real"] by simp
+  have wide_numerator: "4*of_int Wwide = 4*of_int T+Nwide+2*(Dwide+1)*of_int d"
+    unfolding Wwide_def T_def Nwide_def Dwide_def by (rule cast_issue[OF issued(1)])
+  have old_numerator: "4*of_int Wold = 4*of_int T+Nold+2*(Dold+1)*of_int d"
+    unfolding Wold_def T_def Nold_def Dold_def by (rule cast_issue[OF issued(2)])
+  show "binary_periodic_marked_step (if d=0 then 1 else 2)
+      (1+2*(Nwide/Dwide)+4*(of_int R/Dwide)) (of_int Wwide/Dwide) =
+    (if d=0 then 1+(5/2)*(Nwide/Dwide)+4*(of_int R/Dwide)+2*(of_int T/Dwide)
+     else 3+3*(Nwide/Dwide)+4*(of_int R/Dwide)+4*(of_int T/Dwide)+2/Dwide)"
+    by (rule binary_marked_third_from_issued_numerator[OF digit wide_nonzero wide_numerator])
+  show "binary_periodic_marked_step (if d=0 then 1 else 2)
+      (1+2*(Nold/Dold)+4*(of_int R/Dold)) (of_int Wold/Dold) =
+    (if d=0 then 1+(5/2)*(Nold/Dold)+4*(of_int R/Dold)+2*(of_int T/Dold)
+     else 3+3*(Nold/Dold)+4*(of_int R/Dold)+4*(of_int T/Dold)+2/Dold)"
+    by (rule binary_marked_third_from_issued_numerator[OF digit old_nonzero old_numerator])
+qed
+
+lemma binary_marked_third_branch_limits:
+  fixes f :: real and fraction backward suffix inverse_denominator :: "nat \<Rightarrow> real"
+  assumes fraction: "(fraction \<longlongrightarrow> f) sequentially"
+    and backward: "(backward \<longlongrightarrow> 0) sequentially"
+    and suffix: "(suffix \<longlongrightarrow> 0) sequentially"
+    and inverse: "(inverse_denominator \<longlongrightarrow> 0) sequentially"
+  shows "((\<lambda>n. 1+(5/2)*fraction n+4*backward n+2*suffix n)
+      \<longlongrightarrow> (5*(1+f)-3)/2) sequentially"
+    "((\<lambda>n. 3+3*fraction n+4*backward n+4*suffix n+2*inverse_denominator n)
+      \<longlongrightarrow> 3*(1+f)) sequentially"
+proof -
+  have low: "((\<lambda>n. 1+(5/2)*fraction n+4*backward n+2*suffix n)
+      \<longlongrightarrow> 1+(5/2)*f+4*0+2*0) sequentially"
+    by (intro tendsto_intros fraction backward suffix)
+  have high: "((\<lambda>n. 3+3*fraction n+4*backward n+4*suffix n+2*inverse_denominator n)
+      \<longlongrightarrow> 3+3*f+4*0+4*0+2*0) sequentially"
+    by (intro tendsto_intros fraction backward suffix inverse)
+  have low_endpoint: "1+(5/2)*f = (5*(1+f)-3)/2"
+    by (simp add: field_simps algebra_simps)
+  show "((\<lambda>n. 1+(5/2)*fraction n+4*backward n+2*suffix n)
+      \<longlongrightarrow> (5*(1+f)-3)/2) sequentially"
+    using low by (simp only: low_endpoint[symmetric] mult_zero_right add_0_right)
+  show "((\<lambda>n. 3+3*fraction n+4*backward n+4*suffix n+2*inverse_denominator n)
+      \<longlongrightarrow> 3*(1+f)) sequentially"
+    using high by (simp add: algebra_simps)
+qed
+
+text \<open>The numerator premise is the checked source-word equation above.
+The phase premise can be discharged from the half-open source prefix cell by
+binary_marked_source_half_branch, including f=1/2. The four convergence
+premises concern the actual normalized source components.\<close>
+
+theorem binary_marked_third_issued_limit:
+  fixes f :: real and phase :: "nat \<Rightarrow> int"
+    and W T N R D :: "nat \<Rightarrow> real"
+  assumes phase: "\<And>n. phase n = (if f<1/2 then 0 else 1)"
+    and nonzero: "\<And>n. D n \<noteq> 0"
+    and issued: "\<And>n. 4*W n = 4*T n+N n+2*(D n+1)*of_int (phase n)"
+    and fraction: "((\<lambda>n. N n/D n) \<longlongrightarrow> f) sequentially"
+    and backward: "((\<lambda>n. R n/D n) \<longlongrightarrow> 0) sequentially"
+    and suffix: "((\<lambda>n. T n/D n) \<longlongrightarrow> 0) sequentially"
+    and inverse: "((\<lambda>n. 1/D n) \<longlongrightarrow> 0) sequentially"
+  shows "((\<lambda>n. binary_periodic_marked_step (if phase n=0 then 1 else 2)
+      (1+2*(N n/D n)+4*(R n/D n)) (W n/D n)) \<longlongrightarrow>
+    (if f<1/2 then (5*(1+f)-3)/2 else 3*(1+f))) sequentially"
+proof (cases "f<1/2")
+  case True
+  have pointwise: "binary_periodic_marked_step (if phase n=0 then 1 else 2)
+      (1+2*(N n/D n)+4*(R n/D n)) (W n/D n) =
+      1+(5/2)*(N n/D n)+4*(R n/D n)+2*(T n/D n)" for n
+  proof -
+    have zero: "phase n = 0" using phase[of n] True by simp
+    have valid: "phase n=0 \<or> phase n=1" using zero by simp
+    show ?thesis using binary_marked_third_from_issued_numerator
+      [OF valid nonzero[of n] issued[of n], where R="R n"] zero by simp
+  qed
+  have limit: "((\<lambda>n. 1+(5/2)*(N n/D n)+4*(R n/D n)+2*(T n/D n))
+      \<longlongrightarrow> (5*(1+f)-3)/2) sequentially"
+    by (rule binary_marked_third_branch_limits(1)[OF fraction backward suffix inverse])
+  show ?thesis using limit True by (simp only: pointwise if_True)
+next
+  case False
+  have pointwise: "binary_periodic_marked_step (if phase n=0 then 1 else 2)
+      (1+2*(N n/D n)+4*(R n/D n)) (W n/D n) =
+      3+3*(N n/D n)+4*(R n/D n)+4*(T n/D n)+2/D n" for n
+  proof -
+    have one: "phase n = 1" using phase[of n] False by simp
+    have valid: "phase n=0 \<or> phase n=1" using one by simp
+    show ?thesis using binary_marked_third_from_issued_numerator
+      [OF valid nonzero[of n] issued[of n], where R="R n"] one by simp
+  qed
+  have limit: "((\<lambda>n. 3+3*(N n/D n)+4*(R n/D n)+4*(T n/D n)+2/D n)
+      \<longlongrightarrow> 3*(1+f)) sequentially"
+    using binary_marked_third_branch_limits(2)[OF fraction backward suffix inverse]
+    by (simp only: times_divide_eq_right mult_1_right)
+  show ?thesis using limit False by (simp only: pointwise if_False)
+qed
+
 lemma binary_marked_zero_is_not_scalar_step:
   "(1::real)+0+2*0 = 1" "(1::nat)+1 = 2" "(1::real) \<noteq> 2"
   by simp_all
@@ -593,6 +874,27 @@ proof -
       using bound small by (auto simp: real_norm_def intro: le_less_trans)
     then show "\<exists>N. \<forall>n\<ge>N. norm (X n-L) < r" by blast
   qed
+qed
+
+lemma binary_marked_source_reverse_bounds:
+  fixes d A :: int and tail :: "int list"
+  assumes digit: "d=0 \<or> d=1" and digits: "set tail \<subseteq> {0,1}"
+    and scale: "A = 2^(Suc (length tail))"
+  shows "0 \<le> binary_coefficient_value (d#tail)"
+    "binary_coefficient_value (d#tail) < A"
+    "0 \<le> binary_coefficient_value tail"
+    "binary_coefficient_value tail < A"
+proof -
+  have whole: "set (d#tail) \<subseteq> {0,1}" using digit digits by auto
+  note w = binary_marked_digit_word_bound[OF whole]
+  note t = binary_marked_digit_word_bound[OF digits]
+  have power_nonnegative: "0 \<le> (2::int)^length tail" by simp
+  have scales: "(2::int)^length tail \<le> A"
+    using power_nonnegative scale by (simp only: power_Suc; linarith)
+  show "0 \<le> binary_coefficient_value (d#tail)"
+    "binary_coefficient_value (d#tail) < A" using w scale by auto
+  show "0 \<le> binary_coefficient_value tail" using t by blast
+  show "binary_coefficient_value tail < A" using t scales by linarith
 qed
 
 theorem binary_marked_limits_from_errors:
@@ -665,7 +967,7 @@ qed
 ML \<open>
   val checked = @{thms binary_repeated_word_reversal binary_marked_repeat_cross_product
     binary_marked_repeat_reflected_cross_product binary_marked_repeat_reflected_ratio
-    binary_marked_nonempty_repeated_period
+    binary_marked_nonempty_repeated_period binary_marked_checked_period_reduction
     binary_marked_half_prefix_phase binary_marked_half_prefix_equal binary_marked_zero_word_value
     binary_marked_wide_second_reverse_value binary_marked_original_second_reverse_value
     binary_marked_second_reflected_words binary_marked_digit_word_bound
@@ -674,13 +976,18 @@ ML \<open>
     binary_marked_two_cut_normalization
     binary_marked_wide_second_cut binary_marked_original_second_cut
     binary_marked_source_prefix_fields binary_marked_source_second_cuts
+    binary_marked_source_second_reflection binary_marked_source_half_branch
     binary_marked_prefix_cell_error
     binary_marked_prefix_geometric_error binary_marked_prefix_residuals
     binary_complement_reflected_numerator binary_complement_period_ratios
     binary_zero_padded_period_ratios binary_periodic_marked_step_def
     binary_complement_issued_steps binary_zero_padded_issued_steps
+    binary_marked_source_third_numerators binary_marked_third_from_issued_numerator
+    binary_marked_source_third_issued_formula
+    binary_marked_third_branch_limits binary_marked_third_issued_limit
     binary_marked_zero_is_not_scalar_step binary_marked_limit_laws
-    binary_geometric_error_converges binary_marked_limits_from_errors
+    binary_geometric_error_converges binary_marked_source_reverse_bounds
+    binary_marked_limits_from_errors
     binary_sqrt2_marked_limits binary_golden_marked_limits};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Untrusted binary marked period limits";
