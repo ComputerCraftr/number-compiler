@@ -6,6 +6,62 @@ text \<open>The shared Machin issuer checks the scaled cell once. The two
 captured records below exercise the distinct XOR carry and marker checks
 at start zero and count one. They do not verify the executable producer.\<close>
 
+text \<open>This finite producer is checked by the existing issuer core. It
+constructs a proposal from an already authenticated encoded floor; the
+producer itself is not a theorem about an executable Python issuer.\<close>
+
+fun octal_witness_product :: "nat \<Rightarrow> nat \<Rightarrow> nat list \<Rightarrow> nat list" where
+  "octal_witness_product m carry [] = []"
+| "octal_witness_product m carry (digit#rest) =
+    octal_product_digit m digit carry #
+      octal_witness_product m (octal_carry_step m digit carry) rest"
+
+lemma octal_witness_product_checked:
+  "octal_issuer_product_check m carry source (octal_witness_product m carry source)"
+  by (induction source arbitrary: carry) simp_all
+
+definition octal_witness_produce ::
+  "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> int \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> octal_issuer_witness option" where
+  "octal_witness_produce m encoded width fractional start count lower_count =
+    (if width > 4096 \<or> fractional > 4096 \<or> count = 0 \<or> count > 128 \<or>
+        lower_count = 0 \<or> lower_count > 512 \<or> (m \<noteq> 2 \<and> m \<noteq> 3)
+     then None else
+     (let whole = map (\<lambda>i. (encoded div 8^(fractional+i)) mod 8) [0..<width];
+          fraction = rev (map (\<lambda>i. (encoded div 8^i) mod 8) [0..<fractional]);
+          source = rev whole @ fraction;
+          product = octal_witness_product m 0 (take (Suc width) source);
+          provisional = \<lparr>whole_lsd = whole, fraction_msd = fraction,
+            first_product_lsd = product, lower_prefix_msd = [], band_pairs = [],
+            returned_digits = [], incoming_carry = 0\<rparr>;
+          prefix_options = map (\<lambda>i. octal_issuer_reflected provisional (start-1-int i)) [0..<lower_count];
+          pair_options = map (\<lambda>i. (octal_issuer_first provisional (start+int i),
+            octal_issuer_reflected provisional (start+int i))) [0..<count]
+      in if None \<in> set prefix_options \<or>
+          (\<exists>a b. (a,b) \<in> set pair_options \<and> (a=None \<or> b=None))
+         then None else
+         (let prefix = map the prefix_options;
+              pairs = map (\<lambda>(a,b). (the a,the b)) pair_options;
+              carry = (m * octal_encode prefix) div (8^length prefix);
+              proposal = provisional\<lparr>lower_prefix_msd := prefix, band_pairs := pairs,
+                incoming_carry := carry, returned_digits := octal_emit_pairs m carry pairs\<rparr>
+          in if octal_issuer_encoded proposal = encoded \<and> octal_issuer_core m start count proposal
+             then Some proposal else None)))"
+
+lemma octal_witness_produce_checked:
+  assumes "octal_witness_produce m encoded width fractional start count lower_count = Some w"
+  shows "octal_issuer_encoded w = encoded" "octal_issuer_core m start count w"
+  using assms unfolding octal_witness_produce_def
+  by (auto simp: Let_def split: if_splits)
+
+lemma octal_witness_produce_rejects_empty:
+  "octal_witness_produce m encoded width fractional start 0 lower_count = None"
+  by (simp add: octal_witness_produce_def)
+
+lemma octal_witness_produce_rejects_factor:
+  assumes "m \<noteq> 2" "m \<noteq> 3"
+  shows "octal_witness_produce m encoded width fractional start count lower_count = None"
+  using assms by (simp add: octal_witness_produce_def)
+
 lemma octal_pi_120_cell:
   "34661276924282184 = int 120 * int 281474976710656 + machin_integer_lower 281474976710656 9 3"
   "34661276924282360 = int 120 * int 281474976710656 + machin_integer_upper 281474976710656 9 3"
@@ -65,6 +121,15 @@ lemma octal_pi_120_core:
     octal_issuer_encoded_def octal_encode_def octal_issuer_reflected_def octal_issuer_first_def
     octal_product_digit_def octal_carry_step_def octal_issuer_upt_one list_all_iff Let_def)
 
+lemma octal_pi_120_produced:
+  "octal_witness_produce 2 2065973098 3 8 0 1 1 = Some octal_pi_120_witness2"
+  "octal_witness_produce 3 2065973098 3 8 0 1 1 = Some octal_pi_120_witness3"
+  using octal_pi_120_core
+  by (simp_all add: octal_witness_produce_def octal_pi_120_witness2_def octal_pi_120_witness3_def
+      octal_issuer_encoded_def octal_encode_def octal_issuer_reflected_def octal_issuer_first_def
+      octal_product_digit_def octal_carry_step_def octal_issuer_upt_one octal_issuer_upt_three
+      upt_conv_Cons Let_def)
+
 lemmas octal_pi_120_checked = machin_octal_checked_source[
   where extra=8 and scale=281474976710656 and divisor=16777216 and offset=120
     and lower=34661276924282184 and upper=34661276924282360,
@@ -110,6 +175,22 @@ proof -
     by (simp add: octal_pi_120_witness2_def octal_pi_120_witness3_def three)
 qed
 
+lemma octal_pi_120_produced_outputs:
+  "map_option returned_digits (octal_witness_produce 2 2065973098 3 8 0 1 1) = Some [5]"
+  "map_option returned_digits (octal_witness_produce 3 2065973098 3 8 0 1 1) = Some [7]"
+  using octal_pi_120_produced
+  by (simp_all add: octal_pi_120_witness2_def octal_pi_120_witness3_def)
+
+lemma octal_pi_120_produced_wrong_output:
+  "map_option returned_digits (octal_witness_produce 2 2065973098 3 8 0 1 1) \<noteq> Some [6]"
+  "map_option returned_digits (octal_witness_produce 3 2065973098 3 8 0 1 1) \<noteq> Some [6]"
+proof -
+  show "map_option returned_digits (octal_witness_produce 2 2065973098 3 8 0 1 1) \<noteq> Some [6]"
+    by (subst octal_pi_120_produced_outputs(1)) simp
+  show "map_option returned_digits (octal_witness_produce 3 2065973098 3 8 0 1 1) \<noteq> Some [6]"
+    by (subst octal_pi_120_produced_outputs(2)) simp
+qed
+
 lemma octal_pi_120_eight_place_floor:
   "floor ((8::real)^8 * (120 + pi)) = (2065973098::int)"
   using machin_radix_equal_quotient_floor[where radix=8 and digits=8 and extra=8
@@ -127,10 +208,12 @@ lemma octal_pi_120_wrong_prefix:
   using octal_pi_120_eight_place_floor by simp
 
 ML \<open>
-  val checked = @{thms octal_pi_120_cell octal_pi_120_checked octal_pi_120_source octal_pi_120_eight_place_floor
+  val checked = @{thms octal_witness_product_checked octal_witness_produce_def octal_witness_produce_checked
+    octal_witness_produce_rejects_empty octal_witness_produce_rejects_factor octal_pi_120_cell octal_pi_120_checked octal_pi_120_source octal_pi_120_eight_place_floor
     octal_pi_120_witness2_def octal_pi_120_witness3_def
-    octal_pi_120_decode octal_pi_120_product octal_pi_120_core
-    octal_pi_120_issued_band octal_pi_120_reversed_marker octal_pi_120_wrong_prefix};
+    octal_pi_120_decode octal_pi_120_product octal_pi_120_core octal_pi_120_produced
+    octal_pi_120_issued_band octal_pi_120_produced_outputs octal_pi_120_produced_wrong_output
+    octal_pi_120_reversed_marker octal_pi_120_wrong_prefix};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Untrusted pi witness bridge";
 \<close>
