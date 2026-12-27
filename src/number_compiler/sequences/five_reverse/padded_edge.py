@@ -44,6 +44,13 @@ def five_stage_port(left: int, right: int) -> FiveStagePort:
     return FiveStagePort(left, right, inlet, outlet, 5 * (left % 2) + inlet)
 
 
+def five_high_face_trim(first: int, second: int) -> int:
+    """Trim the ordered high face using its two actual leading digits."""
+    a = five_stage_port(first, 0).digit
+    b = five_stage_port(second, first).digit
+    return 0 if a else 2 if b == 1 else 1
+
+
 def join_five_stage_ports(left: FiveStagePort, right: FiveStagePort) -> FivePairedStage:
     """Join adjacent first-stage ports without losing their source seam."""
     if (

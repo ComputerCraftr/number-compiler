@@ -832,7 +832,8 @@ def test_compiled_source_ports_reject_changed_phase_and_finite_exhaustion() -> N
             return replace(result, emitted_width=result.emitted_width + 1)
         phases = result.compiled_phases
         assert len(phases) == 6
-        first = phases[0]
+        index = 5 if _part == "last_trim" else 0
+        first = phases[index]
         high = first.high
         if _part == "high":
             changed = replace(
@@ -842,13 +843,15 @@ def test_compiled_source_ports_reject_changed_phase_and_finite_exhaustion() -> N
             changed = replace(first, low=((first.low[0] + 1) % 10, first.low[1]))
         else:
             changed = replace(first, high_trim=(first.high_trim + 1) % 3)
-        return replace(result, compiled_phases=(changed, *phases[1:]))
+        return replace(
+            result, compiled_phases=(*phases[:index], changed, *phases[index + 1 :])
+        )
 
     env = {
         "NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_REPEAT": "1",
         "NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_GRAMMAR": "1",
     }
-    for _part in ("high", "low", "trim", "width"):
+    for _part in ("high", "low", "trim", "last_trim", "width"):
         with (
             patch.dict(os.environ, env),
             FiveReverseTerm(seed, 0, max_steps=48, max_state_bits=2048) as owner,
@@ -947,3 +950,49 @@ def test_periodic_width_schedule_repeats_funded_ordered_effect() -> None:
         sum(effect.delta == period_delta and copies == 8 for effect, copies in observed)
         >= 3
     )
+
+
+def test_source_trim_shared_by_grammar_and_ordered_advance() -> None:
+    import os
+
+    from number_compiler.arithmetic.automata.hasse_phase import (
+        LucasPhaseDemand,
+        WidthChannel,
+    )
+    from number_compiler.sequences.five_reverse import (
+        padded_edge,
+        wake_cone_return,
+        wake_reblocking,
+    )
+
+    for first in range(10):
+        for second in range(10):
+            a = 5 * (first % 2)
+            b = 5 * (second % 2) + first // 2
+            assert padded_edge.five_high_face_trim(first, second) == (
+                0 if a else 2 if b == 1 else 1
+            )
+    seed = _seed()
+    widths = _physical_widths(seed, 36)
+    env = {
+        "NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_REPEAT": "1",
+        "NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_GRAMMAR": "1",
+    }
+    with (
+        patch.dict(os.environ, env),
+        patch.object(
+            wake_cone_return,
+            "five_high_face_trim",
+            wraps=padded_edge.five_high_face_trim,
+        ) as grammar_trim,
+        patch.object(
+            wake_reblocking,
+            "five_high_face_trim",
+            wraps=padded_edge.five_high_face_trim,
+        ) as advance_trim,
+        FiveReverseTerm(seed, 0, max_steps=48, max_state_bits=2048) as owner,
+    ):
+        result = owner.selected_pair_width(LucasPhaseDemand(36), WidthChannel.WIDTH)
+        assert result.residue_mod9 == (widths[-1] - widths[0]) % 9
+        assert grammar_trim.call_count == 7
+        assert advance_trim.call_count == 5

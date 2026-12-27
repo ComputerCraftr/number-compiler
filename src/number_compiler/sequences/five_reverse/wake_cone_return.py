@@ -33,6 +33,7 @@ from .padded_edge import (
     FIVE_PADDED_EDGE,
     FIVE_PADDED_EDGE_PHASES,
     FIVE_PADDED_WAKE,
+    five_high_face_trim,
     five_padded_origin,
     five_stage_port,
     join_five_stage_ports,
@@ -353,6 +354,7 @@ def _select_verified_wake_cone_pair_width(
                     zeros += 1
                 if zeros == len(phase):
                     raise ArithmeticError("wake phase lost its physical inlet")
+                expected_trim = None
                 if phases:
                     compiled = phases[phase_index]
                     if compiled.low != (phase[0], phase[1]) or compiled.high != (
@@ -362,11 +364,7 @@ def _select_verified_wake_cone_pair_width(
                         high[3],
                     ):
                         raise ValueError("compiled wake ordered source ports changed")
-                    first = five_stage_port(high[0], 0).digit
-                    second = five_stage_port(high[1], high[0]).digit
-                    trim = 0 if first else 2 if second == 1 else 1
-                    if compiled.high_trim != trim:
-                        raise ValueError("compiled wake high trim changed")
+                    expected_trim = compiled.high_trim
                 high_four = 1000 * high[0] + 100 * high[1] + 10 * high[2] + high[3]
                 guard = guard_from_source_parts(
                     width, 3, high_four, zeros, phase[zeros]
@@ -400,9 +398,14 @@ def _select_verified_wake_cone_pair_width(
                         lambda: owner.resource_ledger.bump(
                             FIVE_REVERSE_PREFIX_PORT_COMPOSITIONS
                         ),
+                        expected_trim=expected_trim,
                     )
                     high.clear()
                     high = advanced
+                elif expected_trim is not None and (
+                    five_high_face_trim(high[0], high[1]) != expected_trim
+                ):
+                    raise ValueError("compiled wake high trim changed")
             if safety.delta != width - receipt.source_width:
                 raise ArithmeticError("wake cone ordered width effect disagrees")
             if phase_count == len(FIVE_PADDED_EDGE_PHASES):
@@ -563,9 +566,7 @@ def periodic_issued_wake_cone(
         phases: list[_CompiledWakePhase] = []
         for low in FIVE_PADDED_EDGE_PHASES:
             a, b = cell(head, period, 0), cell(head, period, 1)
-            first = five_stage_port(a, 0).digit
-            second = five_stage_port(b, a).digit
-            trim = 0 if first else 2 if second == 1 else 1
+            trim = five_high_face_trim(a, b)
             phases.append(
                 _CompiledWakePhase(
                     (low[0], low[1]),

@@ -24,6 +24,7 @@ from .padded_edge import (
     FIVE_PADDED_EDGE,
     FIVE_PADDED_EDGE_PHASES,
     FIVE_PADDED_LOW_SUFFIX,
+    five_high_face_trim,
     five_stage_port,
     join_five_stage_ports,
     verify_padded_edge,
@@ -312,11 +313,13 @@ def advance_authenticated_high_face(
     high: list[int],
     count: int,
     on_join: Callable[[], None] | None = None,
+    *,
+    expected_trim: int | None = None,
 ) -> list[int]:
     """Advance one ordered high face under its existing checked width guard."""
-    a = five_stage_port(high[0], 0).digit
-    b = five_stage_port(high[1], high[0]).digit
-    trim = 0 if a else 2 if b == 1 else 1
+    trim = five_high_face_trim(high[0], high[1])
+    if expected_trim is not None and trim != expected_trim:
+        raise ValueError("compiled wake high trim changed")
 
     def at(index: int) -> int:
         return 0 if index < 0 else high[index]
