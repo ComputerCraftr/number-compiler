@@ -104,6 +104,250 @@ proof -
   then show ?thesis by (auto simp only: append_assoc)
 qed
 
+text \<open>The scan carries both ordered seam cells into the actual retained
+suffix. A nonzero final output digit keeps the whole prefix visible through
+physical high-zero normalization.\<close>
+
+lemma five_wake_scanned_physical_prefix:
+  fixes w input suffix target :: "nat list" and p a b :: nat
+  assumes dec: "reflected_decimal w"
+    and border: "five_point_border (reflected_padded_source w 0) (reflected_padded_source w 1)"
+    and trim: "five_point_trim (reflected_padded_source w 0) (reflected_padded_source w 1) = five_wake_trim p"
+    and source: "w = input @ suffix"
+    and scan: "five_wake_scan 0 0 input = (replicate (five_wake_trim p) 0 @ target,(a,b))"
+    and nonempty: "target \<noteq> []" and final: "last target \<noteq> 0"
+  shows "\<exists>tail. five_point_two_word w = target @ tail"
+proof -
+  have lengths: "length input = five_wake_trim p + length target"
+    using arg_cong[OF scan, where f="\<lambda>q. length (fst q)"] by simp
+  have cells: "fringe_cell (five_point_two_word w) (int j) = target ! j"
+    if bound: "j < length target" for j
+  proof -
+    have index: "j + five_wake_trim p < length input" using bound lengths by arith
+    have scan_digit: "fst (five_wake_scan 0 0 input) ! (j + five_wake_trim p) = target ! j"
+      using scan bound by (simp add: nth_append)
+    have issued_input: "fst (five_wake_scan 0 0 w) ! (j + five_wake_trim p) = target ! j"
+      unfolding source by (rule trans[OF five_wake_scan_prefix_digit[OF index] scan_digit])
+    have within: "j + five_wake_trim p < length w" using index source by simp
+    have raw: "five_clearance_step (fringe_cell w) (int (j + five_wake_trim p)) = target ! j"
+      using five_wake_scan_fringe[OF within] issued_input by simp
+    show ?thesis using fringe_two_word[OF dec border trim[symmetric], of "int j"] raw
+      by (simp add: five_clearance_step_def algebra_simps)
+  qed
+  show ?thesis by (rule five_wake_prefix_from_fringe[OF nonempty final cells])
+qed
+
+text \<open>At the physical seam the supplier ends with ordered cells (7,0).
+The actual next source cells (2,0,2) emit (7,0,5); together with the
+already emitted 2,9 they provide one new whole supplier block. The final 5
+is an explicit witness against losing that block during normalization.\<close>
+
+theorem five_wake_supplier_scanned_extension:
+  fixes w suffix extra out :: "nat list" and p k h m a b :: nat
+  assumes phase: "p < 6" and dec: "reflected_decimal w" and clear: "1 \<le> h"
+    and source: "w = five_wake_issued p k h @
+      concat (replicate (Suc m) five_wake_clear_supplier) @ extra @ suffix"
+    and response: "five_wake_scan 7 0 extra = (out,(a,b))"
+    and visible: "out \<noteq> []" "last out \<noteq> 0"
+  shows "\<exists>tail. five_point_two_word w =
+    five_wake_issued ((p+1) mod 6) (k + (if p=5 then 1 else 0)) h @
+      concat (replicate m five_wake_clear_supplier) @ [2,9] @ out @ tail"
+proof -
+  let ?r = "2*h-1"
+  let ?base = "five_wake_edge p @ concat (replicate k five_wake_word) @ [3,3] @ replicate ?r 3"
+  let ?ret = "five_wake_edge ((p+1) mod 6) @
+      concat (replicate (k + (if p=5 then 1 else 0)) five_wake_word) @ replicate ?r 3"
+  let ?supply = "concat (replicate (Suc m) five_wake_clear_supplier)"
+  let ?input = "(?base @ ?supply) @ extra"
+  let ?target = "five_wake_issued ((p+1) mod 6) (k + (if p=5 then 1 else 0)) h @
+      concat (replicate m five_wake_clear_supplier) @ [2,9] @ out"
+  have count: "2*h+1 = 2+?r" using clear by arith
+  have count': "2*h+1 = ?r+2" using clear by arith
+  have two: "replicate 2 (3::nat) = [3,3]" by (simp add: numeral_eq_Suc)
+  have split: "w = ?input @ suffix"
+    using source by (simp only: five_wake_issued_def count replicate_add two append_assoc)
+  have shape: "?target = ?ret @ [3,3] @ concat (replicate m five_wake_clear_supplier) @ [2,9] @ out"
+    by (simp only: five_wake_issued_def count' replicate_add two append_assoc)
+  have base_scan: "five_wake_scan 0 0 ?base = (replicate (five_wake_trim p) 0 @ ?ret,(3,3))"
+    by (rule five_wake_finite_scan[OF phase])
+  have supplied: "five_wake_scan 0 0 (?base @ ?supply) =
+      (replicate (five_wake_trim p) 0 @ ?ret @ [3,3] @
+        concat (replicate m five_wake_clear_supplier) @ [2,9],(7,0))"
+    using five_wake_append_supplier[OF base_scan, where m=m] by simp
+  have scan: "five_wake_scan 0 0 ?input =
+      (replicate (five_wake_trim p) 0 @ ?target,(a,b))"
+    apply (subst five_wake_scan_append[where a=0 and b=0 and xs="?base @ ?supply" and ys=extra])
+    apply (simp only: supplied response Let_def fst_conv snd_conv shape)
+    by (simp only: append_assoc)
+  have initial: "w = five_wake_issued p k h @
+      (concat (replicate (Suc m) five_wake_clear_supplier) @ extra @ suffix)"
+    using source by (simp only: append_assoc)
+  have border: "five_point_border (reflected_padded_source w 0) (reflected_padded_source w 1)"
+    and trim: "five_point_trim (reflected_padded_source w 0) (reflected_padded_source w 1) = five_wake_trim p"
+    using five_wake_issued_border_trim[OF phase initial] by blast+
+  have nonempty: "?target \<noteq> []" and final: "last ?target \<noteq> 0" using visible by simp_all
+  show ?thesis
+    using five_wake_scanned_physical_prefix[OF dec border trim split scan nonempty final] by (simp only: append_assoc)
+qed
+
+lemma five_wake_supplier_tail: "concat (replicate (Suc m) five_wake_clear_supplier) =
+      concat (replicate m five_wake_clear_supplier) @ five_wake_clear_supplier"
+    by (induction m) (simp_all add: append_assoc)
+
+text \<open>The first two source cells after a supplier enter through the
+actual ordered seam (7,0). Both equations are necessary and sufficient for
+the scan to emit the two missing cells (7,0). A later nonzero scanned cell
+is separately required to retain the final zero after normalization.\<close>
+
+lemma five_wake_supplier_suffix_guard:
+  "take 2 (fst (five_wake_scan 7 0 (a#b#suffix))) = [7,0] \<longleftrightarrow>
+    five_point_stencil 7 0 a = 7 \<and> five_point_stencil 0 a b = 0"
+  by (simp add: Let_def numeral_eq_Suc)
+
+theorem five_wake_supplier_reissue_visible:
+  fixes w suffix extra more :: "nat list" and p k h m a b :: nat
+  assumes phase: "p < 6" and dec: "reflected_decimal w" and clear: "1 \<le> h"
+    and source: "w = five_wake_issued p k h @
+      concat (replicate (Suc m) five_wake_clear_supplier) @ extra @ suffix"
+    and response: "five_wake_scan 7 0 extra = ([7,0] @ more,(a,b))"
+    and visible: "more \<noteq> []" "last more \<noteq> 0"
+  shows "\<exists>tail. five_point_two_word w =
+    five_wake_issued ((p+1) mod 6) (k + (if p=5 then 1 else 0)) h @
+      concat (replicate (Suc m) five_wake_clear_supplier) @ more @ tail"
+proof -
+  have output_visible: "([7,0] @ more) \<noteq> []" "last ([7,0] @ more) \<noteq> 0"
+    using visible by simp_all
+  show ?thesis
+    using five_wake_supplier_scanned_extension[OF phase dec clear source response output_visible]
+    apply (simp only: five_wake_supplier_tail append_assoc)
+    by (simp only: five_wake_clear_supplier_def append.simps)
+qed
+
+text \<open>The following is a finite guarded induction, not autonomous
+replenishment: at every requested pair the actual physical suffix must issue
+a visible ordered scan. The condition can fail even after a valid reissue.\<close>
+
+theorem five_wake_supplier_guarded_reissues:
+  fixes w suffix :: "nat list" and p k h m n :: nat
+  assumes phase: "p < 6" and dec: "reflected_decimal w" and clear: "1 \<le> h"
+    and source: "w = five_wake_issued p k h @
+      concat (replicate (Suc m) five_wake_clear_supplier) @ suffix"
+    and guard: "\<And>i tail. i < n \<Longrightarrow>
+      (five_point_two_word ^^ i) w =
+        five_wake_issued ((p+i) mod 6) (k+(p+i) div 6) h @
+          concat (replicate (Suc m) five_wake_clear_supplier) @ tail \<Longrightarrow>
+      \<exists>extra rest more a b. tail = extra @ rest \<and>
+        five_wake_scan 7 0 extra = ([7,0] @ more,(a,b)) \<and>
+        more \<noteq> [] \<and> last more \<noteq> 0"
+  shows "\<exists>tail. (five_point_two_word ^^ n) w =
+    five_wake_issued ((p+n) mod 6) (k+(p+n) div 6) h @
+      concat (replicate (Suc m) five_wake_clear_supplier) @ tail"
+proof -
+  have all: "\<And>i. i \<le> n \<Longrightarrow> \<exists>tail. (five_point_two_word ^^ i) w =
+      five_wake_issued ((p+i) mod 6) (k+(p+i) div 6) h @
+        concat (replicate (Suc m) five_wake_clear_supplier) @ tail"
+  proof -
+    fix i
+    assume "i \<le> n"
+    then show "\<exists>tail. (five_point_two_word ^^ i) w =
+      five_wake_issued ((p+i) mod 6) (k+(p+i) div 6) h @
+        concat (replicate (Suc m) five_wake_clear_supplier) @ tail"
+    proof (induction i)
+      case 0
+      show ?case using source phase by simp
+    next
+      case (Suc i)
+      have previous_bound: "i \<le> n" and active: "i < n" using Suc.prems by arith+
+      obtain tail where current: "(five_point_two_word ^^ i) w =
+        five_wake_issued ((p+i) mod 6) (k+(p+i) div 6) h @
+          concat (replicate (Suc m) five_wake_clear_supplier) @ tail"
+        using Suc.IH[OF previous_bound] by blast
+      obtain extra rest more a b where split: "tail = extra @ rest"
+        and response: "five_wake_scan 7 0 extra = ([7,0] @ more,(a,b))"
+        and visible: "more \<noteq> []" "last more \<noteq> 0"
+        using guard[OF active current] by blast
+      have physical: "(five_point_two_word ^^ i) w =
+        five_wake_issued ((p+i) mod 6) (k+(p+i) div 6) h @
+          concat (replicate (Suc m) five_wake_clear_supplier) @ extra @ rest"
+        using current split by (simp only: append_assoc)
+      have pbound: "(p+i) mod 6 < 6" by simp
+      have decimal: "reflected_decimal ((five_point_two_word ^^ i) w)"
+        by (rule five_wake_iterated_pair_decimal[OF dec])
+      obtain out where emitted: "five_point_two_word ((five_point_two_word ^^ i) w) =
+        five_wake_issued ((((p+i) mod 6)+1) mod 6)
+          (k+(p+i) div 6 + (if (p+i) mod 6=5 then 1 else 0)) h @
+          concat (replicate (Suc m) five_wake_clear_supplier) @ more @ out"
+        using five_wake_supplier_reissue_visible[OF pbound decimal clear physical response visible] by blast
+      have phase_step: "(((p+i) mod 6)+1) mod 6 = (p+Suc i) mod 6" by presburger
+      have block_step: "(p+i) div 6 + (if (p+i) mod 6=5 then 1 else 0) = (p+Suc i) div 6"
+        by presburger
+      show ?case by (rule exI[of _ "more @ out"]) (use emitted in
+        \<open>simp only: funpow.simps comp_apply phase_step block_step add.assoc append_assoc\<close>)
+    qed
+  qed
+  show ?thesis by (rule all) simp
+qed
+
+theorem five_wake_supplier_reissue_202:
+  fixes w suffix :: "nat list" and p k h m :: nat
+  assumes phase: "p < 6" and dec: "reflected_decimal w" and clear: "1 \<le> h"
+    and source: "w = five_wake_issued p k h @
+      concat (replicate (Suc m) five_wake_clear_supplier) @ [2,0,2] @ suffix"
+  shows "\<exists>tail. five_point_two_word w =
+    five_wake_issued ((p+1) mod 6) (k + (if p=5 then 1 else 0)) h @
+      concat (replicate (Suc m) five_wake_clear_supplier) @ [5] @ tail"
+proof -
+  have response: "five_wake_scan 7 0 [2,0,2] = ([7,0,5],(0,2))"
+    by (simp add: five_point_stencil_def Let_def)
+  have ext: "five_wake_scan 7 0 [2,0,2] = ([7,0] @ [5],(0,2))" using response by simp
+  show ?thesis by (rule five_wake_supplier_reissue_visible[OF phase dec clear source ext]) simp_all
+qed
+
+text \<open>After the preceding reissue, the new retained suffix begins with
+5. With the actual incoming seam (7,0), its first scanned digit is 2,
+not the 7 needed by another supplier block. This is an obstruction to
+immediately reissuing the same block count, not a claim about later phases.\<close>
+
+theorem five_wake_supplier_suffix_5_obstruction:
+  fixes w suffix :: "nat list" and p k h m :: nat
+  assumes phase: "p < 6" and dec: "reflected_decimal w" and clear: "1 \<le> h"
+    and source: "w = five_wake_issued p k h @
+      concat (replicate (Suc m) five_wake_clear_supplier) @ [5] @ suffix"
+  shows "\<exists>tail. five_point_two_word w =
+      five_wake_issued ((p+1) mod 6) (k + (if p=5 then 1 else 0)) h @
+        concat (replicate m five_wake_clear_supplier) @ [2,9,2] @ tail"
+    "\<not> (\<exists>tail. five_point_two_word w =
+      five_wake_issued ((p+1) mod 6) (k + (if p=5 then 1 else 0)) h @
+        concat (replicate (Suc m) five_wake_clear_supplier) @ tail)"
+proof -
+  let ?prefix = "five_wake_issued ((p+1) mod 6) (k + (if p=5 then 1 else 0)) h @
+      concat (replicate m five_wake_clear_supplier)"
+  have response: "five_wake_scan 7 0 [5] = ([2],(0,5))"
+    by (simp add: five_point_stencil_def Let_def)
+  have visible: "([2]::nat list) \<noteq> []" "last ([2]::nat list) \<noteq> 0" by simp_all
+  obtain tail where emitted: "five_point_two_word w = ?prefix @ [2,9,2] @ tail"
+    using five_wake_supplier_scanned_extension[OF phase dec clear source response visible]
+    by (auto simp only: append_assoc append.simps)
+  show "\<exists>tail. five_point_two_word w =
+      five_wake_issued ((p+1) mod 6) (k + (if p=5 then 1 else 0)) h @
+        concat (replicate m five_wake_clear_supplier) @ [2,9,2] @ tail"
+    by (rule exI[of _ tail]) (use emitted in \<open>simp only: append_assoc\<close>)
+  show "\<not> (\<exists>tail. five_point_two_word w =
+      five_wake_issued ((p+1) mod 6) (k + (if p=5 then 1 else 0)) h @
+        concat (replicate (Suc m) five_wake_clear_supplier) @ tail)"
+  proof
+    assume "\<exists>tail. five_point_two_word w =
+      five_wake_issued ((p+1) mod 6) (k + (if p=5 then 1 else 0)) h @
+        concat (replicate (Suc m) five_wake_clear_supplier) @ tail"
+    then obtain other where other: "five_point_two_word w =
+      ?prefix @ five_wake_clear_supplier @ other"
+      by (auto simp only: five_wake_supplier_tail append_assoc)
+    have "[2,9,2] @ tail = five_wake_clear_supplier @ other"
+      using trans[OF emitted[symmetric] other] by (simp only: append_assoc same_append_eq)
+    then show False by (simp add: five_wake_clear_supplier_def)
+  qed
+qed
+
 text \<open>Repeated supply is bounded by the actual number of mover
 blocks. The physical clear-run budget is unchanged at each funded pair.\<close>
 
@@ -390,7 +634,11 @@ proof -
 qed
 
 ML \<open>
-  val checked = @{thms five_wake_supplier_scan
+  val checked = @{thms five_wake_scanned_physical_prefix five_wake_supplier_scanned_extension
+    five_wake_supplier_suffix_guard five_wake_supplier_reissue_visible
+    five_wake_supplier_guarded_reissues five_wake_supplier_tail five_wake_supplier_reissue_202
+    five_wake_supplier_suffix_5_obstruction
+    five_wake_supplier_scan
     five_wake_supplied_physical_step five_wake_supplied_physical_horizon
     five_wake_image_grammar_tight_cone
     five_wake_supplied_cyclic_ordered_faces five_point_ordered_width_channels
