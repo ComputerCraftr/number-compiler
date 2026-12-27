@@ -94,7 +94,6 @@ proof -
     by (simp add: carry_bit_def)
 qed
 
-
 definition uv_protected_head3 :: "nat list" where
   "uv_protected_head3 = [8,7,11,2,2,2,2,2,2,2,2,2]"
 
@@ -235,7 +234,6 @@ lemma uv_protected_word_receipt8:
   using uv_piece_join[OF uv_protected_receipt8(1)
     uv_piece_join[OF uv_piece_repeat[OF uv_protected_receipt8(2), of k]
       uv_protected_receipt8(3)]] by simp
-
 
 definition uv_protected_field :: "nat list \<Rightarrow> nat list \<Rightarrow> nat list" where
   "uv_protected_field half center = half @ center @ rev half"

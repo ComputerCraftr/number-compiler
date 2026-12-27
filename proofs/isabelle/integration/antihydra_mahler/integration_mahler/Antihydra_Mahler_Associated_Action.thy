@@ -260,7 +260,6 @@ proof -
         mahler_bit_action_def min_def; linarith)
 qed
 
-
 text \<open>
   A source-selected positive odd event is the chronological word one followed
   by q-1 zero symbols. Its saturated consumer has a closed action; the proof
@@ -454,7 +453,6 @@ law, extent and centered prefix before using this formula. Those runtime
 checks still need a refinement map from the exact Python handles to these
 assumptions. The algebra does not turn ledger safety into Mahler margin
 positivity or establish an all-time invariant.\<close>
-
 
 text \<open>The complete centered-11 consumer has a negative cap. Every legal
 later bit has nonpositive offset and positive cap, so no later saturation can

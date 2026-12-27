@@ -161,7 +161,6 @@ proof -
   qed
 qed
 
-
 definition q19_six_phase_symbol :: "nat \<Rightarrow> bool" where
   "q19_six_phase_symbol s \<longleftrightarrow>
     s = 2 \<or> s = 4 \<or> s = 8 \<or> s = 16 \<or> s = 14 \<or> s = 10"
@@ -235,7 +234,6 @@ proof -
   show ?thesis using slab_core_physical_scan[OF valid, of "length before + 1"] selected
     by (simp add: nth_append take_append drop_append)
 qed
-
 
 theorem q19_uniform_reset_physical_at:
   assumes valid: "valid_pair source" and positive: "0 < i"
@@ -323,7 +321,6 @@ proof -
     using q19_uniform_two_causal_return[OF valid left right initial]
     by (simp only: six funpow.simps comp_apply id_apply q19_six_phase_return)
 qed
-
 
 ML \<open>
   val checked = @{thms q19_half_birth_even q19_half_quiet_odd q19_half_birth_odd

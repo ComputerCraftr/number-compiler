@@ -306,7 +306,6 @@ proof -
   show ?thesis using expanded middle by simp
 qed
 
-
 theorem uv_guard_physical_three_steps:
   assumes accepted: "fold (uv_next uv_source_u uv_source_v) encoded ScanStart = ScanAccept"
   shows "\<exists>xs b. encoded = [19] @ uv_stage0 xs b @ [21] \<and>
