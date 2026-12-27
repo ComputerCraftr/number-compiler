@@ -107,4 +107,5 @@ session Five_Reverse_Physical_Interior_Readout in physical_interior_readout = Fi
     Five_Reverse_Wake_Translated_Seam
     Five_Reverse_Wake_Reblocked_Frontier
     Five_Reverse_Wake_Ordered_Source_Step
+    Five_Reverse_Wake_Periodic_Interior
     Five_Reverse_Wake_Returned_Edge
