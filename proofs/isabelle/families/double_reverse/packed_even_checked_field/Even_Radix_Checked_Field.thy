@@ -115,6 +115,78 @@ next
   show ?case by (simp only: scan calculation old power_Suc; simp add: algebra_simps)
 qed
 
+text \<open>A predecessor supplied by a reduced periodic source must be
+checked against its forward remainder. The emitted backward digit is that
+same forward quotient; these facts do not assert that an arbitrary source has
+a predecessor or that an inverse implementation is correct.\<close>
+
+lemma even_checked_backward_digit:
+  fixes b q s r :: nat
+  assumes q: "0 < q" and remainder: "r = (b*s) mod q"
+  shows "b*s = q*((b*s-r) div q)+r"
+    "(b*s-r) div q = (b*s) div q"
+proof -
+  have split: "b*s = q*((b*s) div q)+r"
+    using div_mult_mod_eq[of "b*s" q] remainder by (simp add: mult.commute add.commute)
+  have difference: "b*s-r = q*((b*s) div q)"
+    using arg_cong[where f="\<lambda>x. x-r", OF split] by simp
+  have digit: "(b*s-r) div q = (b*s) div q"
+    using q by (simp only: difference; simp)
+  show "b*s = q*((b*s-r) div q)+r" using split by (simp only: digit)
+  show "(b*s-r) div q = (b*s) div q" by (rule digit)
+qed
+
+lemma even_checked_backward_trace_value:
+  fixes b q :: nat and digits :: "nat list" and r :: "nat \<Rightarrow> nat"
+  assumes q: "0 < q"
+    and backward: "\<And>j. j < length digits \<Longrightarrow>
+      r (Suc j) = (b*r j) mod q \<and> digits!j = (b*r j-r (Suc j)) div q"
+    and within: "k \<le> length digits"
+  shows "q * even_owner_reverse_scan b 0 (take k digits) + r k = b^k * r 0"
+proof (rule even_checked_trace_value[where b=b and q=q and r=r, OF _ within])
+  fix j assume below: "j < length digits"
+  have step: "r (Suc j) = (b*r j) mod q" by (rule backward[OF below, THEN conjunct1])
+  have digit: "digits!j = (b*r j-r (Suc j)) div q" by (rule backward[OF below, THEN conjunct2])
+  show "digits!j = (b*r j) div q \<and> r (Suc j) = (b*r j) mod q"
+    using digit step even_checked_backward_digit(2)[OF q step] by simp
+qed
+
+lemma even_checked_backward_period_identity:
+  fixes b q :: nat and digits :: "nat list" and r :: "nat \<Rightarrow> nat"
+  assumes q: "0 < q"
+    and backward: "\<And>j. j < length digits \<Longrightarrow>
+      r (Suc j) = (b*r j) mod q \<and> digits!j = (b*r j-r (Suc j)) div q"
+    and closed: "r (length digits) = r 0"
+  shows "q * even_owner_reverse_scan b 0 digits + r 0 = b^(length digits) * r 0"
+  using even_checked_backward_trace_value[OF q backward, of "length digits"] closed by simp
+
+lemma even_checked_neutral_addition_carry:
+  fixes b c :: nat
+  assumes base: "1 < b" and carry: "c \<le> 1"
+  shows "(b-1+c) div b = c" "(b-1+c) mod b = (if c=0 then b-1 else 0)"
+proof -
+  have cases: "c=0 \<or> c=1" using carry by arith
+  have small: "b-1 < b" using base by simp
+  have full: "b-1+1=b" using base by simp
+  show "(b-1+c) div b = c" using cases small full base by auto
+  show "(b-1+c) mod b = (if c=0 then b-1 else 0)"
+    using cases small full base by auto
+qed
+
+lemma even_checked_neutral_addition_run:
+  fixes b c :: nat
+  assumes base: "1 < b" and carry: "c \<le> 1" and neutral: "\<forall>d\<in>set digits. d=b-1"
+  shows "fold (\<lambda>d incoming. (d+incoming) div b) digits c = c"
+  using neutral carry
+proof (induction digits arbitrary: c)
+  case Nil then show ?case by simp
+next
+  case (Cons d digits)
+  have d: "d=b-1" and tail: "\<forall>x\<in>set digits. x=b-1" using Cons.prems by auto
+  have step: "(d+c) div b=c" using even_checked_neutral_addition_carry(1)[OF base Cons.prems(2)] d by simp
+  show ?case using Cons.IH[OF tail Cons.prems(2)] by (simp only: fold_Cons comp_apply step)
+qed
+
 lemma even_checked_positive_cast:
   fixes k :: nat
   assumes "0 < k"
@@ -401,6 +473,8 @@ ML \<open>
     even_checked_reduction_preserves_ratio even_checked_fractional_ratio
     even_checked_ratio_with_source_wrap even_checked_trace_value
     even_checked_first_return_ratio even_checked_trace_digit_carry even_checked_first_return_wrap
+    even_checked_backward_digit even_checked_backward_trace_value even_checked_backward_period_identity
+    even_checked_neutral_addition_carry even_checked_neutral_addition_run
     even_checked_returned_source_step even_checked_weighted_word even_checked_periodic_carry_sum
     even_checked_proper_source_carry_field
     even_checked_product_power_bound even_checked_sum_power_bound};
