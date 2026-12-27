@@ -115,8 +115,529 @@ proof -
   qed
 qed
 
+text \<open>The bounded scan mirrors the gcd and division operations in the
+binary special case of the rational source's denominator factoring loop.
+Fuel accounts for the final test as well as each division. This is a
+mathematical refinement, not a claim about Python execution.\<close>
+
+fun binary_marked_factor_scan :: "nat \<Rightarrow> nat \<Rightarrow> (nat \<times> nat) option" where
+  "binary_marked_factor_scan 0 q = None"
+| "binary_marked_factor_scan (Suc fuel) q =
+    (if gcd q 2 = 1 then Some (0,q)
+     else map_option (\<lambda>(a,m). (Suc a,m))
+       (binary_marked_factor_scan fuel (q div gcd q 2)))"
+
+lemma binary_marked_factor_scan_exact:
+  fixes a m fuel :: nat
+  assumes odd: "coprime 2 m" and budget: "Suc a \<le> fuel"
+  shows "binary_marked_factor_scan fuel (2^a*m) = Some (a,m)"
+  using budget
+proof (induction a arbitrary: fuel)
+  case 0
+  then obtain f where fuel: "fuel = Suc f" by (cases fuel) auto
+  have gcd_one: "gcd m 2 = 1" using odd by (simp add: coprime_iff_gcd_eq_1 gcd.commute)
+  show ?case by (simp only: fuel power_0 mult_1 binary_marked_factor_scan.simps gcd_one if_True; simp)
+next
+  case (Suc a)
+  then obtain f where fuel: "fuel = Suc f" by (cases fuel) auto
+  have bound: "Suc a \<le> f" using Suc.prems fuel by arith
+  have gcd_two: "gcd (2^(Suc a)*m) 2 = 2"
+    by (rule gcd_proj2_if_dvd_nat) (simp add: power_Suc)
+  have quotient: "(2^(Suc a)*m) div 2 = 2^a*m"
+    by (simp add: power_Suc mult.assoc)
+  show ?case
+    by (simp only: fuel binary_marked_factor_scan.simps gcd_two if_False
+      quotient Suc.IH[OF bound] option.map case_prod_beta; simp)
+qed
+
+lemma binary_marked_reduced_boundary:
+  fixes p m a :: nat
+  assumes residual: "1 < m" and reduced: "coprime p (2^a*m)"
+  shows "coprime m (p mod m)" "0 < p mod m"
+proof -
+  have pm: "coprime p m" using reduced by simp
+  have mp: "coprime m p" using pm by (simp only: coprime_commute)
+  have boundary_coprime: "coprime m (p mod m)" using mp residual by simp
+  show "coprime m (p mod m)" by (rule boundary_coprime)
+  show "0 < p mod m"
+  proof (rule ccontr)
+    assume "\<not> 0 < p mod m"
+    then have "p mod m = 0" by simp
+    with boundary_coprime have "m = 1" by simp
+    with residual show False by simp
+  qed
+qed
+
+corollary binary_marked_factored_prefix_period_scan:
+  fixes word :: "int list" and p m a g cap fuel :: nat
+  assumes residual: "1 < m" and odd: "coprime 2 m"
+    and source: "0 < p" "p < 2^a*m"
+    and reduced: "coprime p (2^a*m)"
+    and digits: "set word \<subseteq> {0,1}" and zero: "0 \<in> set word" and one: "1 \<in> set word"
+    and factor: "0 < g"
+    and denominator: "(2::nat)^length word-1 = g*m"
+    and numerator: "binary_coefficient_value (rev word) = int (g*(p mod m))"
+    and factor_budget: "Suc a \<le> fuel"
+    and period_budget: "a+(LEAST n. 0 < n \<and> m dvd (2^n-1)) \<le> cap"
+  shows "binary_marked_factor_scan fuel (2^a*m) = Some (a,m)"
+    "binary_marked_period_scan (cap-a) (2^a*m) (2^a*(p mod m)) (2^a*(p mod m)) =
+      Some (LEAST n. 0 < n \<and> m dvd (2^n-1))"
+proof -
+  note boundary = binary_marked_reduced_boundary[OF residual reduced]
+  show "binary_marked_factor_scan fuel (2^a*m) = Some (a,m)"
+    by (rule binary_marked_factor_scan_exact[OF odd factor_budget])
+  show "binary_marked_period_scan (cap-a) (2^a*m) (2^a*(p mod m)) (2^a*(p mod m)) =
+      Some (LEAST n. 0 < n \<and> m dvd (2^n-1))"
+    by (rule binary_marked_prefixed_period_scan_source(4)
+      [OF residual odd source boundary(2) boundary(1) digits zero one factor denominator numerator period_budget])
+qed
+
+text \<open>For a positive denominator, the usual bit-length contract
+q < 2^bits bounds the number of divisions. The production factor loop has
+no fuel parameter; this gives a mathematical bound on its iterations.\<close>
+
+lemma binary_marked_odd_factor_below_bits:
+  fixes q bits :: nat
+  assumes positive: "0 < q" and bound: "q < 2^bits"
+  shows "\<exists>a m. q = 2^a*m \<and> 0 < m \<and> coprime 2 m \<and> a < bits"
+  using positive bound
+proof (induction bits arbitrary: q)
+  case 0
+  then show ?case by simp
+next
+  case (Suc bits)
+  show ?case
+  proof (cases "odd q")
+    case True
+    have "coprime 2 q" using True by simp
+    then show ?thesis using Suc.prems by (intro exI[of _ 0] exI[of _ q]) simp
+  next
+    case False
+    then have "even q" by simp
+    then obtain r where qr: "q = 2*r" by (elim evenE)
+    have rpos: "0 < r" using Suc.prems(1) qr by simp
+    have rbound: "r < 2^bits" using Suc.prems(2) qr
+      by (simp only: power_Suc; simp)
+    obtain a m where factor: "r = 2^a*m" and mpos: "0 < m"
+      and odd: "coprime 2 m" and count: "a < bits"
+      using Suc.IH[OF rpos rbound] by blast
+    have "q = 2^(Suc a)*m" using qr factor by (simp only: power_Suc mult.assoc)
+    then show ?thesis using mpos odd count
+      by (intro exI[of _ "Suc a"] exI[of _ m]) simp
+  qed
+qed
+
+corollary binary_marked_factor_scan_bit_bound:
+  fixes q bits :: nat
+  assumes "0 < q" "q < 2^bits"
+  obtains a m where "q = 2^a*m" "0 < m" "coprime 2 m" "a < bits"
+    "binary_marked_factor_scan bits q = Some (a,m)"
+proof -
+  obtain a m where factor: "q = 2^a*m" and positive: "0 < m"
+    and odd: "coprime 2 m" and count: "a < bits"
+    using binary_marked_odd_factor_below_bits[OF assms] by blast
+  have budget: "Suc a \<le> bits" using count by simp
+  have scan: "binary_marked_factor_scan bits q = Some (a,m)"
+    using binary_marked_factor_scan_exact[OF odd budget] factor by simp
+  show thesis by (rule that[OF factor positive odd count scan])
+qed
+
+text \<open>When the residual denominator is one, the reduced proper source
+uses a fixed binary marker instead of a repeating-period scan. The marked
+integer is the reduced numerator; execution of the integer owner remains a
+separate refinement. Zero and integer sources are outside this proper case.\<close>
+
+lemma binary_marked_reduced_finite_source:
+  fixes p a i j fuel :: nat
+  assumes proper: "0 < p" "p < 2^a"
+    and reduced: "coprime p (2^a)" and budget: "Suc a \<le> fuel"
+  shows "binary_marked_factor_scan fuel (2^a) = Some (a,1)"
+    "length (map (\<lambda>i. (2*((2^i*p) mod 2^a)) div 2^a) [0..<a]) = a"
+    "\<forall>i<a. (2*((2^i*p) mod 2^a)) div 2^a < 2"
+    "(2^(a+j)*p) mod 2^a = 0"
+    "i < a \<Longrightarrow> 0 < (2^i*p) mod 2^a"
+    "p * (2^a div 2^a) = p"
+    "(p * (2^a div 2^a)) * 2^a = p * 2^a"
+proof -
+  have odd_one: "coprime (2::nat) 1" by simp
+  show "binary_marked_factor_scan fuel (2^a) = Some (a,1)"
+    using binary_marked_factor_scan_exact[OF odd_one budget] by simp
+  show "length (map (\<lambda>i. (2*((2^i*p) mod 2^a)) div 2^a) [0..<a]) = a"
+    by simp
+  show "\<forall>i<a. (2*((2^i*p) mod 2^a)) div 2^a < 2"
+    using binary_marked_prefix_remainders(5)[where m=1 and p=p and a=a] by simp
+  show "(2^(a+j)*p) mod 2^a = 0"
+    by (simp add: power_add mult.assoc)
+  show "0 < (2^i*p) mod 2^a" if before: "i < a"
+  proof (rule ccontr)
+    assume "\<not> 0 < (2^i*p) mod 2^a"
+    then have divides: "2^a dvd 2^i*p" by (simp add: dvd_eq_mod_eq_0)
+    have coprime: "coprime (2^a) p" using reduced by (simp only: coprime_commute)
+    have power_divides: "2^a dvd (2::nat)^i"
+      using divides coprime by (simp only: coprime_dvd_mult_left_iff)
+    have le: "(2::nat)^a \<le> 2^i" by (rule dvd_imp_le[OF power_divides]) simp
+    have lt: "(2::nat)^i < 2^a" by (rule power_strict_increasing[OF before]) simp
+    from le lt show False by simp
+  qed
+  show "p * (2^a div 2^a) = p" by simp
+  show "(p * (2^a div 2^a)) * 2^a = p * 2^a" by simp
+qed
+
+text \<open>Reducing a finite source to its least anchored tile preserves
+both its forward and reflected rational values. The tile is selected from
+the actual fixed-width word, so leading zeroes and the original cut remain
+part of the source. No executable period finder is identified here.\<close>
+
+lemma binary_marked_least_bidirectional_cut:
+  fixes word :: "int list"
+  assumes nonempty: "word \<noteq> []"
+  obtains period copies where
+    "period = take (binary_marked_least_tiling word) word"
+    "period \<noteq> []" "0 < copies"
+    "word = concat (replicate copies period)"
+    "length word = copies * length period"
+    "of_int (binary_coefficient_value (rev word)) / ((2::real)^length word-1) =
+      of_int (binary_coefficient_value (rev period)) / ((2::real)^length period-1)"
+    "of_int (binary_coefficient_value word) / ((2::real)^length word-1) =
+      of_int (binary_coefficient_value period) / ((2::real)^length period-1)"
+proof -
+  obtain period copies where cut: "period = take (binary_marked_least_tiling word) word"
+    and period: "period \<noteq> []" and copies: "0 < copies"
+    and whole: "word = concat (replicate copies period)"
+    and forward: "of_int (binary_coefficient_value (rev word)) / ((2::real)^length word-1) =
+      of_int (binary_coefficient_value (rev period)) / ((2::real)^length period-1)"
+    by (rule binary_marked_least_tiling_reflection[OF nonempty]) blast
+  have length: "length word = copies * length period"
+    using whole by (simp only: binary_carry_word_repeat_length)
+  have reverse_word: "rev word = concat (replicate copies (rev period))"
+    using whole by (simp only: binary_repeated_word_reversal)
+  have reverse_nonempty: "rev period \<noteq> []" using period by simp
+  have reflected: "of_int (binary_coefficient_value word) / ((2::real)^length word-1) =
+      of_int (binary_coefficient_value period) / ((2::real)^length period-1)"
+    using binary_marked_checked_period_reduction[OF reverse_word reverse_nonempty copies] by simp
+  show thesis by (rule that[OF cut period copies whole length forward reflected])
+qed
+
+lemma binary_marked_floor_issued_word_cut:
+  fixes digit :: int and tail word :: "int list" and f :: real
+    and complement wide :: bool
+  assumes floor: "binary_coefficient_value (rev (digit#tail)) = \<lfloor>(2::real)^length (digit#tail)*f\<rfloor>"
+  defines "word \<equiv> if complement then (digit#tail) @ map (\<lambda>d. 1-d) (rev (digit#tail))
+    else binary_marked_zero_source wide (digit#tail)"
+  obtains period copies where
+    "period = take (binary_marked_least_tiling word) word"
+    "period \<noteq> []" "0 < copies" "word = concat (replicate copies period)"
+    "length word = (if complement then 2*length (digit#tail)
+      else length (digit#tail) + (if wide then length (digit#tail)+2 else length (digit#tail)+1))"
+    "length word = copies * length period"
+    "of_int (binary_coefficient_value (rev word)) / ((2::real)^length word-1) =
+      of_int (binary_coefficient_value (rev period)) / ((2::real)^length period-1)"
+    "of_int (binary_coefficient_value word) / ((2::real)^length word-1) =
+      of_int (binary_coefficient_value period) / ((2::real)^length period-1)"
+proof -
+  have nonempty: "word \<noteq> []"
+    unfolding word_def binary_marked_zero_source_def by (cases complement) simp_all
+  obtain period copies where cut: "period = take (binary_marked_least_tiling word) word"
+    and period: "period \<noteq> []" and copies: "0 < copies"
+    and whole: "word = concat (replicate copies period)"
+    and tile_width: "length word = copies * length period"
+    and forward: "of_int (binary_coefficient_value (rev word)) / ((2::real)^length word-1) =
+      of_int (binary_coefficient_value (rev period)) / ((2::real)^length period-1)"
+    and reflected: "of_int (binary_coefficient_value word) / ((2::real)^length word-1) =
+      of_int (binary_coefficient_value period) / ((2::real)^length period-1)"
+    by (rule binary_marked_least_bidirectional_cut[OF nonempty]) blast
+  have width: "length word = (if complement then 2*length (digit#tail)
+      else length (digit#tail) + (if wide then length (digit#tail)+2 else length (digit#tail)+1))"
+    unfolding word_def binary_marked_zero_source_def by (cases complement) simp_all
+  show thesis by (rule that[OF cut period copies whole width tile_width forward reflected])
+qed
+
+text \<open>The complement-mirror source has an exact two-bit whole part
+after its first marked step. The returned fractional word keeps the source
+cut; a least-tile reduction may then use the bidirectional cut theorem above.\<close>
+
+lemma binary_marked_complement_word_sum:
+  fixes word :: "int list"
+  shows "binary_coefficient_value (map (\<lambda>d. 1-d) word) +
+    binary_coefficient_value word = 2^length word-1"
+proof (induction word)
+  case Nil
+  then show ?case by simp
+next
+  case (Cons digit tail)
+  show ?case using Cons.IH
+    by (simp only: list.map binary_coefficient_value.simps length_Cons power_Suc; linarith)
+qed
+
+lemma binary_marked_complement_mirror_successor:
+  fixes digit :: int and tail word :: "int list"
+  assumes digit: "digit=0 \<or> digit=1" and digits: "set tail \<subseteq> {0,1}"
+  defines "word \<equiv> (digit#tail) @ map (\<lambda>d. 1-d) (rev (digit#tail))"
+  shows "rev word = map (\<lambda>d. 1-d) word"
+    "0 < of_int (binary_coefficient_value (rev word)) / ((2::real)^length word-1)"
+    "of_int (binary_coefficient_value (rev word)) / ((2::real)^length word-1) < 1"
+    "of_int (binary_coefficient_value word) / ((2::real)^length word-1) =
+      1 - of_int (binary_coefficient_value (rev word)) / ((2::real)^length word-1)"
+    "\<lfloor>binary_periodic_marked_step 1
+      (1 + of_int (binary_coefficient_value (rev word)) / ((2::real)^length word-1))
+      (of_int (binary_coefficient_value word) / ((2::real)^length word-1))\<rfloor> = (2::int)"
+    "binary_periodic_marked_step 1
+      (1 + of_int (binary_coefficient_value (rev word)) / ((2::real)^length word-1))
+      (of_int (binary_coefficient_value word) / ((2::real)^length word-1)) =
+      2 + of_int (binary_coefficient_value word) / ((2::real)^length word-1)"
+    "of_int (binary_coefficient_value (rev (rev word))) / ((2::real)^length (rev word)-1) =
+      of_int (binary_coefficient_value word) / ((2::real)^length word-1)"
+    "of_int (binary_coefficient_value (rev word)) / ((2::real)^length (rev word)-1) =
+      of_int (binary_coefficient_value (rev word)) / ((2::real)^length word-1)"
+    "of_int (binary_coefficient_value (rev word)) / ((2::real)^length word-1) = 1/2 \<Longrightarrow>
+      binary_periodic_marked_step 1 (1+1/2) (1/2) = 5/2"
+proof -
+  let ?F = "of_int (binary_coefficient_value (rev word)) / ((2::real)^length word-1)"
+  let ?R = "of_int (binary_coefficient_value word) / ((2::real)^length word-1)"
+  have reverse: "rev word = map (\<lambda>d. 1-d) word"
+    unfolding word_def by (simp add: rev_append rev_map map_append map_map o_def)
+  have valid: "set word \<subseteq> {0,1}"
+    unfolding word_def using digit digits by auto
+  have zero: "0 \<in> set word" and one: "1 \<in> set word"
+    unfolding word_def using digit by auto
+  have rev_valid: "set (rev word) \<subseteq> {0,1}" using valid by simp
+  have rev_zero: "0 \<in> set (rev word)" using zero by simp
+  have rev_one: "1 \<in> set (rev word)" using one by simp
+  have positive: "0 < binary_coefficient_value (rev word)"
+    by (rule binary_marked_value_positive[OF rev_valid rev_one])
+  have below: "binary_coefficient_value (rev word) < (2::int)^length word-1"
+    using binary_marked_value_below_ones[OF rev_valid rev_zero] by simp
+  have size: "0 < length word" using one by auto
+  have denominator: "0 < (2::real)^length word-1"
+    using one_less_power[of "2::real" "length word"] size by simp
+  have sum_int: "binary_coefficient_value (rev word) + binary_coefficient_value word =
+      (2::int)^length word-1"
+    using binary_marked_complement_word_sum[of word] reverse by simp
+  have sum_real: "of_int (binary_coefficient_value (rev word)) +
+      of_int (binary_coefficient_value word) = (2::real)^length word-1"
+    using arg_cong[OF sum_int, where f="of_int :: int \<Rightarrow> real"] by simp
+  have fpos: "0 < ?F" using positive denominator by simp
+  have cast_below: "(of_int (binary_coefficient_value (rev word))::real) <
+      of_int ((2::int)^length word-1)"
+    by (rule of_int_less_iff[THEN iffD2, OF below])
+  have real_below: "(of_int (binary_coefficient_value (rev word))::real) <
+      (2::real)^length word-1"
+    using cast_below by (simp only: of_int_diff of_int_power of_int_numeral of_int_1)
+  have flt: "?F < 1" using real_below denominator by (simp add: divide_less_eq)
+  have reflection: "?R = 1-?F"
+  proof -
+    have "?F + ?R = 1" using sum_real denominator
+      by (simp only: add_divide_distrib[symmetric]; simp)
+    then show ?thesis by linarith
+  qed
+  have result: "binary_periodic_marked_step 1 (1+?F) ?R = 2+?R"
+    using reflection by (simp add: binary_periodic_marked_step_def; linarith)
+  have whole: "\<lfloor>binary_periodic_marked_step 1 (1+?F) ?R\<rfloor> = (2::int)"
+  proof (rule floor_unique)
+    show "of_int (2::int) \<le> binary_periodic_marked_step 1 (1+?F) ?R"
+      using fpos flt reflection result by (simp only: of_int_numeral; linarith)
+    show "binary_periodic_marked_step 1 (1+?F) ?R < of_int (2::int)+1"
+      using fpos flt reflection result by (simp only: of_int_numeral; linarith)
+  qed
+  show "rev word = map (\<lambda>d. 1-d) word" by (rule reverse)
+  show "0 < ?F" by (rule fpos)
+  show "?F < 1" by (rule flt)
+  show "?R = 1-?F" by (rule reflection)
+  show "\<lfloor>binary_periodic_marked_step 1 (1+?F) ?R\<rfloor> = (2::int)" by (rule whole)
+  show "binary_periodic_marked_step 1 (1+?F) ?R = 2+?R" by (rule result)
+  show "of_int (binary_coefficient_value (rev (rev word))) / ((2::real)^length (rev word)-1) = ?R" by simp
+  show "of_int (binary_coefficient_value (rev word)) / ((2::real)^length (rev word)-1) = ?F" by simp
+  show "?F = 1/2 \<Longrightarrow> binary_periodic_marked_step 1 (1+1/2) (1/2) = 5/2"
+    by (simp add: binary_periodic_marked_step_def)
+qed
+
+text \<open>The second marked step consumes the same returned cut, now at
+whole width two. The least-tile equations bind its forward and reflected
+values; they do not identify an executable period issuer.\<close>
+
+corollary binary_marked_complement_reduced_second:
+  fixes digit :: int and tail word :: "int list"
+  assumes digit: "digit=0 \<or> digit=1" and digits: "set tail \<subseteq> {0,1}"
+  defines "word \<equiv> (digit#tail) @ map (\<lambda>d. 1-d) (rev (digit#tail))"
+  obtains period copies where
+    "period = take (binary_marked_least_tiling (rev word)) (rev word)"
+    "period \<noteq> []" "0 < copies" "rev word = concat (replicate copies period)"
+    "\<lfloor>binary_periodic_marked_step 1
+      (1 + of_int (binary_coefficient_value (rev word)) / ((2::real)^length word-1))
+      (of_int (binary_coefficient_value word) / ((2::real)^length word-1))\<rfloor> = (2::int)"
+    "binary_periodic_marked_step 1
+      (1 + of_int (binary_coefficient_value (rev word)) / ((2::real)^length word-1))
+      (of_int (binary_coefficient_value word) / ((2::real)^length word-1)) =
+      2 + of_int (binary_coefficient_value (rev period)) / ((2::real)^length period-1)"
+    "binary_periodic_marked_step 2
+      (2 + of_int (binary_coefficient_value (rev period)) / ((2::real)^length period-1))
+      (of_int (binary_coefficient_value period) / ((2::real)^length period-1)) =
+      3 * (1 + of_int (binary_coefficient_value (rev word)) / ((2::real)^length word-1))"
+proof -
+  let ?F = "of_int (binary_coefficient_value (rev word)) / ((2::real)^length word-1)"
+  let ?R = "of_int (binary_coefficient_value word) / ((2::real)^length word-1)"
+  note successor = binary_marked_complement_mirror_successor[OF digit digits, folded word_def]
+  have nonempty: "rev word \<noteq> []" unfolding word_def by simp
+  obtain period copies where cut:
+      "period = take (binary_marked_least_tiling (rev word)) (rev word)"
+    and period: "period \<noteq> []" and copies: "0 < copies"
+    and whole: "rev word = concat (replicate copies period)"
+    and width: "length (rev word) = copies * length period"
+    and forward: "of_int (binary_coefficient_value (rev (rev word))) /
+        ((2::real)^length (rev word)-1) =
+      of_int (binary_coefficient_value (rev period)) / ((2::real)^length period-1)"
+    and reflected: "of_int (binary_coefficient_value (rev word)) /
+        ((2::real)^length (rev word)-1) =
+      of_int (binary_coefficient_value period) / ((2::real)^length period-1)"
+    by (rule binary_marked_least_bidirectional_cut[OF nonempty]) blast
+  have forward_cut: "?R = of_int (binary_coefficient_value (rev period)) /
+      ((2::real)^length period-1)" using forward by simp
+  have reflected_cut: "?F = of_int (binary_coefficient_value period) /
+      ((2::real)^length period-1)" using reflected by simp
+  have first: "binary_periodic_marked_step 1 (1+?F) ?R =
+      2 + of_int (binary_coefficient_value (rev period)) / ((2::real)^length period-1)"
+    using successor(6) forward_cut by simp
+  have reduced_forward: "of_int (binary_coefficient_value (rev period)) /
+      ((2::real)^length period-1) = 1-?F"
+    by (rule trans[OF forward_cut[symmetric] successor(4)])
+  have reduced_reflected: "of_int (binary_coefficient_value period) /
+      ((2::real)^length period-1) = ?F"
+    by (rule reflected_cut[symmetric])
+  have second_numeric: "binary_periodic_marked_step 2 (2+(1-?F)) ?F = 3*(1+?F)"
+    by (simp add: binary_periodic_marked_step_def algebra_simps)
+  have second: "binary_periodic_marked_step 2
+      (2 + of_int (binary_coefficient_value (rev period)) / ((2::real)^length period-1))
+      (of_int (binary_coefficient_value period) / ((2::real)^length period-1)) = 3*(1+?F)"
+    by (simp only: reduced_forward reduced_reflected second_numeric)
+  show thesis by (rule that[OF cut period copies whole successor(5) first second])
+qed
+
+text \<open>A successful scan records a positive number of consumed steps,
+within its fuel, and really returns to the supplied boundary. This is the
+mathematical control flow of the checked loop, not a Python refinement.\<close>
+
+lemma binary_marked_period_scan_sound:
+  fixes fuel q boundary remainder n :: nat
+  assumes accepted: "binary_marked_period_scan fuel q boundary remainder = Some n"
+  shows "0 < n \<and> n \<le> fuel \<and> ((\<lambda>r. (2*r) mod q) ^^ n) remainder = boundary"
+  using accepted
+proof (induction fuel arbitrary: remainder n)
+  case 0
+  then show ?case by simp
+next
+  case (Suc fuel)
+  let ?next = "(2*remainder) mod q"
+  show ?case
+  proof (cases "?next=0")
+    case True
+    with Suc.prems show ?thesis by (simp add: Let_def)
+  next
+    case nonzero: False
+    show ?thesis
+    proof (cases "?next=boundary")
+      case True
+      with Suc.prems nonzero have "n = 1" by (simp add: Let_def)
+      then show ?thesis using True by simp
+    next
+      case not_boundary: False
+      obtain k where result: "binary_marked_period_scan fuel q boundary ?next = Some k"
+        and n: "n = Suc k"
+        using Suc.prems nonzero not_boundary
+        by (cases "binary_marked_period_scan fuel q boundary ?next") (auto simp: Let_def)
+      have rest: "0 < k \<and> k \<le> fuel \<and>
+          ((\<lambda>r. (2*r) mod q) ^^ k) ?next = boundary"
+        by (rule Suc.IH[OF result])
+      show ?thesis unfolding n funpow_Suc_right comp_apply using rest by auto
+    qed
+  qed
+qed
+
+lemma binary_marked_period_remainder_iter:
+  fixes q p n :: nat
+  assumes "p < q"
+  shows "((\<lambda>r. (2*r) mod q) ^^ n) p = (2^n*p) mod q"
+  using assms
+  by (induction n) (simp_all add: power_Suc mod_mult_right_eq mult.assoc)
+
+theorem binary_marked_period_scan_exact_budget:
+  fixes word :: "int list" and p q g fuel :: nat
+  assumes digits: "set word \<subseteq> {0,1}" and zero: "0 \<in> set word" and one: "1 \<in> set word"
+    and proper: "0 < p" "p < q" and factor: "0 < g" and coprime: "coprime q p"
+    and denominator: "(2::nat)^length word-1 = g*q"
+    and numerator: "binary_coefficient_value (rev word) = int (g*p)"
+  shows "binary_marked_period_scan fuel q p p =
+    (if (LEAST n. 0 < n \<and> q dvd (2^n-1)) \<le> fuel
+     then Some (LEAST n. 0 < n \<and> q dvd (2^n-1)) else None)"
+proof -
+  let ?first = "(LEAST n. 0 < n \<and> q dvd (2^n-1))"
+  have q: "1 < q" using proper by arith
+  have width: "0 < length word" using one by auto
+  have divides: "q dvd (2^length word-1)" using denominator by simp
+  note first = binary_marked_first_reduced_return[OF q proper coprime width divides]
+  show ?thesis
+  proof (cases "?first \<le> fuel")
+    case True
+    have result: "binary_marked_period_scan fuel q p p = Some ?first"
+      by (rule binary_marked_period_scan_source(1)
+        [OF digits zero one proper factor coprime denominator numerator True])
+    show ?thesis using result True by simp
+  next
+    case False
+    have refusal: "binary_marked_period_scan fuel q p p = None"
+    proof (cases "binary_marked_period_scan fuel q p p")
+      case None
+      then show ?thesis .
+    next
+      case (Some k)
+      have sound: "0 < k \<and> k \<le> fuel \<and>
+          ((\<lambda>r. (2*r) mod q) ^^ k) p = p"
+        by (rule binary_marked_period_scan_sound[OF Some])
+      have returned: "(2^k*p) mod q = p"
+        using sound binary_marked_period_remainder_iter[OF proper(2), where n=k] by simp
+      have earlier: "k < ?first" using sound False by arith
+      have "(2^k*p) mod q \<noteq> p" using first(4) sound earlier by blast
+      with returned show ?thesis by contradiction
+    qed
+    show ?thesis using False refusal by simp
+  qed
+qed
+
+corollary binary_marked_prefixed_scan_exact_budget:
+  fixes word :: "int list" and p m a g cap :: nat
+  assumes residual: "1 < m" and reduced: "coprime p (2^a*m)"
+    and digits: "set word \<subseteq> {0,1}" and zero: "0 \<in> set word" and one: "1 \<in> set word"
+    and factor: "0 < g" and denominator: "(2::nat)^length word-1 = g*m"
+    and numerator: "binary_coefficient_value (rev word) = int (g*(p mod m))"
+    and prefix_cap: "a < cap"
+  shows "binary_marked_period_scan (cap-a) (2^a*m) (2^a*(p mod m)) (2^a*(p mod m)) =
+    (if a+(LEAST n. 0 < n \<and> m dvd (2^n-1)) \<le> cap
+     then Some (LEAST n. 0 < n \<and> m dvd (2^n-1)) else None)"
+proof -
+  note boundary = binary_marked_reduced_boundary[OF residual reduced]
+  have proper: "0 < p mod m" "p mod m < m" using boundary(2) residual by simp_all
+  have scale: "0 < (2::nat)^a" by simp
+  have budget: "((LEAST n. 0 < n \<and> m dvd (2^n-1)) \<le> cap-a) \<longleftrightarrow>
+      (a+(LEAST n. 0 < n \<and> m dvd (2^n-1)) \<le> cap)"
+    using prefix_cap by arith
+  note exact = binary_marked_period_scan_exact_budget
+    [where word=word and p="p mod m" and q=m and g=g and fuel="cap-a",
+      OF digits zero one proper factor boundary(1) denominator numerator]
+  note scaled = binary_marked_period_scan_scale
+    [where scale="2^a" and q=m and boundary="p mod m" and remainder="p mod m" and fuel="cap-a", OF scale]
+  show ?thesis using scaled exact budget by simp
+qed
+
 ML \<open>
-  val checked = @{thms binary_marked_floor_word_period_scan binary_marked_floor_period_scan_exists};
+  val checked = @{thms binary_marked_floor_word_period_scan binary_marked_floor_period_scan_exists
+    binary_marked_factor_scan.simps binary_marked_factor_scan_exact
+    binary_marked_reduced_boundary binary_marked_factored_prefix_period_scan
+    binary_marked_odd_factor_below_bits
+    binary_marked_factor_scan_bit_bound binary_marked_reduced_finite_source
+    binary_marked_least_bidirectional_cut binary_marked_floor_issued_word_cut
+    binary_marked_complement_word_sum binary_marked_complement_mirror_successor
+    binary_marked_complement_reduced_second binary_marked_period_scan_sound
+    binary_marked_period_remainder_iter binary_marked_period_scan_exact_budget
+    binary_marked_prefixed_scan_exact_budget};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Untrusted marked floor period scan";
 \<close>
