@@ -333,3 +333,55 @@ def test_direct_root_query_remains_independent_after_cli(
     capsys.readouterr()
     with pytest.raises(ValueError, match="perfect-square"):
         NumberCompiler().root_double_reverse_band(Fraction(4), 2, 0, 0, 1)
+
+
+@pytest.mark.parametrize(
+    ("seed", "start", "digit", "expected_calls"),
+    (
+        ("root(3,2)", 0, 1, 2),
+        ("root(3,100000000000)", -3, 4, 2),
+        ("root(3,2)", 1, 2, 3),
+        ("root(3,2/3)", 0, 0, 3),
+    ),
+)
+def test_cli_root_window_reuses_only_matching_integer_floor(
+    seed: str,
+    start: int,
+    digit: int,
+    expected_calls: int,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    from number_compiler.sequences.double_reverse import radix_window
+
+    original = radix_window.integer_root
+    calls: list[tuple[int, int]] = []
+
+    def counted(value: int, degree: int) -> int:
+        calls.append((value, degree))
+        return original(value, degree)
+
+    monkeypatch.setattr(radix_window, "integer_root", counted)
+    assert (
+        main(
+            [
+                "2rev10",
+                "--seed",
+                seed,
+                "--nth",
+                "0",
+                "--format",
+                "json",
+                "--info",
+                "spatial.digit-band",
+                "--spatial-band-start",
+                str(start),
+                "--spatial-band-count",
+                "1",
+            ]
+        )
+        == 0
+    )
+    response = json.loads(capsys.readouterr().out)
+    assert response["info"]["spatial.digit-band"]["digits"] == [digit]
+    assert len(calls) == expected_calls

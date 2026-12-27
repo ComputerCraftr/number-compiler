@@ -97,7 +97,7 @@ def exact_root(
         else None
     )
     if cache is not None:
-        cache[:] = [(key, result)]
+        cache[:] = [(key, result, a)]
     return result
 
 
@@ -118,6 +118,18 @@ def _root_decimal_floor(
     numerator, denominator = radicand.numerator, radicand.denominator
     target = numerator if exponent >= 0 else denominator
     target = scale_product(target, scale, max_state_bits, label=label)
+    # A successful query-local root check already computed floor(root(n)).
+    # For an integer radicand, floor(root(n) / radix**k) is exactly
+    # floor(root(n)) // radix**k. Keep the scale checks above unchanged.
+    cache = _ROOT_CHECK.get()
+    key = (radicand, degree, max_state_bits, label, integer_root, isqrt)
+    if denominator == 1 and exponent <= 0 and cache and cache[0][0] == key:
+        source_root = cache[0][2]
+        assert type(source_root) is int
+        places = -exponent
+        if places >= source_root.bit_length():
+            return 0
+        return source_root // radix_scale(radix, places, max_state_bits)
     return integer_root(
         target // denominator if exponent >= 0 else numerator // target, degree
     )
