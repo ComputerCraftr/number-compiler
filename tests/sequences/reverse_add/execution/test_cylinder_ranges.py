@@ -142,3 +142,54 @@ def test_ranges_reject_invalid_geometry_and_unadmitted_time_before_source_work()
     ports.dispose()
     with pytest.raises(ValueError, match="disposed"):
         ports.range_transfer(1, 0, 1)
+
+
+def test_source_issued_local_cut_matches_exhaustive_finite_successors() -> None:
+    for base in (2, 3, 10):
+        for value in range(1, 96):
+            source = source_from_value(value, base)
+            ledger = ResourceLedger()
+            ports = SourceCarryPorts(source, ledger)
+            try:
+                expected = pair_sums(successor_digits(source.digits, base))
+                assert len(expected) == ports.width + ports.terminal
+                for position, digit in enumerate(expected):
+                    assert ports.second_pair(position) == digit
+                with pytest.raises(ValueError, match="foreign"):
+                    ports.check_source(source_from_value(value, base))
+            finally:
+                ports.dispose()
+                assert ledger.nodes == ledger.entries == 0
+
+
+def test_local_cut_requires_both_resets_and_birth_predecessor() -> None:
+    # At 271's sixth physical tick the birth moves high position 11 to cut 2;
+    # using the unshifted position 10 changes the pair from zero to one.
+    for value, expected_delta in ((4617, 1), (271, 5)):
+        ledger = ResourceLedger()
+        ports = SourceCarryPorts(source_from_value(value, 2), ledger)
+        try:
+            assert ports.terminal == 1
+            before_carries = ledger.counters.get(
+                "reverse_source_ports_layer_1_carry_queries", 0
+            )
+            before_reads = ledger.counters.get("reverse_source_ports_source_reads", 0)
+            result = ports.second_pair(2)
+            assert result == pair_sums(successor_digits(ports.source.digits, 2))[2]
+            assert (
+                ledger.counters["reverse_source_ports_layer_1_carry_queries"]
+                - before_carries
+                == expected_delta
+            )
+            if value == 4617:
+                assert result == 0
+                assert (
+                    ledger.counters["reverse_source_ports_source_reads"] - before_reads
+                    == 4
+                )
+                successor = successor_digits(ports.source.digits, 2)
+                assert successor[2] + successor[10] == 1
+                assert successor[2] + successor[11] == 0
+        finally:
+            ports.dispose()
+            assert ledger.nodes == ledger.entries == 0

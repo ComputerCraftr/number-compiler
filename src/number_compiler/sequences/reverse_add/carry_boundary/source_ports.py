@@ -658,6 +658,38 @@ class SourceCarryPorts:
             self._first_output_channels(self._width + growth - 1 - position, growth),
         )
 
+    def _local_second_pair(self, position: int, growth: int) -> int | None:
+        """Use two local carry resets only when both external inlets disappear.
+
+        The source owner supplies the physical width and checked first birth.
+        In a birth the ordered high output comes from the previous pair; its
+        inlet is tested independently rather than assuming a symmetric port.
+        Unknown external carry bits are both considered at each cut.
+        """
+        extent = self._width + growth
+        position = min(position, extent - 1 - position)
+        if not 1 <= position < self._width // 2:
+            return None
+        base = self._source.base
+        previous = self._raw_first_pair(position - 1)
+        low_effect = value_carry_fn(previous, base)
+        low_inlet = apply_carry_fn(low_effect, 0)
+        if low_inlet != apply_carry_fn(low_effect, 1):
+            return None
+        high_predecessor = self._raw_first_pair(position if growth else position + 1)
+        high_effect = value_carry_fn(high_predecessor, base)
+        high_inlet = apply_carry_fn(high_effect, 0)
+        if high_inlet != apply_carry_fn(high_effect, 1):
+            return None
+        # Each inlet is now independent of its external carry. A birth
+        # shifts the mirrored output to the preceding high-side digit.
+        current = high_predecessor if growth else self._raw_first_pair(position)
+        high_symbol = previous if growth else current
+        result = (current + low_inlet) % base + (high_symbol + high_inlet) % base
+        self._ledger.bump(_reverse_add_keys.REVERSE_SOURCE_LENGTH_PAIR_READS)
+        self._ledger.bump(_reverse_add_keys.REVERSE_SOURCE_PORTS_SECOND_PAIR_QUERIES)
+        return result
+
     def second_pair(self, position: int) -> int:
         self.check_open()
         if type(position) is not int:
@@ -666,6 +698,9 @@ class SourceCarryPorts:
         extent = self._width + growth
         if type(position) is not int or not 0 <= position < extent:
             raise IndexError(position)
+        local = self._local_second_pair(position, growth)
+        if local is not None:
+            return local
         return self._raw_second_pair(position, growth)
 
     def _iter_first_decimal_channels(
