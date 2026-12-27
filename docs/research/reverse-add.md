@@ -1126,6 +1126,31 @@ A terminating fraction keeps its minimal initial radix scale through the
 integer steps. The same rule applies when a repeating source first terminates.
 Step and state budgets apply to both paths.
 
+For a reduced periodic source `p/q` in base `b`, with `gcd(b,q)=1`,
+the backward source starts at a remainder fixed by the requested phase.
+For a current remainder `r`, its checked predecessor `s` satisfies
+`r = (b*s) mod q`, and its digit is `(b*s-r) div q`. At phase `t`, the
+forward remainder `p*b^t mod q` and backward remainder `p*b^(-t) mod q`
+have product congruent to `p^2 mod q`. The independent checker verifies
+that source-phase invariant, every ordered predecessor and the final seam.
+This permits a finite backward band without materializing a period. The ordinary endpoint still discovers and verifies
+its first-return period and applies the canonical whole-period rule.
+
+For one reverse-add tick, a fractional selected window combines forward and
+backward digits column by column. A column sum of `b-1` carries its incoming
+bit unchanged. The first non-neutral suffix column fixes that bit. If the
+whole checked phase orbit is neutral, the canonical all-`b-1` suffix has carry
+one. If the bounded lookahead cannot establish either case, the proposal
+declines and the exact endpoint route remains authoritative. The direct
+selected route applies only to the guarded proper, coprime rational source.
+An irrational source would require an independently authenticated backward coordinate.
+
+When `q` divides `b-1`, the single digit `d = p(b-1)/q` repeats. If `2d < b-1`,
+the first sum remains proper and repeats `2d`. The next sum is `4d/(b-1)`,
+so its fractional digit is `4d mod (b-1)`, including zero at an integer.
+Checking one backward digit and its return to the starting remainder
+suffices for this two-step projection.
+
 ### Open source phase boundary
 
 Exact rationals, including perfect roots, use the existing reverse-add route.

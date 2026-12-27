@@ -103,8 +103,8 @@ number-compiler 2rev10 --seed 1/7 --nth 2 --spatial-band-start 0 --spatial-band-
 ```
 
 The endpoint is `37/65`. The band begins at the units digit and reads
-`[0, 5, 6, 9, 2, 3, 0]`. The evaluator computes the exact endpoint first,
-then advances its remainder directly to the requested fractional place.
+`[0, 5, 6, 9, 2, 3, 0]`. Ordinarily the evaluator computes the exact endpoint
+first, then advances its remainder to the requested fractional place.
 Terminating expansions use trailing zeros. Integer inputs retain their
 units-first integer observations.
 
@@ -117,6 +117,27 @@ canonical reverse-add expansion. For example, after two ticks `8/7` reaches
 ```sh
 number-compiler reverse-add --seed 8/7 --nth 2 --spatial-band-start -1 --spatial-band-count 6 --format json
 ```
+
+The optional native backward source is enabled with
+`NUMBER_COMPILER_EXPERIMENTAL_BACKWARD_RADIX=1`. For an admitted reduced
+proper repeating fraction, it can supply the backward period for a
+reverse-add endpoint. A one-tick fractional `reverse-add` band beginning at
+coordinate 1 or later can also use it to read selected digits directly.
+For two ticks, the general route still requires the full first endpoint.
+The evaluator can select a window from that endpoint for the second tick.
+If the first result terminates, the existing finite-marker rules apply.
+A reduced denominator dividing `b - 1` gives a repeated digit `d`.
+When `2*d < b - 1` and the state budget suffices, one checked source digit
+determines the second fractional band without a period scan.
+
+The general selected route requires base 2–36, a denominator at most `2^31-1`
+coprime to the base, a bounded start and at most 4,096 source digits including
+carry lookahead. The conservative complete-endpoint bit bound must also fit
+`--max-state-bits`. A neutral lookahead resolves to the canonical carry only
+after checking the full bound of `q - 1` columns for denominator `q`.
+If the carry remains unresolved or native support is missing, the evaluator
+uses the exact endpoint path. All normal step, state and output limits still apply.
+The guarantee covers the selected window only.
 
 Odd ticks and integer-orbit observers are not available on fractional multiply/reverse seeds.
 This endpoint is capped by `--max-steps`, `--max-state-bits`, and

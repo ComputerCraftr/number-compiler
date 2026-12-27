@@ -156,6 +156,49 @@ check did not validate all 319 declared descendants. The six-step Mahler
 safety fold retains all seven interval bounds and its finite residue
 partition (`b5d9330af`).
 
+## Backward rational windows on December 26
+
+Installed native-wheel paired measurements used the flag absent as the first
+column and `NUMBER_COMPILER_EXPERIMENTAL_BACKWARD_RADIX=1` as the second.
+Each median is in nanoseconds across 21 paired in-process samples, with call
+order alternating after one excluded initial pair. The polluted measurements
+hash 4 MiB before each call. These are not cold-start measurements.
+
+For the `endpoint` backward-source cases, the off path is the incumbent
+endpoint. For `far`, it is the separate direct Python modular-jump oracle
+reading 24 ordered digits. The enabled path is the checked native band.
+
+| Denominator | Case | Clean off / on (ns) | Polluted off / on (ns) |
+| --- | --- | ---: | ---: |
+| 13 | endpoint | 7,583 / 12,542 | 8,375 / 13,583 |
+| 13 | far | 3,125 / 6,583 | 3,166 / 6,667 |
+| 983 | endpoint | 1,042,250 / 712,875 | 1,042,791 / 712,041 |
+| 983 | far | 2,958 / 6,666 | 3,291 / 7,042 |
+| 2017 | endpoint | 3,271,875 / 1,836,375 | 3,270,625 / 1,844,625 |
+| 2017 | far | 3,208 / 6,958 | 3,333 / 7,125 |
+
+The selected one-tick rational band compares the incumbent exact endpoint
+against the checked native projection when admitted. The far start is
+`1,099,511,627,793`; these cases do not measure other source shapes.
+
+| Denominator | Start | Clean off / on (ns) | Polluted off / on (ns) |
+| --- | ---: | ---: | ---: |
+| 7 | 1 | 12,750 / 8,333 | 13,250 / 9,083 |
+| 7 | 1,099,511,627,793 | 13,125 / 9,500 | 13,791 / 10,209 |
+| 13 | 1 | 12,417 / 8,083 | 12,959 / 8,750 |
+| 13 | 1,099,511,627,793 | 13,125 / 9,625 | 13,750 / 10,250 |
+| 97 | 1 | 73,209 / 8,709 | 75,000 / 9,458 |
+| 97 | 1,099,511,627,793 | 79,875 / 10,750 | 81,500 / 11,667 |
+| 983 | 1 | 1,049,791 / 9,916 | 1,050,375 / 10,000 |
+| 983 | 1,099,511,627,793 | 1,228,292 / 11,125 | 1,228,959 / 11,917 |
+
+The receipts are `paired-back.json` at `3c7938508` (native wheel SHA-256
+`3ef78d27bbfd4c7ca85bd5ecf725931e69525e28e9f3f62f3978bd7acaf89a3f`)
+and `paired-selected.json` at `91b599995` (native wheel SHA-256
+`be3e36c19105495f9af1948bb92673fcef36570e1a7485a8283df0c46e5e4a41`).
+The observations do not establish native-to-HOL refinement or performance
+for unmeasured denominators or platforms.
+
 ## Historical ledger
 
 The [previous proof-to-production ledger at `8d09fd7e0`](https://github.com/ComputerCraftr/number-compiler/blob/8d09fd7e0d430b57c0b5ca0f50895d03bcf3ec2f/docs/proved-to-production.md)
