@@ -139,7 +139,7 @@ class FivePaddedTrain:
             return None
 
 
-def _wake_selection(clearance: int, pairs: int) -> PrefixSelection:
+def wake_selection(clearance: int, pairs: int) -> PrefixSelection:
     return select_prefix_channels(
         (
             PrefixChannel(
@@ -196,7 +196,7 @@ class FiveWakeTemporalGuard:
             or self.clock.selection.copies != pairs
             or self.clock.physical_ticks != 2 * pairs
             or self.clock.physical_ticks > self.clock.tick_budget
-            or self.clock.selection != _wake_selection(clearance, pairs)
+            or self.clock.selection != wake_selection(clearance, pairs)
         ):
             raise ValueError("five-reversal wake physical guard changed")
 
@@ -393,7 +393,7 @@ def issue_five_padded_train(
                     and ledger.max_nodes is None
                     and ledger.max_cache_entries is None
                 ):
-                    selection = _wake_selection(clearance, pairs)
+                    selection = wake_selection(clearance, pairs)
                     if selection.copies != pairs:
                         return None
                     clock = PhysicalPrefixClock(selection, 2, term.max_steps)

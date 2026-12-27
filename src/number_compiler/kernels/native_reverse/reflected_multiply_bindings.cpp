@@ -5,6 +5,7 @@
 #include "checked_radix_window_binding.hpp"
 #include "decimal_edges.hpp"
 #include "five_wake_binding.hpp"
+#include "five_width_edge_binding.hpp"
 #include "open_even_h.hpp"
 #include "open_period_fixed_binding.hpp"
 #include "open_period_source_binding.hpp"
@@ -810,6 +811,12 @@ PyMethodDef methods[] = {
         advance_decimal_edges,
         METH_VARARGS,
         "Advance disjoint decimal edges while their carry guards hold.",
+    },
+    {
+        "advance_five_width_edges",
+        five_width_edge_binding::call,
+        METH_VARARGS,
+        "Read a bounded chronological five-reversal edge packet.",
     },
     {
         "c0_terminal_border",
