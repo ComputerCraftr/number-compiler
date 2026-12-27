@@ -11,7 +11,12 @@ from number_compiler.arithmetic.carry.carry_monoid import (
     compose_carry_fn,
     value_carry_fn,
 )
-from number_compiler.arithmetic.carry.finite_pair_transfer import ordered_pair_digits
+from number_compiler.arithmetic.carry.finite_pair_transfer import (
+    UnresolvedPairWindow,
+    finite_pair_layer,
+    ordered_pair_digits,
+)
+from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.contracts.cylinder_chart import (
     CylinderChart,
     right_dyadic_blocks,
@@ -727,6 +732,64 @@ class SourceCarryPorts:
             previous, current, growth, apply_carry_fn(low, 0), apply_carry_fn(high, 0)
         )
 
+    def _finite_second_pair(self, position: int, growth: int) -> int | None:
+        """Use already-issued outer resets for a bounded two-rail aperture."""
+        base = self._source.base
+        position = min(position, self._width + growth - 1 - position)
+        if (
+            base != 2
+            or self._width < 256
+            or position < 2
+            or position + 2 >= self._width // 2
+        ):
+            return None
+        first_start, first_span = next(right_dyadic_blocks(0, position))
+        if self._exact_cached((1, first_start, first_span)) is not None:
+            return None
+        left = self._exact_cached((1, position - 2, 1))
+        right = self._exact_cached((1, position + 2, 1))
+        if left is None or left is CarryFn.ID or right is None or right is CarryFn.ID:
+            return None
+        work = 8 * 5 * (2 * base - 1) ** 2
+        try:
+            self._ledger.reserve(self._workspace_owner, nodes=40, entries=40)
+        except BlockContextBudgetExceeded:
+            return None
+        try:
+            self._ledger.bump(
+                _reverse_add_keys.REVERSE_SOURCE_PORTS_FINITE_APERTURE_WORK, work
+            )
+            cells = [
+                1 << self._raw_first_pair(i) for i in range(position - 2, position + 3)
+            ]
+            self._ledger.bump(
+                _reverse_add_keys.REVERSE_SOURCE_PORTS_FINITE_APERTURE_CELLS, len(cells)
+            )
+            try:
+                _masks, ordered = finite_pair_layer(
+                    cells, base, growth, 2, 3, ordered=True, max_work=work
+                )
+            except UnresolvedPairWindow:
+                return None
+            low, high = ordered[0]
+        finally:
+            self._ledger.release(self._workspace_owner, nodes=40, entries=40)
+        self._ledger.bump(_reverse_add_keys.REVERSE_SOURCE_LENGTH_PAIR_READS)
+        self._ledger.bump(_reverse_add_keys.REVERSE_SOURCE_PORTS_SECOND_PAIR_QUERIES)
+        result = low + high
+        action = value_carry_fn(result, base)
+        try:
+            published = self._carry_interval(
+                2, position, 1, self._width + growth, lambda _position: action, "second"
+            )
+        except BlockContextBudgetExceeded:
+            if self._cleanup_failed:
+                raise
+        else:
+            if published is not action:
+                raise ValueError("issued second pair conflicts with its carry action")
+        return result
+
     def second_pair(self, position: int) -> int:
         self.check_open()
         if type(position) is not int:
@@ -735,9 +798,21 @@ class SourceCarryPorts:
         extent = self._width + growth
         if type(position) is not int or not 0 <= position < extent:
             raise IndexError(position)
+        if self._source.base == 2 and self._width >= 256:
+            canonical = min(position, extent - 1 - position)
+            cached = self._exact_cached((2, canonical, 1))
+            if cached is not None:
+                self._ledger.bump(_reverse_add_keys.REVERSE_SOURCE_LENGTH_PAIR_READS)
+                self._ledger.bump(
+                    _reverse_add_keys.REVERSE_SOURCE_PORTS_SECOND_PAIR_QUERIES
+                )
+                return {CarryFn.CONST0: 0, CarryFn.ID: 1, CarryFn.CONST1: 2}[cached]
         local = self._local_second_pair(position, growth)
         if local is not None:
             return local
+        finite = self._finite_second_pair(position, growth)
+        if finite is not None:
+            return finite
         return self._raw_second_pair(position, growth)
 
     def _iter_first_decimal_channels(

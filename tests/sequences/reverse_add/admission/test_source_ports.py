@@ -364,3 +364,207 @@ def test_regional_stream_budget_failure_releases_stack() -> None:
     assert account.nodes == 0
     ports.dispose()
     assert ledger.nodes == ledger.entries == 0
+
+
+@pytest.mark.parametrize(
+    ("base", "digits", "growth"),
+    (
+        (2, (0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1), 1),
+        (2, (0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1), 0),
+        (3, (0, 1, 2, 2, 2, 1, 2, 2, 1, 0, 0, 1, 2, 1), 0),
+        (3, (2, 2, 0, 2, 2, 2, 1, 0, 1, 2, 0, 1, 0, 1), 1),
+        (2, (1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1), 1),
+        (2, (0, 1, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 1), 0),
+        (3, (1, 0, 0, 2, 2, 2, 1, 0, 2, 1, 2, 0, 1, 1, 1), 0),
+        (3, (2, 1, 1, 2, 2, 1, 0, 1, 1, 1, 0, 0, 0, 0, 1), 1),
+    ),
+)
+def test_issued_binary_ternary_aperture_uses_cached_outer_resets(
+    base: int, digits: tuple[int, ...], growth: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    digits = digits[:7] + (0,) * (256 + len(digits) % 2 - len(digits)) + digits[7:]
+    source = ExactSource(digits, base, orbit="reverse-add")
+    ledger = ResourceLedger()
+    ports = SourceCarryPorts(source, ledger)
+    try:
+        assert ports.terminal == growth
+        ports.range_transfer(1, 2, 3)
+        ports.range_transfer(1, 6, 7)
+        expected = pair_sums(successor_digits(digits, base))[4]
+        before = ledger.entries, ledger.nodes
+
+        if base == 3:
+            assert ports.second_pair(4) == expected
+            assert (
+                ledger.counters.get("reverse_source_ports_finite_aperture_cells", 0)
+                == 0
+            )
+            return
+
+        def forbidden(*_args: object, **_kwargs: object) -> int:
+            raise AssertionError("finite aperture fell through to full descent")
+
+        monkeypatch.setattr(SourceCarryPorts, "_raw_second_pair", forbidden)
+        assert ports.second_pair(4) == expected
+        assert ledger.counters["reverse_source_ports_finite_aperture_cells"] == 5
+        assert (
+            ledger.counters["reverse_source_ports_finite_aperture_work"]
+            == 40 * (2 * base - 1) ** 2
+        )
+        assert (ledger.entries, ledger.nodes) == (before[0] + 1, before[1] + 1)
+        reads = ledger.counters["reverse_source_pullback_pair_reads"]
+        assert ports.second_pair(4) == expected
+        assert ledger.counters["reverse_source_pullback_pair_reads"] == reads
+        assert ledger.counters["reverse_source_ports_finite_aperture_cells"] == 5
+    finally:
+        ports.dispose()
+        assert ledger.entries == ledger.nodes == 0
+
+
+def _binary_aperture_digits() -> tuple[int, ...]:
+    edge = (0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1)
+    return edge[:7] + (0,) * 242 + edge[7:]
+
+
+def test_binary_aperture_preserves_fallback_when_unfunded(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    digits = _binary_aperture_digits()
+    source = ExactSource(digits, 2, orbit="reverse-add")
+    ledger = ResourceLedger()
+    ports = SourceCarryPorts(source, ledger)
+    try:
+        assert ports.terminal == 1
+        ports.range_transfer(1, 2, 3)
+        ports.range_transfer(1, 6, 7)
+        original = ledger.reserve
+
+        def reserve(owner: int, *, entries: int = 0, nodes: int = 0) -> None:
+            if entries == 40 and nodes == 40:
+                raise BlockContextBudgetExceeded("aperture not funded")
+            original(owner, entries=entries, nodes=nodes)
+
+        monkeypatch.setattr(ledger, "reserve", reserve)
+        assert ports.second_pair(4) == pair_sums(successor_digits(digits, 2))[4]
+        assert ledger.counters.get("reverse_source_ports_finite_aperture_cells", 0) == 0
+    finally:
+        ports.dispose()
+        assert ledger.entries == ledger.nodes == 0
+
+
+def test_binary_aperture_declines_without_issued_outer_resets() -> None:
+    digits = _binary_aperture_digits()
+    ledger = ResourceLedger()
+    ports = SourceCarryPorts(ExactSource(digits, 2, orbit="reverse-add"), ledger)
+    try:
+        assert ports.second_pair(4) == pair_sums(successor_digits(digits, 2))[4]
+        assert ledger.counters.get("reverse_source_ports_finite_aperture_cells", 0) == 0
+    finally:
+        ports.dispose()
+        assert ledger.entries == ledger.nodes == 0
+
+
+def test_short_binary_source_keeps_existing_dispatch() -> None:
+    digits = (0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1)
+    ledger = ResourceLedger()
+    ports = SourceCarryPorts(ExactSource(digits, 2, orbit="reverse-add"), ledger)
+    try:
+        ports.range_transfer(1, 2, 3)
+        ports.range_transfer(1, 6, 7)
+        assert ports.second_pair(4) == pair_sums(successor_digits(digits, 2))[4]
+        assert ledger.counters.get("reverse_source_ports_finite_aperture_cells", 0) == 0
+    finally:
+        ports.dispose()
+        assert ledger.entries == ledger.nodes == 0
+
+
+def test_binary_aperture_bypasses_when_prefix_block_is_already_issued(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.sequences.reverse_add.carry_boundary import source_ports
+
+    digits = _binary_aperture_digits()
+    source = ExactSource(digits, 2, orbit="reverse-add")
+    ledger = ResourceLedger()
+    ports = SourceCarryPorts(source, ledger)
+    try:
+        assert ports.terminal == 1
+        ports.range_transfer(1, 2, 3)
+        ports.range_transfer(1, 6, 7)
+        with monkeypatch.context() as patch:
+
+            def bypass(*_args: object) -> None:
+                return None
+
+            patch.setattr(SourceCarryPorts, "_finite_second_pair", bypass)
+            expected = ports.second_pair(4)
+        assert expected == pair_sums(successor_digits(digits, 2))[4]
+
+        def forbidden(*_args: object, **_kwargs: object) -> None:
+            raise AssertionError("already-issued prefix should bypass aperture")
+
+        monkeypatch.setattr(source_ports, "finite_pair_layer", forbidden)
+        assert ports.second_pair(4) == expected
+        assert ledger.counters.get("reverse_source_ports_finite_aperture_cells", 0) == 0
+        ports.check_source(source)
+        with pytest.raises(ValueError, match="foreign"):
+            ports.check_source(ExactSource(digits, 2, orbit="reverse-add"))
+    finally:
+        ports.dispose()
+        assert ledger.entries == ledger.nodes == 0
+
+
+@pytest.mark.parametrize("block_stack", (False, True))
+def test_binary_aperture_returns_when_pair_memo_is_unfunded(
+    block_stack: bool,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    digits = _binary_aperture_digits()
+    ledger = ResourceLedger()
+    ports = SourceCarryPorts(ExactSource(digits, 2, orbit="reverse-add"), ledger)
+    try:
+        assert ports.terminal == 1
+        ports.range_transfer(1, 2, 3)
+        ports.range_transfer(1, 6, 7)
+        before = ledger.entries, ledger.nodes
+        original = ledger.reserve
+
+        def reserve(owner: int, *, entries: int = 0, nodes: int = 0) -> None:
+            if (entries, nodes) == ((0, 1) if block_stack else (1, 1)):
+                raise BlockContextBudgetExceeded("memo not funded")
+            original(owner, entries=entries, nodes=nodes)
+
+        monkeypatch.setattr(ledger, "reserve", reserve)
+        assert ports.second_pair(4) == pair_sums(successor_digits(digits, 2))[4]
+        assert (ledger.entries, ledger.nodes) == before
+        assert ledger.counters["reverse_source_ports_finite_aperture_cells"] == 5
+    finally:
+        ports.dispose()
+        assert ledger.entries == ledger.nodes == 0
+
+
+@pytest.mark.parametrize(
+    ("edge", "expected"),
+    (
+        ((0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 1, 0, 1), 0),
+        ((1, 1, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1), 1),
+        ((1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 1, 1), 2),
+    ),
+)
+def test_binary_second_pair_decodes_actual_issued_carry_action(
+    edge: tuple[int, ...], expected: int
+) -> None:
+    digits = edge[:7] + (0,) * 242 + edge[7:]
+    ledger = ResourceLedger()
+    ports = SourceCarryPorts(ExactSource(digits, 2, orbit="reverse-add"), ledger)
+    try:
+        assert pair_sums(successor_digits(digits, 2))[4] == expected
+        ports.range_transfer(2, 4, 5)
+        reads = ledger.counters["reverse_source_pullback_pair_reads"]
+        assert ports.second_pair(4) == expected
+        assert ledger.counters["reverse_source_pullback_pair_reads"] == reads
+    finally:
+        ports.dispose()
+        assert ledger.entries == ledger.nodes == 0
+    with pytest.raises(ValueError, match="disposed"):
+        ports.second_pair(4)

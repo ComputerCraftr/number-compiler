@@ -467,6 +467,12 @@ REVERSE_SOURCE_PORTS_RESET_SHORTCUTS: Final = "reverse_source_ports_reset_shortc
 REVERSE_SOURCE_PORTS_SECOND_PAIR_QUERIES: Final = (
     "reverse_source_ports_second_pair_queries"
 )
+REVERSE_SOURCE_PORTS_FINITE_APERTURE_CELLS: Final = (
+    "reverse_source_ports_finite_aperture_cells"
+)
+REVERSE_SOURCE_PORTS_FINITE_APERTURE_WORK: Final = (
+    "reverse_source_ports_finite_aperture_work"
+)
 REVERSE_SOURCE_PORTS_SECOND_WIDTH_QUERIES: Final = (
     "reverse_source_ports_second_width_queries"
 )
