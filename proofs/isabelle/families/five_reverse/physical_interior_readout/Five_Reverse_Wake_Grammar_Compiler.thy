@@ -240,10 +240,227 @@ proof -
     by (rule physical(4); assumption)
 qed
 
+text \<open>The checked grammar return feeds the existing ordered physical
+port and prefix-effect owners. The ledger contains the two chronological
+width displacements per pair, and covers only the funded phases.\<close>
+
+corollary five_wake_compiled_funded_guard:
+  fixes w suffix xs :: "nat list" and a k T p :: nat
+  assumes dec: "reflected_decimal w" and canonical: "reflected_trim_high w = w"
+    and source: "w = five_wake_issued 0 k (6+T) @ suffix"
+    and width: "2*T+16 \<le> length w"
+    and actual: "take (2*T+16) (rev w) = a # xs"
+    and positive: "0 < p" and repeats: "2*p \<le> length xs"
+    and shift: "\<And>j. j+p < length xs \<Longrightarrow> xs ! j = xs ! (j+p)"
+    and checked: "\<And>i. i < max 1
+      (length (fst ((five_wake_grammar_emit ^^ 6) ([a],take p xs)))) + p \<Longrightarrow>
+      five_wake_grammar_cell (fst ((five_wake_grammar_emit ^^ 6) ([a],take p xs)))
+        (snd ((five_wake_grammar_emit ^^ 6) ([a],take p xs))) (int i) =
+      five_wake_grammar_cell [a] (take p xs) (int i)"
+  shows "int (length ((five_point_two_word ^^ 6) w)) = int (length w) + 12 - 4 -
+      (\<Sum>i<6. int (five_high_face_trim
+        ((five_wake_grammar_step ^^ i) (five_wake_grammar_cell [a] (take p xs)))))"
+    "\<And>n. n < T \<Longrightarrow>
+      (let u = (five_point_two_word ^^ n) w;
+           v = (five_point_two_word ^^ n) ((five_point_two_word ^^ 6) w)
+       in (reflected_padded_source u 0, reflected_padded_source u 1,
+           five_high_face_trim (five_high_physical_face u),
+           five_high_face_step (five_high_physical_face u) 0,
+           five_high_face_step (five_high_physical_face u) 1,
+           five_wake_tick_channels u) =
+          (reflected_padded_source v 0, reflected_padded_source v 1,
+           five_high_face_trim (five_high_physical_face v),
+           five_high_face_step (five_high_physical_face v) 0,
+           five_high_face_step (five_high_physical_face v) 1,
+           five_wake_tick_channels v))"
+    "blank_ledger_word id (concat (map (\<lambda>n. take 2
+      (five_wake_tick_channels ((five_point_two_word ^^ n) w))) [0..<min 6 T])) =
+     blank_ledger_word id (concat (map (\<lambda>n. take 2
+      (five_wake_tick_channels ((five_point_two_word ^^ n)
+        ((five_point_two_word ^^ 6) w)))) [0..<min 6 T]))"
+    "\<And>n. n \<le> T \<Longrightarrow> 0 \<le> int (2*T+1) - 1 +
+      blank_minimum (blank_ledger_repeat n five_wake_clear_effect)"
+proof -
+  let ?v = "(five_point_two_word ^^ 6) w"
+  have physical: "4+2*T \<le> length ?v"
+    "int (length ?v) = int (length w) + 12 - 4 -
+      (\<Sum>i<6. int (five_high_face_trim
+        ((five_wake_grammar_step ^^ i) (five_wake_grammar_cell [a] (take p xs)))))"
+    "take (4+2*T) (rev w) = take (4+2*T) (rev ?v)"
+    by (rule five_wake_compiled_anchored_physical_return(1-3)
+      [OF dec canonical source width actual positive repeats shift checked]; assumption)+
+  have initial_width: "4+2*T \<le> length w" using width by arith
+  have response: "reflected_padded_source ((five_point_two_word ^^ n) w) 0 =
+        reflected_padded_source ((five_point_two_word ^^ n) ?v) 0"
+    "reflected_padded_source ((five_point_two_word ^^ n) w) 1 =
+        reflected_padded_source ((five_point_two_word ^^ n) ?v) 1"
+    "five_high_face_trim (five_high_physical_face ((five_point_two_word ^^ n) w)) =
+        five_high_face_trim (five_high_physical_face ((five_point_two_word ^^ n) ?v))"
+    "five_high_face_step (five_high_physical_face ((five_point_two_word ^^ n) w)) 0 =
+        five_high_face_step (five_high_physical_face ((five_point_two_word ^^ n) ?v)) 0"
+    "five_high_face_step (five_high_physical_face ((five_point_two_word ^^ n) w)) 1 =
+        five_high_face_step (five_high_physical_face ((five_point_two_word ^^ n) ?v)) 1"
+    "five_wake_tick_channels ((five_point_two_word ^^ n) w) =
+        five_wake_tick_channels ((five_point_two_word ^^ n) ?v)"
+    if "n < T" for n
+    using five_wake_funded_ordered_port_response
+      [where n=n,
+        OF dec canonical source that initial_width physical(1) physical(3)] by simp_all
+  show "int (length ?v) = int (length w) + 12 - 4 -
+      (\<Sum>i<6. int (five_high_face_trim
+        ((five_wake_grammar_step ^^ i) (five_wake_grammar_cell [a] (take p xs)))))"
+    by (rule physical(2))
+  show "(let u = (five_point_two_word ^^ n) w;
+           v = (five_point_two_word ^^ n) ?v
+       in (reflected_padded_source u 0, reflected_padded_source u 1,
+           five_high_face_trim (five_high_physical_face u),
+           five_high_face_step (five_high_physical_face u) 0,
+           five_high_face_step (five_high_physical_face u) 1,
+           five_wake_tick_channels u) =
+          (reflected_padded_source v 0, reflected_padded_source v 1,
+           five_high_face_trim (five_high_physical_face v),
+           five_high_face_step (five_high_physical_face v) 0,
+           five_high_face_step (five_high_physical_face v) 1,
+           five_wake_tick_channels v))" if "n < T" for n
+    using response[OF that] by simp
+  have words: "map (\<lambda>n. take 2
+      (five_wake_tick_channels ((five_point_two_word ^^ n) w))) [0..<min 6 T] =
+    map (\<lambda>n. take 2 (five_wake_tick_channels ((five_point_two_word ^^ n) ?v)))
+      [0..<min 6 T]"
+    by (rule map_cong) (auto simp: response(6))
+  show "blank_ledger_word id (concat (map (\<lambda>n. take 2
+      (five_wake_tick_channels ((five_point_two_word ^^ n) w))) [0..<min 6 T])) =
+     blank_ledger_word id (concat (map (\<lambda>n. take 2
+      (five_wake_tick_channels ((five_point_two_word ^^ n) ?v))) [0..<min 6 T]))"
+    by (rule arg_cong[where f="blank_ledger_word id"], rule arg_cong[where f=concat], rule words)
+  show "0 \<le> int (2*T+1) - 1 + blank_minimum (blank_ledger_repeat n five_wake_clear_effect)"
+    if "n \<le> T" for n
+    using five_wake_six_pair_head_finite_reissue(4)
+      [OF dec canonical source that initial_width physical(1) physical(3)] .
+qed
+
+text \<open>At each funded lap and phase the original and six-pair-shifted
+physical states retain the entire demanded ordered head and their own
+issued low faces.  The bound decreases with elapsed pairs; this is a
+finite transport, not an unbounded physical return.\<close>
+
+corollary five_wake_compiled_funded_laps:
+  fixes w suffix xs :: "nat list" and a k T p lap phase :: nat
+  assumes dec: "reflected_decimal w" and canonical: "reflected_trim_high w = w"
+    and source: "w = five_wake_issued 0 k (6+T) @ suffix"
+    and width: "2*T+16 \<le> length w"
+    and actual: "take (2*T+16) (rev w) = a # xs"
+    and positive: "0 < p" and repeats: "2*p \<le> length xs"
+    and shift: "\<And>j. j+p < length xs \<Longrightarrow> xs ! j = xs ! (j+p)"
+    and checked: "\<And>i. i < max 1
+      (length (fst ((five_wake_grammar_emit ^^ 6) ([a],take p xs)))) + p \<Longrightarrow>
+      five_wake_grammar_cell (fst ((five_wake_grammar_emit ^^ 6) ([a],take p xs)))
+        (snd ((five_wake_grammar_emit ^^ 6) ([a],take p xs))) (int i) =
+      five_wake_grammar_cell [a] (take p xs) (int i)"
+    and phase: "phase < 6" and funded: "6*lap+phase < T"
+  defines "n \<equiv> 6*lap+phase"
+  shows "\<exists>tail. (five_point_two_word ^^ n) w =
+      five_wake_issued phase (k+lap) (T-n) @ tail"
+    "\<exists>tail. (five_point_two_word ^^ (n+6)) w =
+      five_wake_issued phase (Suc k+lap) (T-n) @ tail"
+    "\<And>j. j < 2*(T-n)+2 \<Longrightarrow>
+      five_high_physical_face ((five_point_two_word ^^ n) w) (int j) =
+      five_high_physical_face ((five_point_two_word ^^ (n+6)) w) (int j)"
+    "(let u = (five_point_two_word ^^ n) w; v = (five_point_two_word ^^ (n+6)) w
+       in (reflected_padded_source u 0, reflected_padded_source u 1,
+           five_high_face_trim (five_high_physical_face u),
+           five_high_face_step (five_high_physical_face u) 0,
+           five_high_face_step (five_high_physical_face u) 1) =
+          (reflected_padded_source v 0, reflected_padded_source v 1,
+           five_high_face_trim (five_high_physical_face v),
+           five_high_face_step (five_high_physical_face v) 0,
+           five_high_face_step (five_high_physical_face v) 1))"
+    "five_wake_tick_channels ((five_point_two_word ^^ n) w) =
+      five_wake_tick_channels ((five_point_two_word ^^ (n+6)) w)"
+    "0 \<le> int (2*T+1) - 1 + blank_minimum
+      (blank_ledger_repeat n five_wake_clear_effect)"
+proof -
+  let ?v = "(five_point_two_word ^^ 6) w"
+  have time: "n < T" using funded by (simp only: n_def)
+  have before: "n \<le> T" using time by arith
+  have wwidth: "4+2*T \<le> length w" using width by arith
+  have physical: "4+2*T \<le> length ?v"
+    "int (length ?v) = int (length w) + 12 - 4 -
+      (\<Sum>i<6. int (five_high_face_trim
+        ((five_wake_grammar_step ^^ i) (five_wake_grammar_cell [a] (take p xs)))))"
+    "take (4+2*T) (rev w) = take (4+2*T) (rev ?v)"
+    by (rule five_wake_compiled_anchored_physical_return(1-3)
+      [OF dec canonical source width actual positive repeats shift checked]; assumption)+
+  note reissue = five_wake_six_pair_head_finite_reissue
+    [OF dec canonical source before wwidth physical(1) physical(3)]
+  have shift_word: "(five_point_two_word ^^ n) ?v = (five_point_two_word ^^ (n+6)) w"
+    by (simp only: funpow_add comp_apply add.commute)
+  have mod_phase: "n mod 6 = phase" using phase by (simp add: n_def)
+  have div_lap: "n div 6 = lap" using phase by (simp add: n_def)
+  show "\<exists>tail. (five_point_two_word ^^ n) w =
+      five_wake_issued phase (k+lap) (T-n) @ tail"
+    using reissue(6) by (simp only: mod_phase div_lap)
+  show "\<exists>tail. (five_point_two_word ^^ (n+6)) w =
+      five_wake_issued phase (Suc k+lap) (T-n) @ tail"
+    using reissue(3) by (simp only: mod_phase div_lap shift_word)
+  show "five_high_physical_face ((five_point_two_word ^^ n) w) (int j) =
+      five_high_physical_face ((five_point_two_word ^^ (n+6)) w) (int j)"
+    if "j < 2*(T-n)+2" for j
+    using reissue(5)[OF that] by (simp only: shift_word)
+  note response = five_wake_funded_ordered_port_response
+    [where n=n,
+      OF dec canonical source time wwidth physical(1) physical(3)]
+  show "(let u = (five_point_two_word ^^ n) w; v = (five_point_two_word ^^ (n+6)) w
+       in (reflected_padded_source u 0, reflected_padded_source u 1,
+           five_high_face_trim (five_high_physical_face u),
+           five_high_face_step (five_high_physical_face u) 0,
+           five_high_face_step (five_high_physical_face u) 1) =
+          (reflected_padded_source v 0, reflected_padded_source v 1,
+           five_high_face_trim (five_high_physical_face v),
+           five_high_face_step (five_high_physical_face v) 0,
+           five_high_face_step (five_high_physical_face v) 1))"
+    using response(1-5) by (simp only: Let_def shift_word)
+  show "five_wake_tick_channels ((five_point_two_word ^^ n) w) =
+      five_wake_tick_channels ((five_point_two_word ^^ (n+6)) w)"
+    using response(6) by (simp only: shift_word)
+  show "0 \<le> int (2*T+1) - 1 + blank_minimum
+      (blank_ledger_repeat n five_wake_clear_effect)" by (rule reissue(4))
+qed
+
+text \<open>Reblocking does not replenish the original issued clear run.
+The ledger gives an exact finite limit even when the high grammar returns;
+a further physical source must issue additional clearance to go beyond it.\<close>
+
+lemma five_wake_issued_clearance_lap_limit:
+  fixes h lap :: nat
+  shows "(0 \<le> int (2*h+1) - 1 +
+      blank_minimum (blank_ledger_repeat (6*lap) five_wake_clear_effect))
+    \<longleftrightarrow> 6*lap \<le> h"
+proof -
+  have cast: "int (n) \<le> int h \<longleftrightarrow> n \<le> h" for n :: nat by simp
+  have cancel: "2 * int (n) + 1 \<le> int (2*h+1) \<longleftrightarrow>
+      int (n) \<le> int h" for n :: nat by simp
+  show ?thesis by (simp only: five_wake_clear_guard_iff cancel cast)
+qed
+
+corollary five_wake_issued_clearance_not_unbounded:
+  fixes h :: nat
+  shows "\<not> (\<forall>lap. 0 \<le> int (2*h+1) - 1 +
+    blank_minimum (blank_ledger_repeat (6*lap) five_wake_clear_effect))"
+proof
+  assume all: "\<forall>lap. 0 \<le> int (2*h+1) - 1 +
+    blank_minimum (blank_ledger_repeat (6*lap) five_wake_clear_effect)"
+  have "6*(h+1) \<le> h"
+    using all five_wake_issued_clearance_lap_limit[of h "h+1"] by blast
+  then show False by arith
+qed
+
 ML \<open>
   val checked = @{thms five_wake_grammar_cell_period five_wake_grammar_emit_lengths
     five_wake_grammar_emit_exact five_wake_grammar_emit_iterate
-    five_wake_grammar_emit_checked_return five_wake_compiled_anchored_physical_return};
+    five_wake_grammar_emit_checked_return five_wake_compiled_anchored_physical_return
+    five_wake_compiled_funded_guard five_wake_compiled_funded_laps
+    five_wake_issued_clearance_lap_limit five_wake_issued_clearance_not_unbounded};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Untrusted wake grammar compiler";
 \<close>
