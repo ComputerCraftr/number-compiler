@@ -187,6 +187,23 @@ lemma binary_asymmetric_sheath_strip:
     [1,0] @ replicate (j+1+u) 1 @ M @ replicate (j+2+v) 0"
   unfolding assms by (subst add.commute[of "j+2" v]) (simp only: replicate_add append_assoc)
 
+lemma binary_asymmetric_sheath_strip_offset:
+  fixes j u v :: nat
+  assumes "u \<le> v+1"
+  shows "(j+1+u) + (1+v-u) = j+2+v"
+  using assms by arith
+
+text \<open>For the stripped two-step result, the new one-run has length
+j+1+u and the new zero-run has length j+2+v. The offset formula applies
+when the latter is at least the former. A caller must also check the
+normalized core, digit bounds and the minimum one-run width.\<close>
+
+lemma binary_sheath_equal_growth_preserves_offset:
+  fixes k d left1 left2 right1 right2 :: int
+  assumes "left1+left2 = right1+right2"
+  shows "(k+d+right1+right2) - (k+left1+left2) = d"
+  using assms by linarith
+
 lemma binary_return_seed_entries:
   "binary_run_value (rev (binary_return_0 0)) = 744"
   "binary_run_value (rev (binary_return_0 3)) = 48960"
@@ -197,6 +214,103 @@ fun binary_physical_path :: "int \<Rightarrow> int list list \<Rightarrow> int \
 | "binary_physical_path x (w # ws) y =
     (w \<noteq> [] \<and> hd w = 1 \<and> set w \<subseteq> {0,1} \<and> binary_run_value (rev w) = x
      \<and> binary_physical_path (x + binary_run_value w) ws y)"
+
+definition binary_physical_step :: "int \<Rightarrow> int \<Rightarrow> bool" where
+  "binary_physical_step x y \<longleftrightarrow>
+    (\<exists>w. w \<noteq> [] \<and> hd w = 1 \<and> set w \<subseteq> {0,1} \<and>
+      binary_run_value (rev w) = x \<and> y = x + binary_run_value w)"
+
+fun binary_physical_reaches :: "nat \<Rightarrow> int \<Rightarrow> int \<Rightarrow> bool" where
+  "binary_physical_reaches 0 x y = (x=y)"
+| "binary_physical_reaches (Suc n) x y =
+    (\<exists>z. binary_physical_step x z \<and> binary_physical_reaches n z y)"
+
+lemma binary_physical_path_reaches:
+  assumes "binary_physical_path x words y"
+  shows "binary_physical_reaches (length words) x y"
+  using assms by (induction words arbitrary: x) (auto simp: binary_physical_step_def)
+
+lemma binary_asymmetric_sheath_physical_edge:
+  fixes M C S core :: "int list"
+  assumes source_digits: "set M \<subseteq> {0,1}"
+    and carry_digits: "set C \<subseteq> {0,1}"
+    and target_digits: "set S \<subseteq> {0,1}"
+    and c_width: "length C = length M + 2"
+    and s_width: "length S = length M + d + 2"
+    and c_value: "binary_run_value (rev C) =
+      (binary_run_value (rev M) - 2^length M)*2^d + 4*binary_run_value M + 3"
+    and s_value: "binary_run_value (rev S) =
+      binary_run_value (rev C) + 2^d*binary_run_value C + 1"
+    and strip: "S = replicate u 1 @ core @ replicate v 0"
+    and core_nonempty: "core \<noteq> []"
+    and core_first: "hd core = 0"
+    and core_last: "last core = 1"
+    and core_digits: "set core \<subseteq> {0,1}"
+    and next_width: "2 \<le> j+1+u"
+    and next_offset: "u \<le> v+1"
+  shows "binary_physical_reaches 2
+    (binary_run_value (rev ([1,0] @ replicate (j+2) 1 @ M @ replicate (j+d+2) 0)))
+    (binary_run_value (rev ([1,0] @ replicate (j+1+u) 1 @ core @ replicate (j+2+v) 0)))"
+proof -
+  let ?source = "[1,0] @ replicate (j+2) 1 @ M @ replicate (j+d+2) 0"
+  let ?middle = "[1,1] @ replicate (j+d) 0 @ C @ replicate j 1 @ [0,1]"
+  let ?raw = "[1,0] @ replicate (j+1) 1 @ S @ replicate (j+2) 0"
+  let ?target = "[1,0] @ replicate (j+1+u) 1 @ core @ replicate (j+2+v) 0"
+  have first: "binary_run_value (rev ?source) + binary_run_value ?source =
+      binary_run_value (rev ?middle)"
+    by (rule binary_asymmetric_sheath_two_steps(1)[OF c_width s_width c_value s_value])
+  have second: "binary_run_value (rev ?middle) + binary_run_value ?middle =
+      binary_run_value (rev ?raw)"
+    by (rule binary_asymmetric_sheath_two_steps(2)[OF c_width s_width c_value s_value])
+  have source_valid: "?source \<noteq> [] \<and> hd ?source = 1 \<and> set ?source \<subseteq> {0,1}"
+    using source_digits by auto
+  have middle_valid: "?middle \<noteq> [] \<and> hd ?middle = 1 \<and> set ?middle \<subseteq> {0,1}"
+    using carry_digits by auto
+  have path: "binary_physical_path (binary_run_value (rev ?source)) [?source, ?middle]
+      (binary_run_value (rev ?raw))"
+    using source_valid middle_valid first second by (simp only: binary_physical_path.simps; blast)
+  have two_words: "length [?source, ?middle] = 2" by simp
+  have reaches: "binary_physical_reaches 2 (binary_run_value (rev ?source))
+      (binary_run_value (rev ?raw))"
+    using binary_physical_path_reaches[OF path] unfolding two_words .
+  have normalized: "?raw = ?target"
+    by (rule binary_asymmetric_sheath_strip[OF strip])
+  show ?thesis using reaches unfolding normalized .
+qed
+
+lemma binary_physical_reaches_append:
+  assumes "binary_physical_reaches n x y" "binary_physical_reaches m y z"
+  shows "binary_physical_reaches (n+m) x z"
+  using assms by (induction n arbitrary: x) auto
+
+text \<open>The two ordered edges are independently certified two-step
+physical actions for every admitted source parameter. Once they return to the
+same normalized source family with nonnegative common growth, they compose
+for any finite number of laps without assuming a recorded occurrence tape.\<close>
+
+lemma binary_sheath_guarded_four_step_laps:
+  fixes source middle :: "nat \<Rightarrow> int"
+  assumes first: "\<And>k. K \<le> k \<Longrightarrow> binary_physical_reaches 2 (source k) (middle k)"
+    and second: "\<And>k. K \<le> k \<Longrightarrow> binary_physical_reaches 2 (middle k) (source (k+growth))"
+    and initial: "K \<le> k"
+  shows "binary_physical_reaches (4*n) (source k) (source (k+n*growth))"
+  using initial
+proof (induction n arbitrary: k)
+  case 0
+  then show ?case by simp
+next
+  case (Suc n)
+  have next_guard: "K \<le> k+growth" using Suc.prems by simp
+  have first_lap: "binary_physical_reaches 4 (source k) (source (k+growth))"
+    using binary_physical_reaches_append[OF first[OF Suc.prems] second[OF Suc.prems]] by simp
+  have rest: "binary_physical_reaches (4*n) (source (k+growth))
+      (source (k+growth+n*growth))"
+    by (rule Suc.IH[OF next_guard])
+  have "binary_physical_reaches (4+4*n) (source k)
+      (source (k+growth+n*growth))"
+    by (rule binary_physical_reaches_append[OF first_lap rest])
+  then show ?case by (simp add: algebra_simps)
+qed
 
 lemma binary_physical_seed_22:
   "\<exists>ws. length ws = 8 \<and> binary_physical_path 22 ws 744"
@@ -242,7 +356,12 @@ ML \<open>
     binary_paired_run_value binary_paired_aligned_compose
     binary_paired_carry_stable binary_paired_run_stabilizes
     binary_return_physical_successors binary_asymmetric_sheath_two_steps
-    binary_asymmetric_sheath_strip binary_return_seed_entries binary_physical_seed_22 binary_physical_seed_1};
+    binary_asymmetric_sheath_strip binary_asymmetric_sheath_strip_offset
+    binary_sheath_equal_growth_preserves_offset binary_physical_step_def
+    binary_physical_path_reaches binary_asymmetric_sheath_physical_edge
+    binary_physical_reaches_append
+    binary_sheath_guarded_four_step_laps
+    binary_return_seed_entries binary_physical_seed_22 binary_physical_seed_1};
   val _ = if null (Thm_Deps.all_oracles checked) andalso
     not (Thm_Deps.has_skip_proof checked) then () else error "Unchecked binary return";
 \<close>
