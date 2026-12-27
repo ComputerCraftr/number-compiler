@@ -224,3 +224,83 @@ def test_multi_pair_work_limit_refuses_before_native_or_falls_back(
         2,
     )
     assert calls == []
+
+
+def test_variable_width_packed_checker_matches_ordered_triples_and_crops() -> None:
+    from random import Random
+
+    from number_compiler.sequences.double_reverse.temporal_packed_diagonal import (
+        packed_diagonal_middle,
+    )
+
+    def reference_word(digits: bytes) -> int:
+        return int("".join(map(str, digits)), 16)
+
+    response = OrderedRadixResponse(10, 2)
+    for left in range(10):
+        for center in range(10):
+            for right in range(10):
+                digits = bytes((left, center, right))
+                assert packed_diagonal_middle(
+                    reference_word(digits), 1, source_width=3
+                ) == reference_word(bytes(response.open_window(digits)))
+    rng = Random(196)
+    for pairs in (2, 3, 6, 12, 32, 64):
+        for count in (1, 5, 8, 16, 32, 96):
+            digits = bytes(rng.randrange(10) for _ in range(count + 2 * pairs))
+            expected = bytearray(digits)
+            for _ in range(pairs):
+                expected = response.open_window(expected)
+            assert packed_diagonal_middle(
+                reference_word(digits), pairs, source_width=len(digits)
+            ) == reference_word(bytes(expected))
+
+
+def track_packed_steps(monkeypatch: pytest.MonkeyPatch) -> list[int]:
+    from number_compiler.sequences.double_reverse import temporal_packed_diagonal
+
+    packed_calls: list[int] = []
+    original = temporal_packed_diagonal.packed_diagonal_middle
+
+    def counted(word: int, steps: int, *, source_width: int) -> int:
+        packed_calls.append(steps)
+        return original(word, steps, source_width=source_width)
+
+    monkeypatch.setattr(temporal_packed_diagonal, "packed_diagonal_middle", counted)
+    return packed_calls
+
+
+def test_packed_checker_falls_back_to_scalar_when_unfunded(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    native_calls = install_window_probe(monkeypatch)
+    packed_calls = track_packed_steps(monkeypatch)
+    kw = dict(max_steps=6, max_state_bits=4096, radix=10, multiplier=2)
+    assert radix_window.root_even_band(Fraction(2), 6, 0, 6, max_work=1_000, **kw) == (
+        0,
+        5,
+        0,
+        9,
+        9,
+        2,
+    )
+    assert len(native_calls) == 1 and not packed_calls
+    assert radix_window.root_even_band(
+        Fraction(2), 6, 0, 6, max_work=1_000_000, **kw
+    ) == (0, 5, 0, 9, 9, 2)
+    assert len(native_calls) == 2 and len(packed_calls) == 1
+
+
+def test_funded_packed_checker_accepts_long_pi_cropped_halo(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    kw = dict(max_steps=128, max_state_bits=4096, max_work=10_000_000)
+    monkeypatch.delenv(
+        "NUMBER_COMPILER_EXPERIMENTAL_CERTIFIED_RADIX_WINDOW", raising=False
+    )
+    expected = radix_window.root_even_band(PiOffset(120), 128, -150, 96, **kw)
+    native_calls = install_window_probe(monkeypatch)
+    packed_calls = track_packed_steps(monkeypatch)
+    assert radix_window.root_even_band(PiOffset(120), 128, -150, 96, **kw) == expected
+    assert len(native_calls) == 1
+    assert packed_calls == [64]

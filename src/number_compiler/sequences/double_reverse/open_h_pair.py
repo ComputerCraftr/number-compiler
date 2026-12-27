@@ -39,6 +39,8 @@ def checked_pi_radix_window(
     source_cost: int,
     action: PiRadixAction,
     temporal_pairs: int = 1,
+    *,
+    packed_check: bool = False,
 ) -> tuple[int, ...] | None:
     """Check a native pi proposal against an independent certified floor."""
     packet = (
@@ -73,6 +75,7 @@ def checked_pi_radix_window(
         fields[:7],
         0 if sys.version_info >= (3, 13) else 1,
         temporal_pairs,
+        packed_check,
     )
 
 
@@ -83,6 +86,8 @@ def checked_radix_window(
     width: int,
     action: CheckedRadixAction,
     temporal_pairs: int = 1,
+    *,
+    packed_check: bool = False,
 ) -> tuple[int, ...] | None:
     """Check the native digit decomposition of an already certified floor."""
     packet = (
@@ -104,6 +109,7 @@ def checked_radix_window(
         cast(tuple[object, ...], packet),
         0 if sys.version_info >= (3, 13) else 2,
         temporal_pairs,
+        packed_check,
     )
 
 
@@ -115,6 +121,7 @@ def _check_window(
     fields: tuple[object, ...],
     expected_transfers: int,
     temporal_pairs: int,
+    packed_check: bool = False,
 ) -> tuple[int, ...]:
     if len(fields) != 7:
         raise ValueError("invalid checked radix window response")
@@ -148,17 +155,45 @@ def _check_window(
             raise ValueError("checked radix window source mismatch")
     if value != encoded:
         raise ValueError("checked radix window source mismatch")
-    from number_compiler.arithmetic.carry.ordered_radix_response import (
-        OrderedRadixResponse,
-    )
+    if packed_check:
+        if (radix, multiplier) != (10, 2) or temporal_pairs < 2:
+            raise ValueError("packed check requires a decimal two-reversal halo")
+        from .temporal_packed_diagonal import packed_diagonal_middle
 
-    checked = bytearray(digits)
-    response = OrderedRadixResponse(radix, multiplier)
-    for _ in range(temporal_pairs):
-        checked = response.open_window(checked)
-    if output != bytes(checked):
+        checked_word = packed_diagonal_middle(
+            _pack_decimal_nibbles(digits), temporal_pairs, source_width=width
+        )
+        matches = checked_word == _pack_decimal_nibbles(output)
+    else:
+        from number_compiler.arithmetic.carry.ordered_radix_response import (
+            OrderedRadixResponse,
+        )
+
+        checked = bytearray(digits)
+        response = OrderedRadixResponse(radix, multiplier)
+        for _ in range(temporal_pairs):
+            checked = response.open_window(checked)
+        matches = output == bytes(checked)
+    if not matches:
         raise ValueError("checked radix window action mismatch")
     return tuple(output)
+
+
+def packed_window_work(width: int, temporal_pairs: int) -> int:
+    """Conservatively reserve packed operand, row-bit and conversion work."""
+    active = temporal_pairs * (width - temporal_pairs + 1)
+    workspace = 20 * ((4 * width + 63) // 64) + 2 * width
+    return 16 * width + 137 * (4 * active + 4 * temporal_pairs) + workspace
+
+
+def _pack_decimal_nibbles(digits: bytes) -> int:
+    """Pack checked decimal digits in source order, retaining leading zeros."""
+    packed = bytearray((len(digits) + 1) // 2)
+    offset = len(digits) % 2
+    for position, digit in enumerate(digits):
+        index = position + offset
+        packed[index // 2] |= digit << (4 if index % 2 == 0 else 0)
+    return int.from_bytes(packed, "big")
 
 
 def try_open_h_pair(

@@ -133,13 +133,17 @@ def packed_diagonal_middle(
     steps: int,
     *,
     stats: TemporalSquareStats | None = None,
+    source_width: int | None = None,
 ) -> int:
-    """Apply the finite ``T²`` diagonal to a packed 4*steps-digit window."""
+    """Apply the finite ``T²`` diagonal to a packed decimal window."""
     if type(word) is not int or word < 0:
         raise ValueError("packed temporal source must be a nonnegative integer")
     if type(steps) is not int or steps < 1:
         raise ValueError("packed temporal horizon must be positive")
-    source_width = 4 * steps
+    if source_width is None:
+        source_width = 4 * steps
+    if type(source_width) is not int or source_width <= 2 * steps:
+        raise ValueError("packed temporal source needs a complete causal halo")
     full_lanes = ((1 << (4 * source_width)) - 1) // 15
     if stats is not None:
         # Charge mask construction at full lane width.

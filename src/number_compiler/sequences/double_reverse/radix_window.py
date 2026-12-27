@@ -268,6 +268,21 @@ def root_even_band(
             and 3 <= width <= 4098
             and native_work <= max_work - spent
         ):
+            packed_check = False
+            packed_work = 0
+            if (radix, multiplier) == (10, 2) and pairs > 1:
+                from number_compiler.sequences.double_reverse.open_h_pair import (
+                    packed_window_work,
+                )
+
+                proposed_work = packed_window_work(width, pairs)
+                source_recheck = pi_source_cost if type(radicand) is PiOffset else 0
+                if (
+                    4 * width + 4 <= max_state_bits
+                    and proposed_work <= max_work - spent - native_work - source_recheck
+                ):
+                    packed_check = True
+                    packed_work = proposed_work
             if type(radicand) is PiOffset:
                 if (
                     0 <= exponent <= 32
@@ -281,7 +296,7 @@ def root_even_band(
 
                     pi_action = resolve_pi_radix_window()
                     if pi_action is not None:
-                        spent += pi_source_cost + native_work
+                        spent += pi_source_cost + native_work + packed_work
                         result = checked_pi_radix_window(
                             radicand.offset,
                             radix,
@@ -292,6 +307,7 @@ def root_even_band(
                             pi_source_cost,
                             pi_action,
                             pairs,
+                            packed_check=packed_check,
                         )
                         if result is not None:
                             return result
@@ -303,9 +319,15 @@ def root_even_band(
 
                 action = resolve_checked_radix_window()
                 if action is not None:
-                    spent += native_work
+                    spent += native_work + packed_work
                     result = checked_radix_window(
-                        encoded, radix, multiplier, width, action, pairs
+                        encoded,
+                        radix,
+                        multiplier,
+                        width,
+                        action,
+                        pairs,
+                        packed_check=packed_check,
                     )
                     if result is not None:
                         return result
