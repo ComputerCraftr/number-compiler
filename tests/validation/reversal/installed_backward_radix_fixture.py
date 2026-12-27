@@ -178,6 +178,7 @@ def main() -> None:
         if answers[0] != answers[1]:
             raise ValueError("selected reverse/add fallback changed result")
     for seed, expected_digits, scalar_steps, first_steps, native_entries in (
+        ("1/9", [4] * 8, 10, 0, 1),
         ("1/7", [7, 9, 1, 2, 0, 8, 7, 9], 20, 6, 2),
         ("1/13", [8, 0, 2, 1, 9, 7, 8, 0], 20, 6, 2),
         ("1/11", [0] * 8, 10, 10, 1),

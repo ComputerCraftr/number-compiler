@@ -204,6 +204,15 @@ class RadixReverseAPI(ABC):
                     )
 
                     if callable(backward_radix_action()):
+                        from number_compiler.sequences.reverse_add.periodic_digit import (
+                            checked_two_tick_digit_band,
+                        )
+
+                        repeated = checked_two_tick_digit_band(
+                            seed, radix, count, max_state_bits
+                        )
+                        if repeated is not None:
+                            return repeated
                         from number_compiler.sequences.reverse_add.periodic_window import (
                             WindowDecline,
                             periodic_reverse_add_window,
