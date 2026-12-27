@@ -483,6 +483,16 @@ def periodic_issued_wake_cone(
         period_size, comparisons = anchored_prefix_period(high[1:])
         if period_size is None:
             return None
+        tail_length = len(high) - 1
+        if type(period_size) is not int or not 0 < 2 * period_size <= tail_length:
+            raise ArithmeticError("anchored wake period has invalid extent")
+        # Authenticate the complete finite shifted prefix, including a partial
+        # last copy, against the same acquired source. The reservation above
+        # already covers this linear check and its comparisons are charged.
+        for offset in range(tail_length - period_size):
+            comparisons += 1
+            if high[1 + offset] != high[1 + period_size + offset]:
+                raise ArithmeticError("anchored wake period disagrees with source")
         head: tuple[int, ...] = (high[0],)
         period = high[1 : 1 + period_size]
         original_head, original_period = head, period

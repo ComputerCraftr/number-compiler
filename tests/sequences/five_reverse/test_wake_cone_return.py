@@ -763,3 +763,31 @@ def test_periodic_reissues_compose_through_the_entire_clearance() -> None:
             else:
                 assert selected.residue_mod9 is None
     assert final_inlets == ["8461", "3846"]
+
+
+def test_periodic_grammar_refuses_forged_shift_before_using_source() -> None:
+    import os
+
+    from number_compiler.arithmetic.automata.hasse_phase import (
+        LucasPhaseDemand,
+        WidthChannel,
+    )
+    from number_compiler.sequences.five_reverse import wake_cone_return
+
+    env = {
+        "NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_REPEAT": "1",
+        "NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_GRAMMAR": "1",
+    }
+    with (
+        patch.dict(os.environ, env),
+        patch.object(wake_cone_return, "anchored_prefix_period", return_value=(8, 0)),
+        patch.object(wake_cone_return, "digits_lsd", wraps=digits_lsd) as acquire,
+        FiveReverseTerm(
+            _seed(mutated=True), 0, max_steps=48, max_state_bits=2048
+        ) as owner,
+    ):
+        before = owner.resource_ledger.entries, owner.resource_ledger.nodes
+        with pytest.raises(ArithmeticError, match="period disagrees with source"):
+            owner.selected_pair_width(LucasPhaseDemand(36), WidthChannel.WIDTH)
+        assert acquire.call_count == 1
+        assert (owner.resource_ledger.entries, owner.resource_ledger.nodes) == before
