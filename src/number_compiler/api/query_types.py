@@ -64,6 +64,7 @@ class DoubleReverseTermQuery:
     max_steps: int = 4096
     max_state_bits: int = 4096
 
+    multiplier: ClassVar[int] = 2
     family: ClassVar[FamilyId] = FamilyId.DOUBLE_REVERSE
     selector: ClassVar[SelectorId] = SelectorId.NTH
 
@@ -90,6 +91,7 @@ class FiveReverseTermQuery:
     max_steps: int = 4096
     max_state_bits: int = 4096
 
+    multiplier: ClassVar[int] = 5
     family: ClassVar[FamilyId] = FamilyId.FIVE_REVERSE
     selector: ClassVar[SelectorId] = SelectorId.NTH
 
@@ -240,11 +242,13 @@ class _LucasWordTermQuery:
 
 @dataclass(frozen=True, slots=True)
 class Rule60TermQuery(_LucasWordTermQuery):
+    spacing: ClassVar[int] = 1
     family: ClassVar[FamilyId] = FamilyId.RULE60
 
 
 @dataclass(frozen=True, slots=True)
 class Rule90TermQuery(_LucasWordTermQuery):
+    spacing: ClassVar[int] = 2
     family: ClassVar[FamilyId] = FamilyId.RULE90
 
 

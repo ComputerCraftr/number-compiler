@@ -10,6 +10,7 @@ from number_compiler.api.family_types import (
     FamilyCapability,
     FamilySpec,
     ObservationValueBinding,
+    SizeBound,
 )
 from number_compiler.api.matrix_contracts import (
     MatrixCapability,
@@ -134,6 +135,7 @@ def five_reverse_spec(modulus: OptionSpec, dyadic_bits: OptionSpec) -> FamilySpe
                 options=("temporal_closed_form_places", "temporal_closed_form_digits"),
             ),
         ),
+        output_bound=SizeBound.MULTIPLY_REVERSE,
         term_observation=ObservationValueBinding(
             FiveReverseObservationOptions,
             (

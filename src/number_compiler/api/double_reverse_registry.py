@@ -288,7 +288,7 @@ def double_reverse_spec(
                 ),
             ),
         ),
-        output_bound=SizeBound.SEED,
+        output_bound=SizeBound.MULTIPLY_REVERSE,
         matrix=MatrixCapability(
             "number_compiler.api.matrix_observation",
             "double_reverse_transfer",

@@ -10,6 +10,7 @@ from number_compiler.api.family_types import (
     FamilyCapability,
     FamilySpec,
     ObservationValueBinding,
+    SizeBound,
 )
 from number_compiler.api.observation_types import (
     IndexUnit,
@@ -43,6 +44,7 @@ def xor_rev8_spec(
             "admit",
             "observe",
         ),
+        output_bound=SizeBound.XOR,
         term_observation=ObservationValueBinding(
             XorRev8ObservationOptions, SPATIAL_BAND_FIELDS
         ),

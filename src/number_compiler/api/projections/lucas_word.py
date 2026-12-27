@@ -5,7 +5,6 @@ from typing import TYPE_CHECKING
 from number_compiler.api.elementary_payloads import LucasWordPayload
 from number_compiler.api.number_api import ProjectedNumberTerm, ProjectionMetrics
 from number_compiler.api.symbolic_terms import SymbolicExpression
-from number_compiler.arithmetic.contracts.family_identity import FamilyId
 
 if TYPE_CHECKING:
     from number_compiler.api.number_api import NumberCompiler
@@ -15,8 +14,7 @@ if TYPE_CHECKING:
 def project_lucas_word(
     _compiler: "NumberCompiler", query: "Rule60TermQuery | Rule90TermQuery"
 ) -> ProjectedNumberTerm:
-    spacing = 1 if query.family is FamilyId.RULE60 else 2
-    payload = LucasWordPayload(query.index, spacing)
+    payload = LucasWordPayload(query.index, query.spacing)
     return ProjectedNumberTerm(
         query.family,
         query.index,

@@ -12,6 +12,7 @@ from number_compiler.api.family_types import (
     FamilyCapability,
     FamilySpec,
     ObservationValueBinding,
+    SizeBound,
 )
 from number_compiler.api.matrix_contracts import (
     MatrixCapability,
@@ -74,6 +75,7 @@ def antihydra_spec(common_options: tuple[tuple[str, OptionSpec], ...]) -> Family
             "antihydra: --nth selects an arithmetic return; term zero is the seed."
         ),
         views=family_observation_views(FamilyId.ANTIHYDRA),
+        output_bound=SizeBound.ANTIHYDRA,
         term_observation=ObservationValueBinding(
             AntihydraObservationOptions,
             (

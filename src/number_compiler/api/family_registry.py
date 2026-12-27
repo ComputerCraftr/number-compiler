@@ -580,7 +580,7 @@ _CAPABILITY_ENTRIES: dict[FamilyId, FamilySpec] = {
                 "--radix applies to Collatz --nth terms, not --events",
             ),
         ),
-        output_bound=SizeBound.COLLATZ_SEED_AT_ZERO,
+        output_bound=SizeBound.COLLATZ,
         matrix=MatrixCapability(
             "number_compiler.api.matrix_observation",
             "collatz_transfer",
@@ -608,6 +608,7 @@ _CAPABILITY_ENTRIES: dict[FamilyId, FamilySpec] = {
         CommaTermQuery,
         AdapterBinding("number_compiler.api.projections.comma", "project"),
         _observation("prepare_comma", "admit_comma", "observe_comma"),
+        output_bound=SizeBound.COMMA,
         term_observation=ObservationValueBinding(CommaObservationOptions),
         description=(
             "comma: one-based OEIS index; fixed decimal source 20. "
@@ -682,6 +683,7 @@ _CAPABILITY_ENTRIES: dict[FamilyId, FamilySpec] = {
             "observe_lucas_primality",
             module="number_compiler.api.lucas_word_observation",
         ),
+        output_bound=SizeBound.LUCAS,
         term_observation=ObservationValueBinding(
             SpecialObservationOptions, ("max_candidate_bits",)
         ),
@@ -707,6 +709,7 @@ _CAPABILITY_ENTRIES: dict[FamilyId, FamilySpec] = {
             "observe_lucas_primality",
             module="number_compiler.api.lucas_word_observation",
         ),
+        output_bound=SizeBound.LUCAS,
         term_observation=ObservationValueBinding(
             SpecialObservationOptions, ("max_candidate_bits",)
         ),

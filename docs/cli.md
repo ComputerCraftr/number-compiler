@@ -211,6 +211,16 @@ The registered controls below accompany the selectors and `--info` on the
 
 ## Indices and parameters
 
+The CLI checks index syntax and bit limits before sizing a marked digit
+window. Noninteger multiply/reverse requests need an even tick, and the
+anchored XOR real route needs tick two. An exact integer root such as
+`sqrt(4)` follows the integer clock. Reverse/add retains odd rational ticks.
+
+For value requests the registry checks mandatory source limits and proven
+lower bounds on output size before constructing an evaluator. Execution
+still enforces intermediate and final limits. A fallback step limit applies
+only when the corresponding fallback runs.
+
 `--nth-power10 K` selects the exact index `10^K` for an integer `K ≥ 0`.
 `K=0` selects index 1. It is mutually exclusive with `--nth`, `--events`,
 and `--first-palindrome-within`. `--max-index-bits` defaults to 1,000,000 and bounds

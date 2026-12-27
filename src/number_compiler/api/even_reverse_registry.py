@@ -7,6 +7,7 @@ from number_compiler.api.family_types import (
     FamilyCapability,
     FamilySpec,
     ObservationValueBinding,
+    SizeBound,
 )
 from number_compiler.api.observation_types import (
     IndexUnit,
@@ -39,6 +40,7 @@ def specs() -> tuple[FamilySpec, FamilySpec, FamilySpec]:
                 "admit_noop",
                 "observe_noop",
             ),
+            output_bound=SizeBound.MULTIPLY_REVERSE,
             term_observation=ObservationValueBinding(InformationOptions),
             observer_options=(
                 *RADIX_WORK_OPTIONS,

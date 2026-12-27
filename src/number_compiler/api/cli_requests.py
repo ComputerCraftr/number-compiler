@@ -660,7 +660,12 @@ def _oeis_request_from_args(
         execution = spec.build_term_query(index + route.index_shift, fixed)
         native = QueryRequest(
             execution,
-            replace(presentation, index=IndexPresentation()),
+            replace(
+                presentation,
+                index=IndexPresentation(),
+                max_output_bits=presentation.max_output_bits
+                + (route.divisor - 1).bit_length(),
+            ),
             observations=(
                 spec.term_observation.options_type(info=(ObservationId.METRICS,))
                 if args.info and spec.term_observation is not None

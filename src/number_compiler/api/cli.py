@@ -247,7 +247,7 @@ def _execute_oeis(
         from number_compiler.api.number_api import NumberCompiler
 
         compiler = NumberCompiler(shared_cache=shared_cache)
-        cap = ceiling + (command.divisor - 1).bit_length()
+        cap = native.presentation.max_output_bits
         if request.metrics_requested:
             from number_compiler.api.cli_context import QueryContext
 

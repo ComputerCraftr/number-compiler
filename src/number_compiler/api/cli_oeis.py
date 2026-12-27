@@ -7,8 +7,9 @@ from enum import StrEnum
 from types import MappingProxyType
 from typing import TYPE_CHECKING
 
-from number_compiler.api.observation_types import IndexUnit
+from number_compiler.api.observation_types import IndexUnit, OutputFormat
 from number_compiler.arithmetic.contracts.family_identity import FamilyId
+from number_compiler.resources.budget_exhausted import BudgetExhausted
 
 if TYPE_CHECKING:
     from number_compiler.api.cli_types import PresentationOptions, QueryRequest
@@ -57,6 +58,29 @@ class OEISRequest:
     certificate_requested: bool = False
     max_comma_states: int = 131_072
     max_comma_work: int = 1_000_000
+
+    def __post_init__(self) -> None:
+        """Direct projections have their own units, independent of term caps."""
+        if (
+            self.presentation.no_value
+            or self.presentation.format is OutputFormat.SYMBOLIC
+        ):
+            return
+        projection = self.command.projection
+        limit = self.presentation.max_output_bits
+        if projection is OEISProjection.POW5_DIGITS:
+            # 5^n >= 4^n, including n=0.
+            exceeds = 2 * self.index + 1 > limit
+        elif projection is OEISProjection.COLLATZ_FIRST_ONE:
+            # Even an uninterrupted run of halvings needs ceil(log2(seed)) ticks.
+            exceeds = (self.index - 1).bit_length().bit_length() > limit
+        elif projection is OEISProjection.PRIME_COUNT:
+            # The primes 2 and 3 already require two bits in the count.
+            exceeds = self.index >= 3 and limit < 2
+        else:
+            return
+        if exceeds:
+            raise BudgetExhausted(f"output exceeds --max-output-bits ({limit})")
 
     @property
     def presentation_index(self) -> IndexValue:

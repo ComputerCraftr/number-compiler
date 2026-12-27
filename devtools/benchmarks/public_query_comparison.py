@@ -285,18 +285,24 @@ def compare(
             on_sample(sample)
 
     for horizon in horizons:
-        source_request = parse_request(
-            [family, *option_argv("nth", horizon), *seed_arguments, *source_arguments]
-        )
-        assert isinstance(source_request, QueryRequest)
-        query = source_request.execution
-        assert is_term_query(query)
+        query = None
         if no_value:
             expected_digit: int | None = None
             expected_outputs: dict[int, str] = {}
             source_radix = 2
             point_available = False
         else:
+            source_request = parse_request(
+                [
+                    family,
+                    *option_argv("nth", horizon),
+                    *seed_arguments,
+                    *source_arguments,
+                ]
+            )
+            assert isinstance(source_request, QueryRequest)
+            query = source_request.execution
+            assert is_term_query(query)
             projected = NumberCompiler(max_cached_terms=0).project(query)
             reference = projected.materialize(max_bits=max_output_bits)
             point_available = projected.source_radix is not None
@@ -426,6 +432,7 @@ def compare(
                         max_cached_terms=0, shared_cache=mode != "bypass"
                     )
                 started = perf_counter()
+                assert query is not None and is_term_query(query)
                 term = compiler.project(query)
                 digit = term.digit(position)
                 elapsed = perf_counter() - started

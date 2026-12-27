@@ -192,7 +192,12 @@ class SizeBound(StrEnum):
     DYADIC = "dyadic"
     INDEX = "index"
     SEED = "seed"
-    COLLATZ_SEED_AT_ZERO = "collatz_seed_at_zero"
+    COLLATZ = "collatz"
+    MULTIPLY_REVERSE = "multiply_reverse"
+    XOR = "xor"
+    COMMA = "comma"
+    LUCAS = "lucas"
+    ANTIHYDRA = "antihydra"
     PRIME_UPPER = "prime_upper"
 
 
@@ -690,6 +695,28 @@ class FamilySpec:
                 "--max-candidate-bits (max_candidate_bits) is smaller than the special candidate"
             )
 
+    def _validate_term_source(self, query: ExecutionQuery) -> None:
+        """Check mandatory source caps only when the term itself is demanded."""
+        rule = self.output_bound
+        if rule is SizeBound.ANTIHYDRA:
+            if query.index > self._integer_field(
+                query, "max_steps"
+            ) or 4 + query.index > self._integer_field(query, "max_state_bits"):
+                raise BudgetExhausted("Antihydra source execution budget exceeded")
+        if rule not in (SizeBound.MULTIPLY_REVERSE, SizeBound.XOR):
+            return
+        # XOR fallback steps are not a hard cap on certified source actions.
+        if rule is SizeBound.MULTIPLY_REVERSE and query.index > self._integer_field(
+            query, "max_steps"
+        ):
+            raise BudgetExhausted("generation exceeds its step budget (--max-steps)")
+        if self._integer_field(query, "seed").bit_length() > self._integer_field(
+            query, "max_state_bits"
+        ):
+            raise BudgetExhausted(
+                "source exceeds its state-bit budget (--max-state-bits)"
+            )
+
     def _validate_output_limit(self, request: QueryRequest) -> None:
         presentation = request.presentation
         if (
@@ -699,6 +726,7 @@ class FamilySpec:
             or presentation.format is OutputFormat.SYMBOLIC
         ):
             return
+        self._validate_term_source(request.execution)
         if self._size_exceeds(
             request.execution, self.output_bound, presentation.max_output_bits
         ):
@@ -716,12 +744,31 @@ class FamilySpec:
             return query.index > limit
         if rule is SizeBound.SEED:
             return FamilySpec._integer_field(query, "seed").bit_length() > limit
-        if rule is SizeBound.COLLATZ_SEED_AT_ZERO:
+        if rule is SizeBound.COLLATZ:
+            # Every physical tick leaves at least half the incoming value.
+            seed = FamilySpec._integer_field(query, "seed")
+            return (seed - 1).bit_length() > query.index and (
+                1 + ((seed - 1) >> query.index)
+            ).bit_length() > limit
+        if rule in (SizeBound.MULTIPLY_REVERSE, SizeBound.XOR):
+            seed = FamilySpec._integer_field(query, "seed")
+            if not query.index:
+                return seed.bit_length() > limit
+            # Stripping trailing zeros preserves positivity.
             return (
-                FamilySpec._integer_field(query, "seed").bit_length()
-                if query.index == 0
-                else 0
-            ) > limit
+                rule is SizeBound.MULTIPLY_REVERSE
+                and seed > 0
+                and (
+                    FamilySpec._integer_field(query, "multiplier").bit_length() > limit
+                )
+            )
+        if rule is SizeBound.LUCAS:
+            return FamilySpec._integer_field(query, "spacing") * query.index + 1 > limit
+        if rule is SizeBound.COMMA:
+            return (20).bit_length() > limit
+        if rule is SizeBound.ANTIHYDRA:
+            # From H=8, floor(3H/2) increases by at least four.
+            return (8 + 4 * query.index).bit_length() > limit
         if rule is SizeBound.PRIME_UPPER:
             start = max(2, FamilySpec._integer_field(query, "start"))
             return (start + query.index).bit_length() > limit
