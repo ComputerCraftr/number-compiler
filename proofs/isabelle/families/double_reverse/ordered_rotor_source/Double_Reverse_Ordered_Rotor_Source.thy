@@ -6,6 +6,176 @@ text \<open>The two-cell five-reverse rotor is an interior response, not a
 certificate for either physical fringe. Source agreement is required over
 each complete causal interval before applying it to an issued source.\<close>
 
+text \<open>Four updates with the physical zero inlet erase an admitted
+base-100 cell. This is a finite cell law; it does not identify native code
+or assert future source admission.\<close>
+
+lemma reflected_H_zero_inlet_four:
+  assumes factor: "m = 2 \<or> m = 5" and cell: "c < 100"
+  shows "reflected_H_cell m 0 (reflected_H_cell m 0
+    (reflected_H_cell m 0 (reflected_H_cell m 0 c))) = 0"
+proof -
+  let ?F = "reflected_H_cell m 0"
+  let ?q = "10 div m"
+  let ?D = "\<lambda>x::nat. (m * (x mod ?q)) div ?q"
+  have short: "?D x < 10 \<and> ?D (?D x) = 0" for x
+  proof -
+    have r: "x mod ?q < ?q" by (rule mod_less_divisor) (use factor in auto)
+    have bound: "(k * y) div (10 div k) < 10 \<and>
+        (k * (((k * y) div (10 div k)) mod (10 div k))) div (10 div k) = 0"
+      if "k=2 \<or> k=5" "y < 10 div k" for y k :: nat
+    proof (cases "k = 2")
+      case True
+      have y: "y < 5" using that(2) True by simp
+      have small: "(2*y) div 5 < 2" using y by arith
+      have reduced: "((2*y) div 5) mod 5 = (2*y) div 5" by (rule mod_less) (use small in arith)
+      have zero: "(2 * ((2*y) div 5)) div 5 = 0" using small by arith
+      have le: "(2*y) div 5 < 10" using small by arith
+      show ?thesis by (simp add: True le reduced zero)
+    next
+      case False
+      have five: "k = 5" using that(1) False by simp
+      have "y < 2" using that(2) five by simp
+      then have "y = 0 \<or> y = 1" by arith
+      then show ?thesis using five by auto
+    qed
+    show ?thesis by (rule bound[OF factor r])
+  qed
+  have low: "?F x mod 10 = ?D (x mod 10)" for x
+  proof -
+    have reduced: "?D (x mod 10) mod 10 = ?D (x mod 10)"
+      by (rule mod_less[OF conjunct1[OF short]])
+    show ?thesis
+      by (simp add: reflected_H_cell_def reflected_H_pair_def reflected_H_pair_parts_def
+          Let_def reduced add.assoc[symmetric])
+  qed
+  have high: "?F (10 * y) = 10 * ?D y" for y
+    by (simp add: reflected_H_cell_def reflected_H_pair_def reflected_H_pair_parts_def Let_def)
+  have cleared: "?F (?F c) mod 10 = 0" by (simp only: low conjunct2[OF short])
+  have split: "?F (?F c) = 10 * (?F (?F c) div 10)"
+    using div_mult_mod_eq[of "?F (?F c)" 10] cleared by (simp add: mult.commute)
+  show ?thesis
+    by (subst split) (simp only: high conjunct2[OF short] mult_zero_right)
+qed
+
+lemma reflected_H_zero_inlet_zero:
+  assumes "m = 2 \<or> m = 5"
+  shows "reflected_H_cell m 0 0 = 0"
+  using assms by (auto simp: reflected_H_cell_def reflected_H_pair_def
+      reflected_H_pair_parts_def Let_def)
+
+lemma reflected_H_cell_base100:
+  assumes "m = 2 \<or> m = 5" "previous < 100" "current < 100"
+  shows "reflected_H_cell m previous current < 100"
+proof -
+  let ?q = "10 div m"
+  have digit: "m * (a mod ?q) + b div ?q < 10" if "b < 10" for a b :: nat
+  proof -
+    have combine: "k*r + d < 10" if "r < q" "d < k" "k*q = 10" for k r d q :: nat
+    proof -
+      have "k*r + d < k * Suc r" using that(2) by simp
+      also have "... \<le> k*q" by (rule mult_left_mono) (use that(1) in simp_all)
+      finally show ?thesis using that(3) by simp
+    qed
+    have rem: "a mod ?q < ?q" by (rule mod_less_divisor) (use assms(1) in auto)
+    have carry: "b div ?q < m"
+    proof (cases "m=2")
+      case True then show ?thesis using that by (simp; arith)
+    next
+      case False
+      then have "m=5" using assms(1) by simp
+      then show ?thesis using that by (simp; arith)
+    qed
+    show ?thesis by (rule combine[OF rem carry]) (use assms(1) in auto)
+  qed
+  let ?before = "m * (previous div 10 mod ?q) + previous mod 10 div ?q"
+  let ?first = "m * (current mod 10 mod ?q) + previous div 10 div ?q"
+  let ?second = "m * (current div 10 mod ?q) + current mod 10 div ?q"
+  have first: "?first < 10" by (rule digit) (use assms(2) in arith)
+  have second: "?second < 10" by (rule digit) simp
+  have low: "m * (?before mod ?q) + ?first div ?q < 10" by (rule digit[OF first])
+  have high: "m * (?first mod ?q) + ?second div ?q < 10" by (rule digit[OF second])
+  have pack: "(b+a) + 10*(d+c) < 100" if "a+b < 10" "c+d < 10"
+    for a b c d :: nat using that by arith
+  show ?thesis
+    unfolding reflected_H_cell_def reflected_H_pair_def reflected_H_pair_parts_def
+      Let_def fst_conv snd_conv
+    by (rule pack[OF low high])
+qed
+
+text \<open>The trajectory stores only the cells left of a moving frontier.
+The new frontier cell is an admitted source cell; the zero outside the low
+end is supplied by the physical inlet, never by an uninitialized array slot.\<close>
+
+theorem reflected_zero_inlet_causal_prefix:
+  fixes cells :: "nat \<Rightarrow> nat \<Rightarrow> nat"
+  assumes factor: "m = 2 \<or> m = 5" and width: "0 < width"
+    and initial: "\<And>j. j < width \<Longrightarrow> cells 0 j < 100"
+    and frontier: "\<And>t. cells (Suc t) (width+t) < 100"
+    and step: "\<And>t j. j < width+t \<Longrightarrow>
+      cells (Suc t) j = reflected_H_cell m
+        (if j = 0 then 0 else cells t (j-1)) (cells t j)"
+    and elapsed: "4 * (Suc j) \<le> t"
+  shows "cells t j = 0"
+proof -
+  have bounded: "\<And>j. j < width+t \<Longrightarrow> cells t j < 100" for t
+  proof (induction t)
+    case 0
+    then show ?case using initial by simp
+  next
+    case (Suc t)
+    fix j assume in_range: "j < width + Suc t"
+    show "cells (Suc t) j < 100"
+    proof (cases "j < width+t")
+      case True
+      have current: "cells t j < 100" by (rule Suc.IH[OF True])
+      have previous: "(if j = 0 then 0 else cells t (j-1)) < 100"
+      proof (cases "j=0")
+        case True then show ?thesis by simp
+      next
+        case False
+        have "j-1 < width+t" using True by simp
+        then show ?thesis using Suc.IH False by simp
+      qed
+      show ?thesis unfolding step[OF True]
+        by (rule reflected_H_cell_base100[OF factor previous current])
+    next
+      case False
+      have "j = width+t" using in_range False by simp
+      then show ?thesis using frontier[of t] by simp
+    qed
+  qed
+  have cleared: "\<And>t. 4 * Suc j \<le> t \<Longrightarrow> cells t j = 0" for j
+  proof (induction j)
+    case 0
+    fix t assume enough: "4 * Suc 0 \<le> t"
+    let ?u = "t - 4"
+    have final: "t = Suc (Suc (Suc (Suc ?u)))" using enough by arith
+    have start: "cells ?u 0 < 100" by (rule bounded) (use width in simp)
+    have transitions: "cells (Suc v) 0 = reflected_H_cell m 0 (cells v 0)" for v
+      using step[where t=v and j=0] width by simp
+    show "cells t 0 = 0"
+      by (subst final, simp only: transitions reflected_H_zero_inlet_four[OF factor start])
+  next
+    case (Suc j)
+    fix t assume enough: "4 * Suc (Suc j) \<le> t"
+    let ?u = "t - 4"
+    have final: "t = Suc (Suc (Suc (Suc ?u)))" using enough by arith
+    have ready: "4 * Suc j \<le> ?u" using enough by arith
+    have start: "cells ?u (Suc j) < 100" by (rule bounded) (use ready width in arith)
+    have transition: "cells (Suc v) (Suc j) = reflected_H_cell m 0 (cells v (Suc j))"
+      if "?u \<le> v" for v
+    proof -
+      have inside: "Suc j < width+v" using width ready that by arith
+      have zero: "cells v j = 0" by (rule Suc.IH) (use ready that in arith)
+      show ?thesis using step[where t=v and j="Suc j", OF inside] zero by simp
+    qed
+    show "cells t (Suc j) = 0"
+      by (subst final, simp add: transition reflected_H_zero_inlet_four[OF factor start])
+  qed
+  show ?thesis by (rule cleared[OF elapsed])
+qed
+
 definition reflected_five_rotor :: "int \<Rightarrow> nat" where
   "reflected_five_rotor position = (if even position then 15 else 84)"
 
@@ -298,7 +468,9 @@ proof -
 qed
 
 ML \<open>
-  val checked = @{thms reflected_five_rotor_step reflected_five_rotor_nonidentity
+  val checked = @{thms reflected_H_zero_inlet_four reflected_H_zero_inlet_zero reflected_H_cell_base100
+    reflected_zero_inlet_causal_prefix
+    reflected_five_rotor_step reflected_five_rotor_nonidentity
     reflected_five_rotor_iter reflected_cell_iter_interval_cong
     reflected_five_rotor_source_faces reflected_five_rotor_source_faces_join
     reflected_rotating_inlet_iter reflected_periodic_word_checked_step
