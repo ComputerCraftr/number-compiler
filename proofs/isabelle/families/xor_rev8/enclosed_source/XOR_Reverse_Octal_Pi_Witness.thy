@@ -1,10 +1,9 @@
 theory XOR_Reverse_Octal_Pi_Witness
-  imports XOR_Reverse_Octal_Enclosed_Source.XOR_Reverse_Octal_Enclosed_Source
+  imports XOR_Reverse_Octal_Enclosed_Source
 begin
 
-text \<open>The shared Machin issuer checks the scaled cell once. The two
-captured records below exercise the distinct XOR carry and marker checks
-at start zero and count one. They do not verify the executable producer.\<close>
+text \<open>Both multipliers consume the same checked Machin cell. The issuer
+constructs the two witnesses at start zero and count one.\<close>
 
 text \<open>This finite producer is checked by the existing issuer core. It
 constructs a proposal from an already authenticated encoded floor; the
@@ -84,51 +83,54 @@ proof -
   show "(34661276924282184::int) div int 16777216 = 34661276924282360 div int 16777216" by simp
 qed
 
+lemma octal_pi_120_producer_fields:
+  "\<exists>w. octal_witness_produce 2 2065973098 3 8 0 1 1 = Some w \<and>
+    whole_lsd w = [3,7,1] \<and> fraction_msd w = [1,1,0,3,7,5,5,2] \<and>
+    lower_prefix_msd w = [2] \<and> band_pairs w = [(1,6)] \<and> returned_digits w = [5]"
+  "\<exists>w. octal_witness_produce 3 2065973098 3 8 0 1 1 = Some w \<and>
+    whole_lsd w = [3,7,1] \<and> fraction_msd w = [1,1,0,3,7,5,5,2] \<and>
+    lower_prefix_msd w = [4] \<and> band_pairs w = [(0,2)] \<and> returned_digits w = [7]"
+  by (simp_all add: octal_witness_produce_def octal_issuer_core_def octal_issuer_encoded_def
+      octal_encode_def octal_issuer_reflected_def octal_issuer_first_def
+      octal_product_digit_def octal_carry_step_def octal_issuer_upt_one octal_issuer_upt_three
+      upt_conv_Cons list_all_iff Let_def)
+
 definition octal_pi_120_witness2 :: octal_issuer_witness where
-  "octal_pi_120_witness2 =
-    \<lparr>whole_lsd = [3,7,1], fraction_msd = [1,1,0,3,7,5,5,2],
-      first_product_lsd = [2,6,7,2], lower_prefix_msd = [2],
-      band_pairs = [(1,6)], returned_digits = [5], incoming_carry = 0\<rparr>"
+  "octal_pi_120_witness2 = (SOME w. octal_witness_produce 2 2065973098 3 8 0 1 1 = Some w)"
 
 definition octal_pi_120_witness3 :: octal_issuer_witness where
-  "octal_pi_120_witness3 = octal_pi_120_witness2
-    \<lparr>first_product_lsd := [3,5,3,4], lower_prefix_msd := [4],
-      band_pairs := [(0,2)], returned_digits := [7], incoming_carry := 1\<rparr>"
-
-lemma octal_pi_120_decode:
-  "octal_issuer_decode_check (octal_issuer_encoded octal_pi_120_witness2)
-    (rev (fraction_msd octal_pi_120_witness2) @ whole_lsd octal_pi_120_witness2)"
-  "octal_issuer_decode_check (octal_issuer_encoded octal_pi_120_witness3)
-    (rev (fraction_msd octal_pi_120_witness3) @ whole_lsd octal_pi_120_witness3)"
-  by (simp_all add: octal_pi_120_witness2_def octal_pi_120_witness3_def
-    octal_issuer_encoded_def octal_encode_def)
-
-lemma octal_pi_120_product:
-  "octal_issuer_product_check 2 0
-    (rev (whole_lsd octal_pi_120_witness2) @ fraction_msd octal_pi_120_witness2)
-    (first_product_lsd octal_pi_120_witness2)"
-  "octal_issuer_product_check 3 0
-    (rev (whole_lsd octal_pi_120_witness3) @ fraction_msd octal_pi_120_witness3)
-    (first_product_lsd octal_pi_120_witness3)"
-  by (simp_all add: octal_pi_120_witness2_def octal_pi_120_witness3_def
-    octal_product_digit_def octal_carry_step_def)
-
-lemma octal_pi_120_core:
-  "octal_issuer_core 2 0 1 octal_pi_120_witness2"
-  "octal_issuer_core 3 0 1 octal_pi_120_witness3"
-  using octal_pi_120_decode octal_pi_120_product
-  by (simp_all add: octal_issuer_core_def octal_pi_120_witness2_def octal_pi_120_witness3_def
-    octal_issuer_encoded_def octal_encode_def octal_issuer_reflected_def octal_issuer_first_def
-    octal_product_digit_def octal_carry_step_def octal_issuer_upt_one list_all_iff Let_def)
+  "octal_pi_120_witness3 = (SOME w. octal_witness_produce 3 2065973098 3 8 0 1 1 = Some w)"
 
 lemma octal_pi_120_produced:
   "octal_witness_produce 2 2065973098 3 8 0 1 1 = Some octal_pi_120_witness2"
   "octal_witness_produce 3 2065973098 3 8 0 1 1 = Some octal_pi_120_witness3"
-  using octal_pi_120_core
-  by (simp_all add: octal_witness_produce_def octal_pi_120_witness2_def octal_pi_120_witness3_def
-      octal_issuer_encoded_def octal_encode_def octal_issuer_reflected_def octal_issuer_first_def
-      octal_product_digit_def octal_carry_step_def octal_issuer_upt_one octal_issuer_upt_three
-      upt_conv_Cons Let_def)
+  unfolding octal_pi_120_witness2_def octal_pi_120_witness3_def
+  by (rule someI_ex; use octal_pi_120_producer_fields in blast)+
+
+lemma octal_pi_120_fields:
+  "whole_lsd octal_pi_120_witness2 = [3,7,1]"
+  "fraction_msd octal_pi_120_witness2 = [1,1,0,3,7,5,5,2]"
+  "lower_prefix_msd octal_pi_120_witness2 = [2]"
+  "band_pairs octal_pi_120_witness2 = [(1,6)]"
+  "returned_digits octal_pi_120_witness2 = [5]"
+  "whole_lsd octal_pi_120_witness3 = [3,7,1]"
+  "fraction_msd octal_pi_120_witness3 = [1,1,0,3,7,5,5,2]"
+  "lower_prefix_msd octal_pi_120_witness3 = [4]"
+  "band_pairs octal_pi_120_witness3 = [(0,2)]"
+  "returned_digits octal_pi_120_witness3 = [7]"
+  using octal_pi_120_producer_fields octal_pi_120_produced by auto
+
+lemma octal_pi_120_core:
+  "octal_issuer_core 2 0 1 octal_pi_120_witness2"
+  "octal_issuer_core 3 0 1 octal_pi_120_witness3"
+  using octal_witness_produce_checked(2)[OF octal_pi_120_produced(1)]
+    octal_witness_produce_checked(2)[OF octal_pi_120_produced(2)] by blast+
+
+lemma octal_pi_120_encoded:
+  "octal_issuer_encoded octal_pi_120_witness2 = 2065973098"
+  "octal_issuer_encoded octal_pi_120_witness3 = 2065973098"
+  using octal_witness_produce_checked(1)[OF octal_pi_120_produced(1)]
+    octal_witness_produce_checked(1)[OF octal_pi_120_produced(2)] by blast+
 
 lemmas octal_pi_120_checked = machin_octal_checked_source[
   where extra=8 and scale=281474976710656 and divisor=16777216 and offset=120
@@ -144,8 +146,7 @@ proof -
     "octal_issuer_source_digits octal_pi_120_witness3 (120 + pi) (octal_integer_digit (120 + pi))"
     using octal_pi_120_checked(1)[OF _ _ octal_pi_120_core(1)]
       octal_pi_120_checked(1)[OF _ _ octal_pi_120_core(2)]
-    by (simp_all add: eight octal_pi_120_witness2_def octal_pi_120_witness3_def
-      octal_issuer_encoded_def octal_encode_def)
+    by (simp_all add: eight octal_pi_120_fields octal_pi_120_encoded)
 qed
 
 lemma octal_pi_120_issued_band:
@@ -166,20 +167,20 @@ proof -
       (octal_fixed_reflect 3 (octal_first_xor_sheet 2 3
         (octal_source_sheet (120 + pi) 3 (octal_integer_digit (120 + pi))))) 0 1 [2] [(1,6)] [5] = Some [5]"
     using octal_issuer_checked_band_transfer[OF octal_pi_120_core(1) binding2]
-    by (simp add: octal_pi_120_witness2_def three)
+    by (simp add: octal_pi_120_fields three)
   show "octal_checked_issued_band 3
       (octal_first_xor_sheet 3 3 (octal_source_sheet (120 + pi) 3 (octal_integer_digit (120 + pi))))
       (octal_fixed_reflect 3 (octal_first_xor_sheet 3 3
         (octal_source_sheet (120 + pi) 3 (octal_integer_digit (120 + pi))))) 0 1 [4] [(0,2)] [7] = Some [7]"
     using octal_issuer_checked_band_transfer[OF octal_pi_120_core(2) binding3]
-    by (simp add: octal_pi_120_witness2_def octal_pi_120_witness3_def three)
+    by (simp add: octal_pi_120_fields three)
 qed
 
 lemma octal_pi_120_produced_outputs:
   "map_option returned_digits (octal_witness_produce 2 2065973098 3 8 0 1 1) = Some [5]"
   "map_option returned_digits (octal_witness_produce 3 2065973098 3 8 0 1 1) = Some [7]"
   using octal_pi_120_produced
-  by (simp_all add: octal_pi_120_witness2_def octal_pi_120_witness3_def)
+  by (simp_all add: octal_pi_120_fields)
 
 lemma octal_pi_120_produced_wrong_output:
   "map_option returned_digits (octal_witness_produce 2 2065973098 3 8 0 1 1) \<noteq> Some [6]"
@@ -201,7 +202,7 @@ lemma octal_pi_120_reversed_marker:
   "floor ((8::real)^8 * (120 + pi)) \<noteq>
     int (octal_issuer_encoded (octal_pi_120_witness2\<lparr>whole_lsd := [1,7,3]\<rparr>))"
   using octal_pi_120_eight_place_floor
-  by (simp add: octal_pi_120_witness2_def octal_issuer_encoded_def octal_encode_def)
+  by (simp add: octal_pi_120_fields octal_issuer_encoded_def octal_encode_def)
 
 lemma octal_pi_120_wrong_prefix:
   "floor ((8::real)^8 * (120 + pi)) \<noteq> (2065973099::int)"
@@ -211,7 +212,7 @@ ML \<open>
   val checked = @{thms octal_witness_product_checked octal_witness_produce_def octal_witness_produce_checked
     octal_witness_produce_rejects_empty octal_witness_produce_rejects_factor octal_pi_120_cell octal_pi_120_checked octal_pi_120_source octal_pi_120_eight_place_floor
     octal_pi_120_witness2_def octal_pi_120_witness3_def
-    octal_pi_120_decode octal_pi_120_product octal_pi_120_core octal_pi_120_produced
+    octal_pi_120_producer_fields octal_pi_120_fields octal_pi_120_encoded octal_pi_120_core octal_pi_120_produced
     octal_pi_120_issued_band octal_pi_120_produced_outputs octal_pi_120_produced_wrong_output
     octal_pi_120_reversed_marker octal_pi_120_wrong_prefix};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
