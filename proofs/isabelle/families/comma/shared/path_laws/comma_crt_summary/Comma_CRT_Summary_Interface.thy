@@ -42,7 +42,6 @@ lemma comma_summary_clock_next_exact:
   by (simp add: comma_summary_clock_next_def comma_summary_clock_of_def
       mod_add_left_eq mod_mod_cancel mod_Suc_eq)
 
-
 lemma comma_summary_clock_advance:
   "(comma_summary_clock_next ^^ k) (comma_summary_clock_of p) =
     comma_summary_clock_of (p + k)"
@@ -278,7 +277,6 @@ theorem comma_summary_graph_exact:
     (comma_graph_summary_height summary s) (comma_graph_summary_terminal summary s)"
   by (rule comma_decade_summary_recurrence_sound[OF
     comma_summary_graph_recurrence[OF assms(1,2)] assms(3)])
-
 
 ML \<open>
   val checked = @{thms comma_summary_clock_of_admitted comma_summary_clock_succ

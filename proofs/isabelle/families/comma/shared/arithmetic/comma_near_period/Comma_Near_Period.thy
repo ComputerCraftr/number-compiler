@@ -182,7 +182,6 @@ proof -
   show ?thesis using inner by (simp only: mod_add_left_eq)
 qed
 
-
 lemma comma_near_decisive_iff:
   assumes "1\<le>f" "f\<le>9" "1\<le>h" "h\<le>540"
   shows "comma_near_decisive f h \<longleftrightarrow>
@@ -238,7 +237,6 @@ proof -
     by (simp only: displacement next_disp)
 qed
 
-
 lemma comma_near_phase_tail:
   "comma_phase_digit f ((d+f) mod 10) n=comma_phase_digit f d (Suc n)"
   by (simp add: comma_phase_digit_def mod_add_left_eq mod_add_right_eq algebra_simps)
@@ -258,7 +256,6 @@ next
     by (simp add: comma_period_displacement_succ comma_near_phase_tail
       add.assoc)
 qed
-
 
 text \<open>The Near prefix relation is an exact restriction of the fixed-sector
 displacement. This generic chart fact is shared by the source producer and
@@ -330,7 +327,6 @@ next
     by (simp add: comma_phase_digit_def)
   show ?case using step_formula(2) tail_exact displacement fits by arith
 qed
-
 
 ML \<open>
   val _ = if null (Thm_Deps.all_oracles

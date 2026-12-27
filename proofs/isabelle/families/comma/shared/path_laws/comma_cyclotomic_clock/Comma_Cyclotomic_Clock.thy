@@ -194,7 +194,6 @@ proof -
   show ?thesis using rotation step3 by (simp only: step3 rotation)
 qed
 
-
 text \<open>Only the three small CRT bases are checked concretely. The arbitrary
 occurrence and shift are transported symbolically; no endpoint rows are stored.\<close>
 

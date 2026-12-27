@@ -114,7 +114,6 @@ proof -
   show ?thesis by (simp only: comma_coprime_residue_pair[OF independent] zeros; simp)
 qed
 
-
 lemma comma_frobenius_core_multiplicative_lift:
   fixes h c v t :: nat
   assumes positive: "0<h" and primary: "h dvd 10^v"
@@ -162,7 +161,6 @@ definition comma_core_lift_admitted :: "nat \<Rightarrow> bool" where
 text \<open>This is only the small arithmetic lift catalog. It contains no
 source trajectories, branch choices, rank certificates or full clock table.
 The primary lift and full physical displacement remain occurrence data.\<close>
-
 
 lemma comma_core_lift_parameters:
   "comma_core_primary 60=20" "comma_core_modulus 60=3"
@@ -265,7 +263,6 @@ definition comma_core_power_residue :: "nat \<Rightarrow> nat \<Rightarrow> nat"
     t=(r+924-5) mod comma_core_period c
     in h*((seed*mod_exp (10::nat) t c) mod c))"
 
-
 lemma comma_core_power_residue_refines:
   assumes catalog: "P\<in>comma_cycle_displacements"
   shows "comma_core_power_residue P r=comma_power_residue P r"
@@ -295,7 +292,6 @@ proof -
       Let_def mod_exp_def exponent_five)
   show ?thesis by (simp only: old new lifted)
 qed
-
 
 lemma comma_core_power_fixed_period:
   assumes "comma_core_period (comma_core_modulus P)=1"

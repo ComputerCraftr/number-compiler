@@ -476,7 +476,6 @@ proof -
   qed
 qed
 
-
 ML \<open>
   val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
     "semantic boundary response"
@@ -488,7 +487,5 @@ ML \<open>
       comma_semantic_weighted_macro_unique comma_semantic_weighted_round_terminal
       comma_decade_exact_summary_weighted comma_semantic_macro_has_weight};
 \<close>
-
-
 
 end

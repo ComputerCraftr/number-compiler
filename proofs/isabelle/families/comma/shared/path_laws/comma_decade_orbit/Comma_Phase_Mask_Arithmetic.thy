@@ -51,7 +51,6 @@ proof -
     done
 qed
 
-
 text \<open>A guard certificate covers every bit position, including zero
 high bits. Binary concatenation repeats one short period; it does not execute
 a predicate at each of the 924 phases. Positive shift is the established
@@ -229,7 +228,6 @@ lemma comma_guard_take_one_numeral:
   "take_bit 1 (numeral (Num.Bit1 k) :: nat) = 1"
   by (simp_all only: One_nat_def take_bit_Suc_bit0 take_bit_Suc_bit1
       take_bit_0 mult_zero_left add_0_left)
-
 
 ML \<open>
   val _ = if null (Thm_Deps.all_oracles

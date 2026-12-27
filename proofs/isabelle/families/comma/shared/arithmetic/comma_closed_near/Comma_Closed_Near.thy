@@ -453,7 +453,6 @@ proof -
   show "comma_near_decisive f t" using facts by blast
 qed
 
-
 ML \<open>
   val _ = if null (Thm_Deps.all_oracles
     @{thms comma_near_residual_certificate comma_near_residual_maximal

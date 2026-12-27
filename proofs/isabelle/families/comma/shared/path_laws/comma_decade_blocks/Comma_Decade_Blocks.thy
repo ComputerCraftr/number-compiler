@@ -111,7 +111,6 @@ text \<open>The B5 result is conditional on the concrete all-state layer check.
 The definitions above do not assert that check succeeds, nor a work bound for
 an evaluator that recursively expands these function applications.\<close>
 
-
 ML \<open>
   val _ = if null (Thm_Deps.all_oracles
     @{thms comma_decade_base_layer_correct comma_decade_layer_lookup_correct

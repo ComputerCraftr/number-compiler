@@ -3,8 +3,7 @@
 structure Comma_Sector_Guards =
 struct
   datatype numeric_operator = And_Num | Or_Num
-  structure Pattern_Table = Table
-  (
+  structure Pattern_Table = Table (
     type key = int * int * int
     fun ord ((a, b, c), (d, e, f)) =
       prod_ord int_ord (prod_ord int_ord int_ord) ((a, (b, c)), (d, (e, f)))

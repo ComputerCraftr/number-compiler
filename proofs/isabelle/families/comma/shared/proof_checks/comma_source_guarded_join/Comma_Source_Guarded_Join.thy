@@ -147,7 +147,6 @@ next
   qed
 qed
 
-
 ML \<open>
   val checked = @{thms comma_guard_rotate_phase_bit comma_guarded_receiver_point comma_guarded_join_point};
   val _ = Comma_Proof_Dependency_Audit.require_paths @{context}

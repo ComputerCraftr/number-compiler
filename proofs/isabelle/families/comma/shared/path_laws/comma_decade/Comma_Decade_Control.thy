@@ -177,7 +177,6 @@ lemma comma_round_next_delta:
     (auto simp: comma_round_crossing_def comma_finite_step_def
       comma_weighted_step_def Let_def split: if_splits)
 
-
 text \<open>Counts are canonical chart steps, not literal ticks. Terminal
 inspection consumes one chart operation but is not a Next edge, and
 consumes zero literal ticks. The invalid convention below excludes the
@@ -338,7 +337,6 @@ proof -
   show ?thesis using shape by (auto simp: add_Suc_right)
 qed
 
-
 lemma comma_round_close_crossing_phase:
   assumes close: "comma_round_close r p = (n,t,Comma_Round_Cross q)"
     and valid: "comma_round_admitted p"
@@ -348,7 +346,6 @@ lemma comma_round_close_crossing_phase:
   using comma_round_close_crossing_shape[OF close]
     comma_round_close_delta[OF close valid]
   by auto
-
 
 lemma comma_round_crossing_next_normalized:
   assumes close: "comma_round_close r p = (n,t,Comma_Round_Cross q)"
@@ -365,7 +362,6 @@ proof -
     using x comma_round_close_phase_normalized[of r 1 "Suc (comma_round_delta p)" x]
     by (auto simp: add_Suc_right)
 qed
-
 
 datatype comma_decade_state = Comma_Decade nat nat
 

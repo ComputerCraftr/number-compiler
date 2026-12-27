@@ -648,7 +648,6 @@ definition comma_entry_row_locator ::
               (comma_port_low f active+10*residual)))
       else None)"
 
-
 definition comma_entry_stored_tree_locator ::
   "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> (nat\<times>nat\<times>nat) option" where
   "comma_entry_stored_tree_locator f d eta =
@@ -743,7 +742,6 @@ proof -
         payload prod.case)
   show thesis by (rule that[OF payload lower upper exact])
 qed
-
 
 ML_file "entry_port_fixed_facts.ML"
 

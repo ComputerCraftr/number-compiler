@@ -39,7 +39,6 @@ lemma comma_finite_period_fast_correct:
   using comma_finite_period_fast_checked assms
   by (auto simp: list_all_iff)
 
-
 text \<open>Every table entry is checked against an existing closed modular-power
 lemma. Execution uses the table and a short phase remainder only.\<close>
 

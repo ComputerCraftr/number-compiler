@@ -257,7 +257,6 @@ lemma comma_near_germ_first_event:
   using comma_near_germ_refines[OF assms]
   by (simp_all add: comma_near_decisive_def comma_near_event_def)
 
-
 text \<open>The sector combines one already-powered Entry with the cached Near
 closure. Its weight descriptor contains at most one Entry affine weight and
 a unit-edge count. No internal chart list is published.\<close>
@@ -487,7 +486,6 @@ qed
 ML \<open>
   val _ = Comma_Run_Germ_Profile.report "sector-control-expand submitted"
 \<close>
-
 
 fun comma_sector_number :: "comma_finite_position \<Rightarrow> nat" where
   "comma_sector_number (Comma_Entry f d x)=f"

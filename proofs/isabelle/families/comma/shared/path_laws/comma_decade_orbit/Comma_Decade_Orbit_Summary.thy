@@ -53,7 +53,6 @@ proof -
       [OF controls summary])
 qed
 
-
 ML \<open>
   val published = @{thms
     comma_semantic_future_exact_summary_control_transport

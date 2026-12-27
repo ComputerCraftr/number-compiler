@@ -31,7 +31,6 @@ definition comma_boundary_summary_semantics ::
       | (n,t,Comma_Round_Cross (Comma_Near f d h)) \<Rightarrow> False
       | (n,t,Comma_Round_Invalid) \<Rightarrow> False))"
 
-
 lemma comma_boundary_summary_semantics_valid:
   assumes "comma_boundary_summary_semantics q outcome"
   shows "comma_boundary_valid q"

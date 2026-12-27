@@ -92,7 +92,6 @@ proof (intro allI impI)
     by (cases "action phase"; cases out) simp_all
 qed
 
-
 text \<open>Each level is one shared finite vector of source classes. A
 foreign child is represented by an explicit Invalid row. Level k composes
 an ordered span of 2^k decades.\<close>
@@ -114,7 +113,6 @@ lemma comma_guarded_source_level_size:
 lemma comma_guarded_invalid_rows_exact:
   "comma_guarded_rows_exact comma_guarded_invalid_rows (\<lambda>_. Comma_Guarded_Invalid)"
   by (simp add: comma_guarded_rows_exact_def comma_guarded_invalid_rows_def bit_mask_iff)
-
 
 fun comma_guarded_source_action :: "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> comma_guarded_decade" where
   "comma_guarded_source_action 0 cid phase =

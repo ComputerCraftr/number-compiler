@@ -76,7 +76,6 @@ proof -
   qed
 qed
 
-
 lemma comma_guard_fold_sum:
   assumes pos: "period>0"
   shows "fold (\<lambda>j. set_bit (slot+j*period)) [0..<n] (0::nat) =
@@ -142,8 +141,6 @@ qed
 
 declare comma_guard_residue_def [code drop]
 declare comma_guard_residue_geometric [code]
-
-
 
 text \<open>For one authenticated local clock, the support intersection selects
 exactly one slot at every supported receiving phase. This is a partition, not

@@ -221,7 +221,6 @@ next
     by (rule comma_decade_finishes.crossing[OF crossing.hyps(1) crossing.IH])
 qed
 
-
 text \<open>Live states retain the transported occurrence phase. Stops retain
 exact crossing count and terminal kind. Invalid admission and nonzero terminal
 deltas fail closed; neither is supplied by a candidate rank.\<close>
@@ -379,7 +378,6 @@ proof -
   then show ?thesis using bound by (intro exI[of _ "Suc h"]) simp
 qed
 
-
 lemma comma_decade_block_run_live_helix:
   assumes valid: "comma_decade_admitted (Comma_Decade r x)"
     and live: "comma_decade_block_run n (Comma_Decade r x)=Comma_Block_Live (Comma_Decade r' x')"
@@ -499,7 +497,6 @@ next
     by (rule crossing.IH[OF admitted]) (use crossing.prems(2) D in simp)
   show ?case by (simp add: D atom tail)
 qed
-
 
 lemma comma_decade_exact_summary_block_live:
   assumes summary: "comma_decade_exact_summary s h tau"

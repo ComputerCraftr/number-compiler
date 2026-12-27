@@ -3,7 +3,6 @@ theory Comma_Chart_Fragment
     Comma_Literal_Unique.Comma_Literal_Unique
 begin
 
-
 text \<open>Partial selection within an admitted Entry block.  A selected
 literal index is split into complete cyclic phases and a remainder smaller
 than one phase; the latter is at most nine edges.\<close>
@@ -146,8 +145,6 @@ proof -
   show "comma_literal_path j k (comma_fixed_iter f j k)"
     using comma_fixed_iter_literal_path[OF edges] bound by blast
 qed
-
-
 
 text \<open>A chart fragment has an exact literal point at every position in
 its emitted weight.  The Entry case uses the proved phase-cycle formula;
@@ -357,7 +354,6 @@ next
     by (simp add: Comma_Near)
 qed
 
-
 lemma comma_source_chart_step_unique:
   assumes exponent: "5 \<le> p"
     and step: "comma_weighted_step (p mod 924) source =
@@ -440,7 +436,6 @@ proof -
   show ?thesis using points refined
     by (simp add: comma_chart_step_refined_def Let_def)
 qed
-
 
 ML \<open>
   val _ = if null (Thm_Deps.all_oracles
