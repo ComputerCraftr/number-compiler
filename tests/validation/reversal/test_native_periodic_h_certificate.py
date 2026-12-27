@@ -1,6 +1,7 @@
 """Source-issued ordered H periods retain both physical phases."""
 
-from types import SimpleNamespace
+from fractions import Fraction
+from types import FrameType, SimpleNamespace
 from typing import cast
 
 import pytest
@@ -9,24 +10,27 @@ from number_compiler import kernels
 from number_compiler.arithmetic.carry.ordered_radix_response import OrderedRadixResponse
 from number_compiler.resources.budget_exhausted import BudgetExhausted
 from number_compiler.sequences.double_reverse import open_h_pair, periodic_h_response
+from number_compiler.sequences.double_reverse.radix_window import root_even_band
 from tests.validation.reversal.installed_native_periodic_h_fixture import read
 
 
 def test_two_phase_h_action_checks_source_and_both_boundaries() -> None:
     tail = bytes((9, 4) * 5)
     expected = bytes(24) + bytes((9, 4, 9, 4))
-    assert periodic_h_response.two_phase_response(tail, 30, 6, 14, 2) == expected
+    assert periodic_h_response.bounded_motif_response(tail, 30, 6, 14, 2) == expected
     damaged = tail[:-1] + bytes((5,))
-    assert periodic_h_response.two_phase_response(damaged, 30, 6, 14, 2) is None
+    assert periodic_h_response.bounded_motif_response(damaged, 30, 6, 14, 2) is None
     # Equal digit sum is not ordered source/phase authority.
     assert (
-        periodic_h_response.two_phase_response(bytes((8, 5) * 5), 30, 6, 14, 2) is None
+        periodic_h_response.bounded_motif_response(bytes((8, 5) * 5), 30, 6, 14, 2)
+        is None
     )
     assert (
-        periodic_h_response.two_phase_response(bytes((4, 9) * 5), 30, 6, 14, 2) is None
+        periodic_h_response.bounded_motif_response(bytes((4, 9) * 5), 30, 6, 14, 2)
+        is None
     )
-    assert periodic_h_response.two_phase_response(tail, 6, 6, 14, 2) is None
-    assert periodic_h_response.two_phase_response(tail, 30, 10, 14, 2) is None
+    assert periodic_h_response.bounded_motif_response(tail, 6, 6, 14, 2) is None
+    assert periodic_h_response.bounded_motif_response(tail, 30, 10, 14, 2) is None
     row = bytearray(bytes(30) + tail)
     action = OrderedRadixResponse(14, 2)
     for _ in range(6):
@@ -121,3 +125,122 @@ def test_native_periodic_h_response_is_source_bound_and_funded(
     )
     with pytest.raises(ValueError, match="action mismatch"):
         read(20_000)
+
+
+@pytest.mark.parametrize(
+    ("radix", "multiplier", "motif"),
+    ((14, 2, (9, 4, 0)), (6, 2, (4, 3, 1, 2)), (6, 3, (2, 1, 3, 4))),
+)
+def test_bounded_ordered_motifs_match_literal_cells(
+    radix: int, multiplier: int, motif: tuple[int, ...]
+) -> None:
+    source = bytes(motif * 4)
+    action = OrderedRadixResponse(radix, multiplier)
+    for pairs in range(2, len(source)):
+        expected = bytes(24 - pairs) + source[:-pairs]
+        result, scans, checks = periodic_h_response.periodic_response(
+            source, 24, pairs, radix, multiplier
+        )
+        assert result == expected
+        assert scans <= 3 * len(source) and checks == len(motif) + 2
+        literal = bytearray(bytes(24) + source)
+        for _ in range(pairs):
+            literal = action.open_window(literal)
+        assert bytes(literal) == expected
+    damaged = source[:-1] + bytes(((source[-1] + 1) % radix,))
+    assert (
+        periodic_h_response.periodic_response(damaged, 24, 3, radix, multiplier)[0]
+        is None
+    )
+    assert (
+        periodic_h_response.periodic_response(source, 3, 3, radix, multiplier)[0]
+        is None
+    )
+
+
+@pytest.mark.requires_native
+@pytest.mark.parametrize(
+    ("radix", "multiplier", "motif"),
+    ((14, 2, (9, 4, 0)), (6, 2, (4, 3, 1, 2)), (6, 3, (2, 1, 3, 4))),
+)
+def test_native_periodic_motif_producer_and_checker(
+    radix: int, multiplier: int, motif: tuple[int, ...]
+) -> None:
+    module = kernels.reflected_multiply_module()
+    assert module is not None
+    action = getattr(module, "checked_radix_window", None)
+    periodic = getattr(module, "checked_periodic_radix_window", None)
+    assert callable(action) and callable(periodic)
+    source = bytes(motif * 4)
+    encoded = 0
+    for digit in source:
+        encoded = radix * encoded + digit
+    width = 24 + len(source)
+    expected = (0,) * 21 + tuple(source[:-3])
+    result = open_h_pair.checked_radix_window(
+        encoded, radix, multiplier, width, action, 3, reserve_certificate=lambda _: True
+    )
+    assert result == expected
+    packet: object = periodic(encoded, radix, multiplier, width, 3, True)
+    assert type(packet) is tuple
+    fields = cast(tuple[object, ...], packet)
+    assert fields[5] == fields[9] == len(motif) + 2
+    assert fields[10:] == (3, 1, 3)
+    damaged = bytearray(source)
+    damaged[-1] = (damaged[-1] + 1) % radix
+    encoded_bad = 0
+    for digit in damaged:
+        encoded_bad = radix * encoded_bad + digit
+    bad_packet: object = periodic(encoded_bad, radix, multiplier, width, 3, True)
+    assert type(bad_packet) is tuple
+    assert cast(tuple[object, ...], bad_packet)[10:] == (0, 0, 0)
+
+
+@pytest.mark.requires_native
+@pytest.mark.parametrize(
+    ("radix", "multiplier", "motif"),
+    ((14, 2, (9, 4, 0)), (6, 2, (4, 3, 1, 2)), (6, 3, (2, 1, 3, 4))),
+)
+def test_periodic_motif_root_query_dispatch(
+    monkeypatch: pytest.MonkeyPatch, radix: int, multiplier: int, motif: tuple[int, ...]
+) -> None:
+    import sys
+
+    encoded = 0
+    for digit in motif * 4:
+        encoded = radix * encoded + digit
+    source = Fraction(encoded * encoded + 1)
+    count = 18 + 4 * len(motif)
+
+    def read() -> tuple[int, ...]:
+        return root_even_band(
+            source,
+            6,
+            -count - 2,
+            count,
+            max_steps=6,
+            max_state_bits=4096,
+            max_work=20_000,
+            radix=radix,
+            multiplier=multiplier,
+        )
+
+    flag = "NUMBER_COMPILER_EXPERIMENTAL_CERTIFIED_RADIX_WINDOW"
+    monkeypatch.delenv(flag, raising=False)
+    expected = read()
+    monkeypatch.setenv(flag, "1")
+    calls: list[str] = []
+    previous = sys.getprofile()
+
+    def trace(_frame: FrameType, event: str, arg: object) -> None:
+        name = getattr(arg, "__name__", "")
+        if event == "c_call" and name == "checked_periodic_radix_window":
+            calls.append(name)
+
+    sys.setprofile(trace)
+    try:
+        assert read() == expected
+    finally:
+        sys.setprofile(previous)
+    assert calls == ["checked_periodic_radix_window"]
+    assert expected == (0,) * 21 + (motif * 4)[:-3]

@@ -414,24 +414,12 @@ def _check_window(
         prefix_scans, period_scans, checks, skipped, compositions, cropped = fields[7:]
         if any(type(item) is not int for item in fields[7:]):
             raise ValueError("invalid native periodic H accounting")
-        length = len(significant)
-        qualifies = (
-            temporal_pairs >= 2
-            and length >= 2
-            and temporal_pairs < length
-            and prefix > temporal_pairs
-        )
         expected_prefix_scans = prefix + int(prefix < width)
-        expected_period_scans = length - 2 if qualifies else 0
-        periodic = qualifies and significant[2:] == significant[:-2]
-        expected_checks = 4 if periodic else 0
-        predicted = None
-        if qualifies:
-            from .periodic_h_response import two_phase_response
+        from .periodic_h_response import periodic_response
 
-            predicted = two_phase_response(
-                significant, prefix, temporal_pairs, radix, multiplier
-            )
+        predicted, expected_period_scans, expected_checks = periodic_response(
+            significant, prefix, temporal_pairs, radix, multiplier
+        )
         expected_skipped = temporal_pairs if predicted is not None else 0
         expected_compositions = int(predicted is not None)
         expected_cropped = expected_skipped
@@ -471,8 +459,8 @@ def _check_window(
         if any(output):
             raise ValueError("checked radix window action mismatch")
         return tuple(output)
-    # A bounded source-issued two-phase suffix may carry a nonzero ordered
-    # response. Its first cell and both interior phases must compose exactly.
+    # A bounded source-issued cyclic suffix may carry a nonzero ordered
+    # response. Both seams and every interior phase must compose exactly.
     if (
         not prepaid_period
         and 0 < temporal_pairs < len(significant)
@@ -481,9 +469,9 @@ def _check_window(
         and reserve_certificate is not None
         and reserve_certificate(64 * radix + 4 * width)
     ):
-        from .periodic_h_response import two_phase_response
+        from .periodic_h_response import bounded_motif_response
 
-        predicted = two_phase_response(
+        predicted = bounded_motif_response(
             significant, prefix, temporal_pairs, radix, multiplier
         )
         if predicted is not None:

@@ -25,28 +25,39 @@ inline bool compose(const std::string &window, std::size_t prefix,
     if (pairs < 2U || length < 2U || pairs >= length || prefix <= pairs) {
         return false;
     }
-    bool periodic = true;
-    for (std::size_t index = 2; index < length; ++index) {
-        ++work.period_scans;
-        periodic = (cropped[index] == cropped[index - 2U]) && periodic;
+    std::size_t period = 0U;
+    for (std::size_t candidate = 2U; candidate <= 4U && candidate <= length;
+         ++candidate) {
+        bool matches = true;
+        for (std::size_t index = candidate; index < length; ++index) {
+            ++work.period_scans;
+            matches = (cropped[index] == cropped[index - candidate]) && matches;
+        }
+        if (matches) {
+            period = candidate;
+            break;
+        }
     }
-    if (!periodic) {
+    if (period == 0U) {
         return false;
     }
-    const char first = cropped[0], second = cropped[1];
     const auto cell = [radix, multiplier](char left, char middle, char right) {
         const char triple[] = {left, middle, right};
         return open_even_h::apply(std::string_view(triple, 3), radix,
                                   multiplier, false)
             .digits[0];
     };
-    const char front = cell(0, 0, first);
-    const char initial = cell(0, first, second);
-    const char odd_phase = cell(second, first, second);
-    const char even_phase = cell(first, second, first);
-    work.cell_checks = 4U;
-    if (front != 0 || initial != first || odd_phase != first ||
-        even_phase != second) {
+    bool stable = cell(0, 0, cropped[0]) == 0;
+    stable = (cell(0, cropped[0], cropped[1]) == cropped[0]) && stable;
+    work.cell_checks = 2U;
+    for (std::size_t index = 0U; index < period; ++index) {
+        const char left = cropped[(index + period - 1U) % period];
+        const char middle = cropped[index];
+        const char right = cropped[(index + 1U) % period];
+        stable = (cell(left, middle, right) == middle) && stable;
+        ++work.cell_checks;
+    }
+    if (!stable) {
         return false;
     }
     cropped.resize(length - pairs);
