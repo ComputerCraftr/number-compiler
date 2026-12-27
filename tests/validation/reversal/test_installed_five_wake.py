@@ -150,7 +150,15 @@ def test_installed_five_wake_selected_width_route(
             births += max(0, change)
             shrinks += max(0, -change)
         expected = (len(str(literal)) - len(str(seed))) % 9
-        for enabled, source in ((False, seed), (True, seed), (True, altered)):
+        for enabled, source, grammar in (
+            (False, seed, False),
+            (True, seed, False),
+            (True, altered, False),
+            (True, seed, True),
+            (True, altered, True),
+        ):
+            grammar_flag = "NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_GRAMMAR"
+            monkeypatch.setenv(grammar_flag, str(int(grammar)))
             monkeypatch.setenv(
                 "NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_REPEAT", str(int(enabled))
             )
@@ -195,6 +203,7 @@ def test_installed_five_wake_selected_width_route(
             else:
                 assert observation["status"] == "unavailable"
             env = installed_environment()
+            env[grammar_flag] = str(int(grammar))
             env["NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_REPEAT"] = str(int(enabled))
             env["NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_NATIVE"] = "0"
             process = subprocess.run(
@@ -214,7 +223,14 @@ def test_installed_five_wake_selected_width_route(
             report = json.loads(process.stdout)
             assert report["before"] == report["after"]
             calls = report["calls"]
-            if not enabled:
+            if grammar and available:
+                assert not any(calls.values())
+                assert report["residue"] == expected
+                assert report["layers"] == 12 and report["joins"] == 40
+                assert len(report["issued"]) == 1
+                halo, work = report["issued"][0]
+                assert halo == ticks + 4 and 0 < work < 10000
+            elif not enabled:
                 assert calls == {"producer": 0, "comparisons": 0, "comparison_work": 0}
                 assert report["wake_admissions"] == 0
             else:

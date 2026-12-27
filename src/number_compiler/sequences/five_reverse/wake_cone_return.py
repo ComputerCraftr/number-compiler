@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from itertools import count
 from typing import TYPE_CHECKING
@@ -14,6 +15,7 @@ from number_compiler.arithmetic.automata.hasse_phase import (
 )
 from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
 from number_compiler.arithmetic.automata.slp_interval import equal_padded_slp_intervals
+from number_compiler.arithmetic.automata.word_period import anchored_prefix_period
 from number_compiler.arithmetic.carry.reflected_h_power import (
     decimal_slp_from_cells,
     padded_h_execute_slp,
@@ -32,6 +34,8 @@ from .padded_edge import (
     FIVE_PADDED_EDGE_PHASES,
     FIVE_PADDED_WAKE,
     five_padded_origin,
+    five_stage_port,
+    join_five_stage_ports,
 )
 from .padded_train import wake_remaining_clearance, wake_selection
 
@@ -60,6 +64,7 @@ class FiveWakeConeComparison:
     high_trim: int
     remaining_clearance: int
     comparison_work: int
+    source_work_bound: int = 0
 
     def binding(self) -> tuple[int, ...]:
         return (
@@ -74,6 +79,7 @@ class FiveWakeConeComparison:
             self.high_trim,
             self.remaining_clearance,
             self.comparison_work,
+            self.source_work_bound,
         )
 
     def require_live_source(self, owner: FiveReverseTerm) -> None:
@@ -306,7 +312,7 @@ def _select_verified_wake_cone_pair_width(
         + 1024
         + 72 * (demand.horizon.bit_length() + 1)
     )
-    if receipt.comparison_work + work > max_work:
+    if receipt.comparison_work + receipt.source_work_bound + work > max_work:
         raise BlockContextBudgetExceeded("wake cone width cannot fund source guard")
     from .prefix_guard import guard_from_source_parts
     from .wake_reblocking import (
@@ -382,6 +388,145 @@ def _select_verified_wake_cone_pair_width(
         )
 
 
+def periodic_issued_wake_cone(
+    adapter: FiveReverseSourceAdapter,
+    scratch_owner: int,
+    wake: FivePaddedWake,
+    horizon_pairs: int,
+    max_work: int,
+    *,
+    on_reserve: Callable[[int], None] | None = None,
+) -> FiveWakeConeComparison | None:
+    """Prove one six-pair return of a finite source using a periodic high grammar."""
+    owner = adapter.term
+    source = adapter.source
+    issuer = source.issuer
+    generation = owner.generation
+    if wake.source is not source:
+        raise ValueError("periodic wake belongs to another source")
+    binding = wake.binding()
+    wake.guard.validate(wake.pairs, wake.clearance)
+    total_pairs = 6 + horizon_pairs
+    if (
+        wake.pairs < total_pairs
+        or owner.max_steps < 2 * total_pairs
+        or wake_selection(wake.clearance, total_pairs).copies != total_pairs
+    ):
+        return None
+    source_width = wake.guard.source_width
+    high_count = 2 * horizon_pairs + 4
+    input_count = high_count + 12
+    remaining = wake_remaining_clearance(wake.clearance, 6)
+    low_count = len(FIVE_PADDED_EDGE) + len(FIVE_PADDED_WAKE) + remaining
+    if (
+        input_count + max(low_count, wake.guard.first_unproved) + 2 * total_pairs
+        > source_width
+        or (3322 * (source_width + 2 * total_pairs) + 999) // 1000
+        > owner.max_state_bits
+    ):
+        return None
+    # The period finder is linear in this authenticated source interval.
+    # Reserve its prefix, Z-scan and six bounded grammar transitions first.
+    work_bound = (
+        2 * source.seed.bit_length() + 4 * source_width + 24 * input_count + 512
+    )
+    if work_bound > max_work:
+        raise BlockContextBudgetExceeded(
+            "periodic wake grammar cannot fund source work"
+        )
+    with owner.resource_ledger.reservation(
+        scratch_owner,
+        entries=3 * source_width + 12 * input_count,
+        nodes=3 * source_width + 12 * input_count,
+    ):
+        if on_reserve is not None:
+            on_reserve(work_bound)
+        digits = digits_lsd(source.seed, 10)
+        if len(digits) != source_width or not digits[-1]:
+            raise ValueError("periodic wake source width or normalization changed")
+        high = digits[-input_count:][::-1]
+        period_size, comparisons = anchored_prefix_period(high[1:])
+        if period_size is None:
+            return None
+        head: tuple[int, ...] = (high[0],)
+        period = high[1 : 1 + period_size]
+        original_head, original_period = head, period
+        del high, digits
+
+        def cell(prefix: tuple[int, ...], cycle: tuple[int, ...], index: int) -> int:
+            if index < 0:
+                return 0
+            if index < len(prefix):
+                return prefix[index]
+            return cycle[(index - len(prefix)) % len(cycle)]
+
+        total_trim = 0
+        transition_work = 0
+        for _ in range(6):
+            a, b = cell(head, period, 0), cell(head, period, 1)
+            first = five_stage_port(a, 0).digit
+            second = five_stage_port(b, a).digit
+            trim = 0 if first else 2 if second == 1 else 1
+            total_trim += trim
+            boundary = max(0, len(head) + 2 - trim)
+
+            def output(
+                index: int,
+                prefix: tuple[int, ...] = head,
+                cycle: tuple[int, ...] = period,
+                shift: int = trim,
+            ) -> int:
+                j = index + shift
+                left = five_stage_port(
+                    cell(prefix, cycle, j), cell(prefix, cycle, j - 1)
+                )
+                right = five_stage_port(
+                    cell(prefix, cycle, j - 1), cell(prefix, cycle, j - 2)
+                )
+                return join_five_stage_ports(left, right).digit
+
+            new_head = tuple(output(i) for i in range(boundary))
+            new_period = tuple(
+                output(i) for i in range(boundary, boundary + period_size)
+            )
+            transition_work += boundary + period_size
+            if not new_head or new_head[0] == 0:
+                return None
+            head, period = new_head, new_period
+        equality_length = max(len(original_head), len(head)) + period_size
+        for i in range(equality_length):
+            if cell(original_head, original_period, i) != cell(head, period, i):
+                return None
+        crop = five_padded_origin(6)
+        emitted_width = source_width + 12 - crop - total_trim
+        if high_count + low_count + 2 * horizon_pairs > emitted_width:
+            return None
+        owner.require_prefix_issuer(issuer)
+        adapter.validate_source(source)
+        if owner.generation != generation or wake.binding() != binding:
+            raise ValueError("periodic wake source or clock changed")
+        wake.guard.validate(wake.pairs, wake.clearance)
+        # The Z-scan reports actual comparisons; the bounded candidate scan
+        # visits period_size candidates before selecting its period.
+        work = comparisons + period_size + transition_work + equality_length
+        return FiveWakeConeComparison(
+            ref(owner),
+            issuer,
+            generation,
+            0,
+            12,
+            horizon_pairs,
+            high_count,
+            source_width,
+            emitted_width,
+            crop,
+            total_trim,
+            remaining,
+            work,
+            source_work_bound=work_bound - work,
+        )
+
+
 def selected_initial_wake_cone_width(
     adapter: FiveReverseSourceAdapter,
     scratch_owner: int,
@@ -401,6 +546,12 @@ def selected_initial_wake_cone_width(
     horizon_pairs = (demand.horizon + 1) // 2
     if horizon_pairs < 3 or 2 * (6 + horizon_pairs) > owner.max_steps:
         return None
+    # The issuer reserves this source-scan bound before reading the wake.
+    width_bound = (adapter.source.seed.bit_length() * 30103 + 99999) // 100000
+    source_work = 5 * width_bound + 384
+    if source_work + 4 > max_work:
+        raise BlockContextBudgetExceeded("wake source cannot fund its guarded scan")
+    available = max_work - source_work
     issued = issue_five_padded_train(
         adapter, scratch_owner, physical_ticks=2 * (6 + horizon_pairs)
     )
@@ -409,13 +560,42 @@ def selected_initial_wake_cone_width(
     try:
         if type(issued) is not FivePaddedWake:
             return None
-        comparison = _compare_issued_wake_cone(
-            adapter, scratch_owner, horizon_pairs, max_work, _issued_wake=issued
-        )
+        import os
+
+        comparison = None
+        reserved = 0
+
+        def debit(amount: int) -> None:
+            nonlocal reserved
+            reserved += amount
+
+        if os.environ.get("NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_GRAMMAR") == "1":
+            comparison = periodic_issued_wake_cone(
+                adapter,
+                scratch_owner,
+                issued,
+                horizon_pairs,
+                available,
+                on_reserve=debit,
+            )
+        selection_work = available
+        if comparison is None:
+            selection_work -= reserved
+            if selection_work < 4:
+                raise BlockContextBudgetExceeded(
+                    "wake cone fallback has no comparison budget"
+                )
+            comparison = _compare_issued_wake_cone(
+                adapter,
+                scratch_owner,
+                horizon_pairs,
+                selection_work,
+                _issued_wake=issued,
+            )
         if comparison is None:
             return None
         selected = _select_verified_wake_cone_pair_width(
-            adapter, comparison, demand, channel, max_work
+            adapter, comparison, demand, channel, selection_work
         )
         # The periodic theorem transports the emitted pair deltas back to
         # this initial source; keep the reported coordinate at generation 0.

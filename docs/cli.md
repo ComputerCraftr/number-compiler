@@ -398,6 +398,11 @@ check. The initial and emitted high digits must agree over the requested
 horizon and the low wake must have enough clearance. The result refers to
 the original seed. The check grants no authority beyond that horizon.
 
+With the repeat option enabled, `NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_GRAMMAR=1`
+also tries a periodic high prefix. It checks the source through the additional
+12-digit halo and compares the ordered high stream after six pairs. If the
+check misses, the ordinary cone comparison can use the remaining budget.
+
 ## Reversal matrices and traces
 
 A matrix can summarize how a block of steps changes a set of inputs.

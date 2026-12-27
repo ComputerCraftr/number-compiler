@@ -1,5 +1,6 @@
 """Source-issued finite H-cone and ordered seam comparison."""
 
+from collections.abc import Callable
 from dataclasses import replace
 from unittest.mock import patch
 
@@ -450,3 +451,200 @@ def test_cone_birth_shrink_cli_on_initial_source() -> None:
         selected = json.loads(output.getvalue())["info"]["arithmetic.hasse"]
         assert selected["residue_mod9"] == expected
         assert selected["physical_admission_digits"] == widths[0]
+
+
+def test_periodic_high_grammar_reissues_finite_widths_without_h_cone() -> None:
+    import os
+
+    from number_compiler.arithmetic.automata.hasse_phase import (
+        LucasPhaseDemand,
+        WidthChannel,
+    )
+    from number_compiler.sequences.five_reverse import wake_cone_return
+    from number_compiler.sequences.five_reverse.padded_train import FivePaddedWake
+    from number_compiler.sequences.five_reverse.source_adapter import (
+        FiveReverseSourceAdapter,
+    )
+    from number_compiler.sequences.five_reverse.wake_cone_return import (
+        FiveWakeConeComparison,
+    )
+
+    seed = int("7" + "33516483" * 100 + "1" * 25 + ("512966670" + "3" * 121)[::-1])
+    widths = _physical_widths(seed, 96)
+    issued: list[FiveWakeConeComparison | None] = []
+    original = wake_cone_return.periodic_issued_wake_cone
+
+    def capture(
+        adapter: FiveReverseSourceAdapter,
+        scratch_owner: int,
+        wake: FivePaddedWake,
+        horizon_pairs: int,
+        max_work: int,
+        *,
+        on_reserve: Callable[[int], None] | None = None,
+    ) -> FiveWakeConeComparison | None:
+        result = original(
+            adapter, scratch_owner, wake, horizon_pairs, max_work, on_reserve=on_reserve
+        )
+        issued.append(result)
+        return result
+
+    env = {
+        "NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_REPEAT": "1",
+        "NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_GRAMMAR": "1",
+    }
+    with patch.dict(os.environ, env):
+        for ticks in (36, 48, 96):
+            with FiveReverseTerm(
+                seed, 0, max_steps=ticks + 12, max_state_bits=8192
+            ) as owner:
+                before = owner.resource_ledger.entries, owner.resource_ledger.nodes
+                with (
+                    patch.object(
+                        wake_cone_return,
+                        "periodic_issued_wake_cone",
+                        side_effect=capture,
+                    ),
+                    patch.object(
+                        wake_cone_return,
+                        "padded_h_execute_slp",
+                        side_effect=AssertionError("H cone"),
+                    ),
+                ):
+                    for channel in WidthChannel:
+                        demand = LucasPhaseDemand(ticks)
+                        result = owner.selected_pair_width(demand, channel)
+                        expected = (
+                            sum(
+                                channel.select(widths[i + 1] - widths[i])
+                                for i in range(ticks)
+                            )
+                            % 9
+                        )
+                        assert result.residue_mod9 == expected
+                        assert result.physical_admission_digits == widths[0]
+                assert owner.resource_ledger.entries == before[0]
+                assert owner.resource_ledger.nodes == before[1]
+    assert len(issued) == 9
+    assert all(
+        item is not None
+        and item.source_work_bound > 0
+        and item.crop == 4
+        and item.high_trim == 4
+        and item.emitted_width - item.source_width == 4
+        for item in issued
+    )
+
+
+def test_periodic_high_grammar_rejects_mutation_and_preserves_fallback() -> None:
+    import os
+
+    from number_compiler.arithmetic.automata.hasse_phase import (
+        LucasPhaseDemand,
+        WidthChannel,
+    )
+    from number_compiler.sequences.five_reverse import wake_cone_return
+
+    head = "7" + "33516483" * 23
+    altered = head[:10] + str((int(head[10]) + 1) % 10) + head[11:]
+    seed = int(altered + "1" * 25 + ("512966670" + "3" * 51)[::-1])
+    env = {
+        "NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_REPEAT": "1",
+        "NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_GRAMMAR": "1",
+    }
+    with (
+        patch.dict(os.environ, env),
+        FiveReverseTerm(seed, 0, max_steps=48, max_state_bits=2048) as owner,
+        patch.object(
+            wake_cone_return,
+            "padded_h_execute_slp",
+            wraps=padded_h_execute_slp,
+        ) as cone,
+    ):
+        result = owner.selected_pair_width(LucasPhaseDemand(36), WidthChannel.WIDTH)
+        assert result.residue_mod9 is None
+        assert cone.call_count == 1
+
+
+def test_periodic_hit_and_miss_debit_source_and_grammar_work() -> None:
+    import os
+
+    from number_compiler.arithmetic.automata.hasse_phase import (
+        LucasPhaseDemand,
+        WidthChannel,
+    )
+    from number_compiler.sequences.five_reverse import wake_cone_return
+    from number_compiler.sequences.five_reverse.source_adapter import (
+        FiveReverseSourceAdapter,
+    )
+
+    head = "7" + "33516483" * 23
+    head = head[:45] + str((int(head[45]) + 1) % 10) + head[46:]
+    seed = int(head + "1" * 25 + ("512966670" + "3" * 51)[::-1])
+    demand = LucasPhaseDemand(36)
+    width = len(str(seed))
+    width_bound = (seed.bit_length() * 30103 + 99999) // 100000
+    source_work = 5 * width_bound + 384
+    grammar_work = 2 * seed.bit_length() + 4 * width + 24 * (2 * 18 + 4 + 12) + 512
+    projection_work = (
+        2 * seed.bit_length() + 4 * width + 4 * 14 + 1024 + 72 * ((36).bit_length() + 1)
+    )
+    with FiveReverseTerm(seed, 48, max_steps=48, max_state_bits=2048) as owner:
+        owner.read_digit_band(0, 9)
+        comparison = owner.checked_wake_cone_comparison(
+            horizon_pairs=18, max_work=10000
+        )
+        assert comparison is not None
+        compare_work = comparison.comparison_work
+    original = wake_cone_return.selected_initial_wake_cone_width
+    cone = padded_h_execute_slp
+    env = {
+        "NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_REPEAT": "1",
+        "NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_GRAMMAR": "1",
+    }
+    for candidate, budget, expected_h_calls, accepted in (
+        (_seed(), source_work + grammar_work + projection_work - 1, 0, False),
+        (_seed(), source_work + grammar_work + projection_work, 0, True),
+        (seed, source_work + grammar_work + 3, 0, False),
+        (
+            seed,
+            source_work + grammar_work + compare_work + projection_work - 1,
+            1,
+            False,
+        ),
+        (seed, source_work + grammar_work + compare_work + projection_work, 1, True),
+    ):
+
+        def limited(
+            adapter: FiveReverseSourceAdapter,
+            scratch_owner: int,
+            requested: LucasPhaseDemand,
+            channel: WidthChannel,
+            max_work: int,
+            *,
+            cap: int = budget,
+        ) -> object:
+            return original(
+                adapter, scratch_owner, requested, channel, min(max_work, cap)
+            )
+
+        with (
+            patch.dict(os.environ, env),
+            patch.object(
+                wake_cone_return,
+                "selected_initial_wake_cone_width",
+                side_effect=limited,
+            ),
+            patch.object(
+                wake_cone_return, "padded_h_execute_slp", wraps=cone
+            ) as h_calls,
+            FiveReverseTerm(candidate, 0, max_steps=48, max_state_bits=2048) as owner,
+        ):
+            before = owner.resource_ledger.entries, owner.resource_ledger.nodes
+            result = owner.selected_pair_width(demand, WidthChannel.WIDTH)
+            assert (result.residue_mod9 is not None) is accepted
+            assert h_calls.call_count == expected_h_calls
+            assert (
+                owner.resource_ledger.entries,
+                owner.resource_ledger.nodes,
+            ) == before
