@@ -828,6 +828,8 @@ def test_compiled_source_ports_reject_changed_phase_and_finite_exhaustion() -> N
             adapter, scratch_owner, wake, horizon_pairs, max_work, on_reserve=on_reserve
         )
         assert result is not None
+        if _part == "width":
+            return replace(result, emitted_width=result.emitted_width + 1)
         phases = result.compiled_phases
         assert len(phases) == 6
         first = phases[0]
@@ -846,7 +848,7 @@ def test_compiled_source_ports_reject_changed_phase_and_finite_exhaustion() -> N
         "NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_REPEAT": "1",
         "NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_GRAMMAR": "1",
     }
-    for _part in ("high", "low", "trim"):
+    for _part in ("high", "low", "trim", "width"):
         with (
             patch.dict(os.environ, env),
             FiveReverseTerm(seed, 0, max_steps=48, max_state_bits=2048) as owner,
@@ -854,7 +856,7 @@ def test_compiled_source_ports_reject_changed_phase_and_finite_exhaustion() -> N
                 wake_cone_return, "periodic_issued_wake_cone", side_effect=altered
             ),
         ):
-            with pytest.raises(ValueError, match="compiled wake"):
+            with pytest.raises(ValueError, match="compiled wake|returned width"):
                 owner.selected_pair_width(LucasPhaseDemand(36), WidthChannel.WIDTH)
 
     assert wake_cone_return.periodic_reissues_fit(
@@ -899,3 +901,49 @@ def test_periodic_schedule_reads_only_funded_high_prefix() -> None:
         count = 2 * 18 + 16
         assert count < len(str(seed))
         high.assert_called_once_with(seed, len(str(seed)), count)
+
+
+def test_periodic_width_schedule_repeats_funded_ordered_effect() -> None:
+    import os
+
+    from number_compiler.arithmetic.automata.hasse_phase import (
+        LucasPhaseDemand,
+        WidthChannel,
+    )
+    from number_compiler.arithmetic.fields.prefix_safety import PrefixSafety
+
+    seed = int("7" + "33516483" * 100 + "1" * 25 + ("512966670" + "3" * 121)[::-1])
+    widths = _physical_widths(seed, 96)
+    demand = LucasPhaseDemand(96, required=2, forbidden=8)
+    observed: list[tuple[PrefixSafety, int]] = []
+    original = PrefixSafety.repeat
+
+    def count_effect(effect: PrefixSafety, copies: int) -> PrefixSafety:
+        observed.append((effect, copies))
+        return original(effect, copies)
+
+    env = {
+        "NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_REPEAT": "1",
+        "NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_GRAMMAR": "1",
+    }
+    with (
+        patch.dict(os.environ, env),
+        patch.object(PrefixSafety, "repeat", new=count_effect),
+        FiveReverseTerm(seed, 0, max_steps=108, max_state_bits=8192) as owner,
+    ):
+        for channel in WidthChannel:
+            selected = owner.selected_pair_width(demand, channel)
+            expected = (
+                sum(
+                    channel.select(widths[i + 1] - widths[i])
+                    for i in range(96)
+                    if demand.contains(i)
+                )
+                % 9
+            )
+            assert selected.residue_mod9 == expected
+    period_delta = widths[12] - widths[0]
+    assert (
+        sum(effect.delta == period_delta and copies == 8 for effect, copies in observed)
+        >= 3
+    )

@@ -344,6 +344,7 @@ def _select_verified_wake_cone_pair_width(
                 raise ValueError("wake cone source high head lost normalization")
             width = receipt.source_width
             increments: list[int] = []
+            effects: list[PrefixSafety] = []
             safety = PrefixSafety()
             for phase_index in range(phase_count):
                 phase = FIVE_PADDED_EDGE_PHASES[phase_index]
@@ -381,6 +382,7 @@ def _select_verified_wake_cone_pair_width(
                 require_consistent_width_guard(
                     guard, width, width - zeros + int(phase[zeros] >= 2)
                 )
+                effects.append(guard.width_effect)
                 safety = safety.then(guard.width_effect)
                 next_width = guard.second_widths[0]
                 middle = guard.first_width
@@ -403,6 +405,21 @@ def _select_verified_wake_cone_pair_width(
                     high = advanced
             if safety.delta != width - receipt.source_width:
                 raise ArithmeticError("wake cone ordered width effect disagrees")
+            if phase_count == len(FIVE_PADDED_EDGE_PHASES):
+                if width != receipt.emitted_width:
+                    raise ValueError(
+                        "wake cone returned width disagrees with source ports"
+                    )
+                laps, tail = divmod(receipt.horizon_pairs, phase_count)
+                funded = safety.repeat(laps)
+                for effect in effects[:tail]:
+                    funded = funded.then(effect)
+            else:
+                funded = safety
+            if min(receipt.source_width, receipt.emitted_width) + funded.minimum < 1:
+                return SelectedWidth(
+                    None, 0, reason="wake cone width margin is exhausted"
+                )
             masses = pair_demand.masses(6, modulus=9)
             residue = sum(masses[i] * delta for i, delta in enumerate(increments)) % 9
         finally:
