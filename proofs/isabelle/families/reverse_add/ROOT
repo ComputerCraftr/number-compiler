@@ -136,4 +136,4 @@ session Reverse_Q19_Integer_Source_Binding in reverse_q19_integer_source_binding
 session Reverse_Binary_Marked_Limits in reverse_binary_marked = HOL +
   options [document = false, quick_and_dirty = false]
   sessions Shared_Carry_Dynamics
-  theories Reverse_Binary_Marked_Limits
+  theories Reverse_Binary_Marked_Limits Reverse_Binary_Marked_Issuer
