@@ -1,6 +1,7 @@
 """Exact binary phase controls use the real rational reverse-add owner."""
 
 from fractions import Fraction
+from math import isqrt
 
 from number_compiler.api.number_api import NumberCompiler
 
@@ -58,3 +59,162 @@ def test_binary_complement_next_tick_reissues_marker_and_phase() -> None:
         Fraction(4),
         Fraction(5),
     ]
+
+
+def test_zero_padded_third_tick_and_width_guards() -> None:
+    compiler = NumberCompiler(shared_cache=False)
+    for integer in range(1, 8):
+        integer_scale = 2 ** integer.bit_length()
+        for n in range(1, 6):
+            base = 2**n
+            # The original shorter padding is included only for integer one.
+            pads = (1, 2) if integer == 1 else (integer.bit_length() + 1,)
+            for padding in pads:
+                denominator = base**2 * 2**padding - 1
+                for prefix in range(1, base):
+                    reflected = _reverse_width(prefix, n)
+                    fraction = Fraction(prefix * base * 2**padding, denominator)
+                    backward = Fraction(reflected, denominator)
+                    h = 2 * prefix // base
+                    remainder = 2 * prefix - h * base
+                    assert fraction + integer_scale * backward < 1
+                    assert (2 * fraction + 2 * integer_scale * backward) // 1 == h
+                    reflected_second = (
+                        Fraction(h * (denominator + 1), 2 * denominator)
+                        + fraction / (2 * integer_scale)
+                        + Fraction(_reverse_width(remainder, n), denominator)
+                    )
+                    width_scale = 2 ** (integer + h).bit_length()
+                    source = integer + fraction
+                    first = source + integer_scale * backward
+                    second = integer + 2 * fraction + 2 * integer_scale * backward
+                    assert _actual(compiler, source, 1) == first
+                    assert _actual(compiler, source, 2) == second
+                    assert (
+                        _actual(compiler, source, 3)
+                        == second + width_scale * reflected_second
+                    )
+
+
+def test_zero_padded_algebraic_prefixes_and_integer_exception() -> None:
+    compiler = NumberCompiler(shared_cache=False)
+    assert _actual(compiler, Fraction(1), 1) == 2
+    for n in range(2, 8):
+        base = 2**n
+        prefixes = (isqrt(2 * base**2) - base, (base + isqrt(5 * base**2)) // 2 - base)
+        for prefix in prefixes:
+            assert 0 < prefix < base
+            for padding in (1, 2):
+                denominator = 2**padding * base**2 - 1
+                fraction = Fraction(2**padding * base * prefix, denominator)
+                assert Fraction(prefix, base) <= fraction < Fraction(prefix + 1, base)
+                third = _actual(compiler, 1 + fraction, 3)
+                h = (2 * prefix) // base
+                slope = Fraction(5, 2) if h == 0 else Fraction(3)
+                lower = 1 + 2 * h + slope * Fraction(prefix, base)
+                assert lower <= third <= lower + Fraction(20, base)
+
+
+def _period_reverse(value: Fraction) -> tuple[Fraction, int]:
+    """Independently reverse the first-return binary period of a proper fraction."""
+    remainder = value.numerator
+    denominator = value.denominator
+    digits: list[int] = []
+    while True:
+        digit, remainder = divmod(2 * remainder, denominator)
+        digits.append(digit)
+        if remainder == value.numerator:
+            break
+    reflected = 0
+    for digit in reversed(digits):
+        reflected = 2 * reflected + digit
+    return Fraction(reflected, (1 << len(digits)) - 1), len(digits)
+
+
+def _source_and_endpoints(
+    whole: int, prefix: int, n: int
+) -> tuple[Fraction, Fraction, Fraction, int, int]:
+    m = whole.bit_length()
+    base = 1 << m
+    half = base // 2
+    leading = whole - half
+    k = n + m - 1
+    denominator = (1 << (n + k)) - 1
+    reflected = _reverse_width((leading << n) + prefix, k)
+    word = (prefix << k) + (1 << k) - 1 - reflected
+    assert 0 < word < denominator
+    delta = 2 * (half - leading - 1 - _reverse_width(leading, m - 1))
+    carry, numerator = divmod(denominator - word + delta, denominator)
+    next_whole = 2 * base - whole - 1 + carry
+    source = whole + Fraction(word, denominator)
+    first = next_whole + Fraction(numerator, denominator)
+    if numerator:
+        second = first + Fraction(
+            (1 << next_whole.bit_length()) * _reverse_width(numerator, n + k),
+            denominator,
+        )
+        reduced, period_length = _period_reverse(Fraction(numerator, denominator))
+        assert (n + k) % period_length == 0
+        assert Fraction(_reverse_width(numerator, n + k), denominator) == reduced
+    else:
+        # An integer uses the separate physical integer owner.
+        period_length = 0
+        second = first + _reverse_width(next_whole, next_whole.bit_length())
+    assert first == 2 * base - source + Fraction(delta, denominator)
+    return source, first, second, delta, period_length
+
+
+def test_complement_correction_matches_reduced_period_owner() -> None:
+    compiler = NumberCompiler(shared_cache=False)
+    reduced_period_seen = False
+    positive_delta_seen = False
+    negative_delta_seen = False
+    for whole in range(1, 10):
+        for n in range(1, 6):
+            for prefix in range(1 << n):
+                source, first, second, delta, length = _source_and_endpoints(
+                    whole, prefix, n
+                )
+                reduced_period_seen |= 0 < length < 2 * n + whole.bit_length() - 1
+                positive_delta_seen |= delta > 0
+                negative_delta_seen |= delta < 0
+                assert _actual(compiler, source, 1) == first
+                assert _actual(compiler, source, 2) == second
+    assert reduced_period_seen and positive_delta_seen and negative_delta_seen
+
+
+def test_sqrt5_and_sqrt10_complement_sources() -> None:
+    compiler = NumberCompiler(shared_cache=False)
+    for radicand, expected_delta in ((5, 2), (10, -2)):
+        whole = isqrt(radicand)
+        for n in (3, 5, 8):
+            prefix = isqrt(radicand * (1 << (2 * n))) - (whole << n)
+            source, first, second, delta, _ = _source_and_endpoints(whole, prefix, n)
+            assert delta == expected_delta
+            assert _actual(compiler, source, 1) == first
+            assert _actual(compiler, source, 2) == second
+
+
+def test_complement_source_authenticated_carry_prefix() -> None:
+    """The ordered low-bit carry changes a finite source prefix, not a float."""
+    for radicand, digits, delta, correction in (
+        (5, 2, 2, Fraction(1, 4)),
+        (10, 4, -2, Fraction(5, 16)),
+    ):
+        whole = isqrt(radicand)
+        m = whole.bit_length()
+        half = 1 << (m - 1)
+        leading = whole - half
+        for n in range(3, 16):
+            k = n + m - 1
+            prefix = isqrt(radicand * (1 << (2 * n))) - (whole << n)
+            forward = (leading << n) + prefix
+            reflected = _reverse_width(forward, k)
+            low = reflected % (1 << digits)
+            assert 0 <= low + delta < 1 << digits
+            actual = Fraction(_reverse_width(reflected + delta, k) - forward, 1 << k)
+            prefix_change = Fraction(
+                _reverse_width(low + delta, digits) - _reverse_width(low, digits),
+                1 << digits,
+            )
+            assert actual == prefix_change == correction

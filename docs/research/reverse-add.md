@@ -1256,7 +1256,8 @@ follow from the displayed identities and bounds, not from the finite tests.
 ### Open source phase boundary
 
 Exact rationals, including perfect roots, use the existing reverse-add route.
-Nonperfect roots and π offsets still need a source-linked reversal phase. For
+The [binary CLI](../cli.md) reads the two marked limits through tick two.
+Unmarked irrational sources still need a source-linked reversal phase. For
 fractional radix-`b` digits `d_n`, normalized reversed cuts obey
 `r_n = (d_n + r_(n-1)) / b`. If all cuts converged, the integer digits
 `d_n = b*r_n - r_(n-1)` would converge and thus eventually be constant,
@@ -1264,3 +1265,105 @@ making the source rational. A whole-period subsequence works for a repeating
 rational; it does not specify an observation or phase for an irrational
 source. The strict expected-failure diagnostic in
 `tests/api/pi_reverse_add_obligation.py` is not an acceptance receipt.
+
+### Carry across the periodic cut
+
+For an integer part `I` and a proper repeating fractional word `W` of
+width `L`, put `D=2^L−1`, `B=2^bit_length(I)`, and `W*=rev_L(W)`.
+The ordinary periodic evaluator adds `B W*/D`. Euclidean division gives
+`(h,W′)=divmod(W+B W*,D)` and `I′=I+h`. Because `D ≡ −1 mod 2^k` for
+`k≤L`, the low `k` bits of `W′` equal those of `W+B W*+h`.
+An integer endpoint leaves the periodic domain. In a limit of marked
+sources, using this transition requires a stable whole width and carry,
+or an explicit choice of side at the boundary. This identity alone
+does not justify repeated powering.
+
+### Third tick of the zero-padded sources
+
+The original `P || 0^(n+1)` and the wider `P || 0^(n+2)` are distinct
+periodic sources. For either source when the integer part is one, the third
+output has the same *formula in that source's own* `f_n` and `r_n`; the
+rational values themselves generally differ. More generally, let `I >= 1`,
+`m = bit_length(I)`, `B = 2^m`, `A = 2^n`, and use the wider word
+`P || 0^(n+m+1)`. Assume `n >= 1` and `0 < P < A`. Put
+`D = 2*B*A^2-1`, `f = 2*B*A*P/D`, `r = rev_n(P)/D`,
+`h = floor(2P/A)`, `Q = 2P-h*A`, and `C = 2^bit_length(I+h)`.
+The three exact outputs are
+
+`F(I+f) = I+f+B*r`, `F^2(I+f) = I+2f+2B*r`, and
+
+`F^3(I+f) = F^2(I+f) + C*(h*(D+1)/(2D) + f/(2B) + rev_n(Q)/D)`.
+
+The first fractional sum is below one. For the second, its fractional
+numerator after removing `h` is `2B*(A*Q+rev_n(P))+h`, strictly between
+zero and `D`: `Q` and `rev_n(P)` are each below `A`, and `h` is zero or
+one. Its fixed-width word is `Q || rev_n(P) || 0^m || h`; reversing that
+word yields precisely the parenthesized expression. Repeating a shorter
+primitive word before reversal preserves the reversed rational, so reduction
+does not change this cut. These checks establish the integer width `C` and
+exclude a hidden carry at the second cut. `P=0` is instead an integer source,
+which must use the integer owner.
+
+For `I=1`, the original shorter padding has the same third-output formula
+with its own `D=2A^2-1`, `f`, and `r`. Here `Q` is even, so its `n`-bit
+word ends in zero. After removing `h`, the second fractional numerator is
+`2*A*Q+4*rev_n(P)+h`: its `2n+1` bits are the first `n-1` bits of `Q`,
+then the `n` bits of `rev_n(P)`, then `0 || h`. Reversal gives the same
+parenthesized formula, without changing to the wider source. As `n` grows,
+for a fixed non-dyadic `f`, `h=floor(2f)` eventually and the third outputs
+of both source sequences tend to `I+2f+C/2*(h+f/B)`. For `sqrt(2)` this is
+`2*sqrt(2)-1 + (sqrt(2)-1)/2`; for the golden ratio it is
+`sqrt(5) + 2 + (sqrt(5)-1)/2`. These are limits of the marked rational
+sources, not values of a scalar irrational reverse-add operation.
+
+### Wider binary complement sources
+
+For `x = I + f` with integer `I > 0` and `0 < f < 1`, set
+`m = bit_length(I)`, `B = 2^m`, `s = B/2`, `d = I-s`,
+`A = 2^n`, and `P = floor(A f)`. Let `k = n+m-1`,
+`Q = d A + P`, `G = rev_k(Q)`, and `D = 2^(n+k)-1`. The subscript
+on `rev` fixes the bit width, including leading zeroes. The proper
+periodic source is `x_n = I + W/D`, with
+
+`W = P 2^k + 2^k - 1 - G`.
+
+Put `delta = 2(s-d-1-rev_(m-1)(d))`. For every proper source in this
+construction, the exact rational owner gives
+
+`F(x_n) = 2B - x_n + delta/D`.
+
+For the next step use Euclidean division `(c,U) = divmod(D-W+delta,D)`
+and `J = 2B-I-1+c`. If `U > 0`, the exact result is
+
+`F²(x_n) = J + U/D + 2^bit_length(J) rev_(n+k)(U)/D`.
+
+A nonprimitive period may be reduced before evaluation: reversing its full
+repeated word gives the same fraction as reversing its first-return period.
+If `U = 0`, the intermediate result is an integer and the separate integer
+reverse-add owner applies. The formulas describe periodic rational sources;
+they do not replace the distinct finite whole-word operation.
+
+The correction has a source-bound, least-significant-bit-first interpretation.
+Let `g = (x-s)/s`, whose first `k` bits form `Q`. Suppose a finite `t`-bit
+prefix determines `q = G mod 2^t` and `0 <= q+delta < 2^t`. Then the carry
+or borrow stops within those authenticated `t` bits, and for all longer
+prefixes with the same source bits,
+
+`rev_k(G+delta)/2^k - Q/2^k = (rev_t(q+delta)-rev_t(q))/2^t`.
+
+This is a readout of the low-bit stream; it does not assert convergence of
+`G/2^k`. Once the source prefix resolves the correction, the first result
+tends to `2B-x`, and the second tends to `3x+2B c`, where `c` is the
+right-hand side. The remaining reversed high part of the finite period has
+weight tending to zero.
+
+For `sqrt(5)`, the first two bits of `g` are `00`, `delta = 2`, and
+`c = 1/4`, so the limits are `8-sqrt(5)` and `3 sqrt(5)+2`. For
+`sqrt(10)`, the first four bits are `1001`, `delta = -2`, and `c = 5/16`,
+so they are `8-sqrt(10)` and `3 sqrt(10)+5/2`. These source bits and the
+finite carry are checked without floating-point arithmetic in the
+[complement correction controls](../../tests/api/test_binary_real_approximants.py).
+For a dyadic source, terminating zeroes and the alternative all-ones tail
+must be distinguished: a carry or borrow may reach the entire finite word,
+and an integer endpoint uses the integer owner. No arbitrary irrational
+backward phase or automatic later-tick closure follows from these limits.
