@@ -1094,6 +1094,36 @@ source qualifies if its complete ordered binary runs match a phase word.
 The finite run lengths determine a requested bit by its position.
 Modular evaluation needs only (2^k\bmod m), including for even (m).
 
+### Limits of the algebraic phase lift
+
+The algebraic parameter alone does not certify the physical word. Solving
+`P_r(t) = x` for algebraic `x` gives an algebraic parameter, so evaluating
+the next polynomial (including the wrap at `2t`) preserves algebraicity.
+Agreement with reverse-add needs a separate proof. At `t = 3`, phase 0 gives
+`414`. Reversing its binary digits `110011110` gives `243`. The physical
+successor is `657`, while the phase-1 polynomial gives `483`.
+
+The finite and periodic conventions give independent counterexamples.
+
+| Parameter | Binary source | Reversal | Actual sum | Phase-1 polynomial |
+| --- | --- | --- | --- | --- |
+| `1/4` | `1.1` (3/2) | 3/2 | 3 | 9/2 |
+| `1/3` | `11.(01)` (10/3) | 8/3 | 6 | 25/3 |
+
+At `t = sqrt(2)` and `t = (1 + sqrt(5))/2`, phase 0 gives respectively
+`96 - 6 sqrt(2)` and `48 + 42t`, both irrational. The
+[reversed-cut argument](#open-source-phase-boundary) applies in bases
+two and three. Since the cuts are bounded and do not converge, they have
+at least two distinct subsequential limits. A two-sided action would need
+an independently authenticated backward coordinate and carry. These
+examples leave open the possibility of a restricted two-sided domain.
+
+The physical word theorem also depends on the radix. The admitted binary
+phase-0 value `744` is ternary `1000120`. Its ternary reversal `210001`
+equals `568`, so the ternary sum is `1312`, compared with `837` in binary.
+The ternary sum retains seven digits. A carry across the leading boundary
+would change that width.
+
 ### Packed binary and ternary rows
 
 For general binary and ternary words, column sums generate a carry above
