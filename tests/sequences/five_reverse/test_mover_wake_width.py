@@ -37,7 +37,15 @@ def test_actual_mover_supply_issues_funded_periodic_widths() -> None:
         "NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_REPEAT": "1",
         "NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_GRAMMAR": "1",
     }
-    for blocks, seam in ((24, ""), (50, ""), (23, "202"), (20, "202")):
+    for blocks, seam in (
+        (24, ""),
+        (50, ""),
+        (23, "202"),
+        (20, "202"),
+        (18, "000"),
+        (18, "202"),
+        (18, "502"),
+    ):
         seed = _mover_source(blocks, seam)
         widths = physical_widths(seed, 36)
         with (
@@ -68,20 +76,16 @@ def test_actual_mover_supply_issues_funded_periodic_widths() -> None:
                     REFLECTED_H_PRIMITIVE_TRANSITIONS, 0
                 )
                 selected = owner.selected_pair_width(demand, channel)
-                if blocks == 20:
-                    assert (
-                        owner.resource_ledger.counters[
-                            REFLECTED_H_PRIMITIVE_TRANSITIONS
-                        ]
-                        - before_cells
-                        == 80
+                assert (
+                    owner.resource_ledger.counters.get(
+                        REFLECTED_H_PRIMITIVE_TRANSITIONS, 0
                     )
+                    == before_cells
+                )
                 after = owner.resource_ledger.counters[
                     REFLECTED_STRIP_CONTACT_SOURCE_DIGITS
                 ]
-                assert after - before == 9 + 25 + 4 * min(blocks, 24) + (
-                    15 if blocks == 20 else len(seam)
-                )
+                assert after - before == 9 + 25 + 4 * min(blocks, 24)
                 expected = (
                     sum(
                         channel.select(widths[i + 1] - widths[i])
@@ -110,12 +114,9 @@ def test_actual_mover_supply_issues_funded_periodic_widths() -> None:
             owner.selected_pair_width(demand, WidthChannel.WIDTH).residue_mod9 is None
         )
     for rejected in (
-        _mover_source(20, "000"),
+        _mover_source(17, "202"),
         _mover_source(20, "202", bad_high=True),
-        _mover_source(23),
         _mover_source(50, bad_high=True),
-        _mover_source(23, "502"),
-        _mover_source(23, "200"),
         _mover_source(23, "202", bad_high=True),
     ):
         with (
@@ -202,98 +203,141 @@ def test_mover_supply_rejects_forged_clearance_and_unfunded_source() -> None:
         assert result.residue_mod9 is None
 
 
-def test_six_phase_ordered_source_reissues_supply_without_endpoint() -> None:
+def test_funded_widths_preserve_offsets_and_selected_tick_weights() -> None:
     import os
 
     from number_compiler.arithmetic.automata.hasse_phase import (
         LucasPhaseDemand,
         WidthChannel,
     )
-    from number_compiler.sequences.five_reverse import padded_edge, wake_cone_return
+    from number_compiler.sequences.five_reverse import wake_cone_return
 
     env = {
         "NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_REPEAT": "1",
         "NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_GRAMMAR": "1",
     }
-    demand = LucasPhaseDemand(36, required=2, forbidden=8)
-    seed = _mover_source(20, "202")
+    for pairs in (15, 18, 19, 24):
+        seed = _mover_source(pairs, "000")
+        widths = physical_widths(seed, 2 * pairs)
+        with (
+            patch.dict(os.environ, env),
+            patch.object(
+                wake_cone_return,
+                "padded_h_execute_slp",
+                side_effect=AssertionError("full H endpoint"),
+            ),
+            patch.object(
+                FiveReverseTerm, "_next", side_effect=AssertionError("chronology")
+            ),
+            FiveReverseTerm(
+                seed, 0, max_steps=2 * (pairs + 6), max_state_bits=8192
+            ) as owner,
+        ):
+            for required, forbidden in ((0, 0), (2, 4), (4, 2)):
+                demand = LucasPhaseDemand(
+                    2 * pairs, required=required, forbidden=forbidden
+                )
+                for channel in WidthChannel:
+                    expected = (
+                        sum(
+                            channel.select(widths[i + 1] - widths[i])
+                            for i in range(2 * pairs)
+                            if demand.contains(i)
+                        )
+                        % 9
+                    )
+                    assert (
+                        owner.selected_pair_width(demand, channel).residue_mod9
+                        == expected
+                    )
+
+
+def test_mover_reuses_source_high_and_rejects_changed_prefix() -> None:
+    import os
+    from collections.abc import Callable
+    from typing import cast
+
+    from number_compiler.arithmetic.automata.hasse_phase import (
+        LucasPhaseDemand,
+        SelectedWidth,
+        WidthChannel,
+    )
+    from number_compiler.sequences.five_reverse import wake_cone_return
+
+    env = {
+        "NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_REPEAT": "1",
+        "NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_GRAMMAR": "1",
+    }
+    seed = _mover_source(18, "000")
+    demand = LucasPhaseDemand(36)
+    widths = physical_widths(seed, 36)
+    name = "_select_verified_wake_cone_pair_width"
     with (
         patch.dict(os.environ, env),
         patch.object(
-            wake_cone_return,
-            "padded_h_execute_slp",
-            side_effect=AssertionError("full H endpoint"),
-        ),
+            wake_cone_return, "divmod", wraps=divmod, create=True
+        ) as divisions,
         patch.object(
-            FiveReverseTerm, "_next", side_effect=AssertionError("chronology")
-        ),
-        patch.object(
-            FiveReverseTerm, "materialize", side_effect=AssertionError("endpoint")
-        ),
+            wake_cone_return, name, wraps=getattr(wake_cone_return, name)
+        ) as select,
         FiveReverseTerm(seed, 0, max_steps=48, max_state_bits=8192) as owner,
     ):
-        packets: list[list[tuple[int, int, int, int]]] = []
-        pending: list[tuple[int, int, int, int]] = []
-        original_cell = padded_edge.five_padded_cell
-        original_bump = owner.resource_ledger.bump
+        result = owner.selected_pair_width(demand, WidthChannel.WIDTH)
+        assert result.residue_mod9 == (widths[-1] - widths[0]) % 9
+        assert select.call_count == 1
+        assert select.call_args.kwargs["acquired_high"] is not None
+        # One acquisition of the funded high source, plus one lap division;
+        # there is no second per-digit high-halo division in the selector.
+        assert divisions.call_count == 2 * 18 + 4 + 24 + 1
 
-        def capture_cell(left: int, middle: int, digit: int) -> int:
-            output = original_cell(left, middle, digit)
-            pending.append((left, middle, digit, output))
-            return output
+    original = cast("Callable[..., SelectedWidth]", getattr(wake_cone_return, name))
 
-        def capture_work(counter: str, amount: int = 1) -> None:
-            if counter == REFLECTED_H_PRIMITIVE_TRANSITIONS:
-                assert amount == len(pending)
-                packets.append(pending.copy())
-                pending.clear()
-            original_bump(counter, amount)
+    def corrupt(*args: object, **kwargs: object) -> SelectedWidth:
+        acquired = cast(tuple[int, ...] | None, kwargs.get("acquired_high"))
+        assert acquired is not None and len(acquired) >= 2
+        kwargs["acquired_high"] = (acquired[0], (acquired[1] + 1) % 10, *acquired[2:])
+        return original(*args, **kwargs)
 
-        with (
-            patch.object(
-                wake_cone_return, "five_padded_cell", side_effect=capture_cell
-            ),
-            patch.object(owner.resource_ledger, "bump", side_effect=capture_work),
-        ):
-            assert (
-                owner.selected_pair_width(demand, WidthChannel.WIDTH).residue_mod9
-                is not None
-            )
-        assert len(packets) == len(padded_edge.FIVE_PADDED_EDGE_PHASES)
-        current = seed
-        for phase, packet in enumerate(packets):
-            physical = [int(digit) for digit in str(current)[::-1]]
-            edge = list(padded_edge.FIVE_PADDED_EDGE_PHASES[phase])
-            assert physical[: len(edge)] == edge
-            cursor = len(edge)
-            assert physical[cursor : cursor + 25] == [3] * 25
-            cursor += 25
-            mover = list(padded_edge.FIVE_PADDED_MOVER)
-            while physical[cursor : cursor + len(mover)] == mover:
-                cursor += len(mover)
-            assert [cell[2] for cell in packet] == physical[
-                cursor : cursor + len(packet)
-            ]
-            left, middle = 7, 0
-            for observed_left, observed_middle, digit, output in packet:
-                assert (observed_left, observed_middle) == (left, middle)
-                first_stage = 5 * (middle % 2) + digit // 2
-                carried = 5 * (left % 2) + middle // 2
-                assert output == 5 * (first_stage % 2) + carried // 2
-                left, middle = middle, digit
-            current = 5 * int(str(current)[::-1])
-            current = 5 * int(str(current)[::-1])
     with (
         patch.dict(os.environ, env),
-        patch.object(
-            wake_cone_return,
-            "five_padded_cell",
-            side_effect=AssertionError("unfunded source stencil"),
-        ),
-        FiveReverseTerm(
-            seed, 0, max_steps=48, max_state_bits=seed.bit_length()
-        ) as owner,
+        patch.object(wake_cone_return, name, side_effect=corrupt),
+        FiveReverseTerm(seed, 0, max_steps=48, max_state_bits=8192) as owner,
+    ):
+        with pytest.raises(ValueError, match="acquired high source changed"):
+            owner.selected_pair_width(demand, WidthChannel.WIDTH)
+
+
+def test_reused_high_reservation_obeys_node_cap() -> None:
+    import os
+
+    from number_compiler.arithmetic.automata.hasse_phase import (
+        LucasPhaseDemand,
+        WidthChannel,
+    )
+
+    env = {
+        "NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_REPEAT": "1",
+        "NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_GRAMMAR": "1",
+    }
+    seed = _mover_source(18, "000")
+    demand = LucasPhaseDemand(36)
+    with (
+        patch.dict(os.environ, env),
+        FiveReverseTerm(seed, 0, max_steps=48, max_state_bits=8192) as owner,
     ):
         assert (
-            owner.selected_pair_width(demand, WidthChannel.WIDTH).residue_mod9 is None
+            owner.selected_pair_width(demand, WidthChannel.WIDTH).residue_mod9
+            is not None
         )
+        peak = owner.resource_ledger.peak_nodes
+        assert owner.resource_ledger.nodes == 0
+    for cap, admitted in ((peak, True), (peak - 1, False)):
+        with (
+            patch.dict(os.environ, env),
+            FiveReverseTerm(
+                seed, 0, max_steps=48, max_state_bits=8192, max_context_nodes=cap
+            ) as owner,
+        ):
+            result = owner.selected_pair_width(demand, WidthChannel.WIDTH)
+            assert (result.residue_mod9 is not None) is admitted
+            assert owner.resource_ledger.nodes == 0

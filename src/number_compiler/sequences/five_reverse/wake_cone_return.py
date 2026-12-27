@@ -25,12 +25,6 @@ from number_compiler.arithmetic.contracts.input_validation import require_intege
 from number_compiler.arithmetic.contracts.scoped_handles import ArenaToken
 from number_compiler.arithmetic.fields.consumer_pullback import PrefixSafety
 from number_compiler.arithmetic.fields.radix import digits_lsd
-from number_compiler.resources.metric_keys.arithmetic_automata import (
-    REFLECTED_STRIP_CONTACT_SOURCE_DIGITS,
-)
-from number_compiler.resources.metric_keys.arithmetic_carry import (
-    REFLECTED_H_PRIMITIVE_TRANSITIONS,
-)
 from number_compiler.resources.metric_keys.five_reverse import (
     FIVE_REVERSE_PREFIX_PORT_COMPOSITIONS,
 )
@@ -42,7 +36,6 @@ from .padded_edge import (
     FIVE_PADDED_MOVER,
     FIVE_PADDED_WAKE,
     five_high_face_trim,
-    five_padded_cell,
     five_padded_origin,
     five_stage_port,
     join_five_stage_ports,
@@ -308,6 +301,8 @@ def _select_verified_wake_cone_pair_width(
     demand: LucasPhaseDemand,
     channel: WidthChannel,
     max_work: int,
+    *,
+    acquired_high: tuple[int, ...] | None = None,
 ) -> SelectedWidth:
     """Consume a freshly issued or immediately rechecked cone comparison."""
     owner = adapter.term
@@ -328,11 +323,12 @@ def _select_verified_wake_cone_pair_width(
     if phases and len(phases) != len(FIVE_PADDED_EDGE_PHASES):
         raise ValueError("compiled wake phase count changed")
     source = adapter.source
+    adapter.validate_source(source)
     halo = 2 * phase_count + 2
     work = (
         2 * source.seed.bit_length()
         + 4 * receipt.source_width
-        + 4 * halo
+        + (2 if acquired_high is not None else 4) * halo
         + 1024
         + 72 * (demand.horizon.bit_length() + 1)
     )
@@ -348,10 +344,22 @@ def _select_verified_wake_cone_pair_width(
         high_value = source.seed // 10 ** (receipt.source_width - halo)
         high = [0] * halo
         try:
-            for index in range(halo - 1, -1, -1):
-                high_value, high[index] = divmod(high_value, 10)
-            if high_value or high[0] == 0:
-                raise ValueError("wake cone source high head lost normalization")
+            if acquired_high is None:
+                for index in range(halo - 1, -1, -1):
+                    high_value, high[index] = divmod(high_value, 10)
+                if high_value or high[0] == 0:
+                    raise ValueError("wake cone source high head lost normalization")
+            else:
+                if type(acquired_high) is not tuple or len(acquired_high) < halo:
+                    raise ValueError("wake cone acquired high extent changed")
+                reconstructed = 0
+                for index, digit in enumerate(acquired_high[:halo]):
+                    if type(digit) is not int or not 0 <= digit < 10:
+                        raise ValueError("wake cone acquired high digit changed")
+                    high[index] = digit
+                    reconstructed = 10 * reconstructed + digit
+                if high[0] == 0 or reconstructed != high_value:
+                    raise ValueError("wake cone acquired high source changed")
             width = receipt.source_width
             increments: list[int] = []
             effects: list[PrefixSafety] = []
@@ -703,10 +711,8 @@ def select_mover_wake_width(
     low_count = (
         len(FIVE_PADDED_EDGE) + wake.clearance + len(FIVE_PADDED_MOVER) * wake.blocks
     )
-    shortage = required_pairs - wake.blocks
-    phases = len(FIVE_PADDED_EDGE_PHASES)
-    tail_count = 3 if shortage == 1 else 2 * phases + 3 if shortage else 0
-    low_count += tail_count
+    # The authenticated run itself covers every requested physical pair.
+    # Its first six phases suffice to select the periodic ordered response.
     source_slack = wake.width - (input_count + low_count + 2 * required_pairs)
     if (
         source_slack < 0
@@ -716,123 +722,69 @@ def select_mover_wake_width(
         return None
     # Source rebinding uses bounded powers, divisions and digit arithmetic in
     # addition to the high grammar; reserve these before constructing them.
-    work_bound = (
-        2 * source.seed.bit_length()
-        + 10 * wake.width
-        + 24 * input_count
-        + 512
-        + tail_count
-        + (16 * phases * (tail_count + 2 * phases) if shortage > 1 else 0)
-    )
+    work_bound = 2 * source.seed.bit_length() + 10 * wake.width + 24 * input_count + 512
     if work_bound > max_work:
         raise BlockContextBudgetExceeded("mover wake cannot fund its high source")
+    borrowed_count = 2 * min(len(FIVE_PADDED_EDGE_PHASES), horizon_pairs) + 2
     with owner.resource_ledger.reservation(
-        scratch_owner,
-        entries=3 * wake.width + 12 * input_count,
-        nodes=3 * wake.width + 12 * input_count,
+        scratch_owner, entries=borrowed_count, nodes=borrowed_count
     ):
-        # Rebind the claimed ordered low source to the live integer in one
-        # geometric comparison. No phase or emitted endpoint is inferred.
-        edge_width = len(FIVE_PADDED_EDGE)
-        edge_scale = 10**edge_width
-        clear_scale = 10**wake.clearance
-        block_scale = 10 ** len(FIVE_PADDED_MOVER)
-        mover_scale = block_scale**wake.blocks
-        clear_value = (clear_scale - 1) // 3
-        block_value = int("".join(map(str, reversed(FIVE_PADDED_MOVER))))
-        mover_value = block_value * ((mover_scale - 1) // (block_scale - 1))
-        low = source.seed // edge_scale
-        if (
-            source.seed % edge_scale != FIVE_PADDED_LOW_SUFFIX
-            or low % clear_scale != clear_value
-            or (low // clear_scale) % mover_scale != mover_value
+        with owner.resource_ledger.reservation(
+            scratch_owner,
+            entries=3 * wake.width + 12 * input_count,
+            nodes=3 * wake.width + 12 * input_count,
         ):
-            raise ValueError("mover wake ordered source changed")
-        if shortage:
-            # Acquire a bounded actual suffix once, immediately after the
-            # source-owned mover run. The six-phase path carries only an
-            # emitted nonzero-terminated prefix into each subsequent pair.
-            value = (low // clear_scale) // mover_scale
-            tail: list[int] = []
-            for _ in range(tail_count):
-                value, digit = divmod(value, 10)
-                tail.append(digit)
-            owner.resource_ledger.bump(
-                REFLECTED_STRIP_CONTACT_SOURCE_DIGITS, tail_count
+            # Rebind the claimed ordered low source to the live integer in one
+            # geometric comparison. No phase or emitted endpoint is inferred.
+            edge_width = len(FIVE_PADDED_EDGE)
+            edge_scale = 10**edge_width
+            clear_scale = 10**wake.clearance
+            block_scale = 10 ** len(FIVE_PADDED_MOVER)
+            mover_scale = block_scale**wake.blocks
+            clear_value = (clear_scale - 1) // 3
+            block_value = int("".join(map(str, reversed(FIVE_PADDED_MOVER))))
+            mover_value = block_value * ((mover_scale - 1) // (block_scale - 1))
+            low = source.seed // edge_scale
+            if (
+                source.seed % edge_scale != FIVE_PADDED_LOW_SUFFIX
+                or low % clear_scale != clear_value
+                or (low // clear_scale) % mover_scale != mover_value
+            ):
+                raise ValueError("mover wake ordered source changed")
+            high = acquire_wake_high_prefix(source.seed, wake.width, input_count)
+            compiled = _compile_wake_high(high)
+            if compiled is None:
+                return None
+            crop = five_padded_origin(6)
+            emitted_width = wake.width + 12 - crop - compiled.total_trim
+            if emitted_width < high_count + low_count + 2 * horizon_pairs:
+                return None
+            owner.require_prefix_issuer(issuer)
+            adapter.validate_source(source)
+            if owner.generation != generation or wake.binding() != binding:
+                raise ValueError("mover wake source or clock changed")
+            receipt = FiveWakeConeComparison(
+                ref(owner),
+                issuer,
+                generation,
+                0,
+                12,
+                horizon_pairs,
+                high_count,
+                wake.width,
+                emitted_width,
+                crop,
+                compiled.total_trim,
+                wake.clearance,
+                compiled.work,
+                source_work_bound=work_bound - compiled.work,
+                compiled_phases=compiled.phases,
             )
-            if shortage == 1:
-                first, second, third = tail
-                if (
-                    five_padded_cell(7, 0, first) != 7
-                    or five_padded_cell(0, first, second) != 0
-                    or five_padded_cell(first, second, third) == 0
-                ):
-                    return None
-            else:
-                blocks = wake.blocks
-                mover = list(FIVE_PADDED_MOVER)
-                for _ in FIVE_PADDED_EDGE_PHASES:
-                    if blocks < 1 or not tail:
-                        return None
-                    left, middle = 7, 0
-                    emitted: list[int] = []
-                    used = 0
-                    for index, digit in enumerate(tail):
-                        output = five_padded_cell(left, middle, digit)
-                        emitted.append(output)
-                        left, middle = middle, digit
-                        if output:
-                            used = index + 1
-                    owner.resource_ledger.bump(
-                        REFLECTED_H_PRIMITIVE_TRANSITIONS, len(tail)
-                    )
-                    if not used:
-                        return None
-                    # The checked source packet scans exactly tail[:used];
-                    # its final nonzero result witnesses normalized visibility.
-                    emitted = [2, 9, *emitted[:used]]
-                    # This pair consumes one source block; only exact leading
-                    # emitted blocks contribute to the next source count.
-                    blocks -= 1
-                    cursor = 0
-                    while emitted[cursor : cursor + len(mover)] == mover:
-                        blocks += 1
-                        cursor += len(mover)
-                    tail = emitted[cursor:]
-                if blocks < horizon_pairs:
-                    return None
-        high = acquire_wake_high_prefix(source.seed, wake.width, input_count)
-        compiled = _compile_wake_high(high)
-        if compiled is None:
-            return None
-        crop = five_padded_origin(6)
-        emitted_width = wake.width + 12 - crop - compiled.total_trim
-        if emitted_width < high_count + low_count + 2 * horizon_pairs:
-            return None
-        owner.require_prefix_issuer(issuer)
-        adapter.validate_source(source)
-        if owner.generation != generation or wake.binding() != binding:
-            raise ValueError("mover wake source or clock changed")
-        receipt = FiveWakeConeComparison(
-            ref(owner),
-            issuer,
-            generation,
-            0,
-            12,
-            horizon_pairs,
-            high_count,
-            wake.width,
-            emitted_width,
-            crop,
-            compiled.total_trim,
-            wake.clearance,
-            compiled.work,
-            source_work_bound=work_bound - compiled.work,
-            compiled_phases=compiled.phases,
+            borrowed_high = high[:borrowed_count]
+            del high
+        return _select_verified_wake_cone_pair_width(
+            adapter, receipt, demand, channel, max_work, acquired_high=borrowed_high
         )
-    return _select_verified_wake_cone_pair_width(
-        adapter, receipt, demand, channel, max_work
-    )
 
 
 def selected_initial_wake_cone_width(

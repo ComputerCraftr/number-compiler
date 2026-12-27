@@ -276,14 +276,11 @@ def test_installed_mover_supplies_selected_width(
     monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_GRAMMAR", "1")
     for blocks, seam, altered, available in (
         (24, "", False, True),
-        (23, "202", False, True),
-        (20, "202", False, True),
-        (20, "000", False, False),
-        (20, "202", True, False),
-        (23, "", False, False),
-        (23, "502", False, False),
-        (23, "200", False, False),
-        (23, "202", True, False),
+        (23, "502", False, True),
+        (20, "000", False, True),
+        (18, "000", False, True),
+        (17, "202", False, False),
+        (18, "000", True, False),
     ):
         seed = source(blocks, seam, altered=altered)
         totals = _width_totals(seed, 36)
@@ -337,22 +334,20 @@ def test_installed_mover_supplies_selected_width(
         assert report["before"] == report["after"]
         assert not any(report["calls"].values())
         assert report["packed_digits"] == len(str(seed))
-        # The issuer binds the low prefix; a one-block-short candidate also
-        # acquires and charges its three actual next source digits.
-        acquired = 15 if blocks == 20 else 3 if blocks == 23 else 0
-        assert report["contact_digits"] == 9 + 25 + 4 * blocks + acquired
+        # Only the source-funded mover run is acquired; no suffix scan is needed.
+        charged = 9 + 25 + (4 if blocks < 18 else 4 * blocks)
+        assert report["contact_digits"] == charged
         if available:
             assert report["residue"] == totals["width"] % 9
             assert report["layers"] == 12 and report["joins"] == 40
             assert len(report["issued"]) == 1
             assert report["issued"][0][0] == 40
-            if blocks == 20:
-                assert report["transitions"] == 80
+            assert report["transitions"] == 0
         else:
             assert report["residue"] is None and not report["issued"]
             assert report["joins"] == 0
     monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_GRAMMAR", "0")
-    for disabled_seed in (source(24), source(23, "202"), source(20, "202")):
+    for disabled_seed in (source(24), source(18, "000")):
         disabled = run_installed_console(
             python,
             tmp_path,
