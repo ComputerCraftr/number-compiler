@@ -388,6 +388,39 @@ def _select_verified_wake_cone_pair_width(
         )
 
 
+def _periodic_reissues_fit(
+    *,
+    clearance: int,
+    source_slack: int,
+    emitted_slack: int,
+    high_trim: int,
+    horizon_pairs: int,
+) -> bool:
+    """Compose every covered wake reissue without enumerating its laps."""
+    pairs_per_lap = len(FIVE_PADDED_EDGE_PHASES)
+    ticks_per_lap = 2 * pairs_per_lap
+    crop = five_padded_origin(pairs_per_lap)
+    if len(FIVE_PADDED_WAKE) + crop != ticks_per_lap:
+        raise ArithmeticError("wake insertion and crop do not compose")
+    if not 0 <= high_trim <= 2 * pairs_per_lap:
+        raise ArithmeticError("wake high trim is outside its ordered law")
+    width_delta = ticks_per_lap - crop - high_trim
+    # Each lap consumes one crop of the low word, two causal cells per
+    # pair from the high demand, and the same number of temporal margin
+    # cells. Its signed width change is included in the remaining slack.
+    slack_gain = 2 * ticks_per_lap + crop + width_delta
+    if slack_gain < 0 or width_delta > ticks_per_lap:
+        raise ArithmeticError("wake reissue does not preserve its margins")
+    laps = 1 + horizon_pairs // pairs_per_lap
+    clearance_effect = PrefixSafety(-ticks_per_lap, -ticks_per_lap).repeat(laps)
+    margin_effect = PrefixSafety(slack_gain, 0).repeat(laps - 1)
+    return (
+        clearance - 1 + clearance_effect.minimum >= 0
+        and source_slack + margin_effect.minimum >= 0
+        and emitted_slack + margin_effect.minimum >= 0
+    )
+
+
 def periodic_issued_wake_cone(
     adapter: FiveReverseSourceAdapter,
     scratch_owner: int,
@@ -418,9 +451,11 @@ def periodic_issued_wake_cone(
     input_count = high_count + 12
     remaining = wake_remaining_clearance(wake.clearance, 6)
     low_count = len(FIVE_PADDED_EDGE) + len(FIVE_PADDED_WAKE) + remaining
-    if (
+    source_slack = source_width - (
         input_count + max(low_count, wake.guard.first_unproved) + 2 * total_pairs
-        > source_width
+    )
+    if (
+        source_slack < 0
         or (3322 * (source_width + 2 * total_pairs) + 999) // 1000
         > owner.max_state_bits
     ):
@@ -499,7 +534,16 @@ def periodic_issued_wake_cone(
                 return None
         crop = five_padded_origin(6)
         emitted_width = source_width + 12 - crop - total_trim
-        if high_count + low_count + 2 * horizon_pairs > emitted_width:
+        emitted_slack = emitted_width - (high_count + low_count + 2 * horizon_pairs)
+        if emitted_slack < 0:
+            return None
+        if not _periodic_reissues_fit(
+            clearance=wake.clearance,
+            source_slack=source_slack,
+            emitted_slack=emitted_slack,
+            high_trim=total_trim,
+            horizon_pairs=horizon_pairs,
+        ):
             return None
         owner.require_prefix_issuer(issuer)
         adapter.validate_source(source)
@@ -508,7 +552,7 @@ def periodic_issued_wake_cone(
         wake.guard.validate(wake.pairs, wake.clearance)
         # The Z-scan reports actual comparisons; the bounded candidate scan
         # visits period_size candidates before selecting its period.
-        work = comparisons + period_size + transition_work + equality_length
+        work = comparisons + period_size + transition_work + equality_length + 1
         return FiveWakeConeComparison(
             ref(owner),
             issuer,

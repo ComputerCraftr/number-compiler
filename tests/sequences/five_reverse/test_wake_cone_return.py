@@ -8,6 +8,7 @@ import pytest
 
 from number_compiler.arithmetic.carry.reflected_h_power import padded_h_execute_slp
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
+from number_compiler.arithmetic.fields.radix import digits_lsd
 from number_compiler.sequences.five_reverse.term import FiveReverseTerm
 
 
@@ -605,6 +606,7 @@ def test_periodic_hit_and_miss_debit_source_and_grammar_work() -> None:
     for candidate, budget, expected_h_calls, accepted in (
         (_seed(), source_work + grammar_work + projection_work - 1, 0, False),
         (_seed(), source_work + grammar_work + projection_work, 0, True),
+        (seed, source_work + grammar_work - 1, 0, False),
         (seed, source_work + grammar_work + 3, 0, False),
         (
             seed,
@@ -638,13 +640,126 @@ def test_periodic_hit_and_miss_debit_source_and_grammar_work() -> None:
             patch.object(
                 wake_cone_return, "padded_h_execute_slp", wraps=cone
             ) as h_calls,
+            patch.object(
+                wake_cone_return,
+                "digits_lsd",
+                side_effect=(
+                    AssertionError("unfunded grammar source read")
+                    if budget < source_work + grammar_work
+                    else digits_lsd
+                ),
+            ) as acquisition,
             FiveReverseTerm(candidate, 0, max_steps=48, max_state_bits=2048) as owner,
         ):
             before = owner.resource_ledger.entries, owner.resource_ledger.nodes
             result = owner.selected_pair_width(demand, WidthChannel.WIDTH)
             assert (result.residue_mod9 is not None) is accepted
             assert h_calls.call_count == expected_h_calls
+            if budget < source_work + grammar_work:
+                assert acquisition.call_count == 0
+            else:
+                assert acquisition.call_count >= 1
             assert (
                 owner.resource_ledger.entries,
                 owner.resource_ledger.nodes,
             ) == before
+
+
+def test_periodic_second_reissue_uses_the_real_next_inlet_and_clearance() -> None:
+    import os
+
+    from number_compiler.arithmetic.automata.hasse_phase import (
+        LucasPhaseDemand,
+        WidthChannel,
+    )
+    from number_compiler.sequences.five_reverse import wake_cone_return
+
+    env = {
+        "NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_REPEAT": "1",
+        "NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_GRAMMAR": "1",
+        "NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_WIDTH": "0",
+    }
+    observed: list[str] = []
+    for clearance in (24, 25):
+        seed = int(
+            "7" + "33516483" * 23 + "1" * 25 + ("512966670" + "3" * clearance)[::-1]
+        )
+        first = _physical(seed, 12)
+        second = _physical(seed, 24)
+        assert str(first)[:16] == str(seed)[:16]
+        if clearance == 25:
+            assert str(second)[:4] == str(first)[:4]
+        observed.append(str(second)[::-1][:28])
+        with (
+            patch.dict(os.environ, env),
+            patch.object(
+                wake_cone_return,
+                "padded_h_execute_slp",
+                side_effect=AssertionError("H cone"),
+            ),
+            FiveReverseTerm(seed, 0, max_steps=24, max_state_bits=2048) as owner,
+        ):
+            selected = owner.selected_pair_width(
+                LucasPhaseDemand(12), WidthChannel.WIDTH
+            )
+            if clearance == 25:
+                assert selected.residue_mod9 == (len(str(first)) - len(str(seed))) % 9
+            else:
+                assert selected.residue_mod9 is None
+    assert observed == [
+        "5129666703296667032966670846",
+        "5129666703296667032966670384",
+    ]
+
+
+def test_periodic_reissues_compose_through_the_entire_clearance() -> None:
+    import os
+
+    from number_compiler.arithmetic.automata.hasse_phase import (
+        LucasPhaseDemand,
+        WidthChannel,
+    )
+    from number_compiler.sequences.five_reverse import wake_cone_return
+
+    env = {
+        "NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_REPEAT": "1",
+        "NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_GRAMMAR": "1",
+        "NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_WIDTH": "0",
+    }
+    final_inlets: list[str] = []
+    for clearance in (108, 109):
+        seed = int(
+            "7" + "33516483" * 100 + "1" * 25 + ("512966670" + "3" * clearance)[::-1]
+        )
+        source_width = len(str(seed))
+        value = seed
+        at_selected_horizon = 0
+        for lap in range(1, 10):
+            value = _physical(value, 12)
+            if lap == 8:
+                at_selected_horizon = len(str(value))
+            if clearance == 109:
+                remaining = clearance - 12 * lap
+                low = "512966670" + "32966670" * lap + "3" * remaining
+                assert str(value)[::-1].startswith(low)
+                assert len(str(value)) == source_width + 4 * lap
+                count = 2 * (48 - 6 * (lap - 1)) + 4
+                assert str(value)[:count] == str(seed)[:count]
+        final_inlets.append(str(value)[::-1][81:85])
+        with (
+            patch.dict(os.environ, env),
+            patch.object(
+                wake_cone_return,
+                "padded_h_execute_slp",
+                side_effect=AssertionError("H cone"),
+            ),
+            FiveReverseTerm(seed, 0, max_steps=108, max_state_bits=8192) as owner,
+        ):
+            selected = owner.selected_pair_width(
+                LucasPhaseDemand(96), WidthChannel.WIDTH
+            )
+            if clearance == 109:
+                assert selected.residue_mod9 == (at_selected_horizon - source_width) % 9
+            else:
+                assert selected.residue_mod9 is None
+    assert final_inlets == ["8461", "3846"]
