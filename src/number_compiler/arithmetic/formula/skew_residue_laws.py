@@ -29,12 +29,22 @@ def pair_growth_interior(
     right_out: int,
     base: int,
 ) -> int:
-    """Interior publisher after the appended one shifts the reflected source."""
+    """Publish a growth interior using the ordered, shifted high-side port.
+
+    If each outgoing carry is the quotient of its corresponding source sum
+    and inlet by ``base``, the result is the sum of the low normalized
+    digit from ``pair`` and the high normalized digit from ``previous``.
+    The caller supplies the source-bound carries; this operation does not
+    infer or authenticate them.
+    """
     return pair + previous + left_in + right_in - base * (left_out + right_out)
 
 
 def pair_growth_edge(pair: int, first_out: int, base: int) -> int:
-    """Both growth edges pair the low normalized digit with the new one."""
+    """Pair the low normalized digit with the new most-significant one.
+
+    The low external inlet is zero, and ``first_out`` is its outgoing carry.
+    """
     return pair + 1 - base * first_out
 
 
