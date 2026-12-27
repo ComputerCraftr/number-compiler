@@ -9,7 +9,6 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
-from math import ceil, log2
 from typing import TYPE_CHECKING
 
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
@@ -25,7 +24,6 @@ from number_compiler.arithmetic.contracts.scoped_handles import ExactSource
 from number_compiler.arithmetic.fields.radix import (
     bit_width,
     digits_lsd,
-    value_from_lsd_digits,
 )
 from number_compiler.arithmetic.polynomials.twisted_observer import (
     TwistedCylinderProjection,
@@ -44,6 +42,10 @@ from number_compiler.sequences.reverse_add.carry_boundary.pair_field import (
 )
 from number_compiler.sequences.reverse_add.carry_boundary.temporal_accumulator99_snapshot import (
     accumulator99_snapshot,
+)
+from number_compiler.sequences.reverse_add.execution.extent import (
+    output_bits_bound,
+    read_reverse_value,
 )
 from number_compiler.sequences.reverse_add.execution.ordered_digit_band import (
     source_issued_ordered_digit_band,
@@ -354,8 +356,7 @@ class ReverseAddPoweredTerm:
 
     @property
     def estimated_bit_length(self) -> int:
-        width = self.width()
-        return width if self.base == 2 else max(1, ceil(width * log2(self.base)))
+        return output_bits_bound(self.width(), self.base)
 
     def _measured_output_digits(self) -> Iterator[int]:
         def source() -> Iterator[int]:
@@ -901,10 +902,7 @@ class ReverseAddPoweredTerm:
 
     def materialize(self, *, max_bits: int) -> int:
         max_bits = require_integer(max_bits, "output bit cap", 0)
-        estimate = self.estimated_bit_length
-        if estimate > max_bits:
-            raise ValueError((estimate, max_bits))
-        return value_from_lsd_digits(self.iter_digits(), self.base)
+        return read_reverse_value(self.width(), self.base, max_bits, self.iter_digits)
 
     def behavior_metrics(self) -> HashLifeBehaviorMetrics:
         from number_compiler.sequences.reverse_add.execution.behavior_metrics import (

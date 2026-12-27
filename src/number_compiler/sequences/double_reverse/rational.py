@@ -484,20 +484,6 @@ def evaluate_radix_rational(
     return Fraction(result, scale)
 
 
-def _bounded_radix_reverse(value: int, radix: int, max_bits: int) -> int:
-    """Reverse the canonical integer word while checking every prefix."""
-    result = 0
-    while value:
-        value, digit = divmod(value, radix)
-        result = scale_product(result, radix, max_bits, label="reverse-add")
-        if result.bit_length() >= max_bits and digit > ((1 << max_bits) - 1) - result:
-            raise BudgetExhausted("reverse-add digit prefix exceeds --max-state-bits")
-        result += digit
-        if result.bit_length() > max_bits:
-            raise BudgetExhausted("reverse-add digit prefix exceeds --max-state-bits")
-    return result
-
-
 def periodic_reverse_add_step(value: Fraction, radix: int, max_bits: int) -> Fraction:
     """Reverse the canonical whole-period cut in its anchored physical width."""
     if type(value) is not Fraction or value < 0:
@@ -540,7 +526,7 @@ def evaluate_rational_reverse_add(
     *,
     max_steps: int,
     max_bits: int,
-    integer_step: Callable[[int, int], int],
+    integer_owner: Callable[[int, int, int], int],
 ) -> Fraction:
     """Reissue a canonical period each tick or retain a terminating marker."""
     if type(seed) is not Fraction or seed < 0:
@@ -566,16 +552,22 @@ def evaluate_rational_reverse_add(
         )
         if marked * value.denominator != value.numerator * scale:
             raise ValueError("reverse-add finite marker differs from source")
-        for _ in range(ticks - index):
-            reversed_value = _bounded_radix_reverse(marked, radix, max_bits)
-            if max(marked.bit_length(), reversed_value.bit_length()) >= max_bits:
-                if reversed_value > ((1 << max_bits) - 1) - marked:
-                    raise BudgetExhausted("reverse-add value exceeds --max-state-bits")
-            expected = marked + reversed_value
-            marked = integer_step(marked, radix)
-            if type(marked) is not int or marked != expected:
-                raise ValueError("reverse-add integer owner response differs")
-        return Fraction(marked, scale)
+        # A fixed marker does not change during integer reversal. Each
+        # increment is nonnegative, so the final marked integer bounds
+        # every earlier sum and every reversed addend, before reduction.
+        try:
+            endpoint = integer_owner(marked, radix, ticks - index)
+        except BudgetExhausted as error:
+            raise BudgetExhausted(
+                "reverse-add value exceeds --max-state-bits"
+            ) from error
+        if (
+            type(endpoint) is not int
+            or endpoint < marked
+            or endpoint.bit_length() > max_bits
+        ):
+            raise ValueError("invalid reverse-add integer owner response")
+        return checked_finite_readout(endpoint, scale)
     return value
 
 

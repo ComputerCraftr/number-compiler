@@ -251,3 +251,87 @@ def test_exact_reverse_add_band_guards(
     )
     output = capsys.readouterr()
     assert not output.out and reason in output.err
+
+
+@pytest.mark.parametrize("base", (2, 3, 6, 10, 14))
+def test_terminating_marker_uses_one_integer_action(
+    base: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from number_compiler.api.query_types import ReverseAddTermQuery, TermQuery
+
+    calls: list[tuple[int, int, int]] = []
+    original = NumberCompiler.nth
+
+    def counted(
+        owner: NumberCompiler, query: TermQuery, *, max_bits: int = 1_000_000
+    ) -> int:
+        assert isinstance(query, ReverseAddTermQuery)
+        calls.append((query.seed, query.base, query.index))
+        return original(owner, query, max_bits=max_bits)
+
+    monkeypatch.setattr(NumberCompiler, "nth", counted)
+    compiler = NumberCompiler(shared_cache=False)
+    marked = 5
+    for _ in range(12):
+        part, reverse = marked, 0
+        while part:
+            part, digit = divmod(part, base)
+            reverse = base * reverse + digit
+        marked += reverse
+    seed = Fraction(5, base)
+    assert compiler.nth_rational_reverse_add(
+        seed, 12, base, max_state_bits=marked.bit_length()
+    ) == Fraction(marked, base)
+    assert calls == [(5, base, 12)]
+    with pytest.raises(BudgetExhausted, match="max-state-bits"):
+        compiler.nth_rational_reverse_add(
+            seed, 12, base, max_state_bits=marked.bit_length() - 1
+        )
+
+
+def test_reverse_add_tight_marker_before_fraction_reduction(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    args = ["reverse-add", "--seed", "1/2", "--format", "json", "--max-state-bits", "4"]
+    # Marked 5 -> 10 -> 11 -> 22. The fixed decimal marker survives 10/10.
+    for ticks, value in (("1", "1"), ("2", "11/10")):
+        assert main([*args, "--nth", ticks], shared_cache=False) == 0
+        assert json.loads(capsys.readouterr().out)["value"] == value
+    assert main([*args, "--nth", "3"], shared_cache=False) == 2
+    refusal = json.loads(capsys.readouterr().out)
+    assert refusal["status"] == "budget_exhausted" and "value" not in refusal
+    assert "--max-state-bits" in refusal["error"]["message"]
+
+
+def test_repeating_reverse_add_transfers_remaining_clock_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.api.query_types import ReverseAddTermQuery, TermQuery
+
+    calls: list[TermQuery] = []
+    original = NumberCompiler.nth
+
+    def observe(
+        owner: NumberCompiler, query: TermQuery, *, max_bits: int = 1_000_000
+    ) -> int:
+        calls.append(query)
+        return original(owner, query, max_bits=max_bits)
+
+    monkeypatch.setattr(NumberCompiler, "nth", observe)
+    compiler = NumberCompiler(shared_cache=False)
+    assert compiler.nth_rational_reverse_add(Fraction(1, 11), 4) == 8
+    assert calls == [ReverseAddTermQuery(3, seed=1, base=10)]
+
+
+def test_exact_marker_large_radix_cannot_round_away_overflow() -> None:
+    compiler = NumberCompiler(shared_cache=False)
+    limit = 1 << 60
+    base = limit + 1
+    seed = Fraction(limit // 2)
+    assert (
+        compiler.nth_rational_reverse_add(seed - 1, 1, base, max_state_bits=60)
+        == limit - 2
+    )
+    with pytest.raises(BudgetExhausted, match="max-state-bits"):
+        compiler.nth_rational_reverse_add(seed, 1, base, max_state_bits=60)
+    assert compiler.nth_rational_reverse_add(seed, 1, base, max_state_bits=61) == limit

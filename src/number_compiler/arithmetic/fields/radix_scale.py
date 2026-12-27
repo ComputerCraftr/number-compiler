@@ -1,5 +1,7 @@
 """Bounded product and integral power for exact radix-marked sources."""
 
+from collections.abc import Iterable
+
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 from number_compiler.resources.budget_exhausted import BudgetExhausted
 
@@ -30,3 +32,24 @@ def radix_scale(radix: int, power: int, max_bits: int, *, label: str = "radix") 
         if power:
             factor = scale_product(factor, factor, max_bits, label=label)
     return scale
+
+
+def bounded_radix_value(digits: Iterable[int], radix: int, bits: int) -> int:
+    """Read a canonical low-first stream without forming an oversized value.
+
+    The remaining allowance at place j is floor(limit / radix**j), less
+    the borrow from lower places. Check it before multiplying the digit.
+    """
+    require_integer(radix, "radix", 2)
+    require_integer(bits, "maximum output bits", 0)
+    remaining = (1 << bits) - 1
+    value, weight = 0, 1
+    for digit in digits:
+        require_integer(digit, "radix digit", 0, radix - 1)
+        if digit > remaining:
+            raise BudgetExhausted("radix value exceeds the bit cap")
+        value += digit * weight
+        remaining = (remaining - digit) // radix
+        if remaining:
+            weight *= radix
+    return value

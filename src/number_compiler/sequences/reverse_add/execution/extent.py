@@ -2,14 +2,41 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from math import ceil, log2
 
-from number_compiler.arithmetic.fields.radix import bit_width, digits_lsd
+from number_compiler.arithmetic.fields.radix import (
+    bit_width,
+    digits_lsd,
+    value_from_lsd_digits,
+)
+from number_compiler.arithmetic.fields.radix_scale import bounded_radix_value
 from number_compiler.arithmetic.fields.symbolic_extent import (
     CoordinatePresentation,
     integer_text,
 )
+from number_compiler.resources.budget_exhausted import BudgetExhausted
+from number_compiler.resources.output_stream_metrics import closing_output_stream
+
+
+def output_bits_bound(width: int, base: int) -> int:
+    """Presentation estimate for a canonical word, independent of its leading digit."""
+    return width if base == 2 else max(1, ceil(width * log2(base)))
+
+
+def read_reverse_value(
+    width: int, base: int, max_bits: int, stream: Callable[[], Iterator[int]]
+) -> int:
+    """Refuse impossible widths before opening the source, then resolve tight caps."""
+    if width > 1 and (width - 1) * (base.bit_length() - 1) >= max_bits:
+        raise BudgetExhausted("reverse-add value exceeds the bit cap")
+    with closing_output_stream(stream()) as digits:
+        # Presentation estimates use floating logarithms. Even a one-digit
+        # base just above a power of two can round down to the cap.
+        if width * (base - 1).bit_length() > max_bits:
+            return bounded_radix_value(digits, base, max_bits)
+        return value_from_lsd_digits(digits, base)
 
 
 def _normalize(obj: ReverseAddExtent | ReverseAddBitExtent) -> None:
@@ -126,9 +153,7 @@ class ReverseAddBitExtent:
 
     def materialize(self) -> int:
         width = ReverseAddExtent(self.seed, self.base, self.generation).materialize()
-        if self.base == 2:
-            return width
-        return max(1, ceil(width * log2(self.base)))
+        return output_bits_bound(width, self.base)
 
     def _compare_int(self, other: int) -> int:
         value = self.materialize()

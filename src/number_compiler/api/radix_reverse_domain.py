@@ -67,9 +67,10 @@ class RadixReverseAPI(ABC):
             evaluate_rational_reverse_add,
         )
 
-        def integer_step(source: int, radix: int) -> int:
+        def integer_owner(source: int, radix: int, steps: int) -> int:
             return self.nth(
-                ReverseAddTermQuery(1, seed=source, base=radix), max_bits=max_state_bits
+                ReverseAddTermQuery(steps, seed=source, base=radix),
+                max_bits=max_state_bits,
             )
 
         return evaluate_rational_reverse_add(
@@ -78,7 +79,7 @@ class RadixReverseAPI(ABC):
             base,
             max_steps=max_steps,
             max_bits=max_state_bits,
-            integer_step=integer_step,
+            integer_owner=integer_owner,
         )
 
     def nth_rational_reverse(
