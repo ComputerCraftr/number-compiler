@@ -141,8 +141,159 @@ proof -
     using physical(5) by (simp add: current_def middle_def mod_add_left_eq)
 qed
 
+text \<open>The edge kernel consumes one face cell plus the physical trailing
+zero strip at each tick.  The source image law bounds that strip independently
+of the separate trim of the padded chart.\<close>
+
+definition five_wake_physical_zero_strip :: "nat list \<Rightarrow> nat" where
+  "five_wake_physical_zero_strip w = length (takeWhile (\<lambda>d. d=0) w)"
+
+lemma five_wake_border_zero_strip:
+  assumes border: "five_point_border (reflected_padded_source w 0) (reflected_padded_source w 1)"
+  shows "five_wake_physical_zero_strip w =
+    (if reflected_padded_source w 0 = 0 then 1 else 0)"
+proof (cases w)
+  case Nil
+  then show ?thesis using border
+    by (simp add: five_point_border_def reflected_padded_source_def)
+next
+  case (Cons a rest)
+  then show ?thesis using border
+    by (cases rest; auto simp: five_wake_physical_zero_strip_def five_point_border_def
+        reflected_padded_source_def)
+qed
+
+lemma five_wake_two_zero_credits:
+  fixes z :: "nat \<Rightarrow> nat" and n :: nat
+  assumes bound: "\<And>j. j < n \<Longrightarrow> z j \<le> 1"
+    and first: "z 0 = 0" and fifth: "z 4 = 0" and horizon: "5 \<le> n"
+  shows "(\<Sum>j<n. z j) + 2 \<le> n"
+proof -
+  have point: "z j + (if j=0 then 1 else 0) + (if j=4 then 1 else 0) \<le> 1"
+    if "j < n" for j :: nat
+    using bound[OF that] first fifth by (cases "j=0"; cases "j=4"; auto)
+  have sums: "(\<Sum>j<n. z j + (if j=0 then 1 else 0) + (if j=4 then 1 else 0))
+      \<le> (\<Sum>j<n. 1::nat)"
+    by (rule sum_mono) (use point in auto)
+  have zero: "(\<Sum>j<n. if j=0 then (1::nat) else 0) = 1" using horizon by simp
+  have four: "(\<Sum>j<n. if j=4 then (1::nat) else 0) = 1" using horizon by simp
+  show ?thesis using sums by (simp add: sum.distrib zero four)
+qed
+
+theorem five_wake_source_halo_contraction:
+  fixes w suffix :: "nat list" and k T j :: nat
+  assumes dec: "reflected_decimal w" and canonical: "reflected_trim_high w = w"
+    and source: "w = five_wake_issued 0 k T @ suffix"
+    and horizon: "3 \<le> T" and prefix: "j \<le> 2*T"
+  defines "strip \<equiv> \<lambda>n. five_wake_physical_zero_strip ((reflected_physical_word 5 ^^ n) w)"
+  shows "(\<Sum>n<2*T. strip n) + 2 \<le> 2*T"
+    "5 \<le> (3 + 2*(2*T)) - (j + (\<Sum>n<j. strip n))"
+proof -
+  have phase: "(0::nat) < 6" by simp
+  have source_border: "five_point_border (reflected_padded_source w 0) (reflected_padded_source w 1)"
+    using five_wake_issued_border_trim[OF phase source] by blast
+  have image: "five_point_image (decimal_lsd_value w)"
+    by (rule five_wake_border_image[OF dec source_border])
+  have strip_bound: "strip n \<le> 1" for n :: nat
+  proof -
+    have path: "reflected_decimal ((reflected_physical_word 5 ^^ n) w) \<and>
+        reflected_trim_high ((reflected_physical_word 5 ^^ n) w) = ((reflected_physical_word 5 ^^ n) w) \<and>
+        five_point_image (decimal_lsd_value ((reflected_physical_word 5 ^^ n) w))"
+      by (rule fringe_path_image[OF dec canonical image])
+    have border: "five_point_border
+        (reflected_padded_source ((reflected_physical_word 5 ^^ n) w) 0)
+        (reflected_padded_source ((reflected_physical_word 5 ^^ n) w) 1)"
+      by (rule fringe_image_border) (use path in blast)+
+    show ?thesis unfolding strip_def
+      using five_wake_border_zero_strip[OF border] by simp
+  qed
+  have strip0: "strip 0 = 0" unfolding strip_def
+    using source by (simp add: five_wake_physical_zero_strip_def five_wake_issued_def
+      five_wake_edge_def)
+  have two: "2 \<le> T" using horizon by arith
+  obtain tail where raw_two: "(five_point_two_word ^^ 2) w =
+      five_wake_issued ((0+2) mod 6) (k+(0+2) div 6) (T-2) @ tail"
+    using five_wake_issued_horizon[OF phase dec source two] by blast
+  have phase_two: "((0+2) mod 6 :: nat) = 2" by simp
+  have blocks: "k + (0+2) div 6 = k" by simp
+  have at_two: "(five_point_two_word ^^ 2) w = five_wake_issued 2 k (T-2) @ tail"
+    by (rule raw_two[unfolded phase_two blocks])
+  have physical_four: "(reflected_physical_word 5 ^^ 4) w = (five_point_two_word ^^ 2) w"
+    by (simp add: five_point_two_word_def numeral_eq_Suc funpow.simps comp_apply)
+  have strip4: "strip 4 = 0" unfolding strip_def physical_four at_two
+    by (simp add: five_wake_physical_zero_strip_def five_wake_issued_def
+      five_wake_edge_def five_wake_word_def five_wake_A_def five_wake_L_def)
+  have five: "5 \<le> 2*T" using horizon by arith
+  have total: "(\<Sum>n<2*T. strip n) + 2 \<le> 2*T"
+  proof (rule five_wake_two_zero_credits)
+    fix n assume "n < 2*T"
+    show "strip n \<le> 1" by (rule strip_bound)
+  next
+    show "strip 0 = 0" by (rule strip0)
+  next
+    show "strip 4 = 0" by (rule strip4)
+  next
+    show "5 \<le> 2*T" by (rule five)
+  qed
+  show "(\<Sum>n<2*T. strip n) + 2 \<le> 2*T" by (rule total)
+  have subsum: "(\<Sum>n<j. strip n) \<le> (\<Sum>n<2*T. strip n)"
+    by (rule sum_mono2) (use prefix in auto)
+  show "5 \<le> (3 + 2*(2*T)) - (j + (\<Sum>n<j. strip n))"
+    using total subsum prefix by arith
+qed
+
+lemma five_wake_edge_nonoverlap_step:
+  fixes width extent zeros birth :: nat
+  assumes separated: "2*extent \<le> width" and strip: "zeros+1 \<le> extent"
+    and birth: "birth \<le> 1"
+  shows "2*(extent-(zeros+1)) \<le> width-zeros+birth"
+  using separated strip birth by arith
+
+definition five_wake_physical_birth :: "nat list \<Rightarrow> nat" where
+  "five_wake_physical_birth w =
+    (if reflected_padded_source w 0 = 0 \<and> reflected_padded_source w 1 = 1 then 0 else 1)"
+
+lemma five_wake_physical_width_strip_birth:
+  assumes dec: "reflected_decimal w"
+    and border: "five_point_border (reflected_padded_source w 0) (reflected_padded_source w 1)"
+  shows "int (length (reflected_physical_word 5 w)) = int (length w) -
+    int (five_wake_physical_zero_strip w) + int (five_wake_physical_birth w)"
+proof -
+  note width = fringe_step_width[OF dec border]
+  note strip = five_wake_border_zero_strip[OF border]
+  show ?thesis using width strip
+    by (cases "reflected_padded_source w 0 = 0";
+        cases "reflected_padded_source w 1 = 1";
+        simp add: five_point_trim_def five_wake_physical_birth_def; linarith)
+qed
+
+lemma five_wake_physical_nonoverlap_step:
+  fixes w :: "nat list" and extent :: nat
+  assumes dec: "reflected_decimal w"
+    and border: "five_point_border (reflected_padded_source w 0) (reflected_padded_source w 1)"
+    and separated: "2*extent \<le> length w"
+    and strip: "five_wake_physical_zero_strip w + 1 \<le> extent"
+  shows "2*(extent-(five_wake_physical_zero_strip w+1)) \<le>
+    length (reflected_physical_word 5 w)"
+proof -
+  let ?z = "five_wake_physical_zero_strip w"
+  let ?b = "five_wake_physical_birth w"
+  have birth: "?b \<le> 1" by (simp add: five_wake_physical_birth_def)
+  have zeros: "?z \<le> length w" using separated strip by arith
+  have cast: "int (length (reflected_physical_word 5 w)) = int (length w - ?z + ?b)"
+    using five_wake_physical_width_strip_birth[OF dec border] zeros
+    by (simp add: of_nat_diff)
+  have width: "length (reflected_physical_word 5 w) = length w - ?z + ?b"
+    using cast by simp
+  show ?thesis unfolding width
+    by (rule five_wake_edge_nonoverlap_step[OF separated strip birth])
+qed
+
 ML \<open>
-  val checked = @{thms five_wake_six_pair_source_reissue five_wake_second_lap_high_face};
+  val checked = @{thms five_wake_six_pair_source_reissue five_wake_second_lap_high_face
+    five_wake_border_zero_strip five_wake_two_zero_credits
+    five_wake_source_halo_contraction five_wake_edge_nonoverlap_step
+    five_wake_physical_width_strip_birth five_wake_physical_nonoverlap_step};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "five-reversal wake high reissue used an oracle";
 \<close>
