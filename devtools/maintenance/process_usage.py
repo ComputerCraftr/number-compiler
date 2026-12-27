@@ -8,7 +8,7 @@ import os
 import struct
 import subprocess
 import sys
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
@@ -108,7 +108,7 @@ def _darwin_arguments() -> Callable[[int], tuple[str, ...]]:
 
 
 def darwin_open_paths(
-    output: bytes, owned: set[int]
+    output: bytes, owned: set[int], *, effective_uids: Mapping[int, int] | None = None
 ) -> dict[int, list[tuple[bytes, Path]]]:
     """Parse NUL-delimited lsof fields, including paths with whitespace."""
     paths: dict[int, list[tuple[bytes, Path]]] = {}
@@ -119,7 +119,10 @@ def darwin_open_paths(
         fields = {field[:1]: field[1:] for field in row.split(b"\0") if field}
         if b"p" in fields:
             pid = int(fields[b"p"])
-            if pid in owned and int(fields.get(b"u", b"-1")) != os.geteuid():
+            expected_uid = (
+                os.geteuid() if effective_uids is None else effective_uids.get(pid, -1)
+            )
+            if pid in owned and int(fields.get(b"u", b"-1")) != expected_uid:
                 raise InspectionUnavailable(
                     f"process inspection is unavailable: lsof UID differs for PID {pid}"
                 )
@@ -142,6 +145,33 @@ def darwin_open_paths(
     return paths
 
 
+def _darwin_process_identity(pid: int) -> tuple[int, int]:
+    """Bind an individually inspected PID to current numeric ownership."""
+    try:
+        rows = _command(
+            "ps", "-p", str(pid), "-o", "pid=,uid=,ruid=,stat="
+        ).splitlines()
+    except subprocess.CalledProcessError as error:
+        if error.returncode == 1 and not error.stdout and not error.stderr:
+            raise ProcessLookupError(
+                errno.ESRCH, "missing process identity", pid
+            ) from error
+        raise
+    if len(rows) != 1:
+        raise ProcessLookupError(errno.ESRCH, "missing process identity", pid)
+    fields = rows[0].split()
+    if len(fields) != 4:
+        raise InspectionUnavailable(f"incomplete process identity for PID {pid}")
+    number, effective, real = (int(value) for value in fields[:3])
+    if (
+        number != pid
+        or fields[3].startswith((b"Z", b"X"))
+        or os.geteuid() not in (effective, real)
+    ):
+        raise InspectionUnavailable(f"process ownership changed for PID {pid}")
+    return effective, real
+
+
 def _darwin_reader(owned: set[int]) -> Callable[[int], ProcessEvidence | None]:
     output = _command("lsof", "-nP", "-a", "-u", str(os.geteuid()), "-F0puftn")
     paths = darwin_open_paths(output, owned)
@@ -151,10 +181,31 @@ def _darwin_reader(owned: set[int]) -> Callable[[int], ProcessEvidence | None]:
         entries = paths.get(pid, ())
         cwd = next((path for descriptor, path in entries if descriptor == b"cwd"), None)
         if cwd is None:
-            raise ProcessLookupError(errno.ESRCH, "no cwd in lsof snapshot", pid)
+            identity = _darwin_process_identity(pid)
+            try:
+                targeted = _command("lsof", "-nP", "-a", "-p", str(pid), "-F0puftn")
+            except subprocess.CalledProcessError as error:
+                if error.returncode == 1 and not error.stdout and not error.stderr:
+                    raise ProcessLookupError(
+                        errno.ESRCH, "no targeted lsof output", pid
+                    ) from error
+                raise
+            entries = darwin_open_paths(
+                targeted, {pid}, effective_uids={pid: identity[0]}
+            ).get(pid, ())
+            cwd = next(
+                (path for descriptor, path in entries if descriptor == b"cwd"), None
+            )
+            if cwd is None:
+                raise ProcessLookupError(errno.ESRCH, "no cwd in targeted lsof", pid)
+            argv = arguments(pid)
+            if _darwin_process_identity(pid) != identity:
+                raise InspectionUnavailable(f"process ownership changed for PID {pid}")
+        else:
+            argv = arguments(pid)
         return ProcessEvidence(
             cwd,
-            arguments(pid),
+            argv,
             tuple(path for descriptor, path in entries if descriptor != b"cwd"),
         )
 

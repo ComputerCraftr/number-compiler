@@ -13,6 +13,11 @@ import pytest
 from devtools.maintenance import process_usage as usage
 
 
+def _process_pair() -> tuple[int, int, bytes]:
+    pid = os.getpid()
+    return pid, pid + 10_000, f"p{pid}\0u{os.geteuid()}\0\n".encode()
+
+
 def test_darwin_open_paths_use_numeric_ownership_and_nul_fields(tmp_path: Path) -> None:
     cwd = tmp_path / "cwd with spaces"
     opened = tmp_path / "open file"
@@ -137,3 +142,113 @@ def test_path_matching_excludes_siblings_and_resolves_relative_aliases(
         (sibling / "different log",),
     )
     assert usage.paths_in_use(run, (process,)) == ("future log",)
+
+
+def test_darwin_mixed_uid_requires_complete_targeted_evidence(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    current = os.getpid()
+    other = current + 10_000
+    scope = tmp_path / "candidate"
+    scope.mkdir()
+    alias = tmp_path / "alias"
+    alias.symlink_to(scope)
+    current_row = f"p{current}\0u{os.geteuid()}\0\n".encode()
+    root_row = f"p{other}\0u0\0\n".encode()
+    owner_output = current_row + b"fcwd\0tDIR\0n" + os.fsencode(tmp_path) + b"\0\n"
+    targeted = (
+        root_row
+        + b"fcwd\0tDIR\0n"
+        + os.fsencode(tmp_path)
+        + b"\0\nf7\0tREG\0n"
+        + os.fsencode(alias / "open.log")
+        + b"\0\n"
+    )
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setattr(usage, "_owned_pids", lambda: {current, other})
+
+    def command(*args: str) -> bytes:
+        if args[0] == "ps":
+            return f"{other} 0 {os.geteuid()} S\n".encode()
+        if "-p" in args:
+            return targeted
+        return owner_output
+
+    monkeypatch.setattr(usage, "_command", command)
+
+    def relative_argument(_pid: int) -> tuple[str, ...]:
+        return ("--work=./alias/future",)
+
+    monkeypatch.setattr(usage, "_darwin_arguments", lambda: relative_argument)
+    processes = tuple(usage.owned_process_evidence())
+    assert usage.paths_in_use(scope, processes) == ("future", "open.log")
+
+
+@pytest.mark.parametrize("failure", ("nofd", "no_cwd", "wrong_uid", "argv", "changed"))
+def test_darwin_targeted_incomplete_or_changed_pid_still_fails_closed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failure: str
+) -> None:
+    current, other, own = _process_pair()
+    first = f"p{other}\0u{0 if failure != 'wrong_uid' else 1}\0\n".encode()
+    cwd = b"fcwd\0tDIR\0n" + os.fsencode(tmp_path) + b"\0\n"
+    targeted = first + (
+        b"fNOFD\0tREG\0n(permission denied)\0\n"
+        if failure == "nofd"
+        else b""
+        if failure == "no_cwd"
+        else cwd
+    )
+    identities = 0
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setattr(usage, "_owned_pids", lambda: {current, other})
+
+    def command(*args: str) -> bytes:
+        nonlocal identities
+        if args[0] == "ps":
+            identities += 1
+            uid = 1 if failure == "changed" and identities > 1 else 0
+            return f"{other} {uid} {os.geteuid()} S\n".encode()
+        return targeted if "-p" in args else own + cwd
+
+    def arguments(pid: int) -> tuple[str, ...]:
+        if pid == other and failure == "argv":
+            raise PermissionError(errno.EACCES, "arguments denied")
+        return ()
+
+    monkeypatch.setattr(usage, "_command", command)
+    monkeypatch.setattr(usage, "_darwin_arguments", lambda: arguments)
+    with pytest.raises(usage.InspectionUnavailable):
+        tuple(usage.owned_process_evidence())
+
+
+@pytest.mark.parametrize("which", ("identity", "files"))
+def test_targeted_process_exit_requires_fresh_owner_check(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, which: str
+) -> None:
+    import subprocess
+
+    current, other, own = _process_pair()
+    cwd = b"fcwd\0tDIR\0n" + os.fsencode(tmp_path) + b"\0\n"
+    snapshots = iter(({current, other}, {current}))
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setattr(usage, "_owned_pids", lambda: next(snapshots))
+
+    def command(*args: str) -> bytes:
+        if args[0] == "ps":
+            if which == "identity":
+                raise subprocess.CalledProcessError(1, args, output=b"", stderr=b"")
+            return f"{other} 0 {os.geteuid()} S\n".encode()
+        if "-p" in args:
+            raise subprocess.CalledProcessError(1, args, output=b"", stderr=b"")
+        return own + cwd
+
+    monkeypatch.setattr(usage, "_command", command)
+
+    def no_arguments(_pid: int) -> tuple[str, ...]:
+        return ()
+
+    monkeypatch.setattr(usage, "_darwin_arguments", lambda: no_arguments)
+    assert tuple(usage.owned_process_evidence()) == (
+        usage.ProcessEvidence(tmp_path, (), ()),
+    )
+    assert not list(snapshots)
