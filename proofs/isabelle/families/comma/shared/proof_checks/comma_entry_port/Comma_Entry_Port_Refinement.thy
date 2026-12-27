@@ -241,7 +241,7 @@ qed
 
 lemma comma_port_weighted_prefix_monotone:
   "mono (\<lambda>n. snd (comma_port_weighted_trace f d n))"
-proof (simp only: mono_iff_le_Suc; intro allI)
+proof (rule mono_iff_le_Suc[THEN iffD2], rule allI)
   fix n
   show "snd (comma_port_weighted_trace f d n)\<le>
     snd (comma_port_weighted_trace f d (Suc n))"
