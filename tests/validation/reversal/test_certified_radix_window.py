@@ -470,3 +470,49 @@ def test_shared_real_source_work_preflight_keeps_incumbent(
     )
     assert radix_window.root_even_band(source, 4, 0, 6, **kw) == expected
     assert calls == ["generic"]
+
+
+@pytest.mark.parametrize("radix", (6, 8, 10, 14))
+@pytest.mark.parametrize("quotient", (0, 3))
+@pytest.mark.parametrize("significant", (10, 640, 641))
+def test_checked_window_binds_padded_source_and_quotient(
+    radix: int, quotient: int, significant: int
+) -> None:
+    from number_compiler.arithmetic.carry.ordered_radix_response import (
+        OrderedRadixResponse,
+    )
+
+    width, pairs = 94 + significant, 32
+    digits = bytes(94) + bytes([1] * (significant - 9) + [0, 1, 0, 1, 0, 1, 0, 1, 1])
+    encoded = quotient
+    for digit in digits:
+        encoded = radix * encoded + digit
+    output = bytearray(digits)
+    response = OrderedRadixResponse(radix, 2)
+    for _ in range(pairs):
+        output = response.open_window(output)
+    fields = (
+        digits,
+        quotient,
+        bytes(output),
+        width,
+        6 * width,
+        pairs * ((width - 1) // 2) - pairs * (pairs - 1) // 2,
+        0 if sys.version_info >= (3, 13) else 2,
+    )
+
+    def issue(*_args: int) -> tuple[object, ...]:
+        return fields
+
+    assert open_h_pair.checked_radix_window(
+        encoded, radix, 2, width, issue, pairs
+    ) == tuple(output)
+    with pytest.raises(ValueError, match="source mismatch"):
+        open_h_pair.checked_radix_window(encoded + 1, radix, 2, width, issue, pairs)
+    altered = bytes([1]) + digits[1:]
+
+    def altered_issue(*_args: int) -> tuple[object, ...]:
+        return (altered, *fields[1:])
+
+    with pytest.raises(ValueError, match="source mismatch"):
+        open_h_pair.checked_radix_window(encoded, radix, 2, width, altered_issue, pairs)

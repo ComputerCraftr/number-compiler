@@ -11,6 +11,10 @@ CheckedRadixAction = Callable[[int, int, int, int], object]
 PiRadixAction = Callable[[int, int, int, int, int], object]
 RealRadixAction = Callable[[int, int, int, int, int, int, int, int, int], object]
 
+_RADIX_DIGITS = bytes.maketrans(
+    bytes(range(36)), b"0123456789abcdefghijklmnopqrstuvwxyz"
+)
+
 
 def resolve_open_h_pair() -> OpenHAction | None:
     """Resolve a local kernel only; it issues no source or seam authority."""
@@ -280,11 +284,27 @@ def _check_window(
         or any(d >= radix for d in output)
     ):
         raise ValueError("invalid checked radix window response")
-    value = quotient
-    for digit in digits:
-        value = value * radix + digit
-        if value > encoded:
-            raise ValueError("checked radix window source mismatch")
+    # Each numeric byte was checked above. Strip zero padding before parsing:
+    # the native source is bounded, while the requested window can be wider.
+    significant = digits.lstrip(b"\0")
+    bits = encoded.bit_length()
+    if 2 <= radix <= 36 and (
+        len(significant) > bits
+        or (quotient and width * (radix.bit_length() - 1) >= bits)
+    ):
+        raise ValueError("checked radix window source mismatch")
+    if len(significant) > 640 or not 2 <= radix <= 36:
+        # The interpreter's configurable decimal conversion cap can be as low
+        # as 640 digits. Keep the original bounded recurrence above that size.
+        value = quotient
+        for digit in digits:
+            value = value * radix + digit
+            if value > encoded:
+                raise ValueError("checked radix window source mismatch")
+    else:
+        value = int(significant.translate(_RADIX_DIGITS), radix) if significant else 0
+        if quotient:
+            value += quotient * radix**width
     if value != encoded:
         raise ValueError("checked radix window source mismatch")
     if packed_check:
