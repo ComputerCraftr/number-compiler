@@ -791,3 +791,72 @@ def test_periodic_grammar_refuses_forged_shift_before_using_source() -> None:
             owner.selected_pair_width(LucasPhaseDemand(36), WidthChannel.WIDTH)
         assert acquire.call_count == 1
         assert (owner.resource_ledger.entries, owner.resource_ledger.nodes) == before
+
+
+def test_compiled_source_ports_reject_changed_phase_and_finite_exhaustion() -> None:
+    import os
+
+    from number_compiler.arithmetic.automata.hasse_phase import (
+        LucasPhaseDemand,
+        WidthChannel,
+    )
+    from number_compiler.sequences.five_reverse import wake_cone_return
+    from number_compiler.sequences.five_reverse.padded_train import FivePaddedWake
+    from number_compiler.sequences.five_reverse.source_adapter import (
+        FiveReverseSourceAdapter,
+    )
+    from number_compiler.sequences.five_reverse.wake_cone_return import (
+        FiveWakeConeComparison,
+    )
+
+    seed = _seed()
+    original = wake_cone_return.periodic_issued_wake_cone
+
+    def altered(
+        adapter: FiveReverseSourceAdapter,
+        scratch_owner: int,
+        wake: FivePaddedWake,
+        horizon_pairs: int,
+        max_work: int,
+        *,
+        on_reserve: Callable[[int], None] | None = None,
+    ) -> FiveWakeConeComparison | None:
+        result = original(
+            adapter, scratch_owner, wake, horizon_pairs, max_work, on_reserve=on_reserve
+        )
+        assert result is not None
+        phases = result.compiled_phases
+        assert len(phases) == 6
+        first = phases[0]
+        high = first.high
+        if _part == "high":
+            changed = replace(
+                first, high=((high[0] + 1) % 10, high[1], high[2], high[3])
+            )
+        elif _part == "low":
+            changed = replace(first, low=((first.low[0] + 1) % 10, first.low[1]))
+        else:
+            changed = replace(first, high_trim=(first.high_trim + 1) % 3)
+        return replace(result, compiled_phases=(changed, *phases[1:]))
+
+    env = {
+        "NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_REPEAT": "1",
+        "NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_GRAMMAR": "1",
+    }
+    for _part in ("high", "low", "trim"):
+        with (
+            patch.dict(os.environ, env),
+            FiveReverseTerm(seed, 0, max_steps=48, max_state_bits=2048) as owner,
+            patch.object(
+                wake_cone_return, "periodic_issued_wake_cone", side_effect=altered
+            ),
+        ):
+            with pytest.raises(ValueError, match="compiled wake"):
+                owner.selected_pair_width(LucasPhaseDemand(36), WidthChannel.WIDTH)
+
+    assert wake_cone_return.periodic_reissues_fit(
+        clearance=25, source_slack=0, emitted_slack=0, high_trim=4, horizon_pairs=6
+    )
+    assert not wake_cone_return.periodic_reissues_fit(
+        clearance=24, source_slack=0, emitted_slack=0, high_trim=4, horizon_pairs=6
+    )

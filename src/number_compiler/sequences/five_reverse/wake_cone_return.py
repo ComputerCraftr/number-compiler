@@ -47,6 +47,15 @@ if TYPE_CHECKING:
     from .term import FiveReverseTerm
 
 
+@dataclass(frozen=True, slots=True)
+class _CompiledWakePhase:
+    """The ordered source cells used by one checked grammar action."""
+
+    low: tuple[int, int]
+    high: tuple[int, int, int, int]
+    high_trim: int
+
+
 @dataclass(frozen=True, slots=True, eq=False)
 class FiveWakeConeComparison:
     """A finite same-source comparison; it is not an autonomous repeat."""
@@ -65,6 +74,7 @@ class FiveWakeConeComparison:
     remaining_clearance: int
     comparison_work: int
     source_work_bound: int = 0
+    compiled_phases: tuple[_CompiledWakePhase, ...] = field(default=(), repr=False)
 
     def binding(self) -> tuple[int, ...]:
         return (
@@ -291,6 +301,7 @@ def _select_verified_wake_cone_pair_width(
 ) -> SelectedWidth:
     """Consume a freshly issued or immediately rechecked cone comparison."""
     owner = adapter.term
+    receipt.require_live_source(owner)
     if demand.empty:
         return SelectedWidth(0, 0)
     if demand.has_selection_at_or_after(2 * receipt.horizon_pairs):
@@ -303,6 +314,9 @@ def _select_verified_wake_cone_pair_width(
         demand.horizon // 2, demand.required >> 1, demand.forbidden >> 1
     )
     phase_count = min(6, receipt.horizon_pairs)
+    phases = receipt.compiled_phases
+    if phases and len(phases) != len(FIVE_PADDED_EDGE_PHASES):
+        raise ValueError("compiled wake phase count changed")
     source = adapter.source
     halo = 2 * phase_count + 2
     work = (
@@ -338,6 +352,20 @@ def _select_verified_wake_cone_pair_width(
                     zeros += 1
                 if zeros == len(phase):
                     raise ArithmeticError("wake phase lost its physical inlet")
+                if phases:
+                    compiled = phases[phase_index]
+                    if compiled.low != (phase[0], phase[1]) or compiled.high != (
+                        high[0],
+                        high[1],
+                        high[2],
+                        high[3],
+                    ):
+                        raise ValueError("compiled wake ordered source ports changed")
+                    first = five_stage_port(high[0], 0).digit
+                    second = five_stage_port(high[1], high[0]).digit
+                    trim = 0 if first else 2 if second == 1 else 1
+                    if compiled.high_trim != trim:
+                        raise ValueError("compiled wake high trim changed")
                 high_four = 1000 * high[0] + 100 * high[1] + 10 * high[2] + high[3]
                 guard = guard_from_source_parts(
                     width, 3, high_four, zeros, phase[zeros]
@@ -388,7 +416,7 @@ def _select_verified_wake_cone_pair_width(
         )
 
 
-def _periodic_reissues_fit(
+def periodic_reissues_fit(
     *,
     clearance: int,
     source_slack: int,
@@ -507,11 +535,19 @@ def periodic_issued_wake_cone(
 
         total_trim = 0
         transition_work = 0
-        for _ in range(6):
+        phases: list[_CompiledWakePhase] = []
+        for low in FIVE_PADDED_EDGE_PHASES:
             a, b = cell(head, period, 0), cell(head, period, 1)
             first = five_stage_port(a, 0).digit
             second = five_stage_port(b, a).digit
             trim = 0 if first else 2 if second == 1 else 1
+            phases.append(
+                _CompiledWakePhase(
+                    (low[0], low[1]),
+                    (a, b, cell(head, period, 2), cell(head, period, 3)),
+                    trim,
+                )
+            )
             total_trim += trim
             boundary = max(0, len(head) + 2 - trim)
 
@@ -547,7 +583,7 @@ def periodic_issued_wake_cone(
         emitted_slack = emitted_width - (high_count + low_count + 2 * horizon_pairs)
         if emitted_slack < 0:
             return None
-        if not _periodic_reissues_fit(
+        if not periodic_reissues_fit(
             clearance=wake.clearance,
             source_slack=source_slack,
             emitted_slack=emitted_slack,
@@ -578,6 +614,7 @@ def periodic_issued_wake_cone(
             remaining,
             work,
             source_work_bound=work_bound - work,
+            compiled_phases=tuple(phases),
         )
 
 
