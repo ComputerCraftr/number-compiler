@@ -78,7 +78,6 @@ proof -
     by (simp only: tile_run Let_def fst_conv snd_conv append_assoc)
 qed
 
-
 text \<open>A station at units-first offset \<open>local\<close> enters at
 \<open>local div 2\<close>. Once the same ordered frame and next pitch are
 selected, equal entry parity preserves both the two-cell input port and the

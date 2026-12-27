@@ -50,7 +50,6 @@ lemma comma_frontier_radices_divide:
   shows "[3,4,7,11] ! axis dvd (924 :: nat)"
   using nth_mem[OF assms] by auto
 
-
 lemma comma_crt_mdd_indexed_allD:
   assumes checked: "list_all P [0..<n]" and index: "i<n"
   shows "P i"

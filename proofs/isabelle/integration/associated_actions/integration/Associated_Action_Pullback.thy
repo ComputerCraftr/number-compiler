@@ -71,7 +71,6 @@ lemma positive_affine_min:
   using assms
   by (auto simp: min_def split: if_splits; linarith)
 
-
 text \<open>
   Shared closed run law for an expanding zero-offset saturated action. The
   seed may have any affine offset and cap. Run admission still belongs to

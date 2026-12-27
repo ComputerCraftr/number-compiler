@@ -344,7 +344,6 @@ session Comma_CRT_Indexed_Fork_Regression in "comma_crt_indexed_fork_regression"
   options [document = false, quick_and_dirty = false]
   theories Comma_CRT_Indexed_Fork_Regression
 
-
 session Comma_CRT_Known_Full_Heads in "comma_crt_known_full_heads" = Comma_CRT_N8_Full_Head +
   options [document = false, quick_and_dirty = false]
   theories Comma_CRT_Known_Full_Heads

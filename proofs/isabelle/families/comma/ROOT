@@ -218,7 +218,6 @@ session Comma_Semantic_Boundary in "shared/path_laws/comma_semantic_boundary" = 
   theories
     Comma_Semantic_Boundary
 
-
 session Comma_Semantic_Total_Macro in "audit/comma_semantic_total_macro" = Comma_Decade_Residual_Core +
   options [document = false, quick_and_dirty = false]
   sessions Comma_Semantic_Boundary
@@ -235,7 +234,6 @@ session Comma_CRT_Guarded_Verifier in "audit/comma_crt_guarded_verifier" = Comma
   options [document = false, quick_and_dirty = false]
   theories
     Comma_CRT_Guarded_Verifier
-
 
 session Comma_Semantic_Literal_Bridge in "audit/comma_semantic_literal_bridge" = Comma_Semantic_Total_Macro +
   options [document = false, quick_and_dirty = false]

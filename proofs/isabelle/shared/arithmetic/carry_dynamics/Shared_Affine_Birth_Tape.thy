@@ -72,7 +72,6 @@ proof -
   then show ?thesis by simp
 qed
 
-
 lemma harmonic_run_append:
   "harmonic_run u y (prefix @ suffix) source =
     harmonic_run u y suffix (harmonic_run u y prefix source)"

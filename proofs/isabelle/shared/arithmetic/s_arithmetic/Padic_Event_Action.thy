@@ -269,7 +269,6 @@ definition padic_interval_step_guard :: "nat \<Rightarrow> nat \<Rightarrow> nat
   "padic_interval_step_guard lower upper n delta \<longleftrightarrow>
     lower \<le> n \<and> n + delta < upper"
 
-
 lemma padic_event_periodic_on_guarded_additive_cycle:
   fixes p lower upper base displacement k delta :: nat
   assumes prime_p: "prime p" and lower_positive: "0 < lower"
@@ -319,7 +318,6 @@ proof -
     using now_exact later_exact same_residue
     by (simp add: padic_residue_event_def Let_def)
 qed
-
 
 ML \<open>
   val _ = if null (Thm_Deps.all_oracles

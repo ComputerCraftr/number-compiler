@@ -128,7 +128,6 @@ theorem reflected_extreme_fibre_step:
   unfolding row_def ports driven_digit_def j_def reflected_single_run_even
   by (cases moving; simp add: fibre_position_def reflected_relative_two_def algebra_simps)
 
-
 lemma driven_span_fold:
   assumes step: "\<And>t. response (Suc t) = driven_digit m moving (ports t) (response t)"
   shows "fold (driven_digit m moving) (map ports [start..<start+n]) (response start) = response (start+n)"

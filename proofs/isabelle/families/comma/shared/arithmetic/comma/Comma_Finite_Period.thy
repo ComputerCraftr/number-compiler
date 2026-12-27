@@ -298,7 +298,6 @@ proof -
     using power[unfolded P_def] by (simp add: Let_def)
 qed
 
-
 ML \<open>
   val _ = if null (Thm_Deps.all_oracles
     @{thms comma_finite_period_catalog comma_finite_period_refines

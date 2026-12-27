@@ -375,7 +375,6 @@ proof -
         alpha_threshold_def xor3_def majority3_def digit_value_def domain_def)
 qed
 
-
 definition crt_digit :: "nat \<Rightarrow> nat \<Rightarrow> nat" where
   "crt_digit a e = (if a mod 2 = e then a else a+5)"
 
@@ -543,7 +542,6 @@ proof -
   qed
 qed
 
-
 lemma output_crt_threshold_exact:
   assumes "x < 10" "y < 10"
   shows "cocycle_output_domain (crt_digit (x mod 5) (x mod 2))
@@ -581,8 +579,6 @@ theorem decimal_kappa_cocycle:
     decimal_sum_digit_mod[OF assms(1,2)]
     decimal_sum_digit_mod[OF assms(2,3)]
   by simp
-
-
 
 type_synonym native_cocycle = "carry_domain * nat * nat"
 
@@ -894,7 +890,6 @@ proof -
   show ?thesis using reconstructed
     by (simp add: decimal_base_z_mod32_inverse_def)
 qed
-
 
 ML \<open>
   val checked = @{thms normalization_gate_exact xor3_is_boolean_xor

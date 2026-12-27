@@ -181,7 +181,6 @@ session Clang_Relative_Carry in "arithmetic/clang_carry" = Shared_Carry_Dynamics
   options [document = false, quick_and_dirty = false]
   theories Clang_Imported_Relative_Cell Clang_Relative_Carry
 
-
 session Shared_Real_Source in "arithmetic/real_source" = HOL +
   options [document = false, quick_and_dirty = false]
   theories

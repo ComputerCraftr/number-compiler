@@ -167,7 +167,6 @@ proof -
     by (simp add: steps)
 qed
 
-
 lemma comma_phase_max_guard_repeated:
   assumes closes: "10 dvd L * f" and positive: "0 < L" and copies: "0 < c"
   shows "comma_phase_max_guard f d (c * L) =
@@ -245,7 +244,6 @@ proof -
   show ?thesis using lower upper by simp
 qed
 
-
 lemma comma_phase_guard_endpoint_sector:
   assumes source: "comma_sector f p k"
     and positive: "0 < steps"
@@ -284,7 +282,6 @@ proof -
     by (auto simp: comma_sector_def)
 qed
 
-
 definition comma_safe_cycle_count :: "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat" where
   "comma_safe_cycle_count H G P target =
     min target (if G < H then (H - 1 - G) div P + 1 else 0)"
@@ -314,7 +311,6 @@ next
   show ?thesis
     using positive arith by (auto simp: comma_safe_cycle_count_def)
 qed
-
 
 theorem comma_safe_cycle_count_maximal:
   fixes H G P target :: nat
@@ -428,7 +424,6 @@ proof -
         of "k mod 10"]
     by (simp add: G_def P_def)
 qed
-
 
 ML \<open>
   val _ = if null (Thm_Deps.all_oracles

@@ -165,7 +165,6 @@ lemma balanced_left_span_large_lt [simp]:
   "64 < n \<Longrightarrow> balanced_left_span n < n"
   using balanced_left_span_bounds[of n] by simp
 
-
 text \<open>A shared finite source-cylinder induction.  A family must prove
 only its concrete one-step label stability and one-step dyadic translation.
 The locale does not assume an orbit lift, a branch itinerary, or a powered

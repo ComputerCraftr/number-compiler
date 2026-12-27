@@ -71,7 +71,6 @@ lemma all_equal_carry [simp]:
   "carry_finish c (replicate n Equal) = c"
   by (induction n arbitrary: c) simp_all
 
-
 definition domain_prefix_carry ::
     "carry_domain list \<Rightarrow> nat \<Rightarrow> bool \<Rightarrow> bool" where
   "domain_prefix_carry geometry i incoming =
@@ -224,7 +223,6 @@ corollary emitting_projection_application:
       (apply_wires (carry_projection left) c)"
   using assms emitting_action_projects_to_carry_composition
     carry_projection_spatial_composition by metis
-
 
 definition identity_carry_wires :: carry_wires where
   "identity_carry_wires = (id, id)"
@@ -493,7 +491,6 @@ proof -
     using split_upper weighted product_base by arith
 qed
 
-
 lemma decimal_double_three_digits:
   fixes a b c :: nat
   assumes ab: "a < 10" and bb: "b < 10"
@@ -529,7 +526,6 @@ proof -
   have bound: "100*?rc + 10*?rb + ?ra < 1000" using bounds by arith
   show ?thesis using decomposition bound by simp
 qed
-
 
 text \<open>The cyclic histogram is a positional projection, not a temporal
 source-period assertion. Carry contributions cancel at evaluation z=2 except
@@ -572,7 +568,6 @@ proof -
   show ?thesis
     by (simp only: reduce signed_position_double_width; simp add: mod_mult_eq)
 qed
-
 
 text \<open>Signed binary coefficients are normalized by an ordered division
 recurrence. Its exact weighted summary replaces expansion of a compressed word
@@ -630,7 +625,6 @@ proof -
     using assms by arith
   then show ?thesis by (simp add: binary_normalized_carry_weighted)
 qed
-
 
 text \<open>Reassociation and powered repetition preserve the complete ordered
 coefficient word, including its prefix carries. These laws allow a balanced

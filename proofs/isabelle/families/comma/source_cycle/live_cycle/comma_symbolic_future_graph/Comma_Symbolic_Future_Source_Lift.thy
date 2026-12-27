@@ -115,7 +115,6 @@ proof -
   qed
 qed
 
-
 lemma source_path_admitted:
   assumes initial: "admitted (path 0)"
     and edges: "\<And>n. \<exists>slot<2. comma_future_edge source_children (path n) slot = Some (path (Suc n))"

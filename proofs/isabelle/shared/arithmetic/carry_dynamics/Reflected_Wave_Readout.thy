@@ -476,7 +476,6 @@ proof -
   qed
 qed
 
-
 lemma reflected_me_word_length:
   "length (reflected_me_word m t source) = length source + t"
   by (induction t) (simp_all add: reflected_padded_E_def reflected_padded_multiply_length)

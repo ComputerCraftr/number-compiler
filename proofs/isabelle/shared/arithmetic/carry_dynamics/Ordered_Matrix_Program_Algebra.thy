@@ -175,7 +175,6 @@ lemma ordered_matrix2_msd_prefix_extension:
     ordered_matrix2_multiply (ordered_matrix2_word (rev prefix)) next_digit"
   by simp
 
-
 fun ordered_matrix2_mod ::
   "nat \<Rightarrow> nat ordered_matrix2 \<Rightarrow> nat ordered_matrix2" where
   "ordered_matrix2_mod m (Ordered_Matrix2 a b c d) =

@@ -298,7 +298,6 @@ lemma octal_sync_yields_zero_high_tail:
     XOR octal_product_digit m (ds n) (octal_carry_run m ds b n) = 0"
   using assms octal_matched_product_xor_zero by blast
 
-
 theorem octal_xor3_irrational_high_zero_conditional:
   fixes x :: real
   assumes irrational: "x \<notin> \<rat>"
