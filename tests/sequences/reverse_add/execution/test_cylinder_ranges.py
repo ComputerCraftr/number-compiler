@@ -193,3 +193,101 @@ def test_local_cut_requires_both_resets_and_birth_predecessor() -> None:
         finally:
             ports.dispose()
             assert ledger.nodes == ledger.entries == 0
+
+
+def test_local_cut_supplies_both_orientations_of_an_issued_window() -> None:
+    for value, expected, carry_queries in (
+        (4617, CarryFn.CONST0, 1),
+        (271, CarryFn.ID, 5),
+    ):
+        for reflected in (False, True):
+            ledger = ResourceLedger()
+            ports = SourceCarryPorts(source_from_value(value, 2), ledger)
+            try:
+                assert ports.terminal == 1
+                extent = ports.width + 1
+                before = dict(ledger.counters)
+                chart = CylinderChart(-1, extent - 1) if reflected else CylinderChart()
+                start = extent - 3 if reflected else 2
+                actual = ports.range_transfer(2, start, start + 1, chart)
+                assert actual is expected
+                assert (
+                    ledger.counters["reverse_source_ports_layer_1_carry_queries"]
+                    - before.get("reverse_source_ports_layer_1_carry_queries", 0)
+                    == carry_queries
+                )
+                if value == 4617:
+                    assert (
+                        ledger.counters["reverse_source_ports_source_reads"]
+                        - before.get("reverse_source_ports_source_reads", 0)
+                        == 4
+                    )
+                pairs = pair_sums(successor_digits(ports.source.digits, 2))
+                for incoming in (0, 1):
+                    assert apply_carry_fn(actual, incoming) == int(
+                        pairs[2] + incoming >= 2
+                    )
+                assert ports.range_transfer(2, start, start + 1, chart) is actual
+            finally:
+                ports.dispose()
+                assert ledger.nodes == ledger.entries == 0
+
+
+def test_unresolved_low_inlet_stops_before_high_port_acquisition() -> None:
+    ledger = ResourceLedger()
+    ports = SourceCarryPorts(source_from_value(271, 2), ledger)
+    try:
+        assert ports.terminal == 1
+        before = ledger.counters.get("reverse_source_ports_source_reads", 0)
+        assert ports.second_pair(2) == 1
+        # The point consumer retains its existing source-read ceiling: one
+        # local pair is tried before its original exact-prefix fallback.
+        assert ledger.counters["reverse_source_ports_source_reads"] - before <= 20
+    finally:
+        ports.dispose()
+        assert ledger.nodes == ledger.entries == 0
+
+
+@pytest.mark.parametrize(
+    "value,birth,baseline_reads,reused_reads", ((32, 0, 4, 2), (4617, 1, 8, 4))
+)
+def test_prefix_reuses_both_exact_reset_rails(
+    value: int,
+    birth: int,
+    baseline_reads: int,
+    reused_reads: int,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from tests.sequences.reverse_add.support.reverse_source_ports import carry_scan
+
+    def miss(*_args: object) -> None:
+        return None
+
+    seen: list[int] = []
+    for enabled in (False, True):
+        ledger = ResourceLedger()
+        ports = SourceCarryPorts(source_from_value(value, 2), ledger)
+        try:
+            assert ports.terminal == birth
+            ports.range_transfer(1, 1, 2)
+            ports.range_transfer(1, 2 if birth else 3, 3 if birth else 4)
+            before = ledger.counters.get("reverse_source_ports_source_reads", 0)
+            with monkeypatch.context() as patch:
+                if not enabled:
+                    patch.setattr(
+                        SourceCarryPorts,
+                        "_cached_local_second_pair",
+                        miss,
+                    )
+                carry = ports.second_carry(3)
+            literal = carry_scan(
+                pair_sums(successor_digits(ports.source.digits, 2)), 2
+            )[3]
+            assert carry == literal
+            seen.append(
+                ledger.counters.get("reverse_source_ports_source_reads", 0) - before
+            )
+        finally:
+            ports.dispose()
+            assert ledger.nodes == ledger.entries == 0
+    assert seen == [baseline_reads, reused_reads]

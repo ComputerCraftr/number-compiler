@@ -253,3 +253,62 @@ def test_uv_selected_width_keeps_action_and_step_budget() -> None:
             )
     finally:
         source.dispose()
+
+
+@pytest.mark.parametrize(
+    "seed,prime_resets",
+    [(25873062, True), (196, False), (int("4" * 16 + "5" * 16), False)],
+)
+def test_selected_width_reuses_only_issued_reset_summaries(
+    seed: int, prime_resets: bool
+) -> None:
+    from contextlib import nullcontext
+
+    from number_compiler.sequences.reverse_add.carry_boundary.source_ports import (
+        SourceCarryPorts,
+    )
+
+    samples: list[tuple[int | None, int, int]] = []
+    for enabled in (False, True):
+        ledger = ResourceLedger()
+        workspace = ReverseSourceImageWorkspace(ledger, seed, 2, base=10)
+        try:
+            ports = workspace.boundary_source_ports()
+            assert ports.terminal in (0, 1)
+            # These are real, charged first-layer window demands, not an
+            # assumed reset or a materialized source/carry row.
+            if prime_resets:
+                for position in range(ports.width):
+                    ports.range_transfer(1, position, position + 1)
+            before = ledger.counters.get("reverse_source_ports_source_reads", 0)
+            context = (
+                nullcontext()
+                if enabled
+                else patch.object(
+                    SourceCarryPorts, "_cached_local_second_pair", return_value=None
+                )
+            )
+            with context:
+                result = selected_pair_width_from_source(
+                    workspace,
+                    LucasPhaseDemand(2, 1, 0),
+                    WidthChannel.BIRTH,
+                    max_steps=2,
+                )
+            samples.append(
+                (
+                    result.residue_mod9,
+                    ledger.counters.get("reverse_source_ports_source_reads", 0)
+                    - before,
+                    result.physical_post_admission_steps,
+                )
+            )
+        finally:
+            workspace.dispose()
+            assert ledger.nodes == ledger.entries == 0
+    expected = literal_births(seed, 2)[1]
+    assert samples[0][0] == expected
+    if prime_resets:
+        assert samples == [(expected, 8, 0), (expected, 6, 0)]
+    else:
+        assert samples[0] == samples[1]

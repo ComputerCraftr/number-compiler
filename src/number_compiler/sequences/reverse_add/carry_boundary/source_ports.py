@@ -658,6 +658,13 @@ class SourceCarryPorts:
             self._first_output_channels(self._width + growth - 1 - position, growth),
         )
 
+    def _local_pair_position(self, index: int, growth: int) -> int | None:
+        extent = self._width + growth
+        position = min(index, extent - 1 - index)
+        if not 1 <= position < self._width // 2:
+            return None
+        return position
+
     def _local_second_pair(self, position: int, growth: int) -> int | None:
         """Use two local carry resets only when both external inlets disappear.
 
@@ -666,10 +673,10 @@ class SourceCarryPorts:
         inlet is tested independently rather than assuming a symmetric port.
         Unknown external carry bits are both considered at each cut.
         """
-        extent = self._width + growth
-        position = min(position, extent - 1 - position)
-        if not 1 <= position < self._width // 2:
+        local = self._local_pair_position(position, growth)
+        if local is None:
             return None
+        position = local
         base = self._source.base
         previous = self._raw_first_pair(position - 1)
         low_effect = value_carry_fn(previous, base)
@@ -681,14 +688,41 @@ class SourceCarryPorts:
         high_inlet = apply_carry_fn(high_effect, 0)
         if high_inlet != apply_carry_fn(high_effect, 1):
             return None
-        # Each inlet is now independent of its external carry. A birth
-        # shifts the mirrored output to the preceding high-side digit.
         current = high_predecessor if growth else self._raw_first_pair(position)
+        return self._publish_local_pair(
+            previous, current, growth, low_inlet, high_inlet
+        )
+
+    def _publish_local_pair(
+        self, previous: int, current: int, growth: int, low_inlet: int, high_inlet: int
+    ) -> int:
+        # Each inlet is independent of its external carry. A birth shifts
+        # the mirrored output to the preceding high-side digit.
+        base = self._source.base
         high_symbol = previous if growth else current
         result = (current + low_inlet) % base + (high_symbol + high_inlet) % base
         self._ledger.bump(_reverse_add_keys.REVERSE_SOURCE_LENGTH_PAIR_READS)
         self._ledger.bump(_reverse_add_keys.REVERSE_SOURCE_PORTS_SECOND_PAIR_QUERIES)
         return result
+
+    def _cached_local_second_pair(self, position: int, growth: int) -> int | None:
+        """Reuse only already-issued single-cell reset summaries, without a scan."""
+        local = self._local_pair_position(position, growth)
+        if local is None:
+            return None
+        position = local
+        low = self._exact_cached((1, position - 1, 1))
+        if low is None or low is CarryFn.ID:
+            return None
+        high_position = position if growth else position + 1
+        high = self._exact_cached((1, high_position, 1))
+        if high is None or high is CarryFn.ID:
+            return None
+        current = self._raw_first_pair(position)
+        previous = self._raw_first_pair(position - 1) if growth else current
+        return self._publish_local_pair(
+            previous, current, growth, apply_carry_fn(low, 0), apply_carry_fn(high, 0)
+        )
 
     def second_pair(self, position: int) -> int:
         self.check_open()
@@ -751,10 +785,26 @@ class SourceCarryPorts:
                 )
                 yield decimal_cocycle_value(domain, alpha, epsilon)
 
-    def _second_interval(self, start: int, span: int, extent: int) -> CarryFn:
+    def _second_interval(
+        self,
+        start: int,
+        span: int,
+        extent: int,
+        *,
+        local_cut: bool = False,
+        cached_cut: bool = False,
+    ) -> CarryFn:
         growth = extent - self._width
 
         def leaf(position: int) -> CarryFn:
+            if local_cut:
+                local = self._local_second_pair(position, growth)
+                if local is not None:
+                    return value_carry_fn(local, self._source.base)
+            elif cached_cut:
+                local = self._cached_local_second_pair(position, growth)
+                if local is not None:
+                    return value_carry_fn(local, self._source.base)
             return (
                 self._second_decimal_cocycle(position, growth)[0]
                 if self._source.base == 10
@@ -765,11 +815,22 @@ class SourceCarryPorts:
 
         return self._carry_interval(2, start, span, extent, leaf, "second")
 
-    def _second_range(self, start: int, stop: int, extent: int) -> CarryFn:
+    def _second_range(
+        self,
+        start: int,
+        stop: int,
+        extent: int,
+        *,
+        local_cut: bool = False,
+        cached_cut: bool = False,
+    ) -> CarryFn:
         effect = CarryFn.ID
         for position, span in right_dyadic_blocks(start, stop):
             effect = compose_carry_fn(
-                effect, self._second_interval(position, span, extent)
+                effect,
+                self._second_interval(
+                    position, span, extent, local_cut=local_cut, cached_cut=cached_cut
+                ),
             )
             self._ledger.bump(_reverse_add_keys.REVERSE_SOURCE_PORTS_PREFIX_BLOCKS)
             if effect is not CarryFn.ID:
@@ -782,7 +843,7 @@ class SourceCarryPorts:
     def _second_prefix(self, boundary: int, extent: int) -> int:
         if type(boundary) is not int or not 0 <= boundary <= extent:
             raise IndexError(boundary)
-        effect = self._second_range(0, boundary, extent)
+        effect = self._second_range(0, boundary, extent, cached_cut=True)
         self._ledger.bump(_reverse_add_keys.REVERSE_SOURCE_PORTS_LAYER_2_CARRY_QUERIES)
         return apply_carry_fn(effect, 0)
 
@@ -816,7 +877,7 @@ class SourceCarryPorts:
         self._ledger.bump(_reverse_add_keys.REVERSE_SOURCE_PORTS_RANGE_QUERIES)
         if layer == 1:
             return self._first_range(low, high)
-        return self._second_range(low, high, extent)
+        return self._second_range(low, high, extent, local_cut=True)
 
     def second_carry(self, boundary: int) -> int:
         self.check_open()
