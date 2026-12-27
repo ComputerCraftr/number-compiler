@@ -28,6 +28,8 @@ def _strip(node: dict[str, Any]) -> dict[str, Any]:
         ("ImplicitCastExpr", "IntegralCast", "size_type", "int"),
         ("ImplicitCastExpr", "IntegralCast", "unsigned int", "int"),
         ("ImplicitCastExpr", "LValueToRValue", "bool", "bool"),
+        ("ImplicitCastExpr", "LValueToRValue", "RootRefine", "RootRefine"),
+        ("ImplicitCastExpr", "LValueToRValue", "void *", "void *"),
         ("ImplicitCastExpr", "LValueToRValue", "std::uint64_t", "std::uint64_t"),
         ("ImplicitCastExpr", "LValueToRValue", "unsigned int", "const unsigned int"),
         ("ImplicitCastExpr", "LValueToRValue", "unsigned int", "unsigned int"),
@@ -471,8 +473,16 @@ def verify_xor_seam(issue: dict[str, Any], band: dict[str, Any], source: bytes) 
 def verify_xor_entry_capture(entry: dict[str, Any]) -> None:
     """Check declaration identities and constants, not execution semantics."""
     constants = {"max_band": 24, "max_whole": 5, "max_lower": 8}
-    if set(entry) != {*constants, "issue", "issue_root", "set_whole"}:
+    if set(entry) != {
+        *constants,
+        "issue",
+        "issue_root",
+        "set_whole",
+        "rational_ctor",
+        "root_ctor",
+    }:
         raise ValueError("XOR entry capture declarations changed")
+    _verify_entry_constructors(entry)
     for name, value in constants.items():
         node = _record(entry[name])
         children = ast_children(node)
@@ -511,6 +521,7 @@ def verify_xor_entry_capture(entry: dict[str, Any]) -> None:
         if name == "set_whole":
             if [x.get("kind") for x in statements] != ["DeclStmt", "WhileStmt"]:
                 raise ValueError("XOR set_whole body changed")
+            _verify_set_whole(statements)
             continue
         if [x.get("kind") for x in statements] != ["IfStmt", "DeclStmt", "ReturnStmt"]:
             raise ValueError(f"XOR entry body changed: {name}")
@@ -539,8 +550,28 @@ def verify_xor_entry_capture(entry: dict[str, Any]) -> None:
             for x in ast_children(node)
             if x.get("kind") == "ParmVarDecl"
         }
+        if _entry_guard_term(guard[0], params) != _entry_guard_expected(name):
+            raise ValueError(f"XOR entry guard changed: {name}")
         source = _declaration(statements[1], "source")
         ids = {"source": str(source["id"]), **params}
+        constructor = ast_children(source)
+        expected_source: tuple[str, ...] = ("numerator", "denominator", "multiplier")
+        expected_type = "void (unsigned int, unsigned int, unsigned int)"
+        if name == "issue_root":
+            expected_source += ("whole", "refine", "context")
+            expected_type = "void (unsigned int, unsigned int, unsigned int, unsigned int, RootRefine, void *)"
+        if (
+            len(constructor) != 1
+            or constructor[0].get("kind") != "CXXConstructExpr"
+            or constructor[0].get("ctorType", {}).get("qualType") != expected_type
+        ):
+            raise ValueError(f"XOR entry source constructor changed: {name}")
+        source_args = ast_children(constructor[0])
+        if len(source_args) != (6 if name == "issue_root" else 3):
+            raise ValueError(f"XOR entry source constructor arguments changed: {name}")
+        for argument, expected in zip(source_args, expected_source, strict=True):
+            if expected not in ids or not _ref(argument, expected, ids[expected]):
+                raise ValueError(f"XOR entry source input changed: {name}")
         for argument, expected in zip(
             call[1:],
             ("source", "high", "fractional", "max_tail", "multiplier", "out"),
@@ -548,3 +579,278 @@ def verify_xor_entry_capture(entry: dict[str, Any]) -> None:
         ):
             if expected not in ids or not _ref(argument, expected, ids[expected]):
                 raise ValueError(f"XOR entry call argument changed: {name}")
+
+
+def _entry_guard_term(root: dict[str, Any], params: dict[str, str]) -> object:
+    """Read the supported typed entry guard as a checked structural term."""
+    pending = [(root, False)]
+    values: list[object] = []
+    while pending:
+        if len(pending) + len(values) > 256:
+            raise ValueError("XOR entry guard exceeds budget")
+        node, done = pending.pop()
+        kind = node.get("kind")
+        children = ast_children(node)
+        if done:
+            right = values.pop()
+            left = values.pop()
+            values.append((node.get("opcode"), left, right))
+        elif kind == "BinaryOperator":
+            if len(children) != 2 or node.get("opcode") not in (
+                "||",
+                "&&",
+                "==",
+                "!=",
+                ">",
+                "<=",
+                "%",
+            ):
+                raise ValueError("unsupported XOR entry guard operator")
+            pending.extend(((node, True), (children[1], False), (children[0], False)))
+        elif kind in ("ImplicitCastExpr", "ParenExpr"):
+            if len(children) != 1:
+                raise ValueError("unsupported XOR entry guard cast")
+            if kind == "ImplicitCastExpr":
+                conversion = (
+                    node.get("castKind"),
+                    node.get("type", {}).get("qualType"),
+                    children[0].get("type", {}).get("qualType"),
+                )
+                if conversion not in (
+                    ("LValueToRValue", "unsigned int", "unsigned int"),
+                    ("LValueToRValue", "unsigned int", "const unsigned int"),
+                    ("IntegralCast", "unsigned int", "int"),
+                    ("LValueToRValue", "RootRefine", "RootRefine"),
+                    ("NullToPointer", "RootRefine", "std::nullptr_t"),
+                ):
+                    raise ValueError("unsupported XOR entry guard conversion")
+            pending.append((children[0], False))
+        elif kind == "DeclRefExpr":
+            ref = _record(node.get("referencedDecl"))
+            name = ref.get("name")
+            if not isinstance(name, str) or (
+                name != "max_band" and params.get(name) != ref.get("id")
+            ):
+                raise ValueError("XOR entry guard reference changed")
+            if name == "max_band" and (
+                ref.get("kind") != "VarDecl"
+                or ref.get("type", {}).get("qualType") != "const unsigned int"
+            ):
+                raise ValueError("XOR entry bound reference changed")
+            values.append(name)
+        elif kind == "IntegerLiteral":
+            value = node.get("value")
+            if not isinstance(value, str) or not value.isdecimal():
+                raise ValueError("invalid XOR entry guard literal")
+            values.append(int(value))
+        elif kind == "CXXNullPtrLiteralExpr":
+            values.append(None)
+        else:
+            raise ValueError("unsupported XOR entry guard expression")
+    if len(values) != 1:
+        raise ValueError("invalid XOR entry guard term")
+    return values[0]
+
+
+def _entry_guard_expected(name: str) -> object:
+    not_factor = ("&&", ("!=", "multiplier", 2), ("!=", "multiplier", 3))
+    conditions: list[object] = [
+        ("==", "numerator", 0),
+        (">", "numerator", 65535 if name == "issue" else 255),
+        ("<=", "denominator", 1) if name == "issue" else ("==", "denominator", 0),
+        (">", "denominator", 255),
+        ("==", ("%", "numerator", "denominator"), 0)
+        if name == "issue"
+        else (">", "whole", 15),
+        ("==", "high", 0),
+        (">", "high", "max_band" if name == "issue" else 20),
+        ("==", "fractional", 0),
+        (">", "fractional", "max_band"),
+        ("==", "max_tail", 0),
+        not_factor,
+        ("&&", ("==", "multiplier", 3), ("==", ("%", "denominator", 3), 0))
+        if name == "issue"
+        else ("==", "refine", None),
+    ]
+    term = conditions[0]
+    for condition in conditions[1:]:
+        term = ("||", term, condition)
+    return term
+
+
+def _this_member(node: dict[str, Any], name: str) -> bool:
+    node = _strip(node)
+    children = ast_children(node)
+    return (
+        node.get("kind") == "MemberExpr"
+        and node.get("name") == name
+        and len(children) == 1
+        and children[0].get("kind") == "CXXThisExpr"
+    )
+
+
+def _verify_set_whole(statements: list[dict[str, Any]]) -> None:
+    """Check the actual base-eight extraction loop, without interpreting it."""
+    whole = _declaration(statements[0], "whole")
+    init = ast_children(whole)
+    if len(init) != 1 or not _this_member(init[0], "whole_value_"):
+        raise ValueError("XOR whole source changed")
+    parts = ast_children(statements[1])
+    if len(parts) != 2:
+        raise ValueError("XOR whole loop changed")
+    left, right = _binary(parts[0], "!=")
+    if not _ref(left, "whole", str(whole["id"])) or not _literal(right, 0):
+        raise ValueError("XOR whole loop guard changed")
+    actions = _kind(parts[1], "CompoundStmt")
+    if len(actions) != 2:
+        raise ValueError("XOR whole loop actions changed")
+    target, value = _binary(actions[0], "=")
+    target = _strip(target)
+    subscript = _kind(target, "CXXOperatorCallExpr")
+    operator = subscript[0] if subscript else {}
+    function = ast_children(operator)
+    if (
+        operator.get("kind") != "ImplicitCastExpr"
+        or operator.get("castKind") != "FunctionToPointerDecay"
+        or len(function) != 1
+        or function[0].get("referencedDecl", {}).get("name") != "operator[]"
+    ):
+        raise ValueError("XOR whole subscript changed")
+    if len(subscript) != 3 or not _this_member(subscript[1], "whole_"):
+        raise ValueError("XOR whole output changed")
+    index = subscript[2]
+    index_children = ast_children(index)
+    if (
+        index.get("kind") != "ImplicitCastExpr"
+        or index.get("castKind") != "IntegralCast"
+        or index.get("type", {}).get("qualType") != "size_type"
+        or len(index_children) != 1
+    ):
+        raise ValueError("XOR whole index conversion changed")
+    inc = index_children[0]
+    inc_children = ast_children(inc)
+    if (
+        inc.get("kind") != "UnaryOperator"
+        or inc.get("opcode") != "++"
+        or inc.get("isPostfix") is not True
+        or len(inc_children) != 1
+        or not _this_member(inc_children[0], "width_")
+    ):
+        raise ValueError("XOR whole width increment changed")
+    casts = ast_children(value)
+    if (
+        value.get("kind") != "CXXStaticCastExpr"
+        or value.get("castKind") != "NoOp"
+        or value.get("type", {}).get("qualType") != "std::uint8_t"
+        or len(casts) != 1
+    ):
+        raise ValueError("XOR whole digit cast changed")
+    narrow = casts[0]
+    narrow_children = ast_children(narrow)
+    if (
+        narrow.get("kind") != "ImplicitCastExpr"
+        or narrow.get("castKind") != "IntegralCast"
+        or narrow.get("type", {}).get("qualType") != "std::uint8_t"
+        or len(narrow_children) != 1
+    ):
+        raise ValueError("XOR whole digit conversion changed")
+    digit, radix = _binary(narrow_children[0], "%")
+    if not _ref(digit, "whole", str(whole["id"])) or not _literal(radix, 8):
+        raise ValueError("XOR whole digit changed")
+    division = actions[1]
+    args = ast_children(division)
+    if (
+        division.get("kind") != "CompoundAssignOperator"
+        or division.get("opcode") != "/="
+        or len(args) != 2
+        or not _ref(args[0], "whole", str(whole["id"]))
+        or not _literal(args[1], 8)
+    ):
+        raise ValueError("XOR whole division changed")
+
+
+def _verify_entry_constructors(entry: dict[str, Any]) -> None:
+    """Check constructor inputs and default width before the checked extraction loop."""
+    for name, signature in (
+        ("rational_ctor", "void (unsigned int, unsigned int, unsigned int)"),
+        (
+            "root_ctor",
+            "void (unsigned int, unsigned int, unsigned int, unsigned int, RootRefine, void *)",
+        ),
+    ):
+        node = _record(entry[name])
+        if (
+            node.get("kind") != "CXXConstructorDecl"
+            or node.get("name") != "Source"
+            or node.get("type", {}).get("qualType") != signature
+        ):
+            raise ValueError(f"XOR source constructor changed: {name}")
+        children = ast_children(node)
+        params = {
+            str(x.get("name")): str(x.get("id"))
+            for x in children
+            if x.get("kind") == "ParmVarDecl"
+        }
+        initializers = [x for x in children if x.get("kind") == "CXXCtorInitializer"]
+
+        def field(
+            field_name: str, inits: list[dict[str, Any]] = initializers
+        ) -> dict[str, Any]:
+            matches = [
+                x for x in inits if x.get("anyInit", {}).get("name") == field_name
+            ]
+            if len(matches) != 1:
+                raise ValueError(f"XOR source initializer changed: {field_name}")
+            init = matches[0]
+            if (
+                init.get("anyInit", {}).get("type", {}).get("qualType")
+                != "unsigned int"
+            ):
+                raise ValueError(f"XOR source initializer type changed: {field_name}")
+            values = ast_children(init)
+            if len(values) != 1:
+                raise ValueError(f"XOR source initializer changed: {field_name}")
+            return values[0]
+
+        whole = field("whole_value_")
+        if name == "rational_ctor":
+            numerator, denominator = _binary(whole, "/")
+            if not (
+                _ref(numerator, "numerator", params.get("numerator", ""))
+                and _ref(denominator, "denominator", params.get("denominator", ""))
+            ):
+                raise ValueError("XOR rational whole initializer changed")
+        elif not _ref(whole, "whole", params.get("whole", "")):
+            raise ValueError("XOR root whole initializer changed")
+        arrays = [
+            x for x in initializers if x.get("anyInit", {}).get("name") == "whole_"
+        ]
+        if (
+            len(arrays) != 1
+            or arrays[0].get("anyInit", {}).get("type", {}).get("qualType")
+            != "std::array<std::uint8_t, max_whole>"
+        ):
+            raise ValueError("XOR source whole capacity changed")
+        width = field("width_")
+        default = ast_children(width)
+        if (
+            width.get("kind") != "CXXDefaultInitExpr"
+            or len(default) != 1
+            or default[0].get("kind") != "InitListExpr"
+            or ast_children(default[0])
+        ):
+            raise ValueError("XOR initial width changed")
+        bodies = [x for x in children if x.get("kind") == "CompoundStmt"]
+        if len(bodies) != 1:
+            raise ValueError("XOR constructor body changed")
+        actions = ast_children(bodies[0])
+        if len(actions) != 1 or actions[0].get("kind") != "CXXMemberCallExpr":
+            raise ValueError("XOR constructor set_whole call changed")
+        call = ast_children(actions[0])
+        if len(call) != 1 or not _this_member(call[0], "set_whole"):
+            raise ValueError("XOR constructor set_whole call changed")
+        check_no_macro(node)
+    # These endpoints follow from the exact guards checked above: the rational
+    # denominator is at least 2, while the root whole value is at most 15.
+    if not (65535 // 2 < 8**5 and 15 < 8**5):
+        raise ValueError("XOR whole capacity arithmetic changed")

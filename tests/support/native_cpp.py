@@ -122,3 +122,36 @@ def run_cpp_control(
         text=True,
         timeout=60,
     ).stdout
+
+
+def xor_source_constructors(cwd: Path, source: str) -> dict[str, dict[str, Any]]:
+    """Read both exact constructor overloads from a real concatenated Clang stream."""
+    from devtools.clang_carry_compiler import select_xor_declaration
+
+    stream = subprocess.run(
+        [
+            require_clangxx(),
+            CXX_STANDARD,
+            "-fsyntax-only",
+            "-Xclang",
+            "-ast-dump=json",
+            "-Xclang",
+            "-ast-dump-filter=xor_rational_query::Source::Source",
+            source,
+        ],
+        cwd=cwd,
+        check=True,
+        capture_output=True,
+    ).stdout
+    return {
+        name: select_xor_declaration(
+            stream, "CXXConstructorDecl", "Source", signature=signature
+        )
+        for name, signature in (
+            ("rational_ctor", "void (unsigned int, unsigned int, unsigned int)"),
+            (
+                "root_ctor",
+                "void (unsigned int, unsigned int, unsigned int, unsigned int, RootRefine, void *)",
+            ),
+        )
+    }

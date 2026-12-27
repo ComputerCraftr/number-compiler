@@ -109,7 +109,7 @@ def test_entry_capture_actual_declarations_and_mutations() -> None:
 
     from devtools.clang_carry_compiler import select_xor_declaration
     from devtools.verification.clang_xor_seam import verify_xor_entry_capture
-    from tests.support.native_cpp import require_clangxx
+    from tests.support.native_cpp import require_clangxx, xor_source_constructors
 
     root = Path(__file__).resolve().parents[2]
     raw = subprocess.run(
@@ -136,6 +136,7 @@ def test_entry_capture_actual_declarations_and_mutations() -> None:
     entry["set_whole"] = clang_ast(
         "xor_rational_query::Source::set_whole", source=_QUERY, cwd=root
     )
+    entry.update(xor_source_constructors(root, _QUERY))
     verify_xor_entry_capture(entry)
     with pytest.raises(ValueError, match="expected one"):
         select_xor_declaration(raw, "FunctionDecl", "missing")
@@ -152,4 +153,68 @@ def test_entry_capture_actual_declarations_and_mutations() -> None:
     args = _body(changed["issue_root"])[-1]["inner"][0]["inner"]
     args[2], args[3] = args[3], args[2]
     with pytest.raises(ValueError, match="call argument changed"):
+        verify_xor_entry_capture(changed)
+
+    for slot in (4, 5):
+        changed = copy.deepcopy(entry)
+        ctor = _body(changed["issue_root"])[1]["inner"][0]["inner"][0]
+        ctor["inner"][slot]["inner"][0]["referencedDecl"]["id"] = "foreign"
+        with pytest.raises(ValueError, match="source input changed"):
+            verify_xor_entry_capture(changed)
+
+    for function, name, replacement in (
+        ("issue", "max_band", "wrong_bound"),
+        ("issue_root", "whole", "wrong_whole"),
+    ):
+        changed = copy.deepcopy(entry)
+        pending = [_body(changed[function])[0]["inner"][0]]
+        while pending:
+            node = pending.pop()
+            if (
+                node.get("kind") == "DeclRefExpr"
+                and node.get("referencedDecl", {}).get("name") == name
+            ):
+                node["referencedDecl"]["name"] = replacement
+                break
+            pending.extend(node.get("inner", []))
+        else:
+            raise AssertionError("missing entry guard control")
+        with pytest.raises(ValueError, match="guard reference changed"):
+            verify_xor_entry_capture(changed)
+    changed = copy.deepcopy(entry)
+    loop = _body(changed["set_whole"])[1]
+    loop["inner"][1]["inner"][1]["opcode"] = "*="
+    with pytest.raises(ValueError, match="division changed"):
+        verify_xor_entry_capture(changed)
+
+    changed = copy.deepcopy(entry)
+    pending = [_body(changed["issue_root"])[0]["inner"][0]]
+    while pending:
+        node = pending.pop()
+        if node.get("kind") == "IntegerLiteral" and node.get("value") == "20":
+            node["value"] = "21"
+            break
+        pending.extend(node.get("inner", []))
+    else:
+        raise AssertionError("missing high bound control")
+    with pytest.raises(ValueError, match="entry guard changed"):
+        verify_xor_entry_capture(changed)
+
+    changed = copy.deepcopy(entry)
+    init = next(
+        x
+        for x in changed["rational_ctor"]["inner"]
+        if x.get("anyInit", {}).get("name") == "whole_value_"
+    )
+    init["inner"][0]["opcode"] = "%"
+    with pytest.raises(ValueError, match="operator changed"):
+        verify_xor_entry_capture(changed)
+    changed = copy.deepcopy(entry)
+    init = next(
+        x
+        for x in changed["root_ctor"]["inner"]
+        if x.get("anyInit", {}).get("name") == "width_"
+    )
+    init["inner"][0]["inner"][0]["kind"] = "IntegerLiteral"
+    with pytest.raises(ValueError, match="initial width changed"):
         verify_xor_entry_capture(changed)

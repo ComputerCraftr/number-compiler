@@ -13,7 +13,7 @@ import pytest
 from devtools.clang_carry_compiler import select_xor_declaration
 from devtools.verification import clang_xor_word_join as join
 from devtools.verification.clang_xor_word_ast import elaborate_octal_one_row
-from tests.support.native_cpp import clang_ast, require_clangxx
+from tests.support.native_cpp import clang_ast, require_clangxx, xor_source_constructors
 
 _SOURCE = "src/number_compiler/kernels/native_reverse/bindings.cpp"
 _HEADER = "src/number_compiler/kernels/native_reverse/octal_word_action.hpp"
@@ -85,6 +85,7 @@ def test_xor_binding_join_rejects_tampering(
     entry["set_whole"] = clang_ast(
         "xor_rational_query::Source::set_whole", source=_QUERY, cwd=root
     )
+    entry.update(xor_source_constructors(root, _QUERY))
     record: dict[str, Any] = {
         "schema": 1,
         "invocation_nonce": "nonce",
@@ -100,6 +101,7 @@ def test_xor_binding_join_rejects_tampering(
         "predefined_macros": "\n".join(
             (
                 "#define __CHAR_BIT__ 8",
+                "#define __INT_MAX__ 2147483647",
                 "#define __SIZEOF_INT__ 4",
                 "#define __SIZEOF_LONG__ 8",
                 "#define __SIZEOF_LONG_LONG__ 8",
@@ -178,6 +180,12 @@ def test_xor_binding_join_rejects_tampering(
     binding = verify(record, [link])
     assert binding["wheel_member"] == member
     assert binding["entry_ast"] == entry
+    bad_abi = copy.deepcopy(record)
+    bad_abi["predefined_macros"] = bad_abi["predefined_macros"].replace(
+        "#define __INT_MAX__ 2147483647", "#define __INT_MAX__ 32767"
+    )
+    with pytest.raises(ValueError, match="integer ABI"):
+        verify(bad_abi, [link])
     missing_entry = copy.deepcopy(record)
     del missing_entry["xor_entry_ast"]
     with pytest.raises(ValueError, match="entry typed AST"):

@@ -173,7 +173,11 @@ def verify_xor_binding_capture(
     macros = record.get("predefined_macros")
     if not isinstance(macros, str) or any(
         value not in macros.splitlines()
-        for value in ("#define __CHAR_BIT__ 8", "#define __SIZEOF_INT__ 4")
+        for value in (
+            "#define __CHAR_BIT__ 8",
+            "#define __SIZEOF_INT__ 4",
+            "#define __INT_MAX__ 2147483647",
+        )
     ):
         raise ValueError("unsupported XOR integer ABI")
     raw_tree: object = record.get("xor_one_row_ast")

@@ -146,7 +146,9 @@ def link(compiler: Path, directory: Path, args: list[str], obj: Path) -> int:
     return 0
 
 
-def select_xor_declaration(data: bytes, kind: str, name: str) -> dict[str, Any]:
+def select_xor_declaration(
+    data: bytes, kind: str, name: str, *, signature: str | None = None
+) -> dict[str, Any]:
     """Select exactly one matching declaration from concatenated Clang JSON."""
     text = data.decode("utf-8")
     decoder = json.JSONDecoder()
@@ -160,7 +162,14 @@ def select_xor_declaration(data: bytes, kind: str, name: str) -> dict[str, Any]:
         value, position = decoder.raw_decode(text, position)
         if isinstance(value, dict):
             fields = cast(dict[str, Any], value)
-            if fields.get("kind") == kind and fields.get("name") == name:
+            if (
+                fields.get("kind") == kind
+                and fields.get("name") == name
+                and (
+                    signature is None
+                    or fields.get("type", {}).get("qualType") == signature
+                )
+            ):
                 matches.append(fields)
     if len(matches) != 1:
         raise ValueError(f"expected one {kind} declaration {name}")
@@ -218,6 +227,17 @@ def capture_xor_binding(compiler: Path, directory: Path, args: list[str]) -> int
     ):
         raw = dump(selector)
         entry[name] = select_xor_declaration(raw, kind, name)
+    constructors = dump("xor_rational_query::Source::Source")
+    for name, signature in (
+        ("rational_ctor", "void (unsigned int, unsigned int, unsigned int)"),
+        (
+            "root_ctor",
+            "void (unsigned int, unsigned int, unsigned int, unsigned int, RootRefine, void *)",
+        ),
+    ):
+        entry[name] = select_xor_declaration(
+            constructors, "CXXConstructorDecl", "Source", signature=signature
+        )
     completed = subprocess.run([str(compiler), *args], check=False)
     if completed.returncode:
         return completed.returncode
