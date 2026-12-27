@@ -34,7 +34,6 @@ termination
 
 declare comma_symbolic_round_receipt.simps [simp del]
 
-
 lemma comma_symbolic_round_receipt_control:
   "snd (snd (comma_symbolic_round_receipt p source)) =
     comma_decisive_endpoint_round (p mod 924) source"

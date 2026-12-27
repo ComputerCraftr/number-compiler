@@ -33,7 +33,6 @@ proof -
   show "89+a \<le> 98" using upper by arith
 qed
 
-
 theorem comma_symbolic_north_selected_cut:
   fixes a p elapsed t j :: nat and event :: comma_finite_move
   assumes lower: "2 \<le> a" and upper: "a \<le> 9" and exponent: "5 \<le> p"

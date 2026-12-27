@@ -66,7 +66,6 @@ proof -
   qed
 qed
 
-
 text \<open>Qualitative well-foundedness uses the checked phase-134 barrier
 and an infinite-chain contradiction. It does not establish a height-26 bound.\<close>
 
@@ -144,7 +143,6 @@ proof (intro allI impI)
     then show False using comma_continue_phase_134_absent[OF valid] s_pair by simp
   qed
 qed
-
 
 ML \<open>
   val checked = @{thms comma_continue_phase_134_qualitative_wf};

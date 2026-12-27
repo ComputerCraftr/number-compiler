@@ -52,7 +52,6 @@ proof -
     by simp
 qed
 
-
 theorem comma_symbolic_round_receipt_physical:
   assumes exponent: "5 \<le> p" and source: "comma_round_admitted source"
   shows "comma_literal_path (fst (comma_symbolic_round_receipt p source))

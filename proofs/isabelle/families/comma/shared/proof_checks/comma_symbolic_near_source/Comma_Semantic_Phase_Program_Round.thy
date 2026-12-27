@@ -214,7 +214,6 @@ next
   show ?thesis by (simp only: comma_phase_program_step_at_def False if_False)
 qed
 
-
 lemma comma_phase_core_of_modulus_self:
   "comma_phase_core_of_modulus (comma_phase_core_modulus core)=Some core"
   by (cases core) (simp_all add: comma_phase_core_of_modulus_def)

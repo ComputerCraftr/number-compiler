@@ -177,7 +177,6 @@ proof -
     using closure by (simp add: comma_semantic_phase_class_valid_def)
 qed
 
-
 ML \<open>
   val checked = @{thms comma_direct_round_orbit_congruent comma_direct_program_source_action
     comma_source_class_step_continue_closed};

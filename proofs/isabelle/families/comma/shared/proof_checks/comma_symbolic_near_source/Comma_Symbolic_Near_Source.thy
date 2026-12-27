@@ -91,7 +91,6 @@ proof -
     by (simp add: Let_def comma_near_symbolic_port_operator_eval original reduced)
 qed
 
-
 ML \<open>
   val checked = @{thms comma_near_symbolic_port_operator_source
     comma_near_symbolic_port_operator_residual};

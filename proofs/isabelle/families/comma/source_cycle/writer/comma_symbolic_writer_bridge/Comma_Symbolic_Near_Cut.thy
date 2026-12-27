@@ -74,7 +74,6 @@ proof -
     by (simp add: uv)
 qed
 
-
 text \<open>The composed statement ends at the strict first-sector
 preterminal. It does not select a physical child of a fork.\<close>
 

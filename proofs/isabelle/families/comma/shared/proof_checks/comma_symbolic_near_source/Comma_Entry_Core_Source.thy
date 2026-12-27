@@ -93,7 +93,6 @@ proof -
   show ?thesis using source_action packet by simp
 qed
 
-
 ML \<open>
   val checked = @{thms comma_c1_b1_entry_core_port_action_period
     comma_c1_b1_entry_core_port_action_source_exact comma_c1_b1_entry_core_port_action_exact};

@@ -72,7 +72,6 @@ proof -
       (comma_chart_value p (Comma_Near a 0 t))" by (rule selected(2))
 qed
 
-
 theorem comma_symbolic_zero_boundary_round:
   fixes a p elapsed t j :: nat and event :: comma_finite_move
   assumes lower: "2 \<le> a" and upper: "a \<le> 9" and exponent: "5 \<le> p"

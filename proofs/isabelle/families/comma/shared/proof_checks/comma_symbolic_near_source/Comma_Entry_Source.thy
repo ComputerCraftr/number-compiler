@@ -236,7 +236,6 @@ lemma comma_semantic_b1_action_at_selected_port:
   by (rule trans[OF comma_guarded_source_action_at_port[OF admitted normalized]
     comma_guarded_source_port_action_periodic[OF admitted normalized]])
 
-
 ML \<open>
   val checked = @{thms comma_semantic_b1_entry_slot_decisive_near
     comma_semantic_b1_entry_slot_action_near comma_semantic_b1_entry_control_port_modular_rebase
@@ -248,6 +247,5 @@ ML \<open>
     ["comma_round_close", "comma_finite_macro", "comma_terminal_weight_decode",
      "comma_phase_class_survival_lengths", "comma_python_first_terminal_walk"] checked;
 \<close>
-
 
 end

@@ -171,8 +171,6 @@ theorem comma_first_sector_writer_selected_cut:
       where s=False and i=j] bound
   by (simp_all add: comma_first_sector_writer_def comma_first_sector_writer_value_def)
 
-
-
 theorem comma_first_sector_writer_continue:
   assumes sector: "1 \<le> f" "f \<le> 9"
     and exponent: "5 \<le> p" and offset: "offset \<le> 98"
