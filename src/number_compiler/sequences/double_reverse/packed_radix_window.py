@@ -50,8 +50,10 @@ def packed_radix_window(
         raise ValueError("invalid packed radix window")
     word = int.from_bytes(digits, "big")
     width = len(digits)
+    # Cropping the low lanes below retains the next row's exact lane mask.
+    # Build the initial mask once; the existing work reservation stays intact.
+    lanes = ((1 << (8 * width)) - 1) // 255
     for _ in range(pairs):
-        lanes = ((1 << (8 * width)) - 1) // 255
         high = lanes << 7
 
         carry = _thresholds(word, radix // multiplier, multiplier, lanes, high)

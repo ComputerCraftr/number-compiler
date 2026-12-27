@@ -43,16 +43,17 @@ def test_packed_local_law_all_ordered_triples(radix: int, multiplier: int) -> No
 
 
 @pytest.mark.parametrize("radix,multiplier", ((6, 2), (6, 3), (10, 5), (14, 2)))
+@pytest.mark.parametrize("pairs", (2, 12, 32))
 def test_packed_temporal_rows_keep_both_cropped_faces(
-    radix: int, multiplier: int
+    radix: int, multiplier: int, pairs: int
 ) -> None:
     digits = bytes((index * 7 + 3) % radix for index in range(104))
     owner = OrderedRadixResponse(radix, multiplier)
     expected = bytearray(digits)
-    for _ in range(32):
+    for _ in range(pairs):
         expected = owner.open_window(expected)
     assert (
-        packed_radix_window.packed_radix_window(digits, radix, multiplier, 32)
+        packed_radix_window.packed_radix_window(digits, radix, multiplier, pairs)
         == expected
     )
 
