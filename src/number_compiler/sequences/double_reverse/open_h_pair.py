@@ -2,6 +2,8 @@
 
 import sys
 from collections.abc import Callable
+from functools import lru_cache
+from itertools import product
 from typing import cast
 
 from number_compiler.kernels import reflected_multiply_module
@@ -14,6 +16,33 @@ RealRadixAction = Callable[[int, int, int, int, int, int, int, int, int], object
 _RADIX_DIGITS = bytes.maketrans(
     bytes(range(36)), b"0123456789abcdefghijklmnopqrstuvwxyz"
 )
+
+
+@lru_cache(maxsize=16)
+def _three_cell_zero_certificate(radix: int, multiplier: int) -> bool:
+    """Prove a uniform six-pair zero tail by canonical set propagation.
+
+    Each cell initially ranges over all valid digits. Independent sets may
+    overapproximate correlations, so singleton zero proves every actual tail.
+    Two authenticated zero cells are supplied on the left at each pair.
+    """
+    from number_compiler.arithmetic.carry.ordered_radix_response import (
+        OrderedRadixResponse,
+    )
+
+    action = OrderedRadixResponse(radix, multiplier)
+    digits = frozenset(range(radix))
+    cells: tuple[frozenset[int], ...] = (digits, digits, digits)
+    for _ in range(6):
+        padded = (frozenset({0}), frozenset({0}), *cells)
+        cells = tuple(
+            frozenset(
+                action.open_window(bytes(triple))[0]
+                for triple in product(*padded[i : i + 3])
+            )
+            for i in range(3)
+        )
+    return all(cell == frozenset({0}) for cell in cells)
 
 
 def _compact_window(
@@ -70,6 +99,7 @@ def checked_pi_radix_window(
     temporal_pairs: int = 1,
     *,
     packed_check: bool = False,
+    reserve_certificate: Callable[[int], bool] | None = None,
 ) -> tuple[int, ...] | None:
     """Check a native pi proposal against an independent certified floor."""
     compact = _compact_window(encoded, radix, width, temporal_pairs, packed_check)
@@ -94,6 +124,7 @@ def checked_pi_radix_window(
         temporal_pairs,
         packed_check,
         "pi",
+        reserve_certificate,
     )
 
 
@@ -129,6 +160,7 @@ def checked_real_radix_window(
     temporal_pairs: int = 1,
     *,
     packed_check: bool = False,
+    reserve_certificate: Callable[[int], bool] | None = None,
 ) -> tuple[int, ...] | None:
     """Check a shared native real proposal against its independently issued floor."""
     compact = _compact_window(encoded, radix, width, temporal_pairs, packed_check)
@@ -195,6 +227,7 @@ def checked_real_radix_window(
         temporal_pairs,
         packed_check,
         "real",
+        reserve_certificate,
     )
 
 
@@ -208,6 +241,7 @@ def _checked_source_packet(
     temporal_pairs: int,
     packed_check: bool,
     label: str,
+    reserve_certificate: Callable[[int], bool] | None,
 ) -> tuple[int, ...] | None:
     if packet is None:
         return None
@@ -235,6 +269,7 @@ def _checked_source_packet(
         0 if sys.version_info >= (3, 13) else 1,
         temporal_pairs,
         packed_check,
+        reserve_certificate,
     )
 
 
@@ -247,6 +282,7 @@ def checked_radix_window(
     temporal_pairs: int = 1,
     *,
     packed_check: bool = False,
+    reserve_certificate: Callable[[int], bool] | None = None,
 ) -> tuple[int, ...] | None:
     """Check the native digit decomposition of an already certified floor."""
     compact = _compact_window(encoded, radix, width, temporal_pairs, packed_check)
@@ -274,6 +310,7 @@ def checked_radix_window(
         0 if sys.version_info >= (3, 13) else 2,
         temporal_pairs,
         packed_check,
+        reserve_certificate,
     )
 
 
@@ -286,6 +323,7 @@ def _check_window(
     expected_transfers: int,
     temporal_pairs: int,
     packed_check: bool = False,
+    reserve_certificate: Callable[[int], bool] | None = None,
 ) -> tuple[int, ...]:
     if len(fields) != 7:
         raise ValueError("invalid checked radix window response")
@@ -349,6 +387,24 @@ def _check_window(
         raise ValueError("checked radix window source mismatch")
     if pairs != expected_pairs:
         raise ValueError("invalid checked radix window response")
+    # The first round visits at most b + b² + b³ triples. Thereafter the
+    # first cell has at most m possibilities: H(0, 0, x) is below m. The
+    # other cells each have at most b, so each remaining round visits at most
+    # m * (1 + b + b²). Reserve the same bound even when cached.
+    certificate_work = 32 * (
+        radix + radix**2 + radix**3 + 5 * multiplier * (1 + radix + radix**2)
+    )
+    if (
+        temporal_pairs >= 6
+        and width >= 15
+        and len(significant) <= 3
+        and reserve_certificate is not None
+        and reserve_certificate(certificate_work)
+        and _three_cell_zero_certificate(radix, multiplier)
+    ):
+        if any(output):
+            raise ValueError("checked radix window action mismatch")
+        return tuple(output)
     if packed_check:
         if (radix, multiplier) == (10, 2):
             if temporal_pairs < 2:

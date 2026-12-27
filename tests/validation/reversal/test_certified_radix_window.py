@@ -612,3 +612,116 @@ def test_checked_window_zero_padding_is_invalid_in_zero_radix() -> None:
 
     with pytest.raises(ValueError, match="invalid checked radix window response"):
         open_h_pair.checked_radix_window(0, 0, 2, 2, issue)
+
+
+@pytest.mark.parametrize(
+    "radix,multiplier,tail,expected",
+    [
+        (10, 5, (1, 7, 6), True),
+        (10, 2, (9, 9, 9), True),
+        (6, 2, (5, 5, 5), True),
+        (14, 2, (13, 13, 13), True),
+        (6, 3, (0, 0, 1), False),
+    ],
+)
+def test_certified_three_cell_tail_requires_funding_and_rejects_forgery(
+    radix: int,
+    multiplier: int,
+    tail: tuple[int, int, int],
+    expected: bool,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    width, pairs = 15, 6
+    digits = bytes(width - 3) + bytes(tail)
+    encoded = sum(d * radix ** (2 - i) for i, d in enumerate(tail))
+    response = OrderedRadixResponse(radix, multiplier)
+    literal = bytearray(digits)
+    for _ in range(pairs):
+        literal = response.open_window(literal)
+    assert (not any(literal)) == expected
+    transfers = 0 if sys.version_info >= (3, 13) else 2
+    fields: tuple[object, ...] = (
+        digits,
+        0,
+        bytes(literal),
+        width,
+        6 * width,
+        27,
+        transfers,
+    )
+
+    def issue(*_args: int) -> tuple[object, ...]:
+        return fields
+
+    reservations: list[int] = []
+
+    def reserve(work: int) -> bool:
+        reservations.append(work)
+        return True
+
+    original = OrderedRadixResponse.open_window_steps
+    calls: list[int] = []
+
+    def tracked(
+        self: OrderedRadixResponse,
+        source: bytes | bytearray,
+        count: int,
+        *,
+        max_work: int,
+    ) -> bytearray:
+        calls.append(count)
+        return original(self, source, count, max_work=max_work)
+
+    monkeypatch.setattr(OrderedRadixResponse, "open_window_steps", tracked)
+    result = open_h_pair.checked_radix_window(
+        encoded, radix, multiplier, width, issue, pairs, reserve_certificate=reserve
+    )
+    assert result == tuple(literal)
+    assert reservations == [
+        32 * (radix + radix**2 + radix**3 + 5 * multiplier * (1 + radix + radix**2))
+    ]
+    assert bool(calls) != expected
+    first_reservation = reservations[0]
+    reservations.clear()
+    calls.clear()
+    assert open_h_pair.checked_radix_window(
+        encoded, radix, multiplier, width, issue, pairs, reserve_certificate=reserve
+    ) == tuple(literal)
+    assert reservations == [first_reservation]
+    assert bool(calls) != expected
+    reservations.clear()
+    with pytest.raises(ValueError, match="source mismatch"):
+        open_h_pair.checked_radix_window(
+            encoded + 1,
+            radix,
+            multiplier,
+            width,
+            issue,
+            pairs,
+            reserve_certificate=reserve,
+        )
+    assert not reservations
+
+    def corrupt(*_args: int) -> tuple[object, ...]:
+        return (digits, 0, bytes([1]) + bytes(literal[1:]), *fields[3:])
+
+    if expected:
+        with pytest.raises(ValueError, match="action mismatch"):
+            open_h_pair.checked_radix_window(
+                encoded,
+                radix,
+                multiplier,
+                width,
+                corrupt,
+                pairs,
+                reserve_certificate=reserve,
+            )
+    calls.clear()
+
+    def decline(_work: int) -> bool:
+        return False
+
+    assert open_h_pair.checked_radix_window(
+        encoded, radix, multiplier, width, issue, pairs, reserve_certificate=decline
+    ) == tuple(literal)
+    assert calls == [pairs]

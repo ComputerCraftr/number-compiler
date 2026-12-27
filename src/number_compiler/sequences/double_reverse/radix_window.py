@@ -218,6 +218,14 @@ def root_even_band(
     if spent > max_work:
         raise BudgetExhausted(f"{label} dependency window exceeds the radix work limit")
     source_cost = 0
+
+    def reserve_certificate(work: int) -> bool:
+        nonlocal spent
+        if work > max_work - spent:
+            return False
+        spent += work
+        return True
+
     if isinstance(radicand, CertifiedReal):
 
         def charge(units: int) -> None:
@@ -335,6 +343,7 @@ def root_even_band(
                             pi_action,
                             pairs,
                             packed_check=packed_check,
+                            reserve_certificate=reserve_certificate,
                         )
                         if result is not None:
                             return result
@@ -380,6 +389,7 @@ def root_even_band(
                             real_action,
                             pairs,
                             packed_check=packed_check,
+                            reserve_certificate=reserve_certificate,
                         )
                         if result is not None:
                             return result
@@ -400,6 +410,7 @@ def root_even_band(
                         action,
                         pairs,
                         packed_check=packed_check,
+                        reserve_certificate=reserve_certificate,
                     )
                     if result is not None:
                         return result
