@@ -2,8 +2,9 @@
 """Capture the production C++ compile context without changing its arguments.
 
 Set CXX to this executable, NC_CAPTURE_CXX to the absolute real compiler,
-and NC_CAPTURE_DIR to an existing private directory. Only the reflected
-engine and XOR binding compilations are recorded. Capture failure fails the compilation.
+NC_CAPTURE_SOURCE_ROOT to the exact Git source root, and NC_CAPTURE_DIR to
+an existing private directory. Only the reflected engine and XOR binding
+compilations are recorded. Capture failure fails the compilation.
 """
 
 import hashlib
@@ -12,13 +13,16 @@ import os
 import shlex
 import subprocess
 import sys
+import sysconfig
 import tempfile
 from pathlib import Path
 from typing import Any, cast
 
 
 def run(command: list[str]) -> bytes:
-    return subprocess.run(command, check=True, stdout=subprocess.PIPE).stdout
+    return subprocess.run(
+        command, check=True, stdout=subprocess.PIPE, timeout=30
+    ).stdout
 
 
 def inspection_args(args: list[str]) -> list[str]:
@@ -54,6 +58,231 @@ def snapshot(compiler: Path, inspect: list[str]) -> tuple[list[dict[str, str]], 
         )
     macros = run([str(compiler), *inspect, "-dM", "-E"])
     return files, macros
+
+
+_CAPTURED_IO_FUNCTIONS = frozenset(
+    {
+        "open",
+        "openat",
+        "fopen",
+        "freopen",
+        "fdopen",
+        "fread",
+        "fgetc",
+        "fgets",
+        "fscanf",
+        "pread",
+        "preadv",
+        "read",
+        "readv",
+        "mmap",
+        "open64",
+        "openat64",
+        "fopen64",
+        "stat",
+        "lstat",
+        "fstatat",
+        "readlink",
+        "opendir",
+        "readdir",
+        "socket",
+        "socketpair",
+        "connect",
+        "accept",
+        "accept4",
+        "recv",
+        "recvfrom",
+        "recvmsg",
+        "send",
+        "sendto",
+        "sendmsg",
+        "system",
+        "popen",
+        "fork",
+        "execve",
+        "execv",
+        "execl",
+        "posix_spawn",
+        "syscall",
+        "dlopen",
+        "dlsym",
+    }
+)
+_CAPTURED_STREAM_TYPES = (
+    "basic_ifstream",
+    "basic_fstream",
+    "basic_filebuf",
+    "std::ifstream",
+    "std::fstream",
+    "std::filebuf",
+    "std::wifstream",
+    "std::wfstream",
+    "std::wfilebuf",
+)
+
+
+def native_toolchain_roots(compiler: Path) -> tuple[Path, ...]:
+    """Derive trusted include roots from Clang and this interpreter, not -I."""
+    raw = run([str(compiler), "-print-resource-dir"]).decode("utf-8").strip()
+    resource = Path(raw).resolve(strict=True)
+    if not Path(raw).is_absolute() or not resource.is_dir():
+        raise ValueError("invalid Clang resource directory")
+    roots = {resource}
+    for path in (Path("/usr/include"), Path("/usr/lib/gcc")):
+        if path.is_dir():
+            roots.add(path.resolve(strict=True))
+    for name in ("include", "platinclude"):
+        raw_include = sysconfig.get_path(name)
+        if raw_include and Path(raw_include).is_dir():
+            roots.add(Path(raw_include).resolve(strict=True))
+    # Apple SDK and libc++ headers belong to the same developer installation
+    # as the authenticated Clang resource directory.
+    for path in resource.parents:
+        if path.name == "Developer" and path.parent.name == "Contents":
+            roots.add(path)
+            break
+        if path.name == "CommandLineTools" and path.parent.name == "Developer":
+            roots.add(path)
+            break
+    return tuple(sorted(roots))
+
+
+def check_captured_native_inputs(
+    fragments: tuple[dict[str, Any], ...],
+    dependencies: list[dict[str, str]],
+    project_root: Path,
+    trusted_system_roots: tuple[Path, ...],
+    *,
+    max_nodes: int = 100_000,
+    allow_retired_project: bool = False,
+) -> int:
+    """Check captured AST fragments and Clang dependency provenance only.
+
+    This detects listed direct file/network/process references and foreign
+    includes in the captured compile. It does not certify uncaptured
+    functions, indirect calls, compiler correctness or system headers.
+    """
+    if type(max_nodes) is not int or max_nodes < 1:
+        raise ValueError("invalid native input policy budget")
+    if len(dependencies) > 8192:
+        raise ValueError("native input policy dependency budget exceeded")
+    if type(allow_retired_project) is not bool:
+        raise TypeError("native input policy retirement flag must be Boolean")
+    project = project_root.resolve(strict=not allow_retired_project)
+    if (
+        not project_root.is_absolute()
+        or project == Path("/")
+        or (not allow_retired_project and not project.is_dir())
+    ):
+        raise ValueError("invalid native input policy project root")
+    roots = tuple(root.resolve(strict=True) for root in trusted_system_roots)
+    if any(not root.is_dir() or root == Path("/") for root in roots):
+        raise ValueError("invalid native input policy trusted root")
+    for item in dependencies:
+        raw = Path(item["path"])
+        if not raw.is_absolute():
+            raise ValueError("relative native dependency")
+        path = raw.resolve(strict=False)
+        if path.is_relative_to(project):
+            # The portable join checks retired staging inputs against exact
+            # Git blobs. A live capture must still read every local file.
+            if not allow_retired_project and not path.is_file():
+                raise ValueError(f"missing native project dependency: {raw}")
+        elif not path.is_file() or not any(path.is_relative_to(root) for root in roots):
+            raise ValueError(f"native dependency outside trusted roots: {raw}")
+    pending: list[object] = list(fragments)
+    visited = 0
+    while pending:
+        node = pending.pop()
+        visited += 1
+        if visited > max_nodes:
+            raise ValueError("native input policy AST budget exceeded")
+        if isinstance(node, dict):
+            fields = cast(dict[str, Any], node)
+            kind = fields.get("kind")
+            if kind in {"GCCAsmStmt", "MSAsmStmt"}:
+                raise ValueError("unsupported native inline assembly in captured AST")
+            if kind == "DeclRefExpr":
+                target = cast(dict[str, object] | None, fields.get("referencedDecl"))
+                if (
+                    isinstance(target, dict)
+                    and target.get("kind") == "FunctionDecl"
+                    and target.get("name") in _CAPTURED_IO_FUNCTIONS
+                ):
+                    raise ValueError(
+                        f"native external input/output reference: {target['name']}"
+                    )
+            typ = cast(dict[str, object] | None, fields.get("type"))
+            if isinstance(typ, dict) and any(
+                marker in str(typ.get(key, ""))
+                for marker in _CAPTURED_STREAM_TYPES
+                for key in ("qualType", "desugaredQualType")
+            ):
+                raise ValueError("native file stream in captured AST")
+            pending.extend(
+                fields[key] for key in fields if isinstance(fields[key], (dict, list))
+            )
+        elif isinstance(node, list):
+            pending.extend(cast(list[object], node))
+    return visited
+
+
+def require_tracked_capture_sources(
+    project: Path, source: Path, dependencies: list[dict[str, str]]
+) -> None:
+    """Require local preprocessor inputs in the actual Git source index."""
+    top = Path(
+        run(["git", "-C", str(source), "rev-parse", "--show-toplevel"]).decode().strip()
+    ).resolve(strict=True)
+    if top != source:
+        raise ValueError("native capture source is not a Git root")
+    local = {
+        Path(item["path"]).relative_to(project).as_posix()
+        for item in dependencies
+        if Path(item["path"]).is_relative_to(project)
+    }
+    if not local:
+        raise ValueError("native capture has no local source dependency")
+    raw = run(["git", "-C", str(source), "ls-files", "-z", "--", *sorted(local)])
+    tracked = {os.fsdecode(item) for item in raw.split(b"\0") if item}
+    if tracked != local:
+        raise ValueError("native capture includes untracked project input")
+    total_bytes = 0
+    for relative in local:
+        source_file = (source / relative).resolve(strict=True)
+        if not source_file.is_relative_to(source) or not source_file.is_file():
+            raise ValueError("native capture source input escapes its Git root")
+        size = source_file.stat().st_size
+        total_bytes += size
+        if size > 16 * 1024**2 or total_bytes > 256 * 1024**2:
+            raise ValueError("native capture source byte budget exceeded")
+        if (
+            hashlib.sha256(source_file.read_bytes()).digest()
+            != hashlib.sha256((project / relative).read_bytes()).digest()
+        ):
+            raise ValueError("native capture staging differs from its Git source")
+
+
+def capture_input_policy(
+    compiler: Path,
+    fragments: tuple[dict[str, Any], ...],
+    dependencies: list[dict[str, str]],
+) -> dict[str, object]:
+    """Apply the bounded policy to the actual capture before compilation."""
+    roots = native_toolchain_roots(compiler)
+    project = Path.cwd().resolve(strict=True)
+    raw_source = Path(os.environ["NC_CAPTURE_SOURCE_ROOT"])
+    if not raw_source.is_absolute():
+        raise ValueError("native capture source root must be absolute")
+    source = raw_source.resolve(strict=True)
+    count = check_captured_native_inputs(fragments, dependencies, project, roots)
+    require_tracked_capture_sources(project, source, dependencies)
+    return {
+        "scope": "captured-ast-direct-io-and-preprocessor-dependencies",
+        "nodes": count,
+        "source_root": str(source),
+        "trusted_system_roots": [str(root) for root in roots],
+    }
 
 
 def output_path(args: list[str]) -> Path:
@@ -208,14 +437,14 @@ def capture_xor_binding(compiler: Path, directory: Path, args: list[str]) -> int
         raise ValueError("expected exactly one selected octal row")
     caller_ast = dump("octal_word")
     caller = select_xor_namespace(caller_ast)
-    seam = {}
+    seam: dict[str, dict[str, Any]] = {}
     for name, selector in (
         ("issue", "xor_rational_query::issue_source"),
         ("band", "xor_rational_query::Source::band"),
     ):
         raw = dump(selector)
         seam[name] = json.loads(raw)
-    entry = {}
+    entry: dict[str, dict[str, Any]] = {}
     for name, selector, kind in (
         ("issue", "xor_rational_query::issue", "FunctionDecl"),
         ("issue_root", "xor_rational_query::issue_root", "FunctionDecl"),
@@ -238,6 +467,9 @@ def capture_xor_binding(compiler: Path, directory: Path, args: list[str]) -> int
         entry[name] = select_xor_declaration(
             constructors, "CXXConstructorDecl", "Source", signature=signature
         )
+    policy = capture_input_policy(
+        compiler, (tree, caller, *seam.values(), *entry.values()), before[0]
+    )
     completed = subprocess.run([str(compiler), *args], check=False)
     if completed.returncode:
         return completed.returncode
@@ -250,6 +482,7 @@ def capture_xor_binding(compiler: Path, directory: Path, args: list[str]) -> int
         "xor-compile",
         {
             "schema": 1,
+            "input_policy": policy,
             "invocation_nonce": os.environ.get("NC_CAPTURE_NONCE"),
             "cwd": os.getcwd(),
             "argv": [str(compiler), *args],
@@ -337,6 +570,7 @@ def main() -> int:
     caller = json.loads(caller_ast)
     if caller.get("kind") != "FunctionDecl" or caller.get("name") != "dense_wave":
         raise ValueError("expected exactly one dense_wave declaration")
+    policy = capture_input_policy(compiler, (tree, caller), before[0])
     completed = subprocess.run([str(compiler), *args], check=False)
     if completed.returncode:
         return completed.returncode
@@ -346,6 +580,7 @@ def main() -> int:
     obj = output_path(args)
     record: dict[str, object] = {
         "schema": 1,
+        "input_policy": policy,
         "invocation_nonce": os.environ.get("NC_CAPTURE_NONCE"),
         "cwd": os.getcwd(),
         "argv": [str(compiler), *args],

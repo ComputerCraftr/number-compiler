@@ -94,6 +94,7 @@ def main() -> int:
             "NC_CAPTURE_CXX": str(compiler),
             "NC_CAPTURE_DIR": str(capture_dir),
             "NC_CAPTURE_NONCE": nonce,
+            "NC_CAPTURE_SOURCE_ROOT": str(source),
             "PYTHONDONTWRITEBYTECODE": "1",
             "NC_CAPTURE_XOR": "1" if args.include_xor else "0",
         }

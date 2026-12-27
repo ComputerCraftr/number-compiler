@@ -10,6 +10,10 @@ from typing import Any
 
 import pytest
 
+from devtools.clang_carry_compiler import (
+    check_captured_native_inputs,
+    native_toolchain_roots,
+)
 from devtools.verification.clang_carry_hol import relative_cell_theory
 from devtools.verification.clang_carry_join import (
     HEADER,
@@ -71,6 +75,10 @@ def test_portable_capture_requires_exact_inputs(tmp_path: Path) -> None:
     ast = clang_ast_for_source("constexpr int relative_cell" + function)
     ast["loc"] = {"file": HEADER}
     stage = tmp_path / "stage"
+    for name, data in ((HEADER, header), (SOURCE, source)):
+        target = stage / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
     wheel = tmp_path / "candidate.whl"
     wheel.write_bytes(b"fixture wheel")
 
@@ -107,13 +115,32 @@ def test_portable_capture_requires_exact_inputs(tmp_path: Path) -> None:
         ],
     }
 
+    trusted_roots = native_toolchain_roots(compiler)
+    record["input_policy"] = {
+        "scope": "captured-ast-direct-io-and-preprocessor-dependencies",
+        "nodes": check_captured_native_inputs(
+            (record["relative_cell_ast"], record["dense_wave_ast"]),
+            record["dependencies"],
+            stage,
+            trusted_roots,
+        ),
+        "source_root": str(repo.resolve()),
+        "trusted_system_roots": [str(path) for path in trusted_roots],
+    }
+
     def check(
         value: dict[str, Any], nonce: str = "fresh", target: str = "fixture-target"
     ) -> dict[str, Any]:
         return portable_capture(value, repo, commit, nonce, wheel, compiler_sha, target)
 
     result = check(record)
+    shutil.rmtree(stage)
+    assert check(record) == result
     assert result["dependency_count"] == 2
+    changed_policy = copy.deepcopy(record)
+    changed_policy["input_policy"]["nodes"] += 1
+    with pytest.raises(ValueError, match="input policy evidence"):
+        check(changed_policy)
     assert str(tmp_path) not in str(result)
 
     def seal(value: dict[str, object]) -> str:

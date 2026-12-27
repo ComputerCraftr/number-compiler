@@ -13,6 +13,10 @@ from pathlib import Path
 from typing import Any, cast
 
 from devtools.checks.durable_receipts import contains_volatile_reference
+from devtools.clang_carry_compiler import (
+    check_captured_native_inputs,
+    native_toolchain_roots,
+)
 from devtools.verification.clang_carry_ast import elaborate_relative_cell
 from devtools.verification.clang_carry_caller import check_dense_wave
 from devtools.verification.clang_carry_link import verify_portable_engine_links
@@ -117,6 +121,22 @@ def portable_capture(
     root = Path(record["cwd"])
     if not root.is_absolute():
         raise ValueError("capture source root is not absolute")
+    system_roots = native_toolchain_roots(compiler)
+    policy_nodes = check_captured_native_inputs(
+        (record["relative_cell_ast"], record["dense_wave_ast"]),
+        record["dependencies"],
+        root,
+        system_roots,
+        allow_retired_project=True,
+    )
+    policy = {
+        "scope": "captured-ast-direct-io-and-preprocessor-dependencies",
+        "nodes": policy_nodes,
+        "source_root": str(repo.resolve(strict=True)),
+        "trusted_system_roots": [str(path) for path in system_roots],
+    }
+    if record.get("input_policy") != policy:
+        raise ValueError("native input policy evidence changed")
     entries: list[tuple[str, str]] = []
     project: set[str] = set()
     seen: dict[str, str] = {}
@@ -162,6 +182,13 @@ def portable_capture(
         "argv_sha256": digest_bytes(_canonical(args)),
         "macros_sha256": digest_bytes(macros.encode()),
         "dependencies_sha256": digest_bytes(_canonical(sorted(entries))),
+        "input_policy": {
+            "scope": policy["scope"],
+            "nodes": policy_nodes,
+            "trusted_system_roots_sha256": digest_bytes(
+                _canonical(policy["trusted_system_roots"])
+            ),
+        },
         "dependency_count": len(entries),
         "dependency_occurrences": len(record["dependencies"]),
         "source_dependencies": sorted(
