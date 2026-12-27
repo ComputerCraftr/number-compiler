@@ -132,6 +132,341 @@ lemma binary_marked_second_reflected_words:
   "rev (Q @ R @ [z,h]) = h # z # rev R @ rev Q"
   by (simp_all add: rev_append append_assoc)
 
+text \<open>The source prefix and its fixed-width reversal share a binary
+digit bound. The following value equations derive the second numerator from
+the actual ordered word; h is its final carried bit.\<close>
+
+lemma binary_marked_digit_word_bound:
+  assumes digits: "set word \<subseteq> {0,1}"
+  shows "0 \<le> binary_coefficient_value word \<and>
+    binary_coefficient_value word < (2::int)^length word"
+  using digits
+proof (induction word)
+  case Nil
+  then show ?case by simp
+next
+  case (Cons a rest)
+  have digit: "a=0 \<or> a=1" and rest: "set rest \<subseteq> {0,1}"
+    using Cons.prems by auto
+  have digit_lower: "0 \<le> a" and digit_upper: "a \<le> 1" using digit by auto
+  have lower: "0 \<le> binary_coefficient_value rest"
+    and upper: "binary_coefficient_value rest < (2::int)^length rest"
+    using Cons.IH[OF rest] by blast+
+  show ?case
+    using digit_lower digit_upper lower upper
+    by (simp only: binary_coefficient_value.simps length_Cons power_Suc; intro conjI; linarith)
+qed
+
+lemma binary_marked_second_word_value:
+  fixes Q R :: "int list" and h :: int
+  shows "binary_coefficient_value (rev (Q @ R @ [0,h])) =
+    4*(2^length R * binary_coefficient_value (rev Q) +
+      binary_coefficient_value (rev R)) + h"
+  by (simp add: rev_append binary_coefficient_append algebra_simps)
+
+lemma binary_marked_original_second_word_value:
+  fixes Q R :: "int list" and h :: int
+  shows "binary_coefficient_value (rev (Q @ R @ [0,h])) =
+    2*(2^length R) * binary_coefficient_value (rev (Q @ [0])) +
+      4*binary_coefficient_value (rev R) + h"
+  by (simp add: binary_coefficient_append rev_append algebra_simps)
+
+lemma binary_marked_integer_half_phase:
+  fixes B P h Q :: int
+  assumes "0 < B" "0 < P" "P < 2*B"
+  defines "h \<equiv> if P<B then 0 else 1"
+    and "Q \<equiv> 2*P-h*(2*B)"
+  shows "h=0 \<or> h=1" "0 \<le> Q" "Q+2 \<le> 2*B"
+  using assms unfolding Q_def h_def by (cases "P<B"; simp_all; linarith)+
+
+lemma binary_marked_integer_half_quotient:
+  fixes A B P :: int
+  assumes scale: "A = 2*B" and positive: "0 < B" and prefix: "0 \<le> P" "P < A"
+  shows "(2*P) div A = (if P<B then 0 else 1)"
+proof -
+  have apos: "0 < A" using scale positive by linarith
+  have nonzero: "A \<noteq> 0" using apos by simp
+  show ?thesis
+  proof (cases "P<B")
+    case True
+    have lower: "0 \<le> 2*P" and upper: "2*P < A" using True prefix scale by linarith+
+    have "(2*P) div A = 0" by (rule div_pos_pos_trivial[OF lower upper])
+    then show ?thesis using True by simp
+  next
+    case False
+    have lower: "0 \<le> 2*P-A" and upper: "2*P-A < A" using False prefix scale by linarith+
+    have tail: "(2*P-A) div A = 0" by (rule div_pos_pos_trivial[OF lower upper])
+    have split: "A+(2*P-A) = 2*P" by simp
+    have "(2*P) div A = 1"
+      using div_add_self1[OF nonzero, where a="2*P-A"] tail split by simp
+    then show ?thesis using False by simp
+  qed
+qed
+
+text \<open>For either zero-padding width, these bounds prove that the
+first fractional sum is proper and that the carried second numerator is
+strictly inside its period denominator. The original word uses the even
+Q bound to avoid a hidden carry at the shorter cut.\<close>
+
+lemma binary_marked_two_cut_normalization:
+  fixes A B P R h Q :: int
+  assumes scale: "A = 2*B" and positive: "0 < B" "0 < P"
+    and prefix: "P < A" and reverse: "0 \<le> R" "R < A"
+    and h_value: "h = (if P<B then 0 else 1)"
+    and q_value: "Q = 2*P-h*A"
+  shows "h=0 \<or> h=1" "0 \<le> Q" "Q+2 \<le> A"
+    "0 < 2*A*P+2*R" "2*A*P+2*R < 2*A*A-1"
+    "0 < 4*A*P+2*R" "4*A*P+2*R < 4*A*A-1"
+    "0 < 2*A*Q+4*R+h" "2*A*Q+4*R+h < 2*A*A-1"
+    "0 < 4*(A*Q+R)+h" "4*(A*Q+R)+h < 4*A*A-1"
+    "2*(2*A*P)+4*R = h*(2*A*A-1) + (2*A*Q+4*R+h)"
+    "2*(4*A*P)+4*R = h*(4*A*A-1) + (4*(A*Q+R)+h)"
+proof -
+  have apos: "0 < A" using scale positive by linarith
+  have h: "h=0 \<or> h=1" and qlow: "0 \<le> Q" and qhigh: "Q+2 \<le> A"
+    using positive prefix scale unfolding q_value h_value by (cases "P<B"; simp_all; linarith)+
+  have pbound: "P \<le> A-1" and rbound: "R \<le> A-1" and qbound: "Q \<le> A-2"
+    using prefix reverse qhigh by linarith+
+  have ap: "A*P \<le> A*A-A"
+  proof -
+    have "A*P \<le> A*(A-1)" by (rule mult_left_mono[OF pbound]) (use apos in linarith)
+    then show ?thesis by (simp add: algebra_simps)
+  qed
+  have aq: "A*Q \<le> A*A-2*A"
+  proof -
+    have "A*Q \<le> A*(A-2)" by (rule mult_left_mono[OF qbound]) (use apos in linarith)
+    then show ?thesis by (simp add: algebra_simps)
+  qed
+  have appos: "0 < A*P" by (rule mult_pos_pos) (use apos positive in auto)
+  have aqnonnegative: "0 \<le> A*Q" by (rule mult_nonneg_nonneg) (use apos qlow in auto)
+  have q_or_h: "0 < Q \<or> h=1"
+    using positive scale unfolding q_value h_value by (auto split: if_splits; linarith)
+  have product_or_h: "0 < A*Q \<or> h=1"
+    using q_or_h apos by (auto intro: mult_pos_pos)
+  show "h=0 \<or> h=1" by (rule h)
+  show "0 \<le> Q" by (rule qlow)
+  show "Q+2 \<le> A" by (rule qhigh)
+  have first_bounds: "0 < 2*A*P+2*R \<and> 2*A*P+2*R < 2*A*A-1 \<and>
+      0 < 4*A*P+2*R \<and> 4*A*P+2*R < 4*A*A-1"
+    using appos ap reverse rbound apos by (simp only: mult.assoc; intro conjI; linarith)
+  show "0 < 2*A*P+2*R" "2*A*P+2*R < 2*A*A-1"
+    "0 < 4*A*P+2*R" "4*A*P+2*R < 4*A*A-1"
+    using first_bounds by blast+
+  have h_bounds: "0 \<le> h" "h \<le> 1" using h by auto
+  have occupied: "1 \<le> A*Q+h"
+    using product_or_h
+  proof
+    assume "0 < A*Q" then show ?thesis using h_bounds by linarith
+  next
+    assume "h=1" then show ?thesis using aqnonnegative by linarith
+  qed
+  show "0 < 2*A*Q+4*R+h"
+    using occupied aqnonnegative reverse(1) by (simp only: mult.assoc; linarith)
+  show "2*A*Q+4*R+h < 2*A*A-1"
+    using aq rbound h_bounds(2) by (simp only: mult.assoc; linarith)
+  have expanded: "4*(A*Q+R)+h = 4*(A*Q)+4*R+h" by (simp only: distrib_left)
+  have lower: "0 < 4*(A*Q)+4*R+h"
+    using occupied aqnonnegative reverse(1) by linarith
+  show "0 < 4*(A*Q+R)+h" unfolding expanded by (rule lower)
+  show "4*(A*Q+R)+h < 4*A*A-1"
+    unfolding expanded using aq rbound h_bounds(2) apos by (simp only: mult.assoc; linarith)
+  show "2*(2*A*P)+4*R = h*(2*A*A-1) + (2*A*Q+4*R+h)"
+    "2*(4*A*P)+4*R = h*(4*A*A-1) + (4*(A*Q+R)+h)"
+    unfolding q_value by (simp_all add: algebra_simps)
+qed
+
+theorem binary_marked_wide_second_cut:
+  fixes A B P R h Q :: int and Qbits Rbits :: "int list" and n :: nat
+  assumes scale: "A = 2*B" and power: "A = 2^n"
+    and positive: "0 < B" "0 < P" and prefix: "P < A"
+    and r_digits: "set Rbits \<subseteq> {0,1}" and r_width: "length Rbits = n"
+    and q_digits: "set Qbits \<subseteq> {0,1}" and q_width: "length Qbits = n"
+    and r_source: "R = binary_coefficient_value (rev Rbits)"
+    and h_source: "h = (if P<B then 0 else 1)"
+    and q_source: "Q = 2*P-h*A" "Q = binary_coefficient_value (rev Qbits)"
+  shows "h=0 \<or> h=1"
+    "length (Qbits @ Rbits @ [0,h]) = 2*n+2"
+    "set (Qbits @ Rbits @ [0,h]) \<subseteq> {0,1}"
+    "0 < binary_coefficient_value (rev (Qbits @ Rbits @ [0,h]))"
+    "binary_coefficient_value (rev (Qbits @ Rbits @ [0,h])) < 4*A*A-1"
+    "2*(4*A*P)+4*R = h*(4*A*A-1) +
+      binary_coefficient_value (rev (Qbits @ Rbits @ [0,h]))"
+proof -
+  have rd: "set (rev Rbits) \<subseteq> {0,1}" using r_digits by simp
+  note rb = binary_marked_digit_word_bound[OF rd]
+  have rbound: "0 \<le> R" "R < A" using rb r_width r_source power by auto
+  note normal = binary_marked_two_cut_normalization
+    [OF scale positive prefix rbound h_source q_source(1)]
+  have valuation: "binary_coefficient_value (rev (Qbits @ Rbits @ [0,h])) = 4*(A*Q+R)+h"
+    using binary_marked_second_word_value[of Qbits Rbits h]
+    by (simp only: r_width power[symmetric] r_source q_source(2))
+  show "h=0 \<or> h=1" by (rule normal(1))
+  show "length (Qbits @ Rbits @ [0,h]) = 2*n+2" using q_width r_width by (simp only: length_append list.size; arith)
+  show "set (Qbits @ Rbits @ [0,h]) \<subseteq> {0,1}"
+    using q_digits r_digits normal(1) by auto
+  show "0 < binary_coefficient_value (rev (Qbits @ Rbits @ [0,h]))"
+    by (simp only: valuation normal(10))
+  show "binary_coefficient_value (rev (Qbits @ Rbits @ [0,h])) < 4*A*A-1"
+    by (simp only: valuation normal(11))
+  show "2*(4*A*P)+4*R = h*(4*A*A-1) +
+      binary_coefficient_value (rev (Qbits @ Rbits @ [0,h]))"
+    by (simp only: valuation normal(13))
+qed
+
+theorem binary_marked_original_second_cut:
+  fixes A B P R h Q :: int and Qbits Rbits :: "int list" and n :: nat
+  assumes scale: "A = 2*B" and power: "A = 2^n"
+    and positive: "0 < B" "0 < P" and prefix: "P < A"
+    and r_digits: "set Rbits \<subseteq> {0,1}" and r_width: "length Rbits = n"
+    and q_digits: "set Qbits \<subseteq> {0,1}" and q_width: "length Qbits+1 = n"
+    and r_source: "R = binary_coefficient_value (rev Rbits)"
+    and h_source: "h = (if P<B then 0 else 1)"
+    and q_source: "Q = 2*P-h*A" "Q = binary_coefficient_value (rev (Qbits @ [0]))"
+  shows "h=0 \<or> h=1"
+    "length (Qbits @ Rbits @ [0,h]) = 2*n+1"
+    "set (Qbits @ Rbits @ [0,h]) \<subseteq> {0,1}"
+    "0 < binary_coefficient_value (rev (Qbits @ Rbits @ [0,h]))"
+    "binary_coefficient_value (rev (Qbits @ Rbits @ [0,h])) < 2*A*A-1"
+    "2*(2*A*P)+4*R = h*(2*A*A-1) +
+      binary_coefficient_value (rev (Qbits @ Rbits @ [0,h]))"
+proof -
+  have rd: "set (rev Rbits) \<subseteq> {0,1}" using r_digits by simp
+  note rb = binary_marked_digit_word_bound[OF rd]
+  have rbound: "0 \<le> R" "R < A" using rb r_width r_source power by auto
+  note normal = binary_marked_two_cut_normalization
+    [OF scale positive prefix rbound h_source q_source(1)]
+  have valuation: "binary_coefficient_value (rev (Qbits @ Rbits @ [0,h])) = 2*A*Q+4*R+h"
+    using binary_marked_original_second_word_value[of Qbits Rbits h]
+    by (simp only: r_width power[symmetric] r_source q_source(2))
+  show "h=0 \<or> h=1" by (rule normal(1))
+  show "length (Qbits @ Rbits @ [0,h]) = 2*n+1" using q_width r_width by (simp only: length_append list.size; arith)
+  show "set (Qbits @ Rbits @ [0,h]) \<subseteq> {0,1}"
+    using q_digits r_digits normal(1) by auto
+  show "0 < binary_coefficient_value (rev (Qbits @ Rbits @ [0,h]))"
+    by (simp only: valuation normal(8))
+  show "binary_coefficient_value (rev (Qbits @ Rbits @ [0,h])) < 2*A*A-1"
+    by (simp only: valuation normal(9))
+  show "2*(2*A*P)+4*R = h*(2*A*A-1) +
+      binary_coefficient_value (rev (Qbits @ Rbits @ [0,h]))"
+    by (simp only: valuation normal(12))
+qed
+
+text \<open>The source prefix is a fixed-width MSD-first word. Its first
+bit supplies the half-prefix phase; shifting the remaining bits supplies Q,
+and reversing the entire prefix supplies R. No numerical Q/R proposal is
+accepted independently of these source words.\<close>
+
+lemma binary_marked_source_prefix_fields:
+  fixes d A B P :: int and tail :: "int list"
+  assumes digit: "d=0 \<or> d=1" and digits: "set tail \<subseteq> {0,1}"
+    and a_source: "A = 2^(Suc (length tail))"
+    and b_source: "B = 2^(length tail)"
+    and p_source: "P = binary_coefficient_value (rev (d#tail))"
+  shows "0 < B" "A = 2*B" "0 \<le> P" "P < A"
+    "d = (if P<B then 0 else 1)"
+    "2*P-d*A = binary_coefficient_value (rev (tail@[0]))"
+proof -
+  have bpos: "0 < B" unfolding b_source by simp
+  have scale: "A = 2*B" unfolding a_source b_source by (simp add: power_Suc)
+  have source_digits: "set (rev (d#tail)) \<subseteq> {0,1}"
+    using digit digits by auto
+  note bounds = binary_marked_digit_word_bound[OF source_digits]
+  have p0: "0 \<le> P" and pbound: "P < A"
+    using bounds p_source a_source by auto
+  have tail_digits: "set (rev tail) \<subseteq> {0,1}" using digits by simp
+  note tail_bounds = binary_marked_digit_word_bound[OF tail_digits]
+  have tail0: "0 \<le> binary_coefficient_value (rev tail)"
+    and tailbound: "binary_coefficient_value (rev tail) < B"
+    using tail_bounds b_source by auto
+  have expansion: "P = binary_coefficient_value (rev tail) + B*d"
+    using p_source b_source by (simp add: rev_append binary_coefficient_append)
+  have phase: "d = (if P<B then 0 else 1)"
+  proof (cases "d=0")
+    case True
+    have "P<B" using True expansion tailbound by simp
+    then show ?thesis using True by simp
+  next
+    case False
+    have one: "d=1" using digit False by blast
+    have "B \<le> P" using one expansion tail0 by simp
+    then show ?thesis using one by simp
+  qed
+  have qword: "2*P-d*A = binary_coefficient_value (rev (tail@[0]))"
+  proof -
+    have "2*P-d*A = 2*(binary_coefficient_value (rev tail)+B*d)-d*(2*B)"
+      by (simp only: expansion scale)
+    also have "... = 2*binary_coefficient_value (rev tail)" by (simp add: algebra_simps)
+    also have "... = binary_coefficient_value (rev (tail@[0]))" by simp
+    finally show ?thesis .
+  qed
+  show "0 < B" by (rule bpos)
+  show "A = 2*B" by (rule scale)
+  show "0 \<le> P" by (rule p0)
+  show "P < A" by (rule pbound)
+  show "d = (if P<B then 0 else 1)" by (rule phase)
+  show "2*P-d*A = binary_coefficient_value (rev (tail@[0]))" by (rule qword)
+qed
+
+theorem binary_marked_source_second_cuts:
+  fixes d A B P R Q :: int and tail :: "int list"
+  assumes digit: "d=0 \<or> d=1" and digits: "set tail \<subseteq> {0,1}"
+    and proper: "0 < binary_coefficient_value (rev (d#tail))"
+  defines "A \<equiv> 2^(Suc (length tail))"
+    and "B \<equiv> 2^(length tail)"
+    and "P \<equiv> binary_coefficient_value (rev (d#tail))"
+    and "R \<equiv> binary_coefficient_value (d#tail)"
+    and "Q \<equiv> 2*P-d*A"
+  shows "d = (if P<B then 0 else 1)"
+    "Q = binary_coefficient_value (rev (tail@[0]))"
+    "length ((tail@[0]) @ rev (d#tail) @ [0,d]) = 2*Suc (length tail)+2"
+    "set ((tail@[0]) @ rev (d#tail) @ [0,d]) \<subseteq> {0,1}"
+    "0 < binary_coefficient_value (rev ((tail@[0]) @ rev (d#tail) @ [0,d]))"
+    "binary_coefficient_value (rev ((tail@[0]) @ rev (d#tail) @ [0,d])) < 4*A*A-1"
+    "2*(4*A*P)+4*R = d*(4*A*A-1) +
+      binary_coefficient_value (rev ((tail@[0]) @ rev (d#tail) @ [0,d]))"
+    "length (tail @ rev (d#tail) @ [0,d]) = 2*Suc (length tail)+1"
+    "set (tail @ rev (d#tail) @ [0,d]) \<subseteq> {0,1}"
+    "0 < binary_coefficient_value (rev (tail @ rev (d#tail) @ [0,d]))"
+    "binary_coefficient_value (rev (tail @ rev (d#tail) @ [0,d])) < 2*A*A-1"
+    "2*(2*A*P)+4*R = d*(2*A*A-1) +
+      binary_coefficient_value (rev (tail @ rev (d#tail) @ [0,d]))"
+proof -
+  have apower: "A = 2^(Suc (length tail))" by (simp only: A_def)
+  have bpower: "B = 2^(length tail)" by (simp only: B_def)
+  have pvalue: "P = binary_coefficient_value (rev (d#tail))" by (simp only: P_def)
+  note fields = binary_marked_source_prefix_fields[OF digit digits apower bpower pvalue]
+  have ppos: "0 < P" using proper by (simp only: P_def)
+  have rd: "set (rev (d#tail)) \<subseteq> {0,1}" using digit digits by auto
+  have rw: "length (rev (d#tail)) = Suc (length tail)" by simp
+  have qd: "set (tail@[0]) \<subseteq> {0,1}" using digits by simp
+  have qw: "length (tail@[0]) = Suc (length tail)" by simp
+  have rvalue: "R = binary_coefficient_value (rev (rev (d#tail)))" by (simp add: R_def)
+  have qformula: "Q = 2*P-d*A" by (simp only: Q_def)
+  have qvalue: "Q = binary_coefficient_value (rev (tail@[0]))"
+    using fields(6) by (simp only: Q_def)
+  note wide = binary_marked_wide_second_cut
+    [where Qbits="tail@[0]" and Rbits="rev (d#tail)" and n="Suc (length tail)",
+      OF fields(2) apower fields(1) ppos fields(4) rd rw qd qw rvalue fields(5) qformula qvalue]
+  have oqw: "length tail+1 = Suc (length tail)" by simp
+  note original = binary_marked_original_second_cut
+    [where Qbits=tail and Rbits="rev (d#tail)" and n="Suc (length tail)",
+      OF fields(2) apower fields(1) ppos fields(4) rd rw digits oqw rvalue fields(5) qformula qvalue]
+  show "d = (if P<B then 0 else 1)" by (rule fields(5))
+  show "Q = binary_coefficient_value (rev (tail@[0]))" by (rule qvalue)
+  show "length ((tail@[0]) @ rev (d#tail) @ [0,d]) = 2*Suc (length tail)+2" by (rule wide(2))
+  show "set ((tail@[0]) @ rev (d#tail) @ [0,d]) \<subseteq> {0,1}" by (rule wide(3))
+  show "0 < binary_coefficient_value (rev ((tail@[0]) @ rev (d#tail) @ [0,d]))" by (rule wide(4))
+  show "binary_coefficient_value (rev ((tail@[0]) @ rev (d#tail) @ [0,d])) < 4*A*A-1" by (rule wide(5))
+  show "2*(4*A*P)+4*R = d*(4*A*A-1) +
+      binary_coefficient_value (rev ((tail@[0]) @ rev (d#tail) @ [0,d]))" by (rule wide(6))
+  show "length (tail @ rev (d#tail) @ [0,d]) = 2*Suc (length tail)+1" by (rule original(2))
+  show "set (tail @ rev (d#tail) @ [0,d]) \<subseteq> {0,1}" by (rule original(3))
+  show "0 < binary_coefficient_value (rev (tail @ rev (d#tail) @ [0,d]))" by (rule original(4))
+  show "binary_coefficient_value (rev (tail @ rev (d#tail) @ [0,d])) < 2*A*A-1" by (rule original(5))
+  show "2*(2*A*P)+4*R = d*(2*A*A-1) +
+      binary_coefficient_value (rev (tail @ rev (d#tail) @ [0,d]))" by (rule original(6))
+qed
+
 lemma binary_marked_prefix_cell_error:
   fixes B P f x :: real
   assumes positive: "0 < B"
@@ -333,7 +668,13 @@ ML \<open>
     binary_marked_nonempty_repeated_period
     binary_marked_half_prefix_phase binary_marked_half_prefix_equal binary_marked_zero_word_value
     binary_marked_wide_second_reverse_value binary_marked_original_second_reverse_value
-    binary_marked_second_reflected_words binary_marked_prefix_cell_error
+    binary_marked_second_reflected_words binary_marked_digit_word_bound
+    binary_marked_second_word_value binary_marked_original_second_word_value
+    binary_marked_integer_half_phase binary_marked_integer_half_quotient
+    binary_marked_two_cut_normalization
+    binary_marked_wide_second_cut binary_marked_original_second_cut
+    binary_marked_source_prefix_fields binary_marked_source_second_cuts
+    binary_marked_prefix_cell_error
     binary_marked_prefix_geometric_error binary_marked_prefix_residuals
     binary_complement_reflected_numerator binary_complement_period_ratios
     binary_zero_padded_period_ratios binary_periodic_marked_step_def
