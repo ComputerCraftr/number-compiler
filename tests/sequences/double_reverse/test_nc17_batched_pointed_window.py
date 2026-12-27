@@ -49,62 +49,6 @@ def test_batched_window_checks_its_complete_interval() -> None:
             source.engine.pointed_window(source.root, 0, source.phase, 0, 19)
 
 
-@pytest.mark.parametrize(
-    ("seed", "generation", "start", "count", "chunks", "tile_bound", "power_bound"),
-    (
-        (196, 64, 4, 19, [18, 1], 6, 4),
-        (123456789, 64, 1, 30, [18, 12], 17, 6),
-        (12345678901234567890, 48, 2, 36, [18, 18], 12, 4),
-    ),
-)
-def test_long_selected_band_reuses_two_checked_source_cones(
-    seed: int,
-    generation: int,
-    start: int,
-    count: int,
-    chunks: list[int],
-    tile_bound: int,
-    power_bound: int,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    from number_compiler.sequences.double_reverse.temporal_hashlife import (
-        DoubleReverseTemporalHashlife,
-    )
-
-    literal = seed
-    for _ in range(generation):
-        literal = 2 * int(str(literal)[::-1])
-    expected = tuple(map(int, str(literal)[::-1][start : start + count]))
-    calls: list[tuple[int, int]] = []
-    original = DoubleReverseTemporalHashlife.pointed_window
-
-    def counted(
-        engine: DoubleReverseTemporalHashlife,
-        root: int,
-        steps: int,
-        phase: int,
-        begin: int,
-        size: int,
-    ) -> tuple[int, ...]:
-        calls.append((begin, size))
-        return original(engine, root, steps, phase, begin, size)
-
-    def no_point(_term: DoubleReverseTerm, _position: int) -> int:
-        raise AssertionError("long selected band fell back to individual digits")
-
-    monkeypatch.setattr(DoubleReverseTemporalHashlife, "pointed_window", counted)
-    monkeypatch.setattr(DoubleReverseTerm, "digit", no_point)
-    with DoubleReverseTerm(seed, generation, max_state_bits=4096) as term:
-        assert term.read_digit_band(start, count) == expected
-        assert [size for _, size in calls] == chunks
-        assert calls[1][0] + calls[1][1] == calls[0][0]
-        assert term.issued_completed_endpoint_root() is None
-        work = term.resource_ledger.counters
-        assert work["double_reverse_pointed_stencil_publications"] == count
-        assert 0 < work["double_reverse_pointed_stencil_tiles"] <= tile_bound
-        assert 0 < work["double_reverse_hashlife_power_chunks"] <= power_bound
-
-
 @pytest.mark.parametrize("capped, start", ((True, 4), (False, 0)))
 def test_long_selected_band_keeps_existing_guarded_fallback(
     capped: bool, start: int, monkeypatch: pytest.MonkeyPatch
@@ -125,29 +69,104 @@ def test_long_selected_band_keeps_existing_guarded_fallback(
         assert calls == list(range(start, start + 19))
 
 
-def test_long_selected_band_checks_entire_requested_extent(
+_WORD = "314159265358979323846264338327950288419716939937510"
+
+
+@pytest.mark.parametrize(
+    ("seed", "generation", "start", "count", "tile_bound", "power_bound"),
+    (
+        (196, 64, 4, 19, 4, 2),
+        (123456789, 64, 1, 30, 13, 3),
+        (12345678901234567890, 48, 2, 36, 12, 2),
+        (int(_WORD * 2), 64, 5, 37, 23, 4),
+        (int(_WORD * 2), 64, 5, 96, 49, 4),
+        (int(_WORD * 4), 32, 2, 192, 87, 3),
+    ),
+)
+def test_wide_selected_band_uses_one_bounded_source_cone(
+    seed: int,
+    start: int,
+    generation: int,
+    count: int,
+    tile_bound: int,
+    power_bound: int,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from number_compiler.sequences.double_reverse.temporal_hashlife import (
-        DoubleReverseTemporalHashlife,
+    from number_compiler.sequences.double_reverse import translated_source
+    from number_compiler.sequences.double_reverse.temporal_hashlife_pointed import (
+        PointedHashlifeEngine,
+        pointed_selected_window,
     )
 
-    calls: list[int] = []
-    original = DoubleReverseTemporalHashlife.pointed_window
+    literal = seed
+    for _ in range(generation):
+        literal = 2 * int(str(literal)[::-1])
+    expected = tuple(map(int, str(literal)[::-1][start : start + count]))
+    assert len(expected) == count
+    calls: list[tuple[int, int]] = []
 
     def counted(
-        engine: DoubleReverseTemporalHashlife,
+        engine: PointedHashlifeEngine,
         root: int,
         steps: int,
         phase: int,
-        start: int,
-        count: int,
+        begin: int,
+        size: int,
     ) -> tuple[int, ...]:
-        calls.append(count)
-        return original(engine, root, steps, phase, start, count)
+        calls.append((begin, size))
+        return pointed_selected_window(engine, root, steps, phase, begin, size)
 
-    monkeypatch.setattr(DoubleReverseTemporalHashlife, "pointed_window", counted)
-    with DoubleReverseTerm(196, 64, max_state_bits=4096) as term:
+    def no_point(_term: DoubleReverseTerm, _position: int) -> int:
+        raise AssertionError("selected band fell back to independent point reads")
+
+    monkeypatch.setattr(translated_source, "pointed_selected_window", counted)
+    monkeypatch.setattr(DoubleReverseTerm, "digit", no_point)
+    with DoubleReverseTerm(seed, generation, max_state_bits=4096) as term:
+        assert term.read_digit_band(start, count) == expected
+        assert len(calls) == 1 and calls[0][1] == count
+        assert term.issued_completed_endpoint_root() is None
+        work = term.resource_ledger.counters
+        assert work["double_reverse_pointed_stencil_publications"] == count
+        assert 0 < work["double_reverse_pointed_stencil_tiles"] <= tile_bound
+        assert 0 < work["double_reverse_hashlife_power_chunks"] <= power_bound
+
+
+@pytest.mark.parametrize(("capped", "count"), ((True, 96), (False, 193)))
+def test_wide_selected_band_keeps_capped_and_oversize_fallback(
+    capped: bool, count: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seed = int(_WORD * 4)
+    calls: list[int] = []
+
+    def point(_term: DoubleReverseTerm, position: int) -> int:
+        calls.append(position)
+        return position % 10
+
+    monkeypatch.setattr(DoubleReverseTerm, "digit", point)
+    with DoubleReverseTerm(
+        seed, 32, max_state_bits=4096, max_context_nodes=1_000_000 if capped else None
+    ) as term:
+        assert term.read_digit_band(2, count) == tuple(
+            i % 10 for i in range(2, 2 + count)
+        )
+        assert calls == list(range(2, 2 + count))
+
+
+@pytest.mark.parametrize(
+    ("seed", "start", "count"), ((196, 20, 19), (int(_WORD * 2), 1000, 96))
+)
+def test_wide_selected_band_refuses_extent_before_source_cone(
+    seed: int,
+    start: int,
+    count: int,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.sequences.double_reverse import translated_source
+
+    def forbidden(*_args: object) -> tuple[int, ...]:
+        raise AssertionError("out-of-range band reached source cone")
+
+    monkeypatch.setattr(translated_source, "pointed_selected_window", forbidden)
+    with DoubleReverseTerm(seed, 64, max_state_bits=4096) as term:
         with pytest.raises(IndexError):
-            term.read_digit_band(20, 19)
-    assert calls == []
+            term.read_digit_band(start, count)

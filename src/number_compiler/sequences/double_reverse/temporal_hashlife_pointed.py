@@ -187,15 +187,20 @@ def _pointed_causal_window(
     return values
 
 
-def pointed_window(
+# The internal carry-suffix path already bounds a single source cone to
+# 192 digits, hence at most 97 tiles including the alignment cell.
+MAX_POINTED_SELECTED_WIDTH = 192
+
+
+def _checked_pointed_window(
     engine: PointedHashlifeEngine,
     root: int,
     steps: int,
     phase: int,
     msd_start: int,
     count: int,
+    maximum: int,
 ) -> tuple[int, ...]:
-    """Read a short exact row through one shared source-root causal cone."""
     if (
         type(root) is not int
         or not 0 <= root < len(engine.arena.nodes)
@@ -205,11 +210,37 @@ def pointed_window(
         or phase not in (0, 1, 2, 3)
         or type(msd_start) is not int
         or type(count) is not int
-        or not 1 <= count <= 18
+        or not 1 <= count <= maximum
         or engine.certify(root) != phase
     ):
         raise ValueError("pointed temporal row needs a certified bounded source")
     return _pointed_causal_window(engine, root, steps, phase, msd_start, count)
+
+
+def pointed_window(
+    engine: PointedHashlifeEngine,
+    root: int,
+    steps: int,
+    phase: int,
+    msd_start: int,
+    count: int,
+) -> tuple[int, ...]:
+    """Read a short exact row through one shared source-root causal cone."""
+    return _checked_pointed_window(engine, root, steps, phase, msd_start, count, 18)
+
+
+def pointed_selected_window(
+    engine: PointedHashlifeEngine,
+    root: int,
+    steps: int,
+    phase: int,
+    msd_start: int,
+    count: int,
+) -> tuple[int, ...]:
+    """Read one bounded wider band from an authenticated physical source."""
+    return _checked_pointed_window(
+        engine, root, steps, phase, msd_start, count, MAX_POINTED_SELECTED_WIDTH
+    )
 
 
 def _pointed_carry_suffix(
@@ -241,7 +272,7 @@ def _pointed_carry_suffix(
     begin = width - min(width, length)
     suffix: list[int] = []
     while begin < width:
-        count = min(192, width - begin)
+        count = min(MAX_POINTED_SELECTED_WIDTH, width - begin)
         suffix.extend(_pointed_causal_window(engine, root, steps, phase, begin, count))
         begin += count
     return (0,) * (length - len(suffix)) + tuple(suffix)
@@ -422,11 +453,13 @@ def pointed_stencil(
 __all__ = [
     "CertifiedDefectTape",
     "PointedHashlifeEngine",
+    "MAX_POINTED_SELECTED_WIDTH",
     "_advance_pointed_window",
     "_pointed_carry_suffix",
     "_pointed_causal_window",
     "pointed_combined_defect",
     "pointed_combined_defect_tape",
+    "pointed_selected_window",
     "pointed_source_window",
     "pointed_stencil",
     "pointed_window",
