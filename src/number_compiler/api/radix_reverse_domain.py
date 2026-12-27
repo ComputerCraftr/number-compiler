@@ -178,6 +178,58 @@ class RadixReverseAPI(ABC):
         require_integer(start, "radix window start")
         require_integer(count, "radix window count", 1, 4096)
         if family is FamilyId.REVERSE_ADD:
+            if type(ticks) is int and ticks == 2 and start >= 1:
+                import os
+                from math import gcd
+
+                if (
+                    os.environ.get("NUMBER_COMPILER_EXPERIMENTAL_BACKWARD_RADIX") == "1"
+                    and type(seed) is Fraction
+                    and 0 < seed < 1
+                    and 2 <= radix <= 36
+                    and seed.denominator <= 2**31 - 1
+                    and gcd(seed.denominator, radix) == 1
+                    and type(max_steps) is int
+                    and max_steps >= 2
+                    and type(max_state_bits) is int
+                    and max_state_bits >= radix.bit_length()
+                    and seed.denominator.bit_length() <= max_state_bits
+                    and (
+                        seed.denominator <= 4097
+                        or max_state_bits // radix.bit_length() <= 4096
+                    )
+                ):
+                    from number_compiler.arithmetic.fields.backward_radix import (
+                        backward_radix_action,
+                    )
+
+                    if callable(backward_radix_action()):
+                        from number_compiler.sequences.reverse_add.periodic_window import (
+                            WindowDecline,
+                            periodic_reverse_add_window,
+                        )
+
+                        intermediate = self.nth_rational_reverse_add(
+                            seed,
+                            1,
+                            radix,
+                            max_steps=max_steps,
+                            max_state_bits=max_state_bits,
+                        )
+                        window = periodic_reverse_add_window(
+                            intermediate, radix, start, count, max_state_bits
+                        )
+                        if isinstance(window, tuple):
+                            return window
+                        value = self._nth_rational_reverse_add(
+                            intermediate,
+                            1,
+                            radix,
+                            max_steps,
+                            max_state_bits,
+                            allow_backward=window is not WindowDecline.UNRESOLVED,
+                        )
+                        return rational_window(value, radix, start, count)
             if (
                 type(ticks) is int
                 and ticks == 1
