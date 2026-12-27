@@ -1197,6 +1197,62 @@ so its fractional digit is `4d mod (b-1)`, including zero at an integer.
 Checking one backward digit and its return to the starting remainder
 suffices for this two-step projection.
 
+### Two exact binary approximation phases
+
+Let `x = 1 + f`, where `0 < f < 1`, and let `P_n = floor(2^n f)`.
+Write `B = 2^n` and let `R_n` be the reversal of exactly `n` bits of
+`P_n`, including leading zeroes. The following are two different, completely
+specified periodic rational sources. Their backward coordinates come from
+their own finite period words; no past is assigned to the irrational source.
+
+For the **complement-mirror** period `P_n || (B-1-R_n)`, put
+`D = B^2-1`, `w = B*P_n + B-1-R_n`, `f_n = w/D` and `x_n = 1+f_n`.
+Reversing all `2n` bits of `w` gives `D-w`; hence the canonical repeating
+fraction satisfies `R(f_n) = 1-f_n`. A repeated nonprimitive word gives the
+same rational and the same reversed rational, so this statement also covers a
+shorter primitive period. Since `0 < f_n < 1`, the first result has integer
+width two, and the actual rational endpoint gives
+
+`F(x_n) = 3-f_n = 4-x_n` and `F^2(x_n) = 3x_n`.
+
+For the **zero-padded** period `P_n || 0^(n+1)`, put `D = 2B^2-1`,
+`f_n = 2B*P_n/D` and `r_n = R_n/D`. The reversed period has value `r_n`.
+Set `C = B*P_n + R_n`. Since `C <= B^2-1`, the exact first fractional sum is
+`f_n + 2r_n = 2C/D < 1`; this is automatic, including when `P_n` is all ones.
+Its `2n+1`-bit period is `P_n || R_n || 0`, whose reversal has value `C/D`.
+For `P_n > 0`, the rational owner therefore gives
+
+`F(x_n) = x_n + 2r_n` and `F^2(x_n) = 1 + 2f_n + 4r_n`.
+
+When `P_n = 0`, this second construction is the integer `x_n = 1`, and its
+actual fixed-marker step is `F(1) = 2`; the periodic formulas do not apply.
+The complement construction remains a proper repeating fraction even for an
+all-zero or all-one prefix. The two endpoint constructions retain their own
+canonical phase and marker after every step; they are not finite truncation
+claims.
+
+Both `f_n` share the first `n` binary fractional digits of `f`, and converge
+to `f`. Also `r_n <= (B-1)/(2B^2-1)`, so `r_n` tends to zero. Along the
+complement sources, the first and second outputs tend to `4-x` and `3x`;
+along the zero-padded sources, they tend to `x` and `2x-1`. For `x = sqrt(2)`
+the second-output limits are `3 sqrt(2)` and `2 sqrt(2)-1`; for
+`x = (1+sqrt(5))/2` they are `3(1+sqrt(5))/2` and `sqrt(5)`. Thus the
+rational `F` and `F^2` have no continuous scalar extension at either value.
+This conclusion does not assign a value to the currently unsupported scalar
+irrational operation.
+
+Complement symmetry is not generally a closed next-tick authority. With
+`n=2` and `P_n=0`, the owner gives `6/5 -> 14/5 -> 18/5 -> 6`: the fractional
+part `3/5` at the third input reverses to itself, not to `2/5`. With `n=1`
+and `P_n=0`, it gives `4/3 -> 8/3 -> 4 -> 5`, where the second result is an
+integer and the fixed-marker owner takes over. Any further iteration must
+reissue the actual canonical period, width and carry.
+
+[Exact rational-owner controls](../../tests/api/test_binary_real_approximants.py)
+check all prefixes through width five, including both boundary cases and these
+next-tick counterexamples. The convergence and non-extension conclusions above
+follow from the displayed identities and bounds, not from the finite tests.
+
 ### Open source phase boundary
 
 Exact rationals, including perfect roots, use the existing reverse-add route.
