@@ -45,6 +45,33 @@ def _sum_set(low: int, high: int, radix: int) -> int:
     return result
 
 
+def finite_pair_digit(
+    cells: list[int], radix: int, position: int, *, max_work: int
+) -> int:
+    """Resolve a digit only if all exterior carry choices agree."""
+    if type(radix) is not int or not 2 <= radix <= 256:
+        raise ValueError("invalid finite pair radix")
+    if type(max_work) is not int or max_work < 0:
+        raise ValueError("invalid finite pair work cap")
+    if type(cells) is not list:
+        raise ValueError("invalid finite pair masks")
+    if 8 * len(cells) * (2 * radix - 1) ** 2 > max_work:
+        raise BlockContextBudgetExceeded("finite pair digit exceeds work budget")
+    if any(
+        type(x) is not int or x <= 0 or x.bit_length() > 2 * radix - 1 for x in cells
+    ):
+        raise ValueError("invalid finite pair masks")
+    if type(position) is not int or not 0 <= position < len(cells):
+        raise ValueError("invalid finite pair digit position")
+    carry = 3
+    for symbols in cells[:position]:
+        carry = _carry_set(symbols, carry, radix)
+    digit = _digit_set(cells[position], carry, radix)
+    if not _singleton(digit):
+        raise UnresolvedPairWindow("digit carry remains non-singleton")
+    return digit.bit_length() - 1
+
+
 def ordered_pair_digits(
     previous: int, current: int, birth: int, low_inlet: int, high_inlet: int, radix: int
 ) -> tuple[int, int]:

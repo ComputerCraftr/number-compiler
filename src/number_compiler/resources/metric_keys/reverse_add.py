@@ -473,6 +473,10 @@ REVERSE_SOURCE_PORTS_FINITE_APERTURE_CELLS: Final = (
 REVERSE_SOURCE_PORTS_FINITE_APERTURE_WORK: Final = (
     "reverse_source_ports_finite_aperture_work"
 )
+REVERSE_SOURCE_FINITE_THIRD_DIGIT_DEMANDS: Final = (
+    "reverse_source_finite_third_digit_demands"
+)
+REVERSE_SOURCE_FINITE_THIRD_DIGIT_WORK: Final = "reverse_source_finite_third_digit_work"
 REVERSE_SOURCE_PORTS_SECOND_WIDTH_QUERIES: Final = (
     "reverse_source_ports_second_width_queries"
 )

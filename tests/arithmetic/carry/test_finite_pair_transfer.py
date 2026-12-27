@@ -6,6 +6,7 @@ import pytest
 
 from number_compiler.arithmetic.carry.finite_pair_transfer import (
     UnresolvedPairWindow,
+    finite_pair_digit,
     finite_pair_layer,
     ordered_pair_digits,
 )
@@ -98,3 +99,14 @@ def test_work_cap_scales_with_radix_and_precedes_transfer() -> None:
         finite_pair_layer(
             [1, 1, 1 << 19, 1, 1], 10, 0, 2, 3, ordered=True, max_work=100_000
         )
+
+
+@pytest.mark.parametrize("radix", (2, 3, 4, 10))
+def test_finite_digit_requires_singleton_carry_and_work(radix: int) -> None:
+    cells = [1, 1, 1 << (radix - 1)]
+    work = 8 * len(cells) * (2 * radix - 1) ** 2
+    assert finite_pair_digit(cells, radix, 2, max_work=work) == radix - 1
+    with pytest.raises(BlockContextBudgetExceeded):
+        finite_pair_digit(cells, radix, 2, max_work=work - 1)
+    with pytest.raises(UnresolvedPairWindow):
+        finite_pair_digit([1 << (radix - 1)] * 3, radix, 2, max_work=work)

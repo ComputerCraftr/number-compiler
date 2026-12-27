@@ -106,6 +106,15 @@ def project(
     if position < 0:
         raise IndexError(position)
     if steps >= 3:
+        ports = self.published_ports
+        if steps == 3 and ports is not None and position < source_width:
+            from number_compiler.sequences.reverse_add.admission.finite_source_projection import (
+                issued_third_digit,
+            )
+
+            finite = issued_third_digit(ports, source, position)
+            if finite is not None:
+                return SourceImageProjection(finite)
         recursive = self.recursive_for_steps(steps)
         if recursive is not None:
             cutover, occurrence = recursive
