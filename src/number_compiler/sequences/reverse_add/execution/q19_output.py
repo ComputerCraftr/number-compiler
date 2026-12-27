@@ -661,6 +661,31 @@ class ReversePairQ19OutputOwner(Q19OutputPublicationMixin):
             max_states=max_states,
         )
 
+    def certified_nonperiodic_pair_window(
+        self,
+        certificate: CertifiedBorderGrowth,
+        *,
+        start: int,
+        count: int,
+        halo: int,
+        max_cells: int,
+        max_work: int,
+    ) -> tuple[int, ...]:
+        """Project a finite source-bound band if both unknown ports decouple."""
+        from number_compiler.sequences.reverse_add.carry_boundary.guarded_nonperiodic_window import (
+            certified_nonperiodic_pair_window,
+        )
+
+        return certified_nonperiodic_pair_window(
+            self,
+            certificate,
+            start=start,
+            count=count,
+            halo=halo,
+            max_cells=max_cells,
+            max_work=max_work,
+        )
+
     def authorize_controlled_gt_bank(
         self,
         occurrence: ReversePairOutputOccurrence,

@@ -104,3 +104,107 @@ def test_reverse_add_summary_does_not_build_future_q19_children(
     assert packet["future_q19_roots_constructed"] is False
     assert packet["source_root_assignment_joined"] is False
     assert "trace" not in packet
+
+
+def test_source_transfer_uses_issued_nonperiodic_pair_sum(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.sequences.reverse_add.admission.q19_border_control import (
+        CertifiedBorderGrowth,
+    )
+    from number_compiler.sequences.reverse_add.execution.q19_output import (
+        ReversePairQ19OutputOwner,
+    )
+
+    generation, depth = 40, 3
+    value = 196
+    for _ in range(generation + 1):
+        value = _reverse_add(value)
+    term = ReverseAddPoweredTerm(196, generation)
+    workspace = term.source_workspace()
+    owner, endpoint, _reused, _applications = workspace.completed_q19_occurrence()
+    calls: list[tuple[int, int]] = []
+    original = ReversePairQ19OutputOwner.certified_nonperiodic_pair_window
+
+    def tracked(
+        self: ReversePairQ19OutputOwner,
+        certificate: CertifiedBorderGrowth,
+        *,
+        start: int,
+        count: int,
+        halo: int,
+        max_cells: int,
+        max_work: int,
+    ) -> tuple[int, ...]:
+        before = self.ledger.counters.get("reverse_q19_point_region_visits", 0)
+        result = original(
+            self,
+            certificate,
+            start=start,
+            count=count,
+            halo=halo,
+            max_cells=max_cells,
+            max_work=max_work,
+        )
+        calls.append(
+            (
+                result[0],
+                self.ledger.counters.get("reverse_q19_point_region_visits", 0) - before,
+            )
+        )
+        return result
+
+    def forbidden(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("source transfer acquired a future Q19 root")
+
+    try:
+        monkeypatch.setattr(
+            ReversePairQ19OutputOwner, "certified_nonperiodic_pair_window", tracked
+        )
+        monkeypatch.setattr(owner, "apply_pair_step", forbidden)
+        packet = source_transfer_packet(term, steps=1, pair_depth=depth)
+        assert packet["status"] == "available"
+        assert packet["source_root_local_diagnostic"] == endpoint.root
+        assert packet["conditional_endpoint_pairs"] == (_pair(value, depth),)
+        assert calls and calls[0][0] == sum(_pair(value, depth)) and calls[0][1] > 0
+        assert packet["future_q19_roots_constructed"] is False
+        assert packet["source_pair_path_guarded"] is False
+    finally:
+        workspace.dispose()
+        assert workspace.ledger.nodes == workspace.ledger.entries == 0
+
+
+@pytest.mark.parametrize("unfunded", (False, True))
+def test_source_transfer_keeps_relation_when_pair_sum_declines(
+    unfunded: bool,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.arithmetic.contracts.block_effect import (
+        BlockContextBudgetExceeded,
+    )
+    from number_compiler.sequences.reverse_add.carry_boundary.guarded_nonperiodic_window import (
+        UnresolvedPairWindow,
+    )
+    from number_compiler.sequences.reverse_add.execution.q19_output import (
+        ReversePairQ19OutputOwner,
+    )
+
+    term = ReverseAddPoweredTerm(196, 40)
+    workspace = term.source_workspace()
+    try:
+
+        def decline(*_args: object, **_kwargs: object) -> None:
+            if unfunded:
+                raise BlockContextBudgetExceeded("bounded projection refused")
+            raise UnresolvedPairWindow("unknown carry inlet")
+
+        monkeypatch.setattr(
+            ReversePairQ19OutputOwner, "certified_nonperiodic_pair_window", decline
+        )
+        packet = source_transfer_packet(term, steps=1, pair_depth=3)
+        assert packet["status"] == "available"
+        assert packet["conditional_endpoint_pairs"] == ((5, 4), (5, 5))
+        assert packet["future_q19_roots_constructed"] is False
+    finally:
+        workspace.dispose()
+        assert workspace.ledger.nodes == workspace.ledger.entries == 0

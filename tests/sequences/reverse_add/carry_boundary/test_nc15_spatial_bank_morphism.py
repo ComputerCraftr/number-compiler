@@ -412,3 +412,129 @@ def test_later_issued_q19_root_authenticates_entire_spatial_region(
     finally:
         owner.dispose()
         assert ledger.entries == ledger.nodes == 0
+
+
+@pytest.mark.parametrize("birth", (False, True))
+def test_nonperiodic_window_uses_issued_growth_and_both_ports(
+    birth: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from number_compiler.arithmetic.fields.radix import reverse_pair_sums
+
+    text = ("9" if birth else "1") + "1" * 30 + "2" + "1" * 48
+    seed = int(text)
+    ledger = ResourceLedger()
+    owner = ReversePairQ19OutputOwner(ledger, digits_lsd(seed, 10), base=10)
+    try:
+        cert = owner.certify_border_growth(owner.initial, steps=2, window_digits=3)
+        values, schedule = _trace(seed, 2)
+        assert cert.growth_word == schedule == ((1, 0) if birth else (0, 0))
+        expected = reverse_pair_sums(values[-1], 10)[27:34]
+        # This local source is not a constant or period-two bank.
+        inlet = reverse_pair_sums(seed, 10)[23:38]
+        assert len(set(inlet)) == 2
+
+        def forbidden(*_args: object, **_kwargs: object) -> None:
+            raise AssertionError("projection acquired a trajectory")
+
+        monkeypatch.setattr(owner, "apply_pair_step", forbidden)
+        monkeypatch.setattr(owner, "apply_punctured_pair_block", forbidden)
+        before = ledger.counters.get("reverse_q19_point_region_visits", 0)
+        actual = owner.certified_nonperiodic_pair_window(
+            cert, start=27, count=7, halo=4, max_cells=128, max_work=1_000_000
+        )
+        assert actual == expected
+        assert ledger.counters["reverse_q19_point_region_visits"] > before
+        if birth:
+            # On this actual first birth, using the unshifted high digit at
+            # p=31 predicts 6, while the literal pair and ordered shift give 5.
+            first = reverse_pair_sums(values[1], 10)
+            assert first[31] == 5 and inlet[31 - 23] * 2 == 6
+    finally:
+        owner.dispose()
+        assert ledger.entries == ledger.nodes == 0
+
+
+def test_nonperiodic_window_refuses_unresolved_and_unfunded_sources(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.arithmetic.contracts.block_effect import (
+        BlockContextBudgetExceeded,
+    )
+    from number_compiler.sequences.reverse_add.carry_boundary import (
+        guarded_nonperiodic_window as firewall,
+    )
+
+    seed = int("4" * 40 + "5" * 40)
+    ledger = ResourceLedger()
+    owner = ReversePairQ19OutputOwner(ledger, digits_lsd(seed, 10), base=10)
+    foreign = ReversePairQ19OutputOwner(
+        ResourceLedger(), digits_lsd(seed + 1, 10), base=10
+    )
+    try:
+        cert = owner.certify_border_growth(owner.initial, steps=2, window_digits=3)
+        before = ledger.entries, ledger.nodes
+        with pytest.raises(firewall.UnresolvedPairWindow, match="non-singleton"):
+            owner.certified_nonperiodic_pair_window(
+                cert, start=20, count=4, halo=4, max_cells=128, max_work=1_000_000
+            )
+        assert (ledger.entries, ledger.nodes) == before
+        with pytest.raises(ValueError, match="different source"):
+            foreign.certified_nonperiodic_pair_window(
+                cert, start=20, count=4, halo=4, max_cells=128, max_work=1_000_000
+            )
+
+        def forbidden(*_args: object, **_kwargs: object) -> None:
+            raise AssertionError("unfunded projection acquired source")
+
+        monkeypatch.setattr(firewall, "iter_symbols", forbidden)
+        with pytest.raises(BlockContextBudgetExceeded):
+            owner.certified_nonperiodic_pair_window(
+                cert, start=20, count=4, halo=4, max_cells=128, max_work=1
+            )
+        assert (ledger.entries, ledger.nodes) == before
+    finally:
+        owner.dispose()
+        foreign.dispose()
+        assert ledger.entries == ledger.nodes == 0
+        assert foreign.ledger.entries == foreign.ledger.nodes == 0
+
+
+def test_nonperiodic_firewall_matches_finite_source_oracle() -> None:
+    from random import Random
+
+    from number_compiler.arithmetic.fields.radix import reverse_pair_sums
+    from number_compiler.sequences.reverse_add.admission.q19_border_control import (
+        BoundaryControlNotAuthorized,
+    )
+    from number_compiler.sequences.reverse_add.carry_boundary.guarded_nonperiodic_window import (
+        UnresolvedPairWindow,
+    )
+
+    random = Random(762)
+    admitted = declined = 0
+    for _ in range(48):
+        seed = random.randrange(10**19, 10**20)
+        ledger = ResourceLedger()
+        owner = ReversePairQ19OutputOwner(ledger, digits_lsd(seed, 10), base=10)
+        try:
+            try:
+                cert = owner.certify_border_growth(
+                    owner.initial, steps=2, window_digits=3, max_states=512
+                )
+            except BoundaryControlNotAuthorized:
+                continue
+            try:
+                actual = owner.certified_nonperiodic_pair_window(
+                    cert, start=4, count=2, halo=3, max_cells=64, max_work=1_000_000
+                )
+            except UnresolvedPairWindow:
+                declined += 1
+                continue
+            values, bits = _trace(seed, 2)
+            assert bits == cert.growth_word
+            assert actual == reverse_pair_sums(values[-1], 10)[4:6]
+            admitted += 1
+        finally:
+            owner.dispose()
+            assert ledger.nodes == ledger.entries == 0
+    assert admitted > 0 and declined > 0
