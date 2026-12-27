@@ -111,6 +111,7 @@ session Five_Reverse_Physical_Interior_Readout in physical_interior_readout = Fi
     Five_Reverse_Wake_Grammar_Halo
     Five_Reverse_Wake_Grammar_Compiler
     Five_Reverse_Wake_Mover_Source
+    Five_Reverse_Wake_Mover_Six_Pair
     Five_Reverse_Wake_Mover_High_Source
     Five_Reverse_Wake_Three_Source_Cells
     Five_Reverse_Wake_Periodic_Interior
