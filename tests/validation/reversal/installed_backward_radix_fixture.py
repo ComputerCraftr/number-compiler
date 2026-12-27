@@ -19,7 +19,12 @@ from number_compiler.arithmetic.fields.backward_radix import (
     backward_radix_work_bound,
     checked_backward_band,
 )
-from number_compiler.kernels import reverse_quotients_module
+from number_compiler.arithmetic.fields.certified_real import (
+    golden_ratio,
+    signed_affine_binary_band,
+)
+from number_compiler.kernels import reflected_multiply_module, reverse_quotients_module
+from number_compiler.resources.budget_exhausted import BudgetExhausted
 from number_compiler.sequences.double_reverse import rational
 
 _FLAG = "NUMBER_COMPILER_EXPERIMENTAL_BACKWARD_RADIX"
@@ -41,6 +46,119 @@ def trace_source(calls: dict[str, int]) -> Callable[[FrameType, str, object], No
             calls["forward"] += 1
 
     return trace
+
+
+def trace_calls(calls: list[str]) -> Callable[[FrameType, str, object], None]:
+    def trace(_frame: FrameType, event: str, value: object) -> None:
+        name = getattr(value, "__name__", "")
+        if event == "c_call" and name in ("signed_affine_binary", "isqrt"):
+            calls.append(name)
+
+    return trace
+
+
+def signed_binary_checks(mode: str, cli_main: Callable[..., int]) -> int:
+    extension = reflected_multiply_module()
+    if callable(getattr(extension, "signed_affine_binary", None)) != (mode == "native"):
+        raise AssertionError("signed binary extension inventory mismatch")
+    if extension is not None and not Path(
+        str(extension.__file__)
+    ).resolve().is_relative_to(Path(sys.prefix).resolve()):
+        raise AssertionError("signed binary extension must be installed")
+    flag = "NUMBER_COMPILER_EXPERIMENTAL_SIGNED_BINARY_NATIVE"
+    sources = (
+        (Fraction(3, 2), False),
+        (Fraction(9, 4), True),
+        (Fraction(2), True),
+        (golden_ratio(), False),
+    )
+    hits = 0
+    for source, root in sources:
+        for coefficient, offset in ((1, 0), (-1, 4), (3, 0), (2, -1)):
+            os.environ.pop(flag, None)
+            expected = signed_affine_binary_band(
+                source,
+                coefficient,
+                offset,
+                -2,
+                10,
+                max_state_bits=1024,
+                max_work=100_000,
+                quadratic_radicand=root,
+            )
+            os.environ[flag] = "1"
+            calls: list[str] = []
+
+            sys.setprofile(trace_calls(calls))
+            try:
+                actual = signed_affine_binary_band(
+                    source,
+                    coefficient,
+                    offset,
+                    -2,
+                    10,
+                    max_state_bits=1024,
+                    max_work=100_000,
+                    quadratic_radicand=root,
+                )
+            finally:
+                sys.setprofile(None)
+            if actual != expected:
+                raise AssertionError("native and reference signed bands differ")
+            native_calls = calls.count("signed_affine_binary")
+            if native_calls != (1 if mode == "native" else 0):
+                raise AssertionError(f"unexpected native call count: {calls}")
+            if mode == "native" and "isqrt" in calls:
+                raise AssertionError("native source repeated Python isqrt")
+            hits += native_calls
+    try:
+        signed_affine_binary_band(
+            Fraction(2),
+            1,
+            0,
+            0,
+            10,
+            max_state_bits=1024,
+            max_work=1,
+            quadratic_radicand=True,
+        )
+    except BudgetExhausted:
+        pass
+    else:
+        raise AssertionError("unfunded source was accepted")
+    for seed in ("sqrt(2)", "phi", "3/2"):
+        for law in ("complement_reflected", "zero_padded"):
+            args = [
+                "reverse-add",
+                "--base",
+                "2",
+                "--seed",
+                seed,
+                "--nth",
+                "1",
+                "--backward-source",
+                law,
+                "--format",
+                "json",
+            ]
+            os.environ.pop(flag, None)
+            with redirect_stdout(StringIO()) as reference:
+                if cli_main(args, shared_cache=False):
+                    raise AssertionError("reference CLI failed")
+            os.environ[flag] = "1"
+            calls = []
+            with redirect_stdout(StringIO()) as selected:
+                sys.setprofile(trace_calls(calls))
+                try:
+                    status = cli_main(args, shared_cache=False)
+                finally:
+                    sys.setprofile(None)
+            if status or selected.getvalue() != reference.getvalue():
+                raise AssertionError("marked CLI output changed")
+            if calls.count("signed_affine_binary") != int(mode == "native"):
+                raise AssertionError("wrong signed binary CLI route")
+    os.environ.pop(flag, None)
+    return hits
 
 
 def main() -> None:
@@ -67,6 +185,7 @@ def main() -> None:
         group="console_scripts", name="number-compiler"
     )
     cli = entry_point.load()
+    signed_hits = signed_binary_checks(mode, cli)
 
     def request(args: list[str]) -> tuple[int, dict[str, Any], dict[str, int]]:
         calls = {"native": 0, "forward": 0}
@@ -352,6 +471,7 @@ def main() -> None:
             {
                 "mode": mode,
                 "cases": records,
+                "signed_binary_calls": signed_hits,
                 "selected_cases": selected_records,
                 "far_jump_calls": int(native),
                 "far_jump_products": 43 if native else 0,

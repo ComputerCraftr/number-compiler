@@ -16,6 +16,7 @@
 #include "q19_birth64.hpp"
 #include "raw_radix_faces_binding.hpp"
 #include "reflected_multiply_engine.hpp"
+#include "signed_affine_binary_binding.hpp"
 #include <Python.h>
 #include <algorithm>
 #include <array>
@@ -878,6 +879,12 @@ PyMethodDef methods[] = {
         open_period_source_binding::call,
         METH_VARARGS,
         "Propose a bounded open period and ordered H response.",
+    },
+    {
+        "signed_affine_binary",
+        signed_affine_binary_binding::call,
+        METH_VARARGS,
+        "Propose a bounded checked signed affine binary band.",
     },
     {
         "certified_real_radix_window",

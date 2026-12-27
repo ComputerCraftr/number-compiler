@@ -142,6 +142,11 @@ These laws track the original marked source even when tick one reads back
 the same value. Later ticks are unsupported. An explicit law on a rational
 selects its binary approximation limits, which can differ from ordinary reversal.
 
+Set `NUMBER_COMPILER_EXPERIMENTAL_SIGNED_BINARY_NATIVE=1` to try the
+compiled binary reader for small source components and bands ending at
+fractional position 32 or earlier. The host checks the returned floor and
+digits against the exact source. Other requests use the ordinary exact reader.
+
 The optional native backward source is enabled with
 `NUMBER_COMPILER_EXPERIMENTAL_BACKWARD_RADIX=1`. For an admitted reduced
 proper repeating fraction, it can supply the backward period for a

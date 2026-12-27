@@ -171,6 +171,7 @@ if "_reflected_multiply" in requested:
                 source + name
                 for name in (
                     "certified_real_window_binding.hpp",
+                    "signed_affine_binary_binding.hpp",
                     "checked_radix_window_binding.hpp",
                     "pi_radix_window_binding.hpp",
                     "q19_birth64.hpp",

@@ -4,6 +4,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from fractions import Fraction
 from math import isqrt
+from os import environ
 
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 from number_compiler.arithmetic.fields.certified_pi import PiOffset, pi_scaled_floor
@@ -259,6 +260,22 @@ def signed_affine_binary_band(
         max_work,
         quadratic_radicand,
     )
+    if environ.get("NUMBER_COMPILER_EXPERIMENTAL_SIGNED_BINARY_NATIVE") == "1":
+        from number_compiler.arithmetic.fields.signed_affine_binary_native import (
+            try_signed_affine_binary,
+        )
+
+        native = try_signed_affine_binary(
+            source,
+            coefficient,
+            offset,
+            start,
+            count,
+            places,
+            quadratic_radicand=quadratic_radicand,
+        )
+        if native is not None:
+            return native
     scale = radix_scale(2, places, max_state_bits, label="binary-source")
     magnitude = scale_product(
         abs(coefficient), scale, max_state_bits, label="binary-source"
