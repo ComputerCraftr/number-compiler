@@ -1135,6 +1135,15 @@ and open files. They use `ps` and `lsof` with the Darwin process APIs on macOS,
 or `ps` and procfs on Linux. If process evidence is unavailable, apply refuses
 to remove files. Review the listed paths before applying either plan.
 
+Local development runs bind their owner PID, process start token and run name
+to a locked directory inode. Retention can classify an unfinished run as
+interrupted after the owner exits and the lease is free. A reused PID stays
+protected. For older local Mac runs without owner metadata, the run directory
+and manifest must both predate the current boot, including their last writes.
+The original receipt remains unchanged. The bytecode review records its hash
+and the interruption reason. Neither classification supplies successful
+acceptance or overrides the independent live-path check.
+
 An inactive source-only copy under `results/` can be classified against a full
 Git commit with `python -m devtools.maintenance.artifact_retention
 --verify-source-copy results/PATH --source-commit FULL_COMMIT`. The check rejects

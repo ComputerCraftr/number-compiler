@@ -7,13 +7,18 @@ in place. Deletion is opt-in and only removes bytecode with its source present.
 from __future__ import annotations
 
 import argparse
+import fcntl
+import hashlib
 import importlib.util
 import json
 import os
 import re
 import stat
 import struct
+import subprocess
+import sys
 from dataclasses import asdict, dataclass
+from datetime import datetime
 from pathlib import Path
 
 from devtools.maintenance import process_usage
@@ -54,6 +59,126 @@ def _matches_source(bytecode: Path, source: Path) -> bool:
     return False
 
 
+def _prior_boot(path: Path, started: str) -> bool:
+    """Legacy local macOS runs require a reboot after creation and last write."""
+    if sys.platform != "darwin":
+        return False
+    raw = subprocess.check_output(
+        ["sysctl", "-n", "kern.boottime"], text=True, timeout=3
+    )
+    found = re.search(r"sec\s*=\s*(\d+),", raw)
+    if not found:
+        return False
+    boot = int(found[1])
+    return (
+        max(
+            datetime.fromisoformat(started).timestamp(),
+            *(
+                stamp
+                for item in (path, path.parent)
+                for stamp in (
+                    item.stat().st_mtime,
+                    getattr(item.stat(), "st_birthtime", float("inf")),
+                )
+            ),
+        )
+        < boot
+    )
+
+
+def interrupted_run(path: Path, repository: Path) -> dict[str, object] | None:
+    """Classify an interrupted local owner while preserving the original receipt."""
+    run = path.parent
+    if (
+        path.name != "manifest.json"
+        or run.parent != repository / "results/runs"
+        or not re.fullmatch(r"\d{8}T\d{6}Z-[0-9a-f]{32}", run.name)
+        or path.is_symlink()
+        or path.resolve() != path
+        or not path.is_file()
+    ):
+        return None
+    try:
+        payload = path.read_bytes()
+        row = string_keyed_mapping(json.loads(payload))
+        if (
+            not row
+            or row.get("source_root") != str(repository)
+            or row.get("outcome") != "running"
+            or row.get("evidence_mode") != "development"
+            or row.get("durable_receipts", False) is not False
+            or any(
+                row.get(key) is not False
+                for key in ("acceptance_verified", "cacheable", "reusable")
+            )
+        ):
+            return None
+        source = string_keyed_mapping(row.get("git_source_before"))
+        started = row.get("started_at")
+        if (
+            not source
+            or not isinstance(started, str)
+            or datetime.fromisoformat(started).tzinfo is None
+        ):
+            return None
+        commit = source.get("git_commit")
+        if not isinstance(commit, str) or not re.fullmatch(
+            r"[a-f0-9]{40}|[a-f0-9]{64}", commit
+        ):
+            return None
+        tree = subprocess.check_output(
+            ["git", "rev-parse", "--verify", commit + "^{tree}"],
+            cwd=repository,
+            text=True,
+            timeout=5,
+            stderr=subprocess.DEVNULL,
+        ).strip()
+        if tree != source.get("git_tree"):
+            return None
+        fd = os.open(run, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            if "run_owner" in row:
+                from devtools.checks.process_guard import process_snapshot
+
+                owner = string_keyed_mapping(row["run_owner"])
+                if (
+                    not owner
+                    or owner.get("inode") != os.fstat(fd).st_ino
+                    or owner.get("run") != run.name
+                ):
+                    return None
+                pid = owner.get("pid")
+                if (
+                    type(pid) is not int
+                    or pid < 1
+                    or not isinstance(owner.get("start"), str)
+                    or not owner["start"]
+                ):
+                    return None
+                snapshot = process_snapshot()
+                if os.getpid() not in snapshot or pid in snapshot:
+                    return None
+                reason = "owner gone and directory lease released"
+            elif _prior_boot(path, started):
+                reason = "local creation and last manifest write precede boot"
+            else:
+                return None
+            if path.read_bytes() != payload or run.stat().st_ino != os.fstat(fd).st_ino:
+                return None
+            return dict(
+                outcome="interrupted",
+                reason=reason,
+                original_outcome="running",
+                manifest_sha256=hashlib.sha256(payload).hexdigest(),
+                acceptance_verified=False,
+            )
+        finally:
+            os.close(fd)
+    except (ValueError, OSError, OverflowError, subprocess.SubprocessError):
+        return None
+
+
 def _running_manifest(path: Path, run: Path) -> bool:
     for directory in (path, *path.parents):
         if directory == run.parent:
@@ -69,6 +194,12 @@ def _running_manifest(path: Path, run: Path) -> bool:
             except (OSError, ValueError):
                 return True
             outcome = record.get("outcome") if record is not None else None
+            if (
+                outcome == "running"
+                and directory == run
+                and interrupted_run(manifest, run.parent.parent.parent) is not None
+            ):
+                continue
             if not isinstance(outcome, str) or outcome in {"", "running"}:
                 return True
     return False
@@ -178,6 +309,9 @@ def main() -> int:
                 "run": str(run),
                 "mode": "apply" if options.apply else "dry-run",
                 "candidates": [asdict(candidate) for candidate in candidates],
+                "reconciliation": interrupted_run(
+                    run / "manifest.json", repository_root()
+                ),
                 "candidate_bytes": sum(candidate.bytes for candidate in candidates),
                 "removed_bytes": removed,
             },

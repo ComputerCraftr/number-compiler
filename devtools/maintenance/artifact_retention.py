@@ -168,6 +168,11 @@ def _keep(
         except (OSError, ValueError):
             manifest = None
         outcome = manifest.get("outcome") if manifest is not None else None
+        if outcome == "running":
+            from devtools.checks.run_retention import interrupted_run
+
+            if interrupted_run(results / path, results.parent) is not None:
+                outcome = "interrupted"
         if (
             manifest is None
             or not isinstance(outcome, str)

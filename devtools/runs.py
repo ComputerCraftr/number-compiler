@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import atexit
 import contextlib
+import fcntl
 import io
 import json
 import os
@@ -230,8 +231,36 @@ class EvidenceRun:
             "outcome": "running",
             "steps": self._steps,
         }
-        self._write()
+        self._owner_fd: int | None = None
+        if self._durable is None and self.path.parent == self.root / "results/runs":
+            from devtools.checks.process_guard import process_snapshot
+
+            pid = os.getpid()
+            identity = process_snapshot()[pid]
+            fd = os.open(self.path, os.O_DIRECTORY | os.O_RDONLY)
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                self.manifest["run_owner"] = dict(
+                    pid=pid,
+                    start=identity.start_time,
+                    run=self.path.name,
+                    inode=os.fstat(fd).st_ino,
+                )
+                self._owner_fd = fd
+            except BaseException:
+                os.close(fd)
+                raise
+        try:
+            self._write()
+        except BaseException:
+            self._release_owner()
+            raise
         atexit.register(self._unfinished)
+
+    def _release_owner(self) -> None:
+        if self._owner_fd is not None:
+            os.close(self._owner_fd)
+            self._owner_fd = None
 
     def _write(self) -> None:
         payload = (json.dumps(self.manifest, indent=2) + "\n").encode()
@@ -357,6 +386,7 @@ class EvidenceRun:
         )
         self._write()
         self.closed = True
+        self._release_owner()
         atexit.unregister(self._unfinished)
 
     def mark_acceptance_complete(self) -> None:

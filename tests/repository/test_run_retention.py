@@ -183,3 +183,55 @@ def test_real_process_blocks_cleanup_until_exit(
                 child.wait(timeout=5)
     assert remove_candidates(run, plan) == plan[0].bytes
     assert not bytecode.exists() and (run / "module.py").is_file()
+
+
+def test_reconcile_only_interrupted_local_runs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import hashlib
+
+    from devtools.checks import run_retention
+    from devtools.runs import EvidenceRun
+    from tests.repository.test_release_runs import source
+
+    source(tmp_path)
+    with EvidenceRun(root=tmp_path) as live:
+        path = live.path / "manifest.json"
+        original = path.read_bytes()
+        row = json.loads(original)
+        assert row["run_owner"]["run"] == live.path.name
+        assert run_retention.interrupted_run(path, tmp_path) is None
+    path.write_bytes(original)
+    assert run_retention.interrupted_run(path, tmp_path) is None
+    row["run_owner"]["pid"] = 2147483647
+    path.write_text(json.dumps(row))
+    assert run_retention.interrupted_run(path, tmp_path)
+    row["run_owner"]["run"] = "foreign"
+    path.write_text(json.dumps(row))
+    assert run_retention.interrupted_run(path, tmp_path) is None
+    del row["run_owner"]
+    row["started_at"] = "2026-10-04T09:09:09.215405+00:00"
+    prior = tmp_path / "results/runs" / ("20261004T090909Z-" + "1" * 32)
+    prior.mkdir()
+    path = prior / "manifest.json"
+    path.write_text(json.dumps(row))
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    reboot = False
+
+    def before_boot(_path: Path, _stamp: str) -> bool:
+        return reboot
+
+    monkeypatch.setattr(run_retention, "_prior_boot", before_boot)
+    assert run_retention.interrupted_run(path, tmp_path) is None
+    reboot = True
+    report = run_retention.interrupted_run(path, tmp_path)
+    assert report and report["outcome"] == "interrupted"
+    assert report["acceptance_verified"] is False
+    assert (
+        report["manifest_sha256"]
+        == digest
+        == hashlib.sha256(path.read_bytes()).hexdigest()
+    )
+    row["git_source_before"]["git_commit"] = "0" * 40
+    path.write_text(json.dumps(row))
+    assert run_retention.interrupted_run(path, tmp_path) is None
