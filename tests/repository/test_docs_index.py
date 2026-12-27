@@ -15,6 +15,7 @@ def _fixture(root: Path) -> None:
     (docs / "index.md").write_text("# Index\n\n[Paper](paper.md#proof)\n")
     (docs / "paper.md").write_text("# Paper\n\n## Proof\n\nConditional result.\n")
     (docs / "catalog.toml").write_text(
+        "[size_policy]\nversion=1\nreadme=120\nindex=150\narchitecture=250\ndevelopment_index=250\nledger=250\nrelease_status=150\nguide=1000\n"
         '[[document]]\nid="index"\npath="docs/index.md"\n'
         'kind="index"\ntopic="navigation"\nstatus="current"\n'
         '[[document]]\nid="paper"\npath="docs/paper.md"\n'
@@ -315,3 +316,193 @@ def test_unclosed_fence_cannot_hide_document_links(
         f"# Paper\n\n## Proof\n\n```md\nliteral\n{false_closer}\n"
     )
     assert any("unclosed Markdown code fence" in e for e in check_docs(tmp_path))
+
+
+def test_landing_size_guard_thresholds() -> None:
+    from devtools.checks.docs_index import size_changes
+
+    def lines(n: int) -> str:
+        return "line\n" * n
+
+    policy = {
+        "version": 1,
+        "readme": 120,
+        "index": 150,
+        "architecture": 250,
+        "development_index": 250,
+        "ledger": 250,
+        "release_status": 150,
+        "guide": 1000,
+    }
+    old = {"README.md": ("index", lines(120)), "docs/cli.md": ("guide", lines(1100))}
+    assert size_changes(old, {"README.md": ("index", lines(121))}, policy=policy)
+    assert size_changes(
+        {"docs/development.md": ("guide", lines(250))},
+        {"docs/development.md": ("guide", lines(251))},
+        policy=policy,
+    )
+    assert size_changes(
+        {"docs/architecture/part.md": ("architecture", lines(250))},
+        {"docs/architecture/part.md": ("architecture", lines(251))},
+        policy=policy,
+    )
+    assert size_changes(old, {"docs/cli.md": ("guide", lines(1101))}, policy=policy)
+    assert not size_changes(old, {"docs/cli.md": ("guide", lines(1099))}, policy=policy)
+    assert not size_changes(
+        old, {"README.md": ("index", lines(121))}, policy=policy, reviewed=True
+    )
+    assert size_changes(
+        {"docs/cli.md": ("guide", lines(100))},
+        {"docs/cli.md": ("guide", lines(111))},
+        policy=policy,
+    )
+    assert not size_changes(
+        {"docs/cli.md": ("guide", lines(100))},
+        {"docs/cli.md": ("guide", lines(110))},
+        policy=policy,
+    )
+
+
+def test_unverified_generated_content_counts_toward_size() -> None:
+    from devtools.checks.docs_index import size_changes
+
+    old = {"README.md": ("index", "line\n" * 120)}
+    generated = "<!-- sprint-topics:start -->\ngenerated\n<!-- sprint-topics:end -->\n"
+    policy = {
+        "version": 1,
+        "readme": 120,
+        "index": 150,
+        "architecture": 250,
+        "development_index": 250,
+        "ledger": 250,
+        "release_status": 150,
+        "guide": 1000,
+    }
+    assert size_changes(
+        old, {"README.md": ("index", "line\n" * 120 + generated)}, policy=policy
+    )
+
+
+def test_landing_range_uses_commit_scope_and_verified_changed_tables(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from devtools.checks import docs_index
+
+    def git(*args: str) -> str:
+        return subprocess.check_output(("git", *args), cwd=tmp_path, text=True).strip()
+
+    def commit(subject: str) -> str:
+        git("add", "--all")
+        git("commit", "-m", subject)
+        return git("rev-parse", "HEAD")
+
+    git("init", "-q")
+    git("config", "user.email", "test@example.invalid")
+    git("config", "user.name", "Test")
+    (tmp_path / "README.md").write_text("readme\n")
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    (docs / "catalog.toml").write_text(
+        "[size_policy]\nversion=1\nreadme=120\nindex=150\narchitecture=250\ndevelopment_index=250\nledger=250\nrelease_status=150\nguide=1000\n"
+        '[[document]]\npath="docs/cli.md"\nkind="guide"\n'
+    )
+    old_block = "<!-- cli-test:start -->\nold\n<!-- cli-test:end -->"
+    new_block = "<!-- cli-test:start -->\nnew\nextra\n<!-- cli-test:end -->"
+    cli = docs / "cli.md"
+    cli.write_text("prose\n" * 1000 + old_block + "\n")
+    base = commit("docs: initial")
+    cli.write_text("prose\n" * 1000 + new_block + "\n")
+    candidate = commit("docs: ordinary change")
+
+    def absent(_root: Path, _rev: str) -> None:
+        return None
+
+    def generated(_root: Path, rev: str) -> tuple[str, ...]:
+        return (old_block,) if rev == base else (new_block,)
+
+    monkeypatch.setattr(docs_index, "_verified_cli_blocks", absent)
+    assert docs_index.check_landing_sizes(tmp_path, base, candidate)
+    monkeypatch.setattr(
+        docs_index,
+        "_verified_cli_blocks",
+        generated,
+    )
+    assert not docs_index.check_landing_sizes(tmp_path, base, candidate)
+    cli.write_text("prose\n" * 1001 + new_block + "\n")
+    unreviewed = commit("docs: add prose")
+    assert docs_index.check_landing_sizes(tmp_path, base, unreviewed)
+    assert not docs_index.check_landing_sizes(
+        tmp_path, base, unreviewed, "Reviewed structure and split plan"
+    )
+    git("commit", "--allow-empty", "-m", "docs(docs-refactor): restructure guide")
+    approved = git("rev-parse", "HEAD")
+    assert docs_index.check_landing_sizes(tmp_path, base, approved)
+    assert not docs_index.check_landing_sizes(
+        tmp_path, base, approved, "Reviewed the guide structure thoroughly"
+    )
+    catalog = docs / "catalog.toml"
+    catalog.write_text(catalog.read_text().replace("guide=1000", "guide=2000"))
+    changed_policy = commit("docs: raise ceiling")
+    assert docs_index.check_landing_sizes(tmp_path, approved, changed_policy)
+    assert docs_index.check_landing_sizes(
+        tmp_path, approved, changed_policy, "Reviewed the policy and structural impact"
+    )
+    git("commit", "--allow-empty", "-m", "docs(docs-refactor): revise policy")
+    scoped_policy = git("rev-parse", "HEAD")
+    assert docs_index.check_landing_sizes(tmp_path, approved, scoped_policy)
+    assert not docs_index.check_landing_sizes(
+        tmp_path, approved, scoped_policy, "Reviewed the policy and structural impact"
+    )
+    catalog.write_text(catalog.read_text().replace("guide=2000", "guide=-1"))
+    invalid_policy = commit("docs(docs-refactor): invalid policy")
+    with pytest.raises(ValueError, match="positive integer"):
+        docs_index.check_landing_sizes(tmp_path, scoped_policy, invalid_policy)
+
+
+def test_landing_invokes_real_docs_and_exact_range_guard(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from devtools.checks import docs_index, main_landing
+
+    seen: list[tuple[str, str, str]] = []
+
+    def fake_git(*args: str, **_kwargs: object) -> bytes:
+        if args == ("rev-parse", "--show-toplevel"):
+            return str(Path.cwd()).encode()
+        if args[:2] == ("symbolic-ref", "-q"):
+            return b"refs/heads/topic"
+        if args[:2] == ("diff", "--name-only") and args[-2:] == ("docs", "README.md"):
+            return b"docs/cli.md\n"
+        return b""
+
+    def noop(*_args: object, **_opts: object) -> None:
+        pass
+
+    def identity(*_args: object) -> dict[str, str]:
+        return {}
+
+    def valid(_root: Path) -> tuple[str, ...]:
+        return ()
+
+    def invalid(_root: Path) -> tuple[str, ...]:
+        return ("invalid docs",)
+
+    def sizes(_root: Path, base: str, head: str, review: str) -> tuple[str, ...]:
+        seen.append((base, head, review))
+        return ()
+
+    monkeypatch.setattr(main_landing, "git", fake_git)
+    monkeypatch.setattr(main_landing, "require_active_handoff", noop)
+    monkeypatch.setattr(main_landing, "landing_identity", identity)
+    monkeypatch.setattr(docs_index, "check_docs", valid)
+    monkeypatch.setattr(
+        docs_index,
+        "check_landing_sizes",
+        sizes,
+    )
+    monkeypatch.delenv("DOCS_STRUCTURAL_REVIEW", raising=False)
+    main_landing.preflight("docs", "old-sha", "new-sha")
+    assert seen == [("old-sha", "new-sha", "")]
+    monkeypatch.setattr(docs_index, "check_docs", invalid)
+    with pytest.raises(ValueError, match="invalid docs"):
+        main_landing.preflight("docs", "old-sha", "new-sha")

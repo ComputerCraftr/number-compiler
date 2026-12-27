@@ -1,5 +1,15 @@
 version = 1
 
+[size_policy]
+version = 1
+readme = 120
+index = 150
+architecture = 250
+development_index = 250
+ledger = 250
+release_status = 150
+guide = 1000
+
 [[document]]
 id = "balanced-dyadic-refinement"
 path = "docs/proofs/balanced-dyadic-refinement.md"

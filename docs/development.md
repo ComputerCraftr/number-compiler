@@ -63,6 +63,13 @@ Use the [diagnostic commands and profiling rules](development-validation.md#reso
 
 ### Documentation placement
 
+The catalog’s versioned `size_policy` sets soft line ceilings for each reference
+role. Landing compares both Git trees and excludes verified generated CLI tables.
+For growth above 10% or 100 lines, crossing a ceiling, or adding to an oversized
+guide, set `DOCS_STRUCTURAL_REVIEW` to explain the before and after structure.
+Changes to limits or to a role’s effective ceiling also require a
+`docs(docs-refactor)` commit. Keep examples readable and split by reader task.
+
 - **Release status:** one current disposition per gate, a short remaining
   requirement and a link to its evidence owner. Do not copy run counts, timing
   tables, receipt lists or previous dispositions into this page.

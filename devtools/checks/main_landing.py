@@ -56,6 +56,17 @@ def preflight(
         branch = git("symbolic-ref", "-q", "HEAD").decode()
         require_active_handoff(Path.cwd(), Path.cwd(), candidate, branch=branch)
     landing_identity(Path.cwd(), candidate, base)
+    if git("diff", "--name-only", base, candidate, "--", "docs", "README.md"):
+        from devtools.checks.docs_index import check_docs, check_landing_sizes
+
+        errors = check_docs(Path.cwd())
+        if errors:
+            raise ValueError("; ".join(errors))
+        errors = check_landing_sizes(
+            Path.cwd(), base, candidate, os.environ.get("DOCS_STRUCTURAL_REVIEW", "")
+        )
+        if errors:
+            raise ValueError("; ".join(errors))
     if git("diff", "--name-only", base, candidate, "--", "proofs/isabelle"):
         from devtools.checks.isabelle_format_ratchet import check_changed
 

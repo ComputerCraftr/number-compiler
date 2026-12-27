@@ -3,8 +3,12 @@
 from __future__ import annotations
 
 import argparse
+import json
+import os
 import re
 import subprocess
+import sys
+import tempfile
 import tomllib
 from bisect import bisect_right
 from collections import Counter
@@ -300,6 +304,10 @@ def check_docs(root: Path) -> tuple[str, ...]:
     if not _object_list(records):
         return ("docs/catalog.toml:1: document must be an array of tables",)
     errors: list[str] = []
+    try:
+        _size_policy(data)
+    except ValueError as error:
+        errors.append(f"docs/catalog.toml:1: {error}")
     ids: dict[str, tuple[str, tuple[str, ...]]] = {}
     paths: set[str] = set()
     current: dict[str, str] = {}
@@ -440,6 +448,206 @@ def check_docs(root: Path) -> tuple[str, ...]:
 
         errors.extend(check_cli_docs(root))
     return tuple(sorted(set(errors)))
+
+
+_SIZE_POLICY_KEYS = frozenset(
+    {
+        "version",
+        "readme",
+        "index",
+        "architecture",
+        "development_index",
+        "ledger",
+        "release_status",
+        "guide",
+    }
+)
+
+
+def _size_policy(
+    data: dict[str, object], *, legacy: bool = False
+) -> dict[str, int] | None:
+    raw = data.get("size_policy")
+    if raw is None and legacy:
+        return None
+    record = _string_keyed_record(raw)
+    if record is None or record.keys() != _SIZE_POLICY_KEYS:
+        raise ValueError("missing or invalid versioned size policy")
+    if any(type(v) is not int or v <= 0 for v in record.values()):
+        raise ValueError("size policy requires positive integer ceilings")
+    policy = {k: int(v) for k, v in record.items() if isinstance(v, int)}
+    if policy["version"] != 1:
+        raise ValueError("unsupported size policy version")
+    return policy
+
+
+def _ceiling(name: str, kind: str, policy: dict[str, int]) -> int | None:
+    """Return the catalog-owned soft ceiling for this document role."""
+    special = {
+        "README.md": "readme",
+        "docs/index.md": "index",
+        "docs/architecture.md": "architecture",
+        "docs/development.md": "development_index",
+        "docs/proved-to-production.md": "ledger",
+        "docs/release-status.md": "release_status",
+    }
+    if name in special:
+        return policy[special[name]]
+    if kind == "architecture":
+        return policy["architecture"]
+    if name == "docs/cli.md" or kind in {"guide", "proof"}:
+        return policy["guide"]
+    return None
+
+
+def size_changes(
+    before: dict[str, tuple[str, str]],
+    after: dict[str, tuple[str, str]],
+    *,
+    policy: dict[str, int],
+    reviewed: bool = False,
+) -> tuple[str, ...]:
+    """Check changed catalog roles; count all lines conservatively, including generated text."""
+    errors: list[str] = []
+    for name, (kind, text) in after.items():
+        limit = _ceiling(name, kind, policy)
+        if limit is None:
+            continue
+        old = len(before.get(name, (kind, ""))[1].splitlines())
+        new = len(text.splitlines())
+        if new <= old:
+            continue
+        crosses = old <= limit < new
+        grandfathered_growth = old > limit
+        large = new - old > 100 or (old > 0 and (new - old) * 10 > old)
+        if crosses or grandfathered_growth or large:
+            reason = f"{name}: {old} -> {new} lines (ceiling {limit})"
+            if reviewed:
+                print("docs structural review: " + reason)
+            else:
+                errors.append(reason + "; require explicit structural review")
+    return tuple(errors)
+
+
+def _verified_cli_blocks(root: Path, revision: str) -> tuple[str, ...] | None:
+    """Regenerate tables using only the specified revision's tracked source."""
+    with tempfile.TemporaryDirectory(prefix="docs-cli-check-") as scratch:
+        folder = Path(scratch)
+        index_env = dict(os.environ, GIT_INDEX_FILE=str(folder / "index"))
+        try:
+            for command in (
+                ("git", "read-tree", revision),
+                ("git", "checkout-index", "--all", "--prefix=" + str(folder) + os.sep),
+            ):
+                subprocess.run(
+                    command, cwd=root, env=index_env, check=True, capture_output=True
+                )
+            env = dict(os.environ, PYTHONPATH="src:.", PYTHONDONTWRITEBYTECODE="1")
+            from devtools.checks.process_guard import run_guarded
+
+            output = folder / "generated.log"
+            result = run_guarded(
+                (
+                    sys.executable,
+                    "-B",
+                    str(Path(__file__).with_name("generated_cli_blocks.py")),
+                    "--worker",
+                ),
+                cwd=folder,
+                environment=env,
+                output=output,
+                lock_path=folder / "worker.lock",
+                timeout=30,
+            )
+            if result.outcome != "completed" or not result.cleanup_confirmed:
+                return None
+            data = json.loads(output.read_bytes())
+            if _object_list(data) and all(isinstance(item, str) for item in data):
+                return tuple(str(item) for item in data)
+        except (OSError, subprocess.SubprocessError, ValueError):
+            return None
+    return None
+
+
+def check_landing_sizes(
+    root: Path, base: str, candidate: str, review: str = ""
+) -> tuple[str, ...]:
+    """Check the exact Git trees used for landing, never ambient working-tree contents."""
+
+    def git(*args: str) -> str:
+        return subprocess.check_output(("git", *args), cwd=root, text=True)
+
+    def catalog(
+        rev: str, *, legacy: bool = False
+    ) -> tuple[dict[str, tuple[str, str]], dict[str, int] | None, bool]:
+        data = tomllib.loads(git("show", rev + ":docs/catalog.toml"))
+        result: dict[str, tuple[str, str]] = {}
+        records = data.get("document")
+        if not _object_list(records):
+            raise ValueError("invalid documentation catalog")
+        for raw in records:
+            record = _string_keyed_record(raw)
+            if record is None:
+                raise ValueError("invalid documentation catalog record")
+            name, kind = record.get("path"), record.get("kind")
+            if not isinstance(name, str) or not isinstance(kind, str):
+                raise ValueError("invalid documentation catalog role")
+            result[name] = (kind, git("show", rev + ":" + name))
+        # README is a maintained entry point even when omitted from the catalog.
+        if "README.md" not in result:
+            result["README.md"] = ("index", git("show", rev + ":README.md"))
+        return result, _size_policy(data, legacy=legacy), "size_policy" in data
+
+    old, old_policy, old_has_policy = catalog(base, legacy=True)
+    new, new_policy, _ = catalog(candidate)
+    assert new_policy is not None
+    prior_policy = old_policy if old_policy is not None else new_policy
+    if (
+        old.get("docs/cli.md") != new.get("docs/cli.md")
+        and "docs/cli.md" in old
+        and "docs/cli.md" in new
+    ):
+        old_blocks = _verified_cli_blocks(root, base)
+        new_blocks = _verified_cli_blocks(root, candidate)
+        if old_blocks is not None and new_blocks is not None:
+            for catalog_data, blocks in ((old, old_blocks), (new, new_blocks)):
+                kind, text = catalog_data["docs/cli.md"]
+                for block in blocks:
+                    if text.count(block) == 1:
+                        text = text.replace(block, "", 1)
+                catalog_data["docs/cli.md"] = (kind, text)
+    changed = {name: item for name, item in new.items() if old.get(name) != item}
+    subjects = git("log", "--format=%s", base + ".." + candidate).splitlines()
+    scope_approved = any(
+        re.match(r"^docs\(docs-refactor\)(?:!)?: \S", subject) for subject in subjects
+    )
+    approved = len(review.strip()) >= 20
+    if review.strip() and len(review.strip()) < 20:
+        raise ValueError("structural review must explain the change")
+    if review.strip():
+        print("docs structural review: " + review.strip())
+    changed_roles = {
+        name: (old[name][0], item[0])
+        for name, item in new.items()
+        if name in old
+        and old[name][0] != item[0]
+        and _ceiling(name, old[name][0], prior_policy)
+        != _ceiling(name, item[0], new_policy)
+    }
+    policy_changed = (
+        not old_has_policy or old_policy != new_policy or bool(changed_roles)
+    )
+    if policy_changed:
+        description = (
+            f"size policy: {old_policy} -> {new_policy}; changed roles: {changed_roles}"
+        )
+        if not scope_approved or len(review.strip()) < 20:
+            return (
+                description
+                + "; require docs(docs-refactor) and explicit structural review",
+            )
+        print("docs structural review: " + description)
+    return size_changes(old, changed, reviewed=approved, policy=new_policy)
 
 
 def main() -> int:
