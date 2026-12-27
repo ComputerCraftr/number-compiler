@@ -30,10 +30,17 @@ def resolve_pi_radix_window() -> PiRadixAction | None:
     return cast(PiRadixAction, action) if callable(action) else None
 
 
-def resolve_real_radix_window() -> RealRadixAction | None:
-    """Resolve the optional shared e/affine issuer, without source authority."""
-    action = getattr(reflected_multiply_module(), "certified_real_radix_window", None)
-    return cast(RealRadixAction, action) if callable(action) else None
+def resolve_real_or_checked_window(
+    *, allow_real: bool
+) -> tuple[RealRadixAction | None, CheckedRadixAction | None]:
+    """Resolve one backend for the real issuer and its existing fallback."""
+    module = reflected_multiply_module()
+    if allow_real:
+        real = getattr(module, "certified_real_radix_window", None)
+        if callable(real):
+            return cast(RealRadixAction, real), None
+    checked = getattr(module, "checked_radix_window", None)
+    return None, cast(CheckedRadixAction, checked) if callable(checked) else None
 
 
 def checked_pi_radix_window(

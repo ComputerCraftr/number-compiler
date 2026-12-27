@@ -328,12 +328,12 @@ def root_even_band(
                         and radicand.d <= 15
                     ):
                         descriptor = (1, radicand.a, radicand.c, radicand.d)
-                attempted_source = False
+                action = None
                 if descriptor is not None:
                     from number_compiler.sequences.double_reverse.open_h_pair import (
                         checked_real_radix_window,
                         real_source_work_bound,
-                        resolve_real_radix_window,
+                        resolve_real_or_checked_window,
                     )
 
                     extra_work = real_source_work_bound(descriptor[0], radix, exponent)
@@ -341,11 +341,10 @@ def root_even_band(
                     if packed_work > available - extra_work:
                         packed_check = False
                         packed_work = 0
-                    real_action = (
-                        resolve_real_radix_window() if extra_work <= available else None
+                    real_action, action = resolve_real_or_checked_window(
+                        allow_real=extra_work <= available
                     )
                     if real_action is not None:
-                        attempted_source = True
                         spent += source_cost + native_work + packed_work + extra_work
                         result = checked_real_radix_window(
                             *descriptor,
@@ -366,7 +365,8 @@ def root_even_band(
                     resolve_checked_radix_window,
                 )
 
-                action = None if attempted_source else resolve_checked_radix_window()
+                if descriptor is None:
+                    action = resolve_checked_radix_window()
                 if action is not None:
                     spent += native_work + packed_work
                     result = checked_radix_window(
