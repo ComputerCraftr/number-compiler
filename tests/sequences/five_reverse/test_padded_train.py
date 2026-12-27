@@ -422,6 +422,39 @@ def test_wake_rechecks_both_source_faces_crop_and_horizon() -> None:
             set_private_test_attribute(adapter, "_train_binding", binding)
 
 
+def test_wake_return_needs_the_retained_high_face() -> None:
+    from number_compiler.sequences.five_reverse.padded_train import FivePaddedWake
+
+    suffix = ("512966670" + "3" * 25)[::-1]
+    seeds = tuple(int(high + suffix) for high in ("1110" + "1" * 96, "1119" + "1" * 96))
+    left, right = seeds
+    assert len(str(left)) == len(str(right)) == 134
+    assert str(left)[:3] == str(right)[:3] == "111"
+    assert left % 1000 == right % 1000 and left % 45 == right % 45 == 0
+
+    first = tuple(_literal(seed, 12)[0] for seed in seeds)
+    final = tuple(_literal(seed, 24)[0] for seed in seeds)
+    assert len(first[0]) == len(first[1]) == 138
+    assert first[0][:17] == first[1][:17]
+    assert tuple(reversed(first[0][-3:])) == (7, 2, 8)
+    assert tuple(reversed(first[1][-3:])) == (7, 2, 7)
+    assert tuple(map(len, final)) == (142, 141)
+    assert final[0][:26] == final[1][:26]
+
+    guards: list[tuple[object, ...]] = []
+    for seed, expected in zip(seeds, final, strict=True):
+        with FiveReverseTerm(seed, 24, max_steps=24, max_state_bits=4096) as term:
+            assert term.read_digit_band(0, 26) == expected[:26]
+            receipt = private_test_attribute(
+                private_test_attribute(term, "_adapter"), "_train"
+            )
+            assert isinstance(receipt, FivePaddedWake)
+            assert receipt.source.seed == seed
+            guards.append(receipt.guard.binding())
+            assert term.resource_ledger.counters["reflected_strip_wake_admissions"] == 1
+    assert guards[0] == guards[1]
+
+
 def _assert_wake_budget_refusal(cap: str) -> None:
     seed = int(("512966670" + "3" * 25 + "111")[::-1])
     with FiveReverseTerm(
