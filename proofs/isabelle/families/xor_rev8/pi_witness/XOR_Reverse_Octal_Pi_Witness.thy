@@ -1,5 +1,5 @@
 theory XOR_Reverse_Octal_Pi_Witness
-  imports XOR_Reverse_Octal_Enclosed_Source.XOR_Reverse_Octal_Pi_Floor
+  imports XOR_Reverse_Octal_Enclosed_Source.XOR_Reverse_Octal_Enclosed_Source
 begin
 
 text \<open>The shared Machin issuer checks the scaled cell once. The two
