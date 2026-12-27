@@ -26,6 +26,7 @@ from devtools.maintenance.artifact_retention import (
     maintained_references,
 )
 from devtools.maintenance.process_usage import paths_in_use
+from devtools.maintenance.retained_timing_source import retained_timing_reference
 from devtools.paths import repository_root
 from number_compiler.arithmetic.contracts.input_validation import (
     is_object_list_instance,
@@ -114,42 +115,13 @@ def _receipt_dependencies(
         return True
 
     def timing_reference(path: Path, content: bytes) -> bool:
-        if (
-            path.name != "schedule.json"
-            or content.count(run_name) != 1
-            or target_name in content
-        ):
-            return False
-        try:
-            schedule_value: object = json.loads(content)
-        except ValueError:
-            return False
-        schedule = string_keyed_mapping(schedule_value)
-        if type(schedule_value) is not dict or schedule is None:
-            return False
-        timing_sources = schedule.get("timing_sources")
-        if (
-            not is_object_list_instance(timing_sources)
-            or type(timing_sources) is not list
-        ):
-            return False
-        matches = [
-            row
-            for item in timing_sources
-            if (row := string_keyed_mapping(item)) is not None
-            and row.get("path") == str(run)
-        ]
-        if len(matches) != 1 or set(matches[0]) != {"path", "commit", "nodes"}:
+        if target_name in content:
             return False
         source = string_keyed_mapping(
             read_receipt(run / "manifest.json").get("git_source_before")
         )
-        nodes = matches[0].get("nodes")
-        if (
-            source is None
-            or matches[0].get("commit") != source.get("git_commit")
-            or type(nodes) is not int
-            or nodes <= 0
+        if source is None or not retained_timing_reference(
+            path, content, run, results.parent, source.get("git_commit")
         ):
             return False
         paths = {
@@ -191,6 +163,29 @@ def _receipt_dependencies(
                             }
                         )
         return True
+
+    def child_failure_corroborated() -> bool:
+        manifest = read_receipt(run / "manifest.json")
+        steps = manifest.get("steps")
+        if (
+            manifest.get("outcome") != "failed"
+            or manifest.get("reusable") is not False
+            or manifest.get("cacheable") is not False
+            or manifest.get("acceptance_verified") is not False
+            or not is_object_list_instance(steps)
+            or type(steps) is not list
+        ):
+            return False
+        return any(
+            row.get("name") == "all"
+            and row.get("outcome") == "child_failed"
+            and row.get("process_outcome") == "child_failed"
+            and type(row.get("child_returncode")) is int
+            and row["child_returncode"] != 0
+            and row.get("cleanup_confirmed") is True
+            for item in steps
+            if (row := string_keyed_mapping(item)) is not None
+        )
 
     for directory, dirs, files in os.walk(results, followlinks=False, onerror=failed):
         parent = Path(directory)
@@ -245,7 +240,13 @@ def _receipt_dependencies(
                 elif (
                     path.suffix == ".log"
                     and len(lines) >= 2
-                    and lines[-2] in (b"all: timeout", b"all: measurement_failed")
+                    and (
+                        lines[-2] in (b"all: timeout", b"all: measurement_failed")
+                        or (
+                            lines[-2] == b"all: child_failed"
+                            and child_failure_corroborated()
+                        )
+                    )
                     and lines[-1] == os.fsencode(run)
                     and content.count(run_name) == 1
                     and target_name not in content

@@ -639,3 +639,133 @@ def test_pip_retirement_binds_completed_review_and_bundled_wheel(
     assert not pip.exists()
     assert record.is_file() and wheel.is_file() and interpreter.is_file()
     assert review.is_file() and completion.is_file() and index.is_file()
+
+
+def test_child_failure_requires_matching_nonreusable_manifest_step(
+    historical_install: tuple[Path, Path, Path],
+) -> None:
+    root, target, _wheel = historical_install
+    run = next((root / "results/runs").iterdir())
+    manifest_path = run / "manifest.json"
+    manifest = json.loads(manifest_path.read_text())
+    step = {
+        "name": "all",
+        "outcome": "child_failed",
+        "process_outcome": "child_failed",
+        "child_returncode": 1,
+        "cleanup_confirmed": True,
+    }
+    manifest["steps"] = [step]
+    manifest_path.write_text(json.dumps(manifest))
+    other = root / "results/runs/other"
+    other.mkdir()
+    log = other / "python.log"
+    log.write_text(f"package: completed\nall: child_failed\n{run}\n")
+    result = retirement.snapshot(root, target)
+    assert any(
+        row.get("relation") == "terminal_failure_run_directory"
+        for row in cast(list[dict[str, object]], result["dependencies"])
+    )
+    for field, value in (
+        ("name", "package"),
+        ("outcome", "completed"),
+        ("process_outcome", "completed"),
+        ("child_returncode", 0),
+        ("child_returncode", True),
+        ("cleanup_confirmed", False),
+    ):
+        bad = dict(step)
+        bad[field] = value
+        manifest["steps"] = [bad]
+        manifest_path.write_text(json.dumps(manifest))
+        with pytest.raises(ValueError, match="another receipt references"):
+            retirement.snapshot(root, target)
+    manifest["steps"] = [step]
+    manifest_path.write_text(json.dumps(manifest))
+    for content in (
+        f"all: child_failed\n{run}\nextra\n",
+        f"{target}\nall: child_failed\n{run}\n",
+        f"{run}\nall: child_failed\n{run}\n",
+    ):
+        log.write_text(content)
+        with pytest.raises(ValueError, match="another receipt references"):
+            retirement.snapshot(root, target)
+
+
+def test_timing_requests_retain_inputs_and_reject_other_references(
+    historical_install: tuple[Path, Path, Path],
+) -> None:
+    root, target, _wheel = historical_install
+    run = next((root / "results/runs").iterdir())
+    other = root / "results/runs/other"
+    other.mkdir()
+    request = other / "all-request.json"
+    payload: dict[str, object] = {
+        "suite": "all",
+        "selectors": ["tests"],
+        "mark": "not explicit_exhaustive",
+        "workers": 8,
+        "timings": [str(run)],
+        "scratch": "/tmp/scratch",
+    }
+    request.write_text(json.dumps(payload))
+    result = retirement.snapshot(root, target)
+    assert any(
+        row.get("relation") == "retained_timing_input"
+        and row.get("path") == f"runs/{run.name}/manifest.json"
+        for row in cast(list[dict[str, object]], result["dependencies"])
+    )
+    for key, value in (("timings", str(run)), ("suite", "native"), ("selectors", [0])):
+        bad = dict(payload)
+        bad[key] = value
+        request.write_text(json.dumps(bad))
+        with pytest.raises(ValueError, match="another receipt references"):
+            retirement.snapshot(root, target)
+    request.unlink()
+    manifest = other / "manifest.json"
+    command = [
+        "python",
+        "-m",
+        "devtools.checks.release",
+        "--timings",
+        str(run.relative_to(root)),
+    ]
+    manifest.write_text(json.dumps({"cwd": str(root), "command": command}))
+    retirement.snapshot(root, target)
+    original = json.loads((run / "manifest.json").read_text())
+    source = {
+        "path": str(run),
+        "commit": original["git_source_before"]["git_commit"],
+        "nodes": 3,
+    }
+    detail = {"timing_sources": [source]}
+    steps = [{"name": "all-evidence", "detail": detail}]
+    record = {"cwd": str(root), "command": command, "steps": steps}
+    summary = other / "summary.json"
+    summary.write_text(json.dumps(detail))
+    manifest.write_text(json.dumps(record))
+    retirement.snapshot(root, target)
+    for invalid in (
+        dict(record, other=str(run)),
+        dict(record, steps=[{"name": "other", "detail": detail}]),
+        dict(
+            record,
+            steps=[
+                {
+                    "name": "all-evidence",
+                    "detail": {"timing_sources": [dict(source, commit="invalid")]},
+                }
+            ],
+        ),
+    ):
+        manifest.write_text(json.dumps(invalid))
+        with pytest.raises(ValueError, match="another receipt references"):
+            retirement.snapshot(root, target)
+    for command_case in (
+        {"cwd": str(root), "command": ["python", str(run)]},
+        {"cwd": str(root), "command": ["python", "--other", str(run)]},
+        {"cwd": str(root), "command": ["python", "--timings", str(target)]},
+    ):
+        manifest.write_text(json.dumps(command_case))
+        with pytest.raises(ValueError, match="another receipt references"):
+            retirement.snapshot(root, target)
