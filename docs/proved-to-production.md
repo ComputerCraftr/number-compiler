@@ -5,8 +5,7 @@ until its replacement, scoped receipt and published commit are verified. A
 kernel theorem covers only its stated premises; CLI source, route, budget and
 installed-artifact checks are separate. [Development policy](development.md)
 sets the release and validation requirements. Dated receipts belong in the
-[December 20–26 release record](sprints/week-of-2026-12-20/release-carry.md)
-and [December 27–January 2 topics](sprints/week-of-2026-12-27/README.md).
+[Sunday-start sprint topics](index.md#sprint-history-and-provenance).
 
 See the [formal proof index](proofs.md) for assumptions and the [release gate table](release-status.md) for certification.
 

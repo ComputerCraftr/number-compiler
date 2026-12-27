@@ -243,6 +243,46 @@ def _repository_link_errors(
     return errors
 
 
+def _latest_sprint_link_error(root: Path, name: str) -> str | None:
+    index = root / "docs/index.md"
+    if not index.is_file():
+        return "docs/index.md:1: missing documentation index for sprint history"
+    text = index.read_text()
+    section: list[tuple[int, str]] = []
+    in_history = False
+    for number, line in _lines(text):
+        if re.match(r"^#{1,2}\s", line):
+            if in_history:
+                break
+            in_history = line.strip() == "## Sprint history and provenance"
+            continue
+        if in_history:
+            section.append((number, line))
+    expected = (root / name).resolve()
+    section_lines = dict(section)
+    targets = [
+        target
+        for number, target in _link_targets(section)
+        if not re.match(r"^ {0,3}\[[^]\n]+\]:", section_lines[number])
+    ]
+    section_text = "\n".join(line for _, line in section)
+    labels = {
+        match.group(1).casefold()
+        for match in re.finditer(r"\[[^]\n]+\]\[([^]\n]+)\]", section_text)
+    }
+    for match in _REFERENCE.finditer("\n".join(line for _, line in _lines(text))):
+        label = re.match(r"^ {0,3}\[([^]\n]+)\]:", match.group())
+        if label and label.group(1).casefold() in labels:
+            targets.append(match.group(1))
+    for target in targets:
+        parts = urlsplit(target.strip("<>"))
+        if parts.scheme or parts.netloc or not parts.path:
+            continue
+        if (index.parent / unquote(parts.path)).resolve() == expected:
+            return None
+    return f"docs/index.md:1: latest registered sprint is not linked from sprint history: {name}"
+
+
 def check_docs(root: Path) -> tuple[str, ...]:
     """Check the reviewed catalog and links in the repository's Markdown."""
     root = root.resolve()
@@ -263,6 +303,7 @@ def check_docs(root: Path) -> tuple[str, ...]:
     ids: dict[str, tuple[str, tuple[str, ...]]] = {}
     paths: set[str] = set()
     current: dict[str, str] = {}
+    latest_sprint: tuple[date, str] | None = None
     for raw_record in records:
         record = _string_keyed_record(raw_record)
         required: dict[str, str] = {}
@@ -276,6 +317,17 @@ def check_docs(root: Path) -> tuple[str, ...]:
             continue
         identifier, name = required["id"], required["path"]
         kind, status, topic = required["kind"], required["status"], required["topic"]
+        week_start = record.get("week_start")
+        if kind == "sprint" and _exact_string(week_start):
+            try:
+                sprint_date = date.fromisoformat(week_start)
+            except ValueError:
+                pass
+            else:
+                if sprint_date.weekday() == 6 and sprint_date.isoformat() == week_start:
+                    candidate = (sprint_date, name)
+                    if latest_sprint is None or candidate > latest_sprint:
+                        latest_sprint = candidate
         if identifier in ids or name in paths:
             errors.append(
                 f"docs/catalog.toml:1: duplicate document identity/path: {identifier}"
@@ -322,6 +374,10 @@ def check_docs(root: Path) -> tuple[str, ...]:
                     errors.append(
                         f"{name}:1: generated sprint topic links/counts are stale"
                     )
+    if latest_sprint is not None:
+        link_error = _latest_sprint_link_error(root, latest_sprint[1])
+        if link_error is not None:
+            errors.append(link_error)
     # Iterative traversal also detects cycles without imposing a recursion limit.
     complete: set[str] = set()
     for identifier in ids:

@@ -101,11 +101,54 @@ def test_sprint_calendar_boundaries(
         )
     if error is None:
         refresh_index(sprint.parent, sunday(start))
+        index = tmp_path / "docs/index.md"
+        index.write_text(
+            index.read_text()
+            + f"\n## Sprint history and provenance\n\n[Week]({relative.removeprefix('docs/')})\n"
+        )
     errors = check_docs(tmp_path)
     if error is None:
         assert errors == ()
     else:
         assert any(error in message for message in errors)
+
+
+def test_latest_registered_sunday_must_appear_in_sprint_history(tmp_path: Path) -> None:
+    _fixture(tmp_path)
+    index = tmp_path / "docs/index.md"
+    index.write_text(index.read_text() + "\n## Sprint history and provenance\n")
+    scaffold(tmp_path, "2026-09-27", "first", "First")
+    scaffold(tmp_path, "2026-10-04", "second", "Second")
+    newest = "sprints/week-of-2026-10-04/README.md"
+    index.write_text(
+        index.read_text()
+        + f"\n[New]({newest})\n[Old](sprints/week-of-2026-09-27/README.md)\n"
+    )
+    text = index.read_text()
+    # A stale index and a link outside the history section both fail.
+    index.write_text(
+        text.replace(f"]({newest})", "](sprints/week-of-2026-09-27/README.md)")
+    )
+    assert any(
+        "latest registered sprint is not linked" in error
+        for error in check_docs(tmp_path)
+    )
+    index.write_text(index.read_text() + f"\n## Other\n\n[New]({newest})\n")
+    assert any(
+        "latest registered sprint is not linked" in error
+        for error in check_docs(tmp_path)
+    )
+    index.write_text(
+        index.read_text().split("\n## Other")[0] + f"\n[unused]: {newest}\n"
+    )
+    assert any(
+        "latest registered sprint is not linked" in error
+        for error in check_docs(tmp_path)
+    )
+    index.write_text(index.read_text() + "\n[Newest week][unused]\n")
+    assert check_docs(tmp_path) == ()
+    index.write_text(text)
+    assert check_docs(tmp_path) == ()
 
 
 def test_repository_documentation_is_indexed_and_links_resolve() -> None:
@@ -205,6 +248,9 @@ def test_scaffold_preserves_authored_topic_and_registers_new_category(
         in (path.parent / "README.md").read_text()
     )
     assert not refresh_index(path.parent, sunday("2026-09-27"), check=True)
+    index.write_text(
+        index.read_text() + "\n[Week](sprints/week-of-2026-09-27/README.md)\n"
+    )
     assert check_docs(tmp_path) == ()
 
 

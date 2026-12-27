@@ -2,7 +2,7 @@
 
 Use this index to find the current commands and policies. Keep raw evidence in
 local run storage and put reviewed dated outcomes in their
-[Sunday-start sprint topic](sprints/week-of-2026-12-20/release-carry.md).
+[Sunday-start sprint topics](index.md#sprint-history-and-provenance).
 
 ## Environment and native execution
 
