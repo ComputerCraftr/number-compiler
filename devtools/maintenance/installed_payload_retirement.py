@@ -70,7 +70,9 @@ def _receipt_dependencies(
     def inspect_link(path: Path) -> bool:
         text = os.readlink(path)
         lexical = Path(os.path.abspath(path.parent / text))
-        if (
+        # A venv may link bin/python3 to its own validated interpreter link.
+        # Outside aliases and resolved destinations still require rejection.
+        if not path.is_relative_to(target) and (
             lexical == target
             or lexical.is_relative_to(target)
             or target.is_relative_to(lexical)
@@ -925,6 +927,10 @@ def main() -> int:
             from devtools.maintenance import replay_wheel_retirement
 
             result = replay_wheel_retirement.plan_dispatch(root, options, parser)
+        elif options.plan.name == "environment" or options.plan.suffix == ".whl":
+            from devtools.maintenance import failed_build_retirement
+
+            result = failed_build_retirement.plan_dispatch(root, options, parser)
         else:
             result = plan(
                 root,
@@ -950,14 +956,22 @@ def main() -> int:
             "historical-functional-wheel-retirement",
             "historical-replay-wheel-retirement",
             "historical-compact-record-retirement",
+            "historical-failed-environment-retirement",
+            "historical-failed-wheel-retirement",
         ):
             from devtools.maintenance import (
                 compact_replay_retirement,
+                failed_build_retirement,
                 functional_wheel_retirement,
                 replay_wheel_retirement,
             )
 
-            if kind == "historical-compact-record-retirement":
+            if kind in (
+                "historical-failed-environment-retirement",
+                "historical-failed-wheel-retirement",
+            ):
+                handler = failed_build_retirement.apply
+            elif kind == "historical-compact-record-retirement":
                 handler = compact_replay_retirement.apply_cleanup
             elif kind == "historical-replay-wheel-retirement":
                 handler = replay_wheel_retirement.apply

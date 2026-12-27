@@ -106,6 +106,30 @@ RECORD. Unknown content blocks retirement. The pip distribution metadata,
 launchers, configuration, interpreter, wheels and records remain in place;
 this does not retire or reproduce the whole environment.
 
+### Failed build environments and wheels
+
+Completed failed, nonreusable package runs may separately retire their generated
+installed environment, then the corresponding historical wheel. Each environment
+review requires its completed package-copy review and completion; each wheel
+review requires its completed environment review and completion. Start with the failed run’s generated environment.
+
+```sh
+python -m devtools.maintenance.installed_payload_retirement \
+  --plan "$PWD/results/runs/RUN/package-native/checks/package_release/installed/environment" \
+  --prior-review /external/package-review.json --prior-completion /external/package-completion.json \
+  --receipt /external/environment-review.json
+```
+
+The environment classifier checks generated venv scripts, recorded package
+files and source-backed bytecode, rejecting unknown originals and links. It
+accepts a single-link Finder `.DS_Store` with the standard header and binds its
+content in the compact payload hash. The review binds the pinned source, locks,
+failed-run and package receipts, total files and bytes, registered worktree
+identity, and candidate-scoped live and reference checks. No downloaded
+package is rebuilt or smoke-tested. Apply uses the existing `--apply` and
+`--completion` interface; external directories require explicit reconciliation
+before acknowledgement. The review and completion are not current acceptance.
+
 ### Existing functional recovery records
 
 This compatibility procedure applies to existing recovery evidence only.
