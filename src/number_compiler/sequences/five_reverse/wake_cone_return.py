@@ -449,6 +449,17 @@ def periodic_reissues_fit(
     )
 
 
+def acquire_wake_high_prefix(seed: int, width: int, count: int) -> tuple[int, ...]:
+    """Read only the already-funded high interval of a normalized source."""
+    value = seed // 10 ** (width - count)
+    high = [0] * count
+    for index in range(count - 1, -1, -1):
+        value, high[index] = divmod(value, 10)
+    if value or not high[0]:
+        raise ValueError("periodic wake source width or normalization changed")
+    return tuple(high)
+
+
 def periodic_issued_wake_cone(
     adapter: FiveReverseSourceAdapter,
     scratch_owner: int,
@@ -504,10 +515,7 @@ def periodic_issued_wake_cone(
     ):
         if on_reserve is not None:
             on_reserve(work_bound)
-        digits = digits_lsd(source.seed, 10)
-        if len(digits) != source_width or not digits[-1]:
-            raise ValueError("periodic wake source width or normalization changed")
-        high = digits[-input_count:][::-1]
+        high = acquire_wake_high_prefix(source.seed, source_width, input_count)
         period_size, comparisons = anchored_prefix_period(high[1:])
         if period_size is None:
             return None
@@ -524,7 +532,7 @@ def periodic_issued_wake_cone(
         head: tuple[int, ...] = (high[0],)
         period = high[1 : 1 + period_size]
         original_head, original_period = head, period
-        del high, digits
+        del high
 
         def cell(prefix: tuple[int, ...], cycle: tuple[int, ...], index: int) -> int:
             if index < 0:

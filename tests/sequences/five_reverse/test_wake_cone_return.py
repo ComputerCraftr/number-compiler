@@ -8,7 +8,6 @@ import pytest
 
 from number_compiler.arithmetic.carry.reflected_h_power import padded_h_execute_slp
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
-from number_compiler.arithmetic.fields.radix import digits_lsd
 from number_compiler.sequences.five_reverse.term import FiveReverseTerm
 
 
@@ -642,11 +641,11 @@ def test_periodic_hit_and_miss_debit_source_and_grammar_work() -> None:
             ) as h_calls,
             patch.object(
                 wake_cone_return,
-                "digits_lsd",
+                "acquire_wake_high_prefix",
                 side_effect=(
                     AssertionError("unfunded grammar source read")
                     if budget < source_work + grammar_work
-                    else digits_lsd
+                    else wake_cone_return.acquire_wake_high_prefix
                 ),
             ) as acquisition,
             FiveReverseTerm(candidate, 0, max_steps=48, max_state_bits=2048) as owner,
@@ -781,7 +780,11 @@ def test_periodic_grammar_refuses_forged_shift_before_using_source() -> None:
     with (
         patch.dict(os.environ, env),
         patch.object(wake_cone_return, "anchored_prefix_period", return_value=(8, 0)),
-        patch.object(wake_cone_return, "digits_lsd", wraps=digits_lsd) as acquire,
+        patch.object(
+            wake_cone_return,
+            "acquire_wake_high_prefix",
+            wraps=wake_cone_return.acquire_wake_high_prefix,
+        ) as acquire,
         FiveReverseTerm(
             _seed(mutated=True), 0, max_steps=48, max_state_bits=2048
         ) as owner,
@@ -860,3 +863,39 @@ def test_compiled_source_ports_reject_changed_phase_and_finite_exhaustion() -> N
     assert not wake_cone_return.periodic_reissues_fit(
         clearance=24, source_slack=0, emitted_slack=0, high_trim=4, horizon_pairs=6
     )
+
+
+def test_periodic_schedule_reads_only_funded_high_prefix() -> None:
+    import os
+
+    from number_compiler.arithmetic.automata.hasse_phase import (
+        LucasPhaseDemand,
+        WidthChannel,
+    )
+    from number_compiler.sequences.five_reverse import wake_cone_return
+
+    seed = _seed()
+    widths = _physical_widths(seed, 36)
+    env = {
+        "NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_REPEAT": "1",
+        "NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_GRAMMAR": "1",
+    }
+    with (
+        patch.dict(os.environ, env),
+        patch.object(
+            wake_cone_return,
+            "acquire_wake_high_prefix",
+            wraps=wake_cone_return.acquire_wake_high_prefix,
+        ) as high,
+        patch.object(
+            wake_cone_return,
+            "digits_lsd",
+            side_effect=AssertionError("full source conversion"),
+        ),
+        FiveReverseTerm(seed, 0, max_steps=48, max_state_bits=2048) as owner,
+    ):
+        result = owner.selected_pair_width(LucasPhaseDemand(36), WidthChannel.WIDTH)
+        assert result.residue_mod9 == (widths[-1] - widths[0]) % 9
+        count = 2 * 18 + 16
+        assert count < len(str(seed))
+        high.assert_called_once_with(seed, len(str(seed)), count)
