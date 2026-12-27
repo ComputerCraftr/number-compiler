@@ -241,6 +241,15 @@ def _resolved_import_from_names(
     return tuple(imported)
 
 
+def import_targets(
+    node: ast.Import | ast.ImportFrom, package: tuple[str, ...] | None
+) -> tuple[str, ...]:
+    """Resolve one declaration for callers already walking the syntax tree."""
+    if isinstance(node, ast.Import):
+        return tuple(alias.name for alias in node.names)
+    return _resolved_import_from_names(node, package)
+
+
 def import_references(
     path: Path,
     *,
@@ -258,15 +267,10 @@ def import_references(
     parsed = tree if tree is not None else _tree(path)
     references: list[tuple[int, str]] = []
     for node in ast.walk(parsed):
-        if isinstance(node, ast.Import):
-            references.extend((node.lineno, alias.name) for alias in node.names)
-            continue
-        if not isinstance(node, ast.ImportFrom):
-            continue
-        references.extend(
-            (node.lineno, imported)
-            for imported in _resolved_import_from_names(node, package)
-        )
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            references.extend(
+                (node.lineno, imported) for imported in import_targets(node, package)
+            )
     return tuple(references)
 
 

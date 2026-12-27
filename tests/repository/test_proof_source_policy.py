@@ -48,3 +48,52 @@ def test_wheel_inspection_and_pairing_are_allowed(tmp_path: Path) -> None:
     (checks / "installed_distribution.py").write_text("import zipfile")
     (checks / "proof.ML").write_text("val pairs = ListPair.zip (xs, ys)")
     assert proof_source_violations(tmp_path) == ()
+
+
+def test_hidden_fixture_reads_across_benchmarks_and_tests(tmp_path: Path) -> None:
+    for parent in ("devtools/benchmarks", "tests"):
+        source = tmp_path / parent / "example.py"
+        source.parent.mkdir(parents=True)
+        for code in (
+            'open("/Users/someone/data").read()',
+            'Path("../data").read_bytes()',
+            'p = Path.home() / "Downloads"\ndef read(): return (p / "data").read_text()',
+            'p = Path("~/data").expanduser()\np.open(mode="rb")',
+            'open("C:/hidden/data", "r")',
+        ):
+            source.write_text(code)
+            assert proof_source_violations(tmp_path) == (
+                f"{parent}/example.py: external proof or fixture input",
+            )
+        source.write_text(
+            'def output():\n    p = Path.home() / "scratch"\n    p.open("wb")\n'
+            "def read(p): return p.read_text()\n"
+            'print("/hidden/path")\nPath("tracked.txt").read_bytes()\n'
+            'open(args.trace, "r")\n'
+        )
+        assert proof_source_violations(tmp_path) == ()
+        link = source.parent / "unknown"
+        link.symlink_to(tmp_path / "missing")
+        assert len(proof_source_violations(tmp_path)) == 1
+        link.unlink()
+
+
+def test_python_inputs_follow_calls_and_import_aliases(tmp_path: Path) -> None:
+    source = tmp_path / "devtools/verification/reader.py"
+    source.parent.mkdir(parents=True)
+    source.write_text(
+        "# import zipfile and curl /tmp/input.zip\n"
+        'diagnostic = "from urllib.request import urlopen"\n'
+        'Path("tracked.txt").read_text()\n'
+    )
+    assert proof_source_violations(tmp_path) == ()
+    for code in (
+        'from pathlib import Path as P\nroot = P.home()\n(root / "data").read_bytes()',
+        'from io import open as read\nread(file="/home/old/trace")',
+        'import os as system\nopen(system.environ["EXTERNAL_INPUT"])',
+        'from subprocess import run as invoke\ninvoke(["curl", url])',
+        "import builtins as tools\ntools.__import__(module)",
+        "from shutil import unpack_archive as expand",
+    ):
+        source.write_text(code)
+        assert len(proof_source_violations(tmp_path)) == 1

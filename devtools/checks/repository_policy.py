@@ -866,7 +866,7 @@ def repository_policy_report(root: Path) -> dict[str, object]:
         "clone_minimum_single_statement_operations": MIN_SINGLE_STATEMENT_OPERATIONS,
         "source_line_violations": line_violations,
         "proof_source_violations": proof_source_violations(
-            root, sources=snapshot.authored_files
+            root, sources=snapshot.authored_files, parsed_sources=parsed_sources
         ),
         "isabelle_session_option_violations": session_violations,
         "ownership_violations": ownership_violations,
