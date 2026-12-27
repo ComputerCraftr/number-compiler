@@ -2,7 +2,6 @@
 
 import sys
 from collections.abc import Callable
-from functools import lru_cache
 from typing import cast
 
 from number_compiler.kernels import reflected_multiply_module
@@ -17,27 +16,31 @@ _RADIX_DIGITS = bytes.maketrans(
 )
 
 
-@lru_cache(maxsize=16)
 def _zero_frontier_certificate(radix: int, multiplier: int) -> bool:
-    """Check that the canonical zero-frontier action dies in two pairs.
+    """Prove the two-pair zero-frontier law for a sufficient radix class.
 
-    For a zero left neighbor, each successive cell then becomes zero in two
-    pairs, starting at the left of an authenticated finite suffix. Its zero
-    predecessor remains zero. Two initial padding cells per pair maintain the
-    finite open boundary through the induction.
+    Write radix = multiplier * q. From the canonical cell expression,
+    T(d) = H(0, 0, d) = multiplier * (d mod q) div q. If multiplier <= q
+    and multiplier * (multiplier - 1) < q, T(d) < multiplier and T²(d)=0.
+    If multiplier = k*q + 1 with q dividing k, T(d)=k*(d mod q), again
+    divisible by q. The q=1 case is identically zero. These are sufficient
+    checks; other radices retain the ordinary independent checker.
     """
-    from number_compiler.arithmetic.carry.ordered_radix_response import (
-        OrderedRadixResponse,
-    )
-
-    action = OrderedRadixResponse(radix, multiplier)
-    for digit in range(radix):
-        first = action.open_window(bytes((0, 0, digit)))[0]
-        if digit == 0 and first != 0:
-            return False
-        if action.open_window(bytes((0, 0, first)))[0] != 0:
-            return False
-    return True
+    if (
+        type(radix) is not int
+        or type(multiplier) is not int
+        or not 2 <= radix <= 256
+        or not 1 <= multiplier <= radix
+        or radix % multiplier
+    ):
+        return False
+    q = radix // multiplier
+    if q == 1:
+        return True
+    if multiplier <= q and multiplier * (multiplier - 1) < q:
+        return True
+    k, remainder = divmod(multiplier, q)
+    return remainder == 1 and k % q == 0
 
 
 def _compact_window(
@@ -281,8 +284,33 @@ def checked_radix_window(
 ) -> tuple[int, ...] | None:
     """Check the native digit decomposition of an already certified floor."""
     compact = _compact_window(encoded, radix, width, temporal_pairs, packed_check)
+    # A distinct optional entry is used only after the independent certificate
+    # has been funded. Older native modules retain their original entry.
+    periodic_action = None
+    prepaid = False
+    if (
+        compact
+        and temporal_pairs >= 2
+        and reserve_certificate is not None
+        and temporal_pairs * (radix.bit_length() - 1) < encoded.bit_length()
+        and encoded.bit_length()
+        <= (width - temporal_pairs - 1) * (radix.bit_length() - 1)
+    ):
+        module = getattr(action, "__self__", None)
+        proposed = getattr(module, "checked_periodic_radix_window", None)
+        if (
+            getattr(module, "checked_radix_window", None) is action
+            and callable(proposed)
+            and reserve_certificate(64 * radix + 4 * width)
+        ):
+            periodic_action = cast(CheckedRadixAction, proposed)
+            prepaid = True
     packet = (
-        action(encoded, radix, multiplier, width)
+        cast(Callable[..., object], periodic_action)(
+            encoded, radix, multiplier, width, temporal_pairs, True
+        )
+        if periodic_action is not None
+        else action(encoded, radix, multiplier, width)
         if temporal_pairs == 1
         else cast(Callable[..., object], action)(
             encoded, radix, multiplier, width, temporal_pairs, True
@@ -306,6 +334,7 @@ def checked_radix_window(
         temporal_pairs,
         packed_check,
         reserve_certificate,
+        prepaid,
     )
 
 
@@ -319,10 +348,11 @@ def _check_window(
     temporal_pairs: int,
     packed_check: bool = False,
     reserve_certificate: Callable[[int], bool] | None = None,
+    prepaid_period: bool = False,
 ) -> tuple[int, ...]:
-    if len(fields) != 7:
+    if len(fields) != (13 if prepaid_period else 7):
         raise ValueError("invalid checked radix window response")
-    digits, quotient, output, divisions, chunks, pairs, transfers = fields
+    digits, quotient, output, divisions, chunks, pairs, transfers = fields[:7]
     if (
         type(digits) is not bytes
         or len(digits) != width
@@ -380,7 +410,51 @@ def _check_window(
             value += quotient * radix**width
     if value != encoded:
         raise ValueError("checked radix window source mismatch")
-    if pairs != expected_pairs:
+    if prepaid_period:
+        prefix_scans, period_scans, checks, skipped, compositions, cropped = fields[7:]
+        if any(type(item) is not int for item in fields[7:]):
+            raise ValueError("invalid native periodic H accounting")
+        length = len(significant)
+        qualifies = (
+            temporal_pairs >= 2
+            and length >= 2
+            and temporal_pairs < length
+            and prefix > temporal_pairs
+        )
+        expected_prefix_scans = prefix + int(prefix < width)
+        expected_period_scans = length - 2 if qualifies else 0
+        periodic = qualifies and significant[2:] == significant[:-2]
+        expected_checks = 4 if periodic else 0
+        predicted = None
+        if qualifies:
+            from .periodic_h_response import two_phase_response
+
+            predicted = two_phase_response(
+                significant, prefix, temporal_pairs, radix, multiplier
+            )
+        expected_skipped = temporal_pairs if predicted is not None else 0
+        expected_compositions = int(predicted is not None)
+        expected_cropped = expected_skipped
+        if (
+            prefix_scans != expected_prefix_scans
+            or period_scans != expected_period_scans
+            or checks != expected_checks
+            or skipped != expected_skipped
+            or compositions != expected_compositions
+            or cropped != expected_cropped
+            or pairs
+            != (
+                expected_checks
+                if predicted is not None
+                else expected_pairs + expected_checks
+            )
+        ):
+            raise ValueError("invalid native periodic H accounting")
+        if predicted is not None:
+            if output != predicted:
+                raise ValueError("checked radix window action mismatch")
+            return tuple(output)
+    elif pairs != expected_pairs:
         raise ValueError("invalid checked radix window response")
     # Each significant source digit needs two pairs to become zero, with
     # two zero padding cells consumed per pair. Check the unary frontier law
@@ -397,6 +471,25 @@ def _check_window(
         if any(output):
             raise ValueError("checked radix window action mismatch")
         return tuple(output)
+    # A bounded source-issued two-phase suffix may carry a nonzero ordered
+    # response. Its first cell and both interior phases must compose exactly.
+    if (
+        not prepaid_period
+        and 0 < temporal_pairs < len(significant)
+        and len(significant) >= 2
+        and prefix > temporal_pairs
+        and reserve_certificate is not None
+        and reserve_certificate(64 * radix + 4 * width)
+    ):
+        from .periodic_h_response import two_phase_response
+
+        predicted = two_phase_response(
+            significant, prefix, temporal_pairs, radix, multiplier
+        )
+        if predicted is not None:
+            if output != predicted:
+                raise ValueError("checked radix window action mismatch")
+            return tuple(output)
     if packed_check:
         if (radix, multiplier) == (10, 2):
             if temporal_pairs < 2:

@@ -905,6 +905,12 @@ PyMethodDef methods[] = {
         "Decompose a checked integer and advance its bounded open H window.",
     },
     {
+        "checked_periodic_radix_window",
+        checked_radix_window_binding::call_periodic,
+        METH_VARARGS,
+        "Decompose a checked integer and compose a bounded ordered H period.",
+    },
+    {
         "open_even_h_pair",
         open_even_h_pair,
         METH_VARARGS,

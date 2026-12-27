@@ -802,3 +802,26 @@ def test_zero_frontier_extends_to_source_bound_suffixes(
     )
     assert unfinished is not None
     assert checks == [pairs - 1] and not reserves
+
+
+def test_closed_zero_frontier_proves_canonical_two_step_law() -> None:
+    from collections.abc import Callable
+
+    from tests.support.private_attributes import private_test_attribute
+
+    certificate = cast(
+        Callable[[int, int], bool],
+        private_test_attribute(open_h_pair, "_zero_frontier_certificate"),
+    )
+    for radix in range(2, 37):
+        for multiplier in range(1, radix + 1):
+            if radix % multiplier or not certificate(radix, multiplier):
+                continue
+            action = OrderedRadixResponse(radix, multiplier)
+            for digit in range(radix):
+                first = action.open_window(bytes((0, 0, digit)))[0]
+                if digit == 0:
+                    assert first == 0
+                assert action.open_window(bytes((0, 0, first))) == b"\0"
+    assert all(certificate(*pair) for pair in ((10, 2), (10, 5), (6, 2), (14, 2)))
+    assert not certificate(6, 3)

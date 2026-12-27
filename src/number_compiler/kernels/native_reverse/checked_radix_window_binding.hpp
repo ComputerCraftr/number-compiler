@@ -4,6 +4,7 @@
 #include "../native_common/certified_pi.hpp"
 #include "../native_common/python_unsigned_limbs.hpp"
 #include "open_even_h.hpp"
+#include "periodic_h_response.hpp"
 #include <Python.h>
 #include <bit>
 #include <cstddef>
@@ -17,7 +18,8 @@ inline PyObject *
 emit(number_compiler::native::certified_pi::Word word, long radix,
      long multiplier, long width, unsigned source_cost = 0,
      const number_compiler::native::certified_pi::Stats *source_stats = nullptr,
-     unsigned temporal_pairs = 1U, bool compact = false) {
+     unsigned temporal_pairs = 1U, bool compact = false,
+     bool periodic = false) {
     try {
         std::string window(static_cast<std::size_t>(width), '\0');
         number_compiler::native::certified_pi::Stats stats{};
@@ -30,29 +32,44 @@ emit(number_compiler::native::certified_pi::Word word, long radix,
             prefix = nonzero == std::string::npos ? window.size() : nonzero;
         }
         std::string cropped = window.substr(prefix);
-        unsigned packed_pairs = 0;
-        for (unsigned step = 0; step < temporal_pairs; ++step) {
-            if (prefix == 0U) {
+        periodic_h_response::Work period_work{};
+        const bool composed =
+            periodic && compact &&
+            periodic_h_response::compose(
+                window, prefix, temporal_pairs, static_cast<int>(radix),
+                static_cast<int>(multiplier), cropped, period_work);
+        unsigned packed_pairs = period_work.cell_checks;
+        if (composed) {
+            prefix -= temporal_pairs;
+        } else if (cropped.empty() &&
+                   prefix >= std::size_t{2} * temporal_pairs) {
+            // The authenticated finite aperture is all zero, and the H
+            // image of zero is zero. No packed pair is visited.
+            prefix -= std::size_t{2} * temporal_pairs;
+        } else {
+            for (unsigned step = 0; step < temporal_pairs; ++step) {
+                if (prefix == 0U) {
+                    auto response =
+                        open_even_h::apply(cropped, static_cast<int>(radix),
+                                           static_cast<int>(multiplier), false);
+                    packed_pairs += response.pairs;
+                    cropped = std::move(response.digits);
+                    continue;
+                }
+                const auto boundary = prefix >= 2U ? 2U : prefix;
+                if (cropped.empty() && boundary == 2U) {
+                    prefix -= 2U;
+                    continue;
+                }
+                std::string input(boundary, '\0');
+                input += cropped;
+                prefix -= boundary;
                 auto response =
-                    open_even_h::apply(cropped, static_cast<int>(radix),
+                    open_even_h::apply(input, static_cast<int>(radix),
                                        static_cast<int>(multiplier), false);
                 packed_pairs += response.pairs;
                 cropped = std::move(response.digits);
-                continue;
             }
-            const auto boundary = prefix >= 2U ? 2U : prefix;
-            if (cropped.empty() && boundary == 2U) {
-                prefix -= 2U;
-                continue;
-            }
-            std::string input(boundary, '\0');
-            input += cropped;
-            prefix -= boundary;
-            auto response =
-                open_even_h::apply(input, static_cast<int>(radix),
-                                   static_cast<int>(multiplier), false);
-            packed_pairs += response.pairs;
-            cropped = std::move(response.digits);
         }
         cropped.insert(0, prefix, '\0');
         PyObject *quotient =
@@ -67,6 +84,23 @@ emit(number_compiler::native::certified_pi::Word word, long radix,
         const unsigned python_transfer_callbacks =
             source_stats == nullptr ? 2U : 1U;
 #endif
+        if (periodic) {
+            if (source_stats != nullptr) {
+                Py_DECREF(quotient);
+                PyErr_SetString(PyExc_ValueError,
+                                "periodic source statistics are unsupported");
+                return nullptr;
+            }
+            return Py_BuildValue(
+                "(y#Ny#IIIIIIIIII)", window.data(),
+                static_cast<Py_ssize_t>(window.size()), quotient,
+                cropped.data(), static_cast<Py_ssize_t>(cropped.size()),
+                stats.divisions, stats.division_chunks, packed_pairs,
+                python_transfer_callbacks, period_work.prefix_scans,
+                period_work.period_scans, period_work.cell_checks,
+                period_work.skipped_pairs, period_work.compositions,
+                period_work.cropped_digits);
+        }
         if (source_stats != nullptr) {
             return Py_BuildValue(
                 "(y#Ny#IIIIIII)", window.data(),
@@ -85,7 +119,7 @@ emit(number_compiler::native::certified_pi::Word word, long radix,
         return PyErr_NoMemory();
     }
 }
-inline PyObject *call(PyObject * /*unused*/, PyObject *args) {
+inline PyObject *call_impl(PyObject *args, bool periodic) {
     PyObject *encoded = nullptr;
     PyObject *radix_object = nullptr;
     PyObject *multiplier_object = nullptr;
@@ -152,7 +186,14 @@ inline PyObject *call(PyObject * /*unused*/, PyObject *args) {
         Py_RETURN_NONE;
     }
     return emit(word, radix, multiplier, width, 0, nullptr,
-                static_cast<unsigned>(steps), compact_object == Py_True);
+                static_cast<unsigned>(steps), compact_object == Py_True,
+                periodic);
+}
+inline PyObject *call(PyObject * /*unused*/, PyObject *args) {
+    return call_impl(args, false);
+}
+inline PyObject *call_periodic(PyObject * /*unused*/, PyObject *args) {
+    return call_impl(args, true);
 }
 } // namespace checked_radix_window_binding
 #endif
