@@ -277,6 +277,9 @@ def test_installed_mover_supplies_selected_width(
     for blocks, seam, altered, available in (
         (24, "", False, True),
         (23, "202", False, True),
+        (20, "202", False, True),
+        (20, "000", False, False),
+        (20, "202", True, False),
         (23, "", False, False),
         (23, "502", False, False),
         (23, "200", False, False),
@@ -336,19 +339,20 @@ def test_installed_mover_supplies_selected_width(
         assert report["packed_digits"] == len(str(seed))
         # The issuer binds the low prefix; a one-block-short candidate also
         # acquires and charges its three actual next source digits.
-        assert report["contact_digits"] == 9 + 25 + 4 * blocks + (
-            3 if blocks == 23 else 0
-        )
+        acquired = 15 if blocks == 20 else 3 if blocks == 23 else 0
+        assert report["contact_digits"] == 9 + 25 + 4 * blocks + acquired
         if available:
             assert report["residue"] == totals["width"] % 9
             assert report["layers"] == 12 and report["joins"] == 40
             assert len(report["issued"]) == 1
             assert report["issued"][0][0] == 40
+            if blocks == 20:
+                assert report["transitions"] == 80
         else:
             assert report["residue"] is None and not report["issued"]
             assert report["joins"] == 0
     monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_GRAMMAR", "0")
-    for disabled_seed in (source(24), source(23, "202")):
+    for disabled_seed in (source(24), source(23, "202"), source(20, "202")):
         disabled = run_installed_console(
             python,
             tmp_path,

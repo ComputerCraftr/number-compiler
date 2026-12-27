@@ -515,7 +515,7 @@ def issue_five_padded_train(
                     clearance >= 3
                     and clearance % 2 == 1
                     and blocks >= 1
-                    and blocks in (pairs, pairs - 1)
+                    and pairs - len(FIVE_PADDED_EDGE_PHASES) <= blocks <= pairs
                 ):
                     ledger.bump(keys.REFLECTED_STRIP_CONTACT_SOURCE_DIGITS, position)
                     verify_padded_edge(ledger)

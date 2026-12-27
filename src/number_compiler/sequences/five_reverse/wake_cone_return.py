@@ -28,6 +28,9 @@ from number_compiler.arithmetic.fields.radix import digits_lsd
 from number_compiler.resources.metric_keys.arithmetic_automata import (
     REFLECTED_STRIP_CONTACT_SOURCE_DIGITS,
 )
+from number_compiler.resources.metric_keys.arithmetic_carry import (
+    REFLECTED_H_PRIMITIVE_TRANSITIONS,
+)
 from number_compiler.resources.metric_keys.five_reverse import (
     FIVE_REVERSE_PREFIX_PORT_COMPOSITIONS,
 )
@@ -687,7 +690,9 @@ def select_mover_wake_width(
     if (
         wake.source is not source
         or wake.pairs != required_pairs
-        or wake.blocks not in (required_pairs, required_pairs - 1)
+        or not required_pairs - len(FIVE_PADDED_EDGE_PHASES)
+        <= wake.blocks
+        <= required_pairs
         or wake.clearance < 3
         or wake.clearance % 2 != 1
         or owner.max_steps < 2 * required_pairs
@@ -698,9 +703,10 @@ def select_mover_wake_width(
     low_count = (
         len(FIVE_PADDED_EDGE) + wake.clearance + len(FIVE_PADDED_MOVER) * wake.blocks
     )
-    replenishing = wake.blocks == required_pairs - 1
-    if replenishing:
-        low_count += 3
+    shortage = required_pairs - wake.blocks
+    phases = len(FIVE_PADDED_EDGE_PHASES)
+    tail_count = 3 if shortage == 1 else 2 * phases + 3 if shortage else 0
+    low_count += tail_count
     source_slack = wake.width - (input_count + low_count + 2 * required_pairs)
     if (
         source_slack < 0
@@ -715,7 +721,8 @@ def select_mover_wake_width(
         + 10 * wake.width
         + 24 * input_count
         + 512
-        + (3 if replenishing else 0)
+        + tail_count
+        + (16 * phases * (tail_count + 2 * phases) if shortage > 1 else 0)
     )
     if work_bound > max_work:
         raise BlockContextBudgetExceeded("mover wake cannot fund its high source")
@@ -741,20 +748,59 @@ def select_mover_wake_width(
             or (low // clear_scale) % mover_scale != mover_value
         ):
             raise ValueError("mover wake ordered source changed")
-        if replenishing:
-            # The next three actual low-side source cells enter with seam
-            # (7, 0). Their nonzero third output survives high normalization.
-            suffix = (low // clear_scale) // mover_scale
-            first = suffix % 10
-            second = (suffix // 10) % 10
-            third = (suffix // 100) % 10
-            owner.resource_ledger.bump(REFLECTED_STRIP_CONTACT_SOURCE_DIGITS, 3)
-            if (
-                five_padded_cell(7, 0, first) != 7
-                or five_padded_cell(0, first, second) != 0
-                or five_padded_cell(first, second, third) == 0
-            ):
-                return None
+        if shortage:
+            # Acquire a bounded actual suffix once, immediately after the
+            # source-owned mover run. The six-phase path carries only an
+            # emitted nonzero-terminated prefix into each subsequent pair.
+            value = (low // clear_scale) // mover_scale
+            tail: list[int] = []
+            for _ in range(tail_count):
+                value, digit = divmod(value, 10)
+                tail.append(digit)
+            owner.resource_ledger.bump(
+                REFLECTED_STRIP_CONTACT_SOURCE_DIGITS, tail_count
+            )
+            if shortage == 1:
+                first, second, third = tail
+                if (
+                    five_padded_cell(7, 0, first) != 7
+                    or five_padded_cell(0, first, second) != 0
+                    or five_padded_cell(first, second, third) == 0
+                ):
+                    return None
+            else:
+                blocks = wake.blocks
+                mover = list(FIVE_PADDED_MOVER)
+                for _ in FIVE_PADDED_EDGE_PHASES:
+                    if blocks < 1 or not tail:
+                        return None
+                    left, middle = 7, 0
+                    emitted: list[int] = []
+                    used = 0
+                    for index, digit in enumerate(tail):
+                        output = five_padded_cell(left, middle, digit)
+                        emitted.append(output)
+                        left, middle = middle, digit
+                        if output:
+                            used = index + 1
+                    owner.resource_ledger.bump(
+                        REFLECTED_H_PRIMITIVE_TRANSITIONS, len(tail)
+                    )
+                    if not used:
+                        return None
+                    # The checked source packet scans exactly tail[:used];
+                    # its final nonzero result witnesses normalized visibility.
+                    emitted = [2, 9, *emitted[:used]]
+                    # This pair consumes one source block; only exact leading
+                    # emitted blocks contribute to the next source count.
+                    blocks -= 1
+                    cursor = 0
+                    while emitted[cursor : cursor + len(mover)] == mover:
+                        blocks += 1
+                        cursor += len(mover)
+                    tail = emitted[cursor:]
+                if blocks < horizon_pairs:
+                    return None
         high = acquire_wake_high_prefix(source.seed, wake.width, input_count)
         compiled = _compile_wake_high(high)
         if compiled is None:
