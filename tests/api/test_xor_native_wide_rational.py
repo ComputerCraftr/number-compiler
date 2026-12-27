@@ -58,7 +58,9 @@ def test_nonzero_marker_one_native_query_and_independent_checks(
     packet = packets[0]
     assert type(packet) is tuple
     fields = cast(tuple[object, ...], packet)
-    assert len(fields) == 5
+    assert len(fields) == 6
+    # Both reduced sevenths repeat, so no digit can use the terminating shortcut.
+    assert fields[5] == fields[2]
     digits = fields[2]
     assert type(digits) is int and 1 <= digits <= 32 and fields[3] == 5
 

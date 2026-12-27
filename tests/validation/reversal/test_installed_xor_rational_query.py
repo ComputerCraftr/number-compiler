@@ -32,7 +32,22 @@ def test_installed_xor_rational_query_console(
 ) -> None:
     packet = json.loads(_run_fixture(mode, tmp_path))
     assert packet["mode"] == mode and packet["boundary"] > 0
-    assert len(packet["cases"]) == 10
+    expected = {
+        "xor2rev8": {"1/2", "9/8", "1/3", "1/7", "5/19", "8/7", "862/7"},
+        "xor3rev8": {"1/8", "1/7", "2/5", "4/7", "8/7", "862/7"},
+    }
+    cases = [(case["family"], case["seed"]) for case in packet["cases"]]
+    assert len(cases) == len(set(cases))
+    assert set(cases) == {
+        (family, seed) for family, seeds in expected.items() for seed in seeds
+    }
+    divisions = {
+        "1/2x2": [25, 1],
+        "9/8x2": [25, 1],
+        "1/8x3": [25, 1],
+        "1/7x2": [25, 25],
+    }
+    assert packet["source_divmods"] == (divisions if mode == "native" else {})
     for case in packet["cases"]:
         assert case["counts"] == {"native": int(mode == "native"), "checks": 3}
         assert case["off_ns"] > 0 and case["on_ns"] > 0

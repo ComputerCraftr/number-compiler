@@ -41,6 +41,7 @@ struct Proposal {
     std::array<Band, 3> bands{};
     unsigned synchronized{};
     unsigned source_digits{};
+    unsigned source_digit_divmods{};
     unsigned selected_actions{};
     unsigned integer_digits{};
 };
@@ -127,11 +128,17 @@ class Source {
                 } else {
                     out.issuer_work +=
                         (pos + 1U - out.fraction_size) * digit_cost_;
-                    while (global_size_ <= pos) {
+                    while (global_size_ <= pos && remainder_ != 0U) {
                         const auto scaled = 8U * remainder_;
                         digits_[global_size_++] =
                             static_cast<std::uint8_t>(scaled / denominator_);
                         remainder_ = scaled % denominator_;
+                        ++source_digit_divmods_;
+                    }
+                    if (global_size_ <= pos) {
+                        // Unissued digit slots are zero-initialized. A zero
+                        // remainder certifies the entire remaining suffix.
+                        global_size_ = pos + 1U;
                     }
                     while (out.fraction_size <= pos) {
                         out.fraction[out.fraction_size] =
@@ -239,6 +246,7 @@ class Source {
     }
 
     unsigned source_digits() const { return global_size_; }
+    unsigned source_digit_divmods() const { return source_digit_divmods_; }
     unsigned width() const { return width_; }
 
   private:
@@ -274,6 +282,7 @@ class Source {
     std::array<std::uint8_t, max_whole> whole_{};
     unsigned digit_cost_;
     unsigned global_size_{};
+    unsigned source_digit_divmods_{};
     std::array<std::uint8_t, max_digits> digits_{};
     unsigned root_numerator_{};
     RootRefine root_refine_{};
@@ -358,6 +367,7 @@ inline bool issue_source(Source &source, unsigned high, unsigned fractional,
     }
     out.selected_actions += out.bands[2].selected_actions;
     out.source_digits = source.source_digits();
+    out.source_digit_divmods = source.source_digit_divmods();
     return true;
 }
 inline bool issue(unsigned numerator, unsigned denominator, unsigned high,

@@ -144,6 +144,9 @@ def main() -> None:
     os.environ.pop("NUMBER_COMPILER_REV8_WORD_RAM", None)
     records: list[dict[str, object]] = []
     for family, seed in (
+        ("xor2rev8", "1/2"),
+        ("xor2rev8", "9/8"),
+        ("xor3rev8", "1/8"),
         ("xor2rev8", "1/3"),
         ("xor2rev8", "1/7"),
         ("xor2rev8", "5/19"),
@@ -180,6 +183,31 @@ def main() -> None:
                 "on_ns": statistics.median(timings[1]),
             }
         )
+    divisions: dict[str, tuple[int, int]] = {}
+    if native:
+        module = octal_word_module()
+        kernel = getattr(module, "xor_rational_query_action", None)
+        if not callable(kernel):
+            raise ValueError("installed rational query disappeared")
+        for numerator, denominator, multiplier in (
+            (1, 2, 2),
+            (9, 8, 2),
+            (1, 8, 3),
+            (1, 7, 2),
+        ):
+            packet: object = kernel(numerator, denominator, 8, 24, 32, multiplier)
+            if type(packet) is not tuple:
+                raise ValueError("invalid installed rational division packet")
+            fields = cast(tuple[object, ...], packet)
+            source_digits, source_divmods = fields[2], fields[-1]
+            if type(source_digits) is not int or type(source_divmods) is not int:
+                raise ValueError("invalid installed rational division packet")
+            if source_divmods != (source_digits if denominator == 7 else 1):
+                raise ValueError("installed rational division count differs")
+            divisions[f"{numerator}/{denominator}x{multiplier}"] = (
+                source_digits,
+                source_divmods,
+            )
     cutoff = boundary()
     for command, attempted in (
         (cli_args("1/7", "xor2rev8", "--xor-max-cut-work", str(cutoff - 1)), False),
@@ -188,6 +216,7 @@ def main() -> None:
         (cli_args("2/5", "xor2rev8", "--xor-tail-limit", "1"), True),
         (cli_args("65536/7"), False),
         (cli_args("1/3", "xor3rev8"), False),
+        (cli_args("1/4", "xor3rev8"), True),
         (cli_args("5/19", "xor3rev8"), True),
         (cli_args("sqrt(2)"), False),
         (cli_args("120+pi"), False),
@@ -204,7 +233,13 @@ def main() -> None:
             raise ValueError("installed XOR fallback or refusal differs")
     print(
         json.dumps(
-            {"mode": args.mode, "boundary": cutoff, "cases": records}, sort_keys=True
+            {
+                "mode": args.mode,
+                "boundary": cutoff,
+                "cases": records,
+                "source_divmods": divisions,
+            },
+            sort_keys=True,
         )
     )
 

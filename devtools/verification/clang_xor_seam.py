@@ -138,14 +138,14 @@ def _band_slot(node: dict[str, Any], out_id: str, index: int) -> bool:
     )
 
 
-def _source_width(node: dict[str, Any], source_id: str) -> bool:
+def _source_field(node: dict[str, Any], source_id: str, name: str) -> bool:
     node = _strip(node)
     if node.get("kind") != "CXXMemberCallExpr":
         return False
     parts = ast_children(node)
     return (
         len(parts) == 1
-        and parts[0].get("name") == "width"
+        and parts[0].get("name") == name
         and len(ast_children(parts[0])) == 1
         and _ref(ast_children(parts[0])[0], "source", source_id)
     )
@@ -228,17 +228,33 @@ def verify_xor_seam(issue: dict[str, Any], band: dict[str, Any], source: bytes) 
         "IfStmt",
         "CompoundAssignOperator",
         "BinaryOperator",
+        "BinaryOperator",
         "ReturnStmt",
     ]
     if kinds != expected:
         raise ValueError("XOR issue_source guard order changed")
+    for ordinal, counter in enumerate(("source_digits", "source_digit_divmods"), 15):
+        assignment = statements[ordinal]
+        check_no_macro(assignment)
+        operands = _kind(assignment, "BinaryOperator")
+        if (
+            assignment.get("opcode") != "="
+            or len(operands) != 2
+            or any(
+                part.get("type", {}).get("qualType") != "unsigned int"
+                for part in operands
+            )
+            or not _member(operands[0], counter, "out", ids["out"])
+            or not _source_field(operands[1], ids["source"], counter)
+        ):
+            raise ValueError("XOR source counter assignment changed")
     hi = _declaration(statements[4], "hi")
     width = _declaration(statements[9], "width")
     first = _declaration(statements[11], "first_band")
     if not (
         _band_slot(ast_children(hi)[0], ids["out"], 1)
         and _band_slot(ast_children(first)[0], ids["out"], 0)
-        and _source_width(ast_children(width)[0], ids["source"])
+        and _source_field(ast_children(width)[0], ids["source"], "width")
     ):
         raise ValueError("XOR seam source aliases changed")
     for index, band_index in ((0, 0), (2, 1)):
@@ -262,7 +278,7 @@ def verify_xor_seam(issue: dict[str, Any], band: dict[str, Any], source: bytes) 
         if band_index == 0:
             valid_args = _literal(call[1], 0) and _literal(call[2], 1)
         else:
-            valid_args = _source_width(call[1], ids["source"]) and _ref(
+            valid_args = _source_field(call[1], ids["source"], "width") and _ref(
                 call[2], "high", ids["high"]
             )
         if not valid_args:

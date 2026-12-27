@@ -75,9 +75,20 @@ def rational_query(
     if packet is None:
         return None
     whole, _ = divmod(source.numerator, source.denominator)
-    fields = _fields(packet, 5 if whole else 4)
+    fields = _fields(packet, 6 if whole else 5)
     raw_bands, proposed_limit, source_digits, selected = fields[:4]
     proposed_integer = fields[4] if whole else None
+    source_divmods = fields[-1]
+    denominator = source.denominator
+    if type(source_digits) is not int or type(source_divmods) is not int:
+        raise ValueError("invalid native XOR source division accounting")
+    expected_divmods = (
+        min(source_digits, (denominator.bit_length() + 1) // 3)
+        if denominator & (denominator - 1) == 0
+        else source_digits
+    )
+    if source_divmods != expected_divmods:
+        raise ValueError("invalid native XOR source division accounting")
     return _checked_query(
         source,
         multiplier,

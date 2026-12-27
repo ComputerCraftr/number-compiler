@@ -43,6 +43,18 @@ def test_actual_xor_seam_and_mutations() -> None:
     band = clang_ast("xor_rational_query::Source::band", source=_QUERY, cwd=root)
     verify_xor_seam(issue, band, source)
 
+    for index in (15, 16):
+        changed = copy.deepcopy(issue)
+        _body(changed)[index]["inner"][1]["inner"][0]["name"] = "width"
+        with pytest.raises(ValueError, match="counter assignment"):
+            verify_xor_seam(changed, band, source)
+
+    changed = copy.deepcopy(issue)
+    statements = _body(changed)
+    statements[15], statements[16] = statements[16], statements[15]
+    with pytest.raises(ValueError, match="counter assignment"):
+        verify_xor_seam(changed, band, source)
+
     for mutation in ("inverted", "narrowed", "signed", "wrong-port"):
         changed = copy.deepcopy(issue)
         comparison = _body(changed)[12]["inner"][2]["inner"][4]["inner"][0]

@@ -745,11 +745,13 @@ PyObject *xor_rational_query_action(PyObject * /*unused*/, PyObject *args) {
         }
         if (proposal.bands[0].whole_size != 0U) {
             return Py_BuildValue(
-                "(NIIII)", bands, proposal.synchronized, proposal.source_digits,
-                proposal.selected_actions, proposal.integer_digits);
+                "(NIIIII)", bands, proposal.synchronized,
+                proposal.source_digits, proposal.selected_actions,
+                proposal.integer_digits, proposal.source_digit_divmods);
         }
-        return Py_BuildValue("(NIII)", bands, proposal.synchronized,
-                             proposal.source_digits, proposal.selected_actions);
+        return Py_BuildValue("(NIIII)", bands, proposal.synchronized,
+                             proposal.source_digits, proposal.selected_actions,
+                             proposal.source_digit_divmods);
     } catch (...) {
         translate_exception(std::current_exception());
         return nullptr;

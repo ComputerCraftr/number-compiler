@@ -73,7 +73,7 @@ def test_native_rational_query_rejects_forged_high_band(
     def forged(*args: int) -> object:
         packet = kernel(*args)
         assert type(packet) is tuple
-        raw, limit, digits, actions = cast(tuple[object, ...], packet)
+        raw, limit, digits, actions, divmods = cast(tuple[object, ...], packet)
         bands = cast(tuple[tuple[object, ...], ...], raw)
         high = list(bands[1])
         if multiplier == 3:
@@ -82,7 +82,7 @@ def test_native_rational_query_rejects_forged_high_band(
             high[7] = work + 1
         else:
             high[5] = flipped_first_output(high[5])
-        return ((bands[0], tuple(high), bands[2]), limit, digits, actions)
+        return ((bands[0], tuple(high), bands[2]), limit, digits, actions, divmods)
 
     monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_XOR_RATIONAL_QUERY", "1")
     monkeypatch.setattr(
@@ -200,3 +200,77 @@ def test_three_exceptional_cycle_refuses_before_native_lookup(
     monkeypatch.setattr(kernels, "octal_word_module", forbidden)
     with pytest.raises(ValueError, match="two-sided phase"):
         NumberCompiler(shared_cache=False).xor_real(Fraction(1, 3), 3).high_support()
+
+
+@pytest.mark.requires_native
+@pytest.mark.parametrize(
+    ("source", "multiplier", "expected_divmods"),
+    (
+        (Fraction(1, 2), 2, 1),
+        (Fraction(1, 8), 3, 1),
+        (Fraction(9, 8), 2, 1),
+        (Fraction(1, 7), 2, None),
+    ),
+)
+def test_rational_native_counts_exact_source_divmods(
+    source: Fraction,
+    multiplier: int,
+    expected_divmods: int | None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    module = kernels.octal_word_module()
+    assert module is not None
+    kernel = getattr(module, "xor_rational_query_action", None)
+    assert callable(kernel)
+    monkeypatch.delenv("NUMBER_COMPILER_EXPERIMENTAL_XOR_RATIONAL_QUERY", raising=False)
+    expected = (
+        NumberCompiler(shared_cache=False).xor_real(source, multiplier).high_support()
+    )
+    packets: list[object] = []
+
+    def counted(*args: int) -> object:
+        packet: object = kernel(*args)
+        packets.append(packet)
+        return packet
+
+    monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_XOR_RATIONAL_QUERY", "1")
+    monkeypatch.setattr(
+        kernels,
+        "octal_word_module",
+        lambda: SimpleNamespace(xor_rational_query_action=counted),
+    )
+    with patch.object(
+        fixed_marker_native_query,
+        "check_fixed_marker_witness",
+        wraps=check_fixed_marker_witness,
+    ) as checks:
+        actual = (
+            NumberCompiler(shared_cache=False)
+            .xor_real(source, multiplier)
+            .high_support()
+        )
+    assert actual == expected and len(packets) == 1 and checks.call_count == 3
+    packet = packets[0]
+    assert type(packet) is tuple
+    fields = cast(tuple[object, ...], packet)
+    source_digits, divmods = fields[2], fields[-1]
+    assert type(source_digits) is int and type(divmods) is int
+    assert divmods == (source_digits if expected_divmods is None else expected_divmods)
+    if expected_divmods is not None:
+        assert divmods < source_digits
+
+    def forged(*args: int) -> object:
+        original: object = kernel(*args)
+        assert type(original) is tuple
+        values = cast(tuple[object, ...], original)
+        count = values[-1]
+        assert type(count) is int
+        return (*values[:-1], count + 1)
+
+    monkeypatch.setattr(
+        kernels,
+        "octal_word_module",
+        lambda: SimpleNamespace(xor_rational_query_action=forged),
+    )
+    with pytest.raises(ValueError, match="source division accounting"):
+        NumberCompiler(shared_cache=False).xor_real(source, multiplier).high_support()
