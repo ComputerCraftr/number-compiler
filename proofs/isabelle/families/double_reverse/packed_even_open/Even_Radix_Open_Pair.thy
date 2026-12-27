@@ -256,7 +256,7 @@ qed
 theorem even_open_guarded_indexed_iterate:
   assumes front: "even_open_triple m q 0 0 (f 0) = 0"
     and first: "even_open_triple m q 0 (f 0) (f 1) = f 0"
-    and cells: "\<And>i. i < L \<Longrightarrow>
+    and cells: "\<And>i. i+2 < L \<Longrightarrow>
       even_open_triple m q (f i) (f (Suc i)) (f (Suc (Suc i))) = f (Suc i)"
     and zero_guard: "t < P" and suffix_guard: "t < L"
   shows "(even_open_windows m q ^^ t)
@@ -289,8 +289,8 @@ next
       replicate (((P-2)+1)-t) 0 @ even_open_indexed f (((L-2)+1)-t)"
   proof (rule Suc.IH[OF pg lg])
     fix j
-    assume j: "j < (L-2)+1"
-    have in_range: "j < L" using j Suc.prems(2) by arith
+    assume j: "j+2 < (L-2)+1"
+    have in_range: "j+2 < L" using j Suc.prems(2) by arith
     show "even_open_triple m q (f j) (f (Suc j)) (f (Suc (Suc j))) = f (Suc j)"
       by (rule Suc.prems(3)[OF in_range])
   qed
@@ -300,7 +300,7 @@ qed
 corollary even_open_guarded_indexed_width:
   assumes front: "even_open_triple m q 0 0 (f 0) = 0"
     and first: "even_open_triple m q 0 (f 0) (f 1) = f 0"
-    and cells: "\<And>i. i < L \<Longrightarrow>
+    and cells: "\<And>i. i+2 < L \<Longrightarrow>
       even_open_triple m q (f i) (f (Suc i)) (f (Suc (Suc i))) = f (Suc i)"
     and zero_guard: "t < P" and suffix_guard: "t < L"
   shows "length ((even_open_windows m q ^^ t)
@@ -375,6 +375,42 @@ proof (induction n arbitrary: f k)
 next
   case (Suc n)
   then show ?case by (cases k) (simp_all add: comp_def)
+qed
+
+text \<open>A stationary supplied suffix needs no periodic extension: each
+checked interior cell refers only to digits in the finite source.\<close>
+theorem even_open_stationary_source_response:
+  fixes word :: "nat list"
+  assumes zero_guard: "t < P" and suffix_guard: "t < length word"
+    and front: "even_open_triple m q 0 0 (word ! 0) = 0"
+    and first: "even_open_triple m q 0 (word ! 0) (word ! 1) = word ! 0"
+    and cells: "\<And>i. i+2 < length word \<Longrightarrow>
+      even_open_triple m q (word ! i) (word ! (Suc i)) (word ! (Suc (Suc i))) =
+        word ! (Suc i)"
+  shows "(even_open_windows m q ^^ t) (replicate P 0 @ word) =
+      replicate (P-t) 0 @ take (length word-t) word"
+    "length ((even_open_windows m q ^^ t) (replicate P 0 @ word)) = P+length word-2*t"
+proof -
+  let ?f = "\<lambda>i. word ! i"
+  have source: "word = even_open_indexed ?f (length word)"
+  proof (rule nth_equalityI)
+    show "length word = length (even_open_indexed ?f (length word))" by simp
+    fix i assume bound: "i < length word"
+    show "word ! i = even_open_indexed ?f (length word) ! i"
+      by (simp only: even_open_indexed_nth[OF bound])
+  qed
+  have prefix: "take (length word-t) word = even_open_indexed ?f (length word-t)"
+    using arg_cong[OF source, of "take (length word-t)"]
+    by (simp add: even_open_indexed_take)
+  have response: "(even_open_windows m q ^^ t)
+      (replicate P 0 @ even_open_indexed ?f (length word)) =
+      replicate (P-t) 0 @ even_open_indexed ?f (length word-t)"
+    by (rule even_open_guarded_indexed_iterate[where f="?f" and L="length word" and m=m and q=q, OF front first cells zero_guard suffix_guard])
+  show "(even_open_windows m q ^^ t) (replicate P 0 @ word) =
+      replicate (P-t) 0 @ take (length word-t) word"
+    by (subst prefix, subst (1) source, rule response)
+  show "length ((even_open_windows m q ^^ t) (replicate P 0 @ word)) = P+length word-2*t"
+    by (subst (1) source, rule even_open_guarded_indexed_width[where f="?f" and L="length word" and m=m and q=q, OF front first cells zero_guard suffix_guard])
 qed
 
 lemma even_open_period_scan_index:
@@ -477,7 +513,7 @@ ML \<open>
    even_open_indexed_boundary even_open_guarded_indexed_step even_open_guarded_indexed_iterate
    even_open_guarded_indexed_width
    even_open_guarded_motif_iterate even_open_guarded_motif_width
-   even_open_indexed_nth even_open_indexed_take even_open_period_scan_index
+   even_open_indexed_nth even_open_indexed_take even_open_stationary_source_response even_open_period_scan_index
    even_open_period_scan_source even_open_period_scan_guarded_response};
  val _ = if null (Thm_Deps.all_oracles checked) then () else error "oracle";
  val _ = if Thm_Deps.has_skip_proof checked then error "skipped proof" else ();
