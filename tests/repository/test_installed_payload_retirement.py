@@ -129,7 +129,7 @@ def historical_install(
         )
     )
 
-    def inactive(_path: Path) -> tuple[str, ...]:
+    def inactive(_path: Path, **_options: object) -> tuple[str, ...]:
         return ()
 
     monkeypatch.setattr(retirement, "paths_in_use", inactive)
@@ -227,7 +227,7 @@ def test_refuse_unknown_modified_current_or_referenced_artifacts(
         path.write_text(json.dumps(data))
     elif mutation == "active":
 
-        def active(_path: Path) -> tuple[str, ...]:
+        def active(_path: Path, **_options: object) -> tuple[str, ...]:
             return ("runs/" + run.name + "/package-pure/live",)
 
         monkeypatch.setattr(
@@ -490,3 +490,31 @@ def test_standalone_maintenance_plan_then_apply(
         sys, "argv", ["retirement", "--apply", str(receipt), "--completion", str(done)]
     )
     assert retirement.main() == 0 and not target.exists() and wheel.is_file()
+
+
+def test_real_inspection_excludes_only_own_lease(
+    historical_install: tuple[Path, Path, Path],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from devtools.maintenance import process_usage
+
+    def fixture_process_ids() -> set[int]:
+        return {os.getpid()}
+
+    monkeypatch.setattr(process_usage, "_owned_pids", fixture_process_ids)
+
+    root, target, wheel = historical_install
+    monkeypatch.setattr(retirement, "paths_in_use", process_usage.paths_in_use)
+    receipt, completion = tmp_path / "review.json", tmp_path / "done.json"
+    retirement.plan(root, target, receipt)
+    run = target.parents[8]
+    duplicate = os.open(run, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        with pytest.raises(ValueError, match="live process"):
+            retirement.apply(root, receipt, completion)
+    finally:
+        os.close(duplicate)
+    assert target.exists() and not completion.exists()
+    retirement.apply(root, receipt, completion)
+    assert not target.exists() and wheel.exists()

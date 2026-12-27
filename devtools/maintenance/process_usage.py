@@ -212,7 +212,9 @@ def _darwin_reader(owned: set[int]) -> Callable[[int], ProcessEvidence | None]:
     return evidence
 
 
-def owned_process_evidence() -> Iterator[ProcessEvidence]:
+def owned_process_evidence(
+    *, held_directory: tuple[int, Path] | None = None
+) -> Iterator[ProcessEvidence]:
     """Check processes owned by the caller; inability to inspect a live PID fails closed."""
     try:
         owned = _owned_pids()
@@ -248,7 +250,20 @@ def owned_process_evidence() -> Iterator[ProcessEvidence]:
                 # The cleanup command itself can name the selected run. Its
                 # actual cwd and open files still count as use.
                 if pid == current:
-                    yield ProcessEvidence(evidence.cwd, (), evidence.open_paths)
+                    opened = list(evidence.open_paths)
+                    if held_directory is not None:
+                        fd, directory = held_directory
+                        if (
+                            not os.path.samestat(os.fstat(fd), directory.stat())
+                            or not directory.is_dir()
+                        ):
+                            raise InspectionUnavailable(
+                                "retirement lock directory changed"
+                            )
+                        # Exclude one occurrence for our directory lease only.
+                        # A second descriptor, cwd or any other PID still blocks.
+                        opened.remove(directory)
+                    yield ProcessEvidence(evidence.cwd, (), tuple(opened))
                 else:
                     yield evidence
     except InspectionUnavailable:
@@ -269,13 +284,22 @@ def _argument_paths(process: ProcessEvidence) -> Iterator[Path]:
 
 
 def paths_in_use(
-    scope: Path, processes: Iterable[ProcessEvidence] | None = None
+    scope: Path,
+    processes: Iterable[ProcessEvidence] | None = None,
+    *,
+    held_directory: tuple[int, Path] | None = None,
 ) -> tuple[str, ...]:
     """Return paths under scope, resolving aliases and cwd-relative arguments."""
     scope = scope.resolve(strict=True)
     used: set[str] = set()
     seen: set[Path] = set()
-    for process in owned_process_evidence() if processes is None else processes:
+    if processes is None:
+        processes = (
+            owned_process_evidence()
+            if held_directory is None
+            else owned_process_evidence(held_directory=held_directory)
+        )
+    for process in processes:
         for path in (process.cwd, *process.open_paths, *_argument_paths(process)):
             if path in seen or not path.is_absolute():
                 continue

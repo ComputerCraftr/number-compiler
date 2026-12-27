@@ -341,7 +341,9 @@ def _tree_records(
     return [asdict(record) for record in records], len(bytecodes)
 
 
-def snapshot(repository: Path, target: Path) -> dict[str, object]:
+def snapshot(
+    repository: Path, target: Path, *, lease_fd: int | None = None
+) -> dict[str, object]:
     """Create a read-only, fail-closed description of one eligible tree."""
     repository_input = repository.absolute()
     try:
@@ -387,7 +389,9 @@ def snapshot(repository: Path, target: Path) -> dict[str, object]:
     run = results / "runs" / parts[1]
     if "runs/" + run.name in maintained_references(repository):
         raise ValueError("maintained source references this run")
-    active = paths_in_use(results)
+    active = paths_in_use(
+        results, held_directory=None if lease_fd is None else (lease_fd, run)
+    )
     run_rel = "runs/" + run.name
     if any(
         not path
@@ -645,7 +649,7 @@ def _apply_locked(
     acknowledge_external: bool,
 ) -> dict[str, object]:
     target_name = str(reviewed["target"])
-    if snapshot(repository, target) != reviewed:
+    if snapshot(repository, target, lease_fd=fd) != reviewed:
         raise ValueError("retirement review is stale")
     dependencies = reviewed.get("dependencies")
     if not is_object_list_instance(dependencies) or type(dependencies) is not list:
@@ -676,7 +680,7 @@ def _apply_locked(
         or path == run_rel
         or path.startswith(run_rel + "/")
         or run_rel.startswith(path + "/")
-        for path in paths_in_use(repository / "results")
+        for path in paths_in_use(repository / "results", held_directory=(fd, run))
     ):
         raise ValueError("a process still references this run")
     source_value = reviewed.get("source")
