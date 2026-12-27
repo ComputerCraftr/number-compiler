@@ -545,9 +545,36 @@ def run_reported(main: Callable[[], int | None]) -> int:
     original = sys.argv
     sys.argv = [sys.argv[0], *remaining]
     try:
-        with run, (run.path / "stdout.log").open("x") as log:
-            with contextlib.redirect_stdout(_ReportStream(sys.stdout, log)):
-                result = main()
+        with run:
+            stdout_path = run.path / "stdout.log"
+            identity: tuple[int, int] | None = None
+            size = 0
+            try:
+                with stdout_path.open("x") as log:
+                    try:
+                        with contextlib.redirect_stdout(_ReportStream(sys.stdout, log)):
+                            result = main()
+                    finally:
+                        log.flush()
+                        info = os.fstat(log.fileno())
+                        identity = (info.st_dev, info.st_ino)
+                        size = info.st_size
+            finally:
+                if identity is not None and size == 0:
+                    from devtools.checks.guard_output import finalize_log
+
+                    digest, omitted = finalize_log(
+                        stdout_path, identity, size, complete=True
+                    )
+                    run.record(
+                        {
+                            "name": "reported-stdout",
+                            "output_bytes": size,
+                            "log_complete": True,
+                            "log_omitted": omitted,
+                            "log_sha256": digest,
+                        }
+                    )
             code = 0 if result is None else result
             run.finish("completed" if code == 0 else "failed")
             return code if run.manifest["outcome"] != "git_identity_changed" else 1
@@ -618,7 +645,9 @@ def _guard_standalone_command() -> int | None:
         (run_path / "guard.json").write_text(json.dumps(payload, indent=2) + "\n")
         print(f"guarded command incomplete: {error}", file=sys.stderr)
         return 1
-    content = guard_output.read_text(errors="replace") if guard_output.exists() else ""
+    from devtools.checks.guard_output import read_guard_text
+
+    content = read_guard_text(guard_output, result)
     if content:
         sys.stdout.write(content)
         sys.stdout.flush()

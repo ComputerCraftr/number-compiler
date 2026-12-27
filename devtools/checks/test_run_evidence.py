@@ -105,7 +105,9 @@ def classify_execution_mode(
 
 
 def pytest_environment() -> dict[str, str]:
-    environment = dict(os.environ)
+    from devtools.checks.guard_output import python_child_environment
+
+    environment = python_child_environment(os.environ)
     environment.pop("PYTEST_ADDOPTS", None)
     environment.pop("PYTEST_PLUGINS", None)
     environment["PYTEST_DISABLE_PLUGIN_AUTOLOAD"] = "1"
@@ -539,6 +541,15 @@ def validate_parallel_release(
         (row.get("name"), row.get("returncode")) for row in results
     ) != tuple((shard.name, 0) for shard in shards):
         raise ValueError("worker plan has missing or unsuccessful process outcomes")
+    if "worker_log_schema" in summary:
+        if (
+            type(summary["worker_log_schema"]) is not int
+            or summary["worker_log_schema"] != 1
+        ):
+            raise ValueError("worker plan log schema is invalid")
+        from devtools.checks.guard_output import worker_log_artifacts
+
+        worker_log_artifacts(directory, collection=True)
     if (
         summary.get("execution_mode") != mode
         or summary.get("source") != snapshot.source.as_dict()

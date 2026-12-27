@@ -85,6 +85,7 @@ def main() -> None:
                             [
                                 str(python),
                                 "-I",
+                                "-B",
                                 str(probe),
                                 json.dumps(arguments),
                                 str(args.samples),
@@ -121,6 +122,7 @@ def main() -> None:
                 [
                     str(interpreters["candidate"]),
                     "-I",
+                    "-B",
                     str(probe),
                     json.dumps(arguments),
                     str(args.samples),

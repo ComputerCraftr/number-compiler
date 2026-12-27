@@ -57,14 +57,26 @@ CASES = {
 
 def install_wheel(wheel: Path, directory: Path, environment: dict[str, str]) -> Path:
     subprocess.run(
-        [sys.executable, "-m", "venv", str(directory)],
+        [sys.executable, "-B", "-m", "venv", "--without-pip", str(directory)],
         check=True,
         env=environment,
         capture_output=True,
     )
     python = directory / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     subprocess.run(
-        [str(python), "-m", "pip", "install", "--no-deps", "--no-index", str(wheel)],
+        [
+            sys.executable,
+            "-B",
+            "-m",
+            "pip",
+            "--python",
+            str(python),
+            "install",
+            "--no-compile",
+            "--no-deps",
+            "--no-index",
+            str(wheel),
+        ],
         check=True,
         env=environment,
         capture_output=True,
@@ -121,7 +133,7 @@ def compare(
                     python = interpreters[label]
                     started = perf_counter()
                     completed = subprocess.run(
-                        [str(python), "-I", "-m", "number_compiler", *arguments],
+                        [str(python), "-I", "-B", "-m", "number_compiler", *arguments],
                         cwd=work,
                         env=environment,
                         capture_output=True,

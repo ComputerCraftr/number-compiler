@@ -33,6 +33,7 @@ from devtools.checks.guard_active_marker import (
 from devtools.checks.guard_output import GuardLockBusy as GuardLockBusy
 from devtools.checks.guard_output import GuardResult as GuardResult
 from devtools.checks.guard_output import OutputSink as _OutputSink
+from devtools.checks.guard_output import finalize_guard, python_child_environment
 from devtools.checks.validation_policy import (
     POLICY_VERSION,
     PYTHON_COMMAND_SECONDS,
@@ -586,7 +587,8 @@ def run_guarded(
         raise ValueError("active-test timeout must be positive and finite")
     guard_started = time.monotonic()
     inherited = dict(os.environ)
-    child_environment = dict(inherited if environment is None else environment)
+    child_source = inherited if environment is None else environment
+    child_environment = python_child_environment(child_source)
     parent_deadline = inherited.get(DEADLINE_ENV)
     requested_deadline = child_environment.get(DEADLINE_ENV, parent_deadline)
     effective_deadline = time.monotonic() + timeout
@@ -917,9 +919,10 @@ def run_guarded(
                 finally:
                     if containment is not None:
                         containment.close()
-                    if child.stdout is not None:
-                        child.stdout.close()
-            return GuardResult(
+                    outcome = sink.finish(
+                        child.stdout, cleanup_confirmed, progress_watchdog, outcome
+                    )
+            result = GuardResult(
                 1,
                 outcome,
                 returncode,
@@ -933,7 +936,10 @@ def run_guarded(
                 detail,
                 cleanup_confirmed,
                 0 if darwin_isabelle is None else darwin_isabelle.registered,
+                log_complete=sink.eof and cleanup_confirmed,
             )
+            identity = (os.fstat(log.fileno()).st_dev, os.fstat(log.fileno()).st_ino)
+    return finalize_guard(output, result, identity)
 
 
 def _interrupted(number: int, frame: FrameType | None) -> None:
@@ -959,7 +965,6 @@ def main() -> int:
     # A nested or unbound run must not inherit another memo owner's authority.
     environment.pop(PROOF_GENERATION_ENV, None)
     environment[PROOF_GENERATION_ENV] = generation
-    environment["PYTHONDONTWRITEBYTECODE"] = "1"
     effective_remaining = remaining_deadline_seconds()
     inherited_memory = environment.get(MEMORY_BUDGET_ENV)
     effective_memory = PYTHON_MEMORY_BYTES

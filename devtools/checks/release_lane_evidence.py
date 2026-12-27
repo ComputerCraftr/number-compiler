@@ -498,6 +498,15 @@ def _validate_python(
         / "package_release"
         / "verification.json",
     ]
+    if "worker_log_schema" in worker_step:
+        if (
+            type(worker_step["worker_log_schema"]) is not int
+            or worker_step["worker_log_schema"] != 1
+        ):
+            raise ValueError("quality worker log schema is invalid")
+        from devtools.checks.guard_output import worker_log_artifacts
+
+        artifact_paths.extend(worker_log_artifacts(directory / "quality-workers"))
     if bounded:
         artifact_paths.extend(bounded_artifacts)
     else:
@@ -518,6 +527,10 @@ def _validate_python(
                 workers / "collection" / "nodes.json",
             ]
         )
+        if report.get("worker_log_schema") == 1:
+            from devtools.checks.guard_output import worker_log_artifacts
+
+            artifact_paths.extend(worker_log_artifacts(workers, collection=True))
         for shard in shards:
             data = string_keyed_mapping(shard)
             shard_name = data.get("name") if data is not None else None

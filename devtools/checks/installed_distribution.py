@@ -330,7 +330,7 @@ def verify_wheel(
         venv = work / "environment"
         # Fresh interpreters may share compiled imports during this smoke only.
         # The installed runtime stays immutable for subsequent shard verification.
-        isolated = ("-I", "-X", f"pycache_prefix={cache}")
+        isolated = ("-I", "-B", "-X", f"pycache_prefix={cache}")
         environment["PYTHONPYCACHEPREFIX"] = cache
         _report_stage("venv-create:start")
         subprocess.run(

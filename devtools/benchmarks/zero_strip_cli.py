@@ -39,7 +39,7 @@ def measure(
             for flag in (0, 1) if sample % 2 == 0 else (1, 0):
                 env = {**os.environ, "NUMBER_COMPILER_ENABLE_ZERO_STRIP": str(flag)}
                 command = (
-                    [str(python), "-I", str(fixture)]
+                    [str(python), "-I", "-B", str(fixture)]
                     if sample == 0
                     else [str(python.with_name("number-compiler"))]
                 )

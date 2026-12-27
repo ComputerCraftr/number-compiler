@@ -442,7 +442,17 @@ def test_quality_receipt_retains_completed_jobs_after_interruption(
     records = json.loads(
         (tmp_path / "native-quality-workers" / "outcomes.json").read_text()
     )
-    assert records == [{"name": "unit-0000", "returncode": 1, "wall_seconds": 0.25}]
+    assert records == [
+        {
+            "name": "unit-0000",
+            "returncode": 1,
+            "wall_seconds": 0.25,
+            "output_bytes": None,
+            "log_sha256": None,
+            "log_omitted": False,
+            "log_complete": False,
+        }
+    ]
 
 
 def test_deterministic_shards_preserve_complete_disjoint_plan(

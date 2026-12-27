@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import subprocess
@@ -202,16 +203,30 @@ def check(
                 "changed step",
             )
             log = path.with_name(name + ".log")
-            _require(
-                not log.is_symlink() and log.stat().st_size == row["output_bytes"],
-                "changed log",
-            )
+            if "log_complete" in row:
+                _require(row.get("log_complete") is True, "incomplete log stream")
+            if row.get("log_omitted") is True:
+                _require(
+                    row.get("log_complete") is True
+                    and row.get("output_bytes") == 0
+                    and row.get("log_sha256") == hashlib.sha256(b"").hexdigest()
+                    and not log.exists()
+                    and not log.is_symlink(),
+                    "invalid empty log receipt",
+                )
+            else:
+                _require(
+                    not log.is_symlink() and log.stat().st_size == row["output_bytes"],
+                    "changed log",
+                )
     for name in ("quality-independent", "policy"):
         row = _step(quality, name)
-        _require(
-            row["promoted_log_sha256"] == file_sha256(policy / (name + ".log")),
-            "changed policy log",
+        expected_log = (
+            hashlib.sha256(b"").hexdigest()
+            if row.get("log_omitted") is True
+            else file_sha256(policy / (name + ".log"))
         )
+        _require(row["promoted_log_sha256"] == expected_log, "changed policy log")
     independent = _step(quality, "quality-independent")
     _require(
         is_object_list(independent["checks"])

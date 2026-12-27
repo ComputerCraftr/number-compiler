@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import sys
@@ -381,8 +382,16 @@ def test_merged_release_is_bound_to_partition_results_and_guard(
     pytest_plan.write_json(directory / "weights.json", {})
     pytest_plan.write_json(shard_directory / "selection.json", collected)
     # The controller has already validated these artifacts before merging.
+    empty = {
+        "returncode": 0,
+        "output_bytes": 0,
+        "log_complete": True,
+        "log_omitted": True,
+        "log_sha256": hashlib.sha256(b"").hexdigest(),
+    }
+    pytest_plan.write_json(directory / "outcomes.json", [{"name": "worker-1", **empty}])
     pytest_plan.write_json(
-        directory / "outcomes.json", [{"name": "worker-1", "returncode": 0}]
+        directory / "collection-outcome.json", {"name": "collection", **empty}
     )
     (shard_directory / "all.xml").write_text("validated shard")
     (shard_directory / "all.phases.jsonl").write_text("validated phases")
@@ -390,6 +399,7 @@ def test_merged_release_is_bound_to_partition_results_and_guard(
     shard = pytest_plan.partition_nodes(collected, 1)[0]
     summary = {
         "execution_mode": PLAN_FULL,
+        "worker_log_schema": 1,
         "provenance_mode": "acceptance",
         "source": source,
         "selectors": ["tests"],
@@ -439,6 +449,13 @@ def test_merged_release_is_bound_to_partition_results_and_guard(
             == 2
         )
 
+    validate_sealed()
+    collection_receipt = directory / "collection-outcome.json"
+    original_collection = collection_receipt.read_bytes()
+    collection_receipt.unlink()
+    with pytest.raises(FileNotFoundError):
+        validate_sealed()
+    collection_receipt.write_bytes(original_collection)
     validate_sealed()
     original_summary = summary_path.read_bytes()
     summary["mark"] = ""

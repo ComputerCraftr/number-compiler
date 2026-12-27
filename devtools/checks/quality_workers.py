@@ -10,6 +10,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
+from devtools.checks.guard_output import verify_log_receipt
 from devtools.checks.pytest_plan import write_json
 from devtools.checks.release_workers import (
     Job,
@@ -86,9 +87,19 @@ def run_quality_workers(
                 for row in rows
             )
         )
+        if valid:
+            try:
+                for row in rows:
+                    verify_log_receipt(
+                        run.path / "quality-workers" / str(row["name"]) / "stdout.log",
+                        row,
+                    )
+            except (OSError, ValueError):
+                valid = False
         run.record(
             {
                 "name": "quality-worker-outcomes",
+                "worker_log_schema": 1,
                 "outcome": "validated" if passed and valid else "rejected",
                 "checks": sorted(expected),
                 "worker_count": workers,

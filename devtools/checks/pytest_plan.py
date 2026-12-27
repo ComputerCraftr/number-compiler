@@ -357,6 +357,7 @@ def run_plan(request: Mapping[str, Any], junit: Path) -> int:
         directory / "summary.json",
         {
             "execution_mode": mode,
+            "worker_log_schema": 1,
             "source": source.as_dict(),
             "dirty_source_sha256": dirty_digest,
             "provenance_mode": os.environ[PROVENANCE_MODE_ENV],

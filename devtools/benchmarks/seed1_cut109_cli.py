@@ -48,6 +48,7 @@ def main() -> None:
                 command = [
                     str(args.interpreters[index]),
                     "-I",
+                    "-B",
                     "-m",
                     "number_compiler",
                     "2rev10",

@@ -142,7 +142,9 @@ def check_session(
             )
         ):
             raise ValueError(f"failed {label}, see {log}")
-        return run.child_returncode, log.read_text()
+        from devtools.checks.guard_output import read_guard_text
+
+        return run.child_returncode, read_guard_text(log, run)
 
     _, home = invoke("component", (executable, "getenv", "-b", "LINTER_HOME"))
     if not home.strip():

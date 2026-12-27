@@ -7,6 +7,7 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
+from devtools.checks.guard_output import verify_log_receipt
 from devtools.git_source import git_source
 from devtools.runs import EvidenceRun
 from number_compiler.arithmetic.contracts.input_validation import (
@@ -116,6 +117,7 @@ def verify_native_quality_shards(root: Path, directories: list[Path]) -> None:
             name = entry.get("name")
             if not isinstance(name, str):
                 raise ValueError("native quality worker name is malformed")
+            verify_log_receipt(worker / name / "stdout.log", entry, allow_legacy=True)
             actual.append(name)
         if (
             shard.get("jobs") != expected
@@ -124,8 +126,6 @@ def verify_native_quality_shards(root: Path, directories: list[Path]) -> None:
             or seen.intersection(actual)
         ):
             raise ValueError("native quality shard has incomplete or duplicate results")
-        if any(not (worker / name / "stdout.log").is_file() for name in actual):
-            raise ValueError("native quality worker log is missing")
         seen.update(actual)
     if reference_plan is None or reference_tools is None:
         raise ValueError("native quality plan or tools are missing")

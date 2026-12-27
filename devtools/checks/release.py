@@ -21,6 +21,7 @@ from devtools.benchmarks.pytest_timing import phase_summary
 from devtools.checks import policy_report_handoff as policy_handoff
 from devtools.checks import proof_index_report_handoff as proof_index_handoff
 from devtools.checks.acceptance_native import acceptance_native
+from devtools.checks.guard_output import EMPTY_LOG_SHA256
 from devtools.checks.isabelle_session_watchdog import (
     IsabelleSessionWatchdog,
 )
@@ -198,8 +199,25 @@ def execute(
     git_revision_stable = _git_revision_stable(before, after)
     git_stable = _git_stable_for_mode(before, after, acceptance=acceptance)
     promoted_log_sha256: str | None = None
+    if scratch_log_dir is not None and result.log_omitted:
+        if (
+            result.log_complete is not True
+            or result.output_bytes != 0
+            or result.log_sha256 != EMPTY_LOG_SHA256
+            or scratch_log.exists()
+            or scratch_log.is_symlink()
+        ):
+            raise ValueError("invalid empty guarded output receipt")
+        scratch_log_dir.rmdir()
+        if (
+            result.outcome == "completed"
+            and result.cleanup_confirmed
+            and (not acceptance or git_stable)
+        ):
+            promoted_log_sha256 = result.log_sha256
     if (
         scratch_log_dir is not None
+        and not result.log_omitted
         and result.outcome == "completed"
         and result.cleanup_confirmed
         and (not acceptance or git_stable)
@@ -217,7 +235,9 @@ def execute(
         "process_outcome": result.outcome,
         "promoted_log_sha256": promoted_log_sha256,
         "scratch_log": str(scratch_log)
-        if scratch_log_dir is not None and promoted_log_sha256 is None
+        if scratch_log_dir is not None
+        and promoted_log_sha256 is None
+        and not result.log_omitted
         else None,
         "name": name,
         "command": list(command),

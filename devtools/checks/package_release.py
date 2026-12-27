@@ -12,6 +12,7 @@ import tempfile
 from collections.abc import Mapping
 from pathlib import Path
 
+from devtools.checks.guard_output import python_child_environment
 from devtools.checks.installed_distribution import (
     requested_extensions,
     verify_wheel,
@@ -30,7 +31,9 @@ def reproducible_wheel_environment(
     base: Mapping[str, str], overrides: Mapping[str, str], *, platform: str
 ) -> dict[str, str]:
     """Normalize wheel timestamps and omit nondeterministic Darwin debug maps."""
-    environment = {**base, **overrides, "SOURCE_DATE_EPOCH": "315532800"}
+    environment = python_child_environment(
+        {**base, **overrides, "SOURCE_DATE_EPOCH": "315532800"}
+    )
     if platform == "darwin":
         environment["LDFLAGS"] = (environment.get("LDFLAGS", "") + " -Wl,-S").strip()
     return environment
@@ -91,6 +94,7 @@ def main() -> int:
         subprocess.run(
             (
                 sys.executable,
+                "-B",
                 "-m",
                 "pip",
                 "wheel",

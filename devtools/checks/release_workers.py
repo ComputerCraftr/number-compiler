@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO
 
+from devtools.checks.guard_output import finalize_log, python_child_environment
 from devtools.checks.process_guard import MEMORY_BUDGET_ENV, guard_context_is_live
 from devtools.checks.validation_policy import GIB
 
@@ -105,6 +106,10 @@ class JobResult:
     name: str
     returncode: int
     wall_seconds: float
+    output_bytes: int | None = None
+    log_sha256: str | None = None
+    log_omitted: bool = False
+    log_complete: bool = False
 
 
 @dataclass(frozen=True)
@@ -146,12 +151,14 @@ class WorkerPool:
                 temporary = self.scratch / job.directory.name
                 temporary.mkdir()
                 job.directory.mkdir(parents=True, exist_ok=True)
-                environment = {
-                    **job.environment,
-                    "TMPDIR": str(temporary),
-                    "TEMP": str(temporary),
-                    "TMP": str(temporary),
-                }
+                environment = python_child_environment(
+                    {
+                        **job.environment,
+                        "TMPDIR": str(temporary),
+                        "TEMP": str(temporary),
+                        "TMP": str(temporary),
+                    }
+                )
                 log = stack.enter_context((job.directory / "stdout.log").open("xb"))
                 started = time.monotonic()
                 process = subprocess.Popen(
@@ -200,7 +207,24 @@ class WorkerPool:
                         ):
                             continue
                         name = child.job.directory.name
-                        result = JobResult(name, code, time.monotonic() - child.started)
+                        size = child.log.tell()
+                        info = os.fstat(child.log.fileno())
+                        child.log.close()
+                        digest, omitted = finalize_log(
+                            child.job.directory / "stdout.log",
+                            (info.st_dev, info.st_ino),
+                            size,
+                            complete=True,
+                        )
+                        result = JobResult(
+                            name,
+                            code,
+                            time.monotonic() - child.started,
+                            size,
+                            digest,
+                            omitted,
+                            True,
+                        )
                         results[name] = result
                         if on_result is not None:
                             on_result(result)

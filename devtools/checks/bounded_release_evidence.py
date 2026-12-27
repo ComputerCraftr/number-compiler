@@ -377,6 +377,14 @@ def _unit_gate(
             )
         ),
     ]
+    if report.get("worker_log_schema") == 1:
+        from devtools.checks.guard_output import worker_log_artifacts
+
+        paths.extend(
+            path
+            for path in worker_log_artifacts(plan, collection=True)
+            if path not in paths
+        )
     for selection in sorted(plan.glob("*/selection.json")):
         paths.extend(
             [

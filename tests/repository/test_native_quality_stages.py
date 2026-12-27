@@ -120,3 +120,39 @@ def test_native_shard_join_refuses_invalid_evidence(
         path.write_text(json.dumps(manifest))
     with pytest.raises((OSError, ValueError)):
         stages.verify_native_quality_shards(tmp_path, directories)
+
+
+@pytest.mark.parametrize(
+    "mutation",
+    (None, "missing_marker", "wrong_digest", "incomplete", "unexpected_file"),
+)
+def test_native_shard_join_checks_explicit_empty_stream_receipt(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, mutation: str | None
+) -> None:
+    directories = _receipts(tmp_path, monkeypatch)
+    worker = directories[0] / "native-quality-workers"
+    outcomes = worker / "outcomes.json"
+    records = json.loads(outcomes.read_text())
+    name = records[0]["name"]
+    log = worker / name / "stdout.log"
+    log.unlink()
+    records[0].update(
+        output_bytes=0,
+        log_sha256=hashlib.sha256(b"").hexdigest(),
+        log_omitted=True,
+        log_complete=True,
+    )
+    if mutation == "missing_marker":
+        del records[0]["log_complete"]
+    elif mutation == "wrong_digest":
+        records[0]["log_sha256"] = "0" * 64
+    elif mutation == "incomplete":
+        records[0]["log_complete"] = False
+    elif mutation == "unexpected_file":
+        log.write_text("unexpected")
+    outcomes.write_text(json.dumps(records))
+    if mutation is None:
+        stages.verify_native_quality_shards(tmp_path, directories)
+    else:
+        with pytest.raises(ValueError):
+            stages.verify_native_quality_shards(tmp_path, directories)
