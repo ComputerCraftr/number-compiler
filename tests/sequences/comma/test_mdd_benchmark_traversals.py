@@ -2,6 +2,7 @@
 
 import pytest
 
+import devtools.benchmarks.comma_mdd_bind as bind_benchmark
 import devtools.benchmarks.comma_mdd_shift as shift_benchmark
 from devtools.benchmarks.comma_mdd_bind import BindKey, BindTraversal
 from devtools.benchmarks.comma_mdd_shift import (
@@ -81,3 +82,30 @@ def test_iterative_bind_modes_match_pointwise_and_reuse_root(
         )
         work = traversal.cofactors
         assert traversal.bind(key) == root and traversal.cofactors == work
+
+
+def test_bind_source_request_is_deterministic_and_checked(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(bind_benchmark, "candidate", _diagram)
+    trace = bind_benchmark.source_trace()
+    assert trace == bind_benchmark.source_trace()
+    assert trace.nodes == _diagram().nodes
+    assert trace.output is None
+    assert {label for label, _ in trace.key.mapping} == {0, 1}
+    route = dict(trace.key.mapping)
+    for selected in (False, True):
+        replay = BindTraversal(trace.nodes, selected=selected)
+        result = replay.bind(trace.key)
+        assert all(
+            phase_value(replay.nodes, result, phase)
+            == phase_value(
+                trace.nodes,
+                route.get(
+                    phase_value(trace.nodes, trace.key.source, phase),
+                    trace.key.fallback,
+                ),
+                phase,
+            )
+            for phase in range(PERIOD)
+        )

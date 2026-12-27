@@ -1156,10 +1156,12 @@ Python construction only.
 Run the source-derived replay with the guarded module
 `devtools.benchmarks.comma_mdd_shift`. A profiled concrete B1 build also
 exports the first Entry bind's compact operands and expected output beside
-its profile log. Pass that trace to the guarded module
-`devtools.benchmarks.comma_mdd_bind` to check all 924 phases against a
-direct pointwise interpretation and compare the two traversal counts.
-The trace carries no runtime or release authority.
+its profile log. The guarded module `devtools.benchmarks.comma_mdd_bind`
+now defaults to a deterministic request built from the tracked source graph;
+it checks all 924 phases against a direct pointwise interpretation. An
+optional trace argument replays the historical first Entry bind, when that
+profile output is available. The default request and historical trace are
+different workloads. Neither carries runtime or release authority.
 
 The Entry lookup confirmed 3,455 proposals and 1,529 action constructions
 in native replay. The proposal pass took about 20 milliseconds. Exact

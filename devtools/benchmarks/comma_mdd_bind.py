@@ -1,4 +1,4 @@
-"""Replay a frozen first-Entry bind trace without trusting its output root."""
+"""Compare source-derived bind traversals or replay a frozen Entry trace."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from statistics import median
 from time import perf_counter_ns
 from typing import NamedTuple
 
-from devtools.benchmarks.comma_mdd_shift import TRIALS, phase_value
+from devtools.benchmarks.comma_mdd_shift import TRIALS, candidate, phase_value
 from devtools.paths import report_output
 from number_compiler.arithmetic.contracts.input_validation import (
     is_object_list_instance,
@@ -36,7 +36,7 @@ class BindKey(NamedTuple):
 class Trace(NamedTuple):
     nodes: tuple[SourceNode, ...]
     key: BindKey
-    output: int
+    output: int | None
 
 
 def naturals(value: object) -> tuple[int, ...]:
@@ -213,10 +213,24 @@ class BindTraversal:
         return self.binds[key]
 
 
+def source_trace() -> Trace:
+    """Construct a deterministic bind request from the checked source graph."""
+    diagram = candidate()
+    source = diagram.roots[0]
+    fallback = diagram.roots[1]
+    labels = sorted(BindTraversal(diagram.nodes, selected=False).support(source))
+    mapping = tuple(
+        (label, diagram.roots[(index + 2) % len(diagram.roots)])
+        for index, label in enumerate(labels)
+    )
+    return Trace(diagram.nodes, BindKey(source, fallback, mapping), None)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("trace", type=Path)
-    trace = load_trace(parser.parse_args().trace)
+    parser.add_argument("trace", type=Path, nargs="?")
+    path = parser.parse_args().trace
+    trace = source_trace() if path is None else load_trace(path)
     mapping = dict(trace.key.mapping)
     expected = tuple(
         phase_value(
@@ -228,7 +242,7 @@ def main() -> None:
         )
         for phase in range(PERIOD)
     )
-    if any(
+    if trace.output is not None and any(
         phase_value(trace.nodes, trace.output, phase) != value
         for phase, value in enumerate(expected)
     ):
@@ -260,7 +274,12 @@ def main() -> None:
         for selected, mode in ((False, "eager"), (True, "selected"))
     }
     output = report_output("devtools.benchmarks.comma_mdd_bind", "comparison.json")
-    output.write_text(json.dumps(result_report, indent=2) + "\n", encoding="utf-8")
+    report = {
+        "scope": "source-derived bind" if path is None else "frozen Entry trace",
+        "phase_checks_per_route": PERIOD,
+        **result_report,
+    }
+    output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(output)
 
 
