@@ -175,6 +175,21 @@ class RadixReverseAPI(ABC):
         from number_compiler.sequences.double_reverse.rational import rational_window
 
         radix = marked_band_radix(family, base)
+        if (
+            family is not FamilyId.REVERSE_ADD
+            and type(seed) is Fraction
+            and seed.denominator != 1
+        ):
+            from number_compiler.sequences.double_reverse.rational import (
+                require_radix_tick,
+            )
+
+            require_radix_tick(
+                ticks,
+                max_steps,
+                max_state_bits,
+                decimal=family is FamilyId.DOUBLE_REVERSE,
+            )
         require_integer(start, "radix window start")
         require_integer(count, "radix window count", 1, 4096)
         if family is FamilyId.REVERSE_ADD:

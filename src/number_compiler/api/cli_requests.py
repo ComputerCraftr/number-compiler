@@ -16,6 +16,7 @@ from number_compiler.api.cli_oeis import (
     oeis_command,
 )
 from number_compiler.api.cli_radix_seed import (
+    admit_marked_tick,
     cli_integer,
     cli_radix_marked_seed,
     cli_rational,
@@ -481,10 +482,18 @@ def parse_request(
                 args, route, capabilities[route.family]
             )
             return replace(oeis_request, public_name=public_name)
+        args._admitted_nth = admit_marked_tick(args, demanded_family, bounded_index)
         if demanded_family is FamilyId.XOR2REV8 or demanded_family is FamilyId.XOR3REV8:
             normalize_xor_ordinary_seed(args)
             xor_request = xor_request_from_args(
-                args, demanded_family, bounded_index, command
+                args,
+                demanded_family,
+                lambda token, limit: (
+                    args._admitted_nth
+                    if args._admitted_nth is not None
+                    else bounded_index(token, limit)
+                ),
+                command,
             )
             if xor_request is not None:
                 return xor_request
@@ -678,7 +687,10 @@ def _oeis_request_from_args(
 
 def _nth_index(args: argparse.Namespace, limit: int) -> tuple[int, IndexPresentation]:
     if args.nth_power10 is None:
-        return bounded_index(args.nth, limit), IndexPresentation()
+        cached = getattr(args, "_admitted_nth", None)
+        return (
+            bounded_index(args.nth, limit) if cached is None else cached
+        ), IndexPresentation()
     exponent = bounded_index(args.nth_power10, limit.bit_length())
     return (
         power10_index(exponent, limit),
@@ -720,7 +732,7 @@ def _rational_double_reverse_request(
     limit = require_integer(args.max_index_bits, "--max-index-bits", 1)
     return RationalDoubleReverseRequest(
         args.seed,
-        bounded_index(args.nth, limit),
+        _nth_index(args, limit)[0],
         PresentationOptions(
             format=OutputFormatId(args.format),
             output_base=args.output_base,
@@ -803,9 +815,9 @@ def _square_root_double_reverse_request(
         raise ValueError("root source requires --nth and a digit-band selection")
     if specified - allowed:
         raise ValueError("unsupported option for root source")
-    ticks = bounded_index(
-        args.nth, require_integer(args.max_index_bits, "--max-index-bits", 1)
-    )
+    ticks = _nth_index(
+        args, require_integer(args.max_index_bits, "--max-index-bits", 1)
+    )[0]
     start, count = _marked_band(
         args, family, default_tick=ticks if is_enclosed else None
     )

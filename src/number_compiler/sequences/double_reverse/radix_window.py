@@ -187,13 +187,13 @@ def root_even_band(
             radicand, max_state_bits, f"{label} root seed exceeds --max-state-bits"
         )
     else:
+        require_radix_tick(ticks, max_steps, max_state_bits, decimal=label == "2rev10")
         try:
             bits = source_bits(radicand)
         except TypeError as error:
             raise ValueError(
                 "radix window requires an exact Fraction or certified real"
             ) from error
-        require_radix_tick(ticks, max_steps, max_state_bits, decimal=label == "2rev10")
         if bits > max_state_bits:
             raise BudgetExhausted(f"{label} real source exceeds --max-state-bits")
     require_integer(start, "radix window start")

@@ -204,6 +204,13 @@ def normalize_xor_ordinary_seed(args: argparse.Namespace) -> None:
         radicand = args.seed.radicand
         if type(radicand) is not Fraction or radicand < 0:
             raise ValueError("root source must be a nonnegative exact fraction")
+        # A reduced nonintegral radicand cannot have an integer root.
+        # Invalid real clocks need no further source classification.
+        if radicand.denominator != 1 and getattr(args, "_admitted_nth", None) not in (
+            None,
+            2,
+        ):
+            return
         work = estimate_root_work(radicand.numerator.bit_length(), args.seed.degree)
         work += estimate_root_work(radicand.denominator.bit_length(), args.seed.degree)
         if work > args.xor_max_cut_work:

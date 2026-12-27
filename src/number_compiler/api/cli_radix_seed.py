@@ -3,7 +3,11 @@
 from __future__ import annotations
 
 import argparse
+from collections.abc import Callable
 from typing import TYPE_CHECKING
+
+from number_compiler.arithmetic.contracts.family_identity import FamilyId
+from number_compiler.arithmetic.contracts.input_validation import require_integer
 
 if TYPE_CHECKING:
     from fractions import Fraction
@@ -32,6 +36,63 @@ def cli_rational(text: str) -> Fraction:
     if denominator <= 0:
         raise argparse.ArgumentTypeError("fraction denominator must be positive")
     return Fraction(numerator, denominator)
+
+
+def admit_marked_tick(
+    args: argparse.Namespace,
+    family: FamilyId | None,
+    parse_index: Callable[[str, int], int],
+) -> int | None:
+    """Reject unsupported marked-source clocks before sizing a digit window."""
+    ordinary = {
+        FamilyId.DOUBLE_REVERSE,
+        FamilyId.FIVE_REVERSE,
+        FamilyId.TWO_REVERSE_SIX,
+        FamilyId.THREE_REVERSE_SIX,
+        FamilyId.TWO_REVERSE_FOURTEEN,
+    }
+    xor = {FamilyId.XOR2REV8, FamilyId.XOR3REV8}
+    if family is None or family not in ordinary | xor or args.nth is None:
+        return None
+    cut = family in xor and args.xor_cut_places is not None
+    if not cut and (args.seed is None or type(args.seed) is int):
+        return None
+    ticks = parse_index(
+        args.nth, require_integer(args.max_index_bits, "--max-index-bits", 1)
+    )
+    if cut:
+        if ticks != 2:
+            raise ValueError("issued XOR cutoff requires exactly two ticks")
+        return ticks
+    if (family in ordinary and ticks % 2 == 0) or (family in xor and ticks == 2):
+        return ticks
+
+    from number_compiler.sequences.double_reverse.radix_window import RootSeed
+
+    if family in xor:
+        # xor_request_from_args owns the distinct cut, band and parser errors.
+        return ticks
+    if isinstance(args.seed, RootSeed) and args.seed.radicand.denominator == 1:
+        from number_compiler.sequences.double_reverse.radix_window import exact_root
+
+        root = exact_root(
+            args.seed.radicand,
+            args.seed.degree,
+            args.max_state_bits,
+            label=family.value,
+        )
+        if root is not None and root.denominator == 1:
+            args.seed = root.numerator
+            return ticks
+    from number_compiler.sequences.double_reverse.rational import require_radix_tick
+
+    require_radix_tick(
+        ticks,
+        args.max_steps,
+        args.max_state_bits,
+        decimal=family is FamilyId.DOUBLE_REVERSE,
+    )
+    raise AssertionError("invalid marked tick passed its parity check")
 
 
 def cli_radix_marked_seed(text: str) -> int | Fraction | RootSeed | CertifiedReal:
