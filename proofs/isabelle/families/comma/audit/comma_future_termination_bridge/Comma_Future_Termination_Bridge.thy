@@ -67,7 +67,6 @@ proof (rule wf_acyclic, unfold wf_eq_minimal, intro allI impI)
   qed
 qed
 
-
 lemma comma_terminating_graph_rejects_self_edge:
   assumes "q\<in>set (children q)"
   shows "\<not> comma_all_branches_terminate children q"

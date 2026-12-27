@@ -70,7 +70,6 @@ next
   then show ?case using path by blast
 qed
 
-
 lemma comma_semantic_surviving_cycle_literal_returns:
   assumes cycle: "comma_semantic_surviving_delta_path survivor 314 q q 924"
     and valid: "comma_boundary_valid q" and exponent: "5\<le>p"
@@ -79,7 +78,6 @@ lemma comma_semantic_surviving_cycle_literal_returns:
     (comma_boundary_value q p) (comma_boundary_value q (p+k*924))"
   by (rule comma_semantic_surviving_delta_path_literal
     [OF comma_semantic_surviving_cycle_repeats[OF cycle] valid exponent phase])
-
 
 text \<open>A terminating semantic child tree excludes an infinite physical
 path, independently of how the terminating tree was certified.  The prefix to

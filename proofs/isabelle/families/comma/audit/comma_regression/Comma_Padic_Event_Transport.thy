@@ -12,7 +12,6 @@ lemma comma_padic_interval_step_guard_comma_sector:
   shows "padic_interval_step_guard (f * 10^width) ((f+1)*10^width) n delta"
   using sector target by (simp add: comma_sector_def padic_interval_step_guard_def)
 
-
 text \<open>For a comma fixed-leading sector, the existing displacement theorem
 gives the additive cycle coordinates used above.  A caller supplies the
 checked period closure and the interval guard for all cycle indices under

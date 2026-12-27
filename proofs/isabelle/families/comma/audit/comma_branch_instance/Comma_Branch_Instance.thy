@@ -5,7 +5,6 @@ begin
 text \<open>The source-issued semantic theorem proves the zero child has
 no infinite literal continuation, independently of the legacy Return audit.\<close>
 
-
 theorem comma_zero_child_has_no_infinite_literal_path:
   assumes "5\<le>p" "p mod 924=10"
   shows "\<not>(\<exists>path :: nat \<Rightarrow> nat. path 0=comma_boundary_value

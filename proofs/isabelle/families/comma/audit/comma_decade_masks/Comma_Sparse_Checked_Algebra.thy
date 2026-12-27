@@ -138,7 +138,6 @@ qed
 
 ML \<open>val _ = Comma_Proof_Profile.report "sparse_algebra_base_and_cover_checked";\<close>
 
-
 definition comma_sparse_base_row_checked :: "nat \<Rightarrow> comma_sector_rows \<Rightarrow> bool" where
   "comma_sparse_base_row_checked i row =
     (comma_sector_rows_refine
