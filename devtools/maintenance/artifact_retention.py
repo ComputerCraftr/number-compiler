@@ -261,8 +261,7 @@ def _latest_receipts(
     return {relative for _, relative in latest.values()}
 
 
-def inventory(repository: Path) -> Inventory:
-    repository = repository.resolve(strict=True)
+def _ignored_results(repository: Path) -> Path:
     results = repository / "results"
     if results.is_symlink() or not results.is_dir():
         raise ValueError("results must be a real directory")
@@ -277,6 +276,12 @@ def inventory(repository: Path) -> Inventory:
     )
     if tracked or ignored.returncode != 0:
         raise ValueError("retention requires wholly ignored, untracked results")
+    return results
+
+
+def inventory(repository: Path) -> Inventory:
+    repository = repository.resolve(strict=True)
+    results = _ignored_results(repository)
     commit = subprocess.check_output(
         ["git", "rev-parse", "HEAD"], cwd=repository, text=True, timeout=30
     ).strip()
@@ -302,6 +307,370 @@ def inventory(repository: Path) -> Inventory:
         for relative, files in raw
     )
     return Inventory(SCHEMA, str(repository), commit, units)
+
+
+def _check_run_dependencies(run: Path, source: Path) -> None:
+    """Fail closed on unreadable evidence and explicit source dependencies."""
+    relative = source.relative_to(run).as_posix()
+    token = re.compile(
+        r"(?<![A-Za-z0-9_.-])" + re.escape(relative) + r"(?=$|/|[^A-Za-z0-9_.-])"
+    )
+    named_paths = frozenset(
+        {
+            "path",
+            "file",
+            "artifact",
+            "receipt",
+            "manifest",
+            "source_path",
+            "source_dir",
+            "cwd",
+            "working_directory",
+        }
+    )
+    pending = [run]
+    while pending:
+        directory = pending.pop()
+        for path in directory.iterdir():
+            if path == source:
+                continue
+            if path.is_symlink():
+                raise ValueError("run evidence contains a symlink")
+            if path.is_dir():
+                pending.append(path)
+                continue
+            if (
+                not path.is_file()
+                or path.stat().st_size > 2 * 1024**2
+                or path.suffix
+                not in {
+                    ".json",
+                    ".jsonl",
+                    ".log",
+                    ".txt",
+                    ".xml",
+                    ".csv",
+                    ".md",
+                    ".py",
+                    ".sh",
+                }
+            ):
+                raise ValueError("unknown or oversized run evidence")
+            try:
+                text = path.read_text(encoding="utf-8")
+            except (OSError, UnicodeError) as exc:
+                raise ValueError("run evidence cannot be inspected") from exc
+            if str(source) in text or token.search(text):
+                raise ValueError("run evidence references the source copy")
+            if path.suffix != ".json":
+                continue
+            try:
+                decoded: object = json.loads(text)
+            except ValueError as exc:
+                raise ValueError("run JSON evidence is unreadable") from exc
+            queue: list[object] = [decoded]
+            while queue:
+                value = queue.pop()
+                mapping = string_keyed_mapping(value)
+                if mapping is not None:
+                    for key, item in mapping.items():
+                        if (
+                            (
+                                key in named_paths
+                                or key.endswith(
+                                    (
+                                        "_path",
+                                        "_file",
+                                        "_receipt",
+                                        "_manifest",
+                                        "_artifact",
+                                        "_root",
+                                    )
+                                )
+                            )
+                            and isinstance(item, str)
+                            and item
+                        ):
+                            target = Path(item)
+                            if not target.is_absolute():
+                                target = run / target
+                            if not target.exists():
+                                raise ValueError("run evidence names a missing path")
+                            resolved = target.resolve()
+                            if resolved == source or resolved.is_relative_to(source):
+                                raise ValueError(
+                                    "run evidence depends on the source copy"
+                                )
+                        queue.append(item)
+                elif is_object_list_instance(value):
+                    queue.extend(value)
+
+
+def verify_source_copy(repository: Path, source: Path, commit: str) -> int:
+    """Verify an inactive results subtree is exactly a pinned Git source tree.
+
+    This is a classification only. It neither retires the copy nor changes
+    the verified archive's requirement to preserve every selected byte.
+    """
+    repository = repository.resolve(strict=True)
+    results = _ignored_results(repository)
+    raw_source = Path(os.path.abspath(source))
+    for path in (raw_source, *raw_source.parents):
+        if path.is_symlink():
+            raise ValueError("source copy path contains a symlink")
+        if path.resolve() == results:
+            break
+    else:
+        raise ValueError("source copy must be inside results")
+    source = raw_source.resolve(strict=True)
+    if not source.is_relative_to(results) or source == results:
+        raise ValueError("source copy must be inside results")
+    relative = source.relative_to(results).as_posix()
+    if not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", commit):
+        raise ValueError("source commit must be a full Git object ID")
+    parts = Path(relative).parts
+    if len(parts) < 3 or parts[0] != "runs":
+        raise ValueError("source copy requires an enclosing run")
+    unit = "/".join(parts[:2])
+    manifest_path = results / unit / "manifest.json"
+    try:
+        if manifest_path.is_symlink():
+            raise ValueError("run manifest is a symlink")
+        run = string_keyed_mapping(json.loads(manifest_path.read_text()))
+        before = string_keyed_mapping(run.get("git_source_before")) if run else None
+        after = string_keyed_mapping(run.get("git_source_after")) if run else None
+    except (OSError, ValueError) as exc:
+        raise ValueError("run provenance is unavailable") from exc
+    if (
+        run is None
+        or run.get("outcome") not in {"completed", "passed"}
+        or before is None
+        or after is None
+        or before != after
+        or before.get("git_commit") != commit
+        or before.get("git_dirty") is not False
+    ):
+        raise ValueError("run provenance is not clean, completed and pinned")
+    if unit in _references(repository):
+        raise ValueError("source copy is referenced by maintained source")
+    _check_run_dependencies(results / unit, source)
+    active = active_paths(results)
+    if any(
+        not p
+        or p == relative
+        or p.startswith(relative + "/")
+        or relative.startswith(p + "/")
+        for p in active
+    ):
+        raise ValueError("source copy is used by a live process")
+    try:
+        actual = subprocess.check_output(
+            ["git", "rev-parse", "--verify", commit + "^{commit}"],
+            cwd=repository,
+            text=True,
+            timeout=30,
+            stderr=subprocess.DEVNULL,
+        ).strip()
+        if actual != commit:
+            raise ValueError("source commit does not resolve exactly")
+        fmt = subprocess.check_output(
+            ["git", "rev-parse", "--show-object-format"],
+            cwd=repository,
+            text=True,
+            timeout=30,
+        ).strip()
+        tree_id = subprocess.check_output(
+            ["git", "rev-parse", "--verify", commit + "^{tree}"],
+            cwd=repository,
+            text=True,
+            timeout=30,
+        ).strip()
+        if before.get("git_tree") != tree_id or before.get("git_object_format") != fmt:
+            raise ValueError(
+                "run tree or object format does not match the pinned commit"
+            )
+        tree = subprocess.check_output(
+            ["git", "ls-tree", "-rz", "--full-tree", commit],
+            cwd=repository,
+            timeout=30,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise ValueError("source commit evidence is unavailable") from exc
+    if fmt not in {"sha1", "sha256"}:
+        raise ValueError("unsupported Git object format")
+    expected: dict[str, tuple[str, str]] = {}
+    expected_dirs: set[str] = set()
+    for row in tree.split(b"\0"):
+        if not row:
+            continue
+        header, sep, raw_name = row.partition(b"\t")
+        fields = header.split(b" ")
+        if (
+            not sep
+            or len(fields) != 3
+            or fields[0] not in {b"100644", b"100755"}
+            or fields[1] != b"blob"
+        ):
+            raise ValueError("source tree contains unsupported entries")
+        entry_name = os.fsdecode(raw_name)
+        if (
+            not entry_name
+            or entry_name.startswith("/")
+            or any(part in {"", ".", ".."} for part in entry_name.split("/"))
+        ):
+            raise ValueError("source tree contains an invalid path")
+        expected[entry_name] = (fields[0].decode(), fields[2].decode())
+        expected_dirs.update(
+            parent.as_posix()
+            for parent in Path(entry_name).parents
+            if parent != Path(".")
+        )
+    if not expected or not source.is_dir():
+        raise ValueError("source copy or pinned tree is empty")
+    seen: set[str] = set()
+    object_sizes: dict[str, int] = {}
+    for path in source.rglob("*"):
+        name = path.relative_to(source).as_posix()
+        info = path.lstat()
+        if stat.S_ISDIR(info.st_mode):
+            if name not in expected_dirs:
+                raise ValueError("source copy contains an untracked directory")
+            continue
+        if not stat.S_ISREG(info.st_mode) or name not in expected:
+            raise ValueError("source copy contains an untracked or nonregular entry")
+        mode, oid = expected[name]
+        if bool(info.st_mode & 0o111) != (mode == "100755"):
+            raise ValueError("source copy mode differs from Git")
+        digest = hashlib.new(fmt)
+        digest.update(f"blob {info.st_size}\0".encode())
+        with path.open("rb") as stream:
+            while chunk := stream.read(1024**2):
+                digest.update(chunk)
+        checked_info = path.lstat()
+        if (
+            checked_info.st_dev,
+            checked_info.st_ino,
+            checked_info.st_size,
+            checked_info.st_mtime_ns,
+            checked_info.st_ctime_ns,
+            checked_info.st_mode,
+        ) != (
+            info.st_dev,
+            info.st_ino,
+            info.st_size,
+            info.st_mtime_ns,
+            info.st_ctime_ns,
+            info.st_mode,
+        ) or digest.hexdigest() != oid:
+            raise ValueError(
+                "source copy differs from Git or changed during verification"
+            )
+        seen.add(name)
+        object_sizes[oid] = info.st_size
+    if seen != set(expected):
+        raise ValueError("source copy is incomplete")
+    try:
+        object_lines = subprocess.check_output(
+            ["git", "cat-file", "--batch-check"],
+            cwd=repository,
+            text=True,
+            input="".join(oid + "\n" for oid in object_sizes),
+            timeout=30,
+        ).splitlines()
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise ValueError("Git source objects are unavailable") from exc
+    if object_lines != [f"{oid} blob {size}" for oid, size in object_sizes.items()]:
+        raise ValueError("missing Git object or wrong blob size")
+    return len(seen)
+
+
+def compact_source_copy(
+    repository: Path, source: Path, commit: str, manifest: Path
+) -> dict[str, object]:
+    """Retire only an exact Git source copy after a durable, rechecked pin."""
+    repository = repository.resolve(strict=True)
+    results = repository / "results"
+    count = verify_source_copy(repository, source, commit)
+    source = source.resolve(strict=True)
+    records = _files(results, source)
+    target = _outside(repository, manifest)
+    pin = "refs/retention/source/" + commit
+    payload: dict[str, object] = {
+        "schema": 1,
+        "kind": "git-source-copy",
+        "repository": str(repository),
+        "commit": commit,
+        "pin": pin,
+        "source": source.relative_to(results).as_posix(),
+        "files": [asdict(record) for record in records],
+    }
+    data = (json.dumps(payload, indent=2) + "\n").encode()
+    with target.open("xb") as stream:
+        stream.write(data)
+        stream.flush()
+        os.fsync(stream.fileno())
+    if target.read_bytes() != data:
+        raise ValueError("source copy manifest verification failed")
+    directory_fd = os.open(target.parent, os.O_RDONLY)
+    try:
+        os.fsync(directory_fd)
+    finally:
+        os.close(directory_fd)
+    old = subprocess.run(
+        ["git", "rev-parse", "--verify", pin],
+        cwd=repository,
+        text=True,
+        capture_output=True,
+        timeout=30,
+        check=False,
+    )
+    if old.returncode == 0 and old.stdout.strip() != commit:
+        raise ValueError("existing source pin names a different object")
+    if old.returncode not in {0, 128}:
+        raise ValueError("source pin cannot be inspected")
+    subprocess.run(
+        ["git", "update-ref", pin, commit, commit if old.returncode == 0 else ""],
+        cwd=repository,
+        check=True,
+        timeout=30,
+    )
+    pinned = subprocess.check_output(
+        ["git", "rev-parse", "--verify", pin + "^{commit}"],
+        cwd=repository,
+        text=True,
+        timeout=30,
+    ).strip()
+    if (
+        pinned != commit
+        or verify_source_copy(repository, source, commit) != count
+        or _files(results, source) != records
+    ):
+        raise ValueError("source copy changed or pin failed; nothing removed")
+    for record in sorted(
+        records, key=lambda item: len(Path(item.path).parts), reverse=True
+    ):
+        path = results / record.path
+        if any(
+            parent.is_symlink()
+            for parent in path.parents
+            if parent.is_relative_to(results)
+        ):
+            raise ValueError("source copy parent became a symlink")
+        if record.kind == "directory":
+            path.rmdir()
+        else:
+            if _record(results, path) != record:
+                raise ValueError(
+                    "source copy changed during retirement; reconstruct from pinned Git"
+                )
+            path.unlink()
+    return {
+        "mode": "compact-source-copy",
+        "commit": commit,
+        "pin": pin,
+        "manifest": str(target),
+        "files": count,
+    }
 
 
 def _plain(value: Inventory) -> object:
@@ -438,12 +807,58 @@ def main() -> int:
     mode.add_argument(
         "--apply", type=Path, help="apply an unchanged, reviewed inventory"
     )
+    mode.add_argument(
+        "--verify-source-copy", type=Path, help="classify an exact Git source copy"
+    )
+    mode.add_argument(
+        "--compact-source-copy",
+        type=Path,
+        help="retire an exact pinned Git source copy",
+    )
+    parser.add_argument(
+        "--manifest", type=Path, help="new external compact retention manifest"
+    )
+    parser.add_argument(
+        "--source-commit", help="full Git commit ID for source-copy verification"
+    )
     parser.add_argument(
         "--archive", type=Path, help="new .tar.gz archive outside the repository"
     )
     options = parser.parse_args()
     root = repository_root()
-    if options.plan:
+    if options.compact_source_copy:
+        if not options.source_commit or not options.manifest or options.archive:
+            parser.error(
+                "--compact-source-copy requires --source-commit and --manifest"
+            )
+        print(
+            json.dumps(
+                compact_source_copy(
+                    root,
+                    options.compact_source_copy,
+                    options.source_commit,
+                    options.manifest,
+                )
+            )
+        )
+    elif options.verify_source_copy:
+        if not options.source_commit or options.archive or options.manifest:
+            parser.error("--verify-source-copy requires --source-commit and no archive")
+        count = verify_source_copy(
+            root, options.verify_source_copy, options.source_commit
+        )
+        print(
+            json.dumps(
+                {
+                    "mode": "verified-source-copy",
+                    "commit": options.source_commit,
+                    "files": count,
+                }
+            )
+        )
+    elif options.source_commit or options.manifest:
+        parser.error("source-copy options require a source-copy mode")
+    elif options.plan:
         if options.archive:
             parser.error("--archive requires --apply")
         destination = _outside(root, options.plan)

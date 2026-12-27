@@ -1135,6 +1135,20 @@ and open files. They use `ps` and `lsof` with the Darwin process APIs on macOS,
 or `ps` and procfs on Linux. If process evidence is unavailable, apply refuses
 to remove files. Review the listed paths before applying either plan.
 
+An inactive source-only copy under `results/` can be classified against a full
+Git commit with `python -m devtools.maintenance.artifact_retention
+--verify-source-copy results/PATH --source-commit FULL_COMMIT`. The check rejects
+missing, modified, untracked and nonregular entries, referenced paths and active
+processes. The enclosing completed run must carry matching clean before/after
+Git provenance for that commit. For explicit compact retirement, pass `--compact-source-copy results/PATH
+--source-commit FULL_COMMIT --manifest /external/source-copy.json`. The tool
+pins the commit under `refs/retention/source/`, writes and verifies the external
+manifest, and rechecks the exact tree, references and live processes before
+removing the copy. Restore its content from the pinned commit with `git archive`;
+the manifest records its paths and original metadata. Keep the manifest and Git
+pin. Unique receipts or any other untracked contents prevent classification.
+The existing archive workflow remains byte-preserving.
+
 For broader local maintenance, the explicit archive workflow below inventories
 ignored `results/` without deleting anything. Save its plan and archive outside
 the checkout. Run it separately from validation and release commands.

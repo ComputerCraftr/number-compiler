@@ -355,3 +355,141 @@ def test_archive_never_overwrites_an_existing_recovery_checksum(
         retention.apply_plan(repository, _plan(repository), archive)
     assert checksum.read_text() == "prior recovery evidence\n"
     assert not archive.exists() and (run / "unit.log").exists()
+
+
+def _source_copy(repository: Path) -> tuple[str, Path]:
+    commit = subprocess.check_output(
+        ["git", "rev-parse", "HEAD"], cwd=repository, text=True
+    ).strip()
+    source = repository / "results" / "runs" / "copy" / "source"
+    source.mkdir(parents=True)
+    tree = subprocess.check_output(
+        ["git", "rev-parse", "HEAD^{tree}"], cwd=repository, text=True
+    ).strip()
+    fmt = subprocess.check_output(
+        ["git", "rev-parse", "--show-object-format"], cwd=repository, text=True
+    ).strip()
+    evidence = {
+        "git_commit": commit,
+        "git_dirty": False,
+        "git_tree": tree,
+        "git_object_format": fmt,
+    }
+    (source.parent / "manifest.json").write_text(
+        json.dumps(
+            {
+                "outcome": "completed",
+                "git_source_before": evidence,
+                "git_source_after": evidence,
+            }
+        )
+    )
+    (source / ".gitignore").write_bytes((repository / ".gitignore").read_bytes())
+    return commit, source
+
+
+def test_git_source_copy_requires_exact_tree_and_inactive_unreferenced_path(
+    repository: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    commit, source = _source_copy(repository)
+    assert retention.verify_source_copy(repository, source, commit) == 1
+    nested = source.parent / "nested.json"
+    nested.write_text(json.dumps({"receipt": "missing.json"}))
+    with pytest.raises(ValueError, match="missing path"):
+        retention.verify_source_copy(repository, source, commit)
+    nested.write_text(json.dumps({"source_path": "source/.gitignore"}))
+    with pytest.raises(ValueError, match="references the source"):
+        retention.verify_source_copy(repository, source, commit)
+    nested.unlink()
+    blob = subprocess.check_output(
+        ["git", "rev-parse", "HEAD:.gitignore"], cwd=repository, text=True
+    ).strip()
+    loose = repository / ".git" / "objects" / blob[:2] / blob[2:]
+    held = repository.parent / "held-blob"
+    loose.rename(held)
+    try:
+        with pytest.raises(ValueError, match="missing Git object"):
+            retention.verify_source_copy(repository, source, commit)
+    finally:
+        held.rename(loose)
+    (source / "receipt.json").write_text("{}")
+    with pytest.raises(ValueError, match="untracked"):
+        retention.verify_source_copy(repository, source, commit)
+    (source / "receipt.json").unlink()
+    (source / ".gitignore").write_text("modified")
+    with pytest.raises(ValueError, match="differs"):
+        retention.verify_source_copy(repository, source, commit)
+    (source / ".gitignore").unlink()
+    with pytest.raises(ValueError, match="incomplete"):
+        retention.verify_source_copy(repository, source, commit)
+    (source / ".gitignore").write_bytes((repository / ".gitignore").read_bytes())
+    with pytest.raises(ValueError, match="full Git"):
+        retention.verify_source_copy(repository, source, "HEAD")
+    manifest = source.parent / "manifest.json"
+    saved_manifest = manifest.read_text()
+    manifest.unlink()
+    with pytest.raises(ValueError, match="provenance"):
+        retention.verify_source_copy(repository, source, commit)
+    manifest.write_text(saved_manifest)
+    reference = repository / "reference.py"
+    reference.write_text('PATH = "results/runs/copy/source"\n')
+    subprocess.run(["git", "add", "reference.py"], cwd=repository, check=True)
+    with pytest.raises(ValueError, match="referenced"):
+        retention.verify_source_copy(repository, source, commit)
+    subprocess.run(
+        ["git", "reset", "-q", "--", "reference.py"], cwd=repository, check=True
+    )
+
+    def in_use(_root: Path) -> tuple[str, ...]:
+        return ("runs/copy",)
+
+    monkeypatch.setattr(retention, "active_paths", in_use)
+    with pytest.raises(ValueError, match="live process"):
+        retention.verify_source_copy(repository, source, commit)
+
+
+def test_compact_source_copy_pins_commit_and_preserves_unique_sibling(
+    repository: Path,
+) -> None:
+    commit, source = _source_copy(repository)
+    unit = source.parent
+    receipt = unit / "receipt.json"
+    receipt.write_text('{"status":"unique evidence"}')
+    manifest = repository.parent / "copy-manifest.json"
+    subprocess.run(
+        [
+            "git",
+            "-c",
+            "user.name=Retention Test",
+            "-c",
+            "user.email=test@example.invalid",
+            "commit",
+            "--allow-empty",
+            "-qm",
+            "other",
+        ],
+        cwd=repository,
+        check=True,
+    )
+    other = subprocess.check_output(
+        ["git", "rev-parse", "HEAD"], cwd=repository, text=True
+    ).strip()
+    pin = "refs/retention/source/" + commit
+    subprocess.run(["git", "update-ref", pin, other], cwd=repository, check=True)
+    with pytest.raises(ValueError, match="different object"):
+        retention.compact_source_copy(repository, source, commit, manifest)
+    assert source.exists() and receipt.exists()
+    manifest.unlink()
+    subprocess.run(["git", "update-ref", "-d", pin], cwd=repository, check=True)
+    result = retention.compact_source_copy(repository, source, commit, manifest)
+    assert result["files"] == 1 and not source.exists()
+    assert json.loads(receipt.read_text())["status"] == "unique evidence"
+    data = json.loads(manifest.read_text())
+    assert data["commit"] == commit and data["source"] == "runs/copy/source"
+    assert (
+        subprocess.check_output(
+            ["git", "rev-parse", data["pin"]], cwd=repository, text=True
+        ).strip()
+        == commit
+    )
