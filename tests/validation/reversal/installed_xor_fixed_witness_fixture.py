@@ -147,6 +147,8 @@ def run() -> None:
         ("xor2rev8", Fraction(1, 7), 2, Fraction(5, 7)),
         ("xor3rev8", Fraction(1, 7), 3, Fraction(52, 7)),
         ("xor2rev8", Fraction(2, 3), 2, Fraction(0)),
+        ("xor2rev8", Fraction(5, 7), 2, Fraction(5, 28)),
+        ("xor2rev8", Fraction(40, 7), 2, Fraction(10, 7)),
     ):
         value = NumberCompiler(shared_cache=False).xor_real(rational_seed, multiplier)
         assert value.next_rational() == next_value
@@ -176,6 +178,34 @@ def run() -> None:
         assert observed["scope"] == "two_step_octal_real_digit_oracle"
         assert observed["integer_component"] == str(whole)
         assert observed["fractional_octal"] == "".join(fraction_digits)
+    # These pairs have independently checked CLI fractional expansions above.
+    compiler = NumberCompiler(shared_cache=False)
+    for source, expected_return in (
+        (Fraction(1, 7), Fraction(5, 28)),
+        (Fraction(8, 7), Fraction(10, 7)),
+    ):
+        assert (
+            compiler.xor_real(source, 2, max_steps=4).advance_rational(2)
+            == expected_return
+        )
+    for source, multiplier, reason in (
+        (Fraction(1, 7), 3, "changed the fixed marker"),
+        (Fraction(2, 3), 2, "integer endpoint"),
+    ):
+        try:
+            compiler.xor_real(source, multiplier, max_steps=4).advance_rational(2)
+        except ValueError as error:
+            assert reason in str(error)
+        else:
+            raise AssertionError("unsafe periodic composition was accepted")
+    try:
+        compiler.xor_real(Fraction(1, 7), 2, max_steps=4, max_work=1).advance_rational(
+            2
+        )
+    except BudgetExhausted:
+        pass
+    else:
+        raise AssertionError("unfunded periodic composition was accepted")
     assert periodic_value((7, 7), 0) == 1
     try:
         NumberCompiler(shared_cache=False).xor_real(Fraction(1, 3), 3).next_rational()

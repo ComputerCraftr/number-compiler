@@ -207,6 +207,13 @@ belong to the dynamic-width owner. Ambiguous lower tails, including the
 existing multiplier-three 52/25 cases, refuse. Work and state limits are
 preflighted; ordinary band and high-support reads are unchanged.
 
+`advance_rational(pairs)` composes these checked returns while the normalized
+result retains the original octal marker width. Each pair receives a reserved
+work share; exact whole-part divisions for marker transport are separately
+charged. Integer endpoints are returned at the final pair and refused before
+another fixed-marker action. Changed markers and unresolved carry returns
+refuse rather than silently reanchor.
+
 ## Checked source and native-query scope
 
 For the fixed-marker two-tick oracle, `120+pi` has integer part 123 decimal,

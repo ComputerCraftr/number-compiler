@@ -118,6 +118,55 @@ class XorRealValue:
             raise BudgetExhausted("periodic XOR result exceeds state budget")
         return support.integer_component + fractional
 
+    def advance_rational(self, pairs: int) -> Fraction:
+        """Compose checked two-tick returns while the original marker survives.
+
+        Each pair reserves the same work allowance. The remaining work pays for
+        exact whole-part divisions used to authenticate marker transport. An
+        integer endpoint belongs to the dynamic-width owner and is returned only
+        at the final pair.
+        """
+        require_integer(pairs, "periodic XOR pair count", 1, self.max_steps // 2)
+        if type(self.source) is not Fraction:
+            raise TypeError("periodic XOR continuation requires a rational source")
+        if pairs == 1:
+            return self.next_rational()
+        allocation = self.max_work // (2 * pairs)
+        if allocation < 1:
+            raise BudgetExhausted("periodic XOR composition exceeds work budget")
+        transport_work = self.max_work - allocation * pairs
+
+        def marker(value: Fraction) -> int:
+            nonlocal transport_work
+            if (
+                max(value.numerator.bit_length(), value.denominator.bit_length() + 3)
+                > self.max_state_bits
+            ):
+                raise BudgetExhausted("periodic XOR marker exceeds state budget")
+            cost = (value.numerator.bit_length() + 1) * (
+                value.denominator.bit_length() + 1
+            )
+            if cost > transport_work:
+                raise BudgetExhausted(
+                    "periodic XOR marker transport exceeds work budget"
+                )
+            transport_work -= cost
+            whole = value.numerator // value.denominator
+            return (whole.bit_length() + 2) // 3
+
+        original_width = marker(self.source)
+        source = self.source
+        for pair in range(pairs):
+            result = replace(self, source=source, max_work=allocation).next_rational()
+            if pair + 1 == pairs:
+                return result
+            if result.denominator == 1:
+                raise ValueError("periodic XOR composition reached an integer endpoint")
+            if marker(result) != original_width:
+                raise ValueError("periodic XOR composition changed the fixed marker")
+            source = result
+        raise AssertionError("validated pair count has no action")
+
     def high_support(
         self, *, high_scan: int = 16, fractional_digits: int = 24
     ) -> XorRealHighSupport:

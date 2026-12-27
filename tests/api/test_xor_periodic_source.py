@@ -116,3 +116,26 @@ def test_periodic_next_work_boundary_is_enforced() -> None:
     )
     with pytest.raises(BudgetExhausted):
         XorRealValue(Fraction(1, 7), 2, max_work=high - 1).next_rational()
+
+
+def test_composed_periodic_source_preserves_marker_and_limits() -> None:
+    value = XorRealValue(Fraction(1, 7), 2, max_steps=4)
+    assert value.advance_rational(1) == Fraction(5, 7)
+    assert value.advance_rational(2) == Fraction(5, 28)
+    _check_fractional_band(value, Fraction(5, 7), 24)
+    _check_fractional_band(XorRealValue(Fraction(5, 7), 2), Fraction(5, 28), 24)
+    assert XorRealValue(Fraction(4, 7), 2, max_steps=4).advance_rational(2) == Fraction(
+        5, 7
+    )
+    with pytest.raises(ValueError, match="changed the fixed marker"):
+        XorRealValue(Fraction(1, 7), 3, max_steps=4).advance_rational(2)
+    with pytest.raises(ValueError, match="integer endpoint"):
+        XorRealValue(Fraction(2, 3), 2, max_steps=4).advance_rational(2)
+    with pytest.raises(ValueError, match="two-sided phase|ambiguous"):
+        XorRealValue(Fraction(1, 3), 3, max_steps=4).advance_rational(2)
+    with pytest.raises(BudgetExhausted):
+        XorRealValue(Fraction(1, 7), 2, max_steps=4, max_work=1).advance_rational(2)
+    with pytest.raises(ValueError):
+        XorRealValue(Fraction(1, 7), 2, max_steps=2).advance_rational(2)
+    with pytest.raises(BudgetExhausted, match="marker exceeds state"):
+        XorRealValue(Fraction(1, 7), 2, max_state_bits=5).advance_rational(2)
