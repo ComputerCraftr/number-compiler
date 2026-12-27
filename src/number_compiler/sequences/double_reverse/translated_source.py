@@ -367,7 +367,7 @@ def _shared_pointed_band(
     """Use the existing short pointed cone before independent cell reads."""
     ledger = term.resource_ledger
     if (
-        not 2 <= count <= 18
+        not 2 <= count <= 36
         or term.generation < 6
         or term.source_record.has_guarded_band
         or (term.seed == 196 and start < 4)
@@ -387,9 +387,21 @@ def _shared_pointed_band(
     stop = start + count
     if stop > width:
         raise IndexError(max(start, width))
-    return source.engine.pointed_window(
-        source.root, steps, source.phase, width - stop, count
-    )[::-1]
+    if count <= 18:
+        return source.engine.pointed_window(
+            source.root, steps, source.phase, width - stop, count
+        )[::-1]
+    # Preserve LSD-first request order while sharing at most two bounded
+    # source cones. Each owner call retains its own phase and halo checks.
+    with ledger.reservation(term.scratch_owner, entries=count, nodes=count):
+        digits: list[int] = []
+        for offset in range(0, count, 18):
+            size = min(18, count - offset)
+            section = source.engine.pointed_window(
+                source.root, steps, source.phase, width - start - offset - size, size
+            )
+            digits.extend(reversed(section))
+        return tuple(digits)
 
 
 def _iter_fallback_band(
