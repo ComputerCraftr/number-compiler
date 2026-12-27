@@ -13,11 +13,26 @@ definition y1_upper :: int where "y1_upper = y1_lower+18"
 
 lemmas y1_int_pow999 = quadratic_int_pow999
 
+text \<open>Publish the checked endpoint numeral at its source, so both
+endpoint squares and the downstream quotient consume the same theorem.\<close>
+
+local_setup \<open>fn lthy =>
+ let
+  val ctxt = Local_Theory.target_of lthy
+  val rules = @{thms y1_lower_def y1_prefix_literal quadratic_int_pow999 height_pow999 witness1_K_def}
+  val ss = fold Simplifier.add_simp rules (put_simpset HOL_basic_ss ctxt)
+  val expanded = Simplifier.rewrite ss (Thm.cterm_of ctxt @{term y1_lower})
+  val result = Thm.transitive expanded (Simplifier.rewrite ctxt (Thm.rhs_of expanded))
+  val _ = HOLogic.dest_number (Thm.term_of (Thm.rhs_of result))
+  val fact = result RS @{thm meta_eq_to_obj_eq}
+  val _ = if null (Thm_Deps.all_oracles [fact]) andalso not (Thm_Deps.has_skip_proof [fact])
+    then () else error "Untrusted Y1 endpoint"
+ in snd (Local_Theory.note ((@{binding y1_lower_literal}, []), [fact]) lthy) end\<close>
+
 lemma y1_endpoint_order: "0 < y1_lower \<and> y1_lower < y1_upper"
 proof -
   have positive: "0 < y1_lower"
-    by (simp only: y1_lower_def y1_prefix_literal quadratic_int_pow999 height_pow999
-        witness1_K_def; simp)
+    by (simp only: y1_lower_literal; simp)
   show ?thesis using positive by (simp add: y1_upper_def)
 qed
 
@@ -33,7 +48,7 @@ proof -
 qed
 
 ML \<open>
-  val checked = @{thms y1_endpoint_order y1_output_enclosure};
+  val checked = @{thms y1_lower_literal y1_endpoint_order y1_output_enclosure};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Untrusted coupled endpoint";
 \<close>

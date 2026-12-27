@@ -3,7 +3,7 @@ theory Double_Reverse_Quadratic_Y1_Lower
     Double_Reverse_Quadratic_Endpoint_Tools.Double_Reverse_Quadratic_Endpoint_Tools
 begin
 local_setup \<open>Quadratic_Endpoint.certify @{term y1_lower}
-  @{thms y1_lower_def y1_lower_def y1_prefix_literal y1_int_pow999 height_pow999 witness1_K_def}
+  @{thms y1_lower_literal}
   @{binding y1_lower_square}\<close>
 
 ML \<open>

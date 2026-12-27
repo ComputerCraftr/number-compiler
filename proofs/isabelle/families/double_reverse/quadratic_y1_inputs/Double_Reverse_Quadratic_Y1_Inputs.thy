@@ -22,8 +22,108 @@ lemmas y1_int_pow997 =
   arg_cong[OF y1_nat_pow997, of int, unfolded of_nat_power of_nat_numeral]
 lemmas y1_F_literal = trans[OF y1_F_def y1_int_pow997]
 
-definition y1_S :: int where "y1_S = 93138886969847621706332919738575666107375728228353867654152198839476596279168560910209022546231345618820887916473161981775967104448256996811351697985795064713059615252222445222641998240092002784845697808566579928457801962587749160978103373491269155710566164358436746698927896245183010090039820292619194980251941704744686391269649200650369824179660201022779136187064037605022548760888331970054659907992809149999853742167400461342023425496339627847259435153491724464079050925753298842843249287299196996821102523171097759839213924675812307290480974597964189306837193445256537403409961611703398124868632964065997581457610016486455952169665191151555185234534420508907971745456443042804539069812205491662559339198026346930162561094870509899060068936596123762531603801615350802769018063787687049940212325157145145825606195117814684101995350863627216789811999242434437793584814353177072617250013876759204530961775550555610251627044429005188418473443152717881368893251552455614915556269932459216807818325907"
-definition y1_K :: int where "y1_K = 867485226598205109155894390858694271968716033313380067849957039429693543250415805022196891239639575389530476758346851072762310288729503803617687290782417512036150918762232687676845582164730570822683095787580791657618271724454945165037300946250788288822375397750833543951728222397607821572578489920121801372037021600334231749230217511343592771954182362180144235923918446259914150750728694744290363472961360301889928656812134310131565562320368285488769850563072565665958173860255513805526023612934738392819784916042741434698451217819799896744385449665276908536232624071899872570378658048731426687334779970938623258577341231816066138852125139607825773479885386958957912846556717871937489029859724769801275925149373904075264613251542300787868000344369074534867950267581199335161004965945133981100189465013620813162255823129288558246647729183807390847449507627357663670170863460982400740659790486025078162377066154859183598350069176736093609502977060755713405550580079524672890348557246705031349982411501"
+definition y1_S :: int where "y1_S = y1_lower div 1000"
+definition y1_K :: int where "y1_K = (y1_lower*y1_lower) div (1000*10^1000)"
+text \<open>Derive literal inputs once from the checked endpoint and its checked
+square. Quotient and remainder are proposals only: their decomposition,
+bounds and the split product are proved before publication.\<close>
+
+lemma y1_quotient_from_remainder:
+  fixes a d q r :: int
+  assumes decomposition: "a = q*d+r" and nonnegative: "0 \<le> r"
+    and below: "r < d" and positive: "0 < d"
+  shows "a div d = q"
+proof -
+  have zero: "r div d = 0" by (rule div_pos_pos_trivial[OF nonnegative below])
+  have nonzero: "d \<noteq> 0" using positive by simp
+  have "(q*d+r) div d = q" using nonzero zero by (simp add: add.commute)
+  then show ?thesis using decomposition by simp
+qed
+
+lemma y1_scaled_product_from_base:
+  fixes q d v e w :: int
+  assumes "q*d=v" "e=1000*d" "w=1000*v"
+  shows "q*e=w"
+  using assms by (simp add: algebra_simps)
+
+local_setup \<open>fn lthy =>
+ let
+  val ctxt = Local_Theory.target_of lthy
+  val table = Height_Split_Product.empty ()
+  fun timed label f =
+   let val started = Time.now ()
+       val value = f ()
+       val _ = writeln ("Y1 quotient " ^ label ^ ": " ^ Time.toString (Time.- (Time.now (), started)))
+   in value end
+  fun numeral th =
+   th |> Thm.prop_of |> HOLogic.dest_Trueprop |> HOLogic.dest_eq |> #2 |> HOLogic.dest_number |> #2
+  fun integer n = HOLogic.mk_number @{typ int} n
+  fun bind name n = (((name,0),@{typ int}),Thm.cterm_of ctxt (integer n))
+  fun small_product a b =
+    let val goal = HOLogic.mk_Trueprop (HOLogic.mk_eq
+      (HOLogic.mk_binop @{const_name times} (integer a, integer b), integer (a*b)))
+    in Goal.prove ctxt [] [] goal (fn {context,...} => simp_tac context 1) end
+  fun quotient label dividend divisor supplied =
+   let
+    val _ = if dividend < 0 orelse divisor <= 0 then error "Invalid Y1 quotient bounds" else ()
+    val (q,r) = IntInf.divMod (dividend, divisor)
+    val product = (case supplied of
+      SOME checked => checked
+    | NONE => timed (label ^ " small product")
+        (fn () => small_product q divisor))
+    val rule = Thm.instantiate (TVars.empty, Vars.make
+      (map (fn (name,n) => bind name n) [("a",dividend),("d",divisor),("q",q),("r",r)]))
+      @{thm y1_quotient_from_remainder}
+    fun discharge th = Thm.implies_elim th
+      (Goal.prove ctxt [] [] (Thm.term_of (Thm.cprem_of th 1))
+        (fn {context,...} =>
+          let val product_only = Simplifier.add_simp product (put_simpset HOL_basic_ss context)
+          in simp_tac product_only 1 THEN TRY (simp_tac context 1) end))
+    val proof = timed (label ^ " remainder certificate") (fn () => funpow 4 discharge rule)
+   in (q,proof) end
+  fun publish target q rules =
+   let
+    val goal = HOLogic.mk_Trueprop (HOLogic.mk_eq (target,integer q))
+   in Goal.prove ctxt [] [] goal (fn {context,...} =>
+     simp_tac (fold Simplifier.add_simp rules (put_simpset HOL_basic_ss context)) 1) end
+  val lower_literal = @{thm y1_lower_literal}
+  val (s_value,s_quotient) = quotient "S" (numeral lower_literal) 1000 NONE
+  val s_literal = timed "S publication" (fn () => publish @{term y1_S} s_value
+    [@{thm y1_S_def},lower_literal,s_quotient])
+  val decimal = numeral @{thm height_int_pow1000}
+  val denominator = 1000*decimal
+  val denominator_product = timed "K denominator" (fn () => small_product 1000 decimal)
+  val dividend = numeral @{thm y1_lower_square}
+  val (k_proposal,_) = IntInf.divMod (dividend,denominator)
+  val base_product = timed "K shared scale product"
+    (fn () => Height_Determinant.product ctxt table k_proposal decimal)
+  val scaled_rule = Thm.instantiate (TVars.empty, Vars.make
+    (map (fn (name,n) => bind name n)
+      [("q",k_proposal),("d",decimal),("v",k_proposal*decimal),
+       ("e",denominator),("w",1000*(k_proposal*decimal))]))
+    @{thm y1_scaled_product_from_base}
+  val scaled_partial = Thm.implies_elim scaled_rule base_product
+  fun discharge_scale th = Thm.implies_elim th
+    (denominator_product RS @{thm sym})
+  val scaled_product = timed "K scaled product" (fn () =>
+    Thm.implies_elim (discharge_scale scaled_partial)
+      (small_product 1000 (k_proposal * decimal) RS @{thm sym}))
+  val (k_value,k_quotient) = quotient "K" dividend denominator (SOME scaled_product)
+  val k_literal = timed "K publication" (fn () => publish @{term y1_K} k_value
+    [@{thm y1_K_def},@{thm y1_lower_square},@{thm height_int_pow1000},denominator_product,k_quotient])
+  val product_target = HOLogic.mk_Trueprop (HOLogic.mk_eq
+    (HOLogic.mk_binop @{const_name times} (@{term y1_K}, @{term "(10::int)^1000"}),
+      integer (k_value*decimal)))
+  val shared_product = Goal.prove ctxt [] [] product_target (fn {context,...} =>
+    simp_tac (fold Simplifier.add_simp [k_literal,@{thm height_int_pow1000},base_product]
+      (put_simpset HOL_basic_ss context)) 1)
+  val facts = [lower_literal,s_literal,k_literal,base_product,scaled_product,shared_product]
+  val _ = if null (Thm_Deps.all_oracles facts) andalso not (Thm_Deps.has_skip_proof facts)
+    then () else error "Untrusted Y1 quotient"
+  val (_,next) = Local_Theory.note ((@{binding y1_S_literal}, []), [s_literal]) lthy
+  val (_,next') = Local_Theory.note ((@{binding y1_K_literal}, []), [k_literal]) next
+ in snd (Local_Theory.note ((@{binding y1_K_times_scale}, []), [shared_product]) next') end\<close>
+
 definition y1_w0 :: int where "y1_w0 = y1_u00*y1_F+y1_u01*y1_S+y1_u02*y1_K"
 definition y1_w1 :: int where "y1_w1 = y1_u10*y1_F+y1_u11*y1_S+y1_u12*y1_K"
 definition y1_g00 :: int where "y1_g00 = y1_u00*y1_u00+y1_u01*y1_u01+y1_u02*y1_u02+y1_w0*y1_w0"
@@ -33,7 +133,7 @@ definition y1_det :: int where "y1_det = det_three y1_u00 y1_u01 y1_u02 y1_u10 y
 
 
 ML \<open>
-  val checked = @{thms y1_u00_def y1_u01_def y1_u02_def y1_u10_def y1_u11_def y1_u12_def y1_u20_def y1_u21_def y1_u22_def y1_F_def y1_nat_pow997 y1_int_pow997 y1_F_literal y1_S_def y1_K_def y1_w0_def y1_w1_def y1_g00_def y1_g01_def y1_g11_def y1_det_def};
+  val checked = @{thms y1_u00_def y1_u01_def y1_u02_def y1_u10_def y1_u11_def y1_u12_def y1_u20_def y1_u21_def y1_u22_def y1_F_def y1_nat_pow997 y1_int_pow997 y1_F_literal y1_S_def y1_K_def y1_quotient_from_remainder y1_scaled_product_from_base y1_K_times_scale y1_lower_literal y1_S_literal y1_K_literal y1_w0_def y1_w1_def y1_g00_def y1_g01_def y1_g11_def y1_det_def};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Untrusted quadratic local facts";
 \<close>

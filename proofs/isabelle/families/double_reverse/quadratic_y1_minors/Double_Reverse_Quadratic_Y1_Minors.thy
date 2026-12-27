@@ -5,7 +5,7 @@ begin
 lemma y1_second_minor_limit: "y1_delta2 \<le> y1_minor_limit"
   by (simp only: y1_delta2_def y1_diag_product y1_cross_square y1_minor_limit_def; simp)
 lemma y1_second_coordinate_floor: "86*y1_F \<le> \<bar>y1_K\<bar>"
-  by (simp add: y1_F_def y1_K_def)
+  by (simp add: y1_F_def y1_K_literal)
 lemma y1_third_budget: "6*10^664*y1_minor_limit \<le> 7397*(10::int)^1994"
 proof -
   have exp: "(664::nat)+1333 = 1994+3" by simp
