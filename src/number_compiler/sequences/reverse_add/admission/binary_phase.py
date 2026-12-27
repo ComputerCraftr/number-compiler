@@ -17,6 +17,17 @@ def iter_binary_digits(runs: Sequence[tuple[int, int]]) -> Iterator[int]:
             count -= chunk
 
 
+def binary_run_residue(runs: Sequence[tuple[int, int]], modulus: int) -> int:
+    """Fold ordered binary runs without division modulo any positive modulus."""
+    if type(modulus) is not int or modulus < 1:
+        raise ValueError("positive modulus required")
+    value = 0
+    for bit, count in runs:
+        power = pow(2, count, modulus)
+        value = (value * power + bit * (power - 1)) % modulus
+    return value
+
+
 # Exact observations of the common modular action. Columns are u,v,w,1.
 PORT_NAMES = (
     "source",

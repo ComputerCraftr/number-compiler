@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from itertools import groupby
 
 from number_compiler.sequences.reverse_add.admission.binary_phase import (
+    binary_run_residue,
     iter_binary_digits,
 )
 
@@ -18,7 +19,8 @@ _MAX_RUNS = 64
 CORE_CERTIFICATE_NODES = 4096
 
 
-def _normalize(runs: list[Run], minimum: int) -> tuple[Run, ...] | None:
+def normalize_binary_runs(runs: list[Run], minimum: int) -> tuple[Run, ...] | None:
+    """Coalesce only runs positive throughout the admitted affine domain."""
     out: list[Run] = []
     for bit, a, b in runs:
         if a == 0 and b == 0:
@@ -35,7 +37,7 @@ def _normalize(runs: list[Run], minimum: int) -> tuple[Run, ...] | None:
     return tuple(out)
 
 
-def _step(source: tuple[Run, ...], minimum: int) -> tuple[Run, ...] | None:
+def step_binary_runs(source: tuple[Run, ...], minimum: int) -> tuple[Run, ...] | None:
     """Apply one exact ordered ripple addition for every k >= minimum."""
     left, right = list(reversed(source)), list(source)
     li = ri = 0
@@ -78,14 +80,14 @@ def _step(source: tuple[Run, ...], minimum: int) -> tuple[Run, ...] | None:
         return None
     if carry:
         output.append((carry, 0, 1))
-    return _normalize(list(reversed(output)), minimum)
+    return normalize_binary_runs(list(reversed(output)), minimum)
 
 
 def _initial(core: tuple[int, ...], extra: int, minimum: int) -> tuple[Run, ...] | None:
     runs: list[Run] = [(1, 0, 1), (0, 0, 1), (1, 1, extra)]
     runs.extend((bit, 0, sum(1 for _ in group)) for bit, group in groupby(core))
     runs.append((0, 1, extra))
-    return _normalize(runs, minimum)
+    return normalize_binary_runs(runs, minimum)
 
 
 def certify(core: tuple[int, ...]) -> tuple[tuple[Run, ...], ...] | None:
@@ -103,7 +105,7 @@ def certify(core: tuple[int, ...]) -> tuple[tuple[Run, ...], ...] | None:
         return None
     phases = [first]
     for _ in range(4):
-        next_phase = _step(phases[-1], minimum)
+        next_phase = step_binary_runs(phases[-1], minimum)
         if next_phase is None:
             return None
         phases.append(next_phase)
@@ -205,18 +207,11 @@ class BinaryCorePhase:
         return iter_binary_digits(self.runs())
 
     def residue(self, modulus: int) -> int:
-        if type(modulus) is not int or modulus < 1:
-            raise ValueError("positive modulus required")
-        value = 0
-        for bit, length in self.runs():
-            # The geometric sum needs no division, including for even moduli.
-            power = pow(2, length, modulus)
-            value = (value * power + bit * (power - 1)) % modulus
-        return value
+        return binary_run_residue(self.runs(), modulus)
 
 
-def core_candidate(value: int) -> tuple[str, int] | None:
-    """Select a bounded physical core without asserting a return law."""
+def binary_run_boundaries(value: int) -> tuple[str, int, int] | None:
+    """Locate the leading ones after 10 and the trailing zeros."""
     if type(value) is not int or value <= 0:
         return None
     bits = bin(value)[2:]
@@ -227,6 +222,16 @@ def core_candidate(value: int) -> tuple[str, int] | None:
     while end < len(bits) and bits[end] == "1":
         end += 1
     zeros = len(bits) - len(bits.rstrip("0"))
+    return bits, end, zeros
+
+
+def core_candidate(value: int) -> tuple[str, int] | None:
+    """Select a bounded physical core without asserting a return law."""
+    bounds = binary_run_boundaries(value)
+    if bounds is None:
+        return None
+    bits, end, zeros = bounds
+    start = 2
     run = min(end - start, zeros)
     k = run
     if k < 2 or len(bits) - start - 2 * run < 1:

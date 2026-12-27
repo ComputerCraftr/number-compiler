@@ -182,7 +182,14 @@ def test_long_source_owner(base: int, seed: int) -> None:
             assert workspace.ledger.nodes == workspace.ledger.entries == 0
 
 
-def test_bounded_entry_and_portable(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("sheath_flag", (None, "0", "1"))
+def test_bounded_entry_and_portable(
+    sheath_flag: str | None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    if sheath_flag is None:
+        monkeypatch.delenv("NUMBER_COMPILER_EXPERIMENTAL_BINARY_SHEATH", raising=False)
+    else:
+        monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_BINARY_SHEATH", sheath_flag)
     monkeypatch.setattr(small_radix, "native_kernel", lambda: None)
     from number_compiler.arithmetic.fields.bit_reversal import (
         reverse_dense_bits as reflect,
@@ -198,6 +205,7 @@ def test_bounded_entry_and_portable(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(small_radix, "_reflect", counted_reflection)
     for base, seed, steps in (
         (2, 196, 1000),
+        (2, 16, 1000),
         (2, 12345, 257),
         (2, 271, 257),
         (3, 196, 257),
@@ -214,18 +222,28 @@ def test_bounded_entry_and_portable(monkeypatch: pytest.MonkeyPatch) -> None:
             if base == 2 and seed == 196:
                 assert counters["reverse_small_radix_binary_entry_rows"] == 6
                 assert counters["reverse_small_radix_physical_rows"] == 6
-            elif base == 2 and seed == 12345:
-                entry = literal(as_digits(seed, 2), 2, 135)
+            elif base == 2 and seed in (16, 12345):
+                if sheath_flag == "1":
+                    entry_step = 182 if seed == 16 else 57
+                else:
+                    entry_step = 540 if seed == 16 else 135
+                entry = literal(as_digits(seed, 2), 2, entry_step)
                 # The four-tick return extends both runs by one.
                 assert (
                     literal(entry, 2, 4)
                     == bytes([0]) + entry[:-2] + bytes([1]) + entry[-2:]
                 )
-                assert calls == counters["reverse_small_radix_binary_entry_rows"] == 135
-                assert counters["reverse_small_radix_physical_rows"] == 135
+                assert (
+                    calls
+                    == counters["reverse_small_radix_binary_entry_rows"]
+                    == entry_step
+                )
+                assert counters["reverse_small_radix_physical_rows"] == entry_step
                 assert counters["reverse_small_radix_binary_powered_publications"] == 1
             else:
                 assert counters["reverse_small_radix_physical_rows"] == steps
+                if base == 2 and seed == 271:
+                    assert calls == steps
                 assert not counters.get(
                     "reverse_small_radix_binary_powered_publications", 0
                 )

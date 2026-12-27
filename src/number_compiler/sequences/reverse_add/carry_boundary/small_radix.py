@@ -10,7 +10,8 @@ from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from functools import cache
 from importlib import import_module
-from typing import Protocol, cast
+from os import environ
+from typing import TYPE_CHECKING, Protocol, cast
 
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.fields.bit_reversal import (
@@ -30,6 +31,11 @@ from number_compiler.sequences.reverse_add.admission.binary_phase import (
     admit,
     recognize_packed,
 )
+
+if TYPE_CHECKING:
+    from number_compiler.sequences.reverse_add.admission.binary_sheath_phase import (
+        BinarySheathPhase,
+    )
 
 
 class _Native(Protocol):
@@ -52,19 +58,22 @@ def native_kernel() -> _Native | None:
 @dataclass(frozen=True, slots=True)
 class SmallRadixImage:
     base: int
-    phase: BinaryPhase | BinaryCorePhase | None = None
+    phase: BinaryPhase | BinaryCorePhase | BinarySheathPhase | None = None
     digits: bytes | None = None
 
     def __post_init__(self) -> None:
         if type(self.base) is not int or self.base not in (2, 3):
             raise ValueError("unsupported small radix")
         if self.phase is not None:
-            if (
-                self.base != 2
-                or type(self.phase) not in (BinaryPhase, BinaryCorePhase)
-                or self.digits is not None
-            ):
+            if self.base != 2 or self.digits is not None:
                 raise ValueError("invalid binary phase image")
+            if type(self.phase) not in (BinaryPhase, BinaryCorePhase):
+                from number_compiler.sequences.reverse_add.admission.binary_sheath_phase import (
+                    BinarySheathPhase,
+                )
+
+                if type(self.phase) is not BinarySheathPhase:
+                    raise ValueError("invalid binary phase image")
             self.phase.__post_init__()
         elif (
             type(self.digits) is not bytes
@@ -87,7 +96,7 @@ class SmallRadixImage:
         return (
             (
                 self.phase.retained_words
-                if isinstance(self.phase, BinaryCorePhase)
+                if not isinstance(self.phase, BinaryPhase)
                 else 4 + (self.phase.k.bit_length() + 63) // 64
             )
             if self.phase is not None
@@ -186,7 +195,7 @@ def advance(
             raise ValueError("small radix source changed")
         if source.phase is not None:
             ledger.bump(keys.REVERSE_SMALL_RADIX_BINARY_POWERED_PUBLICATIONS)
-            if isinstance(source.phase, BinaryCorePhase):
+            if not isinstance(source.phase, BinaryPhase):
                 with ledger.reservation(scratch_owner, nodes=CORE_CERTIFICATE_NODES):
                     return receive(SmallRadixImage(base, source.phase.jump(steps)))
             return receive(SmallRadixImage(base, source.phase.jump(steps)))
@@ -216,6 +225,10 @@ def advance(
             prefix = min(640 if funded_core else 64, steps)
             words = full = births = 0
             phase = None
+            sheath_attempts = 0
+            sheath_enabled = (
+                environ.get("NUMBER_COMPILER_EXPERIMENTAL_BINARY_SHEATH") == "1"
+            )
 
             def record_entry(rows: int) -> None:
                 ledger.bump(keys.REVERSE_SMALL_RADIX_BINARY_ENTRY_ROWS, rows)
@@ -225,7 +238,16 @@ def advance(
                 ledger.bump(keys.REVERSE_SMALL_RADIX_BIRTHS, births)
 
             def publish_core(value: int, elapsed: int) -> SmallRadixImage | None:
-                if core_candidate(value) is None:
+                nonlocal sheath_attempts
+                possible_sheath = False
+                if sheath_enabled and sheath_attempts < 64:
+                    from number_compiler.sequences.reverse_add.admission.binary_sheath_phase import (
+                        sheath_candidate,
+                    )
+
+                    possible_sheath = sheath_candidate(value) is not None
+                possible_core = core_candidate(value) is not None
+                if not possible_sheath and not possible_core:
                     return None
                 if (
                     ledger.max_nodes is not None
@@ -233,14 +255,22 @@ def advance(
                 ):
                     return None
                 with ledger.reservation(scratch_owner, nodes=CORE_CERTIFICATE_NODES):
-                    core_phase = recognize_core(value)
-                    if core_phase is None:
+                    checked: BinaryCorePhase | BinarySheathPhase | None = None
+                    if possible_sheath:
+                        from number_compiler.sequences.reverse_add.admission.binary_sheath_phase import (
+                            recognize_sheath,
+                        )
+
+                        sheath_attempts += 1
+                        ledger.bump(keys.REVERSE_SMALL_RADIX_BINARY_SHEATH_ATTEMPTS)
+                        checked = recognize_sheath(value)
+                    if checked is None and possible_core:
+                        checked = recognize_core(value)
+                    if checked is None:
                         return None
                     record_entry(elapsed)
                     ledger.bump(keys.REVERSE_SMALL_RADIX_BINARY_POWERED_PUBLICATIONS)
-                    return receive(
-                        SmallRadixImage(base, core_phase.jump(steps - elapsed))
-                    )
+                    return receive(SmallRadixImage(base, checked.jump(steps - elapsed)))
 
             initial = publish_core(x, 0)
             if initial is not None:

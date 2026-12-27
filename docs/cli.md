@@ -122,8 +122,13 @@ In base 2, integer reverse/add can jump over four-tick returns after
 checking all four additions on runs whose lengths depend on a common
 parameter. Discovery for short seeds charges up to 640 physical steps
 when the certificate fits, with the original 64-step search otherwise.
-Failure to certify a return keeps the ordinary executor. For periodic
-binary rationals at 128 ticks or more, the exact endpoint can use a
+Failure to certify a return keeps the ordinary executor.
+The experimental setting `NUMBER_COMPILER_EXPERIMENTAL_BINARY_SHEATH=1`
+also checks unequal run lengths. It tries up to 64 source positions and
+checks at most 16 states per cycle. Earlier entry can cost more than
+the default search. If the extra guard fails, the default check still runs.
+
+For periodic binary rationals at 128 ticks or more, the exact endpoint can use a
 contracting cycle when the residue, width phase and every carry guard
 close. Fractional-only bands use the same guard and compute the residue
 without constructing the whole part. Both paths retain the endpoint size cap.

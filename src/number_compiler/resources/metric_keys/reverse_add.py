@@ -559,6 +559,9 @@ REVERSE_CENTER11_COEFFICIENT_VISITS: Final = "reverse_center11_coefficient_visit
 REVERSE_CENTER11_FAILED_WORK: Final = "reverse_center11_failed_work"
 
 # Exact nondecimal source execution and admitted binary phase returns.
+REVERSE_SMALL_RADIX_BINARY_SHEATH_ATTEMPTS: Final = (
+    "reverse_small_radix_binary_sheath_attempts"
+)
 REVERSE_SMALL_RADIX_BINARY_ENTRY_ROWS: Final = "reverse_small_radix_binary_entry_rows"
 REVERSE_SMALL_RADIX_BINARY_POWERED_PUBLICATIONS: Final = (
     "reverse_small_radix_binary_powered_publications"
