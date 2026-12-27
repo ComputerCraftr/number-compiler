@@ -761,3 +761,11 @@ def apply(
         return result
     finally:
         os.close(fd)
+
+
+# Shared provenance checks for post-replay retirement.
+external_recovery_file = _external_file
+historical_run_pattern = _RUN
+pinned_build_versions = _pinned_build_versions
+checked_recovery_recipe = _recipe
+refuse_reusable_receipts = _refuse_reusable_receipts

@@ -1221,8 +1221,25 @@ also binds the rebuild, reported recipe, original receipt, source pin and
 current references. Apply uses the same `--apply` and `--completion`
 interface and repeats those checks. Functional member equality is distinct from
 byte-identical wheel recovery; neither the historical receipt nor this review
-establishes current acceptance. Keep the rebuilt wheel, dependency artifacts,
-smoke output and review records.
+establishes current acceptance. For a completed failed historical pure-wheel replay, a subsequent
+review can retire the generated rebuild after the original wheel retirement is
+complete. Pass the rebuilt wheel as `--plan`, the containing archive root as
+`--recovery`, and the completed wheel review and completion as `--prior-review`
+and `--prior-completion`. The review scans the archive without following links,
+rejects candidate aliases and references to the wheel, rechecks live process
+use, the source pin, current recipe inputs, smoke, and the member digest. Apply
+repeats those checks. Reconcile every listed unrelated unavailable or external
+link and digest-only reference before passing `--acknowledge-external-references`;
+that acknowledgement never overrides a candidate reference. The scan reads
+the entire archive; inaccessible entries block retirement.
+Keep the new replay review and completion outside the scanned archive. The
+review streams actionable link and digest references to a sibling immutable
+`.inventory.jsonl` file and binds its hash; inspect and retain that file.
+Retain the original review, its completion, the replay report, smoke and the
+compact replay review and completion. Verify the compact evidence later with
+`--verify-replay REVIEW --completion COMPLETION`; this does not need either
+wheel and never establishes current acceptance. Future reuse requires a fresh
+rebuild and validation; the original wheel bytes are not reconstructed.
 A missing, empty or unreadable completion record means the operation did not
 finish. Retain the review and investigate the remaining originals. A future
 acceptance requires the current installation and wheel. Rebuild from the

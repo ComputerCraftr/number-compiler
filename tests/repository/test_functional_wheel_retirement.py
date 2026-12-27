@@ -5,6 +5,7 @@ import csv
 import hashlib
 import io
 import json
+import os
 import stat
 import sys
 import zipfile
@@ -92,7 +93,7 @@ def _recovery(
     completed = tmp_path / "installed-completion.json"
     prior_data = retirement.plan(root, target, prior)
     retirement.apply(root, prior, completed)
-    rebuilt = tmp_path / "rebuilt-py3-none-any.whl"
+    rebuilt = tmp_path / original.name
     _write_wheel(rebuilt, year=2001)
     assert _sha(original) != _sha(rebuilt)
     source = cast(dict[str, object], prior_data["source"])
@@ -270,9 +271,9 @@ def test_functional_wheel_rejects_unsafe_duplicate_archive(tmp_path: Path) -> No
         functional.wheel_members(archive)
 
 
-def test_functional_wheel_retirement_keeps_verified_rebuild(
+def _review_wheel(
     historical_install: tuple[Path, Path, Path], tmp_path: Path
-) -> None:
+) -> tuple[Path, Path, Path, Path, Path]:
     root, original, rebuilt, recovery, prior, completed = _recovery(
         historical_install, tmp_path
     )
@@ -285,6 +286,15 @@ def test_functional_wheel_retirement_keeps_verified_rebuild(
         rebuilt=rebuilt,
         prior_review=prior,
         prior_completion=completed,
+    )
+    return root, original, rebuilt, recovery, receipt
+
+
+def test_functional_wheel_retirement_keeps_verified_rebuild(
+    historical_install: tuple[Path, Path, Path], tmp_path: Path
+) -> None:
+    root, original, rebuilt, recovery, receipt = _review_wheel(
+        historical_install, tmp_path
     )
     result = functional.apply(root, receipt, tmp_path / "wheel-completion.json")
     assert result["valid_acceptance"] is False
@@ -404,3 +414,168 @@ def test_functional_wheel_rejects_invalid_record(
     _write_wheel(wheel, bad_record=bad_record)
     with pytest.raises(ValueError, match="RECORD"):
         functional.wheel_members(wheel)
+
+
+def test_replay_cleanup_archive_rejects_reference_and_alias(tmp_path: Path) -> None:
+    from devtools.maintenance import replay_wheel_retirement as replay
+
+    archive = tmp_path / "archive"
+    archive.mkdir()
+    repository = tmp_path / "repository"
+    repository.mkdir()
+    wheel = archive / "replay.whl"
+    wheel.write_bytes(b"generated")
+    assert replay.archive_references(repository, archive, wheel, {})["groups"] == {}
+    reference = archive / "consumer.txt"
+    reference.write_text(str(wheel))
+    with pytest.raises(ValueError, match="references recovery wheel"):
+        replay.archive_references(repository, archive, wheel, {})
+    reference.write_text("../unrelated/" + wheel.name)
+    replay.archive_references(repository, archive, wheel, {})
+    reference.write_text("./" + wheel.name)
+    with pytest.raises(ValueError, match="references recovery wheel"):
+        replay.archive_references(repository, archive, wheel, {})
+    reference.write_text(_sha(wheel))
+    records: list[dict[str, object]] = []
+    summary = replay.archive_references(
+        repository, archive, wheel, {}, emit=records.append
+    )
+    assert str(reference) in str(records)
+    assert "digest_reference" in str(summary["groups"])
+    reference.unlink()
+    alias = archive / "alias"
+    alias.symlink_to(wheel)
+    with pytest.raises(ValueError, match="alias references"):
+        replay.archive_references(repository, archive, wheel, {})
+    alias.unlink()
+    alias.symlink_to(archive / "missing")
+    records = []
+    inventory = replay.archive_references(
+        repository, archive, wheel, {}, emit=records.append
+    )
+    assert "unavailable" in str(inventory["groups"])
+    assert str(alias) in str(records)
+
+
+def test_replay_cleanup_revalidates_and_retires_only_generated_wheel(
+    historical_install: tuple[Path, Path, Path],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from devtools.maintenance import replay_wheel_retirement as replay
+
+    root, original, rebuilt, recovery, review = _review_wheel(
+        historical_install, tmp_path
+    )
+    finished = tmp_path / "wheel-completion.json"
+    functional.apply(root, review, finished)
+    outside = tmp_path.parent / (tmp_path.name + "-records")
+    outside.mkdir()
+    receipt = outside / "replay-review.json"
+    old_review, old_completion = review.read_bytes(), finished.read_bytes()
+    review.chmod(0o600)
+    finished.chmod(0o600)
+    altered_review = json.loads(old_review)
+    altered_review["target"] = altered_review["target"].replace(
+        "package-pure", "package-other"
+    )
+    review.write_text(json.dumps(altered_review))
+    altered_completion = json.loads(old_completion)
+    altered_completion["target"] = altered_review["target"]
+    altered_completion["review_sha256"] = _sha(review)
+    finished.write_text(json.dumps(altered_completion))
+    with pytest.raises(ValueError, match="historical target path"):
+        replay.replay_plan(root, tmp_path, review, finished, receipt)
+    review.write_bytes(old_review)
+    finished.write_bytes(old_completion)
+    other_name = tmp_path / "another-py3-none-any.whl"
+    other_name.write_bytes(rebuilt.read_bytes())
+    altered_review = json.loads(old_review)
+    altered_review["rebuilt"] = str(other_name)
+    review.write_text(json.dumps(altered_review))
+    altered_completion = json.loads(old_completion)
+    altered_completion["review_sha256"] = _sha(review)
+    finished.write_text(json.dumps(altered_completion))
+    with pytest.raises(ValueError, match="basename differs"):
+        replay.replay_plan(root, tmp_path, review, finished, receipt)
+    other_name.unlink()
+    review.write_bytes(old_review)
+    finished.write_bytes(old_completion)
+    hardlink = tmp_path / "hardlink.whl"
+    os.link(rebuilt, hardlink)
+    with pytest.raises(ValueError, match="single-link"):
+        replay.replay_plan(root, tmp_path, review, finished, receipt)
+    hardlink.unlink()
+    stale_alias = tmp_path / "unrelated-stale"
+    stale_alias.symlink_to(tmp_path / "missing-unrelated")
+    with pytest.raises(ValueError, match="outside scanned archive"):
+        replay.replay_plan(root, tmp_path, review, finished, tmp_path / "inside.json")
+    replay.replay_plan(root, tmp_path, review, finished, receipt)
+    inventory_file = receipt.with_name(receipt.name + ".inventory.jsonl")
+    inventory_bytes = inventory_file.read_bytes()
+    streamed = [json.loads(line) for line in inventory_bytes.splitlines()]
+    assert any(
+        row.get("path") == str(stale_alias) and row.get("relation") == "unavailable"
+        for row in streamed
+    )
+    index = json.loads(receipt.read_text())
+    assert index["links"]["groups"]["unavailable"]["count"] == 1
+    assert stat.S_IMODE(inventory_file.stat().st_mode) == 0o400
+    inventory_file.chmod(0o600)
+    inventory_file.write_bytes(inventory_bytes + b"tamper")
+    with pytest.raises(ValueError, match="stale"):
+        replay.apply(root, receipt, outside / "inventory-refusal.json")
+    inventory_file.write_bytes(inventory_bytes)
+    inventory_file.chmod(0o400)
+    with pytest.raises(ValueError, match="outside scanned archive"):
+        replay.apply(root, receipt, tmp_path / "inside-completion.json")
+    original_inspection = retirement.inspect_paths_in_use
+
+    def live_process(
+        scope: Path, *, held_directory: tuple[int, Path] | None = None
+    ) -> tuple[str, ...]:
+        assert scope == tmp_path and held_directory is not None
+        return (rebuilt.relative_to(tmp_path).as_posix(),)
+
+    monkeypatch.setattr(retirement, "inspect_paths_in_use", live_process)
+    with pytest.raises(ValueError, match="live process"):
+        replay.apply(root, receipt, outside / "live-refusal.json")
+    monkeypatch.setattr(retirement, "inspect_paths_in_use", original_inspection)
+    consumer = tmp_path / "consumer.txt"
+    consumer.write_text(str(rebuilt))
+    with pytest.raises(ValueError, match="references recovery wheel"):
+        replay.apply(root, receipt, outside / "reference-refusal.json")
+    consumer.unlink()
+    saved = rebuilt.read_bytes()
+    rebuilt.write_bytes(saved + b"tamper")
+    with pytest.raises(ValueError, match="changed"):
+        replay.apply(root, receipt, outside / "refused.json")
+    assert rebuilt.exists()
+    rebuilt.write_bytes(saved)
+    # A changed inode or timestamp is correctly rejected even with the same bytes.
+    with pytest.raises(ValueError, match="stale"):
+        replay.apply(root, receipt, outside / "stale.json")
+    receipt.unlink()
+    receipt.with_name(receipt.name + ".inventory.jsonl").unlink()
+    replay.replay_plan(root, tmp_path, review, finished, receipt)
+    with pytest.raises(ValueError, match="require reconciliation"):
+        replay.apply(root, receipt, outside / "unacknowledged.json")
+    result = replay.apply(
+        root, receipt, outside / "replay-completion.json", acknowledge_external=True
+    )
+    assert result["fresh_validation_required"] is True
+    assert (
+        not original.exists()
+        and not rebuilt.exists()
+        and recovery.exists()
+        and review.exists()
+        and finished.exists()
+    )
+    checked = replay.verify_completion(
+        root, receipt, outside / "replay-completion.json"
+    )
+    assert checked["valid_acceptance"] is False
+    assert checked["fresh_validation_required"] is True
+    recovery.write_text("{}")
+    with pytest.raises(ValueError, match="evidence changed"):
+        replay.verify_completion(root, receipt, outside / "replay-completion.json")

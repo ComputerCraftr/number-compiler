@@ -883,6 +883,9 @@ def main() -> int:
     group.add_argument(
         "--apply", type=Path, help="external reviewed historical receipt"
     )
+    group.add_argument(
+        "--verify-replay", type=Path, help="verify compact replay evidence"
+    )
     parser.add_argument("--receipt", type=Path, help="new external immutable receipt")
     parser.add_argument(
         "--prior-review", type=Path, help="original package retirement review for pip"
@@ -907,7 +910,25 @@ def main() -> int:
     )
     options = parser.parse_args()
     root = repository_root()
-    if options.plan:
+    if options.verify_replay:
+        if options.completion is None or any(
+            (
+                options.receipt,
+                options.prior_review,
+                options.prior_completion,
+                options.prior_index,
+                options.recovery,
+                options.rebuilt,
+                options.acknowledge_external_references,
+            )
+        ):
+            parser.error("--verify-replay requires only --completion")
+        from devtools.maintenance import replay_wheel_retirement
+
+        result = replay_wheel_retirement.verify_completion(
+            root, options.verify_replay, options.completion
+        )
+    elif options.plan:
         if (
             options.receipt is None
             or options.completion is not None
@@ -915,27 +936,9 @@ def main() -> int:
         ):
             parser.error("--plan requires --receipt")
         if options.recovery is not None or options.rebuilt is not None:
-            if (
-                options.recovery is None
-                or options.rebuilt is None
-                or options.prior_review is None
-                or options.prior_completion is None
-                or options.prior_index is not None
-            ):
-                parser.error(
-                    "functional wheel review needs recovery, rebuilt and prior records"
-                )
-            from devtools.maintenance import functional_wheel_retirement
+            from devtools.maintenance import replay_wheel_retirement
 
-            result = functional_wheel_retirement.plan(
-                root,
-                options.plan,
-                options.receipt,
-                recovery=options.recovery,
-                rebuilt=options.rebuilt,
-                prior_review=options.prior_review,
-                prior_completion=options.prior_completion,
-            )
+            result = replay_wheel_retirement.plan_dispatch(root, options, parser)
         else:
             result = plan(
                 root,
@@ -956,13 +959,22 @@ def main() -> int:
             or options.rebuilt is not None
         ):
             parser.error("--apply requires --completion")
-        if (
-            read_receipt(options.apply).get("kind")
-            == "historical-functional-wheel-retirement"
+        kind = read_receipt(options.apply).get("kind")
+        if kind in (
+            "historical-functional-wheel-retirement",
+            "historical-replay-wheel-retirement",
         ):
-            from devtools.maintenance import functional_wheel_retirement
+            from devtools.maintenance import (
+                functional_wheel_retirement,
+                replay_wheel_retirement,
+            )
 
-            result = functional_wheel_retirement.apply(
+            handler = (
+                replay_wheel_retirement
+                if kind == "historical-replay-wheel-retirement"
+                else functional_wheel_retirement
+            )
+            result = handler.apply(
                 root,
                 options.apply,
                 options.completion,
