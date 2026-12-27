@@ -1,5 +1,6 @@
 #include "certified_pi.hpp"
 #include <array>
+#include <cstdint>
 #include <iomanip>
 #include <iostream>
 #include <limits>
@@ -34,8 +35,8 @@ static bool check_source(unsigned offset, unsigned radix) {
             (cached && context.stats.divisions != divisions)) {
             return false;
         }
-        for (unsigned i = width; i > 0U; --i) {
-            if (pi::divide_small(floor, radix, stats) != word[i - 1U]) {
+        for (unsigned position = width; position > 0U; --position) {
+            if (pi::divide_small(floor, radix, stats) != word[position - 1U]) {
                 return false;
             }
         }
