@@ -17,17 +17,17 @@ from typing import Any
 from devtools.maintenance.process_usage import paths_in_use
 
 
-def _store(path: Path, data: dict[str, Any]) -> None:
+def write_batch_record(path: Path, data: dict[str, Any]) -> None:
     with tempfile.NamedTemporaryFile(dir=path.parent, mode="w", delete=False) as f:
         temp = Path(f.name)
         json.dump(data, f, sort_keys=True)
         f.flush()
         os.fsync(f.fileno())
     temp.replace(path)
-    _sync(path.parent)
+    sync_directory(path.parent)
 
 
-def _sync(parent: Path) -> None:
+def sync_directory(parent: Path) -> None:
     fd = os.open(parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
         os.fsync(fd)
@@ -148,7 +148,7 @@ def _locked(
                 subprocess.CalledProcessError,
             ) as e:
                 held[group.name] = str(e)[:180]
-        _store(plan, dict(scope=str(scope), groups=pending, held=held))
+        write_batch_record(plan, dict(scope=str(scope), groups=pending, held=held))
     if plan.is_symlink():
         raise ValueError("linked intent")
     raw = plan.read_bytes()
@@ -207,14 +207,14 @@ def _locked(
             for p in targets:
                 if not os.path.lexists(p):
                     raise ValueError("missing before retirement")
-            _store(cursor, dict(digest=digest, index=n, held=data["held"]))
+            write_batch_record(cursor, dict(digest=digest, index=n, held=data["held"]))
         for p, sha in targets.items():
             if not p.is_relative_to(group) or ".." in p.parts:
                 raise ValueError("outside group")
             if os.path.lexists(p):
                 _visit(p, sha, rows[str(p)][1])
         for parent in {p.parent for p in targets}:
-            _sync(parent)
+            sync_directory(parent)
         if any(os.path.lexists(p) for p in targets):
             raise ValueError("residual output")
         results[name] = auth | dict(
@@ -236,7 +236,7 @@ def _locked(
         logical=sum(v["logical"] for v in results.values()),
         residual=0,
     )
-    _store(receipt, result)
+    write_batch_record(receipt, result)
     cursor.unlink(missing_ok=True)
     plan.unlink()
     return result
