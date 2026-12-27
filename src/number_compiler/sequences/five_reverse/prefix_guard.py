@@ -93,6 +93,22 @@ def _trailing_decimal_zeros(source: int, length: int) -> int:
     return low
 
 
+def prefix_width_effect(
+    length: int, first_width: int, result: PrefixGuardResult
+) -> tuple[tuple[int, int, int, int, int], PrefixSafety | None]:
+    """Translate all five border widths and compose only a uniform effect."""
+    a, b, c, d, e = (n + first_width - result.width - 1 for n in result.border_widths)
+    second_widths = (a, b, c, d, e)
+    safety = None
+    if len(set(second_widths)) == 1:
+        first_delta = first_width - length
+        second_delta = a - first_width
+        safety = PrefixSafety(first_delta, min(0, first_delta)).then(
+            PrefixSafety(second_delta, min(0, second_delta))
+        )
+    return second_widths, safety
+
+
 def guard_from_source_parts(
     length: int, width: int, high: int, trailing: int, leading_reversed: int
 ) -> PrefixGuardResult | None:
@@ -105,15 +121,7 @@ def guard_from_source_parts(
     result = prefix_transition(high // 10, width, (high % 10) % 2)
     if result is None:
         return None
-    a, b, c, d, e = (n + first_width - width - 1 for n in result.border_widths)
-    second_widths = (a, b, c, d, e)
-    safety = None
-    if len(set(second_widths)) == 1:
-        first_delta = first_width - length
-        second_delta = a - first_width
-        safety = PrefixSafety(first_delta, min(0, first_delta)).then(
-            PrefixSafety(second_delta, min(0, second_delta))
-        )
+    second_widths, safety = prefix_width_effect(length, first_width, result)
     return replace(
         result,
         source_width=length,

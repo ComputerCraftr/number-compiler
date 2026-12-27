@@ -202,7 +202,8 @@ def test_five_front_requires_the_leading_port_for_selected_width() -> None:
         )
         assert isinstance(pair, SelectedWidth)
         assert pair.residue_mod9 == (widths[2] - widths[1] + widths[4] - widths[3]) % 9
-        assert pair.physical_admission_steps == 2
+        assert pair.physical_admission_steps == 0
+        assert pair.source_port_layers == 4
         assert pair.physical_post_admission_steps == 0
 
         later = project_selected_phase(

@@ -315,6 +315,19 @@ class FiveReverseSourceAdapter:
             start, count, self.term.generation // 2, self.ledger, scratch_owner
         )
 
+    def cached_wake(
+        self, source: FiveReverseSource, scratch_owner: int
+    ) -> FivePaddedWake | None:
+        """Return only an already-issued, still-bound wake; do not scan a source."""
+        from .padded_train import FivePaddedWake
+
+        self.term.check_open()
+        self.validate_source(source)
+        if not self._train_checked:
+            return None
+        train = self._checked_train(source, scratch_owner)
+        return train if type(train) is FivePaddedWake else None
+
     def _protected_train_band(
         self,
         source: FiveReverseSource,

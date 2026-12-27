@@ -1,14 +1,20 @@
 """Physical-order controls for selected five-reversal width actions."""
 
+import json
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
 from random import Random
+from typing import cast
 from unittest.mock import patch
 
 import pytest
 
+from number_compiler.api.cli import main
 from number_compiler.arithmetic.automata.hasse_phase import (
     LucasPhaseDemand,
     WidthChannel,
 )
+from number_compiler.arithmetic.contracts.scoped_handles import ArenaToken
 from number_compiler.sequences.five_reverse.selected_width import (
     selected_paired_width,
 )
@@ -131,3 +137,144 @@ def test_admission_rechecks_owner_binding() -> None:
         owner.seed = 169
         with pytest.raises(ValueError, match="source/action binding"):
             owner.selected_pair_width(LucasPhaseDemand(1), WidthChannel.WIDTH)
+
+
+def _seed(prefix: str, clearance: int = 31) -> int:
+    return int(prefix + ("512966670" + "3" * clearance)[::-1])
+
+
+def test_initial_wake_feeds_ordered_width_birth_and_shrink_without_replay() -> None:
+    for prefix in ("100" + "1" * 97, "310" + "1" * 97):
+        seed = _seed(prefix)
+        changes = _literal(seed, 4)
+        with FiveReverseTerm(seed, 0, max_steps=6, max_state_bits=2048) as owner:
+            with (
+                patch.object(
+                    FiveReverseTerm,
+                    "_next",
+                    side_effect=AssertionError("scalar replay"),
+                ),
+                patch.object(
+                    FiveReverseTerm,
+                    "publish_padded_source",
+                    side_effect=AssertionError("publisher replay"),
+                ),
+                patch.object(
+                    FiveReverseTerm,
+                    "source_transfer_with_target",
+                    side_effect=AssertionError("old continuation"),
+                ),
+            ):
+                for demand in (
+                    LucasPhaseDemand(4),
+                    LucasPhaseDemand(4, required=1),
+                    LucasPhaseDemand(4, forbidden=1),
+                    LucasPhaseDemand(5, forbidden=4),
+                ):
+                    for channel in WidthChannel:
+                        before = owner.resource_ledger.counters.get(
+                            "five_reverse_prefix_port_compositions", 0
+                        )
+                        selected = owner.selected_pair_width(demand, channel)
+                        assert (
+                            selected.residue_mod9
+                            == sum(
+                                channel.select(change)
+                                for tick, change in enumerate(changes)
+                                if demand.contains(tick)
+                            )
+                            % 9
+                        )
+                        assert selected.physical_admission_steps == 0
+                        assert selected.source_port_layers == 4
+                        assert (
+                            owner.resource_ledger.counters[
+                                "five_reverse_prefix_port_compositions"
+                            ]
+                            - before
+                            == 4
+                        )
+    assert _literal(_seed("100" + "1" * 97), 4) == (1, 1, 0, 0)
+    assert _literal(_seed("310" + "1" * 97), 4) == (1, 1, 0, -1)
+
+
+def test_initial_wake_declines_insufficient_clearance_and_keeps_fallback() -> None:
+    from number_compiler.sequences.five_reverse.wake_reblocking import (
+        selected_initial_wake_width_events,
+    )
+    from tests.support.private_attributes import private_test_attribute
+
+    for seed, steps in (
+        (_seed("1" * 100, 6), 6),
+        (_seed("1" * 100), 5),
+        (_seed("1", 7), 6),
+    ):
+        with FiveReverseTerm(seed, 0, max_steps=steps, max_state_bits=2048) as owner:
+            issuer = cast(ArenaToken, private_test_attribute(owner, "_issuer"))
+            assert (
+                selected_initial_wake_width_events(
+                    owner, issuer, LucasPhaseDemand(4), WidthChannel.WIDTH
+                )
+                is None
+            )
+            result = owner.selected_pair_width(LucasPhaseDemand(4), WidthChannel.WIDTH)
+            assert result.source_port_layers is None
+            if result.residue_mod9 is not None:
+                assert result.residue_mod9 == sum(_literal(seed, 4)) % 9
+
+    seed = _seed("310" + "1" * 97)
+    with FiveReverseTerm(
+        seed, 0, max_steps=6, max_state_bits=2048, max_context_nodes=4000
+    ) as owner:
+        result = owner.selected_pair_width(LucasPhaseDemand(4), WidthChannel.SHRINK)
+        assert result.residue_mod9 == 1
+        assert result.physical_admission_steps == 2
+        assert result.source_port_layers is None
+
+
+def test_public_hasse_no_value_consumes_initial_wake_events() -> None:
+    seed = _seed("310" + "1" * 97)
+    stdout, stderr = StringIO(), StringIO()
+    with (
+        redirect_stdout(stdout),
+        redirect_stderr(stderr),
+        patch.object(
+            FiveReverseTerm, "_next", side_effect=AssertionError("scalar replay")
+        ),
+        patch.object(
+            FiveReverseTerm,
+            "publish_padded_source",
+            side_effect=AssertionError("publisher replay"),
+        ),
+        patch.object(
+            FiveReverseTerm,
+            "source_transfer_with_target",
+            side_effect=AssertionError("old continuation"),
+        ),
+    ):
+        status = main(
+            [
+                "5rev10",
+                "--seed",
+                str(seed),
+                "--nth",
+                "4",
+                "--max-steps",
+                "6",
+                "--info",
+                "arithmetic.hasse",
+                "--hasse-channel",
+                "shrink",
+                "--no-value",
+                "--format",
+                "json",
+            ],
+            shared_cache=False,
+        )
+    assert status == 0 and not stderr.getvalue()
+    packet = json.loads(stdout.getvalue())
+    info = packet["info"]["arithmetic.hasse"]
+    assert packet["value"] is None
+    assert info["residue_mod9"] == 1
+    assert info["physical_admission_steps"] == 0
+    assert info["source_port_layers"] == 4

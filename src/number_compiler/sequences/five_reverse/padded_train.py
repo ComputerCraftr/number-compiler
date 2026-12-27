@@ -155,6 +155,16 @@ def wake_selection(clearance: int, pairs: int) -> PrefixSelection:
     )
 
 
+def wake_remaining_clearance(clearance: int, pairs: int) -> int:
+    """Return the odd clear prefix preserved by the admitted wake horizon."""
+    capacity = (clearance - 1) // 2
+    if clearance < 1 or not 0 <= pairs <= capacity:
+        raise ValueError(
+            "five-reversal wake physical guard changed: clearance is exhausted"
+        )
+    return 2 * (capacity - pairs) + 1
+
+
 @dataclass(frozen=True, slots=True)
 class FiveWakeTemporalGuard:
     """Physical faces and finite noncontact of one source-issued wake."""
@@ -182,7 +192,9 @@ class FiveWakeTemporalGuard:
     def validate(self, pairs: int, clearance: int) -> None:
         cycles, phase = divmod(pairs, len(FIVE_PADDED_EDGE_PHASES))
         expected_limit = (
-            len(FIVE_PADDED_EDGE_PHASES[phase]) + cycles * len(FIVE_PADDED_WAKE) + 1
+            len(FIVE_PADDED_EDGE_PHASES[phase])
+            + cycles * len(FIVE_PADDED_WAKE)
+            + wake_remaining_clearance(clearance, pairs)
         )
         if (
             clearance < 1
@@ -406,7 +418,7 @@ def issue_five_padded_train(
                         len(FIVE_PADDED_EDGE_PHASES[phase])
                         + (pairs // len(FIVE_PADDED_EDGE_PHASES))
                         * len(FIVE_PADDED_WAKE)
-                        + 1,
+                        + wake_remaining_clearance(clearance, pairs),
                         clock,
                     )
                     guard.validate(pairs, clearance)

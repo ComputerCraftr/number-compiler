@@ -90,3 +90,38 @@ def test_installed_five_wake_and_clearance(
             assert work["wake_source_digits"] == clearance + 9
         if clearance == 23:
             assert info["spatial.digit-band"]["digits"][-1] == "5"
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize("mode", ("native", "pure"))
+def test_installed_initial_wake_width(
+    mode: Literal["native", "pure"], tmp_path: Path
+) -> None:
+    python = installed_interpreter(mode)
+    for prefix, shrink in (("100", 0), ("310", 1)):
+        seed = int(prefix + "1" * 97 + ("512966670" + "3" * 31)[::-1])
+        result = run_installed_console(
+            python,
+            tmp_path,
+            "5rev10",
+            "--seed",
+            str(seed),
+            "--nth",
+            "4",
+            "--max-steps",
+            "6",
+            "--info",
+            "arithmetic.hasse",
+            "--hasse-channel",
+            "shrink",
+            "--no-value",
+            "--format",
+            "json",
+            timeout=30,
+        )
+        packet = json.loads(result.stdout)
+        info = packet["info"]["arithmetic.hasse"]
+        assert packet["value"] is None
+        assert info["residue_mod9"] == shrink
+        assert info["physical_admission_steps"] == 0
+        assert info["source_port_layers"] == 4

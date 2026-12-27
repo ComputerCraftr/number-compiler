@@ -16,7 +16,17 @@ from .ports import (
 if TYPE_CHECKING:
     from _thread import RLock
 
+    from number_compiler.arithmetic.automata.hasse_phase import (
+        LucasPhaseDemand,
+        SelectedWidth,
+        WidthChannel,
+    )
+    from number_compiler.arithmetic.fields.consumer_pullback import PrefixSafety
     from number_compiler.resources.ledger import ResourceLedger
+
+    from .prefix_guard import PrefixGuardResult
+    from .source_adapter import FiveReverseSourceAdapter
+    from .wake_reblocking import FiveWakeReblockedTail
 
 
 class FiveSourceTransferMixin:
@@ -30,6 +40,7 @@ class FiveSourceTransferMixin:
         resource_ledger: ResourceLedger
         _lock: RLock
         _scratch_owner: int
+        _adapter: FiveReverseSourceAdapter
 
         def check_open(self) -> None: ...
 
@@ -75,3 +86,96 @@ class FiveSourceTransferMixin:
         if len(target) != 1:
             raise ArithmeticError("prefix continuation lost its physical target")
         return transfer, target[0]
+
+    def checked_wake_reblocked_tail(
+        self, *, max_work: int
+    ) -> FiveWakeReblockedTail | None:
+        """Check the finite returned wake edge against this live physical source."""
+        from .wake_reblocking import issue_wake_reblocked_tail
+
+        with self._lock:
+            return issue_wake_reblocked_tail(
+                self._adapter, self._scratch_owner, max_work
+            )
+
+    def read_wake_reissued_clearance(
+        self, receipt: FiveWakeReblockedTail, *, count: int, max_work: int
+    ) -> tuple[int, ...] | None:
+        """Consume an authenticated reblocked tail for its finite clear prefix."""
+        from .padded_edge import (
+            FIVE_PADDED_EDGE,
+            FIVE_PADDED_EDGE_PHASES,
+            FIVE_PADDED_WAKE,
+        )
+        from .wake_reblocking import FiveWakeReblockedTail, issue_wake_reblocked_tail
+
+        if type(receipt) is not FiveWakeReblockedTail:
+            raise TypeError("wake clearance needs its source-issued reblocked tail")
+        count = require_integer(count, "wake clearance digit count", 1)
+        with self._lock:
+            owner = self._adapter.term
+            receipt.require_owner(owner)
+            current = issue_wake_reblocked_tail(
+                self._adapter, self._scratch_owner, max_work
+            )
+            if current is None:
+                return None
+            if receipt.binding() != current.binding():
+                raise ValueError("wake reblocked tail no longer matches its source")
+            if count > current.remaining_clearance:
+                return None
+            source = self._adapter.source
+            wake = self._adapter.cached_wake(source, self._scratch_owner)
+            if wake is None:
+                return None
+            pairs = current.ticks // 2
+            cycles = pairs // len(FIVE_PADDED_EDGE_PHASES)
+            start = len(FIVE_PADDED_EDGE) + cycles * len(FIVE_PADDED_WAKE)
+            return wake.read(
+                start, count, pairs, self.resource_ledger, self._scratch_owner
+            )
+
+    def selected_wake_reissued_pair_width(
+        self, receipt: FiveWakeReblockedTail, *, horizon_pairs: int, max_work: int
+    ) -> PrefixGuardResult | None:
+        """Select the next pair's width under a finite authenticated halo."""
+        from .wake_reblocking import selected_reissued_wake_pair_width
+
+        with self._lock:
+            return selected_reissued_wake_pair_width(
+                self._adapter, self._scratch_owner, receipt, horizon_pairs, max_work
+            )
+
+    def selected_wake_reissued_two_pair_effect(
+        self, receipt: FiveWakeReblockedTail, *, horizon_pairs: int, max_work: int
+    ) -> PrefixSafety | None:
+        """Compose the next two physical pair-width effects under the wake guard."""
+        from .wake_reblocking import selected_reissued_wake_two_pair_effect
+
+        with self._lock:
+            return selected_reissued_wake_two_pair_effect(
+                self._adapter, self._scratch_owner, receipt, horizon_pairs, max_work
+            )
+
+    def selected_wake_reissued_width_events(
+        self,
+        receipt: FiveWakeReblockedTail,
+        demand: LucasPhaseDemand,
+        channel: WidthChannel,
+        *,
+        horizon_pairs: int,
+        max_work: int,
+    ) -> SelectedWidth:
+        """Select supported chronological width events from this live source."""
+        from .wake_reblocking import selected_reissued_wake_width_events
+
+        with self._lock:
+            return selected_reissued_wake_width_events(
+                self._adapter,
+                self._scratch_owner,
+                receipt,
+                demand,
+                channel,
+                horizon_pairs,
+                max_work,
+            )

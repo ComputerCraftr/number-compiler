@@ -107,6 +107,18 @@ class FiveSelectedWidthMixin(FiveSpatialHermiteMixin):
         selected_first = demand.contains(0)
         selected_second = demand.contains(1)
         if demand.has_selection_at_or_after(2):
+            if not demand.has_selection_at_or_after(4):
+                from .wake_reblocking import selected_initial_wake_width_events
+
+                try:
+                    with self._lock:
+                        selected = selected_initial_wake_width_events(
+                            cast("FiveReverseTerm", self), self._issuer, demand, channel
+                        )
+                except BlockContextBudgetExceeded:
+                    selected = None
+                if selected is not None:
+                    return selected
             if not demand.has_selection_at_or_after(8):
                 from .prefix_continuation import selected_continued_width
 
