@@ -255,7 +255,8 @@ def root_even_band(
             radicand, degree, exponent, max_state_bits, radix, label
         )
         spent += source_work
-    if pairs == 1 and encoded.bit_length() <= 192:
+    if pairs >= 1 and encoded.bit_length() <= 192:
+        native_work = 8 * (width + (pairs - 1) * (width - pairs))
         import os
         import sys
 
@@ -264,14 +265,14 @@ def root_even_band(
             and sys.byteorder == "little"
             and 4 <= radix <= 16
             and radix % 2 == 0
-            and width >= 3
-            and 8 * width <= max_work - spent
+            and 3 <= width <= 4098
+            and native_work <= max_work - spent
         ):
             if type(radicand) is PiOffset:
                 if (
                     0 <= exponent <= 32
                     and radicand.offset <= 4095
-                    and pi_source_cost + 8 * width <= max_work - spent
+                    and pi_source_cost + native_work <= max_work - spent
                 ):
                     from number_compiler.sequences.double_reverse.open_h_pair import (
                         checked_pi_radix_window,
@@ -280,7 +281,7 @@ def root_even_band(
 
                     pi_action = resolve_pi_radix_window()
                     if pi_action is not None:
-                        spent += pi_source_cost + 8 * width
+                        spent += pi_source_cost + native_work
                         result = checked_pi_radix_window(
                             radicand.offset,
                             radix,
@@ -290,6 +291,7 @@ def root_even_band(
                             encoded,
                             pi_source_cost,
                             pi_action,
+                            pairs,
                         )
                         if result is not None:
                             return result
@@ -301,9 +303,9 @@ def root_even_band(
 
                 action = resolve_checked_radix_window()
                 if action is not None:
-                    spent += 8 * width
+                    spent += native_work
                     result = checked_radix_window(
-                        encoded, radix, multiplier, width, action
+                        encoded, radix, multiplier, width, action, pairs
                     )
                     if result is not None:
                         return result

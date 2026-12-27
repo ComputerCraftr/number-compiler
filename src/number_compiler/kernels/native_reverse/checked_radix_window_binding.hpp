@@ -10,22 +10,29 @@
 #include <new>
 #include <span>
 #include <string>
+#include <utility>
 
 namespace checked_radix_window_binding {
 inline PyObject *
 emit(number_compiler::native::certified_pi::Word word, long radix,
      long multiplier, long width, unsigned source_cost = 0,
-     const number_compiler::native::certified_pi::Stats *source_stats =
-         nullptr) {
+     const number_compiler::native::certified_pi::Stats *source_stats = nullptr,
+     unsigned temporal_pairs = 1U) {
     try {
         std::string window(static_cast<std::size_t>(width), '\0');
         number_compiler::native::certified_pi::Stats stats{};
         number_compiler::native::certified_pi::extract_digits(
             word, static_cast<unsigned>(radix),
             std::span<char>(window.data(), window.size()), stats);
-        const auto response =
-            open_even_h::apply(window, static_cast<int>(radix),
-                               static_cast<int>(multiplier), false);
+        std::string cropped = window;
+        unsigned packed_pairs = 0;
+        for (unsigned step = 0; step < temporal_pairs; ++step) {
+            auto response =
+                open_even_h::apply(cropped, static_cast<int>(radix),
+                                   static_cast<int>(multiplier), false);
+            packed_pairs += response.pairs;
+            cropped = std::move(response.digits);
+        }
         PyObject *quotient =
             number_compiler::native::write_unsigned_limbs(word);
         if (quotient == nullptr) {
@@ -42,18 +49,16 @@ emit(number_compiler::native::certified_pi::Word word, long radix,
             return Py_BuildValue(
                 "(y#Ny#IIIIIII)", window.data(),
                 static_cast<Py_ssize_t>(window.size()), quotient,
-                response.digits.data(),
-                static_cast<Py_ssize_t>(response.digits.size()),
-                stats.divisions, stats.division_chunks, response.pairs,
+                cropped.data(), static_cast<Py_ssize_t>(cropped.size()),
+                stats.divisions, stats.division_chunks, packed_pairs,
                 python_transfer_callbacks, source_cost, source_stats->divisions,
                 source_stats->division_chunks);
         }
-        return Py_BuildValue("(y#Ny#IIII)", window.data(),
-                             static_cast<Py_ssize_t>(window.size()), quotient,
-                             response.digits.data(),
-                             static_cast<Py_ssize_t>(response.digits.size()),
-                             stats.divisions, stats.division_chunks,
-                             response.pairs, python_transfer_callbacks);
+        return Py_BuildValue(
+            "(y#Ny#IIII)", window.data(),
+            static_cast<Py_ssize_t>(window.size()), quotient, cropped.data(),
+            static_cast<Py_ssize_t>(cropped.size()), stats.divisions,
+            stats.division_chunks, packed_pairs, python_transfer_callbacks);
     } catch (const std::bad_alloc &) {
         return PyErr_NoMemory();
     }
@@ -63,9 +68,10 @@ inline PyObject *call(PyObject * /*unused*/, PyObject *args) {
     PyObject *radix_object = nullptr;
     PyObject *multiplier_object = nullptr;
     PyObject *width_object = nullptr;
-    if (PyArg_ParseTuple(args, "OOOO:checked_radix_window", &encoded,
-                         &radix_object, &multiplier_object,
-                         &width_object) == 0) {
+    PyObject *steps_object = nullptr;
+    if (PyArg_ParseTuple(args, "OOOO|O:checked_radix_window", &encoded,
+                         &radix_object, &multiplier_object, &width_object,
+                         &steps_object) == 0) {
         return nullptr;
     }
     if (PyLong_CheckExact(encoded) == 0 ||
@@ -88,9 +94,21 @@ inline PyObject *call(PyObject * /*unused*/, PyObject *args) {
     if (PyErr_Occurred() != nullptr) {
         return nullptr;
     }
+    long steps = 1;
+    if (steps_object != nullptr) {
+        if (PyLong_CheckExact(steps_object) == 0) {
+            PyErr_SetString(PyExc_TypeError,
+                            "window steps must be an exact integer");
+            return nullptr;
+        }
+        steps = PyLong_AsLong(steps_object);
+        if (PyErr_Occurred() != nullptr) {
+            return nullptr;
+        }
+    }
     if (radix < 4 || radix > 16 || radix % 2 != 0 || multiplier < 2 ||
         multiplier > radix || radix % multiplier != 0 || width < 3 ||
-        width > 4098) {
+        width > 4098 || steps < 1 || steps > (width - 1) / 2) {
         PyErr_SetString(PyExc_ValueError, "invalid open H window geometry");
         return nullptr;
     }
@@ -106,7 +124,8 @@ inline PyObject *call(PyObject * /*unused*/, PyObject *args) {
     if (static_cast<std::size_t>(transferred) > sizeof(word)) {
         Py_RETURN_NONE;
     }
-    return emit(word, radix, multiplier, width);
+    return emit(word, radix, multiplier, width, 0, nullptr,
+                static_cast<unsigned>(steps));
 }
 } // namespace checked_radix_window_binding
 #endif

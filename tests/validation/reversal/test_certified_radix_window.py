@@ -22,13 +22,17 @@ def install_window_probe(
 ) -> list[int]:
     calls: list[int] = []
 
-    def action(encoded: int, base: int, factor: int, width: int) -> tuple[object, ...]:
+    def action(
+        encoded: int, base: int, factor: int, width: int, steps: int = 1
+    ) -> tuple[object, ...]:
         calls.append(encoded)
         q = encoded
         row = bytearray(width)
         for i in range(width - 1, -1, -1):
             q, row[i] = divmod(q, base)
-        result = OrderedRadixResponse(base, factor).open_window(row)
+        result = row
+        for _ in range(steps):
+            result = OrderedRadixResponse(base, factor).open_window(result)
         if corruption == "source":
             row[0] = (row[0] + 1) % base
         elif corruption == "action":
@@ -39,18 +43,18 @@ def install_window_probe(
             bytes(result),
             width + int(corruption == "work"),
             6 * width,
-            (width - 1) // 2,
+            steps * ((width - 1) // 2) - steps * (steps - 1) // 2,
             0 if sys.version_info >= (3, 13) else 2,
         )
 
     def pi_action(
-        offset: int, base: int, exponent: int, factor: int, width: int
+        offset: int, base: int, exponent: int, factor: int, width: int, steps: int = 1
     ) -> object:
         charges: list[int] = []
         encoded = pi_scaled_floor(
             PiOffset(offset), exponent, 4096, charges.append, radix=base
         )
-        packet = action(encoded, base, factor, width)
+        packet = action(encoded, base, factor, width, steps)
         fields = list(packet)
         if sys.version_info < (3, 13):
             fields[6] = 1
@@ -152,3 +156,71 @@ def test_native_pi_window_negative_exponent_uses_pure_source(
     )
     assert result == (0, 0, 0, 0, 0)
     assert not calls
+
+
+@pytest.mark.parametrize(
+    "radix,multiplier", [(10, 2), (10, 5), (6, 2), (6, 3), (14, 2)]
+)
+@pytest.mark.parametrize("source", [PiOffset(120), Fraction(2)])
+def test_multi_pair_window_checks_cropped_source_and_action(
+    monkeypatch: pytest.MonkeyPatch,
+    radix: int,
+    multiplier: int,
+    source: CertifiedReal | Fraction,
+) -> None:
+    kw = dict(
+        max_steps=6,
+        max_state_bits=4096,
+        max_work=1_000_000,
+        radix=radix,
+        multiplier=multiplier,
+    )
+    monkeypatch.delenv(
+        "NUMBER_COMPILER_EXPERIMENTAL_CERTIFIED_RADIX_WINDOW", raising=False
+    )
+    expected = radix_window.root_even_band(source, 6, 0, 6, **kw)
+    calls = install_window_probe(monkeypatch)
+    assert radix_window.root_even_band(source, 6, 0, 6, **kw) == expected
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize("corruption", ("source", "action", "work"))
+def test_multi_pair_window_rejects_changed_source_action_and_work(
+    monkeypatch: pytest.MonkeyPatch,
+    corruption: str,
+) -> None:
+    calls = install_window_probe(monkeypatch, corruption)
+    with pytest.raises(ValueError, match="checked radix window"):
+        radix_window.root_even_band(
+            PiOffset(120),
+            6,
+            0,
+            6,
+            max_steps=6,
+            max_state_bits=4096,
+            max_work=1_000_000,
+            radix=14,
+            multiplier=2,
+        )
+    assert len(calls) == 1
+
+
+def test_multi_pair_work_limit_refuses_before_native_or_falls_back(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.resources.budget_exhausted import BudgetExhausted
+
+    calls = install_window_probe(monkeypatch)
+    kw = dict(max_steps=6, max_state_bits=4096, radix=6, multiplier=2)
+    with pytest.raises(BudgetExhausted, match="radix work limit"):
+        radix_window.root_even_band(Fraction(2), 6, 0, 6, max_work=200, **kw)
+    assert calls == []
+    assert radix_window.root_even_band(Fraction(2), 6, 0, 6, max_work=400, **kw) == (
+        3,
+        3,
+        2,
+        1,
+        1,
+        2,
+    )
+    assert calls == []

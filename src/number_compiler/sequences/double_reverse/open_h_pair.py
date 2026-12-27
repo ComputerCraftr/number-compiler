@@ -1,4 +1,4 @@
-"""Opt-in native one-pair action on an already issued finite window."""
+"""Opt-in native open pairs on finite, independently checked source windows."""
 
 import sys
 from collections.abc import Callable
@@ -38,9 +38,16 @@ def checked_pi_radix_window(
     encoded: int,
     source_cost: int,
     action: PiRadixAction,
+    temporal_pairs: int = 1,
 ) -> tuple[int, ...] | None:
     """Check a native pi proposal against an independent certified floor."""
-    packet = action(offset, radix, exponent, multiplier, width)
+    packet = (
+        action(offset, radix, exponent, multiplier, width)
+        if temporal_pairs == 1
+        else cast(Callable[..., object], action)(
+            offset, radix, exponent, multiplier, width, temporal_pairs
+        )
+    )
     if packet is None:
         return None
     if type(packet) is not tuple:
@@ -65,14 +72,26 @@ def checked_pi_radix_window(
         width,
         fields[:7],
         0 if sys.version_info >= (3, 13) else 1,
+        temporal_pairs,
     )
 
 
 def checked_radix_window(
-    encoded: int, radix: int, multiplier: int, width: int, action: CheckedRadixAction
+    encoded: int,
+    radix: int,
+    multiplier: int,
+    width: int,
+    action: CheckedRadixAction,
+    temporal_pairs: int = 1,
 ) -> tuple[int, ...] | None:
     """Check the native digit decomposition of an already certified floor."""
-    packet = action(encoded, radix, multiplier, width)
+    packet = (
+        action(encoded, radix, multiplier, width)
+        if temporal_pairs == 1
+        else cast(Callable[..., object], action)(
+            encoded, radix, multiplier, width, temporal_pairs
+        )
+    )
     if packet is None:
         return None
     if type(packet) is not tuple:
@@ -84,6 +103,7 @@ def checked_radix_window(
         width,
         cast(tuple[object, ...], packet),
         0 if sys.version_info >= (3, 13) else 2,
+        temporal_pairs,
     )
 
 
@@ -94,6 +114,7 @@ def _check_window(
     width: int,
     fields: tuple[object, ...],
     expected_transfers: int,
+    temporal_pairs: int,
 ) -> tuple[int, ...]:
     if len(fields) != 7:
         raise ValueError("invalid checked radix window response")
@@ -105,13 +126,15 @@ def _check_window(
         or quotient < 0
         or quotient > encoded
         or type(output) is not bytes
-        or len(output) != width - 2
+        or len(output) != width - 2 * temporal_pairs
         or type(divisions) is not int
         or divisions != width
         or type(chunks) is not int
         or chunks != 6 * width
         or type(pairs) is not int
-        or pairs != (width - 1) // 2
+        or pairs
+        != temporal_pairs * ((width - 1) // 2)
+        - temporal_pairs * (temporal_pairs - 1) // 2
         or type(transfers) is not int
         or transfers != expected_transfers
         or any(d >= radix for d in digits)
@@ -129,9 +152,11 @@ def _check_window(
         OrderedRadixResponse,
     )
 
-    if output != bytes(
-        OrderedRadixResponse(radix, multiplier).open_window(bytearray(digits))
-    ):
+    checked = bytearray(digits)
+    response = OrderedRadixResponse(radix, multiplier)
+    for _ in range(temporal_pairs):
+        checked = response.open_window(checked)
+    if output != bytes(checked):
         raise ValueError("checked radix window action mismatch")
     return tuple(output)
 

@@ -74,7 +74,7 @@ def measured_window(
 @pytest.mark.parametrize("family", ("2rev10", "5rev10"))
 @pytest.mark.parametrize(
     ("ticks", "start", "count", "eligible"),
-    ((2, 0, 8, True), (2, 60, 8, False), (4, 0, 8, False), (2, -20, 5, False)),
+    ((2, 0, 8, True), (2, 60, 8, False), (4, 0, 8, True), (2, -20, 5, False)),
 )
 def test_installed_pi_window_admission_and_fallback(
     mode: Literal["native", "pure"],
