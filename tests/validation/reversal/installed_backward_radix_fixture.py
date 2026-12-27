@@ -12,6 +12,7 @@ from importlib.metadata import distribution
 from io import StringIO
 from pathlib import Path
 from types import FrameType
+from typing import Any
 
 import number_compiler
 from number_compiler.arithmetic.fields.backward_radix import (
@@ -66,6 +67,18 @@ def main() -> None:
         group="console_scripts", name="number-compiler"
     )
     cli = entry_point.load()
+
+    def request(args: list[str]) -> tuple[int, dict[str, Any], dict[str, int]]:
+        calls = {"native": 0, "forward": 0}
+        output = StringIO()
+        with redirect_stdout(output):
+            sys.setprofile(trace_source(calls))
+            try:
+                status = cli(args)
+            finally:
+                sys.setprofile(None)
+        return status, json.loads(output.getvalue()), calls
+
     records: list[dict[str, object]] = []
     for radix, seed, first, second, forward, native_second in (
         (12, "1/360", "2333/10440", "11693/10440", 6, 2),
@@ -79,30 +92,21 @@ def main() -> None:
                     os.environ[_FLAG] = "1"
                 else:
                     os.environ.pop(_FLAG, None)
-                calls = {"native": 0, "forward": 0}
-
-                output = StringIO()
-                with redirect_stdout(output):
-                    sys.setprofile(trace_source(calls))
-                    try:
-                        status = cli(
-                            [
-                                "reverse-add",
-                                "--seed",
-                                seed,
-                                "--nth",
-                                str(tick),
-                                "--base",
-                                str(radix),
-                                "--format",
-                                "json",
-                            ]
-                        )
-                    finally:
-                        sys.setprofile(None)
+                status, packet, calls = request(
+                    [
+                        "reverse-add",
+                        "--seed",
+                        seed,
+                        "--nth",
+                        str(tick),
+                        "--base",
+                        str(radix),
+                        "--format",
+                        "json",
+                    ]
+                )
                 if status != 0:
                     raise ValueError("installed reverse/add request failed")
-                packet = json.loads(output.getvalue())
                 if packet["value"] != expected:
                     raise ValueError("installed reverse/add result differs")
                 hits = (1 if tick == 1 else native_second) if enabled and native else 0
@@ -123,6 +127,78 @@ def main() -> None:
                 )
             if answers[0] != answers[1]:
                 raise ValueError("installed reverse/add fallback changed result")
+    # The first source has a six-digit exact endpoint cycle 901098.
+    # The final case is deliberately unresolved by the one-digit lookahead.
+    selected_records: list[dict[str, object]] = []
+    for seed, start, count, expected_digits in (
+        ("1/7", 1, 8, [9, 0, 1, 0, 9, 8, 9, 0]),
+        ("1/7", 2**40 + 17, 8, [1, 0, 9, 8, 9, 0, 1, 0]),
+        ("1/11", 1, 1, [0]),
+    ):
+        answers = []
+        for enabled in (False, True):
+            if enabled:
+                os.environ[_FLAG] = "1"
+            else:
+                os.environ.pop(_FLAG, None)
+            status, packet, calls = request(
+                [
+                    "reverse-add",
+                    "--seed",
+                    seed,
+                    "--nth",
+                    "1",
+                    "--spatial-band-start",
+                    str(start),
+                    "--spatial-band-count",
+                    str(count),
+                    "--format",
+                    "json",
+                ]
+            )
+            if status != 0:
+                raise ValueError("installed reverse/add window failed")
+            if packet["info"]["spatial.digit-band"]["digits"] != expected_digits:
+                raise ValueError("installed reverse/add window differs")
+            fast = enabled and native and seed == "1/7"
+            expected_calls = (
+                {"native": 1, "forward": 0}
+                if fast
+                else {
+                    "native": 2 if enabled and native and seed == "1/11" else 0,
+                    "forward": 3 if seed == "1/11" else 14,
+                }
+            )
+            if calls != expected_calls:
+                raise ValueError(f"installed reverse/add window work differs: {calls}")
+            answers.append(packet)
+            selected_records.append(
+                {"seed": seed, "start": start, "enabled": enabled, "calls": calls}
+            )
+        if answers[0] != answers[1]:
+            raise ValueError("selected reverse/add fallback changed result")
+    os.environ[_FLAG] = "1"
+    status, packet, calls = request(
+        [
+            "reverse-add",
+            "--seed",
+            "1/11",
+            "--nth",
+            "1",
+            "--spatial-band-start",
+            "1",
+            "--spatial-band-count",
+            "1",
+            "--max-state-bits",
+            "7",
+            "--format",
+            "json",
+        ]
+    )
+    if status != 2 or calls != {"native": 0, "forward": 1}:
+        raise ValueError(f"reverse/add budget refusal differed: {calls}")
+    if packet["status"] != "budget_exhausted":
+        raise ValueError("reverse/add budget refusal status differed")
     os.environ[_FLAG] = "1"
     source = Fraction(3, 11)
     start, count, radix = 2**40 + 17, 24, 10
@@ -180,6 +256,7 @@ def main() -> None:
             {
                 "mode": mode,
                 "cases": records,
+                "selected_cases": selected_records,
                 "far_jump_calls": int(native),
                 "far_jump_products": 43 if native else 0,
             },

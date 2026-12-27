@@ -163,6 +163,21 @@ class RadixReverseAPI(ABC):
         require_integer(start, "radix window start")
         require_integer(count, "radix window count", 1, 4096)
         if family is FamilyId.REVERSE_ADD:
+            if (
+                type(ticks) is int
+                and ticks == 1
+                and type(max_steps) is int
+                and max_steps >= 1
+            ):
+                from number_compiler.sequences.reverse_add.periodic_window import (
+                    periodic_reverse_add_window,
+                )
+
+                window = periodic_reverse_add_window(
+                    seed, radix, start, count, max_state_bits
+                )
+                if window is not None:
+                    return window
             value = self.nth_rational_reverse_add(
                 seed, ticks, radix, max_steps=max_steps, max_state_bits=max_state_bits
             )
