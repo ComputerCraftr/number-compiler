@@ -33,7 +33,24 @@ lemma clang_xor_whole_run_residual:
 lemma clang_xor_whole_run_width:
   assumes "clang_xor_whole_run n whole digits = Some (remaining,result)"
   shows "length result \<le> length digits + n"
-  using assms by (induction n arbitrary: whole digits) (auto split: if_splits)
+  using assms
+proof (induction n arbitrary: whole digits)
+  case 0
+  then show ?case by simp
+next
+  case (Suc n)
+  show ?case
+  proof (cases "whole = 0")
+    case True
+    with Suc.prems show ?thesis by simp
+  next
+    case False
+    have step: "clang_xor_whole_run n (whole div clang_xor_whole_radix)
+        (digits @ [whole mod clang_xor_whole_radix]) = Some (remaining,result)"
+      using False Suc.prems by (auto simp: clang_xor_whole_radix_def split: if_splits)
+    from Suc.IH[OF step] show ?thesis by simp
+  qed
+qed
 
 lemma clang_xor_whole_run_exists:
   assumes "length digits + n \<le> clang_xor_whole_capacity"
