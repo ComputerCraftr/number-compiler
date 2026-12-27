@@ -541,7 +541,11 @@ def test_pip_retirement_binds_completed_review_and_bundled_wheel(
     pip.mkdir()
     source = pip / "__init__.py"
     source.write_text("value = 1\n")
-    compiled = py_compile.compile(str(source), doraise=True)
+    compiled = py_compile.compile(
+        str(source),
+        doraise=True,
+        invalidation_mode=py_compile.PycInvalidationMode.TIMESTAMP,
+    )
     assert compiled is not None
     bytecode = Path(compiled)
     bundled = (
@@ -619,11 +623,17 @@ def test_pip_retirement_binds_completed_review_and_bundled_wheel(
     (pip / "unexpected").unlink()
     proposal = retirement.plan(root, pip, new_review, **inputs)
     assert proposal["kind"] == "historical-installed-pip-retirement"
+    original_time = source.stat().st_mtime_ns
     source.write_text("tampered\n")
     with pytest.raises(ValueError):
         retirement.apply(root, new_review, new_completion)
     source.write_text("value = 1\n")
     new_review = tmp_path / "pip-revalidated.json"
+    stale_time = original_time + 2_000_000_000
+    os.utime(source, ns=(stale_time, stale_time))
+    with pytest.raises(ValueError, match="unverifiable bytecode"):
+        retirement.plan(root, pip, new_review, **inputs)
+    os.utime(source, ns=(original_time, original_time))
     retirement.plan(root, pip, new_review, **inputs)
     retirement.apply(root, new_review, new_completion)
     assert not pip.exists()
