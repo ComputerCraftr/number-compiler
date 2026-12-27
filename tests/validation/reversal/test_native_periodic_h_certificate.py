@@ -94,12 +94,7 @@ def test_native_periodic_h_response_is_source_bound_and_funded(
     monkeypatch.setattr(OrderedRadixResponse, "open_window", tracked_cell)
     assert read(20_000) == expected
     assert len(calls) == 1 and calls[0][-1] is True and not checks
-    assert cell_calls == [
-        bytes((0, 0, 9)),
-        bytes((0, 9, 4)),
-        bytes((4, 9, 4)),
-        bytes((9, 4, 9)),
-    ]
+    assert cell_calls == [bytes((0, 0, 9, 4, 9, 4))]
     assert packets[0][3:6] == (40, 240, 30)
     checks.clear()
     assert read(2500) == expected
@@ -244,3 +239,91 @@ def test_periodic_motif_root_query_dispatch(
         sys.setprofile(previous)
     assert calls == ["checked_periodic_radix_window"]
     assert expected == (0,) * 21 + (motif * 4)[:-3]
+
+
+@pytest.mark.parametrize(
+    ("radix", "multiplier", "source", "admitted", "checks"),
+    (
+        (14, 2, bytes((9, 4) * 5), True, 4),
+        (14, 2, bytes((9, 4, 0) * 4), True, 5),
+        (14, 2, bytes((9, 4, 1) * 4), False, 5),
+        (6, 2, bytes((4, 3, 1, 2) * 4), True, 6),
+        (6, 3, bytes((2, 1, 3, 4) * 4), True, 6),
+    ),
+)
+def test_periodic_motif_batch_checks_exact_ordered_cells(
+    monkeypatch: pytest.MonkeyPatch,
+    radix: int,
+    multiplier: int,
+    source: bytes,
+    admitted: bool,
+    checks: int,
+) -> None:
+    original = OrderedRadixResponse.open_window
+    calls: list[bytes] = []
+
+    def observe(self: OrderedRadixResponse, digits: bytes | bytearray) -> bytearray:
+        calls.append(bytes(digits))
+        return original(self, digits)
+
+    monkeypatch.setattr(OrderedRadixResponse, "open_window", observe)
+    result, scans, cells = periodic_h_response.periodic_response(
+        source, 24, 3, radix, multiplier
+    )
+    assert (result is not None) == admitted
+    assert cells == checks and scans <= 3 * len(source)
+    assert len(calls) == 1 and calls[0] == bytes(2) + source[:checks]
+    expected = bytes(24 - 3) + source[:-3]
+    if admitted:
+        assert result == expected
+    action = OrderedRadixResponse(radix, multiplier)
+    motif = source[: checks - 2]
+    seams = (bytes((0, 0, motif[0])), bytes((0, motif[0], motif[1])))
+    cycle = motif + motif[:2]
+    triples = (*seams, *(cycle[i : i + 3] for i in range(len(motif))))
+    assert original(action, calls[0]) == bytes(
+        original(action, triple)[0] for triple in triples
+    )
+
+
+@pytest.mark.requires_native
+@pytest.mark.parametrize(
+    ("radix", "multiplier", "motif", "changed", "period_scans", "cell_checks"),
+    (
+        (6, 2, (4, 3, 1, 2), -1, 27, 6),
+        (6, 3, (2, 1, 3, 4), -2, 27, 6),
+        (14, 2, (9, 4, 0), -3, 19, 5),
+    ),
+)
+def test_native_periodic_h_cli_source_packet_counts(
+    radix: int,
+    multiplier: int,
+    motif: tuple[int, ...],
+    changed: int,
+    period_scans: int,
+    cell_checks: int,
+) -> None:
+    module = kernels.reflected_multiply_module()
+    assert module is not None
+    action = getattr(module, "checked_periodic_radix_window", None)
+    assert callable(action)
+    for damaged in (False, True):
+        digits = list(motif * (12 // len(motif)))
+        if damaged:
+            digits[changed] += 1
+        encoded = 0
+        for digit in digits:
+            encoded = radix * encoded + digit
+        raw: object = action(encoded, radix, multiplier, 36, 3, True)
+        assert type(raw) is tuple
+        packet = cast(tuple[object, ...], raw)
+        assert packet[3:5] == (36, 216)
+        assert packet[7] == 25
+        assert packet[8:13] == (
+            27 if damaged else period_scans,
+            0 if damaged else cell_checks,
+            0 if damaged else 3,
+            0 if damaged else 1,
+            0 if damaged else 3,
+        )
+        assert packet[5] == (18 if damaged else cell_checks)

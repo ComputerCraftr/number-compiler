@@ -139,6 +139,7 @@ def certified_window_work(
     window = getattr(module, "checked_radix_window", None)
     pi_window = getattr(module, "pi_radix_window", None)
     real_window = getattr(module, "certified_real_radix_window", None)
+    periodic_window = getattr(module, "checked_periodic_radix_window", None)
     if args[:1] == ["--check-native-sparse"]:
         del args[0]
         if not callable(window):
@@ -163,6 +164,9 @@ def certified_window_work(
             + json.dumps({"compact_pairs": compact[5], "full_pairs": full[5]}),
             file=sys.stderr,
         )
+    track_periodic = args[:1] == ["--track-periodic-radix"]
+    if track_periodic:
+        del args[0]
     track_packed = args[:1] == ["--track-packed-radix"]
     packed_code = None
     if track_packed:
@@ -198,6 +202,8 @@ def certified_window_work(
     work = dict(floors=0, entries=0, pi_entries=0, real_entries=0, accepted=0, local=0)
     if track_packed:
         work["packed"] = 0
+    if track_periodic:
+        work["periodic_entries"] = 0
 
     def profile(frame: FrameType, event: str, value: object) -> None:
         if event == "call" and packed_code is not None and frame.f_code is packed_code:
@@ -205,9 +211,14 @@ def certified_window_work(
         elif event == "call" and frame.f_code in floors:
             work["floors"] += 1
         elif event == "c_call" and (
-            value is window or value is pi_window or value is real_window
+            value is window
+            or value is pi_window
+            or value is real_window
+            or (track_periodic and value is periodic_window)
         ):
             work["entries"] += 1
+            if track_periodic and value is periodic_window:
+                work["periodic_entries"] += 1
             if value is pi_window:
                 work["pi_entries"] += 1
             if value is real_window:

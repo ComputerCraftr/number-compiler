@@ -21,20 +21,13 @@ def periodic_response(
         return None, scans, 0
     action = OrderedRadixResponse(radix, multiplier)
     motif = significant[:period]
-    checks = [
-        action.open_window(bytes((0, 0, motif[0])))[0] == 0,
-        action.open_window(bytes((0, motif[0], motif[1])))[0] == motif[0],
-    ]
-    checks.extend(
-        action.open_window(
-            bytes((motif[(i - 1) % period], motif[i], motif[(i + 1) % period]))
-        )[0]
-        == motif[i]
-        for i in range(period)
-    )
-    if not all(checks):
-        return None, scans, len(checks)
-    return bytes(prefix - pairs) + significant[: length - pairs], scans, len(checks)
+    # Two leading zeros expose both seams. The two wrapped digits then
+    # complete exactly one cycle of interior triples, starting at phase one.
+    window = bytes(2) + motif + motif[:2]
+    checks = period + 2
+    if bytes(action.open_window(window)) != window[1:-1]:
+        return None, scans, checks
+    return bytes(prefix - pairs) + significant[: length - pairs], scans, checks
 
 
 def bounded_motif_response(

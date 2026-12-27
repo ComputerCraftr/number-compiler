@@ -1,9 +1,20 @@
 """Native one-pair interior and port order against independent digit laws."""
 
+import json
+import subprocess
 from itertools import product
+from pathlib import Path
 from random import Random
+from typing import Literal
 
 import pytest
+
+from devtools.checks.installed_environment import installed_environment
+from tests.support.installed_wheel_fixture import (
+    fixture_command,
+    installed_interpreter,
+    run_installed_console,
+)
 
 
 def _oracle(a: int, b: int, c: int, base: int, multiplier: int) -> tuple[int, int]:
@@ -64,3 +75,96 @@ def test_open_pair_refuses_invalid_windows(
     native = pytest.importorskip("number_compiler.kernels._reflected_multiply")
     with pytest.raises(error):
         native.open_even_h_pair(source, base, multiplier, emit)
+
+
+def _periodic_cli_trace(
+    python: str, fixture: Path, cwd: Path, args: tuple[str, ...], expected: int
+) -> tuple[dict[str, object], dict[str, int]]:
+    traced = subprocess.run(
+        fixture_command(
+            python, fixture, "certified-window", "--track-periodic-radix", *args
+        ),
+        cwd=cwd,
+        env=installed_environment(),
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    assert traced.returncode == expected, traced.stderr
+    (work,) = (
+        json.loads(line.removeprefix("RADIX_WORK "))
+        for line in traced.stderr.splitlines()
+        if line.startswith("RADIX_WORK ")
+    )
+    return json.loads(traced.stdout), work
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize("mode", ("native", "pure"))
+@pytest.mark.parametrize(
+    ("family", "radix", "multiplier", "motif", "changed"),
+    (
+        ("2rev6", 6, 2, (4, 3, 1, 2), -1),
+        ("3rev6", 6, 3, (2, 1, 3, 4), -2),
+        ("2rev14", 14, 2, (9, 4, 0), -3),
+    ),
+)
+def test_installed_cli_periodic_h_source_and_refusal(
+    mode: Literal["native", "pure"],
+    family: str,
+    radix: int,
+    multiplier: int,
+    motif: tuple[int, ...],
+    changed: int,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    python = installed_interpreter(mode)
+    flag = "NUMBER_COMPILER_EXPERIMENTAL_CERTIFIED_RADIX_WINDOW"
+    fixture = Path(__file__).with_name("installed_native_cli_fixture.py")
+    for damaged in (False, True):
+        digits = list(motif * (12 // len(motif)))
+        if damaged:
+            digits[changed] += 1
+        encoded = 0
+        for digit in digits:
+            encoded = radix * encoded + digit
+        radicand = encoded * encoded + 1
+        row = [0] * 24 + digits
+        for _ in range(3):
+            row = [
+                _oracle(a, b, c, radix, multiplier)[0]
+                for a, b, c in zip(row, row[1:], row[2:], strict=False)
+            ]
+        args = (
+            family,
+            "--seed",
+            f"sqrt({radicand})",
+            "--nth",
+            "6",
+            "--spatial-band-start=-32",
+            "--spatial-band-count=30",
+            "--max-radix-work=20000",
+            "--format",
+            "json",
+        )
+        for enabled in (False, True):
+            monkeypatch.setenv(flag, str(int(enabled)))
+            public = run_installed_console(python, tmp_path, *args)
+            band = json.loads(public.stdout)["info"]["spatial.digit-band"]
+            assert band["start"] == -32 and band["digits"] == row
+            answer, work = _periodic_cli_trace(python, fixture, tmp_path, args, 0)
+            assert answer == json.loads(public.stdout)
+            assert work["periodic_entries"] == int(mode == "native" and enabled)
+            assert work["entries"] == work["periodic_entries"]
+            assert work["accepted"] == work["periodic_entries"]
+        monkeypatch.setenv(flag, "1")
+        unfunded = tuple(
+            "--max-radix-work=1" if item == "--max-radix-work=20000" else item
+            for item in args
+        )
+        refusal = run_installed_console(python, tmp_path, *unfunded, expected=2)
+        assert json.loads(refusal.stdout)["status"] == "budget_exhausted"
+        _, work = _periodic_cli_trace(python, fixture, tmp_path, unfunded, 2)
+        assert work["periodic_entries"] == 0 and work["entries"] == 0
