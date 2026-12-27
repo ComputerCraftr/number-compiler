@@ -18,6 +18,16 @@ class WindowDecline(Enum):
     UNRESOLVED = 1
 
 
+def bounded_period(radix: int, denominator: int, lookahead: int) -> int:
+    """Use only explicitly checked returns, without searching for an order."""
+    bound = denominator - 1
+    if pow(radix, lookahead, denominator) == 1:
+        bound = min(bound, lookahead)
+    if pow(radix, 2, denominator) == 1:
+        bound = min(bound, 2)
+    return bound
+
+
 def checked_source_sums(
     source: Fraction, radix: int, first: int, count: int
 ) -> Iterator[int] | None:
@@ -58,7 +68,7 @@ def resolve_periodic_columns(
             carry = int(column >= radix)
             break
     if carry is None:
-        if lookahead != period_bound:
+        if lookahead < period_bound:
             return WindowDecline.UNRESOLVED
         carry = 1
     output: list[int] = []
@@ -88,9 +98,7 @@ def periodic_reverse_add_window(
     if radix > 36 or denominator > 2**31 - 1 or gcd(radix, denominator) != 1:
         return None
     lookahead = min(count, denominator - 1)
-    period_bound = (
-        lookahead if pow(radix, lookahead, denominator) == 1 else denominator - 1
-    )
+    period_bound = bounded_period(radix, denominator, lookahead)
     if denominator.bit_length() + period_bound * radix.bit_length() + 2 > max_bits:
         return None
     total = count + lookahead

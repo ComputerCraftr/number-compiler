@@ -177,11 +177,13 @@ def main() -> None:
             )
         if answers[0] != answers[1]:
             raise ValueError("selected reverse/add fallback changed result")
-    for seed, expected_digits, scalar_steps, first_steps, native_entries in (
-        ("1/9", [4] * 8, 10, 0, 1),
-        ("1/7", [7, 9, 1, 2, 0, 8, 7, 9], 20, 0, 1),
-        ("1/13", [8, 0, 2, 1, 9, 7, 8, 0], 20, 0, 1),
-        ("1/11", [0] * 8, 10, 10, 1),
+    for seed, count, expected_digits, scalar_steps, first_steps, native_entries in (
+        ("1/9", 8, [4] * 8, 10, 0, 1),
+        ("1/7", 8, [7, 9, 1, 2, 0, 8, 7, 9], 20, 0, 1),
+        ("1/13", 8, [8, 0, 2, 1, 9, 7, 8, 0], 20, 0, 1),
+        ("1/11", 8, [0] * 8, 10, 0, 1),
+        ("1/11", 1, [0], 3, 0, 1),
+        ("203/15873", 6, [0] * 6, 12, 0, 1),
     ):
         answers = []
         for enabled in (False, True):
@@ -199,7 +201,7 @@ def main() -> None:
                     "--spatial-band-start",
                     "1",
                     "--spatial-band-count",
-                    "8",
+                    str(count),
                     "--format",
                     "json",
                 ]
@@ -221,10 +223,11 @@ def main() -> None:
             )
         if answers[0] != answers[1]:
             raise ValueError("two-tick reverse/add fallback changed result")
-    for seed, start, digits, scalar_steps, native_entries in (
-        ("1/983", 1, [7, 0, 8, 3, 1, 4, 5, 8], 1972, 1),
-        ("1/983", 2**40 + 17, [9, 5, 5, 4, 4, 0, 4, 6], 1972, 1),
-        ("6/19", 2**40 + 17, [6, 0, 8, 9, 8, 7, 1, 6], 44, 2),
+    for seed, start, count, digits, scalar_steps, native_entries in (
+        ("1/983", 1, 8, [7, 0, 8, 3, 1, 4, 5, 8], 1972, 1),
+        ("1/983", 2**40 + 17, 8, [9, 5, 5, 4, 4, 0, 4, 6], 1972, 1),
+        ("6/19", 2**40 + 17, 8, [6, 0, 8, 9, 8, 7, 1, 6], 44, 2),
+        ("203/15873", 2**40 + 17, 6, [0] * 6, 12, 1),
     ):
         answers = []
         for enabled in (False, True):
@@ -242,7 +245,7 @@ def main() -> None:
                     "--spatial-band-start",
                     str(start),
                     "--spatial-band-count",
-                    "8",
+                    str(count),
                     "--max-state-bits",
                     "8192",
                     "--format",

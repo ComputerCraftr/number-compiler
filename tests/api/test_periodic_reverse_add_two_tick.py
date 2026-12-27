@@ -12,7 +12,7 @@ from number_compiler.api.number_api import NumberCompiler
 from number_compiler.arithmetic.contracts.family_identity import FamilyId
 from number_compiler.resources.budget_exhausted import BudgetExhausted
 from number_compiler.sequences.double_reverse import rational
-from tests.support.backward_radix import proposal
+from tests.support.backward_radix import proposal, trace_proposal_widths
 
 
 @pytest.mark.parametrize(
@@ -93,20 +93,7 @@ def test_two_tick_work_and_budget_refusal(monkeypatch: pytest.MonkeyPatch) -> No
 def test_two_tick_unresolved_carry_uses_scalar_final_step(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    calls: list[int] = []
-
-    def action(
-        a: int, q: int, radix: int, start: int, count: int
-    ) -> tuple[object, ...]:
-        calls.append(count)
-        return proposal(a, q, radix, start, count)
-
-    monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_BACKWARD_RADIX", "1")
-    monkeypatch.setattr(
-        kernels,
-        "reverse_quotients_module",
-        lambda: SimpleNamespace(backward_radix_band=action),
-    )
+    calls = trace_proposal_widths(monkeypatch)
     compiler = NumberCompiler(shared_cache=False)
     expected = rational.rational_window(Fraction(163, 91), 10, 1, 1)
     assert (

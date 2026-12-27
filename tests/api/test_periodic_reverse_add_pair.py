@@ -16,7 +16,11 @@ from number_compiler.sequences.reverse_add.periodic_window import (
     WindowDecline,
     periodic_reverse_add_window,
 )
-from tests.support.backward_radix import altered_proposal, proposal
+from tests.support.backward_radix import (
+    altered_proposal,
+    proposal,
+    trace_proposal_widths,
+)
 
 
 @pytest.mark.parametrize(
@@ -66,7 +70,7 @@ def test_two_faces_use_one_bounded_source_band(
     assert calls == [(first, visits)]
 
 
-def test_two_faces_refuse_neutral_integer_and_unfunded_work(
+def test_two_faces_refuse_improper_sum_and_unfunded_work(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     def forbidden() -> None:
@@ -74,12 +78,59 @@ def test_two_faces_refuse_neutral_integer_and_unfunded_work(
 
     monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_BACKWARD_RADIX", "1")
     monkeypatch.setattr(kernels, "reverse_quotients_module", forbidden)
-    # 1/11 + reverse(1/11) = 0.999... = 1, not a proper source.
-    assert checked_two_tick_periodic_band(Fraction(1, 11), 10, 1, 10, 4096) is None
     # A decisive first carry proves the first endpoint is not proper.
     assert checked_two_tick_periodic_band(Fraction(6, 7), 10, 2**40, 8, 4096) is None
     assert checked_two_tick_periodic_band(Fraction(1, 983), 10, 1, 8, 4096) is None
     assert checked_two_tick_periodic_band(Fraction(1, 983), 10, 1, 4096, 8192) is None
+
+
+@pytest.mark.parametrize(
+    ("source", "start", "count", "visits"),
+    (
+        (Fraction(1, 11), 1, 1, 1),
+        (Fraction(1, 11), 1, 10, 1),
+        (Fraction(1, 11), 2**40 + 17, 8, 1),
+        (Fraction(203, 15873), 1, 6, 6),
+        (Fraction(203, 15873), 2**40 + 17, 6, 6),
+    ),
+)
+def test_neutral_first_endpoint_is_checked_and_returns_zero_band(
+    source: Fraction,
+    start: int,
+    count: int,
+    visits: int,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def forbidden(*args: object, **kwargs: object) -> int:
+        raise AssertionError(
+            "neutral source scanned a period or entered the integer owner"
+        )
+
+    calls = trace_proposal_widths(monkeypatch)
+    monkeypatch.setattr(rational, "_next", forbidden)
+    monkeypatch.setattr(NumberCompiler, "nth", forbidden)
+    assert (
+        NumberCompiler(shared_cache=False).rational_reverse_band(
+            source, 2, start, count, FamilyId.REVERSE_ADD, max_state_bits=4096
+        )
+        == (0,) * count
+    )
+    assert calls == [visits]
+
+
+def test_neutral_partial_orbit_declines_and_tight_cap_falls_back(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls = trace_proposal_widths(monkeypatch)
+    assert (
+        checked_two_tick_periodic_band(Fraction(203, 15873), 10, 1, 3, 200_000) is None
+    )
+    assert calls == [9]
+    calls.clear()
+    assert NumberCompiler(shared_cache=False).rational_reverse_band(
+        Fraction(1, 11), 2, 1, 1, FamilyId.REVERSE_ADD, max_state_bits=8
+    ) == (0,)
+    assert calls == [2]
 
 
 def test_far_neutral_prefix_is_checked_before_second_band(

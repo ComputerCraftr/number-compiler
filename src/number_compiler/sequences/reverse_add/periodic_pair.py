@@ -5,6 +5,7 @@ from math import gcd
 
 from number_compiler.sequences.reverse_add.periodic_window import (
     WindowDecline,
+    bounded_period,
     checked_source_sums,
     resolve_periodic_columns,
 )
@@ -35,9 +36,7 @@ def checked_two_tick_periodic_band(
     if denominator > 2**31 - 1 or gcd(radix, denominator) != 1:
         return None
     lookahead = min(count, denominator - 1)
-    period_bound = (
-        lookahead if pow(radix, lookahead, denominator) == 1 else denominator - 1
-    )
+    period_bound = bounded_period(radix, denominator, lookahead)
     if (
         max_bits < 2 * period_bound * radix.bit_length() + denominator.bit_length() + 2
         or start - 1 > 2**63 - 1
@@ -57,6 +56,17 @@ def checked_two_tick_periodic_band(
     first_column = radix * numerator // denominator + following_digit
     if first_column > radix - 1:
         return None
+    needs_prefix = first_column == radix - 1
+    # With period at most two, reflection makes every sum equal to this
+    # first column. An all-neutral source normalizes to the integer one.
+    if needs_prefix and period_bound <= 2:
+        one = checked_source_sums(source, radix, 1, 1)
+        if one is None:
+            return None
+        if next(one) != first_column:
+            raise ValueError("reverse-add source seam differs")
+        # Reflection makes both columns neutral; the two-tick endpoint is 2.
+        return (0,) * count
     if start == 1 and count == 1:
         next_remainder = radix * numerator % denominator
         previous_again = previous * inverse % denominator
@@ -65,45 +75,60 @@ def checked_two_tick_periodic_band(
             raise ValueError("reverse-add source seam differs")
         if radix * next_remainder // denominator + next_reverse == radix - 1:
             return None
-    needs_prefix = first_column == radix - 1
-    # With period at most two, reflection makes every sum equal to this
-    # first column. An all-neutral source normalizes to the integer one.
-    if needs_prefix and pow(radix, 2, denominator) == 1:
-        return None
     if size + (lookahead if needs_prefix and first > 1 else 0) > 4096:
         return None
-    if needs_prefix and first > 1:
-        prefix_stream = checked_source_sums(source, radix, 1, lookahead)
-        if prefix_stream is None:
+    closed_cycle = (
+        period_bound <= lookahead and pow(radix, period_bound, denominator) == 1
+    )
+    if closed_cycle:
+        cycle_stream = checked_source_sums(source, radix, 1, period_bound)
+        if cycle_stream is None:
             return None
-        for column in prefix_stream:
-            if column != radix - 1:
-                if column >= radix:
-                    return None
-                needs_prefix = False
-                break
-        if needs_prefix:
-            return None
-    stream = checked_source_sums(source, radix, first, size)
-    if stream is None:
-        return None
-    sums = list(stream)
-    if needs_prefix:
-        for column in sums[:lookahead]:
+        cycle = list(cycle_stream)
+        if cycle[0] != first_column:
+            raise ValueError("reverse-add source seam differs")
+        for column in cycle:
             if column != radix - 1:
                 if column >= radix:
                     return None
                 break
         else:
-            # An unresolved prefix includes the all-neutral integer boundary.
+            return (0,) * count
+        columns = [
+            cycle[(index - 1) % period_bound]
+            for index in range(start - lookahead, last + 1)
+        ]
+    else:
+        if needs_prefix and first > 1:
+            prefix_stream = checked_source_sums(source, radix, 1, lookahead)
+            if prefix_stream is None:
+                return None
+            for column in prefix_stream:
+                if column != radix - 1:
+                    if column >= radix:
+                        return None
+                    needs_prefix = False
+                    break
+            if needs_prefix:
+                return (0,) * count if lookahead >= period_bound else None
+        stream = checked_source_sums(source, radix, first, size)
+        if stream is None:
             return None
+        sums = list(stream)
+        if needs_prefix:
+            for column in sums[:lookahead]:
+                if column != radix - 1:
+                    if column >= radix:
+                        return None
+                    break
+            else:
+                return (0,) * count if lookahead >= period_bound else None
 
-    # Reflect indices through the source seam: S_j = S_(1-j). Both
-    # neighboring carry searches use the same checked ordered interval.
-    columns = [
-        sums[(index if index >= 1 else 1 - index) - first]
-        for index in range(start - lookahead, last + 1)
-    ]
+        # Reflect through the source seam: S_j = S_(1-j).
+        columns = [
+            sums[(index if index >= 1 else 1 - index) - first]
+            for index in range(start - lookahead, last + 1)
+        ]
     left: list[tuple[int, int] | None] = []
     nearest: tuple[int, int] | None = None
     for index, column in enumerate(columns):

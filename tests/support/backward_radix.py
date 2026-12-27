@@ -1,5 +1,11 @@
 """Independent exact proposal for testing the checked backward source."""
 
+from types import SimpleNamespace
+
+import pytest
+
+from number_compiler import kernels
+
 
 def proposal(
     a: int, q: int, radix: int, start: int, count: int
@@ -29,3 +35,22 @@ def altered_proposal(
     digits[0] = (digits[0] + 1) % radix
     fields[0] = bytes(digits)
     return tuple(fields)
+
+
+def trace_proposal_widths(monkeypatch: pytest.MonkeyPatch) -> list[int]:
+    """Record every requested source width in order."""
+    calls: list[int] = []
+
+    def action(
+        a: int, q: int, radix: int, start: int, count: int
+    ) -> tuple[object, ...]:
+        calls.append(count)
+        return proposal(a, q, radix, start, count)
+
+    monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_BACKWARD_RADIX", "1")
+    monkeypatch.setattr(
+        kernels,
+        "reverse_quotients_module",
+        lambda: SimpleNamespace(backward_radix_band=action),
+    )
+    return calls
