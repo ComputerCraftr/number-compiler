@@ -92,6 +92,9 @@ theorem five_wake_checked_head_finite_reissue:
     "\<exists>tail. (five_point_two_word ^^ n) v =
       five_wake_issued (n mod 6) (l+n div 6) (T-n) @ tail"
     "0 \<le> int (2*T+1) - 1 + blank_minimum (blank_ledger_repeat n five_wake_clear_effect)"
+    "\<And>j. j < 2*(T-n)+2 \<Longrightarrow>
+      five_high_physical_face ((five_point_two_word ^^ n) w) (int j) =
+      five_high_physical_face ((five_point_two_word ^^ n) v) (int j)"
 proof -
   have halo: "five_high_physical_face w x = five_high_physical_face v x"
     if lower: "0 \<le> x" and upper: "x \<le> 2*int T+3" for x :: int
@@ -116,6 +119,23 @@ proof -
       five_wake_issued (n mod 6) (l+n div 6) (T-n) @ tail" by (rule result(3))
   show "0 \<le> int (2*T+1) - 1 + blank_minimum (blank_ledger_repeat n five_wake_clear_effect)"
     by (rule result(4))
+  fix j :: nat
+  assume index: "j < 2*(T-n)+2"
+  let ?m = "2*(T-n)+2"
+  have size: "2 \<le> ?m" by simp
+  have low: "0 \<le> int j" by simp
+  have high: "int j < int ?m" using index by simp
+  have same: "five_high_physical_face w x = five_high_physical_face v x"
+    if lower: "0 \<le> x" and upper: "x \<le> int ?m + 2*int n + 1" for x :: int
+  proof -
+    have difference: "int (T-n) = int T - int n" using time by simp
+    have limit: "x \<le> 2*int T+3" using upper difference by linarith
+    show ?thesis by (rule halo[OF lower limit])
+  qed
+  show "five_high_physical_face ((five_point_two_word ^^ n) w) (int j) =
+      five_high_physical_face ((five_point_two_word ^^ n) v) (int j)"
+    by (rule five_wake_source_ordered_horizon
+      [OF wdec wcanon wsource vdec vcanon vsource time size same low high])
 qed
 
 text \<open>The second low wake is not an assumed return. It is issued by
@@ -138,6 +158,11 @@ corollary five_wake_six_pair_head_finite_reissue:
     "\<exists>tail. (five_point_two_word ^^ n) ((five_point_two_word ^^ 6) w) =
       five_wake_issued (n mod 6) (Suc k+n div 6) (T-n) @ tail"
     "0 \<le> int (2*T+1) - 1 + blank_minimum (blank_ledger_repeat n five_wake_clear_effect)"
+    "\<And>j. j < 2*(T-n)+2 \<Longrightarrow>
+      five_high_physical_face ((five_point_two_word ^^ n) w) (int j) =
+      five_high_physical_face ((five_point_two_word ^^ n) ((five_point_two_word ^^ 6) w)) (int j)"
+    "\<exists>tail. (five_point_two_word ^^ n) w =
+      five_wake_issued (n mod 6) (k+n div 6) (T-n) @ tail"
 proof -
   let ?v = "(five_point_two_word ^^ 6) w"
   have split: "2*(6+T)+1 = (2*T+1)+12" by arith
@@ -177,6 +202,11 @@ proof -
       five_wake_issued (n mod 6) (Suc k+n div 6) (T-n) @ tail" by (rule result(3))
   show "0 \<le> int (2*T+1) - 1 + blank_minimum (blank_ledger_repeat n five_wake_clear_effect)"
     by (rule result(4))
+  show "\<exists>tail. (five_point_two_word ^^ n) w =
+      five_wake_issued (n mod 6) (k+n div 6) (T-n) @ tail" by (rule result(2))
+  show "\<And>j. j < 2*(T-n)+2 \<Longrightarrow>
+      five_high_physical_face ((five_point_two_word ^^ n) w) (int j) =
+      five_high_physical_face ((five_point_two_word ^^ n) ?v) (int j)" by (rule result(5))
 qed
 
 text \<open>A finite six-pair action composes by quotient and remainder.
@@ -424,13 +454,118 @@ proof -
       max 0 (int (length (reflected_physical_word 5 v))-int (length (five_point_two_word v)))" by (simp only: second_neg)
 qed
 
+text \<open>The original physical return also carries the ordered high
+inlet through every covered later phase.  Its demand shrinks by two cells
+per pair; the equality concerns the padded source face, not an unbounded
+return or a new physical halo beyond the issued source.\<close>
+
+corollary five_wake_six_pair_ordered_reissues:
+  fixes w suffix :: "nat list" and k T n j :: nat
+  assumes dec: "reflected_decimal w" and canonical: "reflected_trim_high w = w"
+    and source: "w = five_wake_issued 0 k (6+T) @ suffix"
+    and time: "n \<le> T" and index: "j < 2*(T-n)+2"
+    and wwidth: "4+2*T \<le> length w"
+    and vwidth: "4+2*T \<le> length ((five_point_two_word ^^ 6) w)"
+    and head: "take (4+2*T) (rev w) =
+      take (4+2*T) (rev ((five_point_two_word ^^ 6) w))"
+  shows "five_high_physical_face ((five_point_two_word ^^ n) w) (int j) =
+      five_high_physical_face ((five_point_two_word ^^ n)
+        ((five_point_two_word ^^ 6) w)) (int j)"
+    "\<exists>tail. (five_point_two_word ^^ n) w =
+      five_wake_issued (n mod 6) (k+n div 6) (T-n) @ tail"
+    "\<exists>tail. (five_point_two_word ^^ n) ((five_point_two_word ^^ 6) w) =
+      five_wake_issued (n mod 6) (Suc k+n div 6) (T-n) @ tail"
+    "0 \<le> int (2*T+1) - 1 + blank_minimum (blank_ledger_repeat n five_wake_clear_effect)"
+proof -
+  note issued = five_wake_six_pair_head_finite_reissue
+    [OF dec canonical source time wwidth vwidth head]
+  show "five_high_physical_face ((five_point_two_word ^^ n) w) (int j) =
+      five_high_physical_face ((five_point_two_word ^^ n)
+        ((five_point_two_word ^^ 6) w)) (int j)" by (rule issued(5)[OF index])
+  show "\<exists>tail. (five_point_two_word ^^ n) w =
+      five_wake_issued (n mod 6) (k+n div 6) (T-n) @ tail" by (rule issued(6))
+  show "\<exists>tail. (five_point_two_word ^^ n) ((five_point_two_word ^^ 6) w) =
+      five_wake_issued (n mod 6) (Suc k+n div 6) (T-n) @ tail" by (rule issued(3))
+  show "0 \<le> int (2*T+1) - 1 + blank_minimum (blank_ledger_repeat n five_wake_clear_effect)"
+    by (rule issued(4))
+qed
+
+definition five_wake_tick_channels :: "nat list \<Rightarrow> int list" where
+  "five_wake_tick_channels u = [int (length (reflected_physical_word 5 u))-int (length u),
+      int (length (five_point_two_word u))-int (length (reflected_physical_word 5 u)),
+      max 0 (int (length (reflected_physical_word 5 u))-int (length u)),
+      max 0 (int (length u)-int (length (reflected_physical_word 5 u))),
+      max 0 (int (length (five_point_two_word u))-int (length (reflected_physical_word 5 u))),
+      max 0 (int (length (reflected_physical_word 5 u))-int (length (five_point_two_word u)))]"
+
+corollary five_wake_funded_ordered_port_response:
+  fixes w suffix :: "nat list" and k T n :: nat
+  assumes dec: "reflected_decimal w" and canonical: "reflected_trim_high w = w"
+    and source: "w = five_wake_issued 0 k (6+T) @ suffix"
+    and time: "n < T"
+    and wwidth: "4+2*T \<le> length w"
+    and vwidth: "4+2*T \<le> length ((five_point_two_word ^^ 6) w)"
+    and head: "take (4+2*T) (rev w) =
+      take (4+2*T) (rev ((five_point_two_word ^^ 6) w))"
+  defines "u \<equiv> (five_point_two_word ^^ n) w"
+    and "v \<equiv> (five_point_two_word ^^ n) ((five_point_two_word ^^ 6) w)"
+  shows "reflected_padded_source u 0 = reflected_padded_source v 0"
+    "reflected_padded_source u 1 = reflected_padded_source v 1"
+    "five_high_face_trim (five_high_physical_face u) = five_high_face_trim (five_high_physical_face v)"
+    "five_high_face_step (five_high_physical_face u) 0 = five_high_face_step (five_high_physical_face v) 0"
+    "five_high_face_step (five_high_physical_face u) 1 = five_high_face_step (five_high_physical_face v) 1"
+    "five_wake_tick_channels u = five_wake_tick_channels v"
+proof -
+  have before: "n \<le> T" using time by arith
+  have index: "j < 2*(T-n)+2" if "j < 4" for j :: nat using time that by arith
+  have high: "(five_high_physical_face u) (int j) = (five_high_physical_face v) (int j)" if "j < 4" for j :: nat
+    using five_wake_six_pair_ordered_reissues(1)
+      [OF dec canonical source before index[OF that] wwidth vwidth head]
+    by (simp only: u_def v_def)
+  have same: "(five_high_physical_face u) x = (five_high_physical_face v) x" if "-2 \<le> x" "x \<le> int (2::nat)+1" for x :: int
+  proof (cases "x < 0")
+    case True
+    then show ?thesis by (simp add: five_high_physical_face_def fringe_cell_def)
+  next
+    case False
+    have nonneg: "0 \<le> x" using False by arith
+    have cast: "int (nat x) = x" using nonneg by simp
+    have bound: "nat x < 4" using that(2) cast by linarith
+    show ?thesis using high[OF bound] nonneg by simp
+  qed
+  have size: "2 \<le> (2::nat)" by simp
+  have low0: "0 \<le> (0::int)" and high0: "(0::int) < int (2::nat)" by simp_all
+  have low1: "0 \<le> (1::int)" and high1: "(1::int) < int (2::nat)" by simp_all
+  note response0 = five_high_ordered_demand_congruence[OF size same low0 high0]
+  note response1 = five_high_ordered_demand_congruence[OF size same low1 high1]
+  have zero: "(0::nat) < 4" by simp
+  note issued = five_wake_six_pair_ordered_reissues
+    [OF dec canonical source before index[OF zero] wwidth vwidth head]
+  obtain us where us: "u = five_wake_issued (n mod 6) (k+n div 6) (T-n) @ us"
+    using issued(2) by (simp only: u_def; blast)
+  obtain vs where vs: "v = five_wake_issued (n mod 6) (Suc k+n div 6) (T-n) @ vs"
+    using issued(3) by (simp only: v_def; blast)
+  have phase: "n mod 6 < 6" by simp
+  note low = five_wake_same_phase_low_port[OF phase us vs]
+  show "reflected_padded_source u 0 = reflected_padded_source v 0" by (rule conjunct1[OF low])
+  show "reflected_padded_source u 1 = reflected_padded_source v 1" by (rule conjunct2[OF low])
+  show "five_high_face_trim (five_high_physical_face u) = five_high_face_trim (five_high_physical_face v)" by (rule response0(1))
+  show "five_high_face_step (five_high_physical_face u) 0 = five_high_face_step (five_high_physical_face v) 0" by (rule response0(2))
+  show "five_high_face_step (five_high_physical_face u) 1 = five_high_face_step (five_high_physical_face v) 1" by (rule response1(2))
+  note effects = five_wake_six_pair_individual_width_effects
+    [OF dec canonical source time wwidth vwidth head]
+  show "five_wake_tick_channels u = five_wake_tick_channels v"
+    by (simp only: five_wake_tick_channels_def u_def v_def effects)
+qed
+
 ML \<open>
   val checked = @{thms five_wake_ordered_width_transport five_wake_checked_head_finite_reissue
     five_wake_six_pair_head_finite_reissue five_six_width_quotient_remainder five_wake_six_pair_width_step
     five_wake_six_pair_width_quotient_remainder five_six_pair_effects_periodic
     five_wake_six_pair_effects_periodic five_wake_same_phase_low_port
     five_wake_same_phase_first_width five_wake_iterated_pair_decimal
-    five_wake_six_pair_individual_width_effects};
+    five_wake_six_pair_individual_width_effects five_wake_six_pair_ordered_reissues
+    five_wake_funded_ordered_port_response};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Untrusted ordered wake width transport";
 \<close>
