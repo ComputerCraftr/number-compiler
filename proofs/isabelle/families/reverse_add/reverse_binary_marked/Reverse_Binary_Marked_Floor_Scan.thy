@@ -627,6 +627,182 @@ proof -
   show ?thesis using scaled exact budget by simp
 qed
 
+text \<open>These exact threshold tests match the rational and affine-root
+arithmetic used to choose the marked third output. They concern the source
+values, not Python execution, bounds checking, or band extraction.\<close>
+
+lemma binary_marked_nonnegative_square_guard:
+  fixes u v :: real
+  assumes nonnegative: "0 \<le> v"
+  shows "u \<le> v \<longleftrightarrow> (u \<le> 0 \<or> u^2 \<le> v^2)"
+proof (cases "u \<le> 0")
+  case True
+  with nonnegative show ?thesis by auto
+next
+  case False
+  then have pos: "0 \<le> u" by simp
+  show ?thesis using False nonnegative pos by (auto intro: power_mono power2_le_imp_le)
+qed
+
+lemma binary_marked_fraction_threshold:
+  fixes n d :: int
+  assumes positive: "0 < d"
+  shows "(3/2::real) \<le> of_int n / of_int d \<longleftrightarrow> 3*d \<le> 2*n"
+proof -
+  have dpos: "0 < (of_int d::real)" using positive by simp
+  have real_guard: "(3/2::real) \<le> of_int n / of_int d \<longleftrightarrow>
+      3*(of_int d::real) \<le> 2*of_int n"
+    by (simp only: pos_le_divide_eq[OF dpos]; linarith)
+  have cast_guard: "(3*(of_int d::real) \<le> 2*of_int n) \<longleftrightarrow> 3*d \<le> 2*n"
+  proof -
+    have "((of_int (3*d)::real) \<le> of_int (2*n)) \<longleftrightarrow> 3*d \<le> 2*n"
+      by (rule of_int_le_iff)
+    then show ?thesis by (simp only: of_int_mult of_int_numeral)
+  qed
+  show ?thesis using real_guard cast_guard by blast
+qed
+
+lemma binary_marked_fraction_root_threshold:
+  fixes n d :: int
+  assumes numerator: "0 \<le> n" and denominator: "0 < d"
+  shows "(3/2::real) \<le> sqrt (of_int n/of_int d) \<longleftrightarrow> 9*d \<le> 4*n"
+proof -
+  have dpos: "0 < (of_int d::real)" using denominator by simp
+  have nnonnegative: "0 \<le> (of_int n::real)" using numerator by simp
+  have ratio: "0 \<le> (of_int n::real)/of_int d" using dpos nnonnegative by simp
+  have sqrt_nonnegative: "0 \<le> sqrt ((of_int n::real)/of_int d)" by (rule real_sqrt_ge_zero[OF ratio])
+  have square_guard: "(3/2::real) \<le> sqrt (of_int n/of_int d) \<longleftrightarrow>
+      (3/2::real)^2 \<le> (sqrt (of_int n/of_int d))^2"
+    using binary_marked_nonnegative_square_guard
+      [where u="(3/2::real)" and v="sqrt (of_int n/of_int d)", OF sqrt_nonnegative] by simp
+  have real_guard: "(9/4::real) \<le> of_int n / of_int d \<longleftrightarrow>
+      9*(of_int d::real) \<le> 4*of_int n"
+    by (simp only: pos_le_divide_eq[OF dpos]; linarith)
+  have square_value: "(3/2::real)^2 = 9/4" by (simp add: power_divide)
+  have root_square: "(sqrt ((of_int n::real)/of_int d))^2 = of_int n/of_int d"
+    by (rule real_sqrt_pow2[OF ratio])
+  have direct: "(3/2::real) \<le> sqrt (of_int n/of_int d) \<longleftrightarrow>
+      (9/4::real) \<le> of_int n/of_int d"
+    using square_guard square_value root_square by simp
+  have cast_guard: "(9*(of_int d::real) \<le> 4*of_int n) \<longleftrightarrow> 9*d \<le> 4*n"
+  proof -
+    have "((of_int (9*d)::real) \<le> of_int (4*n)) \<longleftrightarrow> 9*d \<le> 4*n"
+      by (rule of_int_le_iff)
+    then show ?thesis by (simp only: of_int_mult of_int_numeral)
+  qed
+  show ?thesis using direct real_guard cast_guard by blast
+qed
+
+lemma binary_marked_affine_root_threshold:
+  fixes a b c d :: int
+  assumes b: "0 \<le> b" and c: "0 \<le> c" and d: "0 < d"
+  shows "(3/2::real) \<le> (of_int a + of_int b * sqrt (of_int c)) / of_int d \<longleftrightarrow>
+    (3*d-2*a \<le> 0 \<or> (3*d-2*a)^2 \<le> 4*b*b*c)"
+proof -
+  let ?B = "3*d-2*a"
+  let ?V = "2*(of_int b::real)*sqrt (of_int c)"
+  have dpos: "0 < (of_int d::real)" using d by simp
+  have vnonnegative: "0 \<le> ?V" using b c by simp
+  have root_square: "(sqrt (of_int c::real))^2 = of_int c" using c by simp
+  have vsquare: "?V^2 = (of_int (4*b*b*c)::real)"
+  proof -
+    have "?V^2 = 4*(of_int b::real)^2*(sqrt (of_int c::real))^2"
+      by (simp add: power_mult_distrib)
+    also have "... = (of_int (4*b*b*c)::real)"
+      by (subst root_square) (simp only: of_int_mult of_int_numeral power2_eq_square mult.assoc)
+    finally show ?thesis .
+  qed
+  have scalar_reals: "(3/2::real) \<le> (A+R)/D \<longleftrightarrow> 3*D-2*A \<le> 2*R"
+    if "0 < D" for A R D :: real
+  proof -
+    have divide: "(3/2::real) \<le> (A+R)/D \<longleftrightarrow> (3/2)*D \<le> A+R"
+      by (rule pos_le_divide_eq[OF that])
+    show ?thesis using divide by linarith
+  qed
+  have cast_B: "(of_int ?B::real) = 3*of_int d-2*of_int a"
+    by (simp only: of_int_diff of_int_mult of_int_numeral)
+  have scalar: "(3/2::real) \<le> (of_int a + of_int b*sqrt (of_int c))/of_int d
+      \<longleftrightarrow> (of_int ?B::real) \<le> ?V"
+    using scalar_reals[OF dpos, where A="of_int a" and R="of_int b*sqrt (of_int c)"]
+    by (simp only: cast_B mult.assoc)
+  have integer_square: "((of_int (?B^2)::real) \<le> of_int (4*b*b*c)) \<longleftrightarrow>
+      ?B^2 \<le> 4*b*b*c" by (rule of_int_le_iff)
+  have square_cast: "((of_int ?B::real)^2 \<le> ?V^2) \<longleftrightarrow> ?B^2 \<le> 4*b*b*c"
+    using integer_square by (simp only: vsquare of_int_power)
+  have sign_cast: "((of_int ?B::real) \<le> 0) \<longleftrightarrow> ?B \<le> 0" by (simp only: of_int_le_0_iff)
+  note square_guard = binary_marked_nonnegative_square_guard[where u="of_int ?B" and v="?V", OF vnonnegative]
+  show ?thesis using scalar square_guard square_cast sign_cast by blast
+qed
+
+corollary binary_marked_affine_root_third_guard:
+  fixes a b c d :: int and x :: real
+  assumes b: "0 \<le> b" and c: "0 \<le> c" and d: "0 < d"
+    and source: "x = (of_int a + of_int b*sqrt (of_int c))/of_int d"
+  shows "(if x-1 < 1/2 then (5*x-3)/2 else 3*x) =
+    (if 3*d-2*a \<le> 0 \<or> (3*d-2*a)^2 \<le> 4*b*b*c then 3*x else (5*x-3)/2)"
+proof -
+  have test: "(3/2::real) \<le> x \<longleftrightarrow>
+      (3*d-2*a \<le> 0 \<or> (3*d-2*a)^2 \<le> 4*b*b*c)"
+    unfolding source by (rule binary_marked_affine_root_threshold[OF b c d])
+  have lower: "x-1 < 1/2 \<longleftrightarrow> \<not> (3/2 \<le> x)" by linarith
+  show ?thesis
+  proof (cases "x-1 < 1/2")
+    case True
+    have low: "\<not> (3*d-2*a \<le> 0 \<or> (3*d-2*a)^2 \<le> 4*b*b*c)"
+      using lower test True by blast
+    show ?thesis by (simp only: if_P[OF True] if_not_P[OF low])
+  next
+    case False
+    have high: "3*d-2*a \<le> 0 \<or> (3*d-2*a)^2 \<le> 4*b*b*c"
+      using lower test False by blast
+    show ?thesis by (simp only: if_not_P[OF False] if_P[OF high])
+  qed
+qed
+
+text \<open>The guarded result is the actual floor-prefix third-limit theorem
+with its limiting branch rewritten by the exact affine-root source test.
+The theorem does not identify the executable implementation or its budgets.\<close>
+
+theorem binary_marked_affine_root_floor_third_limit:
+  fixes a b c d :: int and x :: real and wide :: bool
+  assumes b: "0 \<le> b" and c: "0 \<le> c" and d: "0 < d"
+    and source: "x = (of_int a + of_int b*sqrt (of_int c))/of_int d"
+    and range: "1 < x" "x < 2"
+  obtains offset digit tail where
+    "\<And>n. digit n=0 \<or> digit n=1"
+    "\<And>n. set (tail n) \<subseteq> {0,1}"
+    "\<And>n. length (tail n)=n+offset"
+    "\<And>n. binary_coefficient_value (rev (digit n#tail n)) =
+      \<lfloor>(2::real)^(Suc (n+offset))*(x-1)\<rfloor>"
+    "((\<lambda>n.
+      let scale=(2::real)^(Suc (n+offset));
+          prefix=of_int (binary_coefficient_value (rev (digit n#tail n)));
+          backward=of_int (binary_coefficient_value (digit n#tail n));
+          denominator=(if wide then 4*scale*scale-1 else 2*scale*scale-1);
+          numerator=(if wide then 4*scale*prefix else 2*scale*prefix);
+          reflected=of_int (binary_coefficient_value
+            (if wide then (tail n@[0]) @ rev (digit n#tail n) @ [0,digit n]
+             else tail n @ rev (digit n#tail n) @ [0,digit n]))
+      in binary_periodic_marked_step (if digit n=0 then 1 else 2)
+          (1+2*(numerator/denominator)+4*(backward/denominator))
+          (reflected/denominator)) \<longlongrightarrow>
+      (if 3*d-2*a \<le> 0 \<or> (3*d-2*a)^2 \<le> 4*b*b*c then 3*x else (5*x-3)/2)) sequentially"
+proof -
+  have positive: "0 < x-1" and below: "x-1 < 1" using range by linarith+
+  have reconstruct: "1+(x-1) = x" by simp
+  have branch: "(if x-1 < 1/2 then (5*(1+(x-1))-3)/2 else 3*(1+(x-1))) =
+      (if 3*d-2*a \<le> 0 \<or> (3*d-2*a)^2 \<le> 4*b*b*c then 3*x else (5*x-3)/2)"
+    by (simp only: reconstruct binary_marked_affine_root_third_guard[OF b c d source])
+  show thesis
+    apply (rule binary_marked_floor_source_third_limit[where wide=wide, OF positive below])
+    apply (rule that)
+        apply assumption
+       apply assumption
+      apply assumption
+     apply assumption
+    by (simp only: branch)
+qed
+
 ML \<open>
   val checked = @{thms binary_marked_floor_word_period_scan binary_marked_floor_period_scan_exists
     binary_marked_factor_scan.simps binary_marked_factor_scan_exact
@@ -637,7 +813,9 @@ ML \<open>
     binary_marked_complement_word_sum binary_marked_complement_mirror_successor
     binary_marked_complement_reduced_second binary_marked_period_scan_sound
     binary_marked_period_remainder_iter binary_marked_period_scan_exact_budget
-    binary_marked_prefixed_scan_exact_budget};
+    binary_marked_prefixed_scan_exact_budget binary_marked_nonnegative_square_guard
+    binary_marked_fraction_threshold binary_marked_fraction_root_threshold binary_marked_affine_root_threshold
+    binary_marked_affine_root_third_guard binary_marked_affine_root_floor_third_limit};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Untrusted marked floor period scan";
 \<close>
