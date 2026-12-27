@@ -141,9 +141,46 @@ proof -
   qed
 qed
 
+text \<open>The twelve physical ticks use the even inlet: E on the
+actual source, five unnormalized H actions, then the shared physical emit.
+This establishes the mathematical word-level endpoint, not an equivalence
+for an SLP or native implementation of that action.\<close>
+
+theorem five_wake_six_pair_reflected_h_endpoint:
+  fixes w suffix :: "nat list" and k T :: nat
+  assumes dec: "reflected_decimal w"
+    and source: "w = five_wake_issued 0 k (6+T) @ suffix"
+  shows "(five_point_two_word ^^ 6) w =
+      reflected_emit 5 (reflected_padded_H_iter 5 5 (reflected_padded_E 5 w))"
+    "\<exists>tail. reflected_emit 5 (reflected_padded_H_iter 5 5 (reflected_padded_E 5 w)) =
+      five_wake_issued 0 (Suc k) T @ tail"
+proof -
+  have pair: "five_point_two_word = (reflected_physical_word 5 ^^ 2)"
+    by (rule ext) (simp add: five_point_two_word_def numeral_eq_Suc funpow.simps comp_apply)
+  have count: "(2::nat)*6 = 12" by simp
+  have clock: "(five_point_two_word ^^ 6) w = (reflected_physical_word 5 ^^ 12) w"
+    by (simp only: pair funpow_mult count)
+  have multiplier: "(5::nat) = 2 \<or> 5 = 5" by simp
+  have twelve: "2*(5::nat)+2 = 12" by simp
+  have endpoint: "(reflected_physical_word 5 ^^ 12) w =
+      reflected_emit 5 (reflected_padded_H_iter 5 5 (reflected_padded_E 5 w))"
+    using reflected_even_endpoint[OF multiplier dec, where k=5] by (simp only: twelve)
+  show "(five_point_two_word ^^ 6) w =
+      reflected_emit 5 (reflected_padded_H_iter 5 5 (reflected_padded_E 5 w))"
+    using clock endpoint by simp
+  have budget: "6 \<le> 6+T" by simp
+  have issued: "\<exists>tail. (five_point_two_word ^^ 6) w =
+      five_wake_issued 0 (Suc k) T @ tail"
+    using five_wake_six_pair_source_reissue[OF dec source budget] by simp
+  show "\<exists>tail. reflected_emit 5 (reflected_padded_H_iter 5 5 (reflected_padded_E 5 w)) =
+      five_wake_issued 0 (Suc k) T @ tail"
+    using issued clock endpoint by simp
+qed
+
 ML \<open>
   val checked = @{thms five_high_face_step_shift five_high_face_shift_iterate
-    five_high_canonical_nonzero five_high_shift_preserves_anchor five_wake_no_pure_translated_return};
+    five_high_canonical_nonzero five_high_shift_preserves_anchor five_wake_no_pure_translated_return
+    five_wake_six_pair_reflected_h_endpoint};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Untrusted translated wake seam";
 \<close>
