@@ -1240,6 +1240,26 @@ compact replay review and completion. Verify the compact evidence later with
 `--verify-replay REVIEW --completion COMPLETION`; this does not need either
 wheel and never establishes current acceptance. Future reuse requires a fresh
 rebuild and validation; the original wheel bytes are not reconstructed.
+After a completed replay retirement, `--verify-replay REPLAY-REVIEW
+--completion REPLAY-COMPLETION --receipt COMPACT-INDEX` checks the complete
+history and streamed inventory and writes a compact immutable index. Verify the
+compact index with `--verify-replay COMPACT-INDEX --completion
+REPLAY-COMPLETION`; it never grants current acceptance. The index retains the
+original review and inventory hashes, relation counts, source/lock identities,
+member digest and required smoke and completion bindings.
+
+A separate `--plan BULKY-RECORD --recovery ARCHIVE --prior-review
+COMPACT-INDEX --receipt PREDETERMINED-REVIEW` may review either the original
+functional review or the streamed inventory. The index specifies each exact
+review and completion destination. The candidate-scoped scan checks aliases,
+references and live processes, streams unresolved references for reconciliation,
+and refuses direct consumers. Apply uses the existing `--apply` interface and
+requires acknowledgement for unresolved external references. Each removal
+requires its own completed record; a missing bulky record without that record
+invalidates compact verification. Retain the compact index, both replay
+completion records, recovery report, smoke, and any compact-retirement reviews
+and completions. No wheel or source receipt becomes a live acceptance.
+
 A missing, empty or unreadable completion record means the operation did not
 finish. Retain the review and investigate the remaining originals. A future
 acceptance requires the current installation and wheel. Rebuild from the

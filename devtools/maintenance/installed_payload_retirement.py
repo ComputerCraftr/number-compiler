@@ -911,23 +911,9 @@ def main() -> int:
     options = parser.parse_args()
     root = repository_root()
     if options.verify_replay:
-        if options.completion is None or any(
-            (
-                options.receipt,
-                options.prior_review,
-                options.prior_completion,
-                options.prior_index,
-                options.recovery,
-                options.rebuilt,
-                options.acknowledge_external_references,
-            )
-        ):
-            parser.error("--verify-replay requires only --completion")
-        from devtools.maintenance import replay_wheel_retirement
+        from devtools.maintenance import compact_replay_retirement
 
-        result = replay_wheel_retirement.verify_completion(
-            root, options.verify_replay, options.completion
-        )
+        result = compact_replay_retirement.verify_dispatch(root, options, parser)
     elif options.plan:
         if (
             options.receipt is None
@@ -963,18 +949,21 @@ def main() -> int:
         if kind in (
             "historical-functional-wheel-retirement",
             "historical-replay-wheel-retirement",
+            "historical-compact-record-retirement",
         ):
             from devtools.maintenance import (
+                compact_replay_retirement,
                 functional_wheel_retirement,
                 replay_wheel_retirement,
             )
 
-            handler = (
-                replay_wheel_retirement
-                if kind == "historical-replay-wheel-retirement"
-                else functional_wheel_retirement
-            )
-            result = handler.apply(
+            if kind == "historical-compact-record-retirement":
+                handler = compact_replay_retirement.apply_cleanup
+            elif kind == "historical-replay-wheel-retirement":
+                handler = replay_wheel_retirement.apply
+            else:
+                handler = functional_wheel_retirement.apply
+            result = handler(
                 root,
                 options.apply,
                 options.completion,

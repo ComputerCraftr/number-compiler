@@ -1,5 +1,6 @@
 """Check functional pure-wheel recovery binds its real build artifacts."""
 
+import argparse
 import base64
 import csv
 import hashlib
@@ -9,6 +10,7 @@ import os
 import stat
 import sys
 import zipfile
+from collections.abc import Callable
 from pathlib import Path
 from typing import cast
 
@@ -426,6 +428,8 @@ def test_replay_cleanup_archive_rejects_reference_and_alias(tmp_path: Path) -> N
     wheel = archive / "replay.whl"
     wheel.write_bytes(b"generated")
     assert replay.archive_references(repository, archive, wheel, {})["groups"] == {}
+    with pytest.raises(ValueError, match="outside scanned evidence"):
+        replay.archive_references(repository, tmp_path, wheel, {}, roots=(repository,))
     reference = archive / "consumer.txt"
     reference.write_text(str(wheel))
     with pytest.raises(ValueError, match="references recovery wheel"):
@@ -576,6 +580,128 @@ def test_replay_cleanup_revalidates_and_retires_only_generated_wheel(
     )
     assert checked["valid_acceptance"] is False
     assert checked["fresh_validation_required"] is True
+    from devtools.maintenance import compact_replay_retirement as compact
+
+    compact_index = outside / "compact.json"
+    replay_options = argparse.Namespace(
+        verify_replay=receipt,
+        completion=outside / "replay-completion.json",
+        receipt=compact_index,
+        prior_review=None,
+        prior_completion=None,
+        prior_index=None,
+        recovery=None,
+        rebuilt=None,
+        acknowledge_external_references=False,
+    )
+    summary = compact.verify_dispatch(root, replay_options, argparse.ArgumentParser())
+    assert summary["valid_acceptance"] is False
+    assert summary["fresh_validation_required"] is True
+    assert summary["member_digest"] == checked["member_digest"]
+    verified_inventory = inventory_file.read_bytes()
+    inventory_file.chmod(0o600)
+    inventory_file.write_bytes(verified_inventory + b"tamper")
+    with pytest.raises(ValueError, match="bulky replay evidence changed"):
+        compact.verify(root, compact_index)
+    inventory_file.write_bytes(verified_inventory)
+    inventory_file.chmod(0o400)
+    original_compact = compact_index.read_bytes()
+    forged = json.loads(original_compact)
+    forged["historical_dependency_groups"] = {}
+    compact_index.chmod(0o600)
+    compact_index.write_text(json.dumps(forged))
+    with pytest.raises(ValueError, match="historical projection differs"):
+        compact.verify(root, compact_index)
+    compact_index.write_bytes(original_compact)
+    compact_index.chmod(0o400)
+    # A missing bulky record without its own completed retirement is refused.
+    original_inventory = inventory_file.read_bytes()
+    inventory_file.unlink()
+    with pytest.raises((ValueError, FileNotFoundError)):
+        compact.verify(root, compact_index)
+    inventory_file.write_bytes(original_inventory)
+
+    def checked_inventory(
+        repository: Path,
+        archive: Path,
+        target: Path,
+        evidence: dict[Path, str],
+        *,
+        roots: tuple[Path, ...],
+        emit: Callable[[dict[str, object]], None] | None = None,
+    ) -> dict[str, object]:
+        assert repository == root and target in (inventory_file, review)
+        assert roots == tuple(sorted((tmp_path, outside)))
+        assert archive == tmp_path.parent and evidence
+        return {
+            "groups": {"unavailable": {"count": 1, "digest": "0" * 64}},
+            "inventory_sha256": "fixture-scan",
+        }
+
+    monkeypatch.setattr(replay, "archive_references", checked_inventory)
+    unexpected = compact_index.with_name(compact_index.name + ".inventory.review.json")
+    unexpected.write_text("unexpected")
+    with pytest.raises(ValueError, match="unexpected compact retirement record"):
+        compact.plan_cleanup(root, compact_index, inventory_file)
+    unexpected.unlink()
+    for field, target in (("inventory", inventory_file), ("historical_review", review)):
+
+        def compact_live_process(
+            scope: Path,
+            *,
+            held_directory: tuple[int, Path] | None = None,
+            target_file: Path = target,
+        ) -> tuple[str, ...]:
+            return (target_file.relative_to(scope).as_posix(),)
+
+        with monkeypatch.context() as patcher:
+            patcher.setattr(retirement, "inspect_paths_in_use", compact_live_process)
+            with pytest.raises(ValueError, match="live process"):
+                compact.plan_cleanup(root, compact_index, target)
+        reviewed = compact_index.with_name(
+            compact_index.name + "." + field + ".review.json"
+        )
+        plan_options = argparse.Namespace(
+            plan=target,
+            recovery=tmp_path,
+            prior_review=compact_index,
+            prior_completion=None,
+            prior_index=None,
+            rebuilt=None,
+            receipt=reviewed,
+        )
+        replay.plan_dispatch(root, plan_options, argparse.ArgumentParser())
+        completed_record = compact_index.with_name(
+            compact_index.name + "." + field + ".completion.json"
+        )
+        with pytest.raises(ValueError, match="reconciliation acknowledgement"):
+            compact.apply_cleanup(root, reviewed, completed_record)
+        compact.apply_cleanup(
+            root, reviewed, completed_record, acknowledge_external=True
+        )
+        assert not target.exists()
+        assert compact.verify(root, compact_index) == checked
+    replay_options.verify_replay = compact_index
+    replay_options.receipt = None
+    assert (
+        compact.verify_dispatch(root, replay_options, argparse.ArgumentParser())
+        == checked
+    )
+    manifest_path = (
+        root
+        / "results"
+        / str(json.loads(finished.read_text())["target"]).split("/package-pure/")[0]
+        / "manifest.json"
+    )
+    manifest_bytes = manifest_path.read_bytes()
+    manifest_path.write_bytes(manifest_bytes + b" ")
+    with pytest.raises(ValueError, match="evidence changed"):
+        compact.verify(root, compact_index)
+    manifest_path.write_bytes(manifest_bytes)
     recovery.write_text("{}")
     with pytest.raises(ValueError, match="evidence changed"):
+        compact.verify(root, compact_index)
+    # The original verifier also refuses missing evidence.
+
+    with pytest.raises((ValueError, FileNotFoundError)):
         replay.verify_completion(root, receipt, outside / "replay-completion.json")

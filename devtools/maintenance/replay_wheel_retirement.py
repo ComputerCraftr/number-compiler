@@ -41,6 +41,7 @@ def archive_references(
     evidence: dict[Path, str],
     *,
     emit: Callable[[dict[str, object]], None] | None = None,
+    roots: tuple[Path, ...] | None = None,
 ) -> dict[str, object]:
     """Inventory links and reject unreviewed references without following links."""
     from devtools.maintenance import installed_payload_retirement as owner
@@ -75,7 +76,18 @@ def archive_references(
     def fail(error: OSError) -> None:
         raise error
 
-    for root, dirs, files in os.walk(archive, followlinks=False, onerror=fail):
+    selected = (archive,) if roots is None else roots
+    if not any(target.is_relative_to(folder) for folder in selected):
+        raise ValueError("target outside scanned evidence roots")
+    for folder in selected:
+        if (
+            folder.resolve(strict=True) != folder
+            or not folder.is_dir()
+            or not folder.is_relative_to(archive)
+        ):
+            raise ValueError("invalid evidence root")
+    walks = (os.walk(folder, followlinks=False, onerror=fail) for folder in selected)
+    for root, dirs, files in (entry for walk in walks for entry in walk):
         dirs.sort()
         for name in sorted(dirs + files):
             path = Path(root) / name
@@ -95,7 +107,7 @@ def archive_references(
                     else "unscanned_directory"
                     if path.is_dir()
                     else "unscanned_external"
-                    if not resolved.is_relative_to(archive)
+                    if not any(resolved.is_relative_to(folder) for folder in selected)
                     else "internal_file"
                 )
                 record(
@@ -505,6 +517,35 @@ def plan_dispatch(
         installed_payload_retirement,
     )
 
+    if (
+        options.prior_review is not None
+        and installed_payload_retirement.read_receipt(options.prior_review).get("kind")
+        == "historical-compact-replay"
+    ):
+        from devtools.maintenance import compact_replay_retirement
+
+        compact = installed_payload_retirement.read_receipt(options.prior_review)
+        if (
+            options.recovery is None
+            or not options.recovery.is_dir()
+            or options.recovery.resolve() != Path(str(compact.get("archive")))
+            or options.rebuilt is not None
+            or options.prior_completion is not None
+            or options.prior_index is not None
+        ):
+            parser.error(
+                "compact record review requires only its archive and compact index"
+            )
+        field = (
+            "inventory"
+            if str(options.plan.absolute()) == compact.get("inventory_path")
+            else "historical_review"
+        )
+        if compact.get(field + "_retirement_review") != str(options.receipt.absolute()):
+            parser.error("compact record review destination differs")
+        return compact_replay_retirement.plan_cleanup(
+            repository, options.prior_review, options.plan
+        )
     if (
         options.recovery is not None
         and options.recovery.is_dir()
