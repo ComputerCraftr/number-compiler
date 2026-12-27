@@ -36,15 +36,15 @@ _RUN = re.compile(r"[0-9]{8}T[0-9]{6}Z-[0-9a-f]{32}\Z")
 _RECEIPT_SUFFIXES = frozenset({".json", ".jsonl", ".log", ".txt", ".xml"})
 
 
-def _sha(path: Path) -> str:
+def regular_file_sha256(path: Path) -> str:
     if path.is_symlink() or not path.is_file():
         raise ValueError(f"missing or linked required original: {path}")
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def _json(path: Path) -> dict[str, object]:
-    _sha(path)
+def read_receipt(path: Path) -> dict[str, object]:
+    regular_file_sha256(path)
     data: object = json.loads(path.read_text(encoding="utf-8"))
     mapping = string_keyed_mapping(data)
     if type(data) is not dict or mapping is None:
@@ -142,7 +142,7 @@ def _receipt_dependencies(
         if len(matches) != 1 or set(matches[0]) != {"path", "commit", "nodes"}:
             return False
         source = string_keyed_mapping(
-            _json(run / "manifest.json").get("git_source_before")
+            read_receipt(run / "manifest.json").get("git_source_before")
         )
         nodes = matches[0].get("nodes")
         if (
@@ -164,12 +164,12 @@ def _receipt_dependencies(
             found.append(
                 {
                     "path": input_path.relative_to(results).as_posix(),
-                    "sha256": _sha(input_path),
+                    "sha256": regular_file_sha256(input_path),
                     "relation": "retained_timing_input",
                 }
             )
             if input_path.parent == run and input_path.suffix == ".json":
-                report = _json(input_path)
+                report = read_receipt(input_path)
                 markers = report.get("worker_active_paths", [])
                 if not is_object_list_instance(markers) or type(markers) is not list:
                     raise ValueError("timing marker list is malformed")
@@ -186,7 +186,7 @@ def _receipt_dependencies(
                         found.append(
                             {
                                 "path": marker.relative_to(results).as_posix(),
-                                "sha256": _sha(marker),
+                                "sha256": regular_file_sha256(marker),
                                 "relation": "retained_timing_marker",
                             }
                         )
@@ -281,8 +281,8 @@ def _receipt_dependencies(
     return sorted(found, key=lambda item: (str(item["path"]), str(item["relation"])))
 
 
-def _tree_records(
-    results: Path, target: Path, wheel: Path
+def wheel_tree_records(
+    results: Path, target: Path, wheel: Path, *, package: str = "number_compiler"
 ) -> tuple[list[dict[str, object]], int]:
     """Match every retained original to the verified wheel or source-backed pyc."""
     records = inventory_files(results, target)
@@ -304,9 +304,9 @@ def _tree_records(
     with zipfile.ZipFile(wheel) as archive:
         members: dict[str, zipfile.ZipInfo] = {}
         for info in archive.infolist():
-            if not info.filename.startswith("number_compiler/") or info.is_dir():
+            if not info.filename.startswith(package + "/") or info.is_dir():
                 continue
-            name = info.filename.removeprefix("number_compiler/")
+            name = info.filename.removeprefix(package + "/")
             if (
                 not name
                 or ".." in Path(name).parts
@@ -319,7 +319,7 @@ def _tree_records(
         if not members or set(members) != set(package_files):
             raise ValueError("installed originals differ from retained wheel members")
         for name, info in members.items():
-            if hashlib.sha256(archive.read(info)).hexdigest() != _sha(
+            if hashlib.sha256(archive.read(info)).hexdigest() != regular_file_sha256(
                 package_files[name]
             ):
                 raise ValueError(f"installed original differs from wheel: {name}")
@@ -342,7 +342,13 @@ def _tree_records(
 
 
 def snapshot(
-    repository: Path, target: Path, *, lease_fd: int | None = None
+    repository: Path,
+    target: Path,
+    *,
+    lease_fd: int | None = None,
+    prior_review: Path | None = None,
+    prior_completion: Path | None = None,
+    prior_index: Path | None = None,
 ) -> dict[str, object]:
     """Create a read-only, fail-closed description of one eligible tree."""
     repository_input = repository.absolute()
@@ -371,9 +377,22 @@ def snapshot(
         or parts[7] != "lib"
         or not re.fullmatch(r"python[0-9]+\.[0-9]+", parts[8])
         or parts[9] != "site-packages"
-        or parts[10] != "number_compiler"
+        or parts[10] not in {"number_compiler", "pip"}
     ):
         raise ValueError("target is not a known installed package tree")
+    pip_copy = parts[10] == "pip"
+    if pip_copy and (
+        prior_review is None or prior_completion is None or prior_index is None
+    ):
+        raise ValueError(
+            "pip retirement requires its prior review, completion and index"
+        )
+    if not pip_copy and (
+        prior_review is not None
+        or prior_completion is not None
+        or prior_index is not None
+    ):
+        raise ValueError("prior retirement records apply only to pip")
     if subprocess.check_output(
         ["git", "ls-files", "--", "results"], cwd=repository, timeout=30
     ):
@@ -402,7 +421,7 @@ def snapshot(
     ):
         raise ValueError("a live process references this run")
     manifest_path = run / "manifest.json"
-    manifest = _json(manifest_path)
+    manifest = read_receipt(manifest_path)
     source_value = manifest.get("git_source_before")
     source = string_keyed_mapping(source_value)
     if (
@@ -463,7 +482,7 @@ def snapshot(
         raise ValueError("source lock identity is unavailable")
     release = run / parts[2] / "checks" / "package_release"
     verification_path = release / "verification.json"
-    verification = _json(verification_path)
+    verification = read_receipt(verification_path)
     wheel_name = verification.get("wheel")
     if (
         type(wheel_name) is not str
@@ -472,7 +491,7 @@ def snapshot(
     ):
         raise ValueError("wheel identity is unavailable")
     wheel = release / wheel_name
-    wheel_sha = _sha(wheel)
+    wheel_sha = regular_file_sha256(wheel)
     if verification.get("wheel_sha256") != wheel_sha:
         raise ValueError("current wheel digest does not match its receipt")
     installed_python = verification.get("installed_python")
@@ -482,7 +501,8 @@ def snapshot(
         type(installed_python) is not str
         or type(smoke_value) is not dict
         or smoke is None
-        or smoke.get("installed_path") != str(target / "__init__.py")
+        or smoke.get("installed_path")
+        != str(target.parent / "number_compiler" / "__init__.py")
     ):
         raise ValueError("installed package binding differs")
     interpreter = Path(installed_python)
@@ -490,11 +510,11 @@ def snapshot(
     if (
         not interpreter.is_relative_to(environment / "bin")
         or not interpreter.exists()
-        or not (target / "__init__.py").is_file()
+        or (not pip_copy and not (target / "__init__.py").is_file())
     ):
         raise ValueError("current installed artifacts are missing")
     receipt_path = run / (parts[2] + ".json")
-    receipt = _json(receipt_path)
+    receipt = read_receipt(receipt_path)
     if (
         receipt.get("outcome") != "completed"
         or receipt.get("child_returncode") != 0
@@ -503,7 +523,7 @@ def snapshot(
     ):
         raise ValueError("package command receipt is incomplete")
     config = environment / "pyvenv.cfg"
-    config_sha = _sha(config)
+    config_sha = regular_file_sha256(config)
     config_text = config.read_text(encoding="utf-8")
     interpreter_target = interpreter.resolve(strict=True)
     values: dict[str, str] = {}
@@ -521,15 +541,41 @@ def snapshot(
         or not values.get("version")
     ):
         raise ValueError("installed interpreter does not match its environment")
-    interpreter_sha = _sha(interpreter_target)
-    records, bytecodes = _tree_records(results, target, wheel)
+    interpreter_sha = regular_file_sha256(interpreter_target)
+    pip_inputs: dict[str, object] | None = None
+    if pip_copy:
+        from devtools.maintenance.installed_pip_inputs import verify_pip_inputs
+
+        if prior_review is None or prior_completion is None or prior_index is None:
+            raise AssertionError("pip prior records were not admitted")
+        source_dict = dict(source)
+        pip_wheel, pip_inputs = verify_pip_inputs(
+            repository,
+            target,
+            prior_review,
+            prior_completion,
+            prior_index,
+            source_dict,
+            verification,
+            interpreter_target,
+            config,
+            manifest_path,
+            receipt_path,
+        )
+        records, bytecodes = wheel_tree_records(
+            results, target, pip_wheel, package="pip"
+        )
+    else:
+        records, bytecodes = wheel_tree_records(results, target, wheel)
     deps = _receipt_dependencies(results, run, target)
     tree_hash = hashlib.sha256(
         json.dumps(records, sort_keys=True, separators=(",", ":")).encode()
     ).hexdigest()
     return {
         "schema": 1,
-        "kind": "historical-installed-package-retirement",
+        "kind": "historical-installed-pip-retirement"
+        if pip_copy
+        else "historical-installed-package-retirement",
         "valid_acceptance": False,
         "repository": str(repository),
         "current_commit": current,
@@ -544,11 +590,11 @@ def snapshot(
         "run_outcome": manifest["outcome"],
         "evidence_mode": manifest["evidence_mode"],
         "finished_at": manifest["finished_at"],
-        "manifest_sha256": _sha(manifest_path),
-        "package_receipt_sha256": _sha(receipt_path),
+        "manifest_sha256": regular_file_sha256(manifest_path),
+        "package_receipt_sha256": regular_file_sha256(receipt_path),
         "package_command": receipt["command"],
         "package_outcome": receipt["outcome"],
-        "verification_sha256": _sha(verification_path),
+        "verification_sha256": regular_file_sha256(verification_path),
         "wheel": wheel.relative_to(results).as_posix(),
         "wheel_sha256": wheel_sha,
         "installed_python": installed_python,
@@ -564,6 +610,7 @@ def snapshot(
             size for item in records if type(size := item["bytes"]) is int
         ),
         "bytecodes": bytecodes,
+        **({"pip_inputs": pip_inputs} if pip_inputs is not None else {}),
     }
 
 
@@ -584,8 +631,22 @@ def _write_once(repository: Path, path: Path, value: dict[str, object]) -> None:
         os.close(directory)
 
 
-def plan(repository: Path, target: Path, receipt: Path) -> dict[str, object]:
-    value = snapshot(repository, target)
+def plan(
+    repository: Path,
+    target: Path,
+    receipt: Path,
+    *,
+    prior_review: Path | None = None,
+    prior_completion: Path | None = None,
+    prior_index: Path | None = None,
+) -> dict[str, object]:
+    value = snapshot(
+        repository,
+        target,
+        prior_review=prior_review,
+        prior_completion=prior_completion,
+        prior_index=prior_index,
+    )
     _write_once(repository, receipt, value)
     return value
 
@@ -605,8 +666,8 @@ def apply(
     receipt = receipt.resolve(strict=True)
     if receipt == repository or repository in receipt.parents:
         raise ValueError("receipt must be an external regular file")
-    reviewed = _json(receipt)
-    review_sha = _sha(receipt)
+    reviewed = read_receipt(receipt)
+    review_sha = regular_file_sha256(receipt)
     target_name = reviewed.get("target")
     if (
         type(target_name) is not str
@@ -649,7 +710,38 @@ def _apply_locked(
     acknowledge_external: bool,
 ) -> dict[str, object]:
     target_name = str(reviewed["target"])
-    if snapshot(repository, target, lease_fd=fd) != reviewed:
+    pip_value = reviewed.get("pip_inputs")
+    pip_inputs = string_keyed_mapping(pip_value)
+    if pip_value is not None and pip_inputs is None:
+        raise ValueError("reviewed pip inputs are invalid")
+    prior_review: Path | None = None
+    prior_completion: Path | None = None
+    prior_index: Path | None = None
+    if pip_inputs is not None:
+        review_name, completion_name, index_name = (
+            pip_inputs.get("prior_review"),
+            pip_inputs.get("prior_completion"),
+            pip_inputs.get("prior_index"),
+        )
+        if (
+            type(review_name) is not str
+            or type(completion_name) is not str
+            or type(index_name) is not str
+        ):
+            raise ValueError("reviewed pip records are invalid")
+        prior_review, prior_completion = Path(review_name), Path(completion_name)
+        prior_index = Path(index_name)
+    if (
+        snapshot(
+            repository,
+            target,
+            lease_fd=fd,
+            prior_review=prior_review,
+            prior_completion=prior_completion,
+            prior_index=prior_index,
+        )
+        != reviewed
+    ):
         raise ValueError("retirement review is stale")
     dependencies = reviewed.get("dependencies")
     if not is_object_list_instance(dependencies) or type(dependencies) is not list:
@@ -724,7 +816,7 @@ def _apply_locked(
     ).strip()
     if pinned != commit:
         raise ValueError("source pin could not be authenticated")
-    if _sha(receipt) != review_sha:
+    if regular_file_sha256(receipt) != review_sha:
         raise ValueError("review changed during retirement")
     completion_fd = os.open(
         completion_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o400
@@ -778,6 +870,17 @@ def main() -> int:
     )
     parser.add_argument("--receipt", type=Path, help="new external immutable receipt")
     parser.add_argument(
+        "--prior-review", type=Path, help="original package retirement review for pip"
+    )
+    parser.add_argument(
+        "--prior-completion",
+        type=Path,
+        help="original package retirement completion for pip",
+    )
+    parser.add_argument(
+        "--prior-index", type=Path, help="immutable prior retirement index for pip"
+    )
+    parser.add_argument(
         "--completion", type=Path, help="new external completion record"
     )
     parser.add_argument(
@@ -794,9 +897,22 @@ def main() -> int:
             or options.acknowledge_external_references
         ):
             parser.error("--plan requires --receipt")
-        result = plan(root, options.plan, options.receipt)
+        result = plan(
+            root,
+            options.plan,
+            options.receipt,
+            prior_review=options.prior_review,
+            prior_completion=options.prior_completion,
+            prior_index=options.prior_index,
+        )
     else:
-        if options.completion is None or options.receipt is not None:
+        if (
+            options.completion is None
+            or options.receipt is not None
+            or options.prior_review is not None
+            or options.prior_completion is not None
+            or options.prior_index is not None
+        ):
             parser.error("--apply requires --completion")
         result = apply(
             root,

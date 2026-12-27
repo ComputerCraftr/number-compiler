@@ -1189,6 +1189,14 @@ may have references the scan cannot discover and must be reconciled separately.
 When the review lists unscanned external directories, apply requires
 `--acknowledge-external-references` after each listed directory is reconciled;
 the completion record captures that acknowledgement.
+A later plan may target only the sibling `site-packages/pip` copy, after the
+package retirement completed. Supply `--prior-review`, `--prior-completion`, and
+`--prior-index` with their immutable external records. The plan binds those
+records, the retained source pin, interpreter, original wheel and environment,
+and checks pip against that interpreter's bundled ensurepip wheel and installed
+RECORD. Unknown content blocks retirement. The pip distribution metadata,
+launchers, configuration, interpreter, wheels and records remain in place;
+this does not retire or reproduce the whole environment.
 A missing, empty or unreadable completion record means the operation did not
 finish. Retain the review and investigate the remaining originals. A future
 acceptance requires the current installation and wheel. Rebuild from the

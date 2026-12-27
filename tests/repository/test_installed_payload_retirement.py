@@ -518,3 +518,114 @@ def test_real_inspection_excludes_only_own_lease(
     assert target.exists() and not completion.exists()
     retirement.apply(root, receipt, completion)
     assert not target.exists() and wheel.exists()
+
+
+def test_pip_retirement_binds_completed_review_and_bundled_wheel(
+    historical_install: tuple[Path, Path, Path], tmp_path: Path
+) -> None:
+    import base64
+
+    tmp_path = tmp_path.resolve()
+    root, package, wheel = historical_install
+    environment = package.parents[3]
+    version = f"python{sys.version_info.major}.{sys.version_info.minor}"
+    interpreter = tmp_path / "pinned" / "bin" / version
+    interpreter.parent.mkdir(parents=True)
+    interpreter.write_bytes(b"pinned interpreter")
+    (environment / "bin/python").unlink()
+    (environment / "bin/python").symlink_to(interpreter)
+    (environment / "pyvenv.cfg").write_text(
+        f"include-system-site-packages = false\nversion = {sys.version_info.major}.{sys.version_info.minor}\nexecutable = {interpreter}\n"
+    )
+    pip = package.parent / "pip"
+    pip.mkdir()
+    source = pip / "__init__.py"
+    source.write_text("value = 1\n")
+    compiled = py_compile.compile(str(source), doraise=True)
+    assert compiled is not None
+    bytecode = Path(compiled)
+    bundled = (
+        interpreter.parent.parent
+        / "lib"
+        / version
+        / "ensurepip/_bundled/pip-1.0-py3-none-any.whl"
+    )
+    bundled.parent.mkdir(parents=True)
+    with zipfile.ZipFile(bundled, "w") as archive:
+        archive.writestr("pip/__init__.py", source.read_bytes())
+    dist = package.parent / "pip-1.0.dist-info"
+    dist.mkdir()
+    digest = (
+        base64.urlsafe_b64encode(hashlib.sha256(source.read_bytes()).digest())
+        .decode()
+        .rstrip("=")
+    )
+    record = dist / "RECORD"
+    record.write_text(
+        f"pip/__init__.py,sha256={digest},{source.stat().st_size}\n{bytecode.relative_to(package.parent).as_posix()},,\n"
+    )
+    review, completion = tmp_path / "prior.json", tmp_path / "prior.complete.json"
+    old = retirement.plan(root, package, review)
+    retirement.apply(root, review, completion)
+    index = tmp_path / "index.json"
+    identity = string_keyed_mapping(old["source"])
+    assert identity is not None
+    index.write_text(
+        json.dumps(
+            {
+                "valid_acceptance": False,
+                "retirements": [
+                    {
+                        "receipt": review.name,
+                        "target": old["target"],
+                        "review": hashlib.sha256(review.read_bytes()).hexdigest(),
+                        "completion": hashlib.sha256(
+                            completion.read_bytes()
+                        ).hexdigest(),
+                        "wheel": old["wheel_sha256"],
+                        "commit": identity["git_commit"],
+                        "receipt_replay": True,
+                    }
+                ],
+            }
+        )
+    )
+    index.chmod(0o400)
+    new_review, new_completion = tmp_path / "pip.json", tmp_path / "pip.complete.json"
+    inputs = {
+        "prior_review": review,
+        "prior_completion": completion,
+        "prior_index": index,
+    }
+    original_index = index.read_text()
+    index.chmod(0o600)
+    index.write_text(
+        original_index.replace('"receipt_replay": true', '"receipt_replay": false')
+    )
+    index.chmod(0o400)
+    with pytest.raises(ValueError, match="index"):
+        retirement.plan(root, pip, new_review, **inputs)
+    index.chmod(0o600)
+    index.write_text(original_index)
+    index.chmod(0o400)
+    original_record = record.read_text()
+    record.write_text(original_record.replace("sha256=", "sha256=bad"))
+    with pytest.raises(ValueError, match="RECORD"):
+        retirement.plan(root, pip, new_review, **inputs)
+    record.write_text(original_record)
+    (pip / "unexpected").write_text("unique")
+    with pytest.raises(ValueError, match="RECORD"):
+        retirement.plan(root, pip, new_review, **inputs)
+    (pip / "unexpected").unlink()
+    proposal = retirement.plan(root, pip, new_review, **inputs)
+    assert proposal["kind"] == "historical-installed-pip-retirement"
+    source.write_text("tampered\n")
+    with pytest.raises(ValueError):
+        retirement.apply(root, new_review, new_completion)
+    source.write_text("value = 1\n")
+    new_review = tmp_path / "pip-revalidated.json"
+    retirement.plan(root, pip, new_review, **inputs)
+    retirement.apply(root, new_review, new_completion)
+    assert not pip.exists()
+    assert record.is_file() and wheel.is_file() and interpreter.is_file()
+    assert review.is_file() and completion.is_file() and index.is_file()
