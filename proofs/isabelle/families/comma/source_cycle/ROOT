@@ -291,7 +291,7 @@ session Comma_Symbolic_Marker_Cycle_Wrap in "live_cycle/comma_symbolic_marker_cy
 
 session Comma_Source20_Marker_Rejection in "source/comma_source20_marker_rejection" = Comma_Symbolic_Source_Live_Cycle_Assembly +
   options [document = false, quick_and_dirty = false]
-  sessions Comma_Symbolic_Marker_Cycle_Wrap Comma_Marker_Rejected_Exit
+  sessions Comma_Symbolic_Marker_Cycle_Wrap Comma_Marker_Global_Unique Comma_Symbolic_Source_Cycle_Witness
   theories Comma_Source20_Marker_Rejection
 
 session Comma_Cycle_Writer_Requests in "writer/comma_cycle_writer_requests" = Comma_Symbolic_Source_Live_Cycle_Assembly +

@@ -1,7 +1,8 @@
 theory Comma_Source20_Marker_Rejection
-  imports Comma_Marker_Rejected_Exit.Comma_Marker_Rejected_Exit
+  imports Comma_Marker_Global_Unique.Comma_Marker_Global_Unique
     Comma_Symbolic_Marker_Cycle_Wrap.Comma_Symbolic_Marker_Cycle_Wrap
     Comma_Symbolic_Source_Live_Cycle_Assembly.Comma_Symbolic_Source_Live_Cycle_Assembly
+    Comma_Symbolic_Source_Cycle_Witness.Comma_Symbolic_Source_Cycle_Witness
 begin
 
 lemma comma_marker_incoming_unique:
@@ -29,35 +30,34 @@ qed
 theorem comma_source20_zero2_marker_rejected:
   "\<not> comma_literal_unbounded 20000000000"
 proof -
-  obtain S where finite: "finite S" and subset: "S \<subseteq> comma_marker_carrier"
-    and north: "Comma_Marker_Boundary True 2 10 \<in> S"
-    and previous: "\<And>q. q \<in> S \<Longrightarrow> \<exists>u\<in>S. comma_marker_edge u q"
-    and successor: "\<And>q. q \<in> S \<Longrightarrow> \<exists>u\<in>S. comma_marker_edge q u"
-    by (rule comma_source20_actual_marker_cycle) blast
+  let ?start = "Comma_Marker_Boundary False 8 1"
+  let ?north = "Comma_Marker_Boundary True 2 10"
   let ?zero = "Comma_Marker_Boundary False 2 10"
-  have wrap: "\<exists>parent\<in>S. comma_marker_edge parent ?zero \<and> ?zero \<notin> S"
-  proof (rule comma_source_cycle_wrap_shared_fork[where S=S])
-    show "S \<subseteq> comma_marker_carrier" "finite S" by (rule subset, rule finite)
-    show "\<exists>u\<in>S. comma_marker_edge u q" if "q \<in> S" for q
-      by (rule previous[OF that])
-    show "\<exists>u\<in>S. comma_marker_edge q u" if "q \<in> S" for q
-      by (rule successor[OF that])
-    show "a=b" if "a \<in> comma_marker_carrier" "b \<in> comma_marker_carrier"
-        "comma_marker_edge a target" "comma_marker_edge b target" for a b target
-      by (rule comma_marker_incoming_unique[OF that])
-    show "Comma_Marker_Boundary True 2 10 \<in> S" by (rule north)
-    show ?thesis if "parent \<in> S" "comma_marker_edge parent ?zero" "?zero \<notin> S" for parent
-      using that by (intro bexI[where x=parent]) simp_all
-  qed
-  then obtain parent where parent: "parent \<in> S"
-    and zero: "comma_marker_edge parent ?zero" "?zero \<notin> S" by blast
-  have carrier: "parent \<in> comma_marker_carrier" using parent subset by blast
-  have closed: "\<exists>u\<in>S. comma_marker_admitted_edge u q" if "q \<in> S" for q
-    using previous[OF that] subset by blast
+  have start_carrier: "?start \<in> comma_marker_carrier"
+    by (rule comma_marker_boundary_member) simp_all
+  have start_phase: "comma_marker_phase ?start = 1" by simp
+  have start_position: "comma_marker_source ?start = Comma_Entry 8 0 0" by simp
+  obtain parent where walk: "comma_marker_walk 9 ?start parent"
+    and north: "comma_marker_edge parent ?north"
+    and zero: "comma_marker_edge parent ?zero"
+    by (rule comma_source_trace_shared_fork_parent
+      [OF comma_source_cycle_wrap_point_trace start_phase start_position]) auto
+  have carrier: "parent \<in> comma_marker_carrier"
+    by (rule comma_marker_walk_closed[OF walk start_carrier])
+  have north_carrier: "?north \<in> comma_marker_carrier"
+    by (rule comma_marker_edge_closed[OF carrier north])
+  have north_live: "comma_marker_live_rep (?north,10)"
+    using north_carrier comma_source20_north_source_live
+    by (simp add: comma_marker_live_rep_def comma_chart_value_def)
   have rejected: "\<not> comma_marker_live_rep (?zero,10)"
-    by (rule comma_marker_exit_reachable_rejected[OF carrier parent closed zero comma_marker_walk.zero])
+  proof
+    assume zero_live: "comma_marker_live_rep (?zero,10)"
+    have "?north = ?zero"
+      by (rule comma_marker_live_successor_unique[OF carrier north zero north_live zero_live])
+    then show False by simp
+  qed
   have zero_carrier: "?zero \<in> comma_marker_carrier"
-    by (rule comma_marker_edge_closed[OF carrier zero(1)])
+    by (rule comma_marker_edge_closed[OF carrier zero])
   show ?thesis using rejected zero_carrier
     by (simp add: comma_marker_live_rep_def comma_chart_value_def)
 qed
