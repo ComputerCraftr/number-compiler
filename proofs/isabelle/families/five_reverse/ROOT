@@ -103,3 +103,4 @@ session Five_Reverse_Physical_Interior_Readout in physical_interior_readout = Fi
   theories
     Five_Reverse_Physical_Interior_Readout
     Five_Reverse_Ordered_Wake
+    Five_Reverse_Wake_High_Reissue
