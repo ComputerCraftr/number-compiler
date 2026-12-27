@@ -44,7 +44,8 @@ def test_native_period_producer_keeps_counters_and_scalar_fallback() -> None:
     fallback: object = periodic(encoded + 1, 14, 2, 40, 6, True)
     assert type(fallback) is tuple
     failure = cast(tuple[object, ...], fallback)
-    assert failure[5] == 30 and failure[7:] == (31, 8 + 7 + 6, 0, 0, 0, 0)
+    # E+1 has no period at most four, but its finite ordered cells are stationary.
+    assert failure[5] == 10 and failure[7:] == (31, 8 + 7 + 6, 10, 6, 1, 6)
     fallback_output = failure[2]
     assert type(fallback_output) is bytes
     assert open_h_pair.checked_radix_window(

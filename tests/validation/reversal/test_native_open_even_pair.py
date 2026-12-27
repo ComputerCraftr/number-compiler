@@ -2,19 +2,23 @@
 
 import json
 import subprocess
+import sys
 from itertools import product
 from pathlib import Path
 from random import Random
-from typing import Literal
+from typing import Literal, cast
 
 import pytest
 
 from devtools.checks.installed_environment import installed_environment
+from number_compiler import kernels
+from number_compiler.sequences.double_reverse import open_h_pair, periodic_h_response
 from tests.support.installed_wheel_fixture import (
     fixture_command,
     installed_interpreter,
     run_installed_console,
 )
+from tests.support.private_attributes import private_test_attribute
 
 
 def _oracle(a: int, b: int, c: int, base: int, multiplier: int) -> tuple[int, int]:
@@ -168,3 +172,158 @@ def test_installed_cli_periodic_h_source_and_refusal(
         assert json.loads(refusal.stdout)["status"] == "budget_exhausted"
         _, work = _periodic_cli_trace(python, fixture, tmp_path, unfunded, 2)
         assert work["periodic_entries"] == 0 and work["entries"] == 0
+
+
+@pytest.mark.parametrize(
+    ("radix", "multiplier", "source"),
+    (
+        (6, 2, bytes((4, 3, 1, 2, 0, 0, 0, 0, 0, 0, 0, 1))),
+        (6, 3, bytes((2, 1, 3, 4, 0, 0, 0, 0, 0, 0, 0, 2))),
+        (14, 2, bytes((9, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1))),
+    ),
+)
+def test_stationary_finite_source_has_no_period_assumption(
+    radix: int, multiplier: int, source: bytes
+) -> None:
+    assert all(source[period:] != source[:-period] for period in (2, 3, 4))
+    for pairs in range(2, len(source)):
+        period_result, scans, period_checks = periodic_h_response.periodic_response(
+            source, 24, pairs, radix, multiplier
+        )
+        assert period_result is None and scans == 27 and period_checks == 0
+        result, cells = periodic_h_response.stationary_response(
+            source, 24, pairs, radix, multiplier
+        )
+        literal = [0] * 24 + list(source)
+        for _ in range(pairs):
+            literal = [
+                _oracle(a, b, c, radix, multiplier)[0]
+                for a, b, c in zip(literal, literal[1:], literal[2:], strict=False)
+            ]
+        assert result == bytes(literal) == bytes(24 - pairs) + source[:-pairs]
+        assert cells == len(source)
+    changed = bytes((source[0] + 1,)) + source[1:]
+    assert periodic_h_response.stationary_response(
+        changed, 24, 3, radix, multiplier
+    ) == (
+        None,
+        len(source),
+    )
+    assert periodic_h_response.stationary_response(source, 3, 3, radix, multiplier) == (
+        None,
+        0,
+    )
+
+
+@pytest.mark.requires_native
+@pytest.mark.parametrize(
+    ("radix", "multiplier", "source"),
+    (
+        (6, 2, bytes((4, 3, 1, 2, 0, 0, 0, 0, 0, 0, 0, 1))),
+        (6, 3, bytes((2, 1, 3, 4, 0, 0, 0, 0, 0, 0, 0, 2))),
+        (14, 2, bytes((9, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1))),
+    ),
+)
+def test_native_stationary_source_and_refusal(
+    radix: int, multiplier: int, source: bytes
+) -> None:
+    module = kernels.reflected_multiply_module()
+    assert module is not None
+    action = getattr(module, "checked_radix_window", None)
+    periodic = getattr(module, "checked_periodic_radix_window", None)
+    assert callable(action) and callable(periodic)
+    for changed in (False, True):
+        digits = bytes((source[0] + int(changed),)) + source[1:]
+        encoded = 0
+        for digit in digits:
+            encoded = encoded * radix + digit
+        raw: object = periodic(encoded, radix, multiplier, 36, 6, True)
+        assert type(raw) is tuple
+        packet = cast(tuple[object, ...], raw)
+        assert packet[8:13] == ((27, 12, 0, 0, 0) if changed else (27, 12, 6, 1, 6))
+        assert packet[5] == (48 if changed else 12)
+        checked = open_h_pair.checked_radix_window(
+            encoded,
+            radix,
+            multiplier,
+            36,
+            action,
+            6,
+            reserve_certificate=lambda _: True,
+        )
+        assert checked == tuple(cast(bytes, packet[2]))
+        if not changed:
+            forged = list(packet)
+            forged[9] = 0
+            check = private_test_attribute(open_h_pair, "_check_window")
+            assert callable(check)
+            with pytest.raises(ValueError, match="periodic H accounting"):
+                check(
+                    encoded,
+                    radix,
+                    multiplier,
+                    36,
+                    tuple(forged),
+                    0 if sys.version_info >= (3, 13) else 2,
+                    6,
+                    prepaid_period=True,
+                )
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize("mode", ("native", "pure"))
+@pytest.mark.parametrize(
+    ("family", "radix", "multiplier", "source"),
+    (
+        ("2rev6", 6, 2, (4, 3, 1, 2, 0, 0, 0, 0, 0, 0, 0, 1)),
+        ("3rev6", 6, 3, (2, 1, 3, 4, 0, 0, 0, 0, 0, 0, 0, 2)),
+        ("2rev14", 14, 2, (9, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1)),
+    ),
+)
+def test_installed_stationary_h_query_and_refusal(
+    mode: Literal["native", "pure"],
+    family: str,
+    radix: int,
+    multiplier: int,
+    source: tuple[int, ...],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    python = installed_interpreter(mode)
+    fixture = Path(__file__).with_name("installed_native_cli_fixture.py")
+    flag = "NUMBER_COMPILER_EXPERIMENTAL_CERTIFIED_RADIX_WINDOW"
+    for changed in (False, True):
+        digits = (source[0] + int(changed), *source[1:])
+        encoded = 0
+        for digit in digits:
+            encoded = encoded * radix + digit
+        row = [0] * 24 + list(digits)
+        for _ in range(6):
+            row = [
+                _oracle(a, b, c, radix, multiplier)[0]
+                for a, b, c in zip(row, row[1:], row[2:], strict=False)
+            ]
+        args = (
+            family,
+            "--seed",
+            f"sqrt({encoded * encoded + 1})",
+            "--nth",
+            "12",
+            "--spatial-band-start=-29",
+            "--spatial-band-count=24",
+            "--max-radix-work=20000",
+            "--format",
+            "json",
+        )
+        monkeypatch.setenv(flag, "0")
+        off = run_installed_console(python, tmp_path, *args)
+        expected = json.loads(off.stdout)["info"]["spatial.digit-band"]
+        assert expected["start"] == -29 and expected["digits"] == row
+        monkeypatch.setenv(flag, "1")
+        on = run_installed_console(python, tmp_path, *args)
+        assert json.loads(on.stdout)["info"]["spatial.digit-band"] == expected
+        answer, work = _periodic_cli_trace(python, fixture, tmp_path, args, 0)
+        assert answer == json.loads(on.stdout)
+        assert work["periodic_entries"] == int(mode == "native")
+        assert work["entries"] == work["periodic_entries"]
+        assert work["accepted"] == work["periodic_entries"]

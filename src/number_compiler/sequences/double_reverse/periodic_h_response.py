@@ -35,3 +35,17 @@ def bounded_motif_response(
 ) -> bytes | None:
     """Read the independently verified bounded-period response."""
     return periodic_response(significant, prefix, pairs, radix, multiplier)[0]
+
+
+def stationary_response(
+    significant: bytes, prefix: int, pairs: int, radix: int, multiplier: int
+) -> tuple[bytes | None, int]:
+    """Check every finite ordered cell, with no periodicity assumption."""
+    length = len(significant)
+    if length < 2 or not 0 < pairs < length or prefix <= pairs:
+        return None, 0
+    window = bytes(2) + significant
+    action = OrderedRadixResponse(radix, multiplier)
+    if bytes(action.open_window(window)) != window[1:-1]:
+        return None, length
+    return bytes(prefix - pairs) + significant[:-pairs], length

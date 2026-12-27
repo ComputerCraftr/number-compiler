@@ -38,9 +38,6 @@ inline bool compose(const std::string &window, std::size_t prefix,
             break;
         }
     }
-    if (period == 0U) {
-        return false;
-    }
     const auto cell = [radix, multiplier](char left, char middle, char right) {
         const char triple[] = {left, middle, right};
         return open_even_h::apply(std::string_view(triple, 3), radix,
@@ -50,12 +47,23 @@ inline bool compose(const std::string &window, std::size_t prefix,
     bool stable = cell(0, 0, cropped[0]) == 0;
     stable = (cell(0, cropped[0], cropped[1]) == cropped[0]) && stable;
     work.cell_checks = 2U;
-    for (std::size_t index = 0U; index < period; ++index) {
-        const char left = cropped[(index + period - 1U) % period];
-        const char middle = cropped[index];
-        const char right = cropped[(index + 1U) % period];
-        stable = (cell(left, middle, right) == middle) && stable;
-        ++work.cell_checks;
+    if (period == 0U) {
+        // The entire finite ordered word is stationary under the open H
+        // stencil; each step removes only the last digit and one left zero.
+        for (std::size_t index = 1U; index + 1U < length; ++index) {
+            stable = (cell(cropped[index - 1U], cropped[index],
+                           cropped[index + 1U]) == cropped[index]) &&
+                     stable;
+            ++work.cell_checks;
+        }
+    } else {
+        for (std::size_t index = 0U; index < period; ++index) {
+            const char left = cropped[(index + period - 1U) % period];
+            const char middle = cropped[index];
+            const char right = cropped[(index + 1U) % period];
+            stable = (cell(left, middle, right) == middle) && stable;
+            ++work.cell_checks;
+        }
     }
     if (!stable) {
         return false;

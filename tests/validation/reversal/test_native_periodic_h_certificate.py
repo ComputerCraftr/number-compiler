@@ -176,9 +176,13 @@ def test_native_periodic_motif_producer_and_checker(
         encoded, radix, multiplier, width, action, 3, reserve_certificate=lambda _: True
     )
     assert result == expected
-    packet: object = periodic(encoded, radix, multiplier, width, 3, True)
-    assert type(packet) is tuple
-    fields = cast(tuple[object, ...], packet)
+
+    def packet_for(value: int) -> tuple[object, ...]:
+        packet: object = periodic(value, radix, multiplier, width, 3, True)
+        assert type(packet) is tuple
+        return cast(tuple[object, ...], packet)
+
+    fields = packet_for(encoded)
     assert fields[5] == fields[9] == len(motif) + 2
     assert fields[10:] == (3, 1, 3)
     damaged = bytearray(source)
@@ -186,9 +190,17 @@ def test_native_periodic_motif_producer_and_checker(
     encoded_bad = 0
     for digit in damaged:
         encoded_bad = radix * encoded_bad + digit
-    bad_packet: object = periodic(encoded_bad, radix, multiplier, width, 3, True)
-    assert type(bad_packet) is tuple
-    assert cast(tuple[object, ...], bad_packet)[10:] == (0, 0, 0)
+    changed = packet_for(encoded_bad)
+    assert changed[9] == len(damaged)
+    # Changing the last digit breaks the period in every case. Only the
+    # radix-14 word still admits the crop on the very first transition.
+    literal = bytes(24) + bytes(damaged)
+    stencil = OrderedRadixResponse(radix, multiplier)
+    first = stencil.open_window(literal)
+    stationary = bytes(first) == literal[1:-1]
+    assert stationary == (radix == 14)
+    assert changed[10:] == ((3, 1, 3) if stationary else (0, 0, 0))
+    assert changed[2] == bytes(stencil.open_window(stencil.open_window(first)))
 
 
 @pytest.mark.requires_native
@@ -321,9 +333,9 @@ def test_native_periodic_h_cli_source_packet_counts(
         assert packet[7] == 25
         assert packet[8:13] == (
             27 if damaged else period_scans,
-            0 if damaged else cell_checks,
+            12 if damaged else cell_checks,
             0 if damaged else 3,
             0 if damaged else 1,
             0 if damaged else 3,
         )
-        assert packet[5] == (18 if damaged else cell_checks)
+        assert packet[5] == (30 if damaged else cell_checks)

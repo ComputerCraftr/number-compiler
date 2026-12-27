@@ -415,11 +415,15 @@ def _check_window(
         if any(type(item) is not int for item in fields[7:]):
             raise ValueError("invalid native periodic H accounting")
         expected_prefix_scans = prefix + int(prefix < width)
-        from .periodic_h_response import periodic_response
+        from .periodic_h_response import periodic_response, stationary_response
 
         predicted, expected_period_scans, expected_checks = periodic_response(
             significant, prefix, temporal_pairs, radix, multiplier
         )
+        if expected_period_scans and expected_checks == 0:
+            predicted, expected_checks = stationary_response(
+                significant, prefix, temporal_pairs, radix, multiplier
+            )
         expected_skipped = temporal_pairs if predicted is not None else 0
         expected_compositions = int(predicted is not None)
         expected_cropped = expected_skipped

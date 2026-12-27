@@ -11,7 +11,15 @@ from pathlib import Path
 from types import FrameType
 from typing import cast
 
-CASES = ("hit", "equation", "broken", "two_hit", "two_broken", "two_equation")
+CASES = (
+    "hit",
+    "equation",
+    "broken",
+    "nonstationary",
+    "two_hit",
+    "two_broken",
+    "two_equation",
+)
 FLAG = "NUMBER_COMPILER_EXPERIMENTAL_CERTIFIED_RADIX_WINDOW"
 
 
@@ -77,6 +85,8 @@ def main() -> None:
     )
     if args.case == "broken":
         digits[-1] = 1
+    if args.case == "nonstationary":
+        digits[0] += 1
     if args.case == "two_broken":
         digits[-1] += 1
     prefix = 30 if two_phase else 24
@@ -116,7 +126,7 @@ def main() -> None:
     for _ in range(pairs):
         literal = oracle.open_window(literal)
     assert tuple(literal) == reference
-    if args.case in ("hit", "two_hit"):
+    if args.case in ("hit", "broken", "two_hit", "two_broken"):
         assert reference == (0,) * (prefix - pairs) + tuple(digits[:-pairs])
     os.environ[FLAG] = args.enabled
     calls: list[str] = []
@@ -180,9 +190,10 @@ def main() -> None:
         assert (scan, checks, skipped) == {
             "hit": (19, 5, 3),
             "equation": (19, 5, 0),
-            "broken": (27, 0, 0),
+            "broken": (27, 12, 3),
+            "nonstationary": (27, 12, 0),
             "two_hit": (8, 4, 6),
-            "two_broken": (21, 0, 0),
+            "two_broken": (21, 10, 6),
             "two_equation": (8, 4, 0),
         }[args.case]
     else:
