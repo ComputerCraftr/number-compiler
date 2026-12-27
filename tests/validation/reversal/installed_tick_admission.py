@@ -16,7 +16,7 @@ from number_compiler.api.number_api import NumberCompiler
 from number_compiler.kernels import reverse_quotients_module
 
 _EARLY_WORK = {
-    "_marked_band",
+    "marked_band",
     "real_default_window",
     "whole_bound",
     "source_bits",

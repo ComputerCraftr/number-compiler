@@ -118,6 +118,30 @@ canonical reverse-add expansion. For example, after two ticks `8/7` reaches
 number-compiler reverse-add --seed 8/7 --nth 2 --spatial-band-start -1 --spatial-band-count 6 --format json
 ```
 
+For a repeating rational, `--backward-source inverse_residue` explicitly
+selects the usual periodic reversal. It requires a nonterminating period.
+Omitting the option keeps both terminating and repeating rational behavior.
+
+For binary sources strictly between 1 and 2, choose a [marked approximation
+law](research/reverse-add.md#two-exact-binary-approximation-phases) to read
+an exact rational, quadratic square root or `phi`. The JSON band gives the
+original source, law, tick and coefficients of the exact value `a*x+b`.
+Position zero is the units bit. The default band runs from −2 through 16.
+
+| Backward source | Tick 0 | Tick 1 | Tick 2 |
+| --- | --- | --- | --- |
+| `complement_reflected` | x | 4−x | 3x |
+| `zero_padded` | x | x | 2x−1 |
+
+```sh
+number-compiler reverse-add --base 2 --seed 'sqrt(2)' --backward-source complement_reflected --nth 1 --format json
+number-compiler reverse-add --base 2 --seed phi --backward-source zero_padded --nth 2 --spatial-band-start 80 --spatial-band-count 12 --format json
+```
+
+These laws track the original marked source even when tick one reads back
+the same value. Later ticks are unsupported. An explicit law on a rational
+selects its binary approximation limits, which can differ from ordinary reversal.
+
 The optional native backward source is enabled with
 `NUMBER_COMPILER_EXPERIMENTAL_BACKWARD_RADIX=1`. For an admitted reduced
 proper repeating fraction, it can supply the backward period for a

@@ -44,6 +44,26 @@ def admit_marked_tick(
     parse_index: Callable[[str, int], int],
 ) -> int | None:
     """Reject unsupported marked-source clocks before sizing a digit window."""
+    if (
+        family is FamilyId.REVERSE_ADD
+        and getattr(args, "backward_source", None) is not None
+    ):
+        from number_compiler.arithmetic.contracts.backward_source import BackwardSource
+        from number_compiler.resources.budget_exhausted import BudgetExhausted
+
+        if args.nth is None or args.seed is None:
+            raise ValueError("--backward-source requires --nth and --seed")
+        args.backward_source = BackwardSource(args.backward_source)
+        tick = parse_index(
+            args.nth, require_integer(args.max_index_bits, "--max-index-bits", 1)
+        )
+        require_integer(tick, "--nth", 0)
+        if tick > require_integer(args.max_steps, "--max-steps", 0):
+            raise BudgetExhausted("marked source tick exceeds --max-steps")
+        if args.backward_source is not BackwardSource.INVERSE_RESIDUE:
+            require_integer(args.base, "marked binary --base", 2, 2)
+            require_integer(tick, "marked binary --nth", 0, 2)
+        return tick
     ordinary = {
         FamilyId.DOUBLE_REVERSE,
         FamilyId.FIVE_REVERSE,
@@ -148,3 +168,58 @@ def cli_radix_marked_seed(text: str) -> int | Fraction | RootSeed | CertifiedRea
     else:
         return cli_integer(text)
     return value.numerator if value.denominator == 1 else value
+
+
+RADIX_BAND = frozenset({"spatial_band_start", "spatial_band_count"})
+
+
+def marked_band(
+    args: argparse.Namespace,
+    family: FamilyId,
+    *,
+    default_tick: int | None = None,
+    default_band: tuple[int, int] | None = None,
+) -> tuple[int, int]:
+    from number_compiler.api.observation_types import ObservationId
+
+    if args.info not in ([], [ObservationId.SPATIAL_DIGIT_BAND.value]):
+        raise ValueError("a marked band supports only spatial.digit-band")
+    specified = set(getattr(args, "_specified", {}))
+    if (
+        specified & RADIX_BAND
+        and not RADIX_BAND <= specified
+        and not (family is FamilyId.DOUBLE_REVERSE and args.info)
+    ):
+        raise ValueError("requires --spatial-band-start and --spatial-band-count")
+    band_start, band_count = args.spatial_band_start, args.spatial_band_count
+    if not specified & RADIX_BAND:
+        if default_band is not None:
+            band_start, band_count = default_band
+        elif default_tick is not None and not args.info:
+            from number_compiler.api.rational_double_reverse_cli import (
+                real_default_window,
+            )
+
+            band_start, band_count = real_default_window(args.seed, default_tick)
+        elif family is not FamilyId.DOUBLE_REVERSE or not args.info:
+            raise ValueError("requires --spatial-band-start and --spatial-band-count")
+    from number_compiler.api.radix_reverse_domain import (
+        marked_band_radix,
+        radix_reverse_digit_bits,
+    )
+    from number_compiler.api.spatial_band_observation import admit_bounds
+
+    limit = require_integer(args.max_index_bits, "--max-index-bits", 1)
+    start = require_integer(band_start, "radix window start")
+    count = require_integer(band_count, "radix window count", 1, 4096)
+    radix = marked_band_radix(
+        family, args.base if family is FamilyId.REVERSE_ADD else None
+    )
+    admit_bounds(
+        start,
+        count,
+        limit,
+        max_output_bits=args.max_output_bits,
+        bits_per_digit=radix_reverse_digit_bits(radix),
+    )
+    return start, count

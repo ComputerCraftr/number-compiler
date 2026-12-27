@@ -12,8 +12,10 @@ from number_compiler.arithmetic.contracts.family_identity import FamilyId
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 
 if TYPE_CHECKING:
+    import argparse
     from fractions import Fraction
 
+    from number_compiler.api.marked_reverse import MarkedReverseAction
     from number_compiler.arithmetic.fields.certified_real import CertifiedReal
 
 
@@ -204,7 +206,9 @@ def _band_radix(
 
 
 def _publish_band(
-    request: RationalDoubleReverseRequest | SquareRootDoubleReverseRequest,
+    request: RationalDoubleReverseRequest
+    | SquareRootDoubleReverseRequest
+    | MarkedReverseRequest,
     radix: int,
     start: int,
     digits: tuple[int, ...],
@@ -222,6 +226,16 @@ def _publish_band(
             "coordinate": "radix_relative_left_to_right",
         },
     }
+    if isinstance(request, MarkedReverseRequest):
+        state = request.state
+        action = state.action
+        info[ObservationId.SPATIAL_DIGIT_BAND.value].update(
+            source=state.source_label(),
+            backward_source=state.backward_source.value,
+            tick=state.tick,
+            coefficient=action.multiplier,
+            offset=action.addend,
+        )
     if request.presentation.format is OutputFormat.JSON:
         packet = query_result(
             family=request.family.value,
@@ -235,3 +249,88 @@ def _publish_band(
     else:
         print(json.dumps(json_integers(info), sort_keys=True), file=sys.stderr)
     return 0
+
+
+@dataclass(frozen=True, slots=True)
+class MarkedReverseRequest:
+    state: MarkedReverseAction
+    band: tuple[int, int]
+    presentation: PresentationOptions
+    max_steps: int
+    max_state_bits: int
+    max_work: int
+
+    @property
+    def family(self) -> FamilyId:
+        return FamilyId.REVERSE_ADD
+
+    @property
+    def index(self) -> int:
+        return self.state.tick
+
+
+def marked_reverse_request(
+    args: argparse.Namespace, band: tuple[int, int]
+) -> MarkedReverseRequest:
+    from number_compiler.api.marked_reverse import MarkedReverseAction
+    from number_compiler.arithmetic.fields.certified_real import (
+        validate_signed_affine_binary,
+    )
+
+    allowed = {
+        "seed",
+        "base",
+        "backward_source",
+        "nth",
+        "format",
+        "max_index_bits",
+        "max_output_bits",
+        "max_radix_work",
+        "max_state_bits",
+        "max_steps",
+        "spatial_band_start",
+        "spatial_band_count",
+        "no_value",
+    }
+    if set(args._specified) - allowed or args.format == OutputFormat.SYMBOLIC:
+        raise ValueError("unsupported option for a marked binary band")
+    state = MarkedReverseAction(
+        args.seed, args.base, args.backward_source, args._admitted_nth
+    )
+    source, radical = state.source()
+    work = 1_000_000 if args.max_radix_work is None else args.max_radix_work
+    action = state.action
+    validate_signed_affine_binary(
+        source,
+        action.multiplier,
+        action.addend,
+        *band,
+        max_state_bits=args.max_state_bits,
+        max_work=work,
+        quadratic_radicand=radical,
+    )
+    return MarkedReverseRequest(
+        state,
+        band,
+        PresentationOptions(
+            format=OutputFormat(args.format),
+            output_base=args.base,
+            max_output_bits=args.max_output_bits,
+            no_value=True,
+        ),
+        args.max_steps,
+        args.max_state_bits,
+        work,
+    )
+
+
+def execute_marked_reverse(request: MarkedReverseRequest) -> int:
+    start, count = request.band
+    digits = request.state.band(
+        start,
+        count,
+        max_steps=request.max_steps,
+        max_state_bits=request.max_state_bits,
+        max_work=request.max_work,
+    )
+    return _publish_band(request, request.state.base, start, digits)

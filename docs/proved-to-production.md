@@ -40,8 +40,8 @@ sets the release and validation requirements. Dated receipts belong in the
 | Shared ordered interfaces and Fermat projection | `defaadfb9`, `c86148ec9` | Bounded affine/digit adapters and low-bit forward product projection. | Consumer source guards remain separate; the projection is not factorization. |
 
 Open π offsets work for the five multiply/reverse families over requested
-windows. Reverse-add accepts exact rationals and perfect roots; nonperfect
-roots and π still require a source-linked reversal phase. Its explicit
-expected-failure diagnostic is not an acceptance pass. See
+windows. Reverse-add accepts exact rationals and perfect roots. Explicit binary
+[backward sources](cli.md) admit quadratic inputs in (1,2) through tick two.
+Unmarked irrational reversal and later marked ticks remain open. See
 [reverse-add research](research/reverse-add.md) and
 [octal XOR research](research/xor-rev8.md).

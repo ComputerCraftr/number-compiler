@@ -64,7 +64,11 @@ from number_compiler.api.query_types import (
     Xor2Rev8TermQuery,
     Xor3Rev8TermQuery,
 )
-from number_compiler.api.radix_seed_options import marked_seed_option
+from number_compiler.api.radix_seed_options import (
+    BACKWARD_SOURCE_OPTION,
+    RADIX_WORK_OPTIONS,
+    marked_seed_option,
+)
 from number_compiler.api.reversal_phase import PHASE_FIELDS, PHASE_OPTIONS
 from number_compiler.api.xor_rev8_registry import xor_rev8_spec
 from number_compiler.arithmetic.contracts.family_identity import FamilyId
@@ -216,8 +220,10 @@ _CAPABILITY_ENTRIES: dict[FamilyId, FamilySpec] = {
         observer_options=_opts("width")
         + (
             marked_seed_option(
-                "integer, exact rational or perfect-root reverse-add seed"
+                "integer, exact rational, perfect root or explicitly marked binary quadratic root"
             ),
+            BACKWARD_SOURCE_OPTION,
+            *RADIX_WORK_OPTIONS,
             *MARKED_BAND_OPTIONS,
             (
                 "max_steps",

@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from fractions import Fraction
 from math import isqrt
 
 from number_compiler.arithmetic.contracts.input_validation import require_integer
@@ -146,3 +147,146 @@ def certified_scaled_floor(
     if type(source) is EOffset:
         return _e_floor(source, scale, max_state_bits, charge)
     raise TypeError("source must be a certified real")
+
+
+def _signed_binary_plan(
+    source: Fraction | AffineRoot,
+    coefficient: int,
+    offset: int,
+    start: int,
+    count: int,
+    max_state_bits: int,
+    max_work: int,
+    quadratic_radicand: bool,
+) -> tuple[int, int]:
+    """Validate and precharge the exact source guard and bounded readout."""
+    require_integer(coefficient, "affine coefficient")
+    require_integer(offset, "affine offset")
+    require_integer(start, "binary band start")
+    require_integer(count, "binary band count", 1, 4096)
+    require_integer(max_state_bits, "maximum state bits", 1)
+    require_integer(max_work, "maximum affine work", 1)
+    if type(quadratic_radicand) is not bool:
+        raise TypeError("quadratic_radicand must be a boolean")
+    if (coefficient, offset) not in ((1, 0), (-1, 4), (3, 0), (2, -1)):
+        raise ValueError("unsupported signed affine binary action")
+    if type(source) not in (Fraction, AffineRoot):
+        raise TypeError("binary source must be an exact fraction or affine root")
+    if quadratic_radicand and type(source) is not Fraction:
+        raise TypeError("quadratic radicand must be an exact fraction")
+    places = max(0, start + count - 1)
+    if (
+        max(abs(start).bit_length(), abs(start + count - 1).bit_length())
+        > max_state_bits
+    ):
+        raise BudgetExhausted("binary band coordinate exceeds --max-state-bits")
+    if isinstance(source, Fraction):
+        numerator, denominator = source.numerator, source.denominator
+        components = max(abs(numerator).bit_length(), denominator.bit_length())
+    else:
+        components = source_bits(source)
+    # This bound covers all products used by the squared guard and by the
+    # scaled exact root, including the signed coefficient and offset.
+    needed = 3 * components + 2 * places + 12
+    if needed > max_state_bits:
+        raise BudgetExhausted("binary source exceeds --max-state-bits")
+    work = 16 * needed + 4 * count + 32
+    if work > max_work:
+        raise BudgetExhausted("binary source exceeds the work limit")
+    if isinstance(source, Fraction):
+        upper = 4 if quadratic_radicand else 2
+        if not source.denominator < source.numerator < upper * source.denominator:
+            raise ValueError("binary source must satisfy 1 < x < 2")
+    else:
+        # For a nonsquare c, both inequalities are strict. Test them by
+        # squaring only nonnegative integer quantities; no float or root call.
+        low = source.d - source.a
+        high = 2 * source.d - source.a
+        square = source.b * source.b * source.c
+        if high <= 0 or (low >= 0 and square <= low * low) or square >= high * high:
+            raise ValueError("binary source must satisfy 1 < x < 2")
+    return places, work
+
+
+def validate_signed_affine_binary(
+    source: Fraction | AffineRoot,
+    coefficient: int,
+    offset: int,
+    start: int,
+    count: int,
+    *,
+    max_state_bits: int,
+    max_work: int,
+    quadratic_radicand: bool = False,
+) -> None:
+    """Preflight the same source, guard, state and work as the band reader."""
+    _signed_binary_plan(
+        source,
+        coefficient,
+        offset,
+        start,
+        count,
+        max_state_bits,
+        max_work,
+        quadratic_radicand,
+    )
+
+
+def signed_affine_binary_band(
+    source: Fraction | AffineRoot,
+    coefficient: int,
+    offset: int,
+    start: int,
+    count: int,
+    *,
+    max_state_bits: int,
+    max_work: int,
+    quadratic_radicand: bool = False,
+) -> tuple[int, ...]:
+    """Read units-first coordinates of an exact signed affine binary value.
+
+    Position zero is the units bit, positive positions are fractional, and
+    negative positions address higher integer bits. A quadratic RootSeed is
+    passed as its rational radicand with ``quadratic_radicand=True``.
+    """
+    places, _ = _signed_binary_plan(
+        source,
+        coefficient,
+        offset,
+        start,
+        count,
+        max_state_bits,
+        max_work,
+        quadratic_radicand,
+    )
+    scale = radix_scale(2, places, max_state_bits, label="binary-source")
+    magnitude = scale_product(
+        abs(coefficient), scale, max_state_bits, label="binary-source"
+    )
+    exact = False
+    if isinstance(source, Fraction):
+        if quadratic_radicand:
+            square = scale_product(
+                magnitude, magnitude, max_state_bits, label="binary-source"
+            )
+            numerator = scale_product(
+                source.numerator, square, max_state_bits, label="binary-source"
+            )
+            floor = isqrt(numerator // source.denominator)
+            exact = floor * floor * source.denominator == numerator
+        else:
+            numerator = scale_product(
+                source.numerator, magnitude, max_state_bits, label="binary-source"
+            )
+            floor, remainder = divmod(numerator, source.denominator)
+            exact = remainder == 0
+    else:
+        assert type(source) is AffineRoot
+        floor = _affine_floor(source, magnitude, max_state_bits, lambda _units: None)
+    signed = floor if coefficient > 0 else -floor - int(not exact)
+    value = signed + offset * scale
+    if value < 0 or value.bit_length() > max_state_bits:
+        raise BudgetExhausted("binary affine result exceeds --max-state-bits")
+    return tuple(
+        (value >> (places - position)) & 1 for position in range(start, start + count)
+    )

@@ -23,8 +23,10 @@ from number_compiler.api.query_types import (
     is_term_query,
 )
 from number_compiler.api.rational_double_reverse_cli import (
+    MarkedReverseRequest,
     RationalDoubleReverseRequest,
     SquareRootDoubleReverseRequest,
+    execute_marked_reverse,
     execute_rational_double_reverse,
     execute_square_root_double_reverse,
 )
@@ -394,6 +396,7 @@ def _main(argv: list[str] | None = None, *, shared_cache: bool = True) -> int:
         QueryRequest
         | OEISRequest
         | CommaEntryRequest
+        | MarkedReverseRequest
         | RationalDoubleReverseRequest
         | SquareRootDoubleReverseRequest
         | XorIssuedCutRequest
@@ -411,6 +414,8 @@ def _main(argv: list[str] | None = None, *, shared_cache: bool = True) -> int:
             return execute_xor_fixed_marker_band(request, shared_cache=shared_cache)
         if isinstance(request, XorIssuedCutRequest):
             return execute_xor_issued_cut(request, shared_cache=shared_cache)
+        if isinstance(request, MarkedReverseRequest):
+            return execute_marked_reverse(request)
         if isinstance(request, RationalDoubleReverseRequest):
             return execute_rational_double_reverse(request, shared_cache=shared_cache)
         if isinstance(request, SquareRootDoubleReverseRequest):

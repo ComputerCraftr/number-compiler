@@ -1,6 +1,18 @@
 """Seed and band options shared by the radix-marked reversal families."""
 
 from number_compiler.api.observation_types import OptionSpec, OptionValueKind
+from number_compiler.arithmetic.contracts.backward_source import BackwardSource
+
+BACKWARD_SOURCE_OPTION = (
+    "backward_source",
+    OptionSpec(
+        None,
+        (),
+        value_kind=OptionValueKind.CHOICE,
+        choices=tuple(mode.value for mode in BackwardSource),
+        help="periodic inverse residue or explicit binary approximation phase (1 < seed < 2, ticks 0..2)",
+    ),
+)
 
 
 def marked_seed_option(help_text: str) -> tuple[str, OptionSpec]:

@@ -40,7 +40,7 @@ def test_invalid_source_clock_precedes_band_root_and_compiler(
             cli_requests, "bounded_index", wraps=cli_requests.bounded_index
         ) as parse,
         patch.object(
-            cli_requests, "_marked_band", side_effect=AssertionError("band work")
+            cli_requests, "marked_band", side_effect=AssertionError("band work")
         ),
         patch(
             "number_compiler.sequences.double_reverse.radix_window.exact_root",
@@ -84,7 +84,7 @@ def test_index_errors_precede_source_and_band_work() -> None:
             side_effect=AssertionError("root work"),
         ),
         patch.object(
-            cli_requests, "_marked_band", side_effect=AssertionError("band work")
+            cli_requests, "marked_band", side_effect=AssertionError("band work")
         ),
     ):
         status, output = _run(
@@ -110,3 +110,83 @@ def test_reverse_add_keeps_odd_rational_and_perfect_root() -> None:
         assert (
             _run(["reverse-add", "--seed", seed, "--nth", "1", "--base", "12"])[0] == 0
         )
+
+
+@pytest.mark.parametrize(
+    ("seed", "base", "tick", "extra"),
+    [
+        ("sqrt(2)", "2", "3", []),
+        ("phi", "2", "-1", []),
+        ("phi", "2", "bad", []),
+        ("phi", "3", "1", []),
+        ("pi", "2", "1", []),
+        ("e", "2", "1", []),
+        ("sqrt(4)", "2", "1", []),
+        ("1/2", "2", "1", []),
+        ("sqrt(2)", "2", "2", ["--max-steps", "1"]),
+        ("phi", "2", "1", ["--max-state-bits", "2"]),
+        ("phi", "2", "1", ["--max-radix-work", "1"]),
+        ("3/2", "2", "1", ["--max-output-bits", "1"]),
+        ("phi", "2", "1", ["--info", "metrics"]),
+        ("phi", "2", "1", ["--backward-source", "complement_reflected"]),
+    ],
+)
+def test_backward_guard_precedes_readout(
+    seed: str, base: str, tick: str, extra: list[str]
+) -> None:
+    with (
+        patch(
+            "number_compiler.api.cli.execute_marked_reverse",
+            side_effect=AssertionError("execution"),
+        ),
+        patch(
+            "number_compiler.arithmetic.fields.certified_real.signed_affine_binary_band",
+            side_effect=AssertionError("readout"),
+        ),
+    ):
+        status, _ = _run(
+            [
+                "reverse-add",
+                "--seed",
+                seed,
+                "--base",
+                base,
+                "--nth",
+                tick,
+                "--backward-source",
+                "zero_padded",
+                *extra,
+            ]
+        )
+    assert status == 2
+
+
+def test_inverse_residue_preserves_preperiod_and_refuses_finite_source() -> None:
+    for seed in ("1/13", "1/26"):
+        args = ["reverse-add", "--seed", seed, "--base", "10", "--nth", "1"]
+        expected = _run(args)
+        assert expected[0] == 0
+        assert _run([*args, "--backward-source", "inverse_residue"]) == expected
+    for family, seed in (
+        ("reverse-add", "3/2"),
+        ("2rev10", "1/13"),
+        ("xor2rev8", "1/13"),
+    ):
+        assert (
+            _run(
+                [
+                    family,
+                    "--seed",
+                    seed,
+                    "--nth",
+                    "2",
+                    "--backward-source",
+                    "inverse_residue",
+                ]
+            )[0]
+            == 2
+        )
+    assert _run(["reverse-add", "--seed", "3/2", "--base", "2", "--nth", "1"]) == (
+        0,
+        "3\n",
+    )

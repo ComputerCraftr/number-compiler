@@ -16,10 +16,12 @@ from number_compiler.api.cli_oeis import (
     oeis_command,
 )
 from number_compiler.api.cli_radix_seed import (
+    RADIX_BAND,
     admit_marked_tick,
     cli_integer,
     cli_radix_marked_seed,
     cli_rational,
+    marked_band,
 )
 from number_compiler.api.cli_types import (
     IndexPresentation,
@@ -56,8 +58,10 @@ from number_compiler.api.query_types import (
     ReverseAddTermQuery,
 )
 from number_compiler.api.rational_double_reverse_cli import (
+    MarkedReverseRequest,
     RationalDoubleReverseRequest,
     SquareRootDoubleReverseRequest,
+    marked_reverse_request,
     normalize_reverse_add_source,
 )
 from number_compiler.api.registry_cli import family_option_groups, presentation_options
@@ -350,6 +354,8 @@ def _add_information_option(
     add_argument: Callable[..., argparse.Action], spec: FamilySpec
 ) -> None:
     supported = tuple(dict.fromkeys(spec.nth_info + spec.event_info))
+    if "backward_source" in dict(spec.observer_options):
+        supported += (ObservationId.SPATIAL_DIGIT_BAND,)
     help_text = "requested information; repeat for multiple observations"
     if spec.event_info:
         help_text += (
@@ -434,6 +440,7 @@ def parse_request(
     QueryRequest
     | OEISRequest
     | CommaEntryRequest
+    | MarkedReverseRequest
     | RationalDoubleReverseRequest
     | SquareRootDoubleReverseRequest
     | XorIssuedCutRequest
@@ -497,30 +504,61 @@ def parse_request(
             )
             if xor_request is not None:
                 return xor_request
-        if (
-            demanded_family is FamilyId.REVERSE_ADD
-            and type(args.seed) is int
-            and {"max_steps", "max_state_bits"} & set(getattr(args, "_specified", {}))
-        ):
-            raise ValueError("reverse-add rational limits require a noninteger seed")
-        if (
-            demanded_family is FamilyId.REVERSE_ADD
-            and (args.seed is None or type(args.seed) is int)
-            and _RADIX_BAND.intersection(getattr(args, "_specified", {}))
-        ):
-            raise ValueError(
-                "reverse-add digit bands require an exact rational or perfect root"
+        if demanded_family is FamilyId.REVERSE_ADD:
+            from number_compiler.arithmetic.contracts.backward_source import (
+                BackwardSource,
             )
-        if (
-            demanded_family is FamilyId.REVERSE_ADD
-            and args.seed is not None
-            and type(args.seed) is not int
-        ):
-            source = normalize_reverse_add_source(args.seed, args.max_state_bits)
-            if source is None:
-                raise ValueError("reverse-add supports exact rational seeds only")
-            args.seed = source
-            return _rational_double_reverse_request(args, demanded_family)
+
+            mode = getattr(args, "backward_source", None)
+            if mode is not None and mode is not BackwardSource.INVERSE_RESIDUE:
+                return marked_reverse_request(
+                    args, marked_band(args, demanded_family, default_band=(-2, 19))
+                )
+            if getattr(args, "max_radix_work", None) is not None:
+                raise ValueError("--max-radix-work requires a marked binary source")
+            if args.seed is None or type(args.seed) is int:
+                if mode is not None:
+                    raise ValueError(
+                        "inverse_residue requires a repeating rational source"
+                    )
+                specified = set(getattr(args, "_specified", {}))
+                if {
+                    "max_steps",
+                    "max_state_bits",
+                } & specified and args.seed is not None:
+                    raise ValueError(
+                        "reverse-add rational limits require a noninteger seed"
+                    )
+                if (
+                    RADIX_BAND & specified
+                    or ObservationId.SPATIAL_DIGIT_BAND in args.info
+                ):
+                    raise ValueError(
+                        "reverse-add digit bands require an exact rational or perfect root"
+                    )
+            else:
+                source = normalize_reverse_add_source(args.seed, args.max_state_bits)
+                if source is None:
+                    raise ValueError(
+                        "reverse-add supports exact rational seeds only without a marked binary source"
+                    )
+                if mode is BackwardSource.INVERSE_RESIDUE:
+                    from number_compiler.sequences.double_reverse.rational import (
+                        check_fraction_size,
+                        radix_factors,
+                    )
+
+                    check_fraction_size(
+                        source,
+                        args.max_state_bits,
+                        "reverse-add source exceeds --max-state-bits",
+                    )
+                    if radix_factors(source.denominator, args.base)[1] == 1:
+                        raise ValueError(
+                            "inverse_residue requires a repeating rational source"
+                        )
+                args.seed = source
+                return _rational_double_reverse_request(args, demanded_family)
         if (
             demanded_family is not None
             and demanded_family
@@ -703,9 +741,6 @@ def _nth_index(args: argparse.Namespace, limit: int) -> tuple[int, IndexPresenta
     )
 
 
-_RADIX_BAND = frozenset({"spatial_band_start", "spatial_band_count"})
-
-
 def _rational_double_reverse_request(
     args: argparse.Namespace,
     family: FamilyId = FamilyId.DOUBLE_REVERSE,
@@ -723,13 +758,13 @@ def _rational_double_reverse_request(
     specified = set(getattr(args, "_specified", {}))
     band = None
     if family is FamilyId.REVERSE_ADD:
-        allowed.add("base")
-    if specified & _RADIX_BAND or args.info == [ObservationId.SPATIAL_DIGIT_BAND.value]:
+        allowed.update({"base", "backward_source"})
+    if specified & RADIX_BAND or args.info == [ObservationId.SPATIAL_DIGIT_BAND.value]:
         allowed.remove("output_base")
-        allowed.update(_RADIX_BAND, {"no_value"})
+        allowed.update(RADIX_BAND, {"no_value"})
         if specified - allowed:
             raise ValueError("unsupported option for an exact rational digit band")
-        band = _marked_band(args, family)
+        band = marked_band(args, family)
     if args.nth is None or (args.info and band is None) or specified - allowed:
         if family is FamilyId.DOUBLE_REVERSE:
             raise ValueError("noninteger 2rev10 supports only even --nth value queries")
@@ -752,50 +787,6 @@ def _rational_double_reverse_request(
     )
 
 
-def _marked_band(
-    args: argparse.Namespace, family: FamilyId, *, default_tick: int | None = None
-) -> tuple[int, int]:
-    if args.info not in ([], [ObservationId.SPATIAL_DIGIT_BAND.value]):
-        raise ValueError("a marked band supports only spatial.digit-band")
-    specified = set(getattr(args, "_specified", {}))
-    if (
-        specified & _RADIX_BAND
-        and not _RADIX_BAND <= specified
-        and not (family is FamilyId.DOUBLE_REVERSE and args.info)
-    ):
-        raise ValueError("requires --spatial-band-start and --spatial-band-count")
-    band_start, band_count = args.spatial_band_start, args.spatial_band_count
-    if not specified & _RADIX_BAND:
-        if default_tick is not None and not args.info:
-            from number_compiler.api.rational_double_reverse_cli import (
-                real_default_window,
-            )
-
-            band_start, band_count = real_default_window(args.seed, default_tick)
-        elif family is not FamilyId.DOUBLE_REVERSE or not args.info:
-            raise ValueError("requires --spatial-band-start and --spatial-band-count")
-    from number_compiler.api.radix_reverse_domain import (
-        marked_band_radix,
-        radix_reverse_digit_bits,
-    )
-    from number_compiler.api.spatial_band_observation import admit_bounds
-
-    limit = require_integer(args.max_index_bits, "--max-index-bits", 1)
-    start = require_integer(band_start, "radix window start")
-    count = require_integer(band_count, "radix window count", 1, 4096)
-    radix = marked_band_radix(
-        family, args.base if family is FamilyId.REVERSE_ADD else None
-    )
-    admit_bounds(
-        start,
-        count,
-        limit,
-        max_output_bits=args.max_output_bits,
-        bits_per_digit=radix_reverse_digit_bits(radix),
-    )
-    return start, count
-
-
 def _square_root_double_reverse_request(
     args: argparse.Namespace,
     family: FamilyId = FamilyId.DOUBLE_REVERSE,
@@ -808,7 +799,7 @@ def _square_root_double_reverse_request(
         "max_steps",
         "max_state_bits",
         "max_index_bits",
-        *_RADIX_BAND,
+        *RADIX_BAND,
         "no_value",
     }
     from number_compiler.arithmetic.fields.certified_real import CertifiedReal
@@ -823,7 +814,7 @@ def _square_root_double_reverse_request(
     ticks = _nth_index(
         args, require_integer(args.max_index_bits, "--max-index-bits", 1)
     )[0]
-    start, count = _marked_band(
+    start, count = marked_band(
         args, family, default_tick=ticks if is_enclosed else None
     )
     return SquareRootDoubleReverseRequest(
