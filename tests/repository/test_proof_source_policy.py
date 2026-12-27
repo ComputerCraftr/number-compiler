@@ -46,6 +46,12 @@ def test_wheel_inspection_and_pairing_are_allowed(tmp_path: Path) -> None:
     checks = tmp_path / "devtools/checks"
     checks.mkdir(parents=True)
     (checks / "installed_distribution.py").write_text("import zipfile")
+    maintenance = tmp_path / "devtools/maintenance"
+    maintenance.mkdir(parents=True)
+    (maintenance / "functional_wheel_retirement.py").write_text("import zipfile")
+    tests = tmp_path / "tests/repository"
+    tests.mkdir(parents=True)
+    (tests / "test_functional_wheel_retirement.py").write_text("import zipfile")
     (checks / "proof.ML").write_text("val pairs = ListPair.zip (xs, ys)")
     assert proof_source_violations(tmp_path) == ()
 

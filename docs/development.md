@@ -1197,6 +1197,32 @@ and checks pip against that interpreter's bundled ensurepip wheel and installed
 RECORD. Unknown content blocks retirement. The pip distribution metadata,
 launchers, configuration, interpreter, wheels and records remain in place;
 this does not retire or reproduce the whole environment.
+
+A failed historical pure wheel may be reviewed separately after its installed
+package copy has been retired. Supply the completed prior review and completion,
+a retained offline rebuild and its recipe report:
+
+```sh
+python -m devtools.maintenance.installed_payload_retirement \
+  --plan "$PWD/results/runs/RUN/package-pure/checks/package_release/number_compiler-0.60.0-py3-none-any.whl" \
+  --recovery /outside/rebuild.json --rebuilt /outside/rebuilt-py3-none-any.whl \
+  --prior-review /outside/installed-review.json --prior-completion /outside/installed-completion.json \
+  --receipt /outside/wheel-review.json
+```
+
+The recovery report must include `dependency_artifacts`, a mapping from each
+reported `name-version` to its retained absolute wheel path, and `smoke_stdout`,
+the retained absolute path of the smoke command's JSON output. The review checks
+the actual dependency wheel hashes and metadata against the pinned source and
+historical tool versions, and checks the smoke output against its recorded hash
+and result. It independently validates each wheel's exhaustive RECORD and compares every
+archive member's name, length, content hash, file type and executable bits. It
+also binds the rebuild, reported recipe, original receipt, source pin and
+current references. Apply uses the same `--apply` and `--completion`
+interface and repeats those checks. Functional member equality is distinct from
+byte-identical wheel recovery; neither the historical receipt nor this review
+establishes current acceptance. Keep the rebuilt wheel, dependency artifacts,
+smoke output and review records.
 A missing, empty or unreadable completion record means the operation did not
 finish. Retain the review and investigate the remaining originals. A future
 acceptance requires the current installation and wheel. Rebuild from the

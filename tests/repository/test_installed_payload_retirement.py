@@ -29,7 +29,10 @@ def historical_install(
     root.mkdir()
     subprocess.run(["git", "init", "-q", str(root)], check=True)
     (root / ".gitignore").write_text("/results/\n")
-    (root / "pyproject.toml").write_text("[project]\nname='fixture'\n")
+    (root / "pyproject.toml").write_text(
+        "[project]\nname='fixture'\n[build-system]\n"
+        "requires=['setuptools==9.7']\nbuild-backend='setuptools.build_meta'\n"
+    )
     subprocess.run(["git", "add", ".gitignore", "pyproject.toml"], cwd=root, check=True)
     subprocess.run(
         [
@@ -102,7 +105,11 @@ def historical_install(
                 "git_source_before": identity,
                 "git_source_after": identity,
                 "command": ["test"],
-                "tool_versions": {"python": sys.version},
+                "tool_versions": {
+                    "python": sys.version,
+                    "pip": "3.2",
+                    "setuptools": "9.7",
+                },
                 "limits": {},
                 "finished_at": "2020-01-01T00:00:00Z",
             }

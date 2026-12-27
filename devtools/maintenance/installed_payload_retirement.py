@@ -1,7 +1,7 @@
-"""Retire a wheel-identical installed package from a failed historical run.
+"""Review failed historical installed copies and recovered pure wheels.
 
-The wheel, interpreter, original receipts and original sources remain in place.
 A compact external record describes a retirement, never a valid acceptance.
+Functional wheel recovery retains the separately rebuilt wheel and provenance.
 """
 
 from __future__ import annotations
@@ -24,6 +24,8 @@ from devtools.maintenance.artifact_retention import (
     file_record,
     inventory_files,
     maintained_references,
+    reserve_completion,
+    write_completion,
 )
 from devtools.maintenance.process_usage import paths_in_use
 from devtools.maintenance.retained_timing_source import retained_timing_reference
@@ -54,7 +56,7 @@ def read_receipt(path: Path) -> dict[str, object]:
 
 
 def _receipt_dependencies(
-    results: Path, run: Path, target: Path
+    results: Path, run: Path, target: Path, *, content_digest: str | None = None
 ) -> list[dict[str, object]]:
     """Bind receipt content and retain exact information about external links."""
     found: list[dict[str, object]] = []
@@ -222,6 +224,14 @@ def _receipt_dependencies(
             if path.stat().st_size > 64 * 1024 * 1024:
                 raise ValueError(f"oversized receipt: {path}")
             content = path.read_bytes()
+            if (
+                content_digest is not None
+                and content_digest.encode("ascii") in content
+                and not path.is_relative_to(run)
+            ):
+                raise ValueError(
+                    f"another receipt references this wheel digest: {path}"
+                )
             if run_name not in content and target_name not in content:
                 if linked:
                     found.append(
@@ -819,16 +829,8 @@ def _apply_locked(
         raise ValueError("source pin could not be authenticated")
     if regular_file_sha256(receipt) != review_sha:
         raise ValueError("review changed during retirement")
-    completion_fd = os.open(
-        completion_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o400
-    )
+    completion_fd = reserve_completion(completion_path)
     try:
-        os.fsync(completion_fd)
-        directory_fd = os.open(completion_path.parent, os.O_RDONLY | os.O_DIRECTORY)
-        try:
-            os.fsync(directory_fd)
-        finally:
-            os.close(directory_fd)
         for item in sorted(
             records, key=lambda row: len(Path(row.path).parts), reverse=True
         ):
@@ -853,19 +855,31 @@ def _apply_locked(
             "target": target_name,
             "external_reconciliation_acknowledged": acknowledge_external,
         }
-        with os.fdopen(completion_fd, "wb", closefd=False) as stream:
-            stream.write((json.dumps(result, sort_keys=True, indent=2) + "\n").encode())
-            stream.flush()
-            os.fsync(stream.fileno())
+        write_completion(completion_fd, result)
     finally:
         os.close(completion_fd)
     return result
 
 
+# Shared by the narrowly scoped functional-wheel retirement owner.
+receipt_dependencies = _receipt_dependencies
+write_review = _write_once
+
+
+def inspect_paths_in_use(
+    scope: Path, *, held_directory: tuple[int, Path] | None = None
+) -> tuple[str, ...]:
+    return paths_in_use(scope, held_directory=held_directory)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group(required=True)
-    group.add_argument("--plan", type=Path, help="installed package tree to inspect")
+    group.add_argument(
+        "--plan",
+        type=Path,
+        help="installed package tree or historical pure wheel to inspect",
+    )
     group.add_argument(
         "--apply", type=Path, help="external reviewed historical receipt"
     )
@@ -884,6 +898,8 @@ def main() -> int:
     parser.add_argument(
         "--completion", type=Path, help="new external completion record"
     )
+    parser.add_argument("--recovery", type=Path, help="functional rebuild report")
+    parser.add_argument("--rebuilt", type=Path, help="retained rebuilt pure wheel")
     parser.add_argument(
         "--acknowledge-external-references",
         action="store_true",
@@ -898,14 +914,37 @@ def main() -> int:
             or options.acknowledge_external_references
         ):
             parser.error("--plan requires --receipt")
-        result = plan(
-            root,
-            options.plan,
-            options.receipt,
-            prior_review=options.prior_review,
-            prior_completion=options.prior_completion,
-            prior_index=options.prior_index,
-        )
+        if options.recovery is not None or options.rebuilt is not None:
+            if (
+                options.recovery is None
+                or options.rebuilt is None
+                or options.prior_review is None
+                or options.prior_completion is None
+                or options.prior_index is not None
+            ):
+                parser.error(
+                    "functional wheel review needs recovery, rebuilt and prior records"
+                )
+            from devtools.maintenance import functional_wheel_retirement
+
+            result = functional_wheel_retirement.plan(
+                root,
+                options.plan,
+                options.receipt,
+                recovery=options.recovery,
+                rebuilt=options.rebuilt,
+                prior_review=options.prior_review,
+                prior_completion=options.prior_completion,
+            )
+        else:
+            result = plan(
+                root,
+                options.plan,
+                options.receipt,
+                prior_review=options.prior_review,
+                prior_completion=options.prior_completion,
+                prior_index=options.prior_index,
+            )
     else:
         if (
             options.completion is None
@@ -913,14 +952,29 @@ def main() -> int:
             or options.prior_review is not None
             or options.prior_completion is not None
             or options.prior_index is not None
+            or options.recovery is not None
+            or options.rebuilt is not None
         ):
             parser.error("--apply requires --completion")
-        result = apply(
-            root,
-            options.apply,
-            options.completion,
-            acknowledge_external=options.acknowledge_external_references,
-        )
+        if (
+            read_receipt(options.apply).get("kind")
+            == "historical-functional-wheel-retirement"
+        ):
+            from devtools.maintenance import functional_wheel_retirement
+
+            result = functional_wheel_retirement.apply(
+                root,
+                options.apply,
+                options.completion,
+                acknowledge_external=options.acknowledge_external_references,
+            )
+        else:
+            result = apply(
+                root,
+                options.apply,
+                options.completion,
+                acknowledge_external=options.acknowledge_external_references,
+            )
     print(json.dumps(result, sort_keys=True))
     return 0
 

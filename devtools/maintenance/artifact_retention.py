@@ -699,6 +699,30 @@ def external_destination(repository: Path, path: Path) -> Path:
     return path
 
 
+def reserve_completion(completion_path: Path) -> int:
+    completion_fd = os.open(
+        completion_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o400
+    )
+    try:
+        os.fsync(completion_fd)
+        directory_fd = os.open(completion_path.parent, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(directory_fd)
+        finally:
+            os.close(directory_fd)
+        return completion_fd
+    except BaseException:
+        os.close(completion_fd)
+        raise
+
+
+def write_completion(completion_fd: int, result: dict[str, object]) -> None:
+    with os.fdopen(completion_fd, "wb", closefd=False) as stream:
+        stream.write((json.dumps(result, sort_keys=True, indent=2) + "\n").encode())
+        stream.flush()
+        os.fsync(stream.fileno())
+
+
 def verify_archive(archive_path: Path, records: tuple[FileRecord, ...]) -> None:
     expected = {record.path: record for record in records}
     with tarfile.open(archive_path, "r|gz") as archive:
