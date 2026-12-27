@@ -448,7 +448,7 @@ def test_installed_pi_mixed_zero_halo_keeps_source_and_action(
 ) -> None:
     python = find_installed_interpreter(mode)
     if python is None:
-        pytest.fail("set the appropriate installed wheel interpreter")
+        pytest.fail(f"missing configured installed {mode} wheel interpreter")
     # 3 < pi < 4 gives floor(173 + pi) = 176. At exponent zero the
     # 96-cell input for the first case is 93 zeroes followed by 1,7,6;
     # the 12-tick case acquires five more source digits before cropping.
@@ -476,7 +476,22 @@ def test_installed_pi_mixed_zero_halo_keeps_source_and_action(
             str(count),
         )
         off = measured_window(python, tmp_path, mode, *args, enabled=False)
-        on = measured_window(python, tmp_path, mode, *args, enabled=True)
+        controls = (
+            ("--check-native-sparse",) if mode == "native" and ticks == 64 else ()
+        )
+        try:
+            on = measured_window(python, tmp_path, mode, *controls, *args, enabled=True)
+        except subprocess.CalledProcessError as error:
+            if "SPARSE_WINDOW_MISSING" in (error.stderr or ""):
+                pytest.fail("installed native checked radix window is unavailable")
+            raise
         assert json.loads(on.stdout) == json.loads(off.stdout)
+        if controls:
+            (sparse,) = (
+                json.loads(line.removeprefix("SPARSE_WINDOW "))
+                for line in on.stderr.splitlines()
+                if line.startswith("SPARSE_WINDOW ")
+            )
+            assert sparse == {"compact_pairs": 64, "full_pairs": 1008}
         band = json.loads(on.stdout)["info"]["spatial.digit-band"]
         assert band["start"] == start and band["digits"] == expected

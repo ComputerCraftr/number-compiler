@@ -16,6 +16,17 @@ _RADIX_DIGITS = bytes.maketrans(
 )
 
 
+def _compact_window(
+    encoded: int, radix: int, width: int, pairs: int, packed: bool
+) -> bool:
+    return (
+        not packed
+        and pairs > 1
+        and width >= 32
+        and encoded.bit_length() <= (width - 3) * (radix.bit_length() - 1)
+    )
+
+
 def resolve_open_h_pair() -> OpenHAction | None:
     """Resolve a local kernel only; it issues no source or seam authority."""
     action = getattr(reflected_multiply_module(), "open_even_h_pair", None)
@@ -61,9 +72,14 @@ def checked_pi_radix_window(
     packed_check: bool = False,
 ) -> tuple[int, ...] | None:
     """Check a native pi proposal against an independent certified floor."""
+    compact = _compact_window(encoded, radix, width, temporal_pairs, packed_check)
     packet = (
         action(offset, radix, exponent, multiplier, width)
         if temporal_pairs == 1
+        else cast(Callable[..., object], action)(
+            offset, radix, exponent, multiplier, width, temporal_pairs, True
+        )
+        if compact
         else cast(Callable[..., object], action)(
             offset, radix, exponent, multiplier, width, temporal_pairs
         )
@@ -115,7 +131,14 @@ def checked_real_radix_window(
     packed_check: bool = False,
 ) -> tuple[int, ...] | None:
     """Check a shared native real proposal against its independently issued floor."""
-    packet = action(kind, a, c, d, radix, exponent, multiplier, width, temporal_pairs)
+    compact = _compact_window(encoded, radix, width, temporal_pairs, packed_check)
+    packet = (
+        cast(Callable[..., object], action)(
+            kind, a, c, d, radix, exponent, multiplier, width, temporal_pairs, True
+        )
+        if compact
+        else action(kind, a, c, d, radix, exponent, multiplier, width, temporal_pairs)
+    )
     if packet is None:
         return None
     if type(packet) is not tuple:
@@ -226,9 +249,14 @@ def checked_radix_window(
     packed_check: bool = False,
 ) -> tuple[int, ...] | None:
     """Check the native digit decomposition of an already certified floor."""
+    compact = _compact_window(encoded, radix, width, temporal_pairs, packed_check)
     packet = (
         action(encoded, radix, multiplier, width)
         if temporal_pairs == 1
+        else cast(Callable[..., object], action)(
+            encoded, radix, multiplier, width, temporal_pairs, True
+        )
+        if compact
         else cast(Callable[..., object], action)(
             encoded, radix, multiplier, width, temporal_pairs
         )
@@ -275,9 +303,6 @@ def _check_window(
         or type(chunks) is not int
         or chunks != 6 * width
         or type(pairs) is not int
-        or pairs
-        != temporal_pairs * ((width - 1) // 2)
-        - temporal_pairs * (temporal_pairs - 1) // 2
         or type(transfers) is not int
         or transfers != expected_transfers
         or any(d >= radix for d in output)
@@ -286,6 +311,18 @@ def _check_window(
     # Zero is a valid digit in every admitted radix. Strip only exact zeros
     # before checking the suffix, so long bounded-source padding stays in C.
     significant = digits.lstrip(b"\0")
+    full_pairs = (
+        temporal_pairs * ((width - 1) // 2) - temporal_pairs * (temporal_pairs - 1) // 2
+    )
+    compact = _compact_window(encoded, radix, width, temporal_pairs, packed_check)
+    prefix = width - len(significant)
+    compact_steps = min(temporal_pairs, prefix // 2) if compact else 0
+    expected_pairs = (
+        full_pairs
+        - compact_steps * ((width - 1) // 2)
+        + compact_steps * (compact_steps - 1) // 2
+        + compact_steps * ((width - prefix + 1) // 2)
+    )
     if (not significant and digits and radix <= 0) or any(
         d >= radix for d in significant
     ):
@@ -310,6 +347,8 @@ def _check_window(
             value += quotient * radix**width
     if value != encoded:
         raise ValueError("checked radix window source mismatch")
+    if pairs != expected_pairs:
+        raise ValueError("invalid checked radix window response")
     if packed_check:
         if (radix, multiplier) == (10, 2):
             if temporal_pairs < 2:

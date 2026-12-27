@@ -139,6 +139,30 @@ def certified_window_work(
     window = getattr(module, "checked_radix_window", None)
     pi_window = getattr(module, "pi_radix_window", None)
     real_window = getattr(module, "certified_real_radix_window", None)
+    if args[:1] == ["--check-native-sparse"]:
+        del args[0]
+        if not callable(window):
+            print("SPARSE_WINDOW_MISSING", file=sys.stderr)
+            return 2
+        full = window(176, 10, 5, 96, 32)
+        compact = window(176, 10, 5, 96, 32, True)
+        if type(full) is not tuple or type(compact) is not tuple:
+            raise AssertionError("native sparse window returned a malformed packet")
+        if compact[:5] != full[:5] or compact[6:] != full[6:]:
+            raise AssertionError("native sparse window changed the checked action")
+        if compact[5] != 64 or full[5] != 1008:
+            raise AssertionError(
+                "native sparse window reported incorrect physical pairs"
+            )
+        checked = open_h_pair.checked_radix_window(176, 10, 5, 96, window, 32)
+        output = cast(tuple[object, ...], compact)[2]
+        if type(output) is not bytes or checked != tuple(output):
+            raise AssertionError("native sparse window failed its source checker")
+        print(
+            "SPARSE_WINDOW "
+            + json.dumps({"compact_pairs": compact[5], "full_pairs": full[5]}),
+            file=sys.stderr,
+        )
     track_packed = args[:1] == ["--track-packed-radix"]
     packed_code = None
     if track_packed:

@@ -25,7 +25,12 @@ def install_window_probe(
     calls: list[int] = []
 
     def action(
-        encoded: int, base: int, factor: int, width: int, steps: int = 1
+        encoded: int,
+        base: int,
+        factor: int,
+        width: int,
+        steps: int = 1,
+        compact: bool = False,
     ) -> tuple[object, ...]:
         calls.append(encoded)
         q = encoded
@@ -33,7 +38,11 @@ def install_window_probe(
         for i in range(width - 1, -1, -1):
             q, row[i] = divmod(q, base)
         result = row
+        prefix = width - len(row.lstrip(b"\0")) if compact else 0
+        work = 0
         for _ in range(steps):
+            prefix = max(0, prefix - 2)
+            work += (len(result) - prefix - 1) // 2
             result = OrderedRadixResponse(base, factor).open_window(result)
         if corruption == "source":
             row[0] = (row[0] + 1) % base
@@ -45,18 +54,24 @@ def install_window_probe(
             bytes(result),
             width + int(corruption == "work"),
             6 * width,
-            steps * ((width - 1) // 2) - steps * (steps - 1) // 2,
+            work,
             0 if sys.version_info >= (3, 13) else 2,
         )
 
     def pi_action(
-        offset: int, base: int, exponent: int, factor: int, width: int, steps: int = 1
+        offset: int,
+        base: int,
+        exponent: int,
+        factor: int,
+        width: int,
+        steps: int = 1,
+        compact: bool = False,
     ) -> object:
         charges: list[int] = []
         encoded = pi_scaled_floor(
             PiOffset(offset), exponent, 4096, charges.append, radix=base
         )
-        packet = action(encoded, base, factor, width, steps)
+        packet = action(encoded, base, factor, width, steps, compact)
         fields = list(packet)
         if sys.version_info < (3, 13):
             fields[6] = 1
@@ -491,22 +506,41 @@ def test_checked_window_binds_padded_source_and_quotient(
     response = OrderedRadixResponse(radix, 2)
     for _ in range(pairs):
         output = response.open_window(output)
-    fields = (
-        digits,
-        quotient,
-        bytes(output),
-        width,
-        6 * width,
-        pairs * ((width - 1) // 2) - pairs * (pairs - 1) // 2,
-        0 if sys.version_info >= (3, 13) else 2,
-    )
+    issued: list[tuple[tuple[object, ...], bool]] = []
 
-    def issue(*_args: int) -> tuple[object, ...]:
+    def issue(*args: int) -> tuple[object, ...]:
+        compact = len(args) == 6 and args[5] is True
+        prefix = 94 if compact else 0
+        physical_pairs = 0
+        for step in range(pairs):
+            prefix = max(0, prefix - 2)
+            physical_pairs += (width - 2 * step - prefix - 1) // 2
+        fields: tuple[object, ...] = (
+            digits,
+            quotient,
+            bytes(output),
+            width,
+            6 * width,
+            physical_pairs,
+            0 if sys.version_info >= (3, 13) else 2,
+        )
+        issued.append((fields, compact))
         return fields
 
     assert open_h_pair.checked_radix_window(
         encoded, radix, 2, width, issue, pairs
     ) == tuple(output)
+    ((fields, compact),) = issued
+    physical_pairs = cast(int, fields[5])
+    if compact:
+
+        def incorrect_count(*_args: int) -> tuple[object, ...]:
+            return (*fields[:5], physical_pairs + 1, fields[6])
+
+        with pytest.raises(ValueError, match="invalid checked radix window response"):
+            open_h_pair.checked_radix_window(
+                encoded, radix, 2, width, incorrect_count, pairs
+            )
     with pytest.raises(ValueError, match="source mismatch"):
         open_h_pair.checked_radix_window(encoded + 1, radix, 2, width, issue, pairs)
     altered = bytes([1]) + digits[1:]
@@ -553,7 +587,7 @@ def test_checked_window_all_zero_source_still_checks_padding() -> None:
         output,
         width,
         6 * width,
-        pairs * ((width - 1) // 2) - pairs * (pairs - 1) // 2,
+        0,
         0 if sys.version_info >= (3, 13) else 2,
     )
 

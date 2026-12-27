@@ -30,10 +30,15 @@ inline PyObject *with_work(PyObject *packet, unsigned refinements,
 }
 inline PyObject *call(PyObject * /*unused*/, PyObject *args) {
     std::array<PyObject *, 9> fields{};
-    if (PyArg_ParseTuple(args, "OOOOOOOOO:certified_real_radix_window",
+    PyObject *compact = nullptr;
+    if (PyArg_ParseTuple(args, "OOOOOOOOO|O:certified_real_radix_window",
                          fields.data(), &fields[1], &fields[2], &fields[3],
                          &fields[4], &fields[5], &fields[6], &fields[7],
-                         &fields[8]) == 0) {
+                         &fields[8], &compact) == 0) {
+        return nullptr;
+    }
+    if (compact != nullptr && !PyBool_Check(compact)) {
+        PyErr_SetString(PyExc_TypeError, "compact window must be bool");
         return nullptr;
     }
     std::array<unsigned long, 9> value{};
@@ -79,7 +84,8 @@ inline PyObject *call(PyObject * /*unused*/, PyObject *args) {
                              source.floors[target], static_cast<long>(radix),
                              static_cast<long>(multiplier),
                              static_cast<long>(width), source.source_cost,
-                             &source.stats, static_cast<unsigned>(pairs)),
+                             &source.stats, static_cast<unsigned>(pairs),
+                             compact == Py_True),
                          source.refinements, source.factorial_steps, 0U,
                          source.limb_operations, 0U);
     }
@@ -95,7 +101,8 @@ inline PyObject *call(PyObject * /*unused*/, PyObject *args) {
         checked_radix_window_binding::emit(
             source.floors[target], static_cast<long>(radix),
             static_cast<long>(multiplier), static_cast<long>(width),
-            source.source_cost, &source.stats, static_cast<unsigned>(pairs)),
+            source.source_cost, &source.stats, static_cast<unsigned>(pairs),
+            compact == Py_True),
         source.refinements, source.root.digit_steps, source.root.trial_steps,
         source.root.limb_ops, source.root.anchor_trials);
 }

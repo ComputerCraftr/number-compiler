@@ -17,22 +17,44 @@ inline PyObject *
 emit(number_compiler::native::certified_pi::Word word, long radix,
      long multiplier, long width, unsigned source_cost = 0,
      const number_compiler::native::certified_pi::Stats *source_stats = nullptr,
-     unsigned temporal_pairs = 1U) {
+     unsigned temporal_pairs = 1U, bool compact = false) {
     try {
         std::string window(static_cast<std::size_t>(width), '\0');
         number_compiler::native::certified_pi::Stats stats{};
         number_compiler::native::certified_pi::extract_digits(
             word, static_cast<unsigned>(radix),
             std::span<char>(window.data(), window.size()), stats);
-        std::string cropped = window;
+        std::size_t prefix = 0U;
+        if (compact) {
+            const auto nonzero = window.find_first_not_of('\0');
+            prefix = nonzero == std::string::npos ? window.size() : nonzero;
+        }
+        std::string cropped = window.substr(prefix);
         unsigned packed_pairs = 0;
         for (unsigned step = 0; step < temporal_pairs; ++step) {
+            if (prefix == 0U) {
+                auto response =
+                    open_even_h::apply(cropped, static_cast<int>(radix),
+                                       static_cast<int>(multiplier), false);
+                packed_pairs += response.pairs;
+                cropped = std::move(response.digits);
+                continue;
+            }
+            const auto boundary = prefix >= 2U ? 2U : prefix;
+            if (cropped.empty() && boundary == 2U) {
+                prefix -= 2U;
+                continue;
+            }
+            std::string input(boundary, '\0');
+            input += cropped;
+            prefix -= boundary;
             auto response =
-                open_even_h::apply(cropped, static_cast<int>(radix),
+                open_even_h::apply(input, static_cast<int>(radix),
                                    static_cast<int>(multiplier), false);
             packed_pairs += response.pairs;
             cropped = std::move(response.digits);
         }
+        cropped.insert(0, prefix, '\0');
         PyObject *quotient =
             number_compiler::native::write_unsigned_limbs(word);
         if (quotient == nullptr) {
@@ -69,9 +91,10 @@ inline PyObject *call(PyObject * /*unused*/, PyObject *args) {
     PyObject *multiplier_object = nullptr;
     PyObject *width_object = nullptr;
     PyObject *steps_object = nullptr;
-    if (PyArg_ParseTuple(args, "OOOO|O:checked_radix_window", &encoded,
+    PyObject *compact_object = nullptr;
+    if (PyArg_ParseTuple(args, "OOOO|OO:checked_radix_window", &encoded,
                          &radix_object, &multiplier_object, &width_object,
-                         &steps_object) == 0) {
+                         &steps_object, &compact_object) == 0) {
         return nullptr;
     }
     if (PyLong_CheckExact(encoded) == 0 ||
@@ -95,6 +118,10 @@ inline PyObject *call(PyObject * /*unused*/, PyObject *args) {
         return nullptr;
     }
     long steps = 1;
+    if (compact_object != nullptr && !PyBool_Check(compact_object)) {
+        PyErr_SetString(PyExc_TypeError, "compact window must be bool");
+        return nullptr;
+    }
     if (steps_object != nullptr) {
         if (PyLong_CheckExact(steps_object) == 0) {
             PyErr_SetString(PyExc_TypeError,
@@ -125,7 +152,7 @@ inline PyObject *call(PyObject * /*unused*/, PyObject *args) {
         Py_RETURN_NONE;
     }
     return emit(word, radix, multiplier, width, 0, nullptr,
-                static_cast<unsigned>(steps));
+                static_cast<unsigned>(steps), compact_object == Py_True);
 }
 } // namespace checked_radix_window_binding
 #endif

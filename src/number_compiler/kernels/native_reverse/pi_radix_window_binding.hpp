@@ -11,9 +11,14 @@
 namespace pi_radix_window_binding {
 inline PyObject *call(PyObject * /*unused*/, PyObject *args) {
     std::array<PyObject *, 6> fields{};
-    if (PyArg_ParseTuple(args, "OOOOO|O:pi_radix_window", fields.data(),
+    PyObject *compact = nullptr;
+    if (PyArg_ParseTuple(args, "OOOOO|OO:pi_radix_window", fields.data(),
                          &fields[1], &fields[2], &fields[3], &fields[4],
-                         &fields[5]) == 0) {
+                         &fields[5], &compact) == 0) {
+        return nullptr;
+    }
+    if (compact != nullptr && !PyBool_Check(compact)) {
+        PyErr_SetString(PyExc_TypeError, "compact window must be bool");
         return nullptr;
     }
     std::array<unsigned long, 6> values{0, 0, 0, 0, 0, 1};
@@ -56,7 +61,8 @@ inline PyObject *call(PyObject * /*unused*/, PyObject *args) {
     }
     return checked_radix_window_binding::emit(
         word, static_cast<long>(radix), static_cast<long>(multiplier),
-        static_cast<long>(width), cost, &stats, static_cast<unsigned>(steps));
+        static_cast<long>(width), cost, &stats, static_cast<unsigned>(steps),
+        compact == Py_True);
 }
 } // namespace pi_radix_window_binding
 #endif
