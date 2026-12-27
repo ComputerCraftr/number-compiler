@@ -1,7 +1,7 @@
 """Review and archive inactive results explicitly; ordinary runs never prune output.
 
-The archive and reviewed inventory must live outside the repository. Every
-retired byte is verified in the archive before any source file is removed.
+Reviewed evidence lives outside the repository. Use compact retirement for
+verified generated copies and reserve archives for unique historical material.
 """
 
 from __future__ import annotations
@@ -33,8 +33,6 @@ PROTECTED_ROOTS = frozenset(
         "isabelle",
         "exports",
         "certificates",
-        "wheels",
-        "dist",
     }
 )
 _REFERENCE = re.compile(r"results/([A-Za-z0-9_./-]+)")
@@ -144,6 +142,12 @@ def _keep(
     reasons: set[str] = set()
     if Path(relative).parts[0] in PROTECTED_ROOTS:
         reasons.add("protected evidence root")
+    if Path(relative).parts[0] in {"wheels", "dist"} or any(
+        Path(item.path).suffix in {".whl", ".pyc", ".pyo"}
+        or Path(item.path).name in {"pyvenv.cfg", "CMakeCache.txt", "build.ninja"}
+        for item in files
+    ):
+        reasons.add("build output requires separate consumer and recovery review")
     if relative in references:
         reasons.add("referenced by maintained source or documentation")
     if relative in receipts:
@@ -192,7 +196,7 @@ def _latest_receipts(
 ) -> set[str]:
     """Keep the newest copy of each evidence filename and proof command class.
 
-    Older receipts are still preserved byte-for-byte in the verified archive.
+    A build product by itself is never a receipt.
     Explicit source/document references and current-source runs are additional
     unconditional keeps, independent of this supersession rule.
     """
@@ -221,11 +225,15 @@ def _latest_receipts(
         for record in files:
             path = Path(record.path)
             keys: list[str] = []
-            if path.suffix == ".whl" or (
-                path.suffix
-                in {".json", ".log", ".xml", ".jsonl", ".csv", ".txt", ".db"}
-                and _RECEIPT.search(path.name)
-            ):
+            if path.suffix in {
+                ".json",
+                ".log",
+                ".xml",
+                ".jsonl",
+                ".csv",
+                ".txt",
+                ".db",
+            } and _RECEIPT.search(path.name):
                 keys.append("receipt:" + path.name)
             if path.name == "manifest.json" and record.kind == "file":
                 try:

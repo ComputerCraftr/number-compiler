@@ -493,3 +493,19 @@ def test_compact_source_copy_pins_commit_and_preserves_unique_sibling(
         ).strip()
         == commit
     )
+
+
+@pytest.mark.parametrize("name", ["old.whl", "pyvenv.cfg", "module.pyc", "build.ninja"])
+def test_generated_output_is_neither_a_receipt_nor_an_archive_candidate(
+    repository: Path, name: str
+) -> None:
+    run = _run(repository)
+    payload = run / name
+    payload.write_bytes(b"generated")
+    (unit,) = retention.inventory(repository).units
+    assert unit.keep == ("build output requires separate consumer and recovery review",)
+    archive = repository.parent / "unique.tar.gz"
+    retention.apply_plan(repository, _plan(repository), archive)
+    with tarfile.open(archive) as stream:
+        assert not stream.getnames()
+    assert payload.read_bytes() == b"generated"
