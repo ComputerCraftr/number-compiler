@@ -3,7 +3,6 @@
 import hashlib
 import json
 import os
-import shutil
 import tempfile
 from collections.abc import Callable
 from pathlib import Path
@@ -28,6 +27,15 @@ from tests.support.private_attributes import private_test_attribute
 def test_package_scratch_promotion(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    from devtools.checks import package_scratch
+
+    registry = tmp_path / "registry"
+    registry.mkdir(mode=0o700)
+
+    def fixture_registry(_root: Path) -> Path:
+        return registry
+
+    monkeypatch.setattr(package_scratch, "_registry", fixture_registry)
     scratch = tmp_path / "scratch"
     scratch.mkdir()
     alias = tmp_path / "alias"
@@ -46,6 +54,7 @@ def test_package_scratch_promotion(
     anchor = Anchor()
 
     class Run:
+        root = tmp_path
         path = output
         durable = True
         manifest: dict[str, Any] = {"steps": []}
@@ -158,7 +167,8 @@ def test_package_scratch_promotion(
                 {**promotion, "scratch_destination": str(output / "other")},
             )
         assert result.scratch_root is not None
-        shutil.rmtree(result.scratch_root)
+        assert result.scratch_lease is not None
+        result.scratch_lease.close(safe=True)
     finally:
         os.close(anchor.fd)
 

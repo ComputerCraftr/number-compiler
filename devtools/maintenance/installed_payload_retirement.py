@@ -56,9 +56,18 @@ def read_receipt(path: Path) -> dict[str, object]:
 
 
 def _receipt_dependencies(
-    results: Path, run: Path, target: Path, *, content_digest: str | None = None
+    results: Path,
+    run: Path,
+    target: Path,
+    *,
+    content_digest: str | None = None,
+    owned_marker: Path | None = None,
 ) -> list[dict[str, object]]:
     """Bind receipt content and retain exact information about external links."""
+    if owned_marker is not None and owned_marker != target.with_name(
+        target.name + ".json"
+    ):
+        raise ValueError("owned marker does not name the selected scratch tree")
     found: list[dict[str, object]] = []
     run_name = run.name.encode()
     target_name = os.fsencode(target)
@@ -216,6 +225,8 @@ def _receipt_dependencies(
                     )
         for name in files:
             path = parent / name
+            if path == owned_marker:
+                continue
             linked = path.is_symlink()
             if linked and not inspect_link(path):
                 continue
@@ -877,32 +888,14 @@ def inspect_paths_in_use(
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group(required=True)
-    group.add_argument(
-        "--plan",
-        type=Path,
-        help="installed package tree or historical pure wheel to inspect",
-    )
-    group.add_argument(
-        "--apply", type=Path, help="external reviewed historical receipt"
-    )
-    group.add_argument(
-        "--verify-replay", type=Path, help="verify compact replay evidence"
-    )
-    parser.add_argument("--receipt", type=Path, help="new external immutable receipt")
-    parser.add_argument(
-        "--prior-review", type=Path, help="original package retirement review for pip"
-    )
-    parser.add_argument(
-        "--prior-completion",
-        type=Path,
-        help="original package retirement completion for pip",
-    )
-    parser.add_argument(
-        "--prior-index", type=Path, help="immutable prior retirement index for pip"
-    )
-    parser.add_argument(
-        "--completion", type=Path, help="new external completion record"
-    )
+    group.add_argument("--plan", type=Path, help="inspect an installation or wheel")
+    group.add_argument("--apply", type=Path, help="apply an external review")
+    group.add_argument("--verify-replay", type=Path, help="verify compact replay")
+    parser.add_argument("--receipt", type=Path, help="new immutable receipt")
+    parser.add_argument("--prior-review", type=Path, help="prior payload review")
+    parser.add_argument("--prior-completion", type=Path, help="prior completion")
+    parser.add_argument("--prior-index", type=Path, help="prior pip index")
+    parser.add_argument("--completion", type=Path, help="new completion record")
     parser.add_argument("--recovery", type=Path, help="functional rebuild report")
     parser.add_argument("--rebuilt", type=Path, help="retained rebuilt pure wheel")
     parser.add_argument(

@@ -392,3 +392,110 @@ def test_unconfirmed_cleanup_preserves_acceptance_checkout(
         git(root, "worktree", "remove", str(checkout))
         if owned_parent:
             checkout.parent.rmdir()
+
+
+@pytest.mark.parametrize(
+    "case", ("success", "failed", "interrupted", "checkout_failed")
+)
+def test_release_entry_preserves_pending_publication_and_owned_scratch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, case: str
+) -> None:
+    import os
+    import signal
+    from collections.abc import Callable
+    from contextlib import ExitStack
+    from typing import Any, cast
+
+    from devtools.checks import acceptance_native, package_scratch
+    from tests.support.private_attributes import private_test_attribute
+
+    _committed_source(tmp_path)
+    registry = tmp_path.parent / (tmp_path.name + "-scratch-registry")
+    registry.mkdir(mode=0o700)
+
+    def fixture_registry(_root: Path) -> Path:
+        return registry
+
+    monkeypatch.setattr(package_scratch, "_registry", fixture_registry)
+    monkeypatch.setattr(release, "repository_root", lambda: tmp_path)
+
+    def quality(*_args: object, **_kwargs: object) -> bool:
+        return True
+
+    monkeypatch.setattr(release, "quality", quality)
+    lease_paths: list[Path] = []
+    seals: list[str] = []
+
+    @contextmanager
+    def checkout(_repository: Path) -> Generator[Path, None, None]:
+        yield tmp_path
+        if case == "checkout_failed":
+            raise ValueError("injected checkout retirement failure")
+
+    @contextmanager
+    def native(
+        run: EvidenceRun, *_args: object, **_kwargs: object
+    ) -> Generator[bool, None, None]:
+        wheel = run.path / "designated.whl"
+        wheel.write_bytes(b"preserve designated artifact")
+        lease = package_scratch.claim_package_scratch(tmp_path)
+        lease_paths.append(lease.path)
+        close = cast(
+            Callable[..., Any],
+            private_test_attribute(acceptance_native, "_close_package_scratch"),
+        )
+        with ExitStack() as cleanup:
+            cleanup.callback(close, lease)
+            yield True
+
+    def test_gate(*_args: object, **_kwargs: object) -> bool:
+        if case == "interrupted":
+            os.kill(os.getpid(), signal.SIGTERM)
+        return case != "failed"
+
+    original_mark = EvidenceRun.mark_acceptance_complete
+
+    def mark(run: EvidenceRun) -> None:
+        assert run.manifest["outcome"] == "completed"
+        assert run.manifest["cacheable"] is False
+        assert run.manifest["reusable"] is False
+        assert not lease_paths[0].exists()
+        assert (
+            run.path / "designated.whl"
+        ).read_bytes() == b"preserve designated artifact"
+        original_mark(run)
+
+    monkeypatch.setattr(release, "acceptance_checkout", checkout)
+    monkeypatch.setattr(release, "acceptance_native", native)
+    monkeypatch.setattr(release, "pytest_suite", test_gate)
+    monkeypatch.setattr(EvidenceRun, "mark_acceptance_complete", mark)
+
+    def issue(_repo: Path, _path: Path, lane: str) -> None:
+        seals.append(lane)
+
+    monkeypatch.setattr(release, "issue_lane_origin", issue)
+    runs = durable_receipt_root(tmp_path) / "runs"
+    runs.mkdir(parents=True, mode=0o700)
+    output = runs / "publication-fault"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["release", "--suite", "python", "--acceptance", "--output-dir", str(output)],
+    )
+    if case == "interrupted":
+        with pytest.raises(KeyboardInterrupt, match="received signal"):
+            release.main()
+    else:
+        assert release.main() == (0 if case == "success" else 1)
+    manifest = json.loads((output / "manifest.json").read_text())
+    assert (output / "designated.whl").read_bytes() == b"preserve designated artifact"
+    assert seals == (["python"] if case == "success" else [])
+    if case == "success":
+        assert manifest["cacheable"] is True and manifest["reusable"] is True
+    elif case == "interrupted":
+        assert manifest["outcome"] == "interrupted"
+        assert manifest["cacheable"] is False and manifest["reusable"] is False
+        assert lease_paths[0].is_dir()
+    else:
+        assert manifest["cacheable"] is False and manifest["reusable"] is False
+        assert not lease_paths[0].exists()

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import stat
 import sys
 import sysconfig
@@ -12,7 +11,7 @@ import tempfile
 import zipfile
 from collections.abc import Callable, Generator
 from contextlib import ExitStack, contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -20,6 +19,7 @@ from devtools.checks.installed_distribution import (
     validate_wheel_contents,
     wheel_file_identity,
 )
+from devtools.checks.package_scratch import PackageScratch, claim_package_scratch
 from devtools.checks.test_run_evidence import file_sha256
 from devtools.git_source import git_source
 from devtools.runs import promotion_guard
@@ -93,6 +93,11 @@ def staged_native_wheel(
                 target.unlink()
 
 
+def _close_package_scratch(scratch: PackageScratch) -> None:
+    # An interrupted runner may leave descendants using the staging tree.
+    scratch.close(safe=sys.exception() is None)
+
+
 @dataclass(frozen=True)
 class _VerifiedWheel:
     path: Path
@@ -100,6 +105,7 @@ class _VerifiedWheel:
     identity: tuple[int, int, int]
     installed_python: Path | None
     scratch_root: Path | None = None
+    scratch_lease: PackageScratch | None = None
 
     def check_current(self) -> None:
         if (
@@ -129,13 +135,18 @@ def _build_verified_wheel(
 ) -> _VerifiedWheel | None:
     with ExitStack() as cleanup:
         scratch = None
+        lease = None
         if run.durable:
-            scratch = Path(tempfile.mkdtemp(prefix="number-compiler-package-")).resolve(
-                strict=True
-            )
-            cleanup.callback(shutil.rmtree, scratch)
-        wheel = _verify_package(run, execute, kind, retain_installation, scratch)
+            lease = claim_package_scratch(run.root)
+            scratch = lease.path
+            cleanup.callback(_close_package_scratch, lease)
+        binding = lease.bind_guard(run.path, kind) if lease is not None else None
+        wheel = _verify_package(
+            run, execute, kind, retain_installation, scratch, binding
+        )
         if wheel is not None:
+            if lease is not None:
+                wheel = replace(wheel, scratch_lease=lease)
             cleanup.pop_all()
         return wheel
 
@@ -146,6 +157,7 @@ def _verify_package(
     kind: str,
     retain_installation: bool,
     scratch_root: Path | None,
+    scratch_binding: dict[str, object] | None = None,
 ) -> _VerifiedWheel | None:
     step = f"package-{kind}"
     destination = (scratch_root or run.path) / step
@@ -159,7 +171,10 @@ def _verify_package(
         "--output-dir",
         str(destination),
     )
-    if not execute(run, step, command, acceptance=True):
+    options: dict[str, object] = {"acceptance": True}
+    if scratch_binding is not None:
+        options["record_fields"] = {"package_scratch": scratch_binding}
+    if not execute(run, step, command, **options):
         return None
     artifacts = destination / "checks" / "package_release"
     wheels = tuple(artifacts.glob("*.whl"))
@@ -291,7 +306,9 @@ def acceptance_native(
             yield False
             return
         if native.scratch_root is not None:
-            cleanup.callback(shutil.rmtree, native.scratch_root)
+            if native.scratch_lease is None:
+                raise ValueError("package scratch identity missing")
+            cleanup.callback(_close_package_scratch, native.scratch_lease)
         pure = None
         if installed_pair:
             pure = _build_verified_wheel(run, execute, "pure", retain_installation=True)
@@ -299,7 +316,9 @@ def acceptance_native(
                 yield False
                 return
         if pure is not None and pure.scratch_root is not None:
-            cleanup.callback(shutil.rmtree, pure.scratch_root)
+            if pure.scratch_lease is None:
+                raise ValueError("package scratch identity missing")
+            cleanup.callback(_close_package_scratch, pure.scratch_lease)
         source = git_source(run.root)
         if source.dirty or source.as_dict() != run.manifest.get("git_source_before"):
             raise ValueError("native package source changed before staging")
