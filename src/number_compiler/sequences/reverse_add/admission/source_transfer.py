@@ -77,15 +77,16 @@ def _unavailable(reason: str, *, steps: int, pair_depth: int) -> dict[str, objec
     }
 
 
-def _refine_demanded_pair_sum(
+def _refine_demanded_ordered_pair(
     owner: ReversePairQ19OutputOwner,
     certificate: CertifiedBorderGrowth,
     pair_depth: int,
     endpoints: tuple[tuple[int, int], ...],
 ) -> tuple[tuple[int, int], ...]:
-    """Narrow an existing pair relation only with an issued singleton sum."""
+    """Narrow an existing relation with an issued ordered singleton pair."""
     from number_compiler.sequences.reverse_add.carry_boundary.guarded_nonperiodic_window import (
         UnresolvedPairWindow,
+        certified_nonperiodic_ordered_window,
     )
 
     steps = len(certificate.growth_word)
@@ -98,7 +99,8 @@ def _refine_demanded_pair_sum(
     ):
         return endpoints
     try:
-        (target_sum,) = owner.certified_nonperiodic_pair_window(
+        (target_pair,) = certified_nonperiodic_ordered_window(
+            owner,
             certificate,
             start=pair_depth,
             count=1,
@@ -108,9 +110,11 @@ def _refine_demanded_pair_sum(
         )
     except (UnresolvedPairWindow, BlockContextBudgetExceeded):
         return endpoints
-    selected = tuple(pair for pair in endpoints if sum(pair) == target_sum)
+    selected = tuple(pair for pair in endpoints if pair == target_pair)
     if not selected:
-        raise ValueError("source pair sum conflicts with the issued transfer relation")
+        raise ValueError(
+            "source ordered pair conflicts with the issued transfer relation"
+        )
     return selected
 
 
@@ -228,7 +232,7 @@ def source_transfer_packet(
     ):
         raise TypeError("projected Q19 phase is not an owned Boolean pair matrix")
 
-    possible_endpoints = _refine_demanded_pair_sum(
+    possible_endpoints = _refine_demanded_ordered_pair(
         owner, certificate, pair_depth, projected.action.endpoints(source_pair)
     )
     summary: dict[str, object] = {

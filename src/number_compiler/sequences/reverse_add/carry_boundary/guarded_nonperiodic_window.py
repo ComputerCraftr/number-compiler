@@ -59,7 +59,7 @@ def _sum_set(low: int, high: int) -> int:
     return result
 
 
-def certified_nonperiodic_pair_window(
+def certified_nonperiodic_ordered_window(
     owner: ReversePairQ19OutputOwner,
     certificate: CertifiedBorderGrowth,
     *,
@@ -68,7 +68,7 @@ def certified_nonperiodic_pair_window(
     halo: int,
     max_cells: int,
     max_work: int,
-) -> tuple[int, ...]:
+) -> tuple[tuple[int, int], ...]:
     """Project one finite interior demand, declining any unresolved interface.
 
     Pair coordinates are measured from the low end. The caller must hold the
@@ -134,7 +134,8 @@ def certified_nonperiodic_pair_window(
         ):
             raise ValueError("nonperiodic projection source extent or alphabet changed")
         cells = [1 << symbol for symbol in source_symbols]
-        for growth in certificate.growth_word:
+        ordered: list[tuple[int, int]] = []
+        for layer, growth in enumerate(certificate.growth_word):
             n = len(cells)
             left, right = [0] * n, [0] * n
             carry = 3
@@ -160,12 +161,44 @@ def certified_nonperiodic_pair_window(
                         )
                 else:
                     high_digits = _digit_set(cells[i], right[i])
+                if layer == steps - 1 and begin <= i < end:
+                    if not _singleton(low_digits) or not _singleton(high_digits):
+                        raise UnresolvedPairWindow(
+                            "ordered output remains non-singleton"
+                        )
+                    ordered.append(
+                        (low_digits.bit_length() - 1, high_digits.bit_length() - 1)
+                    )
                 output.append(_sum_set(low_digits, high_digits))
             cells = output
             low += 1
         selected = cells[start - low : start - low + count]
         if len(selected) != count or any(not _singleton(mask) for mask in selected):
             raise UnresolvedPairWindow("demanded pair output remains non-singleton")
-        result = tuple(mask.bit_length() - 1 for mask in selected)
+        if len(ordered) != count:
+            raise ValueError("nonperiodic ordered output extent changed")
         certificate.validate(owner, certificate.source)
-        return result
+        return tuple(ordered)
+
+
+def certified_nonperiodic_pair_window(
+    owner: ReversePairQ19OutputOwner,
+    certificate: CertifiedBorderGrowth,
+    *,
+    start: int,
+    count: int,
+    halo: int,
+    max_cells: int,
+    max_work: int,
+) -> tuple[int, ...]:
+    """Project source-bound pair sums through the same ordered response."""
+    ordered = certified_nonperiodic_ordered_window(
+        owner,
+        certificate,
+        start=start,
+        count=count,
+        halo=halo,
+        max_cells=max_cells,
+        max_work=max_work,
+    )
+    return tuple(low + high for low, high in ordered)
