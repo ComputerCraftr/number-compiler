@@ -72,12 +72,15 @@ next
     (rule cross.IH[OF refl cross.hyps(2)])
 qed
 
-lemma comma_cycle_step_semantic_fork:
+text \<open>An actual finite source trace supplies semantic domain for either
+terminal.  No global summary reader or historical class is needed.\<close>
+
+lemma comma_source_trace_boundary_semantics:
   fixes q :: comma_boundary_state
   assumes valid: "comma_boundary_valid q"
     and trace: "comma_source_point_trace (snd (snd q)) (comma_finite_initial q)
-      crossings (Comma_Terminal_Fork digit)"
-  shows "comma_semantic_total_macro q = Comma_Fork_At digit crossings"
+      crossings terminal"
+  shows "comma_boundary_summary_semantics q (comma_summary_outcome crossings terminal)"
 proof -
   obtain kind a r where q: "q = (kind,a,r)" by (cases q) auto
   have admitted: "comma_round_admitted (comma_finite_initial q)"
@@ -88,31 +91,59 @@ proof -
   have event: "comma_decisive_endpoint_round r (comma_finite_initial q) = event"
     using comma_decisive_endpoint_round_refines_close[OF admitted, of r] close by simp
   note view = comma_source_point_trace_first_step[OF trace]
-  consider (fork) "crossings = 0" "event = Comma_Round_Fork digit 0"
+  consider (fork) digit where "crossings = 0" "terminal = Comma_Terminal_Fork digit"
+      "event = Comma_Round_Fork digit 0"
+    | (landmine) "crossings = 0" "terminal = Comma_Terminal_Landmine"
+      "event = Comma_Round_Landmine 0"
     | (cross) x prior where "x \<le> 90" "crossings = Suc prior"
       "event = Comma_Round_Cross (Comma_Entry 1 1 x)"
-      "comma_source_point_trace ((r+1) mod 924) (Comma_Entry 1 0 x) prior
-        (Comma_Terminal_Fork digit)"
+      "comma_source_point_trace ((r+1) mod 924) (Comma_Entry 1 0 x) prior terminal"
     using view event by (auto simp: q)
-  then have semantics: "comma_boundary_summary_semantics q (Comma_Fork_At digit crossings)"
+  then show ?thesis
   proof cases
-    case fork
+    case (fork digit)
+    then show ?thesis using valid close by (auto simp: q comma_boundary_summary_semantics_def)
+  next
+    case landmine
     then show ?thesis using valid close by (auto simp: q comma_boundary_summary_semantics_def)
   next
     case (cross x prior)
     have summary: "comma_decade_exact_summary (Comma_Decade ((r+1) mod 924) x)
-        prior (Comma_Terminal_Fork digit)"
+        prior terminal"
       by (rule comma_point_trace_decade_summary[OF cross(4)]) (use cross in simp_all)
     have domain: "comma_decade_admitted (Comma_Decade ((r+1) mod 924) x)"
       using cross(1) by simp
     show ?thesis using valid close cross domain
       apply (simp add: q comma_boundary_summary_semantics_def Let_def)
       apply (rule exI[where x=prior])
-      apply (rule exI[where x="Comma_Terminal_Fork digit"])
+      apply (rule exI[where x=terminal])
       using summary by simp
   qed
-  show ?thesis by (rule comma_semantic_total_macro_agrees[OF semantics])
 qed
+
+lemma comma_source_trace_total_boundary:
+  fixes q :: comma_boundary_state
+  assumes valid: "comma_boundary_valid q"
+    and trace: "comma_source_point_trace (snd (snd q)) (comma_finite_initial q)
+      crossings terminal"
+  shows "comma_semantic_macro_defined q"
+    "comma_semantic_total_macro q = comma_summary_outcome crossings terminal"
+proof -
+  have semantics: "comma_boundary_summary_semantics q (comma_summary_outcome crossings terminal)"
+    by (rule comma_source_trace_boundary_semantics[OF valid trace])
+  show "comma_semantic_macro_defined q"
+    using semantics by (auto simp: comma_semantic_macro_defined_def)
+  show "comma_semantic_total_macro q = comma_summary_outcome crossings terminal"
+    by (rule comma_semantic_total_macro_agrees[OF semantics])
+qed
+
+lemma comma_cycle_step_semantic_fork:
+  fixes q :: comma_boundary_state
+  assumes valid: "comma_boundary_valid q"
+    and trace: "comma_source_point_trace (snd (snd q)) (comma_finite_initial q)
+      crossings (Comma_Terminal_Fork digit)"
+  shows "comma_semantic_total_macro q = Comma_Fork_At digit crossings"
+  using comma_source_trace_total_boundary(2)[OF valid trace] by simp
 
 lemma comma_cycle_unbounded_nonterminating:
   fixes q :: comma_boundary_state
@@ -200,6 +231,7 @@ qed
 
 ML \<open>
   val checked = @{thms comma_source_point_trace_functional comma_point_trace_decade_summary
+    comma_source_trace_boundary_semantics comma_source_trace_total_boundary
     comma_cycle_unbounded_nonterminating comma_cycle_step_semantic_fork
     comma_checked_cycle_selects_unique_physical_child};
   val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}
