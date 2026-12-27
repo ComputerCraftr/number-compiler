@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, ClassVar, Literal, overload
 
 from number_compiler.arithmetic.automata.padded_contacts import (
     PaddedTrainLaw,
@@ -32,6 +32,7 @@ from .padded_edge import (
     FIVE_PADDED_EDGE,
     FIVE_PADDED_EDGE_PHASES,
     FIVE_PADDED_LOW_SUFFIX,
+    FIVE_PADDED_MOVER,
     FIVE_PADDED_WAKE,
     FivePairedStage,
     five_padded_cell,
@@ -48,9 +49,10 @@ if TYPE_CHECKING:
     from .staircase_ring import FivePaddedStaircase
 
 
-_MOVER = digit_word("2970")
 _STATION = digit_word("84615")
-_TRAIN = PaddedTrainLaw(five_padded_cell, _MOVER, _STATION, _STATION, 259, 3, 21)
+_TRAIN = PaddedTrainLaw(
+    five_padded_cell, FIVE_PADDED_MOVER, _STATION, _STATION, 259, 3, 21
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -278,13 +280,67 @@ class FivePaddedWake:
             return None
 
 
+@dataclass(frozen=True, slots=True)
+class FiveMoverWake:
+    """Actual source-bound clear run and finite ordered mover supply."""
+
+    source: FiveReverseSource
+    pairs: int
+    clearance: int
+    blocks: int
+    width: int
+    retained_nodes: ClassVar[int] = 8
+
+    def binding(self) -> tuple[object, ...]:
+        return self.source, self.pairs, self.clearance, self.blocks, self.width
+
+
+@overload
 def issue_five_padded_train(
     adapter: FiveReverseSourceAdapter,
     scratch_owner: int,
     wake_request: tuple[int, int] | None = None,
     *,
     physical_ticks: int | None = None,
-) -> FivePaddedTrain | FivePaddedWake | FivePaddedFront | FivePaddedStaircase | None:
+    mover_supply: Literal[False] = False,
+) -> (
+    FivePaddedTrain | FivePaddedWake | FivePaddedFront | FivePaddedStaircase | None
+): ...
+
+
+@overload
+def issue_five_padded_train(
+    adapter: FiveReverseSourceAdapter,
+    scratch_owner: int,
+    wake_request: tuple[int, int] | None = None,
+    *,
+    physical_ticks: int | None = None,
+    mover_supply: bool,
+) -> (
+    FivePaddedTrain
+    | FivePaddedWake
+    | FiveMoverWake
+    | FivePaddedFront
+    | FivePaddedStaircase
+    | None
+): ...
+
+
+def issue_five_padded_train(
+    adapter: FiveReverseSourceAdapter,
+    scratch_owner: int,
+    wake_request: tuple[int, int] | None = None,
+    *,
+    physical_ticks: int | None = None,
+    mover_supply: bool = False,
+) -> (
+    FivePaddedTrain
+    | FivePaddedWake
+    | FiveMoverWake
+    | FivePaddedFront
+    | FivePaddedStaircase
+    | None
+):
     """Scan the original word once and check the local train and trim laws."""
     term, source, ledger = adapter.term, adapter.source, adapter.ledger
     if physical_ticks is None:
@@ -371,7 +427,7 @@ def issue_five_padded_train(
                     )
             if mover <= five_padded_origin(ticks // 2):
                 return None
-            if not matches(digits, mover, _MOVER, end):
+            if not matches(digits, mover, FIVE_PADDED_MOVER, end):
                 from number_compiler.arithmetic.automata.staircase_ring import (
                     admit_staircase_slice,
                     bounded_ring_terminal,
@@ -445,10 +501,30 @@ def issue_five_padded_train(
                     ledger.bump(keys.REFLECTED_STRIP_WAKE_ADMISSIONS)
                     return wake
                 return None
+            if mover_supply is True:
+                pairs = ticks // 2
+                clearance = mover - len(FIVE_PADDED_EDGE)
+                position = mover
+                blocks = 0
+                while blocks < pairs and matches(
+                    digits, position, FIVE_PADDED_MOVER, end
+                ):
+                    position += len(FIVE_PADDED_MOVER)
+                    blocks += 1
+                if clearance >= 3 and clearance % 2 == 1 and blocks == pairs:
+                    ledger.bump(keys.REFLECTED_STRIP_CONTACT_SOURCE_DIGITS, position)
+                    verify_padded_edge(ledger)
+                    supplied = FiveMoverWake(
+                        source, pairs, clearance, blocks, len(digits)
+                    )
+                    ledger.reserve(
+                        scratch_owner, entries=1, nodes=supplied.retained_nodes
+                    )
+                    return supplied
             ledger.bump(keys.REFLECTED_STRIP_CONTACT_SOURCE_DIGITS, mover)
-            station = background_end(digits, mover + len(_MOVER), end)
+            station = background_end(digits, mover + len(FIVE_PADDED_MOVER), end)
             ledger.bump(keys.REFLECTED_STRIP_CONTACT_SOURCE_DIGITS, station - mover)
-            if (station - mover - len(_MOVER)) % 4 not in (0, 2):
+            if (station - mover - len(FIVE_PADDED_MOVER)) % 4 not in (0, 2):
                 return None
             positions = _TRAIN.scan(digits, mover, station, end, ledger)
             if positions is None:

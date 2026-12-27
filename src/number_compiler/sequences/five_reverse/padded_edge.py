@@ -90,6 +90,7 @@ FIVE_PADDED_EDGE_PHASES = tuple(
     )
 )
 FIVE_PADDED_WAKE = digit_word("32966670")
+FIVE_PADDED_MOVER = digit_word("2970")
 _TRIM = (0, 1, 0, 2, 0, 1)
 _ORIGINS = (0, 0, 1, 1, 3, 3)
 FIVE_PADDED_EDGE = FIVE_PADDED_EDGE_PHASES[0]

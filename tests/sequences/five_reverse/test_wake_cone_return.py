@@ -9,6 +9,7 @@ import pytest
 from number_compiler.arithmetic.carry.reflected_h_power import padded_h_execute_slp
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.sequences.five_reverse.term import FiveReverseTerm
+from tests.support.five_reverse_physical import physical, physical_widths
 
 
 def _seed(*, mutated: bool = False) -> int:
@@ -18,23 +19,9 @@ def _seed(*, mutated: bool = False) -> int:
     return int(head + "1" * 25 + ("512966670" + "3" * 51)[::-1])
 
 
-def _physical_widths(value: int, ticks: int) -> list[int]:
-    widths = [len(str(value))]
-    for _ in range(ticks):
-        value = _physical(value, 1)
-        widths.append(len(str(value)))
-    return widths
-
-
-def _physical(value: int, ticks: int) -> int:
-    for _ in range(ticks):
-        value = 5 * int(str(value)[::-1])
-    return value
-
-
 def test_source_issued_cone_compares_both_ordered_seams_without_endpoint() -> None:
     seed = _seed()
-    expected = _physical(seed, 12)
+    expected = physical(seed, 12)
     with FiveReverseTerm(seed, 24, max_steps=24, max_state_bits=2048) as owner:
         owner.read_digit_band(0, 9)
         ledger = owner.resource_ledger
@@ -100,8 +87,8 @@ def test_cone_projects_only_complete_pair_widths_from_emitted_source() -> None:
     )
 
     seed = _seed()
-    emitted = _physical(seed, 12)
-    widths = _physical_widths(emitted, 4)
+    emitted = physical(seed, 12)
+    widths = physical_widths(emitted, 4)
     with FiveReverseTerm(seed, 24, max_steps=24, max_state_bits=2048) as owner:
         owner.read_digit_band(0, 9)
         receipt = owner.checked_wake_cone_comparison(horizon_pairs=6, max_work=10000)
@@ -153,8 +140,8 @@ def test_cone_projects_all_complete_pairs_within_issued_horizon() -> None:
     )
 
     seed = _seed()
-    current = _physical(seed, 12)
-    widths = _physical_widths(current, 36)
+    current = physical(seed, 12)
+    widths = physical_widths(current, 36)
     with FiveReverseTerm(seed, 48, max_steps=48, max_state_bits=2048) as owner:
         owner.read_digit_band(0, 9)
         receipt = owner.checked_wake_cone_comparison(horizon_pairs=18, max_work=10000)
@@ -220,7 +207,7 @@ def test_initial_selected_width_uses_one_guarded_cone_and_exact_coordinates() ->
     from number_compiler.sequences.five_reverse import wake_cone_return
 
     seed = _seed()
-    widths = _physical_widths(seed, 36)
+    widths = physical_widths(seed, 36)
     original = padded_h_execute_slp
     with patch.dict(os.environ, {"NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_REPEAT": "1"}):
         with FiveReverseTerm(seed, 0, max_steps=48, max_state_bits=2048) as owner:
@@ -300,7 +287,7 @@ def test_initial_selected_width_cli_uses_original_source_coordinates() -> None:
     from number_compiler.sequences.five_reverse import wake_cone_return
 
     seed = _seed()
-    target = _physical(seed, 36)
+    target = physical(seed, 36)
     output = StringIO()
     with (
         patch.dict(os.environ, {"NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_REPEAT": "1"}),
@@ -355,8 +342,8 @@ def test_cone_birth_and_shrink_counts_match_physical_ticks() -> None:
 
     seed = _seed()
     for source_tick in (0, 12):
-        current = _physical(seed, source_tick)
-        widths = _physical_widths(current, 36)
+        current = physical(seed, source_tick)
+        widths = physical_widths(current, 36)
         with FiveReverseTerm(seed, 48, max_steps=48, max_state_bits=2048) as owner:
             owner.read_digit_band(0, 9)
             receipt = owner.checked_wake_cone_comparison(
@@ -408,7 +395,7 @@ def test_cone_birth_shrink_cli_on_initial_source() -> None:
     from number_compiler.arithmetic.automata.hasse_phase import WidthChannel
 
     seed = _seed()
-    widths = _physical_widths(seed, 36)
+    widths = physical_widths(seed, 36)
     for channel in (WidthChannel.BIRTH, WidthChannel.SHRINK):
         expected = (
             sum(
@@ -470,7 +457,7 @@ def test_periodic_high_grammar_reissues_finite_widths_without_h_cone() -> None:
     )
 
     seed = int("7" + "33516483" * 100 + "1" * 25 + ("512966670" + "3" * 121)[::-1])
-    widths = _physical_widths(seed, 96)
+    widths = physical_widths(seed, 96)
     issued: list[FiveWakeConeComparison | None] = []
     original = wake_cone_return.periodic_issued_wake_cone
 
@@ -683,8 +670,8 @@ def test_periodic_second_reissue_uses_the_real_next_inlet_and_clearance() -> Non
         seed = int(
             "7" + "33516483" * 23 + "1" * 25 + ("512966670" + "3" * clearance)[::-1]
         )
-        first = _physical(seed, 12)
-        second = _physical(seed, 24)
+        first = physical(seed, 12)
+        second = physical(seed, 24)
         assert str(first)[:16] == str(seed)[:16]
         if clearance == 25:
             assert str(second)[:4] == str(first)[:4]
@@ -734,7 +721,7 @@ def test_periodic_reissues_compose_through_the_entire_clearance() -> None:
         value = seed
         at_selected_horizon = 0
         for lap in range(1, 10):
-            value = _physical(value, 12)
+            value = physical(value, 12)
             if lap == 8:
                 at_selected_horizon = len(str(value))
             if clearance == 109:
@@ -880,7 +867,7 @@ def test_periodic_schedule_reads_only_funded_high_prefix() -> None:
     from number_compiler.sequences.five_reverse import wake_cone_return
 
     seed = _seed()
-    widths = _physical_widths(seed, 36)
+    widths = physical_widths(seed, 36)
     env = {
         "NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_REPEAT": "1",
         "NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_GRAMMAR": "1",
@@ -916,7 +903,7 @@ def test_periodic_width_schedule_repeats_funded_ordered_effect() -> None:
     from number_compiler.arithmetic.fields.prefix_safety import PrefixSafety
 
     seed = int("7" + "33516483" * 100 + "1" * 25 + ("512966670" + "3" * 121)[::-1])
-    widths = _physical_widths(seed, 96)
+    widths = physical_widths(seed, 96)
     demand = LucasPhaseDemand(96, required=2, forbidden=8)
     observed: list[tuple[PrefixSafety, int]] = []
     original = PrefixSafety.repeat
@@ -973,7 +960,7 @@ def test_source_trim_shared_by_grammar_and_ordered_advance() -> None:
                 0 if a else 2 if b == 1 else 1
             )
     seed = _seed()
-    widths = _physical_widths(seed, 36)
+    widths = physical_widths(seed, 36)
     env = {
         "NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_REPEAT": "1",
         "NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_GRAMMAR": "1",

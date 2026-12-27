@@ -2,17 +2,29 @@
 
 import json
 import subprocess
+from itertools import pairwise
 from pathlib import Path
 from typing import Literal
 
 import pytest
 
 from devtools.checks.installed_environment import installed_environment
+from tests.support.five_reverse_physical import physical_widths
 from tests.support.installed_wheel_fixture import (
     fixture_command,
     installed_interpreter,
     run_installed_console,
 )
+
+
+def _width_totals(seed: int, ticks: int) -> dict[str, int]:
+    widths = physical_widths(seed, ticks)
+    changes = [after - before for before, after in pairwise(widths)]
+    return {
+        "width": widths[-1] - widths[0],
+        "birth": sum(max(delta, 0) for delta in changes),
+        "shrink": sum(max(-delta, 0) for delta in changes),
+    }
 
 
 @pytest.mark.validation
@@ -141,15 +153,9 @@ def test_installed_five_wake_selected_width_route(
     altered_head = head[:10] + str((int(head[10]) + 1) % 10) + head[11:]
     altered = int(altered_head + "1" * 25 + ("512966670" + "3" * 121)[::-1])
     for ticks in (48, 96):
-        literal = seed
-        births = shrinks = 0
-        for _ in range(ticks):
-            old_width = len(str(literal))
-            literal = 5 * int(str(literal)[::-1])
-            change = len(str(literal)) - old_width
-            births += max(0, change)
-            shrinks += max(0, -change)
-        expected = (len(str(literal)) - len(str(seed))) % 9
+        totals = _width_totals(seed, ticks)
+        births, shrinks = totals["birth"], totals["shrink"]
+        expected = totals["width"] % 9
         for enabled, source, grammar in (
             (False, seed, False),
             (True, seed, False),
@@ -249,3 +255,110 @@ def test_installed_five_wake_selected_width_route(
                 else:
                     assert report["residue"] is None and report["joins"] == 0
                     assert not report["issued"]
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize("mode", ("native", "pure"))
+def test_installed_mover_supplies_selected_width(
+    mode: Literal["native", "pure"], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    python = installed_interpreter(mode)
+    head = "7" + "33516483" * 50
+
+    def source(blocks: int, *, altered: bool = False) -> int:
+        actual_head = head
+        if altered:
+            actual_head = head[:10] + str((int(head[10]) + 1) % 10) + head[11:]
+        low = "512966670" + "3" * 25 + "2970" * blocks + "1" * 25
+        return int((low + actual_head[::-1])[::-1])
+
+    monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_REPEAT", "1")
+    monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_GRAMMAR", "1")
+    for blocks, altered, available in (
+        (24, False, True),
+        (23, False, False),
+        (24, True, False),
+    ):
+        seed = source(blocks, altered=altered)
+        totals = _width_totals(seed, 36)
+        for channel, total in totals.items():
+            result = run_installed_console(
+                python,
+                tmp_path,
+                "5rev10",
+                "--seed",
+                str(seed),
+                "--nth",
+                "36",
+                "--max-steps",
+                "48",
+                "--max-state-bits",
+                "8192",
+                "--info",
+                "arithmetic.hasse",
+                "--hasse-channel",
+                channel,
+                "--no-value",
+                "--format",
+                "json",
+                expected=0 if available else 3,
+            )
+            info = json.loads(result.stdout)["info"]["arithmetic.hasse"]
+            if available:
+                assert info["residue_mod9"] == total % 9
+                assert info["physical_admission_digits"] == len(str(seed))
+            else:
+                assert info["status"] == "unavailable"
+        if available:
+            env = installed_environment()
+            env["NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_REPEAT"] = "1"
+            env["NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_GRAMMAR"] = "1"
+            env["NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_NATIVE"] = "0"
+            process = subprocess.run(
+                fixture_command(
+                    python,
+                    Path(__file__).with_name("installed_five_wake_fixture.py"),
+                    str(seed),
+                    "36",
+                ),
+                cwd=tmp_path,
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=30,
+                check=True,
+            )
+            report = json.loads(process.stdout)
+            assert report["before"] == report["after"]
+            assert report["residue"] == totals["width"] % 9
+            assert report["layers"] == 12 and report["joins"] == 40
+            assert not any(report["calls"].values())
+            assert report["packed_digits"] == len(str(seed))
+            assert len(report["issued"]) == 1
+            assert report["issued"][0][0] == 40
+    monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_GRAMMAR", "0")
+    disabled = run_installed_console(
+        python,
+        tmp_path,
+        "5rev10",
+        "--seed",
+        str(source(24)),
+        "--nth",
+        "36",
+        "--max-steps",
+        "48",
+        "--max-state-bits",
+        "8192",
+        "--info",
+        "arithmetic.hasse",
+        "--hasse-channel",
+        "width",
+        "--no-value",
+        "--format",
+        "json",
+        expected=3,
+    )
+    assert (
+        json.loads(disabled.stdout)["info"]["arithmetic.hasse"]["status"]
+        == "unavailable"
+    )

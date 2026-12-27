@@ -32,6 +32,8 @@ from number_compiler.resources.metric_keys.five_reverse import (
 from .padded_edge import (
     FIVE_PADDED_EDGE,
     FIVE_PADDED_EDGE_PHASES,
+    FIVE_PADDED_LOW_SUFFIX,
+    FIVE_PADDED_MOVER,
     FIVE_PADDED_WAKE,
     five_high_face_trim,
     five_padded_origin,
@@ -43,7 +45,7 @@ from .padded_train import wake_remaining_clearance, wake_selection
 _CONE_SERIAL = count()
 
 if TYPE_CHECKING:
-    from .padded_train import FivePaddedWake
+    from .padded_train import FiveMoverWake, FivePaddedWake
     from .source_adapter import FiveReverseSourceAdapter
     from .term import FiveReverseTerm
 
@@ -480,6 +482,85 @@ def acquire_wake_high_prefix(seed: int, width: int, count: int) -> tuple[int, ..
     return tuple(high)
 
 
+@dataclass(frozen=True, slots=True)
+class _CompiledHighWake:
+    phases: tuple[_CompiledWakePhase, ...]
+    total_trim: int
+    work: int
+
+
+def _compile_wake_high(high: tuple[int, ...]) -> _CompiledHighWake | None:
+    """Check one ordered six-pair return against an acquired source prefix."""
+    period_size, comparisons = anchored_prefix_period(high[1:])
+    if period_size is None:
+        return None
+    tail_length = len(high) - 1
+    if type(period_size) is not int or not 0 < 2 * period_size <= tail_length:
+        raise ArithmeticError("anchored wake period has invalid extent")
+    # Authenticate the complete finite shifted prefix, including a partial
+    # last copy, against the same acquired source. The reservation above
+    # already covers this linear check and its comparisons are charged.
+    for offset in range(tail_length - period_size):
+        comparisons += 1
+        if high[1 + offset] != high[1 + period_size + offset]:
+            raise ArithmeticError("anchored wake period disagrees with source")
+    head: tuple[int, ...] = (high[0],)
+    period = high[1 : 1 + period_size]
+    original_head, original_period = head, period
+
+    def cell(prefix: tuple[int, ...], cycle: tuple[int, ...], index: int) -> int:
+        if index < 0:
+            return 0
+        if index < len(prefix):
+            return prefix[index]
+        return cycle[(index - len(prefix)) % len(cycle)]
+
+    total_trim = 0
+    transition_work = 0
+    phases: list[_CompiledWakePhase] = []
+    for low in FIVE_PADDED_EDGE_PHASES:
+        a, b = cell(head, period, 0), cell(head, period, 1)
+        trim = five_high_face_trim(a, b)
+        phases.append(
+            _CompiledWakePhase(
+                (low[0], low[1]),
+                (a, b, cell(head, period, 2), cell(head, period, 3)),
+                trim,
+            )
+        )
+        total_trim += trim
+        boundary = max(0, len(head) + 2 - trim)
+
+        def output(
+            index: int,
+            prefix: tuple[int, ...] = head,
+            cycle: tuple[int, ...] = period,
+            shift: int = trim,
+        ) -> int:
+            j = index + shift
+            left = five_stage_port(cell(prefix, cycle, j), cell(prefix, cycle, j - 1))
+            right = five_stage_port(
+                cell(prefix, cycle, j - 1), cell(prefix, cycle, j - 2)
+            )
+            return join_five_stage_ports(left, right).digit
+
+        new_head = tuple(output(i) for i in range(boundary))
+        new_period = tuple(output(i) for i in range(boundary, boundary + period_size))
+        transition_work += boundary + period_size
+        if not new_head or new_head[0] == 0:
+            return None
+        head, period = new_head, new_period
+    equality_length = max(len(original_head), len(head)) + period_size
+    for i in range(equality_length):
+        if cell(original_head, original_period, i) != cell(head, period, i):
+            return None
+    return _CompiledHighWake(
+        tuple(phases),
+        total_trim,
+        comparisons + period_size + transition_work + equality_length + 1,
+    )
+
+
 def periodic_issued_wake_cone(
     adapter: FiveReverseSourceAdapter,
     scratch_owner: int,
@@ -536,74 +617,10 @@ def periodic_issued_wake_cone(
         if on_reserve is not None:
             on_reserve(work_bound)
         high = acquire_wake_high_prefix(source.seed, source_width, input_count)
-        period_size, comparisons = anchored_prefix_period(high[1:])
-        if period_size is None:
+        compiled = _compile_wake_high(high)
+        if compiled is None:
             return None
-        tail_length = len(high) - 1
-        if type(period_size) is not int or not 0 < 2 * period_size <= tail_length:
-            raise ArithmeticError("anchored wake period has invalid extent")
-        # Authenticate the complete finite shifted prefix, including a partial
-        # last copy, against the same acquired source. The reservation above
-        # already covers this linear check and its comparisons are charged.
-        for offset in range(tail_length - period_size):
-            comparisons += 1
-            if high[1 + offset] != high[1 + period_size + offset]:
-                raise ArithmeticError("anchored wake period disagrees with source")
-        head: tuple[int, ...] = (high[0],)
-        period = high[1 : 1 + period_size]
-        original_head, original_period = head, period
-        del high
-
-        def cell(prefix: tuple[int, ...], cycle: tuple[int, ...], index: int) -> int:
-            if index < 0:
-                return 0
-            if index < len(prefix):
-                return prefix[index]
-            return cycle[(index - len(prefix)) % len(cycle)]
-
-        total_trim = 0
-        transition_work = 0
-        phases: list[_CompiledWakePhase] = []
-        for low in FIVE_PADDED_EDGE_PHASES:
-            a, b = cell(head, period, 0), cell(head, period, 1)
-            trim = five_high_face_trim(a, b)
-            phases.append(
-                _CompiledWakePhase(
-                    (low[0], low[1]),
-                    (a, b, cell(head, period, 2), cell(head, period, 3)),
-                    trim,
-                )
-            )
-            total_trim += trim
-            boundary = max(0, len(head) + 2 - trim)
-
-            def output(
-                index: int,
-                prefix: tuple[int, ...] = head,
-                cycle: tuple[int, ...] = period,
-                shift: int = trim,
-            ) -> int:
-                j = index + shift
-                left = five_stage_port(
-                    cell(prefix, cycle, j), cell(prefix, cycle, j - 1)
-                )
-                right = five_stage_port(
-                    cell(prefix, cycle, j - 1), cell(prefix, cycle, j - 2)
-                )
-                return join_five_stage_ports(left, right).digit
-
-            new_head = tuple(output(i) for i in range(boundary))
-            new_period = tuple(
-                output(i) for i in range(boundary, boundary + period_size)
-            )
-            transition_work += boundary + period_size
-            if not new_head or new_head[0] == 0:
-                return None
-            head, period = new_head, new_period
-        equality_length = max(len(original_head), len(head)) + period_size
-        for i in range(equality_length):
-            if cell(original_head, original_period, i) != cell(head, period, i):
-                return None
+        total_trim = compiled.total_trim
         crop = five_padded_origin(6)
         emitted_width = source_width + 12 - crop - total_trim
         emitted_slack = emitted_width - (high_count + low_count + 2 * horizon_pairs)
@@ -622,9 +639,7 @@ def periodic_issued_wake_cone(
         if owner.generation != generation or wake.binding() != binding:
             raise ValueError("periodic wake source or clock changed")
         wake.guard.validate(wake.pairs, wake.clearance)
-        # The Z-scan reports actual comparisons; the bounded candidate scan
-        # visits period_size candidates before selecting its period.
-        work = comparisons + period_size + transition_work + equality_length + 1
+        work = compiled.work
         return FiveWakeConeComparison(
             ref(owner),
             issuer,
@@ -640,8 +655,111 @@ def periodic_issued_wake_cone(
             remaining,
             work,
             source_work_bound=work_bound - work,
-            compiled_phases=tuple(phases),
+            compiled_phases=compiled.phases,
         )
+
+
+def select_mover_wake_width(
+    adapter: FiveReverseSourceAdapter,
+    scratch_owner: int,
+    wake: FiveMoverWake,
+    demand: LucasPhaseDemand,
+    channel: WidthChannel,
+    max_work: int,
+) -> SelectedWidth | None:
+    """Consume an actual finite mover supply with an independent high cone."""
+    owner = adapter.term
+    source = adapter.source
+    issuer = source.issuer
+    generation = owner.generation
+    binding = wake.binding()
+    if any(
+        type(value) is not int
+        for value in (wake.pairs, wake.clearance, wake.blocks, wake.width)
+    ):
+        raise ValueError("mover wake dimensions changed")
+    horizon_pairs = (demand.horizon + 1) // 2
+    required_pairs = horizon_pairs + len(FIVE_PADDED_EDGE_PHASES)
+    if (
+        wake.source is not source
+        or wake.pairs != required_pairs
+        or wake.blocks < required_pairs
+        or wake.clearance < 3
+        or wake.clearance % 2 != 1
+        or owner.max_steps < 2 * required_pairs
+    ):
+        return None
+    high_count = 2 * horizon_pairs + 4
+    input_count = high_count + 24
+    low_count = (
+        len(FIVE_PADDED_EDGE) + wake.clearance + len(FIVE_PADDED_MOVER) * required_pairs
+    )
+    source_slack = wake.width - (input_count + low_count + 2 * required_pairs)
+    if (
+        source_slack < 0
+        or (3322 * (wake.width + 2 * required_pairs) + 999) // 1000
+        > owner.max_state_bits
+    ):
+        return None
+    # Source rebinding uses bounded powers, divisions and digit arithmetic in
+    # addition to the high grammar; reserve these before constructing them.
+    work_bound = 2 * source.seed.bit_length() + 10 * wake.width + 24 * input_count + 512
+    if work_bound > max_work:
+        raise BlockContextBudgetExceeded("mover wake cannot fund its high source")
+    with owner.resource_ledger.reservation(
+        scratch_owner,
+        entries=3 * wake.width + 12 * input_count,
+        nodes=3 * wake.width + 12 * input_count,
+    ):
+        # Rebind the claimed ordered low source to the live integer in one
+        # geometric comparison. No phase or emitted endpoint is inferred.
+        edge_width = len(FIVE_PADDED_EDGE)
+        edge_scale = 10**edge_width
+        clear_scale = 10**wake.clearance
+        block_scale = 10 ** len(FIVE_PADDED_MOVER)
+        mover_scale = block_scale**required_pairs
+        clear_value = (clear_scale - 1) // 3
+        block_value = int("".join(map(str, reversed(FIVE_PADDED_MOVER))))
+        mover_value = block_value * ((mover_scale - 1) // (block_scale - 1))
+        low = source.seed // edge_scale
+        if (
+            source.seed % edge_scale != FIVE_PADDED_LOW_SUFFIX
+            or low % clear_scale != clear_value
+            or (low // clear_scale) % mover_scale != mover_value
+        ):
+            raise ValueError("mover wake ordered source changed")
+        high = acquire_wake_high_prefix(source.seed, wake.width, input_count)
+        compiled = _compile_wake_high(high)
+        if compiled is None:
+            return None
+        crop = five_padded_origin(6)
+        emitted_width = wake.width + 12 - crop - compiled.total_trim
+        if emitted_width < high_count + low_count + 2 * horizon_pairs:
+            return None
+        owner.require_prefix_issuer(issuer)
+        adapter.validate_source(source)
+        if owner.generation != generation or wake.binding() != binding:
+            raise ValueError("mover wake source or clock changed")
+        receipt = FiveWakeConeComparison(
+            ref(owner),
+            issuer,
+            generation,
+            0,
+            12,
+            horizon_pairs,
+            high_count,
+            wake.width,
+            emitted_width,
+            crop,
+            compiled.total_trim,
+            wake.clearance,
+            compiled.work,
+            source_work_bound=work_bound - compiled.work,
+            compiled_phases=compiled.phases,
+        )
+    return _select_verified_wake_cone_pair_width(
+        adapter, receipt, demand, channel, max_work
+    )
 
 
 def selected_initial_wake_cone_width(
@@ -652,7 +770,7 @@ def selected_initial_wake_cone_width(
     max_work: int,
 ) -> SelectedWidth | None:
     """Issue once and project the initial source under its finite cone guard."""
-    from .padded_train import FivePaddedWake, issue_five_padded_train
+    from .padded_train import FiveMoverWake, FivePaddedWake, issue_five_padded_train
 
     owner = adapter.term
     owner.check_open()
@@ -669,16 +787,31 @@ def selected_initial_wake_cone_width(
     if source_work + 4 > max_work:
         raise BlockContextBudgetExceeded("wake source cannot fund its guarded scan")
     available = max_work - source_work
+    import os
+
+    grammar_enabled = (
+        os.environ.get("NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_GRAMMAR") == "1"
+    )
     issued = issue_five_padded_train(
-        adapter, scratch_owner, physical_ticks=2 * (6 + horizon_pairs)
+        adapter,
+        scratch_owner,
+        physical_ticks=2 * (6 + horizon_pairs),
+        mover_supply=grammar_enabled,
     )
     if issued is None:
         return None
     try:
+        if type(issued) is FiveMoverWake:
+            selected = select_mover_wake_width(
+                adapter, scratch_owner, issued, demand, channel, available
+            )
+            return (
+                None
+                if selected is None
+                else replace(selected, physical_admission_digits=issued.width)
+            )
         if type(issued) is not FivePaddedWake:
             return None
-        import os
-
         comparison = None
         reserved = 0
 
@@ -686,7 +819,7 @@ def selected_initial_wake_cone_width(
             nonlocal reserved
             reserved += amount
 
-        if os.environ.get("NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_GRAMMAR") == "1":
+        if grammar_enabled:
             comparison = periodic_issued_wake_cone(
                 adapter,
                 scratch_owner,
