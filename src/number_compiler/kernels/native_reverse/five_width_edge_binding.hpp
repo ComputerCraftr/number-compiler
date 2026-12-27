@@ -16,14 +16,14 @@ namespace five_width_edge_binding {
 inline PyObject *call(PyObject * /*unused*/, PyObject *args) {
     const char *high_data = nullptr, *low_data = nullptr;
     Py_ssize_t high_size = 0, low_size = 0;
-    int width = 0, max_width = 0;
-    if (PyArg_ParseTuple(args, "y#y#ii", &high_data, &high_size, &low_data,
-                         &low_size, &width, &max_width) == 0) {
+    int width = 0, max_width = 0, ticks = 12;
+    if (PyArg_ParseTuple(args, "y#y#ii|i", &high_data, &high_size, &low_data,
+                         &low_size, &width, &max_width, &ticks) == 0) {
         return nullptr;
     }
-    if (high_size < 27 || high_size != low_size || width < 2 ||
-        high_size > width / 2 || width > 262144 || max_width < width ||
-        max_width > 262144) {
+    if ((ticks != 12 && ticks != 24) || high_size < 3 + (2 * ticks) ||
+        high_size != low_size || width < 2 || high_size > width / 2 ||
+        width > 262144 || max_width < width || max_width > 262144) {
         PyErr_SetString(PyExc_ValueError, "invalid five-width edge geometry");
         return nullptr;
     }
@@ -46,11 +46,12 @@ inline PyObject *call(PyObject * /*unused*/, PyObject *args) {
             static_cast<std::size_t>(width),
         };
         decimal_edges::State next{};
-        std::array<std::array<int, 25>, 12> rows{};
+        std::array<std::array<int, 25>, 24> rows{};
         std::size_t completed = 0, examined = 0;
         int attempted = 0;
         const char *refusal = "none";
-        for (auto &row : rows) {
+        for (int tick = 0; tick < ticks; ++tick) {
+            auto &row = rows[static_cast<std::size_t>(tick)];
             ++attempted;
             const auto zeros = current.low.find_first_not_of('\0');
             examined +=

@@ -113,7 +113,7 @@ class FiveSelectedWidthMixin(FiveSpatialHermiteMixin):
                 return selected_continued_width(
                     cast("FiveReverseTerm", self), demand, channel
                 )
-            if not demand.has_selection_at_or_after(12):
+            if not demand.has_selection_at_or_after(24):
                 from .wake_width import selected_wake_width
 
                 issuer = self._issuer

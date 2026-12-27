@@ -13,7 +13,7 @@ from number_compiler.kernels import (
 )
 from number_compiler.resources.metric_keys import five_reverse as keys
 
-from .padded_edge import FIVE_PADDED_EDGE
+from .padded_edge import FIVE_PADDED_EDGE, FIVE_PADDED_WAKE, five_padded_origin
 from .padded_train import wake_selection
 
 if TYPE_CHECKING:
@@ -41,10 +41,11 @@ def selected_wake_width(
     channel: WidthChannel,
     validate: Callable[[], None],
 ) -> SelectedWidth | None:
-    """Read one twelve-tick ordered action, without claiming a repeat."""
+    """Read one bounded ordered action, without claiming a repeat."""
+    ticks = 24 if demand.has_selection_at_or_after(12) else 12
     if (
         owner.generation != 0
-        or owner.max_steps < 12
+        or owner.max_steps < ticks
         or not 177 <= owner.seed.bit_length() <= 4096
         or os.environ.get("NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_WIDTH") != "1"
     ):
@@ -65,10 +66,10 @@ def selected_wake_width(
         except ValueError:
             return None
         width = len(digits)
-        halo = 27
+        halo = 3 + 2 * ticks
         if (
             width < 2 * halo
-            or (10 ** (width + 12) - 1).bit_length() > owner.max_state_bits
+            or (10 ** (width + ticks) - 1).bit_length() > owner.max_state_bits
         ):
             return None
         low = bytes(int(d) for d in reversed(digits[-halo:]))
@@ -88,9 +89,24 @@ def selected_wake_width(
             keys.FIVE_REVERSE_TWO_END_SOURCE_DIGITS,
             clearance + int(len(edge) + clearance < len(low)),
         )
-        if clearance < 13 or wake_selection(clearance, 6).copies != 6:
+        pairs = ticks // 2
+        if (
+            clearance < 2 * pairs + 1
+            or wake_selection(clearance, pairs).copies != pairs
+        ):
             return None
-        packet = cast(tuple[object, ...], kernel(high, low, width, width + 12))
+        # The normalized phase-zero output includes one new wake per six
+        # pairs and one clear sentinel.  Its raw end must stay inside the
+        # originally issued clear face after the exact crop.
+        projected = len(edge) + (pairs // 6) * len(FIVE_PADDED_WAKE) + 1
+        if five_padded_origin(pairs) + projected > len(edge) + clearance:
+            return None
+        if ticks == 12:
+            packet = cast(tuple[object, ...], kernel(high, low, width, width + ticks))
+        else:
+            packet = cast(
+                tuple[object, ...], kernel(high, low, width, width + ticks, ticks)
+            )
         if type(packet) is not tuple or len(packet) != 8:
             raise ValueError("five-width edge response is malformed")
         out_high, out_low, out_width, cells, examined, attempted, records, refusal = (
@@ -98,11 +114,11 @@ def selected_wake_width(
         )
         if (
             type(cells) is not int
-            or not 0 <= cells <= 24 * halo
+            or not 0 <= cells <= 2 * ticks * halo
             or type(examined) is not int
-            or not 0 <= examined <= 24 * halo
+            or not 0 <= examined <= 2 * ticks * halo
             or type(attempted) is not int
-            or not 0 <= attempted <= 12
+            or not 0 <= attempted <= ticks
             or not _packet_tuple(records)
             or len(records) > attempted
             or refusal not in ("none", "halo", "width", "overlap")
@@ -118,13 +134,13 @@ def selected_wake_width(
                 None, attempted, reason=f"five-width edge {refusal} refusal"
             )
         if (
-            attempted != 12
-            or len(records) != 12
+            attempted != ticks
+            or len(records) != ticks
             or type(out_high) is not bytes
             or type(out_low) is not bytes
             or not 5 <= len(out_high) == len(out_low) <= halo
             or type(out_width) is not int
-            or not 2 * len(out_high) <= out_width <= width + 12
+            or not 2 * len(out_high) <= out_width <= width + ticks
             or not out_high[0]
             or max(out_high) > 9
             or max(out_low) > 9
@@ -225,6 +241,8 @@ def selected_wake_width(
                 residue += channel.select(after - before)
             current, head = after, bytes((a0, a1))
             low_prefix = bytes((b0, b1, b2, b3, b4))
+            if (tick + 1) % 12 == 0 and low_prefix != edge[:5]:
+                raise ValueError("five-width edge changed the wake return phase")
         if (
             current != out_width
             or head != out_high[:2]
@@ -237,4 +255,4 @@ def selected_wake_width(
         ):
             raise ValueError("five-width edge response has a mismatched terminal face")
         validate()
-        return SelectedWidth(residue % 9, 12, physical_admission_digits=width)
+        return SelectedWidth(residue % 9, ticks, physical_admission_digits=width)

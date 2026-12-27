@@ -11,17 +11,19 @@ from number_compiler.arithmetic.automata.hasse_phase import (
 )
 from number_compiler.sequences.five_reverse import wake_width
 from number_compiler.sequences.five_reverse.selected_width import selected_paired_width
+from number_compiler.sequences.five_reverse.term import FiveReverseTerm
 
 
 def _literal_packet(
     seed: int,
+    ticks: int = 12,
 ) -> tuple[bytes, bytes, int, int, int, int, tuple[tuple[int, ...], ...], str]:
     records: list[tuple[int, ...]] = []
-    extent = 27
+    extent = 3 + 2 * ticks
     cells = 0
     examined = 0
     current = seed
-    for _ in range(12):
+    for _ in range(ticks):
         word = str(current)
         zeros = len(word) - len(word.rstrip("0"))
         before_low = bytes(int(d) for d in reversed(word[-extent:]))
@@ -76,7 +78,7 @@ def _literal_packet(
         len(word),
         cells,
         examined,
-        12,
+        ticks,
         tuple(records),
         "none",
     )
@@ -84,7 +86,7 @@ def _literal_packet(
 
 def _install_packet(
     monkeypatch: pytest.MonkeyPatch,
-    kernel: Callable[[bytes, bytes, int, int], tuple[object, ...]],
+    kernel: Callable[..., tuple[object, ...]],
 ) -> None:
     monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_WIDTH", "1")
     monkeypatch.setattr(wake_width, "reflected_decimal_edge_kernel", lambda: object())
@@ -173,3 +175,110 @@ def test_wake_width_uses_actual_high_face(monkeypatch: pytest.MonkeyPatch) -> No
         for seed in seeds
     ]
     assert values == [3, 4]
+
+
+@pytest.mark.parametrize("clearance", (23, 24, 25))
+def test_second_wake_lap_requires_full_source_clearance(
+    monkeypatch: pytest.MonkeyPatch, clearance: int
+) -> None:
+    seed = int(("512966670" + "3" * clearance + "1" * 100)[::-1])
+    packet = _literal_packet(seed, 24)
+    calls: list[int] = []
+
+    def kernel(
+        high: bytes, low: bytes, width: int, cap: int, ticks: int
+    ) -> tuple[object, ...]:
+        assert len(high) == len(low) == 3 + 2 * ticks == 51
+        assert width == len(str(seed)) and cap == width + ticks and ticks == 24
+        calls.append(ticks)
+        return packet
+
+    _install_packet(monkeypatch, kernel)
+    demand = LucasPhaseDemand(24)
+    result = selected_paired_width(
+        seed, demand, WidthChannel.WIDTH, max_steps=24, max_state_bits=2048
+    )
+    if clearance < 25:
+        assert result.residue_mod9 is None
+        assert not calls
+    else:
+        current = seed
+        for _ in range(24):
+            current = 5 * int(str(current)[::-1])
+        assert result.residue_mod9 == (len(str(current)) - len(str(seed))) % 9
+        assert result.physical_admission_steps == 24
+        assert calls == [24]
+
+
+def test_second_wake_lap_charges_refused_attempt(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seed = int(("512966670" + "3" * 25 + "1" * 100)[::-1])
+    full = _literal_packet(seed, 24)
+    rows = full[6][:7]
+    remaining = 51
+    cells = scans = 0
+    for row in rows:
+        remaining -= row[2] + 1
+        cells += 2 * remaining
+        scans += 2 * (row[2] + 1)
+    scans += 1
+    packet = (b"", b"", 0, cells, scans, 8, rows, "halo")
+
+    def kernel(
+        high: bytes, low: bytes, width: int, cap: int, ticks: int
+    ) -> tuple[object, ...]:
+        return packet
+
+    _install_packet(monkeypatch, kernel)
+    with FiveReverseTerm(seed, 0, max_steps=24, max_state_bits=2048) as owner:
+        result = owner.selected_pair_width(LucasPhaseDemand(24), WidthChannel.WIDTH)
+        assert result.residue_mod9 is None
+        assert result.physical_admission_steps == 8
+        assert result.reason == "five-width edge halo refusal"
+        assert owner.resource_ledger.counters["five_reverse_two_end_cells"] == cells
+        assert (
+            owner.resource_ledger.counters["five_reverse_two_end_source_digits"]
+            >= scans
+        )
+
+
+def test_second_wake_lap_retains_the_actual_high_face(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    suffix = ("512966670" + "3" * 25)[::-1]
+    seeds = [int(head + suffix) for head in ("1" * 100, "110" + "1" * 97)]
+    packets = {
+        bytes(int(d) for d in str(seed)[:51]): _literal_packet(seed, 24)
+        for seed in seeds
+    }
+
+    def kernel(
+        high: bytes, low: bytes, width: int, cap: int, ticks: int
+    ) -> tuple[object, ...]:
+        assert ticks == 24
+        return packets[high]
+
+    _install_packet(monkeypatch, kernel)
+    widths = [
+        selected_paired_width(
+            seed,
+            LucasPhaseDemand(24),
+            WidthChannel.WIDTH,
+            max_steps=24,
+            max_state_bits=2048,
+        ).residue_mod9
+        for seed in seeds
+    ]
+    births = [
+        selected_paired_width(
+            seed,
+            LucasPhaseDemand(24),
+            WidthChannel.BIRTH,
+            max_steps=24,
+            max_state_bits=2048,
+        ).residue_mod9
+        for seed in seeds
+    ]
+    assert widths == [7, 8]
+    assert births == [11 % 9, 12 % 9]
