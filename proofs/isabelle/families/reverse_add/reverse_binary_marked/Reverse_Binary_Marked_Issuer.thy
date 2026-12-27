@@ -202,12 +202,345 @@ proof -
   show "v = ?g * (v div ?g)" by (rule veq)
 qed
 
+text \<open>For a nonconstant binary word, every rotation has a proper
+periodic numerator. Its Euclidean digit is the actual first digit of the
+rotation, and the next remainder is the value of the next rotation. The
+word, including any leading zeros, determines the cut and denominator.\<close>
+
+lemma binary_marked_value_below_ones:
+  fixes word :: "int list"
+  assumes digits: "set word \<subseteq> {0,1}" and zero: "0 \<in> set word"
+  shows "binary_coefficient_value word < 2^length word-1"
+  using digits zero
+proof (induction word)
+  case Nil
+  then show ?case by simp
+next
+  case (Cons a tail)
+  have digit: "a=0 \<or> a=1" and tail_digits: "set tail \<subseteq> {0,1}"
+    using Cons.prems by auto
+  have tail_bound: "binary_coefficient_value tail < (2::int)^length tail"
+    using binary_marked_digit_word_bound[OF tail_digits] by blast
+  show ?case
+  proof (cases "a=0")
+    case True
+    then show ?thesis using tail_bound
+      by (simp only: binary_coefficient_value.simps length_Cons power_Suc; linarith)
+  next
+    case False
+    have one: "a=1" using digit False by blast
+    have zero_tail: "0 \<in> set tail" using Cons.prems one by simp
+    have strict: "binary_coefficient_value tail < (2::int)^length tail-1"
+      by (rule Cons.IH[OF tail_digits zero_tail])
+    show ?thesis using one strict
+      by (simp only: binary_coefficient_value.simps length_Cons power_Suc; linarith)
+  qed
+qed
+
+lemma binary_marked_value_positive:
+  fixes word :: "int list"
+  assumes digits: "set word \<subseteq> {0,1}" and one: "1 \<in> set word"
+  shows "0 < binary_coefficient_value word"
+  using digits one
+proof (induction word)
+  case Nil
+  then show ?case by simp
+next
+  case (Cons a tail)
+  have digit: "a=0 \<or> a=1" and tail_digits: "set tail \<subseteq> {0,1}"
+    using Cons.prems by auto
+  have lower: "0 \<le> binary_coefficient_value tail"
+    using binary_marked_digit_word_bound[OF tail_digits] by blast
+  show ?case
+  proof (cases "a=1")
+    case True
+    then show ?thesis using lower by simp
+  next
+    case False
+    have zero: "a=0" using digit False by blast
+    have one_tail: "1 \<in> set tail" using Cons.prems zero by simp
+    have positive: "0 < binary_coefficient_value tail"
+      by (rule Cons.IH[OF tail_digits one_tail])
+    show ?thesis using zero positive by simp
+  qed
+qed
+
+lemma binary_marked_word_division_step:
+  fixes d :: int and tail :: "int list"
+  assumes digits: "set (d#tail) \<subseteq> {0,1}"
+    and zero: "0 \<in> set (d#tail)" and one: "1 \<in> set (d#tail)"
+  defines "denominator \<equiv> 2^(Suc (length tail))-1"
+  shows "0 < binary_coefficient_value (rev (d#tail))"
+    "binary_coefficient_value (rev (d#tail)) < denominator"
+    "(2*binary_coefficient_value (rev (d#tail))) div denominator = d"
+    "(2*binary_coefficient_value (rev (d#tail))) mod denominator =
+      binary_coefficient_value (rev (tail@[d]))"
+proof -
+  let ?current = "binary_coefficient_value (rev (d#tail))"
+  let ?following = "binary_coefficient_value (rev (tail@[d]))"
+  have digit: "d=0 \<or> d=1" using digits by auto
+  have current_digits: "set (rev (d#tail)) \<subseteq> {0,1}"
+    and following_digits: "set (rev (tail@[d])) \<subseteq> {0,1}" using digits by auto
+  have current_zero: "0 \<in> set (rev (d#tail))"
+    and following_zero: "0 \<in> set (rev (tail@[d]))" using zero by auto
+  have current_one: "1 \<in> set (rev (d#tail))" using one by simp
+  have pow: "1 < (2::int)^(Suc (length tail))" by (rule one_less_power) simp_all
+  have dpos: "0 < denominator" using pow unfolding denominator_def by linarith
+  have next_bounds: "0 \<le> ?following" "?following < denominator"
+    using binary_marked_digit_word_bound[OF following_digits]
+      binary_marked_value_below_ones[OF following_digits following_zero]
+    by (simp_all add: denominator_def)
+  have decomposition: "2*?current = d*denominator + ?following"
+    unfolding denominator_def
+    by (simp add: binary_coefficient_append rev_append power_Suc algebra_simps)
+  have quotient: "?following div denominator = 0"
+    using next_bounds dpos by (simp add: div_pos_pos_trivial)
+  have remainder: "?following mod denominator = ?following"
+    using next_bounds dpos by (simp add: mod_pos_pos_trivial)
+  show "0 < ?current" by (rule binary_marked_value_positive[OF current_digits current_one])
+  show "?current < denominator"
+    using binary_marked_value_below_ones[OF current_digits current_zero]
+    by (simp add: denominator_def)
+  show "(2*?current) div denominator = d"
+    using digit dpos quotient by (subst decomposition) (auto simp: div_add_self1)
+  show "(2*?current) mod denominator = ?following"
+    using digit remainder by (subst decomposition) auto
+qed
+
+theorem binary_marked_rotating_period_issuer:
+  fixes word :: "int list" and j :: nat
+  assumes digits: "set word \<subseteq> {0,1}"
+    and zero: "0 \<in> set word" and one: "1 \<in> set word"
+  defines "denominator \<equiv> 2^length word-1"
+    and "remainder \<equiv> \<lambda>n. binary_coefficient_value (rev (rotate n word))"
+  shows "0 < remainder j" "remainder j < denominator"
+    "(2*remainder j) div denominator = word ! (j mod length word)"
+    "(2*remainder j) mod denominator = remainder (Suc j)"
+    "remainder (length word) = remainder 0"
+proof -
+  have nonempty: "word \<noteq> []" using one by auto
+  obtain d tail where shape: "rotate j word = d#tail"
+    using nonempty by (cases "rotate j word") auto
+  have rotated_digits: "set (d#tail) \<subseteq> {0,1}"
+    and rotated_zero: "0 \<in> set (d#tail)" and rotated_one: "1 \<in> set (d#tail)"
+    using digits zero one by (simp_all only: shape[symmetric] set_rotate)
+  have width: "length word = Suc (length tail)" using shape by (metis length_Cons length_rotate)
+  have den: "denominator = 2^(Suc (length tail))-1"
+    unfolding denominator_def by (simp only: width)
+  note step = binary_marked_word_division_step[OF rotated_digits rotated_zero rotated_one, folded den]
+  show "0 < remainder j" using step(1) shape by (simp add: remainder_def)
+  show "remainder j < denominator" using step(2) shape by (simp add: remainder_def)
+  show "(2*remainder j) div denominator = word ! (j mod length word)"
+    using step(3) shape hd_rotate_conv_nth[OF nonempty, of j]
+    by (simp add: remainder_def)
+  show "(2*remainder j) mod denominator = remainder (Suc j)"
+    using step(4) shape by (simp add: remainder_def)
+  show "remainder (length word) = remainder 0" by (simp add: remainder_def)
+qed
+
+theorem binary_marked_word_gcd_source:
+  fixes word :: "int list"
+  assumes digits: "set word \<subseteq> {0,1}" and zero: "0 \<in> set word" and one: "1 \<in> set word"
+  defines "v \<equiv> nat (binary_coefficient_value (rev word))"
+    and "d \<equiv> (2::nat)^length word-1"
+  shows "0 < gcd v d" "0 < v div gcd v d" "v div gcd v d < d div gcd v d"
+    "coprime (d div gcd v d) (v div gcd v d)"
+    "d = gcd v d * (d div gcd v d)"
+    "binary_coefficient_value (rev word) = int (gcd v d * (v div gcd v d))"
+proof -
+  have valid: "set (rev word) \<subseteq> {0,1}" and has_zero: "0 \<in> set (rev word)"
+    and has_one: "1 \<in> set (rev word)" using digits zero one by simp_all
+  have positive: "0 < binary_coefficient_value (rev word)"
+    by (rule binary_marked_value_positive[OF valid has_one])
+  have bound: "binary_coefficient_value (rev word) < (2::int)^length word-1"
+    using binary_marked_value_below_ones[OF valid has_zero] by simp
+  have den_cast: "int d = (2::int)^length word-1" unfolding d_def by simp
+  have v_cast: "int v = binary_coefficient_value (rev word)" using positive unfolding v_def by simp
+  have vpositive: "0 < v" using positive v_cast by simp
+  have proper: "v < d" using bound den_cast v_cast by simp
+  note reduced = binary_marked_gcd_reduction[OF vpositive proper]
+  show "0 < gcd v d" by (rule reduced(1))
+  show "0 < v div gcd v d" by (rule reduced(2))
+  show "v div gcd v d < d div gcd v d" by (rule reduced(3))
+  show "coprime (d div gcd v d) (v div gcd v d)" by (rule reduced(4))
+  show "d = gcd v d * (d div gcd v d)" by (rule reduced(5))
+  show "binary_coefficient_value (rev word) = int (gcd v d * (v div gcd v d))"
+    using v_cast reduced(6) by simp
+qed
+
+text \<open>The normalized rational's long-division digits are the
+actual digits of the fixed-width marked source, including leading zeros.
+The equality is mathematical: an implementation still needs its own
+execution-refinement proof.\<close>
+
+theorem binary_marked_reduced_source_issuer:
+  fixes word :: "int list" and p q g j :: nat
+  assumes digits: "set word \<subseteq> {0,1}" and zero: "0 \<in> set word" and one: "1 \<in> set word"
+    and proper: "0 < p" "p < q" and factor: "0 < g"
+    and denominator: "(2::nat)^length word-1 = g*q"
+    and numerator: "binary_coefficient_value (rev word) = int (g*p)"
+  shows "binary_coefficient_value (rev (rotate j word)) = int (g * ((2^j*p) mod q))"
+    "word ! (j mod length word) = int ((2*((2^j*p) mod q)) div q)"
+    "binary_coefficient_value (rev (rotate (Suc j) word)) =
+      int (g * ((2*((2^j*p) mod q)) mod q))"
+proof -
+  let ?den = "(2::int)^length word-1"
+  let ?source = "\<lambda>n. binary_coefficient_value (rev (rotate n word))"
+  let ?r = "\<lambda>n. ((2::nat)^n*p) mod q"
+  note issued = binary_marked_rotating_period_issuer[OF digits zero one]
+  have den_cast: "?den = int (g*q)"
+    using arg_cong[OF denominator, where f="int"] by simp
+  have qpos: "0 < q" using proper by simp
+  have gnonzero: "int g \<noteq> 0" using factor by simp
+  have scale: "?source n = int (g * ?r n)" for n
+  proof (induction n)
+    case 0
+    then show ?case using numerator proper by simp
+  next
+    case (Suc n)
+    have nstep: "(2^(Suc n)*p) mod q = (2*((2^n*p) mod q)) mod q"
+      by (simp add: power_Suc mod_mult_right_eq mult.assoc)
+    have "?source (Suc n) = (2*?source n) mod ?den" by (rule issued(4)[symmetric])
+    also have "... = int (g * ?r (Suc n))"
+      using Suc.IH den_cast nstep
+      by (simp add: zmod_int mod_mult_mult1 mult.assoc mult.left_commute mult.commute)
+    finally show ?case .
+  qed
+  show "?source j = int (g * ?r j)" by (rule scale)
+  have quotient: "(2*?source j) div ?den = int ((2*?r j) div q)"
+    using scale[of j] den_cast gnonzero
+    by (simp add: zdiv_int div_mult_mult1[OF gnonzero] mult.assoc mult.left_commute mult.commute)
+  show "word ! (j mod length word) = int ((2*?r j) div q)"
+    using issued(3)[of j] quotient by simp
+  show "?source (Suc j) = int (g * ((2*?r j) mod q))"
+    using issued(4)[of j] scale[of j] den_cast
+    by (simp add: zmod_int mod_mult_mult1 mult.assoc mult.left_commute mult.commute)
+qed
+
+corollary binary_marked_reduced_source_first_step:
+  fixes word :: "int list" and p q g :: nat
+  assumes digits: "set word \<subseteq> {0,1}" and zero: "0 \<in> set word" and one: "1 \<in> set word"
+    and proper: "0 < p" "p < q" and factor: "0 < g" and coprime: "coprime q p"
+    and denominator: "(2::nat)^length word-1 = g*q"
+    and numerator: "binary_coefficient_value (rev word) = int (g*p)"
+  defines "first \<equiv> (LEAST n. 0 < n \<and> q dvd (2^n-1))"
+  shows "0 < first" "first \<le> length word"
+    "(2^first*p) mod q = p"
+    "\<forall>j. 0 < j \<and> j < first \<longrightarrow> (2^j*p) mod q \<noteq> p"
+    "word ! (j mod length word) = int ((2*((2^j*p) mod q)) div q)"
+    "binary_periodic_marked_step 1 (1+real p/real q)
+      (of_int (binary_coefficient_value word) / ((2::real)^length word-1)) =
+      1+real p/real q + 2*(of_int (binary_coefficient_value word) / ((2::real)^length word-1))"
+proof -
+  have q: "1 < q" using proper by linarith
+  have width: "0 < length word" using one by auto
+  have period: "q dvd (2^length word-1)" using denominator by simp
+  note first_return = binary_marked_first_reduced_return[OF q proper coprime width period, folded first_def]
+  show "0 < first" "first \<le> length word" "(2^first*p) mod q = p"
+    "\<forall>j. 0 < j \<and> j < first \<longrightarrow> (2^j*p) mod q \<noteq> p"
+    using first_return by blast+
+  show "word ! (j mod length word) = int ((2*((2^j*p) mod q)) div q)"
+    by (rule binary_marked_reduced_source_issuer(2)[OF digits zero one proper factor denominator numerator])
+  show "binary_periodic_marked_step 1 (1+real p/real q)
+      (of_int (binary_coefficient_value word) / ((2::real)^length word-1)) =
+      1+real p/real q + 2*(of_int (binary_coefficient_value word) / ((2::real)^length word-1))"
+    by (simp add: binary_periodic_marked_step_def)
+qed
+
+text \<open>Reduced quotients can be substituted into the source limit
+without changing either the marked reflection or its fixed width. The error
+bounds are supplied by the floor-prefix source owner. The second physical
+width is asserted only under the exact no-carry inequality below.\<close>
+
+lemma binary_marked_reduced_source_ratio:
+  fixes word :: "int list" and p q g :: nat
+  assumes factor: "0 < g" and proper: "0 < p" "p < q"
+    and denominator: "(2::nat)^length word-1 = g*q"
+    and numerator: "binary_coefficient_value (rev word) = int (g*p)"
+  shows "real p/real q = of_int (binary_coefficient_value (rev word)) /
+    ((2::real)^length word-1)"
+proof -
+  have den: "(2::real)^length word-1 = real (g*q)"
+    using arg_cong[OF denominator, where f=real] by simp
+  have nz: "real g \<noteq> 0" using factor by simp
+  show ?thesis using numerator nz by (simp add: den)
+qed
+
+lemma binary_marked_reduced_no_carry:
+  fixes word :: "int list" and p q g :: nat
+  assumes digits: "set word \<subseteq> {0,1}"
+    and factor: "0 < g" and proper: "0 < p" "p < q"
+    and denominator: "(2::nat)^length word-1 = g*q"
+    and guard: "int (g*p)+2*binary_coefficient_value word < int (g*q)"
+  shows "1 < binary_periodic_marked_step 1 (1+real p/real q)
+      (of_int (binary_coefficient_value word) / ((2::real)^length word-1))"
+    "binary_periodic_marked_step 1 (1+real p/real q)
+      (of_int (binary_coefficient_value word) / ((2::real)^length word-1)) < 2"
+proof -
+  have gpos: "0 < real g" and qpos: "0 < real q" using factor proper by simp_all
+  have den: "(2::real)^length word-1 = real (g*q)"
+    using arg_cong[OF denominator, where f=real] by simp
+  have denpos: "0 < real (g*q)" using gpos qpos by simp
+  have vnonnegative: "0 \<le> binary_coefficient_value word"
+    using binary_marked_digit_word_bound[OF digits] by blast
+  have cast_guard: "(of_int (int (g*p)+2*binary_coefficient_value word)::real) < of_int (int (g*q))"
+    using guard by (simp only: of_int_less_iff)
+  have fraction: "real p/real q = real (g*p)/real (g*q)" using gpos by simp
+  have normalized: "(real (g*p)+2*of_int (binary_coefficient_value word))/real (g*q) < 1"
+    using cast_guard denpos by (simp add: divide_less_eq)
+  have positive_fraction: "0 < real p/real q" using proper qpos by simp
+  have nonnegative_reflection: "0 \<le> of_int (binary_coefficient_value word) / real (g*q)"
+    using vnonnegative denpos by simp
+  show "1 < binary_periodic_marked_step 1 (1+real p/real q)
+      (of_int (binary_coefficient_value word) / ((2::real)^length word-1))"
+    using positive_fraction nonnegative_reflection
+    by (simp only: binary_periodic_marked_step_def den power_one_right; linarith)
+  show "binary_periodic_marked_step 1 (1+real p/real q)
+      (of_int (binary_coefficient_value word) / ((2::real)^length word-1)) < 2"
+    using normalized
+    by (simp only: binary_periodic_marked_step_def den fraction power_one_right
+        add_divide_distrib times_divide_eq_right; linarith)
+qed
+
+theorem binary_marked_reduced_issued_limit:
+  fixes f :: real and word :: "nat \<Rightarrow> int list" and p q g :: "nat \<Rightarrow> nat"
+  assumes digits: "\<And>n. set (word n) \<subseteq> {0,1}"
+    and zero: "\<And>n. 0 \<in> set (word n)" and one: "\<And>n. 1 \<in> set (word n)"
+    and proper: "\<And>n. 0 < p n" "\<And>n. p n < q n" and factor: "\<And>n. 0 < g n"
+    and denominator: "\<And>n. (2::nat)^length (word n)-1 = g n*q n"
+    and numerator: "\<And>n. binary_coefficient_value (rev (word n)) = int (g n*p n)"
+    and source_error: "\<And>n. \<bar>of_int (binary_coefficient_value (rev (word n))) /
+      ((2::real)^length (word n)-1)-f\<bar> \<le> (1/2::real)^n"
+    and reflected_error: "\<And>n. \<bar>of_int (binary_coefficient_value (word n)) /
+      ((2::real)^length (word n)-1)\<bar> \<le> (1/2::real)^n"
+  shows "word n ! (j mod length (word n)) = int ((2*((2^j*p n) mod q n)) div q n)"
+    "((\<lambda>n. binary_periodic_marked_step 1 (1+real (p n)/real (q n))
+      (of_int (binary_coefficient_value (word n)) / ((2::real)^length (word n)-1)))
+      \<longlongrightarrow> 1+f) sequentially"
+proof -
+  show "word n ! (j mod length (word n)) = int ((2*((2^j*p n) mod q n)) div q n)"
+    by (rule binary_marked_reduced_source_issuer(2)
+      [OF digits zero one proper factor denominator numerator])
+  have ratio: "real (p n)/real (q n) = of_int (binary_coefficient_value (rev (word n))) /
+      ((2::real)^length (word n)-1)" for n
+    by (rule binary_marked_reduced_source_ratio[OF factor proper denominator numerator])
+  note limit = binary_marked_limits_from_errors(4)[OF source_error reflected_error]
+  show "((\<lambda>n. binary_periodic_marked_step 1 (1+real (p n)/real (q n))
+      (of_int (binary_coefficient_value (word n)) / ((2::real)^length (word n)-1)))
+      \<longlongrightarrow> 1+f) sequentially"
+    using limit by (simp only: binary_periodic_marked_step_def ratio power_one_right)
+qed
+
 ML \<open>
   val checked = @{thms binary_marked_tiling_def binary_marked_least_tiling_def
     binary_marked_least_tiling_reflection binary_marked_least_tiling_nonconstant
     binary_marked_euclidean_period binary_marked_euclidean_terminal_cases
     binary_marked_reduced_remainder_scale binary_marked_coprime_return_iff
-    binary_marked_first_reduced_return binary_marked_gcd_reduction};
+    binary_marked_first_reduced_return binary_marked_gcd_reduction binary_marked_value_below_ones
+    binary_marked_value_positive binary_marked_word_division_step
+    binary_marked_rotating_period_issuer binary_marked_word_gcd_source binary_marked_reduced_source_issuer
+    binary_marked_reduced_source_first_step binary_marked_reduced_source_ratio
+    binary_marked_reduced_no_carry binary_marked_reduced_issued_limit};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Untrusted binary marked issuer";
 \<close>
