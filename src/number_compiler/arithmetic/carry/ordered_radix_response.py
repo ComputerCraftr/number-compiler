@@ -90,10 +90,13 @@ class OrderedRadixResponse:
         tail = bytearray(digits.lstrip(b"\0"))
         prefix = width - len(tail)
         for _ in range(pairs):
+            if not tail:
+                # The complete live aperture is zero. Every subsequent open
+                # row is zero, and its final extent was preflighted above.
+                return bytearray(width - 2 * pairs)
             if prefix >= 2:
                 prefix -= 2
-                if tail:
-                    tail = self.open_window(bytearray(2) + tail)
+                tail = self.open_window(bytearray(2) + tail)
             else:
                 tail = self.open_window(bytearray(prefix) + tail)
                 prefix = 0

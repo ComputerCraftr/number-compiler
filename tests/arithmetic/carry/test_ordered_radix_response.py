@@ -163,8 +163,19 @@ def test_multi_row_mixed_halo_does_not_materialize_intermediate_prefixes(
     monkeypatch.setattr(OrderedRadixResponse, "open_window", tracked)
     result = action.open_window_steps(source, 32, max_work=32 * 63)
     assert result == bytearray(32)
-    assert widths and max(widths) == 5
+    assert widths == [5, 5, 4, 4]
     assert bytes(source) == bytes(93) + bytes((1, 7, 6))
+
+
+def test_multi_row_zero_absorption_preserves_full_preflight() -> None:
+    from number_compiler.arithmetic.contracts.block_effect import (
+        BlockContextBudgetExceeded,
+    )
+
+    action = OrderedRadixResponse(10, 5)
+    with pytest.raises(BlockContextBudgetExceeded):
+        action.open_window_steps(bytes(96), 32, max_work=32 * 63 - 1)
+    assert action.open_window_steps(bytes(96), 32, max_work=32 * 63) == bytearray(32)
 
 
 def test_multi_row_preflight_precedes_any_stencil_work(
