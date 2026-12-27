@@ -403,6 +403,16 @@ def root_even_band(
                     )
                     if result is not None:
                         return result
+    # The already-certified finite halo is all zero. Every admitted open H
+    # pair maps three zero digits to zero, so its entire demanded interior
+    # stays zero. Preserve the separately opted-in one-pair proposal as well.
+    if encoded == 0:
+        if pairs != 1:
+            return (0,) * count
+        import os
+
+        if os.environ.get("NUMBER_COMPILER_EXPERIMENTAL_OPEN_H") != "1":
+            return (0,) * count
     row = bytearray(width)
     for index in range(width - 1, -1, -1):
         encoded, row[index] = divmod(encoded, radix)

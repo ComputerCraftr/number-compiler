@@ -280,13 +280,16 @@ def _check_window(
         - temporal_pairs * (temporal_pairs - 1) // 2
         or type(transfers) is not int
         or transfers != expected_transfers
-        or any(d >= radix for d in digits)
         or any(d >= radix for d in output)
     ):
         raise ValueError("invalid checked radix window response")
-    # Each numeric byte was checked above. Strip zero padding before parsing:
-    # the native source is bounded, while the requested window can be wider.
+    # Zero is a valid digit in every admitted radix. Strip only exact zeros
+    # before checking the suffix, so long bounded-source padding stays in C.
     significant = digits.lstrip(b"\0")
+    if (not significant and digits and radix <= 0) or any(
+        d >= radix for d in significant
+    ):
+        raise ValueError("invalid checked radix window response")
     bits = encoded.bit_length()
     if 2 <= radix <= 36 and (
         len(significant) > bits

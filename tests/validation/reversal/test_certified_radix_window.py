@@ -516,3 +516,65 @@ def test_checked_window_binds_padded_source_and_quotient(
 
     with pytest.raises(ValueError, match="source mismatch"):
         open_h_pair.checked_radix_window(encoded, radix, 2, width, altered_issue, pairs)
+
+    # A nonzero invalid byte in zero padding must not disappear with padding.
+    for position in (0, 47, 94, width - 1):
+        corrupted = bytearray(digits)
+        corrupted[position] = radix
+
+        def invalid_issue(
+            *_args: int, data: bytes = bytes(corrupted)
+        ) -> tuple[object, ...]:
+            return (data, *fields[1:])
+
+        with pytest.raises(ValueError, match="invalid checked radix window response"):
+            open_h_pair.checked_radix_window(
+                encoded, radix, 2, width, invalid_issue, pairs
+            )
+
+    corrupted_output = bytes([radix]) + bytes(output[1:])
+
+    def invalid_output(*_args: int) -> tuple[object, ...]:
+        return (digits, quotient, corrupted_output, *fields[3:])
+
+    with pytest.raises(ValueError, match="invalid checked radix window response"):
+        open_h_pair.checked_radix_window(
+            encoded, radix, 2, width, invalid_output, pairs
+        )
+
+
+def test_checked_window_all_zero_source_still_checks_padding() -> None:
+    width, pairs, radix = 104, 32, 6
+    digits = bytes(width)
+    output = bytes(width - 2 * pairs)
+    fields: tuple[object, ...] = (
+        digits,
+        0,
+        output,
+        width,
+        6 * width,
+        pairs * ((width - 1) // 2) - pairs * (pairs - 1) // 2,
+        0 if sys.version_info >= (3, 13) else 2,
+    )
+
+    def issue(*_args: int) -> tuple[object, ...]:
+        return fields
+
+    assert open_h_pair.checked_radix_window(0, radix, 2, width, issue, pairs) == tuple(
+        output
+    )
+    corrupted = bytes([0] * 47 + [radix]) + digits[48:]
+
+    def invalid_issue(*_args: int) -> tuple[object, ...]:
+        return (corrupted, *fields[1:])
+
+    with pytest.raises(ValueError, match="invalid checked radix window response"):
+        open_h_pair.checked_radix_window(0, radix, 2, width, invalid_issue, pairs)
+
+
+def test_checked_window_zero_padding_is_invalid_in_zero_radix() -> None:
+    def issue(*_args: int) -> tuple[object, ...]:
+        return (bytes(2), 0, b"", 2, 12, 0, 0 if sys.version_info >= (3, 13) else 2)
+
+    with pytest.raises(ValueError, match="invalid checked radix window response"):
+        open_h_pair.checked_radix_window(0, 0, 2, 2, issue)
