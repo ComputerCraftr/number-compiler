@@ -466,3 +466,85 @@ def verify_xor_seam(issue: dict[str, Any], band: dict[str, Any], source: bytes) 
         raise ValueError("XOR band carry update changed")
     check_no_macro(loop_body[3])
     check_no_macro(loop_body[4])
+
+
+def verify_xor_entry_capture(entry: dict[str, Any]) -> None:
+    """Check declaration identities and constants, not execution semantics."""
+    constants = {"max_band": 24, "max_whole": 5, "max_lower": 8}
+    if set(entry) != {*constants, "issue", "issue_root", "set_whole"}:
+        raise ValueError("XOR entry capture declarations changed")
+    for name, value in constants.items():
+        node = _record(entry[name])
+        children = ast_children(node)
+        if not (
+            node.get("kind") == "VarDecl"
+            and node.get("name") == name
+            and node.get("constexpr") is True
+            and node.get("type", {}).get("qualType") == "const unsigned int"
+            and len(children) == 1
+            and children[0].get("kind") == "ImplicitCastExpr"
+            and children[0].get("castKind") == "IntegralCast"
+            and children[0].get("type", {}).get("qualType") == "const unsigned int"
+            and len(ast_children(children[0])) == 1
+            and _literal(ast_children(children[0])[0], value)
+        ):
+            raise ValueError(f"XOR entry constant changed: {name}")
+        check_no_macro(node)
+    signatures = {
+        "issue": "bool (unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, Proposal &)",
+        "issue_root": "bool (unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, RootRefine, void *, Proposal &)",
+        "set_whole": "void ()",
+    }
+    for name, signature in signatures.items():
+        node = _record(entry[name])
+        kind = "CXXMethodDecl" if name == "set_whole" else "FunctionDecl"
+        body = [x for x in ast_children(node) if x.get("kind") == "CompoundStmt"]
+        if not (
+            node.get("kind") == kind
+            and node.get("name") == name
+            and node.get("type", {}).get("qualType") == signature
+            and len(body) == 1
+        ):
+            raise ValueError(f"XOR entry declaration changed: {name}")
+        check_no_macro(node)
+        statements = ast_children(body[0])
+        if name == "set_whole":
+            if [x.get("kind") for x in statements] != ["DeclStmt", "WhileStmt"]:
+                raise ValueError("XOR set_whole body changed")
+            continue
+        if [x.get("kind") for x in statements] != ["IfStmt", "DeclStmt", "ReturnStmt"]:
+            raise ValueError(f"XOR entry body changed: {name}")
+        guard = ast_children(statements[0])
+        if len(guard) != 2 or not _returns_false(guard[1]):
+            raise ValueError(f"XOR entry refusal changed: {name}")
+        returned = ast_children(statements[2])
+        if len(returned) != 1 or returned[0].get("kind") != "CallExpr":
+            raise ValueError(f"XOR entry call changed: {name}")
+        call = ast_children(returned[0])
+        fn = call[0] if call else {}
+        targets = ast_children(fn)
+        target = targets[0] if len(targets) == 1 else {}
+        if (
+            len(call) != 7
+            or fn.get("kind") != "ImplicitCastExpr"
+            or fn.get("castKind") != "FunctionToPointerDecay"
+            or target.get("kind") != "DeclRefExpr"
+            or target.get("referencedDecl", {}).get("name") != "issue_source"
+            or target.get("type", {}).get("qualType")
+            != "bool (Source &, unsigned int, unsigned int, unsigned int, unsigned int, Proposal &)"
+        ):
+            raise ValueError(f"XOR entry call changed: {name}")
+        params = {
+            str(x.get("name")): str(x.get("id"))
+            for x in ast_children(node)
+            if x.get("kind") == "ParmVarDecl"
+        }
+        source = _declaration(statements[1], "source")
+        ids = {"source": str(source["id"]), **params}
+        for argument, expected in zip(
+            call[1:],
+            ("source", "high", "fractional", "max_tail", "multiplier", "out"),
+            strict=True,
+        ):
+            if expected not in ids or not _ref(argument, expected, ids[expected]):
+                raise ValueError(f"XOR entry call argument changed: {name}")

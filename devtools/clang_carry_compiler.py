@@ -146,8 +146,8 @@ def link(compiler: Path, directory: Path, args: list[str], obj: Path) -> int:
     return 0
 
 
-def select_xor_namespace(data: bytes) -> dict[str, Any]:
-    """Decode concatenated filtered AST JSON and select the unique namespace."""
+def select_xor_declaration(data: bytes, kind: str, name: str) -> dict[str, Any]:
+    """Select exactly one matching declaration from concatenated Clang JSON."""
     text = data.decode("utf-8")
     decoder = json.JSONDecoder()
     position = 0
@@ -160,52 +160,28 @@ def select_xor_namespace(data: bytes) -> dict[str, Any]:
         value, position = decoder.raw_decode(text, position)
         if isinstance(value, dict):
             fields = cast(dict[str, Any], value)
-            if (
-                fields.get("kind") == "NamespaceDecl"
-                and fields.get("name") == "octal_word"
-            ):
+            if fields.get("kind") == kind and fields.get("name") == name:
                 matches.append(fields)
     if len(matches) != 1:
-        raise ValueError("expected one octal word namespace")
+        raise ValueError(f"expected one {kind} declaration {name}")
     return matches[0]
+
+
+def select_xor_namespace(data: bytes) -> dict[str, Any]:
+    """Select the unique octal word namespace."""
+    try:
+        return select_xor_declaration(data, "NamespaceDecl", "octal_word")
+    except ValueError as exc:
+        raise ValueError("expected one octal word namespace") from exc
 
 
 def capture_xor_binding(compiler: Path, directory: Path, args: list[str]) -> int:
     """Capture the inline XOR row from the actual production binding compile."""
     inspect = inspection_args(args)
     before = snapshot(compiler, inspect)
-    ast = run(
-        [
-            str(compiler),
-            *inspect,
-            "-fsyntax-only",
-            "-Xclang",
-            "-ast-dump=json",
-            "-Xclang",
-            "-ast-dump-filter=octal_word::one_row",
-        ]
-    )
-    tree = json.loads(ast)
-    if tree.get("kind") != "FunctionDecl" or tree.get("name") != "one_row":
-        raise ValueError("expected exactly one selected octal row")
-    caller_ast = run(
-        [
-            str(compiler),
-            *inspect,
-            "-fsyntax-only",
-            "-Xclang",
-            "-ast-dump=json",
-            "-Xclang",
-            "-ast-dump-filter=octal_word",
-        ]
-    )
-    caller = select_xor_namespace(caller_ast)
-    seam = {}
-    for name, selector in (
-        ("issue", "xor_rational_query::issue_source"),
-        ("band", "xor_rational_query::Source::band"),
-    ):
-        raw = run(
+
+    def dump(selector: str) -> bytes:
+        return run(
             [
                 str(compiler),
                 *inspect,
@@ -216,7 +192,32 @@ def capture_xor_binding(compiler: Path, directory: Path, args: list[str]) -> int
                 f"-ast-dump-filter={selector}",
             ]
         )
+
+    ast = dump("octal_word::one_row")
+    tree = json.loads(ast)
+    if tree.get("kind") != "FunctionDecl" or tree.get("name") != "one_row":
+        raise ValueError("expected exactly one selected octal row")
+    caller_ast = dump("octal_word")
+    caller = select_xor_namespace(caller_ast)
+    seam = {}
+    for name, selector in (
+        ("issue", "xor_rational_query::issue_source"),
+        ("band", "xor_rational_query::Source::band"),
+    ):
+        raw = dump(selector)
         seam[name] = json.loads(raw)
+    entry = {}
+    for name, selector, kind in (
+        ("issue", "xor_rational_query::issue", "FunctionDecl"),
+        ("issue_root", "xor_rational_query::issue_root", "FunctionDecl"),
+        ("set_whole", "xor_rational_query::Source::set_whole", "CXXMethodDecl"),
+        *(
+            (name, f"xor_rational_query::{name}", "VarDecl")
+            for name in ("max_band", "max_whole", "max_lower")
+        ),
+    ):
+        raw = dump(selector)
+        entry[name] = select_xor_declaration(raw, kind, name)
     completed = subprocess.run([str(compiler), *args], check=False)
     if completed.returncode:
         return completed.returncode
@@ -252,6 +253,7 @@ def capture_xor_binding(compiler: Path, directory: Path, args: list[str]) -> int
             "xor_one_row_ast": tree,
             "xor_caller_ast": caller,
             "xor_seam_ast": seam,
+            "xor_entry_ast": entry,
             "dependencies": files,
             "object": str(obj),
             "object_sha256": hashlib.sha256(obj.read_bytes()).hexdigest(),

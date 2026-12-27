@@ -16,7 +16,10 @@ from devtools.checks.installed_distribution import wheel_package_bytes
 from devtools.verification.clang_carry_join import digest_bytes, git_source_bytes
 from devtools.verification.clang_carry_link import abi_options
 from devtools.verification.clang_xor_caller_ast import verify_xor_caller_ast
-from devtools.verification.clang_xor_seam import verify_xor_seam
+from devtools.verification.clang_xor_seam import (
+    verify_xor_entry_capture,
+    verify_xor_seam,
+)
 from devtools.verification.clang_xor_word_ast import (
     elaborate_octal_one_row,
     verify_octal_bit_width_qualification,
@@ -234,6 +237,25 @@ def verify_xor_binding_capture(
     verify_xor_seam(
         seam_issue, seam_band, git_source_bytes(repo, "show", f"{commit}:{XOR_QUERY}")
     )
+    raw_entry: object = record.get("xor_entry_ast")
+    if not isinstance(raw_entry, dict):
+        raise ValueError("missing or invalid XOR entry typed AST")
+    raw_entry_fields = cast(dict[object, object], raw_entry)
+    entry_ast = {
+        name: normalize_xor_source_locations(cast(dict[str, Any], node), capture_root)
+        for name, node in raw_entry_fields.items()
+        if isinstance(name, str) and isinstance(node, dict)
+    }
+    if len(entry_ast) != len(raw_entry_fields):
+        raise ValueError("invalid XOR entry declaration")
+    for node in entry_ast.values():
+        entry_loc: object = node.get("loc")
+        if (
+            not isinstance(entry_loc, dict)
+            or cast(dict[str, object], entry_loc).get("file") != XOR_QUERY
+        ):
+            raise ValueError("XOR entry declaration header mismatch")
+    verify_xor_entry_capture(entry_ast)
     location: object = tree.get("loc")
     if (
         not isinstance(location, dict)
@@ -363,6 +385,7 @@ def verify_xor_binding_capture(
         "ast": tree,
         "caller_ast": caller,
         "seam_ast": {"issue": seam_issue, "band": seam_band},
+        "entry_ast": entry_ast,
         "hol_digits": terms[0],
         "hol_outlet": terms[1],
     }

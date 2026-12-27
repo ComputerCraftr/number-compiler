@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 
+from devtools.clang_carry_compiler import select_xor_declaration
 from devtools.verification import clang_xor_word_join as join
 from devtools.verification.clang_xor_word_ast import elaborate_octal_one_row
 from tests.support.native_cpp import clang_ast, require_clangxx
@@ -60,6 +61,30 @@ def test_xor_binding_join_rejects_tampering(
             "ARCHFLAGS",
         )
     }
+    issue_stream = subprocess.run(
+        [
+            str(compiler),
+            "-std=c++20",
+            "-fsyntax-only",
+            "-Xclang",
+            "-ast-dump=json",
+            "-Xclang",
+            "-ast-dump-filter=xor_rational_query::issue",
+            _QUERY,
+        ],
+        cwd=root,
+        check=True,
+        capture_output=True,
+    ).stdout
+    entry = {
+        name: select_xor_declaration(issue_stream, "FunctionDecl", name)
+        for name in ("issue", "issue_root")
+    }
+    for name in ("max_band", "max_whole", "max_lower"):
+        entry[name] = clang_ast(f"xor_rational_query::{name}", source=_QUERY, cwd=root)
+    entry["set_whole"] = clang_ast(
+        "xor_rational_query::Source::set_whole", source=_QUERY, cwd=root
+    )
     record: dict[str, Any] = {
         "schema": 1,
         "invocation_nonce": "nonce",
@@ -82,6 +107,7 @@ def test_xor_binding_join_rejects_tampering(
         ),
         "xor_one_row_ast": tree,
         "xor_caller_ast": clang_ast("octal_word", source=_HEADER, cwd=root),
+        "xor_entry_ast": entry,
         "xor_seam_ast": {
             "issue": clang_ast(
                 "xor_rational_query::issue_source", source=_QUERY, cwd=root
@@ -149,7 +175,17 @@ def test_xor_binding_join_rejects_tampering(
             },
         )
 
-    assert verify(record, [link])["wheel_member"] == member
+    binding = verify(record, [link])
+    assert binding["wheel_member"] == member
+    assert binding["entry_ast"] == entry
+    missing_entry = copy.deepcopy(record)
+    del missing_entry["xor_entry_ast"]
+    with pytest.raises(ValueError, match="entry typed AST"):
+        verify(missing_entry, [link])
+    bad_entry = copy.deepcopy(record)
+    bad_entry["xor_entry_ast"]["max_band"]["inner"][0]["inner"][0]["value"] = "25"
+    with pytest.raises(ValueError, match="constant changed"):
+        verify(bad_entry, [link])
     missing_caller = copy.deepcopy(record)
     del missing_caller["xor_caller_ast"]
     with pytest.raises(ValueError, match="caller typed AST"):
