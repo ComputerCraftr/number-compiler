@@ -423,7 +423,7 @@ def e_query(
         divisions,
         chunks,
         factorial_steps,
-        multiplications,
+        operations,
     ) = _fields(packet, 11)
     if (
         type(whole) is not int
@@ -436,8 +436,8 @@ def e_query(
         or chunks != 6 * divisions
         or type(factorial_steps) is not int
         or not refinements <= factorial_steps <= 256
-        or type(multiplications) is not int
-        or not 1 <= multiplications <= 100_000
+        or type(operations) is not int
+        or not 1 <= operations <= 100_000
     ):
         raise ValueError("invalid native XOR e source accounting")
     return _checked_query(

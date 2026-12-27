@@ -96,7 +96,7 @@ PyObject *call(PyObject * /*unused*/, PyObject *args) {
                 proposal.integer_digits, context.offset + 2U,
                 context.refinements, context.stats.divisions,
                 context.stats.division_chunks, context.factorial_steps,
-                context.small_multiplications);
+                context.limb_operations);
         } else {
             return Py_BuildValue("(NIIIIIIII)", bands, proposal.synchronized,
                                  proposal.source_digits,

@@ -81,7 +81,7 @@ inline PyObject *call(PyObject * /*unused*/, PyObject *args) {
                              static_cast<long>(width), source.source_cost,
                              &source.stats, static_cast<unsigned>(pairs)),
                          source.refinements, source.factorial_steps, 0U,
-                         source.small_multiplications, 0U);
+                         source.limb_operations, 0U);
     }
     certified_affine_root::Context source{};
     if (!certified_affine_root::initialize(source, offset, radicand, divisor,

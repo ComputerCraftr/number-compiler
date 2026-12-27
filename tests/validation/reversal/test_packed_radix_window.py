@@ -13,7 +13,11 @@ import pytest
 
 from devtools.checks.installed_environment import installed_environment
 from number_compiler.arithmetic.carry.ordered_radix_response import OrderedRadixResponse
-from number_compiler.arithmetic.fields.certified_real import EOffset
+from number_compiler.arithmetic.fields.certified_real import (
+    EOffset,
+    certified_scaled_floor,
+)
+from number_compiler.resources.budget_exhausted import BudgetExhausted
 from number_compiler.sequences.double_reverse import (
     open_h_pair,
     packed_radix_window,
@@ -84,15 +88,15 @@ def test_packed_work_preflight_and_scalar_fallback(
         == expected
     )
     assert len(native_calls) == 2 and calls == []
-    # 2,376 baseline + 2×3,504 source + 18,688 native + 25,512
+    # 2,376 baseline + 2×3,504 source + 18,688 native + 78,651
     # issuer allowance + 795,520 packed work gives this exact boundary.
     assert (
-        radix_window.root_even_band(source, 64, -42, 40, max_work=849_103, **kwargs)
+        radix_window.root_even_band(source, 64, -42, 40, max_work=902_242, **kwargs)
         == expected
     )
     assert len(native_calls) == 3 and calls == []
     assert (
-        radix_window.root_even_band(source, 64, -42, 40, max_work=849_104, **kwargs)
+        radix_window.root_even_band(source, 64, -42, 40, max_work=902_243, **kwargs)
         == expected
     )
     assert len(native_calls) == 4 and calls == [32]
@@ -139,6 +143,26 @@ def test_packed_scratch_cap_keeps_scalar_check(monkeypatch: pytest.MonkeyPatch) 
     assert len(native_calls) == 1
 
 
+def test_e_work_refusal_precedes_native_source(monkeypatch: pytest.MonkeyPatch) -> None:
+    def forbidden() -> None:
+        raise AssertionError("native issuer entered before the work refusal")
+
+    monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_CERTIFIED_RADIX_WINDOW", "1")
+    monkeypatch.setattr(open_h_pair, "reflected_multiply_module", forbidden)
+    with pytest.raises(BudgetExhausted, match="radix work limit"):
+        radix_window.root_even_band(
+            EOffset(120),
+            64,
+            -42,
+            40,
+            max_steps=64,
+            max_state_bits=4096,
+            max_work=1,
+            radix=14,
+            multiplier=2,
+        )
+
+
 def test_packed_rejects_invalid_geometry_and_digit() -> None:
     with pytest.raises(ValueError, match="packed radix"):
         packed_radix_window.packed_radix_window(b"\x00\x06\x00", 6, 2, 1)
@@ -166,12 +190,48 @@ def test_packed_checker_rejects_changed_native_output(
         open_h_pair.checked_radix_window(12345, 6, 2, 10, changed, 2, packed_check=True)
 
 
+@pytest.mark.parametrize("tamper", ("cost", "chunks", "operations"))
+def test_e_issuer_rejects_tampered_work(
+    tamper: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    charges: list[int] = []
+    encoded = certified_scaled_floor(EOffset(120), 7, 4096, charges.append, radix=14)
+    install_window_probe(monkeypatch)
+    module = cast(SimpleNamespace, vars(open_h_pair)["reflected_multiply_module"]())
+    original = cast(Callable[..., tuple[object, ...]], module.checked_radix_window)
+
+    def changed(*args: int) -> tuple[object, ...]:
+        fields = list(original(encoded, 14, 2, 10, 2))
+        fields[6] = 0 if sys.version_info >= (3, 13) else 1
+        return (
+            *fields,
+            sum(charges) + int(tamper == "cost"),
+            1,
+            6 + int(tamper == "chunks"),
+            1,
+            2,
+            0,
+            100_001 if tamper == "operations" else 1,
+            0,
+        )
+
+    with pytest.raises(ValueError, match="native real"):
+        open_h_pair.checked_real_radix_window(
+            0, 120, 0, 1, 14, 7, 2, 10, encoded, sum(charges), changed, 2
+        )
+
+
 @pytest.mark.validation
 @pytest.mark.parametrize("mode", ("native", "pure"))
 @pytest.mark.parametrize("seed", ("120+e", "phi"))
+@pytest.mark.parametrize("family", ("2rev6", "2rev14"))
 @pytest.mark.parametrize("max_work", (500_000, 1_000_000))
 def test_installed_packed_window_and_budget_fallback(
-    mode: Literal["native", "pure"], seed: str, max_work: int, tmp_path: Path
+    mode: Literal["native", "pure"],
+    seed: str,
+    family: str,
+    max_work: int,
+    tmp_path: Path,
 ) -> None:
     python = find_installed_interpreter(mode)
     if python is None:
@@ -188,7 +248,7 @@ def test_installed_packed_window_and_budget_fallback(
                 fixture,
                 "certified-window",
                 "--track-packed-radix",
-                "2rev6",
+                family,
                 "--seed",
                 seed,
                 "--nth",

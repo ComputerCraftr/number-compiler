@@ -80,12 +80,13 @@ def checked_pi_radix_window(
 def real_source_work_bound(kind: int, radix: int, exponent: int) -> int:
     """Bound native limb work before an optional shared real-source call."""
     if kind == 0:
-        # At most 64 factorial stages; each division has six 32-bit chunks,
-        # and each small multiplication touches three bounded limbs.
-        stages = 64
+        # A 192-bit source cannot reach order 46: 2 * 46! >= 2**192.
+        # The bound includes both the narrow division path and a possible
+        # attempted product followed by overflow-free radix digit division.
+        stages = 46
         divisors = stages * (stages - 1) // 2
-        multiplications = (stages + 1) * exponent + divisors + 4 * stages + 1
-        return 6 * (divisors + exponent) + 3 * multiplications + 12 * stages
+        operations = exponent + 2 + stages * (exponent * (4 + 2 * radix) + stages + 9)
+        return 6 * (divisors + exponent) + 3 * operations + 12 * stages
     if kind == 1:
         # Root digit trials are bounded by the radix; include three-limb
         # scale/decode work and the four-trial integer anchor.
