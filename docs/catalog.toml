@@ -774,3 +774,35 @@ kind = "guide"
 topic = "development-retention"
 status = "current"
 date = "2026-12-26"
+
+[[document]]
+id = "sprint-2026-12-27"
+path = "docs/sprints/week-of-2026-12-27/README.md"
+kind = "sprint"
+topic = "readme"
+status = "current"
+week_start = "2026-12-27"
+
+[[document]]
+id = "sprint-2026-12-27-proof-debt"
+path = "docs/sprints/week-of-2026-12-27/proof-debt.md"
+kind = "sprint-topic"
+topic = "proof-debt"
+status = "current"
+week_start = "2026-12-27"
+
+[[document]]
+id = "sprint-2026-12-27-retention-release"
+path = "docs/sprints/week-of-2026-12-27/retention-and-release.md"
+kind = "sprint-topic"
+topic = "retention-release"
+status = "current"
+week_start = "2026-12-27"
+
+[[document]]
+id = "sprint-2026-12-27-source-native"
+path = "docs/sprints/week-of-2026-12-27/source-and-native.md"
+kind = "sprint-topic"
+topic = "source-native"
+status = "current"
+week_start = "2026-12-27"

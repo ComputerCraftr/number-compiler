@@ -6,6 +6,21 @@ receipt. Use `--no-value` if you only need the information report.
 [Console entry point](../src/number_compiler/api/cli.py) ·
 [Typed Python queries](#typed-python-queries) · [Metrics reference](metrics.md)
 
+## Find a family or capability
+
+| Task | Start here |
+| --- | --- |
+| Reverse/add and explicit binary sources | [Reverse/add availability](#decimal-reverseadd-availability), [boundary certificates](#reverse-boundary-certificates) |
+| Multiply/reverse and XOR | [2rev10 rational seeds](#exact-rational-2rev10-seeds), [5rev10 observations](#five-reversal-observations), [octal XOR](#octal-xor-reversal) |
+| Collatz and Antihydra | [Collatz observations](#collatz-diagonal-carry-observations), [Antihydra observations](#antihydra-arithmetic-and-physical-observations) |
+| Prime and power-number queries | [Pascal rows and reversal components](#pascal-rows-and-reversal-components), [prime rank/select limits](#prime-rankselect-resource-limits) |
+| Comma terms and forks | [Comma queries](#comma-terms-and-forks) |
+| Digits, matrices and continued fractions | [Output and observations](#output-and-observations), [reversal matrices](#reversal-matrices-and-traces), [continued fractions](#continued-fraction-observations) |
+| Bounds, formats and Python | [Budgets and proof scope](#budgets-and-proof-scope), [exit status](#exit-status), [typed Python queries](#typed-python-queries) |
+
+The family help and each option's guards remain authoritative for its supported
+source, output and resource limits.
+
 ## Quick examples
 
 Reverse/add flips the digits and adds the reversed number to the original.

@@ -199,6 +199,18 @@ and `paired-selected.json` at `91b599995` (native wheel SHA-256
 The observations do not establish native-to-HOL refinement or performance
 for unmeasured denominators or platforms.
 
+## December 26 late: source and admission boundaries
+
+The shared CLI now rejects unsupported noninteger odd ticks before source
+sizing, while exact integer roots keep their existing routes (`61c983611`,
+`285aa3392`). The bounded `5rev10` width route binds its ordered wake faces
+and width events to the issued source (`0cd5f1651`); this finite admission is
+not an unbounded return. XOR source constructors and the captured whole loop
+were checked in their stated scopes (`d091121a8`, `4813efc57`, `753b26fb1`).
+The native radix-window changes reuse the cropped lane mask and check bounded
+source digits in bulk (`82011fe7c`, `2de510d8a`); they do not establish an
+executable-to-HOL refinement.
+
 ## Historical ledger
 
 The [previous proof-to-production ledger at `8d09fd7e0`](https://github.com/ComputerCraftr/number-compiler/blob/8d09fd7e0d430b57c0b5ca0f50895d03bcf3ec2f/docs/proved-to-production.md)

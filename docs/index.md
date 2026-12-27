@@ -1,5 +1,16 @@
 # Documentation
 
+## Find your task
+
+- **Run a query:** [CLI families and capabilities](cli.md#find-a-family-or-capability),
+  [typed Python queries](cli.md#typed-python-queries), and [metrics](metrics.md).
+- **Understand a family:** start with its [research synthesis](#research-syntheses).
+- **Trace an implementation:** [architecture](architecture.md) and
+  [proof-to-production boundaries](proved-to-production.md).
+- **Change or validate the project:** [development tasks](development.md),
+  [formal proofs](proofs.md), and [current release gates](release-status.md).
+- **Review dated outcomes:** the [Sunday-start sprint history](#sprint-history-and-provenance).
+
 ## Current findings
 
 - Antihydra updates a running balance as its tape changes. Start with the
@@ -60,6 +71,7 @@ its scope, and a route to the mathematics. [Documentation placement](development
 Weeks run **Sunday–Saturday**, named by their Sunday start date. Each weekly
 index links to categorized implementation and validation records.
 
+- [December 27–January 2](sprints/week-of-2026-12-27/README.md)
 - [December 20–26](sprints/week-of-2026-12-20/README.md)
 - [December 13–19](sprints/week-of-2026-12-13/README.md)
 - [December 6–12](sprints/week-of-2026-12-06/README.md)

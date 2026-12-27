@@ -23,6 +23,9 @@ write the decimal digits backwards and multiply by 2 or 5. Comma terms
 start at 20. The branch query returns 0 to select the smaller next term at
 the first fork. [How Comma terms and forks work](docs/research/comma.md)
 
+The [documentation index](docs/index.md) maps the CLI, family guides, proofs,
+development tasks and current gate status.
+
 ## Where to read next
 
 - [Current research findings and reading guides](docs/index.md#current-findings)
