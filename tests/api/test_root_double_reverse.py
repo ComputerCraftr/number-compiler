@@ -283,3 +283,53 @@ def test_root_aliases_use_identical_signed_windows_and_refusals() -> None:
         compiler.nth_root_double_reverse(Fraction(2), 3, -1)
     with pytest.raises(BudgetExhausted):
         compiler.nth_rational_double_reverse(Fraction(127, 2), 2, max_state_bits=7)
+
+
+def test_cli_root_check_is_query_local_and_preserves_work_refusal(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from number_compiler.sequences.double_reverse import radix_window
+
+    original = radix_window.integer_root
+    calls: list[tuple[int, int]] = []
+
+    def counted(value: int, degree: int) -> int:
+        calls.append((value, degree))
+        return original(value, degree)
+
+    monkeypatch.setattr(radix_window, "integer_root", counted)
+    argv = [
+        "3rev6",
+        "--seed",
+        "root(3,2)",
+        "--nth",
+        "0",
+        "--format",
+        "json",
+        "--spatial-band-start",
+        "0",
+        "--spatial-band-count",
+        "6",
+    ]
+    assert main(argv) == 0
+    packet = json.loads(capsys.readouterr().out)
+    assert packet["info"]["spatial.digit-band"]["digits"] == [1, 1, 3, 2, 0, 5]
+    # Two roots authenticate the original fraction; one obtains the scaled window.
+    assert len(calls) == 3
+    calls.clear()
+    assert main([*argv, "--max-radix-work", "1"]) == 2
+    assert "radix work limit" in capsys.readouterr().out
+    assert len(calls) == 2
+    calls.clear()
+    assert main(argv) == 0
+    capsys.readouterr()
+    assert len(calls) == 3
+
+
+def test_direct_root_query_remains_independent_after_cli(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert main(["2rev10", "--seed", "sqrt(4)", "--nth", "0"]) == 0
+    capsys.readouterr()
+    with pytest.raises(ValueError, match="perfect-square"):
+        NumberCompiler().root_double_reverse_band(Fraction(4), 2, 0, 0, 1)

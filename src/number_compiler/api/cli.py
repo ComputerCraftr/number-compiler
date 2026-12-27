@@ -383,7 +383,7 @@ def _oeis_direct_metrics(
     }
 
 
-def main(argv: list[str] | None = None, *, shared_cache: bool = True) -> int:
+def _main(argv: list[str] | None = None, *, shared_cache: bool = True) -> int:
     """Execute the CLI; embedded validation may disable process-cache reuse."""
     if argv is not None and (
         type(argv) is not list or any(type(v) is not str for v in argv)
@@ -484,6 +484,21 @@ def main(argv: list[str] | None = None, *, shared_cache: bool = True) -> int:
     ) as exc:
         print(f"number-compiler: {exc}", file=sys.stderr)
         return 2
+
+
+def main(argv: list[str] | None = None, *, shared_cache: bool = True) -> int:
+    """Execute one CLI query with a bounded root-check lifetime."""
+    arguments = sys.argv[1:] if argv is None else argv
+    if type(arguments) is list and any(
+        type(arg) is str and ("root(" in arg or "sqrt(" in arg) for arg in arguments
+    ):
+        from number_compiler.sequences.double_reverse.radix_window import (
+            root_check_scope,
+        )
+
+        with root_check_scope():
+            return _main(argv, shared_cache=shared_cache)
+    return _main(argv, shared_cache=shared_cache)
 
 
 __all__ = ["main"]

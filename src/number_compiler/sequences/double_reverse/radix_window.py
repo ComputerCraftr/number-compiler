@@ -1,5 +1,8 @@
 """Exact open-tail windows for the original two-tick decimal carry rule."""
 
+from collections.abc import Generator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from fractions import Fraction
 from math import isqrt
@@ -54,6 +57,21 @@ def integer_root(value: int, degree: int) -> int:
     return low
 
 
+_ROOT_CHECK: ContextVar[list[tuple[object, ...]] | None] = ContextVar(
+    "radix_window_root_check", default=None
+)
+
+
+@contextmanager
+def root_check_scope() -> Generator[None, None, None]:
+    """Retain one successful exact-root check only during this query."""
+    token = _ROOT_CHECK.set([])
+    try:
+        yield
+    finally:
+        _ROOT_CHECK.reset(token)
+
+
 def exact_root(
     radicand: Fraction, degree: int, max_state_bits: int, *, label: str = "2rev10"
 ) -> Fraction | None:
@@ -65,11 +83,22 @@ def exact_root(
     check_fraction_size(
         radicand, max_state_bits, f"{label} root seed exceeds --max-state-bits"
     )
+    key = (radicand, degree, max_state_bits, label, integer_root, isqrt)
+    cache = _ROOT_CHECK.get()
+    if cache and cache[0][0] == key:
+        result = cache[0][1]
+        assert result is None or isinstance(result, Fraction)
+        return result
     a = integer_root(radicand.numerator, degree)
     b = integer_root(radicand.denominator, degree)
-    if a**degree == radicand.numerator and b**degree == radicand.denominator:
-        return Fraction(a, b)
-    return None
+    result = (
+        Fraction(a, b)
+        if a**degree == radicand.numerator and b**degree == radicand.denominator
+        else None
+    )
+    if cache is not None:
+        cache[:] = [(key, result)]
+    return result
 
 
 def _root_decimal_floor(
