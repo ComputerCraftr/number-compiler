@@ -434,12 +434,16 @@ def root_even_band(
         if (radix, multiplier) == (10, 2)
         else OrderedRadixResponse(radix, multiplier)
     )
-    for _ in range(pairs):
-        if response is None:
+    if response is None:
+        for _ in range(pairs):
             row = bytearray(
                 relative_cell_with_carry(c, b, int(a >= 5))
                 for a, b, c in zip(row, row[1:], row[2:], strict=False)
             )
-        else:
-            row = response.open_window(row)
+    elif pairs == 1:
+        row = response.open_window(row)
+    elif pairs:
+        row = response.open_window_steps(
+            row, pairs, max_work=pairs * (width - pairs - 1)
+        )
     return tuple(row)

@@ -331,10 +331,16 @@ def _check_window(
             OrderedRadixResponse,
         )
 
-        checked = bytearray(digits)
         response = OrderedRadixResponse(radix, multiplier)
-        for _ in range(temporal_pairs):
-            checked = response.open_window(checked)
+        checked = (
+            response.open_window(digits)
+            if temporal_pairs == 1
+            else response.open_window_steps(
+                digits,
+                temporal_pairs,
+                max_work=temporal_pairs * (width - temporal_pairs - 1),
+            )
+        )
         matches = output == bytes(checked)
     if not matches:
         raise ValueError("checked radix window action mismatch")

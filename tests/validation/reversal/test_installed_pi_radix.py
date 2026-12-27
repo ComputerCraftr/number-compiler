@@ -440,3 +440,43 @@ def test_installed_shared_real_source_window(
         python, tmp_path, mode, *args, enabled=True, pi_source=False, real_source=True
     )
     assert json.loads(on.stdout) == json.loads(off.stdout)
+
+
+@pytest.mark.parametrize("mode", ("native", "pure"))
+def test_installed_pi_mixed_zero_halo_keeps_source_and_action(
+    mode: Literal["native", "pure"], tmp_path: Path
+) -> None:
+    python = find_installed_interpreter(mode)
+    if python is None:
+        pytest.fail("set the appropriate installed wheel interpreter")
+    # 3 < pi < 4 gives floor(173 + pi) = 176. At exponent zero the
+    # 96-cell input for the first case is 93 zeroes followed by 1,7,6;
+    # the 12-tick case acquires five more source digits before cropping.
+    cases = (
+        (2, -94, 94, [0] * 91 + [2, 7, 6]),
+        (12, -84, 84, [0] * 80 + [3, 4, 5, 5]),
+        (64, -63, 32, [0] * 32),
+    )
+    for ticks, start, count, expected in cases:
+        args = (
+            "5rev10",
+            "--seed",
+            "173+pi",
+            "--nth",
+            str(ticks),
+            "--max-steps",
+            "64",
+            "--max-radix-work",
+            "200000",
+            "--format",
+            "json",
+            "--spatial-band-start",
+            str(start),
+            "--spatial-band-count",
+            str(count),
+        )
+        off = measured_window(python, tmp_path, mode, *args, enabled=False)
+        on = measured_window(python, tmp_path, mode, *args, enabled=True)
+        assert json.loads(on.stdout) == json.loads(off.stdout)
+        band = json.loads(on.stdout)["info"]["spatial.digit-band"]
+        assert band["start"] == start and band["digits"] == expected

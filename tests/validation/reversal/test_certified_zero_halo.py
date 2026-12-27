@@ -9,6 +9,7 @@ from typing import Literal
 import pytest
 
 from number_compiler.arithmetic.carry.ordered_radix_response import OrderedRadixResponse
+from number_compiler.arithmetic.fields.certified_floor_cache import PiFloorCheck
 from number_compiler.arithmetic.fields.certified_pi import PiOffset
 from number_compiler.arithmetic.fields.certified_real import (
     CertifiedReal,
@@ -177,6 +178,66 @@ def test_zero_halo_uses_one_certified_source_read(
         multiplier=2,
     )
     assert result == (0,) * 40 and calls == [1]
+
+
+def test_mixed_halo_multirow_source_crop_and_preflight(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv(
+        "NUMBER_COMPILER_EXPERIMENTAL_CERTIFIED_RADIX_WINDOW", raising=False
+    )
+    monkeypatch.delenv("NUMBER_COMPILER_EXPERIMENTAL_OPEN_H", raising=False)
+    source_calls: list[int] = []
+    rows: list[tuple[bytes, int, int]] = []
+    original_floor = PiFloorCheck.read
+    original_steps = OrderedRadixResponse.open_window_steps
+
+    def floor(
+        self: PiFloorCheck,
+        source: PiOffset,
+        digits: int,
+        max_state_bits: int,
+        charge: Callable[[int], None],
+        *,
+        radix: int = 8,
+    ) -> int:
+        source_calls.append(1)
+        return original_floor(self, source, digits, max_state_bits, charge, radix=radix)
+
+    def steps(
+        self: OrderedRadixResponse,
+        digits: bytes | bytearray,
+        pairs: int,
+        *,
+        max_work: int,
+    ) -> bytearray:
+        rows.append((bytes(digits), pairs, max_work))
+        return original_steps(self, digits, pairs, max_work=max_work)
+
+    monkeypatch.setattr(PiFloorCheck, "read", floor)
+    monkeypatch.setattr(OrderedRadixResponse, "open_window_steps", steps)
+    common = dict(max_steps=64, max_state_bits=4096, radix=10, multiplier=5)
+    with pytest.raises(BudgetExhausted):
+        radix_window.root_even_band(PiOffset(173), 12, -84, 84, max_work=629, **common)
+    assert source_calls == [] and rows == []
+    result = radix_window.root_even_band(
+        PiOffset(173), 12, -84, 84, max_work=1_000_000, **common
+    )
+    literal = [0] * 88 + [1, 7, 6, 1, 4, 1, 5, 9]
+    for _ in range(6):
+        literal = [
+            (
+                5 * ((5 * middle) % 10 + left // 2)
+                + (5 * ((5 * right) % 10 + middle // 2)) // 10
+            )
+            % 10
+            for left, middle, right in zip(
+                literal, literal[1:], literal[2:], strict=False
+            )
+        ]
+    assert result == tuple(literal) == (0,) * 80 + (3, 4, 5, 5)
+    assert source_calls == [1]
+    assert rows == [(bytes(88) + bytes((1, 7, 6, 1, 4, 1, 5, 9)), 6, 534)]
 
 
 @pytest.mark.validation
