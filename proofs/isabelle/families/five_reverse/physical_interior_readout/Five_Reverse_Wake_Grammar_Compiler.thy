@@ -455,12 +455,122 @@ proof
   then show False by arith
 qed
 
+text \<open>The checked high return supplies a symbolic six-phase width
+schedule.  Its use below still requires an actual finite wake and matching
+physical prefix; the periodic grammar alone supplies no physical inlet or
+additional clearance.\<close>
+
+definition five_wake_grammar_width_delta :: "(int \<Rightarrow> nat) \<Rightarrow> nat \<Rightarrow> int" where
+  "five_wake_grammar_width_delta G i = 2 - int (five_wake_trim (i mod 6)) -
+    int (five_high_face_trim ((five_wake_grammar_step ^^ i) G))"
+
+lemma five_wake_grammar_width_delta_period:
+  assumes returns: "(five_wake_grammar_step ^^ 6) G = G"
+  shows "five_wake_grammar_width_delta G (i+6) = five_wake_grammar_width_delta G i"
+proof -
+  have iterate: "(five_wake_grammar_step ^^ (i+6)) G =
+      (five_wake_grammar_step ^^ i) G"
+    using returns by (simp only: funpow_add comp_apply)
+  show ?thesis unfolding five_wake_grammar_width_delta_def
+    by (simp only: iterate mod_add_self2)
+qed
+
+lemma five_wake_grammar_sum_upt:
+  "sum_list (map f [0..<n]) = (\<Sum>i<n. f i)"
+  by (induction n) (simp_all add: atLeast0_lessThan_Suc)
+
+theorem five_wake_grammar_funded_width_schedule:
+  fixes w suffix :: "nat list" and k T N n margin :: nat
+    and G :: "int \<Rightarrow> nat"
+  assumes dec: "reflected_decimal w" and canonical: "reflected_trim_high w = w"
+    and source: "w = five_wake_issued 0 k T @ suffix"
+    and exterior: "\<And>x. x < 0 \<Longrightarrow> G x = 0"
+    and width: "N \<le> length w"
+    and prefix: "take N (rev w) = map (\<lambda>i. G (int i)) [0..<N]"
+    and returns: "(five_wake_grammar_step ^^ 6) G = G"
+    and time: "n \<le> T" and halo: "2+2*n \<le> N"
+    and margin: "0 \<le> int (length w) - int margin +
+      blank_minimum (blank_ledger_word id (map (five_wake_grammar_width_delta G) [0..<n]))"
+  shows "\<And>i. five_wake_grammar_width_delta G (i+6) = five_wake_grammar_width_delta G i"
+    "\<And>i. i \<le> n \<Longrightarrow> int margin \<le> int (length ((five_point_two_word ^^ i) w))"
+    "\<exists>tail. (five_point_two_word ^^ n) w =
+      five_wake_issued (n mod 6) (k+n div 6) (T-n) @ tail"
+    "0 \<le> int (2*T+1) - 1 + blank_minimum (blank_ledger_repeat n five_wake_clear_effect)"
+proof -
+  have initial: "five_high_physical_face w x = G x"
+    if "0 \<le> x" "x < int N" for x
+    by (rule five_wake_grammar_source_prefix[OF width prefix that])
+  have heads: "five_high_physical_face ((five_point_two_word ^^ i) w) x =
+      (five_wake_grammar_step ^^ i) G x"
+    if i: "i \<le> n" and low: "0 \<le> x" and high: "x < 2" for i :: nat and x :: int
+  proof -
+    have active: "i \<le> T" using i time by arith
+    have available: "2+2*i \<le> N" using i halo by arith
+    have bound: "five_high_physical_face w y = G y"
+      if "0 \<le> y" "y < int (2+2*i)" for y
+    proof -
+      have "y < int N" using that(2) available by linarith
+      show ?thesis by (rule initial[OF that(1) \<open>y < int N\<close>])
+    qed
+    have index: "x < int (2::nat)" using high by simp
+    show ?thesis by (rule five_wake_grammar_tight_cone
+      [where w=w and suffix=suffix and k=k and T=T and n=i and m=2 and G=G and j=x,
+        OF dec canonical source exterior active _ bound low index]; (assumption | simp))
+  qed
+  have trims: "five_high_face_trim ((five_high_face_step ^^ i) (five_high_physical_face w)) =
+      five_high_face_trim ((five_wake_grammar_step ^^ i) G)"
+    if "i < n" for i
+  proof -
+    have active: "i \<le> T" using that time by arith
+    note physical = five_wake_composite_source_faces(1)[OF dec canonical source active]
+    have zero: "five_high_physical_face ((five_point_two_word ^^ i) w) 0 =
+        (five_wake_grammar_step ^^ i) G 0" by (rule heads; use that in auto)
+    have one: "five_high_physical_face ((five_point_two_word ^^ i) w) 1 =
+        (five_wake_grammar_step ^^ i) G 1" by (rule heads; use that in auto)
+    show ?thesis using zero one by (simp only: physical[symmetric] five_high_face_trim_def)
+  qed
+  have widths: "int (length ((five_point_two_word ^^ i) w)) = int (length w) +
+      sum_list (map (five_wake_grammar_width_delta G) [0..<i])" if "i \<le> n" for i
+  proof -
+    have active: "i \<le> T" using that time by arith
+    note physical = five_wake_physical_accumulated_width[OF dec canonical source active]
+    have sumtrim: "five_high_trim_sum (five_high_physical_face w) i =
+        (\<Sum>j<i. int (five_high_face_trim ((five_wake_grammar_step ^^ j) G)))"
+      unfolding five_high_trim_sum_def by (rule sum.cong[OF refl]) (use trims that in auto)
+    show ?thesis using physical sumtrim
+      by (simp add: five_wake_grammar_sum_upt five_wake_grammar_width_delta_def
+        sum_subtractf sum.distrib algebra_simps)
+  qed
+  show "five_wake_grammar_width_delta G (i+6) = five_wake_grammar_width_delta G i" for i
+    by (rule five_wake_grammar_width_delta_period[OF returns])
+  have guard: "prefix_guard id (int (length w) - int margin)
+      (map (five_wake_grammar_width_delta G) [0..<n])"
+    using margin by (simp add: prefix_summary_guard_iff blank_ledger_word_def)
+  show "int margin \<le> int (length ((five_point_two_word ^^ i) w))"
+    if "i \<le> n" for i
+  proof -
+    have bounded: "0 \<le> int (length w) - int margin +
+        sum_list (map id (take i (map (five_wake_grammar_width_delta G) [0..<n])))"
+      using guard that unfolding prefix_guard_def by auto
+    have prefix: "take i (map (five_wake_grammar_width_delta G) [0..<n]) =
+        map (five_wake_grammar_width_delta G) [0..<i]"
+      using that by (simp add: take_map)
+    show ?thesis using bounded widths[OF that] by (simp only: prefix id_def map_ident; linarith)
+  qed
+  note physical = five_wake_composite_source_faces[OF dec canonical source time]
+  show "\<exists>tail. (five_point_two_word ^^ n) w =
+      five_wake_issued (n mod 6) (k+n div 6) (T-n) @ tail" by (rule physical(2))
+  show "0 \<le> int (2*T+1) - 1 + blank_minimum (blank_ledger_repeat n five_wake_clear_effect)"
+    by (rule physical(3))
+qed
+
 ML \<open>
   val checked = @{thms five_wake_grammar_cell_period five_wake_grammar_emit_lengths
     five_wake_grammar_emit_exact five_wake_grammar_emit_iterate
     five_wake_grammar_emit_checked_return five_wake_compiled_anchored_physical_return
     five_wake_compiled_funded_guard five_wake_compiled_funded_laps
-    five_wake_issued_clearance_lap_limit five_wake_issued_clearance_not_unbounded};
+    five_wake_issued_clearance_lap_limit five_wake_issued_clearance_not_unbounded
+    five_wake_grammar_width_delta_period five_wake_grammar_funded_width_schedule};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Untrusted wake grammar compiler";
 \<close>
