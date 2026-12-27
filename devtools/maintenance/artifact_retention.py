@@ -69,7 +69,7 @@ class Inventory:
     units: tuple[Unit, ...]
 
 
-def _record(root: Path, path: Path) -> FileRecord:
+def file_record(root: Path, path: Path) -> FileRecord:
     info = path.lstat()
     if stat.S_ISLNK(info.st_mode):
         kind, digest = (
@@ -98,19 +98,19 @@ def _record(root: Path, path: Path) -> FileRecord:
     )
 
 
-def _files(root: Path, unit: Path) -> tuple[FileRecord, ...]:
+def inventory_files(root: Path, unit: Path) -> tuple[FileRecord, ...]:
     pending: list[Path] = [unit]
     records: list[FileRecord] = []
     while pending:
         path = pending.pop()
-        record = _record(root, path)
+        record = file_record(root, path)
         records.append(record)
         if record.kind == "directory":
             pending.extend(sorted(path.iterdir(), reverse=True))
     return tuple(sorted(records, key=lambda record: record.path))
 
 
-def _references(repository: Path) -> set[str]:
+def maintained_references(repository: Path) -> set[str]:
     names = subprocess.check_output(
         ["git", "ls-files", "-z"], cwd=repository, timeout=30
     )
@@ -298,7 +298,7 @@ def inventory(repository: Path) -> Inventory:
     commit = subprocess.check_output(
         ["git", "rev-parse", "HEAD"], cwd=repository, text=True, timeout=30
     ).strip()
-    active, references = active_paths(results), _references(repository)
+    active, references = active_paths(results), maintained_references(repository)
     paths: list[Path] = []
     for path in sorted(results.iterdir()):
         if path.name == "runs" and path.is_dir() and not path.is_symlink():
@@ -307,7 +307,7 @@ def inventory(repository: Path) -> Inventory:
             paths.append(path)
     raw: list[tuple[str, tuple[FileRecord, ...]]] = []
     for path in paths:
-        files = _files(results, path)
+        files = inventory_files(results, path)
         relative = path.relative_to(results).as_posix()
         raw.append((relative, files))
     receipts = _latest_receipts(results, raw)
@@ -464,7 +464,7 @@ def verify_source_copy(repository: Path, source: Path, commit: str) -> int:
         or before.get("git_dirty") is not False
     ):
         raise ValueError("run provenance is not clean, completed and pinned")
-    if unit in _references(repository):
+    if unit in maintained_references(repository):
         raise ValueError("source copy is referenced by maintained source")
     _check_run_dependencies(results / unit, source)
     active = active_paths(results)
@@ -605,8 +605,8 @@ def compact_source_copy(
     results = repository / "results"
     count = verify_source_copy(repository, source, commit)
     source = source.resolve(strict=True)
-    records = _files(results, source)
-    target = _outside(repository, manifest)
+    records = inventory_files(results, source)
+    target = external_destination(repository, manifest)
     pin = "refs/retention/source/" + commit
     payload: dict[str, object] = {
         "schema": 1,
@@ -656,7 +656,7 @@ def compact_source_copy(
     if (
         pinned != commit
         or verify_source_copy(repository, source, commit) != count
-        or _files(results, source) != records
+        or inventory_files(results, source) != records
     ):
         raise ValueError("source copy changed or pin failed; nothing removed")
     for record in sorted(
@@ -672,7 +672,7 @@ def compact_source_copy(
         if record.kind == "directory":
             path.rmdir()
         else:
-            if _record(results, path) != record:
+            if file_record(results, path) != record:
                 raise ValueError(
                     "source copy changed during retirement; reconstruct from pinned Git"
                 )
@@ -690,7 +690,7 @@ def _plain(value: Inventory) -> object:
     return json.loads(json.dumps(asdict(value)))
 
 
-def _outside(repository: Path, path: Path) -> Path:
+def external_destination(repository: Path, path: Path) -> Path:
     path = path.resolve()
     if path == repository or repository in path.parents:
         raise ValueError("plans and archives must be outside the repository")
@@ -739,7 +739,7 @@ def apply_plan(repository: Path, plan: object, archive_path: Path) -> dict[str, 
             "inventory or keep rules changed; create and review a new plan"
         )
     root = Path(current.repository)
-    archive_path = _outside(root, archive_path)
+    archive_path = external_destination(root, archive_path)
     checksum_path = archive_path.with_suffix(archive_path.suffix + ".sha256")
     if checksum_path.exists() or checksum_path.is_symlink():
         raise ValueError("archive checksum destination already exists")
@@ -750,7 +750,7 @@ def apply_plan(repository: Path, plan: object, archive_path: Path) -> dict[str, 
         archive_path, "x:gz", compresslevel=3, dereference=False
     ) as archive:
         for record in records:
-            if _record(results, results / record.path) != record:
+            if file_record(results, results / record.path) != record:
                 raise ValueError("artifact changed before archiving")
             # Explicit members keep symlinks as links and store each regular
             # payload independently, including hard links, using public APIs.
@@ -798,7 +798,7 @@ def apply_plan(repository: Path, plan: object, archive_path: Path) -> dict[str, 
             if record.kind == "directory":
                 path.rmdir()
             else:
-                if _record(results, path) != record:
+                if file_record(results, path) != record:
                     raise ValueError(
                         "artifact changed during removal; recover from archive"
                     )
@@ -874,7 +874,7 @@ def main() -> int:
     elif options.plan:
         if options.archive:
             parser.error("--archive requires --apply")
-        destination = _outside(root, options.plan)
+        destination = external_destination(root, options.plan)
         snapshot = inventory(root)
         with destination.open("x") as stream:
             json.dump(asdict(snapshot), stream, indent=2)

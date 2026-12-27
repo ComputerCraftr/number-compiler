@@ -12,6 +12,8 @@ from devtools.checks.dependency_graph import import_targets
 from devtools.checks.source_discovery import authored_files
 
 _WHEEL_READERS = {
+    "devtools/maintenance/installed_payload_retirement.py",
+    "tests/repository/test_installed_payload_retirement.py",
     "devtools/checks/acceptance_native.py",
     "devtools/checks/installed_distribution.py",
     "tests/repository/test_acceptance_native_stage.py",

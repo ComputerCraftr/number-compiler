@@ -1156,9 +1156,45 @@ manifest, and rechecks the exact tree, references and live processes before
 removing the copy. Restore its content from the pinned commit with `git archive`;
 the manifest records its paths and original metadata. Keep the manifest and Git
 pin. Unique receipts or any other untracked contents prevent classification.
-The existing archive workflow remains byte-preserving.
+Preserve compact receipts for reproducible products. Keep explicitly designated
+release artifacts, live publishing inputs and any unique sources without a
+verified recovery path. A build product alone does not establish acceptance.
 
-For broader local maintenance, the explicit archive workflow below inventories
+A separate compact operation can retire only a wheel-identical installed
+`number_compiler` package tree from a finished, failed, nonreusable historical
+run. It retains the wheel, interpreter, environment and original receipts; it
+does not archive the disposable package copy. Every installed source must match
+the retained wheel, and bytecode must be accepted by the existing run-retention
+owner. Unknown files, unaccounted empty directories, links, current-source or
+accepted runs, missing artifacts, active processes and references block the plan.
+
+```sh
+python -m devtools.maintenance.installed_payload_retirement \
+  --plan "$PWD/results/runs/RUN/package-pure/checks/package_release/installed/environment/lib/python3.15/site-packages/number_compiler" \
+  --receipt /outside/retirement-review.json
+# Review source, toolchain, environment, wheel, payload and dependency hashes.
+python -m devtools.maintenance.installed_payload_retirement \
+  --apply /outside/retirement-review.json \
+  --completion /outside/retirement-complete.json
+```
+
+The read-only review binds the source commit and tree, lock blobs, command and
+status, toolchain, installed interpreter, wheel, original receipt dependencies
+and payload tree. Unrelated unavailable links are retained with exact link
+text and lstat metadata; links overlapping the candidate are protected. Apply
+holds the run lock, repeats process and reference checks,
+pins the source commit and checks each file before unlinking. Both records are
+historical only, not valid acceptance. External stores outside this repository
+may have references the scan cannot discover and must be reconciled separately.
+When the review lists unscanned external directories, apply requires
+`--acknowledge-external-references` after each listed directory is reconciled;
+the completion record captures that acknowledgement.
+A missing, empty or unreadable completion record means the operation did not
+finish. Retain the review and investigate the remaining originals. A future
+acceptance requires the current installation and wheel. Rebuild from the
+pinned source and repeat validation if the original product is unavailable.
+
+For unique historical material, the optional archive workflow inventories
 ignored `results/` without deleting anything. Save its plan and archive outside
 the checkout. Run it separately from validation and release commands.
 
@@ -1168,8 +1204,10 @@ python -m devtools.maintenance.artifact_retention --plan /external/retention-pla
 python -m devtools.maintenance.artifact_retention --apply /external/retention-plan.json --archive /external/retired-results.tar.gz
 ```
 
-The keep rules preserve `current/` and the release, Isabelle, export, certificate,
-and wheel roots. They also preserve references in tracked source or documentation,
+The archive excludes current, release, Isabelle, export and certificate roots.
+It leaves wheel and distribution roots and units containing wheels, environment
+markers, bytecode or recognized build markers in place for separate review.
+The keep rules protect those units against removal by an archive plan. They also preserve references in tracked source or documentation,
 current-source runs, runs with active or unreadable manifests, and paths used
 by live local processes. They keep the latest attempted and successful receipt
 for each evidence filename and proof or release command class, including each
