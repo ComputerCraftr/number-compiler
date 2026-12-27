@@ -111,7 +111,7 @@ def test_neutral_source_ports_do_not_make_the_successor_a_temporal_identity() ->
 
 @pytest.mark.parametrize(
     ("value", "base"),
-    ((0, 2), (1, 2), (11, 2), (5, 3), (41, 3), (99, 10), (196, 10)),
+    ((0, 2), (1, 2), (11, 2), (5, 3), (41, 3), (41, 4), (99, 10), (196, 10)),
 )
 def test_first_and_second_ports_match_literal_carry_scans(
     value: int, base: int

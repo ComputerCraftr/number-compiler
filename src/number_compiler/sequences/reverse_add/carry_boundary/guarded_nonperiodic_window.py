@@ -9,7 +9,10 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from number_compiler.arithmetic.automata.slp_walks import iter_symbols
-from number_compiler.arithmetic.carry.carry_monoid import apply_carry_fn, value_carry_fn
+from number_compiler.arithmetic.carry.finite_pair_transfer import (
+    UnresolvedPairWindow,
+    finite_pair_layer,
+)
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.resources.metric_keys import reverse_add as keys
 
@@ -22,41 +25,8 @@ if TYPE_CHECKING:
     )
 
 
-class UnresolvedPairWindow(ValueError):
-    """The issued local aperture did not isolate both ordered ports."""
-
-
-def _members(mask: int, size: int) -> tuple[int, ...]:
-    return tuple(index for index in range(size) if mask & (1 << index))
-
-
 def _singleton(mask: int) -> bool:
     return mask != 0 and mask & (mask - 1) == 0
-
-
-def _carry_set(symbols: int, inlets: int) -> int:
-    result = 0
-    for symbol in _members(symbols, 19):
-        action = value_carry_fn(symbol, 10)
-        for inlet in _members(inlets, 2):
-            result |= 1 << apply_carry_fn(action, inlet)
-    return result
-
-
-def _digit_set(symbols: int, inlets: int) -> int:
-    result = 0
-    for symbol in _members(symbols, 19):
-        for inlet in _members(inlets, 2):
-            result |= 1 << ((symbol + inlet) % 10)
-    return result
-
-
-def _sum_set(low: int, high: int) -> int:
-    result = 0
-    for a in _members(low, 10):
-        for b in _members(high, 10):
-            result |= 1 << (a + b)
-    return result
 
 
 def certified_nonperiodic_ordered_window(
@@ -134,43 +104,18 @@ def certified_nonperiodic_ordered_window(
         ):
             raise ValueError("nonperiodic projection source extent or alphabet changed")
         cells = [1 << symbol for symbol in source_symbols]
-        ordered: list[tuple[int, int]] = []
+        ordered: tuple[tuple[int, int], ...] = ()
         for layer, growth in enumerate(certificate.growth_word):
-            n = len(cells)
-            left, right = [0] * n, [0] * n
-            carry = 3
-            for i, symbols in enumerate(cells):
-                left[i] = carry
-                carry = _carry_set(symbols, carry)
-            carry = 3
-            for i in range(n - 1, -1, -1):
-                right[i] = carry
-                carry = _carry_set(cells[i], carry)
             begin, end = start - low, start + count - low
-            if not _singleton(left[begin]) or not _singleton(right[end - 1]):
-                raise UnresolvedPairWindow("ordered cut carry remains non-singleton")
-            output: list[int] = []
-            for i in range(1, n - 1):
-                low_digits = _digit_set(cells[i], left[i])
-                if growth:
-                    shifted_inlet = _carry_set(cells[i], right[i])
-                    high_digits = _digit_set(cells[i - 1], shifted_inlet)
-                    if begin <= i < end and not _singleton(high_digits):
-                        raise UnresolvedPairWindow(
-                            "birth high predecessor remains non-singleton"
-                        )
-                else:
-                    high_digits = _digit_set(cells[i], right[i])
-                if layer == steps - 1 and begin <= i < end:
-                    if not _singleton(low_digits) or not _singleton(high_digits):
-                        raise UnresolvedPairWindow(
-                            "ordered output remains non-singleton"
-                        )
-                    ordered.append(
-                        (low_digits.bit_length() - 1, high_digits.bit_length() - 1)
-                    )
-                output.append(_sum_set(low_digits, high_digits))
-            cells = output
+            cells, ordered = finite_pair_layer(
+                cells,
+                10,
+                growth,
+                begin,
+                end,
+                ordered=layer == steps - 1,
+                max_work=4096 * len(cells),
+            )
             low += 1
         selected = cells[start - low : start - low + count]
         if len(selected) != count or any(not _singleton(mask) for mask in selected):

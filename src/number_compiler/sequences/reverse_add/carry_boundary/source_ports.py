@@ -11,6 +11,7 @@ from number_compiler.arithmetic.carry.carry_monoid import (
     compose_carry_fn,
     value_carry_fn,
 )
+from number_compiler.arithmetic.carry.finite_pair_transfer import ordered_pair_digits
 from number_compiler.arithmetic.contracts.cylinder_chart import (
     CylinderChart,
     right_dyadic_blocks,
@@ -699,8 +700,10 @@ class SourceCarryPorts:
         # Each inlet is independent of its external carry. A birth shifts
         # the mirrored output to the preceding high-side digit.
         base = self._source.base
-        high_symbol = previous if growth else current
-        result = (current + low_inlet) % base + (high_symbol + high_inlet) % base
+        low, high = ordered_pair_digits(
+            previous, current, growth, low_inlet, high_inlet, base
+        )
+        result = low + high
         self._ledger.bump(_reverse_add_keys.REVERSE_SOURCE_LENGTH_PAIR_READS)
         self._ledger.bump(_reverse_add_keys.REVERSE_SOURCE_PORTS_SECOND_PAIR_QUERIES)
         return result
