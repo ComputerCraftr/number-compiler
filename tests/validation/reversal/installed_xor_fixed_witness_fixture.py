@@ -8,13 +8,16 @@ from dataclasses import replace
 from fractions import Fraction
 from unittest.mock import patch
 
+from number_compiler import NumberCompiler
 from number_compiler.api.cli import main
+from number_compiler.resources.budget_exhausted import BudgetExhausted
 from number_compiler.sequences.double_reverse.radix_window import RootSeed
 from number_compiler.sequences.xor_rev8 import fixed_marker_band as module
 from number_compiler.sequences.xor_rev8.fixed_marker_check import (
     FixedMarkerWitness,
     check_fixed_marker_witness,
 )
+from number_compiler.sequences.xor_rev8.periodic_source import periodic_value
 
 
 def run() -> None:
@@ -138,6 +141,56 @@ def run() -> None:
             band = packet["info"]["spatial.digit-band"]
             assert band["start"] == -(start + 5)
             assert band["digits"] == list(reversed(witnessed[0].output))
+    # Exact API continuation is checked against the existing public two-step
+    # CLI observation without changing the latter's finite-oracle contract.
+    for family, rational_seed, multiplier, next_value in (
+        ("xor2rev8", Fraction(1, 7), 2, Fraction(5, 7)),
+        ("xor3rev8", Fraction(1, 7), 3, Fraction(52, 7)),
+        ("xor2rev8", Fraction(2, 3), 2, Fraction(0)),
+    ):
+        value = NumberCompiler(shared_cache=False).xor_real(rational_seed, multiplier)
+        assert value.next_rational() == next_value
+        buffer = io.StringIO()
+        with contextlib.redirect_stdout(buffer):
+            assert (
+                main(
+                    [
+                        family,
+                        "--seed",
+                        str(rational_seed),
+                        "--nth",
+                        "2",
+                        "--format",
+                        "json",
+                    ],
+                    shared_cache=False,
+                )
+                == 0
+            )
+        observed = json.loads(buffer.getvalue())
+        whole, remainder = divmod(next_value.numerator, next_value.denominator)
+        fraction_digits: list[str] = []
+        for _ in range(24):
+            digit, remainder = divmod(8 * remainder, next_value.denominator)
+            fraction_digits.append(str(digit))
+        assert observed["scope"] == "two_step_octal_real_digit_oracle"
+        assert observed["integer_component"] == str(whole)
+        assert observed["fractional_octal"] == "".join(fraction_digits)
+    assert periodic_value((7, 7), 0) == 1
+    try:
+        NumberCompiler(shared_cache=False).xor_real(Fraction(1, 3), 3).next_rational()
+    except ValueError as error:
+        assert "two-sided phase" in str(error) or "ambiguous" in str(error)
+    else:
+        raise AssertionError("ambiguous lower tail was accepted")
+    try:
+        NumberCompiler(shared_cache=False).xor_real(
+            Fraction(1, 7), 2, max_work=1
+        ).next_rational()
+    except BudgetExhausted:
+        pass
+    else:
+        raise AssertionError("unfunded periodic continuation was accepted")
     print(json.dumps({"checked_witness": True, "tamper_rejected": True}))
 
 

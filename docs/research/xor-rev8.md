@@ -193,6 +193,20 @@ pairs, carry interval and output digits. The Isabelle issuer theorem checks
 the mathematical witness model. The Python implementation and its resource
 accounting have separate executable tests.
 
+## Exact periodic rational continuation
+
+`XorRealValue.next_rational()` requests an exact two-tick continuation for a
+nonnegative, noninteger rational source. It bounds the source return to 128
+digits and tracks the source remainder together with the first product carry.
+The next fractional period is admitted only when its reversed second-carry
+map has one fixed inlet and the existing finite witness checks the complete
+prefix and period. The integer marker is obtained from the checked high-support
+owner. Rational normalization handles a repeating all-seven tail and returns an
+integer `Fraction` when the next source is integral; subsequent integer steps
+belong to the dynamic-width owner. Ambiguous lower tails, including the
+existing multiplier-three 52/25 cases, refuse. Work and state limits are
+preflighted; ordinary band and high-support reads are unchanged.
+
 ## Checked source and native-query scope
 
 For the fixed-marker two-tick oracle, `120+pi` has integer part 123 decimal,

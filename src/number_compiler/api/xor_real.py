@@ -2,7 +2,7 @@
 
 import os
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from fractions import Fraction
 
 from number_compiler.arithmetic.contracts.input_validation import require_integer
@@ -91,6 +91,32 @@ class XorRealValue:
     def digit(self, exponent: int) -> int:
         """Read one checked digit at its signed octal exponent."""
         return self.band(exponent, 1).digits[0]
+
+    def next_rational(self) -> Fraction:
+        """Issue the exact next rational source when the full period closes."""
+        if type(self.source) is not Fraction:
+            raise TypeError("periodic XOR continuation requires a rational source")
+        from number_compiler.sequences.xor_rev8.periodic_source import periodic_fraction
+
+        allocation = self.max_work // 2
+        if allocation < 1:
+            raise BudgetExhausted("periodic XOR continuation exceeds work budget")
+        fractional = periodic_fraction(
+            self.source,
+            self.multiplier,
+            max_state_bits=self.max_state_bits,
+            max_work=allocation,
+            max_tail_digits=self.max_tail_digits,
+        )
+        support = replace(self, max_work=self.max_work - allocation).high_support()
+        if (
+            support.integer_component.bit_length()
+            + fractional.denominator.bit_length()
+            + 1
+            > self.max_state_bits
+        ):
+            raise BudgetExhausted("periodic XOR result exceeds state budget")
+        return support.integer_component + fractional
 
     def high_support(
         self, *, high_scan: int = 16, fractional_digits: int = 24

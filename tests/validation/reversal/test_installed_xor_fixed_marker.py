@@ -70,6 +70,16 @@ def test_installed_checked_band_and_refusals(
         "xor2rev8", "--seed", "1/7", "--nth", "2", "--format", "json", expected=0
     )
     assert json.loads(ordinary.stdout)["scope"] == "two_step_octal_real_digit_oracle"
+    # A normalized finite result does not yet authorize re-anchoring a real
+    # sheet for later iterations; integer seeds retain dynamic-width dispatch.
+    cli("xor2rev8", "--seed", "1/7", "--nth", "4", "--format", "json", expected=2)
+    integer_run = cli(
+        "xor2rev8", "--seed", "0", "--nth", "2", "--format", "json", expected=0
+    )
+    assert (
+        json.loads(integer_run.stdout).get("scope")
+        != "two_step_octal_real_digit_oracle"
+    )
     for family, integer, fraction in (
         ("xor2rev8", 277, "551633205051367512517517"),
         ("xor3rev8", 3751, "400656605402166551234270"),
