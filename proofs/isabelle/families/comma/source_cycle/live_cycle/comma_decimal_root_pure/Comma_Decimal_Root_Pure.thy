@@ -214,7 +214,6 @@ proof -
     by (rule exI[where x=1], rule exI[where x=5], simp add: comma_sector_def)
 qed
 
-
 lemma comma_p5_open_entries_have_root20:
   assumes "x = 3 \<or> x = 34 \<or> x = 75"
   shows "comma_decimal_root_of (100000+x) = 20"
@@ -239,7 +238,6 @@ proof -
     using comma_decimal_root_of_literal_path[OF p75 root20_positive] root20 by simp
   show ?thesis using assms r3 r34 r75 by auto
 qed
-
 
 ML \<open>
   val checked = @{thms comma_infinite_root_first_p5_entry comma_p5_open_entries_have_root20};

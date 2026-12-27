@@ -87,7 +87,6 @@ theorem comma_marker_same_scale_no_merge:
       comma_marker_same_scale_physical[OF left exponent]
       comma_marker_same_scale_physical[OF right exponent]])
 
-
 theorem comma_marker_rendering_injective:
   assumes left: "left \<in> comma_marker_carrier" and right: "right \<in> comma_marker_carrier"
     and exponent: "5 \<le> p" and phase: "comma_marker_phase left = comma_marker_phase right"
@@ -176,7 +175,6 @@ proof -
   qed
 qed
 
-
 theorem comma_marker_same_scale_paths_injective:
   assumes left: "left \<in> comma_marker_carrier" and right: "right \<in> comma_marker_carrier"
     and exponent: "5 \<le> p" and phase: "comma_marker_phase left = comma_marker_phase right"
@@ -190,7 +188,6 @@ proof -
   have "left = right" by (rule comma_marker_rendering_injective[OF left right exponent phase]) (use equal in simp)
   with equal show ?thesis by simp
 qed
-
 
 lemma comma_marker_outgoing_target_phase:
   assumes member: "target \<in> set (comma_marker_outgoing phase outcome)"
