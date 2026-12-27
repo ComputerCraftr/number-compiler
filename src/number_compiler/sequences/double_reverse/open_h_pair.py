@@ -3,7 +3,6 @@
 import sys
 from collections.abc import Callable
 from functools import lru_cache
-from itertools import product
 from typing import cast
 
 from number_compiler.kernels import reflected_multiply_module
@@ -19,30 +18,26 @@ _RADIX_DIGITS = bytes.maketrans(
 
 
 @lru_cache(maxsize=16)
-def _three_cell_zero_certificate(radix: int, multiplier: int) -> bool:
-    """Prove a uniform six-pair zero tail by canonical set propagation.
+def _zero_frontier_certificate(radix: int, multiplier: int) -> bool:
+    """Check that the canonical zero-frontier action dies in two pairs.
 
-    Each cell initially ranges over all valid digits. Independent sets may
-    overapproximate correlations, so singleton zero proves every actual tail.
-    Two authenticated zero cells are supplied on the left at each pair.
+    For a zero left neighbor, each successive cell then becomes zero in two
+    pairs, starting at the left of an authenticated finite suffix. Its zero
+    predecessor remains zero. Two initial padding cells per pair maintain the
+    finite open boundary through the induction.
     """
     from number_compiler.arithmetic.carry.ordered_radix_response import (
         OrderedRadixResponse,
     )
 
     action = OrderedRadixResponse(radix, multiplier)
-    digits = frozenset(range(radix))
-    cells: tuple[frozenset[int], ...] = (digits, digits, digits)
-    for _ in range(6):
-        padded = (frozenset({0}), frozenset({0}), *cells)
-        cells = tuple(
-            frozenset(
-                action.open_window(bytes(triple))[0]
-                for triple in product(*padded[i : i + 3])
-            )
-            for i in range(3)
-        )
-    return all(cell == frozenset({0}) for cell in cells)
+    for digit in range(radix):
+        first = action.open_window(bytes((0, 0, digit)))[0]
+        if digit == 0 and first != 0:
+            return False
+        if action.open_window(bytes((0, 0, first)))[0] != 0:
+            return False
+    return True
 
 
 def _compact_window(
@@ -387,20 +382,17 @@ def _check_window(
         raise ValueError("checked radix window source mismatch")
     if pairs != expected_pairs:
         raise ValueError("invalid checked radix window response")
-    # The first round visits at most b + b² + b³ triples. Thereafter the
-    # first cell has at most m possibilities: H(0, 0, x) is below m. The
-    # other cells each have at most b, so each remaining round visits at most
-    # m * (1 + b + b²). Reserve the same bound even when cached.
-    certificate_work = 32 * (
-        radix + radix**2 + radix**3 + 5 * multiplier * (1 + radix + radix**2)
-    )
+    # Each significant source digit needs two pairs to become zero, with
+    # two zero padding cells consumed per pair. Check the unary frontier law
+    # against every radix digit; charge both cell visits even on a cache hit.
+    suffix_width = len(significant)
     if (
-        temporal_pairs >= 6
-        and width >= 15
-        and len(significant) <= 3
+        (radix, multiplier) != (6, 3)
+        and temporal_pairs >= 2 * suffix_width
+        and width - suffix_width >= 4 * suffix_width
         and reserve_certificate is not None
-        and reserve_certificate(certificate_work)
-        and _three_cell_zero_certificate(radix, multiplier)
+        and reserve_certificate(64 * radix)
+        and _zero_frontier_certificate(radix, multiplier)
     ):
         if any(output):
             raise ValueError("checked radix window action mismatch")

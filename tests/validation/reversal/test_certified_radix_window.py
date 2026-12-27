@@ -316,10 +316,16 @@ def test_funded_packed_checker_accepts_long_pi_cropped_halo(
         "NUMBER_COMPILER_EXPERIMENTAL_CERTIFIED_RADIX_WINDOW", raising=False
     )
     expected = radix_window.root_even_band(PiOffset(120), 128, -150, 96, **kw)
+    nonzero = radix_window.root_even_band(PiOffset(120), 128, -127, 96, **kw)
+    assert expected == (0,) * 96
+    assert nonzero == (0,) * 93 + (1, 7, 6)
     native_calls = install_window_probe(monkeypatch)
     packed_calls = track_packed_steps(monkeypatch)
     assert radix_window.root_even_band(PiOffset(120), 128, -150, 96, **kw) == expected
     assert len(native_calls) == 1
+    assert not packed_calls
+    assert radix_window.root_even_band(PiOffset(120), 128, -127, 96, **kw) == nonzero
+    assert len(native_calls) == 2
     assert packed_calls == [64]
 
 
@@ -677,17 +683,15 @@ def test_certified_three_cell_tail_requires_funding_and_rejects_forgery(
         encoded, radix, multiplier, width, issue, pairs, reserve_certificate=reserve
     )
     assert result == tuple(literal)
-    assert reservations == [
-        32 * (radix + radix**2 + radix**3 + 5 * multiplier * (1 + radix + radix**2))
-    ]
+    assert reservations == ([] if (radix, multiplier) == (6, 3) else [64 * radix])
     assert bool(calls) != expected
-    first_reservation = reservations[0]
+    first_reservation = reservations.copy()
     reservations.clear()
     calls.clear()
     assert open_h_pair.checked_radix_window(
         encoded, radix, multiplier, width, issue, pairs, reserve_certificate=reserve
     ) == tuple(literal)
-    assert reservations == [first_reservation]
+    assert reservations == first_reservation
     assert bool(calls) != expected
     reservations.clear()
     with pytest.raises(ValueError, match="source mismatch"):
@@ -725,3 +729,76 @@ def test_certified_three_cell_tail_requires_funding_and_rejects_forgery(
         encoded, radix, multiplier, width, issue, pairs, reserve_certificate=decline
     ) == tuple(literal)
     assert calls == [pairs]
+
+
+@pytest.mark.parametrize(
+    "radix,multiplier,size", [(10, 5, 4), (10, 2, 8), (6, 2, 12), (14, 2, 5), (6, 3, 4)]
+)
+def test_zero_frontier_extends_to_source_bound_suffixes(
+    radix: int, multiplier: int, size: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls = install_window_probe(monkeypatch)
+    action = open_h_pair.resolve_checked_radix_window()
+    assert action is not None
+    encoded = radix**size - 1
+    width, pairs = 5 * size, 2 * size
+    original = OrderedRadixResponse.open_window_steps
+    checks: list[int] = []
+
+    def tracked(
+        self: OrderedRadixResponse,
+        digits: bytes | bytearray,
+        count: int,
+        *,
+        max_work: int,
+    ) -> bytearray:
+        checks.append(count)
+        return original(self, digits, count, max_work=max_work)
+
+    monkeypatch.setattr(OrderedRadixResponse, "open_window_steps", tracked)
+    reserves: list[int] = []
+
+    def reserve(work: int) -> bool:
+        reserves.append(work)
+        return True
+
+    result = open_h_pair.checked_radix_window(
+        encoded, radix, multiplier, width, action, pairs, reserve_certificate=reserve
+    )
+    assert calls == [encoded]
+    if (radix, multiplier) != (6, 3):
+        assert result == (0,) * size
+        assert not checks and reserves == [64 * radix]
+    else:
+        assert result is not None
+        assert checks == [pairs] and not reserves
+
+    # One fewer initial zero cannot authorize this temporal induction.
+    checks.clear()
+    reserves.clear()
+    shorter = open_h_pair.checked_radix_window(
+        encoded,
+        radix,
+        multiplier,
+        width - 1,
+        action,
+        pairs,
+        reserve_certificate=reserve,
+    )
+    assert shorter is not None
+    assert checks == [pairs] and not reserves
+
+    # One fewer pair does not establish the complete frontier induction.
+    checks.clear()
+    reserves.clear()
+    unfinished = open_h_pair.checked_radix_window(
+        encoded,
+        radix,
+        multiplier,
+        width,
+        action,
+        pairs - 1,
+        reserve_certificate=reserve,
+    )
+    assert unfinished is not None
+    assert checks == [pairs - 1] and not reserves
