@@ -15,7 +15,11 @@ from devtools.checks.durable_receipts import (
     require_durable_receipt_root,
     write_durable_receipt,
 )
-from devtools.checks.isabelle_proof_index import ml_file_references
+from devtools.checks.isabelle_format_ratchet import DEFAULT_ISABELLE, lex_batch
+from devtools.checks.isabelle_proof_index import (
+    ml_file_references,
+    session_local_import_owners,
+)
 from devtools.checks.isabelle_registry import discover_sessions
 from devtools.checks.isabelle_syntax import parse_sessions, parse_theory_header
 from devtools.checks.ownership_policy import check_isabelle_resource_owner
@@ -88,6 +92,7 @@ def git_proof_snapshot(root: Path, revision: str) -> ProofSnapshot:
         raise ValueError("unexpected proof blob output")
     owners: dict[str, str] = {}
     session_names: set[str] = set()
+    session_directories: dict[str, Path] = {}
     for path, content in blobs.items():
         if Path(path).name != "ROOT":
             continue
@@ -95,6 +100,7 @@ def git_proof_snapshot(root: Path, revision: str) -> ProofSnapshot:
             if session.name in session_names:
                 raise ValueError("duplicate registered session")
             session_names.add(session.name)
+            session_directories[session.name] = Path(path).parent / session.directory
             for theory in session.theories:
                 theory_path = (
                     Path(path).parent / session.directory / (theory + ".thy")
@@ -123,6 +129,7 @@ def git_proof_snapshot(root: Path, revision: str) -> ProofSnapshot:
                 proof_root, Path("/") / path, Path("/") / target
             )
             resources.setdefault(target.as_posix(), set()).add(path)
+    owners = session_local_import_owners(owners, theories, session_directories)
     return ProofSnapshot(
         owners,
         theories,
@@ -136,6 +143,50 @@ def resource_owners(snapshot: ProofSnapshot, path: str) -> set[str]:
     if not references or any(theory not in snapshot.owners for theory in references):
         raise ValueError(f"unregistered or unreferenced ML_file: {path}")
     return {snapshot.owners[theory] for theory in references}
+
+
+def deleted_blank_spans(
+    before: bytes, after: bytes
+) -> tuple[tuple[int, int], ...] | None:
+    """Find exact whole blank-line deletions; reject any other byte change."""
+    old = before.splitlines(keepends=True)
+    new = after.splitlines(keepends=True)
+    cursor = 0
+    offset = 0
+    deleted: list[tuple[int, int]] = []
+    for line in old:
+        end = offset + len(line)
+        if cursor < len(new) and line == new[cursor]:
+            cursor += 1
+        elif line.strip(b" \t\r\n"):
+            return None
+        else:
+            deleted.append((offset, end))
+        offset = end
+    return tuple(deleted) if cursor == len(new) and deleted else None
+
+
+def exterior_blank_deletions(
+    root: Path, changes: dict[str, tuple[bytes, bytes, tuple[tuple[int, int], ...]]]
+) -> frozenset[str]:
+    """Authenticate candidate deletions with the existing native outer lexer."""
+    pairs = tuple(
+        item
+        for before, after, _ in changes.values()
+        for item in ((before, "outer"), (after, "outer"))
+    )
+    lexed = lex_batch(root, DEFAULT_ISABELLE, pairs)
+    accepted: set[str] = set()
+    for i, (path, (before, _, spans)) in enumerate(changes.items()):
+        old_mask, old_key = lexed[2 * i]
+        _, new_key = lexed[2 * i + 1]
+        if (
+            len(old_mask) == len(before)
+            and old_key == new_key
+            and all(set(old_mask[start:end]) <= {ord("S")} for start, end in spans)
+        ):
+            accepted.add(path)
+    return frozenset(accepted)
 
 
 def changed_owners(root: Path, base: str, candidate: str) -> frozenset[str]:
@@ -162,6 +213,21 @@ def changed_owners(root: Path, base: str, candidate: str) -> frozenset[str]:
         rows.pop()
     if len(rows) % 2:
         raise ValueError("malformed Isabelle change inventory")
+    registrations: dict[str, tuple[bytes, bytes]] = {}
+    candidates: dict[str, tuple[bytes, bytes, tuple[tuple[int, int], ...]]] = {}
+    for index in range(0, len(rows), 2):
+        status, raw = rows[index : index + 2]
+        path = os.fsdecode(raw)
+        if status == b"M" and Path(path).name in {"ROOT", "ROOTS"}:
+            old_bytes = _git(root, "show", f"{base}:{path}")
+            new_bytes = _git(root, "show", f"{candidate}:{path}")
+            registrations[path] = (old_bytes, new_bytes)
+            spans = deleted_blank_spans(old_bytes, new_bytes)
+            if spans is not None:
+                candidates[path] = (old_bytes, new_bytes, spans)
+    formatting: frozenset[str] = (
+        exterior_blank_deletions(root, candidates) if candidates else frozenset()
+    )
     owners: set[str] = set()
     retired: set[str] = set()
     before_snapshot: ProofSnapshot | None = None
@@ -179,6 +245,8 @@ def changed_owners(root: Path, base: str, candidate: str) -> frozenset[str]:
         path = os.fsdecode(raw)
         if status not in (b"A", b"M", b"D"):
             raise ValueError(f"unsupported Isabelle source change: {path}")
+        if path in formatting:
+            continue
         if path.endswith(".thy"):
             if status == b"D":
                 old_snapshot, new_snapshot = snapshots()
@@ -196,10 +264,22 @@ def changed_owners(root: Path, base: str, candidate: str) -> frozenset[str]:
                     owners.add(old_owner)
                 else:
                     retired.add(old_owner)
-            else:
-                if path not in paths:
-                    raise ValueError(f"unregistered changed theory: {path}")
+            elif path in paths:
                 owners.add(paths[path])
+            else:
+                old_snapshot, new_snapshot = snapshots()
+                owner = new_snapshot.owners.get(path)
+                if owner is None:
+                    raise ValueError(f"unregistered changed theory: {path}")
+                if status == b"M":
+                    name = Path(path).stem
+                    if (
+                        old_snapshot.owners.get(path) != owner
+                        or old_snapshot.theories.get(name, (None, ()))[1]
+                        != new_snapshot.theories.get(name, (None, ()))[1]
+                    ):
+                        raise ValueError(f"changed imported theory dependency: {path}")
+                owners.add(owner)
         elif Path(path).suffix.lower() in {".ml", ".sml"}:
             old_snapshot, new_snapshot = snapshots()
             ml_owners: set[str] = set()
@@ -212,11 +292,11 @@ def changed_owners(root: Path, base: str, candidate: str) -> frozenset[str]:
         elif Path(path).name == "ROOT":
             if status == b"D":
                 raise ValueError("retired ROOT requires explicit lint scope")
-            before = (
-                "" if status == b"A" else _git(root, "show", f"{base}:{path}").decode()
-            )
-            after = _git(root, "show", f"{candidate}:{path}").decode()
-            old, new = root_blocks(before), root_blocks(after)
+            if status == b"A":
+                old_bytes, new_bytes = b"", _git(root, "show", f"{candidate}:{path}")
+            else:
+                old_bytes, new_bytes = registrations[path]
+            old, new = root_blocks(old_bytes.decode()), root_blocks(new_bytes.decode())
             removed = set(old) - set(new)
             retired.update(removed)
             changed = {name for name, block in new.items() if old.get(name) != block}
@@ -322,7 +402,7 @@ def require_receipts(root: Path, base: str, candidate: str) -> None:
     source = git_source(root)
     if source.dirty or source.commit != candidate:
         raise ValueError("lint candidate source changed")
-    sessions = {s.name: s for s in discover_sessions(root / _ROOT)}
+    snapshot = git_proof_snapshot(root, candidate)
     for name in sorted(owners):
         directory = store / name
         if directory.is_symlink() or not directory.is_dir():
@@ -347,7 +427,11 @@ def require_receipts(root: Path, base: str, candidate: str) -> None:
         report = directory / "lint.json"
         verify_report(
             report,
-            {f"{name}.{t}" for t in sessions[name].theories},
+            {
+                f"{name}.{Path(path).stem}"
+                for path, owner in snapshot.owners.items()
+                if owner == name
+            },
             (directory / "lint.log").read_text(),
             0,
         )

@@ -529,8 +529,14 @@ def ml_file_references(text: str, path: Path) -> tuple[str, ...]:
 def _theory_import_closure(
     theory: str, imports_by_theory: dict[str, tuple[str, ...]]
 ) -> set[str]:
-    reached = {theory}
-    pending = [theory]
+    return _theory_import_closure_many((theory,), imports_by_theory)
+
+
+def _theory_import_closure_many(
+    roots: tuple[str, ...], imports_by_theory: dict[str, tuple[str, ...]]
+) -> set[str]:
+    reached = set(roots)
+    pending = list(roots)
     while pending:
         source = pending.pop()
         for imported in imports_by_theory[source]:
@@ -539,6 +545,60 @@ def _theory_import_closure(
                 reached.add(target)
                 pending.append(target)
     return reached
+
+
+def session_local_import_owners(
+    registered: dict[str, str],
+    theories: dict[str, tuple[str, tuple[str, ...]]],
+    session_directories: dict[str, Path],
+) -> dict[str, str]:
+    """Assign only same-session imports reachable from exact registered roots.
+
+    The import graph is the inventory's canonical closure, restricted to the
+    selected session's declared directory and qualified names. A shared or
+    foreign-session import is never acquired merely from its pathname.
+    """
+    owners = dict(registered)
+    names_by_path = {path: name for name, (path, _) in theories.items()}
+    if len(names_by_path) != len(theories):
+        raise ValueError("ambiguous theory path")
+    paths_by_owner: dict[str, list[str]] = {}
+    for path, owner in registered.items():
+        paths_by_owner.setdefault(owner, []).append(path)
+    theories_by_directory: dict[Path, dict[str, tuple[str, tuple[str, ...]]]] = {}
+    for name, row in theories.items():
+        theories_by_directory.setdefault(Path(row[0]).parent, {})[name] = row
+    for session, directory in session_directories.items():
+        root_paths = paths_by_owner.get(session, [])
+        if any(path not in names_by_path for path in root_paths):
+            raise ValueError(f"missing registered theory in session: {session}")
+        roots = [names_by_path[path] for path in root_paths]
+        graph: dict[str, tuple[str, ...]] = {}
+        local = theories_by_directory.get(directory, {})
+        for name, (_, imports) in local.items():
+            allowed: list[str] = []
+            for reference in imports:
+                target = Path(reference.split(".")[-1]).name
+                if target not in local:
+                    continue
+                qualifier = reference.rpartition(".")[0]
+                if qualifier and qualifier != session:
+                    continue
+                target_owner = registered.get(theories[target][0])
+                if target_owner is not None and target_owner != session:
+                    raise ValueError(
+                        f"foreign registered theory in local closure: {target}"
+                    )
+                allowed.append(target)
+            graph[name] = tuple(allowed)
+        if any(root not in graph for root in roots):
+            raise ValueError(f"registered theory outside session directory: {session}")
+        for name in _theory_import_closure_many(tuple(roots), graph):
+            path = theories[name][0]
+            previous = owners.setdefault(path, session)
+            if previous != session:
+                raise ValueError(f"ambiguous imported theory owner: {path}")
+    return owners
 
 
 def build_index() -> dict[str, object]:

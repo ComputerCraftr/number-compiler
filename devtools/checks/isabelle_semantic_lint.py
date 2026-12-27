@@ -7,13 +7,18 @@ import os
 from pathlib import Path
 
 from devtools.checks.isabelle_preflight import freshness_status, proof_build_command
+from devtools.checks.isabelle_proof_index import session_local_import_owners
 from devtools.checks.isabelle_registry import discover_sessions
 from devtools.checks.isabelle_session_inventory import (
     ISABELLE_TOOL_ENVIRONMENT,
     isabelle_environment_command,
 )
 from devtools.checks.isabelle_session_watchdog import parse_session_inventory
-from devtools.checks.isabelle_syntax import session_parent_closure
+from devtools.checks.isabelle_syntax import (
+    Session,
+    parse_theory_header,
+    session_parent_closure,
+)
 from devtools.checks.process_guard import run_guarded
 from devtools.checks.validation_policy import ISABELLE_OPTIONS
 from devtools.git_source import git_source
@@ -50,6 +55,28 @@ def verify_component(component: Path) -> None:
         digest.update(hashlib.sha256(path.read_bytes()).digest())
     if digest.hexdigest() != SOURCE_SHA256:
         raise ValueError(f"unexpected Isabelle linter sources for {REVISION}")
+
+
+def working_session_theories(proof_root: Path, session: Session) -> frozenset[str]:
+    """Resolve a session's exact authored roots and their local import closure."""
+    directory = proof_root / session.directory
+    theories: dict[str, tuple[str, tuple[str, ...]]] = {}
+    for path in sorted(directory.glob("*.thy")):
+        if path.is_symlink() or not path.is_file():
+            raise ValueError(f"unsafe theory source: {path}")
+        name, imports = parse_theory_header(path.read_text(), path)
+        if name != path.stem or name in theories:
+            raise ValueError(f"ambiguous theory identity: {path}")
+        theories[name] = (str(path), imports)
+    registered = {
+        str(directory / f"{name}.thy"): session.name for name in session.theories
+    }
+    owners = session_local_import_owners(
+        registered, theories, {session.name: directory}
+    )
+    return frozenset(
+        Path(path).stem for path, owner in owners.items() if owner == session.name
+    )
 
 
 def verify_report(report: Path, theories: set[str], log: str, status: int) -> int:
@@ -91,6 +118,7 @@ def check_session(
     selected = next((s for s in declared if s.name == session), None)
     if selected is None:
         raise ValueError("unregistered proof session")
+    expected_theories = working_session_theories(root, selected)
     if receipt:
         from devtools.checks.durable_receipts import require_durable_receipt_root
         from devtools.checks.process_guard import guard_context_is_live
@@ -174,7 +202,7 @@ def check_session(
         ),
     )
     result = verify_report(
-        report, {f"{session}.{name}" for name in selected.theories}, log, status
+        report, {f"{session}.{name}" for name in expected_theories}, log, status
     )
     if receipt and result == 0:
         from devtools.checks.isabelle_lint_landing import issue_origin

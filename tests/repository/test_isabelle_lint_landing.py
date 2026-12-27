@@ -111,11 +111,10 @@ def test_receipt_is_bound_to_source_and_all_report_bytes(
         gate, "require_durable_receipt_root", Mock(return_value=tmp_path)
     )
     monkeypatch.setattr(gate, "origin_path", Mock(return_value=origin))
-    monkeypatch.setattr(
-        gate,
-        "discover_sessions",
-        Mock(return_value=(SimpleNamespace(name="A", theories=("T",)),)),
+    snapshot = gate.ProofSnapshot(
+        {"proofs/isabelle/x/T.thy": "A"}, {}, {}, frozenset({"A"})
     )
+    monkeypatch.setattr(gate, "git_proof_snapshot", Mock(return_value=snapshot))
     monkeypatch.setattr(
         gate,
         "git_source",
@@ -295,3 +294,182 @@ def test_retirement_requires_a_surviving_checked_owner(
     )
     with pytest.raises(ValueError, match="still imported"):
         select(dangling)
+
+
+def test_registration_blank_deletion_requires_exact_native_evidence(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    path = "proofs/isabelle/ROOTS"
+    before = b"# owners\n\n\nshared\n"
+    after = b"# owners\n\nshared\n"
+    spans = gate.deleted_blank_spans(before, after)
+    assert spans is not None
+    changes = {path: (before, after, spans)}
+    lexer = Mock(
+        return_value=((b"S" * len(before), b"key"), (b"S" * len(after), b"key"))
+    )
+    monkeypatch.setattr(gate, "lex_batch", lexer)
+    assert gate.exterior_blank_deletions(tmp_path, changes) == {path}
+    lexer.return_value = (
+        (b"P" * len(before), b"key"),
+        (b"S" * len(after), b"key"),
+    )
+    assert not gate.exterior_blank_deletions(tmp_path, changes)
+    lexer.return_value = (
+        (b"S" * len(before), b"old"),
+        (b"S" * len(after), b"new"),
+    )
+    assert not gate.exterior_blank_deletions(tmp_path, changes)
+    assert gate.deleted_blank_spans(before, b"# owners\n\nother\n") is None
+    assert gate.deleted_blank_spans(before, after + b"\n") is None
+    for original, changed in (
+        (b"session A = HOL +\n\n\n", b"session B = HOL +\n\n"),
+        (b"(* old *)\n\n\n", b"(* new *)\n\n"),
+        (b'"old"\n\n\n', b'"new"\n\n'),
+        ("‹old›\n\n\n".encode(), "‹new›\n\n".encode()),
+    ):
+        assert gate.deleted_blank_spans(original, changed) is None
+
+
+def test_registration_formatting_keeps_changed_theory_owners(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    session = SimpleNamespace(name="A", directory=Path("x"), theories=("A",))
+    monkeypatch.setattr(gate, "discover_sessions", Mock(return_value=(session,)))
+    rows = b"M\0proofs/isabelle/ROOTS\0M\0proofs/isabelle/x/A.thy\0"
+    old = b"x\n\n\n"
+    new = b"x\n\n"
+
+    def fake_git(_root: Path, *args: str) -> bytes:
+        if args[0] == "diff":
+            return rows
+        return old if args[-1].startswith("base:") else new
+
+    monkeypatch.setattr(gate, "_git", fake_git)
+    monkeypatch.setattr(
+        gate,
+        "lex_batch",
+        Mock(return_value=((b"S" * len(old), b"key"), (b"S" * len(new), b"key"))),
+    )
+    assert gate.changed_owners(tmp_path, "base", "head") == {"A"}
+    new = b"y\n\n"
+    with pytest.raises(ValueError, match="unsupported Isabelle source change"):
+        gate.changed_owners(tmp_path, "base", "head")
+
+
+def test_registration_protected_blank_lines_are_rejected_portably(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    before = b"(* comment\n\n\nend *)\n"
+    after = b"(* comment\n\nend *)\n"
+    spans = gate.deleted_blank_spans(before, after)
+    assert spans is not None
+    # The portable fixture represents a native lexer marking the comment as
+    # protected, including its interior blank bytes.
+    monkeypatch.setattr(
+        gate,
+        "lex_batch",
+        Mock(
+            return_value=(
+                (b"P" * len(before), b"comment"),
+                (b"P" * len(after), b"comment"),
+            )
+        ),
+    )
+    assert not gate.exterior_blank_deletions(tmp_path, {"ROOT": (before, after, spans)})
+
+
+def test_same_session_import_only_owner_and_changed_dependencies_fail_closed(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from devtools.checks.isabelle_proof_index import session_local_import_owners
+
+    directory = Path("proofs/isabelle/example/S")
+    entry = str(directory / "Entry.thy")
+    hidden = str(directory / "Hidden.thy")
+    orphan = str(directory / "Orphan.thy")
+    theories: dict[str, tuple[str, tuple[str, ...]]] = {
+        "Entry": (entry, ("Hidden",)),
+        "Hidden": (hidden, ("Main",)),
+        "Orphan": (orphan, ("Main",)),
+    }
+    owners = session_local_import_owners({entry: "S"}, theories, {"S": directory})
+    assert owners == {entry: "S", hidden: "S"}
+    before = gate.ProofSnapshot(owners, theories, {}, frozenset({"S"}))
+    monkeypatch.setattr(
+        gate,
+        "discover_sessions",
+        Mock(
+            return_value=(
+                SimpleNamespace(
+                    name="S", directory=Path("example/S"), theories=("Entry",)
+                ),
+            )
+        ),
+    )
+    monkeypatch.setattr(gate, "_git", Mock(return_value=f"M\0{hidden}\0".encode()))
+    monkeypatch.setattr(gate, "git_proof_snapshot", Mock(return_value=before))
+    assert gate.changed_owners(tmp_path, "old", "new") == {"S"}
+    modified = dict(theories)
+    modified["Hidden"] = (hidden, ("Different",))
+    changed = gate.ProofSnapshot(owners, modified, {}, frozenset({"S"}))
+    monkeypatch.setattr(gate, "git_proof_snapshot", Mock(side_effect=(before, changed)))
+    with pytest.raises(ValueError, match="changed imported theory dependency"):
+        gate.changed_owners(tmp_path, "old", "new")
+    monkeypatch.setattr(gate, "_git", Mock(return_value=f"M\0{orphan}\0".encode()))
+    monkeypatch.setattr(gate, "git_proof_snapshot", Mock(return_value=before))
+    with pytest.raises(ValueError, match="unregistered changed theory"):
+        gate.changed_owners(tmp_path, "old", "new")
+
+
+def test_real_scoped_import_closure_uses_old_and_new_git_blobs(tmp_path: Path) -> None:
+    import subprocess
+
+    from devtools.checks.isabelle_registry import discover_sessions
+    from devtools.checks.isabelle_semantic_lint import working_session_theories
+
+    proof = tmp_path / "proofs/isabelle"
+    directory = proof / "example/S"
+    directory.mkdir(parents=True)
+    (proof / "ROOTS").write_text("example\n")
+    (proof / "example/ROOT").write_text("session S in S = HOL +\n  theories Entry\n")
+    (directory / "Entry.thy").write_text("theory Entry imports Hidden begin\nend\n")
+    hidden = directory / "Hidden.thy"
+    hidden.write_text("theory Hidden imports Main begin\nend\n")
+
+    def git(*args: str) -> str:
+        return (
+            subprocess.check_output(
+                ("git", "-C", str(tmp_path), *args), stderr=subprocess.DEVNULL
+            )
+            .decode()
+            .strip()
+        )
+
+    git("init", "-q")
+    git("config", "user.email", "test@example.test")
+    git("config", "user.name", "Test")
+    git("add", ".")
+    git("commit", "-qm", "base")
+    base = git("rev-parse", "HEAD")
+    hidden.write_text(
+        "theory Hidden imports Main begin\nlemma test: True by simp\nend\n"
+    )
+    git("add", ".")
+    git("commit", "-qm", "candidate")
+    candidate = git("rev-parse", "HEAD")
+    assert gate.changed_owners(tmp_path, base, candidate) == {"S"}
+    session = discover_sessions(proof)[0]
+    assert working_session_theories(proof, session) == {"Entry", "Hidden"}
+    snapshot = gate.git_proof_snapshot(tmp_path, candidate)
+    assert {
+        Path(path).stem for path, owner in snapshot.owners.items() if owner == "S"
+    } == {
+        "Entry",
+        "Hidden",
+    }
+    hidden.write_text("theory Hidden imports Other begin\nend\n")
+    git("add", ".")
+    git("commit", "-qm", "dependency")
+    with pytest.raises(ValueError, match="changed imported theory dependency"):
+        gate.changed_owners(tmp_path, candidate, git("rev-parse", "HEAD"))
