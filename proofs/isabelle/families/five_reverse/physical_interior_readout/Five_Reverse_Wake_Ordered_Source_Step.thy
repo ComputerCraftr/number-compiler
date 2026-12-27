@@ -155,9 +155,124 @@ proof -
       five_wake_issued (Suc n mod 6) (l+Suc n div 6) (T-Suc n) @ tail" by (rule va(2))
 qed
 
+text \<open>For a whole admitted horizon, the ordered source demand needs
+at most two further high-face cells per pair.  The exterior above the high
+head is the actual physical zero padding at every step.  This composes the
+source action without asserting that either head or halo returns.\<close>
+
+theorem five_wake_source_ordered_horizon:
+  fixes w v ws vs :: "nat list" and k l T n m :: nat and j :: int
+  assumes wdec: "reflected_decimal w" and wcanon: "reflected_trim_high w = w"
+    and wsource: "w = five_wake_issued 0 k T @ ws"
+    and vdec: "reflected_decimal v" and vcanon: "reflected_trim_high v = v"
+    and vsource: "v = five_wake_issued 0 l T @ vs"
+    and time: "n \<le> T" and size: "2 \<le> m"
+    and same: "\<And>x. 0 \<le> x \<Longrightarrow> x \<le> int m + 2*int n + 1 \<Longrightarrow>
+      five_high_physical_face w x = five_high_physical_face v x"
+    and low: "0 \<le> j" and high: "j < int m"
+  shows "five_high_physical_face ((five_point_two_word ^^ n) w) j =
+    five_high_physical_face ((five_point_two_word ^^ n) v) j"
+  using time size same low high
+proof (induction n arbitrary: m j)
+  case 0
+  have eq: "five_high_physical_face w j = five_high_physical_face v j"
+    by (rule "0.prems"(3)) (use "0.prems"(4,5) in simp_all)
+  show ?case using eq by simp
+next
+  case (Suc n)
+  have before: "n \<le> T" and active: "n < T" using Suc.prems(1) by arith+
+  have larger: "2 \<le> m+2" using Suc.prems(2) by arith
+  have window: "five_high_physical_face ((five_point_two_word ^^ n) w) x =
+      five_high_physical_face ((five_point_two_word ^^ n) v) x"
+    if "-2 \<le> x" "x \<le> int m+1" for x :: int
+  proof (cases "x < 0")
+    case True
+    then show ?thesis by (simp add: five_high_physical_face_def fringe_cell_def)
+  next
+    case False
+    have nonnegative: "0 \<le> x" using False by arith
+    have fit: "x < int (m+2)" using that(2) by simp
+    have initial: "five_high_physical_face w y = five_high_physical_face v y"
+      if "0 \<le> y" "y \<le> int (m+2)+2*int n+1" for y :: int
+    proof -
+      have limit: "y \<le> int m + 2*int (Suc n) + 1"
+        using that(2) by (simp add: algebra_simps)
+      show ?thesis by (rule Suc.prems(3)[OF that(1) limit])
+    qed
+    show ?thesis by (rule Suc.IH[OF before larger initial nonnegative fit])
+  qed
+  show ?case
+    by (rule five_wake_source_ordered_demand(2)
+      [OF wdec wcanon wsource vdec vcanon vsource active Suc.prems(2) window
+        Suc.prems(4) Suc.prems(5)])
+qed
+
+text \<open>At the six-pair phase return, the source inserts another wake
+word into the clear strip.  A same-width guard that demands the entire
+normalized high face cannot reissue: that would identify the physical
+faces, contradicting the source-derived insertion.  A shorter high demand
+must instead authenticate its own ordered halo; this result does not rule
+out such a translated partial return.\<close>
+
+theorem five_wake_full_head_return_obstructed:
+  fixes w suffix :: "nat list" and k h :: nat
+  assumes dec: "reflected_decimal w" and canonical: "reflected_trim_high w = w"
+    and source: "w = five_wake_issued 0 k h @ suffix" and budget: "6 \<le> h"
+    and width: "length ((five_point_two_word ^^ 6) w) = length w"
+  shows "\<not> (\<forall>x. 0 \<le> x \<and> x < int (length w) \<longrightarrow>
+    five_high_physical_face ((five_point_two_word ^^ 6) w) x = five_high_physical_face w x)"
+proof
+  assume same: "\<forall>x. 0 \<le> x \<and> x < int (length w) \<longrightarrow>
+    five_high_physical_face ((five_point_two_word ^^ 6) w) x = five_high_physical_face w x"
+  have faces: "five_high_physical_face ((five_point_two_word ^^ 6) w) = five_high_physical_face w"
+  proof (rule ext)
+    fix x :: int
+    show "five_high_physical_face ((five_point_two_word ^^ 6) w) x = five_high_physical_face w x"
+    proof (cases "0 \<le> x \<and> x < int (length w)")
+      case True
+      then show ?thesis using same by blast
+    next
+      case False
+      have old_zero: "fringe_cell (rev w) x = 0"
+        by (rule fringe_cell_outside) (use False in simp)
+      have new_zero: "fringe_cell (rev ((five_point_two_word ^^ 6) w)) x = 0"
+        by (rule fringe_cell_outside) (use False width in simp)
+      show ?thesis by (simp only: five_high_physical_face_def old_zero new_zero)
+    qed
+  qed
+  note action = five_wake_composite_source_faces(1)[OF dec canonical source budget]
+  note obstruction = five_wake_six_pair_not_exact_high_return[OF dec canonical source budget]
+  show False using obstruction width action faces by simp
+qed
+
+corollary five_wake_full_halo_not_reissued:
+  fixes w suffix :: "nat list" and k h m n :: nat
+  assumes dec: "reflected_decimal w" and canonical: "reflected_trim_high w = w"
+    and source: "w = five_wake_issued 0 k h @ suffix" and budget: "6 \<le> h"
+    and width: "length ((five_point_two_word ^^ 6) w) = length w"
+    and reaches: "int (length w) \<le> int m + 2*int n + 2"
+  shows "\<not> (\<forall>x. 0 \<le> x \<and> x \<le> int m+2*int n+1 \<longrightarrow>
+    five_high_physical_face ((five_point_two_word ^^ 6) w) x = five_high_physical_face w x)"
+proof
+  assume same: "\<forall>x. 0 \<le> x \<and> x \<le> int m+2*int n+1 \<longrightarrow>
+    five_high_physical_face ((five_point_two_word ^^ 6) w) x = five_high_physical_face w x"
+  have full: "\<forall>x. 0 \<le> x \<and> x < int (length w) \<longrightarrow>
+      five_high_physical_face ((five_point_two_word ^^ 6) w) x = five_high_physical_face w x"
+  proof (intro allI impI)
+    fix x :: int
+    assume inside: "0 \<le> x \<and> x < int (length w)"
+    have limit: "x \<le> int m+2*int n+1" using inside reaches by linarith
+    show "five_high_physical_face ((five_point_two_word ^^ 6) w) x = five_high_physical_face w x"
+      using same inside limit by blast
+  qed
+  show False using five_wake_full_head_return_obstructed[OF dec canonical source budget width] full by contradiction
+qed
+
 ML \<open>
   val checked = @{thms five_wake_ordered_high_source_step five_wake_high_head_needs_fourth_parity
-    five_high_ordered_demand_congruence five_wake_source_ordered_demand};
+    five_high_ordered_demand_congruence five_wake_source_ordered_demand
+    five_wake_source_ordered_horizon five_wake_full_head_return_obstructed
+    five_wake_full_halo_not_reissued};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Untrusted ordered wake source step";
 \<close>
