@@ -217,6 +217,52 @@ lemma octal_witness_produce_checked:
   using assms unfolding octal_witness_produce_def
   by (auto simp: Let_def split: if_splits)
 
+text \<open>A successful proposal is still bound to the intended source by
+the independent Machin enclosure. No concrete witness, literal digit list,
+or implementation-refinement assumption is needed in this interface.\<close>
+
+corollary machin_octal_produced_source:
+  fixes offset extra n5 n239 scale divisor encoded :: nat and lower upper :: int
+  assumes produced: "octal_witness_produce m encoded width fractional start count lower_count = Some w"
+    and scale_eq: "scale = 8^(length (fraction_msd w)+extra)"
+    and divisor_eq: "divisor = 8^extra"
+    and lower_eq: "lower = int offset * int scale + machin_integer_lower scale n5 n239"
+    and upper_eq: "upper = int offset * int scale + machin_integer_upper scale n5 n239"
+    and stop5: "scale < atan_divisor 5 n5" and stop239: "scale < atan_divisor 239 n239"
+    and equal: "lower div int divisor = upper div int divisor"
+    and source: "lower div int divisor = int encoded"
+  shows "octal_issuer_source_digits w (real offset + pi) (octal_integer_digit (real offset + pi))"
+    "octal_canonical_width (nat (floor (real offset + pi))) (length (whole_lsd w))"
+    "octal_checked_issued_band m
+      (octal_first_xor_sheet m (length (whole_lsd w))
+        (octal_source_sheet (real offset + pi) (length (whole_lsd w)) (octal_integer_digit (real offset + pi))))
+      (octal_fixed_reflect (length (whole_lsd w))
+        (octal_first_xor_sheet m (length (whole_lsd w))
+          (octal_source_sheet (real offset + pi) (length (whole_lsd w)) (octal_integer_digit (real offset + pi)))))
+      start count (lower_prefix_msd w) (band_pairs w) (returned_digits w) = Some (returned_digits w)"
+proof -
+  have encoded: "octal_issuer_encoded w = encoded"
+    by (rule octal_witness_produce_checked(1)[OF produced])
+  have core: "octal_issuer_core m start count w"
+    by (rule octal_witness_produce_checked(2)[OF produced])
+  have matched: "lower div int divisor = int (octal_issuer_encoded w)"
+    using source encoded by simp
+  note bound = machin_octal_checked_source[OF scale_eq divisor_eq lower_eq upper_eq core
+    stop5 stop239 equal matched]
+  show "octal_issuer_source_digits w (real offset + pi) (octal_integer_digit (real offset + pi))"
+    by (rule bound(1))
+  show "octal_canonical_width (nat (floor (real offset + pi))) (length (whole_lsd w))"
+    by (rule bound(2))
+  show "octal_checked_issued_band m
+      (octal_first_xor_sheet m (length (whole_lsd w))
+        (octal_source_sheet (real offset + pi) (length (whole_lsd w)) (octal_integer_digit (real offset + pi))))
+      (octal_fixed_reflect (length (whole_lsd w))
+        (octal_first_xor_sheet m (length (whole_lsd w))
+          (octal_source_sheet (real offset + pi) (length (whole_lsd w)) (octal_integer_digit (real offset + pi)))))
+      start count (lower_prefix_msd w) (band_pairs w) (returned_digits w) = Some (returned_digits w)"
+    by (rule bound(3))
+qed
+
 lemma octal_witness_produce_rejects_empty:
   "octal_witness_produce m encoded width fractional start 0 lower_count = None"
   by (simp add: octal_witness_produce_def)
@@ -376,7 +422,7 @@ lemma octal_pi_120_wrong_prefix:
   using octal_pi_120_eight_place_floor by simp
 
 ML \<open>
-  val checked = @{thms octal_witness_product_checked octal_witness_produce_def octal_witness_produce_checked
+  val checked = @{thms octal_witness_product_checked octal_witness_produce_def octal_witness_produce_checked machin_octal_produced_source
     octal_witness_produce_rejects_empty octal_witness_produce_rejects_factor octal_pi_120_cell octal_pi_120_checked octal_pi_120_source octal_pi_120_eight_place_floor
     octal_pi_120_witness2_def octal_pi_120_witness3_def
     octal_pi_120_producer_fields octal_pi_120_fields octal_pi_120_encoded octal_pi_120_core octal_pi_120_produced
