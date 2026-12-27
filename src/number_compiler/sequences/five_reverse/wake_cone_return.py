@@ -261,8 +261,8 @@ def select_wake_cone_pair_width(
 ) -> SelectedWidth:
     """Read complete-pair width changes from the authenticated emitted source.
 
-    The shared source theorem transports pair-boundary width differences. It
-    does not yet transport isolated birth/shrink events, so those decline.
+    The shared source theorem transports both physical tick effects at each
+    admitted pair. Isolated ticks still decline on this pair-based route.
     """
     if type(receipt) is not FiveWakeConeComparison:
         raise TypeError("wake cone width needs its source-issued comparison")
@@ -287,10 +287,6 @@ def _select_verified_wake_cone_pair_width(
     owner = adapter.term
     if demand.empty:
         return SelectedWidth(0, 0)
-    if channel is not WidthChannel.WIDTH:
-        return SelectedWidth(
-            None, 0, reason="wake cone only covers complete pair widths"
-        )
     if demand.has_selection_at_or_after(2 * receipt.horizon_pairs):
         return SelectedWidth(None, 0, reason="wake cone horizon is exhausted")
     if (demand.required | demand.forbidden) & 1 or (
@@ -353,7 +349,12 @@ def _select_verified_wake_cone_pair_width(
                 )
                 safety = safety.then(guard.width_effect)
                 next_width = guard.second_widths[0]
-                increments.append(next_width - width)
+                middle = guard.first_width
+                if middle is None:
+                    raise ArithmeticError("wake cone lost its first physical width")
+                increments.append(
+                    channel.select(middle - width) + channel.select(next_width - middle)
+                )
                 width = next_width
                 if phase_index + 1 < phase_count:
                     advanced = advance_authenticated_high_face(
@@ -366,7 +367,7 @@ def _select_verified_wake_cone_pair_width(
                     )
                     high.clear()
                     high = advanced
-            if safety.delta != sum(increments):
+            if safety.delta != width - receipt.source_width:
                 raise ArithmeticError("wake cone ordered width effect disagrees")
             masses = pair_demand.masses(6, modulus=9)
             residue = sum(masses[i] * delta for i, delta in enumerate(increments)) % 9
@@ -395,7 +396,7 @@ def selected_initial_wake_cone_width(
     owner.check_open()
     adapter.validate_source(adapter.source)
     owner.require_prefix_issuer(adapter.source.issuer)
-    if owner.generation != 0 or channel is not WidthChannel.WIDTH:
+    if owner.generation != 0:
         return None
     horizon_pairs = (demand.horizon + 1) // 2
     if horizon_pairs < 3 or 2 * (6 + horizon_pairs) > owner.max_steps:

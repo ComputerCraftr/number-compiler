@@ -17,6 +17,14 @@ def _seed(*, mutated: bool = False) -> int:
     return int(head + "1" * 25 + ("512966670" + "3" * 51)[::-1])
 
 
+def _physical_widths(value: int, ticks: int) -> list[int]:
+    widths = [len(str(value))]
+    for _ in range(ticks):
+        value = _physical(value, 1)
+        widths.append(len(str(value)))
+    return widths
+
+
 def _physical(value: int, ticks: int) -> int:
     for _ in range(ticks):
         value = 5 * int(str(value)[::-1])
@@ -92,11 +100,7 @@ def test_cone_projects_only_complete_pair_widths_from_emitted_source() -> None:
 
     seed = _seed()
     emitted = _physical(seed, 12)
-    widths = [len(str(emitted))]
-    current = emitted
-    for _ in range(4):
-        current = _physical(current, 1)
-        widths.append(len(str(current)))
+    widths = _physical_widths(emitted, 4)
     with FiveReverseTerm(seed, 24, max_steps=24, max_state_bits=2048) as owner:
         owner.read_digit_band(0, 9)
         receipt = owner.checked_wake_cone_comparison(horizon_pairs=6, max_work=10000)
@@ -115,7 +119,7 @@ def test_cone_projects_only_complete_pair_widths_from_emitted_source() -> None:
         assert second_pair.residue_mod9 == (widths[4] - widths[2]) % 9
         for demand, channel in (
             (LucasPhaseDemand(4, required=1), WidthChannel.WIDTH),
-            (LucasPhaseDemand(4), WidthChannel.BIRTH),
+            (LucasPhaseDemand(4, required=1), WidthChannel.BIRTH),
             (LucasPhaseDemand(14), WidthChannel.WIDTH),
         ):
             assert (
@@ -149,10 +153,7 @@ def test_cone_projects_all_complete_pairs_within_issued_horizon() -> None:
 
     seed = _seed()
     current = _physical(seed, 12)
-    widths = [len(str(current))]
-    for _ in range(36):
-        current = _physical(current, 1)
-        widths.append(len(str(current)))
+    widths = _physical_widths(current, 36)
     with FiveReverseTerm(seed, 48, max_steps=48, max_state_bits=2048) as owner:
         owner.read_digit_band(0, 9)
         receipt = owner.checked_wake_cone_comparison(horizon_pairs=18, max_work=10000)
@@ -218,11 +219,7 @@ def test_initial_selected_width_uses_one_guarded_cone_and_exact_coordinates() ->
     from number_compiler.sequences.five_reverse import wake_cone_return
 
     seed = _seed()
-    current = seed
-    widths = [len(str(current))]
-    for _ in range(36):
-        current = _physical(current, 1)
-        widths.append(len(str(current)))
+    widths = _physical_widths(seed, 36)
     original = padded_h_execute_slp
     with patch.dict(os.environ, {"NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_REPEAT": "1"}):
         with FiveReverseTerm(seed, 0, max_steps=48, max_state_bits=2048) as owner:
@@ -342,3 +339,114 @@ def test_initial_selected_width_cli_uses_original_source_coordinates() -> None:
     assert cone.call_count == 1 and packet["value"] is None
     assert selected["residue_mod9"] == (len(str(target)) - len(str(seed))) % 9
     assert selected["physical_admission_digits"] == len(str(seed))
+
+
+def test_cone_birth_and_shrink_counts_match_physical_ticks() -> None:
+    import os
+
+    from number_compiler.arithmetic.automata.hasse_phase import (
+        LucasPhaseDemand,
+        WidthChannel,
+    )
+    from number_compiler.sequences.five_reverse.selected_width import (
+        selected_paired_width,
+    )
+
+    seed = _seed()
+    for source_tick in (0, 12):
+        current = _physical(seed, source_tick)
+        widths = _physical_widths(current, 36)
+        with FiveReverseTerm(seed, 48, max_steps=48, max_state_bits=2048) as owner:
+            owner.read_digit_band(0, 9)
+            receipt = owner.checked_wake_cone_comparison(
+                horizon_pairs=18, max_work=10000
+            )
+            assert receipt is not None
+            for channel in (WidthChannel.BIRTH, WidthChannel.SHRINK):
+                for demand in (
+                    LucasPhaseDemand(36),
+                    LucasPhaseDemand(36, required=2),
+                    LucasPhaseDemand(36, forbidden=2),
+                ):
+                    expected = (
+                        sum(
+                            channel.select(widths[i + 1] - widths[i])
+                            for i in range(36)
+                            if demand.contains(i)
+                        )
+                        % 9
+                    )
+                    if source_tick == 12:
+                        actual = owner.selected_wake_cone_pair_width(
+                            receipt, demand, channel, max_work=10000
+                        )
+                    else:
+                        with patch.dict(
+                            os.environ,
+                            {"NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_REPEAT": "1"},
+                        ):
+                            actual = selected_paired_width(
+                                seed, demand, channel, max_steps=48, max_state_bits=2048
+                            )
+                    assert actual.residue_mod9 == expected
+                    assert actual.physical_admission_digits == widths[0]
+            for channel in (WidthChannel.BIRTH, WidthChannel.SHRINK):
+                selected = owner.selected_wake_cone_pair_width(
+                    receipt, LucasPhaseDemand(36, required=1), channel, max_work=10000
+                )
+                assert selected.residue_mod9 is None
+
+
+def test_cone_birth_shrink_cli_on_initial_source() -> None:
+    import json
+    import os
+    from contextlib import redirect_stdout
+    from io import StringIO
+
+    from number_compiler.api.cli import main
+    from number_compiler.arithmetic.automata.hasse_phase import WidthChannel
+
+    seed = _seed()
+    widths = _physical_widths(seed, 36)
+    for channel in (WidthChannel.BIRTH, WidthChannel.SHRINK):
+        expected = (
+            sum(
+                channel.select(b - a)
+                for a, b in zip(widths[:-1], widths[1:], strict=True)
+            )
+            % 9
+        )
+        output = StringIO()
+        with (
+            patch.dict(
+                os.environ, {"NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_REPEAT": "1"}
+            ),
+            redirect_stdout(output),
+        ):
+            assert (
+                main(
+                    [
+                        "5rev10",
+                        "--seed",
+                        str(seed),
+                        "--nth",
+                        "36",
+                        "--max-steps",
+                        "48",
+                        "--max-state-bits",
+                        "2048",
+                        "--info",
+                        "arithmetic.hasse",
+                        "--hasse-channel",
+                        channel.value,
+                        "--no-value",
+                        "--format",
+                        "json",
+                    ],
+                    shared_cache=False,
+                )
+                == 0
+            )
+        selected = json.loads(output.getvalue())["info"]["arithmetic.hasse"]
+        assert selected["residue_mod9"] == expected
+        assert selected["physical_admission_digits"] == widths[0]

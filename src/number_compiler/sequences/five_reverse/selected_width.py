@@ -138,7 +138,7 @@ class FiveSelectedWidthMixin(FiveSpatialHermiteMixin):
                 )
                 if selected is not None:
                     return selected
-            if channel is WidthChannel.WIDTH:
+            if type(channel) is WidthChannel:
                 import os
 
                 if (

@@ -391,7 +391,9 @@ U/V guard nodes separately.
 For `5rev10`, the experimental setting
 `NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_REPEAT=1` enables a finite
 `--info arithmetic.hasse --hasse-channel width --no-value` route for
-complete pairs. It needs 12 extra ticks of `--max-steps` for the source
+complete pairs. Channels `birth` and `shrink` sum the positive and negative
+width changes separately at each physical tick, so growth and shrinkage
+within a pair do not cancel. The check needs 12 extra ticks of `--max-steps` for the source
 check. The initial and emitted high digits must agree over the requested
 horizon and the low wake must have enough clearance. The result refers to
 the original seed. The check grants no authority beyond that horizon.

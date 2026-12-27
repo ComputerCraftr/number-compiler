@@ -142,8 +142,13 @@ def test_installed_five_wake_selected_width_route(
     altered = int(altered_head + "1" * 25 + ("512966670" + "3" * 121)[::-1])
     for ticks in (48, 96):
         literal = seed
+        births = shrinks = 0
         for _ in range(ticks):
+            old_width = len(str(literal))
             literal = 5 * int(str(literal)[::-1])
+            change = len(str(literal)) - old_width
+            births += max(0, change)
+            shrinks += max(0, -change)
         expected = (len(str(literal)) - len(str(seed))) % 9
         for enabled, source in ((False, seed), (True, seed), (True, altered)):
             monkeypatch.setenv(
@@ -177,6 +182,15 @@ def test_installed_five_wake_selected_width_route(
             assert packet["value"] is None
             if available:
                 assert observation["residue_mod9"] == expected
+                assert births and shrinks and (births - shrinks) % 9 == expected
+                for channel, total in (("birth", births), ("shrink", shrinks)):
+                    request = tuple(
+                        channel if part == "width" else part for part in args
+                    )
+                    event = run_installed_console(python, tmp_path, *request)
+                    info = json.loads(event.stdout)["info"]["arithmetic.hasse"]
+                    assert info["residue_mod9"] == total % 9
+                    assert info["physical_admission_digits"] == len(str(seed))
                 assert observation["physical_admission_digits"] == len(str(seed))
             else:
                 assert observation["status"] == "unavailable"
