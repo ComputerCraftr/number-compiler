@@ -282,10 +282,21 @@ def issue_five_padded_train(
     adapter: FiveReverseSourceAdapter,
     scratch_owner: int,
     wake_request: tuple[int, int] | None = None,
+    *,
+    physical_ticks: int | None = None,
 ) -> FivePaddedTrain | FivePaddedWake | FivePaddedFront | FivePaddedStaircase | None:
     """Scan the original word once and check the local train and trim laws."""
     term, source, ledger = adapter.term, adapter.source, adapter.ledger
-    ticks = term.generation
+    if physical_ticks is None:
+        ticks = term.generation
+    elif (
+        term.generation != 0
+        or type(physical_ticks) is not int
+        or not 0 <= physical_ticks <= term.max_steps
+    ):
+        raise ValueError("initial wake horizon does not belong to this owner")
+    else:
+        ticks = physical_ticks
     width_bound = (source.seed.bit_length() * 30103 + 99999) // 100000
     if (
         ticks < 16

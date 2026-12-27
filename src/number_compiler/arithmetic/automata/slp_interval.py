@@ -6,6 +6,7 @@ from collections.abc import Callable, Sequence
 from typing import Protocol, TypeVar
 
 from number_compiler.arithmetic.automata.slp import SLPNode
+from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 
 _FoldValue = TypeVar("_FoldValue")
 
@@ -15,6 +16,103 @@ class SLPNodeArena(Protocol):
 
     @property
     def nodes(self) -> Sequence[SLPNode]: ...
+
+
+def equal_padded_slp_intervals(
+    arena: SLPNodeArena,
+    left: int,
+    right: int,
+    left_start: int,
+    right_start: int,
+    count: int,
+    *,
+    max_work: int,
+    on_work: Callable[[], None] | None = None,
+) -> bool:
+    """Compare exact ordered intervals, treating coordinates outside either word as zero.
+
+    The caller owns the arena and reserves space for the bounded worklist and
+    memo. Every visit and descent consumes budget before it can expand.
+    """
+    values = (left, right, left_start, right_start, count, max_work)
+    if any(type(value) is not int for value in values):
+        raise TypeError("SLP comparison coordinates and budget must be integers")
+    if count < 0 or max_work < 0:
+        raise ValueError("SLP comparison count and budget must be nonnegative")
+    nodes = arena.nodes
+    if not 0 <= left < len(nodes) or not 0 <= right < len(nodes):
+        raise ValueError("SLP comparison root is invalid")
+    if getattr(arena, "node_storage_poisoned", False):
+        raise ValueError("SLP comparison arena is stale")
+    remaining = max_work
+
+    def charge() -> None:
+        nonlocal remaining
+        if remaining == 0:
+            raise BlockContextBudgetExceeded(
+                "SLP interval comparison exhausted its work budget"
+            )
+        if on_work is not None:
+            on_work()
+        remaining -= 1
+
+    def reduce(root: int, start: int, size: int) -> tuple[int, int]:
+        while root >= 0 and start >= 0 and start + size <= nodes[root].length:
+            charge()
+            node = nodes[root]
+            if node.kind == "CONCAT":
+                middle = nodes[node.left].length
+                if start + size <= middle:
+                    root = node.left
+                    continue
+                if start >= middle:
+                    root, start = node.right, start - middle
+                    continue
+            elif node.kind == "REPEAT":
+                length = nodes[node.child].length
+                if length <= 0:
+                    raise ValueError("SLP repeat has an empty child")
+                offset = start % length
+                if offset + size <= length:
+                    root, start = node.child, offset
+                    continue
+            break
+        if root >= 0 and (start + size <= 0 or start >= nodes[root].length):
+            return -1, 0
+        return root, start
+
+    charge()
+    tasks = [(left, left_start, right, right_start, count)]
+    visited: set[tuple[int, int, int, int, int]] = set()
+    while tasks:
+        charge()
+        a, x, b, y, size = tasks.pop()
+        if size == 0:
+            continue
+        a, x = reduce(a, x, size)
+        b, y = reduce(b, y, size)
+        if a == b and (a < 0 or x == y):
+            continue
+        key = (a, x, b, y, size)
+        if key in visited:
+            continue
+        visited.add(key)
+        if size == 1:
+            left_digit = 0 if a < 0 else nodes[a].symbol
+            right_digit = 0 if b < 0 else nodes[b].symbol
+            if (a >= 0 and nodes[a].kind != "TERM") or (
+                b >= 0 and nodes[b].kind != "TERM"
+            ):
+                raise ValueError("SLP comparison did not reach a terminal")
+            if left_digit != right_digit:
+                return False
+            continue
+        split = size // 2
+        charge()
+        tasks.append((a, x, b, y, split))
+        charge()
+        tasks.append((a, x + split, b, y + split, size - split))
+    return True
 
 
 def fold_slp_dag(

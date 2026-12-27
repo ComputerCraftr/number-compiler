@@ -29,6 +29,7 @@ class FiveSelectedWidthMixin(FiveSpatialHermiteMixin):
 
     __slots__ = ()
     seed: int
+    generation: int
     max_steps: int
     resource_ledger: ResourceLedger
     _issuer: ArenaToken
@@ -137,6 +138,51 @@ class FiveSelectedWidthMixin(FiveSpatialHermiteMixin):
                 )
                 if selected is not None:
                     return selected
+            if channel is WidthChannel.WIDTH:
+                import os
+
+                if (
+                    os.environ.get("NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_REPEAT")
+                    == "1"
+                ):
+                    from .padded_edge import FIVE_PADDED_LOW_SUFFIX
+
+                    pairs = (demand.horizon + 1) // 2
+                    if (
+                        self.generation == 0
+                        and not (demand.required | demand.forbidden) & 1
+                        and not (
+                            demand.horizon % 2 and demand.contains(demand.horizon - 1)
+                        )
+                        and 2 * (6 + pairs) <= self.max_steps
+                        and self.seed % 10**9 == FIVE_PADDED_LOW_SUFFIX
+                    ):
+                        from .wake_cone_return import selected_initial_wake_cone_width
+
+                        width_bound = (
+                            self.seed.bit_length() * 30103 + 99999
+                        ) // 100000 + 1
+                        comparison_work = 64 * (width_bound + 2 * pairs + 5)
+                        max_work = (
+                            comparison_work
+                            + 2 * self.seed.bit_length()
+                            + 4 * width_bound
+                            + 2048
+                            + 72 * (demand.horizon.bit_length() + 1)
+                        )
+                        try:
+                            with self._lock:
+                                selected = selected_initial_wake_cone_width(
+                                    self._adapter,
+                                    self._scratch_owner,
+                                    demand,
+                                    channel,
+                                    max_work,
+                                )
+                        except BlockContextBudgetExceeded:
+                            selected = None
+                        if selected is not None and selected.residue_mod9 is not None:
+                            return selected
             return SelectedWidth(
                 None, 0, reason="later selected width needs a closed source seam"
             )

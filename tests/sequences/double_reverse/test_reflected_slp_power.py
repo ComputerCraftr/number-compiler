@@ -461,7 +461,7 @@ def test_slp_publisher_rolls_back_after_failure(
         raise RuntimeError("injected output failure")
 
     try:
-        monkeypatch.setattr(reflected_h_power, "_decimal_slp_from_cells", fail)
+        monkeypatch.setattr(reflected_h_power, "decimal_slp_from_cells", fail)
         with pytest.raises(RuntimeError, match="injected output failure"):
             padded_h_publish(
                 73,

@@ -26,6 +26,7 @@ if TYPE_CHECKING:
 
     from .prefix_guard import PrefixGuardResult
     from .source_adapter import FiveReverseSourceAdapter
+    from .wake_cone_return import FiveWakeConeComparison
     from .wake_reblocking import FiveWakeReblockedTail
 
 
@@ -86,6 +87,33 @@ class FiveSourceTransferMixin:
         if len(target) != 1:
             raise ArithmeticError("prefix continuation lost its physical target")
         return transfer, target[0]
+
+    def checked_wake_cone_comparison(
+        self, *, horizon_pairs: int, max_work: int
+    ) -> FiveWakeConeComparison | None:
+        """Issue a finite ordered source/return halo comparison."""
+        from .wake_cone_return import compare_issued_wake_cone
+
+        with self._lock:
+            return compare_issued_wake_cone(
+                self._adapter, self._scratch_owner, horizon_pairs, max_work
+            )
+
+    def selected_wake_cone_pair_width(
+        self,
+        receipt: FiveWakeConeComparison,
+        demand: LucasPhaseDemand,
+        channel: WidthChannel,
+        *,
+        max_work: int,
+    ) -> SelectedWidth:
+        """Read source-authenticated complete-pair width changes."""
+        from .wake_cone_return import select_wake_cone_pair_width
+
+        with self._lock:
+            return select_wake_cone_pair_width(
+                self._adapter, self._scratch_owner, receipt, demand, channel, max_work
+            )
 
     def checked_wake_reblocked_tail(
         self, *, max_work: int

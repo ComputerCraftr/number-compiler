@@ -246,7 +246,7 @@ def _selected_reissued_wake_width(
                 high_value, high[index] = divmod(high_value, 10)
             if high_value or tuple(high[:3]) != current.terminal_port.high_digits:
                 raise ValueError("wake halo disagrees with its terminal high port")
-            guards = _guards_from_authenticated_faces(
+            guards = guards_from_authenticated_faces(
                 width, high, low, include_following
             )
             if guards is None:
@@ -259,7 +259,7 @@ def _selected_reissued_wake_width(
         return guards
 
 
-def _guards_from_authenticated_faces(
+def guards_from_authenticated_faces(
     width: int,
     high: list[int],
     low: tuple[int, ...],
@@ -270,7 +270,7 @@ def _guards_from_authenticated_faces(
     first = guard_from_source_parts(width, 3, high_four, 0, low[0])
     if first is None or first.width_effect is None:
         return None
-    _require_consistent_width_guard(first, width, width + int(low[0] >= 2))
+    require_consistent_width_guard(first, width, width + int(low[0] >= 2))
     following = (
         _following_pair_guard(first, high, on_join) if include_following else None
     )
@@ -279,7 +279,7 @@ def _guards_from_authenticated_faces(
     return first, following
 
 
-def _require_consistent_width_guard(
+def require_consistent_width_guard(
     guard: PrefixGuardResult, source_width: int, expected_middle: int
 ) -> None:
     """Bind each published physical width and effect to the complete carry menu."""
@@ -307,14 +307,13 @@ def _require_consistent_width_guard(
         raise ValueError("wake width guard has an inconsistent physical effect")
 
 
-def _following_pair_guard(
-    first: PrefixGuardResult, high: list[int], on_join: Callable[[], None] | None = None
-) -> PrefixGuardResult | None:
-    """Reblock one high face and consume it in the next phase's width guard."""
-    if first.width_effect is None or first.second_widths is None:
-        return None
-    if len(set(first.second_widths)) != 1:
-        return None
+def advance_authenticated_high_face(
+    first: PrefixGuardResult,
+    high: list[int],
+    count: int,
+    on_join: Callable[[], None] | None = None,
+) -> list[int]:
+    """Advance one ordered high face under its existing checked width guard."""
     a = five_stage_port(high[0], 0).digit
     b = five_stage_port(high[1], high[0]).digit
     trim = 0 if a else 2 if b == 1 else 1
@@ -323,20 +322,37 @@ def _following_pair_guard(
         return 0 if index < 0 else high[index]
 
     normalized: list[int] = []
-    for index in range(4):
-        i = index + trim
-        if on_join is not None:
-            on_join()
-        left = five_stage_port(at(i), at(i - 1))
-        right = five_stage_port(at(i - 1), at(i - 2))
-        normalized.append(join_five_stage_ports(left, right).digit)
-    if normalized[0] == 0:
-        raise ArithmeticError("normalized wake high face lost its leading digit")
+    try:
+        for index in range(count):
+            i = index + trim
+            if on_join is not None:
+                on_join()
+            left = five_stage_port(at(i), at(i - 1))
+            right = five_stage_port(at(i - 1), at(i - 2))
+            normalized.append(join_five_stage_ports(left, right).digit)
+        if len(normalized) < 3 or normalized[0] == 0:
+            raise ArithmeticError("normalized wake high face lost its leading digit")
+        prefix = 100 * normalized[0] + 10 * normalized[1] + normalized[2]
+        if prefix not in first.per_carry:
+            raise ArithmeticError(
+                "normalized wake high face disagrees with its width guard"
+            )
+        return normalized
+    except BaseException:
+        normalized.clear()
+        raise
+
+
+def _following_pair_guard(
+    first: PrefixGuardResult, high: list[int], on_join: Callable[[], None] | None = None
+) -> PrefixGuardResult | None:
+    """Reblock one high face and consume it in the next phase's width guard."""
+    if first.width_effect is None or first.second_widths is None:
+        return None
+    if len(set(first.second_widths)) != 1:
+        return None
+    normalized = advance_authenticated_high_face(first, high, 4, on_join)
     prefix = 100 * normalized[0] + 10 * normalized[1] + normalized[2]
-    if prefix not in first.per_carry:
-        raise ArithmeticError(
-            "normalized wake high face disagrees with its width guard"
-        )
     high_four = 10 * prefix + normalized[3]
     phase = FIVE_PADDED_EDGE_PHASES[1]
     zeros = 0
@@ -350,7 +366,7 @@ def _following_pair_guard(
     if following is None or following.width_effect is None:
         return None
     next_width = first.second_widths[0]
-    _require_consistent_width_guard(
+    require_consistent_width_guard(
         following, next_width, next_width - zeros + int(phase[zeros] >= 2)
     )
     return following
@@ -434,10 +450,10 @@ def selected_reissued_wake_width_events(
     if selected is None:
         return SelectedWidth(None, 0, reason="wake width event guard was not admitted")
     first, following = selected
-    return _select_wake_width_guards(first, following, demand, channel)
+    return select_wake_width_guards(first, following, demand, channel)
 
 
-def _select_wake_width_guards(
+def select_wake_width_guards(
     first: PrefixGuardResult,
     following: PrefixGuardResult | None,
     demand: LucasPhaseDemand,
@@ -526,7 +542,7 @@ def selected_initial_wake_width_events(
             if high_value or tuple(low[:length]) != tuple(FIVE_PADDED_EDGE):
                 raise ValueError("initial wake lost its ordered physical faces")
             verify_padded_edge(owner.resource_ledger)
-            guards = _guards_from_authenticated_faces(
+            guards = guards_from_authenticated_faces(
                 width,
                 high,
                 tuple(low),
@@ -541,4 +557,4 @@ def selected_initial_wake_width_events(
         if guards is None:
             return None
         owner.require_prefix_issuer(issuer)
-        return _select_wake_width_guards(*guards, demand, channel)
+        return select_wake_width_guards(*guards, demand, channel)

@@ -384,6 +384,14 @@ The decimal reverse/add response reports any ordered source-port layers or
 U/V guard nodes separately.
 [Source scope and coefficient definitions](research/rev10.md#selected-physical-width-and-weighted-coefficients)
 
+For `5rev10`, the experimental setting
+`NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_REPEAT=1` enables a finite
+`--info arithmetic.hasse --hasse-channel width --no-value` route for
+complete pairs. It needs 12 extra ticks of `--max-steps` for the source
+check. The initial and emitted high digits must agree over the requested
+horizon and the low wake must have enough clearance. The result refers to
+the original seed. The check grants no authority beyond that horizon.
+
 ## Reversal matrices and traces
 
 A matrix can summarize how a block of steps changes a set of inputs.

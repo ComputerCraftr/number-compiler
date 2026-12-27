@@ -391,3 +391,29 @@ def test_initial_wake_rejects_conflicting_guard_widths(pair: int, damage: str) -
         ),
     ):
         owner.selected_pair_width(LucasPhaseDemand(4), WidthChannel.WIDTH)
+
+
+def test_reissued_three_digit_head_is_not_ordered_halo_return() -> None:
+    """The next exposed cell distinguishes equal physical three-digit heads."""
+    outcomes: list[tuple[tuple[int, ...], tuple[int, ...], str]] = []
+    for head in ("7333", "7335"):
+        seed = int(head + "3" * 20 + "1" * 157 + ("512966670" + "3" * 51)[::-1])
+        expected = _physical(seed, 24)
+        with FiveReverseTerm(seed, 24, max_steps=24, max_state_bits=2048) as owner:
+            owner.read_digit_band(0, 9)
+            assert owner.materialize(max_bits=2048) == expected
+            receipt = owner.checked_wake_reblocked_tail(max_work=10000)
+            assert receipt is not None
+            assert receipt.remaining_clearance == 27
+            assert receipt.final_width - receipt.initial_width == 8
+            assert owner.read_wake_reissued_clearance(
+                receipt, count=3, max_work=10000
+            ) == (3, 3, 3)
+            outcomes.append(
+                (
+                    receipt.initial_port.high_digits,
+                    receipt.terminal_port.high_digits,
+                    str(expected)[:4],
+                )
+            )
+    assert outcomes == [((7, 3, 3), (7, 3, 3), "7335"), ((7, 3, 3), (7, 0, 0), "7002")]

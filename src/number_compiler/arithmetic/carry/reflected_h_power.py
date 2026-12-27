@@ -370,7 +370,7 @@ def normalize_reflected_cell_slp(
     return arena.concat(summary.internal, arena.terminal(summary.last // 10))
 
 
-def _decimal_slp_from_cells(
+def decimal_slp_from_cells(
     cells: LedgerSLPArena,
     root: int,
     multiplier: int,
@@ -933,7 +933,7 @@ def padded_h_publish(
                 _periodic_plan=_periodic_plan,
                 _plan_source_identity=_plan_source_identity,
                 _plan_max_steps=_plan_max_steps,
-                emit=lambda cells, root, even: _decimal_slp_from_cells(
+                emit=lambda cells, root, even: decimal_slp_from_cells(
                     cells, root, multiplier, arena, scratch_owner, even=even
                 ),
             )

@@ -1,12 +1,15 @@
 """Installed finite wake windows retain source clearance and exact fallbacks."""
 
 import json
+import subprocess
 from pathlib import Path
 from typing import Literal
 
 import pytest
 
+from devtools.checks.installed_environment import installed_environment
 from tests.support.installed_wheel_fixture import (
+    fixture_command,
     installed_interpreter,
     run_installed_console,
 )
@@ -125,3 +128,94 @@ def test_installed_initial_wake_width(
         assert info["residue_mod9"] == shrink
         assert info["physical_admission_steps"] == 0
         assert info["source_port_layers"] == 4
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize("mode", ("native", "pure"))
+def test_installed_five_wake_selected_width_route(
+    mode: Literal["native", "pure"], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    python = installed_interpreter(mode)
+    head = "7" + "33516483" * 100
+    seed = int(head + "1" * 25 + ("512966670" + "3" * 121)[::-1])
+    altered_head = head[:10] + str((int(head[10]) + 1) % 10) + head[11:]
+    altered = int(altered_head + "1" * 25 + ("512966670" + "3" * 121)[::-1])
+    for ticks in (48, 96):
+        literal = seed
+        for _ in range(ticks):
+            literal = 5 * int(str(literal)[::-1])
+        expected = (len(str(literal)) - len(str(seed))) % 9
+        for enabled, source in ((False, seed), (True, seed), (True, altered)):
+            monkeypatch.setenv(
+                "NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_REPEAT", str(int(enabled))
+            )
+            monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_NATIVE", "0")
+            available = enabled and source == seed
+            args = (
+                "5rev10",
+                "--seed",
+                str(source),
+                "--nth",
+                str(ticks),
+                "--max-steps",
+                str(ticks + 12),
+                "--max-state-bits",
+                "8192",
+                "--info",
+                "arithmetic.hasse",
+                "--hasse-channel",
+                "width",
+                "--no-value",
+                "--format",
+                "json",
+            )
+            result = run_installed_console(
+                python, tmp_path, *args, expected=0 if available else 3
+            )
+            packet = json.loads(result.stdout)
+            observation = packet["info"]["arithmetic.hasse"]
+            assert packet["value"] is None
+            if available:
+                assert observation["residue_mod9"] == expected
+                assert observation["physical_admission_digits"] == len(str(seed))
+            else:
+                assert observation["status"] == "unavailable"
+            env = installed_environment()
+            env["NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_REPEAT"] = str(int(enabled))
+            env["NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_NATIVE"] = "0"
+            process = subprocess.run(
+                fixture_command(
+                    python,
+                    Path(__file__).with_name("installed_five_wake_fixture.py"),
+                    str(source),
+                    str(ticks),
+                ),
+                cwd=tmp_path,
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=30,
+                check=True,
+            )
+            report = json.loads(process.stdout)
+            assert report["before"] == report["after"]
+            calls = report["calls"]
+            if not enabled:
+                assert calls == {"producer": 0, "comparisons": 0, "comparison_work": 0}
+                assert report["wake_admissions"] == 0
+            else:
+                assert calls["producer"] == 1
+                assert calls["comparisons"] == (2 if available else 1)
+                assert 0 < calls["comparison_work"] < 10000
+                assert report["packed_digits"] == len(str(seed))
+                assert report["wake_digits"] == 130 and report["wake_admissions"] == 1
+                assert 0 < report["transitions"] < 10000 and 0 < report["cones"] < 10000
+                if available:
+                    assert report["residue"] == expected and report[
+                        "source_width"
+                    ] == len(str(seed))
+                    assert report["layers"] == 12 and report["joins"] == 40
+                    assert report["issued"] == [[ticks + 4, calls["comparison_work"]]]
+                else:
+                    assert report["residue"] is None and report["joins"] == 0
+                    assert not report["issued"]
