@@ -552,6 +552,17 @@ proof -
     using physical(5) by (simp only: current_def middle_def trim_def add_0_left)
 qed
 
+lemma five_wake_six_pair_crop:
+  "(\<Sum>i<6. int (five_wake_trim (i mod 6))) = 4"
+proof -
+  have expand: "(\<Sum>j<numeral k. f j) =
+      (\<Sum>j<pred_numeral k. f j) + f (pred_numeral k)" for k and f :: "nat \<Rightarrow> int"
+    by (subst numeral_eq_Suc, rule sum.lessThan_Suc)
+  have one: "(\<Sum>j<(1::nat). f j) = f 0" for f :: "nat \<Rightarrow> int"
+    by (simp add: sum.lessThan_Suc)
+  show ?thesis by (simp add: expand one five_wake_trim_def)
+qed
+
 text \<open>The opposite physical face can remove two digits: in particular,
 an intermediate low pair 0,1 has trim two.  Thus the six-pair width
 estimate uses the full trim bound, and does not assume a high-face return.\<close>
@@ -619,13 +630,7 @@ proof -
       qed
     qed
   qed
-  have expand: "(\<Sum>j<numeral k. f j) =
-      (\<Sum>j<pred_numeral k. f j) + f (pred_numeral k)" for k and f :: "nat \<Rightarrow> int"
-    by (subst numeral_eq_Suc, rule sum.lessThan_Suc)
-  have one: "(\<Sum>j<(1::nat). f j) = f 0" for f :: "nat \<Rightarrow> int"
-    by (simp add: sum.lessThan_Suc)
-  have total: "?loss 6 = 4"
-    by (simp add: expand one five_wake_trim_def)
+  note total = five_wake_six_pair_crop
   have bounds: "?W 0 - 4 \<le> ?W 6 \<and> ?W 6 \<le> ?W 0 + 8"
     using prefix[of 6, OF order_refl] by (simp only: total; simp add: algebra_simps)
   have room: "length (five_wake_edge 0) + clearance < length w"
