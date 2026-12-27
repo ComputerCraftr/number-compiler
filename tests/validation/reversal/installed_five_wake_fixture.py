@@ -94,6 +94,9 @@ with FiveReverseTerm(seed, 0, max_steps=ticks + 12, max_state_bits=8192) as owne
                 "packed_digits": counters.get(
                     "reflected_strip_contact_packed_digits", 0
                 ),
+                "contact_digits": counters.get(
+                    "reflected_strip_contact_source_digits", 0
+                ),
                 "wake_digits": counters.get("reflected_strip_wake_source_digits", 0),
                 "wake_admissions": counters.get("reflected_strip_wake_admissions", 0),
                 "transitions": counters.get("reflected_h_primitive_transitions", 0),

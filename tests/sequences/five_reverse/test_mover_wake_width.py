@@ -16,10 +16,13 @@ def test_actual_mover_supply_issues_funded_periodic_widths() -> None:
         LucasPhaseDemand,
         WidthChannel,
     )
+    from number_compiler.resources.metric_keys.arithmetic_automata import (
+        REFLECTED_STRIP_CONTACT_SOURCE_DIGITS,
+    )
     from number_compiler.sequences.five_reverse import wake_cone_return
 
-    def source(blocks: int, *, bad_high: bool = False) -> int:
-        low = "512966670" + "3" * 25 + "2970" * blocks + "1" * 25
+    def source(blocks: int, seam: str = "", *, bad_high: bool = False) -> int:
+        low = "512966670" + "3" * 25 + "2970" * blocks + seam + "1" * 25
         head = "7" + "33516483" * 50
         if bad_high:
             head = head[:10] + str((int(head[10]) + 1) % 10) + head[11:]
@@ -30,8 +33,8 @@ def test_actual_mover_supply_issues_funded_periodic_widths() -> None:
         "NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_REPEAT": "1",
         "NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_GRAMMAR": "1",
     }
-    for blocks in (24, 50):
-        seed = source(blocks)
+    for blocks, seam in ((24, ""), (50, ""), (23, "202")):
+        seed = source(blocks, seam)
         widths = physical_widths(seed, 36)
         with (
             patch.dict(os.environ, env),
@@ -45,10 +48,20 @@ def test_actual_mover_supply_issues_funded_periodic_widths() -> None:
                 "padded_h_execute_slp",
                 side_effect=AssertionError("full H endpoint"),
             ),
+            patch.object(
+                FiveReverseTerm, "materialize", side_effect=AssertionError("endpoint")
+            ),
             FiveReverseTerm(seed, 0, max_steps=48, max_state_bits=8192) as owner,
         ):
             for channel in WidthChannel:
+                before = owner.resource_ledger.counters.get(
+                    REFLECTED_STRIP_CONTACT_SOURCE_DIGITS, 0
+                )
                 selected = owner.selected_pair_width(demand, channel)
+                after = owner.resource_ledger.counters[
+                    REFLECTED_STRIP_CONTACT_SOURCE_DIGITS
+                ]
+                assert after - before == 9 + 25 + 4 * min(blocks, 24) + len(seam)
                 expected = (
                     sum(
                         channel.select(widths[i + 1] - widths[i])
@@ -74,7 +87,13 @@ def test_actual_mover_supply_issues_funded_periodic_widths() -> None:
         assert (
             owner.selected_pair_width(demand, WidthChannel.WIDTH).residue_mod9 is None
         )
-    for rejected in (source(23), source(50, bad_high=True)):
+    for rejected in (
+        source(23),
+        source(50, bad_high=True),
+        source(23, "502"),
+        source(23, "200"),
+        source(23, "202", bad_high=True),
+    ):
         with (
             patch.dict(os.environ, env),
             FiveReverseTerm(rejected, 0, max_steps=48, max_state_bits=8192) as owner,

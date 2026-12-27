@@ -265,21 +265,24 @@ def test_installed_mover_supplies_selected_width(
     python = installed_interpreter(mode)
     head = "7" + "33516483" * 50
 
-    def source(blocks: int, *, altered: bool = False) -> int:
+    def source(blocks: int, seam: str = "", *, altered: bool = False) -> int:
         actual_head = head
         if altered:
             actual_head = head[:10] + str((int(head[10]) + 1) % 10) + head[11:]
-        low = "512966670" + "3" * 25 + "2970" * blocks + "1" * 25
+        low = "512966670" + "3" * 25 + "2970" * blocks + seam + "1" * 25
         return int((low + actual_head[::-1])[::-1])
 
     monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_REPEAT", "1")
     monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_GRAMMAR", "1")
-    for blocks, altered, available in (
-        (24, False, True),
-        (23, False, False),
-        (24, True, False),
+    for blocks, seam, altered, available in (
+        (24, "", False, True),
+        (23, "202", False, True),
+        (23, "", False, False),
+        (23, "502", False, False),
+        (23, "200", False, False),
+        (23, "202", True, False),
     ):
-        seed = source(blocks, altered=altered)
+        seed = source(blocks, seam, altered=altered)
         totals = _width_totals(seed, 36)
         for channel, total in totals.items():
             result = run_installed_console(
@@ -309,56 +312,65 @@ def test_installed_mover_supplies_selected_width(
                 assert info["physical_admission_digits"] == len(str(seed))
             else:
                 assert info["status"] == "unavailable"
+        env = installed_environment()
+        env["NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_REPEAT"] = "1"
+        env["NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_GRAMMAR"] = "1"
+        env["NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_NATIVE"] = "0"
+        process = subprocess.run(
+            fixture_command(
+                python,
+                Path(__file__).with_name("installed_five_wake_fixture.py"),
+                str(seed),
+                "36",
+            ),
+            cwd=tmp_path,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=True,
+        )
+        report = json.loads(process.stdout)
+        assert report["before"] == report["after"]
+        assert not any(report["calls"].values())
+        assert report["packed_digits"] == len(str(seed))
+        # The issuer binds the low prefix; a one-block-short candidate also
+        # acquires and charges its three actual next source digits.
+        assert report["contact_digits"] == 9 + 25 + 4 * blocks + (
+            3 if blocks == 23 else 0
+        )
         if available:
-            env = installed_environment()
-            env["NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_REPEAT"] = "1"
-            env["NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_GRAMMAR"] = "1"
-            env["NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_NATIVE"] = "0"
-            process = subprocess.run(
-                fixture_command(
-                    python,
-                    Path(__file__).with_name("installed_five_wake_fixture.py"),
-                    str(seed),
-                    "36",
-                ),
-                cwd=tmp_path,
-                env=env,
-                capture_output=True,
-                text=True,
-                timeout=30,
-                check=True,
-            )
-            report = json.loads(process.stdout)
-            assert report["before"] == report["after"]
             assert report["residue"] == totals["width"] % 9
             assert report["layers"] == 12 and report["joins"] == 40
-            assert not any(report["calls"].values())
-            assert report["packed_digits"] == len(str(seed))
             assert len(report["issued"]) == 1
             assert report["issued"][0][0] == 40
+        else:
+            assert report["residue"] is None and not report["issued"]
+            assert report["joins"] == 0
     monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_GRAMMAR", "0")
-    disabled = run_installed_console(
-        python,
-        tmp_path,
-        "5rev10",
-        "--seed",
-        str(source(24)),
-        "--nth",
-        "36",
-        "--max-steps",
-        "48",
-        "--max-state-bits",
-        "8192",
-        "--info",
-        "arithmetic.hasse",
-        "--hasse-channel",
-        "width",
-        "--no-value",
-        "--format",
-        "json",
-        expected=3,
-    )
-    assert (
-        json.loads(disabled.stdout)["info"]["arithmetic.hasse"]["status"]
-        == "unavailable"
-    )
+    for disabled_seed in (source(24), source(23, "202")):
+        disabled = run_installed_console(
+            python,
+            tmp_path,
+            "5rev10",
+            "--seed",
+            str(disabled_seed),
+            "--nth",
+            "36",
+            "--max-steps",
+            "48",
+            "--max-state-bits",
+            "8192",
+            "--info",
+            "arithmetic.hasse",
+            "--hasse-channel",
+            "width",
+            "--no-value",
+            "--format",
+            "json",
+            expected=3,
+        )
+        assert (
+            json.loads(disabled.stdout)["info"]["arithmetic.hasse"]["status"]
+            == "unavailable"
+        )

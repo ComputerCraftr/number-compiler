@@ -511,7 +511,12 @@ def issue_five_padded_train(
                 ):
                     position += len(FIVE_PADDED_MOVER)
                     blocks += 1
-                if clearance >= 3 and clearance % 2 == 1 and blocks == pairs:
+                if (
+                    clearance >= 3
+                    and clearance % 2 == 1
+                    and blocks >= 1
+                    and blocks in (pairs, pairs - 1)
+                ):
                     ledger.bump(keys.REFLECTED_STRIP_CONTACT_SOURCE_DIGITS, position)
                     verify_padded_edge(ledger)
                     supplied = FiveMoverWake(

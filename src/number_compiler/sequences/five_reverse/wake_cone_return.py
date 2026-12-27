@@ -25,6 +25,9 @@ from number_compiler.arithmetic.contracts.input_validation import require_intege
 from number_compiler.arithmetic.contracts.scoped_handles import ArenaToken
 from number_compiler.arithmetic.fields.consumer_pullback import PrefixSafety
 from number_compiler.arithmetic.fields.radix import digits_lsd
+from number_compiler.resources.metric_keys.arithmetic_automata import (
+    REFLECTED_STRIP_CONTACT_SOURCE_DIGITS,
+)
 from number_compiler.resources.metric_keys.five_reverse import (
     FIVE_REVERSE_PREFIX_PORT_COMPOSITIONS,
 )
@@ -36,6 +39,7 @@ from .padded_edge import (
     FIVE_PADDED_MOVER,
     FIVE_PADDED_WAKE,
     five_high_face_trim,
+    five_padded_cell,
     five_padded_origin,
     five_stage_port,
     join_five_stage_ports,
@@ -683,7 +687,7 @@ def select_mover_wake_width(
     if (
         wake.source is not source
         or wake.pairs != required_pairs
-        or wake.blocks < required_pairs
+        or wake.blocks not in (required_pairs, required_pairs - 1)
         or wake.clearance < 3
         or wake.clearance % 2 != 1
         or owner.max_steps < 2 * required_pairs
@@ -692,8 +696,11 @@ def select_mover_wake_width(
     high_count = 2 * horizon_pairs + 4
     input_count = high_count + 24
     low_count = (
-        len(FIVE_PADDED_EDGE) + wake.clearance + len(FIVE_PADDED_MOVER) * required_pairs
+        len(FIVE_PADDED_EDGE) + wake.clearance + len(FIVE_PADDED_MOVER) * wake.blocks
     )
+    replenishing = wake.blocks == required_pairs - 1
+    if replenishing:
+        low_count += 3
     source_slack = wake.width - (input_count + low_count + 2 * required_pairs)
     if (
         source_slack < 0
@@ -703,7 +710,13 @@ def select_mover_wake_width(
         return None
     # Source rebinding uses bounded powers, divisions and digit arithmetic in
     # addition to the high grammar; reserve these before constructing them.
-    work_bound = 2 * source.seed.bit_length() + 10 * wake.width + 24 * input_count + 512
+    work_bound = (
+        2 * source.seed.bit_length()
+        + 10 * wake.width
+        + 24 * input_count
+        + 512
+        + (3 if replenishing else 0)
+    )
     if work_bound > max_work:
         raise BlockContextBudgetExceeded("mover wake cannot fund its high source")
     with owner.resource_ledger.reservation(
@@ -717,7 +730,7 @@ def select_mover_wake_width(
         edge_scale = 10**edge_width
         clear_scale = 10**wake.clearance
         block_scale = 10 ** len(FIVE_PADDED_MOVER)
-        mover_scale = block_scale**required_pairs
+        mover_scale = block_scale**wake.blocks
         clear_value = (clear_scale - 1) // 3
         block_value = int("".join(map(str, reversed(FIVE_PADDED_MOVER))))
         mover_value = block_value * ((mover_scale - 1) // (block_scale - 1))
@@ -728,6 +741,20 @@ def select_mover_wake_width(
             or (low // clear_scale) % mover_scale != mover_value
         ):
             raise ValueError("mover wake ordered source changed")
+        if replenishing:
+            # The next three actual low-side source cells enter with seam
+            # (7, 0). Their nonzero third output survives high normalization.
+            suffix = (low // clear_scale) // mover_scale
+            first = suffix % 10
+            second = (suffix // 10) % 10
+            third = (suffix // 100) % 10
+            owner.resource_ledger.bump(REFLECTED_STRIP_CONTACT_SOURCE_DIGITS, 3)
+            if (
+                five_padded_cell(7, 0, first) != 7
+                or five_padded_cell(0, first, second) != 0
+                or five_padded_cell(first, second, third) == 0
+            ):
+                return None
         high = acquire_wake_high_prefix(source.seed, wake.width, input_count)
         compiled = _compile_wake_high(high)
         if compiled is None:
