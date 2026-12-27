@@ -301,6 +301,7 @@ session Comma_Cycle_Writer_Requests in "writer/comma_cycle_writer_requests" = Co
 
 session Comma_P5_Competing_Transport in "source/comma_p5_competing_transport" = Comma_Source20_Marker_Rejection +
   options [document = false, quick_and_dirty = false]
+  sessions Comma_Ordered_Cycle_Path
   theories Comma_P5_Competing_Transport
 
 session Comma_P5_Competing_Trace_Protocol in "source/comma_p5_competing_trace_protocol" = Comma_Symbolic_Source_Point_Issuer +

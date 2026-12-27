@@ -331,47 +331,52 @@ struct
       val target_walks = map fst target_pairs
       val _ = if length target_walks = 57 andalso length cycle_edges = 314 then ()
         else error "competing path or cycle receipt count changed"
-      val first = (true,2,10)
-      fun cycle_step edge = normal (@{thm comma_point_cycle_step_marker_walk} OF [edge])
-      fun prepend edge path = normal (@{thm comma_marker_walk_append} OF [cycle_step edge,path])
-      val (_,returns) = scope "cycle-returns" (fn () =>
-        fold_rev (fn (i,edge) => fn (path,table) =>
-          let val next = prepend edge path in (next,put (i,next) table) end)
-          (map_index I cycle_edges) (zero first,[]))
-      val cycle_returns = map (fn (_,_,i) => if i=313 then zero first else get returns (i+1)) roots
-      val _ = if forall closed (target_walks @ cycle_returns) then () else error "open competing walk packet"
+      val _ = if forall closed target_walks then () else error "open competing walk packet"
       val proposal = HOLogic.dest_eq (HOLogic.dest_Trueprop
         (Thm.prop_of @{thm comma_source_live_cycle_candidate_def})) |> snd |> HOLogic.dest_list
-      fun cycle_boundary i = fst (HOLogic.dest_prod (nth proposal i))
-      fun carrier q =
+      val indexed_rules = Unsynchronized.ref Inttab.empty
+      fun make_indexed_rule i =
         let
-          val valid = Goal.prove ctxt [] []
-            (HOLogic.mk_Trueprop (@{term comma_boundary_valid} $ q))
-            (fn _ => simp_tac (arithmetic |> Simplifier.add_simps @{thms comma_boundary_valid_def}) 1)
-        in normal (@{thm comma_marker_from_valid_boundary} OF [valid]) end
-      fun selected_kind q =
-        let val (kind,_) = HOLogic.dest_prod q
-        in if kind aconv @{term Comma_N} then true
-          else if kind aconv @{term Comma_Z} then false else error "invalid cycle kind" end
+          val (source,source_tail) = HOLogic.dest_prod (nth proposal i)
+          val (crossings,digit) = HOLogic.dest_prod source_tail
+          val (selected,selected_tail) = HOLogic.dest_prod (nth proposal ((i+1) mod length proposal))
+          val (next_crossings,next_digit) = HOLogic.dest_prod selected_tail
+          val rule = @{thm comma_p5_checked_cycle_descendant_rejected}
+            |> instantiate "i" (nat i)
+            |> instantiate "q" source
+            |> instantiate "crossings" crossings
+            |> instantiate "digit" digit
+            |> instantiate "following" selected
+            |> instantiate "next_crossings" next_crossings
+            |> instantiate "next_digit" next_digit
+          fun certify rules th =
+            let
+              val goal = Thm.term_of (Thm.cprem_of th 1)
+              val proved = Goal.prove ctxt [] [] goal (fn {context,...} =>
+                simp_tac (fold Simplifier.add_simp rules context) 1)
+            in Thm.implies_elim th proved end
+          val bounded = certify @{thms comma_source_live_cycle_candidate_shape(1)} rule
+          val sourced = certify @{thms comma_source_live_cycle_candidate_def} bounded
+          val followed = certify @{thms comma_source_live_cycle_candidate_def} sourced
+          val reduced = normal followed
+          val _ = if Thm.nprems_of reduced = 1 andalso null (Thm.hyps_of reduced)
+            andalso null (Thm.tpairs_of reduced) then () else error "invalid indexed rejection"
+        in reduced end
+      fun indexed_rule i =
+        (case Inttab.lookup (!indexed_rules) i of
+          SOME th => th
+        | NONE => let val th = make_indexed_rule i
+          in indexed_rules := Inttab.update (i,th) (!indexed_rules); th end)
       fun reject (walk,i) =
         let
-          val source = cycle_boundary i
-          val selected = cycle_boundary ((i+1) mod 314)
-          val trace = normal (@{thm comma_p5_cycle_step_trace} OF [nth cycle_edges i])
-          val rule = @{thm comma_p5_competing_cycle_exit}
-            |> instantiate "q" source
-            |> instantiate_bool "north" (selected_kind selected)
-            |> Simplifier.full_simplify basic
-          val premises = [trace, carrier selected, if i=313 then zero first else get returns (i+1),
-            carrier source, walk]
-          val result = fold (fn premise => fn rule => normal (rule OF [premise])) premises rule
+          val result = normal (indexed_rule i OF [walk])
           val _ = if closed result then () else error "open competing rejection"
         in result end
       val rejected = scope "fork-rejections" (fn () => map reject target_pairs)
       (* Inspect every published and intermediate path together so shared proof
          dependencies are traversed once, with closure checked at each edge. *)
       val audit_facts = receipts @ entries @ cycle_edges @ map (fst o snd) paths @
-        map snd returns @ target_walks @ cycle_returns @ rejected
+        map snd (Inttab.dest (!indexed_rules)) @ target_walks @ rejected
       val _ = scope "dependency-audit" (fn () =>
         if null (Thm_Deps.all_oracles audit_facts) andalso
           not (Thm_Deps.has_skip_proof audit_facts) then ()
@@ -428,8 +433,7 @@ struct
           let val fact = (case AList.lookup (op =) packets n of SOME th => th | NONE => error "missing P5 offset")
           in @{thm conjI} OF [fact,rest] end) expected @{thm TrueI} end)
       val (_,lthy') = Local_Theory.note ((Binding.name "comma_p5_competing_target_walks",[]),target_walks) lthy
-      val (_,lthy'') = Local_Theory.note ((Binding.name "comma_p5_competing_cycle_return_walks",[]),cycle_returns) lthy'
-      val (_,lthy''') = Local_Theory.note ((Binding.name "comma_p5_competing_rejected",[]),rejected) lthy''
-      val (_,lthy'''') = Local_Theory.note ((Binding.name "comma_p5_genuine_competing_packet",[]),[packet_thm]) lthy'''
-    in lthy'''' end
+      val (_,lthy'') = Local_Theory.note ((Binding.name "comma_p5_competing_rejected",[]),rejected) lthy'
+      val (_,lthy''') = Local_Theory.note ((Binding.name "comma_p5_genuine_competing_packet",[]),[packet_thm]) lthy''
+    in lthy''' end
 end
