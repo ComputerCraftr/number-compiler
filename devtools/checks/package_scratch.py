@@ -58,7 +58,33 @@ def _retire(path: Path, record: dict[str, object]) -> None:
         or [info.st_dev, info.st_ino] != record.get("identity")
     ):
         raise ValueError("package scratch directory was replaced or exposed")
+
+    def inaccessible(error: OSError) -> None:
+        raise error
+
+    entries = allocated = 0
+    for parent, directories, files in os.walk(
+        path, onerror=inaccessible, followlinks=False
+    ):
+        for name in (*directories, *files):
+            item = (Path(parent) / name).lstat()
+            entries += 1
+            allocated += item.st_blocks * 512
+    current = path.lstat()
+    if (info.st_dev, info.st_ino) != (current.st_dev, current.st_ino):
+        raise ValueError("package scratch changed during accounting")
     shutil.rmtree(path)
+    try:
+        path.lstat()
+    except FileNotFoundError:
+        record["storage"] = {
+            "before_entries": entries,
+            "before_allocated_bytes": allocated,
+            "after_entries": 0,
+            "after_allocated_bytes": 0,
+        }
+        return
+    raise ValueError("disposable package staging survived cleanup")
 
 
 @dataclass
@@ -313,6 +339,13 @@ def _failed_guard_allows_recovery(
         return False
 
 
+def _owner_present(pid: int, started: str | None) -> bool:
+    current = process_snapshot().get(pid)
+    return current is not None and (
+        not current.start_time or not started or current.start_time == started
+    )
+
+
 def recover_package_scratch(repository: Path) -> None:
     """Finish only recorded, finalized trees without a live owner lease."""
     registry = _registry(repository)
@@ -356,6 +389,7 @@ def recover_package_scratch(repository: Path) -> None:
             ):
                 raise ValueError("invalid package scratch identity")
             owner_pid: int | None = None
+            owner_start: str | None = None
             states: tuple[str, ...]
             version = history[0].get("version")
             fixed: dict[str, object]
@@ -376,6 +410,7 @@ def recover_package_scratch(repository: Path) -> None:
                 ):
                     raise ValueError("invalid package scratch owner")
                 owner_pid = pid
+                owner_start = str(owner["start_time"])
                 fixed = dict(name=name, identity=identity, owner=owner, version=2)
             else:
                 raise ValueError("invalid package scratch version")
@@ -404,6 +439,26 @@ def recover_package_scratch(repository: Path) -> None:
                 expected = dict(fixed, status=state)
                 if bound and index >= 2:
                     expected["binding"] = binding
+                if state == "retired" and "storage" in record:
+                    usage = string_keyed_mapping(record["storage"])
+                    if (
+                        usage is None
+                        or set(usage)
+                        != {
+                            "before_entries",
+                            "before_allocated_bytes",
+                            "after_entries",
+                            "after_allocated_bytes",
+                        }
+                        or any(
+                            type(n) is not int
+                            or n < 0
+                            or (key.startswith("after_") and n != 0)
+                            for key, n in usage.items()
+                        )
+                    ):
+                        raise ValueError("invalid package scratch accounting")
+                    expected["storage"] = usage
                 if record != expected:
                     raise ValueError("invalid package scratch receipt")
             record = history[-1]
@@ -412,7 +467,7 @@ def recover_package_scratch(repository: Path) -> None:
             if record["status"] == "prepared":
                 # No caller has received this path: active is fsynced before return.
                 # Do not infer child death for any already-exposed tree.
-                if owner_pid is None or owner_pid in process_snapshot():
+                if owner_pid is None or _owner_present(owner_pid, owner_start):
                     continue
                 path = registry / name
                 info = path.lstat()
@@ -432,7 +487,7 @@ def recover_package_scratch(repository: Path) -> None:
                 path = registry / name
                 if (
                     owner_pid is None
-                    or owner_pid in process_snapshot()
+                    or _owner_present(owner_pid, owner_start)
                     or binding is None
                     or binding.get("scratch") != str(path)
                     or binding.get("identity") != identity

@@ -1,6 +1,8 @@
 """Leave an exposed scratch tree after a completed failed guarded child."""
 
 import json
+import os
+import signal
 import sys
 from pathlib import Path
 from unittest.mock import patch
@@ -58,4 +60,6 @@ manifest = {
 (run / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
 (run / "designated.whl").write_bytes(b"keep")
 print(lease.path, flush=True)
+if sys.argv[2:] == ["sigkill"]:
+    os.kill(os.getpid(), signal.SIGKILL)
 sys.exit(42)

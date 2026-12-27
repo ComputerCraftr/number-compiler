@@ -216,6 +216,9 @@ def test_dead_unexposed_owner_only_recovers_empty_tree(
     "fault",
     (
         "none",
+        "sigkill",
+        "reused_pid",
+        "same_owner",
         "unconfirmed",
         "reference",
         "binary_reference",
@@ -246,17 +249,31 @@ def test_failed_guard_recovers_only_with_source_and_reference_proof(
     monkeypatch.setattr(package_scratch, "_registry", fixture_registry)
     fixture = Path(__file__).with_name("package_scratch_failed_guard_fixture.py")
     result = subprocess.run(
-        [sys.executable, str(fixture), str(store)],
+        [sys.executable, "-B", str(fixture), str(store), fault],
         env={**os.environ, "PYTHONPATH": str(repository_root())},
         capture_output=True,
         text=True,
         check=False,
         timeout=10,
     )
-    assert result.returncode == 42, result.stderr
+    assert result.returncode == (-signal.SIGKILL if fault == "sigkill" else 42), (
+        result.stderr
+    )
     path = Path(result.stdout.strip())
     assert (path / "generated").is_file()
     run = store / "runs" / "failed-fixture"
+    if fault in ("reused_pid", "same_owner"):
+        from devtools.checks.process_guard import ProcessIdentity
+
+        first = json.loads(path.with_suffix(".json").read_bytes().splitlines()[0])
+        pid = first["owner"]["pid"]
+        start = first["owner"]["start_time"]
+        observed = start if fault == "same_owner" else start + "-later"
+
+        def snapshot() -> dict[int, ProcessIdentity]:
+            return {pid: ProcessIdentity(pid, 1, pid, "S", observed)}
+
+        monkeypatch.setattr(package_scratch, "process_snapshot", snapshot)
     if fault == "unconfirmed":
         manifest_path = run / "manifest.json"
         guard_path = run / "package-native.json"
@@ -308,7 +325,7 @@ def test_failed_guard_recovers_only_with_source_and_reference_proof(
     )
     try:
         package_scratch.recover_package_scratch(store)
-        assert path.exists() is (fault != "none")
+        assert path.exists() is (fault not in ("none", "sigkill", "reused_pid"))
         assert (run / "designated.whl").read_bytes() == b"keep"
     finally:
         if holder is not None:
@@ -409,3 +426,42 @@ def test_real_guard_binds_failed_child_to_scratch_generation(
             run.finish("failed")
         finally:
             lease.close(safe=True)
+
+
+def test_scratch_storage_gate_checks_absence_and_replays(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import json
+    import shutil
+
+    def fixture_registry(_root: Path) -> Path:
+        return tmp_path
+
+    monkeypatch.setattr(package_scratch, "_registry", fixture_registry)
+    lease = package_scratch.claim_package_scratch(tmp_path)
+    retained = tmp_path / "published.whl"
+    retained.write_bytes(b"pending publication")
+    payload = lease.path / "build.whl"
+    payload.write_bytes(b"owned")
+    (lease.path / "link").symlink_to(retained)
+    allocated = sum(item.lstat().st_blocks * 512 for item in lease.path.iterdir())
+
+    def no_cleanup(_path: Path) -> None:
+        pass
+
+    with monkeypatch.context() as patch:
+        patch.setattr(shutil, "rmtree", no_cleanup)
+        with pytest.raises(ValueError, match="survived cleanup"):
+            lease.close(safe=True)
+    assert payload.is_file()
+    package_scratch.recover_package_scratch(tmp_path)
+    package_scratch.recover_package_scratch(tmp_path)
+    assert not lease.path.exists()
+    assert retained.read_bytes() == b"pending publication"
+    last = json.loads(lease.path.with_suffix(".json").read_bytes().splitlines()[-1])
+    assert last["storage"] == {
+        "before_entries": 2,
+        "before_allocated_bytes": allocated,
+        "after_entries": 0,
+        "after_allocated_bytes": 0,
+    }
