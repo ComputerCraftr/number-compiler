@@ -14,6 +14,7 @@ from tests.support.installed_wheel_fixture import (
     console_command,
     find_installed_interpreter,
     fixture_command,
+    installed_interpreter,
 )
 
 pytestmark = pytest.mark.validation
@@ -38,6 +39,7 @@ def measured_window(
     enabled: bool = True,
     eligible: bool = True,
     pi_source: bool = True,
+    real_source: bool = False,
 ) -> subprocess.CompletedProcess[str]:
     env = installed_environment()
     env["NUMBER_COMPILER_EXPERIMENTAL_CERTIFIED_RADIX_WINDOW"] = str(int(enabled))
@@ -64,6 +66,7 @@ def measured_window(
         floors=1,
         entries=expected,
         pi_entries=expected if pi_source else 0,
+        real_entries=expected if real_source else 0,
         accepted=expected,
         local=0,
     )
@@ -408,3 +411,32 @@ def test_installed_pi_source_rejects_tampered_native_cost(tmp_path: Path) -> Non
         if line.startswith("RADIX_WORK ")
     )
     assert work["pi_entries"] == 1 and work["accepted"] == 0
+
+
+@pytest.mark.parametrize("mode", ("native", "pure"))
+@pytest.mark.parametrize("family", ("2rev10", "5rev10", "2rev6", "3rev6", "2rev14"))
+@pytest.mark.parametrize("seed", ("e", "120+e", "phi"))
+def test_installed_shared_real_source_window(
+    mode: Literal["native", "pure"], family: str, seed: str, tmp_path: Path
+) -> None:
+    python = installed_interpreter(mode)
+    args = (
+        family,
+        "--seed",
+        seed,
+        "--nth",
+        "4",
+        "--format",
+        "json",
+        "--spatial-band-start",
+        "0",
+        "--spatial-band-count",
+        "6",
+    )
+    off = measured_window(
+        python, tmp_path, mode, *args, enabled=False, pi_source=False, real_source=True
+    )
+    on = measured_window(
+        python, tmp_path, mode, *args, enabled=True, pi_source=False, real_source=True
+    )
+    assert json.loads(on.stdout) == json.loads(off.stdout)

@@ -31,4 +31,21 @@ int main() {
             return 2;
         }
     }
+    for (const unsigned radix : std::array{6U, 8U, 10U, 14U}) {
+        for (const unsigned width : std::array{1U, 7U, 9U, 15U}) {
+            root::Context seed{5U, 1U, 2U};
+            seed.radix = radix;
+            affine::Context exact{seed, 1U, 2U, 3U, 1U};
+            std::array<std::uint8_t, 32> digits{};
+            if (!affine::refine_exact(&exact, width, digits)) {
+                return 3;
+            }
+            std::cout << radix << ' ' << width << ' ' << exact.source_cost
+                      << " 1" << std::hex;
+            for (unsigned index = 0; index < width; ++index) {
+                std::cout << static_cast<unsigned>(digits[index]);
+            }
+            std::cout << std::dec << '\n';
+        }
+    }
 }

@@ -42,6 +42,21 @@ int main() {
             }
         }
     }
+    for (const unsigned radix : std::array{6U, 8U, 10U, 14U}) {
+        for (const unsigned width : std::array{1U, 7U, 9U, 15U}) {
+            source::Context exact{120U, radix};
+            std::array<std::uint8_t, 32> fraction{};
+            if (!source::refine_exact(&exact, width, fraction)) {
+                return 4;
+            }
+            std::cout << 120U << ' ' << radix << ' ' << width << " 1 "
+                      << exact.source_cost << ' ' << std::hex;
+            for (unsigned index = 0; index < width; ++index) {
+                std::cout << static_cast<unsigned>(fraction[index]);
+            }
+            std::cout << std::dec << '\n';
+        }
+    }
     source::Context overflow{0U, 8U};
     overflow.stats.divisions = std::numeric_limits<unsigned>::max();
     std::array<std::uint8_t, 32> digits{};

@@ -24,15 +24,41 @@ struct Context {
     certified_pi::Stats stats{};
     std::array<bool, 33> present{};
     std::array<unsigned, 33> costs{};
+    std::array<certified_pi::Word, 33> floors{};
     std::array<std::array<std::uint8_t, 32>, 33> digits{};
 };
 
-inline bool refine(void *opaque, unsigned target,
-                   std::array<std::uint8_t, 32> &digits) {
+inline bool initialize(Context &context, unsigned long offset,
+                       unsigned long radicand, unsigned long divisor,
+                       unsigned radix) {
+    if (offset > 15U || radicand == 0U || radicand > 255U || divisor == 0U ||
+        divisor > 15U || radix < 2U || radix > 16U) {
+        return false;
+    }
+    certified_root::Context root{static_cast<unsigned>(radicand), 1U, 0U};
+    unsigned anchor = 0;
+    if (!certified_root::small_sqrt(root, root.numerator, anchor) ||
+        static_cast<unsigned long>(anchor) * anchor == radicand) {
+        return false;
+    }
+    root.whole = anchor;
+    root.radix = radix;
+    context = Context{
+        root,
+        static_cast<unsigned>(offset),
+        static_cast<unsigned>(divisor),
+        static_cast<unsigned>(
+            std::bit_width(std::max({offset, radicand, divisor, 1UL}))),
+        static_cast<unsigned>((offset + anchor) / divisor),
+    };
+    return true;
+}
+
+inline bool refine_exact(void *opaque, unsigned target,
+                         std::array<std::uint8_t, 32> &digits) {
     auto &context = *static_cast<Context *>(opaque);
     if (context.root.radix < 2U || context.root.radix > 16U ||
-        context.denominator == 0U ||
-        (target != 0U && target != 8U && target != 16U && target != 32U)) {
+        context.denominator == 0U || target > 32U) {
         return false;
     }
     if (context.present[target]) {
@@ -42,7 +68,7 @@ inline bool refine(void *opaque, unsigned target,
     }
     if (target != 0U) {
         std::array<std::uint8_t, 32> unused{};
-        if (!certified_root::refine(&context.root, target, unused) ||
+        if (!certified_root::refine_exact(&context.root, target, unused) ||
             context.root.precision != target) {
             return false;
         }
@@ -70,13 +96,14 @@ inline bool refine(void *opaque, unsigned target,
     }
     certified_pi::divide_small(scale, context.denominator, context.stats);
     auto proposal = digits;
+    const auto issued_floor = scale;
     certified_pi::extract_digits(
         scale, context.root.radix,
         std::span<std::uint8_t>(proposal.data(), target), context.stats);
     if (scale != certified_pi::Word{context.whole, 0U, 0U}) {
         return false;
     }
-    for (unsigned previous : {8U, 16U, 32U}) {
+    for (unsigned previous = 1U; previous <= 32U; ++previous) {
         if (!context.present[previous]) {
             continue;
         }
@@ -88,10 +115,18 @@ inline bool refine(void *opaque, unsigned target,
     }
     context.present[target] = true;
     context.costs[target] = context.source_cost;
+    context.floors[target] = issued_floor;
     context.digits[target] = proposal;
     digits = proposal;
     ++context.refinements;
     return true;
+}
+inline bool refine(void *opaque, unsigned target,
+                   std::array<std::uint8_t, 32> &digits) {
+    if (target != 0U && target != 8U && target != 16U && target != 32U) {
+        return false;
+    }
+    return refine_exact(opaque, target, digits);
 }
 inline unsigned cost(void *opaque) {
     return static_cast<Context *>(opaque)->source_cost;

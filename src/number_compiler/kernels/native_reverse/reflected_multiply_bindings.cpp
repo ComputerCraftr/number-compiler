@@ -2,6 +2,7 @@
 #include "c0_diagonal_aperture.hpp"
 #include "c0_pointed_aperture.hpp"
 #include "c0_suffix_residual.hpp"
+#include "certified_real_window_binding.hpp"
 #include "checked_radix_window_binding.hpp"
 #include "decimal_edges.hpp"
 #include "five_wake_binding.hpp"
@@ -877,6 +878,12 @@ PyMethodDef methods[] = {
         open_period_source_binding::call,
         METH_VARARGS,
         "Propose a bounded open period and ordered H response.",
+    },
+    {
+        "certified_real_radix_window",
+        certified_real_window_binding::call,
+        METH_VARARGS,
+        "Propose a bounded independently checked e or affine real window.",
     },
     {
         "pi_radix_window",

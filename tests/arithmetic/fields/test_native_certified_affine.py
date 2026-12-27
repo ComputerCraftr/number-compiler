@@ -21,7 +21,7 @@ def test_affine_root_native_prefix_and_charges(tmp_path: Path) -> None:
         includes=(root / "src/number_compiler/kernels/native_common",),
     )
     rows = output.splitlines()
-    assert len(rows) == 12
+    assert len(rows) == 28
     for row in rows:
         radix_text, width_text, cost_text, digits = row.split()
         radix, width = int(radix_text), int(width_text)

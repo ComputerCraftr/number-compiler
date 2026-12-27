@@ -156,10 +156,23 @@ if "_reflected_multiply" in requested:
                 source + "reflected_multiply_init.c",
                 source + "reflected_multiply_engine.cpp",
             ],
-            depends=[shared_hash, shared_word, shared_init]
+            depends=[
+                shared_hash,
+                shared_word,
+                shared_init,
+                "src/number_compiler/kernels/native_common/certified_affine_root.hpp",
+                "src/number_compiler/kernels/native_common/certified_e.hpp",
+                "src/number_compiler/kernels/native_common/certified_pi.hpp",
+                "src/number_compiler/kernels/native_common/certified_root.hpp",
+                "src/number_compiler/kernels/native_common/small_integer_root.hpp",
+                "src/number_compiler/kernels/native_common/unsigned_limbs.hpp",
+            ]
             + [
                 source + name
                 for name in (
+                    "certified_real_window_binding.hpp",
+                    "checked_radix_window_binding.hpp",
+                    "pi_radix_window_binding.hpp",
                     "q19_birth64.hpp",
                     "c0_pointed_aperture.hpp",
                     "c0_diagonal_aperture.hpp",

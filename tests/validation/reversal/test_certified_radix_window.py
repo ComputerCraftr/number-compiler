@@ -3,6 +3,7 @@
 import sys
 from fractions import Fraction
 from types import SimpleNamespace
+from typing import cast
 from unittest.mock import Mock
 
 import pytest
@@ -12,6 +13,7 @@ from number_compiler.arithmetic.fields.certified_pi import PiOffset, pi_scaled_f
 from number_compiler.arithmetic.fields.certified_real import (
     CertifiedReal,
     EOffset,
+    certified_scaled_floor,
     golden_ratio,
 )
 from number_compiler.sequences.double_reverse import open_h_pair, radix_window
@@ -304,3 +306,167 @@ def test_funded_packed_checker_accepts_long_pi_cropped_halo(
     assert radix_window.root_even_band(PiOffset(120), 128, -150, 96, **kw) == expected
     assert len(native_calls) == 1
     assert packed_calls == [64]
+
+
+@pytest.mark.parametrize(
+    "radix,multiplier", [(10, 2), (10, 5), (6, 2), (6, 3), (14, 2)]
+)
+@pytest.mark.parametrize("source", [EOffset(120), golden_ratio()])
+def test_shared_real_source_window_is_checked(
+    monkeypatch: pytest.MonkeyPatch,
+    radix: int,
+    multiplier: int,
+    source: CertifiedReal,
+) -> None:
+    kw = dict(
+        max_steps=4,
+        max_state_bits=4096,
+        max_work=1_000_000,
+        radix=radix,
+        multiplier=multiplier,
+    )
+    monkeypatch.delenv(
+        "NUMBER_COMPILER_EXPERIMENTAL_CERTIFIED_RADIX_WINDOW", raising=False
+    )
+    expected = radix_window.root_even_band(source, 4, 0, 6, **kw)
+    calls = install_window_probe(monkeypatch)
+    incumbent = cast(SimpleNamespace, vars(open_h_pair)["reflected_multiply_module"]())
+    real_calls: list[tuple[int, ...]] = []
+
+    def real_action(
+        kind: int,
+        a: int,
+        c: int,
+        d: int,
+        base: int,
+        exponent: int,
+        factor: int,
+        width: int,
+        pairs: int,
+    ) -> tuple[object, ...]:
+        real_calls.append((kind, a, c, d, base, exponent, factor, width, pairs))
+        charges: list[int] = []
+        encoded = certified_scaled_floor(
+            source, exponent, 4096, charges.append, radix=base
+        )
+        packet = list(
+            incumbent.checked_radix_window(encoded, base, factor, width, pairs)
+        )
+        if sys.version_info < (3, 13):
+            packet[6] = 1
+        source_work = (
+            (1, 2, 0, 1, 0) if kind == 0 else (1, exponent, exponent, 14 * exponent, 4)
+        )
+        return (*packet, sum(charges), 1, 6, *source_work)
+
+    monkeypatch.setattr(
+        open_h_pair,
+        "reflected_multiply_module",
+        lambda: SimpleNamespace(
+            certified_real_radix_window=real_action,
+            checked_radix_window=incumbent.checked_radix_window,
+        ),
+    )
+    assert radix_window.root_even_band(source, 4, 0, 6, **kw) == expected
+    assert len(real_calls) == 1 and len(calls) == 1
+    assert real_calls[0][0] == int(not isinstance(source, EOffset))
+
+
+def test_shared_real_source_decline_uses_no_second_native_call(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    kw = dict(
+        max_steps=4, max_state_bits=4096, max_work=1_000_000, radix=10, multiplier=2
+    )
+    monkeypatch.delenv(
+        "NUMBER_COMPILER_EXPERIMENTAL_CERTIFIED_RADIX_WINDOW", raising=False
+    )
+    expected = radix_window.root_even_band(EOffset(), 4, 0, 6, **kw)
+    calls: list[int] = []
+
+    def decline(*_args: int) -> None:
+        calls.append(1)
+        return None
+
+    def forbidden(*_args: int) -> None:
+        raise AssertionError("a declined source made a second native crossing")
+
+    monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_CERTIFIED_RADIX_WINDOW", "1")
+    monkeypatch.setattr(
+        open_h_pair,
+        "reflected_multiply_module",
+        lambda: SimpleNamespace(
+            certified_real_radix_window=decline,
+            checked_radix_window=forbidden,
+        ),
+    )
+    assert radix_window.root_even_band(EOffset(), 4, 0, 6, **kw) == expected
+    assert calls == [1]
+
+
+@pytest.mark.parametrize(
+    "corruption", ("source", "action", "work", "source_cost", "source_counts")
+)
+def test_shared_real_source_rejects_tampered_proposals(
+    monkeypatch: pytest.MonkeyPatch,
+    corruption: str,
+) -> None:
+    source = EOffset(120)
+    charges: list[int] = []
+    encoded = certified_scaled_floor(source, 7, 4096, charges.append, radix=10)
+    calls = install_window_probe(monkeypatch, corruption)
+    incumbent = cast(SimpleNamespace, vars(open_h_pair)["reflected_multiply_module"]())
+
+    def proposal(*_args: int) -> tuple[object, ...]:
+        packet = list(incumbent.checked_radix_window(encoded, 10, 2, 10, 2))
+        if sys.version_info < (3, 13):
+            packet[6] = 1
+        return (
+            *packet,
+            sum(charges) + int(corruption == "source_cost"),
+            1,
+            6,
+            1,
+            2,
+            0,
+            0 if corruption == "source_counts" else 1,
+            0,
+        )
+
+    with pytest.raises(ValueError, match="(?:checked radix window|native real)"):
+        open_h_pair.checked_real_radix_window(
+            0, 120, 0, 1, 10, 7, 2, 10, encoded, sum(charges), proposal, 2
+        )
+    assert len(calls) == 1
+
+
+def test_shared_real_source_work_preflight_keeps_incumbent(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    source = EOffset(120)
+    kw = dict(max_steps=4, max_state_bits=4096, max_work=1000, radix=10, multiplier=2)
+    monkeypatch.delenv(
+        "NUMBER_COMPILER_EXPERIMENTAL_CERTIFIED_RADIX_WINDOW", raising=False
+    )
+    expected = radix_window.root_even_band(source, 4, 0, 6, **kw)
+    calls: list[str] = []
+
+    def real(*_args: int) -> None:
+        calls.append("real")
+        return None
+
+    def generic(*_args: int) -> None:
+        calls.append("generic")
+        return None
+
+    monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_CERTIFIED_RADIX_WINDOW", "1")
+    monkeypatch.setattr(
+        open_h_pair,
+        "reflected_multiply_module",
+        lambda: SimpleNamespace(
+            certified_real_radix_window=real,
+            checked_radix_window=generic,
+        ),
+    )
+    assert radix_window.root_even_band(source, 4, 0, 6, **kw) == expected
+    assert calls == ["generic"]

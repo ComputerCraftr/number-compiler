@@ -23,7 +23,7 @@ def test_native_e_enclosure_and_charge(tmp_path: Path) -> None:
         includes=(root / "src/number_compiler/kernels/native_common",),
     )
     rows = output.splitlines()
-    assert len(rows) == 36
+    assert len(rows) == 52
     lower = sum((Fraction(1, factorial(k)) for k in range(81)), Fraction())
     upper = lower + Fraction(1, 80 * factorial(80))
     for row in rows:

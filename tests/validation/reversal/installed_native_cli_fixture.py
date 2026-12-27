@@ -138,6 +138,7 @@ def certified_window_work(
         assert_owned_module(owned, module)
     window = getattr(module, "checked_radix_window", None)
     pi_window = getattr(module, "pi_radix_window", None)
+    real_window = getattr(module, "certified_real_radix_window", None)
     if args[:1] == ["--tamper-pi-source"]:
         del args[0]
         if module is None or not callable(pi_window):
@@ -161,15 +162,19 @@ def certified_window_work(
         certified_scaled_floor.__code__,
         vars(radix_window)["_root_decimal_floor"].__code__,
     )
-    work = dict(floors=0, entries=0, pi_entries=0, accepted=0, local=0)
+    work = dict(floors=0, entries=0, pi_entries=0, real_entries=0, accepted=0, local=0)
 
     def profile(frame: FrameType, event: str, value: object) -> None:
         if event == "call" and frame.f_code in floors:
             work["floors"] += 1
-        elif event == "c_call" and (value is window or value is pi_window):
+        elif event == "c_call" and (
+            value is window or value is pi_window or value is real_window
+        ):
             work["entries"] += 1
             if value is pi_window:
                 work["pi_entries"] += 1
+            if value is real_window:
+                work["real_entries"] += 1
         elif event == "c_call" and value is local:
             work["local"] += 1
         elif (
@@ -178,6 +183,7 @@ def certified_window_work(
             in (
                 open_h_pair.checked_radix_window.__code__,
                 open_h_pair.checked_pi_radix_window.__code__,
+                open_h_pair.checked_real_radix_window.__code__,
             )
             and value is not None
         ):

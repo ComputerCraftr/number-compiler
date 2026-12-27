@@ -9,6 +9,7 @@ from number_compiler.kernels import reflected_multiply_module
 OpenHAction = Callable[[bytes, int, int, bool], object]
 CheckedRadixAction = Callable[[int, int, int, int], object]
 PiRadixAction = Callable[[int, int, int, int, int], object]
+RealRadixAction = Callable[[int, int, int, int, int, int, int, int, int], object]
 
 
 def resolve_open_h_pair() -> OpenHAction | None:
@@ -27,6 +28,12 @@ def resolve_pi_radix_window() -> PiRadixAction | None:
     """Resolve the native pi issuer; Python remains the source authority."""
     action = getattr(reflected_multiply_module(), "pi_radix_window", None)
     return cast(PiRadixAction, action) if callable(action) else None
+
+
+def resolve_real_radix_window() -> RealRadixAction | None:
+    """Resolve the optional shared e/affine issuer, without source authority."""
+    action = getattr(reflected_multiply_module(), "certified_real_radix_window", None)
+    return cast(RealRadixAction, action) if callable(action) else None
 
 
 def checked_pi_radix_window(
@@ -50,13 +57,130 @@ def checked_pi_radix_window(
             offset, radix, exponent, multiplier, width, temporal_pairs
         )
     )
+    return _checked_source_packet(
+        packet,
+        encoded,
+        radix,
+        multiplier,
+        width,
+        source_cost,
+        temporal_pairs,
+        packed_check,
+        "pi",
+    )
+
+
+def real_source_work_bound(kind: int, radix: int, exponent: int) -> int:
+    """Bound native limb work before an optional shared real-source call."""
+    if kind == 0:
+        # At most 64 factorial stages; each division has six 32-bit chunks,
+        # and each small multiplication touches three bounded limbs.
+        stages = 64
+        divisors = stages * (stages - 1) // 2
+        multiplications = (stages + 1) * exponent + divisors + 4 * stages + 1
+        return 6 * (divisors + exponent) + 3 * multiplications + 12 * stages
+    if kind == 1:
+        # Root digit trials are bounded by the radix; include three-limb
+        # scale/decode work and the four-trial integer anchor.
+        return 8 * exponent + 6 * radix * exponent + 9 * (exponent + 1) + 16
+    raise ValueError("unsupported real source kind")
+
+
+def checked_real_radix_window(
+    kind: int,
+    a: int,
+    c: int,
+    d: int,
+    radix: int,
+    exponent: int,
+    multiplier: int,
+    width: int,
+    encoded: int,
+    source_cost: int,
+    action: RealRadixAction,
+    temporal_pairs: int = 1,
+    *,
+    packed_check: bool = False,
+) -> tuple[int, ...] | None:
+    """Check a shared native real proposal against its independently issued floor."""
+    packet = action(kind, a, c, d, radix, exponent, multiplier, width, temporal_pairs)
     if packet is None:
         return None
     if type(packet) is not tuple:
-        raise ValueError("invalid native pi window response")
+        raise ValueError("invalid native real window response")
+    fields = cast(tuple[object, ...], packet)
+    if len(fields) != 15:
+        raise ValueError("invalid native real window response")
+    refinements, steps, trials, operations, anchors = fields[10:]
+    if (
+        type(refinements) is not int
+        or refinements != 1
+        or type(steps) is not int
+        or type(trials) is not int
+        or type(operations) is not int
+        or type(anchors) is not int
+        or (
+            kind == 0
+            and not (
+                2 <= steps <= 64
+                and trials == 0
+                and 1 <= operations <= 100_000
+                and anchors == 0
+            )
+        )
+        or (
+            kind == 1
+            and not (
+                steps == exponent
+                and steps <= trials <= radix * steps
+                and operations == 8 * steps + 6 * trials
+                and anchors == 4
+            )
+        )
+        or kind not in (0, 1)
+    ):
+        raise ValueError("invalid native real source accounting")
+    chunks = fields[9]
+    if type(chunks) is not int:
+        raise ValueError("invalid native real source accounting")
+    actual_work = (
+        chunks + 3 * operations + 12 * steps
+        if kind == 0
+        else chunks + operations + 3 * (exponent + 1) + anchors
+    )
+    if actual_work > real_source_work_bound(kind, radix, exponent):
+        raise ValueError("invalid native real source accounting")
+    return _checked_source_packet(
+        fields[:10],
+        encoded,
+        radix,
+        multiplier,
+        width,
+        source_cost,
+        temporal_pairs,
+        packed_check,
+        "real",
+    )
+
+
+def _checked_source_packet(
+    packet: object,
+    encoded: int,
+    radix: int,
+    multiplier: int,
+    width: int,
+    source_cost: int,
+    temporal_pairs: int,
+    packed_check: bool,
+    label: str,
+) -> tuple[int, ...] | None:
+    if packet is None:
+        return None
+    if type(packet) is not tuple:
+        raise ValueError(f"invalid native {label} window response")
     fields = cast(tuple[object, ...], packet)
     if len(fields) != 10:
-        raise ValueError("invalid native pi window response")
+        raise ValueError(f"invalid native {label} window response")
     cost, divisions, chunks = fields[7:]
     if (
         type(cost) is not int
@@ -66,7 +190,7 @@ def checked_pi_radix_window(
         or type(chunks) is not int
         or chunks != 6 * divisions
     ):
-        raise ValueError("invalid native pi source work")
+        raise ValueError(f"invalid native {label} source work")
     return _check_window(
         encoded,
         radix,

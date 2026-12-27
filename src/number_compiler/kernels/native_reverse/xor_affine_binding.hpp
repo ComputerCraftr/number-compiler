@@ -2,16 +2,12 @@
 #define NUMBER_COMPILER_NATIVE_REVERSE_XOR_AFFINE_BINDING_HPP
 
 #include "../native_common/certified_affine_root.hpp"
-#include "../native_common/certified_root.hpp"
 #include "xor_rational_query.hpp"
 #include <Python.h>
-#include <algorithm>
 #include <array>
-#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <exception>
-#include <initializer_list>
 
 namespace xor_affine_binding {
 template <auto build_bands, auto translate_error>
@@ -35,30 +31,18 @@ PyObject *call(PyObject * /*unused*/, PyObject *args) {
         }
     }
     const auto offset = values[0], radicand = values[1], divisor = values[2];
-    if (offset > 15U || radicand == 0U || radicand > 255U || divisor == 0U ||
-        divisor > 15U || values[3] == 0U || values[3] > 20U ||
-        values[4] == 0U || values[4] > 24U || values[5] < 8U ||
-        values[5] > 512U || (values[6] != 2U && values[6] != 3U)) {
+    if (values[3] == 0U || values[3] > 20U || values[4] == 0U ||
+        values[4] > 24U || values[5] < 8U || values[5] > 512U ||
+        (values[6] != 2U && values[6] != 3U)) {
         Py_RETURN_NONE;
     }
     using namespace number_compiler::native;
-    certified_root::Context root{static_cast<unsigned>(radicand), 1U, 0U};
-    unsigned anchor = 0;
-    if (!certified_root::small_sqrt(root, root.numerator, anchor) ||
-        static_cast<unsigned long>(anchor) * anchor == radicand) {
+    certified_affine_root::Context context{};
+    if (!certified_affine_root::initialize(context, offset, radicand, divisor,
+                                           8U)) {
         Py_RETURN_NONE;
     }
-    root.whole = anchor;
-    const auto bits = static_cast<unsigned>(
-        std::bit_width(std::max({offset, radicand, divisor, 1UL})));
-    const auto whole = static_cast<unsigned>((offset + anchor) / divisor);
-    certified_affine_root::Context context{
-        root,
-        static_cast<unsigned>(offset),
-        static_cast<unsigned>(divisor),
-        bits,
-        whole,
-    };
+    const auto whole = context.whole;
     std::array<std::uint8_t, xor_rational_query::max_digits> digits{};
     if (!certified_affine_root::refine(&context, 0U, digits)) {
         Py_RETURN_NONE;

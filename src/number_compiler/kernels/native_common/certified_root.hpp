@@ -118,10 +118,10 @@ inline bool root_digit(Context &context) {
     return false;
 }
 
-inline bool refine(void *opaque, unsigned target,
-                   std::array<std::uint8_t, 32> &digits) {
+inline bool refine_exact(void *opaque, unsigned target,
+                         std::array<std::uint8_t, 32> &digits) {
     auto &context = *static_cast<Context *>(opaque);
-    if (target != 8U && target != 16U && target != 32U) {
+    if (target == 0U || target > 32U) {
         return false;
     }
     if (context.precision == 0U) {
@@ -141,5 +141,12 @@ inline bool refine(void *opaque, unsigned target,
     return true;
 }
 
+inline bool refine(void *opaque, unsigned target,
+                   std::array<std::uint8_t, 32> &digits) {
+    if (target != 8U && target != 16U && target != 32U) {
+        return false;
+    }
+    return refine_exact(opaque, target, digits);
+}
 } // namespace number_compiler::native::certified_root
 #endif

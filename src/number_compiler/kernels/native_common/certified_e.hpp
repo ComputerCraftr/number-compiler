@@ -6,7 +6,6 @@
 #include <bit>
 #include <cstddef>
 #include <cstdint>
-#include <initializer_list>
 #include <limits>
 #include <span>
 
@@ -22,6 +21,7 @@ struct Context {
     certified_pi::Stats stats{};
     std::array<bool, 33> present{};
     std::array<unsigned, 33> costs{};
+    std::array<certified_pi::Word, 33> floors{};
     std::array<std::array<std::uint8_t, 32>, 33> digits{};
 };
 
@@ -35,11 +35,11 @@ inline bool less(const certified_pi::Word &left,
     return false;
 }
 
-inline bool refine(void *opaque, unsigned target,
-                   std::array<std::uint8_t, 32> &digits) {
+inline bool refine_exact(void *opaque, unsigned target,
+                         std::array<std::uint8_t, 32> &digits) {
     auto &context = *static_cast<Context *>(opaque);
     if (context.offset > 4095U || context.radix < 2U || context.radix > 16U ||
-        (target != 0U && target != 8U && target != 16U && target != 32U)) {
+        target > 32U) {
         return false;
     }
     if (context.present[target]) {
@@ -121,13 +121,14 @@ inline bool refine(void *opaque, unsigned target,
         multiplications += 2U;
     }
     std::array<std::uint8_t, 32> proposal{};
+    const auto issued_floor = floor;
     certified_pi::extract_digits(
         floor, context.radix, std::span<std::uint8_t>(proposal.data(), target),
         stats);
     if (floor != certified_pi::Word{context.offset + 2U, 0U, 0U}) {
         return false;
     }
-    for (unsigned previous : {8U, 16U, 32U}) {
+    for (unsigned previous = 1U; previous <= 32U; ++previous) {
         if (context.present[previous]) {
             const unsigned shared = previous < target ? previous : target;
             for (unsigned index = 0; index < shared; ++index) {
@@ -151,10 +152,18 @@ inline bool refine(void *opaque, unsigned target,
     context.source_cost = cost;
     context.costs[target] = cost;
     context.present[target] = true;
+    context.floors[target] = issued_floor;
     context.digits[target] = proposal;
     ++context.refinements;
     digits = proposal;
     return true;
+}
+inline bool refine(void *opaque, unsigned target,
+                   std::array<std::uint8_t, 32> &digits) {
+    if (target != 0U && target != 8U && target != 16U && target != 32U) {
+        return false;
+    }
+    return refine_exact(opaque, target, digits);
 }
 inline unsigned cost(void *opaque) {
     return static_cast<Context *>(opaque)->source_cost;

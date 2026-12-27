@@ -12,7 +12,9 @@ from number_compiler.arithmetic.contracts.input_validation import require_intege
 from number_compiler.arithmetic.fields.certified_floor_cache import PiFloorCheck
 from number_compiler.arithmetic.fields.certified_pi import PiOffset
 from number_compiler.arithmetic.fields.certified_real import (
+    AffineRoot,
     CertifiedReal,
+    EOffset,
     certified_scaled_floor,
     source_bits,
 )
@@ -215,7 +217,7 @@ def root_even_band(
     spent = width + pairs * (count + pairs - 1)
     if spent > max_work:
         raise BudgetExhausted(f"{label} dependency window exceeds the radix work limit")
-    pi_source_cost = 0
+    source_cost = 0
     if isinstance(radicand, CertifiedReal):
 
         def charge(units: int) -> None:
@@ -226,16 +228,16 @@ def root_even_band(
                 )
             spent += units
 
+        source_before = spent
         if type(radicand) is PiOffset:
-            source_before = spent
             encoded = PiFloorCheck(radicand, max_state_bits, radix=radix).read(
                 radicand, max(0, exponent), max_state_bits, charge, radix=radix
             )
-            pi_source_cost = spent - source_before
         else:
             encoded = certified_scaled_floor(
                 radicand, max(0, exponent), max_state_bits, charge, radix=radix
             )
+        source_cost = spent - source_before
         if exponent < 0:
             power = -exponent
             if power >= encoded.bit_length():
@@ -276,7 +278,9 @@ def root_even_band(
                 )
 
                 proposed_work = packed_window_work(width, pairs)
-                source_recheck = pi_source_cost if type(radicand) is PiOffset else 0
+                source_recheck = (
+                    source_cost if isinstance(radicand, CertifiedReal) else 0
+                )
                 if (
                     4 * width + 4 <= max_state_bits
                     and proposed_work <= max_work - spent - native_work - source_recheck
@@ -287,7 +291,7 @@ def root_even_band(
                 if (
                     0 <= exponent <= 32
                     and radicand.offset <= 4095
-                    and pi_source_cost + native_work <= max_work - spent
+                    and source_cost + native_work <= max_work - spent
                 ):
                     from number_compiler.sequences.double_reverse.open_h_pair import (
                         checked_pi_radix_window,
@@ -296,7 +300,7 @@ def root_even_band(
 
                     pi_action = resolve_pi_radix_window()
                     if pi_action is not None:
-                        spent += pi_source_cost + native_work + packed_work
+                        spent += source_cost + native_work + packed_work
                         result = checked_pi_radix_window(
                             radicand.offset,
                             radix,
@@ -304,7 +308,7 @@ def root_even_band(
                             multiplier,
                             width,
                             encoded,
-                            pi_source_cost,
+                            source_cost,
                             pi_action,
                             pairs,
                             packed_check=packed_check,
@@ -312,12 +316,57 @@ def root_even_band(
                         if result is not None:
                             return result
             else:
+                descriptor: tuple[int, int, int, int] | None = None
+                if 0 <= exponent <= 32:
+                    if type(radicand) is EOffset and radicand.offset <= 4095:
+                        descriptor = (0, radicand.offset, 0, 1)
+                    elif (
+                        type(radicand) is AffineRoot
+                        and radicand.b == 1
+                        and radicand.a <= 15
+                        and radicand.c <= 255
+                        and radicand.d <= 15
+                    ):
+                        descriptor = (1, radicand.a, radicand.c, radicand.d)
+                attempted_source = False
+                if descriptor is not None:
+                    from number_compiler.sequences.double_reverse.open_h_pair import (
+                        checked_real_radix_window,
+                        real_source_work_bound,
+                        resolve_real_radix_window,
+                    )
+
+                    extra_work = real_source_work_bound(descriptor[0], radix, exponent)
+                    available = max_work - spent - source_cost - native_work
+                    if packed_work > available - extra_work:
+                        packed_check = False
+                        packed_work = 0
+                    real_action = (
+                        resolve_real_radix_window() if extra_work <= available else None
+                    )
+                    if real_action is not None:
+                        attempted_source = True
+                        spent += source_cost + native_work + packed_work + extra_work
+                        result = checked_real_radix_window(
+                            *descriptor,
+                            radix,
+                            exponent,
+                            multiplier,
+                            width,
+                            encoded,
+                            source_cost,
+                            real_action,
+                            pairs,
+                            packed_check=packed_check,
+                        )
+                        if result is not None:
+                            return result
                 from number_compiler.sequences.double_reverse.open_h_pair import (
                     checked_radix_window,
                     resolve_checked_radix_window,
                 )
 
-                action = resolve_checked_radix_window()
+                action = None if attempted_source else resolve_checked_radix_window()
                 if action is not None:
                     spent += native_work + packed_work
                     result = checked_radix_window(
