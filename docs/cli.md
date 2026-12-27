@@ -118,6 +118,21 @@ canonical reverse-add expansion. For example, after two ticks `8/7` reaches
 number-compiler reverse-add --seed 8/7 --nth 2 --spatial-band-start -1 --spatial-band-count 6 --format json
 ```
 
+In base 2, integer reverse/add can jump over four-tick returns after
+checking all four additions on runs whose lengths depend on a common
+parameter. Discovery for short seeds charges up to 640 physical steps
+when the certificate fits, with the original 64-step search otherwise.
+Failure to certify a return keeps the ordinary executor. For periodic
+binary rationals at 128 ticks or more, the exact endpoint can use a
+contracting cycle when the residue, width phase and every carry guard
+close. Fractional-only bands use the same guard and compute the residue
+without constructing the whole part. Both paths retain the endpoint size cap.
+
+```sh
+number-compiler reverse-add --base 2 --seed 16 --nth 1000 --output-base 2
+number-compiler reverse-add --base 2 --seed 56/55 --nth 256 --format json
+```
+
 For a repeating rational, `--backward-source inverse_residue` explicitly
 selects the usual periodic reversal. It requires a nonterminating period.
 Omitting the option keeps both terminating and repeating rational behavior.

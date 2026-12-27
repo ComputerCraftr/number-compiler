@@ -13,9 +13,18 @@ from importlib import import_module
 from typing import Protocol, cast
 
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
+from number_compiler.arithmetic.fields.bit_reversal import (
+    reverse_dense_bits as _reflect,
+)
 from number_compiler.kernels import native_reverse_enabled
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.metric_keys import reverse_add as keys
+from number_compiler.sequences.reverse_add.admission.binary_core_phase import (
+    CORE_CERTIFICATE_NODES,
+    BinaryCorePhase,
+    core_candidate,
+    recognize_core,
+)
 from number_compiler.sequences.reverse_add.admission.binary_phase import (
     BinaryPhase,
     admit,
@@ -43,7 +52,7 @@ def native_kernel() -> _Native | None:
 @dataclass(frozen=True, slots=True)
 class SmallRadixImage:
     base: int
-    phase: BinaryPhase | None = None
+    phase: BinaryPhase | BinaryCorePhase | None = None
     digits: bytes | None = None
 
     def __post_init__(self) -> None:
@@ -52,7 +61,7 @@ class SmallRadixImage:
         if self.phase is not None:
             if (
                 self.base != 2
-                or type(self.phase) is not BinaryPhase
+                or type(self.phase) not in (BinaryPhase, BinaryCorePhase)
                 or self.digits is not None
             ):
                 raise ValueError("invalid binary phase image")
@@ -76,7 +85,11 @@ class SmallRadixImage:
     @property
     def retained_words(self) -> int:
         return (
-            4 + (self.phase.k.bit_length() + 63) // 64
+            (
+                self.phase.retained_words
+                if isinstance(self.phase, BinaryCorePhase)
+                else 4 + (self.phase.k.bit_length() + 63) // 64
+            )
             if self.phase is not None
             else 4 + (len(cast(bytes, self.digits)) + 7) // 8
         )
@@ -105,17 +118,6 @@ class SmallRadixImage:
         for d in reversed(cast(bytes, self.digits)):
             result = (result * self.base + d) % modulus
         return result
-
-
-# Bytewise reflection of the bitplane, not a per-bit Python loop.
-_BIT_REVERSE = bytes(int(f"{i:08b}"[::-1], 2) for i in range(256))
-
-
-def _reflect(p: int, width: int) -> int:
-    n = (width + 7) // 8
-    return int.from_bytes(
-        p.to_bytes(n, "little").translate(_BIT_REVERSE)[::-1], "little"
-    ) >> (8 * n - width)
 
 
 def portable_advance(
@@ -184,6 +186,9 @@ def advance(
             raise ValueError("small radix source changed")
         if source.phase is not None:
             ledger.bump(keys.REVERSE_SMALL_RADIX_BINARY_POWERED_PUBLICATIONS)
+            if isinstance(source.phase, BinaryCorePhase):
+                with ledger.reservation(scratch_owner, nodes=CORE_CERTIFICATE_NODES):
+                    return receive(SmallRadixImage(base, source.phase.jump(steps)))
             return receive(SmallRadixImage(base, source.phase.jump(steps)))
         source = cast(bytes, source.digits)
     if len(source) == 1 and source[0] == 0:
@@ -202,9 +207,44 @@ def advance(
             x = 0
             for d in reversed(source):
                 x = (x << 1) | d
-            prefix = min(64, steps)
+            # Keep the original 64-row fallback when the extra symbolic
+            # certificate cannot be funded before it is constructed.
+            funded_core = (
+                ledger.max_nodes is None
+                or ledger.nodes + CORE_CERTIFICATE_NODES <= ledger.max_nodes
+            )
+            prefix = min(640 if funded_core else 64, steps)
             words = full = births = 0
             phase = None
+
+            def record_entry(rows: int) -> None:
+                ledger.bump(keys.REVERSE_SMALL_RADIX_BINARY_ENTRY_ROWS, rows)
+                ledger.bump(keys.REVERSE_SMALL_RADIX_PHYSICAL_ROWS, rows)
+                ledger.bump(keys.REVERSE_SMALL_RADIX_PORTABLE_WORD_EQUIVALENTS, words)
+                ledger.bump(keys.REVERSE_SMALL_RADIX_FULL_WORD_COLUMNS, 64 * full)
+                ledger.bump(keys.REVERSE_SMALL_RADIX_BIRTHS, births)
+
+            def publish_core(value: int, elapsed: int) -> SmallRadixImage | None:
+                if core_candidate(value) is None:
+                    return None
+                if (
+                    ledger.max_nodes is not None
+                    and ledger.nodes + CORE_CERTIFICATE_NODES > ledger.max_nodes
+                ):
+                    return None
+                with ledger.reservation(scratch_owner, nodes=CORE_CERTIFICATE_NODES):
+                    core_phase = recognize_core(value)
+                    if core_phase is None:
+                        return None
+                    record_entry(elapsed)
+                    ledger.bump(keys.REVERSE_SMALL_RADIX_BINARY_POWERED_PUBLICATIONS)
+                    return receive(
+                        SmallRadixImage(base, core_phase.jump(steps - elapsed))
+                    )
+
+            initial = publish_core(x, 0)
+            if initial is not None:
+                return initial
             for entry_step in range(1, prefix + 1):
                 width = x.bit_length()
                 x = x + _reflect(x, width)
@@ -215,11 +255,10 @@ def advance(
                 if phase is not None:
                     prefix = entry_step
                     break
-            ledger.bump(keys.REVERSE_SMALL_RADIX_BINARY_ENTRY_ROWS, prefix)
-            ledger.bump(keys.REVERSE_SMALL_RADIX_PHYSICAL_ROWS, prefix)
-            ledger.bump(keys.REVERSE_SMALL_RADIX_PORTABLE_WORD_EQUIVALENTS, words)
-            ledger.bump(keys.REVERSE_SMALL_RADIX_FULL_WORD_COLUMNS, 64 * full)
-            ledger.bump(keys.REVERSE_SMALL_RADIX_BIRTHS, births)
+                core_image = publish_core(x, entry_step)
+                if core_image is not None:
+                    return core_image
+            record_entry(prefix)
             if phase is not None:
                 ledger.bump(keys.REVERSE_SMALL_RADIX_BINARY_POWERED_PUBLICATIONS)
                 return receive(SmallRadixImage(base, phase.jump(steps - prefix)))

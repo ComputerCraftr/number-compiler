@@ -8,6 +8,15 @@ from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from itertools import groupby, repeat
 
+
+def iter_binary_digits(runs: Sequence[tuple[int, int]]) -> Iterator[int]:
+    for bit, count in reversed(runs):
+        while count:  # Only when actual expanded output is demanded.
+            chunk = min(count, 1 << 30)
+            yield from repeat(bit, chunk)
+            count -= chunk
+
+
 # Exact observations of the common modular action. Columns are u,v,w,1.
 PORT_NAMES = (
     "source",
@@ -137,11 +146,7 @@ class BinaryPhase:
         raise AssertionError("binary grammar width mismatch")
 
     def iter_digits(self) -> Iterator[int]:
-        for bit, count in reversed(self.runs()):
-            while count:  # Only when actual expanded output is demanded.
-                chunk = min(count, 1 << 30)
-                yield from repeat(bit, chunk)
-                count -= chunk
+        return iter_binary_digits(self.runs())
 
     def modular_action(self, modulus: int) -> BinaryMooreAction:
         if type(modulus) is not int or modulus < 1:
