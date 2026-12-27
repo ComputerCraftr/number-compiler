@@ -5,7 +5,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 
-from number_compiler.arithmetic.automata.lucas_rank import MaskedFace
+from number_compiler.arithmetic.automata.lucas_rank import (
+    MaskedFace,
+    iter_lucas_fermat_indices,
+)
 from number_compiler.sequences.power_numbers.numbers import FermatNumberSpec
 
 if TYPE_CHECKING:
@@ -51,8 +54,9 @@ def lucas_word_primality(
     index = face.free
     if not index:
         return LucasWordPrimality(face, "unit", "empty-factor-product", offset=offset)
-    first = (index & -index).bit_length() - 1
-    fermat_index = first + offset
+    fermat_index = next(
+        iter_lucas_fermat_indices(face, offset=offset, max_indices=index.bit_count())
+    )
     if index & (index - 1):
         return LucasWordPrimality(
             face,

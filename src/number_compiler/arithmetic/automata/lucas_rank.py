@@ -6,6 +6,7 @@ transient receiving query, never an identifier or an occurrence certificate.
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 
 
@@ -97,6 +98,33 @@ class MaskedFace:
             else 0
             for residue in range(period)
         )
+
+
+def iter_lucas_fermat_indices(
+    face: MaskedFace, *, offset: int, max_indices: int
+) -> Iterator[int]:
+    """Iterate source-selected Fermat labels in order, without a Lucas row.
+
+    The caller supplies the independent unshifted face and the Rule60/90
+    spacing offset. The finite label count is admitted before iteration.
+    """
+    if type(face) is not MaskedFace or face.fixed:
+        raise ValueError("Lucas source requires an unshifted masked face")
+    if type(offset) is not int or offset not in (0, 1):
+        raise ValueError("Lucas spacing offset must be 0 or 1")
+    if type(max_indices) is not int or max_indices < 0:
+        raise ValueError("Lucas label budget must be a nonnegative exact integer")
+    if face.free.bit_count() > max_indices:
+        raise ValueError("Lucas label budget exceeded")
+
+    def labels() -> Iterator[int]:
+        remaining = face.free
+        while remaining:
+            bit = remaining & -remaining
+            yield bit.bit_length() - 1 + offset
+            remaining ^= bit
+
+    return labels()
 
 
 def rule90_source_point(face: MaskedFace, bit: int) -> int:

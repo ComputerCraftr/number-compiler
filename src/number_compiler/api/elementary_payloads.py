@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 
 from number_compiler.arithmetic.automata.lucas_rank import (
     MaskedFace,
+    iter_lucas_fermat_indices,
     rule90_source_point,
 )
 from number_compiler.arithmetic.contracts.exact_tree_context import source_reads_only
@@ -90,12 +91,11 @@ class LucasWordPayload:
         max_bits = require_integer(max_bits, "output bit cap", 0)
         if self.estimated_bit_length > max_bits:
             raise ValueError("Lucas word exceeds output bit cap")
-        remaining = self.index
         product = 1
-        while remaining:
-            bit = remaining & -remaining
-            product *= 1 + (1 << (self.spacing * bit))
-            remaining ^= bit
+        for label in iter_lucas_fermat_indices(
+            self.face, offset=self.spacing - 1, max_indices=self.index.bit_count()
+        ):
+            product *= 1 + (1 << (1 << label))
         return product
 
 

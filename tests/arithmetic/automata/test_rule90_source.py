@@ -62,3 +62,20 @@ def test_window_refuses_before_visiting_points(monkeypatch: pytest.MonkeyPatch) 
         rule90_source_window(MaskedFace(2, 1), 0, 1, max_bits=1)
     with pytest.raises(ValueError, match="invalid"):
         rule90_source_window(MaskedFace(7), True, 1, max_bits=1)
+
+
+def test_forward_fermat_labels_are_ordered_and_bounded() -> None:
+    from number_compiler.arithmetic.automata.lucas_rank import iter_lucas_fermat_indices
+
+    face = MaskedFace((1 << 9) | (1 << 4) | 1)
+    assert tuple(iter_lucas_fermat_indices(face, offset=0, max_indices=3)) == (0, 4, 9)
+    assert tuple(iter_lucas_fermat_indices(face, offset=1, max_indices=3)) == (1, 5, 10)
+    assert (
+        tuple(iter_lucas_fermat_indices(MaskedFace(0), offset=1, max_indices=0)) == ()
+    )
+    with pytest.raises(ValueError, match="budget exceeded"):
+        iter_lucas_fermat_indices(face, offset=1, max_indices=2)
+    with pytest.raises(ValueError, match="unshifted"):
+        iter_lucas_fermat_indices(MaskedFace(2, 1), offset=1, max_indices=3)
+    with pytest.raises(ValueError, match="offset"):
+        iter_lucas_fermat_indices(face, offset=True, max_indices=3)

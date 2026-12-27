@@ -360,3 +360,24 @@ def test_symbolic_projective_period_matches_literal_primitive_return() -> None:
             with pytest.raises(BlockContextBudgetExceeded):
                 settled_lucas_period(cut, cut, width, ledger, max_work=result.work - 1)
             assert ledger.nodes == ledger.entries == 0
+
+
+def test_known_pow5_source_keeps_selected_rule90_labels_and_cf_order() -> None:
+    from number_compiler.arithmetic.automata.lucas_rank import iter_lucas_fermat_indices
+    from number_compiler.arithmetic.fields.dyadic_unit_phase import DyadicUnitPhase
+    from number_compiler.sequences.antihydra.mahler_cf_dyadic_inlet import (
+        SettledPow5Inlet,
+    )
+
+    face = MaskedFace(5)
+    labels = tuple(iter_lucas_fermat_indices(face, offset=1, max_indices=2))
+    assert labels == (1, 3)
+    source = SettledPow5Inlet(11, 8)
+    assert source.unit == DyadicUnitPhase.from_exponent(5, 3, 8).multiplier
+    ledger = ResourceLedger()
+    owner = ledger.register("test-forward-phase", "observer-scratch")
+    with LedgerReservation(ledger, owner) as scratch:
+        result = source.lucas_projective_defect(4, (0, 1), face, scratch, max_work=4096)
+    assert result.parity_mask == literal_projective_mask(8, 4, (0, 1), face)
+    assert 0 < result.work <= 4096
+    assert ledger.nodes == ledger.entries == 0
