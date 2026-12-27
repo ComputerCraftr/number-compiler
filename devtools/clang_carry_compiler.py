@@ -200,6 +200,23 @@ def capture_xor_binding(compiler: Path, directory: Path, args: list[str]) -> int
         ]
     )
     caller = select_xor_namespace(caller_ast)
+    seam = {}
+    for name, selector in (
+        ("issue", "xor_rational_query::issue_source"),
+        ("band", "xor_rational_query::Source::band"),
+    ):
+        raw = run(
+            [
+                str(compiler),
+                *inspect,
+                "-fsyntax-only",
+                "-Xclang",
+                "-ast-dump=json",
+                "-Xclang",
+                f"-ast-dump-filter={selector}",
+            ]
+        )
+        seam[name] = json.loads(raw)
     completed = subprocess.run([str(compiler), *args], check=False)
     if completed.returncode:
         return completed.returncode
@@ -234,6 +251,7 @@ def capture_xor_binding(compiler: Path, directory: Path, args: list[str]) -> int
             "predefined_macros": macros.decode("utf-8"),
             "xor_one_row_ast": tree,
             "xor_caller_ast": caller,
+            "xor_seam_ast": seam,
             "dependencies": files,
             "object": str(obj),
             "object_sha256": hashlib.sha256(obj.read_bytes()).hexdigest(),

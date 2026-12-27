@@ -16,6 +16,7 @@ from tests.support.native_cpp import clang_ast, require_clangxx
 
 _SOURCE = "src/number_compiler/kernels/native_reverse/bindings.cpp"
 _HEADER = "src/number_compiler/kernels/native_reverse/octal_word_action.hpp"
+_QUERY = "src/number_compiler/kernels/native_reverse/xor_rational_query.hpp"
 
 
 def _sha(data: bytes) -> str:
@@ -81,11 +82,19 @@ def test_xor_binding_join_rejects_tampering(
         ),
         "xor_one_row_ast": tree,
         "xor_caller_ast": clang_ast("octal_word", source=_HEADER, cwd=root),
+        "xor_seam_ast": {
+            "issue": clang_ast(
+                "xor_rational_query::issue_source", source=_QUERY, cwd=root
+            ),
+            "band": clang_ast(
+                "xor_rational_query::Source::band", source=_QUERY, cwd=root
+            ),
+        },
         "object": str(obj),
         "object_sha256": _sha(obj.read_bytes()),
         "dependencies": [
             {"path": str(root / p), "sha256": _sha((root / p).read_bytes())}
-            for p in (_SOURCE, _HEADER)
+            for p in (_SOURCE, _HEADER, _QUERY)
         ],
     }
     link = {
@@ -145,6 +154,15 @@ def test_xor_binding_join_rejects_tampering(
     del missing_caller["xor_caller_ast"]
     with pytest.raises(ValueError, match="caller typed AST"):
         verify(missing_caller, [link])
+    missing_seam = copy.deepcopy(record)
+    del missing_seam["xor_seam_ast"]
+    with pytest.raises(ValueError, match="seam typed AST"):
+        verify(missing_seam, [link])
+    modified_seam = copy.deepcopy(record)
+    body = modified_seam["xor_seam_ast"]["issue"]["inner"][-1]["inner"]
+    body[12]["inner"][2]["inner"][4]["inner"][0]["opcode"] = "=="
+    with pytest.raises(ValueError, match="comparison"):
+        verify(modified_seam, [link])
     modified = copy.deepcopy(record)
     modified["environment"]["SDKROOT"] = "/wrong/sdk"
     with pytest.raises(ValueError, match="environment changed"):
@@ -186,8 +204,12 @@ def test_xor_binding_join_rejects_tampering(
             "-o",
             str(retired_obj),
         ]
-        for item, path in zip(retired["dependencies"], (_SOURCE, _HEADER), strict=True):
+        for item, path in zip(
+            retired["dependencies"], (_SOURCE, _HEADER, _QUERY), strict=True
+        ):
             item["path"] = str(scratch / path)
+        for seam_ast in retired["xor_seam_ast"].values():
+            seam_ast["loc"]["file"] = str(scratch / _QUERY)
         retired["xor_one_row_ast"]["loc"]["file"] = str(scratch / _HEADER)
         retired["xor_one_row_ast"]["loc"]["includedFrom"] = {
             "file": str(scratch / _SOURCE)

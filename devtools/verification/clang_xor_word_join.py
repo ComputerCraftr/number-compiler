@@ -16,6 +16,7 @@ from devtools.checks.installed_distribution import wheel_package_bytes
 from devtools.verification.clang_carry_join import digest_bytes, git_source_bytes
 from devtools.verification.clang_carry_link import abi_options
 from devtools.verification.clang_xor_caller_ast import verify_xor_caller_ast
+from devtools.verification.clang_xor_seam import verify_xor_seam
 from devtools.verification.clang_xor_word_ast import (
     elaborate_octal_one_row,
     verify_octal_bit_width_qualification,
@@ -24,6 +25,7 @@ from number_compiler.kernels._native_build import CXX_STANDARD
 
 XOR_SOURCE = "src/number_compiler/kernels/native_reverse/bindings.cpp"
 XOR_HEADER = "src/number_compiler/kernels/native_reverse/octal_word_action.hpp"
+XOR_QUERY = "src/number_compiler/kernels/native_reverse/xor_rational_query.hpp"
 
 
 def normalize_xor_source_locations(tree: dict[str, Any], root: Path) -> dict[str, Any]:
@@ -211,6 +213,27 @@ def verify_xor_binding_capture(
     ):
         raise ValueError("XOR caller declaration header mismatch")
     verify_xor_caller_ast(caller, tree)
+    raw_seam: object = record.get("xor_seam_ast")
+    if not isinstance(raw_seam, dict):
+        raise ValueError("missing XOR seam typed AST")
+    seam_fields = cast(dict[str, object], raw_seam)
+    issue, band = seam_fields.get("issue"), seam_fields.get("band")
+    if not isinstance(issue, dict) or not isinstance(band, dict):
+        raise ValueError("missing XOR seam functions")
+    seam_issue = normalize_xor_source_locations(
+        cast(dict[str, Any], issue), capture_root
+    )
+    seam_band = normalize_xor_source_locations(cast(dict[str, Any], band), capture_root)
+    for function in (seam_issue, seam_band):
+        loc: object = function.get("loc")
+        if (
+            not isinstance(loc, dict)
+            or cast(dict[str, object], loc).get("file") != XOR_QUERY
+        ):
+            raise ValueError("XOR seam declaration header mismatch")
+    verify_xor_seam(
+        seam_issue, seam_band, git_source_bytes(repo, "show", f"{commit}:{XOR_QUERY}")
+    )
     location: object = tree.get("loc")
     if (
         not isinstance(location, dict)
@@ -256,7 +279,7 @@ def verify_xor_binding_capture(
         if actual != digest:
             raise ValueError("XOR dependency changed")
         entries.append((identity, actual))
-    if not {XOR_SOURCE, XOR_HEADER}.issubset(project):
+    if not {XOR_SOURCE, XOR_HEADER, XOR_QUERY}.issubset(project):
         raise ValueError("missing XOR source or header dependency")
     verify_octal_bit_width_qualification(
         tree, git_source_bytes(repo, "show", f"{commit}:{XOR_HEADER}")
@@ -339,6 +362,7 @@ def verify_xor_binding_capture(
         "wheel_member_sha256": link["output_sha256"],
         "ast": tree,
         "caller_ast": caller,
+        "seam_ast": {"issue": seam_issue, "band": seam_band},
         "hol_digits": terms[0],
         "hol_outlet": terms[1],
     }
