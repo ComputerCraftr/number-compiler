@@ -776,3 +776,103 @@ def test_timing_requests_retain_inputs_and_reject_other_references(
         manifest.write_text(json.dumps(command_case))
         with pytest.raises(ValueError, match="another receipt references"):
             retirement.snapshot(root, target)
+
+
+def test_standalone_failed_wheel_receipts_and_refusals(
+    historical_install: tuple[Path, Path, Path],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from devtools.maintenance import standalone_wheel_retirement as standalone
+
+    root, installed, _ = historical_install
+    run = installed.parents[8]
+    manifest = json.loads((run / "manifest.json").read_text())
+    source = manifest["git_source_before"]
+    subprocess.run(
+        [
+            "git",
+            "update-ref",
+            "refs/retention/source/" + source["git_commit"],
+            source["git_commit"],
+        ],
+        cwd=root,
+        check=True,
+    )
+    release = run / "package/checks/package_release"
+    release.mkdir(parents=True)
+    wheel = release / "number_compiler-1-py3-none-any.whl"
+    wheel.write_bytes(b"distinct generated wheel")
+    (release / "verification.json").write_text(
+        json.dumps(
+            {
+                "wheel": wheel.name,
+                "wheel_sha256": hashlib.sha256(wheel.read_bytes()).hexdigest(),
+            }
+        )
+    )
+    (run / "package.json").write_text(
+        json.dumps(
+            {
+                "outcome": "completed",
+                "child_returncode": 0,
+                "cleanup_confirmed": True,
+                "git_source_before": source,
+                "git_source_after": source,
+            }
+        )
+    )
+    pin = "refs/retention/source/" + source["git_commit"]
+    subprocess.run(["git", "update-ref", "-d", pin], cwd=root, check=True)
+    with pytest.raises(subprocess.CalledProcessError):
+        standalone.snapshot(root, wheel)
+    subprocess.run(
+        ["git", "update-ref", pin, source["git_commit"]], cwd=root, check=True
+    )
+    verification = release / "verification.json"
+    original_receipt = verification.read_text()
+    verification.write_text(json.dumps({"wheel": wheel.name, "wheel_sha256": "0" * 64}))
+    with pytest.raises(ValueError, match="verification receipt"):
+        standalone.snapshot(root, wheel)
+    verification.write_text(original_receipt)
+    elsewhere = root / "results/runs/20000101T000000Z-00000000000000000000000000000002"
+    elsewhere.mkdir(parents=True)
+    reference = elsewhere / "other.json"
+    reference.write_text(json.dumps({"wheel": str(wheel)}))
+    with pytest.raises(ValueError, match="references"):
+        standalone.snapshot(root, wheel)
+    reference.unlink()
+    elsewhere.rmdir()
+    review = tmp_path / "review.json"
+    monkeypatch.setattr(retirement, "repository_root", lambda: root)
+    monkeypatch.setattr(
+        sys, "argv", ["retire", "--plan", str(wheel), "--receipt", str(review)]
+    )
+    assert retirement.main() == 0
+    result = retirement.read_receipt(review)
+    assert result["valid_acceptance"] is False
+    assert result["fresh_validation_required"] is True
+    original = wheel.read_bytes()
+    wheel.write_bytes(b"tampered")
+    with pytest.raises(ValueError):
+        standalone.apply(
+            root, review, tmp_path / "bad.json", acknowledge_external=False
+        )
+    wheel.write_bytes(original)
+
+    def active(*_args: object, **_kwargs: object) -> tuple[str, ...]:
+        return ("runs/" + run.name,)
+
+    monkeypatch.setattr(retirement, "inspect_paths_in_use", active)
+    with pytest.raises(ValueError, match="live process"):
+        standalone.apply(
+            root, review, tmp_path / "busy.json", acknowledge_external=False
+        )
+
+    def inactive(*_args: object, **_kwargs: object) -> tuple[str, ...]:
+        return ()
+
+    monkeypatch.setattr(retirement, "inspect_paths_in_use", inactive)
+    standalone.apply(root, review, tmp_path / "done.json", acknowledge_external=False)
+    assert not wheel.exists()
+    assert (release / "verification.json").is_file()

@@ -958,15 +958,19 @@ def main() -> int:
             "historical-compact-record-retirement",
             "historical-failed-environment-retirement",
             "historical-failed-wheel-retirement",
+            "historical-standalone-wheel-retirement",
         ):
             from devtools.maintenance import (
                 compact_replay_retirement,
                 failed_build_retirement,
                 functional_wheel_retirement,
                 replay_wheel_retirement,
+                standalone_wheel_retirement,
             )
 
-            if kind in (
+            if kind == "historical-standalone-wheel-retirement":
+                handler = standalone_wheel_retirement.apply
+            elif kind in (
                 "historical-failed-environment-retirement",
                 "historical-failed-wheel-retirement",
             ):
@@ -977,19 +981,14 @@ def main() -> int:
                 handler = replay_wheel_retirement.apply
             else:
                 handler = functional_wheel_retirement.apply
-            result = handler(
-                root,
-                options.apply,
-                options.completion,
-                acknowledge_external=options.acknowledge_external_references,
-            )
         else:
-            result = apply(
-                root,
-                options.apply,
-                options.completion,
-                acknowledge_external=options.acknowledge_external_references,
-            )
+            handler = apply
+        result = handler(
+            root,
+            options.apply,
+            options.completion,
+            acknowledge_external=options.acknowledge_external_references,
+        )
     print(json.dumps(result, sort_keys=True))
     return 0
 

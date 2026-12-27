@@ -24,14 +24,17 @@ from devtools.maintenance.artifact_retention import (
     external_destination,
     file_record,
     inventory_files,
-    maintained_references,
     reserve_completion,
     write_completion,
+)
+from devtools.maintenance.failed_build_retirement_common import (
+    candidate_paths,
+    review_authority,
+    review_dependencies,
 )
 from devtools.maintenance.functional_wheel_retirement import (
     external_recovery_file,
     historical_run_pattern,
-    refuse_reusable_receipts,
 )
 from number_compiler.arithmetic.contracts.input_validation import (
     is_object_list_instance,
@@ -266,19 +269,7 @@ def snapshot(
     lease_fd: int | None = None,
 ) -> dict[str, object]:
     """Bind one failed-run environment or its subsequently retired wheel."""
-    repository = repository.resolve(strict=True)
-    results = repository / "results"
-    target = target.absolute()
-    if (
-        results.is_symlink()
-        or not results.is_dir()
-        or target.resolve(strict=True) != target
-    ):
-        raise ValueError("candidate or results is linked")
-    try:
-        relative = target.relative_to(results)
-    except ValueError as error:
-        raise ValueError("candidate is outside results") from error
+    repository, results, target, relative = candidate_paths(repository, target)
     parts = relative.parts
     if (
         len(parts) not in (6, 7)
@@ -298,50 +289,8 @@ def snapshot(
         or target.stat().st_nlink != 1
     ):
         raise ValueError("candidate is not a single-link wheel")
-    if (
-        subprocess.check_output(["git", "ls-files", "--", "results"], cwd=repository)
-        or subprocess.run(
-            ["git", "check-ignore", "-q", "results/"], cwd=repository, check=False
-        ).returncode
-    ):
-        raise ValueError("results are tracked or not ignored")
     run = results / "runs" / parts[1]
-    run_rel = "runs/" + parts[1]
-    refuse_reusable_receipts(run)
-    worktrees = subprocess.check_output(
-        ["git", "worktree", "list", "--porcelain", "-z"], cwd=repository
-    )
-    entries = [
-        os.fsdecode(field[9:])
-        for field in worktrees.split(b"\0")
-        if field.startswith(b"worktree ")
-    ]
-    if not entries:
-        raise ValueError("registered worktrees are unavailable")
-    for entry in entries:
-        checkout = Path(entry)
-        if (
-            not checkout.is_absolute()
-            or not checkout.is_dir()
-            or checkout.resolve(strict=True) != checkout
-        ):
-            raise ValueError("registered worktree is missing or linked")
-        if run_rel in maintained_references(checkout):
-            raise ValueError("maintained worktree references this run")
-        if checkout != repository:
-            alias = checkout / "results" / relative
-            if alias.resolve(strict=False) == target:
-                raise ValueError("another worktree aliases this candidate")
-    held = None if lease_fd is None else (lease_fd, run)
-    active = owner.inspect_paths_in_use(results, held_directory=held)
-    if any(
-        not path
-        or path == run_rel
-        or path.startswith(run_rel + "/")
-        or run_rel.startswith(path + "/")
-        for path in active
-    ):
-        raise ValueError("a live process references this run")
+    worktrees = review_authority(repository, results, target, relative, lease_fd)
     prior_review = external_recovery_file(repository, prior_review)
     prior_completion = external_recovery_file(repository, prior_completion)
     prior = owner.read_receipt(prior_review)
@@ -539,22 +488,14 @@ def snapshot(
         payload_digest, payload_count = owner.regular_file_sha256(target), 1
         info = target.stat()
         payload_bytes, allocated_bytes = info.st_size, info.st_blocks * 512
-    dependencies = owner.receipt_dependencies(
-        results, run, target, content_digest=None if environment else payload_digest
+    dependency_sha, dependency_count, external = review_dependencies(
+        repository,
+        results,
+        run,
+        target,
+        worktrees,
+        content_digest=None if environment else payload_digest,
     )
-    encoded = json.dumps(dependencies, sort_keys=True, separators=(",", ":")).encode()
-    external = [
-        item
-        for item in dependencies
-        if item.get("relation") == "unscanned_external_directory"
-    ]
-    if (
-        subprocess.check_output(
-            ["git", "worktree", "list", "--porcelain", "-z"], cwd=repository
-        )
-        != worktrees
-    ):
-        raise ValueError("registered worktrees changed during review")
     return {
         "schema": 1,
         "kind": "historical-failed-environment-retirement"
@@ -586,8 +527,8 @@ def snapshot(
         "payload_count": payload_count,
         "payload_bytes": payload_bytes,
         "allocated_bytes": allocated_bytes,
-        "dependency_inventory_sha256": hashlib.sha256(encoded).hexdigest(),
-        "dependency_count": len(dependencies),
+        "dependency_inventory_sha256": dependency_sha,
+        "dependency_count": dependency_count,
         "unscanned_external_directories": external,
         "worktrees_sha256": hashlib.sha256(worktrees).hexdigest(),
     }
@@ -740,6 +681,16 @@ def plan_dispatch(
     repository: Path, options: argparse.Namespace, parser: argparse.ArgumentParser
 ) -> dict[str, object]:
     """Use the existing prior-review flags for one disposable build artifact."""
+    if (
+        options.prior_review is None
+        and options.prior_completion is None
+        and options.prior_index is None
+    ):
+        from devtools.maintenance import standalone_wheel_retirement
+
+        return standalone_wheel_retirement.plan(
+            repository, options.plan, options.receipt
+        )
     if (
         options.prior_review is None
         or options.prior_completion is None

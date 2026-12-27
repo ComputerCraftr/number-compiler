@@ -16,6 +16,7 @@ from typing import cast
 import pytest
 
 from devtools.maintenance import failed_build_retirement as failed
+from devtools.maintenance import failed_build_retirement_common as common
 from devtools.maintenance import installed_payload_retirement as owner
 from tests.repository.test_installed_payload_retirement import (
     historical_install as historical_install,
@@ -251,7 +252,7 @@ def test_failed_environment_refuses_other_registered_worktree_alias(
     def no_references(_path: Path) -> set[str]:
         return set()
 
-    monkeypatch.setattr(failed, "maintained_references", no_references)
+    monkeypatch.setattr(common, "maintained_references", no_references)
     with pytest.raises(ValueError, match="worktree aliases"):
         failed.plan(
             root,
