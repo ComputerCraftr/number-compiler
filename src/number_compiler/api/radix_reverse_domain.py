@@ -62,6 +62,20 @@ class RadixReverseAPI(ABC):
         max_state_bits: int = 4096,
     ) -> Fraction:
         """Evaluate the canonical repeating or fixed-marker reverse-add route."""
+        return self._nth_rational_reverse_add(
+            seed, ticks, base, max_steps, max_state_bits, allow_backward=True
+        )
+
+    def _nth_rational_reverse_add(
+        self,
+        seed: Fraction,
+        ticks: int,
+        base: int,
+        max_steps: int,
+        max_state_bits: int,
+        *,
+        allow_backward: bool,
+    ) -> Fraction:
         from number_compiler.api.query_types import ReverseAddTermQuery
         from number_compiler.sequences.double_reverse.rational import (
             evaluate_rational_reverse_add,
@@ -80,6 +94,7 @@ class RadixReverseAPI(ABC):
             max_steps=max_steps,
             max_bits=max_state_bits,
             integer_owner=integer_owner,
+            allow_backward=allow_backward,
         )
 
     def nth_rational_reverse(
@@ -170,14 +185,25 @@ class RadixReverseAPI(ABC):
                 and max_steps >= 1
             ):
                 from number_compiler.sequences.reverse_add.periodic_window import (
+                    WindowDecline,
                     periodic_reverse_add_window,
                 )
 
                 window = periodic_reverse_add_window(
                     seed, radix, start, count, max_state_bits
                 )
-                if window is not None:
+                if isinstance(window, tuple):
                     return window
+                if window is WindowDecline.UNRESOLVED:
+                    value = self._nth_rational_reverse_add(
+                        seed,
+                        ticks,
+                        radix,
+                        max_steps,
+                        max_state_bits,
+                        allow_backward=False,
+                    )
+                    return rational_window(value, radix, start, count)
             value = self.nth_rational_reverse_add(
                 seed, ticks, radix, max_steps=max_steps, max_state_bits=max_state_bits
             )

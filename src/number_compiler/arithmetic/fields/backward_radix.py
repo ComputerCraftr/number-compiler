@@ -11,6 +11,13 @@ from typing import cast
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 
 
+def backward_radix_action() -> object:
+    """Find the optional shared issuer for an admitted request."""
+    from number_compiler.kernels import reverse_quotients_module
+
+    return getattr(reverse_quotients_module(), "backward_radix_band", None)
+
+
 @dataclass(frozen=True, slots=True)
 class BackwardRadixBand:
     """One checked, source-bound backward band in chronological order."""
@@ -66,9 +73,7 @@ def checked_backward_band(
         or os.environ.get("NUMBER_COMPILER_EXPERIMENTAL_BACKWARD_RADIX") != "1"
     ):
         return None
-    from number_compiler.kernels import reverse_quotients_module
-
-    action = getattr(reverse_quotients_module(), "backward_radix_band", None)
+    action = backward_radix_action()
     if not callable(action):
         return None
     packet: object = action(numerator, denominator, radix, start, count)

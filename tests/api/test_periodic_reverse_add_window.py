@@ -11,6 +11,7 @@ from number_compiler.arithmetic.contracts.family_identity import FamilyId
 from number_compiler.resources.budget_exhausted import BudgetExhausted
 from number_compiler.sequences.double_reverse.rational import rational_window
 from number_compiler.sequences.reverse_add.periodic_window import (
+    WindowDecline,
     periodic_reverse_add_window,
 )
 from tests.support.backward_radix import proposal
@@ -31,7 +32,7 @@ def test_selected_window_matches_exact_endpoint(
     )
     for start in (1, 2, 9):
         result = periodic_reverse_add_window(source, radix, start, 8, 4096)
-        if result is not None:
+        if isinstance(result, tuple):
             assert result == rational_window(expected, radix, start, 8)
         assert compiler.rational_reverse_band(
             source, 1, start, 8, FamilyId.REVERSE_ADD, base=radix
@@ -47,7 +48,10 @@ def test_neutral_cycle_and_unresolved_suffix(monkeypatch: pytest.MonkeyPatch) ->
     )
     # 0.09 repeating plus 0.90 repeating normalizes to exactly one.
     assert periodic_reverse_add_window(Fraction(1, 11), 10, 1, 10, 4096) == (0,) * 10
-    assert periodic_reverse_add_window(Fraction(1, 11), 10, 1, 1, 4096) is None
+    assert (
+        periodic_reverse_add_window(Fraction(1, 11), 10, 1, 1, 4096)
+        is WindowDecline.UNRESOLVED
+    )
     # The funded endpoint bound must hold before entering the source issuer.
     assert periodic_reverse_add_window(Fraction(1, 11), 10, 1, 10, 8) is None
 
@@ -121,3 +125,22 @@ def test_declines_keep_endpoint_and_budget_authority(
         compiler.rational_reverse_band(
             Fraction(1, 11), 1, 1, 1, FamilyId.REVERSE_ADD, max_state_bits=7
         )
+
+
+def test_missing_native_is_loaded_once_across_selected_fallback(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[int] = []
+
+    def missing(name: str) -> None:
+        calls.append(1)
+        raise ModuleNotFoundError(name=name)
+
+    monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_BACKWARD_RADIX", "1")
+    monkeypatch.setattr(kernels, "import_module", missing)
+    compiler = NumberCompiler(shared_cache=False)
+    for _ in range(2):
+        assert compiler.rational_reverse_band(
+            Fraction(1, 11), 1, 1, 1, FamilyId.REVERSE_ADD
+        ) == (0,)
+    assert calls == [1]

@@ -13,6 +13,32 @@ from number_compiler.arithmetic.fields.backward_radix import (
 from tests.support.backward_radix import proposal
 
 
+def test_missing_backend_is_cached_and_failures_are_not(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[int] = []
+
+    def missing(name: str) -> None:
+        calls.append(1)
+        raise ModuleNotFoundError(name=name)
+
+    monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_BACKWARD_RADIX", "1")
+    monkeypatch.setattr(kernels, "import_module", missing)
+    for _ in range(2):
+        assert checked_backward_band(Fraction(1, 7), 10, 0, 2, max_work=1000) is None
+    assert len(calls) == 1
+
+    def broken(name: str) -> None:
+        calls.append(1)
+        raise ModuleNotFoundError("nested native dependency", name="nested_dependency")
+
+    monkeypatch.setattr(kernels, "import_module", broken)
+    for _ in range(2):
+        with pytest.raises(ModuleNotFoundError, match="nested native dependency"):
+            checked_backward_band(Fraction(1, 7), 10, 0, 2, max_work=1000)
+    assert len(calls) == 3
+
+
 @pytest.mark.parametrize("radix", (6, 8, 10, 14))
 @pytest.mark.parametrize("start", (0, 1, 31, 2**40 + 17))
 def test_checked_backward_band_matches_source(

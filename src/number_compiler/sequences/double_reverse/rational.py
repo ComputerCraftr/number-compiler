@@ -495,7 +495,12 @@ def periodic_reverse_add_step(value: Fraction, radix: int, max_bits: int) -> Fra
 
 
 def _periodic_reverse_add_step(
-    value: Fraction, radix: int, max_bits: int, factors: tuple[int, int] | None
+    value: Fraction,
+    radix: int,
+    max_bits: int,
+    factors: tuple[int, int] | None,
+    *,
+    allow_backward: bool = True,
 ) -> Fraction:
     if type(value) is not Fraction or value < 0:
         raise ValueError("reverse-add seed must be a nonnegative exact Fraction")
@@ -509,17 +514,18 @@ def _periodic_reverse_add_step(
     )
     _, residual = factors
     backward_candidate = (
-        os.environ.get("NUMBER_COMPILER_EXPERIMENTAL_BACKWARD_RADIX") == "1"
+        allow_backward
+        and os.environ.get("NUMBER_COMPILER_EXPERIMENTAL_BACKWARD_RADIX") == "1"
         and 2 <= radix <= 36
         and 1 < residual <= 2**31 - 1
         and (residual <= 4097 or max_bits // radix.bit_length() <= 4096)
     )
     if backward_candidate:
-        from number_compiler.kernels import reverse_quotients_module
-
-        backward_candidate = callable(
-            getattr(reverse_quotients_module(), "backward_radix_band", None)
+        from number_compiler.arithmetic.fields.backward_radix import (
+            backward_radix_action,
         )
+
+        backward_candidate = callable(backward_radix_action())
     whole, _prefix, _before, period_value, width, boundary = _canonical_period(
         value,
         radix,
@@ -603,6 +609,7 @@ def evaluate_rational_reverse_add(
     max_steps: int,
     max_bits: int,
     integer_owner: Callable[[int, int, int], int],
+    allow_backward: bool = True,
 ) -> Fraction:
     """Reissue a canonical period each tick or retain a terminating marker."""
     if type(seed) is not Fraction or seed < 0:
@@ -619,7 +626,11 @@ def evaluate_rational_reverse_add(
         places, residual = radix_factors(value.denominator, radix)
         if residual != 1:
             value = _periodic_reverse_add_step(
-                value, radix, max_bits, (places, residual)
+                value,
+                radix,
+                max_bits,
+                (places, residual),
+                allow_backward=allow_backward,
             )
             continue
         scale = radix_scale(radix, places, max_bits)

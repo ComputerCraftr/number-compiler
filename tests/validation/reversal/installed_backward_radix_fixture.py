@@ -165,7 +165,7 @@ def main() -> None:
                 {"native": 1, "forward": 0}
                 if fast
                 else {
-                    "native": 2 if enabled and native and seed == "1/11" else 0,
+                    "native": 1 if enabled and native and seed == "1/11" else 0,
                     "forward": 3 if seed == "1/11" else 14,
                 }
             )

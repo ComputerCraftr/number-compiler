@@ -4,7 +4,7 @@ import os
 import platform
 import sys
 from collections.abc import Callable
-from functools import cache
+from functools import cache, lru_cache
 from importlib import import_module
 from types import ModuleType
 from typing import cast
@@ -23,17 +23,28 @@ def native_reverse_enabled() -> bool:
 
 
 def _optional_module(name: str) -> ModuleType | None:
+    return _resolve_optional(import_module, name)
+
+
+def _resolve_optional(
+    loader: Callable[[str], ModuleType], name: str
+) -> ModuleType | None:
     try:
-        return import_module(name)
+        return loader(name)
     except ModuleNotFoundError as error:
         if error.name != name:
             raise
         return None
 
 
+@lru_cache(maxsize=1)
+def _reverse_quotients_for(loader: Callable[[str], ModuleType]) -> ModuleType | None:
+    return _resolve_optional(loader, "number_compiler.kernels._reverse_quotients")
+
+
 def reverse_quotients_module() -> ModuleType | None:
     """Load the shared extension for checked radix and octal actions."""
-    return _optional_module("number_compiler.kernels._reverse_quotients")
+    return _reverse_quotients_for(import_module)
 
 
 def octal_word_module() -> ModuleType | None:

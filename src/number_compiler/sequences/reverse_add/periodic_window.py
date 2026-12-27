@@ -1,6 +1,7 @@
 """Bounded source-issued windows of one periodic reverse-add step."""
 
 import os
+from enum import Enum
 from fractions import Fraction
 from math import gcd
 
@@ -10,9 +11,15 @@ from number_compiler.arithmetic.fields.backward_radix import (
 )
 
 
+class WindowDecline(Enum):
+    """A checked proposal could not determine the requested carry."""
+
+    UNRESOLVED = 1
+
+
 def periodic_reverse_add_window(
     source: Fraction, radix: int, start: int, count: int, max_bits: int
-) -> tuple[int, ...] | None:
+) -> tuple[int, ...] | WindowDecline | None:
     """Try a fractional window when the complete endpoint is budget-safe.
 
     A reduced coprime denominator has first-return period at most q - 1.
@@ -61,7 +68,7 @@ def periodic_reverse_add_window(
             break
     if carry is None:
         if lookahead != denominator - 1:
-            return None
+            return WindowDecline.UNRESOLVED
         # The full phase orbit is neutral: the exact sum has the canonical
         # carry from the infinite radix-minus-one suffix.
         carry = 1
