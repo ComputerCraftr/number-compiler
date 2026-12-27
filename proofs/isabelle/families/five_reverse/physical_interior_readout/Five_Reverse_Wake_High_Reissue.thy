@@ -394,12 +394,198 @@ proof -
     by (rule action(2))
 qed
 
+text \<open>The source high face carries its own trim.  Composition keeps the
+chronological order of these nonlinear stencil actions; no return or period
+is assumed.\<close>
+
+definition five_high_physical_face :: "nat list \<Rightarrow> int \<Rightarrow> nat" where
+  "five_high_physical_face w = fringe_cell (rev w)"
+
+definition five_high_face_trim :: "(int \<Rightarrow> nat) \<Rightarrow> nat" where
+  "five_high_face_trim H = five_point_trim (5*(H 0 mod 2)) (5*(H 1 mod 2) + H 0 div 2)"
+
+definition five_high_face_step :: "(int \<Rightarrow> nat) \<Rightarrow> int \<Rightarrow> nat" where
+  "five_high_face_step H i =
+    (let u = int (five_high_face_trim H) in
+      five_point_stencil (H (i+u)) (H (i+u-1)) (H (i+u-2)))"
+
+lemma five_high_face_step_physical:
+  assumes dec: "reflected_decimal w" and canonical: "reflected_trim_high w = w"
+    and border: "five_point_border (reflected_padded_source w 0) (reflected_padded_source w 1)"
+  shows "five_high_physical_face (five_point_two_word w) = five_high_face_step (five_high_physical_face w)"
+proof (rule ext)
+  fix i :: int
+  note action = five_physical_high_face_action[OF dec canonical border]
+  have trim: "five_point_trim
+      (reflected_padded_source (reflected_physical_word 5 w) 0)
+      (reflected_padded_source (reflected_physical_word 5 w) 1) =
+      five_high_face_trim (five_high_physical_face w)"
+    using action(2) by (simp only: five_high_face_trim_def five_high_physical_face_def)
+  show "five_high_physical_face (five_point_two_word w) i =
+      five_high_face_step (five_high_physical_face w) i"
+    using action(1)[where i=i] unfolding trim
+    by (simp only: five_high_physical_face_def five_high_face_step_def Let_def)
+qed
+
+theorem five_high_face_iterate_physical:
+  fixes w :: "nat list" and n :: nat
+  assumes dec: "reflected_decimal w" and canonical: "reflected_trim_high w = w"
+    and image: "five_point_image (decimal_lsd_value w)"
+  shows "five_high_physical_face ((five_point_two_word ^^ n) w) =
+    (five_high_face_step ^^ n) (five_high_physical_face w)"
+proof -
+  have physical: "reflected_decimal ((five_point_two_word ^^ n) w) \<and>
+      reflected_trim_high ((five_point_two_word ^^ n) w) = ((five_point_two_word ^^ n) w) \<and>
+      five_point_image (decimal_lsd_value ((five_point_two_word ^^ n) w))" for n :: nat
+  proof (induction n)
+    case 0 show ?case using dec canonical image by simp
+  next
+    case (Suc n)
+    have d: "reflected_decimal ((five_point_two_word ^^ n) w)"
+      and c: "reflected_trim_high ((five_point_two_word ^^ n) w) = ((five_point_two_word ^^ n) w)"
+      and g: "five_point_image (decimal_lsd_value ((five_point_two_word ^^ n) w))"
+      using Suc.IH by blast+
+    show ?case using five_point_two_decimal[OF d] five_point_two_canonical
+      five_point_two_image[OF d c g] by (simp only: funpow.simps comp_apply)
+  qed
+  show ?thesis
+  proof (induction n)
+    case 0 show ?case by simp
+  next
+    case (Suc n)
+    have d: "reflected_decimal ((five_point_two_word ^^ n) w)"
+      and c: "reflected_trim_high ((five_point_two_word ^^ n) w) = ((five_point_two_word ^^ n) w)"
+      and g: "five_point_image (decimal_lsd_value ((five_point_two_word ^^ n) w))"
+      using physical[of n] by blast+
+    have border: "five_point_border
+        (reflected_padded_source ((five_point_two_word ^^ n) w) 0)
+        (reflected_padded_source ((five_point_two_word ^^ n) w) 1)"
+      by (rule fringe_image_border[OF d g])
+    show ?case using five_high_face_step_physical[OF d c border] Suc.IH
+      by (simp only: funpow.simps comp_apply)
+  qed
+qed
+
+theorem five_wake_composite_source_faces:
+  fixes w suffix :: "nat list" and k T n :: nat
+  assumes dec: "reflected_decimal w" and canonical: "reflected_trim_high w = w"
+    and source: "w = five_wake_issued 0 k T @ suffix" and time: "n \<le> T"
+  shows "five_high_physical_face ((five_point_two_word ^^ n) w) =
+      (five_high_face_step ^^ n) (five_high_physical_face w)"
+    "\<exists>tail. (five_point_two_word ^^ n) w =
+      five_wake_issued (n mod 6) (k+n div 6) (T-n) @ tail"
+    "0 \<le> int (2*T+1) - 1 + blank_minimum (blank_ledger_repeat n five_wake_clear_effect)"
+proof -
+  have phase: "(0::nat) < 6" by simp
+  have border: "five_point_border (reflected_padded_source w 0) (reflected_padded_source w 1)"
+    using five_wake_issued_border_trim[OF phase source] by blast
+  have image: "five_point_image (decimal_lsd_value w)"
+    by (rule five_wake_border_image[OF dec border])
+  show "five_high_physical_face ((five_point_two_word ^^ n) w) =
+      (five_high_face_step ^^ n) (five_high_physical_face w)"
+    by (rule five_high_face_iterate_physical[OF dec canonical image])
+  show "\<exists>tail. (five_point_two_word ^^ n) w =
+      five_wake_issued (n mod 6) (k+n div 6) (T-n) @ tail"
+    using five_wake_issued_horizon[OF phase dec source time] by simp
+  show "0 \<le> int (2*T+1) - 1 + blank_minimum (blank_ledger_repeat n five_wake_clear_effect)"
+    by (rule five_wake_clear_admitted_prefix[OF order_refl time])
+qed
+
+corollary five_wake_high_temporal_seam:
+  fixes w suffix :: "nat list" and k T n m :: nat
+  assumes dec: "reflected_decimal w" and canonical: "reflected_trim_high w = w"
+    and source: "w = five_wake_issued 0 k T @ suffix" and time: "n+m \<le> T"
+  shows "five_high_physical_face ((five_point_two_word ^^ (n+m)) w) =
+      (five_high_face_step ^^ m) (five_high_physical_face ((five_point_two_word ^^ n) w))"
+    "\<exists>tail. (five_point_two_word ^^ (n+m)) w =
+      five_wake_issued ((n+m) mod 6) (k+(n+m) div 6) (T-(n+m)) @ tail"
+    "0 \<le> int (2*T+1) - 1 + blank_minimum (blank_ledger_repeat (n+m) five_wake_clear_effect)"
+proof -
+  have before: "n \<le> T" using time by arith
+  note first = five_wake_composite_source_faces[OF dec canonical source before]
+  note joined = five_wake_composite_source_faces[OF dec canonical source time]
+  have compose: "(five_high_face_step ^^ (n+m)) (five_high_physical_face w) =
+      (five_high_face_step ^^ m) ((five_high_face_step ^^ n) (five_high_physical_face w))"
+    by (simp only: add.commute[of n m] funpow_add comp_apply)
+  show "five_high_physical_face ((five_point_two_word ^^ (n+m)) w) =
+      (five_high_face_step ^^ m) (five_high_physical_face ((five_point_two_word ^^ n) w))"
+    using joined(1) compose first(1) by simp
+  show "\<exists>tail. (five_point_two_word ^^ (n+m)) w =
+      five_wake_issued ((n+m) mod 6) (k+(n+m) div 6) (T-(n+m)) @ tail"
+    by (rule joined(2))
+  show "0 \<le> int (2*T+1) - 1 + blank_minimum (blank_ledger_repeat (n+m) five_wake_clear_effect)"
+    by (rule joined(3))
+qed
+
+text \<open>A six-pair wake return is a reblocking, not an exact physical
+state return.  The newly inserted wake has digit 2 where the original
+source still has a clear 3.  The width/high-face pair therefore cannot be
+reissued unchanged.\<close>
+
+theorem five_wake_six_pair_not_exact_high_return:
+  fixes w suffix :: "nat list" and k h :: nat
+  assumes dec: "reflected_decimal w" and canonical: "reflected_trim_high w = w"
+    and source: "w = five_wake_issued 0 k h @ suffix" and budget: "6 \<le> h"
+  shows "length ((five_point_two_word ^^ 6) w) \<noteq> length w \<or>
+    (five_high_face_step ^^ 6) (five_high_physical_face w) \<noteq> five_high_physical_face w"
+proof -
+  let ?P = "five_wake_edge 0 @ concat (replicate k five_wake_word)"
+  let ?pos = "length ?P + 1"
+  let ?next = "(five_point_two_word ^^ 6) w"
+  have blocks: "concat (replicate (Suc k) five_wake_word) =
+      concat (replicate k five_wake_word) @ five_wake_word"
+    by (induction k) (simp_all add: append_assoc)
+  have initial: "w = ?P @ (replicate (2*h+1) 3 @ suffix)"
+    using source by (simp only: five_wake_issued_def append_assoc)
+  obtain tail where returned: "?next = five_wake_issued 0 (Suc k) (h-6) @ tail"
+    using five_wake_six_pair_source_reissue[OF dec source budget] by blast
+  have final: "?next = ?P @ (five_wake_word @ replicate (2*(h-6)+1) 3 @ tail)"
+    using returned by (simp only: five_wake_issued_def blocks append_assoc)
+  have one: "1 < 2*h+1" using budget by arith
+  have initial_digit: "w ! ?pos = 3"
+    using initial one by (simp add: nth_append)
+  have final_digit: "?next ! ?pos = 2"
+    using final by (simp add: nth_append five_wake_word_def five_wake_A_def five_wake_L_def)
+  have position: "?pos < length w" using initial one by simp
+  have phase: "(0::nat) < 6" by simp
+  have border: "five_point_border (reflected_padded_source w 0) (reflected_padded_source w 1)"
+    using five_wake_issued_border_trim[OF phase source] by blast
+  have image: "five_point_image (decimal_lsd_value w)"
+    by (rule five_wake_border_image[OF dec border])
+  have action: "five_high_physical_face ?next = (five_high_face_step ^^ 6) (five_high_physical_face w)"
+    by (rule five_high_face_iterate_physical[OF dec canonical image])
+  show ?thesis
+  proof (cases "length ?next = length w")
+    case False then show ?thesis by simp
+  next
+    case True
+    let ?i = "int (length w) - 1 - int ?pos"
+    have coord: "int (length w) - 1 - ?i = int ?pos" by arith
+    have original: "five_high_physical_face w ?i = 3"
+      unfolding five_high_physical_face_def fringe_cell_reversal coord
+      by (simp only: fringe_cell_nat reflected_padded_source_def position if_True initial_digit)
+    have changed: "five_high_physical_face ?next ?i = 2"
+      unfolding five_high_physical_face_def fringe_cell_reversal True coord
+      by (simp only: fringe_cell_nat reflected_padded_source_def True position if_True final_digit)
+    have different: "five_high_physical_face ?next \<noteq> five_high_physical_face w"
+    proof
+      assume eq: "five_high_physical_face ?next = five_high_physical_face w"
+      have "(2::nat) = 3"
+        by (rule trans[OF changed[symmetric] trans[OF fun_cong[OF eq, of ?i] original]])
+      then show False by simp
+    qed
+    show ?thesis using different action by simp
+  qed
+qed
+
 ML \<open>
   val checked = @{thms five_wake_six_pair_source_reissue five_wake_second_lap_high_face
     five_wake_border_zero_strip five_wake_two_zero_credits
     five_wake_source_halo_contraction five_wake_edge_nonoverlap_step
     five_wake_physical_width_strip_birth five_wake_physical_nonoverlap_step
-    five_physical_high_face_action five_issued_wake_high_face_action};
+    five_physical_high_face_action five_issued_wake_high_face_action
+    five_high_face_step_physical five_high_face_iterate_physical five_wake_composite_source_faces
+    five_wake_high_temporal_seam five_wake_six_pair_not_exact_high_return};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "five-reversal wake high reissue used an oracle";
 \<close>
