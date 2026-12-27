@@ -24,6 +24,11 @@ def radix_scale(radix: int, power: int, max_bits: int, *, label: str = "radix") 
     require_integer(max_bits, "maximum state bits", 1)
     if power * (radix.bit_length() - 1) >= max_bits:
         raise BudgetExhausted("radix scale exceeds --max-state-bits")
+    # For positive powers radix**power is below 2**(power * bit_length).
+    # Zero yields one. If this upper bound fits, so do all original
+    # intermediates; near the cap retain their exact first-refusal behavior.
+    if power * radix.bit_length() <= max_bits:
+        return int(radix**power)
     scale, factor = 1, radix
     while power:
         if power & 1:
