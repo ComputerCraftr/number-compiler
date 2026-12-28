@@ -26,3 +26,16 @@ def literal_staircase_row(seed: int, multiplier: int, pairs: int) -> tuple[str, 
         origin += len(before) + 1 - len(str(following))
         seed = multiplier * int(str(following)[::-1])
     return str(seed)[::-1], origin
+
+
+def literal_five_band(
+    seed: int, generation: int, start: int, count: int
+) -> tuple[int, ...]:
+    """Read a zero-extended band from the literal physical ×5 recurrence."""
+    for _ in range(generation):
+        seed = 5 * int(str(seed)[::-1])
+    digits = str(seed)[::-1]
+    return tuple(
+        int(digits[index]) if index < len(digits) else 0
+        for index in range(start, start + count)
+    )

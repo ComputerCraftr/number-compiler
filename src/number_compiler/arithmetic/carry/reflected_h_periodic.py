@@ -119,3 +119,26 @@ def periodic_cell_parts(
                 else:
                     return finish((left, right, period))
     return finish(None)
+
+
+def padded_h_workload(seed: int, steps: int, max_state_bits: int) -> bool:
+    """Select the measured wide-source domain within a conservative width bound."""
+    bits = seed.bit_length()
+    if bits < 425 or not 256 <= steps <= 4096:
+        return False
+    width_bound = (bits * 30103 + 99999) // 100000
+    return (3322 * (width_bound + steps + 1) + 999) // 1000 <= max_state_bits
+
+
+def measured_five_ring_default(seed: int, steps: int, multiplier: int) -> bool:
+    """Restrict the proposed default to the measured wide Darwin workload."""
+    import platform
+    import sys
+
+    return (
+        multiplier == 5
+        and 1793 <= steps <= 2049
+        and seed.bit_length() >= 400_000
+        and sys.platform == "darwin"
+        and platform.machine().lower() in {"arm64", "aarch64"}
+    )

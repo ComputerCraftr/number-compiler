@@ -898,6 +898,16 @@ class CarrySpacetimePower:
             pieces.clear()
             self._scratch.release(reserve, reserve)
 
+    def advance_blocks_slp_with_predecessor(
+        self, arena: LedgerSLPArena, source_root: int, span: int
+    ) -> tuple[int, int]:
+        """Retain the final raw inlet while advancing the same temporal bank."""
+        from .temporal_cone_checkpoint import advance_h_with_predecessor
+
+        return advance_h_with_predecessor(
+            arena, source_root, span, self.advance_blocks_slp, self._discard_published
+        )
+
     def _count_cell_source_task(self, _is_node: bool) -> None:
         self._source_traversal_tasks += 1
 

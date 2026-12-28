@@ -274,6 +274,43 @@ class FiveReverseSourceAdapter:
                     )
                 if pointed is not None:
                     return (pointed,)
+            import os
+
+            if (
+                os.environ.get("NUMBER_COMPILER_ENABLE_REV10_TWO_ENDS") == "1"
+                and source.seed > 0
+                and self.term.generation >= 3
+                and self.ledger.max_nodes is None
+                and self.ledger.max_cache_entries is None
+            ):
+                width_bound = (source.seed.bit_length() * 30103 + 99999) // 100000 + 1
+                if (
+                    3322 * (width_bound + self.term.generation + 1) + 999
+                ) // 1000 <= self.term.max_state_bits:
+                    from number_compiler.arithmetic.carry.padded_h_selected_band import (
+                        issued_five_direct_band,
+                    )
+                    from number_compiler.resources.metric_keys import (
+                        five_reverse as keys,
+                    )
+
+                    self.term.check_open()
+                    self.validate_source(source)
+                    band = issued_five_direct_band(
+                        source.seed,
+                        self.term.generation,
+                        start,
+                        count,
+                        ledger=self.ledger,
+                        scratch_owner=scratch_owner,
+                        max_state_bits=self.term.max_state_bits,
+                        max_projection_work=None,
+                    )
+                    self.term.check_open()
+                    self.validate_source(source)
+                    self.ledger.bump(keys.FIVE_REVERSE_ISSUED_H_BAND_WORK, band.work)
+                    self.ledger.bump(keys.FIVE_REVERSE_ISSUED_H_BAND_HITS)
+                    return band.digits
         value = endpoint()
         for _ in range(start):
             value //= 10

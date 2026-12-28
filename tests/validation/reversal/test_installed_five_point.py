@@ -142,3 +142,70 @@ def test_installed_bounded_point_and_exact_fallback(
         env=installed_environment(),
     )
     assert json.loads(cli.stdout)["info"]["spatial.digit-band"]["digits"] == "9"
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize("mode", ("native", "pure"))
+def test_installed_five_issued_h_band_cli(
+    mode: Literal["native", "pure"], tmp_path: Path
+) -> None:
+    python = installed_interpreter(mode)
+    source = (
+        "512966670"
+        + "3" * 25
+        + "2970" * 20
+        + "202"
+        + "1" * 25
+        + ("7" + "33516483" * 50)[::-1]
+    )
+    changed = list(source)
+    changed[129] = "2"
+    for word in (source, "".join(changed)):
+        seed = int(word[::-1])
+        value = seed
+        for _ in range(12):
+            value = 5 * int(str(value)[::-1])
+        expected = str(value)[::-1][114:135]
+        for enabled in (False, True):
+            env = installed_environment()
+            if enabled:
+                env["NUMBER_COMPILER_ENABLE_REV10_TWO_ENDS"] = "1"
+            else:
+                env.pop("NUMBER_COMPILER_ENABLE_REV10_TWO_ENDS", None)
+            run = subprocess.run(
+                console_command(
+                    python,
+                    "5rev10",
+                    "--seed",
+                    str(seed),
+                    "--nth",
+                    "12",
+                    "--no-value",
+                    "--max-state-bits",
+                    "8192",
+                    "--info",
+                    "spatial.digit-band",
+                    "--info",
+                    "metrics",
+                    "--spatial-band-start",
+                    "114",
+                    "--spatial-band-count",
+                    "21",
+                    "--format",
+                    "json",
+                ),
+                cwd=tmp_path,
+                capture_output=True,
+                text=True,
+                timeout=30,
+                check=True,
+                env=env,
+            )
+            packet = json.loads(run.stdout)["info"]
+            assert packet["spatial.digit-band"]["digits"] == expected
+            construction = packet["metrics"]["execution_metrics"]["construction"]
+            work = dict(construction.get("five_reverse_work", []))
+            assert work.get("issued_h_band_hits", 0) == int(enabled)
+            if enabled:
+                assert work["issued_h_band_work"] > 21
+                assert not work.get("issued_h_band_fallbacks", 0)

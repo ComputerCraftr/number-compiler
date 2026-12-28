@@ -198,7 +198,7 @@ def test_slp_tile_reuse_checks_arena_and_generation() -> None:
 def test_normalization_skips_zero_repetitions(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from number_compiler.arithmetic.carry import reflected_h_power
+    from number_compiler.arithmetic.carry import reflected_h_slp_summary
 
     ledger = ResourceLedger()
     owner = ledger.register("reflected-test", "scratch")
@@ -213,10 +213,10 @@ def test_normalization_skips_zero_repetitions(
     try:
         zeros = arena.repeat(arena.terminal(0), 1_000_000)
         root = arena.concat_many((zeros, arena.terminal(13), zeros))
-        monkeypatch.setattr(reflected_h_power, "symbol_at", counted)
+        monkeypatch.setattr(reflected_h_slp_summary, "symbol_at", counted)
         result = normalize_reflected_cell_slp(arena, root, ledger, owner)
         assert arena.materialize(result) == (13,)
-        assert visits <= 1
+        assert visits == 1
         assert ledger.account_usage(owner) == (0, 0)
     finally:
         arena.dispose()

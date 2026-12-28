@@ -19,18 +19,23 @@ from number_compiler.arithmetic.automata.temporal_cone import (
 from number_compiler.arithmetic.carry.decimal_slp_action import multiply_decimal_slp
 from number_compiler.arithmetic.carry.reflected_h_periodic import (
     automatic_five_periodic_requested,
+    padded_h_workload,
     periodic_cell_parts,
     periodic_kernels,
     periodic_rotor_kernel,
 )
+from number_compiler.arithmetic.carry.reflected_h_periodic import (
+    measured_five_ring_default as _measured_five_ring_default,
+)
 from number_compiler.arithmetic.carry.reflected_h_prefilter import may_have_small_period
 from number_compiler.arithmetic.carry.reflected_h_rotor_metrics import (
-    publish_rotor_stats,
+    retire_padded_h_power,
 )
 from number_compiler.arithmetic.carry.reflected_h_slp_summary import (
     adjacent_cell_summary,
     cell_slp_interval,
     exact_periodic_cell_source,
+    normalize_reflected_cell_slp,
     single_cell_slp_emit,
     slp_zero_edges,
 )
@@ -43,7 +48,7 @@ from number_compiler.resources.ledger import LedgerReservation, ResourceLedger
 from number_compiler.resources.metric_keys import arithmetic_carry as carry_keys
 
 if TYPE_CHECKING:
-    from .padded_h_port_events import PaddedHFirstPortDemand
+    from .padded_h_port_events import PaddedHFinalPortDemand, PaddedHFirstPortDemand
 
 _CELL_ARENA_SERIAL = count()
 _PERIODIC_PLAN_ISSUER = object()
@@ -126,29 +131,6 @@ class PeriodicPhysicalPlan:
 
 
 _ACTIVE_PERIODIC_PLANS: dict[int, tuple[PeriodicPhysicalPlan, tuple[object, ...]]] = {}
-
-
-def padded_h_workload(seed: int, steps: int, max_state_bits: int) -> bool:
-    """Select the measured wide-source domain within a conservative width bound."""
-    bits = seed.bit_length()
-    if bits < 425 or not 256 <= steps <= 4096:
-        return False
-    width_bound = (bits * 30103 + 99999) // 100000
-    return (3322 * (width_bound + steps + 1) + 999) // 1000 <= max_state_bits
-
-
-def _measured_five_ring_default(seed: int, steps: int, multiplier: int) -> bool:
-    """Restrict the proposed default to the measured wide Darwin workload."""
-    import platform
-    import sys
-
-    return (
-        multiplier == 5
-        and 1793 <= steps <= 2049
-        and seed.bit_length() >= 400_000
-        and sys.platform == "darwin"
-        and platform.machine().lower() in {"arm64", "aarch64"}
-    )
 
 
 def _observed_periodic_cell_parts(
@@ -343,35 +325,6 @@ def normalize_h_cells(source: tuple[int, ...]) -> tuple[int, ...]:
     )
 
 
-def normalize_reflected_cell_slp(
-    arena: LedgerSLPArena, root: int, ledger: ResourceLedger, owner: int
-) -> int:
-    """Exact physical base-100 normalization on SLP roots, including 10 shifts."""
-    width = arena.nodes[root].length
-    start, suffix = slp_zero_edges(arena, root, ledger, owner)
-    if start == width:
-        return arena.terminal(0)
-    end = width - suffix
-    if start or end != width:
-        root = cell_slp_interval(arena, root, start, end)
-    if symbol_at(arena, root, 0) % 10:
-        return root
-    # A one-decimal-digit shift is a radius-one action on base-100 cells.
-    # Pair actions commute with SLP concatenation modulo the seam digit.
-    summary = adjacent_cell_summary(
-        arena,
-        root,
-        lambda left, right: arena.terminal(left // 10 + 10 * (right % 10)),
-        arena,
-        ledger,
-        owner,
-    )
-    assert summary.last is not None
-    if summary.last < 10:
-        return summary.internal
-    return arena.concat(summary.internal, arena.terminal(summary.last // 10))
-
-
 def decimal_slp_from_cells(
     cells: LedgerSLPArena,
     root: int,
@@ -492,36 +445,6 @@ def _admit_padded_h_inlet(
     return _padded_h_inlet(digits, generation, multiplier)
 
 
-def _retire_padded_h_power(
-    bank: CarrySpacetimePower, ledger: ResourceLedger, transitions: int
-) -> None:
-    try:
-        stats = bank.stats
-        ledger.bump(carry_keys.REFLECTED_H_PRIMITIVE_TRANSITIONS, transitions)
-        ledger.bump(carry_keys.REFLECTED_H_COMPUTED_CONES, stats.temporal_cones)
-        ledger.bump(
-            carry_keys.REFLECTED_H_CYCLIC_NATIVE_BATCHES, stats.cyclic_native_batches
-        )
-        ledger.bump(
-            carry_keys.REFLECTED_H_CYCLIC_NATIVE_STEPS, stats.cyclic_native_steps
-        )
-        ledger.bump(
-            carry_keys.REFLECTED_H_CYCLIC_NATIVE_SKIPPED, stats.cyclic_native_skipped
-        )
-        ledger.bump(carry_keys.REFLECTED_H_REUSED_CONES, stats.reused_cones)
-        ledger.bump(
-            carry_keys.REFLECTED_H_CYCLIC_ACTION_MISSES, stats.cyclic_action_misses
-        )
-        ledger.bump(carry_keys.REFLECTED_H_CYCLIC_ACTION_HITS, stats.cyclic_action_hits)
-        publish_rotor_stats(ledger, stats)
-        ledger.bump(carry_keys.REFLECTED_H_CYCLIC_LOCAL_CELLS, stats.cyclic_local_cells)
-        ledger.bump(
-            carry_keys.REFLECTED_H_CYCLIC_CONE_SHORTCUTS, stats.cyclic_cone_shortcuts
-        )
-    finally:
-        bank.release_temporary_storage()
-
-
 def padded_h_execute_slp(
     seed: int,
     generation: int,
@@ -531,12 +454,20 @@ def padded_h_execute_slp(
     scratch_owner: int,
     max_state_bits: int,
     emit: Callable[[LedgerSLPArena, int, bool], int],
-    port_demand: PaddedHFirstPortDemand | None = None,
+    port_demand: PaddedHFirstPortDemand | PaddedHFinalPortDemand | None = None,
+    on_issued_ports: Callable[[tuple[int, int, int, int], LedgerSLPArena, int], None]
+    | None = None,
+    _port_fallback: bool = False,
     _periodic_plan: PeriodicPhysicalPlan | None = None,
     _plan_source_identity: object | None = None,
     _plan_max_steps: int | None = None,
 ) -> int:
-    """Execute selected dyadic H powers through a *single* cell-SLP arena."""
+    """Execute selected dyadic H powers through a *single* cell-SLP arena.
+
+    An ordered-port receiver runs only for the exact issued query, while the
+    retained predecessor is live. It owns any additional readout work. The
+    diagnostic demand's root by itself is not a source-issued receipt.
+    """
     if (
         type(seed) is not int
         or seed < 0
@@ -563,13 +494,29 @@ def padded_h_execute_slp(
         )
     if seed.bit_length() > max_state_bits:
         raise BlockContextBudgetExceeded("reflected source exceeds state-bit budget")
+    if on_issued_ports is not None and (
+        port_demand is None or not callable(on_issued_ports)
+    ):
+        raise ValueError("ordered H receiver requires a typed port demand")
+    if type(_port_fallback) is not bool or (
+        _port_fallback and (port_demand is None or on_issued_ports is None)
+    ):
+        raise ValueError("ordered H fallback requires an issued port receiver")
+    is_final_port = False
     if port_demand is not None:
-        from .padded_h_port_events import PaddedHFirstPortDemand
+        from .padded_h_port_events import PaddedHFinalPortDemand, PaddedHFirstPortDemand
 
-        if type(port_demand) is not PaddedHFirstPortDemand:
+        if type(port_demand) not in (PaddedHFirstPortDemand, PaddedHFinalPortDemand):
             raise TypeError("ordered H ports require a typed demand")
         port_demand.preflight(ledger, scratch_owner)
-        if seed == 0 or generation not in (3, 4):
+        is_final_port = type(port_demand) is PaddedHFinalPortDemand
+        if (
+            seed == 0
+            or generation < 3
+            or (
+                type(port_demand) is PaddedHFirstPortDemand and generation not in (3, 4)
+            )
+        ):
             raise ValueError("ordered H ports currently require exactly one H step")
     width_bound = (seed.bit_length() * 30103 + 99999) // 100000 + 1
     if seed == 0 or generation == 0:
@@ -602,8 +549,8 @@ def padded_h_execute_slp(
             source, steps = _periodic_plan.cells, _periodic_plan.horizon
             _periodic_plan.lease.used = True
             ledger.bump(carry_keys.REFLECTED_H_PERIODIC_PLAN_REUSES)
-        if port_demand is not None and steps != 1:
-            raise ValueError("ordered H ports currently require exactly one H step")
+        if port_demand is not None and steps < 1:
+            raise ValueError("ordered H ports require a physical H step")
         cell_arena = LedgerSLPArena(
             ledger, f"reflected-h-cell-{next(_CELL_ARENA_SERIAL)}", "reflected_h"
         )
@@ -630,6 +577,8 @@ def padded_h_execute_slp(
                 scratch_owner,
             )
             source_root = cell_root
+            predecessor_root = source_root
+            port_declined = False
             with TemporalSquareScratchReservation(reservation) as scratch:
                 kernels = periodic_kernels(
                     multiplier,
@@ -651,24 +600,75 @@ def padded_h_execute_slp(
                 try:
                     for bit in range(steps.bit_length() - 1, -1, -1):
                         if steps & (1 << bit):
+                            span = 1 << bit
+                            if is_final_port and steps & (span - 1) == 0:
+                                endpoint, predecessor_root = (
+                                    bank.advance_blocks_slp_with_predecessor(
+                                        cell_arena, cell_root, span
+                                    )
+                                )
+                                from .padded_h_port_events import (
+                                    UnalignedHPredecessor,
+                                    checked_h_predecessor,
+                                )
+
+                                try:
+                                    predecessor_root = checked_h_predecessor(
+                                        cell_arena,
+                                        predecessor_root,
+                                        ledger,
+                                        scratch_owner,
+                                    )
+                                except (
+                                    UnalignedHPredecessor,
+                                    BlockContextBudgetExceeded,
+                                ):
+                                    if not _port_fallback:
+                                        raise
+                                    port_declined = True
+                            else:
+                                endpoint = bank.advance_blocks_slp(
+                                    cell_arena, cell_root, span
+                                )
                             cell_root = normalize_reflected_cell_slp(
-                                cell_arena,
-                                bank.advance_blocks_slp(
-                                    cell_arena, cell_root, 1 << bit
-                                ),
-                                ledger,
-                                scratch_owner,
+                                cell_arena, endpoint, ledger, scratch_owner
                             )
-                    result = emit(
-                        cell_arena,
-                        cell_root,
-                        multiplier == 2 and generation % 2 == 0,
+                    result = (
+                        0
+                        if _port_fallback
+                        else emit(
+                            cell_arena,
+                            cell_root,
+                            multiplier == 2 and generation % 2 == 0,
+                        )
                     )
                 finally:
-                    _retire_padded_h_power(bank, ledger, transitions)
-            if port_demand is not None:
-                port_demand.capture(
-                    cell_arena, source_root, multiplier, ledger, scratch_owner
+                    retire_padded_h_power(bank, ledger, transitions)
+            if port_demand is not None and not port_declined:
+                try:
+                    port_demand.capture(
+                        cell_arena, predecessor_root, multiplier, ledger, scratch_owner
+                    )
+                    if on_issued_ports is not None:
+                        assert port_demand.root is not None
+                        on_issued_ports(
+                            (seed, generation, multiplier, max_state_bits),
+                            port_demand.output,
+                            port_demand.root,
+                        )
+                except BlockContextBudgetExceeded:
+                    port_demand.rollback()
+                    if not _port_fallback:
+                        raise
+                    port_declined = True
+                except BaseException:
+                    port_demand.rollback()
+                    raise
+            if port_declined:
+                assert port_demand is not None
+                port_demand.output.dispose()
+                result = emit(
+                    cell_arena, cell_root, multiplier == 2 and generation % 2 == 0
                 )
             return result
         finally:
@@ -808,7 +808,7 @@ def _padded_h_execute(
                     output.append(carry)
                 return emit(output, multiplier == 2 and generation % 2 == 0)
             finally:
-                _retire_padded_h_power(bank, ledger, transitions)
+                retire_padded_h_power(bank, ledger, transitions)
 
 
 def padded_h_endpoint(

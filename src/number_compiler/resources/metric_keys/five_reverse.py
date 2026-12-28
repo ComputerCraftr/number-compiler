@@ -28,3 +28,8 @@ FIVE_REVERSE_UNIFORM_BAND_ACTIONS: Final = "five_reverse_uniform_band_actions"
 FIVE_REVERSE_UNIFORM_BAND_SYMBOLS: Final = "five_reverse_uniform_band_symbols"
 FIVE_REVERSE_UNIFORM_FRINGE_READS: Final = "five_reverse_uniform_fringe_digit_reads"
 FIVE_REVERSE_UNIFORM_REPRESENTED_TICKS: Final = "five_reverse_uniform_represented_ticks"
+
+FIVE_REVERSE_ISSUED_H_BAND_HITS: Final = "five_reverse_issued_h_band_hits"
+FIVE_REVERSE_ISSUED_H_BAND_FALLBACKS: Final = "five_reverse_issued_h_band_fallbacks"
+FIVE_REVERSE_ISSUED_H_BAND_WORK: Final = "five_reverse_issued_h_band_work"
+FIVE_REVERSE_ISSUED_H_FALLBACK_WORK: Final = "five_reverse_issued_h_fallback_work"

@@ -8,6 +8,7 @@ import pytest
 from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
 from number_compiler.arithmetic.automata.slp_walks import symbol_at
 from number_compiler.arithmetic.carry.padded_h_port_events import (
+    PaddedHFinalPortDemand,
     PaddedHFirstPortDemand,
     PaddedHPortEvent,
     padded_h_pair_ports,
@@ -305,4 +306,275 @@ def test_demand_is_withdrawn_if_issuer_retirement_fails() -> None:
     finally:
         output.dispose()
         ledger.mark_disposed(scratch)
+    assert ledger.nodes == ledger.entries == 0
+
+
+@pytest.mark.parametrize(
+    ("multiplier", "generation", "spans"), ((2, 7, (2, 1)), (5, 13, (4, 1, 1)))
+)
+def test_final_port_demand_uses_last_issued_predecessor_once(
+    multiplier: int, generation: int, spans: tuple[int, ...]
+) -> None:
+    from typing import cast
+
+    from number_compiler.arithmetic.automata.temporal_cone import CarrySpacetimePower
+    from number_compiler.arithmetic.carry import reflected_h_power
+    from tests.support.private_attributes import private_test_attribute
+
+    issue = cast(
+        Callable[[tuple[int, ...], int, int], tuple[tuple[int, ...], int]],
+        private_test_attribute(reflected_h_power, "_padded_h_inlet"),
+    )
+    ledger = ResourceLedger()
+    scratch = ledger.register("final-h-port", "workspace")
+    output = LedgerSLPArena(ledger, "final-h-port-output", "arithmetic")
+    demand = PaddedHFinalPortDemand(output)
+    endpoints: list[tuple[int, ...]] = []
+    scheduled: list[int] = []
+    transitions = 0
+    previous_advance = CarrySpacetimePower.advance_blocks_slp
+    previous_kernel = reflected_h_power.padded_h_kernel
+
+    def advance(
+        bank: CarrySpacetimePower, arena: LedgerSLPArena, root: int, span: int
+    ) -> int:
+        scheduled.append(span)
+        return previous_advance(bank, arena, root, span)
+
+    def kernel(factor: int) -> Callable[[int, int], int]:
+        actual = previous_kernel(factor)
+
+        def step(left: int, right: int) -> int:
+            nonlocal transitions
+            transitions += 1
+            return actual(left, right)
+
+        return step
+
+    def emit(arena: LedgerSLPArena, root: int, _even: bool) -> int:
+        endpoints.append(arena.materialize(root))
+        return arena.nodes[root].length
+
+    def run(request: PaddedHFirstPortDemand | None) -> int:
+        return padded_h_execute_slp(
+            123456789,
+            generation,
+            multiplier,
+            ledger=ledger,
+            scratch_owner=scratch,
+            max_state_bits=512,
+            emit=emit,
+            port_demand=request,
+        )
+
+    try:
+        expected_endpoint = run(None)
+        before = ledger.counters.get("reflected_h_primitive_transitions", 0)
+        with (
+            patch.object(CarrySpacetimePower, "advance_blocks_slp", advance),
+            patch.object(reflected_h_power, "padded_h_kernel", kernel),
+        ):
+            assert run(demand) == expected_endpoint
+        assert endpoints[0] == endpoints[1]
+        assert tuple(scheduled) == spans
+        assert transitions > 0
+        assert (
+            ledger.counters["reflected_h_primitive_transitions"] - before == transitions
+        )
+        digits = tuple(map(int, reversed("123456789")))
+        source, steps = issue(digits, generation, multiplier)
+        row = normalize_h_cells(source)
+        for _ in range(steps - 1):
+            row = normalize_h_cells(
+                tuple(
+                    padded_h_cell(left, right, multiplier)
+                    for left, right in zip((0, *row), (*row, 0), strict=True)
+                )
+            )
+        expected = tuple(
+            event.token()
+            for left, right in zip((0, *row), (*row, 0), strict=True)
+            for event in padded_h_pair_ports(left, right, multiplier)
+        )
+        physical_endpoint = normalize_h_cells(
+            tuple(
+                padded_h_cell(left, right, multiplier)
+                for left, right in zip((0, *row), (*row, 0), strict=True)
+            )
+        )
+        assert endpoints[1] == physical_endpoint
+        assert demand.root is not None
+        assert output.nodes[demand.root].length == len(expected)
+        # Read the ordered, translated left, interior and right seam positions.
+        for index in (
+            0,
+            1,
+            2,
+            len(expected) // 2,
+            len(expected) - 2,
+            len(expected) - 1,
+        ):
+            assert symbol_at(output, demand.root, index) == expected[index]
+        with pytest.raises(IndexError):
+            symbol_at(output, demand.root, len(expected))
+        assert ledger.account_usage(scratch) == (0, 0)
+    finally:
+        output.dispose()
+        ledger.mark_disposed(scratch)
+    assert ledger.nodes == ledger.entries == 0
+
+
+def test_final_port_refuses_unaligned_crop_before_publication() -> None:
+    ledger = ResourceLedger()
+    scratch = ledger.register("unaligned-h-port", "workspace")
+    output = LedgerSLPArena(ledger, "unaligned-h-output", "arithmetic")
+    demand = PaddedHFinalPortDemand(output)
+    try:
+        with pytest.raises(ValueError, match="not physically aligned"):
+            padded_h_execute_slp(
+                123456789,
+                9,
+                2,
+                ledger=ledger,
+                scratch_owner=scratch,
+                max_state_bits=512,
+                emit=lambda _arena, _root, _even: pytest.fail(
+                    "unaligned endpoint published"
+                ),
+                port_demand=demand,
+            )
+        assert demand.root is None and len(output.nodes) == 1
+        assert ledger.account_usage(scratch) == (0, 0)
+    finally:
+        output.dispose()
+        ledger.mark_disposed(scratch)
+    assert ledger.nodes == ledger.entries == 0
+
+
+def test_final_port_caps_refuse_before_source_acquisition() -> None:
+    ledger = ResourceLedger()
+    scratch = ledger.register("final-h-cap", "workspace")
+    output = LedgerSLPArena(ledger, "final-h-cap-output", "arithmetic")
+    demand = PaddedHFinalPortDemand(output)
+    try:
+        with patch(
+            "number_compiler.arithmetic.carry.reflected_h_power._admit_padded_h_inlet",
+            side_effect=AssertionError("source work must not start"),
+        ):
+            with pytest.raises(RuntimeError, match="state-bit budget"):
+                padded_h_execute_slp(
+                    201,
+                    7,
+                    2,
+                    ledger=ledger,
+                    scratch_owner=scratch,
+                    max_state_bits=2,
+                    emit=lambda _arena, _root, _even: 0,
+                    port_demand=demand,
+                )
+        assert demand.root is None and len(output.nodes) == 1
+        assert ledger.account_usage(scratch) == (0, 0)
+    finally:
+        output.dispose()
+        ledger.mark_disposed(scratch)
+    assert ledger.nodes == ledger.entries == 0
+
+
+def test_final_port_receiver_is_called_only_by_the_issuing_query() -> None:
+    ledger = ResourceLedger()
+    owner = ledger.register("issued-h-port", "workspace")
+    output = LedgerSLPArena(ledger, "issued-h-output", "arithmetic")
+    arbitrary = LedgerSLPArena(ledger, "issued-h-arbitrary", "arithmetic")
+    diagnostic_output = LedgerSLPArena(ledger, "issued-h-diagnostic", "arithmetic")
+    demand = PaddedHFinalPortDemand(output)
+    seen: list[tuple[int, ...]] = []
+    query = (123456789, 13, 5, 512)
+
+    def receive(
+        issued_query: tuple[int, int, int, int], arena: LedgerSLPArena, root: int
+    ) -> None:
+        if issued_query != query or arena is not output or root != demand.root:
+            raise ValueError("issued port query mismatch")
+        seen.append(arena.materialize(root))
+
+    try:
+        # A diagnostic capture on an unrelated arena cannot call the receiver.
+        fake = PaddedHFinalPortDemand(diagnostic_output)
+        fake.capture(arbitrary, arbitrary.terminal(91), 5, ledger, owner)
+        assert not seen
+        with pytest.raises(ValueError, match="typed port demand"):
+            padded_h_execute_slp(
+                123456789,
+                13,
+                5,
+                ledger=ledger,
+                scratch_owner=owner,
+                max_state_bits=512,
+                emit=lambda _a, _r, _e: 0,
+                on_issued_ports=receive,
+            )
+        assert not seen
+        padded_h_execute_slp(
+            123456789,
+            13,
+            5,
+            ledger=ledger,
+            scratch_owner=owner,
+            max_state_bits=512,
+            emit=lambda _a, _r, _e: 0,
+            port_demand=demand,
+            on_issued_ports=receive,
+        )
+        assert len(seen) == 1 and demand.root is not None
+        assert fake.root is not None
+        assert seen[0] == output.materialize(demand.root)
+        assert seen[0] != diagnostic_output.materialize(fake.root)
+        assert ledger.account_usage(owner) == (0, 0)
+    finally:
+        diagnostic_output.dispose()
+        arbitrary.dispose()
+        output.dispose()
+        ledger.mark_disposed(owner)
+    assert ledger.nodes == ledger.entries == 0
+
+
+@pytest.mark.parametrize("mismatch", ("query", "arena", "root"))
+def test_final_port_receiver_rejects_changed_query_and_withdraws_result(
+    mismatch: str,
+) -> None:
+    ledger = ResourceLedger()
+    owner = ledger.register("issued-h-refusal", "workspace")
+    output = LedgerSLPArena(ledger, "issued-h-refusal-output", "arithmetic")
+    foreign = LedgerSLPArena(ledger, "issued-h-refusal-foreign", "arithmetic")
+    demand = PaddedHFinalPortDemand(output)
+
+    def receive(
+        query: tuple[int, int, int, int], arena: LedgerSLPArena, root: int
+    ) -> None:
+        if (
+            query != (123456789, 12 if mismatch == "query" else 13, 5, 512)
+            or arena is not (foreign if mismatch == "arena" else output)
+            or root != (foreign.empty_id if mismatch == "root" else demand.root)
+        ):
+            raise ValueError("issued port query mismatch")
+
+    try:
+        with pytest.raises(ValueError, match="query mismatch"):
+            padded_h_execute_slp(
+                123456789,
+                13,
+                5,
+                ledger=ledger,
+                scratch_owner=owner,
+                max_state_bits=512,
+                emit=lambda _a, _r, _e: 0,
+                port_demand=demand,
+                on_issued_ports=receive,
+            )
+        assert demand.root is None and len(output.nodes) == 1
+        assert ledger.account_usage(owner) == (0, 0)
+    finally:
+        foreign.dispose()
+        output.dispose()
+        ledger.mark_disposed(owner)
     assert ledger.nodes == ledger.entries == 0

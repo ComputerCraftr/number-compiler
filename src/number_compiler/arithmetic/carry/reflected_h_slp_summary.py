@@ -8,6 +8,7 @@ from number_compiler.arithmetic.automata.slp_interval import (
     fold_slp_dag,
     fold_slp_interval,
 )
+from number_compiler.arithmetic.automata.slp_walks import symbol_at
 from number_compiler.resources.ledger import LedgerReservation, ResourceLedger
 
 
@@ -224,3 +225,32 @@ def single_cell_slp_emit(
         return emit(arena, arena.word(items), even)
     finally:
         arena.dispose()
+
+
+def normalize_reflected_cell_slp(
+    arena: LedgerSLPArena, root: int, ledger: ResourceLedger, owner: int
+) -> int:
+    """Exact physical base-100 normalization on SLP roots, including 10 shifts."""
+    width = arena.nodes[root].length
+    start, suffix = slp_zero_edges(arena, root, ledger, owner)
+    if start == width:
+        return arena.terminal(0)
+    end = width - suffix
+    if start or end != width:
+        root = cell_slp_interval(arena, root, start, end)
+    if symbol_at(arena, root, 0) % 10:
+        return root
+    # A one-decimal-digit shift is a radius-one action on base-100 cells.
+    # Pair actions commute with SLP concatenation modulo the seam digit.
+    summary = adjacent_cell_summary(
+        arena,
+        root,
+        lambda left, right: arena.terminal(left // 10 + 10 * (right % 10)),
+        arena,
+        ledger,
+        owner,
+    )
+    assert summary.last is not None
+    if summary.last < 10:
+        return summary.internal
+    return arena.concat(summary.internal, arena.terminal(summary.last // 10))

@@ -141,7 +141,7 @@ class PaddedHFirstPortDemand:
         ledger: ResourceLedger,
         scratch_owner: int,
     ) -> None:
-        """Receive only the current authenticated finite inlet from its owner."""
+        """Fold a finite inlet; this diagnostic call does not issue authority."""
         from number_compiler.arithmetic.carry.reflected_h_slp_summary import (
             adjacent_cell_summary,
         )
@@ -174,3 +174,37 @@ class PaddedHFirstPortDemand:
             self.output.rollback_unpublished_suffix(checkpoint)
             raise
         self.root = root
+
+
+class PaddedHFinalPortDemand(PaddedHFirstPortDemand):
+    """Ordered ports on the aligned physical predecessor of the final H step.
+
+    The issuer validates the retained predecessor's crop and alignment before
+    capture. The root remains an observation and grants no further transition.
+    """
+
+    __slots__ = ()
+
+
+class UnalignedHPredecessor(ValueError):
+    """The retained raw predecessor has no admitted physical alignment."""
+
+
+def checked_h_predecessor(
+    arena: LedgerSLPArena, root: int, ledger: ResourceLedger, owner: int
+) -> int:
+    """Keep an aligned physical predecessor, trimming only its zero suffix."""
+    from number_compiler.arithmetic.automata.slp_walks import symbol_at
+    from number_compiler.arithmetic.carry.reflected_h_slp_summary import (
+        cell_slp_interval,
+        slp_zero_edges,
+    )
+
+    first_zeroes, trailing_zeroes = slp_zero_edges(arena, root, ledger, owner)
+    if first_zeroes or symbol_at(arena, root, 0) % 10 == 0:
+        raise UnalignedHPredecessor("final H predecessor is not physically aligned")
+    if trailing_zeroes:
+        return cell_slp_interval(
+            arena, root, 0, arena.nodes[root].length - trailing_zeroes
+        )
+    return root
