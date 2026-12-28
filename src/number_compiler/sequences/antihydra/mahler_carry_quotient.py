@@ -374,10 +374,10 @@ class IssuedWeightedCarry:
         prefix_gain: int
         suffix_gain: int
         if ticks <= self.width - ticks:
-            prefix_gain = 3**ticks
+            prefix_gain = _weighted_gain(ticks)
             suffix_gain = self.gain // prefix_gain
         else:
-            suffix_gain = 3 ** (self.width - ticks)
+            suffix_gain = _weighted_gain(self.width - ticks)
             prefix_gain = self.gain // suffix_gain
         return (prefix_gain * source + self.innovation // suffix_gain) >> ticks
 

@@ -333,9 +333,8 @@ class MahlerMixedOddHarmonicRing:
             raise BlockContextBudgetExceeded(
                 "materialized mixed odd-event endpoint exceeds bit budget"
             )
-        numerator = self.offset + pow(self.multiplier, repetitions) * (
-            self.defect >> shift
-        )
+        gain = int(pow(self.multiplier, repetitions))
+        numerator = self.offset + gain * (self.defect >> shift)
         endpoint: int
         rem: int
         endpoint, rem = divmod(numerator, self.k)

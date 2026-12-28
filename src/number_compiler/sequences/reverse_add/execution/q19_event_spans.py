@@ -111,7 +111,7 @@ def _complementary_integer_equal(seed: int, n: int) -> bool:
     base: int = 0
     ones = expected = 0
     try:
-        base = 10**n
+        base = int(10**n)
         ones = (base - 1) // 9
         expected = (((base - 1) * base + ones) * base + ones) * base + 7 * ones
         return seed == expected
