@@ -264,12 +264,21 @@ def plan(
         node = node_executable()
         if node is None:
             raise ValueError("Node is required for Pyright")
+        node_identity = dict(identity.tools).get("node", "")
+        node_sha256 = node_identity.rpartition(":")[2]
+        if not re.fullmatch(r"[0-9a-f]{64}", node_sha256):
+            raise ValueError("observed Node digest is unavailable")
         for index in range(0, len(files), MAX_PYRIGHT_BATCH_FILES):
             subset = files[index : index + MAX_PYRIGHT_BATCH_FILES]
             commands.append(
                 (
                     f"pyright-{index // MAX_PYRIGHT_BATCH_FILES + 1:04d}",
-                    pyright_command(root, (root / file for file in subset), node=node),
+                    pyright_command(
+                        root,
+                        (root / file for file in subset),
+                        node=node,
+                        node_sha256=node_sha256,
+                    ),
                 )
             )
     selectors = ["--select", "tests/repository/test_strong_components.py"]

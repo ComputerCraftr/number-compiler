@@ -141,6 +141,11 @@ def test_pyright_failure_stops_later_batches(
         batches,
     )
     monkeypatch.setattr(pyright_runner, "node_executable", lambda: Path("/node"))
+
+    def node_hash(_path: Path) -> str:
+        return "a" * 64
+
+    monkeypatch.setattr(pyright_runner, "node_digest", node_hash)
     monkeypatch.setattr(pyright_runner, "pinned_pyright_version", version)
     monkeypatch.setattr(pyright_runner, "pyright_entrypoint", entrypoint)
     monkeypatch.setattr(pyright_runner, "pyright_command", command)

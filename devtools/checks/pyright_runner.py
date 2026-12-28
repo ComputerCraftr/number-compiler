@@ -13,6 +13,7 @@ from devtools.checks.pyright_policy import (
     MAX_PYRIGHT_BATCH_FILES,
     PYRIGHT_OUTPUT_LIMIT_BYTES,
     diagnostics_are_clean,
+    node_digest,
     node_executable,
     pinned_pyright_version,
     pyright_batches,
@@ -183,6 +184,38 @@ def iter_pyright_quality(
         )
         return False
 
+    try:
+        node_sha256 = node_digest(node)
+        if acceptance:
+            verification: object = json.loads(
+                (run.path / "pyright-bundled-verify.log").read_bytes()
+            )
+            details = string_keyed_mapping(verification)
+            if details is None or details.get("node_sha256") != node_sha256:
+                raise ValueError("Node differs from the verified runtime")
+    except (OSError, ValueError, json.JSONDecodeError) as error:
+        run.record(
+            {
+                "name": "pyright-availability",
+                "outcome": "unavailable",
+                "detail": str(error),
+            }
+        )
+        _write_report(
+            run,
+            {
+                "complete": False,
+                "tool_version": expected_version,
+                "source_count": len(sources),
+                "covered_source_count": 0,
+                "batch_count": len(batches),
+                "batch_size_limit": MAX_PYRIGHT_BATCH_FILES,
+                "batches": [],
+                "error": str(error),
+            },
+        )
+        return False
+
     batch_records: list[dict[str, object]] = []
     covered: list[str] = []
     passed = True
@@ -190,7 +223,7 @@ def iter_pyright_quality(
         name = f"pyright-{index:04d}"
         file_names = [path.relative_to(root).as_posix() for path in batch]
         covered.extend(file_names)
-        command = pyright_command(root, batch, node=node)
+        command = pyright_command(root, batch, node=node, node_sha256=node_sha256)
         process_passed = execute(
             run,
             name,
@@ -202,6 +235,7 @@ def iter_pyright_quality(
                 "source_count": len(batch),
                 "source_files": file_names,
                 "node_heap_megabytes": 2048,
+                "node_sha256": node_sha256,
             },
             output_limit_bytes=PYRIGHT_OUTPUT_LIMIT_BYTES,
         )

@@ -45,7 +45,7 @@ def _identity(root: Path) -> Identity:
         os_version="test",
         arch="x86_64",
         target="test",
-        tools=(("python", "test"),),
+        tools=(("python", "test"), ("node", "v26.15.1:/node:" + "a" * 64)),
         profile="test",
         features=(),
         artifact="none",

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import sys
 import tomllib
 from pathlib import Path
@@ -112,6 +113,8 @@ def test_pyright_command_uses_shared_guard_and_explicit_node(
         "devtools.checks.pyright_guard",
         "--node",
         str(fake_node.resolve()),
+        "--node-sha256",
+        hashlib.sha256(fake_node.read_bytes()).hexdigest(),
         "--",
         "src/a.py",
         "tests/b.py",

@@ -9,7 +9,7 @@ import json
 import os
 from pathlib import Path
 
-from devtools.checks.pyright_policy import pyright_entrypoint
+from devtools.checks.pyright_policy import node_digest, pyright_entrypoint
 from verified_tooling.quality import pyright_runtime
 
 # Aggregate of the ordered path and content SHA-256 values from the official
@@ -63,6 +63,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--node", type=Path, required=True)
     parser.add_argument("--verify", action="store_true")
+    parser.add_argument("--node-sha256")
     parser.add_argument("files", nargs="*")
     options = parser.parse_args()
     for key in (
@@ -80,6 +81,12 @@ def main() -> int:
         raise ValueError("Pyright entrypoint changed during preflight")
     if runtime.node != options.node.resolve(strict=True):
         raise ValueError("configured Node differs from the shared runtime")
+    node_sha256 = node_digest(runtime.node)
+    if options.verify:
+        if options.node_sha256 is not None:
+            parser.error("verification must observe Node independently")
+    elif options.node_sha256 != node_sha256:
+        raise ValueError("Node bytes differ from the admitted runtime")
     bundle = bundled_digest(runtime.script.parent)
     if bundle != BUNDLED_SHA256:
         raise ValueError("bundled Pyright differs from the verified wheel")
@@ -92,7 +99,7 @@ def main() -> int:
                     "pyright": pyright_runtime.PYRIGHT,
                     "bundle_sha256": bundle,
                     "node": pyright_runtime.NODE,
-                    "node_sha256": _digest_file(runtime.node).hex(),
+                    "node_sha256": node_sha256,
                 }
             )
         )

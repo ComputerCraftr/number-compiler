@@ -9,6 +9,7 @@ from typing import NoReturn
 import pytest
 
 from devtools.checks import pyright_guard
+from devtools.checks.pyright_policy import node_digest
 from verified_tooling.quality import pyright_runtime
 
 
@@ -42,7 +43,17 @@ def test_guard_executes_one_shared_bounded_batch_with_clean_environment(
     monkeypatch.setenv("NODE_OPTIONS", "--require=untrusted")
     monkeypatch.setenv("PYRIGHT_PYTHON_USE_BUNDLED_PYRIGHT", "0")
     monkeypatch.setattr(
-        sys, "argv", ["pyright_guard", "--node", str(node), "--", "a.py"]
+        sys,
+        "argv",
+        [
+            "pyright_guard",
+            "--node",
+            str(node),
+            "--node-sha256",
+            node_digest(node),
+            "--",
+            "a.py",
+        ],
     )
     seen: list[tuple[str, tuple[str, ...], dict[str, str]]] = []
 
@@ -167,7 +178,34 @@ def test_guard_refuses_duplicate_hidden_and_foreign_sources(
     monkeypatch.setattr(pyright_guard, "bundled_digest", fingerprint)
     for files in (("normal.py", "normal.py"), (".hidden/test.py",), (str(foreign),)):
         monkeypatch.setattr(
-            sys, "argv", ["pyright_guard", "--node", str(node), "--", *files]
+            sys,
+            "argv",
+            [
+                "pyright_guard",
+                "--node",
+                str(node),
+                "--node-sha256",
+                node_digest(node),
+                "--",
+                *files,
+            ],
         )
         with pytest.raises(ValueError, match="invalid, hidden, duplicate or foreign"):
             pyright_guard.main()
+    original = node_digest(node)
+    node.write_text("replaced executable")
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "pyright_guard",
+            "--node",
+            str(node),
+            "--node-sha256",
+            original,
+            "--",
+            "normal.py",
+        ],
+    )
+    with pytest.raises(ValueError, match="Node bytes differ"):
+        pyright_guard.main()

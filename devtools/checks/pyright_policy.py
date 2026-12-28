@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import importlib.metadata
 import json
 import math
@@ -64,6 +65,34 @@ def node_executable() -> Path | None:
     return path
 
 
+def node_digest(node: Path) -> str:
+    """Hash the selected Node executable while checking its filesystem identity."""
+    path = node.resolve(strict=True)
+    if not path.is_file():
+        raise ValueError("Node is not a regular file")
+    before = path.stat()
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    after = path.stat()
+    if (
+        before.st_dev,
+        before.st_ino,
+        before.st_size,
+        before.st_mtime_ns,
+        before.st_ctime_ns,
+    ) != (
+        after.st_dev,
+        after.st_ino,
+        after.st_size,
+        after.st_mtime_ns,
+        after.st_ctime_ns,
+    ):
+        raise ValueError("Node changed while hashing")
+    return digest.hexdigest()
+
+
 def pinned_pyright_version(root: Path) -> str:
     """Read the exact Pyright wheel requirement from the project metadata."""
     data: object = tomllib.loads(
@@ -120,7 +149,11 @@ def pyright_entrypoint(root: Path) -> Path:
 
 
 def pyright_command(
-    root: Path, files: Iterable[Path], *, node: Path | None = None
+    root: Path,
+    files: Iterable[Path],
+    *,
+    node: Path | None = None,
+    node_sha256: str | None = None,
 ) -> tuple[str, ...]:
     """Build one guarded command with the selected interpreter and exact files."""
     executable = node or node_executable()
@@ -128,6 +161,9 @@ def pyright_command(
         raise FileNotFoundError(
             f"Node was not found; set {NODE_EXECUTABLE_ENV} or add Node to PATH"
         )
+    digest = node_digest(executable) if node_sha256 is None else node_sha256
+    if re.fullmatch(r"[0-9a-f]{64}", digest) is None:
+        raise ValueError("invalid Node SHA-256")
     source_root = root.resolve()
     relative_files = tuple(
         sorted(path.resolve().relative_to(source_root).as_posix() for path in files)
@@ -145,6 +181,8 @@ def pyright_command(
             "devtools.checks.pyright_guard",
             "--node",
             str(executable),
+            "--node-sha256",
+            digest,
             "--",
             *relative_files,
         )
