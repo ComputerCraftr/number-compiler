@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Number Compiler landing adapter for the pinned shared hooks."""
 
+import os
 import subprocess
 import sys
 from pathlib import Path
 
 if __name__ == "__main__":
-    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    donor = Path(__file__).resolve().parents[2] / "verified_tooling/commit_policy.py"
+    os.execv(sys.executable, [sys.executable, "-B", str(donor), *sys.argv[1:]])
 
 from verified_tooling import commit_policy as policy
 
@@ -24,10 +26,3 @@ def batch(old: str, new: str, repo: Path | None = None) -> None:
     errors = policy.violations(repo or Path.cwd(), old, new)
     if errors:
         raise ValueError("\n".join(errors))
-
-
-if __name__ == "__main__":
-    try:
-        policy.main(sys.argv[1:])
-    except (OSError, ValueError, subprocess.SubprocessError) as error:
-        sys.exit(f"commit policy refused: {error}")

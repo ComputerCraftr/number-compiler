@@ -168,37 +168,21 @@ def exercise(tmp: Path) -> None:
             run("git", "reset", "--hard", new, cwd=linked)
     run(*check, old, new)
     run(*push, "HEAD:main", cwd=linked)
+
     # Each rejection exercises the real pre-push hook and the actual Stage 0
     # entry with hooks disabled; historical debt remains outside the range.
+    def reject_duplicate() -> None:
+        tip = run("git", "rev-parse", "HEAD", cwd=linked)
+        detail = f"{tip[:12]} duplicates previous subject"
+        stage("proof", new, tip, linked, detail)
+        run(*push, "HEAD:main", cwd=linked, refused=detail)
+        run("git", "reset", "--hard", new, cwd=linked)
+
     run(*commit, "docs: record the guard", cwd=linked)
-    adjacent = run("git", "rev-parse", "HEAD", cwd=linked)
-    stage(
-        "proof", new, adjacent, linked, f"{adjacent[:12]} duplicates previous subject"
-    )
-    run(
-        *push,
-        "HEAD:main",
-        cwd=linked,
-        refused=f"{adjacent[:12]} duplicates previous subject",
-    )
-    run("git", "reset", "--hard", new, cwd=linked)
+    reject_duplicate()
     run(*commit, "fix: repeated subject", "--no-verify", cwd=linked)
     run(*commit, "fix: repeated subject", "--no-verify", cwd=linked)
-    duplicate_last = run("git", "rev-parse", "HEAD", cwd=linked)
-    stage(
-        "proof",
-        new,
-        duplicate_last,
-        linked,
-        f"{duplicate_last[:12]} duplicates previous subject",
-    )
-    run(
-        *push,
-        "HEAD:main",
-        cwd=linked,
-        refused=f"{duplicate_last[:12]} duplicates previous subject",
-    )
-    run("git", "reset", "--hard", new, cwd=linked)
+    reject_duplicate()
     run(*commit, "fix: repeated subject", cwd=linked)
     run(*commit, "test: intervening subject", cwd=linked)
     run(*commit, "fix: repeated subject", cwd=linked)
