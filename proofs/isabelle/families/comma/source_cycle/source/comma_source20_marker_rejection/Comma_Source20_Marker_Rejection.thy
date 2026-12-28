@@ -137,7 +137,7 @@ proof -
       "comma_marker_edge q alternative" "selected \<noteq> alternative"
     for q selected alternative p
     by (rule rejected[OF that comma_marker_walk.zero])
-  show thesis by (rule that[OF subset north unique immediate])
+  show thesis by (rule that[OF subset north]) (fact unique, fact immediate)
 qed
 
 ML \<open>
