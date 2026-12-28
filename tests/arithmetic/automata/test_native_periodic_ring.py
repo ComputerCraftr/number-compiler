@@ -88,8 +88,9 @@ def test_native_seam_interface_matches_literal(
         source_reads: list[int] = []
         if walk_mode == "off":
             from number_compiler.arithmetic.automata import temporal_cone_periodic
-
-            original_symbol_at = temporal_cone_periodic.symbol_at
+            from number_compiler.arithmetic.automata.slp_walks import (
+                symbol_at as original_symbol_at,
+            )
 
             def observed_symbol_at(
                 source_arena: LedgerSLPArena, node: int, index: int
