@@ -8,13 +8,13 @@ from typing import TYPE_CHECKING, NamedTuple
 from number_compiler.resources.ledger import LedgerReservation
 from number_compiler.resources.metric_keys import double_reverse as keys
 
+from .c0_demand import charge_transfers
 from .c0_pointed_aperture import (
     C0_CELL_CAP,
     EVEN_CUT,
     ODD_CUT,
     C0PointedDemand,
     c0_width,
-    charge_transfers,
 )
 from .parent_relative_rails import joined_ports
 from .reflected_boundary_return import JoinedCutProjection

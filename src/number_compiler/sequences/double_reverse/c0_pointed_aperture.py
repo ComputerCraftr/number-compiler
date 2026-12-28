@@ -22,6 +22,7 @@ from number_compiler.resources.payload_contracts import (
 
 from .c0_demand import C0_CELL_CAP as C0_CELL_CAP
 from .c0_demand import C0PointedDemand as C0PointedDemand
+from .c0_demand import charge_transfers
 from .c0_growing_rail import GrowingEdgePoint as GrowingEdgePoint
 from .c0_growing_rail import acquire_growing_rail, growing_cost
 from .c0_growing_rail import growing_edge_source_demand as growing_edge_source_demand
@@ -57,14 +58,6 @@ class SuffixGeometry:
 _EARLY = SuffixGeometry(2623, 252, 122, 114)
 ODD_CUT = SuffixGeometry(9967, 896, 425, 417)
 EVEN_CUT = SuffixGeometry(8710, 896, 434, 416, 1728, 18)
-
-
-def charge_transfers(
-    ledger: ResourceLedger, edges: int, pairs: int, cells: int
-) -> None:
-    ledger.bump(_keys.DOUBLE_REVERSE_C0_SUFFIX_RETURN_EDGES, edges)
-    ledger.bump(_keys.DOUBLE_REVERSE_C0_SUFFIX_RETURN_PAIRS, pairs)
-    ledger.bump(_keys.DOUBLE_REVERSE_C0_SUFFIX_RETURN_CELLS, cells)
 
 
 def _suffix_geometry(generation: int) -> SuffixGeometry | None:

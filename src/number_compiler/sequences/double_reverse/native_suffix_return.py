@@ -13,7 +13,8 @@ from number_compiler.kernels import reflected_multiply_module
 from number_compiler.resources.ledger import LedgerReservation, ResourceLedger
 from number_compiler.resources.metric_keys import double_reverse as keys
 
-from .c0_pointed_aperture import EVEN_CUT, ODD_CUT, charge_transfers
+from .c0_demand import charge_transfers
+from .c0_pointed_aperture import EVEN_CUT, ODD_CUT
 from .suffix_return_miter import validate_suffix_inlet
 
 if TYPE_CHECKING:
