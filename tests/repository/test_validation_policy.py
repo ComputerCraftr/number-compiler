@@ -42,6 +42,8 @@ from devtools.checks.validation_policy import (
 )
 from devtools.paths import repository_root
 
+pytestmark = pytest.mark.serial
+
 
 def _run_pytest_policy_probe(
     tmp_path: Path,

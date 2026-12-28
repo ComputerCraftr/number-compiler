@@ -7,6 +7,8 @@ import pytest
 from devtools.benchmarks.tile_projection_accounting import projection_accounting
 from number_compiler.resources.metric_records import HashLifeProjectionMetrics
 
+pytestmark = pytest.mark.serial
+
 
 def _row_int(row: dict[str, object], name: str) -> int:
     value = row[name]

@@ -8,6 +8,8 @@ import sys
 
 import pytest
 
+pytestmark = pytest.mark.serial
+
 
 @pytest.mark.parametrize(
     "arguments",

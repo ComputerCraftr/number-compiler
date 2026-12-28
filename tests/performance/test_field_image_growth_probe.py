@@ -16,6 +16,8 @@ from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.temporal_diagnostics import METRICS_SCHEMA_VERSION
 from tests.support.report_values import object_record, text_values
 
+pytestmark = pytest.mark.serial
+
 if TYPE_CHECKING:
     import types
 

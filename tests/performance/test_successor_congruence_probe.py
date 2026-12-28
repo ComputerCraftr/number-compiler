@@ -3,6 +3,8 @@ import pytest
 from devtools.benchmarks.successor_congruence_probe import run_probe
 from devtools.paths import project_version
 
+pytestmark = pytest.mark.serial
+
 
 @pytest.mark.validation  # Full reverse N=256 / accelerated Collatz proof probe.
 def test_successor_congruence_release_probe_is_fail_closed() -> None:

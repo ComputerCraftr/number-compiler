@@ -2,6 +2,8 @@ import pytest
 
 from devtools.benchmarks.nth_projection_probe import MAX_DOUBLING_RATIO, run_probe
 
+pytestmark = pytest.mark.serial
+
 
 @pytest.mark.validation  # Maintained cross-family execution-scaling benchmark.
 def test_nth_projection_work_stays_well_below_quadratic_doubling(

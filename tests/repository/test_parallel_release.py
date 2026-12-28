@@ -8,10 +8,16 @@ import os
 import sys
 from collections.abc import Callable
 from pathlib import Path
+from typing import cast
 
 import pytest
 
-from devtools.checks import process_guard, pytest_plan, release_workers
+from devtools.checks import (
+    process_guard,
+    pytest_partition,
+    pytest_plan,
+    release_workers,
+)
 from devtools.checks.process_guard import MEMORY_BUDGET_ENV
 from devtools.checks.pytest_commands import RELEASE_MARK
 from devtools.checks.pytest_partition import assignment_key
@@ -27,9 +33,57 @@ from devtools.checks.validation_policy import PYTHON_MEMORY_BYTES
 from devtools.git_source import git_source
 from tests.support.release_evidence import EvidenceReport, save
 
+pytestmark = pytest.mark.serial
+
 _GUARD_CHILD = str(
     Path(__file__).resolve().parents[1] / "support/subprocess_probes/guard_child.py"
 )
+
+
+class _PartitionItem:
+    def __init__(self, nodeid: str, marked: bool) -> None:
+        self.nodeid = nodeid
+        self.marked = marked
+
+    def get_closest_marker(self, name: str) -> object | None:
+        assert name == "serial"
+        return object() if self.marked else None
+
+
+def test_serial_partition_requires_mark_or_process_guard_prefix() -> None:
+    def item(node: str, marked: bool) -> pytest.Item:
+        return cast(pytest.Item, _PartitionItem(node, marked))
+
+    assert pytest_partition.takes_serial_lane(
+        item("tests/repository/test_process_guard_future.py::test_one", False)
+    )
+    assert pytest_partition.takes_serial_lane(item("tests/any.py::test_one", True))
+    assert not pytest_partition.takes_serial_lane(
+        item("tests/performance/test_cli_startup.py::test_one", False)
+    )
+
+
+def test_worker_refuses_changed_serial_mark(monkeypatch: pytest.MonkeyPatch) -> None:
+    node = "tests/any.py::test_one"
+
+    class Config:
+        def getoption(self, option: str) -> Path | None:
+            return (
+                Path("selection.json")
+                if option == pytest_partition.SHARD_OPTION
+                else None
+            )
+
+    class Session:
+        config = Config()
+        items = [cast(pytest.Item, _PartitionItem(node, False))]
+
+    def selection(_path: Path) -> tuple[tuple[str, bool], ...]:
+        return ((node, True),)
+
+    monkeypatch.setattr(pytest_plan, "read_nodes", selection)
+    with pytest.raises(pytest.UsageError, match="worker lane differs"):
+        pytest_partition.pytest_collection_finish(cast(pytest.Session, Session()))
 
 
 def test_partition_keeps_files_and_serial_order() -> None:

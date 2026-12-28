@@ -8,6 +8,8 @@ from devtools.benchmarks.field_image_growth_probe import (
 )
 from tests.support.report_values import object_record
 
+pytestmark = pytest.mark.serial
+
 
 @pytest.mark.parametrize(
     ("seed", "horizon", "value"),

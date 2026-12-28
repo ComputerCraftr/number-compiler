@@ -5,7 +5,11 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from devtools.checks.isabelle_proof_progress import ProofProgress
+
+pytestmark = pytest.mark.serial
 
 
 def event(sequence: int, action: str, **changes: object) -> bytes:

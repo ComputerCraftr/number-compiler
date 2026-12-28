@@ -12,6 +12,8 @@ import pytest
 from devtools.checks.isabelle_session_watchdog import IsabelleSessionWatchdog
 from devtools.checks.process_guard import DEADLINE_ENV, process_snapshot, run_guarded
 
+pytestmark = pytest.mark.serial
+
 _GUARD_CHILD = str(
     Path(__file__).resolve().parents[1] / "support/subprocess_probes/guard_child.py"
 )

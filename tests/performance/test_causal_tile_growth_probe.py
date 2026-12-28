@@ -12,6 +12,8 @@ from devtools.benchmarks.causal_tile_growth_probe import (
     series_report,
 )
 
+pytestmark = pytest.mark.serial
+
 
 def _row(steps: int, width: int, work: int) -> CausalGrowthRow:
     return CausalGrowthRow(
