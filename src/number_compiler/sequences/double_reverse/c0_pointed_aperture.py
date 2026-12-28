@@ -33,9 +33,10 @@ from .temporal_hashlife_borders import PHYSICAL_GROWTH_CYCLES, edge_phase
 from .temporal_mixed_adic_consumer import source_entry_word
 
 if TYPE_CHECKING:
+    from number_compiler.arithmetic.automata.bounded_return import SuffixReturnCheck
+
     from .joined_cut_source import RailRead
     from .packed_c0_aperture import PackedC0Aperture
-    from .suffix_return_miter import SuffixReturnCheck
 
 _LITERAL_CAP = 4096
 _SUFFIX_PERIOD = 576
@@ -651,7 +652,11 @@ class C0PointedOwner:
         capture: int | None,
         max_cells: int,
     ) -> SuffixReturnCheck | None:
-        from .suffix_return_miter import SuffixReturnRefused, check_suffix_return
+        from number_compiler.arithmetic.automata.bounded_return import (
+            SuffixReturnRefused,
+        )
+
+        from .suffix_return_miter import check_suffix_return
 
         def charge(edges: int, pairs: int, cells: int) -> None:
             charge_transfers(self.ledger, edges, pairs, cells)

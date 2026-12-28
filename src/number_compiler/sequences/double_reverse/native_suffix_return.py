@@ -7,17 +7,19 @@ from collections.abc import Callable as NativeCallable
 from typing import TYPE_CHECKING, NamedTuple, Protocol, cast
 from typing import cast as native_cast
 
+from number_compiler.arithmetic.automata.bounded_return import SuffixReturnRefused
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.kernels import reflected_multiply_module
 from number_compiler.resources.ledger import LedgerReservation, ResourceLedger
 from number_compiler.resources.metric_keys import double_reverse as keys
 
 from .c0_pointed_aperture import EVEN_CUT, ODD_CUT, charge_transfers
-from .suffix_return_miter import SuffixReturnRefused, validate_suffix_inlet
+from .suffix_return_miter import validate_suffix_inlet
 
 if TYPE_CHECKING:
+    from number_compiler.arithmetic.automata.bounded_return import SuffixReturnCheck
+
     from .c0_pointed_aperture import C0PointedOwner, PackedC0Point, SuffixGeometry
-    from .suffix_return_miter import SuffixReturnCheck
 
 
 class ResidualFaces(NamedTuple):

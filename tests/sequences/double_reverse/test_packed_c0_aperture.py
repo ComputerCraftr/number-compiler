@@ -8,6 +8,9 @@ from random import Random
 
 import pytest
 
+from number_compiler.arithmetic.automata.bounded_return import (
+    SuffixReturnRefused,
+)
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.sequences.double_reverse import packed_c0_aperture as packed
 from number_compiler.sequences.double_reverse.c0_pointed_aperture import (
@@ -20,7 +23,6 @@ from number_compiler.sequences.double_reverse.parent_relative_rails import (
     reflected_parent_ports,
 )
 from number_compiler.sequences.double_reverse.suffix_return_miter import (
-    SuffixReturnRefused,
     check_suffix_return,
 )
 from number_compiler.sequences.double_reverse.temporal_hashlife_borders import (

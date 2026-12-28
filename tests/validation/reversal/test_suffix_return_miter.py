@@ -6,12 +6,14 @@ from random import Random
 
 import pytest
 
+from number_compiler.arithmetic.automata.bounded_return import (
+    SuffixReturnCheck,
+    SuffixReturnRefused,
+)
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.sequences.double_reverse.dyadic_residue import two_tick_aperture
 from number_compiler.sequences.double_reverse.suffix_return_miter import (
-    SuffixReturnCheck,
-    SuffixReturnRefused,
     check_suffix_return,
 )
 from tests.validation.reversal.test_reflected_boundary_closure import (

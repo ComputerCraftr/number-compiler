@@ -4,10 +4,12 @@ from dataclasses import replace
 
 import pytest
 
-from number_compiler.resources.ledger import ResourceLedger
-from number_compiler.sequences.double_reverse.suffix_return_miter import (
+from number_compiler.arithmetic.automata.bounded_return import (
     SuffixReturnCheck,
     SuffixReturnRefused,
+)
+from number_compiler.resources.ledger import ResourceLedger
+from number_compiler.sequences.double_reverse.suffix_return_miter import (
     check_suffix_return,
     select_suffix_return,
 )

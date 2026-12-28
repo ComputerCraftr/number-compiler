@@ -63,8 +63,10 @@ def select_rail(
     cold: bool,
     window: tuple[int, int] | None,
 ) -> RailRead | None:
+    from number_compiler.arithmetic.automata.bounded_return import SuffixReturnRefused
+
     from .native_suffix_return import native_faces
-    from .suffix_return_miter import SuffixReturnRefused, select_suffix_return
+    from .suffix_return_miter import select_suffix_return
 
     ledger = source.ledger
     checked = receipt.returned

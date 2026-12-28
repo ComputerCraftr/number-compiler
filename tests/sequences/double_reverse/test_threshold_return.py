@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from random import Random
 
+from number_compiler.arithmetic.automata.bounded_return import (
+    SuffixReturnCheck,
+)
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.sequences.double_reverse.c0_pointed_aperture import (
     c0_pointed_aperture,
@@ -13,7 +16,6 @@ from number_compiler.sequences.double_reverse.packed_c0_aperture import (
     issue_packed_c0_aperture,
 )
 from number_compiler.sequences.double_reverse.suffix_return_miter import (
-    SuffixReturnCheck,
     check_suffix_return,
 )
 
