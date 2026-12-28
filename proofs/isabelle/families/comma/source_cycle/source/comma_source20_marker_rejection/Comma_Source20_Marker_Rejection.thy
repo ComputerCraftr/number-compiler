@@ -132,8 +132,12 @@ proof -
       selected \<noteq> alternative \<Longrightarrow> comma_marker_walk n alternative target \<Longrightarrow>
       \<not> comma_marker_live_rep (target,p)"
     by (rule comma_source20_competing_walks) blast
-  show thesis
-    by (rule that[OF subset north unique]) (rule rejected[OF _ _ _ _ _ comma_marker_walk.zero], assumption+)
+  have immediate: "\<not> comma_marker_live_rep (alternative,p)"
+    if "q \<in> S" "selected \<in> S" "comma_marker_edge q selected"
+      "comma_marker_edge q alternative" "selected \<noteq> alternative"
+    for q selected alternative p
+    by (rule rejected[OF that comma_marker_walk.zero])
+  show thesis by (rule that[OF subset north unique immediate])
 qed
 
 ML \<open>
