@@ -11,26 +11,15 @@ from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.metric_keys import arithmetic_carry as carry_keys
 from number_compiler.resources.metric_keys import five_reverse as keys
 from number_compiler.sequences.five_reverse.term import FiveReverseTerm
-from tests.support.reflected_staircase import literal_five_band
+from tests.support.reflected_staircase import five_wake_twins, literal_five_band
 
 
 def test_issued_h_band_uses_actual_source_and_one_h_execution(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("NUMBER_COMPILER_ENABLE_REV10_TWO_ENDS", "1")
-    source = (
-        "512966670"
-        + "3" * 25
-        + "2970" * 20
-        + "202"
-        + "1" * 25
-        + ("7" + "33516483" * 50)[::-1]
-    )
-    changed = list(source)
-    changed[129] = "2"
     observed: list[tuple[int, ...]] = []
-    for word in (source, "".join(changed)):
-        seed = int(word[::-1])
+    for seed in five_wake_twins():
         term = FiveReverseTerm(seed, 12, max_state_bits=8192)
         try:
             with (

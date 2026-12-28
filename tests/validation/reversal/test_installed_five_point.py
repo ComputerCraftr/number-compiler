@@ -14,6 +14,7 @@ from tests.support.installed_wheel_fixture import (
     console_command,
     installed_interpreter,
 )
+from tests.support.reflected_staircase import five_wake_twins, literal_five_row
 
 
 def _point_packet(
@@ -150,22 +151,8 @@ def test_installed_five_issued_h_band_cli(
     mode: Literal["native", "pure"], tmp_path: Path
 ) -> None:
     python = installed_interpreter(mode)
-    source = (
-        "512966670"
-        + "3" * 25
-        + "2970" * 20
-        + "202"
-        + "1" * 25
-        + ("7" + "33516483" * 50)[::-1]
-    )
-    changed = list(source)
-    changed[129] = "2"
-    for word in (source, "".join(changed)):
-        seed = int(word[::-1])
-        value = seed
-        for _ in range(12):
-            value = 5 * int(str(value)[::-1])
-        expected = str(value)[::-1][114:135]
+    for seed in five_wake_twins():
+        expected = literal_five_row(seed, 12)[114:135]
         for enabled in (False, True):
             env = installed_environment()
             if enabled:

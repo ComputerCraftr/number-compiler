@@ -8,28 +8,12 @@ from number_compiler.arithmetic.carry.padded_h_selected_band import issued_five_
 from number_compiler.arithmetic.carry.reflected_h_power import padded_h_execute_slp
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.resources.ledger import ResourceLedger
-
-
-def _literal(seed: int, generation: int) -> str:
-    for _ in range(generation):
-        seed = 5 * int(str(seed)[::-1])
-    return str(seed)[::-1]
+from tests.support.reflected_staircase import five_wake_twins, literal_five_row
 
 
 def test_issued_five_band_tracks_demanded_twin_source_digits() -> None:
-    source = (
-        "512966670"
-        + "3" * 25
-        + "2970" * 20
-        + "202"
-        + "1" * 25
-        + ("7" + "33516483" * 50)[::-1]
-    )
-    changed = list(source)
-    changed[129] = "2"
     results: list[tuple[int, ...]] = []
-    for word in (source, "".join(changed)):
-        seed = int(word[::-1])
+    for seed in five_wake_twins():
         ledger = ResourceLedger()
         owner = ledger.register("five-h-twin", "workspace")
         try:
@@ -47,7 +31,7 @@ def test_issued_five_band_tracks_demanded_twin_source_digits() -> None:
                     max_state_bits=8192,
                     max_projection_work=200000,
                 )
-            expected = tuple(map(int, _literal(seed, 12)[114:135]))
+            expected = tuple(map(int, literal_five_row(seed, 12)[114:135]))
             assert result.digits == expected
             assert 0 < result.work <= 200000
             assert ledger.account_usage(owner) == (0, 0)
@@ -64,7 +48,7 @@ def test_issued_five_band_preserves_zero_extension_and_final_carry(
     generation: int,
 ) -> None:
     seed = 123456789
-    expected = _literal(seed, generation)
+    expected = literal_five_row(seed, generation)
     ledger = ResourceLedger()
     owner = ledger.register("five-h-carry", "workspace")
     try:
@@ -160,7 +144,7 @@ def test_issued_five_band_fallback_reuses_the_same_h_execution(
         assert execute.call_count == 1
         assert result.fallback and result.fallback_work >= 3
         assert result.work <= work_cap
-        assert result.digits == tuple(map(int, _literal(seed, 13)[:3]))
+        assert result.digits == tuple(map(int, literal_five_row(seed, 13)[:3]))
         assert ledger.account_usage(owner) == (0, 0)
     finally:
         ledger.mark_disposed(owner)
@@ -230,18 +214,8 @@ def test_five_indexed_decimal_crop_carry_and_withheld_source() -> None:
 def test_five_indexed_fallback_reads_real_twin_without_decimal_slp() -> None:
     from number_compiler.arithmetic.carry import reflected_h_power
 
-    source = (
-        "512966670"
-        + "3" * 25
-        + "2970" * 20
-        + "202"
-        + "1" * 25
-        + ("7" + "33516483" * 50)[::-1]
-    )
-    twin = source[:129] + "2" + source[130:]
     results: list[tuple[int, ...]] = []
-    for word in (source, twin):
-        seed = int(word[::-1])
+    for seed in five_wake_twins():
         ledger = ResourceLedger()
         owner = ledger.register("indexed-five-twin", "workspace")
         try:
@@ -263,7 +237,7 @@ def test_five_indexed_fallback_reads_real_twin_without_decimal_slp() -> None:
                 )
             assert band.fallback
             assert band.fallback_work >= 6
-            assert band.digits == tuple(map(int, _literal(seed, 12)[129:135]))
+            assert band.digits == tuple(map(int, literal_five_row(seed, 12)[129:135]))
             results.append(band.digits)
             assert ledger.account_usage(owner) == (0, 0)
         finally:
@@ -280,7 +254,7 @@ def test_five_indexed_fallback_covers_both_physical_parities(
     ledger = ResourceLedger()
     owner = ledger.register("indexed-five-parity", "workspace")
     try:
-        expected = tuple(map(int, _literal(seed, generation)))
+        expected = tuple(map(int, literal_five_row(seed, generation)))
         for start in (0, 1, max(0, len(expected) - 2), len(expected) + 100):
             band = issued_five_h_band(
                 seed,

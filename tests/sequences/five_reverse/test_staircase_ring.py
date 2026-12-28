@@ -10,18 +10,13 @@ import pytest
 from number_compiler.arithmetic.automata.staircase_ring import bounded_ring_terminal
 from number_compiler.sequences.five_reverse.padded_edge import five_padded_cell
 from number_compiler.sequences.five_reverse.term import FiveReverseTerm
+from tests.support.reflected_staircase import literal_five_row
 
 
 def _physical_source(rotation: int) -> int:
     word = "9876543210"
     motif = word[rotation:] + word[:rotation]
     return int(("512966670" + "3" * 40 + motif * 60 + "1")[::-1])
-
-
-def _literal(seed: int, ticks: int) -> str:
-    for _ in range(ticks):
-        seed = 5 * int(str(seed)[::-1])
-    return str(seed)[::-1]
 
 
 def _forbid(*args: object, **kwargs: object) -> Never:
@@ -34,7 +29,7 @@ def test_physical_ring_cuts_share_a_source_bound_terminal(
     rotation: int, pairs: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     seed = _physical_source(rotation)
-    expected = _literal(seed, 2 * pairs)
+    expected = literal_five_row(seed, 2 * pairs)
     monkeypatch.setattr(FiveReverseTerm, "_endpoint_value", _forbid)
     monkeypatch.setattr(FiveReverseTerm, "packed_value", _forbid)
     with FiveReverseTerm(seed, 2 * pairs, max_state_bits=10000) as term:
@@ -95,7 +90,7 @@ def test_changed_edge_or_periodic_join_uses_exact_fallback(
     source = list(str(_physical_source(0))[::-1])
     source[mutation] = str((int(source[mutation]) + 1) % 10)
     seed = int("".join(source)[::-1])
-    expected = _literal(seed, ticks)
+    expected = literal_five_row(seed, ticks)
     with FiveReverseTerm(seed, ticks, max_state_bits=10000) as term:
         assert term.read_digit_band(150, 15) == tuple(map(int, expected[150:165]))
         assert not term.resource_ledger.counters.get(
@@ -106,7 +101,7 @@ def test_changed_edge_or_periodic_join_uses_exact_fallback(
 def test_nonperiodic_phase_and_boundary_cuts_preserve_fallback() -> None:
     seed = _physical_source(0)
     for ticks, start in ((32, 45), (32, 640), (130, 150)):
-        expected = _literal(seed, ticks)
+        expected = literal_five_row(seed, ticks)
         with FiveReverseTerm(seed, ticks, max_state_bits=10000) as term:
             assert term.read_digit_band(start, 8) == tuple(
                 map(int, expected[start : start + 8])

@@ -28,13 +28,31 @@ def literal_staircase_row(seed: int, multiplier: int, pairs: int) -> tuple[str, 
     return str(seed)[::-1], origin
 
 
+def five_wake_twins() -> tuple[int, int]:
+    """Physical sources differing only at low column 129."""
+    source = (
+        "512966670"
+        + "3" * 25
+        + "2970" * 20
+        + "202"
+        + "1" * 25
+        + ("7" + "33516483" * 50)[::-1]
+    )
+    twin = source[:129] + "2" + source[130:]
+    return int(source[::-1]), int(twin[::-1])
+
+
+def literal_five_row(seed: int, generation: int) -> str:
+    for _ in range(generation):
+        seed = 5 * int(str(seed)[::-1])
+    return str(seed)[::-1]
+
+
 def literal_five_band(
     seed: int, generation: int, start: int, count: int
 ) -> tuple[int, ...]:
     """Read a zero-extended band from the literal physical ×5 recurrence."""
-    for _ in range(generation):
-        seed = 5 * int(str(seed)[::-1])
-    digits = str(seed)[::-1]
+    digits = literal_five_row(seed, generation)
     return tuple(
         int(digits[index]) if index < len(digits) else 0
         for index in range(start, start + count)

@@ -12,7 +12,7 @@ from number_compiler.arithmetic.carry.padded_h_selected_band import (
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.metric_keys import arithmetic_carry as carry_keys
-from tests.support.reflected_staircase import literal_five_band
+from tests.support.reflected_staircase import five_wake_twins, literal_five_band
 
 
 @pytest.mark.parametrize("generation", (3, 4, 12, 13))
@@ -45,15 +45,7 @@ def test_direct_five_band_reads_exact_normalized_root(generation: int) -> None:
 
 
 def test_direct_five_band_reduces_real_twin_projection_work() -> None:
-    word = (
-        "512966670"
-        + "3" * 25
-        + "2970" * 20
-        + "202"
-        + "1" * 25
-        + ("7" + "33516483" * 50)[::-1]
-    )
-    seed = int(word[::-1])
+    seed, _ = five_wake_twins()
     results: list[tuple[tuple[int, ...], int, int]] = []
     for direct in (False, True):
         ledger = ResourceLedger()
