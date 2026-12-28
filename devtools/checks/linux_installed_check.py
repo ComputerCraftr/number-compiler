@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import argparse
 import json
 import os
 import runpy
@@ -228,17 +227,3 @@ def run_installed_checks(
             f"{mode} Seed {seed} tick {tick} certified hit equals exact: {hit}",
             end="",
         )
-
-
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("bin_dir", type=Path)
-    parser.add_argument("fixtures", type=Path)
-    parser.add_argument("mode", choices=("native", "pure"))
-    parser.add_argument("--output", type=Path, default=Path.cwd())
-    args = parser.parse_args()
-    run_installed_checks(args.bin_dir, args.fixtures, args.mode, args.output)
-
-
-if __name__ == "__main__":
-    main()
