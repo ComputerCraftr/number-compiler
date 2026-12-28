@@ -3,6 +3,7 @@
 from collections.abc import Collection
 from dataclasses import replace
 from pathlib import Path
+from unittest.mock import patch
 
 from devtools.checks.isabelle_optional_quadratic import OPTIONAL_QUADRATIC_SESSIONS
 from devtools.checks.isabelle_registry import (
@@ -133,18 +134,29 @@ def test_optional_height_roots_preserve_release_and_explicit_selection() -> None
     root = Path(__file__).resolve().parents[2] / "proofs/isabelle"
     sessions = discover_sessions(root)
     old = tuple(s for s in sessions if s.name not in OPTIONAL_QUADRATIC_SESSIONS)
-    assert release_proof_roots(sessions, root=root) == release_proof_roots(
-        old, root=root
+    current_roots = release_proof_roots(sessions, root=root)
+    original_roots = release_proof_roots(old, root=root)
+    assert current_roots == original_roots
+    assert set(session_dependency_closure(sessions, current_roots)) == set(
+        session_dependency_closure(old, original_roots)
     )
-    assert set(
-        session_dependency_closure(sessions, release_proof_roots(sessions, root=root))
-    ) == set(session_dependency_closure(old, release_proof_roots(old, root=root)))
     targets = EXPECTED_OPTIONAL_SESSIONS
     assert set(targets) == set(OPTIONAL_QUADRATIC_SESSIONS)
-    for target in targets:
-        _, requested, _ = select_proof_sessions(root, (target,))
-        assert requested == (target,)
-        assert target not in release_proof_roots(sessions, root=root)
+    # Resolve all explicit names against one immutable registry snapshot.
+    declared, requested, flags = select_proof_sessions(root, targets)
+    assert declared == sessions
+    assert requested == targets
+    assert flags == ("-d", str(root), *targets)
+    assert set(targets).isdisjoint(current_roots)
+    assert set(targets) <= {session.name for session in declared}
+    with patch(
+        "devtools.checks.isabelle_registry.discover_sessions", return_value=sessions
+    ):
+        for target in targets:
+            _, single, selection = select_proof_sessions(root, (target,))
+            assert single == (target,)
+            assert selection == ("-d", str(root), target)
+            assert target in session_dependency_closure(sessions, single)
     dependency = targets[0]
     hypothetical = Session(
         "Hypothetical_Release_Uses_Quadratic",
