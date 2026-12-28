@@ -154,6 +154,7 @@ def pyright_command(
     *,
     node: Path | None = None,
     node_sha256: str | None = None,
+    config: Path | None = None,
 ) -> tuple[str, ...]:
     """Build one guarded command with the selected interpreter and exact files."""
     executable = node or node_executable()
@@ -184,6 +185,7 @@ def pyright_command(
             str(executable),
             "--node-sha256",
             digest,
+            *(("--config", str(config)) if config is not None else ()),
             "--",
             *relative_files,
         )

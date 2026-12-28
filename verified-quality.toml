@@ -1,0 +1,14 @@
+version = 1
+python_version = "3.11"
+import_roots = ["src"]
+extend_select = ["I", "UP", "B", "ANN", "RUF100", "TC004"]
+
+[pending_native]
+owner = "number-compiler maintainers"
+reason = "Preserve the existing native policy until shared presets provide exact parity."
+expires = "2027-06-30"
+
+[pending_native.files]
+".clang-format" = "b94dca4017941e625b30a54ff146d966a8583426f245bc54835c5f57baa2a576"
+".clang-tidy" = "161814813f247a631789444527918a7889f8041db497e987323289e83af9f667"
+".clangd" = "263a855e9a01dbd1b21e24c142a34bf67f8c9081dc3d7657e7e4ba42a65abc71"

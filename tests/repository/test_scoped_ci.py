@@ -170,3 +170,21 @@ def test_scoped_pyright_requires_complete_exact_clean_output(tmp_path: Path) -> 
     assert scoped_ci.validate_scoped_pyright(tmp_path, log, command) == 1
     log.write_text("{")
     assert scoped_ci.validate_scoped_pyright(tmp_path, log, command) == 1
+
+
+def test_plan_binds_parent_owned_configs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from devtools.checks import pyright_policy
+
+    monkeypatch.setattr(pyright_policy, "node_executable", lambda: Path("/node"))
+    base, tip = _repo(tmp_path)
+    configs = tuple(
+        tmp_path / name for name in ("ruff.toml", "mypy.ini", "pyrightconfig.json")
+    )
+    assert len(configs) == 3
+    steps = scoped_ci.plan(tmp_path, base, tip, tmp_path, _identity(tmp_path), configs)
+    commands = {step.name: step.argv for step in steps}
+    assert str(configs[0]) in commands["format"] and str(configs[0]) in commands["lint"]
+    assert str(configs[1]) in commands["mypy"]
+    assert str(configs[2]) in commands["pyright-0001"]

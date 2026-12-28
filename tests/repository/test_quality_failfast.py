@@ -11,6 +11,7 @@ import pytest
 
 from devtools.checks import native_quality_stages, pyright_runner, release
 from devtools.runs import EvidenceRun
+from tests.support.quality_config import stub_quality_admission
 
 
 def _true(*_args: object, **_kwargs: object) -> bool:
@@ -62,7 +63,8 @@ def test_proof_index_failure_stops_following_native_and_package(
     def violations(_root: Path) -> list[str]:
         return []
 
-    monkeypatch.setattr(release, "quality_toolchain_violations", violations)
+    stub_quality_admission(monkeypatch)
+    monkeypatch.setattr(release, "python_toolchain_violations", violations)
     monkeypatch.setattr(release, "execute", execute)
     monkeypatch.setattr(release, "run_pyright_quality", _true)
     monkeypatch.setattr(native_quality_stages, "native_quality_stages", _forbidden)

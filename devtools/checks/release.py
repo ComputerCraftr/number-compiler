@@ -25,6 +25,7 @@ from devtools.checks.guard_output import EMPTY_LOG_SHA256
 from devtools.checks.isabelle_session_watchdog import (
     IsabelleSessionWatchdog,
 )
+from devtools.checks.package_release import package_command
 from devtools.checks.process_guard import (
     DEADLINE_ENV,
     MEMORY_BUDGET_ENV,
@@ -58,7 +59,7 @@ from devtools.checks.test_run_evidence import (
     validate_evidence,
     validate_serial_release,
 )
-from devtools.checks.toolchain_policy import quality_toolchain_violations
+from devtools.checks.toolchain_policy import python_toolchain_violations
 from devtools.checks.validation_policy import (
     POLICY_VERSION,
     PYTEST_RUNNER_ENV,
@@ -310,36 +311,33 @@ def quality(
     source_unit: Callable[[], bool] | None = None,
     started: float | None = None,
 ) -> bool:
-    from devtools.checks.release_budget import PRE_WHEEL_SECONDS, wall_budget
+    from devtools.checks.release_budget import (
+        PRE_WHEEL_SECONDS,
+        pre_wheel_receipt,
+        wall_budget,
+    )
 
     start = time.monotonic() if started is None else started
-    with wall_budget(start, PRE_WHEEL_SECONDS):
-        if not _source_checks(
+    from devtools.checks.toolchain_policy import shared_quality_admission
+
+    with (
+        wall_budget(start, PRE_WHEEL_SECONDS),
+        shared_quality_admission(run) as configs,
+    ):
+        if configs is None or not _source_checks(
             run,
             acceptance=acceptance,
             workers=workers,
             on_turn=on_turn,
             source_unit=source_unit,
+            configs=configs,
         ):
             return False
-    run.record(
-        {
-            "name": "pre-wheel-budget",
-            "outcome": "completed",
-            "limit_seconds": PRE_WHEEL_SECONDS,
-            "wall_seconds": time.monotonic() - start,
-        }
-    )
+    run.record(pre_wheel_receipt(start))
     return execute(
         run,
         "package",
-        (
-            sys.executable,
-            "-m",
-            "devtools.checks.package_release",
-            "--output-dir",
-            str(run.path / "package"),
-        ),
+        package_command(run.path / "package"),
         acceptance=acceptance,
     )
 
@@ -351,12 +349,17 @@ def _source_checks(
     workers: int | None,
     on_turn: Callable[[str], None] | None,
     source_unit: Callable[[], bool] | None,
+    configs: tuple[Path, Path, Path],
 ) -> bool:
     from devtools.checks.native_quality_stages import native_quality_stages
     from devtools.checks.release_budget import wall_budget
+    from devtools.checks.toolchain_policy import (
+        shared_mypy_command,
+        shared_ruff_commands,
+    )
     from devtools.checks.validation_policy import PYTHON_SUITE_SECONDS
 
-    violations = quality_toolchain_violations(run.root)
+    violations = python_toolchain_violations(run.root)
     run.record(
         {
             "name": "python-toolchain",
@@ -374,8 +377,7 @@ def _source_checks(
                 require_comma_release_owner=acceptance,
             ),
         ),
-        ("ruff", (sys.executable, "-m", "ruff", "check", ".")),
-        ("format", (sys.executable, "-m", "ruff", "format", "--check", ".")),
+        *shared_ruff_commands(sys.executable, configs[0]),
         ("dependency-consistency", (sys.executable, "-m", "pip", "check")),
         ("docs", (sys.executable, "-m", "devtools.checks.docs_index")),
     )
@@ -429,7 +431,7 @@ def _source_checks(
     if not execute(
         run,
         "mypy",
-        (sys.executable, "-m", "mypy", "--python-executable", sys.executable),
+        shared_mypy_command(sys.executable, configs[1]),
         acceptance=acceptance,
     ):
         return False
@@ -440,6 +442,7 @@ def _source_checks(
             run,
             execute=execute,
             acceptance=acceptance,
+            config=configs[2],
             **({"on_batch": on_turn} if on_turn else {}),
         ):
             return False

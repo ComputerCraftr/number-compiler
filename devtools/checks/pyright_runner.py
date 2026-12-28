@@ -99,9 +99,12 @@ def run_pyright_quality(
     execute: ExecuteCommand,
     acceptance: bool = False,
     on_batch: Callable[[str], None] | None = None,
+    config: Path | None = None,
 ) -> bool:
     """Consume the cooperative batch iterator without changing release coverage."""
-    iterator = iter_pyright_quality(run, execute=execute, acceptance=acceptance)
+    iterator = iter_pyright_quality(
+        run, execute=execute, acceptance=acceptance, config=config
+    )
     while True:
         try:
             name = next(iterator)
@@ -116,6 +119,7 @@ def iter_pyright_quality(
     *,
     execute: ExecuteCommand,
     acceptance: bool = False,
+    config: Path | None = None,
 ) -> Generator[str, None, bool]:
     """Yield only after a batch has archived its validated diagnostic evidence.
 
@@ -223,7 +227,9 @@ def iter_pyright_quality(
         name = f"pyright-{index:04d}"
         file_names = [path.relative_to(root).as_posix() for path in batch]
         covered.extend(file_names)
-        command = pyright_command(root, batch, node=node, node_sha256=node_sha256)
+        command = pyright_command(
+            root, batch, node=node, node_sha256=node_sha256, config=config
+        )
         process_passed = execute(
             run,
             name,

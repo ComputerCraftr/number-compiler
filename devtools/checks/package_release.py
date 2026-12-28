@@ -39,6 +39,17 @@ def reproducible_wheel_environment(
     return environment
 
 
+def package_command(output: Path) -> tuple[str, ...]:
+    """Build the guarded package-stage command for the release runner."""
+    return (
+        sys.executable,
+        "-m",
+        "devtools.checks.package_release",
+        "--output-dir",
+        str(output),
+    )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-cycle-native-export", type=Path)

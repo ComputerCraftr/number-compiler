@@ -5,14 +5,17 @@ from __future__ import annotations
 import importlib.metadata
 import platform
 import re
+import subprocess
 import tomllib
-from collections.abc import Callable
+from collections.abc import Callable, Generator
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 
 from packaging.requirements import InvalidRequirement, Requirement
 from packaging.utils import canonicalize_name
 
 from devtools.checks.host_platform import host_platform
+from devtools.runs import EvidenceRun
 from number_compiler.arithmetic.contracts.input_validation import (
     is_object_list,
     string_keyed_mapping,
@@ -213,11 +216,100 @@ def python_toolchain_violations(
 
 def quality_toolchain_violations(root: Path) -> tuple[str, ...]:
     """Check the shared strict baseline and the repository's locked tools."""
-    from verified_tooling.quality.python_quality import configs
-
     violations = python_toolchain_violations(root)
     try:
-        configs(root)
-    except (OSError, ValueError, TypeError, KeyError, AttributeError) as error:
+        with shared_quality_configs(root):
+            pass
+    except (
+        OSError,
+        ValueError,
+        TypeError,
+        KeyError,
+        AttributeError,
+        subprocess.SubprocessError,
+    ) as error:
         return (*violations, f"invalid Python quality overlay: {error}")
     return violations
+
+
+@contextmanager
+def shared_quality_configs(
+    root: Path,
+) -> Generator[tuple[Path, Path, Path], None, None]:
+    """Keep shared configurations alive while guarded consumers run."""
+    from verified_tooling.quality import presets
+
+    root = root.resolve(strict=True)
+    tracked = (
+        subprocess.check_output(("git", "ls-files", "-z"), cwd=root, timeout=30)
+        .decode("utf-8")
+        .split("\0")
+    )
+    staged = {}
+    for name in (presets.MANIFEST, ".clang-format", ".clang-tidy", ".clangd"):
+        path = root / name
+        if path.is_symlink():
+            raise ValueError(f"pending native policy is linked: {name}")
+        if path.is_file():
+            staged[name] = path.read_bytes()
+    presets.guard(
+        set(tracked) - {""}, (root / "pyproject.toml").read_bytes(), python_only=staged
+    )
+    with presets.configured(root) as paths:
+        yield paths
+
+
+@contextmanager
+def shared_quality_admission(
+    run: EvidenceRun,
+) -> Generator[tuple[Path, Path, Path] | None, None, None]:
+    """Record configuration rejection before any quality worker can start."""
+    with ExitStack() as stack:
+        try:
+            configs = stack.enter_context(shared_quality_configs(run.root))
+        except (
+            OSError,
+            ValueError,
+            TypeError,
+            KeyError,
+            AttributeError,
+            subprocess.SubprocessError,
+        ) as error:
+            run.record(
+                {
+                    "name": "python-toolchain",
+                    "outcome": "failed",
+                    "violations": [f"invalid Python quality overlay: {error}"],
+                }
+            )
+            yield None
+            return
+        yield configs
+
+
+def shared_ruff_commands(
+    executable: str, config: Path
+) -> tuple[tuple[str, tuple[str, ...]], ...]:
+    """Check the whole repository, excluding only the separately owned gitlink."""
+    prefix = (executable, "-m", "ruff")
+    policy = ("--config", str(config), "--extend-exclude", "verified_tooling", ".")
+    return (
+        ("ruff", (*prefix, "check", *policy)),
+        ("format", (*prefix, "format", "--check", *policy)),
+    )
+
+
+def shared_mypy_command(executable: str, config: Path) -> tuple[str, ...]:
+    """Check the established authored Python roots with the pinned strict preset."""
+    return (
+        executable,
+        "-m",
+        "mypy",
+        "--config-file",
+        str(config),
+        "--python-executable",
+        executable,
+        "src",
+        "tests",
+        "devtools",
+    )

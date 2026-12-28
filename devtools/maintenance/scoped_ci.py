@@ -216,7 +216,12 @@ def observe(root: Path, tip: str, features: tuple[str, ...]) -> Identity:
 
 
 def plan(
-    root: Path, base: str, tip: str, temp: Path, identity: Identity
+    root: Path,
+    base: str,
+    tip: str,
+    temp: Path,
+    identity: Identity,
+    configs: tuple[Path, Path, Path] | None = None,
 ) -> tuple[Step, ...]:
     python = (sys.executable, "-B")
     files = tuple(
@@ -247,11 +252,28 @@ def plan(
         )
     ]
     if files:
+        ruff_config = ("--config", str(configs[0])) if configs else ()
+        mypy_config = ("--config-file", str(configs[1])) if configs else ()
         commands.extend(
             [
-                ("format", (*python, "-m", "ruff", "format", "--check", "--", *files)),
-                ("lint", (*python, "-m", "ruff", "check", "--", *files)),
-                ("mypy", (*python, "-m", "mypy", "--strict", "--", *files)),
+                (
+                    "format",
+                    (
+                        *python,
+                        "-m",
+                        "ruff",
+                        "format",
+                        "--check",
+                        *ruff_config,
+                        "--",
+                        *files,
+                    ),
+                ),
+                ("lint", (*python, "-m", "ruff", "check", *ruff_config, "--", *files)),
+                (
+                    "mypy",
+                    (*python, "-m", "mypy", "--strict", *mypy_config, "--", *files),
+                ),
             ]
         )
     if files:
@@ -278,6 +300,7 @@ def plan(
                         (root / file for file in subset),
                         node=node,
                         node_sha256=node_sha256,
+                        config=configs[2] if configs else None,
                     ),
                 )
             )
@@ -383,36 +406,49 @@ def main() -> int:
         identity = observe(
             root, options.tip, tuple(sorted(_changed(root, options.base, options.tip)))
         )
-        steps = plan(root, options.base, options.tip, temp, identity)
+        from devtools.checks.toolchain_policy import shared_quality_configs
 
-        def run(step: Step) -> int:
-            checkout_identity(root, options.tip)
-            timeout = 840 if step.name == "unit" else PYTHON_COMMAND.timeout_seconds
-            if step.name.startswith("pyright-"):
-                from devtools.checks.pyright_policy import PYRIGHT_OUTPUT_LIMIT_BYTES
+        with shared_quality_configs(root) as configs:
+            return _run_plan(
+                root, temp, logs, options.base, options.tip, identity, configs
+            )
 
-                status = _guard(
-                    step.argv,
-                    root,
-                    logs,
-                    step.name,
-                    timeout,
-                    output_bytes=PYRIGHT_OUTPUT_LIMIT_BYTES,
-                )
-                if status:
-                    return status
-                return validate_scoped_pyright(
-                    root, logs / (step.name + ".log"), step.argv
-                )
-            return _guard(step.argv, root, logs, step.name, timeout)
 
-        outcomes = execute(steps, run)
-        checkout_identity(root, options.tip)
-        return (
-            0
-            if all(outcome.status in {"passed", "reused"} for outcome in outcomes)
-            else 1
-        )
+def _run_plan(
+    root: Path,
+    temp: Path,
+    logs: Path,
+    base: str,
+    tip: str,
+    identity: Identity,
+    configs: tuple[Path, Path, Path],
+) -> int:
+    steps = plan(root, base, tip, temp, identity, configs)
+
+    def run(step: Step) -> int:
+        checkout_identity(root, tip)
+        timeout = 840 if step.name == "unit" else PYTHON_COMMAND.timeout_seconds
+        if step.name.startswith("pyright-"):
+            from devtools.checks.pyright_policy import PYRIGHT_OUTPUT_LIMIT_BYTES
+
+            status = _guard(
+                step.argv,
+                root,
+                logs,
+                step.name,
+                timeout,
+                output_bytes=PYRIGHT_OUTPUT_LIMIT_BYTES,
+            )
+            if status:
+                return status
+            return validate_scoped_pyright(root, logs / (step.name + ".log"), step.argv)
+        return _guard(step.argv, root, logs, step.name, timeout)
+
+    outcomes = execute(steps, run)
+    checkout_identity(root, tip)
+    return (
+        0 if all(outcome.status in {"passed", "reused"} for outcome in outcomes) else 1
+    )
 
 
 if __name__ == "__main__":

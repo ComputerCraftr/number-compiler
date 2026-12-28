@@ -31,6 +31,7 @@ from devtools.git_source import (
 )
 from devtools.runs import EvidenceRun
 from tests.support.git_repositories import commit_fixture, git
+from tests.support.quality_config import stub_quality_admission
 
 LEGACY_PROOF_PROFILE_ENV = "COMMA_PROFILE_LOG"
 
@@ -692,7 +693,8 @@ def test_release_quality_failure_stops_later_checks(
     def violations(_root: Path) -> list[str]:
         return []
 
-    monkeypatch.setattr(release, "quality_toolchain_violations", violations)
+    stub_quality_admission(monkeypatch)
+    monkeypatch.setattr(release, "python_toolchain_violations", violations)
     with EvidenceRun(root=tmp_path) as run:
         assert not release.quality(run, acceptance=acceptance)
     assert calls == [

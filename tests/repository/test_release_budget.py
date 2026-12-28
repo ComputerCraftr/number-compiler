@@ -14,6 +14,7 @@ from devtools.checks import native_quality_stages, release, release_budget
 from devtools.checks.bounded_release_evidence import check_unit_coverage
 from devtools.checks.process_guard import DEADLINE_ENV
 from devtools.runs import EvidenceRun
+from tests.support.quality_config import stub_quality_admission
 
 
 def test_unit_crosses_outer_deadline_before_native(
@@ -61,7 +62,8 @@ def test_unit_crosses_outer_deadline_before_native(
     time = SimpleNamespace(monotonic=now)
     monkeypatch.setattr(release_budget, "time", time)
     monkeypatch.setattr(release, "time", time)
-    monkeypatch.setattr(release, "quality_toolchain_violations", violations)
+    stub_quality_admission(monkeypatch)
+    monkeypatch.setattr(release, "python_toolchain_violations", violations)
     monkeypatch.setattr(release, "execute", execute)
     monkeypatch.setattr(release, "run_pyright_quality", typing)
     monkeypatch.setattr(native_quality_stages, "native_quality_stages", native)

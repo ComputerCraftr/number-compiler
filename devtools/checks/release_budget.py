@@ -35,6 +35,16 @@ def owned_scratch(value: str) -> bool:
     )
 
 
+def pre_wheel_receipt(start: float) -> dict[str, object]:
+    """Record the observed elapsed time under the pre-wheel budget."""
+    return {
+        "name": "pre-wheel-budget",
+        "outcome": "completed",
+        "limit_seconds": PRE_WHEEL_SECONDS,
+        "wall_seconds": time.monotonic() - start,
+    }
+
+
 @contextmanager
 def wall_budget(start: float, seconds: int) -> Generator[None, None, None]:
     previous = os.environ.get(DEADLINE_ENV)

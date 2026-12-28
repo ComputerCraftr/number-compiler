@@ -65,6 +65,7 @@ def main() -> int:
     parser.add_argument("--node", type=Path, required=True)
     parser.add_argument("--verify", action="store_true")
     parser.add_argument("--node-sha256")
+    parser.add_argument("--config", type=Path)
     parser.add_argument("files", nargs="*")
     options = parser.parse_args()
     for key in (
@@ -117,7 +118,14 @@ def main() -> int:
     ):
         raise ValueError("invalid, hidden, duplicate or foreign Pyright source")
     paths = [str(path) for path in resolved]
-    batches = tuple(pyright_runtime.batches(runtime, root / "pyproject.toml", paths))
+    if options.config is None:
+        raise ValueError("a parent-owned shared Pyright config is required")
+    from verified_tooling.quality import presets
+
+    with presets.configured(root) as expected:
+        if options.config.read_bytes() != expected[2].read_bytes():
+            raise ValueError("Pyright config differs from the shared preset")
+    batches = tuple(pyright_runtime.batches(runtime, options.config, paths))
     if len(batches) != 1:
         raise ValueError("guarded Pyright command requires one shared batch")
     batch = batches[0]
