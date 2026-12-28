@@ -112,3 +112,83 @@ def test_direct_five_band_preflights_work_and_state_before_h() -> None:
     finally:
         ledger.mark_disposed(owner)
     assert ledger.nodes == ledger.entries == 0
+
+
+@pytest.mark.parametrize(
+    "cells",
+    ((0,), (99, 1), (20, 19), (99, 20), (99, 99, 19)),
+)
+def test_indexed_h_source_exact_carries_width_and_budget(
+    cells: tuple[int, ...],
+) -> None:
+    from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
+    from number_compiler.arithmetic.carry.padded_h_indexed_decimal import (
+        issued_five_decimal_band,
+    )
+
+    ledger = ResourceLedger()
+    owner = ledger.register("five-indexed-cell-control", "workspace")
+    arena = LedgerSLPArena(ledger, "five-indexed-cell-source", "workspace")
+    try:
+        if cells == (99, 99, 19):
+            root = arena.concat(arena.repeat(arena.terminal(99), 2), arena.terminal(19))
+        else:
+            root = arena.word(cells)
+        value = sum(cell * 100**index for index, cell in enumerate(cells))
+        physical = str(5 * value)[::-1]
+        count = len(cells) * 2 + 3
+        expected = tuple(
+            int(physical[i]) if i < len(physical) else 0 for i in range(count)
+        )
+        observed, work = issued_five_decimal_band(
+            arena, root, 0, count, ledger=ledger, scratch_owner=owner, max_work=10000
+        )
+        assert observed == expected
+        assert issued_five_decimal_band(
+            arena, root, 0, count, ledger=ledger, scratch_owner=owner, max_work=work
+        ) == (expected, work)
+        charges = 0
+
+        def charged() -> None:
+            nonlocal charges
+            charges += 1
+
+        with pytest.raises(BlockContextBudgetExceeded, match="work budget"):
+            issued_five_decimal_band(
+                arena,
+                root,
+                0,
+                count,
+                ledger=ledger,
+                scratch_owner=owner,
+                max_work=work - 1,
+                on_work=charged,
+            )
+        assert charges == work - 1
+        assert ledger.account_usage(owner) == (0, 0)
+    finally:
+        arena.dispose()
+        ledger.mark_disposed(owner)
+    assert ledger.nodes == ledger.entries == 0
+
+
+def test_indexed_h_source_refuses_noncanonical_high_cell() -> None:
+    from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
+    from number_compiler.arithmetic.carry.padded_h_indexed_decimal import (
+        issued_five_decimal_band,
+    )
+
+    ledger = ResourceLedger()
+    owner = ledger.register("five-indexed-bad-high-control", "workspace")
+    arena = LedgerSLPArena(ledger, "five-indexed-bad-high", "workspace")
+    try:
+        root = arena.word((7, 0))
+        with pytest.raises(ValueError, match="not high-normalized"):
+            issued_five_decimal_band(
+                arena, root, 0, 4, ledger=ledger, scratch_owner=owner, max_work=1000
+            )
+        assert ledger.account_usage(owner) == (0, 0)
+    finally:
+        arena.dispose()
+        ledger.mark_disposed(owner)
+    assert ledger.nodes == ledger.entries == 0

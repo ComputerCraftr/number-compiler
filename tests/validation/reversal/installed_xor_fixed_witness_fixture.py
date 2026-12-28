@@ -3,21 +3,142 @@
 import contextlib
 import io
 import json
+import os
+import sys
 from collections.abc import Callable
 from dataclasses import replace
 from fractions import Fraction
+from types import FrameType
 from unittest.mock import patch
 
 from number_compiler import NumberCompiler
 from number_compiler.api.cli import main
+from number_compiler.kernels import octal_word_module
 from number_compiler.resources.budget_exhausted import BudgetExhausted
 from number_compiler.sequences.double_reverse.radix_window import RootSeed
 from number_compiler.sequences.xor_rev8 import fixed_marker_band as module
+from number_compiler.sequences.xor_rev8 import periodic_source
 from number_compiler.sequences.xor_rev8.fixed_marker_check import (
     FixedMarkerWitness,
     check_fixed_marker_witness,
 )
 from number_compiler.sequences.xor_rev8.periodic_source import periodic_value
+
+
+def _check_packed_periodic_source() -> None:
+    """Check installed closed-source phase and exact resource edges."""
+    cases = (
+        (
+            Fraction(1, 53),
+            2,
+            52,
+            212,
+            397356,
+            Fraction(3796436189738574079067, 43175922129093899096649),
+        ),
+        (Fraction(1, 11), 3, 10, 104, 19100, Fraction(1297, 4228)),
+    )
+    for case in cases:
+        _check_packed_case(*case)
+
+
+def _check_packed_case(
+    source: Fraction,
+    multiplier: int,
+    period: int,
+    bits: int,
+    work: int,
+    expected: Fraction,
+) -> None:
+    from number_compiler.arithmetic.carry.octal_word import (
+        octal_period_fixed_carries as actual,
+    )
+
+    compiler = NumberCompiler(shared_cache=False)
+    remainder = source.numerator
+    carry = 0
+    seen: dict[tuple[int, int], int] = {}
+    right: list[int] = []
+    while (remainder, carry) not in seen:
+        seen[(remainder, carry)] = len(right)
+        digit, remainder = divmod(8 * remainder, source.denominator)
+        carry, product = divmod(multiplier * digit + carry, 8)
+        right.append(product)
+    phase = seen[(remainder, carry)]
+    assert len(right) - phase == period
+    observed: list[tuple[int, ...] | None] = []
+    packing_bits = 3 * period + multiplier.bit_length()
+    assert actual(right, phase, multiplier, packing_bits - 1) is None
+    assert actual(right, phase, multiplier, packing_bits) is not None
+    try:
+        actual([0, 8], 0, multiplier, 64)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("invalid source digit admitted")
+
+    def checked(
+        word: list[int], start: int, mode: int, cap: int
+    ) -> tuple[int, ...] | None:
+        assert word == right and start == phase and mode == multiplier
+        result = actual(word, start, mode, cap)
+        inlets: list[int] = []
+        for inlet in range(mode):
+            state = inlet
+            for digit in reversed(right[phase:]):
+                state = (mode * digit + state) // 8
+            if state == inlet:
+                inlets.append(inlet)
+        assert result is None or result == tuple(inlets)
+        observed.append(result)
+        return result
+
+    def value(state_bits: int, max_work: int) -> Fraction:
+        return compiler.xor_real(
+            source,
+            multiplier,
+            max_steps=2,
+            max_state_bits=state_bits,
+            max_work=max_work,
+        ).next_rational()
+
+    native_ready = callable(
+        getattr(octal_word_module(), "xor_rational_query_action", None)
+    )
+    native_calls = 0
+    checks = 0
+
+    def profile(frame: FrameType, event: str, arg: object) -> None:
+        nonlocal native_calls, checks
+        if (
+            event == "c_call"
+            and getattr(arg, "__name__", "") == "xor_rational_query_action"
+        ):
+            native_calls += 1
+        if event == "call" and frame.f_code.co_name == "check_fixed_marker_witness":
+            checks += 1
+
+    with (
+        patch.dict(
+            os.environ, {"NUMBER_COMPILER_EXPERIMENTAL_XOR_RATIONAL_QUERY": "1"}
+        ),
+        patch.object(periodic_source, "octal_period_fixed_carries", checked),
+    ):
+        sys.setprofile(profile)
+        try:
+            assert value(bits, work) == expected
+        finally:
+            sys.setprofile(None)
+        assert native_calls == int(native_ready and source == Fraction(1, 53))
+        assert checks >= 1
+        assert observed and observed[-1] is not None
+        for state_bits, max_work in ((bits - 1, work), (bits, work - 1)):
+            try:
+                value(state_bits, max_work)
+            except BudgetExhausted:
+                pass
+            else:
+                raise AssertionError("packed periodic resource boundary admitted")
 
 
 def run() -> None:
@@ -149,6 +270,13 @@ def run() -> None:
         ("xor2rev8", Fraction(2, 3), 2, Fraction(0)),
         ("xor2rev8", Fraction(5, 7), 2, Fraction(5, 28)),
         ("xor2rev8", Fraction(40, 7), 2, Fraction(10, 7)),
+        (
+            "xor2rev8",
+            Fraction(1, 53),
+            2,
+            Fraction(3796436189738574079067, 43175922129093899096649),
+        ),
+        ("xor3rev8", Fraction(1, 11), 3, Fraction(1297, 4228)),
     ):
         value = NumberCompiler(shared_cache=False).xor_real(rational_seed, multiplier)
         assert value.next_rational() == next_value
@@ -178,6 +306,7 @@ def run() -> None:
         assert observed["scope"] == "two_step_octal_real_digit_oracle"
         assert observed["integer_component"] == str(whole)
         assert observed["fractional_octal"] == "".join(fraction_digits)
+    _check_packed_periodic_source()
     # These pairs have independently checked CLI fractional expansions above.
     compiler = NumberCompiler(shared_cache=False)
     for source, expected_return in (

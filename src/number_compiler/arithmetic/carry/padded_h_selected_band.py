@@ -8,6 +8,7 @@ from itertools import count as serials
 from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
 from number_compiler.arithmetic.automata.slp_interval import fold_slp_dag
 from number_compiler.arithmetic.automata.slp_walks import symbol_at
+from number_compiler.arithmetic.carry.h_work_meter import HWorkMeter
 from number_compiler.arithmetic.carry.padded_h_indexed_decimal import (
     issued_five_decimal_band,
 )
@@ -67,6 +68,7 @@ def _project_five_root(
     ledger: ResourceLedger,
     scratch_owner: int,
     limit: int | None,
+    work_meter: HWorkMeter | None = None,
 ) -> tuple[tuple[int, ...], int]:
     """Charge and read a bounded physical band from this exact H root."""
     if limit is None:
@@ -79,6 +81,7 @@ def _project_five_root(
         ledger=ledger,
         scratch_owner=scratch_owner,
         max_work=limit,
+        on_work=work_meter.charge if work_meter is not None else None,
     )
 
 
@@ -238,6 +241,7 @@ def issued_five_direct_band(
     scratch_owner: int,
     max_state_bits: int,
     max_projection_work: int | None,
+    work_meter: HWorkMeter | None = None,
 ) -> IssuedFiveBand:
     """Read physical digits from the producer's own normalized H root.
 
@@ -252,7 +256,14 @@ def issued_five_direct_band(
         if even:
             raise ValueError("indexed five-H read received a foreign orientation")
         result, work = _project_five_root(
-            cells, root, start, count, ledger, scratch_owner, max_projection_work
+            cells,
+            root,
+            start,
+            count,
+            ledger,
+            scratch_owner,
+            max_projection_work,
+            work_meter,
         )
         issued = IssuedFiveBand(result, work)
         return 0
@@ -265,6 +276,7 @@ def issued_five_direct_band(
         scratch_owner=scratch_owner,
         max_state_bits=max_state_bits,
         emit=emit,
+        work_meter=work_meter,
     )
     if issued is None:
         raise ArithmeticError("indexed five-H issuer omitted its response")

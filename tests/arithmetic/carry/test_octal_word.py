@@ -3,6 +3,7 @@
 import pytest
 
 from number_compiler.arithmetic.carry.octal_word import (
+    octal_period_fixed_carries,
     octal_word_response,
     octal_word_selected_response,
     octal_word_single_native_response,
@@ -73,3 +74,31 @@ def test_single_native_row_rejects_bad_metadata_and_inlet_before_call() -> None:
                 malformed, (1,) * 8, (2,) * 8, mode, inlet
             )
     assert calls == []
+
+
+def test_period_fixed_carries_match_every_small_literal_word() -> None:
+    from itertools import product
+
+    for width in range(1, 5):
+        for word in product(range(8), repeat=width):
+            for multiplier in (2, 3):
+                expected: list[int] = []
+                for inlet in range(multiplier):
+                    state = inlet
+                    for digit in reversed(word):
+                        state = (multiplier * digit + state) // 8
+                    if state == inlet:
+                        expected.append(inlet)
+                assert octal_period_fixed_carries(
+                    list(word), 0, multiplier, 64
+                ) == tuple(expected)
+
+
+def test_period_fixed_carries_preflight_and_digit_guards() -> None:
+    source = [2, 3, 4, 5]
+    assert octal_period_fixed_carries(source, 0, 3, 13) is None
+    assert octal_period_fixed_carries(source, 0, 3, 14) is not None
+    with pytest.raises(ValueError, match="digit"):
+        octal_period_fixed_carries([1, 8], 0, 2, 64)
+    with pytest.raises(ValueError, match="source"):
+        octal_period_fixed_carries(source, 4, 2, 64)

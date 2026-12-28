@@ -167,3 +167,97 @@ def test_periodic_composition_retains_exact_return_and_charges_work(
         XorRealValue(
             Fraction(1, 2), 2, max_steps=120, max_work=1_036_199
         ).advance_rational(60)
+
+
+@pytest.mark.parametrize(
+    "source,multiplier", ((Fraction(1, 53), 2), (Fraction(1, 11), 3))
+)
+def test_periodic_packed_carry_keeps_exact_result_and_work_boundary(
+    source: Fraction, multiplier: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("NUMBER_COMPILER_EXPERIMENTAL_XOR_RATIONAL_QUERY", raising=False)
+    from number_compiler.arithmetic.carry.octal_word import (
+        octal_period_fixed_carries as shared,
+    )
+
+    def unavailable(*_args: object) -> None:
+        return None
+
+    value = XorRealValue(source, multiplier, max_steps=2, max_work=1000000)
+    with monkeypatch.context() as scoped:
+        scoped.setattr(periodic_source, "octal_period_fixed_carries", unavailable)
+        expected = value.next_rational()
+    calls: list[int] = []
+
+    def count(
+        right: list[int], start: int, mode: int, bits: int
+    ) -> tuple[int, ...] | None:
+        calls.append(len(right) - start)
+        return shared(right, start, mode, bits)
+
+    monkeypatch.setattr(periodic_source, "octal_period_fixed_carries", count)
+    assert value.next_rational() == expected
+    assert len(calls) == 1 and calls[0] >= (32 if multiplier == 2 else 8)
+    low, high = 1, 1000000
+    while low + 1 < high:
+        middle = (low + high) // 2
+        try:
+            XorRealValue(
+                source, multiplier, max_steps=2, max_work=middle
+            ).next_rational()
+        except BudgetExhausted:
+            low = middle
+        else:
+            high = middle
+    expected_outcome: tuple[str, Fraction | str]
+    actual_outcome: tuple[str, Fraction | str]
+    for work in (low, high):
+        fast = XorRealValue(source, multiplier, max_steps=2, max_work=work)
+        with monkeypatch.context() as scoped:
+            scoped.setattr(periodic_source, "octal_period_fixed_carries", unavailable)
+            try:
+                expected_outcome = ("ok", fast.next_rational())
+            except BudgetExhausted as error:
+                expected_outcome = (type(error).__name__, str(error))
+        try:
+            actual_outcome = ("ok", fast.next_rational())
+        except BudgetExhausted as error:
+            actual_outcome = (type(error).__name__, str(error))
+        assert actual_outcome == expected_outcome
+
+
+def test_marker_growth_refuses_before_issuing_second_action(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A new nonzero high digit changes the reflected inlet at the marker."""
+    calls: list[tuple[Fraction, Fraction]] = []
+    incumbent = XorRealValue.next_rational
+
+    def checked(value: XorRealValue) -> Fraction:
+        assert type(value.source) is Fraction
+        result = incumbent(value)
+        calls.append((value.source, result))
+        return result
+
+    monkeypatch.setattr(XorRealValue, "next_rational", checked)
+    growing = XorRealValue(Fraction(1, 7), 3, max_steps=4, max_work=100000)
+    with pytest.raises(ValueError, match="changed the fixed marker"):
+        growing.advance_rational(2)
+    assert calls == [(Fraction(1, 7), Fraction(52, 7))]
+
+    # For 52/7 = 7.333... in octal, the unchanged width-zero marker
+    # reflects first_xor(-1)=3 into exponent 0. Reanchoring at width one
+    # reflects first_xor(0)=7 XOR ((3*7) mod 8)=2 there instead.
+    assert 3 != 7 ^ ((3 * 7) % 8)
+
+    calls.clear()
+    with pytest.raises(BudgetExhausted):
+        replace(growing, max_work=1).advance_rational(2)
+    assert calls == []
+
+    stable = XorRealValue(Fraction(1, 7), 2, max_steps=4, max_work=100000)
+    assert stable.advance_rational(2) == Fraction(5, 28)
+    assert calls == [
+        (Fraction(1, 7), Fraction(5, 7)),
+        (Fraction(5, 7), Fraction(5, 28)),
+    ]

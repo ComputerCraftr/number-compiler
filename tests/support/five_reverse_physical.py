@@ -13,3 +13,18 @@ def physical(value: int, ticks: int) -> int:
     for _ in range(ticks):
         value = 5 * int(str(value)[::-1])
     return value
+
+
+def mover_reissue_seed(*, good: bool = True) -> int:
+    """One source needing a checked post-wake mover reissue."""
+    low = (
+        "512966670"
+        + "3" * 25
+        + "2970" * 17
+        + ("33" if good else "34")
+        + "2970" * 20
+        + "2"
+        + "1" * 25
+    )
+    high = "7" + "33516483" * 50
+    return int((low + high[::-1])[::-1])

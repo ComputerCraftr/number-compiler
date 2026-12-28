@@ -33,3 +33,5 @@ FIVE_REVERSE_ISSUED_H_BAND_HITS: Final = "five_reverse_issued_h_band_hits"
 FIVE_REVERSE_ISSUED_H_BAND_FALLBACKS: Final = "five_reverse_issued_h_band_fallbacks"
 FIVE_REVERSE_ISSUED_H_BAND_WORK: Final = "five_reverse_issued_h_band_work"
 FIVE_REVERSE_ISSUED_H_FALLBACK_WORK: Final = "five_reverse_issued_h_fallback_work"
+
+FIVE_REVERSE_MOVER_REISSUE_WORK: Final = "five_reverse_mover_reissue_work"

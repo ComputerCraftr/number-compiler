@@ -35,6 +35,7 @@ class TemporalSquareScratchReservation:
 
     __slots__ = (
         "_growth_chunk",
+        "_on_work",
         "_held_entries",
         "_held_nodes",
         "_live_entries",
@@ -42,7 +43,13 @@ class TemporalSquareScratchReservation:
         "_reservation",
     )
 
-    def __init__(self, reservation: LedgerReservation) -> None:
+    def __init__(
+        self,
+        reservation: LedgerReservation,
+        *,
+        on_work: Callable[[int], None] | None = None,
+    ) -> None:
+        self._on_work = on_work
         self._reservation = reservation
         self._growth_chunk = 64
         self._held_entries = 0
@@ -58,6 +65,8 @@ class TemporalSquareScratchReservation:
             or nodes < 0
         ):
             raise ValueError("scratch reservation increments must be nonnegative")
+        if self._on_work is not None:
+            self._on_work(max(entries, nodes, 1))
         next_entries = self._live_entries + entries
         next_nodes = self._live_nodes + nodes
         if next_entries <= self._held_entries and next_nodes <= self._held_nodes:

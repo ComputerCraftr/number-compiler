@@ -93,6 +93,7 @@ class CarrySpacetimePower:
         "_intern",
         "_on_tile_pair",
         "_on_cone_visit",
+        "_on_source_task",
         "_powers",
         "_reused_cones",
         "_retained_graph_entries",
@@ -118,6 +119,7 @@ class CarrySpacetimePower:
         on_tile_pair: Callable[[], None] | None,
         *,
         cell_action: Callable[[int, int], int] | None = None,
+        on_source_task: Callable[[], None] | None = None,
         four_cell_action: Callable[[int, int, int, int], tuple[int, int]] | None = None,
         eight_cell_action: Callable[[tuple[int, ...]], tuple[int, int, int, int]]
         | None = None,
@@ -131,6 +133,7 @@ class CarrySpacetimePower:
             raise ValueError("an eight-cell action needs its four-cell law")
         self._scratch = scratch
         self._on_cone_visit = on_cone_visit
+        self._on_source_task = on_source_task
         self._on_tile_pair = on_tile_pair
         # Reserve the fixed terminal alphabet before allocating its roots.
         alphabet_size = 100 if cell_action is not None else 10
@@ -607,12 +610,14 @@ class CarrySpacetimePower:
         self._scratch.acquire(frame_budget, frame_budget)
         try:
             while tasks:
+                if self._on_source_task is not None:
+                    self._on_source_task()
                 node, left, right, ready = tasks.pop()
                 if key(node) in memo:
                     continue
                 n = arena.nodes[node].length
                 if n == 1:
-                    value = symbol_at(arena, node, 0)
+                    value = symbol_at(arena, node, 0, on_visit=self._on_source_task)
                     if type(value) is not int or not 0 <= value < 100:
                         raise ValueError("H source SLP contains a non-base-100 cell")
                     tile = value
@@ -640,6 +645,7 @@ class CarrySpacetimePower:
                             full_value=lambda index, _rev: index,
                             compose=arena.concat,
                             repeat=arena.repeat,
+                            on_visit=self._on_source_task,
                         )
                         right = fold_slp_interval(
                             arena,
@@ -651,6 +657,7 @@ class CarrySpacetimePower:
                             full_value=lambda index, _rev: index,
                             compose=arena.concat,
                             repeat=arena.repeat,
+                            on_visit=self._on_source_task,
                         )
                     tasks.append((node, left, right, True))
                     if key(right) not in memo:
@@ -709,6 +716,7 @@ class CarrySpacetimePower:
                 middle=self.middle,
                 cyclic_power=self._cyclic_power,
                 ring_tiles=self._ring_tiles,
+                on_work=self._on_source_task,
             )
             if periodic is not None:
                 return periodic
@@ -757,6 +765,7 @@ class CarrySpacetimePower:
                                 full_value=lambda index, _reverse: index,
                                 compose=arena.concat,
                                 repeat=arena.repeat,
+                                on_visit=self._on_source_task,
                             )
                         unit_tiles.append(self._tile_from_cell_slp(arena, section))
 
@@ -815,6 +824,7 @@ class CarrySpacetimePower:
                 full_value=lambda node, _reverse: node,
                 compose=arena.concat,
                 repeat=arena.repeat,
+                on_visit=self._on_source_task,
             )
 
         try:
@@ -882,6 +892,7 @@ class CarrySpacetimePower:
                     full_value=lambda node, _reverse: node,
                     compose=arena.concat,
                     repeat=arena.repeat,
+                    on_visit=self._on_source_task,
                 )
         except BaseException as error:
             try:
@@ -909,6 +920,8 @@ class CarrySpacetimePower:
         )
 
     def _count_cell_source_task(self, _is_node: bool) -> None:
+        if self._on_source_task is not None:
+            self._on_source_task()
         self._source_traversal_tasks += 1
 
     def publish(self, arena: LedgerSLPArena, root: int) -> int:

@@ -61,17 +61,26 @@ class LedgerSLPArena(SLPArena):
         "_nodes_store",
         "_rep_store",
         "_term_store",
+        "_on_work",
         "ledger",
         "owners",
     )
 
-    def __init__(self, ledger: ResourceLedger, prefix: str, owner_kind: str) -> None:
+    def __init__(
+        self,
+        ledger: ResourceLedger,
+        prefix: str,
+        owner_kind: str,
+        *,
+        on_work: Callable[[], None] | None = None,
+    ) -> None:
         if type(ledger) is not ResourceLedger:
             raise TypeError("ledgered SLP arena requires a resource ledger")
         if type(prefix) is not str or not prefix:
             raise ValueError("ledgered SLP arena requires a nonempty owner prefix")
         if type(owner_kind) is not str or not owner_kind:
             raise ValueError("ledgered SLP arena requires a nonempty owner kind")
+        self._on_work = on_work
         self._closed = False
         self._cleanup_complete = False
         self._nodes_released = False
@@ -127,13 +136,19 @@ class LedgerSLPArena(SLPArena):
         )
 
     def existing_concat(self, left: int, right: int) -> int | None:
+        if self._on_work is not None:
+            self._on_work()
         return self._cat.get((left, right))
 
     def existing_repeat_entry(self, key: tuple[int, int]) -> int | None:
+        if self._on_work is not None:
+            self._on_work()
         return self._rep.get(key)
 
     def existing_terminal(self, symbol: int) -> int | None:
         """Read an existing terminal without interning or charging a node."""
+        if self._on_work is not None:
+            self._on_work()
         return self._term.get(symbol)
 
     def audit_snapshot(self) -> LedgerSLPArenaAuditSnapshot:
@@ -186,14 +201,20 @@ class LedgerSLPArena(SLPArena):
 
     def terminal(self, symbol: int) -> int:
         self._check_open()
+        if self._on_work is not None:
+            self._on_work()
         return super().terminal(symbol)
 
     def concat(self, left: int, right: int) -> int:
         self._check_open()
+        if self._on_work is not None:
+            self._on_work()
         return super().concat(left, right)
 
     def repeat(self, child: int, count: int) -> int:
         self._check_open()
+        if self._on_work is not None:
+            self._on_work()
         return super().repeat(child, count)
 
     def concat_many(self, nodes: Iterable[int]) -> int:

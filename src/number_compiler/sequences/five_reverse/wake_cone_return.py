@@ -688,6 +688,13 @@ def select_mover_wake_width(
     issuer = source.issuer
     generation = owner.generation
     binding = wake.binding()
+
+    def validate_handoff() -> None:
+        owner.require_prefix_issuer(issuer)
+        adapter.validate_source(source)
+        if owner.generation != generation or wake.binding() != binding:
+            raise ValueError("mover wake source or clock changed")
+
     if any(
         type(value) is not int
         for value in (wake.pairs, wake.clearance, wake.blocks, wake.width)
@@ -698,9 +705,8 @@ def select_mover_wake_width(
     if (
         wake.source is not source
         or wake.pairs != required_pairs
-        or not required_pairs - len(FIVE_PADDED_EDGE_PHASES)
-        <= wake.blocks
-        <= required_pairs
+        or not 1 <= wake.blocks <= required_pairs
+        or (wake.blocks < horizon_pairs and wake.blocks < len(FIVE_PADDED_EDGE_PHASES))
         or wake.clearance < 3
         or wake.clearance % 2 != 1
         or owner.max_steps < 2 * required_pairs
@@ -759,10 +765,87 @@ def select_mover_wake_width(
             emitted_width = wake.width + 12 - crop - compiled.total_trim
             if emitted_width < high_count + low_count + 2 * horizon_pairs:
                 return None
-            owner.require_prefix_issuer(issuer)
-            adapter.validate_source(source)
-            if owner.generation != generation or wake.binding() != binding:
-                raise ValueError("mover wake source or clock changed")
+            reacquisition_work = 0
+            if wake.blocks < horizon_pairs:
+                # Six physically checked pairs leave the unconsumed supplier
+                # prefix in place. Only the missing post-six cells are read.
+                from number_compiler.arithmetic.carry.h_work_meter import HWorkMeter
+                from number_compiler.arithmetic.carry.padded_h_selected_band import (
+                    issued_five_direct_band,
+                )
+                from number_compiler.resources.metric_keys.five_reverse import (
+                    FIVE_REVERSE_MOVER_REISSUE_WORK,
+                )
+
+                retained_blocks = wake.blocks - len(FIVE_PADDED_EDGE_PHASES)
+                reissues = horizon_pairs - wake.blocks
+                start = (
+                    len(FIVE_PADDED_EDGE)
+                    + len(FIVE_PADDED_WAKE)
+                    + wake.clearance
+                    + len(FIVE_PADDED_MOVER) * retained_blocks
+                )
+                supplied_cells = len(FIVE_PADDED_EDGE_PHASES) * len(FIVE_PADDED_MOVER)
+                count = supplied_cells + 2 * reissues + 1
+                if start + count + high_count + 2 * horizon_pairs >= emitted_width:
+                    return None
+                halo = 2 * min(6, horizon_pairs) + 2
+                selection_work = (
+                    2 * source.seed.bit_length()
+                    + 4 * wake.width
+                    + 2 * halo
+                    + 1024
+                    + 72 * (demand.horizon.bit_length() + 1)
+                )
+                allowance = max_work - work_bound - selection_work
+                if allowance < count:
+                    raise BlockContextBudgetExceeded(
+                        "mover wake cannot fund source reacquisition"
+                    )
+                meter = HWorkMeter(allowance)
+                try:
+                    emitted = issued_five_direct_band(
+                        source.seed,
+                        12,
+                        start,
+                        count,
+                        ledger=owner.resource_ledger,
+                        scratch_owner=scratch_owner,
+                        max_state_bits=owner.max_state_bits,
+                        max_projection_work=allowance,
+                        work_meter=meter,
+                    )
+                    validate_handoff()
+                    if (
+                        type(emitted.digits) is not tuple
+                        or len(emitted.digits) != count
+                    ):
+                        raise ValueError("mover wake reissue returned wrong extent")
+                    matches = True
+                    for index, digit in enumerate(emitted.digits):
+                        meter.charge()
+                        if type(digit) is not int or not 0 <= digit < 10:
+                            raise ValueError(
+                                "mover wake reissue returned invalid digit"
+                            )
+                        expected = (
+                            FIVE_PADDED_MOVER[index % len(FIVE_PADDED_MOVER)]
+                            if index < supplied_cells
+                            else 3
+                            if index < supplied_cells + 2
+                            else FIVE_PADDED_MOVER[
+                                (index - supplied_cells - 2) % len(FIVE_PADDED_MOVER)
+                            ]
+                        )
+                        matches &= digit == expected
+                    if not matches:
+                        return None
+                finally:
+                    reacquisition_work = meter.used
+                    owner.resource_ledger.bump(
+                        FIVE_REVERSE_MOVER_REISSUE_WORK, meter.used
+                    )
+            validate_handoff()
             receipt = FiveWakeConeComparison(
                 ref(owner),
                 issuer,
@@ -777,7 +860,7 @@ def select_mover_wake_width(
                 compiled.total_trim,
                 wake.clearance,
                 compiled.work,
-                source_work_bound=work_bound - compiled.work,
+                source_work_bound=work_bound - compiled.work + reacquisition_work,
                 compiled_phases=compiled.phases,
             )
             borrowed_high = high[:borrowed_count]

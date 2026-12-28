@@ -21,7 +21,14 @@ class _AdjacentCellSummary:
     internal: int
 
 
-def cell_slp_interval(arena: LedgerSLPArena, root: int, start: int, end: int) -> int:
+def cell_slp_interval(
+    arena: LedgerSLPArena,
+    root: int,
+    start: int,
+    end: int,
+    *,
+    on_work: Callable[[], None] | None = None,
+) -> int:
     """Select a cell interval without enumerating CONCAT/REPEAT occurrences."""
     return fold_slp_interval(
         arena,
@@ -33,6 +40,7 @@ def cell_slp_interval(arena: LedgerSLPArena, root: int, start: int, end: int) ->
         full_value=lambda node, _reverse: node,
         compose=arena.concat,
         repeat=arena.repeat,
+        on_visit=on_work,
     )
 
 
@@ -45,6 +53,7 @@ def adjacent_cell_summary(
     owner: int,
     *,
     reverse_output: bool = False,
+    on_work: Callable[[], None] | None = None,
 ) -> _AdjacentCellSummary:
     """Apply a one-sided cell transducer to a shared SLP in graph order.
 
@@ -93,7 +102,13 @@ def adjacent_cell_summary(
     with LedgerReservation(ledger, owner) as reserve:
 
         def reserve_slot(_node: int) -> None:
+            if on_work is not None:
+                on_work()
             reserve.reserve(entries=1, nodes=1)
+
+        def pending(_node: object) -> None:
+            if on_work is not None:
+                on_work()
 
         def release_slot(_node: int) -> None:
             reserve.release(entries=1, nodes=1)
@@ -108,6 +123,7 @@ def adjacent_cell_summary(
             concatenate=join,
             repeat=repeat,
             on_schedule=reserve_slot,
+            on_pending=pending if on_work is not None else None,
             on_unschedule=release_slot,
             on_evaluate=reserve_slot,
         )
@@ -122,6 +138,8 @@ def slp_zero_edges(
     root: int,
     ledger: ResourceLedger,
     owner: int,
+    *,
+    on_work: Callable[[], None] | None = None,
 ) -> tuple[int, int]:
     """Count zero edges without visiting grammar interior after a nonzero cell."""
 
@@ -142,6 +160,8 @@ def slp_zero_edges(
             try:
                 push(visit, root)
                 while tasks:
+                    if on_work is not None:
+                        on_work()
                     kind, value = tasks.pop()
                     reserve.release(entries=1, nodes=1)
                     if kind == repeat_remainder:
@@ -228,17 +248,22 @@ def single_cell_slp_emit(
 
 
 def normalize_reflected_cell_slp(
-    arena: LedgerSLPArena, root: int, ledger: ResourceLedger, owner: int
+    arena: LedgerSLPArena,
+    root: int,
+    ledger: ResourceLedger,
+    owner: int,
+    *,
+    on_work: Callable[[], None] | None = None,
 ) -> int:
     """Exact physical base-100 normalization on SLP roots, including 10 shifts."""
     width = arena.nodes[root].length
-    start, suffix = slp_zero_edges(arena, root, ledger, owner)
+    start, suffix = slp_zero_edges(arena, root, ledger, owner, on_work=on_work)
     if start == width:
         return arena.terminal(0)
     end = width - suffix
     if start or end != width:
-        root = cell_slp_interval(arena, root, start, end)
-    if symbol_at(arena, root, 0) % 10:
+        root = cell_slp_interval(arena, root, start, end, on_work=on_work)
+    if symbol_at(arena, root, 0, on_visit=on_work) % 10:
         return root
     # A one-decimal-digit shift is a radius-one action on base-100 cells.
     # Pair actions commute with SLP concatenation modulo the seam digit.
@@ -249,6 +274,7 @@ def normalize_reflected_cell_slp(
         arena,
         ledger,
         owner,
+        on_work=on_work,
     )
     assert summary.last is not None
     if summary.last < 10:

@@ -17,6 +17,16 @@ from number_compiler.arithmetic.automata.temporal_cone import (
     TemporalSquareScratchReservation,
 )
 from number_compiler.arithmetic.carry.decimal_slp_action import multiply_decimal_slp
+from number_compiler.arithmetic.carry.h_work_meter import HWorkMeter
+from number_compiler.arithmetic.carry.reflected_h_cells import (
+    normalize_h_cells as normalize_h_cells,
+)
+from number_compiler.arithmetic.carry.reflected_h_cells import (
+    padded_h_cell as padded_h_cell,
+)
+from number_compiler.arithmetic.carry.reflected_h_cells import (
+    padded_h_kernel as padded_h_kernel,
+)
 from number_compiler.arithmetic.carry.reflected_h_periodic import (
     automatic_five_periodic_requested,
     padded_h_workload,
@@ -261,70 +271,6 @@ def native_periodic_source_enabled(
         return plan is not None
 
 
-def padded_h_cell(previous: int, current: int, multiplier: int) -> int:
-    from .padded_h_port_events import h_stages
-
-    divisor = 10 // multiplier
-    before, first, second = h_stages(previous, current, multiplier)
-    return (
-        first // divisor
-        + multiplier * (before % divisor)
-        + 10 * (second // divisor + multiplier * (first % divisor))
-    )
-
-
-def padded_h_kernel(multiplier: int) -> Callable[[int, int], int]:
-    """Compile the finite cell law from its two independent predecessor ports."""
-    if type(multiplier) is not int or multiplier not in (2, 5):
-        raise ValueError("reflected multiplier must be 2 or 5")
-    divisor = 10 // multiplier
-    incoming = bytes(previous // 10 // divisor for previous in range(100))
-    offset = bytes(
-        multiplier
-        * (
-            (multiplier * (previous // 10 % divisor) + previous % 10 // divisor)
-            % divisor
-        )
-        for previous in range(100)
-    )
-    cells = bytearray()
-    for current in range(100):
-        low, high = current % 10, current // 10
-        start = multiplier * (low % divisor)
-        end = 10 * ((multiplier * (high % divisor) + low // divisor) // divisor)
-        for carry in range(multiplier):
-            first = start + carry
-            cells.append(first // divisor + 10 * multiplier * (first % divisor) + end)
-    contributions = bytes(cells)
-
-    def transition(previous: int, current: int) -> int:
-        return (
-            offset[previous] + contributions[multiplier * current + incoming[previous]]
-        )
-
-    return transition
-
-
-def normalize_h_cells(source: tuple[int, ...]) -> tuple[int, ...]:
-    end = len(source)
-    while end and source[end - 1] == 0:
-        end -= 1
-    if not end:
-        return (0,)
-    start = 0
-    while source[start] == 0:
-        start += 1
-    if source[start] % 10:
-        return source[start:end]
-    # Dropping one low digit brings the next cell's low digit into this cell.
-    # A last one-digit cell moves wholly into the preceding result.
-    stop = end - int(source[end - 1] < 10)
-    return tuple(
-        source[i] // 10 + (10 * (source[i + 1] % 10) if i + 1 < end else 0)
-        for i in range(start, stop)
-    )
-
-
 def decimal_slp_from_cells(
     cells: LedgerSLPArena,
     root: int,
@@ -461,6 +407,7 @@ def padded_h_execute_slp(
     _periodic_plan: PeriodicPhysicalPlan | None = None,
     _plan_source_identity: object | None = None,
     _plan_max_steps: int | None = None,
+    work_meter: HWorkMeter | None = None,
 ) -> int:
     """Execute selected dyadic H powers through a *single* cell-SLP arena.
 
@@ -479,6 +426,16 @@ def padded_h_execute_slp(
         or max_state_bits < 1
     ):
         raise ValueError("invalid reflected source, generation or budget")
+    if work_meter is not None:
+        if type(work_meter) is not HWorkMeter:
+            raise TypeError("H work meter has an invalid owner")
+        if (
+            seed == 0
+            or generation < 3
+            or port_demand is not None
+            or _periodic_plan is not None
+        ):
+            raise BlockContextBudgetExceeded("metered H source geometry is unsupported")
     if _periodic_plan is not None:
         if type(_periodic_plan) is not PeriodicPhysicalPlan:
             raise ValueError("invalid periodic physical plan")
@@ -519,6 +476,10 @@ def padded_h_execute_slp(
         ):
             raise ValueError("ordered H ports currently require exactly one H step")
     width_bound = (seed.bit_length() * 30103 + 99999) // 100000 + 1
+    if work_meter is not None:
+        # Charge source conversion, bounded period screening and fixed kernel
+        # compilation before entering any of those operations.
+        work_meter.charge(2 * seed.bit_length() + 8 * width_bound + 2048)
     if seed == 0 or generation == 0:
         return _padded_h_execute(
             seed,
@@ -552,7 +513,10 @@ def padded_h_execute_slp(
         if port_demand is not None and steps < 1:
             raise ValueError("ordered H ports require a physical H step")
         cell_arena = LedgerSLPArena(
-            ledger, f"reflected-h-cell-{next(_CELL_ARENA_SERIAL)}", "reflected_h"
+            ledger,
+            f"reflected-h-cell-{next(_CELL_ARENA_SERIAL)}",
+            "reflected_h",
+            on_work=work_meter.charge if work_meter is not None else None,
         )
         reservation = LedgerReservation(ledger, scratch_owner)
         transitions = 0
@@ -560,6 +524,8 @@ def padded_h_execute_slp(
 
         def transition(a: int, b: int) -> int:
             nonlocal transitions
+            if work_meter is not None:
+                work_meter.charge()
             transitions += 1
             return kernel(a, b)
 
@@ -575,20 +541,33 @@ def padded_h_execute_slp(
                 ),
                 ledger,
                 scratch_owner,
+                on_work=work_meter.charge if work_meter is not None else None,
             )
             source_root = cell_root
             predecessor_root = source_root
             port_declined = False
-            with TemporalSquareScratchReservation(reservation) as scratch:
-                kernels = periodic_kernels(
-                    multiplier,
-                    auto=_measured_five_ring_default(seed, generation, multiplier),
+            with TemporalSquareScratchReservation(
+                reservation,
+                on_work=work_meter.charge if work_meter is not None else None,
+            ) as scratch:
+                kernels = (
+                    None
+                    if work_meter is not None
+                    else periodic_kernels(
+                        multiplier,
+                        auto=_measured_five_ring_default(seed, generation, multiplier),
+                    )
                 )
                 bank = CarrySpacetimePower(
                     scratch,
-                    None,
-                    None,
+                    (lambda _is_node: work_meter.charge())
+                    if work_meter is not None
+                    else None,
+                    work_meter.charge if work_meter is not None else None,
                     cell_action=transition,
+                    on_source_task=work_meter.charge
+                    if work_meter is not None
+                    else None,
                     ring_batch=kernels[0] if kernels else None,
                     ring_edges=kernels[1] if kernels else None,
                     ring_rotor=(
@@ -631,7 +610,13 @@ def padded_h_execute_slp(
                                     cell_arena, cell_root, span
                                 )
                             cell_root = normalize_reflected_cell_slp(
-                                cell_arena, endpoint, ledger, scratch_owner
+                                cell_arena,
+                                endpoint,
+                                ledger,
+                                scratch_owner,
+                                on_work=work_meter.charge
+                                if work_meter is not None
+                                else None,
                             )
                     result = (
                         0

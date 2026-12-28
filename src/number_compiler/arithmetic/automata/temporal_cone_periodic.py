@@ -128,6 +128,7 @@ def advance_periodic_blocks_slp(
     middle: Callable[[int], int],
     cyclic_power: CyclicWordPower | None = None,
     ring_tiles: RingTileCoordinates | None = None,
+    on_work: Callable[[], None] | None = None,
 ) -> int | None:
     """Power an exact repeated middle with phase-rotated inlet actions.
 
@@ -143,6 +144,11 @@ def advance_periodic_blocks_slp(
     earlier jump. Uncertified or overly costly source shapes use the
     general exact overlapping-block compiler unchanged.
     """
+    # This optional optimization has separate native and Python work paths.
+    # A metered request uses the fully instrumented generic compiler until
+    # every operation in this helper has its own incremental charge.
+    if on_work is not None:
+        return None
     cells = arena.nodes[root].length
     blocks = (cells + span - 1) // span
     if blocks <= 32 and (cyclic_power is None or cyclic_power.edges is None):

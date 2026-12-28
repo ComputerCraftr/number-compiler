@@ -1,6 +1,7 @@
 """Validated finite octal word responses from the shared native kernel."""
 
 from collections.abc import Callable
+from itertools import islice
 
 OctalWordKernel = Callable[..., tuple[tuple[int, int, int], ...]]
 OctalSelectedKernel = Callable[..., tuple[int, int, int]]
@@ -14,6 +15,40 @@ def octal_scalar_step(
     """Advance one caller-validated ordered octal XOR carry cell."""
     carry, digit = divmod(multiplier * reflected + inlet, 8)
     return carry, source ^ digit
+
+
+def octal_period_fixed_carries(
+    reflected: list[int], start: int, multiplier: int, max_state_bits: int
+) -> tuple[int, ...] | None:
+    """Close a checked periodic carry word without replaying each inlet.
+
+    The caller owns the ordered octal source and has already charged the
+    ordinary per-inlet work. Return None if packing is not funded.
+    """
+    if (
+        type(reflected) is not list
+        or type(start) is not int
+        or not 0 <= start < len(reflected)
+        or type(multiplier) is not int
+        or multiplier not in (2, 3)
+        or type(max_state_bits) is not int
+        or max_state_bits < 1
+    ):
+        raise ValueError("invalid periodic octal carry source")
+    period = len(reflected) - start
+    shift = 3 * period
+    if shift + multiplier.bit_length() > max_state_bits:
+        return None
+    # For d[0..n), repeated floor((m*d+c)/8) in reverse order equals
+    # floor((m*base8(d)+c)/8**n). Preflight bounds the product and inlets.
+    digits = bytes(islice(reflected, start, None))
+    if max(digits) > 7:
+        raise ValueError("invalid periodic octal carry digit")
+    packed = int(bytes(48 + digit for digit in digits), 8)
+    weighted = multiplier * packed
+    return tuple(
+        inlet for inlet in range(multiplier) if (weighted + inlet) >> shift == inlet
+    )
 
 
 def _pack_sources(

@@ -9,7 +9,7 @@ from typing import Literal
 import pytest
 
 from devtools.checks.installed_environment import installed_environment
-from tests.support.five_reverse_physical import physical_widths
+from tests.support.five_reverse_physical import mover_reissue_seed, physical_widths
 from tests.support.installed_wheel_fixture import (
     fixture_command,
     installed_interpreter,
@@ -334,9 +334,13 @@ def test_installed_mover_supplies_selected_width(
         assert report["before"] == report["after"]
         assert not any(report["calls"].values())
         assert report["packed_digits"] == len(str(seed))
-        # Only the source-funded mover run is acquired; no suffix scan is needed.
-        charged = 9 + 25 + (4 if blocks < 18 else 4 * blocks)
-        assert report["contact_digits"] == charged
+        # The finite issuer scans and charges every acquired supplier block.
+        assert report["contact_digits"] == 9 + 25 + 4 * blocks
+        if blocks < 18:
+            # The short supply now attempts a separately metered physical reissue.
+            assert report["mover_reissue_work"] > 0
+        else:
+            assert report["mover_reissue_work"] == 0
         if available:
             assert report["residue"] == totals["width"] % 9
             assert report["layers"] == 12 and report["joins"] == 40
@@ -373,3 +377,88 @@ def test_installed_mover_supplies_selected_width(
             json.loads(disabled.stdout)["info"]["arithmetic.hasse"]["status"]
             == "unavailable"
         )
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize("mode", ("native", "pure"))
+@pytest.mark.parametrize("ticks", (36, 40))
+@pytest.mark.parametrize("good", (True, False))
+def test_installed_mover_reissue_keeps_source_and_caps(
+    mode: Literal["native", "pure"],
+    ticks: int,
+    good: bool,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seed = mover_reissue_seed(good=good)
+    monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_REPEAT", "1")
+    monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_GRAMMAR", "1")
+    monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_FIVE_WAKE_NATIVE", "0")
+    python = installed_interpreter(mode)
+    widths = physical_widths(seed, ticks)
+    expected = (
+        sum(
+            widths[i + 1] - widths[i] for i in range(ticks) if i & 2 == 2 and i & 8 == 0
+        )
+        % 9
+    )
+    result = run_installed_console(
+        python,
+        tmp_path,
+        "5rev10",
+        "--seed",
+        str(seed),
+        "--nth",
+        str(ticks),
+        "--max-steps",
+        str(ticks + 12),
+        "--max-state-bits",
+        "8192",
+        "--info",
+        "arithmetic.hasse",
+        "--hasse-mask",
+        "2",
+        "--cartier-forbidden",
+        "8",
+        "--hasse-channel",
+        "width",
+        "--no-value",
+        "--format",
+        "json",
+        expected=0 if good else 3,
+    )
+    observation = json.loads(result.stdout)["info"]["arithmetic.hasse"]
+    if good:
+        assert observation["residue_mod9"] == expected
+    else:
+        assert observation["status"] == "unavailable"
+    process = subprocess.run(
+        fixture_command(
+            python,
+            Path(__file__).with_name("installed_five_wake_fixture.py"),
+            "--reissue",
+            str(seed),
+            str(ticks),
+        ),
+        cwd=tmp_path,
+        env=installed_environment(),
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=True,
+    )
+    report = json.loads(process.stdout)
+    assert report["residue"] == (expected if good else None)
+    assert report["before"] == report["after"]
+    assert report["calls"] == 1
+    assert 0 < report["work"] < 30000
+    assert report["meters"] == [report["work"]]
+    assert report["state_refused"] is True
+    assert report["work_refused"] is True
+    assert 0 < report["cap_work"] < 30000
+    physical = seed
+    for _ in range(12):
+        physical = 5 * int(str(physical)[::-1])
+    count = 24 + 2 * (ticks // 2 - 17) + 1
+    digits = tuple(map(int, str(physical)[::-1]))
+    assert report["band"] == list(digits[86 : 86 + count])

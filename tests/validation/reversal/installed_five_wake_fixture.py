@@ -17,6 +17,104 @@ from number_compiler.arithmetic.carry.reflected_h_power import padded_h_execute_
 from number_compiler.sequences.five_reverse import wake_cone_return as cone
 from number_compiler.sequences.five_reverse.term import FiveReverseTerm
 
+
+def reissue(seed: int, ticks: int) -> None:
+    """Observe the actual source-bound reissue without materializing an endpoint."""
+    from number_compiler.arithmetic.carry import padded_h_selected_band
+    from number_compiler.arithmetic.carry.h_work_meter import HWorkMeter
+    from number_compiler.arithmetic.contracts.block_effect import (
+        BlockContextBudgetExceeded,
+    )
+    from number_compiler.resources.ledger import ResourceLedger
+    from number_compiler.resources.metric_keys.five_reverse import (
+        FIVE_REVERSE_MOVER_REISSUE_WORK,
+    )
+
+    demand = LucasPhaseDemand(ticks, required=2, forbidden=8)
+    with (
+        patch.object(
+            padded_h_selected_band,
+            "issued_five_direct_band",
+            wraps=padded_h_selected_band.issued_five_direct_band,
+        ) as issue,
+        patch(
+            "number_compiler.arithmetic.carry.reflected_h_power.periodic_kernels",
+            side_effect=AssertionError("metered reissue entered native ring"),
+        ),
+        patch.object(
+            FiveReverseTerm, "_next", side_effect=AssertionError("chronology")
+        ),
+        patch.object(
+            FiveReverseTerm, "materialize", side_effect=AssertionError("endpoint")
+        ),
+        FiveReverseTerm(seed, 0, max_steps=ticks + 12, max_state_bits=8192) as owner,
+    ):
+        before = owner.resource_ledger.entries, owner.resource_ledger.nodes
+        selected = owner.selected_pair_width(demand, WidthChannel.WIDTH)
+        after = owner.resource_ledger.entries, owner.resource_ledger.nodes
+        work = owner.resource_ledger.counters.get(FIVE_REVERSE_MOVER_REISSUE_WORK, 0)
+        calls = issue.call_count
+        meters = [call.kwargs["work_meter"].used for call in issue.call_args_list]
+    count = 24 + 2 * (ticks // 2 - 17) + 1
+
+    def checked_band(limit: int) -> tuple[tuple[int, ...], int]:
+        ledger = ResourceLedger()
+        scratch = ledger.register("installed-reissue-cap", "workspace")
+        meter = HWorkMeter(limit)
+        try:
+            result = padded_h_selected_band.issued_five_direct_band(
+                seed,
+                12,
+                86,
+                count,
+                ledger=ledger,
+                scratch_owner=scratch,
+                max_state_bits=8192,
+                max_projection_work=100000,
+                work_meter=meter,
+            )
+            return result.digits, meter.used
+        finally:
+            assert ledger.account_usage(scratch) == (0, 0)
+            ledger.mark_disposed(scratch)
+
+    band, cap_work = checked_band(100000)
+    assert checked_band(cap_work) == (band, cap_work)
+    try:
+        checked_band(cap_work - 1)
+    except BlockContextBudgetExceeded:
+        work_refused = True
+    else:
+        work_refused = False
+    try:
+        FiveReverseTerm(seed, 0, max_state_bits=seed.bit_length() - 1)
+    except BlockContextBudgetExceeded:
+        refused = True
+    else:
+        refused = False
+    print(
+        json.dumps(
+            {
+                "residue": selected.residue_mod9,
+                "before": before,
+                "after": after,
+                "calls": calls,
+                "work": work,
+                "meters": meters,
+                "state_refused": refused,
+                "work_refused": work_refused,
+                "cap_work": cap_work,
+                "band": band,
+            }
+        )
+    )
+
+
+if sys.argv[1] == "--reissue":
+    reissue(int(sys.argv[2]), int(sys.argv[3]))
+    raise SystemExit(0)
+
+
 seed, ticks = int(sys.argv[1]), int(sys.argv[2])
 calls = {"producer": 0, "comparisons": 0, "comparison_work": 0}
 issued: list[list[int]] = []
@@ -96,6 +194,9 @@ with FiveReverseTerm(seed, 0, max_steps=ticks + 12, max_state_bits=8192) as owne
                 ),
                 "contact_digits": counters.get(
                     "reflected_strip_contact_source_digits", 0
+                ),
+                "mover_reissue_work": counters.get(
+                    "five_reverse_mover_reissue_work", 0
                 ),
                 "wake_digits": counters.get("reflected_strip_wake_source_digits", 0),
                 "wake_admissions": counters.get("reflected_strip_wake_admissions", 0),

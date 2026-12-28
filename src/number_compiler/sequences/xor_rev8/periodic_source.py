@@ -2,6 +2,7 @@
 
 from fractions import Fraction
 
+from number_compiler.arithmetic.carry.octal_word import octal_period_fixed_carries
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 from number_compiler.resources.budget_exhausted import BudgetExhausted
 from number_compiler.sequences.xor_rev8.fixed_marker_band import fixed_marker_band
@@ -73,13 +74,23 @@ def periodic_fraction(
     start = seen[(remainder, carry)]
     period = len(left) - start
     charge(multiplier * period + len(left))
-    fixed: list[int] = []
-    for inlet in range(multiplier):
-        state = inlet
-        for digit in reversed(right[start:]):
-            state = (multiplier * digit + state) // 8
-        if state == inlet:
-            fixed.append(inlet)
+    # Packing amortizes only for a sufficiently long checked period. The
+    # fallback keeps short words and underfunded intermediates unchanged.
+    minimum = 32 if multiplier == 2 else 8
+    fixed = (
+        octal_period_fixed_carries(right, start, multiplier, max_state_bits)
+        if period >= minimum
+        else None
+    )
+    if fixed is None:
+        fallback: list[int] = []
+        for inlet in range(multiplier):
+            state = inlet
+            for digit in reversed(right[start:]):
+                state = (multiplier * digit + state) // 8
+            if state == inlet:
+                fallback.append(inlet)
+        fixed = tuple(fallback)
     if len(fixed) != 1:
         raise ValueError("periodic XOR lower carry is ambiguous")
     inlet = fixed[0]

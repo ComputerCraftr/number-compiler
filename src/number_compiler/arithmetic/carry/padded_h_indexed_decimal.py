@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from number_compiler.arithmetic.automata.ledgered_slp import LedgerSLPArena
 from number_compiler.arithmetic.automata.slp_walks import symbol_at
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
@@ -17,6 +19,7 @@ def issued_five_decimal_band(
     ledger: ResourceLedger,
     scratch_owner: int,
     max_work: int,
+    on_work: Callable[[], None] | None = None,
 ) -> tuple[tuple[int, ...], int]:
     """Read units-first physical digits using only demanded base-100 cells.
 
@@ -44,6 +47,8 @@ def issued_five_decimal_band(
             raise BlockContextBudgetExceeded(
                 "indexed five-H band exceeds its work budget"
             )
+        if on_work is not None:
+            on_work()
         work += 1
 
     def source(index: int) -> int:
