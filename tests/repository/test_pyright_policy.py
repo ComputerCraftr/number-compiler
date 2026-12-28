@@ -473,8 +473,8 @@ def test_shared_toolchain_settings_are_strict_and_pinned() -> None:
     assert pyright["typeCheckingMode"] == "strict"
     assert pyright["include"] == ["src", "tests", "devtools"]
     assert pyright["pythonVersion"] == "3.11"
-    assert pyright["venvPath"] == "."
-    assert pyright["venv"] == ".venv"
+    assert "venvPath" not in pyright
+    assert "venv" not in pyright
     ruff = string_keyed_mapping(tool.get("ruff"))
     assert ruff is not None
     ruff_lint = string_keyed_mapping(ruff.get("lint"))

@@ -83,8 +83,6 @@ explicit_package_bases = true
 typeCheckingMode = "strict"
 include = ["src", "tests", "devtools"]
 extraPaths = ["src"]
-venvPath = "."
-venv = ".venv"
 pythonVersion = "3.11"
 
 [tool.ruff]
