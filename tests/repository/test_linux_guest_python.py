@@ -38,6 +38,7 @@ def test_installed_checks_run_all_required_modes(
         cwd: Path,
         environment: dict[str, str],
         payload: str | None = None,
+        capture: bool = False,
     ) -> str:
         assert cwd == tmp_path
         assert "PYTHONPATH" not in environment
@@ -50,7 +51,7 @@ def test_installed_checks_run_all_required_modes(
             return "37/65\n"
         return "ok\n"
 
-    monkeypatch.setattr(guest, "_run", run)
+    monkeypatch.setattr(guest, "run_guest_check", run)
     for mode in ("native", "pure"):
         guest.run_installed_checks(bin_dir, fixtures, mode, tmp_path)
         payloads = [json.loads(item[2]) for item in calls if item[2] is not None]
@@ -80,6 +81,36 @@ def test_missing_fixture_fails_before_execution(
     def fail(*_args: object, **_kwargs: object) -> str:
         raise AssertionError("fixture execution must not start")
 
-    monkeypatch.setattr(guest, "_run", fail)
+    monkeypatch.setattr(guest, "run_guest_check", fail)
     with pytest.raises(ValueError, match="required installed fixture"):
         guest.run_installed_checks(tmp_path, tmp_path, "native", tmp_path)
+
+
+def test_child_output_is_bounded_and_failures_propagate(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import os
+    import subprocess
+    import sys
+
+    monkeypatch.setattr(guest, "_MAX_CAPTURE_BYTES", 16)
+    with pytest.raises(ValueError, match="capture budget"):
+        guest.run_guest_check(
+            [sys.executable, "-c", "print('x' * 100)"],
+            cwd=tmp_path,
+            environment=dict(os.environ),
+            capture=True,
+        )
+    with pytest.raises(subprocess.CalledProcessError):
+        guest.run_guest_check(
+            [sys.executable, "-c", "raise SystemExit(7)"],
+            cwd=tmp_path,
+            environment=dict(os.environ),
+            capture=True,
+        )
+    with pytest.raises(subprocess.CalledProcessError):
+        guest.run_guest_check(
+            [sys.executable, "-c", "raise SystemExit(9)"],
+            cwd=tmp_path,
+            environment=dict(os.environ),
+        )

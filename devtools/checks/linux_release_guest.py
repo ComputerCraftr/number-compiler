@@ -49,7 +49,10 @@ def run_guest(
     sys.path.insert(0, str(source))
     from verified_tooling.process import python_process as process
 
-    from devtools.checks.linux_installed_check import run_installed_checks
+    from devtools.checks.linux_installed_check import (
+        run_guest_check,
+        run_installed_checks,
+    )
 
     raw_flags: object = runpy.run_path(
         str(source / "src/number_compiler/kernels/_native_build.py")
@@ -150,7 +153,7 @@ def run_guest(
             **mode_env,
             "NUMBER_COMPILER_ENABLE_NATIVE_POWER_QUOTIENT": "1",
         }
-        result = process.run(
+        result = run_guest_check(
             process.python_argv(
                 "isolated",
                 str(source / "tests/validation/runtime/linux_native_inventory.py"),
@@ -158,16 +161,12 @@ def run_guest(
                 executable=interpreter,
             ),
             cwd=evidence,
-            env=inventory_env,
-            check=True,
-            capture_output=True,
-            text=True,
+            environment=inventory_env,
+            capture=True,
         )
-        if not result.stdout.strip():
+        if not result.strip():
             raise ValueError("guest native inventory is empty")
-        (evidence / f"{mode}-inventory.json").write_text(
-            result.stdout, encoding="utf-8"
-        )
+        (evidence / f"{mode}-inventory.json").write_text(result, encoding="utf-8")
 
 
 def main() -> None:
