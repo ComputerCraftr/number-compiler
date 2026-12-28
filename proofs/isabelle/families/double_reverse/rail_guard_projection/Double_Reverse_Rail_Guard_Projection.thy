@@ -1,5 +1,7 @@
 theory Double_Reverse_Rail_Guard_Projection
   imports Double_Reverse_Cut_Guards.Double_Reverse_Guard_Rules
+    Rail_RUP_Source_Generic.Rail_RUP_Source_Generic
+    Rail_RUP_Blocks.Rail_RUP_Blocks
 begin
 
 text \<open>Three overlapping decimal triples determine a five-digit window.
@@ -149,6 +151,42 @@ next
     by (rule rail_guard_return_image[OF terminal projected ix])
 qed
 
+text \<open>A checked compact RUP proof binds the indexed miter's decoded
+rows to an actual physical lap only through the explicit source, orientation,
+entry and guard premises. The theorem is independent of the seed.\<close>
+theorem rail_checked_miter_physical_laps:
+  fixes words :: "nat list list" and idrows :: "(nat list \<times> nat list) list"
+    and rows :: "(nat list list \<times> nat list list) list"
+  assumes full: "db = concat (map snd blocks)"
+    and selected: "compact_db = rup_selected_blocks blocks"
+    and checked: "rup_refutation compact_db proof"
+    and nonempty: "list_all (\<lambda>row. fst row \<noteq> []) idrows"
+    and indices: "list_all (\<lambda>(src,dst). list_all (\<lambda>x. x < length words) src \<and>
+      list_all (\<lambda>x. x < length words) dst) idrows"
+    and same: "db = rail_nested_miter bits (rail_index_bad idrows) (rail_index_blocks idrows)"
+    and decoded: "rows = rail_decode_rows ((!) words) idrows"
+    and chain: "guard_reaches p side cut g f h j bs rs"
+    and near: "guard_subset h g" and far: "guard_subset j f"
+    and dec: "reflected_decimal w" and ne: "w \<noteq> []"
+    and an: "guard_admits (rail_face side w) g"
+    and af: "guard_admits (if side then w else rev w) f"
+    and pos: "0 < p" and parity: "even p"
+    and projected: "rail_guard_projection start count rows g h"
+    and ix: "i < count"
+    and entry: "take 5 (drop (start+i) (rail_face side w)) \<in> set (snd (rows ! i))"
+  shows "take 5 (drop (start+i)
+      (rail_face side ((reflected_physical_word 2 ^^ (k*p)) w))) \<in> set (snd (rows ! i))"
+proof -
+  have unsat: "\<not> rup_model v db" for v
+    by (rule rup_blocks_unsatisfiable[OF full selected checked])
+  have ids: "\<forall>i<length idrows. set (fst (idrows ! i)) \<subseteq> set (snd (idrows ! i))"
+    by (rule rail_source_ids_included[OF nonempty same unsat])
+  have included: "\<forall>i<length rows. set (fst (rows ! i)) \<subseteq> set (snd (rows ! i))"
+    using rail_source_words_included[OF ids, where words=words] by (simp only: decoded)
+  show ?thesis
+    by (rule rail_guard_rup_physical_laps[OF chain near far dec ne an af pos parity projected included ix entry])
+qed
+
 ML \<open>
   fun bind_rail_guard_rows rows_binding image_binding rules pending lthy =
     let
@@ -161,7 +199,7 @@ ML \<open>
          [Thm.implies_elim pending projected]) bound) end
 
   val checked = @{thms rail_guard_five_window rail_terminal_guard rail_guard_return_image
-    rail_guard_all_laps rail_guard_rup_physical_laps};
+    rail_guard_all_laps rail_guard_rup_physical_laps rail_checked_miter_physical_laps};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Untrusted oriented rail projection";
 \<close>

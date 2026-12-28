@@ -53,9 +53,17 @@ proof -
   note near = admit_from_take[OF rail_108_guard_inputs(2)]
   note far = admit_from_take[OF rail_108_guard_inputs(3)]
   have pos: "0 < (576::nat)" and parity: "even (576::nat)" by simp_all
-  note general = rail_guard_rup_physical_laps[where side=True, unfolded if_True, OF rail_108_guard_inputs(1)
-    cut108_near_closes cut108_far_closes anchor_decimal anchor_ne near far pos parity
-    rail_108_guard_rows rail_12_108_source_words_included ix entry[unfolded if_True], of k]
+  note general = rail_checked_miter_physical_laps[
+    where side=True and k=k and db=rail_12_108_db and compact_db=rail_12_108_small_db
+      and blocks=rail_12_108_blocks
+      and bits=rail_12_108_source_bits and idrows=rail_12_108_source_rows
+      and words=rail_12_108_source_words and rows=rail_12_108_source_decoded_rows,
+    unfolded if_True, OF rail_12_108_full_blocks rail_12_108_selected_blocks
+      rail_12_108_small_refutation rail_12_108_source_nonempty_list
+      rail_12_108_source_indices_valid rail_12_108_source_miter_eq
+      rail_12_108_source_decoded_rows_def rail_108_guard_inputs(1)
+      cut108_near_closes cut108_far_closes anchor_decimal anchor_ne near far pos parity
+      rail_108_guard_rows ix entry[unfolded if_True]]
   show ?thesis using general
     by (simp only: add.commute[of 1576 "k * 576"] funpow_add comp_apply if_True)
 qed
