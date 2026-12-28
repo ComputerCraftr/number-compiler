@@ -85,6 +85,10 @@ venvPath = "."
 venv = ".venv"
 pythonVersion = "3.11"
 
+[tool.ruff]
+# The external gitlink has its own import ordering and standalone conformance tests.
+extend-exclude = ["./verified_tooling"]
+
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F", "I", "UP", "B", "ANN", "RUF100", "TC004"]
 preview = false
