@@ -101,14 +101,18 @@ class XorRealValue:
         allocation = self.max_work // 2
         if allocation < 1:
             raise BudgetExhausted("periodic XOR continuation exceeds work budget")
+        source_cache = FixedMarkerSourceCache(self.source, self.max_state_bits)
         fractional = periodic_fraction(
             self.source,
             self.multiplier,
             max_state_bits=self.max_state_bits,
             max_work=allocation,
             max_tail_digits=self.max_tail_digits,
+            _source_cache=source_cache,
         )
-        support = replace(self, max_work=self.max_work - allocation).high_support()
+        support = replace(self, max_work=self.max_work - allocation).high_support(
+            _source_cache=source_cache
+        )
         if (
             support.integer_component.bit_length()
             + fractional.denominator.bit_length()
@@ -185,7 +189,11 @@ class XorRealValue:
         raise AssertionError("validated pair count has no action")
 
     def high_support(
-        self, *, high_scan: int = 16, fractional_digits: int = 24
+        self,
+        *,
+        high_scan: int = 16,
+        fractional_digits: int = 24,
+        _source_cache: FixedMarkerSourceCache | None = None,
     ) -> XorRealHighSupport:
         """Certify carry synchronization and read exact integer/fraction digits."""
         require_integer(high_scan, "high carry scan", 1, 128)
@@ -257,7 +265,13 @@ class XorRealValue:
             )
             if proposal is not None:
                 return XorRealHighSupport(*proposal)
-        source_cache = FixedMarkerSourceCache(self.source, self.max_state_bits)
+        if _source_cache is None:
+            source_cache = FixedMarkerSourceCache(self.source, self.max_state_bits)
+        else:
+            if type(_source_cache) is not FixedMarkerSourceCache:
+                raise TypeError("invalid fixed-marker source cache")
+            _source_cache.validate(self.source, self.max_state_bits)
+            source_cache = _source_cache
 
         def read(
             start: int, count: int, *, certify_high: bool = False

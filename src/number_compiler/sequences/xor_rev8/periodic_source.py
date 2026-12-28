@@ -5,7 +5,10 @@ from fractions import Fraction
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 from number_compiler.resources.budget_exhausted import BudgetExhausted
 from number_compiler.sequences.xor_rev8.fixed_marker_band import fixed_marker_band
-from number_compiler.sequences.xor_rev8.fixed_marker_source import marker_whole_digits
+from number_compiler.sequences.xor_rev8.fixed_marker_source import (
+    FixedMarkerSourceCache,
+    marker_whole_digits,
+)
 
 
 def periodic_fraction(
@@ -15,6 +18,7 @@ def periodic_fraction(
     max_state_bits: int,
     max_work: int,
     max_tail_digits: int,
+    _source_cache: FixedMarkerSourceCache | None = None,
 ) -> Fraction:
     """Authenticate one finite return and its uniquely closed ordered carry.
 
@@ -98,6 +102,21 @@ def periodic_fraction(
     )
     if checked.digits != tuple(reversed(out)):
         raise ValueError("periodic XOR output witness differs")
+    if _source_cache is not None:
+        _source_cache.validate(source, max_state_bits)
+        if (
+            _source_cache.fractional_digits
+            or _source_cache.rational_remainder is not None
+            or _source_cache.whole_digits is not None
+            or _source_cache.last_checked is not None
+        ):
+            raise ValueError("periodic XOR source cache must be fresh")
+        # Transfer the already charged source digits, rather than copying a
+        # second occurrence-sized prefix. Each consumer still checks its own
+        # witness and pays its full per-read logical charge.
+        _source_cache.fractional_digits = left
+        _source_cache.rational_remainder = remainder
+        _source_cache.whole_digits = word
     return periodic_value(tuple(out), start)
 
 
