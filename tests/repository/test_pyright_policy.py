@@ -421,6 +421,78 @@ transitive==2.3.4
     )
 
 
+def test_toolchain_platform_aliases_and_invalid_inputs(tmp_path: Path) -> None:
+    from devtools.checks.host_platform import host_platform
+
+    (tmp_path / "devtools/typing").mkdir(parents=True)
+    (tmp_path / "pyproject.toml").write_text(
+        '[project]\n[project.optional-dependencies]\ndev = ["tool==1"]\n'
+        '[build-system]\nrequires = ["tool==1"]\n',
+        encoding="utf-8",
+    )
+    locks = tmp_path / "devtools/typing"
+    (locks / "linux.txt").write_text(
+        "# Target: CPython 3.14.11 / Linux x86_64\ntool==1\n",
+        encoding="utf-8",
+    )
+    (locks / "mac.txt").write_text(
+        "# Target: CPython 3.14.11 / macOS arm64\ntool==1\n",
+        encoding="utf-8",
+    )
+    # Only constraints-*.txt are admitted by the lock inventory.
+    (locks / "linux.txt").rename(locks / "constraints-linux.txt")
+    (locks / "mac.txt").rename(locks / "constraints-mac.txt")
+
+    def check(system: str, machine: str) -> tuple[str, ...]:
+        return python_toolchain_violations(
+            tmp_path,
+            version_reader=lambda _name: "1",
+            python_version="3.14.11",
+            implementation="CPython",
+            system=system,
+            machine=machine,
+        )
+
+    for system, machine in (
+        ("LINUX", "AMD64"),
+        ("linux", "x86_64"),
+        ("Darwin", "aarch64"),
+        ("MACOS", "ARM64"),
+    ):
+        assert check(system, machine) == ()
+    for system, machine in (
+        ("", "arm64"),
+        ("Darwin", ""),
+        ("other", "arm64"),
+        ("Linux", "riscv64"),
+    ):
+        assert any("exactly one target" in error for error in check(system, machine))
+    assert (
+        host_platform("Darwin", "aarch64").manifest()
+        == host_platform("macOS", "arm64").manifest()
+    )
+    (locks / "constraints-unknown.txt").write_text(
+        "# Target: CPython 3.14.11 / other arm64\ntool==1\n", encoding="utf-8"
+    )
+    assert any("exactly one target" in error for error in check("other", "arm64"))
+    for version, implementation in (("", "CPython"), ("3.14.11", "")):
+        assert any(
+            "exactly one target" in error
+            for error in python_toolchain_violations(
+                tmp_path,
+                version_reader=lambda _name: "1",
+                python_version=version,
+                implementation=implementation,
+                system="Darwin",
+                machine="arm64",
+            )
+        )
+    (locks / "constraints-duplicate.txt").write_text(
+        "# Target: CPython 3.14.9 / linux AMD64\ntool==1\n", encoding="utf-8"
+    )
+    assert any("found 2" in error for error in check("Linux", "x86_64"))
+
+
 def test_shared_toolchain_settings_are_strict_and_pinned() -> None:
     root = Path(__file__).resolve().parents[2]
     raw_config = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))

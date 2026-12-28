@@ -12,6 +12,7 @@ from pathlib import Path
 from packaging.requirements import InvalidRequirement, Requirement
 from packaging.utils import canonicalize_name
 
+from devtools.checks.host_platform import host_platform
 from number_compiler.arithmetic.contracts.input_validation import (
     is_object_list,
     string_keyed_mapping,
@@ -132,12 +133,6 @@ def _constraint_pins(path: Path) -> tuple[dict[str, str], str | None, list[str]]
     return pins, target, errors
 
 
-def _normalized_platform(system: str, machine: str) -> tuple[str, str]:
-    normalized_system = "macOS" if system in {"Darwin", "macOS"} else system
-    normalized_machine = "arm64" if machine in {"aarch64", "arm64"} else machine
-    return normalized_system, normalized_machine
-
-
 def _python_release_line(version: str) -> tuple[int, int] | None:
     """Identify a stable release line while retaining patch-level provenance."""
     match = _PYTHON_RELEASE_PATTERN.fullmatch(version)
@@ -158,14 +153,11 @@ def python_toolchain_violations(
     """Compare declared exact pins, the target lock and installed distributions."""
     resolved_root = root.resolve()
     declared, errors = _declared_tool_pins(resolved_root)
-    current_system, current_machine = _normalized_platform(
-        system or platform.system(), machine or platform.machine()
-    )
+    host = host_platform(system, machine)
     actual_runtime = (
-        python_version or platform.python_version(),
-        implementation or platform.python_implementation(),
-        current_system,
-        current_machine,
+        platform.python_version() if python_version is None else python_version,
+        platform.python_implementation() if implementation is None else implementation,
+        *host,
     )
     actual_line = _python_release_line(actual_runtime[0])
     matching: list[dict[str, str]] = []
@@ -175,17 +167,18 @@ def python_toolchain_violations(
         target_match = _TARGET_PATTERN.fullmatch(target or "")
         if target_match is None:
             continue
-        expected_system, expected_machine = _normalized_platform(
+        expected_host = host_platform(
             target_match.group("system"), target_match.group("machine")
         )
         expected_runtime = (
             target_match.group("python"),
             "CPython",
-            expected_system,
-            expected_machine,
+            *expected_host,
         )
         if (
-            actual_line is not None
+            host.system in {"macos", "linux"}
+            and host.machine in {"arm64", "x86_64"}
+            and actual_line is not None
             and actual_line == _python_release_line(expected_runtime[0])
             and actual_runtime[1:] == expected_runtime[1:]
         ):
