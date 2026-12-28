@@ -465,7 +465,7 @@ session Even_Radix_Checked_Field in packed_even_checked_field = Even_Radix_Open_
 
 session Double_Reverse_Height_Extension in height_extension = Double_Reverse_Height_Split_Check +
   options [document = false, quick_and_dirty = false]
-  theories Double_Reverse_Height_Matrices Double_Reverse_Height_Split_Product
+  theories Double_Reverse_Height_Matrices Double_Reverse_Height_Split_Product Double_Reverse_Height_Mask_Core
 session Double_Reverse_Height_Inputs in height_inputs = Double_Reverse_Height_Extension +
   options [document = false, quick_and_dirty = false]
   theories Double_Reverse_Height_Inputs

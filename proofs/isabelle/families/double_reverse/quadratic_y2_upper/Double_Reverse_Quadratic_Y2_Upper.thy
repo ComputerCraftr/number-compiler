@@ -2,7 +2,7 @@ theory Double_Reverse_Quadratic_Y2_Upper
   imports Double_Reverse_Quadratic_Y2_Lower.Double_Reverse_Quadratic_Y2_Lower
 begin
 local_setup \<open>Quadratic_Endpoint.certify @{term y2_upper}
-  @{thms y2_upper_def y2_lower_def y2_prefix_literal y2_int_pow999 height_pow999 witness2_K_def}
+  @{thms y2_upper_def y2_lower_literal}
   @{binding y2_upper_square}\<close>
 
 ML \<open>

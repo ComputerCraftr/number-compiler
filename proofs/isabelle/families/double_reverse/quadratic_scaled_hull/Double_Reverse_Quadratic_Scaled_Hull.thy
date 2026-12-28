@@ -14,6 +14,26 @@ definition quadratic_output_upper :: "int \<Rightarrow> nat \<Rightarrow> int \<
 lemma quadratic_int_pow999: "(10::int)^999 = int ((10::nat)^999)"
   by (simp only: of_nat_power of_nat_numeral)
 
+text \<open>Publish a source-derived endpoint numeral once for its checked
+square and later consumers. The supplied rules carry the source authority.\<close>
+
+ML \<open>
+structure Quadratic_Hull_Numeral =
+struct
+fun publish target definitions binding lthy =
+ let
+  val ctxt = Local_Theory.target_of lthy
+  val ss = fold Simplifier.add_simp definitions (put_simpset HOL_basic_ss ctxt)
+  val expanded = Simplifier.rewrite ss (Thm.cterm_of ctxt target)
+  val result = Thm.transitive expanded (Simplifier.rewrite ctxt (Thm.rhs_of expanded))
+  val _ = HOLogic.dest_number (Thm.term_of (Thm.rhs_of result))
+  val fact = result RS @{thm meta_eq_to_obj_eq}
+  val _ = if null (Thm_Deps.all_oracles [fact]) andalso not (Thm_Deps.has_skip_proof [fact])
+    then () else error "Untrusted source-derived hull endpoint"
+ in snd (Local_Theory.note ((binding, []), [fact]) lthy) end
+end
+\<close>
+
 lemma scaled_prefix_hull:
   fixes f c a k m y :: real
   assumes lo: "c+(20*k-99*m)/(5*f) \<le> y"

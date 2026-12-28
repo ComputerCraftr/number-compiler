@@ -19,7 +19,7 @@ endpoint squares and the downstream quotient consume the same theorem.\<close>
 local_setup \<open>fn lthy =>
  let
   val ctxt = Local_Theory.target_of lthy
-  val rules = @{thms y1_lower_def y1_prefix_literal quadratic_int_pow999 height_pow999 witness1_K_def}
+  val rules = @{thms y1_lower_def y1_prefix_literal quadratic_int_pow999 height_pow999 witness1_K_literal}
   val ss = fold Simplifier.add_simp rules (put_simpset HOL_basic_ss ctxt)
   val expanded = Simplifier.rewrite ss (Thm.cterm_of ctxt @{term y1_lower})
   val result = Thm.transitive expanded (Simplifier.rewrite ctxt (Thm.rhs_of expanded))

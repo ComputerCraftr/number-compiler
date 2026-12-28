@@ -13,11 +13,14 @@ definition y3_upper :: int where "y3_upper = y3_lower+18"
 
 lemmas y3_int_pow999 = quadratic_int_pow999
 
+local_setup \<open>Quadratic_Hull_Numeral.publish @{term y3_lower}
+  @{thms y3_lower_def y3_prefix_literal quadratic_int_pow999 height_pow999 witness3_K_literal}
+  @{binding y3_lower_literal}\<close>
+
 lemma y3_endpoint_order: "0 < y3_lower \<and> y3_lower < y3_upper"
 proof -
   have positive: "0 < y3_lower"
-    by (simp only: y3_lower_def y3_prefix_literal quadratic_int_pow999 height_pow999
-        witness3_K_def; simp)
+    by (simp only: y3_lower_literal; simp)
   show ?thesis using positive by (simp add: y3_upper_def)
 qed
 
@@ -33,7 +36,7 @@ proof -
 qed
 
 ML \<open>
-  val checked = @{thms y3_endpoint_order y3_output_enclosure};
+  val checked = @{thms y3_lower_literal y3_endpoint_order y3_output_enclosure};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Untrusted coupled endpoint";
 \<close>

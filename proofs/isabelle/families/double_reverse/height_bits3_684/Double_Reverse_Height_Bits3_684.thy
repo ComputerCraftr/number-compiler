@@ -3,8 +3,8 @@ theory Double_Reverse_Height_Bits3_684
 begin
 
 local_setup \<open>fn lthy =>
- let val th = Height_Mask_Check.check (Local_Theory.target_of lthy)
-      @{thm witness3_Z_def} @{thm witness3_K_def} 459 684 (SOME @{thm prefix_3_459})
+ let val th = Height_Mask_Check.check_issued (Local_Theory.target_of lthy)
+      @{thm witness3_Z_def} 459 684 (SOME @{thm prefix_3_459})
  in snd (Local_Theory.note ((@{binding prefix_3_684}, []), [th]) lthy) end\<close>
 
 ML \<open>
