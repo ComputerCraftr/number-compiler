@@ -18,7 +18,7 @@ import pytest
 
 from devtools.checks import process_guard
 from devtools.checks.darwin_isabelle_containment import DarwinIsabelleContainment
-from devtools.checks.guard_output import OutputObserver, OutputSink
+from devtools.checks.guard_output import OutputObserver, OutputSink, python_argv
 from tests.support.private_attributes import private_test_attribute
 
 
@@ -37,10 +37,16 @@ def fake_isabelle(tmp_path: Path) -> tuple[tuple[str, ...], dict[str, str]]:
         os.environ,
         NC_FAKE_HOME=str(home),
         NC_FAKE_HELPER=str(helper),
-        NC_FAKE_JOB=str(support / "darwin_isabelle_job.sh"),
         NC_FAKE_MARKER=str(tmp_path / "worker-pid"),
     )
-    return (str(executable), "env", str(executable), "build"), environment
+    job = support.parents[1] / "verified_tooling" / "process" / "isabelle_job.py"
+    return (
+        str(executable),
+        "env",
+        str(executable),
+        "build",
+        *python_argv("isolated", str(job)),
+    ), environment
 
 
 def _live(pid: int) -> bool:

@@ -36,7 +36,11 @@ def build() -> None:
                 os.environ["ISABELLE_BASH_PROCESS"],
                 timing,
                 "bash",
-                os.environ["NC_FAKE_JOB"],
+                # Run BASH_ENV registration first, then preserve the worker PID.
+                "-c",
+                'exec "$@"',
+                "isabelle-job",
+                *sys.argv[2:],
             ),
             stdout=subprocess.PIPE,
         )
