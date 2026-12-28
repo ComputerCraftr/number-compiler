@@ -13,7 +13,7 @@ from devtools.checks.detached_release import supervisor_environment
 from devtools.checks.isabelle_cache import active_isabelle_cache
 from devtools.checks.isabelle_preflight import ProofExecute, proof_cache_preflight
 from devtools.checks.proof_turn import Job, settings_digest
-from devtools.checks.pyright_policy import node_executable, npm_cli_entrypoint
+from devtools.checks.pyright_policy import node_executable, pyright_entrypoint
 from devtools.checks.pytest_origin_runtime import runner_roots
 from devtools.checks.pytest_shard_origin import canonical_digest, runtime_digest
 from devtools.checks.release_budget import owned_scratch
@@ -46,10 +46,13 @@ def stage_inputs(root: Path, lane: str, executable: str) -> dict[str, str]:
             return {}
         tools[name] = selected
     node = node_executable()
-    npm = npm_cli_entrypoint()
-    if not node or not npm:
+    if not node:
         return {}
-    tools.update(node=str(node), npm=str(npm))
+    try:
+        pyright = pyright_entrypoint(root)
+    except (OSError, RuntimeError, ValueError):
+        return {}
+    tools.update(node=str(node), pyright=str(pyright))
     runner, base = runner_roots()
     return {
         "platform": platform.platform(),

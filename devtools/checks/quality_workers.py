@@ -25,7 +25,7 @@ from number_compiler.arithmetic.contracts.input_validation import (
     string_keyed_mapping,
 )
 
-# Toolchain setup, Pyright's npm tree, mutable check caches, repository-policy
+# Toolchain setup, the bundled Pyright wheel, mutable check caches, repository-policy
 # publication and wheel installation remain in the ordered outer runner.
 INDEPENDENT_QUALITY = frozenset(
     ("dependency-consistency", "ruff", "format", "docs", "proof-index")

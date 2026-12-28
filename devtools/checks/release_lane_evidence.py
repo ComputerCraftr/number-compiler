@@ -315,6 +315,42 @@ def validate_python_worker_plan(
         raise ValueError("Python pytest worker request or effective plan is invalid")
 
 
+def validate_pyright_runtime(step: Mapping[str, object], directory: Path) -> None:
+    """Bind the shared bundled runtime identity to the guarded output receipt."""
+    from devtools.checks.pyright_guard import BUNDLED_SHA256
+    from verified_tooling.quality.pyright_runtime import NODE, PYRIGHT
+
+    path = directory / "pyright-bundled-verify.log"
+    if path.is_symlink() or not path.is_file():
+        raise ValueError("missing bundled Pyright runtime receipt")
+    try:
+        value: object = json.loads(path.read_bytes())
+    except (OSError, json.JSONDecodeError) as error:
+        raise ValueError("invalid bundled Pyright runtime receipt") from error
+    payload = string_keyed_mapping(value)
+    if payload is None or set(payload) != {
+        "pyright",
+        "bundle_sha256",
+        "node",
+        "node_sha256",
+    }:
+        raise ValueError("invalid bundled Pyright runtime identity")
+    node_hash = payload.get("node_sha256")
+    if (
+        payload.get("pyright") != PYRIGHT
+        or payload.get("bundle_sha256") != BUNDLED_SHA256
+        or payload.get("node") != NODE
+        or not isinstance(node_hash, str)
+        or len(node_hash) != 64
+        or any(char not in "0123456789abcdef" for char in node_hash)
+        or step.get("process_outcome") != "completed"
+        or step.get("cleanup_confirmed") is not True
+        or step.get("log_complete") is not True
+        or step.get("promoted_log_sha256") != file_sha256(path)
+    ):
+        raise ValueError("bundled Pyright runtime identity or receipt hash differs")
+
+
 def _validate_python(
     directory: Path, repository: Path, manifest: Mapping[str, object]
 ) -> dict[str, object]:
@@ -345,7 +381,7 @@ def _validate_python(
         raise ValueError("Python receipt used a narrowed or inconsistent worker plan")
     required = {
         "python-toolchain": "completed",
-        "pyright-locked-install": "completed",
+        "pyright-bundled-verify": "completed",
         "quality-independent": "completed",
         "quality-worker-outcomes": "validated",
         "mypy": "completed",
@@ -360,6 +396,7 @@ def _validate_python(
     for name, outcome in required.items():
         if _one_step(steps, name).get("outcome") != outcome:
             raise ValueError(f"Python receipt did not pass {name}")
+    validate_pyright_runtime(_one_step(steps, "pyright-bundled-verify"), directory)
     worker_step = _one_step(steps, "quality-worker-outcomes")
     expected_quality = sorted(INDEPENDENT_QUALITY)
     request_path = directory / "quality-request.json"

@@ -9,7 +9,6 @@ import json
 import os
 import platform
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -43,7 +42,13 @@ def checkout_identity(root: Path, tip: str) -> tuple[str, str]:
 
 
 def _guard(
-    command: tuple[str, ...], root: Path, temp: Path, name: str, timeout: float
+    command: tuple[str, ...],
+    root: Path,
+    temp: Path,
+    name: str,
+    timeout: float,
+    *,
+    output_bytes: int = 8 * 1024**2,
 ) -> int:
     result = run_guarded(
         command,
@@ -51,6 +56,7 @@ def _guard(
         cwd=root,
         timeout=timeout,
         memory_bytes=PYTHON_MEMORY_BYTES,
+        output_bytes=output_bytes,
         environment={
             **os.environ,
             "GIT_NO_REPLACE_OBJECTS": "1",
@@ -159,22 +165,23 @@ def _executable_identity(path: Path) -> str:
 
 def observe(root: Path, tip: str, features: tuple[str, ...]) -> Identity:
     tree, link = checkout_identity(root, tip)
-    pyright = root / "devtools/typing/node_modules/.bin/pyright"
-    node = shutil.which("node")
-    if node is None:
-        raise ValueError("node is required")
+    from devtools.checks.pyright_policy import pyright_entrypoint
+    from verified_tooling.quality.pyright_runtime import PYRIGHT, resolve
+
+    runtime = resolve()
+    pyright = pyright_entrypoint(root)
+    if pyright != runtime.script.resolve(strict=True):
+        raise ValueError("Pyright entrypoint changed during observation")
+    node = str(runtime.node)
     versions = tuple(
-        (name, _digest_distribution(name)) for name in ("mypy", "pytest", "ruff")
+        (name, _digest_distribution(name))
+        for name in ("mypy", "nodeenv", "pyright", "pytest", "ruff")
     )
     node_version = (
         subprocess.check_output((node, "--version"), timeout=10).decode().strip()
     )
-    pyright_version = (
-        subprocess.check_output((str(pyright), "--version"), timeout=10)
-        .decode()
-        .strip()
-    )
-    pyright_digest = _digest_tree(root / "devtools/typing/node_modules/pyright")
+    pyright_version = PYRIGHT
+    pyright_digest = _digest_tree(pyright.parent)
     environment = {
         **os.environ,
         "GIT_NO_REPLACE_OBJECTS": "1",
@@ -245,17 +252,26 @@ def plan(
                 ("format", (*python, "-m", "ruff", "format", "--check", "--", *files)),
                 ("lint", (*python, "-m", "ruff", "check", "--", *files)),
                 ("mypy", (*python, "-m", "mypy", "--strict", "--", *files)),
-                (
-                    "pyright",
-                    (
-                        "devtools/typing/node_modules/.bin/pyright",
-                        "--project",
-                        "pyproject.toml",
-                        *files,
-                    ),
-                ),
             ]
         )
+    if files:
+        from devtools.checks.pyright_policy import (
+            MAX_PYRIGHT_BATCH_FILES,
+            node_executable,
+            pyright_command,
+        )
+
+        node = node_executable()
+        if node is None:
+            raise ValueError("Node is required for Pyright")
+        for index in range(0, len(files), MAX_PYRIGHT_BATCH_FILES):
+            subset = files[index : index + MAX_PYRIGHT_BATCH_FILES]
+            commands.append(
+                (
+                    f"pyright-{index // MAX_PYRIGHT_BATCH_FILES + 1:04d}",
+                    pyright_command(root, (root / file for file in subset), node=node),
+                )
+            )
     selectors = ["--select", "tests/repository/test_strong_components.py"]
     if docs:
         commands.append(("docs", (*python, "-m", "devtools.checks.docs_index")))
@@ -308,6 +324,35 @@ def plan(
     return tuple(steps)
 
 
+def validate_scoped_pyright(root: Path, log: Path, command: tuple[str, ...]) -> int:
+    """Reject incomplete, wrong-version or diagnostic-bearing scoped output."""
+    from devtools.checks.pyright_policy import (
+        diagnostics_are_clean,
+        pinned_pyright_version,
+        validate_pyright_output,
+    )
+
+    try:
+        separator = command.index("--")
+        count = len(command) - separator - 1
+        payload: object = json.loads(log.read_bytes())
+        _summary, error = validate_pyright_output(
+            payload,
+            expected_version=pinned_pyright_version(root),
+            expected_root_count=count,
+        )
+        if error is not None or not diagnostics_are_clean(payload):
+            print(
+                f"Pyright scoped validation failed: {error or 'diagnostics present'}",
+                file=sys.stderr,
+            )
+            return 1
+    except (OSError, ValueError, json.JSONDecodeError) as error:
+        print(f"Pyright scoped output unavailable: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("phase", choices=("preflight", "run"))
@@ -334,6 +379,22 @@ def main() -> int:
         def run(step: Step) -> int:
             checkout_identity(root, options.tip)
             timeout = 840 if step.name == "unit" else PYTHON_COMMAND.timeout_seconds
+            if step.name.startswith("pyright-"):
+                from devtools.checks.pyright_policy import PYRIGHT_OUTPUT_LIMIT_BYTES
+
+                status = _guard(
+                    step.argv,
+                    root,
+                    logs,
+                    step.name,
+                    timeout,
+                    output_bytes=PYRIGHT_OUTPUT_LIMIT_BYTES,
+                )
+                if status:
+                    return status
+                return validate_scoped_pyright(
+                    root, logs / (step.name + ".log"), step.argv
+                )
             return _guard(step.argv, root, logs, step.name, timeout)
 
         outcomes = execute(steps, run)

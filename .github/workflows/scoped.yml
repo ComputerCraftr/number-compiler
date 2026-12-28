@@ -28,9 +28,11 @@ jobs:
           python-version: "3.14"
       - name: Check pinned tooling and the actual push boundary
         run: python -B -m devtools.maintenance.scoped_ci preflight "$BASE" "$TIP"
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version: "26.15.1"
       - name: Install locked Linux tools
         run: |
           python -B -m pip install --no-compile -r devtools/typing/constraints-py314-linux-x86_64.txt
-          npm ci --prefix devtools/typing --ignore-scripts --no-audit --no-fund
       - name: Check changed Python and scoped source tests
         run: python -B -m devtools.maintenance.scoped_ci run "$BASE" "$TIP"

@@ -33,7 +33,7 @@ from devtools.checks.process_guard import (
     guard_context_is_live,
     run_guarded,
 )
-from devtools.checks.pyright_policy import npm_install_command
+from devtools.checks.pyright_policy import node_executable
 from devtools.checks.pyright_runner import (
     acceptance_pyright_environment,
     run_pyright_quality,
@@ -402,21 +402,29 @@ def _source_checks(
     if on_turn is not None:
         on_turn("policy")
     if acceptance:
-        try:
-            install_command = npm_install_command(run.root)
-        except (OSError, RuntimeError, ValueError) as error:
+        node = node_executable()
+        if node is None:
             run.record(
                 {
-                    "name": "pyright-locked-install",
+                    "name": "pyright-bundled-verify",
                     "outcome": "unavailable",
-                    "detail": str(error),
+                    "detail": "Node was not found",
                 }
             )
             return False
-        if not execute(run, "pyright-locked-install", install_command, acceptance=True):
+        verify_command = (
+            sys.executable,
+            "-B",
+            "-m",
+            "devtools.checks.pyright_guard",
+            "--node",
+            str(node),
+            "--verify",
+        )
+        if not execute(run, "pyright-bundled-verify", verify_command, acceptance=True):
             return False
         if on_turn is not None:
-            on_turn("pyright-locked-install")
+            on_turn("pyright-bundled-verify")
     if not execute(
         run,
         "mypy",

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import os
 import select
-import shutil
 import stat
 import sys
 from hashlib import sha256
@@ -85,7 +84,7 @@ def _snapshot(run: EvidenceRun, repository: Path) -> tuple[object, ...]:
         (str(p.relative_to(run.path)), evidence_signature(run.path, p)) for p in paths
     )
     tools: list[tuple[str, tuple[int, int, int, int, int, str]]] = []
-    for executable in (sys.executable, node_executable(), shutil.which("npm")):
+    for executable in (sys.executable, node_executable()):
         if executable is not None:
             path = Path(executable).resolve(strict=True)
             tools.append((str(path), _file_signature(path)))

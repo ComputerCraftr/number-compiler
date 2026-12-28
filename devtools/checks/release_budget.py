@@ -65,7 +65,7 @@ def verify_admission(steps: Sequence[Mapping[str, object]]) -> None:
     required = (
         "quality-worker-outcomes",
         "policy",
-        "pyright-locked-install",
+        "pyright-bundled-verify",
         "mypy",
         "pyright-coverage",
         "source-unit",

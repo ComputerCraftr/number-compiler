@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import sys
 import tomllib
 from pathlib import Path
@@ -12,15 +11,12 @@ import pytest
 from devtools.checks.pyright_policy import (
     MAX_PYRIGHT_BATCH_FILES,
     NODE_EXECUTABLE_ENV,
-    NPM_EXECUTABLE_ENV,
     PYRIGHT_OUTPUT_LIMIT_BYTES,
     diagnostics_are_clean,
     node_executable,
-    npm_install_command,
     pinned_pyright_version,
     pyright_batches,
     pyright_command,
-    pyright_entrypoint,
     pyright_sources,
     validate_pyright_output,
 )
@@ -99,43 +95,42 @@ def test_filesystem_source_discovery_ignores_private_node_modules(
     assert not any("node_modules" in path.parts for path in authored)
 
 
-def test_pyright_command_uses_private_package_and_explicit_node(
+def test_pyright_command_uses_shared_guard_and_explicit_node(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    root = tmp_path
-    package = root / "devtools/typing/node_modules/pyright"
-    package.mkdir(parents=True)
-    (package / "index.js").write_text("// private test entrypoint\n")
-    (package / "package.json").write_text(
-        json.dumps({"name": "pyright", "version": "1.1.414"})
-    )
-    (root / "devtools/typing/package.json").write_text(
-        json.dumps({"private": True, "devDependencies": {"pyright": "1.1.414"}})
-    )
-    fake_node = root / "node"
+    fake_node = tmp_path / "node"
     fake_node.write_text("#!/bin/sh\nexit 0\n")
     fake_node.chmod(0o755)
     monkeypatch.setenv(NODE_EXECUTABLE_ENV, str(fake_node))
-
-    command = pyright_command(root, (root / "src/a.py", root / "tests/b.py"))
-
+    command = pyright_command(
+        tmp_path, (tmp_path / "src/a.py", tmp_path / "tests/b.py")
+    )
     assert command == (
-        str(fake_node.resolve()),
-        "--max-old-space-size=2048",
-        str(package / "index.js"),
-        "--pythonpath",
         sys.executable,
-        "--outputjson",
+        "-B",
+        "-m",
+        "devtools.checks.pyright_guard",
+        "--node",
+        str(fake_node.resolve()),
+        "--",
         "src/a.py",
         "tests/b.py",
     )
     assert node_executable() == fake_node.resolve()
-    assert pinned_pyright_version(root) == "1.1.414"
-    with pytest.raises(RuntimeError, match="pinned version"):
-        (package / "package.json").write_text(
-            json.dumps({"name": "pyright", "version": "different"})
-        )
-        pyright_entrypoint(root)
+
+
+def test_project_pyright_pin_must_be_unique_and_exact(tmp_path: Path) -> None:
+    project = tmp_path / "pyproject.toml"
+    project.write_text('[project.optional-dependencies]\ndev=["pyright==1.1.414"]\n')
+    assert pinned_pyright_version(tmp_path) == "1.1.414"
+    project.write_text('[project.optional-dependencies]\ndev=["pyright>=1"]\n')
+    with pytest.raises(ValueError, match="one exact"):
+        pinned_pyright_version(tmp_path)
+    project.write_text(
+        '[project.optional-dependencies]\ndev=["pyright==1.1.414", "pyright==1.1.414"]\n'
+    )
+    with pytest.raises(ValueError, match="one exact"):
+        pinned_pyright_version(tmp_path)
 
 
 def test_pyright_diagnostic_policy_rejects_any_reported_finding() -> None:
@@ -200,6 +195,7 @@ def test_pyright_output_requires_complete_root_and_summary_counts() -> None:
     for invalid, roots in (
         (_pyright_payload(files_analyzed=0), 1),
         (_pyright_payload(files_analyzed=1), 2),
+        (_pyright_payload(files_analyzed=3), 2),
         (_pyright_payload(version="1.1.413"), 2),
         (_pyright_payload(errors=-1), 2),
         (_pyright_payload(errors=True), 2),
@@ -229,39 +225,6 @@ def test_pyright_findings_are_complete_but_not_clean() -> None:
     assert summary is not None
     assert error is None
     assert not diagnostics_are_clean(payload)
-
-
-def test_locked_npm_command_uses_node_and_resolved_cli(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    node = tmp_path / "node"
-    node.write_text("node executable")
-    cli = tmp_path / "npm-cli.js"
-    cli.write_text("// npm cli")
-    cli.chmod(0o644)
-    link = tmp_path / "npm"
-    link.symlink_to(cli)
-    monkeypatch.setenv(NPM_EXECUTABLE_ENV, str(link))
-
-    command = npm_install_command(tmp_path, node=node)
-
-    assert command == (
-        str(node.resolve()),
-        str(cli.resolve()),
-        "ci",
-        "--ignore-scripts",
-        "--no-audit",
-        "--no-fund",
-        "--prefix",
-        "devtools/typing",
-    )
-
-
-def test_npm_shell_wrapper_is_rejected(tmp_path: Path) -> None:
-    wrapper = tmp_path / "npm"
-    wrapper.write_text("#!/bin/sh\nexec node npm-cli.js\n")
-    with pytest.raises(ValueError, match="JavaScript CLI entrypoint"):
-        npm_install_command(tmp_path, node=tmp_path / "node", npm=wrapper)
 
 
 def test_python_toolchain_policy_checks_constraints_target_and_installed_versions(
@@ -526,24 +489,8 @@ def test_shared_toolchain_settings_are_strict_and_pinned() -> None:
         "TC004",
     ]
     assert ruff_lint.get("preview") is False
-
-    package_path = root / "devtools/typing/package.json"
-    raw_package = json.loads(package_path.read_text(encoding="utf-8"))
-    package = string_keyed_mapping(raw_package)
-    assert package is not None
-    package_dependencies = string_keyed_mapping(package.get("devDependencies"))
-    assert package_dependencies is not None
-    assert package.get("private") is True
-    pyright_pin = package_dependencies.get("pyright")
-    assert isinstance(pyright_pin, str)
-    assert "scripts" not in package
-    raw_lock = json.loads(
-        (root / "devtools/typing/package-lock.json").read_text(encoding="utf-8")
-    )
-    lock = string_keyed_mapping(raw_lock)
-    assert lock is not None
-    packages = string_keyed_mapping(lock.get("packages"))
-    assert packages is not None
-    pyright_package = string_keyed_mapping(packages.get("node_modules/pyright"))
-    assert pyright_package is not None
-    assert pyright_package.get("version") == pyright_pin
+    optional = string_keyed_mapping(project.get("optional-dependencies"))
+    assert optional is not None
+    dev = optional.get("dev")
+    assert isinstance(dev, list)
+    assert "pyright==1.1.414" in dev and "nodeenv==1.12.0" in dev

@@ -104,7 +104,7 @@ def test_admission_receipt_rejects_late_or_reordered_stages() -> None:
     names = (
         "quality-worker-outcomes",
         "policy",
-        "pyright-locked-install",
+        "pyright-bundled-verify",
         "mypy",
         "pyright-coverage",
         "source-unit",

@@ -2,15 +2,18 @@
 
 from __future__ import annotations
 
+import importlib.metadata
 import json
 import math
 import os
 import re
 import shutil
 import sys
+import tomllib
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 
+from devtools.checks.guard_output import python_argv
 from devtools.checks.source_discovery import authored_files
 from number_compiler.arithmetic.contracts.input_validation import (
     is_object_list,
@@ -20,9 +23,6 @@ from number_compiler.arithmetic.contracts.input_validation import (
 MAX_PYRIGHT_BATCH_FILES = 200
 PYRIGHT_OUTPUT_LIMIT_BYTES = 32 * 1024**2
 NODE_EXECUTABLE_ENV = "NUMBER_COMPILER_NODE"
-NPM_EXECUTABLE_ENV = "NUMBER_COMPILER_NPM"
-_TYPING_PACKAGE = Path("devtools/typing")
-_PYRIGHT_INSTALL = Path("devtools/typing/node_modules/pyright")
 
 
 def pyright_sources(root: Path) -> tuple[Path, ...]:
@@ -64,117 +64,59 @@ def node_executable() -> Path | None:
     return path
 
 
-def npm_cli_entrypoint(executable: Path | None = None) -> Path | None:
-    """Resolve an npm CLI JavaScript entrypoint without invoking a shell wrapper."""
-    if executable is None:
-        configured = os.environ.get(NPM_EXECUTABLE_ENV)
-        if configured:
-            configured_path = Path(configured)
-            is_explicit_path = (
-                configured_path.is_absolute()
-                or os.path.sep in configured
-                or (os.path.altsep is not None and os.path.altsep in configured)
-            )
-            candidate = (
-                configured_path if is_explicit_path else shutil.which(configured)
-            )
-        else:
-            candidate = shutil.which("npm")
-        if candidate is None:
-            return None
-        executable = Path(candidate)
-    try:
-        resolved = executable.resolve(strict=True)
-    except OSError:
-        return None
-    if not resolved.is_file() or resolved.suffix.lower() != ".js":
-        raise ValueError(
-            "npm must resolve directly to its JavaScript CLI entrypoint; "
-            "shell and command wrappers are unsupported"
-        )
-    return resolved
-
-
-def npm_install_command(
-    root: Path, *, node: Path | None = None, npm: Path | None = None
-) -> tuple[str, ...]:
-    """Build the locked private npm installation command for guarded execution."""
-    source_root = root.resolve()
-    if not source_root.is_dir():
-        raise FileNotFoundError(f"repository root does not exist: {source_root}")
-    selected_node = node or node_executable()
-    if selected_node is None:
-        raise FileNotFoundError(
-            f"Node was not found; set {NODE_EXECUTABLE_ENV} or add Node to PATH"
-        )
-    cli = npm_cli_entrypoint(npm)
-    if cli is None:
-        raise FileNotFoundError(
-            f"npm was not found; set {NPM_EXECUTABLE_ENV} or add npm to PATH"
-        )
-    return (
-        str(selected_node.resolve()),
-        str(cli),
-        "ci",
-        "--ignore-scripts",
-        "--no-audit",
-        "--no-fund",
-        "--prefix",
-        "devtools/typing",
-    )
-
-
-def pyright_entrypoint(root: Path) -> Path:
-    """Locate the repository-private npm installation; never use global Pyright."""
-    entrypoint = root.resolve() / _PYRIGHT_INSTALL / "index.js"
-    if not entrypoint.is_file():
-        raise FileNotFoundError(
-            "private Pyright is not installed; install devtools/typing with npm ci"
-        )
-    expected_version = pinned_pyright_version(root)
-    installed_version = pyright_version(root)
-    if installed_version != expected_version:
-        raise RuntimeError(
-            f"private Pyright version {installed_version} does not match "
-            f"the pinned version {expected_version}"
-        )
-    return entrypoint
-
-
 def pinned_pyright_version(root: Path) -> str:
-    """Read the exact private npm dependency version from its manifest."""
-    manifest = root.resolve() / _TYPING_PACKAGE / "package.json"
-    try:
-        payload: object = json.loads(manifest.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as error:
-        raise FileNotFoundError(
-            "private Pyright package manifest is unavailable"
-        ) from error
-    manifest_data = string_keyed_mapping(payload)
-    if manifest_data is None:
-        raise ValueError("private npm package manifest must be a JSON object")
-    dependencies = string_keyed_mapping(manifest_data.get("devDependencies"))
-    if dependencies is None:
-        raise ValueError("private npm package must declare devDependencies")
-    value = dependencies.get("pyright")
-    if (
-        not isinstance(value, str)
-        or re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", value) is None
-    ):
-        raise ValueError("private Pyright dependency must pin one exact version")
-    return value
+    """Read the exact Pyright wheel requirement from the project metadata."""
+    data: object = tomllib.loads(
+        (root.resolve() / "pyproject.toml").read_text(encoding="utf-8")
+    )
+    top = string_keyed_mapping(data)
+    project = string_keyed_mapping(top.get("project")) if top is not None else None
+    optional = (
+        string_keyed_mapping(project.get("optional-dependencies"))
+        if project is not None
+        else None
+    )
+    entries = optional.get("dev") if optional is not None else None
+    if not is_object_list(entries):
+        raise ValueError("project must declare Pyright in dev requirements")
+    versions = [
+        match.group(1)
+        for value in entries
+        if isinstance(value, str)
+        and (match := re.fullmatch(r"pyright==([0-9]+\.[0-9]+\.[0-9]+)", value))
+    ]
+    if len(versions) != 1:
+        raise ValueError("project must declare one exact Pyright pin")
+    return versions[0]
 
 
 def pyright_version(root: Path) -> str:
-    """Read the version of the private installed Pyright package, if available."""
-    manifest = root.resolve() / _PYRIGHT_INSTALL / "package.json"
+    """Return the installed wheel version when available."""
+    del root
     try:
-        payload: object = json.loads(manifest.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+        return importlib.metadata.version("pyright")
+    except importlib.metadata.PackageNotFoundError:
         return "unavailable"
-    manifest_data = string_keyed_mapping(payload)
-    value = manifest_data.get("version") if manifest_data is not None else None
-    return value if isinstance(value, str) else "unavailable"
+
+
+def pyright_entrypoint(root: Path) -> Path:
+    """Locate the selected interpreter's bundled, version-pinned checker."""
+    expected = pinned_pyright_version(root)
+    if pyright_version(root) != expected:
+        raise RuntimeError("installed Pyright wheel does not match the pinned version")
+    from verified_tooling.quality.pyright_runtime import PYRIGHT, resolve
+
+    if expected != PYRIGHT:
+        raise ValueError("project and shared Pyright pins differ")
+    entry = resolve().script.resolve(strict=True)
+    package = entry.parent
+    if not entry.is_relative_to(Path(sys.prefix).resolve()) or not entry.is_file():
+        raise ValueError("Pyright wheel is not in the active environment")
+    data: object = json.loads((package / "package.json").read_text(encoding="utf-8"))
+    fields = string_keyed_mapping(data)
+    if fields is None or fields.get("version") != expected:
+        raise ValueError("bundled Pyright package version differs from the wheel pin")
+    return entry
 
 
 def pyright_command(
@@ -196,14 +138,16 @@ def pyright_command(
         raise ValueError(
             f"Pyright batch exceeds the {MAX_PYRIGHT_BATCH_FILES}-file policy"
         )
-    return (
-        str(executable),
-        "--max-old-space-size=2048",
-        str(pyright_entrypoint(source_root)),
-        "--pythonpath",
-        sys.executable,
-        "--outputjson",
-        *relative_files,
+    return tuple(
+        python_argv(
+            "source",
+            "-m",
+            "devtools.checks.pyright_guard",
+            "--node",
+            str(executable),
+            "--",
+            *relative_files,
+        )
     )
 
 
@@ -232,8 +176,11 @@ def validate_pyright_output(
     if summary is None:
         return None, "Pyright output summary must be a JSON object"
     files_analyzed = summary.get("filesAnalyzed")
-    if type(files_analyzed) is not int or files_analyzed < expected_root_count:
-        return None, "Pyright analyzed fewer roots than the batch contains"
+    if type(files_analyzed) is not int or files_analyzed != expected_root_count:
+        return (
+            None,
+            "Pyright analyzed a different number of roots than the batch contains",
+        )
     count_fields = {
         "error": "errorCount",
         "warning": "warningCount",

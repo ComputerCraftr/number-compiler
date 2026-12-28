@@ -686,11 +686,8 @@ def test_release_quality_failure_stops_later_checks(
             assert "--release-summary-json" in command
         return name != "mypy"
 
-    def npm_install(_root: Path) -> tuple[str, ...]:
-        return ("npm", "ci", "--ignore-scripts")
-
     monkeypatch.setattr(release, "execute", execute)
-    monkeypatch.setattr(release, "npm_install_command", npm_install)
+    monkeypatch.setattr(release, "node_executable", lambda: Path("/node"))
 
     def violations(_root: Path) -> list[str]:
         return []
@@ -705,7 +702,7 @@ def test_release_quality_failure_stops_later_checks(
         "dependency-consistency",
         "docs",
         "policy",
-        *(["pyright-locked-install"] if acceptance else []),
+        *(["pyright-bundled-verify"] if acceptance else []),
         "mypy",
     ]
 

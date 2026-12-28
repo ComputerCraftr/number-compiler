@@ -26,7 +26,6 @@ from [pyproject.toml](../pyproject.toml). For CPython 3.15 on macOS arm64:
 python3.15 -m venv .venv
 source .venv/bin/activate
 python -m pip install -c devtools/typing/constraints-py315-macos.txt -e '.[dev,profile]'
-npm ci --prefix devtools/typing --ignore-scripts
 python -m pip check
 ```
 
@@ -412,15 +411,15 @@ evidence. The aggregate unit gate still runs on the current checkout.
 ### Type checking and editor settings
 
 Strict mypy and strict Pyright check `src`, `tests`, and `devtools`.
-The quality runner invokes the repository-private Pyright installation in
+The quality runner uses the bundled Pyright from the pinned Python wheel in
 serial, deterministic batches of at most 200 authored files, including
 nonignored untracked sources. Each batch has the standard command guard and a
 2-GiB Node heap; incomplete output or a failed batch fails the gate. Imported
-modules remain analyzed. Put Node on PATH or set `NUMBER_COMPILER_NODE` to its
-executable. No global or ephemeral `npx` installation is used. The quality preflight checks
-every locked Python package and runs `pip check`. Acceptance installs the private
-npm lock before analysis; put npm on PATH or set `NUMBER_COMPILER_NPM` to its
-JavaScript CLI entrypoint. Shell wrappers are not used by the runner.
+modules remain analyzed. Install Node 26.15.1 on PATH; the shared runtime
+checks its version and launches the bundled script directly without npm or
+network downloads. Pyright and nodeenv are pinned with the other Python tools.
+Version override environment variables are refused for guarded analysis.
+
 
 VS Code uses `.venv`, strict Pylance and open-file background diagnostics to
 limit editor memory. The workspace recommends the Python, Pylance and Ruff

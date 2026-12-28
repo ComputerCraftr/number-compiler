@@ -57,7 +57,11 @@ def _identity(root: Path) -> Identity:
 
 def test_plan_matches_scoped_commands_and_refuses_failed_prerequisite(
     tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    from devtools.checks import pyright_policy
+
+    monkeypatch.setattr(pyright_policy, "node_executable", lambda: Path("/node"))
     base, tip = _repo(tmp_path)
     steps = scoped_ci.plan(tmp_path, base, tip, tmp_path, _identity(tmp_path))
     assert [step.name for step in steps] == [
@@ -65,7 +69,7 @@ def test_plan_matches_scoped_commands_and_refuses_failed_prerequisite(
         "format",
         "lint",
         "mypy",
-        "pyright",
+        "pyright-0001",
         "docs",
         "proof-index",
         "unit",
@@ -133,3 +137,36 @@ def test_checkout_identity_refuses_wrong_head_gitlink_and_dirty_source(
     monkeypatch.setattr(scoped_ci, "_git", dirty)
     with pytest.raises(ValueError, match="not clean"):
         scoped_ci.checkout_identity(tmp_path, "a" * 40)
+
+
+def test_scoped_pyright_requires_complete_exact_clean_output(tmp_path: Path) -> None:
+    import json
+
+    (tmp_path / "pyproject.toml").write_text(
+        '[project.optional-dependencies]\ndev=["pyright==1.1.414"]\n'
+    )
+    log = tmp_path / "pyright.log"
+    command = ("guard", "--", "src/a.py", "src/b.py")
+    summary: dict[str, object] = {
+        "filesAnalyzed": 2,
+        "errorCount": 0,
+        "warningCount": 0,
+        "informationCount": 0,
+        "timeInSec": 0.1,
+    }
+    payload: dict[str, object] = {
+        "version": "1.1.414",
+        "generalDiagnostics": [],
+        "summary": summary,
+    }
+    log.write_text(json.dumps(payload))
+    assert scoped_ci.validate_scoped_pyright(tmp_path, log, command) == 0
+    payload["version"] = "1.1.413"
+    log.write_text(json.dumps(payload))
+    assert scoped_ci.validate_scoped_pyright(tmp_path, log, command) == 1
+    payload["version"] = "1.1.414"
+    summary["filesAnalyzed"] = 1
+    log.write_text(json.dumps(payload))
+    assert scoped_ci.validate_scoped_pyright(tmp_path, log, command) == 1
+    log.write_text("{")
+    assert scoped_ci.validate_scoped_pyright(tmp_path, log, command) == 1
