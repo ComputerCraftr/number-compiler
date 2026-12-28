@@ -151,13 +151,24 @@ def test_reissue_checks_only_its_funded_physical_band_on_col129_twins(
     assert (seeds[0] // 10**129) % 10 == 1
     assert (seeds[1] // 10**129) % 10 == 2
     observed: list[tuple[int, ...]] = []
+    original = padded_h_selected_band.issued_five_direct_band
+
+    def record_projection(
+        *args: object, **kwargs: object
+    ) -> padded_h_selected_band.IssuedFiveBand:
+        issued = cast(Callable[..., padded_h_selected_band.IssuedFiveBand], original)(
+            *args, **kwargs
+        )
+        assert issued.streamed and issued.visited == 18 and issued.digits == ()
+        return issued
+
     for seed in seeds:
         with (
             patch.dict(os.environ, _ENV),
             patch.object(
                 padded_h_selected_band,
                 "issued_five_direct_band",
-                wraps=padded_h_selected_band.issued_five_direct_band,
+                side_effect=record_projection,
             ) as issue,
             patch.object(
                 FiveReverseTerm, "_next", side_effect=AssertionError("chronology")
@@ -186,7 +197,8 @@ def test_reissue_checks_only_its_funded_physical_band_on_col129_twins(
         assert observed[0][31:] != observed[1][31:]
 
 
-def test_reissue_rejects_fabricated_echo_after_a_supplier_mismatch() -> None:
+@pytest.mark.parametrize("damage", ("echo_after_mismatch", "skip_callback"))
+def test_reissue_requires_an_authentic_stream_extent(damage: str) -> None:
     issuer = cast(
         Callable[..., padded_h_selected_band.IssuedFiveBand],
         padded_h_selected_band.issued_five_direct_band,
@@ -195,6 +207,9 @@ def test_reissue_rejects_fabricated_echo_after_a_supplier_mismatch() -> None:
     def changed(
         *args: object, **kwargs: object
     ) -> padded_h_selected_band.IssuedFiveBand:
+        if damage == "skip_callback":
+            kwargs.pop("on_digit")
+            return issuer(*args, **kwargs)
         issued = issuer(*args, **kwargs)
         return replace(issued, digits=(*issued.digits[:-1], True))
 
@@ -202,33 +217,10 @@ def test_reissue_rejects_fabricated_echo_after_a_supplier_mismatch() -> None:
         patch.dict(os.environ, _ENV),
         patch.object(padded_h_selected_band, "issued_five_direct_band", changed),
         FiveReverseTerm(
-            mover_reissue_seed(good=False), 0, max_steps=48, max_state_bits=8192
-        ) as owner,
-    ):
-        with pytest.raises(ValueError, match="reissue returned wrong extent"):
-            owner.selected_pair_width(
-                LucasPhaseDemand(36, required=2, forbidden=8), WidthChannel.WIDTH
-            )
-        assert owner.resource_ledger.counters[FIVE_REVERSE_MOVER_REISSUE_WORK] > 0
-
-
-def test_reissue_rejects_issuer_that_skips_the_progressive_callback() -> None:
-    issuer = cast(
-        Callable[..., padded_h_selected_band.IssuedFiveBand],
-        padded_h_selected_band.issued_five_direct_band,
-    )
-
-    def bypass(
-        *args: object, **kwargs: object
-    ) -> padded_h_selected_band.IssuedFiveBand:
-        kwargs.pop("on_digit")
-        return issuer(*args, **kwargs)
-
-    with (
-        patch.dict(os.environ, _ENV),
-        patch.object(padded_h_selected_band, "issued_five_direct_band", bypass),
-        FiveReverseTerm(
-            mover_reissue_seed(), 0, max_steps=48, max_state_bits=8192
+            mover_reissue_seed(good=damage == "skip_callback"),
+            0,
+            max_steps=48,
+            max_state_bits=8192,
         ) as owner,
     ):
         with pytest.raises(ValueError, match="reissue returned wrong extent"):
