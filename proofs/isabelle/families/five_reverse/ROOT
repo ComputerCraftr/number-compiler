@@ -117,3 +117,23 @@ session Five_Reverse_Physical_Interior_Readout in physical_interior_readout = Fi
     Five_Reverse_Wake_Three_Source_Cells
     Five_Reverse_Wake_Periodic_Interior
     Five_Reverse_Wake_Returned_Edge
+
+session Five_Reverse_Wake_Mover_No_Closed_Source in wake_mover_no_closed_source = Five_Reverse_Physical_Interior_Readout +
+  options [document = false, quick_and_dirty = false]
+  theories Five_Reverse_Wake_Mover_No_Closed_Source
+
+session Five_Reverse_Wake_Mover_Alternating in wake_mover_alternating = Five_Reverse_Physical_Interior_Readout +
+  options [document = false, quick_and_dirty = false]
+  theories Five_Reverse_Wake_Mover_Alternating
+
+session Five_Reverse_Wake_Acquired_Block in wake_acquired_block = Five_Reverse_Physical_Interior_Readout +
+  options [document = false, quick_and_dirty = false]
+  theories Five_Reverse_Wake_Acquired_Block
+
+session Five_Reverse_Wake_Alternating_Continuation in wake_alternating_continuation = Five_Reverse_Wake_Mover_Alternating +
+  options [document = false, quick_and_dirty = false]
+  theories Five_Reverse_Wake_Alternating_Continuation
+
+session Five_Reverse_H_Packed_Readout in h_packed_readout = Five_Reverse +
+  options [document = false, quick_and_dirty = false]
+  theories Five_Reverse_H_Packed_Readout
