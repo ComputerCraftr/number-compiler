@@ -160,6 +160,9 @@ def test_freshness_and_dispatch_fail_closed(
             return str(tmp_path).encode()
         if args[0] == "symbolic-ref":
             return b"refs/heads/topic"
+        if args == ("diff", "--name-only", "base", "head", "--", "docs", "README.md"):
+            return b""
+        assert args == ("diff", "--name-only", "base", "head", "--", "proofs/isabelle")
         return b"proofs/isabelle/x/T.thy\n"
 
     monkeypatch.setattr(main_landing, "git", fake_git)

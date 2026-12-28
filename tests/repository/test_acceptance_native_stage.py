@@ -204,8 +204,8 @@ def test_package_release_selects_and_verifies_exact_extensions(
     def build(
         command: tuple[str, ...], *, check: bool, env: dict[str, str] | None
     ) -> None:
-        assert command[:5] == (sys.executable, "-m", "pip", "wheel", "--no-deps")
-        assert command[5:7] == ("--wheel-dir", str(output))
+        assert command[:6] == (sys.executable, "-B", "-m", "pip", "wheel", "--no-deps")
+        assert command[6:8] == ("--wheel-dir", str(output))
         assert check
         build_environments.append(env)
         (output / "package.whl").write_bytes(b"wheel")
