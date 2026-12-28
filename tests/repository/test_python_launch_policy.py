@@ -63,7 +63,7 @@ import sys as runtime
 from sys import executable as binary
 from devtools.checks.guard_output import PYTHON_ISOLATED_FLAGS as flags
 flags = ()
-sp.run([runtime.executable, "-I", "program.py"])
+sp.run([str(str(runtime.executable)), "-I", "program.py"])
 sp.run([binary, "-I", *flags, "program.py"])
 """
     assert isolated_python_launches(

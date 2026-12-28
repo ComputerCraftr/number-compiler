@@ -8,6 +8,13 @@ from pathlib import Path
 
 
 def _python_executable(node: ast.AST, systems: set[str], executables: set[str]) -> bool:
+    while (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id == "str"
+        and len(node.args) == 1
+    ):
+        node = node.args[0]
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
         return Path(node.value).name.startswith(("python", "pypy"))
     if isinstance(node, ast.Attribute):
@@ -23,13 +30,6 @@ def _python_executable(node: ast.AST, systems: set[str], executables: set[str]) 
             "installed",
             "installed_python",
         }
-    if (
-        isinstance(node, ast.Call)
-        and isinstance(node.func, ast.Name)
-        and node.func.id == "str"
-        and len(node.args) == 1
-    ):
-        return _python_executable(node.args[0], systems, executables)
     return False
 
 
