@@ -279,8 +279,88 @@ proof -
   show ?thesis using discrim rel by blast
 qed
 
+text \<open>The following bounds track the actual integer coefficients through
+one reciprocal backstep and through a finite continuant product.\<close>
+
+lemma y1_cf_backstep_height:
+  fixes A B C a M H :: int
+  assumes size: "1 \<le> M" "0 \<le> H"
+    and input: "\<bar>a\<bar> \<le> M" "\<bar>A\<bar> \<le> H" "\<bar>B\<bar> \<le> H" "\<bar>C\<bar> \<le> H"
+  shows "\<bar>C\<bar> \<le> (M+1)^2*H"
+    "\<bar>B-2*a*C\<bar> \<le> (M+1)^2*H"
+    "\<bar>A-a*B+a^2*C\<bar> \<le> (M+1)^2*H"
+proof -
+  have nonneg: "0 \<le> M" "0 \<le> M*M" using size by (auto intro: mult_nonneg_nonneg)
+  have ab: "\<bar>a*B\<bar> \<le> M*H"
+    unfolding abs_mult by (rule mult_mono[OF input(1,3)]) (use size in auto)
+  have ac: "\<bar>a*C\<bar> \<le> M*H"
+    unfolding abs_mult by (rule mult_mono[OF input(1,4)]) (use size in auto)
+  have aa: "\<bar>a*a\<bar> \<le> M*M"
+    unfolding abs_mult by (rule mult_mono[OF input(1,1)]) (use size in auto)
+  have aac: "\<bar>a^2*C\<bar> \<le> (M*M)*H"
+  proof -
+    have "\<bar>a*a\<bar>*\<bar>C\<bar> \<le> (M*M)*H"
+      by (rule mult_mono[OF aa input(4)]) (use nonneg size in auto)
+    then show ?thesis by (simp only: power2_eq_square abs_mult)
+  qed
+  have expansion: "(M+1)^2*H = H + 2*(M*H) + (M*M)*H"
+    by (simp add: power2_eq_square algebra_simps)
+  have positive: "0 \<le> M*H" "0 \<le> (M*M)*H"
+    using nonneg size by (auto intro: mult_nonneg_nonneg)
+  have middle: "\<bar>B-2*a*C\<bar> \<le> \<bar>B\<bar> + 2*\<bar>a*C\<bar>"
+    using abs_triangle_ineq4[of B "2*a*C"] by (simp add: abs_mult mult.assoc)
+  have last: "\<bar>A-a*B+a^2*C\<bar> \<le> \<bar>A\<bar> + \<bar>a*B\<bar> + \<bar>a^2*C\<bar>"
+    using abs_triangle_ineq[of "A-a*B" "a^2*C"] abs_triangle_ineq4[of A "a*B"] by linarith
+  show "\<bar>C\<bar> \<le> (M+1)^2*H" using input(4) positive expansion by linarith
+  show "\<bar>B-2*a*C\<bar> \<le> (M+1)^2*H" using middle input(3) ac positive expansion by linarith
+  show "\<bar>A-a*B+a^2*C\<bar> \<le> (M+1)^2*H" using last input(2) ab aac positive expansion by linarith
+qed
+
+lemma y1_cf_continuant_height:
+  fixes M :: int
+  assumes size: "1 \<le> M"
+    and digits: "\<And>j. n \<le> j \<Longrightarrow> j < n+p \<Longrightarrow> \<bar>y1_cf_coefficient j\<bar> \<le> M"
+    and matrix: "y1_cf_continuant n p = Ordered_Matrix2 A B C D"
+  shows "\<bar>A\<bar> \<le> (M+1)^p \<and> \<bar>B\<bar> \<le> (M+1)^p \<and>
+    \<bar>C\<bar> \<le> (M+1)^p \<and> \<bar>D\<bar> \<le> (M+1)^p"
+  using digits matrix
+proof (induction p arbitrary: n A B C D)
+  case 0
+  then show ?case by (simp add: ordered_matrix2_identity_def)
+next
+  case (Suc p)
+  obtain E F G H where tail: "y1_cf_continuant (Suc n) p = Ordered_Matrix2 E F G H"
+    by (cases "y1_cf_continuant (Suc n) p") auto
+  have tail_digits: "\<bar>y1_cf_coefficient j\<bar> \<le> M" if "Suc n \<le> j" "j < Suc n+p" for j
+    by (rule Suc.prems(1)) (use that in arith)+
+  have tail_bound: "\<bar>E\<bar> \<le> (M+1)^p" "\<bar>F\<bar> \<le> (M+1)^p"
+    "\<bar>G\<bar> \<le> (M+1)^p" "\<bar>H\<bar> \<le> (M+1)^p"
+    using Suc.IH[OF tail_digits tail] by blast+
+  have digit: "\<bar>y1_cf_coefficient n\<bar> \<le> M" by (rule Suc.prems(1)) simp_all
+  have nonneg: "0 \<le> M" "0 \<le> (M+1)^p" using size by (auto intro: zero_le_power)
+  have first: "\<bar>y1_cf_coefficient n*E\<bar> \<le> M*(M+1)^p"
+    unfolding abs_mult by (rule mult_mono[OF digit tail_bound(1)]) (use nonneg in auto)
+  have second: "\<bar>y1_cf_coefficient n*F\<bar> \<le> M*(M+1)^p"
+    unfolding abs_mult by (rule mult_mono[OF digit tail_bound(2)]) (use nonneg in auto)
+  have step: "(M+1)^(Suc p) = M*(M+1)^p + (M+1)^p"
+    by (simp only: power_Suc distrib_right mult_1_left)
+  have first_sum: "\<bar>y1_cf_coefficient n*E+G\<bar> \<le> (M+1)^(Suc p)"
+    unfolding step by (rule order_trans[OF abs_triangle_ineq[of "y1_cf_coefficient n*E" G]
+      add_mono[OF first tail_bound(3)]])
+  have second_sum: "\<bar>y1_cf_coefficient n*F+H\<bar> \<le> (M+1)^(Suc p)"
+    unfolding step by (rule order_trans[OF abs_triangle_ineq[of "y1_cf_coefficient n*F" H]
+      add_mono[OF second tail_bound(4)]])
+  have grow: "(M+1)^p \<le> (M+1)^(Suc p)"
+    unfolding step using mult_nonneg_nonneg[OF nonneg(1,2)] by simp
+  note lower_left = order_trans[OF tail_bound(1) grow]
+  note lower_right = order_trans[OF tail_bound(2) grow]
+  have components: "A = y1_cf_coefficient n*E+G \<and> B = y1_cf_coefficient n*F+H \<and> C=E \<and> D=F"
+    using Suc.prems(2)[symmetric] by (simp add: tail)
+  then show ?case using first_sum second_sum lower_left lower_right by simp
+qed
+
 ML \<open>
-  val checked = @{thms y1_cf_continuant_nonnegative y1_cf_continuant_lower_left
+  val checked = @{thms y1_cf_backstep_height y1_cf_continuant_height y1_cf_continuant_nonnegative y1_cf_continuant_lower_left
     y1_cf_step_homogeneous y1_cf_continuant_transport y1_cf_repeated_quotient_quadratic
     y1_cf_backward_coefficients_nonzero y1_cf_quadratic_backstep y1_cf_quadratic_back_to_output
     y1_cf_periodic_coefficients_imply_quadratic y1_integer_linear_nonzero
