@@ -240,6 +240,65 @@ class FivePaddedWake:
             self.native_band,
         )
 
+    def read_stages(
+        self,
+        start: int,
+        count: int,
+        pairs: int,
+        ledger: ResourceLedger,
+        scratch_owner: int,
+    ) -> FiveOrderedStageBand | None:
+        """Read one ordered pair from the issued finite wake clearance."""
+        if pairs != self.pairs:
+            raise ValueError("five-reversal wake horizon changed")
+        self.guard.validate(pairs, self.clearance)
+        if pairs < 1:
+            return None
+        previous = pairs - 1
+        cycles, phase = divmod(previous, len(FIVE_PADDED_EDGE_PHASES))
+        edge = FIVE_PADDED_EDGE_PHASES[phase]
+        wake_length = cycles * len(FIVE_PADDED_WAKE)
+        prior_limit = (
+            len(edge) + wake_length + wake_remaining_clearance(self.clearance, previous)
+        )
+        origin = five_padded_origin(pairs)
+        prior_origin = five_padded_origin(previous)
+        translated = start + origin - prior_origin
+        if start + count > self.guard.output_limit or translated + count > prior_limit:
+            return None
+
+        def prior_digit(position: int) -> int:
+            if position < 0:
+                return 0
+            if position < len(edge):
+                return edge[position]
+            position -= len(edge)
+            if position < wake_length:
+                return FIVE_PADDED_WAKE[position % len(FIVE_PADDED_WAKE)]
+            return 3
+
+        def stage(position: int) -> FivePairedStage:
+            left, middle, right = (
+                prior_digit(position - 2),
+                prior_digit(position - 1),
+                prior_digit(position),
+            )
+            return join_five_stage_ports(
+                five_stage_port(left, middle), five_stage_port(middle, right)
+            )
+
+        try:
+            with ledger.reservation(
+                scratch_owner, entries=8 * count + 16, nodes=8 * count + 16
+            ):
+                stages = tuple(stage(i) for i in range(translated, translated + count))
+                ledger.bump(keys.REFLECTED_STRIP_ORDERED_STAGE_CELLS, count)
+                return FiveOrderedStageBand(
+                    self.source, pairs, origin, start + origin, stages
+                )
+        except BlockContextBudgetExceeded:
+            return None
+
     def read(
         self,
         start: int,

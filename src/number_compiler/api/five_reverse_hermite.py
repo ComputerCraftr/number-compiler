@@ -1,4 +1,4 @@
-"""Publish an ordered jet only from the checked five-reversal open front."""
+"""Publish an ordered jet only from a checked five-reversal spatial source."""
 
 from typing import TYPE_CHECKING
 
@@ -28,7 +28,7 @@ def observe(context: "QueryContext") -> dict[str, "JsonValue"]:
             ObservationId.SPATIAL_HERMITE,
             {
                 "status": OutputStatus.UNAVAILABLE.value,
-                "reason": "requested band has no admitted open staircase front",
+                "reason": "requested band has no admitted ordered spatial source",
             },
         )
     return publish_observation(

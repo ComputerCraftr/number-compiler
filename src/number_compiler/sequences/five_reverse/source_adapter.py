@@ -206,6 +206,35 @@ class FiveReverseSourceAdapter:
         self.term.check_open()
         self.validate_source(source)
         if not self.term.has_cached_endpoint():
+            if self.term.generation in (2, 4):
+                from .indexed_wake import (
+                    issue_indexed_wake_pair,
+                    issue_reblocked_wake_pair,
+                )
+
+                issue = (
+                    issue_indexed_wake_pair
+                    if self.term.generation == 2
+                    else issue_reblocked_wake_pair
+                )
+                pair = issue(self, source, start, count, scratch_owner)
+                if pair is not None:
+                    if (
+                        pair.source is not source
+                        or pair.source_clock != self.term.generation - 2
+                        or pair.target_clock != self.term.generation
+                        or pair.start != start
+                        or len(pair.stages) != count
+                    ):
+                        raise ValueError("indexed wake source binding changed")
+                    if count == 1:
+                        self.ledger.bump(_policy_keys.REFLECTED_STRIP_DIGIT_HITS)
+                    else:
+                        self.ledger.bump(_policy_keys.REFLECTED_STRIP_BAND_HITS)
+                        self.ledger.bump(
+                            _policy_keys.REFLECTED_STRIP_BAND_DIGITS, count
+                        )
+                    return tuple(stage.digit for stage in pair.stages)
             train = self._protected_train_band(source, start, count, scratch_owner)
             if train is not None:
                 return train
@@ -257,7 +286,7 @@ class FiveReverseSourceAdapter:
     def read_front_hermite(
         self, source: FiveReverseSource, start: int, count: int, scratch_owner: int
     ) -> tuple[int, int] | None:
-        """Project only a source-issued open front; never build an endpoint."""
+        """Project a source-issued front or finite wake without an endpoint."""
         self.term.check_open()
         self.validate_source(source)
         try:
@@ -268,7 +297,37 @@ class FiveReverseSourceAdapter:
                     source, start, count, scratch_owner, front_only=True
                 )
                 if band is None:
-                    return None
+                    wake = self.cached_wake(source, scratch_owner)
+                    if wake is None or self.term.generation % 2:
+                        return None
+                    ordered = wake.read_stages(
+                        start,
+                        count,
+                        self.term.generation // 2,
+                        self.ledger,
+                        scratch_owner,
+                    )
+                    if ordered is None:
+                        return None
+                    from .padded_edge import five_padded_origin
+
+                    origin = five_padded_origin(self.term.generation // 2)
+                    if (
+                        ordered.source is not source
+                        or ordered.pairs != self.term.generation // 2
+                        or ordered.origin != origin
+                        or ordered.raw_start != start + origin
+                        or len(ordered.stages) != count
+                    ):
+                        raise ValueError("ordered wake Hermite source or crop changed")
+                    band = tuple(stage.digit for stage in ordered.stages)
+                    if count == 1:
+                        self.ledger.bump(wake.digit_counter)
+                    else:
+                        self.ledger.bump(wake.band_counter)
+                        self.ledger.bump(
+                            _policy_keys.REFLECTED_STRIP_BAND_DIGITS, count
+                        )
                 from number_compiler.arithmetic.polynomials.primary_jet import (
                     primary_jet_pair,
                 )
@@ -304,14 +363,17 @@ class FiveReverseSourceAdapter:
     def read_ordered_train_band(
         self, source: FiveReverseSource, start: int, count: int, scratch_owner: int
     ) -> FiveOrderedStageBand | None:
-        from .padded_train import FivePaddedTrain
+        from .padded_train import FivePaddedTrain, FivePaddedWake
 
         self.term.check_open()
         self.validate_source(source)
         train = self._checked_train(source, scratch_owner)
-        if type(train) is not FivePaddedTrain:
+        if type(train) not in (FivePaddedTrain, FivePaddedWake):
             return None
-        return train.read_stages(
+        if self.term.generation % 2:
+            return None
+        issued = cast(FivePaddedTrain | FivePaddedWake, train)
+        return issued.read_stages(
             start, count, self.term.generation // 2, self.ledger, scratch_owner
         )
 

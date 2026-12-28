@@ -1,4 +1,4 @@
-"""Explicit signed spatial observation over an admitted five-reversal front."""
+"""Explicit signed spatial observation over an admitted five-reversal source."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 
 
 class FiveSpatialHermiteMixin:
-    """Demand a source-owned staircase band without acquiring a full endpoint."""
+    """Demand a source-owned band without acquiring a full endpoint."""
 
     __slots__ = ()
 
@@ -36,7 +36,7 @@ class FiveSpatialHermiteMixin:
     def read_ordered_train_band(
         self, start: int, count: int
     ) -> FiveOrderedStageBand | None:
-        """Observe source-issued ordered ports on a supported finite train band."""
+        """Observe source-issued ordered ports on a finite train or wake band."""
         start = require_integer(start, "digit coordinate", 0)
         count = require_integer(count, "digit band width", 1, self.max_state_bits)
         with self._lock:
