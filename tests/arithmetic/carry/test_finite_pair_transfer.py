@@ -10,6 +10,7 @@ from number_compiler.arithmetic.carry.finite_pair_transfer import (
     finite_pair_layer,
     finite_pair_sequence,
     finite_pair_sequence_work,
+    nonpropagating_growth_digits,
     ordered_pair_digits,
 )
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
@@ -203,3 +204,37 @@ def test_q19_window_keeps_shared_transfer_owner() -> None:
     names = {node.id for node in ast.walk(source) if isinstance(node, ast.Name)}
     assert "finite_pair_sequence" in names and "finite_pair_sequence_work" in names
     assert "finite_pair_layer" not in names and "_singleton" not in names
+
+
+@pytest.mark.parametrize("radix", (2, 3, 4, 5, 10, 14))
+def test_nonpropagating_growth_preserves_order_and_rejects_false_inlets(
+    radix: int,
+) -> None:
+    for previous, current in product(range(2 * radix - 1), repeat=2):
+        if previous == radix - 1 or current == radix - 1:
+            with pytest.raises(UnresolvedPairWindow, match="reset carries"):
+                nonpropagating_growth_digits(
+                    previous, current, radix, low_inlet=0, high_inlet=0
+                )
+            continue
+        left, right = int(previous >= radix), int(current >= radix)
+        actual = nonpropagating_growth_digits(
+            previous, current, radix, low_inlet=left, high_inlet=right
+        )
+        assert actual == ordered_pair_digits(previous, current, 1, left, right, radix)
+        assert sum(actual) == (
+            previous - (radix - 1) * left + current - (radix - 1) * right
+        )
+        with pytest.raises(UnresolvedPairWindow, match="reset carries"):
+            nonpropagating_growth_digits(
+                previous, current, radix, low_inlet=1 - left, high_inlet=right
+            )
+        with pytest.raises(UnresolvedPairWindow, match="reset carries"):
+            nonpropagating_growth_digits(
+                previous, current, radix, low_inlet=left, high_inlet=1 - right
+            )
+    if radix == 10:
+        assert nonpropagating_growth_digits(0, 18, 10, low_inlet=0, high_inlet=1) == (
+            8,
+            1,
+        )

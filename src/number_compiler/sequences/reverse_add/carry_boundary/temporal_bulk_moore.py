@@ -26,6 +26,10 @@ from dataclasses import dataclass
 from hashlib import sha256
 from typing import TYPE_CHECKING
 
+from number_compiler.arithmetic.carry.finite_pair_transfer import (
+    nonpropagating_growth_digits,
+)
+
 if TYPE_CHECKING:
     from number_compiler.sequences.reverse_add.carry_boundary.temporal_bank_actions import (
         ConditionalEQGrowthExit,
@@ -59,7 +63,13 @@ def punctured_non_eq_interior_step(
         if type(value) is not int or not 0 <= value <= 18 or value == 9:
             raise ValueError("local no-EQ stencil requires three non-9 coefficients")
     a, b, c = int(left > 9), int(center > 9), int(right > 9)
-    t = left + center - 9 * (a + b) if growth else 2 * center + a + c - 20 * b
+    if growth:
+        low, high = nonpropagating_growth_digits(
+            left, center, 10, low_inlet=a, high_inlet=b
+        )
+        t = low + high
+    else:
+        t = 2 * center + a + c - 20 * b
     if not 0 <= t <= 18:
         raise AssertionError("local source-only stencil left decimal coefficient range")
     return t

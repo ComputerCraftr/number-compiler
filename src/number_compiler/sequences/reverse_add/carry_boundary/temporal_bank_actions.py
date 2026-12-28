@@ -515,14 +515,9 @@ def conditional_first_growth_exit(
     if quiet_steps > 0 and not quiet_guarded:
         raise ValueError("first-growth index needs an authenticated quiet border")
     state = power_alternating_outputs(source, quiet_steps, quiet_guarded=True).target
-    t = (
-        state.even_position
-        + state.odd_position
-        - 9 * (int(state.even_position > 9) + int(state.odd_position > 9))
-    )
-    if t != 9:
-        k = int(t > 9)
-        return UniformCarryCell(t, k, k)
+    collapsed = state.growth_step()
+    if collapsed is not None:
+        return collapsed
     branches = tuple(
         (
             (left_carry, right_carry),

@@ -14,6 +14,7 @@ from number_compiler.arithmetic.carry.carry_monoid import (
 from number_compiler.arithmetic.carry.finite_pair_transfer import (
     UnresolvedPairWindow,
     finite_pair_layer,
+    nonpropagating_growth_digits,
     ordered_pair_digits,
 )
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
@@ -705,9 +706,14 @@ class SourceCarryPorts:
         # Each inlet is independent of its external carry. A birth shifts
         # the mirrored output to the preceding high-side digit.
         base = self._source.base
-        low, high = ordered_pair_digits(
-            previous, current, growth, low_inlet, high_inlet, base
-        )
+        if growth:
+            low, high = nonpropagating_growth_digits(
+                previous, current, base, low_inlet=low_inlet, high_inlet=high_inlet
+            )
+        else:
+            low, high = ordered_pair_digits(
+                previous, current, growth, low_inlet, high_inlet, base
+            )
         result = low + high
         self._ledger.bump(_reverse_add_keys.REVERSE_SOURCE_LENGTH_PAIR_READS)
         self._ledger.bump(_reverse_add_keys.REVERSE_SOURCE_PORTS_SECOND_PAIR_QUERIES)

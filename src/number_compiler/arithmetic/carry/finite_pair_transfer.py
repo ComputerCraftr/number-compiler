@@ -91,6 +91,43 @@ def ordered_pair_digits(
     ) % radix
 
 
+def nonpropagating_growth_digits(
+    previous: int, current: int, radix: int, *, low_inlet: int, high_inlet: int
+) -> tuple[int, int]:
+    """Transfer ordered growth rails only at two authenticated carry resets.
+
+    For f(s)=s-(radix-1)[s>=radix], the two digits are
+    f(current)+c_previous-c_current and f(previous)+c_current-c_previous.
+    The signed corrections cancel only after the ordered digits are added.
+    Source identity, birth and acquisition work belong to the caller.
+    """
+    if type(radix) is not int or not 2 <= radix <= 256:
+        raise ValueError("invalid finite pair radix")
+    if any(type(x) is not int for x in (previous, current, low_inlet, high_inlet)):
+        raise TypeError("finite pair values must be exact integers")
+    if not (0 <= previous <= 2 * radix - 2 and 0 <= current <= 2 * radix - 2):
+        raise ValueError("finite pair symbol lies outside its radix")
+    previous_action = value_carry_fn(previous, radix)
+    current_action = value_carry_fn(current, radix)
+    previous_carry = apply_carry_fn(previous_action, 0)
+    current_carry = apply_carry_fn(current_action, 0)
+    if (
+        previous_carry != apply_carry_fn(previous_action, 1)
+        or current_carry != apply_carry_fn(current_action, 1)
+        or low_inlet != previous_carry
+        or high_inlet != current_carry
+    ):
+        raise UnresolvedPairWindow(
+            "growth pair requires both authenticated reset carries"
+        )
+    previous_normalized = previous - (radix - 1) * previous_carry
+    current_normalized = current - (radix - 1) * current_carry
+    return (
+        current_normalized + previous_carry - current_carry,
+        previous_normalized + current_carry - previous_carry,
+    )
+
+
 def maximal_propagate_snap(
     radix: int,
     width: int,
