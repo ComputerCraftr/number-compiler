@@ -11,9 +11,9 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import IO, BinaryIO, Protocol, cast
 
-from verified_tooling.python_process import PythonMode as PythonMode
-from verified_tooling.python_process import python_argv as python_argv
-from verified_tooling.python_process import python_env as python_env
+from verified_tooling.process.python_process import PythonMode as PythonMode
+from verified_tooling.process.python_process import python_argv as python_argv
+from verified_tooling.process.python_process import python_env as python_env
 
 EMPTY_LOG_SHA256 = hashlib.sha256(b"").hexdigest()
 PYTHON_ISOLATED_FLAGS = tuple(python_argv("isolated")[1:])

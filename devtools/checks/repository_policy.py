@@ -790,7 +790,7 @@ def _resolve_call(
 
 def policy_cycles(graph: dict[str, set[str]]) -> tuple[tuple[str, ...], ...]:
     """Report only cyclic components of the resolved Python call graph."""
-    from verified_tooling.graph_scc import strongly_connected_components
+    from verified_tooling.algorithms.graph_scc import strongly_connected_components
 
     return tuple(
         sorted(

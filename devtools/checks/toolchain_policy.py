@@ -220,7 +220,7 @@ def python_toolchain_violations(
 
 def quality_toolchain_violations(root: Path) -> tuple[str, ...]:
     """Check the shared strict baseline and the repository's locked tools."""
-    from verified_tooling.python_quality import configs
+    from verified_tooling.quality.python_quality import configs
 
     violations = python_toolchain_violations(root)
     try:

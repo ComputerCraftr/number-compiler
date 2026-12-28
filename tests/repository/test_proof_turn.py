@@ -123,3 +123,47 @@ def test_timeout_resumes_behind_short_turn_and_preserves_first_batch() -> None:
         ("cold", "prebuilt"),
         ("cold", "exhausted"),
     ]
+
+
+def test_profile_job_binds_source_before_admission(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from devtools.checks.scheduled_proof import proof_request
+    from devtools.checks.validation_policy import ISABELLE_MEMORY_BYTES
+
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    executable = tmp_path / "bin" / "isabelle"
+    executable.parent.mkdir()
+    executable.write_bytes(b"release one")
+    job = Job(Path.cwd(), "sha", executable, cache, ("Second", "First"))
+
+    def checked(target: Job) -> None:
+        assert target.revision == "sha"
+
+    monkeypatch.setattr(Job, "check", checked)
+
+    def request(target: Job, log: str) -> dict[str, object]:
+        return proof_request(
+            target,
+            profile=tmp_path / "host.json",
+            logs=tmp_path / log,
+            wait_seconds=30,
+            slot=480,
+            disk_bytes=2**30,
+        )
+
+    one = request(job, "first")
+    two = request(replace(job, roots=("First", "Second")), "second")
+    assert one["features"] == two["features"] == ["First", "Second"]
+    assert one["toolchain"] == two["toolchain"]
+    assert one["source"] == "sha"
+    assert not (tmp_path / "first").exists()
+    claims = one["request"]
+    assert isinstance(claims, dict)
+    assert claims["memory_bytes"] == ISABELLE_MEMORY_BYTES
+    assert claims["wait_seconds"] == 30 and claims["timeout_seconds"] == 540
+    executable.write_bytes(b"release two")
+    assert request(job, "first")["toolchain"] != one["toolchain"]
+    with pytest.raises(ValueError, match="distinct"):
+        request(replace(job, roots=("First", "First")), "duplicate")

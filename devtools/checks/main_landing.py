@@ -8,7 +8,7 @@ from subprocess import SubprocessError
 
 from devtools.checks.durable_receipts import require_active_handoff
 from devtools.maintenance.commit_policy import MAIN, batch, git
-from verified_tooling import commit_policy as policy
+from verified_tooling.git_support import commit_policy as policy
 
 SCOPES = ("docs", "proof", "runtime", "tooling", "release")
 

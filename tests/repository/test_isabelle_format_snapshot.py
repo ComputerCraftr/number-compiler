@@ -107,7 +107,7 @@ def test_many_changed_files_use_one_batched_reader(
     for i in range(24):
         (proof / f"part{i}.thy").write_text(f"new {i}\n")
     calls: list[tuple[str, ...]] = []
-    from verified_tooling.git_snapshot import read_objects as real_read
+    from verified_tooling.git_support.git_snapshot import read_objects as real_read
 
     def counted(root: Path, oids: list[str], kind: str, **limits: int) -> list[bytes]:
         calls.append(tuple(oids))

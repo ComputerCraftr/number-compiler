@@ -630,7 +630,7 @@ def check_landing_sizes(
             )
         return entries
 
-    from verified_tooling.git_snapshot import read_objects
+    from verified_tooling.git_support.git_snapshot import read_objects
 
     old_commit, new_commit = commit(base), commit(candidate)
     inventories = (tree(old_commit), tree(new_commit))

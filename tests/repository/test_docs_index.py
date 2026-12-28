@@ -597,7 +597,7 @@ def test_landing_sizes_bind_mutating_ref_to_initial_commit(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from devtools.checks.docs_index import check_landing_sizes
-    from verified_tooling import git_snapshot
+    from verified_tooling.git_support import git_snapshot
 
     docs, git = _guide_checkout(tmp_path)
     guide = _register_guide(docs)

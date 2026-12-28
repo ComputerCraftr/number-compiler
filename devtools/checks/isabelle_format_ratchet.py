@@ -12,7 +12,7 @@ from pathlib import Path
 
 from devtools.paths import repository_root
 from devtools.runs import run_reported
-from verified_tooling.git_snapshot import read_objects
+from verified_tooling.git_support.git_snapshot import read_objects
 
 LEXER = Path("devtools/verification/isabelle_format/lexer.ML")
 DEFAULT_ISABELLE = (

@@ -8,7 +8,6 @@ import json
 import os
 import stat
 import subprocess
-import sys
 import time
 from collections import deque
 from collections.abc import Callable, Iterable, Iterator
@@ -16,7 +15,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TypeVar
 
-from devtools.checks.guard_output import GuardResult
+from devtools.checks.guard_output import GuardResult, python_argv
 from devtools.checks.isabelle_preflight import proof_build_command
 from devtools.checks.isabelle_registry import select_proof_sessions
 from devtools.checks.isabelle_syntax import (
@@ -80,7 +79,7 @@ class Job:
             else ("proof-release" if self.release else "proofs")
         )
         return (
-            sys.executable,
+            *python_argv("source"),
             "-m",
             "devtools.checks.release",
             "--suite",
