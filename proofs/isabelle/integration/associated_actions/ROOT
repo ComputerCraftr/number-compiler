@@ -3,3 +3,8 @@ session Associated_Action_Core in integration = HOL +
   theories
     Associated_Action_Pullback
     Collatz_Saturated_Threshold_Composition
+
+session Five_Reverse_H_SLP_Band in five_reverse_h_slp = Five_Reverse_H_Packed_Readout +
+  options [document = false, quick_and_dirty = false]
+  sessions Double_Reverse_Temporal_Refinement
+  theories Five_Reverse_H_SLP_Band
