@@ -58,7 +58,7 @@ from devtools.checks.test_run_evidence import (
     validate_evidence,
     validate_serial_release,
 )
-from devtools.checks.toolchain_policy import python_toolchain_violations
+from devtools.checks.toolchain_policy import quality_toolchain_violations
 from devtools.checks.validation_policy import (
     POLICY_VERSION,
     PYTEST_RUNNER_ENV,
@@ -356,7 +356,7 @@ def _source_checks(
     from devtools.checks.release_budget import wall_budget
     from devtools.checks.validation_policy import PYTHON_SUITE_SECONDS
 
-    violations = python_toolchain_violations(run.root)
+    violations = quality_toolchain_violations(run.root)
     run.record(
         {
             "name": "python-toolchain",

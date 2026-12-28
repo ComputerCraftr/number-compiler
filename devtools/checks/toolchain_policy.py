@@ -216,3 +216,15 @@ def python_toolchain_violations(
                 f"installed {name} version {installed} does not match {expected}"
             )
     return tuple(errors)
+
+
+def quality_toolchain_violations(root: Path) -> tuple[str, ...]:
+    """Check the shared strict baseline and the repository's locked tools."""
+    from verified_tooling.python_quality import configs
+
+    violations = python_toolchain_violations(root)
+    try:
+        configs(root)
+    except (OSError, ValueError, TypeError, KeyError, AttributeError) as error:
+        return (*violations, f"invalid Python quality overlay: {error}")
+    return violations

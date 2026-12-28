@@ -62,7 +62,7 @@ def test_proof_index_failure_stops_following_native_and_package(
     def violations(_root: Path) -> list[str]:
         return []
 
-    monkeypatch.setattr(release, "python_toolchain_violations", violations)
+    monkeypatch.setattr(release, "quality_toolchain_violations", violations)
     monkeypatch.setattr(release, "execute", execute)
     monkeypatch.setattr(release, "run_pyright_quality", _true)
     monkeypatch.setattr(native_quality_stages, "native_quality_stages", _forbidden)
@@ -185,3 +185,34 @@ def test_parallel_quality_stops_after_proof_index_failure(
     )
     assert result == 1
     assert calls == [("proof-index",)]
+
+
+@pytest.mark.parametrize("tool", ("mypy", "pyright", "ruff"))
+def test_weak_quality_overlay_stops_before_workers(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, tool: str
+) -> None:
+    from devtools.checks import toolchain_policy
+
+    config = {
+        "mypy": "strict = false",
+        "pyright": 'typeCheckingMode = "basic"',
+        "ruff": 'lint.select = ["F"]',
+    }
+    settings = {
+        "mypy": "strict = true",
+        "pyright": 'typeCheckingMode = "strict"',
+        "ruff": "",
+    }
+    settings[tool] = config[tool]
+    (tmp_path / "pyproject.toml").write_text(
+        "".join(f"[tool.{name}]\n{body}\n" for name, body in settings.items())
+    )
+
+    def pinned(_root: Path) -> tuple[str, ...]:
+        return ()
+
+    monkeypatch.setattr(toolchain_policy, "python_toolchain_violations", pinned)
+    monkeypatch.setattr(release, "execute", _forbidden)
+    run = Run(tmp_path)
+    assert not release.quality(cast(EvidenceRun, run))
+    assert "invalid Python quality overlay" in str(run.events)

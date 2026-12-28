@@ -49,7 +49,12 @@ def test_three_vertex_graphs_match_independent_reachability() -> None:
             )
             for node in range(3)
         }
-        assert set(cyclic_components(graph)) == _reachability_oracle(graph)
+        expected = _reachability_oracle(graph)
+        assert set(cyclic_components(graph)) == expected
+        named = {str(node): set(map(str, edges)) for node, edges in graph.items()}
+        assert policy_cycles(named) == tuple(
+            sorted(tuple(sorted(map(str, group))) for group in expected)
+        )
 
 
 def test_self_loops_separate_cycles_and_policy_order() -> None:
@@ -64,3 +69,12 @@ def test_self_loops_separate_cycles_and_policy_order() -> None:
 def test_graph_with_an_unregistered_target_fails_closed() -> None:
     with pytest.raises(KeyError):
         cyclic_components({"a": ("missing",)})
+
+
+def test_policy_graph_is_iterative_and_requires_declared_targets() -> None:
+    size = 5000
+    graph = {str(i): {str((i + 1) % size)} for i in range(size)}
+    assert policy_cycles(graph) == (tuple(sorted(graph)),)
+    del graph["0"]
+    with pytest.raises(ValueError, match="declared vertex"):
+        policy_cycles(graph)

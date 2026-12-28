@@ -695,7 +695,7 @@ def test_release_quality_failure_stops_later_checks(
     def violations(_root: Path) -> list[str]:
         return []
 
-    monkeypatch.setattr(release, "python_toolchain_violations", violations)
+    monkeypatch.setattr(release, "quality_toolchain_violations", violations)
     with EvidenceRun(root=tmp_path) as run:
         assert not release.quality(run, acceptance=acceptance)
     assert calls == [

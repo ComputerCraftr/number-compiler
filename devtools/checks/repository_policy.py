@@ -9,15 +9,12 @@ from __future__ import annotations
 import ast
 import os
 import sys
-from collections.abc import Callable, Generator, Iterable, Mapping
+from collections.abc import Generator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
-from functools import lru_cache
 from importlib.util import resolve_name as resolve_import_name
 from pathlib import Path
-from runpy import run_path
 from time import perf_counter
-from typing import cast
 
 from devtools.checks import source_discovery
 from number_compiler.kernels._native_build import (
@@ -791,26 +788,16 @@ def _resolve_call(
     return target
 
 
-@lru_cache(maxsize=1)
-def _cycle_operation() -> Callable[
-    [Mapping[str, Iterable[str]]], tuple[frozenset[str], ...]
-]:
-    # Load the checkout-owned standalone primitive without importing an installed
-    # package from a different revision or requiring src on the module path.
-    path = (
-        Path(__file__).resolve().parents[2]
-        / "src/number_compiler/arithmetic/automata/strong_components.py"
-    )
-    return cast(
-        Callable[[Mapping[str, Iterable[str]]], tuple[frozenset[str], ...]],
-        run_path(str(path))["cyclic_components"],
-    )
-
-
 def policy_cycles(graph: dict[str, set[str]]) -> tuple[tuple[str, ...], ...]:
-    cyclic_components = _cycle_operation()
+    """Report only cyclic components of the resolved Python call graph."""
+    from verified_tooling.graph_scc import strongly_connected_components
+
     return tuple(
-        sorted(tuple(sorted(component)) for component in cyclic_components(graph))
+        sorted(
+            tuple(sorted(group))
+            for group in strongly_connected_components(graph)
+            if len(group) > 1 or any(node in graph[node] for node in group)
+        )
     )
 
 

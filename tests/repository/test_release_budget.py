@@ -61,7 +61,7 @@ def test_unit_crosses_outer_deadline_before_native(
     time = SimpleNamespace(monotonic=now)
     monkeypatch.setattr(release_budget, "time", time)
     monkeypatch.setattr(release, "time", time)
-    monkeypatch.setattr(release, "python_toolchain_violations", violations)
+    monkeypatch.setattr(release, "quality_toolchain_violations", violations)
     monkeypatch.setattr(release, "execute", execute)
     monkeypatch.setattr(release, "run_pyright_quality", typing)
     monkeypatch.setattr(native_quality_stages, "native_quality_stages", native)
