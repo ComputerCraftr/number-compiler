@@ -347,6 +347,7 @@ def verify_wheel(
             capture_output=True,
             text=True,
         )
+        reject_generated_bytecode(venv)
         _report_stage("venv-create:complete")
         python = venv / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
         _report_stage("wheel-install:start")
@@ -370,7 +371,25 @@ def verify_wheel(
             capture_output=True,
             text=True,
         )
+        reject_generated_bytecode(venv)
         _report_stage("wheel-install:complete")
+        # -B prevents implicit cache writes, even with a private prefix.
+        # Compile once in disposable scratch for the fresh-process checks.
+        (package,) = venv.glob("**/site-packages/number_compiler")
+        if not package.resolve(strict=True).is_relative_to(venv.resolve(strict=True)):
+            raise ValueError("installed package outside staging")
+        subprocess.run(
+            [str(python), *isolated, "-m", "compileall", "-q", "-j", "1", str(package)],
+            cwd=work,
+            env=environment,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        reject_generated_bytecode(venv)
+        if not any(Path(cache).rglob("*.pyc")):
+            raise ValueError("missing private verification cache")
+        _report_stage("private-import-cache:complete")
         subprocess.run(
             [
                 str(python),
