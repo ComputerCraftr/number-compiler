@@ -100,18 +100,17 @@ def main() -> None:
             and frame.f_back.f_code.co_name == "ensure_fraction"
         ):
             counts["source_acquisitions"] += 1
-        elif (
-            type(source) is PiOffset
-            and frame.f_code.co_name == "certified_scaled_floor"
-            and frame.f_back is not None
-            and frame.f_back.f_code.co_name
-            in ("fixed_marker_band", "ensure_fraction", "certified_floor")
-        ):
-            counts["source_acquisitions"] += 1
 
+    # Count the producer binding only. The independent checker also issues
+    # certified floors, and a cache hit should not count as a fresh floor.
     os.environ["NUMBER_COMPILER_REV8_WORD_RAM"] = "1"
     previous = sys.getprofile()
     with (
+        patch.object(
+            fixed_marker_band,
+            "certified_scaled_floor",
+            wraps=vars(fixed_marker_band)["certified_scaled_floor"],
+        ) as floors,
         patch.object(fixed_marker_band, "divmod", issue_divmod, create=True),
         patch.object(fixed_marker_check, "divmod", check_divmod, create=True),
         patch.object(
@@ -136,6 +135,8 @@ def main() -> None:
             )
         finally:
             sys.setprofile(previous)
+    if type(source) is PiOffset:
+        counts["source_acquisitions"] = floors.call_count
     expected_reads = 3
     if (
         actual != expected
