@@ -166,6 +166,23 @@ def test_profile_job_binds_source_before_admission(
     assert isinstance(claims, dict)
     assert claims["memory_bytes"] == ISABELLE_MEMORY_BYTES
     assert claims["wait_seconds"] == 30 and claims["timeout_seconds"] == 540
+    assert claims["resources"] == [
+        f"cache:{cache.resolve()}",
+        f"target:{job.cwd}",
+        f"target:{(tmp_path / 'first').resolve()}",
+    ]
+    resumed = proof_request(
+        job,
+        profile=tmp_path / "host.json",
+        logs=tmp_path / "first",
+        wait_seconds=30,
+        slot=480,
+        disk_bytes=2**30,
+        resume_token="a" * 64,
+    )
+    assert resumed["resume_token"] == "a" * 64
+    assert resumed["toolchain"] == one["toolchain"]
+    assert resumed["request"] == one["request"]
     executable.write_bytes(b"release two")
     assert request(job, "first")["toolchain"] != one["toolchain"]
     with pytest.raises(ValueError, match="distinct"):

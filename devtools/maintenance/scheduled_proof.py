@@ -83,6 +83,7 @@ def proof_request(
             "resources": [
                 f"cache:{job.cache.resolve(strict=True)}",
                 f"target:{job.cwd}",
+                f"target:{logs.resolve(strict=False)}",
             ],
             "wait_seconds": wait_seconds,
             "timeout_seconds": slot + 60,
