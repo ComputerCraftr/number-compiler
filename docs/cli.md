@@ -250,6 +250,22 @@ number-compiler 2rev10 --seed 'sqrt(8)' --nth 2 --no-value --info arithmetic.con
 
 The source digit and requested coefficient budgets are charged before source acquisition. `--continued-fraction-max-source-digits` and `--continued-fraction-max-coefficients` bound those demands. `--max-state-bits` also limits the source calculation. When the interval crosses an integer boundary, the observation returns the certified partial prefix with `complete: false` and exits 3. This finite readout makes no claim about eventual periodicity.
 
+The following query uses an explicitly marked finite rational cut.
+
+```sh
+number-compiler 2rev10 --seed 1/7 --nth 2 --no-value --info arithmetic.continued-fraction --continued-fraction-physical-cut 12 --continued-fraction-source-digits 12 --continued-fraction-coefficients 1 --continued-fraction-max-work 1000000000 --format json
+```
+
+This query reports a two-step physical cut and its phase limit, identified by
+the `topology` value `finite_radix_cut_phase`; it is not the canonical unmarked rational
+term. The source must be a nonnegative, nonintegral rational with denominator
+coprime to ten and a period that returns within the cut. The source digit
+count must equal the cut so the full acquisition is charged. The cut and work
+limit must both be explicit. The source-digit, coefficient and state limits
+also apply. `first_side` records whether the first physical cut approaches
+its phase limit from below, above, or exactly. An unresolved marker, width or
+CF boundary stops the query rather than selecting a different topology.
+
 ## Exact nth-root `2rev10` seeds
 
 Use `root(degree,radicand)` with an exact nonnegative integer or fraction.
@@ -272,7 +288,7 @@ The registered controls below accompany the selectors and `--info` on the
 | Output and presentation | `--format`, `--output-base`, `--no-value` |
 | Resource limits | `--max-output-bits`, `--max-index-bits`, `--max-steps`, `--max-state-bits` |
 | Observation options | `--spatial-pair-bank-position`, `--spatial-bank-morphism-count`, `--temporal-grammar-period`, `--arithmetic-radix-places` |
-| Arithmetic observation options | `--arithmetic-modular-kind`, `--hasse-mask`, `--cartier-forbidden`, `--hasse-channel`, `--arithmetic-dyadic-bits`, `--continued-fraction-max-coefficients`, `--continued-fraction-source-digits`, `--continued-fraction-coefficients`, `--continued-fraction-max-source-digits` |
+| Arithmetic observation options | `--arithmetic-modular-kind`, `--hasse-mask`, `--cartier-forbidden`, `--hasse-channel`, `--arithmetic-dyadic-bits`, `--continued-fraction-max-coefficients`, `--continued-fraction-source-digits`, `--continued-fraction-coefficients`, `--continued-fraction-max-source-digits`, `--continued-fraction-physical-cut`, `--continued-fraction-max-work` |
 | Temporal observation options | `--temporal-clock-detail`, `--temporal-accumulator-kind`, `--temporal-closed-form-kind`, `--temporal-matrix-kind`, `--temporal-matrix-steps`, `--temporal-matrix-pair-depth`, `--temporal-matrix-band-width`, `--temporal-matrix-coefficients`, `--temporal-matrix-modulus`, `--temporal-prefix-horizon`, `--temporal-period-samples`, `--temporal-defect-digits`, `--temporal-period-stride`, `--temporal-period-depth`, `--temporal-period-max-lag`, `--temporal-period-drivers`, `--temporal-closed-form-modulus`, `--temporal-open-ring-lookback`, `--temporal-grammar-position`, `--temporal-walsh-start` |
 | Spatial observation options | `--spatial-stencil-position`, `--spatial-band-start`, `--spatial-band-count` |
 <!-- cli-2rev10-groups:end -->

@@ -38,7 +38,12 @@ from number_compiler.api.xor_issued_cut_cli import (
     execute_xor_fixed_marker_band,
     execute_xor_issued_cut,
 )
-from number_compiler.api.y1_cf_observation import Y1CFRequest, execute_y1_cf
+from number_compiler.api.y1_cf_observation import (
+    RationalCutCFRequest,
+    Y1CFRequest,
+    execute_rational_cut_cf,
+    execute_y1_cf,
+)
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 from number_compiler.arithmetic.contracts.unresolved_term import UnresolvedSequenceTerm
@@ -401,6 +406,7 @@ def _main(argv: list[str] | None = None, *, shared_cache: bool = True) -> int:
         | RationalDoubleReverseRequest
         | SquareRootDoubleReverseRequest
         | Y1CFRequest
+        | RationalCutCFRequest
         | XorIssuedCutRequest
         | XorFixedMarkerBandRequest
         | None
@@ -422,6 +428,8 @@ def _main(argv: list[str] | None = None, *, shared_cache: bool = True) -> int:
             return execute_rational_double_reverse(request, shared_cache=shared_cache)
         if isinstance(request, Y1CFRequest):
             return execute_y1_cf(request)
+        if isinstance(request, RationalCutCFRequest):
+            return execute_rational_cut_cf(request)
         if isinstance(request, SquareRootDoubleReverseRequest):
             return execute_square_root_double_reverse(
                 request, shared_cache=shared_cache

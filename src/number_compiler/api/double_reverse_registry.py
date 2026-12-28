@@ -131,6 +131,16 @@ def double_reverse_spec(
                         512,
                         "maximum charged source digits",
                     ),
+                    (
+                        "continued_fraction_physical_cut",
+                        None,
+                        "explicit radix-fraction cut for a physical rational CF bracket",
+                    ),
+                    (
+                        "continued_fraction_max_work",
+                        None,
+                        "maximum work for the explicit physical rational CF cut",
+                    ),
                 )
             ),
             *(

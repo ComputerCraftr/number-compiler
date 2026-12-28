@@ -8,6 +8,8 @@ import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 from fractions import Fraction
+from math import gcd
+from typing import TYPE_CHECKING
 
 from number_compiler.api.cli_types import PresentationOptions
 from number_compiler.api.json_output import json_integers
@@ -15,6 +17,16 @@ from number_compiler.api.observation_types import IndexUnit, ObservationId, Outp
 from number_compiler.api.output_schema import JsonValue, query_result
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 from number_compiler.resources.budget_exhausted import BudgetExhausted
+
+if TYPE_CHECKING:
+    from number_compiler.arithmetic.fields.backward_radix import (
+        PairedRationalCFSource,
+        PairedRationalSecondCut,
+    )
+    from number_compiler.arithmetic.fields.certified_cf_interval import (
+        CFReadoutBudget,
+        GuardedCFInterval,
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,13 +64,86 @@ class Y1CFRequest:
             raise ValueError("Y1 CF supports value or JSON output")
 
 
-def y1_cf_request(
-    args: argparse.Namespace, bounded_index: Callable[[str, int], int]
-) -> Y1CFRequest:
-    """Reject other sources, coordinates, mixed observations and unfunded work."""
-    selected = ObservationId.ARITHMETIC_CONTINUED_FRACTION
-    specified = set(getattr(args, "_specified", {}))
-    allowed = {
+@dataclass(frozen=True, slots=True)
+class RationalCutCFRequest:
+    """An explicitly marked rational physical cut, not the canonical term."""
+
+    source: Fraction
+    cut: int
+    source_digits: int
+    coefficients: int
+    max_source_digits: int
+    max_coefficients: int
+    max_state_bits: int
+    max_work: int
+    presentation: PresentationOptions
+
+    def __post_init__(self) -> None:
+        if type(self.source) is not Fraction or self.source < 0:
+            raise ValueError("physical CF cut requires a nonnegative rational source")
+        require_integer(self.cut, "physical cut", 1)
+        require_integer(self.source_digits, "continued_fraction_source_digits", 0)
+        require_integer(self.coefficients, "continued_fraction_coefficients", 0)
+        require_integer(
+            self.max_source_digits, "continued_fraction_max_source_digits", 0
+        )
+        require_integer(self.max_coefficients, "continued_fraction_max_coefficients", 1)
+        require_integer(self.max_state_bits, "max_state_bits", 1)
+        require_integer(self.max_work, "continued_fraction_max_work", 0)
+        if type(self.presentation) is not PresentationOptions:
+            raise TypeError("presentation must be PresentationOptions")
+        if (
+            self.cut > self.max_source_digits
+            or self.coefficients > self.max_coefficients
+        ):
+            raise BudgetExhausted("physical CF cut exceeds its budget")
+        if self.source_digits != self.cut:
+            raise ValueError("physical CF source digits must equal the explicit cut")
+        if (
+            max(
+                self.source.numerator.bit_length(), self.source.denominator.bit_length()
+            )
+            > self.max_state_bits
+        ):
+            raise BudgetExhausted("physical CF source exceeds --max-state-bits")
+        source_output_bits = (
+            self.source.numerator.bit_length() + self.source.denominator.bit_length()
+        )
+        if source_output_bits + self.coefficients > self.presentation.max_output_bits:
+            raise BudgetExhausted(
+                "physical CF source and coefficient demand exceed --max-output-bits"
+            )
+        if (
+            self.source.numerator % self.source.denominator == 0
+            or gcd(self.source.denominator, 10) != 1
+        ):
+            raise ValueError(
+                "physical CF cut requires a purely periodic rational fraction"
+            )
+        if (
+            self.presentation.output_base != 10
+            or self.presentation.format is OutputFormat.SYMBOLIC
+            or not self.presentation.no_value
+        ):
+            raise ValueError(
+                "physical CF cut requires --no-value and value or JSON output"
+            )
+
+
+@dataclass(slots=True)
+class _RecordedRationalCut:
+    """Capture the same checked issuance consumed by the shared CF reader."""
+
+    source: PairedRationalCFSource
+    issued: PairedRationalSecondCut | None = None
+
+    def bracket(self, source_digits: int) -> tuple[Fraction, Fraction]:
+        self.issued = self.source.issue(source_digits)
+        return self.issued.lower, self.issued.upper
+
+
+_CF_BASE_OPTIONS = frozenset(
+    {
         "seed",
         "nth",
         "info",
@@ -73,18 +158,33 @@ def y1_cf_request(
         "continued_fraction_max_source_digits",
         "continued_fraction_max_coefficients",
     }
-    if specified - allowed or args.info != [selected.value]:
-        raise ValueError(
-            "Y1 CF requires its single observation without trace or mixed options"
-        )
-    from number_compiler.sequences.double_reverse.radix_window import RootSeed
+)
 
-    if (
-        not isinstance(args.seed, RootSeed)
-        or args.seed.degree != 2
-        or args.seed.radicand != Fraction(8)
-    ):
-        raise ValueError("Y1 CF requires the exact sqrt(8) source")
+
+@dataclass(frozen=True, slots=True)
+class _CFArguments:
+    source_digits: int
+    coefficients: int
+    max_source_digits: int
+    max_coefficients: int
+    max_state_bits: int
+    presentation: PresentationOptions
+
+
+def _check_cf_flags(args: argparse.Namespace, extra: frozenset[str]) -> None:
+    if set(getattr(args, "_specified", {})) - (
+        _CF_BASE_OPTIONS | extra
+    ) or args.info != [ObservationId.ARITHMETIC_CONTINUED_FRACTION.value]:
+        raise ValueError("CF requires its single observation without mixed options")
+
+
+def _cf_arguments(
+    args: argparse.Namespace,
+    bounded_index: Callable[[str, int], int],
+    *,
+    tick_error: str,
+    work_error: str,
+) -> _CFArguments:
     if (
         args.nth is None
         or bounded_index(
@@ -92,10 +192,10 @@ def y1_cf_request(
         )
         != 2
     ):
-        raise ValueError("Y1 CF requires exactly two physical ticks")
+        raise ValueError(tick_error)
     if require_integer(args.max_steps, "max_steps", 0) < 2:
-        raise BudgetExhausted("Y1 CF physical tick budget exceeded")
-    return Y1CFRequest(
+        raise BudgetExhausted(work_error)
+    return _CFArguments(
         args.continued_fraction_source_digits,
         args.continued_fraction_coefficients,
         args.continued_fraction_max_source_digits,
@@ -111,6 +211,113 @@ def y1_cf_request(
     )
 
 
+def _rational_cut_cf_request(
+    args: argparse.Namespace, bounded_index: Callable[[str, int], int]
+) -> RationalCutCFRequest:
+    _check_cf_flags(
+        args,
+        frozenset({"continued_fraction_physical_cut", "continued_fraction_max_work"}),
+    )
+    common = _cf_arguments(
+        args,
+        bounded_index,
+        tick_error="physical CF cut requires exactly two physical ticks",
+        work_error="physical CF cut exceeds --max-steps",
+    )
+    if args.continued_fraction_max_work is None:
+        raise ValueError("physical CF cut requires --continued-fraction-max-work")
+    return RationalCutCFRequest(
+        args.seed,
+        args.continued_fraction_physical_cut,
+        common.source_digits,
+        common.coefficients,
+        common.max_source_digits,
+        common.max_coefficients,
+        common.max_state_bits,
+        args.continued_fraction_max_work,
+        common.presentation,
+    )
+
+
+def execute_rational_cut_cf(request: RationalCutCFRequest) -> int:
+    from number_compiler.arithmetic.fields.backward_radix import PairedRationalCFSource
+    from number_compiler.arithmetic.fields.certified_cf_interval import (
+        CFReadoutBudget,
+        read_source_interval,
+    )
+
+    budget = CFReadoutBudget(request.max_source_digits, request.max_coefficients)
+    source = _RecordedRationalCut(
+        PairedRationalCFSource(
+            request.source,
+            10,
+            2,
+            request.cut,
+            request.cut,
+            request.max_state_bits,
+            request.max_work,
+        )
+    )
+    result = read_source_interval(
+        source, request.source_digits, request.coefficients, budget=budget
+    )
+    issued = source.issued
+    return _emit_cf_observation(
+        result,
+        budget,
+        request.presentation,
+        "physical",
+        {
+            "source": {
+                "numerator": request.source.numerator,
+                "denominator": request.source.denominator,
+            },
+            "topology": "finite_radix_cut_phase",
+            "cut": request.cut,
+            "phase": None if issued is None else issued.first.phase,
+            "first_width": None if issued is None else issued.first.first_width,
+            "first_side": None if issued is None else issued.first.approach,
+            "endpoint_side": None if issued is None else issued.endpoint_side,
+            "work_used": 0 if issued is None else issued.work_used,
+        },
+        source_output_bits=(
+            request.source.numerator.bit_length()
+            + request.source.denominator.bit_length()
+        ),
+    )
+
+
+def y1_cf_request(
+    args: argparse.Namespace, bounded_index: Callable[[str, int], int]
+) -> Y1CFRequest | RationalCutCFRequest:
+    """Reject other sources, coordinates, mixed observations and unfunded work."""
+    if "continued_fraction_physical_cut" in getattr(args, "_specified", {}):
+        return _rational_cut_cf_request(args, bounded_index)
+    _check_cf_flags(args, frozenset())
+    from number_compiler.sequences.double_reverse.radix_window import RootSeed
+
+    if (
+        not isinstance(args.seed, RootSeed)
+        or args.seed.degree != 2
+        or args.seed.radicand != Fraction(8)
+    ):
+        raise ValueError("Y1 CF requires the exact sqrt(8) source")
+    common = _cf_arguments(
+        args,
+        bounded_index,
+        tick_error="Y1 CF requires exactly two physical ticks",
+        work_error="Y1 CF physical tick budget exceeded",
+    )
+    return Y1CFRequest(
+        common.source_digits,
+        common.coefficients,
+        common.max_source_digits,
+        common.max_coefficients,
+        common.max_state_bits,
+        common.presentation,
+    )
+
+
 def execute_y1_cf(request: Y1CFRequest) -> int:
     from number_compiler.arithmetic.fields.certified_cf_interval import CFReadoutBudget
     from number_compiler.sequences.double_reverse.y1_continued_fraction import (
@@ -121,19 +328,34 @@ def execute_y1_cf(request: Y1CFRequest) -> int:
     result = y1_continued_fraction(
         request.source_digits, request.coefficients, budget=budget
     )
+    return _emit_cf_observation(
+        result, budget, request.presentation, "Y1", {"source": "sqrt(8)"}
+    )
+
+
+def _emit_cf_observation(
+    result: GuardedCFInterval,
+    budget: CFReadoutBudget,
+    presentation: PresentationOptions,
+    label: str,
+    source_info: dict[str, JsonValue],
+    *,
+    source_output_bits: int = 0,
+) -> int:
     if (
-        sum(max(1, abs(value).bit_length()) for value in result.coefficients)
-        > request.presentation.max_output_bits
+        source_output_bits
+        + sum(max(1, abs(value).bit_length()) for value in result.coefficients)
+        > presentation.max_output_bits
     ):
-        raise BudgetExhausted("Y1 CF coefficients exceed --max-output-bits")
+        raise BudgetExhausted(f"{label} CF coefficients exceed --max-output-bits")
     info: dict[str, dict[str, JsonValue]] = {
         ObservationId.ARITHMETIC_CONTINUED_FRACTION.value: {
             "coefficients": list(result.coefficients),
             "complete": result.complete,
             "source_digits": budget.source_digits,
             "requested_coefficients": budget.coefficients,
-            "source": "sqrt(8)",
             "ticks": 2,
+            **source_info,
         }
     }
     packet = query_result(
@@ -145,7 +367,7 @@ def execute_y1_cf(request: Y1CFRequest) -> int:
         info=info,
     )
     rendered = json.dumps(json_integers(packet), sort_keys=True)
-    if request.presentation.format is OutputFormat.JSON:
+    if presentation.format is OutputFormat.JSON:
         print(rendered)
     else:
         print(rendered, file=sys.stderr)

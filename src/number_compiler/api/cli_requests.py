@@ -69,7 +69,11 @@ from number_compiler.api.xor_issued_cut_cli import (
     normalize_xor_ordinary_seed,
     xor_request_from_args,
 )
-from number_compiler.api.y1_cf_observation import Y1CFRequest, y1_cf_request
+from number_compiler.api.y1_cf_observation import (
+    RationalCutCFRequest,
+    Y1CFRequest,
+    y1_cf_request,
+)
 from number_compiler.arithmetic.contracts.family_identity import (
     FamilyId,
     family_id,
@@ -445,6 +449,7 @@ def parse_request(
     | RationalDoubleReverseRequest
     | SquareRootDoubleReverseRequest
     | Y1CFRequest
+    | RationalCutCFRequest
     | XorIssuedCutRequest
     | XorFixedMarkerBandRequest
     | None

@@ -36,6 +36,35 @@ def run(n: int, count: int, *extra: str) -> tuple[int, dict[str, Any]]:
     return status, json.loads(output.getvalue())
 
 
+def run_physical(seed: str, cut: int, work: int) -> tuple[int, dict[str, Any]]:
+    output = StringIO()
+    with redirect_stdout(output), redirect_stderr(StringIO()):
+        status = main(
+            [
+                "2rev10",
+                "--seed",
+                seed,
+                "--nth",
+                "2",
+                "--format",
+                "json",
+                "--no-value",
+                "--info",
+                "arithmetic.continued-fraction",
+                "--continued-fraction-source-digits",
+                str(cut),
+                "--continued-fraction-coefficients",
+                "1",
+                "--continued-fraction-physical-cut",
+                str(cut),
+                "--continued-fraction-max-work",
+                str(work),
+            ],
+            shared_cache=False,
+        )
+    return status, json.loads(output.getvalue())
+
+
 def main_fixture() -> None:
     status8, p8 = run(8, 9)
     status9, p9 = run(9, 9)
@@ -75,6 +104,41 @@ def main_fixture() -> None:
             assert exc.code != 0
         else:
             raise AssertionError("trace unexpectedly accepted")
+    for seed, cut, coefficient, side in (
+        ("4/3", 6, 5, "below"),
+        ("28/3", 6, 17, "above"),
+        ("1/7", 12, 5, "below"),
+    ):
+        status, packet = run_physical(seed, cut, 1_000_000_000)
+        info = packet["info"]["arithmetic.continued-fraction"]
+        assert status == 0 and packet["value"] is None
+        assert info["topology"] == "finite_radix_cut_phase"
+        assert info["cut"] == info["source_digits"] == cut
+        assert info["coefficients"] == [coefficient] and info["first_side"] == side
+        assert info["endpoint_side"] == "unresolved" and info["work_used"] > 0
+    partial_status, partial_packet = run_physical("4/3", 1, 1_000_000_000)
+    partial = partial_packet["info"]["arithmetic.continued-fraction"]
+    assert (
+        partial_status == 3
+        and not partial["complete"]
+        and partial["coefficients"] == []
+    )
+    with patch(
+        "number_compiler.arithmetic.fields.backward_radix.paired_rational_radix_source"
+    ) as source:
+        status, packet = run_physical("4/3", 6, 1)
+        assert status == 2 and packet["status"] == "budget_exhausted"
+        source.assert_not_called()
+    output = StringIO()
+    with redirect_stdout(output), redirect_stderr(StringIO()):
+        assert (
+            main(
+                ["2rev10", "--seed", "1/7", "--nth", "2", "--format", "json"],
+                shared_cache=False,
+            )
+            == 0
+        )
+    assert json.loads(output.getvalue())["value"] == "37/65"
     print(json.dumps({"n8": status8, "n9": status9, "checked": len(b["coefficients"])}))
 
 

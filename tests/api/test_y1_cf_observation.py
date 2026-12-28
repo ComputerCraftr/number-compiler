@@ -131,6 +131,8 @@ def test_help_uses_canonical_continued_fraction_flags(
         "coefficients",
         "max-source-digits",
         "max-coefficients",
+        "physical-cut",
+        "max-work",
     ):
         assert "--continued-fraction-" + flag in help_text
     assert "--cf-" not in help_text
@@ -139,3 +141,168 @@ def test_help_uses_canonical_continued_fraction_flags(
 def test_guarded_output_cap_returns_json(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(_args(9) + ["--max-output-bits", "9"], shared_cache=False) == 2
     assert json.loads(capsys.readouterr().out)["status"] == "budget_exhausted"
+
+
+def _physical_args(seed: str, cut: int) -> list[str]:
+    return [
+        "2rev10",
+        "--seed",
+        seed,
+        "--nth",
+        "2",
+        "--info",
+        "arithmetic.continued-fraction",
+        "--continued-fraction-source-digits",
+        str(cut),
+        "--continued-fraction-coefficients",
+        "1",
+        "--continued-fraction-physical-cut",
+        str(cut),
+        "--continued-fraction-max-work",
+        "1000000000",
+        "--no-value",
+        "--format",
+        "json",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("seed", "cut", "coefficient", "side"),
+    (("4/3", 6, 5, "below"), ("28/3", 6, 17, "above"), ("1/7", 12, 5, "below")),
+)
+def test_cli_physical_cut_binds_source_and_marker_side(
+    seed: str,
+    cut: int,
+    coefficient: int,
+    side: str,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert main(_physical_args(seed, cut), shared_cache=False) == 0
+    packet = json.loads(capsys.readouterr().out)
+    info = packet["info"]["arithmetic.continued-fraction"]
+    assert packet["value"] is None
+    assert info["topology"] == "finite_radix_cut_phase"
+    rational = Fraction(seed)
+    assert info["source"] == {
+        "numerator": rational.numerator,
+        "denominator": rational.denominator,
+    }
+    assert info["cut"] == cut
+    assert info["coefficients"] == [coefficient] and info["complete"]
+    assert info["source_digits"] == cut
+    assert info["first_side"] == side and info["endpoint_side"] == "unresolved"
+    assert info["work_used"] > 0
+
+
+def test_cli_physical_cut_preflights_and_keeps_legacy_action(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    with patch(
+        "number_compiler.arithmetic.fields.backward_radix.paired_rational_radix_source"
+    ) as source:
+        args = _physical_args("4/3", 6)
+        index = args.index("--continued-fraction-max-work")
+        args[index + 1] = "1"
+        assert main(args, shared_cache=False) == 2
+        assert json.loads(capsys.readouterr().out)["status"] == "budget_exhausted"
+        source.assert_not_called()
+        args = _physical_args("4/3", 6) + [
+            "--continued-fraction-max-source-digits",
+            "5",
+        ]
+        assert main(args, shared_cache=False) == 2
+        assert json.loads(capsys.readouterr().out)["status"] == "budget_exhausted"
+        source.assert_not_called()
+        args = _physical_args("4/3", 6) + ["--max-output-bits", "4"]
+        assert main(args, shared_cache=False) == 2
+        assert json.loads(capsys.readouterr().out)["status"] == "budget_exhausted"
+        source.assert_not_called()
+        args = _physical_args("4/3", 6)
+        args[args.index("--continued-fraction-source-digits") + 1] = "5"
+        assert main(args, shared_cache=False) == 2
+        assert capsys.readouterr().err
+        source.assert_not_called()
+        args = _physical_args("4/3", 6)
+        args[args.index("--continued-fraction-coefficients") + 1] = "0"
+        assert main(args, shared_cache=False) == 0
+        info = json.loads(capsys.readouterr().out)["info"][
+            "arithmetic.continued-fraction"
+        ]
+        assert info["source_digits"] == 0 and info["first_side"] is None
+        source.assert_not_called()
+    for seed in ("1/2", "2", "sqrt(2)"):
+        assert main(_physical_args(seed, 6), shared_cache=False) == 2
+        assert capsys.readouterr().err
+    assert main(_physical_args("4/3", 1), shared_cache=False) == 3
+    partial = json.loads(capsys.readouterr().out)["info"][
+        "arithmetic.continued-fraction"
+    ]
+    assert partial["coefficients"] == [] and not partial["complete"]
+    assert main(_physical_args("1/7", 3), shared_cache=False) == 2
+    assert json.loads(capsys.readouterr().out)["status"] == "budget_exhausted"
+    assert main(_physical_args("1/7", 13), shared_cache=False) == 2
+    assert "first width is not stable" in capsys.readouterr().err
+    args = _physical_args("4/3", 6)
+    args.remove("--no-value")
+    assert main(args, shared_cache=False) == 2
+    assert capsys.readouterr().err
+    legacy_info = _physical_args("1/7", 12)
+    cut_flag = legacy_info.index("--continued-fraction-physical-cut")
+    del legacy_info[cut_flag : cut_flag + 2]
+    work_flag = legacy_info.index("--continued-fraction-max-work")
+    del legacy_info[work_flag : work_flag + 2]
+    assert main(legacy_info, shared_cache=False) == 2
+    assert "sqrt(8)" in capsys.readouterr().err
+    args = _physical_args("4/3", 6)
+    work = args.index("--continued-fraction-max-work")
+    del args[work : work + 2]
+    assert main(args, shared_cache=False) == 2
+    assert capsys.readouterr().err
+    assert (
+        main(
+            ["2rev10", "--seed", "1/7", "--nth", "2", "--format", "json"],
+            shared_cache=False,
+        )
+        == 0
+    )
+    assert json.loads(capsys.readouterr().out)["value"] == "37/65"
+
+
+def test_physical_cf_large_source_is_preflighted_without_decimal_conversion() -> None:
+    from number_compiler.api.cli_types import PresentationOptions
+    from number_compiler.api.observation_types import OutputFormat
+    from number_compiler.api.y1_cf_observation import RationalCutCFRequest
+    from number_compiler.resources.budget_exhausted import BudgetExhausted
+
+    enormous = Fraction(10**5000 + 1, 3)
+    with pytest.raises(BudgetExhausted, match="max-output-bits"):
+        RationalCutCFRequest(
+            enormous,
+            1,
+            1,
+            1,
+            1,
+            1,
+            20_000,
+            1_000_000,
+            PresentationOptions(
+                format=OutputFormat.JSON, no_value=True, max_output_bits=16
+            ),
+        )
+
+
+def test_physical_cf_flags_require_their_observation_and_are_family_scoped(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    for flag in ("--continued-fraction-physical-cut", "--continued-fraction-max-work"):
+        assert (
+            main(
+                ["2rev10", "--seed", "1/7", "--nth", "2", flag, "2"], shared_cache=False
+            )
+            == 2
+        )
+        assert capsys.readouterr().err
+    with pytest.raises(SystemExit) as help_2rev6:
+        main(["2rev6", "--help"], shared_cache=False)
+    assert help_2rev6.value.code == 0
+    assert "--continued-fraction-physical-cut" not in capsys.readouterr().out

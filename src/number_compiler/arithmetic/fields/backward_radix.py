@@ -10,6 +10,7 @@ from typing import Literal, cast
 
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 from number_compiler.arithmetic.fields.radix import radix_width, reverse_radix_integer
+from number_compiler.resources.budget_exhausted import BudgetExhausted
 
 
 def backward_radix_action() -> object:
@@ -183,10 +184,10 @@ def forward_radix_residue(
         source.denominator.bit_length(),
     )
     if 2 * bits > max_state_bits:
-        raise ValueError("forward radix state cap exceeded")
+        raise BudgetExhausted("forward radix state cap exceeded")
     work = 8 * (digits + 1) * (bits + 1) ** 2
     if work > max_work:
-        raise ValueError("forward radix work cap exceeded")
+        raise BudgetExhausted("forward radix work cap exceeded")
     value = source * multiplier
     if gcd(value.denominator, radix) != 1:
         raise ValueError("forward radix denominator is not a radix unit")
@@ -273,11 +274,11 @@ def paired_rational_radix_source(
         precision * radix.bit_length() + multiplier.bit_length() + 2,
     )
     if 2 * bits > max_state_bits:
-        raise ValueError("paired radix state cap exceeded")
+        raise BudgetExhausted("paired radix state cap exceeded")
     source_work = 16 * (source_bits + max_period + 1) * (bits + 1) ** 2
     residue_work = 8 * (precision + 1) * (bits + 1) ** 2
     if source_work + residue_work > max_work:
-        raise ValueError("paired radix work cap exceeded")
+        raise BudgetExhausted("paired radix work cap exceeded")
     whole, remainder = divmod(source.numerator, source.denominator)
     if remainder == 0 or gcd(source.denominator, radix) != 1:
         raise ValueError("paired radix source requires a pure nonzero period")
@@ -295,7 +296,7 @@ def paired_rational_radix_source(
         if remainder == boundary:
             break
     else:
-        raise ValueError("paired radix source period exceeds cap")
+        raise BudgetExhausted("paired radix source period exceeds cap")
     width = radix_width(whole, radix) if whole else 0
     reversed_whole = reverse_radix_integer(whole, radix)
     if Fraction(period_value, place - 1) != source - whole:
@@ -370,10 +371,10 @@ def paired_rational_physical_cut(
         + 2
     )
     if 4 * bits > max_state_bits:
-        raise ValueError("paired radix physical state cap exceeded")
+        raise BudgetExhausted("paired radix physical state cap exceeded")
     cut_work = 16 * (source_bits + max_period + cut + 1) * (bits + 1) ** 2
     if cut_work > max_work:
-        raise ValueError("paired radix physical work cap exceeded")
+        raise BudgetExhausted("paired radix physical work cap exceeded")
     issued = paired_rational_radix_source(
         source,
         radix,
@@ -459,10 +460,10 @@ def paired_rational_second_cut(
     ) * radix.bit_length()
     bits += multiplier.bit_length() + 2
     if 4 * bits > max_state_bits:
-        raise ValueError("paired radix second state cap exceeded")
+        raise BudgetExhausted("paired radix second state cap exceeded")
     second_work = 32 * (cut + max_period + bits + 1) * (bits + 1) ** 2
     if second_work > max_work:
-        raise ValueError("paired radix second work cap exceeded")
+        raise BudgetExhausted("paired radix second work cap exceeded")
     first = paired_rational_physical_cut(
         source,
         radix,
@@ -547,8 +548,9 @@ class PairedRationalCFSource:
     max_state_bits: int
     max_work: int
 
-    def bracket(self, source_digits: int) -> tuple[Fraction, Fraction]:
-        issued = paired_rational_second_cut(
+    def issue(self, source_digits: int) -> PairedRationalSecondCut:
+        """Issue one source-bound cut, including its physical endpoint side."""
+        return paired_rational_second_cut(
             self.source,
             self.radix,
             self.multiplier,
@@ -558,4 +560,7 @@ class PairedRationalCFSource:
             max_state_bits=self.max_state_bits,
             max_work=self.max_work,
         )
+
+    def bracket(self, source_digits: int) -> tuple[Fraction, Fraction]:
+        issued = self.issue(source_digits)
         return issued.lower, issued.upper
