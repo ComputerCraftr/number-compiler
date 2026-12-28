@@ -23,7 +23,17 @@ def _checked_source(source: Path, revision: str) -> None:
 
     def git(*args: str) -> str:
         result = subprocess.run(
-            ["git", "-C", str(source), *args],
+            [
+                "git",
+                "--no-optional-locks",
+                "-c",
+                f"safe.directory={source}",
+                "-c",
+                f"safe.directory={source / 'verified_tooling'}",
+                "-C",
+                str(source),
+                *args,
+            ],
             check=True,
             capture_output=True,
             text=True,
@@ -52,12 +62,11 @@ def run_guest(
         raise ValueError("guest work, dependency and evidence directories are required")
     # The Git-pinned mount is authenticated before importing its shared tools.
     sys.path.insert(0, str(source))
-    from verified_tooling.process import python_process as process
-
     from devtools.checks.linux_installed_check import (
         run_guest_check,
         run_installed_checks,
     )
+    from verified_tooling.process import python_process as process
 
     raw_flags: object = runpy.run_path(
         str(source / "src/number_compiler/kernels/_native_build.py")
@@ -139,16 +148,8 @@ def run_guest(
         _check_no_bytecode(venv)
         interpreter = str(venv / "bin/python")
         process.run(
-            process.python_argv(
-                "source",
-                "-m",
-                "pip",
-                "--python",
-                interpreter,
-                "install",
-                "--no-deps",
-                "--no-compile",
-                str(wheels[0]),
+            process.pip_install_argv(
+                "--no-deps", str(wheels[0]), target_python=interpreter
             ),
             cwd=evidence,
             env=mode_env,

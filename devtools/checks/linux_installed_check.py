@@ -71,6 +71,9 @@ def run_installed_checks(
         runtime / "comma_powered_clock_installed_fixture.py",
         runtime / "collatz_tile_installed_fixture.py",
         reversal / "installed_exact_seeds_fixture.py",
+        reversal / "installed_zero_strip_owner_fixture.py",
+        reversal / "staircase_installed_fixture.py",
+        reversal / "installed_seed196_rail_fixture.py",
     )
     if not _SCOPES or any(path.is_symlink() or not path.is_file() for path in required):
         raise ValueError("required installed fixture inventory is empty or unsafe")
@@ -108,7 +111,7 @@ def run_installed_checks(
             raise ValueError("required comma fixture emitted no result")
         print(text, end="")
     for path, fixture_args in ((required[2], ()), (required[3], (mode,))):
-        text = run_guest_check(
+        run_guest_check(
             process.python_argv(
                 "isolated", str(path), *fixture_args, executable=interpreter
             ),
@@ -144,100 +147,87 @@ def run_installed_checks(
         raise ValueError("installed Entry CLI emitted no result")
     (output / f"{mode}-entry.json").write_text(entry, encoding="utf-8")
     print(f"Passed {mode} Collatz, rational and Entry CLI checks")
-    zero = reversal / "installed_zero_strip_owner_fixture.py"
-    if zero.is_symlink():
-        raise ValueError("optional zero-strip fixture is an alias")
-    if zero.is_file():
-        for factor in (2, 5):
-            previous: str | None = None
-            for enabled in ("0", "1"):
-                env = {**environment, "NUMBER_COMPILER_ENABLE_ZERO_STRIP": enabled}
-                packet = run_guest_check(
-                    process.python_argv(
-                        "isolated",
-                        str(zero),
-                        mode,
-                        str(factor),
-                        enabled,
-                        executable=interpreter,
-                    ),
-                    cwd=output,
-                    environment=env,
-                    capture=True,
-                )
-                decoded: object = json.loads(packet)
-                if type(decoded) is not dict:
-                    raise ValueError("zero-strip fixture did not emit an object")
-                data = cast(dict[str, object], decoded)
-                expected = run_guest_check(
-                    [cli, f"{factor}rev10", "--seed", "19673482", "--nth", "512"],
-                    cwd=output,
-                    environment=env,
-                    capture=True,
-                ).strip()
-                if not expected or (mode == "native" and data.get("value") != expected):
-                    raise ValueError("zero-strip installed output disagrees")
-                if previous is not None and previous != expected:
-                    raise ValueError("zero-strip flag changed the CLI result")
-                (output / f"{mode}-{factor}-{enabled}.band").write_text(
-                    expected + "\n", encoding="utf-8"
-                )
-                previous = expected
-                print(packet, end="")
-    staircase = reversal / "staircase_installed_fixture.py"
-    if staircase.is_symlink():
-        raise ValueError("optional staircase fixture is an alias")
-    if staircase.is_file():
-        run_guest_check(
-            process.python_argv(
-                "isolated", str(staircase), mode, executable=interpreter
-            ),
-            cwd=output,
-            environment=environment,
-        )
-    rail = reversal / "installed_seed196_rail_fixture.py"
-    if rail.is_symlink():
-        raise ValueError("optional rail fixture is an alias")
-    if rail.is_file():
-        for seed, tick, position in _RAIL_CASES:
-            args = [
-                "2rev10",
-                "--seed",
-                str(seed),
-                "--nth",
-                str(tick),
-                "--max-state-bits",
-                "32768",
-                "--no-value",
-                "--info",
-                "spatial.digit-band",
-                "--spatial-band-start",
-                str(position),
-                "--spatial-band-count",
-                "1",
-                "--format",
-                "json",
-            ]
-            hit = run_guest_check(
+    zero = required[4]
+    for factor in (2, 5):
+        previous: str | None = None
+        for enabled in ("0", "1"):
+            env = {**environment, "NUMBER_COMPILER_ENABLE_ZERO_STRIP": enabled}
+            packet = run_guest_check(
                 process.python_argv(
-                    "isolated", str(rail), *args, executable=interpreter
+                    "isolated",
+                    str(zero),
+                    mode,
+                    str(factor),
+                    enabled,
+                    executable=interpreter,
                 ),
                 cwd=output,
-                environment={**environment, "NUMBER_COMPILER_ENABLE_SEED196_RAIL": "1"},
+                environment=env,
                 capture=True,
             )
-            exact = run_guest_check(
-                [cli, *args],
+            decoded: object = json.loads(packet)
+            if type(decoded) is not dict:
+                raise ValueError("zero-strip fixture did not emit an object")
+            data = cast(dict[str, object], decoded)
+            expected = run_guest_check(
+                [cli, f"{factor}rev10", "--seed", "19673482", "--nth", "512"],
                 cwd=output,
-                environment={**environment, "NUMBER_COMPILER_ENABLE_SEED196_RAIL": "0"},
+                environment=env,
                 capture=True,
+            ).strip()
+            if not expected or (mode == "native" and data.get("value") != expected):
+                raise ValueError("zero-strip installed output disagrees")
+            if previous is not None and previous != expected:
+                raise ValueError("zero-strip flag changed the CLI result")
+            (output / f"{mode}-{factor}-{enabled}.band").write_text(
+                expected + "\n", encoding="utf-8"
             )
-            if hit != exact:
-                raise ValueError("installed rail and exact results differ")
-            print(
-                f"{mode} Seed {seed} tick {tick} certified hit equals exact: {hit}",
-                end="",
-            )
+            previous = expected
+            print(packet, end="")
+    staircase = required[5]
+    run_guest_check(
+        process.python_argv("isolated", str(staircase), mode, executable=interpreter),
+        cwd=output,
+        environment=environment,
+    )
+    rail = required[6]
+    for seed, tick, position in _RAIL_CASES:
+        args = [
+            "2rev10",
+            "--seed",
+            str(seed),
+            "--nth",
+            str(tick),
+            "--max-state-bits",
+            "32768",
+            "--no-value",
+            "--info",
+            "spatial.digit-band",
+            "--spatial-band-start",
+            str(position),
+            "--spatial-band-count",
+            "1",
+            "--format",
+            "json",
+        ]
+        hit = run_guest_check(
+            process.python_argv("isolated", str(rail), *args, executable=interpreter),
+            cwd=output,
+            environment={**environment, "NUMBER_COMPILER_ENABLE_SEED196_RAIL": "1"},
+            capture=True,
+        )
+        exact = run_guest_check(
+            [cli, *args],
+            cwd=output,
+            environment={**environment, "NUMBER_COMPILER_ENABLE_SEED196_RAIL": "0"},
+            capture=True,
+        )
+        if not hit.strip() or hit != exact:
+            raise ValueError("installed rail and exact results differ")
+        print(
+            f"{mode} Seed {seed} tick {tick} certified hit equals exact: {hit}",
+            end="",
+        )
 
 
 def main() -> None:

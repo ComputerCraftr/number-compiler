@@ -61,7 +61,7 @@ _CHECKERS = (
     "tests/validation/runtime/collatz_tile_installed_fixture.py",
     "tests/validation/reversal/installed_exact_seeds_fixture.py",
 )
-_OPTIONAL = (
+_REVERSAL = (
     "tests/validation/reversal/installed_zero_strip_owner_fixture.py",
     "tests/validation/reversal/staircase_installed_fixture.py",
     "tests/validation/reversal/installed_seed196_rail_fixture.py",
@@ -85,13 +85,12 @@ def check_source(repo: Path, revision: str) -> dict[str, str | bool]:
 
 def checker_inventory(repo: Path) -> dict[str, str]:
     result: dict[str, str] = {}
-    for name in (*_CHECKERS, *_OPTIONAL):
+    names = (*_CHECKERS, *_REVERSAL)
+    _git(repo, "ls-files", "--error-unmatch", "--", *names)
+    for name in names:
         path = repo / name
-        if name in _OPTIONAL and not path.exists():
-            continue
         if path.is_symlink() or not path.is_file():
             raise ValueError(f"missing or unsafe checker: {name}")
-        _git(repo, "ls-files", "--error-unmatch", "--", name)
         data, digest = read_validated_scratch(path, 8 * 1024**2)
         if not data:
             raise ValueError(f"empty checker: {name}")
@@ -385,7 +384,7 @@ def validate_outputs(
             extensions=tuple(EXTENSION_FLAGS) if mode == "native" else (),
             extension_suffix=suffix,
         )
-        if _OPTIONAL[0] in checkers:
+        if _REVERSAL[0] in checkers:
             for factor in (2, 5):
                 first = root / f"{mode}-{factor}-0.band"
                 second = root / f"{mode}-{factor}-1.band"
@@ -606,9 +605,9 @@ def run(
                     "wheelhouse": pinned_wheel,
                     "checker_inventory": checkers,
                     "optional_checks": {
-                        "zero_strip": _OPTIONAL[0] in checkers,
-                        "staircase": _OPTIONAL[1] in checkers,
-                        "seed196_rail": _OPTIONAL[2] in checkers,
+                        "zero_strip": _REVERSAL[0] in checkers,
+                        "staircase": _REVERSAL[1] in checkers,
+                        "seed196_rail": _REVERSAL[2] in checkers,
                     },
                     "lease_identity": list(lease),
                     "host_python": sys.version,

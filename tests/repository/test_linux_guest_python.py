@@ -24,6 +24,9 @@ def test_installed_checks_run_all_required_modes(
         runtime / "comma_powered_clock_installed_fixture.py",
         runtime / "collatz_tile_installed_fixture.py",
         reversal / "installed_exact_seeds_fixture.py",
+        reversal / "installed_zero_strip_owner_fixture.py",
+        reversal / "staircase_installed_fixture.py",
+        reversal / "installed_seed196_rail_fixture.py",
     ):
         path.touch()
     bin_dir = tmp_path / "bin"
@@ -45,9 +48,15 @@ def test_installed_checks_run_all_required_modes(
         calls.append((arguments, environment, payload))
         if payload is not None:
             return '{"ok": true}\n'
+        if any(
+            arg.endswith("installed_zero_strip_owner_fixture.py") for arg in arguments
+        ):
+            return '{"value": "37/65"}'
+        if "2rev10" in arguments and "--no-value" in arguments:
+            return "ok\n"
         if "comma" in arguments:
             return '{"entry": true}\n'
-        if "2rev10" in arguments:
+        if "2rev10" in arguments or "5rev10" in arguments:
             return "37/65\n"
         return "ok\n"
 
@@ -63,6 +72,11 @@ def test_installed_checks_run_all_required_modes(
         assert (tmp_path / f"{mode}-entry.json").read_text(
             encoding="utf-8"
         ) == '{"entry": true}\n'
+    rail = reversal / "installed_seed196_rail_fixture.py"
+    rail.unlink()
+    with pytest.raises(ValueError, match="required installed fixture"):
+        guest.run_installed_checks(bin_dir, fixtures, "pure", tmp_path)
+    rail.touch()
     (runtime / "comma_decimal_source_cases.py").write_text(
         "N = False\n", encoding="utf-8"
     )
