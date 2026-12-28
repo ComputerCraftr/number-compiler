@@ -12,6 +12,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from decimal import Context, Decimal, Inexact, Rounded, localcontext
 
+from number_compiler.arithmetic.carry.finite_pair_transfer import maximal_propagate_snap
 from number_compiler.arithmetic.fields.run_pairing import (
     append_run,
     pair_normalized_mirror_digit_runs,
@@ -292,6 +293,17 @@ class SymmetricPortStep:
 
 
 @dataclass(frozen=True, slots=True)
+class PropagateSnapReadout:
+    """A finite source result, including work spent on a non-matching run."""
+
+    source_width: int
+    target_width: int | None
+    snap: tuple[int, int, int, bool] | None
+    work_used: int
+    refusal: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class SymmetricCoefficientPort:
     """Canonical half-tape for an exact width-indexed symmetric pair word.
 
@@ -365,6 +377,54 @@ class SymmetricCoefficientPort:
                 count -= 1
             append_run(full, symbol, count)
         return tuple(full)
+
+    def propagate_snap(self, start: int, *, max_work: int) -> PropagateSnapReadout:
+        """Read one requested maximal interior 9-run from this exact tape.
+
+        Reserve the complete run-level source and carry pass before reading.
+        A missing run and an empty overlap both retain their actual work in
+        the returned result. The caller owns this representation's source ID.
+        """
+        if type(start) is not int or not 0 < start < self.width // 2:
+            raise ValueError("invalid propagate-run start")
+        if type(max_work) is not int or max_work < 0:
+            raise ValueError("invalid propagate-run work cap")
+        runs = self.half_runs
+        if max_work < 5 * len(runs):
+            raise ValueError("propagate-run work cap exceeded")
+        position = 0
+        for index, (symbol, extent) in enumerate(runs):
+            scanned = index + 1
+            stop = position + extent
+            if position == start:
+                if (
+                    symbol != 9
+                    or index == 0
+                    or index + 1 >= len(runs)
+                    or stop >= self.width // 2
+                ):
+                    return PropagateSnapReadout(self.width, None, None, scanned)
+                low = runs[index - 1][0]
+                high = runs[index + 1][0]
+                try:
+                    _digits, carry, visits = self.normalize_with_carry()
+                except ValueError:
+                    # The complete source pass was reserved before entry.
+                    # Debit that reservation if normalization cannot issue a
+                    # canonical physical width.
+                    return PropagateSnapReadout(
+                        self.width, None, None, 5 * len(runs), "normalization"
+                    )
+                snap = maximal_propagate_snap(
+                    10, self.width, start, stop, low, high, carry.growth
+                )
+                return PropagateSnapReadout(
+                    self.width, carry.target_width, snap, scanned + 1 + visits
+                )
+            if stop > start:
+                return PropagateSnapReadout(self.width, None, None, scanned)
+            position = stop
+        return PropagateSnapReadout(self.width, None, None, len(runs))
 
     def normalize_with_carry(self) -> tuple[DigitRuns, AlignedCarryPort, int]:
         """Return the exact normalized digits, outgoing carry port and work."""

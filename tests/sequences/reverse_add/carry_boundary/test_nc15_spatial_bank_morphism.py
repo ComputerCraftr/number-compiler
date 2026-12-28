@@ -419,11 +419,61 @@ def test_later_issued_q19_root_authenticates_entire_spatial_region(
 def test_nonperiodic_window_uses_issued_growth_and_both_ports(
     birth: bool, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    from number_compiler.arithmetic.carry.finite_pair_transfer import (
+        finite_pair_layer,
+        finite_pair_sequence,
+    )
     from number_compiler.arithmetic.contracts.block_effect import (
         BlockContextBudgetExceeded,
     )
     from number_compiler.arithmetic.fields.radix import reverse_pair_sums
+    from number_compiler.sequences.reverse_add.carry_boundary import (
+        guarded_nonperiodic_window as firewall,
+    )
 
+    calls: list[tuple[int, ...]] = []
+
+    def compare_sequence(
+        cells: list[int],
+        radix: int,
+        births: tuple[int, ...],
+        begin: int,
+        end: int,
+        *,
+        ordered: bool,
+        require_singleton: bool,
+        max_work: int,
+        work_per_cell: int | None = None,
+    ) -> tuple[list[int], tuple[tuple[int, int], ...]]:
+        assert work_per_cell == 4096 and ordered and require_singleton
+        expected = cells.copy()
+        last: tuple[tuple[int, int], ...] = ()
+        for index, event in enumerate(births):
+            expected, last = finite_pair_layer(
+                expected,
+                radix,
+                event,
+                begin - index,
+                end - index,
+                ordered=index == len(births) - 1,
+                max_work=4096 * len(expected),
+            )
+        actual = finite_pair_sequence(
+            cells,
+            radix,
+            births,
+            begin,
+            end,
+            ordered=ordered,
+            require_singleton=require_singleton,
+            max_work=max_work,
+            work_per_cell=work_per_cell,
+        )
+        assert actual == (expected, last)
+        calls.append(births)
+        return actual
+
+    monkeypatch.setattr(firewall, "finite_pair_sequence", compare_sequence)
     text = ("9" if birth else "1") + "1" * 30 + "2" + "1" * 48
     seed = int(text)
     ledger = ResourceLedger()
@@ -451,10 +501,12 @@ def test_nonperiodic_window_uses_issued_growth_and_both_ports(
                 cert, start=27, count=7, halo=4, max_cells=128, max_work=budget - 1
             )
         assert ledger.counters.get("reverse_q19_point_region_visits", 0) == before
+        assert not calls
         actual = owner.certified_nonperiodic_pair_window(
             cert, start=27, count=7, halo=4, max_cells=128, max_work=budget
         )
         assert actual == expected
+        assert calls == [schedule]
         assert ledger.counters["reverse_q19_point_region_visits"] > before
         if birth:
             # On this actual first birth, using the unshifted high digit at

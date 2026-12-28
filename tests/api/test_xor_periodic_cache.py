@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from dataclasses import replace
 from fractions import Fraction
+from typing import cast
 from unittest.mock import patch
 
 import pytest
@@ -85,8 +86,98 @@ def test_periodic_handoff_reuses_source_but_rechecks_all_witnesses(
     baseline, old_digits, old_checks = measure(lambda: _baseline(value))
     actual, new_digits, new_checks = measure(value.next_rational)
     assert actual == baseline == Fraction(473, 3195660)
-    assert (old_digits, new_digits) == (47, 30)
+    assert (old_digits, new_digits) == (30, 12)
     assert old_checks == new_checks == 4
+
+
+def test_periodic_witness_reuses_issued_prefix_and_keeps_refusal_private() -> None:
+    source = Fraction(1, 97)
+    cache = FixedMarkerSourceCache(source, 4096)
+    original = scale_product
+    source_steps = 0
+
+    def scale(left: int, right: int, bits: int, *, label: str) -> int:
+        nonlocal source_steps
+        source_steps += int(right == 8)
+        return original(left, right, bits, label=label)
+
+    with (
+        patch.object(band_owner, "scale_product", scale),
+        patch.object(
+            band_owner, "check_fixed_marker_witness", wraps=check_fixed_marker_witness
+        ) as check,
+    ):
+        assert periodic_source.periodic_fraction(
+            source, 2, max_state_bits=4096, max_work=500_000, max_tail_digits=64
+        ) == Fraction(473, 3195660)
+    assert source_steps == 2
+    assert check.call_count == 1
+
+    with patch.object(
+        band_owner, "check_fixed_marker_witness", side_effect=ValueError("bad witness")
+    ):
+        with pytest.raises(ValueError, match="bad witness"):
+            periodic_source.periodic_fraction(
+                source,
+                2,
+                max_state_bits=4096,
+                max_work=500_000,
+                max_tail_digits=64,
+                _source_cache=cache,
+            )
+    assert not cache.fractional_digits
+    assert cache.rational_remainder is None
+    assert cache.whole_digits is None
+    assert cache.last_checked is None
+
+
+@pytest.mark.parametrize(
+    "source,multiplier", ((Fraction(1, 53), 2), (Fraction(1, 11), 3))
+)
+def test_periodic_witness_preserves_each_checker_charge(
+    source: Fraction, multiplier: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("NUMBER_COMPILER_EXPERIMENTAL_XOR_RATIONAL_QUERY", raising=False)
+    value = XorRealValue(source, multiplier, max_work=1_000_000, max_state_bits=4096)
+    witness = cast(Callable[..., int | None], check_fixed_marker_witness)
+    band = cast(Callable[..., object], band_owner.fixed_marker_band)
+
+    def measure(reuse: bool) -> tuple[Fraction, list[int]]:
+        charges: list[int] = []
+
+        def check(*args: object, **kwargs: object) -> int | None:
+            charge = cast(Callable[[int], None], kwargs["charge"])
+            total = 0
+
+            def counted(units: int) -> None:
+                nonlocal total
+                total += units
+                charge(units)
+
+            kwargs["charge"] = counted
+            try:
+                return witness(*args, **kwargs)
+            finally:
+                charges.append(total)
+
+        def original_acquisition(*args: object, **kwargs: object) -> object:
+            kwargs["_source_cache"] = None
+            return band(*args, **kwargs)
+
+        with patch.object(band_owner, "check_fixed_marker_witness", check):
+            if reuse:
+                result = value.next_rational()
+            else:
+                with patch.object(
+                    periodic_source, "fixed_marker_band", original_acquisition
+                ):
+                    result = value.next_rational()
+        return result, charges
+
+    actual = measure(True)
+    baseline = measure(False)
+    assert actual == baseline
+    assert len(actual[1]) == 4
 
 
 @pytest.mark.parametrize("source", (Fraction(1, 7), Fraction(1, 2), Fraction(1, 97)))

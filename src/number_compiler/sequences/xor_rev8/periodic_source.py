@@ -101,6 +101,15 @@ def periodic_fraction(
     if 3 * len(left) + 1 > max_state_bits:
         raise BudgetExhausted("periodic XOR output exceeds state budget")
     charge(4 * (3 * len(left) + 1) ** 2)
+    # The source loop already issued this exact prefix and its terminal
+    # remainder.  Keep the handoff local until the independent witness has
+    # succeeded, so a refusal cannot publish a partial external cache.
+    issued = None
+    if len(left) > 2:
+        issued = FixedMarkerSourceCache(source, max_state_bits)
+        issued.fractional_digits = left
+        issued.rational_remainder = remainder
+        issued.whole_digits = word
     checked = fixed_marker_band(
         source,
         multiplier,
@@ -110,6 +119,7 @@ def periodic_fraction(
         max_work=max_work - budget,
         max_tail_digits=max_tail_digits,
         allow_native=False,
+        _source_cache=issued,
     )
     if checked.digits != tuple(reversed(out)):
         raise ValueError("periodic XOR output witness differs")
@@ -125,8 +135,12 @@ def periodic_fraction(
         # Transfer the already charged source digits, rather than copying a
         # second occurrence-sized prefix. Each consumer still checks its own
         # witness and pays its full per-read logical charge.
-        _source_cache.fractional_digits = left
-        _source_cache.rational_remainder = remainder
+        _source_cache.fractional_digits = (
+            left if issued is None else issued.fractional_digits
+        )
+        _source_cache.rational_remainder = (
+            remainder if issued is None else issued.rational_remainder
+        )
         _source_cache.whole_digits = word
     return periodic_value(tuple(out), start)
 

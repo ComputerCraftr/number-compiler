@@ -2,16 +2,20 @@
 
 from dataclasses import replace
 from fractions import Fraction
+from math import gcd
 from unittest.mock import patch
 
 import pytest
 
+from number_compiler.arithmetic.carry.constant_run import radix_carry_cell
 from number_compiler.arithmetic.carry.coprime_border import (
+    CoprimeBorderCertificate,
     CoprimeBorderCFSource,
     coprime_border_certificate,
     issue_coprime_border_orbit,
     verify_coprime_border_orbit,
 )
+from number_compiler.arithmetic.carry.ordered_radix_response import OrderedRadixResponse
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.fields.certified_cf_interval import (
     CFReadoutBudget,
@@ -130,9 +134,7 @@ def test_all_carry_candidates_cover_physical_outputs_and_refuse_caps() -> None:
             carry = 0
             for digit in digits(source, radix)[:-1]:
                 carry = (multiplier * digit + carry) // radix
-            row = issued.rows[carry]
-            assert row.prefix == result[:1] and row.suffix == result[-1:]
-            assert row.width == len(result)
+            check_physical_row(issued, carry, result)
             checked += 1
     assert checked > 80
     with pytest.raises(ValueError, match="domain"):
@@ -368,3 +370,82 @@ def test_normalized_cf_reuses_sealed_source_and_replays_work_cap() -> None:
         replace(source, max_entry_steps=12).bracket(2)
     with pytest.raises(ValueError, match="verification limits"):
         replace(source, max_states=1).bracket(2)
+
+
+def check_physical_row(
+    issued: CoprimeBorderCertificate, carry: int, result: tuple[int, ...]
+) -> None:
+    row = issued.rows[carry]
+    assert row.incoming == carry
+    assert (
+        row.prefix == result[: issued.depth] and row.suffix == result[-issued.depth :]
+    )
+    assert row.width == len(result)
+
+
+@pytest.mark.parametrize(
+    ("radix", "multiplier"),
+    [(10, 2), (10, 5), (8, 3), (16, 3), (12, 5), (10, 4)],
+)
+def test_shared_carry_cells_match_actual_reverse_product(
+    radix: int, multiplier: int
+) -> None:
+    for digit in range(radix):
+        for carry in range(multiplier):
+            assert radix_carry_cell(radix, multiplier, digit, carry) == divmod(
+                multiplier * digit + carry, radix
+            )
+    for source in (1, radix, radix**3 + 1, radix**4 + radix**2 + 3, radix**5 - 1):
+        carry = 0
+        output: list[int] = []
+        for digit in digits(source, radix):
+            carry, emitted = radix_carry_cell(radix, multiplier, digit, carry)
+            output.append(emitted)
+        if carry:
+            output.append(carry)
+        result = sum(digit * radix**i for i, digit in enumerate(output))
+        assert result == step(source, radix, multiplier)
+
+
+def test_partial_gcd_carry_is_valid_without_claiming_a_coprime_return() -> None:
+    assert gcd(4, 10) == 2
+    assert radix_carry_cell(10, 4, 7, 3) == (3, 1)
+    with pytest.raises(ValueError, match="domain"):
+        coprime_border_certificate(12345, 10, 4, 0, 1, max_bits=128, max_work=100000)
+    with pytest.raises(ValueError, match="domain"):
+        issue_coprime_border_orbit(
+            1,
+            10,
+            4,
+            0,
+            1,
+            max_bits=128,
+            max_entry_steps=1,
+            max_states=64,
+            max_phases=64,
+            max_work=100000,
+        )
+    with pytest.raises(ValueError, match="divide"):
+        OrderedRadixResponse(10, 4)
+
+
+@pytest.mark.parametrize(("radix", "multiplier"), [(10, 2), (10, 5)])
+def test_divisible_window_guard_remains_available(radix: int, multiplier: int) -> None:
+    response = OrderedRadixResponse(radix, multiplier)
+    assert len(response.open_window(bytes([1, 2, 3, 4, 5]))) == 3
+
+
+@pytest.mark.parametrize(("radix", "multiplier"), [(8, 3), (16, 3), (12, 5)])
+def test_coprime_border_row_uses_the_actual_interior_carry(
+    radix: int, multiplier: int
+) -> None:
+    source = radix**4 + radix**2 + 3
+    source_digits = digits(source, radix)
+    carry = 0
+    for digit in source_digits[:-1]:
+        carry, _ = radix_carry_cell(radix, multiplier, digit, carry)
+    certificate = coprime_border_certificate(
+        source, radix, multiplier, 0, 1, max_bits=128, max_work=100000
+    )
+    result = digits(step(source, radix, multiplier), radix)
+    check_physical_row(certificate, carry, result)

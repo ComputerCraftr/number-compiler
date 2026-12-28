@@ -19,6 +19,58 @@ from number_compiler.arithmetic.fields.certified_real import (
 from number_compiler.sequences.double_reverse import open_h_pair, radix_window
 
 
+@pytest.mark.parametrize(
+    "radix,multiplier", ((10, 2), (10, 5), (6, 2), (6, 3), (14, 2), (8, 2))
+)
+def test_native_window_preflight_matches_bounded_abi(
+    radix: int, multiplier: int
+) -> None:
+    # A higher source quotient is valid: it remains part of the checker.
+    width, pairs = 8, 2
+    encoded = radix ** (width + 1) + 3
+    work = 8 * (width + (pairs - 1) * (width - pairs))
+    admit = radix_window.native_window_work
+    assert admit(encoded, radix, multiplier, width, pairs, work, "little") == work
+    assert (
+        admit((1 << 192) - 1, radix, multiplier, width, pairs, work, "little") == work
+    )
+    assert admit(encoded, radix, multiplier, width, pairs, work - 1, "little") is None
+
+
+@pytest.mark.parametrize(
+    "encoded,radix,multiplier,width,pairs,available,byteorder",
+    (
+        (-1, 10, 2, 8, 2, 1000, "little"),
+        (1 << 192, 10, 2, 8, 2, 1000, "little"),
+        (True, 10, 2, 8, 2, 1000, "little"),
+        (1, 5, 2, 8, 2, 1000, "little"),
+        (1, 10, 3, 8, 2, 1000, "little"),
+        (1, 10, 0, 8, 2, 1000, "little"),
+        (1, 10, 2, 2, 1, 1000, "little"),
+        (1, 10, 2, 4099, 1, 1000, "little"),
+        (1, 10, 2, 8, 0, 1000, "little"),
+        (1, 10, 2, 8, 4, 1000, "little"),
+        (1, 10, 2, 8, 2, -1, "little"),
+        (1, 10, 2, 8, 2, 1000, "big"),
+    ),
+)
+def test_native_window_preflight_refuses_foreign_abi(
+    encoded: int,
+    radix: int,
+    multiplier: int,
+    width: int,
+    pairs: int,
+    available: int,
+    byteorder: str,
+) -> None:
+    assert (
+        radix_window.native_window_work(
+            encoded, radix, multiplier, width, pairs, available, byteorder
+        )
+        is None
+    )
+
+
 def install_window_probe(
     monkeypatch: pytest.MonkeyPatch, corruption: str = ""
 ) -> list[int]:
@@ -89,6 +141,38 @@ def install_window_probe(
     )
     monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_CERTIFIED_RADIX_WINDOW", "1")
     return calls
+
+
+def test_native_window_rejects_wide_source_before_backend_resolution(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    kw = dict(
+        max_steps=2, max_state_bits=4096, max_work=1_000_000, radix=10, multiplier=2
+    )
+    monkeypatch.delenv(
+        "NUMBER_COMPILER_EXPERIMENTAL_CERTIFIED_RADIX_WINDOW", raising=False
+    )
+    expected = radix_window.root_even_band(Fraction(2), 2, 60, 6, **kw)
+    backend = Mock(side_effect=AssertionError("wide source reached native resolver"))
+    monkeypatch.setattr(open_h_pair, "reflected_multiply_module", backend)
+    monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_CERTIFIED_RADIX_WINDOW", "1")
+    assert radix_window.root_even_band(Fraction(2), 2, 60, 6, **kw) == expected
+    backend.assert_not_called()
+
+
+def test_native_window_preserves_source_above_demanded_width(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    kw = dict(
+        max_steps=2, max_state_bits=4096, max_work=1_000_000, radix=10, multiplier=2
+    )
+    monkeypatch.delenv(
+        "NUMBER_COMPILER_EXPERIMENTAL_CERTIFIED_RADIX_WINDOW", raising=False
+    )
+    expected = radix_window.root_even_band(PiOffset(120), 2, 0, 6, **kw)
+    calls = install_window_probe(monkeypatch)
+    assert radix_window.root_even_band(PiOffset(120), 2, 0, 6, **kw) == expected
+    assert len(calls) == 1 and calls[0] >= 10**8
 
 
 @pytest.mark.parametrize(

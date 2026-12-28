@@ -6,9 +6,10 @@ import os
 from dataclasses import dataclass
 from fractions import Fraction
 from math import gcd
-from typing import cast
+from typing import Literal, cast
 
 from number_compiler.arithmetic.contracts.input_validation import require_integer
+from number_compiler.arithmetic.fields.radix import radix_width, reverse_radix_integer
 
 
 def backward_radix_action() -> object:
@@ -134,3 +135,427 @@ def checked_backward_band(
         products,
         steps,
     )
+
+
+@dataclass(frozen=True, slots=True)
+class ForwardRadixResidue:
+    """Exact LSF residue and intrinsically derived eventual tail class.
+
+    This arithmetic result does not bind a backward stream or authenticate
+    a physical marker, overflow width, or real expansion.
+    """
+
+    source: Fraction
+    multiplier: int
+    radix: int
+    digits: int
+    residue: int
+    quotient: Fraction
+    tail: Literal["zero", "maximal", "periodic"]
+    work_used: int
+
+
+def forward_radix_residue(
+    source: Fraction,
+    multiplier: int,
+    radix: int,
+    digits: int,
+    *,
+    max_state_bits: int,
+    max_work: int,
+) -> ForwardRadixResidue:
+    """Compute the nonzero LSF residue and exact remaining rational quotient.
+
+    Tail classification is eventual, not a claim that the quotient has already
+    reached zero or minus one. The reduced multiplied denominator must be a
+    radix unit. This primitive does not issue a two-sided marked source.
+    """
+    if type(source) is not Fraction:
+        raise TypeError("forward radix source must be an exact fraction")
+    multiplier = require_integer(multiplier, "forward radix multiplier", 1)
+    radix = require_integer(radix, "forward radix", 2)
+    digits = require_integer(digits, "forward radix digits", 1)
+    max_state_bits = require_integer(max_state_bits, "forward radix state", 1)
+    max_work = require_integer(max_work, "forward radix work", 0)
+    bits = max(
+        digits * radix.bit_length() + 1,
+        abs(source.numerator).bit_length() + multiplier.bit_length(),
+        source.denominator.bit_length(),
+    )
+    if 2 * bits > max_state_bits:
+        raise ValueError("forward radix state cap exceeded")
+    work = 8 * (digits + 1) * (bits + 1) ** 2
+    if work > max_work:
+        raise ValueError("forward radix work cap exceeded")
+    value = source * multiplier
+    if gcd(value.denominator, radix) != 1:
+        raise ValueError("forward radix denominator is not a radix unit")
+    modulus = radix**digits
+    residue = value.numerator * cast(int, pow(value.denominator, -1, modulus)) % modulus
+    if residue == 0:
+        raise ValueError("forward radix residue is zero or unresolved")
+    quotient = (value - residue) / modulus
+    if value.denominator != 1:
+        tail: Literal["zero", "maximal", "periodic"] = "periodic"
+    elif value.numerator < 0:
+        tail = "maximal"
+    else:
+        tail = "zero"
+    return ForwardRadixResidue(
+        source, multiplier, radix, digits, residue, quotient, tail, work
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class PairedRationalRadixSource:
+    """A checked real period and its exactly related signed LSF stream.
+
+    ``period`` is ordered from the radix point towards the fractional tail;
+    the LSF stream begins with the integer digits in most-significant-first
+    order and then the period in that same order. This is not a physical overflow certificate.
+    """
+
+    source: Fraction
+    radix: int
+    multiplier: int
+    integer_width: int
+    period: tuple[int, ...]
+    lsf_source: Fraction
+    multiplied: ForwardRadixResidue
+    work_used: int
+
+
+def _check_paired_request(
+    source: Fraction,
+    radix: int,
+    multiplier: int,
+    max_period: int,
+    max_state_bits: int,
+    max_work: int,
+) -> None:
+    """Reject invalid paired source geometry before cut or period acquisition."""
+    if type(source) is not Fraction:
+        raise TypeError("paired radix source must be an exact fraction")
+    radix = require_integer(radix, "paired radix", 2)
+    multiplier = require_integer(multiplier, "paired radix multiplier", 1)
+    if not 2 <= multiplier < radix:
+        raise ValueError("paired radix multiplier must satisfy 2 <= m < radix")
+    max_period = require_integer(max_period, "paired radix period cap", 1)
+    max_state_bits = require_integer(max_state_bits, "paired radix state", 1)
+    max_work = require_integer(max_work, "paired radix work", 0)
+    if source < 0:
+        raise ValueError("paired radix source must be nonnegative")
+
+
+def paired_rational_radix_source(
+    source: Fraction,
+    radix: int,
+    multiplier: int,
+    precision: int,
+    *,
+    max_period: int,
+    max_state_bits: int,
+    max_work: int,
+) -> PairedRationalRadixSource:
+    """Issue a pure-period rational and its source-linked LSF stream.
+
+    The first-return remainder checks the period and phase. Preperiodic and
+    terminating fractions are refused; this owner does not infer a physical
+    marker after overflow or convert an eventual tail into a real endpoint.
+    """
+    _check_paired_request(
+        source, radix, multiplier, max_period, max_state_bits, max_work
+    )
+    precision = require_integer(precision, "paired radix precision", 1)
+    source_bits = max(1, source.numerator.bit_length(), source.denominator.bit_length())
+    bits = max(
+        (source_bits + max_period) * radix.bit_length() + multiplier.bit_length() + 2,
+        precision * radix.bit_length() + multiplier.bit_length() + 2,
+    )
+    if 2 * bits > max_state_bits:
+        raise ValueError("paired radix state cap exceeded")
+    source_work = 16 * (source_bits + max_period + 1) * (bits + 1) ** 2
+    residue_work = 8 * (precision + 1) * (bits + 1) ** 2
+    if source_work + residue_work > max_work:
+        raise ValueError("paired radix work cap exceeded")
+    whole, remainder = divmod(source.numerator, source.denominator)
+    if remainder == 0 or gcd(source.denominator, radix) != 1:
+        raise ValueError("paired radix source requires a pure nonzero period")
+    boundary = remainder
+    period: list[int] = []
+    period_value = 0
+    reverse = 0
+    place = 1
+    for _ in range(max_period):
+        digit, remainder = divmod(radix * remainder, source.denominator)
+        period.append(digit)
+        period_value = radix * period_value + digit
+        reverse += place * digit
+        place *= radix
+        if remainder == boundary:
+            break
+    else:
+        raise ValueError("paired radix source period exceeds cap")
+    width = radix_width(whole, radix) if whole else 0
+    reversed_whole = reverse_radix_integer(whole, radix)
+    if Fraction(period_value, place - 1) != source - whole:
+        raise ValueError("paired radix period differs from source")
+    integer_scale = radix**width
+    lsf_source = Fraction(reversed_whole) - Fraction(integer_scale * reverse, place - 1)
+    # Recheck the complete issued integer-and-period prefix, including the
+    # reversed period's fixed width, directly against the derived rational.
+    modulus = integer_scale * place
+    emitted_prefix = reversed_whole + integer_scale * reverse
+    if (lsf_source.numerator - emitted_prefix * lsf_source.denominator) % modulus:
+        raise ValueError("paired radix LSF stream differs from source")
+    multiplied = forward_radix_residue(
+        lsf_source,
+        multiplier,
+        radix,
+        precision,
+        max_state_bits=max_state_bits,
+        max_work=max_work - source_work,
+    )
+    return PairedRationalRadixSource(
+        source,
+        radix,
+        multiplier,
+        width,
+        tuple(period),
+        lsf_source,
+        multiplied,
+        source_work + multiplied.work_used,
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class PairedRationalPhysicalCut:
+    """One exact marked cut and its phase-indexed first-action limit."""
+
+    source: PairedRationalRadixSource
+    cut: int
+    phase: int
+    first_value: Fraction
+    first_width: int
+    phase_limit: Fraction
+    correction: Fraction
+    approach: Literal["below", "exact", "above"]
+    work_used: int
+
+
+def paired_rational_physical_cut(
+    source: Fraction,
+    radix: int,
+    multiplier: int,
+    cut: int,
+    *,
+    max_period: int,
+    max_state_bits: int,
+    max_work: int,
+) -> PairedRationalPhysicalCut:
+    """Issue a physical first-action cut without canonicalizing its side.
+
+    The source's whole part keeps its minimal fixed width, including zero
+    fractional cut digits. The cut is a concrete count, not a phase-only
+    assertion about the widths of future cuts.
+    """
+    _check_paired_request(
+        source, radix, multiplier, max_period, max_state_bits, max_work
+    )
+    cut = require_integer(cut, "paired radix physical cut", 1)
+    source_bits = max(1, source.numerator.bit_length(), source.denominator.bit_length())
+    bits = (
+        (source_bits + max_period + cut + 1) * radix.bit_length()
+        + multiplier.bit_length()
+        + 2
+    )
+    if 4 * bits > max_state_bits:
+        raise ValueError("paired radix physical state cap exceeded")
+    cut_work = 16 * (source_bits + max_period + cut + 1) * (bits + 1) ** 2
+    if cut_work > max_work:
+        raise ValueError("paired radix physical work cap exceeded")
+    issued = paired_rational_radix_source(
+        source,
+        radix,
+        multiplier,
+        cut,
+        max_period=max_period,
+        max_state_bits=max_state_bits,
+        max_work=max_work - cut_work,
+    )
+    period = issued.period
+    phase = cut % len(period)
+    rotated = tuple(reversed(period[:phase])) + tuple(reversed(period[phase:]))
+    phase_digits = 0
+    for digit in rotated:
+        phase_digits = radix * phase_digits + digit
+    phase_value = Fraction(phase_digits, radix ** len(rotated) - 1)
+    marker = radix**issued.integer_width
+    phase_limit = multiplier * marker * phase_value
+    correction = multiplier * issued.lsf_source
+    first_value = phase_limit + correction / radix**cut
+    if first_value < 0:
+        raise ArithmeticError("paired radix physical cut is negative")
+    extent = first_value.numerator // first_value.denominator
+    width = radix_width(extent, radix) if extent else 0
+    approach: Literal["below", "exact", "above"]
+    approach = "below" if correction < 0 else "above" if correction > 0 else "exact"
+    return PairedRationalPhysicalCut(
+        issued,
+        cut,
+        phase,
+        first_value,
+        width,
+        phase_limit,
+        correction,
+        approach,
+        issued.work_used + cut_work,
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class PairedRationalSecondCut:
+    """A first-width-guarded second cut and its source-derived bracket."""
+
+    first: PairedRationalPhysicalCut
+    precision: int
+    low_zero_digits: int
+    value: Fraction
+    lower: Fraction
+    upper: Fraction
+    endpoint: Fraction | None
+    endpoint_side: Literal["lower", "upper", "unresolved"]
+    work_used: int
+
+
+def paired_rational_second_cut(
+    source: Fraction,
+    radix: int,
+    multiplier: int,
+    cut: int,
+    precision: int,
+    *,
+    max_period: int,
+    max_state_bits: int,
+    max_work: int,
+) -> PairedRationalSecondCut:
+    """Bind the literal second cut and bracket to the retained original scale.
+
+    The first-step integer width must already match the eventual width for
+    this phase. Only integer-bearing first results are admitted. Low zero
+    trimming adjusts the physical power by the same number of radix places.
+    """
+    _check_paired_request(
+        source, radix, multiplier, max_period, max_state_bits, max_work
+    )
+    cut = require_integer(cut, "paired radix physical cut", 1)
+    precision = require_integer(precision, "paired radix precision", 1, cut)
+    bits = (
+        cut
+        + max_period
+        + source.numerator.bit_length()
+        + source.denominator.bit_length()
+        + 2
+    ) * radix.bit_length()
+    bits += multiplier.bit_length() + 2
+    if 4 * bits > max_state_bits:
+        raise ValueError("paired radix second state cap exceeded")
+    second_work = 32 * (cut + max_period + bits + 1) * (bits + 1) ** 2
+    if second_work > max_work:
+        raise ValueError("paired radix second work cap exceeded")
+    first = paired_rational_physical_cut(
+        source,
+        radix,
+        multiplier,
+        cut,
+        max_period=max_period,
+        max_state_bits=max_state_bits,
+        max_work=max_work - second_work,
+    )
+    eventual_extent = first.phase_limit.numerator // first.phase_limit.denominator
+    if (
+        first.approach == "below"
+        and first.phase_limit.denominator == 1
+        and eventual_extent > 0
+    ):
+        eventual_extent -= 1
+    eventual_width = radix_width(eventual_extent, radix) if eventual_extent else 0
+    if first.first_width == 0 or first.first_width != eventual_width:
+        raise ValueError("paired radix first width is not stable for this phase")
+    issued_residue = first.source.multiplied
+    prefix_modulus = radix**precision
+    low = issued_residue.residue % prefix_modulus
+    if low == 0:
+        raise ValueError("forward radix residue is zero or unresolved")
+    quotient = (
+        issued_residue.quotient * radix ** (cut - precision)
+        + (issued_residue.residue - low) // prefix_modulus
+    )
+    scale = radix**cut
+    raw = first.first_value * scale
+    if raw.denominator != 1:
+        raise ArithmeticError("paired radix first cut lost its integer marker")
+    integer = raw.numerator
+    if integer % prefix_modulus != low:
+        raise ValueError("paired radix first cut disagrees with source residue")
+    zeros = 0
+    while low % radix == 0:
+        low //= radix
+        zeros += 1
+    width = precision - zeros
+    reflected = reverse_radix_integer(low, radix) * radix ** (
+        width - radix_width(low, radix)
+    )
+    unit = Fraction(multiplier * radix**first.first_width, radix ** (zeros + width))
+    lower = reflected * unit
+    upper = (reflected + 1) * unit
+    value = Fraction(multiplier * reverse_radix_integer(integer, radix), scale)
+    if not lower <= value < upper:
+        raise ArithmeticError("paired radix second cut escaped its bracket")
+    endpoint: Fraction | None = None
+    side: Literal["lower", "upper", "unresolved"] = "unresolved"
+    if quotient == 0:
+        endpoint, side = lower, "lower"
+    elif quotient == -1:
+        endpoint, side = upper, "upper"
+    return PairedRationalSecondCut(
+        first,
+        precision,
+        zeros,
+        value,
+        lower,
+        upper,
+        endpoint,
+        side,
+        first.work_used + second_work,
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class PairedRationalCFSource:
+    """Reissue a bounded physical two-step bracket for the shared CF reader.
+
+    The bracket concerns the specified cut and its guarded phase limit; it
+    does not authorize canonical reanchoring or other physical phases.
+    """
+
+    source: Fraction
+    radix: int
+    multiplier: int
+    cut: int
+    max_period: int
+    max_state_bits: int
+    max_work: int
+
+    def bracket(self, source_digits: int) -> tuple[Fraction, Fraction]:
+        issued = paired_rational_second_cut(
+            self.source,
+            self.radix,
+            self.multiplier,
+            self.cut,
+            source_digits,
+            max_period=self.max_period,
+            max_state_bits=self.max_state_bits,
+            max_work=self.max_work,
+        )
+        return issued.lower, issued.upper

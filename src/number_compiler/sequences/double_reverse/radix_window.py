@@ -42,6 +42,41 @@ class RootSeed:
     radicand: Fraction
 
 
+def native_window_work(
+    encoded: int,
+    radix: int,
+    multiplier: int,
+    width: int,
+    pairs: int,
+    available: int,
+    byteorder: str,
+) -> int | None:
+    """Preflight the native ABI on a certified nonnegative source floor.
+
+    The source may have a nonzero quotient above the requested window; the
+    independent checker binds that quotient as well as the emitted digits.
+    """
+    if (
+        any(
+            type(value) is not int
+            for value in (encoded, radix, multiplier, width, pairs, available)
+        )
+        or encoded < 0
+        or encoded.bit_length() > 192
+        or byteorder != "little"
+        or not 4 <= radix <= 16
+        or radix % 2
+        or not 2 <= multiplier <= radix
+        or radix % multiplier
+        or not 3 <= width <= 4098
+        or not 1 <= pairs <= (width - 1) // 2
+        or available < 0
+    ):
+        return None
+    work = 8 * (width + (pairs - 1) * (width - pairs))
+    return work if work <= available else None
+
+
 def integer_root(value: int, degree: int) -> int:
     require_integer(value, "integer root radicand", 0)
     require_integer(degree, "root degree", 1, 64)
@@ -266,17 +301,23 @@ def root_even_band(
         )
         spent += source_work
     if pairs >= 1 and encoded.bit_length() <= 192:
-        native_work = 8 * (width + (pairs - 1) * (width - pairs))
         import os
         import sys
 
         if (
             os.environ.get("NUMBER_COMPILER_EXPERIMENTAL_CERTIFIED_RADIX_WINDOW") == "1"
-            and sys.byteorder == "little"
-            and 4 <= radix <= 16
-            and radix % 2 == 0
-            and 3 <= width <= 4098
-            and native_work <= max_work - spent
+            and (
+                native_work := native_window_work(
+                    encoded,
+                    radix,
+                    multiplier,
+                    width,
+                    pairs,
+                    max_work - spent,
+                    sys.byteorder,
+                )
+            )
+            is not None
         ):
             packed_check = False
             packed_work = 0

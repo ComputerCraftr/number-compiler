@@ -135,9 +135,12 @@ def installed_inventory(mode: str, action: str) -> bool:
 def cycle_child(mode: str) -> None:
     """Measure actual checked returns and native query crossings in one child."""
     native = installed_inventory(mode, "xor_rational_query_action")
+    enabled = native and os.environ.get(_FLAG) == "1"
     compiler = NumberCompiler(shared_cache=False)
 
-    def run(work: int) -> tuple[Fraction | None, dict[str, int], str | None]:
+    def run(
+        work: int, source: Fraction = Fraction(1, 2), pairs: int = 60
+    ) -> tuple[Fraction | None, dict[str, int], str | None]:
         counts = {"next": 0, "native": 0, "checks": 0}
 
         def profile(frame: FrameType, event: str, arg: object) -> None:
@@ -156,8 +159,8 @@ def cycle_child(mode: str) -> None:
         sys.setprofile(profile)
         try:
             result = compiler.xor_real(
-                Fraction(1, 2), 2, max_steps=120, max_work=work
-            ).advance_rational(60)
+                source, 2, max_steps=120, max_work=work
+            ).advance_rational(pairs)
         except BudgetExhausted as exc:
             error = str(exc)
         finally:
@@ -169,7 +172,7 @@ def cycle_child(mode: str) -> None:
         raise ValueError("installed rational cycle differs")
     if (
         funded["next"] != 6
-        or funded["native"] != 6 * int(native)
+        or funded["native"] != 6 * int(enabled)
         or funded["checks"] < 6
     ):
         raise ValueError("installed rational cycle counters differ")
@@ -178,9 +181,43 @@ def cycle_child(mode: str) -> None:
         raise ValueError("installed rational cycle first refusal differs")
     if refused["next"] != 2 or refused["native"] != 0:
         raise ValueError("installed rational cycle refusal crossed native")
+    cycle_error = error
+    long_value, long_counts, error = run(1_000_000, Fraction(1, 53), 1)
+    if (
+        long_value != Fraction(3796436189738574079067, 43175922129093899096649)
+        or error is not None
+        or long_counts != {"next": 1, "native": int(enabled), "checks": 4}
+    ):
+        raise ValueError("installed periodic prefix handoff differs")
+    small_value, small_counts, error = run(1_000_000, Fraction(1, 7), 1)
+    if (
+        small_value != Fraction(5, 7)
+        or error is not None
+        or small_counts != {"next": 1, "native": int(enabled), "checks": 4}
+    ):
+        raise ValueError("installed short periodic control differs")
+    miss_value, miss_counts, error = run(1_000_000, Fraction(1, 257), 1)
+    if (
+        miss_value != Fraction(62301, 7456540)
+        or error is not None
+        or miss_counts != {"next": 1, "native": 0, "checks": 4}
+    ):
+        raise ValueError("installed funded periodic miss differs")
+    value, short_refusal, error = run(1, Fraction(1, 53), 1)
+    if value is not None or error is None or short_refusal["native"] != 0:
+        raise ValueError("installed periodic refusal entered native code")
     print(
         json.dumps(
-            {"funded": funded, "refused": refused, "error": error}, sort_keys=True
+            {
+                "funded": funded,
+                "refused": refused,
+                "long": long_counts,
+                "small": small_counts,
+                "miss": miss_counts,
+                "short_refusal": short_refusal,
+                "error": cycle_error,
+            },
+            sort_keys=True,
         )
     )
 
@@ -230,10 +267,79 @@ def cycle_cli_controls(native: bool) -> dict[str, object]:
     )
     if child[0] != 0:
         raise ValueError("installed cycle API child failed: " + child[2])
-    return cast(dict[str, object], json.loads(child[1]))
+    child_off = run_console(
+        ["native" if native else "pure"], False, traced=True, child="--cycle-child"
+    )
+    if child_off[0] != 0:
+        raise ValueError("installed disabled cycle API child failed: " + child_off[2])
+    result = cast(dict[str, object], json.loads(child[1]))
+    result["flag_off"] = json.loads(child_off[1])
+    return result
+
+
+def period_timing_child(mode: str, case: str) -> None:
+    """Time one cold and consecutive API reads in a fresh unprofiled child."""
+    compiler = NumberCompiler(shared_cache=False)
+    cases = {
+        "hit": (
+            Fraction(1, 53),
+            1_000_000,
+            Fraction(3796436189738574079067, 43175922129093899096649),
+        ),
+        "small": (Fraction(1, 7), 1_000_000, Fraction(5, 7)),
+        "miss": (Fraction(1, 257), 1_000_000, Fraction(62301, 7456540)),
+        "refusal": (
+            Fraction(1, 53),
+            1,
+            "periodic XOR continuation exceeds work budget",
+        ),
+    }
+    if case not in cases:
+        raise ValueError("unknown periodic timing case")
+    source, work, expected = cases[case]
+    value = compiler.xor_real(source, 2, max_work=work)
+    action = value.next_rational
+    first: list[int] = []
+    second: list[int] = []
+
+    def read(action: Callable[[], Fraction]) -> Fraction | str:
+        try:
+            return action()
+        except BudgetExhausted as error:
+            return str(error)
+
+    for _ in range(30):
+        start = time.perf_counter_ns()
+        a = read(action)
+        middle = time.perf_counter_ns()
+        b = read(action)
+        end = time.perf_counter_ns()
+        if a != expected or b != expected:
+            raise ValueError("periodic timing result differs")
+        first.append(middle - start)
+        second.append(end - middle)
+    # Verify wheel provenance after, so a native import is part of cold time.
+    installed_inventory(mode, "xor_rational_query_action")
+    print(
+        json.dumps(
+            {
+                "case": case,
+                "native_flag": os.environ.get(_FLAG),
+                "cold_first_ns": first[0],
+                "cold_second_ns": second[0],
+                "first_median_ns": statistics.median(first),
+                "second_median_ns": statistics.median(second),
+                "pairs": len(first),
+            },
+            sort_keys=True,
+        )
+    )
 
 
 def main() -> None:
+    if len(sys.argv) == 4 and sys.argv[1] == "--period-timing-child":
+        period_timing_child(sys.argv[2], sys.argv[3])
+        return
     if len(sys.argv) == 3 and sys.argv[1] == "--cycle-child":
         cycle_child(sys.argv[2])
         return

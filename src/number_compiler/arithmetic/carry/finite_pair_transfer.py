@@ -91,6 +91,44 @@ def ordered_pair_digits(
     ) % radix
 
 
+def maximal_propagate_snap(
+    radix: int,
+    width: int,
+    start: int,
+    stop: int,
+    low_flank: int,
+    high_flank: int,
+    birth: int,
+) -> tuple[int, int, int, bool] | None:
+    """Return the guarded overlap of an authenticated maximal propagate run.
+
+    The caller owns the source run, both adjacent pair sums and the actual
+    terminal birth. The boolean says maximality follows from this local
+    information; a mixed-flank, no-birth run may weld to a neighbor.
+    This constant-work action neither scans nor issues a source tape.
+    """
+    values = (radix, width, start, stop, low_flank, high_flank, birth)
+    if any(type(value) is not int for value in values):
+        raise TypeError("propagate-run ports must be exact integers")
+    if radix < 2 or not (0 < start < stop < width // 2):
+        raise ValueError("invalid interior propagate-run geometry")
+    if not (0 <= low_flank <= 2 * (radix - 1)) or not (
+        0 <= high_flank <= 2 * (radix - 1)
+    ):
+        raise ValueError("propagate-run flank outside pair-sum range")
+    if low_flank == radix - 1 or high_flank == radix - 1:
+        raise ValueError("propagate-run flank does not prove maximality")
+    if birth not in (0, 1):
+        raise ValueError("birth must be zero or one")
+    first = start + birth
+    if first >= stop:
+        return None
+    low_carry = int(low_flank >= radix)
+    high_carry = int(high_flank >= radix)
+    pair_sum = (radix - 1 + low_carry) % radix + (radix - 1 + high_carry) % radix
+    return first, stop, pair_sum, bool(birth or low_carry == high_carry)
+
+
 def finite_pair_layer(
     cells: list[int],
     radix: int,

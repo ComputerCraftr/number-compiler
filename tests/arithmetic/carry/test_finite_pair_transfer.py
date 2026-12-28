@@ -189,3 +189,17 @@ def test_sequence_preflights_all_work_and_preserves_ordered_births(
         )
     with pytest.raises(ValueError, match="per-cell"):
         finite_pair_sequence_work(7, 2, 10, work_per_cell=2887)
+
+
+def test_q19_window_keeps_shared_transfer_owner() -> None:
+    import ast
+    import inspect
+
+    from number_compiler.sequences.reverse_add.carry_boundary import (
+        guarded_nonperiodic_window as consumer,
+    )
+
+    source = ast.parse(inspect.getsource(consumer))
+    names = {node.id for node in ast.walk(source) if isinstance(node, ast.Name)}
+    assert "finite_pair_sequence" in names and "finite_pair_sequence_work" in names
+    assert "finite_pair_layer" not in names and "_singleton" not in names

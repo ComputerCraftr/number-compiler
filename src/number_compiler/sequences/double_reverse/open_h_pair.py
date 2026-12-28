@@ -2,12 +2,28 @@
 
 import sys
 from collections.abc import Callable
-from typing import cast
+from typing import Protocol, cast
 
 from number_compiler.kernels import reflected_multiply_module
 
 OpenHAction = Callable[[bytes, int, int, bool], object]
-CheckedRadixAction = Callable[[int, int, int, int], object]
+
+
+class CheckedRadixAction(Protocol):
+    """The native ABI's required source fields and optional pair geometry."""
+
+    def __call__(
+        self,
+        encoded: int,
+        radix: int,
+        multiplier: int,
+        width: int,
+        steps: int = 1,
+        compact: bool = False,
+        /,
+    ) -> object: ...
+
+
 PiRadixAction = Callable[[int, int, int, int, int], object]
 RealRadixAction = Callable[[int, int, int, int, int, int, int, int, int], object]
 
@@ -306,19 +322,13 @@ def checked_radix_window(
             periodic_action = cast(CheckedRadixAction, proposed)
             prepaid = True
     packet = (
-        cast(Callable[..., object], periodic_action)(
-            encoded, radix, multiplier, width, temporal_pairs, True
-        )
+        periodic_action(encoded, radix, multiplier, width, temporal_pairs, True)
         if periodic_action is not None
         else action(encoded, radix, multiplier, width)
         if temporal_pairs == 1
-        else cast(Callable[..., object], action)(
-            encoded, radix, multiplier, width, temporal_pairs, True
-        )
+        else action(encoded, radix, multiplier, width, temporal_pairs, True)
         if compact
-        else cast(Callable[..., object], action)(
-            encoded, radix, multiplier, width, temporal_pairs
-        )
+        else action(encoded, radix, multiplier, width, temporal_pairs)
     )
     if packet is None:
         return None

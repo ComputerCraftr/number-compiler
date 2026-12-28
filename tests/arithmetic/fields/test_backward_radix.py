@@ -2,6 +2,7 @@
 
 from fractions import Fraction
 from types import SimpleNamespace
+from typing import Any, cast
 
 import pytest
 
@@ -132,3 +133,385 @@ def test_public_work_bound_is_the_native_admission_boundary(
     assert not calls
     assert checked_backward_band(Fraction(3, 11), 10, 5, 8, max_work=bound) is not None
     assert calls == [1]
+
+
+def test_forward_signed_residue_derives_tail_and_checks_caps() -> None:
+    from number_compiler.arithmetic.fields.backward_radix import (
+        ForwardRadixResidue,
+        forward_radix_residue,
+    )
+
+    def issue(
+        source: Fraction, multiplier: int, radix: int, digits: int = 4
+    ) -> ForwardRadixResidue:
+        return forward_radix_residue(
+            source, multiplier, radix, digits, max_state_bits=100, max_work=1_000_000
+        )
+
+    for radix in (5, 8, 10, 14):
+        result = issue(Fraction(-7, 3), 1, radix)
+        assert (3 * result.residue + 7) % radix**4 == 0
+        assert result.tail == "periodic"
+        assert result.quotient == (Fraction(-7, 3) - result.residue) / radix**4
+        multiplied = issue(Fraction(-7, 3), 3, radix, 1)
+        assert multiplied.tail == "maximal"
+        assert multiplied.quotient == (-7 - multiplied.residue) // radix
+    assert issue(Fraction(-7, 3), 3, 10, 1).quotient == -1
+    assert issue(Fraction(13), 1, 10, 1).tail == "zero"
+    assert issue(Fraction(13), 1, 10, 1).quotient == 1
+    assert issue(Fraction(3), 1, 10, 1).quotient == 0
+    assert issue(Fraction(-17), 1, 10, 1).quotient == -2
+    assert issue(Fraction(-17), 1, 10, 1).tail == "maximal"
+    base_six = issue(Fraction(1, 7), 1, 6)
+    assert (7 * base_six.residue - 1) % 6**4 == 0
+    assert issue(Fraction(1, 2), 2, 10).tail == "zero"
+    with pytest.raises(TypeError, match="exact fraction"):
+        issue(cast(Any, object()), 1, 10)
+    for source, radix in ((Fraction(1, 2), 10), (Fraction(1, 3), 6)):
+        with pytest.raises(ValueError, match="not a radix unit"):
+            issue(source, 1, radix)
+    with pytest.raises(ValueError, match="zero or unresolved"):
+        issue(Fraction(10), 1, 10, 1)
+    with pytest.raises(ValueError, match="state cap"):
+        forward_radix_residue(
+            Fraction(-7, 3), 3, 10, 4, max_state_bits=3, max_work=1_000_000
+        )
+    with pytest.raises(ValueError, match="work cap"):
+        forward_radix_residue(Fraction(-7, 3), 3, 10, 4, max_state_bits=100, max_work=1)
+
+
+def test_paired_rational_radix_period_and_signed_stream() -> None:
+    from number_compiler.arithmetic.fields.backward_radix import (
+        paired_rational_radix_source,
+    )
+
+    limits = {"max_period": 10, "max_state_bits": 1024, "max_work": 10_000_000}
+    decimal = paired_rational_radix_source(Fraction(4, 3), 10, 3, 1, **limits)
+    assert decimal.integer_width == 1
+    assert decimal.period == (3,)
+    assert decimal.lsf_source == Fraction(-7, 3)
+    assert (decimal.multiplied.residue, decimal.multiplied.quotient) == (
+        3,
+        Fraction(-1),
+    )
+    assert decimal.multiplied.tail == "maximal"
+    odd = paired_rational_radix_source(Fraction(4, 3), 5, 3, 1, **limits)
+    assert odd.period == (1, 3)
+    assert odd.lsf_source == Fraction(-7, 3)
+    assert odd.multiplied.quotient == -2
+    assert odd.multiplied.tail == "maximal"
+    cyclic = paired_rational_radix_source(Fraction(1, 7), 10, 2, 1, **limits)
+    assert cyclic.integer_width == 0
+    assert cyclic.period == (1, 4, 2, 8, 5, 7)
+    assert cyclic.multiplied.tail == "periodic"
+    with pytest.raises(ValueError, match="pure nonzero period"):
+        paired_rational_radix_source(Fraction(1, 6), 10, 2, 1, **limits)
+    with pytest.raises(ValueError, match="pure nonzero period"):
+        paired_rational_radix_source(Fraction(1, 2), 10, 2, 1, **limits)
+    with pytest.raises(ValueError, match="period exceeds cap"):
+        paired_rational_radix_source(
+            Fraction(1, 7),
+            10,
+            2,
+            1,
+            max_period=5,
+            max_state_bits=1024,
+            max_work=10_000_000,
+        )
+    with pytest.raises(ValueError, match="work cap"):
+        paired_rational_radix_source(
+            Fraction(4, 3),
+            10,
+            3,
+            1,
+            max_period=10,
+            max_state_bits=1024,
+            max_work=1,
+        )
+    with pytest.raises(ValueError, match="state cap"):
+        paired_rational_radix_source(
+            Fraction(4, 3),
+            10,
+            3,
+            1,
+            max_period=10,
+            max_state_bits=8,
+            max_work=10_000_000,
+        )
+
+
+def test_paired_rational_physical_cut_tracks_phase_and_width() -> None:
+    from number_compiler.arithmetic.fields.backward_radix import (
+        paired_rational_physical_cut,
+    )
+
+    limits = {"max_period": 10, "max_state_bits": 4096, "max_work": 100_000_000}
+    for cut, value in ((1, Fraction(93, 10)), (2, Fraction(993, 100))):
+        response = paired_rational_physical_cut(Fraction(4, 3), 10, 3, cut, **limits)
+        assert response.first_value == value
+        assert response.first_width == 1
+        assert response.phase_limit == 10
+        assert response.correction == -7
+        assert response.approach == "below"
+    above = paired_rational_physical_cut(Fraction(28, 3), 10, 3, 1, **limits)
+    assert above.first_value == Fraction(117, 10)
+    assert above.first_width == 2
+    assert above.phase_limit == 10
+    assert above.correction == 17
+    assert above.approach == "above"
+    odd1 = paired_rational_physical_cut(Fraction(4, 3), 5, 3, 1, **limits)
+    odd2 = paired_rational_physical_cut(Fraction(4, 3), 5, 3, 2, **limits)
+    assert (odd1.first_value, odd1.phase_limit) == (Fraction(18, 5), Fraction(5))
+    assert (odd2.first_value, odd2.phase_limit) == (Fraction(243, 25), Fraction(10))
+    assert (odd1.phase, odd2.phase) == (1, 0)
+    # A two-digit integer verifies that correction uses its fixed-width reversal.
+    double = paired_rational_physical_cut(Fraction(37, 3), 10, 3, 2, **limits)
+    assert double.first_value == Fraction(9963, 100)
+    assert double.source.lsf_source == Fraction(-37, 3)
+    with pytest.raises(ValueError, match="physical state cap"):
+        paired_rational_physical_cut(
+            Fraction(4, 3),
+            10,
+            3,
+            2,
+            max_period=10,
+            max_state_bits=8,
+            max_work=100_000_000,
+        )
+    with pytest.raises(ValueError, match="physical work cap"):
+        paired_rational_physical_cut(
+            Fraction(4, 3),
+            10,
+            3,
+            2,
+            max_period=10,
+            max_state_bits=4096,
+            max_work=1,
+        )
+
+
+def test_paired_second_cut_physical_marker_and_endpoint_sides() -> None:
+    from number_compiler.arithmetic.fields.backward_radix import (
+        paired_rational_second_cut,
+    )
+
+    limits = {"max_period": 10, "max_state_bits": 4096, "max_work": 100_000_000}
+    upper = paired_rational_second_cut(Fraction(4, 3), 10, 3, 2, 2, **limits)
+    assert upper.first.first_value == Fraction(993, 100)
+    assert upper.value == Fraction(1197, 100)
+    assert (upper.lower, upper.upper) == (Fraction(117, 10), Fraction(12))
+    assert (upper.endpoint, upper.endpoint_side) == (Fraction(12), "upper")
+    lower = paired_rational_second_cut(Fraction(28, 3), 10, 3, 2, 2, **limits)
+    assert lower.first.first_value == Fraction(1017, 100)
+    assert lower.value == Fraction(21303, 100)
+    assert (lower.endpoint, lower.endpoint_side) == (Fraction(213), "lower")
+    trimmed = paired_rational_second_cut(Fraction(16, 3), 10, 2, 2, 2, **limits)
+    assert trimmed.first.first_value == Fraction(67, 10)
+    assert trimmed.low_zero_digits == 1
+    assert trimmed.value == Fraction(38, 25)
+    assert (trimmed.lower, trimmed.upper) == (Fraction(7, 5), Fraction(8, 5))
+    assert (trimmed.endpoint, trimmed.endpoint_side) == (None, "unresolved")
+    double = paired_rational_second_cut(Fraction(37, 3), 10, 3, 2, 2, **limits)
+    assert double.first.source.lsf_source == Fraction(-37, 3)
+    assert double.value == Fraction(11097, 100)
+    assert (double.endpoint, double.endpoint_side) == (Fraction(111), "upper")
+    for cut in (1, 2, 3, 4):
+        odd = paired_rational_second_cut(Fraction(4, 3), 5, 3, cut, 1, **limits)
+        original = (4 * 5**cut) // 3
+        reverse = 0
+        for _ in range(cut + 1):
+            original, digit = divmod(original, 5)
+            reverse = 5 * reverse + digit
+        first = reverse * 3
+        reverse = 0
+        while first:
+            first, digit = divmod(first, 5)
+            reverse = 5 * reverse + digit
+        assert odd.value == Fraction(reverse * 3, 5**cut)
+    with pytest.raises(ValueError, match="2 <= m < radix"):
+        paired_rational_second_cut(Fraction(4, 3), 10, 10, 2, 2, **limits)
+    with pytest.raises(ValueError, match="second work cap"):
+        paired_rational_second_cut(
+            Fraction(4, 3),
+            10,
+            3,
+            2,
+            2,
+            max_period=10,
+            max_state_bits=4096,
+            max_work=1,
+        )
+
+
+def test_paired_second_cut_reuses_single_issued_residue(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.arithmetic.fields import backward_radix
+
+    original = backward_radix.forward_radix_residue
+    calls: list[int] = []
+
+    def counted(
+        source: Fraction,
+        multiplier: int,
+        radix: int,
+        digits: int,
+        *,
+        max_state_bits: int,
+        max_work: int,
+    ) -> backward_radix.ForwardRadixResidue:
+        calls.append(1)
+        return original(
+            source,
+            multiplier,
+            radix,
+            digits,
+            max_state_bits=max_state_bits,
+            max_work=max_work,
+        )
+
+    monkeypatch.setattr(backward_radix, "forward_radix_residue", counted)
+    result = backward_radix.paired_rational_second_cut(
+        Fraction(4, 3),
+        10,
+        3,
+        4,
+        1,
+        max_period=10,
+        max_state_bits=4096,
+        max_work=100_000_000,
+    )
+    assert calls == [1]
+    assert result.first.source.multiplied.digits == 4
+    assert result.endpoint == 12
+    with pytest.raises(ValueError, match="width is not stable"):
+        backward_radix.paired_rational_second_cut(
+            Fraction(1, 3),
+            5,
+            2,
+            1,
+            1,
+            max_period=10,
+            max_state_bits=4096,
+            max_work=100_000_000,
+        )
+
+
+def test_paired_physical_bracket_uses_shared_cf_guard(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.arithmetic.fields import backward_radix
+    from number_compiler.arithmetic.fields.certified_cf_interval import (
+        CFReadoutBudget,
+        read_source_interval,
+    )
+
+    source = backward_radix.PairedRationalCFSource(
+        Fraction(4, 3), 10, 2, 6, 20, 4096, 1_000_000_000
+    )
+    bounds = source.bracket(4)
+    assert bounds == (Fraction(1333, 250), Fraction(2667, 500))
+    budget = CFReadoutBudget(4, 2)
+    result = read_source_interval(source, 4, 2, budget=budget)
+    assert result.coefficients == (5,)
+    assert not result.complete
+    assert (budget.source_digits, budget.coefficients) == (4, 2)
+
+    # The closed upper endpoint is exactly 12; choosing its open side would
+    # authorize a false next reciprocal at an integer boundary.
+    edge = backward_radix.PairedRationalCFSource(
+        Fraction(4, 3), 10, 3, 6, 20, 4096, 1_000_000_000
+    )
+    assert edge.bracket(4)[1] == 12
+    result = read_source_interval(edge, 4, 1, budget=CFReadoutBudget(4, 1))
+    assert result.coefficients == ()
+    assert not result.complete
+    lower_edge = backward_radix.PairedRationalCFSource(
+        Fraction(28, 3), 10, 3, 6, 20, 4096, 1_000_000_000
+    )
+    assert lower_edge.bracket(4)[0] == 213
+    result = read_source_interval(lower_edge, 4, 1, budget=CFReadoutBudget(4, 1))
+    assert result.coefficients == () and not result.complete
+
+    crossing = backward_radix.PairedRationalCFSource(
+        Fraction(55, 7), 10, 3, 6, 20, 4096, 1_000_000_000
+    )
+    assert crossing.bracket(2) == (Fraction(24, 5), Fraction(51, 10))
+    result = read_source_interval(crossing, 2, 1, budget=CFReadoutBudget(2, 1))
+    assert result.coefficients == () and not result.complete
+
+    original = backward_radix.paired_rational_second_cut
+    calls: list[int] = []
+
+    def counted(
+        seed: Fraction,
+        radix: int,
+        multiplier: int,
+        cut: int,
+        precision: int,
+        *,
+        max_period: int,
+        max_state_bits: int,
+        max_work: int,
+    ) -> backward_radix.PairedRationalSecondCut:
+        calls.append(1)
+        return original(
+            seed,
+            radix,
+            multiplier,
+            cut,
+            precision,
+            max_period=max_period,
+            max_state_bits=max_state_bits,
+            max_work=max_work,
+        )
+
+    monkeypatch.setattr(backward_radix, "paired_rational_second_cut", counted)
+    with pytest.raises(ValueError, match="source digit budget"):
+        read_source_interval(source, 4, 1, budget=CFReadoutBudget(3, 1))
+    assert calls == []
+    empty = read_source_interval(source, 4, 0, budget=CFReadoutBudget(0, 0))
+    assert empty.coefficients == () and empty.complete
+    assert calls == []
+    with pytest.raises(ValueError, match="coefficient budget"):
+        read_source_interval(source, 4, 2, budget=CFReadoutBudget(4, 1))
+    assert calls == []
+    with pytest.raises(ValueError, match="paired radix second work cap"):
+        no_work = backward_radix.PairedRationalCFSource(
+            Fraction(4, 3), 10, 2, 6, 20, 4096, 1
+        )
+        read_source_interval(no_work, 4, 1, budget=CFReadoutBudget(4, 1))
+    assert calls == [1]
+
+
+def test_paired_cut_cf_is_not_the_canonical_rational_cli_action(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    import json
+
+    from number_compiler.api.cli import main
+    from number_compiler.arithmetic.fields.backward_radix import PairedRationalCFSource
+    from number_compiler.arithmetic.fields.certified_cf_interval import (
+        CFReadoutBudget,
+        read_source_interval,
+    )
+    from number_compiler.sequences.double_reverse.rational import radix_repeating_pair
+
+    seed = Fraction(1, 7)
+    canonical = radix_repeating_pair(seed, 10, 2, 4096)
+    assert canonical == Fraction(37, 65)
+    cut = PairedRationalCFSource(seed, 10, 2, 12, 10, 4096, 1_000_000_000)
+    lower, upper = cut.bracket(3)
+    assert (lower, upper) == (Fraction(142, 25), Fraction(57, 10))
+    assert canonical < lower
+    result = read_source_interval(cut, 3, 1, budget=CFReadoutBudget(3, 1))
+    assert result.coefficients == (5,) and result.complete
+    assert canonical.numerator // canonical.denominator == 0
+    assert (
+        main(
+            ["2rev10", "--seed", "1/7", "--nth", "2", "--format", "json"],
+            shared_cache=False,
+        )
+        == 0
+    )
+    assert json.loads(capsys.readouterr().out)["value"] == "37/65"
