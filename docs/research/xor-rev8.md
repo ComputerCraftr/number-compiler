@@ -212,7 +212,10 @@ result retains the original octal marker width. Each pair receives a reserved
 work share; exact whole-part divisions for marker transport are separately
 charged. Integer endpoints are returned at the final pair and refused before
 another fixed-marker action. Changed markers and unresolved carry returns
-refuse rather than silently reanchor.
+refuse rather than silently reanchor. If an exactly checked rational source
+returns to a previously checked source, the action can skip complete cycles:
+it reserves each pair's work share and charges the observed marker transport
+for every skipped cycle. It retains one anchor and performs the final action.
 
 ## Checked source and native-query scope
 

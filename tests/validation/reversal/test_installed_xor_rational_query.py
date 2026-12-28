@@ -48,6 +48,12 @@ def test_installed_xor_rational_query_console(
         "1/7x2": [25, 25],
     }
     assert packet["source_divmods"] == (divisions if mode == "native" else {})
+    assert packet["cycle"]["funded"]["next"] == 6
+    assert packet["cycle"]["funded"]["native"] == (6 if mode == "native" else 0)
+    assert packet["cycle"]["funded"]["checks"] >= 6
+    assert packet["cycle"]["refused"]["next"] == 2
+    assert packet["cycle"]["refused"]["native"] == 0
+    assert packet["cycle"]["error"] == "fixed-marker source exceeds work budget"
     for case in packet["cases"]:
         assert case["counts"] == {"native": int(mode == "native"), "checks": 3}
         assert case["off_ns"] > 0 and case["on_ns"] > 0

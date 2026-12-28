@@ -139,3 +139,31 @@ def test_composed_periodic_source_preserves_marker_and_limits() -> None:
         XorRealValue(Fraction(1, 7), 2, max_steps=2).advance_rational(2)
     with pytest.raises(BudgetExhausted, match="marker exceeds state"):
         XorRealValue(Fraction(1, 7), 2, max_state_bits=5).advance_rational(2)
+
+
+def test_periodic_composition_retains_exact_return_and_charges_work(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[Fraction] = []
+    incumbent = XorRealValue.next_rational
+
+    def count(source: XorRealValue) -> Fraction:
+        assert type(source.source) is Fraction
+        calls.append(source.source)
+        return incumbent(source)
+
+    monkeypatch.setattr(XorRealValue, "next_rational", count)
+    value = XorRealValue(Fraction(1, 2), 2, max_steps=120, max_work=1_036_200)
+    assert value.advance_rational(60) == Fraction(5, 32)
+    assert calls == [
+        Fraction(1, 2),
+        Fraction(17, 32),
+        Fraction(5, 8),
+        Fraction(5, 32),
+        Fraction(17, 32),
+        Fraction(5, 8),
+    ]
+    with pytest.raises(BudgetExhausted, match="fixed-marker source exceeds work"):
+        XorRealValue(
+            Fraction(1, 2), 2, max_steps=120, max_work=1_036_199
+        ).advance_rational(60)

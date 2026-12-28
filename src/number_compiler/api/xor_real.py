@@ -156,14 +156,31 @@ class XorRealValue:
 
         original_width = marker(self.source)
         source = self.source
-        for pair in range(pairs):
+        anchor: Fraction | None = None
+        anchor_step = 0
+        anchor_work = 0
+        completed = 0
+        while completed < pairs:
             result = replace(self, source=source, max_work=allocation).next_rational()
-            if pair + 1 == pairs:
+            completed += 1
+            if completed == pairs:
                 return result
             if result.denominator == 1:
                 raise ValueError("periodic XOR composition reached an integer endpoint")
             if marker(result) != original_width:
                 raise ValueError("periodic XOR composition changed the fixed marker")
+            if anchor is None:
+                # Keep one exact source, not a trajectory. A return to it
+                # repeats the same checked action and marker charges.
+                anchor, anchor_step, anchor_work = result, completed, transport_work
+            elif result == anchor:
+                cycle_length = completed - anchor_step
+                cycle_work = anchor_work - transport_work
+                turns = (pairs - completed - 1) // cycle_length
+                charge = turns * cycle_work
+                if turns and charge <= transport_work:
+                    transport_work -= charge
+                    completed += turns * cycle_length
             source = result
         raise AssertionError("validated pair count has no action")
 

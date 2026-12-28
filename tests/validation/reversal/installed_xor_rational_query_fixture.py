@@ -132,7 +132,111 @@ def installed_inventory(mode: str, action: str) -> bool:
     return native
 
 
+def cycle_child(mode: str) -> None:
+    """Measure actual checked returns and native query crossings in one child."""
+    native = installed_inventory(mode, "xor_rational_query_action")
+    compiler = NumberCompiler(shared_cache=False)
+
+    def run(work: int) -> tuple[Fraction | None, dict[str, int], str | None]:
+        counts = {"next": 0, "native": 0, "checks": 0}
+
+        def profile(frame: FrameType, event: str, arg: object) -> None:
+            if event == "call" and frame.f_code.co_name == "next_rational":
+                counts["next"] += 1
+            if event == "call" and frame.f_code.co_name == "check_fixed_marker_witness":
+                counts["checks"] += 1
+            if (
+                event == "c_call"
+                and getattr(arg, "__name__", "") == "xor_rational_query_action"
+            ):
+                counts["native"] += 1
+
+        error: str | None = None
+        result: Fraction | None = None
+        sys.setprofile(profile)
+        try:
+            result = compiler.xor_real(
+                Fraction(1, 2), 2, max_steps=120, max_work=work
+            ).advance_rational(60)
+        except BudgetExhausted as exc:
+            error = str(exc)
+        finally:
+            sys.setprofile(None)
+        return result, counts, error
+
+    value, funded, error = run(1_000_000_000)
+    if value != Fraction(5, 32) or error is not None:
+        raise ValueError("installed rational cycle differs")
+    if (
+        funded["next"] != 6
+        or funded["native"] != 6 * int(native)
+        or funded["checks"] < 6
+    ):
+        raise ValueError("installed rational cycle counters differ")
+    value, refused, error = run(1_036_199)
+    if value is not None or error != "fixed-marker source exceeds work budget":
+        raise ValueError("installed rational cycle first refusal differs")
+    if refused["next"] != 2 or refused["native"] != 0:
+        raise ValueError("installed rational cycle refusal crossed native")
+    print(
+        json.dumps(
+            {"funded": funded, "refused": refused, "error": error}, sort_keys=True
+        )
+    )
+
+
+def cycle_cli_controls(native: bool) -> dict[str, object]:
+    """Check each exact source edge using the public two-step CLI."""
+    for seed, expected in (
+        ("1/2", Fraction(17, 32)),
+        ("17/32", Fraction(5, 8)),
+        ("5/8", Fraction(5, 32)),
+        ("5/32", Fraction(17, 32)),
+    ):
+        command = cli_args(seed)
+        off = run_console(command, False)
+        on = run_console(command, True)
+        trace = run_console(command, True, traced=True)
+        if off[0] != 0 or off[:2] != on[:2] or trace[:2] != on[:2]:
+            raise ValueError("installed cycle edge CLI differs")
+        packet = json.loads(on[1])
+        remainder = expected.numerator
+        digits: list[str] = []
+        for _ in range(24):
+            digit, remainder = divmod(8 * remainder, expected.denominator)
+            digits.append(str(digit))
+        if packet["integer_component"] != "0" or packet["fractional_octal"] != "".join(
+            digits
+        ):
+            raise ValueError("installed cycle edge differs from rational oracle")
+        if json.loads(trace[2].splitlines()[-1]) != {
+            "native": int(native),
+            "checks": 3,
+        }:
+            raise ValueError("installed cycle edge native/check counters differ")
+    refusal = ["xor2rev8", "--seed", "1/2", "--nth", "4", "--format", "json"]
+    off = run_console(refusal, False)
+    on = run_console(refusal, True)
+    trace = run_console(refusal, True, traced=True)
+    if (
+        off[0] != 2
+        or off[:2] != on[:2]
+        or trace[:2] != on[:2]
+        or json.loads(trace[2].splitlines()[-1])["native"] != 0
+    ):
+        raise ValueError("installed cycle CLI first refusal differs")
+    child = run_console(
+        ["native" if native else "pure"], True, traced=True, child="--cycle-child"
+    )
+    if child[0] != 0:
+        raise ValueError("installed cycle API child failed: " + child[2])
+    return cast(dict[str, object], json.loads(child[1]))
+
+
 def main() -> None:
+    if len(sys.argv) == 3 and sys.argv[1] == "--cycle-child":
+        cycle_child(sys.argv[2])
+        return
     if len(sys.argv) > 1 and sys.argv[1] == "--traced-child":
         traced_child(sys.argv[2:])
         return
@@ -238,6 +342,7 @@ def main() -> None:
                 "boundary": cutoff,
                 "cases": records,
                 "source_divmods": divisions,
+                "cycle": cycle_cli_controls(native),
             },
             sort_keys=True,
         )
