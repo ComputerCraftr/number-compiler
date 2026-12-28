@@ -390,39 +390,6 @@ def verify_wheel(
         if not any(Path(cache).rglob("*.pyc")):
             raise ValueError("missing private verification cache")
         _report_stage("private-import-cache:complete")
-        subprocess.run(
-            [
-                str(python),
-                *isolated,
-                str(
-                    repository_root()
-                    / "tests/validation/runtime/collatz_tile_installed_fixture.py"
-                ),
-            ],
-            cwd=work,
-            env=environment,
-            check=True,
-            capture_output=True,
-            text=True,
-        )
-        if extensions:
-            subprocess.run(
-                [
-                    str(python),
-                    *isolated,
-                    str(
-                        repository_root()
-                        / "tests/validation/runtime/installed_extensions_fixture.py"
-                    ),
-                    *extensions,
-                ],
-                cwd=work,
-                env=environment,
-                check=True,
-                capture_output=True,
-                text=True,
-            )
-        _report_stage("installed-oeis:start")
         from devtools.checks.installed_oeis import (
             oeis_installed_reference_cases,
             verify_installed_oeis,
@@ -431,74 +398,73 @@ def verify_wheel(
         oeis_cases = oeis_installed_reference_cases(
             comma_installed_reference_cases(repository_root())
         )
-        verify_installed_oeis(
-            python,
-            isolated,
-            venv,
-            work,
-            environment,
-            oeis_cases,
-        )
-        _report_stage("installed-oeis:complete")
-        _report_stage("installed-smoke:start")
-        smoke = subprocess.run(
-            [
-                str(python),
-                *isolated,
-                str(
-                    repository_root()
-                    / "tests/validation/runtime/installed_distribution_smoke_fixture.py"
-                ),
-            ],
-            cwd=work,
-            env=environment,
-            check=False,
-            capture_output=True,
-            text=True,
-        )
-        if smoke.returncode:
-            print(smoke.stdout, end="")
-            print(smoke.stderr, end="", file=sys.stderr)
-            smoke.check_returncode()
-        _report_stage("installed-smoke:complete")
-        _report_stage("installed-source-cycle:start")
-        fixture = (
-            repository_root()
-            / "tests/validation/runtime/comma_source_cycle_installed_fixture.py"
-        )
-        fixture_arguments = [str(python), *isolated, str(fixture)]
-        if source_cycle_native_export is not None:
-            fixture_arguments.append(
-                str(source_cycle_native_export.resolve(strict=True))
-            )
-        subprocess.run(
-            fixture_arguments,
-            cwd=work,
-            env=environment,
-            check=True,
-            capture_output=True,
-            text=True,
-        )
-        _report_stage("installed-source-cycle:complete")
-        for contract in ("arithmetic", "physical"):
-            _report_stage(f"installed-antihydra-{contract}:start")
-            antihydra_fixture = (
-                repository_root()
-                / "tests/validation/antihydra"
-                / f"antihydra_{contract}_installed_fixture.py"
-            )
-            subprocess.run(
-                [str(python), *isolated, str(antihydra_fixture)],
-                input=json.dumps(oeis_cases["A386792"])
-                if contract == "arithmetic"
-                else None,
+
+        def check_fixture(name: str, *extra: str, payload: str | None = None) -> str:
+            _report_stage(f"installed-{name}:start")
+            fixture = repository_root() / "tests/validation" / (name + ".py")
+            result = subprocess.run(
+                [str(python), *isolated, str(fixture), *extra],
                 cwd=work,
                 env=environment,
-                check=True,
-                capture_output=True,
+                input=payload,
                 text=True,
+                capture_output=True,
             )
-            _report_stage(f"installed-antihydra-{contract}:complete")
+            if result.returncode:
+                print(result.stdout, end="")
+                print(result.stderr, end="", file=sys.stderr)
+                result.check_returncode()
+            _report_stage(f"installed-{name}:complete")
+            return result.stdout
+
+        # These independent readers share only immutable installed files.
+        # Use the same concurrency ceiling as the fresh CLI probes below.
+        with ThreadPoolExecutor(max_workers=3) as readers:
+            smoke_result = readers.submit(
+                check_fixture, "runtime/installed_distribution_smoke_fixture"
+            )
+            arithmetic = readers.submit(
+                check_fixture,
+                "antihydra/antihydra_arithmetic_installed_fixture",
+                payload=json.dumps(oeis_cases["A386792"]),
+            )
+            oeis = readers.submit(
+                verify_installed_oeis,
+                python,
+                isolated,
+                venv,
+                work,
+                environment,
+                oeis_cases,
+            )
+            controls = [
+                readers.submit(check_fixture, "runtime/collatz_tile_installed_fixture"),
+                readers.submit(
+                    check_fixture, "antihydra/antihydra_physical_installed_fixture"
+                ),
+                readers.submit(
+                    check_fixture,
+                    "runtime/comma_source_cycle_installed_fixture",
+                    *(
+                        (str(source_cycle_native_export.resolve(strict=True)),)
+                        if source_cycle_native_export is not None
+                        else ()
+                    ),
+                ),
+            ]
+            if extensions:
+                controls.append(
+                    readers.submit(
+                        check_fixture,
+                        "runtime/installed_extensions_fixture",
+                        *extensions,
+                    )
+                )
+            smoke_output = smoke_result.result()
+            arithmetic.result()
+            oeis.result()
+            for control in controls:
+                control.result()
         _report_stage("installed-cli-contracts:start prime")
         cli = subprocess.run(
             [
@@ -918,7 +884,7 @@ def verify_wheel(
                 *sorted(required_fermat_assets),
                 required_mersenne_certificate,
             ],
-            "smoke": json.loads(smoke.stdout),
+            "smoke": json.loads(smoke_output),
             "cli_value": "2",
             "cli_m11_factor": 23,
             "family_first_contract_cases": len(commands),
