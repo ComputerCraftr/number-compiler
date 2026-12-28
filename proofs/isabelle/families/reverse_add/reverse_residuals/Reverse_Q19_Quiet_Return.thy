@@ -45,10 +45,10 @@ proof -
     using t3 by (simp add: carry_out_def domain_def)
   have left4: "carry_out False (take 4 source) = False"
     using t4 by (simp add: carry_out_def domain_def)
-  have eq1: "Suc (1::nat) = 2" by arith
-  have eq2: "Suc (2::nat) = 3" by arith
-  have eq3: "Suc (3::nat) = 4" by arith
-  have eq4: "Suc (4::nat) = 5" by arith
+  have eq1: "Suc (1::nat) = 2" by simp
+  have eq2: "Suc (2::nat) = 3" by simp
+  have eq3: "Suc (3::nat) = 4" by simp
+  have eq4: "Suc (4::nat) = 5" by simp
   have rr1: "carry_out False (rev (drop (Suc 1) source)) = False" using right2 by (simp only: eq1)
   have rr2: "carry_out False (rev (drop (Suc 2) source)) = False" using right3 by (simp only: eq2)
   have rr3: "carry_out False (rev (drop (Suc 3) source)) = False" using right4 by (simp only: eq3)

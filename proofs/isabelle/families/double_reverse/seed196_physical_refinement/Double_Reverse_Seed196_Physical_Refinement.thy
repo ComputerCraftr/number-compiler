@@ -214,7 +214,7 @@ lemma seed196_four_physical_digit:
     (2 * (rev ((reflected_physical_word 2 ^^ j) (seed196_152_row k))) ! i +
       t_carry ((rev ((reflected_physical_word 2 ^^ j) (seed196_152_row k))) ! (i-1))) mod 10"
 proof -
-  have tick: "j + (3016 + 4*k) = 3016 + 4*k + j" by arith
+  have tick: "j + (3016 + 4*k) = 3016 + 4*k + j" by (rule add.commute)
   have decimal: "reflected_decimal ((reflected_physical_word 2 ^^ j) (seed196_152_row k))"
     unfolding seed196_152_row_def using seed196_physical_decimal[of "3016+4*k+j"]
     by (simp only: tick[symmetric] funpow_add comp_apply)

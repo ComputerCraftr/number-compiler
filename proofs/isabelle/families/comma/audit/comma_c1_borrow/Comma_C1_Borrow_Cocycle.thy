@@ -80,7 +80,7 @@ proof -
   have input: "xB + 100 * b = xA + delta"
     using comma_c1_suffix_delta_borrow[OF xa xb]
     by (simp only: b_def delta_def)
-  have scale100: "100 * b = 10 * (10 * b)" by arith
+  have scale100: "100 * b = 10 * (10 * b)" by (simp add: mult.assoc[symmetric])
   have m100: "(100 * b) mod 10 = 0"
     by (simp only: scale100 mod_mult_self1_is_0)
   have mleft: "(xB + 100 * b) mod 10 = xB mod 10"

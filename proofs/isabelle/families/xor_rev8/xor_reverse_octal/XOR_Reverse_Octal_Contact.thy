@@ -111,9 +111,9 @@ lemma xor_contact_legal_is_checked:
   shows "xs \<in> set xor_contact_windows"
 proof -
   have len: "length xs = 5" using assms unfolding xor_contact_legal_def by blast
-  have two: "(2::nat) = Suc (Suc 0)" by arith
-  have three: "(3::nat) = Suc (Suc (Suc 0))" by arith
-  have four: "(4::nat) = Suc (Suc (Suc (Suc 0)))" by arith
+  have two: "(2::nat) = Suc (Suc 0)" by simp
+  have three: "(3::nat) = Suc (Suc (Suc 0))" by simp
+  have four: "(4::nat) = Suc (Suc (Suc (Suc 0)))" by simp
   have xs: "xs = [xs ! 0, xs ! 1, xs ! 2, xs ! 3, xs ! 4]"
     using map_nth[of xs] len unfolding two three four by (simp add: upt_rec)
   define a where "a = xs ! 0"

@@ -120,7 +120,7 @@ lemma atan_next_guard_exit:
   assumes q: "0 < q" and stop: "scale div (q*q) < q^(2*i+1)"
   shows "scale < atan_divisor q (Suc i)"
 proof -
-  have exponent: "2*Suc i+1 = (2*i+1)+2" by arith
+  have exponent: "2*Suc i+1 = (2*i+1)+2" by (simp add: algebra_simps)
   have next_power: "q^(2*Suc i+1) = q^(2*i+1) * (q*q)"
     by (simp add: exponent power_add power2_eq_square)
   show ?thesis using atan_power_guard[OF q stop, of "Suc i"]

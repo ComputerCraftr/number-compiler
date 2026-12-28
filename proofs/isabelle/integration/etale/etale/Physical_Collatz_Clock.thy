@@ -153,7 +153,7 @@ corollary physical_odd_count_double:
     physical_odd_count n x +
       physical_odd_count n ((physical_next ^^ n) x)"
 proof -
-  have twice: "2*n = n+n" by arith
+  have twice: "2*n = n+n" by (simp only: mult_2)
   show ?thesis unfolding twice by (rule physical_odd_count_append)
 qed
 
@@ -162,7 +162,7 @@ corollary physical_matrix_double:
     skew_then (physical_matrix n x)
       (physical_matrix n ((physical_next ^^ n) x))"
 proof -
-  have twice: "2*n = n+n" by arith
+  have twice: "2*n = n+n" by (simp only: mult_2)
   show ?thesis unfolding twice by (rule physical_matrix_append)
 qed
 
@@ -205,7 +205,7 @@ corollary physical_slope_double:
   "physical_slope (2*n) x =
     physical_slope n x * physical_slope n ((physical_next ^^ n) x)"
 proof -
-  have twice: "2*n = n+n" by arith
+  have twice: "2*n = n+n" by (simp only: mult_2)
   show ?thesis unfolding twice by (rule physical_slope_append)
 qed
 

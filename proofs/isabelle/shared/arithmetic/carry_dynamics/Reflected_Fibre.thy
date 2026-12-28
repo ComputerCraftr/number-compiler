@@ -110,7 +110,7 @@ proof (induction k rule: less_induct)
     have lift: "(f ^^ (j+4)) x = (f ^^ (j+2)) x"
       by (simp only: funpow_add o_apply four)
     have a: "2+k=j+4" using k by arith
-    have b: "j+2=2+j" by arith
+    have b: "j+2=2+j" by (rule add.commute)
     have c: "k mod 2=j mod 2" by (simp add: k)
     have ih: "(f^^(2+j)) x=(f^^(2+j mod 2)) x" by (rule less.IH; use k in arith)
     show ?thesis by (simp only: a lift b ih c)

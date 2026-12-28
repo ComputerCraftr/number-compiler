@@ -106,7 +106,7 @@ proof -
       comma_chart_coordinates p (germ_target A)"
     and guardsA: "list_all (\<lambda>g. comma_guard_holds g
       (comma_chart_coordinates p (germ_source A))) (germ_guards A)"
-    using left unfolding comma_weighted_germ_source_refines_def by blast+
+    using left unfolding comma_weighted_germ_source_refines_def by simp_all
   have pathB: "comma_round_weighted_prefix p r (germ_controls B)
     (germ_target A) (germ_target B) (comma_weight_evaluate p (germ_weight B))"
     and chartB: "comma_chart_apply (germ_chart B) (comma_chart_coordinates p (germ_target A))=

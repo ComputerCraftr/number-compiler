@@ -110,11 +110,11 @@ theorem reverse_add_completed_pair_successor:
     reverse_add_pair_term ss + reverse_add_pair_reverse ss"
 proof -
   have bounded: "\<forall>s\<in>set ss. s \<le> 18"
-    using valid unfolding valid_pair_def by blast
+    using valid by (simp add: valid_pair_def)
   have next_valid: "valid_pair (step ss)"
     using valid by (rule valid_pair_successor)
   have next_bounded: "\<forall>s\<in>set (step ss). s \<le> 18"
-    using next_valid unfolding valid_pair_def by blast
+    using next_valid by (simp add: valid_pair_def)
   have digits_source: "decimal_list_value (digits ss) =
       decimal_list_value ss"
     by (rule digits_preserve_decimal_value[OF bounded])

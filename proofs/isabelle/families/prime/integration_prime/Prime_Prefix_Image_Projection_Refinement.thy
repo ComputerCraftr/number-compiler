@@ -234,7 +234,7 @@ corollary ordered_cyclotomic_four_factor_packet_bounded:
   assumes "length suffix \<le> 4"
   shows "length (ordered_cyclotomic_divisor_terms (rev suffix)) \<le> 16"
 proof -
-  have base_ge_one: "(1::nat) \<le> 2" by arith
+  have base_ge_one: "(1::nat) \<le> 2" by simp
   have power_bound: "(2::nat) ^ length suffix \<le> 2 ^ 4"
     by (rule power_increasing[OF assms base_ge_one])
   have term_count:

@@ -407,11 +407,11 @@ lemma reverse_add_pair_term_even_source_width_mod11:
   shows "reverse_add_pair_term ss mod 11 = 0"
 proof -
   have bounded: "\<forall>s\<in>set ss. s \<le> 18"
-    using valid unfolding valid_pair_def by blast
+    using valid by (simp add: valid_pair_def)
   have represented: "decimal_list_value (digits ss) = decimal_list_value ss"
     by (rule digits_preserve_decimal_value[OF bounded])
   have palindrome: "rev ss = ss"
-    using valid unfolding valid_pair_def by blast
+    using valid by (simp add: valid_pair_def)
   let ?r = "decimal_list_value ss mod 11"
   have reverse_value: "decimal_list_value (rev ss) mod 11 = (10 * decimal_list_value ss) mod 11"
     using decimal_list_value_reverse_mod11[of ss] even_width by simp

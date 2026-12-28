@@ -43,7 +43,7 @@ theorem normalize_at_every_seam:
   "normalize ((step ^^ (m+n)) x) =
     (normalized_step ^^ n) (normalize ((step ^^ m) x))"
 proof -
-  have swap: "m+n = n+m" by arith
+  have swap: "m+n = n+m" by (rule add.commute)
   show ?thesis by (subst swap)
     (simp only: quotient_jump funpow_add comp_apply)
 qed

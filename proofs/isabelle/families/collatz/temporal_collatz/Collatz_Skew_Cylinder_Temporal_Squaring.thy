@@ -943,7 +943,7 @@ proof -
   have endpoint: "collatz_guarded_normalized_word_endpoint (replicate n True) source =
       (physical_collatz ^^ (n+n)) source"
     using exact by simp
-  have clock: "2*n = n+n" by arith
+  have clock: "2*n = n+n" by (simp only: mult_2)
   show ?thesis
     by (subst clock) (intro conjI; fact)
 qed

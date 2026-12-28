@@ -394,7 +394,7 @@ lemma comma_decimal_high_mod10 [simp]:
   fixes H x :: nat
   shows "(100 * H + x) mod 10 = x mod 10"
 proof -
-  have scaled: "100 * H = 10 * (10 * H)" by arith
+  have scaled: "100 * H = 10 * (10 * H)" by (simp add: mult.assoc[symmetric])
   have high_multiple: "(100 * H) mod 10 = 0"
     by (simp only: scaled mod_mult_self1_is_0)
   have "(100 * H + x) mod 10 =

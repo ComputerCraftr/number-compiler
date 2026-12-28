@@ -77,7 +77,7 @@ lemma seed97_sample_physical:
   "seed97_sample k j = rail_digit False 400
     ((reflected_physical_word 2 ^^ (10644+4*k+j)) [7,9]) (10644+4*k+j)"
 proof -
-  have tick: "10644+4*k+j = j+(10644+4*k)" by arith
+  have tick: "10644+4*k+j = j+(10644+4*k)" by (rule add.commute)
   show ?thesis unfolding seed97_sample_def seed97_row_def rail_digit_def
     by (simp only: tick funpow_add comp_apply, simp)
 qed

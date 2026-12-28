@@ -16,7 +16,7 @@ proof -
     case 0 then show ?case by simp
   next
     case (Suc q)
-    have plus: "r+192*Suc q = (r+192*q)+192" by arith
+    have plus: "r+192*Suc q = (r+192*q)+192" by (simp only: mult_Suc_right add.assoc)
     show ?case by (simp only: plus period Suc.IH)
   qed
   have split: "n = n mod 192 + 192*(n div 192)"

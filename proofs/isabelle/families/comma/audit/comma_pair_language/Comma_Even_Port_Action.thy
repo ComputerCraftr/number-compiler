@@ -50,7 +50,7 @@ proof -
   have step: "comma_port_action_power 5 (2*(Suc k)) s=
     comma_port_action_power 5 2 (comma_port_action_power 5 (2*k) s)" for k s
   proof -
-    have index: "2*(Suc k)=2+2*k" by arith
+    have index: "2*(Suc k)=2+2*k" by (simp only: mult_Suc_right add.commute)
     show ?thesis by (simp only: index comma_port_action_power_def funpow_add comp_apply)
   qed
   have both: "comma_port_action_power 5 (2*n) (d,w)=(d,w+n*(2*d+6)) \<and>

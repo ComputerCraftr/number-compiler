@@ -44,7 +44,7 @@ proof -
   proof -
     have a: "Suc i \<le> length xs" and b: "i \<le> length xs"
       using ix len by (simp_all add: len; arith)+
-    have shift: "Suc i + 3 = i + 4" by arith
+    have shift: "Suc i + 3 = i + 4" by simp
     have c: "(3::nat) < 4" by simp
     show ?thesis by (simp only: nth_take[OF c]
        nth_drop[OF a] nth_drop[OF b] shift)

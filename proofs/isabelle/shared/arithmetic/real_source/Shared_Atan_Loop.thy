@@ -30,7 +30,7 @@ proof -
       (if even i then upper + int (atan_ceiling scale (power * (2*i+1)))
        else upper - int (scale div (power * (2*i+1))))"
     using upper by (simp add: atan_signed_upper_def sum.lessThan_Suc divisor)
-  have exponent: "2*Suc i+1 = (2*i+1)+2" by arith
+  have exponent: "2*Suc i+1 = (2*i+1)+2" by (simp add: algebra_simps)
   show "q^(2*Suc i+1) = power * (q*q)"
     using power by (simp add: exponent power_add power2_eq_square)
 qed

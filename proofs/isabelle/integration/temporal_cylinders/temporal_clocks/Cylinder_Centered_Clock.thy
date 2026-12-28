@@ -212,9 +212,9 @@ lemma centered_first_reset:
       centered_reset_sign d"
 proof -
   have neutral: "\<forall>i<h. r i = 0"
-    using factor unfolding centered_factorization_def by blast
+    using factor by (simp add: centered_factorization_def)
   have at: "r h = d"
-    using factor unfolding centered_factorization_def by blast
+    using factor by (simp add: centered_factorization_def)
   have reset: "centered_signed_run r c h = c"
     using centered_signed_run_neutral[OF neutral incoming] .
   show ?thesis

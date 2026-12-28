@@ -50,7 +50,7 @@ corollary reverse_word_poly_repeat_double:
       z^(n * length xs) *
         reverse_word_poly (map int (residue_repeat_word xs n)) z"
 proof -
-  have twice: "2*n = n+n" by arith
+  have twice: "2*n = n+n" by (simp only: mult_2)
   show ?thesis unfolding twice by (rule reverse_word_poly_repeat_add)
 qed
 

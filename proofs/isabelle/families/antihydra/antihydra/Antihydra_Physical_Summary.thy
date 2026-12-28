@@ -103,10 +103,10 @@ proof -
   have left: "ah_left c = 201" and right: "ah_right c = 218"
     using head clocks by linarith+
   have control: "ah_control c = StateE" and live: "\<not> ah_halted c"
-    using sec unfolding ah_section_def by blast+
+    using sec unfolding ah_section_def by simp_all
   have tape0: "ah_ones c = {i. -7 - int (6::nat) \<le> i \<and> i < -7} \<union>
       {i. -7 < i \<and> i \<le> -7 + int (23::nat)}"
-    using sec unfolding ah_section_def by blast
+    using sec unfolding ah_section_def by simp
   have tape_intervals: "{i::int. -7 - int (6::nat) \<le> i \<and> i < -7} \<union>
       {i. -7 < i \<and> i \<le> -7 + int (23::nat)} =
       {i. -13 \<le> i \<and> i \<le> -8} \<union>

@@ -360,7 +360,7 @@ proof (induction k)
 next
   case (Suc k)
   have prior_positive: "0<n+180*k" using positive by arith
-  have exponent: "n+180*Suc k=(n+180*k)+180" by arith
+  have exponent: "n+180*Suc k=(n+180*k)+180" by (simp only: mult_Suc_right add.assoc)
   have shift:
     "comma_port_temporal_iterate f ((n+180*k)+180) d=
       comma_port_temporal_iterate f (n+180*k) d"

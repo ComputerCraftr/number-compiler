@@ -398,8 +398,10 @@ proof -
       else if s 1=1 then 5*(s 2 mod 2)+s 3 div 2 else 5*(s 1 mod 2)+s 2 div 2"
   have b: "five_point_border (s 0) (s 1)" using border by (simp only: s_def)
   have choice: "s 0=5 \<or> s 0=0" using b by (auto simp: five_point_border_def)
+  have two: "Suc (Suc 0) = (2::nat)" by (rule numeral_2_eq_2[symmetric])
   have arithmetic: "(5::nat) div Suc (Suc 0) = Suc (Suc 0)"
-    "(5::nat) mod Suc (Suc 0) = Suc 0" "Suc (Suc (Suc 0)) = 3" by presburger+
+    "(5::nat) mod Suc (Suc 0) = Suc 0" "Suc (Suc (Suc 0)) = 3"
+    by (simp only: two; simp)+
   have u: "reflected_E_digit 5 s (?t+0) = ?u" and
     v: "reflected_E_digit 5 s (?t+1) = ?v"
     using choice

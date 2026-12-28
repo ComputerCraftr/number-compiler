@@ -325,7 +325,7 @@ next
       using period by simp
     finally show ?thesis .
   qed
-  have exponent: "50 * Suc k = 50 * k + 50" by arith
+  have exponent: "50 * Suc k = 50 * k + 50" by (simp only: mult_Suc_right add.commute)
   show ?case using step Suc.IH exponent by (simp add: add.commute)
 qed
 
@@ -362,7 +362,7 @@ next
     by (rule comma_c1_iter_period50[OF admitted])
   have iterate: "comma_c1_iter (50 * k) C = C"
     by (rule comma_c1_iter_multiple50[OF period])
-  have split: "50 * Suc k = 50 * k + 50" by arith
+  have split: "50 * Suc k = 50 * k + 50" by (simp only: mult_Suc_right add.commute)
   have cocycle:
     "comma_c1_count C (50 * k + 50) =
       comma_c1_count C (50 * k) +

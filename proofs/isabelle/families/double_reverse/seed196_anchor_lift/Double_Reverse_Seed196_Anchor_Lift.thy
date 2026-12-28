@@ -43,7 +43,7 @@ proof -
     have fit_i: "i \<le> length xs" and fit_next: "Suc i \<le> length xs"
       using len ix by arith+
     have three: "(3::nat) < 4" by simp
-    have shift: "Suc i + 3 = i+4" by arith
+    have shift: "Suc i + 3 = i+4" by simp
     have four_minus_one: "(4::nat) - 1 = 3" by simp
     have last: "last ?v = xs ! (i+4)"
       by (simp only: last_conv_nth[OF right_ne] tail_len four_minus_one

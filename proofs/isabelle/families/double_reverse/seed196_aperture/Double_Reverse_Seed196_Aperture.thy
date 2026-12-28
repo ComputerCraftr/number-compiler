@@ -64,7 +64,7 @@ lemma seed196_152_sample_physical:
   "seed196_152_sample k j = rail_digit True 152
     ((reflected_physical_word 2 ^^ (3016+4*k+j)) [6,9,1]) (3016+4*k+j)"
 proof -
-  have tick: "3016+4*k+j = j+(3016+4*k)" by arith
+  have tick: "3016+4*k+j = j+(3016+4*k)" by (rule add.commute)
   show ?thesis unfolding seed196_152_sample_def seed196_152_row_def rail_digit_def
     by (simp only: tick funpow_add comp_apply, simp)
 qed

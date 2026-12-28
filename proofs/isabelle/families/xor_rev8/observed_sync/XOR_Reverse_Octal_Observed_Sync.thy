@@ -110,7 +110,7 @@ lemma octal_issuer_shifted_sync_runs:
     octal_carry_run m (\<lambda>j. octal_source_digit x (offset+j)) (incoming_carry w) n"
 proof -
   have bound: "offset+n \<le> length (fraction_msd w)"
-    using checked unfolding octal_issuer_shifted_sync_def by blast
+    using checked by (simp add: octal_issuer_shifted_sync_def)
   have prefix: "\<And>j. j<n \<Longrightarrow> fraction_msd w ! (offset+j) = octal_source_digit x (offset+j)"
     using digits bound unfolding octal_issuer_source_digits_def by auto
   have first: "octal_carry_run m (\<lambda>j. fraction_msd w ! (offset+j))
