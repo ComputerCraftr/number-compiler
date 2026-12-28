@@ -527,6 +527,7 @@ def _validate_python(
     artifact_paths = [
         directory / "quality-request.json",
         directory / "quality-workers" / "outcomes.json",
+        directory / "pyright-bundled-verify.log",
         pyright_path,
         directory / "package" / "checks" / "package_release" / "verification.json",
         directory
