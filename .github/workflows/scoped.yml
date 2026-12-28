@@ -27,43 +27,10 @@ jobs:
         with:
           python-version: "3.14"
       - name: Check pinned tooling and the actual push boundary
-        shell: bash
-        run: |
-          test "$(git rev-parse HEAD)" = "$TIP"
-          test "$(git -C verified_tooling rev-parse HEAD)" = "$(git rev-parse HEAD:verified_tooling)"
-          test -z "$(git -C verified_tooling status --porcelain)"
-          python -B -m devtools.maintenance.commit_policy check "$BASE" "$TIP"
+        run: python -B -m devtools.maintenance.scoped_ci preflight "$BASE" "$TIP"
       - name: Install locked Linux tools
         run: |
           python -B -m pip install --no-compile -r devtools/typing/constraints-py314-linux-x86_64.txt
           npm ci --prefix devtools/typing --ignore-scripts --no-audit --no-fund
       - name: Check changed Python and scoped source tests
-        shell: bash
-        run: |
-          set -euo pipefail
-          python -B -c 'from pathlib import Path; from devtools.checks.toolchain_policy import quality_toolchain_violations; errors = quality_toolchain_violations(Path.cwd()); raise SystemExit("\n".join(errors) if errors else 0)'
-          git diff --name-only -z --no-renames --diff-filter=AM "$BASE" "$TIP" -- '*.py' '*.pyi' > "$RUNNER_TEMP/python-paths"
-          paths=()
-          while IFS= read -r -d '' path; do paths+=("./$path"); done < "$RUNNER_TEMP/python-paths"
-          if (( ${#paths[@]} )); then
-            python -B -m ruff format --check -- "${paths[@]}"
-            python -B -m ruff check -- "${paths[@]}"
-            python -B -m mypy --strict -- "${paths[@]}"
-            devtools/typing/node_modules/.bin/pyright --project pyproject.toml "${paths[@]}"
-          fi
-          selectors=(--select tests/repository/test_strong_components.py)
-          if ! git diff --quiet "$BASE" "$TIP" -- docs README.md; then
-            python -B -m devtools.checks.docs_index
-            selectors+=(--select tests/repository/test_docs_index.py)
-          fi
-          if ! git diff --quiet "$BASE" "$TIP" -- src tests/api; then
-            selectors+=(--select tests/api/test_marked_tick_admission.py)
-          fi
-          if ! git diff --quiet "$BASE" "$TIP" -- devtools tests/repository verified_tooling .github; then
-            selectors+=(--select tests/repository/test_quality_failfast.py --select tests/repository/test_isabelle_format_snapshot.py)
-          fi
-          if ! git diff --quiet "$BASE" "$TIP" -- proofs/isabelle; then
-            python -B -m devtools.checks.isabelle_proof_index --release-summary-json "$RUNNER_TEMP/proofs.json"
-            selectors+=(--select tests/repository/test_isabelle_proof_index.py)
-          fi
-          python -B -m devtools.checks.release --suite unit --output-dir "$RUNNER_TEMP/nc-unit" "${selectors[@]}"
+        run: python -B -m devtools.maintenance.scoped_ci run "$BASE" "$TIP"
