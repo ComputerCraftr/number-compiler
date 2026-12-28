@@ -28,6 +28,23 @@ The [retention guide](../../development-retention.md) owns the current commands;
 the failed-build path now checks source pins, prior receipts and live use
 without rebuilding or smoke-testing retired wheels (`3de8b8d5e`).
 
+## Disposable output and historical evidence
+
+The runner now drops confirmed empty logs and suppresses staging bytecode
+(`13921e240`). Superseded private staging requires evidence of completed
+package checks and a reference check (`29bdca97d`). The grouped environment
+pass (`0e04f3fee`) removed six inactive environments containing 21,643
+entries and accounting for 351,498,240 allocated bytes. Linked or reusable
+environments remained protected.
+
+## Published source checks
+
+The [first hosted push](https://github.com/ComputerCraftr/number-compiler/actions/runs/52208821512)
+checked the actual main range, pinned tooling checkout and scoped tests
+(`3e367e08c`). The separate installed qualification for `69f0750db`
+covered 405 focused checks and 18,736 aggregate tests. Hosted source
+checks do not certify wheels or Isabelle sessions.
+
 ## Established results
 
 A historical retirement result is non-acceptance evidence. Preserve designated

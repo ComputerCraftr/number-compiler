@@ -30,6 +30,19 @@ perpetual-return result. Shared finite periodic H response and native window
 composition remain conditional on their checked seams (`7cd73ad28`,
 `dadd77c06`).
 
+## Ordered reads and the zero fringe
+
+The forward power-of-five CF path applies authenticated tiles in digit order
+to the full selected suffix (`1aaeced8f`). A finite suffix alone cannot
+identify an absolute exponent.
+
+The installed five-reverse test reached 400 ticks with 401 cleared cells.
+The units request still uses the physical fringe (`8fb9eca15`). In the
+opt-in zero-fringe control, the native wheel made one splice and visited
+14,656 edge cells. The pure wheel made no native splice (`69f0750db`).
+These counters measure a particular source and demand. They give no
+general bound on temporal work.
+
 ## Established results
 
 These routes retain source, budget and ordered-seam checks; unsupported demands

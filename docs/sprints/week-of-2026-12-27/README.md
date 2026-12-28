@@ -10,8 +10,8 @@ Period: 2026-12-27 through 2027-01-02 (Sunday–Saturday).
 | Topic | Records |
 | --- | ---: |
 | [Proof obligations and checked source transport](proof-debt.md) | 2 |
-| [Retention and release evidence](retention-and-release.md) | 2 |
-| [Source actions and native routes](source-and-native.md) | 2 |
+| [Retention and release evidence](retention-and-release.md) | 4 |
+| [Source actions and native routes](source-and-native.md) | 3 |
 <!-- sprint-topics:end -->
 
 ## Provenance
