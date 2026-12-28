@@ -11,8 +11,8 @@ There are no path allowlists, suppressions or historical clone baselines.
 from __future__ import annotations
 
 import ast
-import hashlib
 import json
+import re
 from collections import deque
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -26,6 +26,11 @@ from devtools.checks.clone_shapes import (
     CloneSite,
     default_import_laziness,
     structural_shape_hashes,
+)
+from verified_tooling.source_ast.clone_policy import (
+    CallableRecord,
+    build_callable,
+    group_candidates,
 )
 
 MIN_CLONE_NODES = 24
@@ -766,25 +771,16 @@ def canonical_tokens(tokens: Sequence[str]) -> bytes:
     return json.dumps(tokens, ensure_ascii=True, separators=(",", ":")).encode("ascii")
 
 
-def _canonical_candidate(
-    candidate: _Candidate, collision_bindings: dict[ast.Module, Bindings]
-) -> bytes:
-    if candidate.function is None or candidate.tree is None:
-        raise AssertionError("singleton candidate lost its AST locator")
-    bindings = collision_bindings.get(candidate.tree)
-    if bindings is None:
-        bindings = Bindings(candidate.tree)
-        collision_bindings[candidate.tree] = bindings
-    tokens, _nodes, _statements, _operations = function_tokens(
-        candidate.body, bindings, candidate.function
-    )
-    return canonical_tokens(tokens)
+def line_offsets(raw: bytes) -> tuple[int, ...]:
+    """Map AST physical lines to original byte offsets, including CRLF."""
+    return (0, *(match.end() for match in re.finditer(rb"\r\n?|\n", raw)))
 
 
 def duplicate_bodies(
     root: Path,
     parsed_sources: Mapping[Path, ast.Module],
     *,
+    offsets: Mapping[Path, tuple[int, ...]] | None = None,
     profile_callback: Callable[[Mapping[str, int]], None] | None = None,
 ) -> tuple[tuple[CloneSite, ...], ...]:
     """Report substantial bound-name-equivalent Python bodies and logic blocks.
@@ -793,8 +789,8 @@ def duplicate_bodies(
     covered by a larger duplicate are suppressed, never the larger violation.
     """
     shape_groups: dict[tuple[int, ...], _Candidate | list[_Candidate]] = {}
-    groups: dict[bytes, list[_Candidate]] = {}
-    collision_bindings: dict[ast.Module, Bindings] = {}
+    records: list[CallableRecord] = []
+    sites_by_id: dict[str, tuple[int, CloneSite]] = {}
     profile_counts = (
         {
             "modules": 0,
@@ -803,7 +799,7 @@ def duplicate_bodies(
             "candidate_bodies": 0,
             "tokenized_bodies": 0,
             "eligible_bodies": 0,
-            "digest_matches": 0,
+            "exact_matches": 0,
         }
         if profile_callback is not None
         else None
@@ -876,7 +872,7 @@ def duplicate_bodies(
                     if isinstance(function, ast.Lambda)
                     else tuple(node_shapes[node] for node in body)
                 )
-                candidate = _Candidate(site, None, 0, body, function, tree)
+                candidate = _Candidate(site, body, function, tree)
                 previous = shape_groups.get(shape)
                 if previous is None:
                     shape_groups[shape] = candidate
@@ -904,6 +900,12 @@ def duplicate_bodies(
         )
         profile_callback(dict(profile_counts))
     for tree, candidates in shared_shapes.items():
+        source_path = root / candidates[0].site.path
+        starts = (
+            offsets[source_path]
+            if offsets is not None
+            else line_offsets(source_path.read_bytes())
+        )
         (
             _nodes,
             _all_children,
@@ -938,55 +940,51 @@ def duplicate_bodies(
                 continue
             if profile_counts is not None:
                 profile_counts["eligible_bodies"] += 1
-            candidate.size = node_count
-            canonical = canonical_tokens(tokens)
-            digest = hashlib.sha256(canonical).digest()
-            exact_candidates = groups.get(digest)
-            if exact_candidates is None:
-                groups[digest] = [candidate]
-            else:
-                if profile_counts is not None:
-                    profile_counts["digest_matches"] += 1
-                collision_bindings.setdefault(tree, bindings)
-                if len(exact_candidates) == 1 and exact_candidates[0].canonical is None:
-                    first = exact_candidates[0]
-                    first.canonical = _canonical_candidate(first, collision_bindings)
-                    first.body = ()
-                    first.function = None
-                    first.tree = None
-                candidate.canonical = canonical
-                exact_candidates.append(candidate)
-            del tokens
+            site = candidate.site
+            start = starts[site.line - 1] + site.column
+            end = starts[site.end_line - 1] + site.end_column
+            identity = f"{site.path}:{start}:{end}:{candidate_function.lineno}:{candidate_function.col_offset}"
+            sites_by_id[identity] = (node_count, site)
+            # Compare suites across files, including lambdas and nested windows.
+            # The token stream retains parameter roles, free names and call targets.
+            records.append(
+                build_callable(
+                    identity=identity,
+                    language="python",
+                    adapter="nc-binding-tokens",
+                    adapter_version="1",
+                    source_path=site.path,
+                    qualified_name=site.function,
+                    start_byte=start,
+                    end_byte=end,
+                    scope_key="repository",
+                    configuration=(),
+                    signature="body",
+                    body=canonical_tokens(tokens).decode("ascii"),
+                    normalization="alpha",
+                )
+            )
     reports: list[tuple[CloneSite, ...]] = []
     covered: dict[str, list[tuple[tuple[int, int], tuple[int, int]]]] = {}
-    # Keep compact, unambiguously serialized tokens for exact collision checks.
-    # Projections are function-local. Singleton AST locators and collision-only
-    # lexical maps remain invocation-local until exact grouping completes.
-    for candidates in sorted(groups.values(), key=lambda group: -group[0].size):
-        if len(candidates) < 2:
+    groups = group_candidates(records)
+    for group in sorted(groups, key=lambda g: -sites_by_id[g.records[0].identity][0]):
+        sites = [sites_by_id[record.identity][1] for record in group.records]
+        if profile_counts is not None:
+            profile_counts["exact_matches"] += len(sites) - 1
+        if all(
+            any(
+                first <= (site.line, site.column)
+                and last >= (site.end_line, site.end_column)
+                for first, last in covered.get(site.path, ())
+            )
+            for site in sites
+        ):
             continue
-        exact: dict[bytes, list[CloneSite]] = {}
-        for candidate in candidates:
-            if candidate.canonical is None:
-                raise AssertionError("digest singleton entered a collision group")
-            exact.setdefault(candidate.canonical, []).append(candidate.site)
-        for sites in exact.values():
-            if len(sites) < 2:
-                continue
-            if all(
-                any(
-                    first <= (site.line, site.column)
-                    and last >= (site.end_line, site.end_column)
-                    for first, last in covered.get(site.path, ())
-                )
-                for site in sites
-            ):
-                continue
-            reports.append(tuple(sorted(sites)))
-            for site in sites:
-                covered.setdefault(site.path, []).append(
-                    ((site.line, site.column), (site.end_line, site.end_column))
-                )
+        reports.append(tuple(sorted(sites)))
+        for site in sites:
+            covered.setdefault(site.path, []).append(
+                ((site.line, site.column), (site.end_line, site.end_column))
+            )
     result = tuple(sorted(reports))
     if profile_callback is not None and profile_counts is not None:
         profile_counts["duplicate_groups"] = len(result)

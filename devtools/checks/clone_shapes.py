@@ -21,8 +21,6 @@ class CloneSite:
 @dataclass
 class CloneCandidate:
     site: CloneSite
-    canonical: bytes | None
-    size: int
     body: Sequence[ast.stmt] = ()
     function: ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda | None = None
     tree: ast.Module | None = None

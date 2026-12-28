@@ -21,8 +21,9 @@ from number_compiler.kernels._native_build import (
     NATIVE_HEADER_SUFFIXES,
     NATIVE_SOURCE_SUFFIXES,
 )
+from verified_tooling.source_ast.structural_catalog import Limits, physical_lines
 
-MAX_SOURCE_LINES = 1000
+MAX_SOURCE_LINES = Limits().file_lines
 # Isabelle theories are authored source and share the physical line cap.  The
 # Python call-graph checker remains intentionally limited to Python modules.
 SOURCE_SUFFIXES = (
@@ -114,42 +115,46 @@ class _PolicySnapshot:
     authored_files: tuple[Path, ...]
     source_line_counts: dict[Path, int]
     parsed_python: dict[Path, ast.Module]
+    python_offsets: dict[Path, tuple[int, ...]]
+    wildcard_imports: tuple[str, ...]
 
 
 def _policy_snapshot(root: Path) -> _PolicySnapshot:
     """Read and parse one authored-source snapshot for aggregate policy checks."""
+    from devtools.checks.python_clones import line_offsets
     from verified_tooling.source_ast.python_source import parse_source
+    from verified_tooling.source_ast.python_structure import inspect_parsed
 
+    wildcards: list[str] = []
     files = source_discovery.authored_files(root)
+    offsets: dict[Path, tuple[int, ...]] = {}
     counts: dict[Path, int] = {}
     parsed: dict[Path, ast.Module] = {}
     for path in files:
         if path.suffix not in SOURCE_SUFFIXES and path.name not in SOURCE_FILENAMES:
             continue
-        if path.relative_to(root).as_posix() in {
-            "devtools/checks/guard_output.py",
-            "devtools/checks/installed_distribution.py",
-            "devtools/checks/package_release.py",
-        }:
-            raw = path.read_bytes()
-            parsed[path], _ = parse_source(path.relative_to(root).as_posix(), raw)
-            text = raw.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
-        else:
-            text = path.read_text(encoding="utf-8")
-        counts[path] = text.count("\n") + int(bool(text) and not text.endswith("\n"))
-        if path.suffix == ".py" and path not in parsed:
-            parsed[path] = ast.parse(text, filename=str(path))
-    return _PolicySnapshot(files, counts, parsed)
+        raw = path.read_bytes()
+        counts[path] = physical_lines(raw)
+        if path.suffix not in {".py", ".pyi"}:
+            raw.decode("utf-8")
+            continue
+        name = path.relative_to(root).as_posix()
+        tree, receipt = parse_source(name, raw)
+        if any(isinstance(n, ast.alias) and n.name == "*" for n in ast.walk(tree)):
+            for finding in inspect_parsed(raw, tree, receipt).findings:
+                if finding.metric == "wildcard":
+                    wildcards.append(f"{name}: wildcard import from {finding.label}")
+        if path.suffix == ".py":
+            offsets[path] = line_offsets(raw)
+            parsed[path] = tree
+    return _PolicySnapshot(files, counts, parsed, offsets, tuple(wildcards))
 
 
 def physical_line_count(path: Path) -> int:
-    """Count physical lines without inventing a line after a final newline.
-
-    Text mode normalizes CRLF and CR endings. Unlike ``str.splitlines()``,
-    this does not treat form feeds or Unicode separators as physical newlines.
-    """
-    text = path.read_text(encoding="utf-8")
-    return text.count("\n") + int(bool(text) and not text.endswith("\n"))
+    """Use the shared CR/LF/CRLF definition for every authored language."""
+    raw = path.read_bytes()
+    raw.decode("utf-8")
+    return physical_lines(raw)
 
 
 def source_line_violations(
@@ -837,7 +842,7 @@ def repository_policy_report(root: Path) -> dict[str, object]:
             root, authored_sources=snapshot.authored_files
         )
     with _profile_stage("ownership"):
-        ownership_violations = ownership_policy_violations(
+        ownership_violations = snapshot.wildcard_imports + ownership_policy_violations(
             root,
             parsed_sources=parsed_sources,
             authored_sources=snapshot.authored_files,
@@ -855,6 +860,7 @@ def repository_policy_report(root: Path) -> dict[str, object]:
         duplicate_groups = duplicate_bodies(
             root,
             parsed_sources,
+            offsets=snapshot.python_offsets,
             profile_callback=(lambda counts: _profile_counts("clone-progress", counts))
             if _profile_enabled()
             else None,

@@ -530,7 +530,7 @@ def test_relative_imports_from_package_initializers_are_checked(
     )
 
 
-@pytest.mark.parametrize("line_count", [1000, 1001])
+@pytest.mark.parametrize("line_count", [999, 1000, 1001])
 @pytest.mark.parametrize("final_newline", [False, True])
 @pytest.mark.parametrize(
     "directory",
@@ -957,3 +957,21 @@ def test_authored_nested_directory_names_cannot_hide_policy_violations(
     report = repository_policy_report(tmp_path)
     assert report["source_line_violations"] == ((f"src/package/{name}/logic.py", 1001),)
     assert report["recursion_cycles"] == ((f"package.{name}.logic:cycle",),)
+
+
+@pytest.mark.parametrize(
+    "relative", ["src/tool.py", "tests/test_tool.py", "src/tool.pyi"]
+)
+def test_typed_import_scope_includes_tests_and_stubs(
+    tmp_path: Path, relative: str
+) -> None:
+    path = tmp_path / relative
+    path.parent.mkdir(parents=True)
+    path.write_bytes(
+        b"from tools import named\r\n# from x import *\r\ntext = 'from y import *'\n"
+    )
+    assert not repository_policy_report(tmp_path)["ownership_violations"]
+    path.write_bytes(b"from tools import *\r\n")
+    assert repository_policy_report(tmp_path)["ownership_violations"] == (
+        f"{relative}: wildcard import from tools",
+    )

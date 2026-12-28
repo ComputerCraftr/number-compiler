@@ -422,8 +422,8 @@ def test_digest_collisions_are_not_clone_evidence(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     class Collision:
-        def digest(self) -> bytes:
-            return b"same"
+        def hexdigest(self) -> str:
+            return "same"
 
     def digest(_data: object) -> Collision:
         return Collision()
@@ -619,3 +619,39 @@ def test_thin_lambda_is_not_substantial(tmp_path: Path) -> None:
     assert (
         clones(tmp_path, "one=lambda x: helper(x)\n", "two=lambda y: helper(y)\n") == 0
     )
+
+
+def test_shared_groups_use_snapshot_byte_spans(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from devtools.checks.repository_policy import repository_policy_report
+    from verified_tooling.source_ast.clone_policy import (
+        CallableRecord,
+        group_candidates,
+    )
+
+    sources: dict[str, bytes] = {}
+    for name, ending in (("first.py", "\r"), ("second.py", "\r\n")):
+        path = tmp_path / "src" / name
+        path.parent.mkdir(exist_ok=True)
+        raw = (
+            ("# Ω\n" + SOURCE.replace("output", "résultat"))
+            .replace("\n", ending)
+            .encode()
+        )
+        path.write_bytes(raw)
+        sources[f"src/{name}"] = raw
+    seen: set[str] = set()
+
+    def inspect_groups(records: list[CallableRecord]) -> object:
+        for record in records:
+            selected = sources[record.source_path][record.start_byte : record.end_byte]
+            if selected.startswith("résultat = []".encode()) and selected.endswith(
+                "return tuple(résultat)".encode()
+            ):
+                seen.add(record.source_path)
+        return group_candidates(records)
+
+    monkeypatch.setattr(python_clones, "group_candidates", inspect_groups)
+    assert repository_policy_report(tmp_path)["duplicate_bodies"]
+    assert seen == set(sources)
