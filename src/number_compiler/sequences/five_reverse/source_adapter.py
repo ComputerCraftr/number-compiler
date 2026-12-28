@@ -206,7 +206,9 @@ class FiveReverseSourceAdapter:
         self.term.check_open()
         self.validate_source(source)
         if not self.term.has_cached_endpoint():
-            if self.term.generation in (2, 4):
+            # The reblocked action needs the preceding cell. The units column
+            # remains a valid fringe demand without that inlet.
+            if start > 0 and self.term.generation in (2, 4):
                 from .indexed_wake import (
                     issue_indexed_wake_pair,
                     issue_reblocked_wake_pair,
