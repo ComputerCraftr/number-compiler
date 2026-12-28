@@ -8,6 +8,8 @@ from number_compiler.arithmetic.carry.finite_pair_transfer import (
     UnresolvedPairWindow,
     finite_pair_digit,
     finite_pair_layer,
+    finite_pair_sequence,
+    finite_pair_sequence_work,
     ordered_pair_digits,
 )
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
@@ -110,3 +112,80 @@ def test_finite_digit_requires_singleton_carry_and_work(radix: int) -> None:
         finite_pair_digit(cells, radix, 2, max_work=work - 1)
     with pytest.raises(UnresolvedPairWindow):
         finite_pair_digit([1 << (radix - 1)] * 3, radix, 2, max_work=work)
+
+
+@pytest.mark.parametrize("radix", (2, 3, 4, 10, 16))
+def test_sequence_matches_ordered_layer_composition(radix: int) -> None:
+    cells = [1] * 9
+    births = (0, 1, 0)
+    unit = 8 * (2 * radix - 1) ** 2
+    work = finite_pair_sequence_work(len(cells), len(births), radix)
+    assert work == unit * (9 + 7 + 5)
+    expected = cells
+    output: tuple[tuple[int, int], ...] = ()
+    for layer, birth in enumerate(births):
+        expected, output = finite_pair_layer(
+            expected,
+            radix,
+            birth,
+            4 - layer,
+            5 - layer,
+            ordered=layer == len(births) - 1,
+            max_work=unit * len(expected),
+        )
+    actual, ordered = finite_pair_sequence(
+        cells, radix, births, 4, 5, ordered=True, require_singleton=True, max_work=work
+    )
+    assert (actual, ordered) == (expected, output)
+
+
+def test_sequence_preflights_all_work_and_preserves_ordered_births(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.arithmetic.carry import finite_pair_transfer as owner
+
+    cells = [1 << digit for digit in (0, 0, 0, 0, 11, 0, 0)]
+    bound = finite_pair_sequence_work(7, 2, 10, work_per_cell=4096)
+    assert bound == 4096 * (7 + 5)
+    first = finite_pair_sequence(
+        cells,
+        10,
+        (0, 1),
+        3,
+        4,
+        ordered=True,
+        require_singleton=True,
+        max_work=bound,
+        work_per_cell=4096,
+    )
+    second = finite_pair_sequence(
+        cells,
+        10,
+        (1, 0),
+        3,
+        4,
+        ordered=True,
+        require_singleton=True,
+        max_work=bound,
+        work_per_cell=4096,
+    )
+    assert first[1] == ((1, 0),) and second[1] == ((0, 0),)
+
+    def forbidden(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("sequence started before budget admission")
+
+    monkeypatch.setattr(owner, "finite_pair_layer", forbidden)
+    with pytest.raises(BlockContextBudgetExceeded):
+        finite_pair_sequence(
+            cells,
+            10,
+            (0, 1),
+            3,
+            4,
+            ordered=True,
+            require_singleton=True,
+            max_work=bound - 1,
+            work_per_cell=4096,
+        )
+    with pytest.raises(ValueError, match="per-cell"):
+        finite_pair_sequence_work(7, 2, 10, work_per_cell=2887)

@@ -8,7 +8,7 @@ from number_compiler.arithmetic.carry.carry_monoid import (
 from number_compiler.arithmetic.carry.finite_pair_transfer import (
     UnresolvedPairWindow,
     finite_pair_digit,
-    finite_pair_layer,
+    finite_pair_sequence,
 )
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.arithmetic.contracts.cylinder_chart import right_dyadic_blocks
@@ -68,16 +68,16 @@ def issued_third_digit(
         ports.ledger.bump(keys.REVERSE_SOURCE_FINITE_THIRD_DIGIT_WORK, work_unit * 21)
         cells = [1 << ports.first_pair(i) for i in range(position - 4, position + 5)]
         try:
-            for step, birth in enumerate((first, second)):
-                cells, _ = finite_pair_layer(
-                    cells,
-                    base,
-                    birth,
-                    4 - step,
-                    5 - step,
-                    ordered=False,
-                    max_work=work_unit * len(cells),
-                )
+            cells, _ = finite_pair_sequence(
+                cells,
+                base,
+                (first, second),
+                4,
+                5,
+                ordered=False,
+                require_singleton=False,
+                max_work=work_unit * 16,
+            )
             digit = finite_pair_digit(cells, base, 2, max_work=work_unit * len(cells))
         except UnresolvedPairWindow:
             return None

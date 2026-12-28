@@ -15,6 +15,21 @@ class ConstantRun:
     evaluations: int
 
 
+def radix_carry_cell(
+    base: int, multiplier: int, digit: int, carry: int
+) -> tuple[int, int]:
+    """Return next carry and emitted digit of one exact radix source cell."""
+    if (
+        any(type(value) is not int for value in (base, multiplier, digit, carry))
+        or base < 2
+        or not 1 <= multiplier < base
+        or not 0 <= digit < base
+        or not 0 <= carry < multiplier
+    ):
+        raise ValueError("invalid radix carry cell")
+    return divmod(multiplier * digit + carry, base)
+
+
 def constant_run(
     base: int,
     multiplier: int,
@@ -56,7 +71,7 @@ def constant_run(
     evaluations = 0
     remaining = length
     while remaining:
-        following, digit = divmod(multiplier * reflected_digit + carry, base)
+        following, digit = radix_carry_cell(base, multiplier, reflected_digit, carry)
         evaluations += 1
         emitted = digit if xor_digit is None else digit ^ xor_digit
         if following == carry:

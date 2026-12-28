@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from fractions import Fraction
+from typing import Protocol
 
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 
@@ -50,6 +51,36 @@ class GuardedCFInterval:
     lower: Fraction | None
     upper: Fraction | None
     complete: bool
+
+
+class CFBracketSource(Protocol):
+    """A typed source that issues its own exact closed bracket."""
+
+    def bracket(self, source_digits: int) -> tuple[Fraction, Fraction]: ...
+
+
+def read_source_interval(
+    source: CFBracketSource,
+    source_digits: int,
+    coefficients: int,
+    *,
+    budget: CFReadoutBudget,
+) -> GuardedCFInterval:
+    """Reserve both limits before requesting the source's finite bracket.
+
+    Source authentication and the meaning of ``source_digits`` belong to the
+    typed source; this owner checks the resulting interval and reciprocals.
+    """
+    require_integer(source_digits, "source_digits", 0)
+    require_integer(coefficients, "coefficients", 0)
+    if type(budget) is not CFReadoutBudget:
+        raise TypeError("budget must be a CFReadoutBudget")
+    if coefficients == 0:
+        budget.reserve(0, 0)
+        return GuardedCFInterval((), None, None, True)
+    demand = budget.reserve(source_digits, coefficients)
+    lower, upper = source.bracket(source_digits)
+    return read_guarded_interval(lower, upper, demand)
 
 
 def read_guarded_interval(

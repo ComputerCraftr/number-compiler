@@ -150,3 +150,74 @@ def finite_pair_layer(
             selected.append((low.bit_length() - 1, high.bit_length() - 1))
         output.append(_sum_set(low, high, radix))
     return output, tuple(selected)
+
+
+def finite_pair_sequence_work(
+    span: int, steps: int, radix: int, *, work_per_cell: int | None = None
+) -> int:
+    """Bound the complete shrinking aperture before any source acquisition."""
+    if any(type(value) is not int for value in (span, steps, radix)):
+        raise TypeError("finite pair geometry requires exact integers")
+    if not 2 <= radix <= 256 or steps < 1 or span < 2 * steps + 1:
+        raise ValueError("invalid finite pair sequence geometry")
+    minimum = 8 * (2 * radix - 1) ** 2
+    if work_per_cell is None:
+        work_per_cell = minimum
+    if type(work_per_cell) is not int or work_per_cell < minimum:
+        raise ValueError("finite pair per-cell budget is insufficient")
+    return work_per_cell * steps * (span - steps + 1)
+
+
+def finite_pair_sequence(
+    cells: list[int],
+    radix: int,
+    births: tuple[int, ...],
+    begin: int,
+    end: int,
+    *,
+    ordered: bool,
+    require_singleton: bool,
+    max_work: int,
+    work_per_cell: int | None = None,
+) -> tuple[list[int], tuple[tuple[int, int], ...]]:
+    """Transfer all phases with exact chronological cut coordinates."""
+    if type(cells) is not list or type(births) is not tuple:
+        raise TypeError("finite pair sequence requires a list and birth tuple")
+    if type(begin) is not int or type(end) is not int:
+        raise TypeError("finite pair cut requires exact integers")
+    if type(ordered) is not bool or type(require_singleton) is not bool:
+        raise TypeError("finite pair output flags must be boolean")
+    if type(max_work) is not int or max_work < 0:
+        raise ValueError("invalid finite pair work cap")
+    steps = len(births)
+    work = finite_pair_sequence_work(
+        len(cells), steps, radix, work_per_cell=work_per_cell
+    )
+    if work > max_work:
+        raise BlockContextBudgetExceeded("finite pair sequence exceeds work budget")
+    if any(type(birth) is not int or birth not in (0, 1) for birth in births):
+        raise ValueError("finite pair birth must be zero or one")
+    if not steps <= begin < end <= len(cells) - steps:
+        raise ValueError("invalid finite pair sequence demand")
+    per_cell = work_per_cell if work_per_cell is not None else 8 * (2 * radix - 1) ** 2
+    result = cells
+    selected: tuple[tuple[int, int], ...] = ()
+    for index, birth in enumerate(births):
+        result, selected = finite_pair_layer(
+            result,
+            radix,
+            birth,
+            begin - index,
+            end - index,
+            ordered=ordered and index == steps - 1,
+            max_work=per_cell * len(result),
+        )
+    if require_singleton:
+        demanded = result[begin - steps : end - steps]
+        if len(demanded) != end - begin or any(
+            not _singleton(mask) for mask in demanded
+        ):
+            raise UnresolvedPairWindow("demanded pair output remains non-singleton")
+    if ordered and len(selected) != end - begin:
+        raise ValueError("finite pair ordered output extent changed")
+    return result, selected

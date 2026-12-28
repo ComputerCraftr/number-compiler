@@ -6,6 +6,7 @@ import pytest
 from number_compiler.arithmetic.fields.certified_cf_interval import (
     CFReadoutBudget,
     read_guarded_interval,
+    read_source_interval,
 )
 from number_compiler.sequences.double_reverse.y1_continued_fraction import (
     y1_continued_fraction,
@@ -54,3 +55,29 @@ def test_reservation_cannot_be_reused() -> None:
     read_guarded_interval(Fraction(3, 2), Fraction(7, 4), demand)
     with pytest.raises(ValueError, match="unused coefficient reservation"):
         read_guarded_interval(Fraction(3, 2), Fraction(7, 4), demand)
+
+
+def test_shared_source_preflight_and_zero_demand() -> None:
+    class Source:
+        def __init__(self) -> None:
+            self.demands: list[int] = []
+
+        def bracket(self, source_digits: int) -> tuple[Fraction, Fraction]:
+            self.demands.append(source_digits)
+            return Fraction(3, 2), Fraction(7, 4)
+
+    source = Source()
+    budget = CFReadoutBudget(3, 2)
+    with pytest.raises(ValueError, match="source digit budget"):
+        read_source_interval(source, 4, 1, budget=budget)
+    with pytest.raises(ValueError, match="coefficient budget"):
+        read_source_interval(source, 3, 3, budget=budget)
+    assert source.demands == []
+    assert (budget.source_digits, budget.coefficients) == (0, 0)
+    empty = read_source_interval(source, 100, 0, budget=budget)
+    assert empty.complete and empty.coefficients == ()
+    assert source.demands == []
+    result = read_source_interval(source, 3, 1, budget=budget)
+    assert result.complete and result.coefficients == (1,)
+    assert source.demands == [3]
+    assert (budget.source_digits, budget.coefficients) == (3, 1)

@@ -10,6 +10,7 @@ from typing import cast
 import pytest
 
 from number_compiler.api import cli
+from number_compiler.arithmetic.carry.finite_pair_transfer import UnresolvedPairWindow
 from number_compiler.arithmetic.fields.radix import digits_lsd
 from number_compiler.arithmetic.fields.walsh import walsh64_mod5
 from number_compiler.resources.ledger import ResourceLedger
@@ -418,6 +419,9 @@ def test_later_issued_q19_root_authenticates_entire_spatial_region(
 def test_nonperiodic_window_uses_issued_growth_and_both_ports(
     birth: bool, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    from number_compiler.arithmetic.contracts.block_effect import (
+        BlockContextBudgetExceeded,
+    )
     from number_compiler.arithmetic.fields.radix import reverse_pair_sums
 
     text = ("9" if birth else "1") + "1" * 30 + "2" + "1" * 48
@@ -439,8 +443,16 @@ def test_nonperiodic_window_uses_issued_growth_and_both_ports(
         monkeypatch.setattr(owner, "apply_pair_step", forbidden)
         monkeypatch.setattr(owner, "apply_punctured_pair_block", forbidden)
         before = ledger.counters.get("reverse_q19_point_region_visits", 0)
+        span = 7 + 2 * 4
+        budget = 4 * (span + 1) * (len(owner.arena.nodes) + 1)
+        budget += 4096 * (span + span - 2)
+        with pytest.raises(BlockContextBudgetExceeded):
+            owner.certified_nonperiodic_pair_window(
+                cert, start=27, count=7, halo=4, max_cells=128, max_work=budget - 1
+            )
+        assert ledger.counters.get("reverse_q19_point_region_visits", 0) == before
         actual = owner.certified_nonperiodic_pair_window(
-            cert, start=27, count=7, halo=4, max_cells=128, max_work=1_000_000
+            cert, start=27, count=7, halo=4, max_cells=128, max_work=budget
         )
         assert actual == expected
         assert ledger.counters["reverse_q19_point_region_visits"] > before
@@ -473,7 +485,7 @@ def test_nonperiodic_window_refuses_unresolved_and_unfunded_sources(
     try:
         cert = owner.certify_border_growth(owner.initial, steps=2, window_digits=3)
         before = ledger.entries, ledger.nodes
-        with pytest.raises(firewall.UnresolvedPairWindow, match="non-singleton"):
+        with pytest.raises(UnresolvedPairWindow, match="non-singleton"):
             owner.certified_nonperiodic_pair_window(
                 cert, start=20, count=4, halo=4, max_cells=128, max_work=1_000_000
             )
@@ -505,9 +517,6 @@ def test_nonperiodic_firewall_matches_finite_source_oracle() -> None:
     from number_compiler.arithmetic.fields.radix import reverse_pair_sums
     from number_compiler.sequences.reverse_add.admission.q19_border_control import (
         BoundaryControlNotAuthorized,
-    )
-    from number_compiler.sequences.reverse_add.carry_boundary.guarded_nonperiodic_window import (
-        UnresolvedPairWindow,
     )
 
     random = Random(762)

@@ -11,7 +11,8 @@ from typing import TYPE_CHECKING
 from number_compiler.arithmetic.automata.slp_walks import iter_symbols
 from number_compiler.arithmetic.carry.finite_pair_transfer import (
     UnresolvedPairWindow,
-    finite_pair_layer,
+    finite_pair_sequence,
+    finite_pair_sequence_work,
 )
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.resources.metric_keys import reverse_add as keys
@@ -23,10 +24,6 @@ if TYPE_CHECKING:
     from number_compiler.sequences.reverse_add.execution.q19_output import (
         ReversePairQ19OutputOwner,
     )
-
-
-def _singleton(mask: int) -> bool:
-    return mask != 0 and mask & (mask - 1) == 0
 
 
 def certified_nonperiodic_ordered_window(
@@ -75,7 +72,8 @@ def certified_nonperiodic_ordered_window(
         raise BlockContextBudgetExceeded("nonperiodic projection exceeds cell budget")
     # Bound every per-cell symbol/inlet Cartesian product before source reads.
     source_work = 4 * (span + 1) * (len(owner.arena.nodes) + 1)
-    work = source_work + 4096 * sum(span - 2 * step for step in range(steps))
+    transfer_work = finite_pair_sequence_work(span, steps, 10, work_per_cell=4096)
+    work = source_work + transfer_work
     if work > max_work:
         raise BlockContextBudgetExceeded("nonperiodic projection exceeds work budget")
     with owner.ledger.reservation(
@@ -104,24 +102,17 @@ def certified_nonperiodic_ordered_window(
         ):
             raise ValueError("nonperiodic projection source extent or alphabet changed")
         cells = [1 << symbol for symbol in source_symbols]
-        ordered: tuple[tuple[int, int], ...] = ()
-        for layer, growth in enumerate(certificate.growth_word):
-            begin, end = start - low, start + count - low
-            cells, ordered = finite_pair_layer(
-                cells,
-                10,
-                growth,
-                begin,
-                end,
-                ordered=layer == steps - 1,
-                max_work=4096 * len(cells),
-            )
-            low += 1
-        selected = cells[start - low : start - low + count]
-        if len(selected) != count or any(not _singleton(mask) for mask in selected):
-            raise UnresolvedPairWindow("demanded pair output remains non-singleton")
-        if len(ordered) != count:
-            raise ValueError("nonperiodic ordered output extent changed")
+        _cells, ordered = finite_pair_sequence(
+            cells,
+            10,
+            certificate.growth_word,
+            start - low,
+            start + count - low,
+            ordered=True,
+            require_singleton=True,
+            max_work=transfer_work,
+            work_per_cell=4096,
+        )
         certificate.validate(owner, certificate.source)
         return tuple(ordered)
 
