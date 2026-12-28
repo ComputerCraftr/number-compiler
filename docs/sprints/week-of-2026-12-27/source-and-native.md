@@ -43,6 +43,19 @@ opt-in zero-fringe control, the native wheel made one splice and visited
 These counters measure a particular source and demand. They give no
 general bound on temporal work.
 
+## December 28 — source and carry checks
+
+The finite return validator moved into shared arithmetic (`607a1c825`).
+The decimal adapter still supplies the two-tick aperture. The selected
+five-reverse and octal XOR checks on tree `d501dde46` passed on both wheel
+variants. They covered charged reacquisition and marker continuation. They do not establish unbounded source supply.
+
+For seed 1, the exploratory 3rev16 control reached hexadecimal `2b04eda63`
+at tick 13. The next two values were `a409ac216` and `12385fb0de`.
+The all-carry border check also closed on 3rev8, 5rev16 and 5rev12 at
+depths 4, 4 and 1. Their border periods were 6, 4 and 8. This finite Python
+check does not prove interior periodicity or add a public family.
+
 ## Established results
 
 These routes retain source, budget and ordered-seam checks; unsupported demands

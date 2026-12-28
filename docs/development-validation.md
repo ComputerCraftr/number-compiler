@@ -488,6 +488,20 @@ and `shared` registrations. Its `audit` directory owns standalone checks.
 The two bounded regressions and their B32 dependencies are outside the
 production source-cycle closure.
 
+For a multiplier border, check every possible interior carry. A digit resets
+the outgoing carry exactly when `(m*d) mod b ≤ b−m`. There are
+`b−m+gcd(m,b)` such digits. Test emitted digits separately since they still
+depend on the inlet. Authenticate the seed and its trailing zeros before
+reversal. Verify the coupled high and low borders, clock phase, minimum gap
+and width change through entry and every return. Refuse unfunded or ambiguous
+normalization. Compare each selected band with the direct recurrence.
+
+For periodic rational sources, verify the phase and cyclic carry seam,
+including zero versus an all-maximal block. Check invertibility separately
+before claiming a bijection. For a marked real, bind the backward source,
+width convention and proved horizon before reading digits. Continued fraction
+readout may emit a coefficient only when the entire source bracket agrees.
+
 Tests follow the mathematical or runtime owner. Migration records must map moved
 assertions and proof claims to their retained owner. Directory relocation cannot
 turn an existing failed constructor gate into a pass or make an audit theorem a

@@ -17,6 +17,14 @@ prefix does not by itself authorize a later return or a broader scheduler route.
 For concrete routes and open premises, see [from proof to production](proved-to-production.md)
 and the family research links in the [documentation index](index.md).
 
+### Ordered reversal actions
+
+For radix `b`, multiplier `2 ≤ m < b`, digit `d` and inlet `0 ≤ c < m`,
+`divmod(m*d+c, b)` yields the next carry and the emitted digit. Composition
+preserves both, in traversal order. The divisor-only H kernel needs its own
+guard. A closed border can authorize a border read only within the proved
+width, trimming and source conditions. Interior reads need their own proof.
+
 ## Package responsibilities
 
 The supported entry points live in `number_compiler.api`. Package-level exports
