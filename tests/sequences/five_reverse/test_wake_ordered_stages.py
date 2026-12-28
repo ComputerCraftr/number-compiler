@@ -9,6 +9,10 @@ from number_compiler.sequences.five_reverse.padded_edge import five_padded_origi
 from number_compiler.sequences.five_reverse.term import FiveReverseTerm
 
 
+def _unexpected_evaluation(*_args: object) -> None:
+    pytest.fail("unexpected endpoint evaluation or physical replay")
+
+
 def _seed(clearance: int = 201) -> int:
     low = "512966670" + "3" * clearance + "4" + "137" * 45 + "7"
     return int(low[::-1])
@@ -32,7 +36,7 @@ def test_ordered_wake_readout_uses_actual_prior_ports(
     monkeypatch.setattr(
         FiveReverseTerm,
         "_endpoint_value",
-        lambda *_args: pytest.fail("unexpected endpoint"),
+        _unexpected_evaluation,
     )
     with FiveReverseTerm(seed, ticks, max_steps=ticks, max_state_bits=8192) as term:
         for start in (0, 5, 20):
@@ -97,7 +101,7 @@ def test_long_demand_uses_exact_remaining_clearance_without_replay(
     monkeypatch.setattr(
         FiveReverseTerm,
         "_endpoint_value",
-        lambda *_args: pytest.fail("unexpected endpoint"),
+        _unexpected_evaluation,
     )
     with FiveReverseTerm(seed, ticks, max_steps=ticks, max_state_bits=8192) as term:
         band = term.read_ordered_train_band(limit - 1, 1)
@@ -166,11 +170,9 @@ def test_hermite_demand_consumes_ordered_wake_without_endpoint(
     monkeypatch.setattr(
         FiveReverseTerm,
         "_endpoint_value",
-        lambda *_args: pytest.fail("unexpected endpoint"),
+        _unexpected_evaluation,
     )
-    monkeypatch.setattr(
-        FiveReverseTerm, "_next", lambda *_args: pytest.fail("unexpected replay")
-    )
+    monkeypatch.setattr(FiveReverseTerm, "_next", _unexpected_evaluation)
     with FiveReverseTerm(seed, ticks, max_steps=ticks, max_state_bits=8192) as term:
         assert term.read_spatial_hermite(20, 6) == expected
         assert (
@@ -186,7 +188,7 @@ def test_hermite_wake_refuses_exhausted_clearance_without_endpoint(
     monkeypatch.setattr(
         FiveReverseTerm,
         "_endpoint_value",
-        lambda *_args: pytest.fail("unexpected endpoint"),
+        _unexpected_evaluation,
     )
     with FiveReverseTerm(_seed(95), 96, max_steps=96, max_state_bits=8192) as term:
         assert term.read_spatial_hermite(20, 6) is None

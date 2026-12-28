@@ -27,6 +27,10 @@ from number_compiler.sequences.five_reverse.term import FiveReverseTerm
 from tests.support.private_attributes import private_test_attribute
 
 
+def _unexpected_evaluation(*_args: object) -> None:
+    pytest.fail("unexpected endpoint evaluation or physical replay")
+
+
 def _seed(extra: str) -> int:
     low = "512966670" + "3" * 25 + "2970" * 24 + extra + "1" * 25
     low += ("7" + "33516483" * 50)[::-1]
@@ -86,7 +90,7 @@ def test_real_moving_band_uses_actual_source_without_endpoint(
             monkeypatch.setattr(
                 FiveReverseTerm,
                 "_next",
-                lambda *_args: pytest.fail("unexpected physical replay"),
+                _unexpected_evaluation,
             )
             assert term.read_digit_band(130, 6) == expected_digits
             assert not term.has_cached_endpoint()
@@ -274,7 +278,7 @@ def test_reblocked_pair_reads_actual_prior_seam_without_replay(
             monkeypatch.setattr(
                 FiveReverseTerm,
                 "_next",
-                lambda *_args: pytest.fail("unexpected physical replay"),
+                _unexpected_evaluation,
             )
             assert term.read_digit_band(130, 6) == expected
             assert not term.has_cached_endpoint()
