@@ -9,6 +9,11 @@ import pytest
 from devtools.checks.toolchain_policy import shared_quality_configs
 
 
+def _track(root: Path) -> None:
+    for command in (("init", "-q"), ("add", "--", ".")):
+        subprocess.run(("git", *command), cwd=root, check=True, timeout=10)
+
+
 def _source(root: Path) -> None:
     (root / "src").mkdir()
     (root / "pyproject.toml").write_text("[project]\nname = 'example'\n")
@@ -18,23 +23,16 @@ def _source(root: Path) -> None:
     )
 
 
-def test_guard_keeps_native_policy_blocking(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_guard_keeps_native_policy_blocking(tmp_path: Path) -> None:
     _source(tmp_path)
-    monkeypatch.setattr(
-        subprocess,
-        "check_output",
-        lambda *args, **kwargs: b".clang-format\0.clang-tidy\0",
-    )
+    (tmp_path / ".clang-format").write_text("native")
+    _track(tmp_path)
     with pytest.raises(ValueError, match=".clang-format"):
         with shared_quality_configs(tmp_path):
             pytest.fail("local native policies must block adoption")
 
 
-def test_parent_owns_config_lifetime(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_parent_owns_config_lifetime(tmp_path: Path) -> None:
     _source(tmp_path)
     names = (".clang-format", ".clang-tidy", ".clangd")
     for name in names:
@@ -47,13 +45,7 @@ def test_parent_owns_config_lifetime(
         for name in names:
             digest = hashlib.sha256((tmp_path / name).read_bytes()).hexdigest()
             out.write(f'"{name}" = "{digest}"\n')
-    monkeypatch.setattr(
-        subprocess,
-        "check_output",
-        lambda *args, **kwargs: (
-            b"pyproject.toml\0.clang-format\0.clang-tidy\0.clangd\0"
-        ),
-    )
+    _track(tmp_path)
     with shared_quality_configs(tmp_path) as configs:
         assert all(path.is_file() for path in configs)
         assert 'target-version = "py311"' in configs[0].read_text()

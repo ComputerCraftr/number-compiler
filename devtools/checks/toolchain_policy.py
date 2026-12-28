@@ -245,7 +245,7 @@ def shared_quality_configs(
         .decode("utf-8")
         .split("\0")
     )
-    staged = {}
+    staged: dict[str, bytes] = {}
     for name in (presets.MANIFEST, ".clang-format", ".clang-tidy", ".clangd"):
         path = root / name
         if path.is_symlink():
