@@ -13,40 +13,43 @@ from number_compiler.sequences.double_reverse.radix_window import RootSeed
 
 
 def finite_sheet_reference(
-    value: Fraction, multiplier: int, start: int, count: int
+    value: Fraction,
+    multiplier: int,
+    start: int,
+    count: int,
+    *,
+    marker_width: int | None = None,
+    incoming: int = 0,
+    places: int = 128,
 ) -> tuple[int, ...]:
-    """Literal finite two-sheet reference; it is not infinite source authority."""
-    places = 128
-    scaled = value.numerator * 8**places // value.denominator
+    """Literal checked prefix with an explicit lower second-product inlet."""
     whole = value.numerator // value.denominator
-    width = 0
-    while whole:
-        whole //= 8
-        width += 1
+    source_width = (whole.bit_length() + 2) // 3
+    width = source_width if marker_width is None else marker_width
+    assert 0 <= incoming < multiplier and start >= -places
+    assert width - start - count >= -places
+    scaled = value.numerator * 8**places // value.denominator
     source: dict[int, int] = {}
-    for exponent in range(-places, width):
+    for exponent in range(-places, source_width):
         scaled, source[exponent] = divmod(scaled, 8)
+    assert scaled == 0
     first_product: dict[int, int] = {}
     carry = 0
-    for position in range(width + places):
+    # Beyond this computed upper position the source tail is unknown.
+    for position in range(width - source_width, width + places):
         carry, first_product[position] = divmod(
             multiplier * source.get(width - 1 - position, 0) + carry, 8
         )
-    if carry:
-        first_product[width + places] = carry
-    high = max(first_product, default=-1)
-    first_xor = {
-        exponent: source.get(exponent, 0) ^ first_product.get(exponent, 0)
-        for exponent in range(-places, high + 1)
-    }
-    carry = 0
+
+    def first_xor(exponent: int) -> int:
+        return source.get(exponent, 0) ^ first_product.get(exponent, 0)
+
+    carry = incoming
     output: dict[int, int] = {}
-    for position in range(width - 1 - high, start + count):
-        carry, digit = divmod(
-            multiplier * first_xor.get(width - 1 - position, 0) + carry, 8
-        )
+    for position in range(-places, start + count):
+        carry, digit = divmod(multiplier * first_xor(width - 1 - position) + carry, 8)
         if position >= start:
-            output[position] = first_xor.get(position, 0) ^ digit
+            output[position] = first_xor(position) ^ digit
     return tuple(output[position] for position in range(start, start + count))
 
 
@@ -378,3 +381,30 @@ def test_oversized_integer_anchor_refuses_before_digit_allocation(
         NumberCompiler(shared_cache=False).xor_fixed_marker_band(
             Fraction(8**4097, 7), 2, 0, 1, max_state_bits=16384, max_work=10**9
         )
+
+
+def test_changed_rational_marker_refuses_physically_different_continuation() -> None:
+    compiler = NumberCompiler(shared_cache=False)
+    initial = compiler.xor_real(Fraction(1, 7), 3, max_steps=4, max_work=100_000_000)
+    shifted = initial.next_rational()
+    assert shifted == Fraction(52, 7)
+    old_width = (5, 5, 5, 2, 7, 1, 0, 0)
+    new_width = (5, 5, 5, 2, 5, 2, 0, 0)
+    # All legal inlets agree after the finite cut, so neither result depends
+    # on an assumed phase for the unobserved second-product tail.
+    for inlet in range(3):
+        assert (
+            finite_sheet_reference(
+                shifted, 3, -4, 8, marker_width=0, incoming=inlet, places=12
+            )
+            == old_width
+        )
+        assert (
+            finite_sheet_reference(
+                shifted, 3, -4, 8, marker_width=1, incoming=inlet, places=12
+            )
+            == new_width
+        )
+    assert compiler.xor_real(shifted, 3).band(-4, 8).digits == new_width
+    with pytest.raises(ValueError, match="changed the fixed marker"):
+        initial.advance_rational(2)
