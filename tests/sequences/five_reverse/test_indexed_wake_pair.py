@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from typing import cast
 
 import pytest
@@ -157,20 +157,24 @@ def test_refused_edge_falls_back_to_actual_physical_route(
         ] >= len(FIVE_PADDED_EDGE)
 
 
-def test_indexed_pair_matches_varied_high_faces_and_positions() -> None:
+def _physical_seeds(random_seed: int) -> Iterator[int]:
     import random
 
-    randomizer = random.Random(1701)
+    randomizer = random.Random(random_seed)
     for _ in range(40):
         high = str(randomizer.randrange(10, 100))
         middle = "".join(str(randomizer.randrange(10)) for _ in range(30))
-        seed = int(
+        yield int(
             high
             + middle
             + "0792"
             + "33333"
             + str(FIVE_PADDED_LOW_SUFFIX).zfill(len(FIVE_PADDED_EDGE))
         )
+
+
+def test_indexed_pair_matches_varied_high_faces_and_positions() -> None:
+    for seed in _physical_seeds(1701):
         expected = _physical(_physical(seed))
         for start in (20, 27, 35):
             with FiveReverseTerm(seed, 2, max_steps=2, max_state_bits=1024) as term:
@@ -287,19 +291,7 @@ def test_reblocked_pair_reads_actual_prior_seam_without_replay(
 
 
 def test_reblocked_pair_matches_varied_physical_sources() -> None:
-    import random
-
-    randomizer = random.Random(2907)
-    for _ in range(40):
-        high = str(randomizer.randrange(10, 100))
-        middle = "".join(str(randomizer.randrange(10)) for _ in range(30))
-        seed = int(
-            high
-            + middle
-            + "0792"
-            + "33333"
-            + str(FIVE_PADDED_LOW_SUFFIX).zfill(len(FIVE_PADDED_EDGE))
-        )
+    for seed in _physical_seeds(2907):
         pair = _physical(_physical(seed))
         final = _physical(_physical(pair))
         for start in (21, 27, 35):
