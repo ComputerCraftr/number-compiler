@@ -417,6 +417,7 @@ def _source_checks(
             "-B",
             "-m",
             "devtools.checks.pyright_guard",
+            "--worker",
             "--node",
             str(node),
             "--verify",

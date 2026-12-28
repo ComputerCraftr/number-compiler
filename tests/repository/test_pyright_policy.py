@@ -111,6 +111,7 @@ def test_pyright_command_uses_shared_guard_and_explicit_node(
         "-B",
         "-m",
         "devtools.checks.pyright_guard",
+        "--worker",
         "--node",
         str(fake_node.resolve()),
         "--node-sha256",

@@ -61,6 +61,7 @@ def bundled_digest(package: Path) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--worker", action="store_true")
     parser.add_argument("--node", type=Path, required=True)
     parser.add_argument("--verify", action="store_true")
     parser.add_argument("--node-sha256")
@@ -125,4 +126,6 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    from devtools.runs import run_reported
+
+    raise SystemExit(run_reported(main))

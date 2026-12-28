@@ -39,6 +39,61 @@ PLAN_FULL = "parallel-plan-release"
 PLAN_SELECTED = "parallel-plan-selected"
 
 
+def validate_python_worker_plan(
+    requested_workers: int,
+    request: Mapping[str, object] | None,
+    report: Mapping[str, object],
+) -> None:
+    """Require the complete release selection and an honest effective worker cap."""
+    effective = report.get("workers")
+    if (
+        request is None
+        or request.get("suite") != "all"
+        or request.get("selectors") != ["tests"]
+        or request.get("mark") != RELEASE_MARK
+        or request.get("workers") != requested_workers
+        or type(effective) is not int
+        or not 1 <= effective <= requested_workers
+    ):
+        raise ValueError("Python pytest worker request or effective plan is invalid")
+
+
+def validate_pyright_runtime(step: Mapping[str, object], directory: Path) -> None:
+    """Bind the shared bundled runtime identity to the guarded output receipt."""
+    from devtools.checks.pyright_guard import BUNDLED_SHA256
+    from verified_tooling.quality.pyright_runtime import NODE, PYRIGHT
+
+    path = directory / "pyright-bundled-verify.log"
+    if path.is_symlink() or not path.is_file():
+        raise ValueError("missing bundled Pyright runtime receipt")
+    try:
+        value: object = json.loads(path.read_bytes())
+    except (OSError, json.JSONDecodeError) as error:
+        raise ValueError("invalid bundled Pyright runtime receipt") from error
+    payload = string_keyed_mapping(value)
+    if payload is None or set(payload) != {
+        "pyright",
+        "bundle_sha256",
+        "node",
+        "node_sha256",
+    }:
+        raise ValueError("invalid bundled Pyright runtime identity")
+    node_hash = payload.get("node_sha256")
+    if (
+        payload.get("pyright") != PYRIGHT
+        or payload.get("bundle_sha256") != BUNDLED_SHA256
+        or payload.get("node") != NODE
+        or not isinstance(node_hash, str)
+        or len(node_hash) != 64
+        or any(char not in "0123456789abcdef" for char in node_hash)
+        or step.get("process_outcome") != "completed"
+        or step.get("cleanup_confirmed") is not True
+        or step.get("log_complete") is not True
+        or step.get("promoted_log_sha256") != file_sha256(path)
+    ):
+        raise ValueError("bundled Pyright runtime identity or receipt hash differs")
+
+
 def file_sha256(path: Path) -> str:
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()

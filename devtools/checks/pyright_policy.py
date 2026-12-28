@@ -179,6 +179,7 @@ def pyright_command(
             "source",
             "-m",
             "devtools.checks.pyright_guard",
+            "--worker",
             "--node",
             str(executable),
             "--node-sha256",

@@ -111,7 +111,7 @@ def test_runtime_receipt_requires_exact_identity_and_untampered_log(
     import hashlib
     import json
 
-    from devtools.checks.release_lane_evidence import validate_pyright_runtime
+    from devtools.checks.test_run_evidence import validate_pyright_runtime
 
     path = tmp_path / "pyright-bundled-verify.log"
     value = {
