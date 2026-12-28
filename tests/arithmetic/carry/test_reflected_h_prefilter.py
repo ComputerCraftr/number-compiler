@@ -36,3 +36,14 @@ def test_suffix_filter_keeps_full_classifier_matches() -> None:
 
 def test_short_inputs_are_not_rejected() -> None:
     assert may_have_small_period(123, 1793)
+
+
+def test_suffix_filter_handles_zero_padded_suffix_and_nonperiodic_tail() -> None:
+    # The leading source digit is outside the bounded suffix, which is all zero.
+    assert may_have_small_period(10**149, 1792)
+    assert may_have_small_period(10**149, 1793)
+    rng = random.Random(177)
+    tail = "".join(str(rng.randrange(10)) for _ in range(70))
+    seed = int("1" + "0" * 79 + tail)
+    assert not may_have_small_period(seed, 1792)
+    assert not may_have_small_period(seed, 1793)

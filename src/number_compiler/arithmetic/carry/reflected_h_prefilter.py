@@ -23,10 +23,13 @@ def may_have_small_period(seed: int, generation: int) -> bool:
     if seed.bit_length() < 234:
         return True
     value = seed % _SUFFIX_MODULUS
-    digits: list[int] = []
-    for _ in range(_SUFFIX_DIGITS):
-        value, digit = divmod(value, 10)
-        digits.append(digit)
+    # The remainder is bounded to 70 digits, including any leading zeroes.
+    # Convert this small value once rather than dividing it 70 times.
+    zero = ord("0")
+    digits = [
+        digit - zero
+        for digit in reversed(f"{value:0{_SUFFIX_DIGITS}d}".encode("ascii"))
+    ]
     if generation % 2:
         # Source cells are MSD-first. The 70-digit suffix has either cell
         # alignment; skip at least two exterior cells in both alignments.
