@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import sys
 import tomllib
 from pathlib import Path
@@ -26,7 +27,10 @@ from devtools.checks.pyright_runner import (
     capture_batch_diagnostics,
 )
 from devtools.checks.source_discovery import authored_files
-from devtools.checks.toolchain_policy import python_toolchain_violations
+from devtools.checks.toolchain_policy import (
+    python_toolchain_violations,
+    shared_quality_configs,
+)
 from number_compiler.arithmetic.contracts.input_validation import string_keyed_mapping
 from tests.support.git_repositories import commit_fixture
 
@@ -469,30 +473,23 @@ def test_shared_toolchain_settings_are_strict_and_pinned() -> None:
     assert project is not None
     tool = string_keyed_mapping(config.get("tool"))
     assert tool is not None
-    pyright = string_keyed_mapping(tool.get("pyright"))
-    assert pyright is not None
-    assert pyright["typeCheckingMode"] == "strict"
-    assert pyright["include"] == ["src", "tests", "devtools"]
+    assert not {"pyright", "mypy", "ruff"}.intersection(tool)
+    with shared_quality_configs(root) as (style, types, project_config):
+        pyright = string_keyed_mapping(json.loads(project_config.read_bytes()))
+        ruff_lint = string_keyed_mapping(tomllib.loads(style.read_text()).get("lint"))
+        assert "strict = True" in types.read_text()
+    assert pyright is not None and pyright["typeCheckingMode"] == "strict"
     assert pyright["pythonVersion"] == "3.11"
-    assert "venvPath" not in pyright
-    assert "venv" not in pyright
-    ruff = string_keyed_mapping(tool.get("ruff"))
-    assert ruff is not None
-    ruff_lint = string_keyed_mapping(ruff.get("lint"))
+    assert "venvPath" not in pyright and "venv" not in pyright
+    assert {p.relative_to(root).parts[0] for p in pyright_sources(root)} == {
+        "src",
+        "tests",
+        "devtools",
+    }
     assert ruff_lint is not None
-    assert ruff_lint.get("select") == [
-        "E4",
-        "E7",
-        "E9",
-        "F",
-        "I",
-        "UP",
-        "B",
-        "ANN",
-        "RUF100",
-        "TC004",
-    ]
-    assert ruff_lint.get("preview") is False
+    assert ruff_lint.get("select") == ["E4", "E7", "E9", "F"]
+    assert ruff_lint.get("extend-select") == ["I", "UP", "B", "ANN", "RUF100", "TC004"]
+    assert ruff_lint.get("preview", False) is False
     optional = string_keyed_mapping(project.get("optional-dependencies"))
     assert optional is not None
     dev = optional.get("dev")

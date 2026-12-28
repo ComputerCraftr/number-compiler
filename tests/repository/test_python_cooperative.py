@@ -170,11 +170,11 @@ def test_python_turn_detects_real_evidence_mutation(
     report.write_text("passed\n")
     run = cast(EvidenceRun, SimpleNamespace(root=root, path=evidence))
 
-    def missing(_name: str) -> None:
-        return None
+    def missing(_root: Path) -> Path:
+        raise FileNotFoundError("no bundle in synthetic checkout")
 
     monkeypatch.setattr(python_cooperative, "node_executable", lambda: None)
-    monkeypatch.setattr("devtools.checks.python_cooperative.shutil.which", missing)
+    monkeypatch.setattr(python_cooperative, "pyright_entrypoint", missing)
     client, controller = socket.socketpair()
     with closing(client), closing(controller):
 

@@ -10,7 +10,7 @@ import pytest
 
 from devtools.checks import pyright_guard
 from devtools.checks.pyright_policy import node_digest
-from verified_tooling.quality import pyright_runtime
+from verified_tooling.quality import presets, pyright_runtime
 
 
 def test_guard_executes_one_shared_bounded_batch_with_clean_environment(
@@ -65,8 +65,18 @@ def test_guard_executes_one_shared_bounded_batch_with_clean_environment(
         raise Executed
 
     monkeypatch.setattr(os, "execve", execute)
-    with pytest.raises(Executed):
+    (tmp_path / presets.MANIFEST).write_text("version = 1\n")
+    with pytest.raises(ValueError, match="parent-owned"):
         pyright_guard.main()
+    with presets.configured(tmp_path) as configs:
+        sys.argv[-2:-2] = ["--config", str(configs[2])]
+        with pytest.raises(Executed):
+            pyright_guard.main()
+        assert str(configs[2].resolve()) in seen[0][1]
+        configs[2].write_text("{}")
+        with pytest.raises(ValueError, match="differs"):
+            pyright_guard.main()
+    assert len(seen) == 1
     assert seen[0][0] == str(node)
     assert "--max-old-space-size=2048" in seen[0][1]
     assert "--outputjson" in seen[0][1]
