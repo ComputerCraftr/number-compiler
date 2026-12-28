@@ -13,7 +13,91 @@ from number_compiler.sequences.xor_rev8 import fixed_marker_native_query
 from number_compiler.sequences.xor_rev8.fixed_marker_check import (
     check_fixed_marker_witness,
 )
+from number_compiler.sequences.xor_rev8.fixed_marker_source import (
+    rational_native_query_admitted,
+)
 from tests.support.xor_query import flipped_first_output
+
+
+@pytest.mark.parametrize(
+    "source,multiplier,high,fraction,bits,work,admitted",
+    (
+        (Fraction(1, 255), 2, 20, 24, 128, 10000, True),
+        (Fraction(1, 256), 2, 20, 24, 128, 10000, False),
+        (Fraction(1, 3), 3, 16, 24, 128, 10000, False),
+        (Fraction(65536, 7), 2, 16, 24, 128, 10000, False),
+        (Fraction(1, 7), 2, 21, 24, 128, 10000, False),
+        (Fraction(1, 7), 2, 20, 25, 128, 10000, False),
+        (Fraction(1, 7), 2, 20, 24, 127, 10000, False),
+        (Fraction(1, 7), 2, 20, 24, 128, 9999, False),
+    ),
+)
+def test_rational_native_admission_is_the_bounded_issuer_domain(
+    source: Fraction,
+    multiplier: int,
+    high: int,
+    fraction: int,
+    bits: int,
+    work: int,
+    admitted: bool,
+) -> None:
+    assert (
+        rational_native_query_admitted(source, multiplier, high, fraction, bits, work)
+        is admitted
+    )
+
+
+@pytest.mark.parametrize(
+    "source,high,max_work",
+    (
+        (Fraction(1, 257), 16, 1_000_000),
+        (Fraction(1, 7), 21, 1_000_000),
+        (Fraction(1, 7), 16, 40_100),
+    ),
+)
+def test_rational_miss_skips_backend_resolution(
+    source: Fraction, high: int, max_work: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    value = NumberCompiler(shared_cache=False).xor_real(source, 2, max_work=max_work)
+    monkeypatch.delenv("NUMBER_COMPILER_EXPERIMENTAL_XOR_RATIONAL_QUERY", raising=False)
+    expected = value.high_support(high_scan=high)
+    monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_XOR_RATIONAL_QUERY", "1")
+    with patch.object(
+        kernels,
+        "octal_word_module",
+        side_effect=AssertionError("unexpected native lookup"),
+    ):
+        assert value.high_support(high_scan=high) == expected
+
+
+def test_rational_missing_backend_keeps_exact_fallback(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    value = NumberCompiler(shared_cache=False).xor_real(Fraction(1, 7), 2)
+    monkeypatch.delenv("NUMBER_COMPILER_EXPERIMENTAL_XOR_RATIONAL_QUERY", raising=False)
+    expected = value.high_support()
+    monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_XOR_RATIONAL_QUERY", "1")
+    with patch.object(kernels, "octal_word_module", return_value=None) as lookup:
+        assert value.high_support() == expected
+    assert lookup.call_count == 1
+
+
+def test_rational_backend_can_change_between_queries(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    value = NumberCompiler(shared_cache=False).xor_real(Fraction(1, 7), 2)
+    monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_XOR_RATIONAL_QUERY", "1")
+
+    def malformed(*_args: int) -> tuple[()]:
+        return ()
+
+    available = SimpleNamespace(xor_rational_query_action=malformed)
+    with patch.object(
+        kernels, "octal_word_module", side_effect=(None, available, available)
+    ):
+        assert value.high_support().fractional_msd
+        with pytest.raises(ValueError, match="packet"):
+            value.high_support()
 
 
 @pytest.mark.requires_native

@@ -21,6 +21,7 @@ from number_compiler.sequences.xor_rev8.fixed_marker_band import (
 from number_compiler.sequences.xor_rev8.fixed_marker_query import checked_integer_prefix
 from number_compiler.sequences.xor_rev8.fixed_marker_source import (
     FixedMarkerSourceCache,
+    rational_native_query_admitted,
 )
 
 
@@ -211,12 +212,25 @@ class XorRealValue:
         if (
             type(self.source) is Fraction
             and os.environ.get("NUMBER_COMPILER_EXPERIMENTAL_XOR_RATIONAL_QUERY") == "1"
-        ):
-            from number_compiler.sequences.xor_rev8.fixed_marker_native_query import (
-                rational_query,
+            and rational_native_query_admitted(
+                self.source,
+                self.multiplier,
+                high_scan,
+                fractional_digits,
+                self.max_state_bits,
+                work,
             )
+        ):
+            from number_compiler.kernels import octal_word_module
 
-            native_query = rational_query
+            if callable(
+                getattr(octal_word_module(), "xor_rational_query_action", None)
+            ):
+                from number_compiler.sequences.xor_rev8.fixed_marker_native_query import (
+                    rational_query,
+                )
+
+                native_query = rational_query
         elif (
             type(self.source) is RootSeed
             and os.environ.get("NUMBER_COMPILER_EXPERIMENTAL_XOR_ROOT_QUERY") == "1"

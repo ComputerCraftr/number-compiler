@@ -29,6 +29,7 @@ from number_compiler.sequences.xor_rev8.fixed_marker_query import checked_intege
 from number_compiler.sequences.xor_rev8.fixed_marker_source import (
     CheckedMarkerView,
     marker_whole_digits,
+    rational_native_query_admitted,
 )
 
 
@@ -53,14 +54,9 @@ def rational_query(
     if (
         os.environ.get("NUMBER_COMPILER_EXPERIMENTAL_XOR_RATIONAL_QUERY") != "1"
         or type(source) is not Fraction
-        or not 0 < source.numerator <= 65535
-        or not 1 < source.denominator <= 255
-        or multiplier not in (2, 3)
-        or (multiplier == 3 and source.denominator % 3 == 0)
-        or not 1 <= high <= 20
-        or not 1 <= fraction <= 24
-        or bits < 128
-        or work < 10_000
+        or not rational_native_query_admitted(
+            source, multiplier, high, fraction, bits, work
+        )
     ):
         return None
     from number_compiler.kernels import octal_word_module

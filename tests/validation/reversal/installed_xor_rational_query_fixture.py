@@ -24,6 +24,16 @@ from number_compiler.sequences.double_reverse.radix_window import RootSeed
 
 _FLAG = "NUMBER_COMPILER_EXPERIMENTAL_XOR_RATIONAL_QUERY"
 _ROOT_FLAG = "NUMBER_COMPILER_EXPERIMENTAL_XOR_ROOT_QUERY"
+_PERIOD_CASES: dict[str, tuple[Fraction, int, Fraction | str]] = {
+    "hit": (
+        Fraction(1, 53),
+        1_000_000,
+        Fraction(3796436189738574079067, 43175922129093899096649),
+    ),
+    "small": (Fraction(1, 7), 1_000_000, Fraction(5, 7)),
+    "miss": (Fraction(1, 257), 1_000_000, Fraction(62301, 7456540)),
+    "refusal": (Fraction(1, 53), 1, "periodic XOR continuation exceeds work budget"),
+}
 
 
 def check_imports() -> None:
@@ -274,29 +284,51 @@ def cycle_cli_controls(native: bool) -> dict[str, object]:
         raise ValueError("installed disabled cycle API child failed: " + child_off[2])
     result = cast(dict[str, object], json.loads(child[1]))
     result["flag_off"] = json.loads(child_off[1])
+    for enabled in (False, True):
+        for case in ("miss", "small", "refusal"):
+            admission = run_console(
+                ["native" if native else "pure", case],
+                enabled,
+                traced=True,
+                child="--admission-child",
+            )
+            if admission[0] != 0:
+                raise ValueError(
+                    "installed rational admission child failed: " + admission[2]
+                )
     return result
+
+
+def admission_child(mode: str, case: str) -> None:
+    """Check a fresh process before any optional query owner is imported."""
+    query_module = "number_compiler.sequences.xor_rev8.fixed_marker_native_query"
+    if query_module in sys.modules:
+        raise ValueError("native rational query owner was imported before admission")
+    if case not in ("miss", "small", "refusal"):
+        raise ValueError("unknown rational admission case")
+    source, work, expected = _PERIOD_CASES[case]
+    value = NumberCompiler(shared_cache=False).xor_real(source, 2, max_work=work)
+    result: Fraction | str
+    try:
+        result = value.next_rational()
+    except BudgetExhausted as error:
+        result = str(error)
+    if result != expected:
+        raise ValueError("installed rational admission result differs")
+    imported = query_module in sys.modules
+    native = installed_inventory(mode, "xor_rational_query_action")
+    expected_import = native and os.environ.get(_FLAG) == "1" and case == "small"
+    if imported != expected_import:
+        raise ValueError("installed rational admission imported unexpected query owner")
+    print(json.dumps({"case": case, "imported": imported}, sort_keys=True))
 
 
 def period_timing_child(mode: str, case: str) -> None:
     """Time one cold and consecutive API reads in a fresh unprofiled child."""
     compiler = NumberCompiler(shared_cache=False)
-    cases = {
-        "hit": (
-            Fraction(1, 53),
-            1_000_000,
-            Fraction(3796436189738574079067, 43175922129093899096649),
-        ),
-        "small": (Fraction(1, 7), 1_000_000, Fraction(5, 7)),
-        "miss": (Fraction(1, 257), 1_000_000, Fraction(62301, 7456540)),
-        "refusal": (
-            Fraction(1, 53),
-            1,
-            "periodic XOR continuation exceeds work budget",
-        ),
-    }
-    if case not in cases:
+    if case not in _PERIOD_CASES:
         raise ValueError("unknown periodic timing case")
-    source, work, expected = cases[case]
+    source, work, expected = _PERIOD_CASES[case]
     value = compiler.xor_real(source, 2, max_work=work)
     action = value.next_rational
     first: list[int] = []
@@ -337,6 +369,9 @@ def period_timing_child(mode: str, case: str) -> None:
 
 
 def main() -> None:
+    if len(sys.argv) == 4 and sys.argv[1] == "--admission-child":
+        admission_child(sys.argv[2], sys.argv[3])
+        return
     if len(sys.argv) == 4 and sys.argv[1] == "--period-timing-child":
         period_timing_child(sys.argv[2], sys.argv[3])
         return

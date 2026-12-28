@@ -12,6 +12,23 @@ from number_compiler.sequences.double_reverse.radix_window import RootSeed
 from number_compiler.sequences.xor_rev8.fixed_marker_check import FixedMarkerWitness
 
 
+def rational_native_query_admitted(
+    source: object, multiplier: int, high: int, fraction: int, bits: int, work: int
+) -> bool:
+    """Check the bounded rational proposal domain without loading its kernel."""
+    return (
+        type(source) is Fraction
+        and 0 < source.numerator <= 65535
+        and 1 < source.denominator <= 255
+        and multiplier in (2, 3)
+        and not (multiplier == 3 and source.denominator % 3 == 0)
+        and 1 <= high <= 20
+        and 1 <= fraction <= 24
+        and bits >= 128
+        and work >= 10_000
+    )
+
+
 def marker_whole_digits(
     value: int, divide: Callable[[int, int], tuple[int, int]] = divmod
 ) -> tuple[int, ...]:
