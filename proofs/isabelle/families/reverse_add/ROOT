@@ -139,4 +139,9 @@ session Reverse_Binary_Marked_Limits in reverse_binary_marked = HOL +
   theories
     Reverse_Binary_Marked_Limits Reverse_Binary_Marked_Issuer
     Reverse_Binary_Marked_Convergence Reverse_Binary_Marked_Second
-    Reverse_Binary_Marked_Floor_Scan
+    Reverse_Binary_Marked_Floor_Scan Reverse_Binary_Marked_Scan_Readout
+
+session Reverse_Binary_Marked_Affine_Source in reverse_binary_marked_affine_source = Reverse_Binary_Marked_Limits +
+  options [document = false, quick_and_dirty = false]
+  sessions "HOL-Library"
+  theories Reverse_Binary_Marked_Affine_Source

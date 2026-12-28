@@ -380,6 +380,208 @@ proof -
   qed
 qed
 
+text \<open>The checked first return restores the actual whole-word phase.
+Fixed-width uniqueness retains leading zeroes; this does not identify Python
+execution or assert that a shorter repeated word has been issued.\<close>
+
+lemma binary_marked_repeat_length:
+  "length (concat (replicate n xs)) = n * length xs"
+  by (induction n) simp_all
+
+lemma binary_marked_repeat_commute:
+  "concat (replicate n xs) @ xs = xs @ concat (replicate n xs)"
+  by (induction n) (auto simp: append_assoc)
+
+lemma binary_marked_repeat_multiply:
+  "concat (replicate n (concat (replicate m xs))) = concat (replicate (n*m) xs)"
+  by (induction n) (simp_all add: replicate_add append_assoc)
+
+lemma binary_marked_rotation_tiling:
+  fixes word :: "int list"
+  assumes positive: "0 < k" and bound: "k \<le> length word"
+    and rotation: "rotate k word = word" and divides: "k dvd length word"
+  shows "binary_marked_tiling word k"
+proof -
+  let ?a = "take k word"
+  let ?b = "drop k word"
+  have alen: "length ?a = k" using bound by simp
+  have whole: "word = ?a @ ?b" by simp
+  have commute: "?a @ ?b = ?b @ ?a"
+    using rotation whole alen rotate_append[of ?a ?b] by metis
+  obtain m n base where a: "concat (replicate m base) = ?a"
+    and b: "concat (replicate n base) = ?b"
+    using comm_append_are_replicate[OF commute] by blast
+  have base_pos: "0 < length base" using a alen positive by (cases base) auto
+  have klength: "k = m * length base" using arg_cong[OF a, where f=length] alen by (simp add: binary_marked_repeat_length)
+  have a_length: "length ?a = m * length base"
+    using arg_cong[OF a, where f=length] by (simp only: binary_marked_repeat_length; blast)
+  have b_length: "length ?b = n * length base"
+    using arg_cong[OF b, where f=length] by (simp only: binary_marked_repeat_length; blast)
+  have wlength: "length word = (m+n) * length base"
+  proof -
+    have "length word = length ?a + length ?b"
+      using arg_cong[OF whole, where f=length] by (simp only: length_append)
+    also have "... = (m+n) * length base"
+      by (simp only: a_length b_length distrib_right)
+    finally show ?thesis .
+  qed
+  have multiples: "m dvd m+n"
+    by (rule dvd_mult_cancel[of "length base" m "m+n"]) (use divides klength wlength base_pos in \<open>simp_all add: mult.commute\<close>)
+  obtain c where c: "m+n = m*c" using multiples unfolding dvd_def by blast
+  have word_rep: "word = concat (replicate (m+n) base)"
+    using whole a b by (simp add: replicate_add)
+  have cut: "word = concat (replicate c ?a)"
+    using word_rep c a binary_marked_repeat_multiply[of c m base]
+    by (simp add: mult.commute)
+  have cpos: "0 < c" using cut positive bound by (cases c) auto
+  show ?thesis unfolding binary_marked_tiling_def using positive bound cpos cut by blast
+qed
+
+lemma binary_marked_tiling_rotation:
+  assumes tiling: "binary_marked_tiling word k"
+  shows "rotate k word = word"
+proof -
+  obtain copies where pos: "0 < k" and bound: "k \<le> length word" and copies: "0 < copies"
+    and cut: "word = concat (replicate copies (take k word))"
+    using tiling unfolding binary_marked_tiling_def by blast
+  obtain n where copies_eq: "copies = Suc n" using copies by (cases copies) auto
+  let ?a = "take k word"
+  have len: "length ?a = k" using bound by simp
+  have form: "word = ?a @ concat (replicate n ?a)" using cut copies_eq by simp
+  show ?thesis using form len rotate_append[of ?a "concat (replicate n ?a)"]
+      binary_marked_repeat_commute[of n ?a] by metis
+qed
+
+theorem binary_marked_period_scan_source_rotation:
+  fixes word :: "int list" and p q g fuel :: nat
+  assumes digits: "set word \<subseteq> {0,1}" and zero: "0 \<in> set word" and one: "1 \<in> set word"
+    and proper: "0 < p" "p < q" and factor: "0 < g" and coprime: "coprime q p"
+    and denominator: "(2::nat)^length word-1 = g*q"
+    and numerator: "binary_coefficient_value (rev word) = int (g*p)"
+  defines "first \<equiv> (LEAST n. 0 < n \<and> q dvd (2^n-1))"
+  assumes budget: "first \<le> fuel"
+  shows "binary_marked_period_scan fuel q p p = Some first"
+    "map (\<lambda>i. int ((2*((2^i*p) mod q)) div q)) [0..<first] = take first word"
+    "rotate first word = word"
+    "first dvd length word"
+    "binary_marked_least_tiling word = first"
+proof -
+  have actual_budget: "(LEAST n. 0 < n \<and> q dvd (2^n-1)) \<le> fuel"
+    using budget by (simp only: first_def)
+  note scan = binary_marked_period_scan_source
+    [where word=word and p=p and q=q and g=g and fuel=fuel,
+      OF digits zero one proper factor coprime denominator numerator actual_budget, folded first_def]
+  show "binary_marked_period_scan fuel q p p = Some first" by (rule scan(1))
+  show "map (\<lambda>i. int ((2*((2^i*p) mod q)) div q)) [0..<first] = take first word"
+    by (rule scan(3))
+  have q: "1 < q" using proper by linarith
+  have width: "0 < length word" using one by auto
+  have divides: "q dvd (2^length word-1)" using denominator by simp
+  note result = binary_marked_first_reduced_return
+    [OF q proper coprime width divides, folded first_def]
+  have rotated_value: "binary_coefficient_value (rev (rotate first word)) = int (g*p)"
+    using binary_marked_reduced_source_issuer(1)
+      [where j=first, OF digits zero one proper factor denominator numerator] result(3) by simp
+  have same_value: "binary_coefficient_value (rev (rotate first word)) =
+      binary_coefficient_value (rev word)" using rotated_value numerator by simp
+  have same_length: "length (rev (rotate first word)) = length (rev word)" by simp
+  have rotated_digits: "set (rev (rotate first word)) \<subseteq> {0,1}" using digits by simp
+  have source_digits: "set (rev word) \<subseteq> {0,1}" using digits by simp
+  have same_reverse: "rev (rotate first word) = rev word"
+    by (rule binary_marked_fixed_width_unique[OF same_length rotated_digits source_digits same_value])
+  have rotation: "rotate first word = word"
+    using arg_cong[OF same_reverse, where f=rev] by simp
+  show "rotate first word = word" by (rule rotation)
+  have repeated: "rotate (first*n) word = word" for n
+  proof (induction n)
+    case 0 then show ?case by simp
+  next
+    case (Suc n)
+    have "rotate (first * Suc n) word = rotate first (rotate (first*n) word)"
+      by (simp only: mult_Suc_right rotate_rotate)
+    then show ?case using Suc.IH rotation by simp
+  qed
+  let ?rest = "length word mod first"
+  have split: "length word = first*(length word div first) + ?rest"
+    using div_mult_mod_eq[of "length word" first] by (simp add: mult.commute)
+  have rotated_split: "rotate (length word) word =
+      rotate (first*(length word div first) + ?rest) word"
+    by (rule arg_cong[OF split, where f="\<lambda>n. rotate n word"])
+  have rest_rotation: "rotate ?rest word = word"
+  proof -
+    have "word = rotate (length word) word" by simp
+    also have "... = rotate (first*(length word div first) + ?rest) word"
+      by (rule rotated_split)
+    also have "... = rotate ?rest (rotate (first*(length word div first)) word)"
+      by (simp only: rotate_rotate add.commute)
+    also have "... = rotate ?rest word" by (simp only: repeated)
+    finally show ?thesis by simp
+  qed
+  have rest_value: "binary_coefficient_value (rev (rotate ?rest word)) =
+      int (g*((2^?rest*p) mod q))"
+    by (rule binary_marked_reduced_source_issuer(1)
+      [where j="?rest", OF digits zero one proper factor denominator numerator])
+  have source_value: "binary_coefficient_value (rev word) = int (g*((2^?rest*p) mod q))"
+    using rest_value by (simp only: rest_rotation)
+  have cast_eq: "int (g*((2^?rest*p) mod q)) = int (g*p)"
+    by (rule trans[OF sym[OF source_value] numerator])
+  have product: "g*((2^?rest*p) mod q) = g*p"
+    using cast_eq by (simp only: int_int_eq)
+  have rest_return: "(2^?rest*p) mod q = p" using product factor by simp
+  have rest_less: "?rest < first" using result(1) by simp
+  have rest_zero: "?rest = 0"
+  proof (rule ccontr)
+    assume "?rest \<noteq> 0"
+    then have "0 < ?rest" by simp
+    with result(4) rest_less rest_return show False by blast
+  qed
+  have divisor: "first dvd length word" using rest_zero by (simp only: mod_eq_0_iff_dvd)
+  show "first dvd length word" by (rule divisor)
+  have tiled: "binary_marked_tiling word first"
+    by (rule binary_marked_rotation_tiling[OF result(1,2) rotation divisor])
+  have least_le: "binary_marked_least_tiling word \<le> first"
+    unfolding binary_marked_least_tiling_def by (rule Least_le[where P="binary_marked_tiling word", OF tiled])
+  have selected: "binary_marked_tiling word (binary_marked_least_tiling word)"
+    unfolding binary_marked_least_tiling_def by (rule LeastI[where P="binary_marked_tiling word", OF tiled])
+  let ?k = "binary_marked_least_tiling word"
+  have kpos: "0 < ?k" using selected unfolding binary_marked_tiling_def by blast
+  have krot: "rotate ?k word = word" by (rule binary_marked_tiling_rotation[OF selected])
+  have kval: "binary_coefficient_value (rev (rotate ?k word)) = int (g*((2^?k*p) mod q))"
+    by (rule binary_marked_reduced_source_issuer(1)
+      [where j="?k", OF digits zero one proper factor denominator numerator])
+  have ksource: "binary_coefficient_value (rev word) = int (g*((2^?k*p) mod q))"
+    using kval by (simp only: krot)
+  have kcast: "int (g*((2^?k*p) mod q)) = int (g*p)"
+    by (rule trans[OF sym[OF ksource] numerator])
+  have kproduct: "g*((2^?k*p) mod q) = g*p" using kcast by (simp only: int_int_eq)
+  have kreturn: "(2^?k*p) mod q = p" using kproduct factor by simp
+  have "first \<le> ?k"
+  proof (rule ccontr)
+    assume "\<not> first \<le> ?k"
+    then have "?k < first" by simp
+    with result(4) kpos kreturn show False by blast
+  qed
+  then show "binary_marked_least_tiling word = first" using least_le by simp
+qed
+
+theorem binary_marked_source_least_tiling:
+  fixes word :: "int list" and p q g :: nat
+  assumes digits: "set word \<subseteq> {0,1}" and zero: "0 \<in> set word" and one: "1 \<in> set word"
+    and proper: "0 < p" "p < q" and factor: "0 < g" and coprime: "coprime q p"
+    and denominator: "(2::nat)^length word-1 = g*q"
+    and numerator: "binary_coefficient_value (rev word) = int (g*p)"
+  shows "binary_marked_least_tiling word = (LEAST n. 0 < n \<and> q dvd (2^n-1))"
+proof -
+  have q: "1 < q" using proper by linarith
+  have width: "0 < length word" using one by auto
+  have divides: "q dvd (2^length word-1)" using denominator by simp
+  have bound: "(LEAST n. 0 < n \<and> q dvd (2^n-1)) \<le> length word"
+    by (rule binary_marked_first_reduced_return(2)[OF q proper coprime width divides])
+  show ?thesis
+    by (rule binary_marked_period_scan_source_rotation(5)
+      [where fuel="length word", OF digits zero one proper factor coprime denominator numerator bound])
+qed
+
 text \<open>The production binary preperiod strips a power of two from the
 reduced denominator before testing the first return. Its full-denominator
 boundary is the scaled normalized remainder. The fixed-length prefix list
@@ -499,6 +701,9 @@ ML \<open>
     binary_marked_zero_second_step
     binary_marked_floor_gcd_second_exists binary_marked_period_scan.simps
     binary_marked_period_scan_refusals binary_marked_period_scan_path binary_marked_period_scan_source
+    binary_marked_repeat_length binary_marked_repeat_commute binary_marked_repeat_multiply binary_marked_rotation_tiling
+    binary_marked_tiling_rotation binary_marked_period_scan_source_rotation
+    binary_marked_source_least_tiling
     binary_marked_prefix_remainders binary_marked_period_scan_scale binary_marked_prefixed_period_scan_source};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Untrusted marked binary second output";

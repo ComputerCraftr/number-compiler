@@ -531,6 +531,72 @@ proof -
     using limit by (simp only: binary_periodic_marked_step_def ratio power_one_right)
 qed
 
+text \<open>The actual affine-root issuer preflights the open interval
+(1,2) using signed integer comparisons and squares. Equality at either
+boundary refuses. This is the mathematical guard, not Python execution or
+a resource-budget certificate.\<close>
+
+theorem binary_marked_affine_source_range_guard:
+  fixes a b c d :: int
+  assumes b: "0 \<le> b" and c: "0 \<le> c" and d: "0 < d"
+  shows "(1 < (of_int a + of_int b * sqrt (of_int c)) / of_int d \<and>
+      (of_int a + of_int b * sqrt (of_int c)) / of_int d < (2::real))
+    \<longleftrightarrow> \<not> (2*d-a \<le> 0 \<or>
+      (0 \<le> d-a \<and> b*b*c \<le> (d-a)^2) \<or> (2*d-a)^2 \<le> b*b*c)"
+proof -
+  let ?D = "of_int d :: real"
+  let ?L = "of_int (d-a) :: real"
+  let ?H = "of_int (2*d-a) :: real"
+  let ?V = "(of_int b :: real) * sqrt (of_int c)"
+  have D: "0 < ?D" using d by simp
+  have V: "0 \<le> ?V" using b c by simp
+  have root: "(sqrt (of_int c :: real))^2 = of_int c" using c by simp
+  have square: "?V^2 = (of_int (b*b*c) :: real)"
+  proof -
+    have "?V^2 = (of_int b :: real)^2 * (sqrt (of_int c))^2"
+      by (simp only: power_mult_distrib)
+    also have "... = (of_int b :: real)^2 * of_int c"
+      by (simp only: root)
+    also have "... = (of_int (b*b*c) :: real)"
+      by (simp only: power2_eq_square of_int_mult)
+    finally show ?thesis .
+  qed
+  have lower_value: "(1::real) < (of_int a + ?V)/?D \<longleftrightarrow> ?L < ?V"
+    using D by (simp only: pos_less_divide_eq of_int_diff; linarith)
+  have upper_value: "(of_int a + ?V)/?D < (2::real) \<longleftrightarrow> ?V < ?H"
+    using D by (simp only: pos_divide_less_eq of_int_diff of_int_mult of_int_numeral; linarith)
+  have lower_square: "?V \<le> ?L \<longleftrightarrow> (0 \<le> ?L \<and> ?V^2 \<le> ?L^2)"
+  proof
+    assume bound: "?V \<le> ?L"
+    have nonnegative: "0 \<le> ?L" using V bound by linarith
+    have "?V^2 \<le> ?L^2" by (rule power_mono[OF bound V])
+    then show "0 \<le> ?L \<and> ?V^2 \<le> ?L^2" using nonnegative by blast
+  next
+    assume "0 \<le> ?L \<and> ?V^2 \<le> ?L^2"
+    then show "?V \<le> ?L" by (blast intro: power2_le_imp_le)
+  qed
+  have upper_square: "?V < ?H \<longleftrightarrow> (0 < ?H \<and> ?V^2 < ?H^2)"
+  proof
+    assume bound: "?V < ?H"
+    have positive: "0 < ?H" using V bound by linarith
+    have "?V^2 < ?H^2" by (rule power_strict_mono[OF bound V]) simp
+    then show "0 < ?H \<and> ?V^2 < ?H^2" using positive by blast
+  next
+    assume "0 < ?H \<and> ?V^2 < ?H^2"
+    then show "?V < ?H" by (auto intro: power2_less_imp_less)
+  qed
+  have lower_cast: "(?V^2 \<le> ?L^2) \<longleftrightarrow> b*b*c \<le> (d-a)^2"
+    by (simp only: square of_int_power[symmetric] of_int_le_iff)
+  have upper_cast: "(?V^2 < ?H^2) \<longleftrightarrow> b*b*c < (2*d-a)^2"
+    by (simp only: square of_int_power[symmetric] of_int_less_iff)
+  have Lsign: "(0 \<le> ?L) \<longleftrightarrow> 0 \<le> d-a" by simp
+  have Hcast: "(of_int (0::int) :: real) < ?H \<longleftrightarrow> 0 < 2*d-a"
+    by (rule of_int_less_iff)
+  have Hsign: "(0 < ?H) \<longleftrightarrow> 0 < 2*d-a" using Hcast by (simp only: of_int_0)
+  show ?thesis using lower_value upper_value lower_square upper_square lower_cast upper_cast Lsign Hsign
+    by (auto; linarith)
+qed
+
 ML \<open>
   val checked = @{thms binary_marked_tiling_def binary_marked_least_tiling_def
     binary_marked_least_tiling_reflection binary_marked_least_tiling_nonconstant
@@ -540,7 +606,8 @@ ML \<open>
     binary_marked_value_positive binary_marked_word_division_step
     binary_marked_rotating_period_issuer binary_marked_word_gcd_source binary_marked_reduced_source_issuer
     binary_marked_reduced_source_first_step binary_marked_reduced_source_ratio
-    binary_marked_reduced_no_carry binary_marked_reduced_issued_limit};
+    binary_marked_reduced_no_carry binary_marked_reduced_issued_limit
+    binary_marked_affine_source_range_guard};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Untrusted binary marked issuer";
 \<close>

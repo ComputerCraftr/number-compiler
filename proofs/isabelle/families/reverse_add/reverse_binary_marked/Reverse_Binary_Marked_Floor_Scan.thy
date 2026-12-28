@@ -21,6 +21,9 @@ lemma binary_marked_floor_word_period_scan:
     "map (\<lambda>i. int ((2*((2^i*p) mod q)) div q))
        [0..<(LEAST k. 0 < k \<and> q dvd (2^k-1))] =
      take (LEAST k. 0 < k \<and> q dvd (2^k-1)) word"
+    "rotate (LEAST k. 0 < k \<and> q dvd (2^k-1)) word = word"
+    "(LEAST k. 0 < k \<and> q dvd (2^k-1)) dvd length word"
+    "binary_marked_least_tiling word = (LEAST k. 0 < k \<and> q dvd (2^k-1))"
 proof -
   note props = binary_marked_zero_padded_properties[OF digit digits positive shape]
   note reduced = binary_marked_word_gcd_source[OF props]
@@ -31,7 +34,7 @@ proof -
   have denominator: "(2::nat)^length word-1 = g*q" using reduced(5) by (simp only: gd qd)
   have numerator: "binary_coefficient_value (rev word) = int (g*p)"
     using reduced(6) by (simp only: gd pd)
-  note scan = binary_marked_period_scan_source
+  note scan = binary_marked_period_scan_source_rotation
     [where word=word and p=p and q=q and g=g and fuel=fuel,
       OF props ppos proper factor coprime denominator numerator budget]
   show "binary_marked_period_scan fuel q p p = Some (LEAST k. 0 < k \<and> q dvd (2^k-1))"
@@ -39,7 +42,13 @@ proof -
   show "map (\<lambda>i. int ((2*((2^i*p) mod q)) div q))
        [0..<(LEAST k. 0 < k \<and> q dvd (2^k-1))] =
      take (LEAST k. 0 < k \<and> q dvd (2^k-1)) word"
+    by (rule scan(2))
+  show "rotate (LEAST k. 0 < k \<and> q dvd (2^k-1)) word = word"
     by (rule scan(3))
+  show "(LEAST k. 0 < k \<and> q dvd (2^k-1)) dvd length word"
+    by (rule scan(4))
+  show "binary_marked_least_tiling word = (LEAST k. 0 < k \<and> q dvd (2^k-1))"
+    by (rule scan(5))
 qed
 
 theorem binary_marked_floor_period_scan_exists:
@@ -316,6 +325,158 @@ proof -
       of_int (binary_coefficient_value period) / ((2::real)^length period-1)"
     using binary_marked_checked_period_reduction[OF reverse_word reverse_nonempty copies] by simp
   show thesis by (rule that[OF cut period copies whole length forward reflected])
+qed
+
+text \<open>The second marked word is built from the same authenticated
+prefix for either padding width. Its least anchored period preserves both
+forward and reflected values, including leading zeroes and the original cut.\<close>
+
+theorem binary_marked_second_source_period:
+  fixes digit :: int and tail :: "int list" and wide :: bool
+  assumes digit: "digit=0 \<or> digit=1" and digits: "set tail \<subseteq> {0,1}"
+    and positive: "0 < binary_coefficient_value (rev (digit#tail))"
+  obtains period copies where
+    "set (if wide then (tail@[0]) @ rev (digit#tail) @ [0,digit]
+       else tail @ rev (digit#tail) @ [0,digit]) \<subseteq> {0,1}"
+    "0 < binary_coefficient_value (rev (if wide then (tail@[0]) @ rev (digit#tail) @ [0,digit]
+       else tail @ rev (digit#tail) @ [0,digit]))"
+    "binary_coefficient_value (rev (if wide then (tail@[0]) @ rev (digit#tail) @ [0,digit]
+       else tail @ rev (digit#tail) @ [0,digit])) <
+       (2::int)^length (if wide then (tail@[0]) @ rev (digit#tail) @ [0,digit]
+       else tail @ rev (digit#tail) @ [0,digit])-1"
+    "period = take (binary_marked_least_tiling
+       (if wide then (tail@[0]) @ rev (digit#tail) @ [0,digit]
+        else tail @ rev (digit#tail) @ [0,digit]))
+       (if wide then (tail@[0]) @ rev (digit#tail) @ [0,digit]
+        else tail @ rev (digit#tail) @ [0,digit])"
+    "period \<noteq> []" "0 < copies"
+    "(if wide then (tail@[0]) @ rev (digit#tail) @ [0,digit]
+       else tail @ rev (digit#tail) @ [0,digit]) = concat (replicate copies period)"
+    "of_int (binary_coefficient_value (rev (if wide then (tail@[0]) @ rev (digit#tail) @ [0,digit]
+       else tail @ rev (digit#tail) @ [0,digit]))) /
+       ((2::real)^length (if wide then (tail@[0]) @ rev (digit#tail) @ [0,digit]
+       else tail @ rev (digit#tail) @ [0,digit])-1) =
+       of_int (binary_coefficient_value (rev period)) / ((2::real)^length period-1)"
+    "of_int (binary_coefficient_value (if wide then (tail@[0]) @ rev (digit#tail) @ [0,digit]
+       else tail @ rev (digit#tail) @ [0,digit])) /
+       ((2::real)^length (if wide then (tail@[0]) @ rev (digit#tail) @ [0,digit]
+       else tail @ rev (digit#tail) @ [0,digit])-1) =
+       of_int (binary_coefficient_value period) / ((2::real)^length period-1)"
+proof -
+  let ?second = "if wide then (tail@[0]) @ rev (digit#tail) @ [0,digit]
+      else tail @ rev (digit#tail) @ [0,digit]"
+  have padded_one: "1 \<in> set ((digit#tail) @ replicate (length (digit#tail)+1) 0)"
+    using binary_marked_zero_padded_properties(3)
+      [where wide=False and word="(digit#tail) @ replicate (length (digit#tail)+1) 0",
+        OF digit digits positive] by simp
+  have prefix_one: "1 \<in> set (digit#tail)" using padded_one by simp
+  have valid: "set ?second \<subseteq> {0,1}" using digit digits by (cases wide; auto)
+  have zero: "0 \<in> set ?second" by (cases wide; simp_all)
+  have one: "1 \<in> set ?second" using prefix_one by (cases wide; auto)
+  have nonempty: "?second \<noteq> []" using zero by auto
+  have rev_valid: "set (rev ?second) \<subseteq> {0,1}" using valid by simp
+  have rev_one: "1 \<in> set (rev ?second)" using one by simp
+  have rev_zero: "0 \<in> set (rev ?second)" using zero by simp
+  have lower: "0 < binary_coefficient_value (rev ?second)"
+    by (rule binary_marked_value_positive[OF rev_valid rev_one])
+  have upper: "binary_coefficient_value (rev ?second) < (2::int)^length ?second-1"
+    using binary_marked_value_below_ones[OF rev_valid rev_zero] by simp
+  obtain period copies where selected:
+    "period = take (binary_marked_least_tiling ?second) ?second"
+    "period \<noteq> []" "0 < copies" "?second = concat (replicate copies period)"
+    "of_int (binary_coefficient_value (rev ?second)) / ((2::real)^length ?second-1) =
+      of_int (binary_coefficient_value (rev period)) / ((2::real)^length period-1)"
+    "of_int (binary_coefficient_value ?second) / ((2::real)^length ?second-1) =
+      of_int (binary_coefficient_value period) / ((2::real)^length period-1)"
+    using binary_marked_least_bidirectional_cut[OF nonempty] by blast
+  show thesis by (rule that[OF valid lower upper selected])
+qed
+
+text \<open>The third-output convergence can use the reflected value of the
+least anchored period of the actual second word. This is a mathematical
+source/period connection, not an executable issuer or budget claim.\<close>
+
+theorem binary_marked_floor_period_third_limit:
+  fixes f :: real and wide :: bool
+  assumes positive: "0 < f" and below: "f < 1"
+  obtains offset digit tail period where
+    "\<And>n. digit n=0 \<or> digit n=1"
+    "\<And>n. set (tail n) \<subseteq> {0,1}"
+    "\<And>n. length (tail n)=n+offset"
+    "\<And>n. binary_coefficient_value (rev (digit n#tail n)) =
+      \<lfloor>(2::real)^(Suc (n+offset))*f\<rfloor>"
+    "\<And>n. period n = take (binary_marked_least_tiling
+      (if wide then (tail n@[0]) @ rev (digit n#tail n) @ [0,digit n]
+       else tail n @ rev (digit n#tail n) @ [0,digit n]))
+      (if wide then (tail n@[0]) @ rev (digit n#tail n) @ [0,digit n]
+       else tail n @ rev (digit n#tail n) @ [0,digit n])"
+    "\<And>n. period n \<noteq> []"
+    "((\<lambda>n.
+      let scale=(2::real)^(Suc (n+offset));
+          prefix=of_int (binary_coefficient_value (rev (digit n#tail n)));
+          backward=of_int (binary_coefficient_value (digit n#tail n));
+          denominator=(if wide then 4*scale*scale-1 else 2*scale*scale-1);
+          numerator=(if wide then 4*scale*prefix else 2*scale*prefix)
+      in binary_periodic_marked_step (if digit n=0 then 1 else 2)
+          (1+2*(numerator/denominator)+4*(backward/denominator))
+          (of_int (binary_coefficient_value (period n)) / ((2::real)^length (period n)-1)))
+      \<longlongrightarrow> (if f<1/2 then (5*(1+f)-3)/2 else 3*(1+f))) sequentially"
+proof -
+  obtain offset digit tail where digit: "\<And>n. digit n=0 \<or> digit n=1"
+    and digits: "\<And>n. set (tail n) \<subseteq> {0,1}"
+    and width: "\<And>n. length (tail n)=n+offset"
+    and floor: "\<And>n. binary_coefficient_value (rev (digit n#tail n)) =
+      \<lfloor>(2::real)^(Suc (n+offset))*f\<rfloor>"
+    and limit: "((\<lambda>n.
+      let scale=(2::real)^(Suc (n+offset));
+          prefix=of_int (binary_coefficient_value (rev (digit n#tail n)));
+          backward=of_int (binary_coefficient_value (digit n#tail n));
+          denominator=(if wide then 4*scale*scale-1 else 2*scale*scale-1);
+          numerator=(if wide then 4*scale*prefix else 2*scale*prefix);
+          reflected=of_int (binary_coefficient_value
+            (if wide then (tail n@[0]) @ rev (digit n#tail n) @ [0,digit n]
+             else tail n @ rev (digit n#tail n) @ [0,digit n]))
+      in binary_periodic_marked_step (if digit n=0 then 1 else 2)
+          (1+2*(numerator/denominator)+4*(backward/denominator))
+          (reflected/denominator)) \<longlongrightarrow>
+      (if f<1/2 then (5*(1+f)-3)/2 else 3*(1+f))) sequentially"
+    by (rule binary_marked_floor_source_third_limit[OF positive below, where wide=wide]) blast
+  let ?word = "\<lambda>n. if wide then (tail n@[0]) @ rev (digit n#tail n) @ [0,digit n]
+      else tail n @ rev (digit n#tail n) @ [0,digit n]"
+  let ?period = "\<lambda>n. take (binary_marked_least_tiling (?word n)) (?word n)"
+  have period: "?period n \<noteq> []" and reflected:
+    "of_int (binary_coefficient_value (?word n)) / ((2::real)^length (?word n)-1) =
+      of_int (binary_coefficient_value (?period n)) / ((2::real)^length (?period n)-1)" for n
+  proof -
+    have nonempty: "?word n \<noteq> []" by (cases wide; simp_all)
+    obtain chosen copies where selected:
+      "chosen = ?period n" "chosen \<noteq> []"
+      "of_int (binary_coefficient_value (?word n)) / ((2::real)^length (?word n)-1) =
+        of_int (binary_coefficient_value chosen) / ((2::real)^length chosen-1)"
+      using binary_marked_least_bidirectional_cut[OF nonempty] by blast
+    show "?period n \<noteq> []" using selected by simp
+    show "of_int (binary_coefficient_value (?word n)) / ((2::real)^length (?word n)-1) =
+      of_int (binary_coefficient_value (?period n)) / ((2::real)^length (?period n)-1)"
+      using selected by simp
+  qed
+  have denominator: "(2::real)^length (?word n)-1 =
+      (if wide then 4*2^(Suc (n+offset))*2^(Suc (n+offset))-1
+       else 2*2^(Suc (n+offset))*2^(Suc (n+offset))-1)" for n
+    by (cases wide; simp add: width power_add power_Suc algebra_simps)
+  have ratio: "of_int (binary_coefficient_value (?word n)) /
+      (if wide then 4*(2::real)^(Suc (n+offset))*2^(Suc (n+offset))-1
+       else 2*(2::real)^(Suc (n+offset))*2^(Suc (n+offset))-1) =
+      of_int (binary_coefficient_value (?period n)) / ((2::real)^length (?period n)-1)" for n
+    using reflected[of n] by (simp only: denominator)
+  show thesis
+    apply (rule that[where offset=offset and digit=digit and tail=tail and period="?period"])
+          apply (rule digit)
+         apply (rule digits)
+        apply (rule width)
+       apply (rule floor)
+      apply simp
+     apply (rule period)
+    using limit by (simp only: Let_def ratio)
 qed
 
 lemma binary_marked_floor_issued_word_cut:
@@ -602,6 +763,17 @@ proof -
   qed
 qed
 
+corollary binary_marked_source_bit_budget:
+  fixes word :: "int list" and p q g max_bits :: nat
+  assumes "set word \<subseteq> {0,1}" "0 \<in> set word" "1 \<in> set word"
+    "0 < p" "p < q" "0 < g" "coprime q p"
+    "(2::nat)^length word-1 = g*q" "binary_coefficient_value (rev word) = int (g*p)"
+  shows "binary_marked_period_scan (max_bits div 2) q p p =
+    (if binary_marked_least_tiling word \<le> max_bits div 2
+     then Some (binary_marked_least_tiling word) else None)"
+  using binary_marked_period_scan_exact_budget[OF assms, where fuel="max_bits div 2"]
+    binary_marked_source_least_tiling[OF assms] by simp
+
 corollary binary_marked_prefixed_scan_exact_budget:
   fixes word :: "int list" and p m a g cap :: nat
   assumes residual: "1 < m" and reduced: "coprime p (2^a*m)"
@@ -809,10 +981,12 @@ ML \<open>
     binary_marked_reduced_boundary binary_marked_factored_prefix_period_scan
     binary_marked_odd_factor_below_bits
     binary_marked_factor_scan_bit_bound binary_marked_reduced_finite_source
-    binary_marked_least_bidirectional_cut binary_marked_floor_issued_word_cut
+    binary_marked_least_bidirectional_cut binary_marked_second_source_period
+    binary_marked_floor_period_third_limit binary_marked_floor_issued_word_cut
     binary_marked_complement_word_sum binary_marked_complement_mirror_successor
     binary_marked_complement_reduced_second binary_marked_period_scan_sound
     binary_marked_period_remainder_iter binary_marked_period_scan_exact_budget
+    binary_marked_source_bit_budget
     binary_marked_prefixed_scan_exact_budget binary_marked_nonnegative_square_guard
     binary_marked_fraction_threshold binary_marked_fraction_root_threshold binary_marked_affine_root_threshold
     binary_marked_affine_root_third_guard binary_marked_affine_root_floor_third_limit};
