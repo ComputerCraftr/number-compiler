@@ -1,0 +1,85 @@
+"""Source-level controls for the offline Linux guest's required checks."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from devtools.checks import linux_installed_check as guest
+from devtools.checks import linux_release_guest
+
+
+def test_installed_checks_run_all_required_modes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fixtures = tmp_path / "fixtures"
+    runtime = fixtures / "runtime"
+    reversal = fixtures / "reversal"
+    runtime.mkdir(parents=True)
+    reversal.mkdir()
+    (runtime / "comma_decimal_source_cases.py").write_text("N = 42\n", encoding="utf-8")
+    for path in (
+        runtime / "comma_powered_clock_installed_fixture.py",
+        runtime / "collatz_tile_installed_fixture.py",
+        reversal / "installed_exact_seeds_fixture.py",
+    ):
+        path.touch()
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    (bin_dir / "python").touch()
+    (bin_dir / "number-compiler").touch()
+    calls: list[tuple[list[str], dict[str, str], str | None]] = []
+
+    def run(
+        arguments: list[str],
+        *,
+        cwd: Path,
+        environment: dict[str, str],
+        payload: str | None = None,
+    ) -> str:
+        assert cwd == tmp_path
+        assert "PYTHONPATH" not in environment
+        calls.append((arguments, environment, payload))
+        if payload is not None:
+            return '{"ok": true}\n'
+        if "comma" in arguments:
+            return '{"entry": true}\n'
+        if "2rev10" in arguments:
+            return "37/65\n"
+        return "ok\n"
+
+    monkeypatch.setattr(guest, "_run", run)
+    for mode in ("native", "pure"):
+        guest.run_installed_checks(bin_dir, fixtures, mode, tmp_path)
+        payloads = [json.loads(item[2]) for item in calls if item[2] is not None]
+        assert [item["scope"] for item in payloads[-4:]] == list(guest._SCOPES)
+        assert all(
+            item["first_wrap_index"] == "42" and item["mode"] == mode
+            for item in payloads[-4:]
+        )
+        assert (tmp_path / f"{mode}-entry.json").read_text(
+            encoding="utf-8"
+        ) == '{"entry": true}\n'
+    (runtime / "comma_decimal_source_cases.py").write_text(
+        "N = False\n", encoding="utf-8"
+    )
+    with pytest.raises(ValueError, match="positive integer"):
+        guest.run_installed_checks(bin_dir, fixtures, "native", tmp_path)
+
+
+def test_checked_source_rejects_bad_revision_before_git(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="full Git revision"):
+        linux_release_guest._checked_source(tmp_path, "not-a-revision")
+
+
+def test_missing_fixture_fails_before_execution(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fail(*_args: object, **_kwargs: object) -> str:
+        raise AssertionError("fixture execution must not start")
+
+    monkeypatch.setattr(guest, "_run", fail)
+    with pytest.raises(ValueError, match="required installed fixture"):
+        guest.run_installed_checks(tmp_path, tmp_path, "native", tmp_path)

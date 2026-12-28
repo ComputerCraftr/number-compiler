@@ -53,8 +53,8 @@ _MAX_OUTPUT_FILE_BYTES = 64 * 1024**2
 _MAX_OUTPUT_BYTES = 128 * 1024**2
 _CHECKERS = (
     "pyproject.toml",
-    "devtools/checks/linux_release_guest.sh",
-    "devtools/checks/linux_installed_check.sh",
+    "devtools/checks/linux_release_guest.py",
+    "devtools/checks/linux_installed_check.py",
     "tests/validation/runtime/linux_native_inventory.py",
     "tests/validation/runtime/comma_decimal_source_cases.py",
     "tests/validation/runtime/comma_powered_clock_installed_fixture.py",
@@ -508,8 +508,9 @@ def run(
             (artifacts / mode).mkdir(mode=0o700)
         fence = ColimaFence.prepare(context, scratch)
         command = (
-            "sh",
-            "/source/devtools/checks/linux_release_guest.sh",
+            "python3",
+            "-B",
+            "/source/devtools/checks/linux_release_guest.py",
             revision,
         )
         mounts = (
