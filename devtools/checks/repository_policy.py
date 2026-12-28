@@ -894,11 +894,20 @@ __all__ = [
 
 def main() -> int:
     """Report all structural failures without mutating source."""
+    import gc
     import json
 
     from devtools.paths import repository_root
 
-    report = repository_policy_report(repository_root())
+    # This one-shot CLI keeps the entire parsed tree alive across all passes.
+    # Avoid rescanning millions of live nodes during temporary allocations.
+    was_enabled = gc.isenabled()
+    try:
+        gc.disable()
+        report = repository_policy_report(repository_root())
+    finally:
+        if was_enabled:
+            gc.enable()
     print(json.dumps(report, indent=2))
     return int(
         bool(
