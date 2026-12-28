@@ -8,6 +8,7 @@ from subprocess import SubprocessError
 
 from devtools.checks.durable_receipts import require_active_handoff
 from devtools.maintenance.commit_policy import MAIN, batch, git
+from verified_tooling import commit_policy as policy
 
 SCOPES = ("docs", "proof", "runtime", "tooling", "release")
 
@@ -36,9 +37,7 @@ def landing_identity(
             base=old,
             candidate=candidate,
             policy_sha256=hashlib.sha256(
-                (
-                    Path(__file__).parents[1] / "maintenance" / "commit_policy.py"
-                ).read_bytes()
+                Path(policy.__file__).read_bytes()
             ).hexdigest(),
         )
     except (OSError, SubprocessError) as error:

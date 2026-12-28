@@ -1,6 +1,7 @@
 """Documentation navigation and evidence cannot conceal missing or stale claims."""
 
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -506,3 +507,177 @@ def test_landing_invokes_real_docs_and_exact_range_guard(
     monkeypatch.setattr(docs_index, "check_docs", invalid)
     with pytest.raises(ValueError, match="invalid docs"):
         main_landing.preflight("docs", "old-sha", "new-sha")
+
+
+def _guide_checkout(tmp_path: Path) -> tuple[Path, Callable[..., str]]:
+    def git(*args: str) -> str:
+        return subprocess.check_output(("git", *args), cwd=tmp_path, text=True).strip()
+
+    git("init", "-q")
+    git("config", "user.email", "test@example.invalid")
+    git("config", "user.name", "Test")
+    (tmp_path / "README.md").write_text("readme\n")
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    git("config", "core.autocrlf", "false")
+    return docs, git
+
+
+def _register_guide(docs: Path) -> Path:
+    (docs / "catalog.toml").write_text(
+        "[size_policy]\nversion=1\nreadme=120\nindex=150\narchitecture=250\n"
+        "development_index=250\nledger=250\nrelease_status=150\nguide=1000\n"
+        '[[document]]\npath="docs/guide.md"\nkind="guide"\n'
+    )
+    guide = docs / "guide.md"
+    return guide
+
+
+@pytest.mark.parametrize("count", (1, 100, 1000))
+def test_landing_sizes_batch_git_objects_with_constant_calls(
+    tmp_path: Path, count: int
+) -> None:
+    from unittest.mock import patch
+
+    from devtools.checks.docs_index import check_landing_sizes
+
+    docs, git = _guide_checkout(tmp_path)
+    records: list[str] = []
+    for index in range(count):
+        name = f"guide-{index:04}.md"
+        (docs / name).write_text("text\n")
+        records.append(f'[[document]]\npath="docs/{name}"\nkind="guide"\n')
+    (docs / "catalog.toml").write_text(
+        "[size_policy]\nversion=1\nreadme=120\nindex=150\narchitecture=250\n"
+        "development_index=250\nledger=250\nrelease_status=150\nguide=1000\n"
+        + "".join(records)
+    )
+    git("add", "--all")
+    git("commit", "-qm", "docs: base")
+    base = git("rev-parse", "HEAD")
+    (docs / "guide-0000.md").write_text("changed\n")
+    git("add", "--all")
+    git("commit", "-qm", "docs: edit")
+    candidate = git("rev-parse", "HEAD")
+    with patch.object(subprocess, "Popen", wraps=subprocess.Popen) as processes:
+        assert not check_landing_sizes(tmp_path, base, candidate)
+    commands = [call.args[0] for call in processes.call_args_list]
+    git_commands = [args for args in commands if args[0] == "git"]
+    assert len(git_commands) == 9
+    assert sum(args[1] == "rev-parse" for args in git_commands) == 2
+    assert sum(args[1] == "ls-tree" and "-z" in args for args in git_commands) == 2
+    assert sum(args[1] == "cat-file" for args in git_commands) == 4
+    assert sum(args[1] == "log" for args in git_commands) == 1
+
+
+def test_landing_sizes_missing_or_linked_document_fails_closed(tmp_path: Path) -> None:
+    from devtools.checks.docs_index import check_landing_sizes
+
+    docs, git = _guide_checkout(tmp_path)
+    guide = _register_guide(docs)
+    guide.write_text("guide\n")
+    git("add", "--all")
+    git("commit", "-qm", "docs: base")
+    base = git("rev-parse", "HEAD")
+    guide.unlink()
+    git("add", "--all")
+    git("commit", "-qm", "docs: missing")
+    missing = git("rev-parse", "HEAD")
+    with pytest.raises(ValueError, match="missing or nonregular"):
+        check_landing_sizes(tmp_path, base, missing)
+    guide.symlink_to("elsewhere")
+    git("add", "--all")
+    git("commit", "-qm", "docs: link")
+    linked = git("rev-parse", "HEAD")
+    with pytest.raises(ValueError, match="missing or nonregular"):
+        check_landing_sizes(tmp_path, base, linked)
+
+
+def test_landing_sizes_bind_mutating_ref_to_initial_commit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from devtools.checks.docs_index import check_landing_sizes
+    from verified_tooling import git_snapshot
+
+    docs, git = _guide_checkout(tmp_path)
+    guide = _register_guide(docs)
+    guide.write_text("one\n")
+    git("add", "--all")
+    git("commit", "-qm", "docs: base")
+    base = git("rev-parse", "HEAD")
+    guide.write_text("two\n")
+    git("add", "--all")
+    git("commit", "-qm", "docs: safe")
+    candidate = git("rev-parse", "HEAD")
+    guide.write_text("line\n" * 1001)
+    git("add", "--all")
+    git("commit", "-qm", "docs: too large")
+    later = git("rev-parse", "HEAD")
+    git("update-ref", "refs/heads/mutable", candidate)
+    original = git_snapshot.read_objects
+    calls = 0
+
+    def moved(
+        root: Path,
+        oids: list[str],
+        expected_type: str,
+        *,
+        max_object_bytes: int,
+        max_total_bytes: int,
+    ) -> list[bytes]:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            git("update-ref", "refs/heads/mutable", later)
+        return original(
+            root,
+            oids,
+            expected_type,
+            max_object_bytes=max_object_bytes,
+            max_total_bytes=max_total_bytes,
+        )
+
+    monkeypatch.setattr(git_snapshot, "read_objects", moved)
+    assert not check_landing_sizes(tmp_path, base, "mutable")
+    assert calls == 2
+    assert check_landing_sizes(tmp_path, base, later)
+
+
+def test_landing_sizes_enforce_batched_blob_bound(tmp_path: Path) -> None:
+    from devtools.checks.docs_index import check_landing_sizes
+
+    docs, git = _guide_checkout(tmp_path)
+    guide = _register_guide(docs)
+    guide.write_text("small\n")
+    git("add", "--all")
+    git("commit", "-qm", "docs: base")
+    base = git("rev-parse", "HEAD")
+    guide.write_bytes(b"x" * (16 * 1024**2 + 1))
+    git("add", "--all")
+    git("commit", "-qm", "docs: oversized")
+    candidate = git("rev-parse", "HEAD")
+    with pytest.raises(ValueError, match="size limit"):
+        check_landing_sizes(tmp_path, base, candidate)
+
+
+def test_landing_tree_inventory_handles_tabs_unicode_and_universal_newlines(
+    tmp_path: Path,
+) -> None:
+    from devtools.checks.docs_index import check_landing_sizes
+
+    docs, git = _guide_checkout(tmp_path)
+    (docs / "catalog.toml").write_text(
+        "[size_policy]\nversion=1\nreadme=120\nindex=150\narchitecture=250\n"
+        "development_index=250\nledger=250\nrelease_status=150\nguide=1000\n"
+        '[[document]]\npath="docs/tab\\tγ.md"\nkind="guide"\n'
+    )
+    guide = docs / "tab\tγ.md"
+    guide.write_bytes(b"first\r\nsecond\r\n")
+    git("add", "--all")
+    git("commit", "-qm", "docs: base")
+    base = git("rev-parse", "HEAD")
+    guide.write_bytes(b"first\nsecond\n")
+    git("add", "--all")
+    git("commit", "-qm", "docs: normalize line endings")
+    candidate = git("rev-parse", "HEAD")
+    assert not check_landing_sizes(tmp_path, base, candidate)

@@ -45,20 +45,36 @@ def exercise(tmp: Path) -> None:
     run(*push, "main")
     old = run("git", "rev-parse", "HEAD")
     hooks = repo / ".git" / "hooks"
-    previous = subprocess.check_output(
-        ["git", "show", "50a71ca95:devtools/maintenance/commit_policy.py"],
-        cwd=source_repo,
-        env=env,
-    )
-    for name in ("commit-msg", "pre-push"):
-        target = hooks / name
-        target.write_bytes(previous)
-        target.chmod(0o755)
+    donor = source_repo / "verified_tooling"
+
+    def checkout_tooling(where: Path) -> None:
+        run(
+            "git",
+            "clone",
+            "--quiet",
+            "--no-local",
+            str(donor),
+            "verified_tooling",
+            cwd=where,
+        )
+        run(
+            "git",
+            "-C",
+            "verified_tooling",
+            "checkout",
+            "--detach",
+            run("git", "rev-parse", "HEAD", cwd=donor),
+            cwd=where,
+        )
+
+    (repo / ".git/info/exclude").write_text("/verified_tooling/\n")
+    checkout_tooling(repo)
     run(sys.executable, str(script), "install")
-    for name in ("commit-msg", "pre-push"):
-        if (hooks / name).read_bytes() != script.read_bytes():
-            raise AssertionError("reviewed hook was not upgraded")
+    installed = {
+        name: (hooks / name).read_bytes() for name in ("commit-msg", "pre-push")
+    }
     run("git", "worktree", "add", "--detach", str(linked), old)
+    checkout_tooling(linked)
     run("git", "switch", "-c", "landing-fixture", cwd=linked)
     run(sys.executable, str(script), "install", cwd=linked)
     for invalid in (
@@ -70,9 +86,10 @@ def exercise(tmp: Path) -> None:
         "fixup! fix: old subject",
         "squash! fix: old subject",
     ):
-        run(*commit, invalid, refused="expected type")
-    run(*commit, "oops", cwd=linked, refused="expected type")
+        run(*commit, invalid, refused="expected a Conventional Commit")
+    run(*commit, "oops", cwd=linked, refused="expected a Conventional Commit")
     run(*commit, "fix(api)!: preserve the boundary", cwd=linked)
+    run("git", "commit", "--amend", "--no-edit", "--allow-empty", cwd=linked)
     first = run("git", "rev-parse", "HEAD", cwd=linked)
     run(*commit, "docs: record the guard", cwd=linked)
     new = run("git", "rev-parse", "HEAD", cwd=linked)
@@ -153,23 +170,33 @@ def exercise(tmp: Path) -> None:
     run(*push, "HEAD:main", cwd=linked)
     # Each rejection exercises the real pre-push hook and the actual Stage 0
     # entry with hooks disabled; historical debt remains outside the range.
-    run(*commit, "docs: record the guard", "--no-verify", cwd=linked)
+    run(*commit, "docs: record the guard", cwd=linked)
     adjacent = run("git", "rev-parse", "HEAD", cwd=linked)
-    stage("proof", new, adjacent, linked, f"{new} and {adjacent}")
-    run(*push, "HEAD:main", cwd=linked, refused=f"{new} and {adjacent}")
-    run("git", "reset", "--hard", new, cwd=linked)
-    run(*commit, "fix: repeated subject", "--no-verify", cwd=linked)
-    duplicate_first = run("git", "rev-parse", "HEAD", cwd=linked)
-    run(*commit, "fix: repeated subject", "--no-verify", cwd=linked)
-    duplicate_last = run("git", "rev-parse", "HEAD", cwd=linked)
     stage(
-        "proof", new, duplicate_last, linked, f"{duplicate_first} and {duplicate_last}"
+        "proof", new, adjacent, linked, f"{adjacent[:12]} duplicates previous subject"
     )
     run(
         *push,
         "HEAD:main",
         cwd=linked,
-        refused=f"{duplicate_first} and {duplicate_last}",
+        refused=f"{adjacent[:12]} duplicates previous subject",
+    )
+    run("git", "reset", "--hard", new, cwd=linked)
+    run(*commit, "fix: repeated subject", "--no-verify", cwd=linked)
+    run(*commit, "fix: repeated subject", "--no-verify", cwd=linked)
+    duplicate_last = run("git", "rev-parse", "HEAD", cwd=linked)
+    stage(
+        "proof",
+        new,
+        duplicate_last,
+        linked,
+        f"{duplicate_last[:12]} duplicates previous subject",
+    )
+    run(
+        *push,
+        "HEAD:main",
+        cwd=linked,
+        refused=f"{duplicate_last[:12]} duplicates previous subject",
     )
     run("git", "reset", "--hard", new, cwd=linked)
     run(*commit, "fix: repeated subject", cwd=linked)
@@ -203,7 +230,7 @@ def exercise(tmp: Path) -> None:
     run("git", "reset", "--hard", new, cwd=linked)
     print("verified duplicate boundary, in-batch, nonadjacent and exact subject bytes")
     run(*commit, "bad bypass", "--no-verify", cwd=linked)
-    bad = run("git", "rev-parse", "HEAD", cwd=linked)
+    bad = run("git", "rev-parse", "HEAD", cwd=linked)[:12]
     run(*commit, "test: cover a buried bad commit", cwd=linked)
     tip = run("git", "rev-parse", "HEAD", cwd=linked)
     stage("release", new, tip, linked, bad)
@@ -227,19 +254,25 @@ def exercise(tmp: Path) -> None:
         )
 
     direct(linked, bad)
-    direct(repo, "non-fast-forward")
+    direct(repo, "invalid, reversed or oversized range")
     print("verified direct release rejection before scheduling")
     stage("proof", old, tip, linked, "origin/main changed")
     run(*check, new, tip, refused=bad)
     run(*push, "HEAD:main", cwd=linked, refused=bad)
-    run(*push, ":main", refused="no creation or deletion")
-    run(*push, "+" + first + ":main", refused="non-fast-forward")
-    stage("docs", new, old, repo, "non-fast-forward")
+    run(*push, ":main", refused="expected full nonzero commit")
+    run(*push, "+" + first + ":main", refused="invalid, reversed or oversized range")
+    stage("docs", new, old, repo, "invalid, reversed or oversized range")
     run(*commit, "fix: unrelated change")
     run("git", "merge", "--no-ff", "-m", "chore: merge two tips", new)
-    stage("runtime", new, run("git", "rev-parse", "HEAD"), repo, "merge or extra root")
-    direct(repo, "merge or extra root")
-    run(*push, "main", refused="merge or extra root")
+    stage(
+        "runtime",
+        new,
+        run("git", "rev-parse", "HEAD"),
+        repo,
+        "expected one direct parent",
+    )
+    direct(repo, "expected one direct parent")
+    run(*push, "main", refused="expected one direct parent")
     run(*push, "main:refs/heads/dev")
     dev = run("git", "rev-parse", "HEAD")
     run(
@@ -257,12 +290,12 @@ def exercise(tmp: Path) -> None:
     for name in ("commit-msg", "pre-push"):
         target = hooks / name
         target.write_bytes(b"unreviewed hook\n")
-        run(sys.executable, str(script), "install", refused="review existing hook")
+        run(sys.executable, str(script), "install", refused="preserve existing hook")
         target.unlink()
         target.symlink_to(script)
-        run(sys.executable, str(script), "install", refused="review existing hook")
+        run(sys.executable, str(script), "install", refused="preserve existing hook")
         target.unlink()
-        target.write_bytes(script.read_bytes())
+        target.write_bytes(installed[name])
         target.chmod(0o755)
     print(
         "verified linked hooks, linear batch, old-history boundary and unchanged rejected tip"

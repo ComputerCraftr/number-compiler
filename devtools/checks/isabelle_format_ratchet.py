@@ -12,6 +12,7 @@ from pathlib import Path
 
 from devtools.paths import repository_root
 from devtools.runs import run_reported
+from verified_tooling.git_snapshot import read_objects
 
 LEXER = Path("devtools/verification/isabelle_format/lexer.ML")
 DEFAULT_ISABELLE = (
@@ -105,33 +106,45 @@ def introduced_debt(
     )
 
 
-def _git(root: Path, *args: str) -> bytes:
-    return subprocess.check_output(("git", *args), cwd=root)
+def snapshot_git(root: Path, *args: str) -> bytes:
+    return subprocess.check_output(("git", "--no-replace-objects", *args), cwd=root)
 
 
 def changed_sources(root: Path, base: str) -> tuple[tuple[str, bytes, bytes, str], ...]:
     """Read current proof files and their exact base blobs, including renames."""
-    _git(root, "rev-parse", "--verify", "--end-of-options", f"{base}^{{commit}}")
-    raw = _git(
+    resolved = snapshot_git(
+        root, "rev-parse", "--verify", "--end-of-options", f"{base}^{{commit}}"
+    )
+    base_oid = resolved.decode("ascii").strip()
+    if len(base_oid) not in (40, 64) or any(
+        c not in "0123456789abcdef" for c in base_oid
+    ):
+        raise ValueError("invalid base commit identity")
+    raw = snapshot_git(
         root,
         "diff",
         "--name-status",
         "-z",
         "--find-renames",
-        base,
+        base_oid,
         "--",
         "proofs/isabelle",
     )
     fields = iter(raw.split(b"\0")[:-1])
     paths: list[tuple[str | None, str]] = []
-    for status in fields:
-        code = status.decode("ascii")
-        old = os.fsdecode(next(fields))
-        if code.startswith("R"):
-            paths.append((old, os.fsdecode(next(fields))))
-        elif code != "D":
-            paths.append((None if code == "A" else old, old))
-    untracked = _git(
+    try:
+        for status in fields:
+            code = status.decode("ascii")
+            old = os.fsdecode(next(fields))
+            if code.startswith("R") and code[1:].isdigit():
+                paths.append((old, os.fsdecode(next(fields))))
+            elif code in ("A", "M"):
+                paths.append((None if code == "A" else old, old))
+            elif code != "D":
+                raise ValueError(f"unsupported proof change: {code!r}")
+    except (StopIteration, UnicodeDecodeError) as error:
+        raise ValueError("malformed Git change inventory") from error
+    untracked = snapshot_git(
         root,
         "ls-files",
         "--others",
@@ -141,7 +154,7 @@ def changed_sources(root: Path, base: str) -> tuple[tuple[str, bytes, bytes, str
         "proofs/isabelle",
     )
     paths.extend((None, os.fsdecode(p)) for p in untracked.split(b"\0") if p)
-    result: list[tuple[str, bytes, bytes, str]] = []
+    rows: list[tuple[str | None, str, Path, str]] = []
     for previous, name in paths:
         path = root / name
         if path.suffix not in (".thy", ".ML", ".sml") and path.name not in (
@@ -155,16 +168,46 @@ def changed_sources(root: Path, base: str) -> tuple[tuple[str, bytes, bytes, str
             or not path.resolve().is_relative_to(root)
         ):
             raise ValueError(f"unsafe changed proof path: {name!r}")
-        before = b"" if previous is None else _git(root, "show", f"{base}:{previous}")
-        result.append(
-            (
-                name,
-                before,
-                path.read_bytes(),
-                "ml" if path.suffix in (".ML", ".sml") else "outer",
-            )
+        mode = "ml" if path.suffix in (".ML", ".sml") else "outer"
+        rows.append((previous, name, path, mode))
+    if not rows:
+        return ()
+    tree = snapshot_git(
+        root, "ls-tree", "-rz", "--full-tree", base_oid, "--", "proofs/isabelle"
+    )
+    snapshot: dict[str, str] = {}
+    for record in tree.split(b"\0"):
+        if not record:
+            continue
+        try:
+            header, raw_name = record.split(b"\t", 1)
+            tree_mode, kind, oid = header.split(b" ")
+        except ValueError as error:
+            raise ValueError("malformed Git tree inventory") from error
+        name = os.fsdecode(raw_name)
+        if name in snapshot:
+            raise ValueError("duplicate Git tree path")
+        if kind == b"blob" and tree_mode in (b"100644", b"100755"):
+            snapshot[name] = oid.decode("ascii")
+    old_oids: list[str] = []
+    for previous, _, _, _ in rows:
+        if previous is not None:
+            if previous not in snapshot:
+                raise ValueError(f"missing or unsafe base proof path: {previous!r}")
+            old_oids.append(snapshot[previous])
+    old_values = iter(
+        read_objects(
+            root,
+            old_oids,
+            "blob",
+            max_object_bytes=16 * 1024 * 1024,
+            max_total_bytes=128 * 1024 * 1024,
         )
-    return tuple(result)
+    )
+    return tuple(
+        (name, b"" if previous is None else next(old_values), path.read_bytes(), mode)
+        for previous, name, path, mode in rows
+    )
 
 
 def check_changed(root: Path, base: str, isabelle: str = DEFAULT_ISABELLE) -> int:

@@ -21,11 +21,11 @@ use `perf(rev10): reuse reflected boundary actions` or
 | `ci` | Change automated validation |
 | `chore` | Maintain repository tooling or metadata |
 
-Install the two local Git hooks once per clone from the checkout root.
-Linked worktrees share that installation. Rerun the installer to upgrade
-the previous reviewed version. It refuses a custom hooks directory, symlink
-or unknown hook. Review conflicts before replacing any hook. The scripts
-require Python 3.11 or newer and Git.
+To opt in to the shared Git hooks, initialize the pinned `verified_tooling`
+submodule in each worktree, then install once per clone. Linked worktrees
+share the hook directory. The installer preserves existing hooks, including
+earlier versions, and refuses a custom hooks directory or symlink. Review
+and resolve conflicts before installation.
 
 ```sh
 python3 devtools/maintenance/commit_policy.py install

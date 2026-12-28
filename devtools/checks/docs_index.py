@@ -533,7 +533,9 @@ def _verified_cli_blocks(root: Path, revision: str) -> tuple[str, ...] | None:
     """Regenerate tables using only the specified revision's tracked source."""
     with tempfile.TemporaryDirectory(prefix="docs-cli-check-") as scratch:
         folder = Path(scratch)
-        index_env = dict(os.environ, GIT_INDEX_FILE=str(folder / "index"))
+        index_env = dict(
+            os.environ, GIT_INDEX_FILE=str(folder / "index"), GIT_NO_REPLACE_OBJECTS="1"
+        )
         try:
             for command in (
                 ("git", "read-tree", revision),
@@ -574,14 +576,85 @@ def check_landing_sizes(
 ) -> tuple[str, ...]:
     """Check the exact Git trees used for landing, never ambient working-tree contents."""
 
-    def git(*args: str) -> str:
-        return subprocess.check_output(("git", *args), cwd=root, text=True)
+    # Resolve both revisions once. Disable replacement objects for every Git
+    # query so the tree inventories and the batch reader share one identity.
+    environment = dict(os.environ, GIT_NO_REPLACE_OBJECTS="1")
 
-    def catalog(
-        rev: str, *, legacy: bool = False
-    ) -> tuple[dict[str, tuple[str, str]], dict[str, int] | None, bool]:
-        data = tomllib.loads(git("show", rev + ":docs/catalog.toml"))
-        result: dict[str, tuple[str, str]] = {}
+    def git(*args: str) -> str:
+        return subprocess.check_output(
+            ("git", *args), cwd=root, env=environment, text=True
+        )
+
+    def commit(revision: str) -> str:
+        value = git(
+            "rev-parse", "--verify", "--end-of-options", revision + "^{commit}"
+        ).strip()
+        if not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", value):
+            raise ValueError("invalid Git revision identity")
+        return value
+
+    def tree(revision: str) -> dict[str, tuple[str, str]]:
+        # Stream Git output into a temporary file before bounded parsing.
+        with tempfile.TemporaryFile() as output:
+            subprocess.run(
+                ("git", "ls-tree", "-r", "-z", "--full-tree", revision),
+                cwd=root,
+                env=environment,
+                stdout=output,
+                stderr=subprocess.PIPE,
+                check=True,
+                timeout=60,
+            )
+            if output.tell() > 64 * 1024 * 1024:
+                raise ValueError("documentation Git tree inventory is too large")
+            output.seek(0)
+            raw = output.read()
+        records = raw.split(b"\0")
+        if records[-1] != b"" or len(records) > 200_001:
+            raise ValueError("invalid documentation Git tree inventory")
+        entries: dict[str, tuple[str, str]] = {}
+        for record in records[:-1]:
+            metadata, separator, raw_path = record.partition(b"\t")
+            fields = metadata.split(b" ")
+            if not separator or len(fields) != 3 or not raw_path:
+                raise ValueError("malformed documentation Git tree entry")
+            mode, kind, oid = fields
+            if not re.fullmatch(rb"[0-9a-f]{40}|[0-9a-f]{64}", oid):
+                raise ValueError("malformed documentation Git object identity")
+            name = os.fsdecode(raw_path)
+            if name in entries:
+                raise ValueError("duplicate documentation Git path")
+            entries[name] = (
+                os.fsdecode(mode) + " " + os.fsdecode(kind),
+                oid.decode("ascii"),
+            )
+        return entries
+
+    from verified_tooling.git_snapshot import read_objects
+
+    old_commit, new_commit = commit(base), commit(candidate)
+    inventories = (tree(old_commit), tree(new_commit))
+
+    def blob_oid(inventory: dict[str, tuple[str, str]], name: str) -> str:
+        entry = inventory.get(name)
+        if entry is None or entry[0] not in {"100644 blob", "100755 blob"}:
+            raise ValueError(f"missing or nonregular documented Git path: {name}")
+        return entry[1]
+
+    catalog_oids = [
+        blob_oid(inventory, "docs/catalog.toml") for inventory in inventories
+    ]
+    catalog_bytes = read_objects(
+        root,
+        catalog_oids,
+        "blob",
+        max_object_bytes=8 * 1024**2,
+        max_total_bytes=16 * 1024**2,
+    )
+    catalogs = [tomllib.loads(item.decode("utf-8")) for item in catalog_bytes]
+    names_by_tree: list[dict[str, str]] = []
+    for data in catalogs:
+        names: dict[str, str] = {}
         records = data.get("document")
         if not _object_list(records):
             raise ValueError("invalid documentation catalog")
@@ -592,14 +665,32 @@ def check_landing_sizes(
             name, kind = record.get("path"), record.get("kind")
             if not isinstance(name, str) or not isinstance(kind, str):
                 raise ValueError("invalid documentation catalog role")
-            result[name] = (kind, git("show", rev + ":" + name))
-        # README is a maintained entry point even when omitted from the catalog.
-        if "README.md" not in result:
-            result["README.md"] = ("index", git("show", rev + ":README.md"))
-        return result, _size_policy(data, legacy=legacy), "size_policy" in data
-
-    old, old_policy, old_has_policy = catalog(base, legacy=True)
-    new, new_policy, _ = catalog(candidate)
+            names[name] = kind
+        names.setdefault("README.md", "index")
+        names_by_tree.append(names)
+    requests = [
+        (name, kind, blob_oid(inventory, name))
+        for inventory, names in zip(inventories, names_by_tree, strict=True)
+        for name, kind in names.items()
+    ]
+    contents = read_objects(
+        root,
+        [item[2] for item in requests],
+        "blob",
+        max_object_bytes=16 * 1024**2,
+        max_total_bytes=128 * 1024**2,
+    )
+    collected: list[dict[str, tuple[str, str]]] = [{}, {}]
+    split = len(names_by_tree[0])
+    for index, ((name, kind, _oid), payload) in enumerate(
+        zip(requests, contents, strict=True)
+    ):
+        text = payload.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
+        collected[int(index >= split)][name] = (kind, text)
+    old, new = collected
+    old_policy = _size_policy(catalogs[0], legacy=True)
+    new_policy = _size_policy(catalogs[1])
+    old_has_policy = "size_policy" in catalogs[0]
     assert new_policy is not None
     prior_policy = old_policy if old_policy is not None else new_policy
     if (
@@ -607,8 +698,8 @@ def check_landing_sizes(
         and "docs/cli.md" in old
         and "docs/cli.md" in new
     ):
-        old_blocks = _verified_cli_blocks(root, base)
-        new_blocks = _verified_cli_blocks(root, candidate)
+        old_blocks = _verified_cli_blocks(root, old_commit)
+        new_blocks = _verified_cli_blocks(root, new_commit)
         if old_blocks is not None and new_blocks is not None:
             for catalog_data, blocks in ((old, old_blocks), (new, new_blocks)):
                 kind, text = catalog_data["docs/cli.md"]
@@ -617,7 +708,7 @@ def check_landing_sizes(
                         text = text.replace(block, "", 1)
                 catalog_data["docs/cli.md"] = (kind, text)
     changed = {name: item for name, item in new.items() if old.get(name) != item}
-    subjects = git("log", "--format=%s", base + ".." + candidate).splitlines()
+    subjects = git("log", "--format=%s", old_commit + ".." + new_commit).splitlines()
     scope_approved = any(
         re.match(r"^docs\(docs-refactor\)(?:!)?: \S", subject) for subject in subjects
     )
