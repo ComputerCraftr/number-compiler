@@ -124,7 +124,6 @@ proof (rule ccontr)
     by (meson period_multiple[where f=cut_stream and p="gcd p 576", OF g] cut_split192 cut_split288)
 qed
 
-
 theorem seed1_cut109_sharp:
   "rail_digit True 109 ((reflected_physical_word 2 ^^ 2223) [1]) 2223 = 7"
   "rail_digit True 109 ((reflected_physical_word 2 ^^ 2799) [1]) 2799 = 9"

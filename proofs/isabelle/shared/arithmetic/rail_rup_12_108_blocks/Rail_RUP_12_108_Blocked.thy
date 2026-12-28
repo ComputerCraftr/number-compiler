@@ -30,7 +30,6 @@ definition rail_12_108_small_proof :: "rup_line list" where
   ([(277,False)],[60,59]),
   ([],[61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,1])]"
 
-
 text \<open>Both databases derive from one ordered list of clause blocks.
   The smaller proof is independently checked in the kernel. It is not
   asserted in HOL to be a transformation of the original LRAT trace.\<close>

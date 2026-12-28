@@ -26,7 +26,6 @@ lemma comma_point_trace_round_requests_complete:
   shows "length (comma_point_round_requests phase source n) = Suc n"
   using assms by (induction rule: comma_source_point_trace.induct) auto
 
-
 lemma comma_point_trace_round_requests_admitted:
   assumes trace: "comma_source_point_trace phase source n terminal"
     and admitted: "comma_round_admitted source"
@@ -44,7 +43,6 @@ fun comma_descriptor_sector_requests :: "comma_round_descriptor \<Rightarrow> co
 definition comma_point_sector_requests :: "nat \<times> comma_finite_position \<Rightarrow> (nat \<times> comma_finite_position) list" where
   "comma_point_sector_requests request = (case request of (phase,source) \<Rightarrow>
     map (Pair phase) (comma_descriptor_sector_requests (comma_source_round_descriptor (phase+924) source)))"
-
 
 lemma comma_point_sector_requests_phase_transport:
   assumes "phase < 924" "p mod 924 = phase"

@@ -59,7 +59,6 @@ proof -
         prod.case comma_finite_move.case)
 qed
 
-
 lemma comma_symbolic_entry_receipt_fork:
   fixes f p delta offset elapsed t a :: nat
   assumes lower: "1 \<le> f" and upper: "f \<le> 9"

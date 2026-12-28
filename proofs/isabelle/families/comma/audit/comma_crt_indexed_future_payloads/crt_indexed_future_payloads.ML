@@ -17,8 +17,7 @@ struct
     {digests: string list, payloads: term, rows: term, count: int,
      size: thm, lookup: int -> thm, typed_rows: Graph.row Vector.vector}
 
-  structure Data = Theory_Data
-  (
+  structure Data = Theory_Data (
     type T = stored option
     val empty = NONE
     fun merge (NONE,right) = right

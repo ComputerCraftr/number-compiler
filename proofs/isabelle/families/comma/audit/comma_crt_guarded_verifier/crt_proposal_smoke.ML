@@ -126,7 +126,6 @@ local
     in writeln ("CRT source Entry comparisons issued=" ^ Int.toString (#issued observed) ^
       ", reused=" ^ Int.toString (#reused observed)) end
 
-
   fun check_receipts path =
     let
       val directory = Path.explode path

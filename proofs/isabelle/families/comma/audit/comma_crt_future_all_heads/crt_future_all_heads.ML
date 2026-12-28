@@ -3,8 +3,7 @@ structure Comma_CRT_Future_Head_Registry =
 struct
   type publication = {graph: Comma_CRT_Proposals.node Inttab.table,
     heads: Comma_CRT_Boundary_Head_Adapter.head list}
-  structure Data = Theory_Data
-  (
+  structure Data = Theory_Data (
     type T = publication option
     val empty = NONE
     fun merge (NONE,right) = right

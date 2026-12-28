@@ -16,7 +16,6 @@ lemma comma_seed_projection:
   using source
   by (auto simp: comma_guarded_phase_equiv_def comma_guarded_project_support_point bit_mask_iff)
 
-
 local_setup \<open>fn lthy =>
   Comma_Proof_Profile.semantic_scope "Comma_Symbolic_B32_Seed_One"
     "source-row" (SOME 1) NONE "guarded-row" (fn parent =>

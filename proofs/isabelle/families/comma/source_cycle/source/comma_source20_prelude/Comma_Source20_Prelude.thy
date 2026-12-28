@@ -742,7 +742,6 @@ lemma comma_source20_first_fork_children:
   by (simp add: comma_sector_def comma_large_children_def
     comma_headroom_def Let_def)
 
-
 ML \<open>
   val checked = @{thms comma_source20_to_p5 comma_source20_to_p5_unique
     comma_source20_first_fork_children};

@@ -184,7 +184,6 @@ ML \<open>
   val _ = if Thm_Deps.has_skip_proof checked then error "Skipped sparse dyadic contract" else ();
 \<close>
 
-
 text \<open>A closed regression exercises merging, rotation, two different
 continuations and the rejection of surviving Invalid support.\<close>
 

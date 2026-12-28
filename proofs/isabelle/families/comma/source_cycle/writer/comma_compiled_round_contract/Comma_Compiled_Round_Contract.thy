@@ -270,7 +270,6 @@ proof -
     by (auto simp: comma_compiled_round_checked_def)
 qed
 
-
 type_synonym comma_compiled_round =
   "comma_round_descriptor \<times> (comma_finite_position \<times> comma_finite_sector_program) list"
 

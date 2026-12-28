@@ -219,7 +219,6 @@ lemma comma_source20_sector_bound_26:
     [where L=10 and f=9 and n=184 and t=18 and j=4 and k=90046]
   by (simp add: comma_period_displacement_def comma_source_sum_numeral)
 
-
 lemma comma_source20_finite_programs_checked:
   "list_all comma_source20_sector_program_checked comma_source20_finite_programs"
   unfolding comma_source20_finite_programs_def

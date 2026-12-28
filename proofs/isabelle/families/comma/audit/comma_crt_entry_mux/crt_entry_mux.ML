@@ -12,24 +12,21 @@ struct
     val ord = prod_ord Term_Ord.fast_term_ord (prod_ord Term_Ord.fast_term_ord (list_ord int_ord))
       |> (fn order => fn ((origin,target,box),(origin',target',box')) =>
           order ((origin,(target,box)),(origin',(target',box')))))
-  structure Selector_Keys = Table
-  (
+  structure Selector_Keys = Table (
     type key = int * int * int
     fun ord ((p,period,selector),(p',period',selector')) =
       prod_ord int_ord (prod_ord int_ord int_ord)
         ((p,(period,selector)),(p',(period',selector')))
   )
 
-  structure Guard_Keys = Table
-  (
+  structure Guard_Keys = Table (
     type key = int * int * int list * int
     fun ord ((p,period,box,residue),(p',period',box',residue')) =
       prod_ord int_ord (prod_ord int_ord (prod_ord (list_ord int_ord) int_ord))
         ((p,(period,(box,residue))),(p',(period',(box',residue'))))
   )
 
-  structure Links = Theory_Data
-  (
+  structure Links = Theory_Data (
     type T = thm Link_Keys.table
     val empty = Link_Keys.empty
     fun merge tables = Link_Keys.merge (fn (a,b) => Thm.eq_thm_prop (a,b)) tables

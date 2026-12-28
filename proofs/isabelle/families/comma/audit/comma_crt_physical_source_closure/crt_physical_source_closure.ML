@@ -14,8 +14,7 @@ struct
   (* The physical Entry/Near facts belong to this fixed theory context.
      A new root gets its own graph-bound proof, budget, and comparisons. *)
   val full = [15,7,127,2047]
-  structure Sector_Receipts = Theory_Data
-  (
+  structure Sector_Receipts = Theory_Data (
     type T = thm Termtab.table
     val empty = Termtab.empty
     fun merge (left,right) =

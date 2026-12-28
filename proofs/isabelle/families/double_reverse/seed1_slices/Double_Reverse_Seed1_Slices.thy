@@ -61,7 +61,6 @@ lemma seed1_width_2224:
   by (rule seed1_width_from_block_split[OF seed1_tick_2224_edge_blocks])
      (simp only: length_append list.size; simp)
 
-
 lemma seed1_boundary_take:
   assumes split: "seed1_pair_blocks 1112 = 100 # (front @ (mid @ back)) @ [8]"
     and sizes: "length front = 41" "length mid = 324" "length back = 5"

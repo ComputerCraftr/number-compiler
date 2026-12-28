@@ -41,7 +41,6 @@ next
   show ?case using closed Suc.IH step by (simp only: add.assoc add_Suc_right)
 qed
 
-
 definition seed196_152_row :: "nat \<Rightarrow> nat list" where
   "seed196_152_row k = (reflected_physical_word 2 ^^ (3016 + 4*k)) [6, 9, 1]"
 

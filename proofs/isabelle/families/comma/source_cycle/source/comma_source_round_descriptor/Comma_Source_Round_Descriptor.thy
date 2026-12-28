@@ -95,7 +95,6 @@ proof (induction p source rule: comma_source_round_descriptor.induct[case_names 
       subst comma_symbolic_round_point.simps; auto simp: Let_def\<close>)+
 qed
 
-
 lemma comma_source_round_descriptor_phase_congruent:
   assumes "p mod 924 = q mod 924"
   shows "comma_source_round_descriptor p source = comma_source_round_descriptor q source"

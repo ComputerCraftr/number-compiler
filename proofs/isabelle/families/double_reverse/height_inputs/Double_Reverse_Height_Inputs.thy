@@ -56,7 +56,6 @@ definition witness3_g11 :: int where "witness3_g11 = witness3_u10*witness3_u10+w
 definition witness3_g01 :: int where "witness3_g01 = witness3_u00*witness3_u10+witness3_u01*witness3_u11+witness3_u02*witness3_u12+witness3_w0*witness3_w1"
 definition witness3_delta2 :: int where "witness3_delta2 = witness3_g00*witness3_g11-witness3_g01^2"
 
-
 lemma decimal_step:
   fixes a b :: nat
   assumes "10^n=a" "a*a=b" "n+n=k"

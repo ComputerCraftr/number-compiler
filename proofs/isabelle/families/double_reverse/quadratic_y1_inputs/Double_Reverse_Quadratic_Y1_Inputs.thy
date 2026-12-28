@@ -131,7 +131,6 @@ definition y1_g01 :: int where "y1_g01 = y1_u00*y1_u10+y1_u01*y1_u11+y1_u02*y1_u
 definition y1_g11 :: int where "y1_g11 = y1_u10*y1_u10+y1_u11*y1_u11+y1_u12*y1_u12+y1_w1*y1_w1"
 definition y1_det :: int where "y1_det = det_three y1_u00 y1_u01 y1_u02 y1_u10 y1_u11 y1_u12 y1_u20 y1_u21 y1_u22"
 
-
 ML \<open>
   val checked = @{thms y1_u00_def y1_u01_def y1_u02_def y1_u10_def y1_u11_def y1_u12_def y1_u20_def y1_u21_def y1_u22_def y1_F_def y1_nat_pow997 y1_int_pow997 y1_F_literal y1_S_def y1_K_def y1_quotient_from_remainder y1_scaled_product_from_base y1_K_times_scale y1_lower_literal y1_S_literal y1_K_literal y1_w0_def y1_w1_def y1_g00_def y1_g01_def y1_g11_def y1_det_def};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)

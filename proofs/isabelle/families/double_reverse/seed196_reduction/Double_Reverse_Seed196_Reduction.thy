@@ -83,7 +83,6 @@ ML \<open>
     then () else error "Untrusted linear physical aperture";
 \<close>
 
-
 lemma rail4_first_interval:
   "case rail4_run 12 0 rail4_initial of None \<Rightarrow> False
    | Some V \<Rightarrow> length V = 14 \<and> rail4_agrees V"

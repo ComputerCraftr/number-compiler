@@ -28,7 +28,6 @@ local_setup \<open>
   in lthy' end
 \<close>
 
-
 ML \<open>
   val checked = @{thms comma_source20_scalar_packets};
   val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context}

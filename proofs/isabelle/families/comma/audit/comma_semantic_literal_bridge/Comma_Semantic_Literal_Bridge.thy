@@ -66,7 +66,6 @@ next
     by (simp only: add.assoc)
 qed
 
-
 lemma comma_weighted_fork_literal_children:
   assumes exponent: "5 \<le> p"
     and fork: "comma_weighted_step (p mod 924) terminal = Comma_WFork terminal a d"

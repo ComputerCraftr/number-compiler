@@ -41,7 +41,6 @@ definition comma_crt_selector_agrees ::
        comma_crt_axis c 2 = comma_crt_axis d 2
      else False)"
 
-
 lemma comma_crt_record_axes:
   "comma_clock_mod4 (comma_crt_clock_record c) = comma_crt_axis c 0"
   "comma_clock_mod3 (comma_crt_clock_record c) = comma_crt_axis c 1"

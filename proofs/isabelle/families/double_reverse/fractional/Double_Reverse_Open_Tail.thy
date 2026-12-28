@@ -525,7 +525,6 @@ proof -
       irr by blast
 qed
 
-
 text \<open>The first cell has weight one. Moving one cell towards the tail
 divides its weight by ten. The boundary contributions are explicit because
 the open row omits the more significant cells.\<close>
@@ -606,7 +605,6 @@ proof -
   then show ?thesis by (simp add: tail_frac_def)
 qed
 
-
 lemma source_shifted_field:
   "field_value (\<lambda>k. source_digit x (n+k)) / 10 = tail_frac x n"
 proof (induction n)
@@ -678,7 +676,6 @@ proof -
     unfolding normalized_mask_field_def
     by (simp only: o_def zero0 zero1 zero2 same3 same4 fractional nil; simp)+
 qed
-
 
 text \<open>The equivalence below uses an abstract target property T. For the
 transcendence application T must be instantiated with the appropriate
@@ -848,7 +845,6 @@ proof -
     using l field_shift[where x="threshold5_digit \<circ> ?u", OF mask_decimal]
     by (simp only: o_def; simp add: field_simps; linarith)
 qed
-
 
 text \<open>For height certificates the first fractional threshold has weight
 one hundredth. This convention differs from the first-cell normalization

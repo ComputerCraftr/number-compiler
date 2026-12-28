@@ -219,7 +219,6 @@ proof (rule ccontr)
   show False by (rule finite_height_norm_contradiction[OF positive(1) bounded error exact lower])
 qed
 
-
 lemma height_relation_error:
   fixes A B D :: int and H :: real
   assumes pos: "0 < H"

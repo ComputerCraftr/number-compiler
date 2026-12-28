@@ -2,8 +2,6 @@ theory Double_Reverse_Overlap_Checker
   imports Double_Reverse_Cut_Guards.Double_Reverse_Guard_Rules
 begin
 
-
-
 lemma packed_guard_facts:
   assumes "a < 10" "b < 10" "d < 10" "t_pack a b d = t"
   shows "t < 1000" "t_d0 t = a" "t_d1 t = b" "t_d2 t = d"

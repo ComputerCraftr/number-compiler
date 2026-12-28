@@ -125,7 +125,6 @@ next
   show "3016 \<le> t" by (rule start)
 qed
 
-
 ML \<open>
  val checked = @{thms aperture_take_left aperture_take_right aperture_take_growth
    aperture_four_projection seed196_projected_signature_period};

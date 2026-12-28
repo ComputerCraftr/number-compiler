@@ -85,7 +85,6 @@ proof -
     using comma_fixed_interval_literal[OF edges, of j "steps-j"] cut selected endpoint by simp
 qed
 
-
 lemma comma_symbolic_entry_cut_zero:
   "comma_symbolic_entry_cut f p delta offset 0 =
     comma_chart_value p (Comma_Entry f delta offset)"

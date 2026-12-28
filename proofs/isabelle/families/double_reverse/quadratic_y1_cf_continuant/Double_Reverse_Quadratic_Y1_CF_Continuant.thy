@@ -110,7 +110,6 @@ proof -
     rule conjI[OF nonzero poly])
 qed
 
-
 text \<open>Clear the nonzero fractional remainder one step at a time. The
 leading coefficient may vanish, so nonzeroness is retained jointly.\<close>
 lemma y1_cf_backward_coefficients_nonzero:

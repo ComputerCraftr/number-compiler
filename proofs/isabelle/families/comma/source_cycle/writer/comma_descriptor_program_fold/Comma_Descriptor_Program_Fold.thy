@@ -2,7 +2,6 @@ theory Comma_Descriptor_Program_Fold
   imports Comma_Finite_Sector_Program.Comma_Finite_Sector_Program
 begin
 
-
 fun comma_program_descriptor_sources :: "comma_round_descriptor \<Rightarrow> comma_finite_position list" where
   "comma_program_descriptor_sources (Comma_Descriptor_Stop source) = [source]"
 | "comma_program_descriptor_sources (Comma_Descriptor_Cross source successor) = [source]"

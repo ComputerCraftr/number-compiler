@@ -132,8 +132,7 @@ struct
     else error "CRT source and recurrence batch receipts differ"
 end
 
-structure Comma_CRT_Arena_Registry = Theory_Data
-(
+structure Comma_CRT_Arena_Registry = Theory_Data (
   type T = Comma_CRT_Arena_Publisher.publication option
   val empty = NONE
   fun merge (NONE,x) = x

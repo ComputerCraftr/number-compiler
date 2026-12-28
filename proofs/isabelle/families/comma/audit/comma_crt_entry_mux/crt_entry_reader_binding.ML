@@ -6,11 +6,9 @@ struct
   structure Cofactor = Comma_CRT_Guarded_Cofactor
   val full = Comma_CRT_Full_Selector.full
 
-  structure Boxes = Table
-  (
+  structure Boxes = Table (
     type key = int list
-    val ord = list_ord int_ord
-  )
+    val ord = list_ord int_ord)
 
   fun make ctxt graph number {table,radices,lookup,bound,selected_edge}
       control_labels =

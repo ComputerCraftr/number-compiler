@@ -14,8 +14,7 @@ struct
 
   type checked_output = {graph: node Inttab.table, root: int, proof: thm}
 
-  structure Published = Theory_Data
-  (
+  structure Published = Theory_Data (
     type T = checked_output Symtab.table
     val empty = Symtab.empty
     fun merge (left,right) = Symtab.merge

@@ -18,7 +18,6 @@ lemma comma_crt_head_outcome_from_indexed_view:
   using view selected receiver
   by (cases action; auto simp: comma_crt_summary_indexed_view_def split: prod.splits)
 
-
 lemma comma_crt_head_outcome_named:
   assumes view: "comma_crt_summary_indexed_view control output receiving clock"
     and present: "output clock \<noteq> None"

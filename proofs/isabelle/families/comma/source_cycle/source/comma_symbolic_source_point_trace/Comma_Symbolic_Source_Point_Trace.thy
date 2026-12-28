@@ -52,7 +52,6 @@ proof -
   show thesis by (rule that[OF exact path])
 qed
 
-
 lemma comma_point_cross_receipt_terminal:
   assumes source: "comma_round_admitted source" and exponent: "5 \<le> p"
     and receipt: "comma_symbolic_round_receipt p source = (elapsed,terminal,Comma_Round_Cross successor_pos)"
@@ -108,7 +107,6 @@ proof (induction p source arbitrary: elapsed terminal successor_pos
       by (subst (asm) comma_symbolic_round_receipt.simps) (auto simp: Let_def)
   qed
 qed
-
 
 definition comma_source_trace_terminal_result :: "comma_decade_terminal \<Rightarrow> comma_round_result" where
   "comma_source_trace_terminal_result terminal = (case terminal of

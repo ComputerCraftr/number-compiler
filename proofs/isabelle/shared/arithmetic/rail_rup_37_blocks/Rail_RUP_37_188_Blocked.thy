@@ -44,7 +44,6 @@ definition rail_37_188_small_proof :: "rup_line list" where
   ([(291,False)],[81,80]),
   ([],[82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116,1])]"
 
-
 text \<open>Both databases derive from one ordered list of clause blocks.
   The smaller proof is independently checked in the kernel. It is not
   asserted in HOL to be a transformation of the original LRAT trace.\<close>

@@ -64,7 +64,6 @@ definition comma_future_class_rows_shape ::
       length (comma_future_class_live_slots (comma_future_class_live_states rows)
         (comma_future_class_children rows) q) = 1)"
 
-
 lemma comma_future_class_live_slots_exact:
   assumes one: "length (comma_future_class_live_slots live children q) = 1"
   shows "\<exists>!slot. slot < 2 \<and>

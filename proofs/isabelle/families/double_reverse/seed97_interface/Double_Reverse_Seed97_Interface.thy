@@ -41,7 +41,6 @@ next
   show ?case using closed Suc.IH step by (simp only: add.assoc add_Suc_right)
 qed
 
-
 text \<open>The phase origin below is tick 28000. At tick 10644 its
 four-tick phase is 413 modulo 432 and 125 modulo 144. These definitions
 bind the interface to the actual physical seed and elapsed tick count.\<close>

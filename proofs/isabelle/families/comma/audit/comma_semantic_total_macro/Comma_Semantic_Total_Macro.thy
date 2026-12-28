@@ -96,7 +96,6 @@ definition comma_semantic_total_children :: "comma_boundary_state \<Rightarrow> 
        [(Comma_N,a,(snd (snd q)+d) mod 924),
         (Comma_Z,a,(snd (snd q)+d) mod 924)])"
 
-
 lemma comma_semantic_total_children_valid:
   assumes defined: "comma_semantic_macro_defined q"
     and valid: "comma_boundary_valid q"

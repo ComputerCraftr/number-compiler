@@ -20,14 +20,11 @@ proof -
     using second comma_symbolic_n2_phase11_round_from_1 by simp
 qed
 
-
-
 ML_file "cycle_control_issuer.ML"
 ML_file "request_literal.ML"
 local_setup \<open>Comma_Cycle_Request_Literal.publish "Comma_Cycle_Writer_Request_Literal"
   @{term "10::nat"} @{term "Comma_Near 1 0 1"} @{term "2::nat"}
   @{thms comma_n2_literal_request_controls} "comma_n2_issued_literal_round_requests"\<close>
-
 
 lemma comma_n2_literal_round_requests:
   "comma_point_round_requests 10 (Comma_Near 1 0 1) 2 =

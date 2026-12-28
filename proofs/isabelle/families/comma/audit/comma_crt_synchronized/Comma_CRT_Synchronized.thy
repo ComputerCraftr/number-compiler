@@ -23,7 +23,6 @@ proof (rule comma_crt_summary_indexed_view_transport)
     using equal by (auto simp: list_all_iff)
 qed
 
-
 lemma comma_crt_summary_indexed_view_control:
   assumes "parent c = child c"
   shows "comma_crt_summary_indexed_view parent current receiving c =

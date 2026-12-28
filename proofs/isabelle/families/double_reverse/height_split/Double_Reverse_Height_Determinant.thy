@@ -47,7 +47,6 @@ lemma transformed_gram_determinant:
       subst determinant_three_transpose[where a=a and b=b and c=c and d=d and e=e and f=f and g=g and h=h and i=i],
       simp only: power2_eq_square mult_ac)
 
-
 lemma determinant_unit_floor:
   fixes a b c d e f g h i F S K :: int
   assumes unit: "det_three a b c d e f g h i = 1 \<or> det_three a b c d e f g h i = -1"

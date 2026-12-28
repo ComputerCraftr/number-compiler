@@ -11,8 +11,7 @@ struct
 
   structure Facts = Table (
     type key = int * int list
-    val ord = prod_ord int_ord (list_ord int_ord)
-  )
+    val ord = prod_ord int_ord (list_ord int_ord))
 
   val full = [15,7,127,2047]
   val clock = Free ("crt_clock",clockT)

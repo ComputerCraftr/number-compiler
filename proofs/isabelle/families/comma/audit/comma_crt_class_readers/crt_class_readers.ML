@@ -10,8 +10,7 @@ struct
   type head = {side: Source.boundary_side, digit: int, root: int, lookup: thm}
   type readers = {graph: node Inttab.table, read: term, heads: head list}
 
-  structure Data = Theory_Data
-  (
+  structure Data = Theory_Data (
     type T = readers option
     val empty = NONE
     fun merge (first: T,second: T) =

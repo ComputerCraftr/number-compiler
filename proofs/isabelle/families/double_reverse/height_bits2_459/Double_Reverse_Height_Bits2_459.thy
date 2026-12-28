@@ -7,7 +7,6 @@ local_setup \<open>fn lthy =>
       @{thm witness2_Z_def} @{thm witness2_K_def} 0 459 NONE
  in snd (Local_Theory.note ((@{binding prefix_2_459}, []), [th]) lthy) end\<close>
 
-
 ML \<open>
   val checked = @{thms prefix_2_459};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)

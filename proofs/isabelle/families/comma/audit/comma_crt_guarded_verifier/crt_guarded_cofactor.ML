@@ -33,8 +33,7 @@ struct
      its owning lane. Every requested full box is checked separately. *)
   structure Edge_Keys = Table (
     type key = int * (int * int)
-    val ord = prod_ord int_ord (prod_ord int_ord int_ord)
-  )
+    val ord = prod_ord int_ord (prod_ord int_ord int_ord))
 
   type edge_issuer = {selected: int list -> int -> int -> thm,
     receiving: int list -> int -> int -> thm, stats: unit -> {issued: int,reused: int}}
@@ -164,8 +163,7 @@ struct
      after the kernel validates inclusion of the actual queried rectangle. *)
   structure Box_Pairs = Table (
     type key = int list * int list
-    val ord = prod_ord (list_ord int_ord) (list_ord int_ord)
-  )
+    val ord = prod_ord (list_ord int_ord) (list_ord int_ord))
 
   (* Inclusion depends only on the concrete masks, not on the output being
      compared. Retain its checked theorem within the issuing proof scope. *)

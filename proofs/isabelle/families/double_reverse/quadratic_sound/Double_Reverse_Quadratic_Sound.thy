@@ -49,7 +49,6 @@ proof (rule ccontr)
   show False using upper exact lower by linarith
 qed
 
-
 ML \<open>
   val checked = @{thms quadratic_checker_height_sound};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)

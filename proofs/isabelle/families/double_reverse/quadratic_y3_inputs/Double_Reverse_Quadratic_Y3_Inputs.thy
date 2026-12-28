@@ -30,7 +30,6 @@ definition y3_g01 :: int where "y3_g01 = y3_u00*y3_u10+y3_u01*y3_u11+y3_u02*y3_u
 definition y3_g11 :: int where "y3_g11 = y3_u10*y3_u10+y3_u11*y3_u11+y3_u12*y3_u12+y3_w1*y3_w1"
 definition y3_det :: int where "y3_det = det_three y3_u00 y3_u01 y3_u02 y3_u10 y3_u11 y3_u12 y3_u20 y3_u21 y3_u22"
 
-
 ML \<open>
   val checked = @{thms y3_u00_def y3_u01_def y3_u02_def y3_u10_def y3_u11_def y3_u12_def y3_u20_def y3_u21_def y3_u22_def y3_F_def y3_nat_pow997 y3_int_pow997 y3_F_literal y3_S_def y3_K_def y3_w0_def y3_w1_def y3_g00_def y3_g01_def y3_g11_def y3_det_def};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)

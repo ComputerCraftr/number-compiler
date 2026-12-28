@@ -125,7 +125,6 @@ proof (rule comma_crt_summary_indexed_view_sound[OF view])
     using summary[OF y advanced] by (cases "summaries y (comma_summary_clock_next c)") simp_all
 qed
 
-
 text \<open>The physical source premise and recurrence view must use the same
 published control reader. Coverage is still required for the current and
 all potentially selected receiving summaries.\<close>

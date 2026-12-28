@@ -32,7 +32,6 @@ corollary oriented_output_sqrt32:
   shows "10 * field_value (tail_pass False (tail_pass True x)) = 4*sqrt 32-99/5-198*C"
   using oriented_output_from_source[where x=x, OF digits boundary source mask] by simp
 
-
 lemma sqrt32_integer_floor: "floor (sqrt 32) = (5::int)"
 proof -
   have lo: "(5::real) \<le> sqrt 32"
@@ -115,7 +114,6 @@ lemma quadratic_integer_masks:
   "10*threshold5_digit (nat (floor (sqrt 32)) div 10) + threshold5_digit (nat (floor (sqrt 32)) mod 10) = 1"
   "10*threshold5_digit (nat (floor (sqrt 128)) div 10) + threshold5_digit (nat (floor (sqrt 128)) mod 10) = 0"
   by (simp_all add: sqrt2_integer_floor sqrt8_integer_floor sqrt32_integer_floor sqrt128_integer_floor threshold5_digit_def)
-
 
 definition quadratic_Y0 :: real where
   "quadratic_Y0 = 10 * field_value (tail_pass False (tail_pass True

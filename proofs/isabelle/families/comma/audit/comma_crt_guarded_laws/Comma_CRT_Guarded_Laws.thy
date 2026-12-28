@@ -168,7 +168,6 @@ proof -
   then show ?thesis by (rule checked)
 qed
 
-
 lemma comma_crt_guarded_join_list:
   assumes len: "length masks = 4" and axis: "axis < 4"
     and cover: "\<Union>(set parts) = masks ! axis"

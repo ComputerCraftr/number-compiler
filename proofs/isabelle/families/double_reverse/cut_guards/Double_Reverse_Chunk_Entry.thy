@@ -36,8 +36,6 @@ lemma chunk_half_sound:
       (reflected_padded_multiply 2 (reflected_me_word 2 (2 * k) word))"
   using chunk_pairs_sound[OF assms, of k] m_rev3_pad_step by blast
 
-
-
 lemma decode_b3_list_length:
   "length (decode_b3_list bs) = 3 * length bs"
   by (induction bs) (simp_all add: decode_b3_list_def decode_b3_def)

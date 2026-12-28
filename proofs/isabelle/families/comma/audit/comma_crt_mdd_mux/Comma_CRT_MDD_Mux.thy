@@ -374,7 +374,6 @@ ML \<open>
 ML_file "../comma_crt_mdd/crt_mdd_arena.ML"
 ML_file "crt_mdd_mux_replay.ML"
 
-
 local_setup \<open>fn lthy =>
   let
     val arena = Comma_CRT_MDD_Arena.create [2,3]

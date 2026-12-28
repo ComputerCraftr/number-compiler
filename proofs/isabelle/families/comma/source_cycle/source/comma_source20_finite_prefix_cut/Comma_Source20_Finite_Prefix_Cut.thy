@@ -32,7 +32,6 @@ proof -
   show ?thesis using path point by simp
 qed
 
-
 definition comma_source20_small_sector_receipts :: "(nat \<times> nat \<times> nat) list" where
   "comma_source20_small_sector_receipts =
     [(107,2,260),
