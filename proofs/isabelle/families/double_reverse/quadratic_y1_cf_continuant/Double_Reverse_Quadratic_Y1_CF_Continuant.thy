@@ -195,11 +195,97 @@ proof -
   show ?thesis by (rule y1_cf_quadratic_back_to_output[OF joint rel])
 qed
 
+text \<open>Because this is the actual irrational Y1 output, an eventual
+ordinary-CF period would yield a genuine quadratic, with positive nonsquare
+discriminant. This necessary condition does not establish nonperiodicity.\<close>
+
+lemma y1_integer_linear_nonzero:
+  fixes B C :: int
+  assumes "B \<noteq> 0"
+  shows "of_int B * quadratic_seed_output 1 0 2 + of_int C \<noteq> (0::real)"
+proof
+  assume eq: "of_int B * quadratic_seed_output 1 0 2 + of_int C = (0::real)"
+  have nonzero: "(of_int B :: real) \<noteq> 0" using assms by simp
+  have prod: "of_int B * quadratic_seed_output 1 0 2 = -(of_int C :: real)"
+    using eq by linarith
+  have product: "quadratic_seed_output 1 0 2 * of_int B = -(of_int C :: real)"
+    using prod by (simp only: mult.commute)
+  have quotient_eq: "quadratic_seed_output 1 0 2 = -(of_int C :: real) / of_int B"
+    by (rule iffD2[OF nonzero_eq_divide_eq[OF nonzero]], rule product)
+  have "quadratic_seed_output 1 0 2 \<in> \<rat>" unfolding quotient_eq by simp
+  then show False using y1_padded_output_irrational by contradiction
+qed
+
+lemma y1_quadratic_relation_discriminant:
+  fixes A B C :: int
+  assumes nonzero: "A \<noteq> 0 \<or> B \<noteq> 0 \<or> C \<noteq> 0"
+    and relation: "of_int A * (quadratic_seed_output 1 0 2)^2 +
+      of_int B * quadratic_seed_output 1 0 2 + of_int C = (0::real)"
+  shows "A \<noteq> 0" "0 < B^2-4*A*C" "\<And>d::int. B^2-4*A*C \<noteq> d^2"
+proof -
+  let ?y = "quadratic_seed_output 1 0 2"
+  have leading: "A \<noteq> 0"
+  proof
+    assume zero: "A = 0"
+    have "B \<noteq> 0" using nonzero relation zero by auto
+    moreover have "of_int B * ?y + of_int C = (0::real)" using relation zero by simp
+    ultimately show False using y1_integer_linear_nonzero by blast
+  qed
+  have twice: "2*A \<noteq> 0" using leading by simp
+  have linear: "2 * of_int A * ?y + of_int B \<noteq> (0::real)"
+    using y1_integer_linear_nonzero[OF twice, where C=B] by simp
+  have identity: "(2 * of_int A * ?y + of_int B)^2 - of_int (B^2-4*A*C) =
+      4 * of_int A * (of_int A * ?y^2 + of_int B * ?y + of_int C)"
+    by (simp add: power2_eq_square algebra_simps)
+  have square: "(2 * of_int A * ?y + of_int B)^2 = of_int (B^2-4*A*C)"
+    using identity relation by simp
+  have square_positive: "(0::real) < (2 * of_int A * ?y + of_int B)^2"
+    using linear by simp
+  have positive: "(0::real) < of_int (B^2-4*A*C)"
+    by (subst square[symmetric], rule square_positive)
+  have cast_positive: "(of_int (0::int)::real) < of_int (B^2-4*A*C)"
+    using positive by simp
+  show "A \<noteq> 0" by (rule leading)
+  show "0 < B^2-4*A*C" using cast_positive by (simp only: of_int_less_iff)
+  fix d :: int
+  show "B^2-4*A*C \<noteq> d^2"
+  proof
+    assume equal: "B^2-4*A*C = d^2"
+    have sq: "(2 * of_int A * ?y + of_int B)^2 = (of_int d :: real)^2"
+      using square equal by simp
+    have alternatives: "2 * of_int A * ?y + of_int B = (of_int d :: real) \<or>
+        2 * of_int A * ?y + of_int B = -(of_int d :: real)"
+      using sq by (simp only: power2_eq_iff)
+    have left: "of_int (2*A) * ?y + of_int (B-d) \<noteq> (0::real)"
+      by (rule y1_integer_linear_nonzero[OF twice])
+    have right: "of_int (2*A) * ?y + of_int (B+d) \<noteq> (0::real)"
+      by (rule y1_integer_linear_nonzero[OF twice])
+    show False using alternatives left right by (simp add: algebra_simps)
+  qed
+qed
+
+theorem y1_cf_periodic_requires_nonsquare_quadratic:
+  assumes "0 < p"
+    and periodic: "\<And>j. n \<le> j \<Longrightarrow> y1_cf_coefficient (j+p) = y1_cf_coefficient j"
+  shows "\<exists>A B C :: int. A \<noteq> 0 \<and> 0 < B^2-4*A*C \<and>
+    (\<forall>d::int. B^2-4*A*C \<noteq> d^2) \<and>
+    of_int A * (quadratic_seed_output 1 0 2)^2 +
+      of_int B * quadratic_seed_output 1 0 2 + of_int C = (0::real)"
+proof -
+  obtain A B C :: int where nz: "A \<noteq> 0 \<or> B \<noteq> 0 \<or> C \<noteq> 0" and rel:
+    "of_int A * (quadratic_seed_output 1 0 2)^2 +
+      of_int B * quadratic_seed_output 1 0 2 + of_int C = (0::real)"
+    using y1_cf_periodic_coefficients_imply_quadratic[OF assms(1) periodic] by blast
+  note discrim = y1_quadratic_relation_discriminant[OF nz rel]
+  show ?thesis using discrim rel by blast
+qed
+
 ML \<open>
   val checked = @{thms y1_cf_continuant_nonnegative y1_cf_continuant_lower_left
     y1_cf_step_homogeneous y1_cf_continuant_transport y1_cf_repeated_quotient_quadratic
     y1_cf_backward_coefficients_nonzero y1_cf_quadratic_backstep y1_cf_quadratic_back_to_output
-    y1_cf_periodic_coefficients_imply_quadratic};
+    y1_cf_periodic_coefficients_imply_quadratic y1_integer_linear_nonzero
+    y1_quadratic_relation_discriminant y1_cf_periodic_requires_nonsquare_quadratic};
   val _ = if null (Thm_Deps.all_oracles checked) andalso not (Thm_Deps.has_skip_proof checked)
     then () else error "Untrusted Y1 continuant relation";
 \<close>
