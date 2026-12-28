@@ -6,6 +6,8 @@ import json
 import platform
 from typing import NamedTuple
 
+from verified_tooling.host_lease.platforms import canonical_arch, canonical_os
+
 
 class HostPlatform(NamedTuple):
     system: str
@@ -46,10 +48,15 @@ def host_platform(
     """Normalize equivalent names while leaving each test to choose its policy."""
     system_name = (platform.system() if system is None else system).casefold()
     machine_name = (platform.machine() if machine is None else machine).casefold()
-    if system_name in {"darwin", "macos"}:
-        system_name = "macos"
-    if machine_name in {"arm64", "aarch64"}:
-        machine_name = "arm64"
-    elif machine_name in {"x86_64", "amd64"}:
-        machine_name = "x86_64"
-    return HostPlatform(system_name, machine_name)
+    system_id = canonical_os(system_name)
+    machine_id = canonical_arch(machine_name)
+    # Keep the established receipt spelling and preserve unknown host names
+    # for diagnostics. A normalized label alone never grants a capability.
+    return HostPlatform(
+        system_name if system_id == "unknown" else system_id,
+        machine_name
+        if machine_id == "unknown"
+        else "arm64"
+        if machine_id == "aarch64"
+        else machine_id,
+    )

@@ -15,6 +15,8 @@ from devtools.checks.host_platform import DARWIN_PEER_TESTS, HostPlatform, host_
         ("macOS", "aarch64", HostPlatform("macos", "arm64")),
         ("Linux", "AMD64", HostPlatform("linux", "x86_64")),
         ("linux", "x86_64", HostPlatform("linux", "x86_64")),
+        ("ubuntu-24.04", "x64", HostPlatform("linux", "x86_64")),
+        ("Darwin25", "arm64", HostPlatform("macos", "arm64")),
         ("OtherOS", "riscv64", HostPlatform("otheros", "riscv64")),
     ),
 )
