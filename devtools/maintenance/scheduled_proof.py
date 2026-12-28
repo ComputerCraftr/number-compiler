@@ -3,15 +3,46 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import sys
 from pathlib import Path
 
 from devtools.checks.guard_output import python_argv
+from devtools.checks.process_guard import MEMORY_BUDGET_ENV
 from devtools.checks.proof_turn import Job, run_turn, settings_digest
 from devtools.checks.validation_policy import ISABELLE_MEMORY_BYTES, ISABELLE_THREADS
 from verified_tooling.host_lease.scheduler import run_request
+
+
+def _effective_memory() -> int:
+    """Match the nested process guard's inherited positive memory cap."""
+    inherited = os.environ.get(MEMORY_BUDGET_ENV)
+    if inherited is None:
+        return ISABELLE_MEMORY_BYTES
+    try:
+        memory = int(inherited)
+    except ValueError as error:
+        raise ValueError("inherited memory budget is invalid") from error
+    if memory <= 0:
+        raise ValueError("inherited memory budget must be positive")
+    return min(memory, ISABELLE_MEMORY_BYTES)
+
+
+def _bound_settings(job: Job, memory: int) -> str:
+    """Include the enforced reservation in the queue's toolchain identity."""
+    value = f"{settings_digest(job)}\0{memory}".encode()
+    return hashlib.sha256(value).hexdigest()
+
+
+def _check_supervisor_settings(
+    job: Job, settings: str | None, memory: int | None
+) -> None:
+    if memory is None or memory != _effective_memory():
+        raise ValueError("queued proof memory budget changed")
+    if _bound_settings(job, memory) != settings:
+        raise ValueError("queued proof settings changed")
 
 
 def proof_request(
@@ -36,7 +67,8 @@ def proof_request(
         raise ValueError("require distinct session names")
     features = sorted(job.roots)
     canonical = Job(job.cwd, job.revision, job.executable, job.cache, tuple(features))
-    digest = settings_digest(canonical)
+    memory = _effective_memory()
+    digest = _bound_settings(canonical, memory)
     request: dict[str, object] = {
         "schema": "verified-tooling-profile-job-v1",
         "profile": str(profile),
@@ -46,7 +78,7 @@ def proof_request(
         "toolchain": digest,
         "request": {
             "cpu_units": ISABELLE_THREADS,
-            "memory_bytes": ISABELLE_MEMORY_BYTES,
+            "memory_bytes": memory,
             "disk_bytes": disk_bytes,
             "resources": [
                 f"cache:{job.cache.resolve(strict=True)}",
@@ -65,6 +97,8 @@ def proof_request(
             job.revision,
             "--settings",
             digest,
+            "--memory-bytes",
+            str(memory),
             "--isabelle",
             str(job.executable),
             "--cache",
@@ -90,6 +124,7 @@ def main() -> int:
     parser.add_argument("--slot", default=480, type=int)
     parser.add_argument("--supervisor", type=int, help=argparse.SUPPRESS)
     parser.add_argument("--settings", help=argparse.SUPPRESS)
+    parser.add_argument("--memory-bytes", type=int, help=argparse.SUPPRESS)
     parser.add_argument("--profile", type=Path)
     parser.add_argument("--disk-bytes", type=int)
     parser.add_argument("--wait-seconds", default=120, type=int)
@@ -107,8 +142,7 @@ def main() -> int:
         if options.supervisor != os.getppid() or os.getsid(0) != os.getpid():
             parser.error("expected a new session under the submitting scheduler")
         job.check()
-        if settings_digest(job) != options.settings:
-            raise ValueError("queued proof settings changed")
+        _check_supervisor_settings(job, options.settings, options.memory_bytes)
         # The host scheduler owns admission. Keep cache quarantine local and
         # distinct from the release runner's inner cache lock.
         turn = run_turn(

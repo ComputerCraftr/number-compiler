@@ -128,8 +128,11 @@ def test_timeout_resumes_behind_short_turn_and_preserves_first_batch() -> None:
 def test_profile_job_binds_source_before_admission(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    from devtools.checks.process_guard import MEMORY_BUDGET_ENV
     from devtools.checks.validation_policy import ISABELLE_MEMORY_BYTES
     from devtools.maintenance.scheduled_proof import proof_request
+
+    monkeypatch.delenv(MEMORY_BUDGET_ENV, raising=False)
 
     cache = tmp_path / "cache"
     cache.mkdir()
@@ -167,3 +170,59 @@ def test_profile_job_binds_source_before_admission(
     assert request(job, "first")["toolchain"] != one["toolchain"]
     with pytest.raises(ValueError, match="distinct"):
         request(replace(job, roots=("First", "First")), "duplicate")
+
+
+def test_profile_memory_tracks_guard_and_supervisor(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from devtools.checks.process_guard import MEMORY_BUDGET_ENV
+    from devtools.checks.validation_policy import ISABELLE_MEMORY_BYTES
+    from devtools.maintenance.scheduled_proof import (
+        _check_supervisor_settings,
+        proof_request,
+    )
+
+    monkeypatch.setattr(Job, "check", lambda _job: None)
+    exe = tmp_path / "isabelle"
+    exe.write_bytes(b"executable")
+    job = Job(Path.cwd(), "sha", exe, tmp_path, ("Example",))
+
+    def request() -> dict[str, object]:
+        return proof_request(
+            job,
+            profile=tmp_path / "profile",
+            logs=tmp_path / "logs",
+            disk_bytes=1,
+            wait_seconds=10,
+            slot=480,
+        )
+
+    monkeypatch.delenv(MEMORY_BUDGET_ENV, raising=False)
+    default = request()
+    claims = default["request"]
+    assert isinstance(claims, dict)
+    assert claims["memory_bytes"] == ISABELLE_MEMORY_BYTES
+    monkeypatch.setenv(MEMORY_BUDGET_ENV, str(2 * ISABELLE_MEMORY_BYTES))
+    assert request()["toolchain"] == default["toolchain"]
+    lower = ISABELLE_MEMORY_BYTES // 2
+    monkeypatch.setenv(MEMORY_BUDGET_ENV, str(lower))
+    limited = request()
+    claims = limited["request"]
+    assert isinstance(claims, dict) and claims["memory_bytes"] == lower
+    assert limited["toolchain"] != default["toolchain"]
+    command = limited["command"]
+    assert isinstance(command, list)
+    assert command[command.index("--memory-bytes") + 1] == str(lower)
+    digest = limited["toolchain"]
+    assert isinstance(digest, str)
+    _check_supervisor_settings(job, digest, lower)
+    monkeypatch.setenv(MEMORY_BUDGET_ENV, str(lower - 1))
+    with pytest.raises(ValueError, match="memory budget changed"):
+        _check_supervisor_settings(job, digest, lower)
+    monkeypatch.setenv(MEMORY_BUDGET_ENV, str(lower))
+    with pytest.raises(ValueError, match="settings changed"):
+        _check_supervisor_settings(job, str(default["toolchain"]), lower)
+    for invalid in ("", "bad", "0", "-1"):
+        monkeypatch.setenv(MEMORY_BUDGET_ENV, invalid)
+        with pytest.raises(ValueError, match="memory budget"):
+            request()
