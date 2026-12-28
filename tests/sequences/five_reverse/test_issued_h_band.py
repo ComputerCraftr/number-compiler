@@ -5,6 +5,8 @@ from unittest.mock import patch
 import pytest
 
 from number_compiler.arithmetic.carry import padded_h_selected_band
+from number_compiler.arithmetic.carry.padded_h_port_events import PaddedHFinalPortDemand
+from number_compiler.arithmetic.carry.reflected_h_power import padded_h_execute_slp
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.metric_keys import arithmetic_carry as carry_keys
 from number_compiler.resources.metric_keys import five_reverse as keys
@@ -35,10 +37,10 @@ def test_issued_h_band_uses_actual_source_and_one_h_execution(
                 patch.object(
                     padded_h_selected_band,
                     "padded_h_execute_slp",
-                    wraps=padded_h_selected_band.padded_h_execute_slp,
+                    wraps=padded_h_execute_slp,
                 ) as execute,
                 patch.object(
-                    padded_h_selected_band.PaddedHFinalPortDemand,
+                    PaddedHFinalPortDemand,
                     "capture",
                     side_effect=AssertionError("unexpected port capture"),
                 ),
@@ -74,7 +76,7 @@ def test_issued_h_band_reads_unaligned_predecessor_without_port_capture(
             patch.object(
                 padded_h_selected_band,
                 "padded_h_execute_slp",
-                wraps=padded_h_selected_band.padded_h_execute_slp,
+                wraps=padded_h_execute_slp,
             ) as execute,
             patch.object(
                 FiveReverseTerm,

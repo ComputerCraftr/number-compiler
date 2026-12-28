@@ -5,6 +5,7 @@ from unittest.mock import patch
 import pytest
 
 from number_compiler.arithmetic.carry.padded_h_selected_band import issued_five_h_band
+from number_compiler.arithmetic.carry.reflected_h_power import padded_h_execute_slp
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
 from number_compiler.resources.ledger import ResourceLedger
 
@@ -143,7 +144,7 @@ def test_issued_five_band_fallback_reuses_the_same_h_execution(
         with patch.object(
             padded_h_selected_band,
             "padded_h_execute_slp",
-            wraps=padded_h_selected_band.padded_h_execute_slp,
+            wraps=padded_h_execute_slp,
         ) as execute:
             result = issued_five_h_band(
                 seed,

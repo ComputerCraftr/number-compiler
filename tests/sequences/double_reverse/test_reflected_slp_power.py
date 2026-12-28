@@ -17,9 +17,11 @@ from number_compiler.arithmetic.automata.temporal_cone import (
     TemporalSquareScratchReservation,
 )
 from number_compiler.arithmetic.carry.reflected_h_power import (
-    normalize_reflected_cell_slp,
     padded_h_cell,
     padded_h_publish,
+)
+from number_compiler.arithmetic.carry.reflected_h_slp_summary import (
+    normalize_reflected_cell_slp,
 )
 from number_compiler.resources.ledger import ResourceLedger
 from number_compiler.resources.owned_memo import LedgerReservation

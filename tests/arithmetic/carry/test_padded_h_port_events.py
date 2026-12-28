@@ -15,10 +15,12 @@ from number_compiler.arithmetic.carry.padded_h_port_events import (
     padded_h_port_emitter,
 )
 from number_compiler.arithmetic.carry.reflected_h_power import (
-    adjacent_cell_summary,
     normalize_h_cells,
     padded_h_cell,
     padded_h_execute_slp,
+)
+from number_compiler.arithmetic.carry.reflected_h_slp_summary import (
+    adjacent_cell_summary,
 )
 from number_compiler.resources.ledger import ResourceLedger
 

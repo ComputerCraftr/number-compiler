@@ -296,7 +296,7 @@ class FiveReverseSourceAdapter:
 
                     self.term.check_open()
                     self.validate_source(source)
-                    band = issued_five_direct_band(
+                    issued = issued_five_direct_band(
                         source.seed,
                         self.term.generation,
                         start,
@@ -308,9 +308,9 @@ class FiveReverseSourceAdapter:
                     )
                     self.term.check_open()
                     self.validate_source(source)
-                    self.ledger.bump(keys.FIVE_REVERSE_ISSUED_H_BAND_WORK, band.work)
+                    self.ledger.bump(keys.FIVE_REVERSE_ISSUED_H_BAND_WORK, issued.work)
                     self.ledger.bump(keys.FIVE_REVERSE_ISSUED_H_BAND_HITS)
-                    return band.digits
+                    return issued.digits
         value = endpoint()
         for _ in range(start):
             value //= 10
