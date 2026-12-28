@@ -153,13 +153,14 @@ def test_uninitialized_tools_cannot_pass_as_clean(tmp_path: Path) -> None:
 
 def test_preserve_modified_tool_source(tmp_path: Path) -> None:
     root, _ = _with_tools(tmp_path)
+    target: Path | None = None
     with (
         pytest.raises(AcceptanceCheckoutError, match="preserved"),
         acceptance_checkout(root, tmp_path / "build") as checkout,
     ):
         target = checkout / "verified_tooling/src/module.py"
         target.write_text("changed")
-    assert target.read_text() == "changed"
+    assert target is not None and target.read_text() == "changed"
 
 
 def test_guest_clone_is_self_contained(tmp_path: Path) -> None:
