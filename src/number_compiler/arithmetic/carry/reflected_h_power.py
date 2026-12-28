@@ -190,9 +190,6 @@ def native_periodic_source_plan(
         yield None
         return
     auto = _measured_five_ring_default(seed, steps, multiplier)
-    if periodic_kernels(multiplier, auto=auto) is None:
-        yield None
-        return
     if automatic_five_periodic_requested(multiplier, auto=auto) and not (
         may_have_small_period(seed, steps)
     ):
@@ -201,6 +198,11 @@ def native_periodic_source_plan(
     width = (seed.bit_length() * 30103 + 99999) // 100000 + 1
     # A nonempty periodic interior must remain after the causal seam.
     if width <= steps:
+        yield None
+        return
+    # Resolve the optional native module only after the measured source
+    # prefilter and geometry have admitted this funded request.
+    if periodic_kernels(multiplier, auto=auto) is None:
         yield None
         return
     with ExitStack() as stack:

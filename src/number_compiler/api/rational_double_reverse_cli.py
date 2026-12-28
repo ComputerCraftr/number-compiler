@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
@@ -264,9 +265,10 @@ class MarkedReverseRequest:
     max_work: int
     action: AffineCocycle[int] = field(init=False)
     shift: int = field(init=False)
+    _read: Callable[[], tuple[int, ...]] = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
-        action, shift = self.state.resolved_action(
+        action, shift, read = self.state.resolve_band(
             *self.band,
             max_steps=self.max_steps,
             max_state_bits=self.max_state_bits,
@@ -274,6 +276,11 @@ class MarkedReverseRequest:
         )
         object.__setattr__(self, "action", action)
         object.__setattr__(self, "shift", shift)
+        object.__setattr__(self, "_read", read)
+
+    def read_band(self) -> tuple[int, ...]:
+        """Read the preflighted band using its bound source and action."""
+        return self._read()
 
     @property
     def family(self) -> FamilyId:
@@ -326,13 +333,6 @@ def marked_reverse_request(
 
 
 def execute_marked_reverse(request: MarkedReverseRequest) -> int:
-    start, count = request.band
-    digits = request.state.read_resolved_band(
-        request.action,
-        request.shift,
-        start,
-        count,
-        max_state_bits=request.max_state_bits,
-        max_work=request.max_work,
-    )
+    start, _count = request.band
+    digits = request.read_band()
     return _publish_band(request, request.state.base, start, digits)

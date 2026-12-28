@@ -190,3 +190,13 @@ def test_inverse_residue_preserves_preperiod_and_refuses_finite_source() -> None
         0,
         "3\n",
     )
+
+
+def test_help_describes_both_marked_tick_ranges() -> None:
+    stdout = StringIO()
+    with redirect_stdout(stdout), pytest.raises(SystemExit) as exit_info:
+        main(["reverse-add", "--help"], shared_cache=False)
+    assert exit_info.value.code == 0
+    help_text = " ".join(stdout.getvalue().split())
+    assert "complement_reflected ticks 0..2" in help_text
+    assert "zero_padded ticks 0..3" in help_text

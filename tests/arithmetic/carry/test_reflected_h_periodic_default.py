@@ -154,18 +154,45 @@ def test_default_source_classification_has_bounded_ledger_work(
     assert dense.bit_length() >= 400_000
     ledger = ResourceLedger()
     owner = ledger.register("ring-default-source", "scratch")
+    loads: list[int] = []
+    module = SimpleNamespace(periodic_h_batch=_ring_stub, periodic_h_edges=_ring_stub)
+
+    def load() -> SimpleNamespace:
+        loads.append(1)
+        return module
+
+    monkeypatch.setattr(kernels, "reflected_multiply_module", load)
+    inlet = cast(
+        Callable[..., tuple[tuple[int, ...], int]],
+        private_test_attribute(reflected_h_power, "_admit_padded_h_inlet"),
+    )
+    acquired: list[int] = []
+
+    def measure_inlet(*args: int) -> tuple[tuple[int, ...], int]:
+        cells, horizon = inlet(*args)
+        acquired.append(len(cells))
+        return cells, horizon
+
+    monkeypatch.setattr(reflected_h_power, "_admit_padded_h_inlet", measure_inlet)
     try:
-        assert reflected_h_power.native_periodic_source_enabled(
-            repeated, 2049, 5, 500_000, ledger, owner
-        )
-        assert ledger.account_usage(owner) == (0, 0)
+        # Same-size dense input fails the measured source prefilter without
+        # loading native code; the periodic source reaches the real inlet.
         assert not reflected_h_power.native_periodic_source_enabled(
             dense, 2049, 5, 500_000, ledger, owner
         )
+        assert not loads and not acquired
+        assert ledger.peak_entries == ledger.peak_nodes == 0
+        assert ledger.account_usage(owner) == (0, 0)
+        assert reflected_h_power.native_periodic_source_enabled(
+            repeated, 2049, 5, 500_000, ledger, owner
+        )
+        assert len(loads) == 1 and len(acquired) == 1 and acquired[0] > 2049
+        assert ledger.peak_entries >= acquired[0] and ledger.peak_nodes >= acquired[0]
         assert ledger.account_usage(owner) == (0, 0)
         assert not reflected_h_power.native_periodic_source_enabled(
             repeated, 2049, 5, 10_000, ledger, owner
         )
+        assert len(loads) == len(acquired) == 1
         assert ledger.account_usage(owner) == (0, 0)
     finally:
         ledger.mark_disposed(owner)

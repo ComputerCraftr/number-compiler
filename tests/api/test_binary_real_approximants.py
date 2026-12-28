@@ -297,3 +297,161 @@ def test_marked_third_tick_native_is_opt_in() -> None:
             0,
             1,
         )
+
+
+def test_marked_third_checked_source_phase_and_preflight() -> None:
+    from unittest.mock import patch
+
+    import pytest
+
+    from number_compiler.arithmetic.fields import certified_real
+    from number_compiler.arithmetic.fields.certified_real import (
+        AffineRoot,
+        golden_ratio,
+        resolve_marked_binary_third,
+    )
+    from number_compiler.resources.budget_exhausted import BudgetExhausted
+
+    cases = (
+        (Fraction(7, 5), False, (5, -3, -1)),
+        (Fraction(3, 2), False, (3, 0, 0)),
+        (Fraction(8, 5), False, (3, 0, 0)),
+        (Fraction(2), True, (5, -3, -1)),
+        (Fraction(9, 4), True, (3, 0, 0)),
+        (Fraction(5, 2), True, (3, 0, 0)),
+        (AffineRoot(1, 1, 2, 2), False, (5, -3, -1)),
+        (golden_ratio(), False, (3, 0, 0)),
+    )
+    for source, radical, expected in cases:
+        assert (
+            resolve_marked_binary_third(
+                source,
+                0,
+                8,
+                max_state_bits=512,
+                max_work=100_000,
+                quadratic_radicand=radical,
+            )
+            == expected
+        )
+        with patch.object(
+            certified_real, "_signed_binary_plan", return_value=(0, 0)
+        ) as plan:
+            assert (
+                resolve_marked_binary_third(
+                    source,
+                    0,
+                    8,
+                    max_state_bits=512,
+                    max_work=100_000,
+                    quadratic_radicand=radical,
+                )
+                == expected
+            )
+            assert plan.call_count == 2
+            assert plan.call_args_list[0].args[1:5] == (1, 0, 0, 8)
+            assert plan.call_args_list[1].args[1:5] == (
+                expected[0],
+                expected[1],
+                expected[2],
+                8,
+            )
+    with (
+        patch.object(
+            certified_real,
+            "_signed_binary_plan",
+            side_effect=BudgetExhausted("refused"),
+        ) as plan,
+        pytest.raises(BudgetExhausted),
+    ):
+        resolve_marked_binary_third(
+            Fraction(3, 2), 0, 8, max_state_bits=512, max_work=1
+        )
+    assert plan.call_count == 1
+    with pytest.raises(BudgetExhausted):
+        resolve_marked_binary_third(
+            Fraction(3, 2), 0, 8, max_state_bits=512, max_work=1
+        )
+    with pytest.raises(ValueError, match="1 < x < 2"):
+        resolve_marked_binary_third(
+            Fraction(2), 0, 8, max_state_bits=512, max_work=100_000
+        )
+
+
+def test_marked_band_binds_source_action_and_budget_once() -> None:
+    from unittest.mock import patch
+
+    from number_compiler.api.marked_reverse import MarkedReverseAction
+    from number_compiler.arithmetic.contracts.backward_source import BackwardSource
+
+    state = MarkedReverseAction(Fraction(5, 4), 2, BackwardSource.ZERO_PADDED, 3)
+    assert not hasattr(state, "read_resolved_band")
+    with patch.object(
+        MarkedReverseAction,
+        "source",
+        autospec=True,
+        side_effect=MarkedReverseAction.source,
+    ) as source:
+        actual = state.band(0, 8, max_steps=3, max_state_bits=512, max_work=100_000)
+    assert source.call_count == 1
+    assert actual == tuple(((Fraction(13, 8) * 2**i).__floor__()) % 2 for i in range(8))
+
+
+def test_marked_third_cli_uses_checked_source_phase_and_refuses_before_read() -> None:
+    import json
+    from contextlib import redirect_stderr, redirect_stdout
+    from io import StringIO
+    from unittest.mock import patch
+
+    from number_compiler.api.cli import main
+
+    def invoke(seed: str, *extra: str) -> tuple[int, str]:
+        output, errors = StringIO(), StringIO()
+        with redirect_stdout(output), redirect_stderr(errors):
+            try:
+                status = main(
+                    [
+                        "reverse-add",
+                        "--seed",
+                        seed,
+                        "--base",
+                        "2",
+                        "--nth",
+                        "3",
+                        "--backward-source",
+                        "zero_padded",
+                        "--spatial-band-start",
+                        "0",
+                        "--spatial-band-count",
+                        "8",
+                        "--format",
+                        "json",
+                        *extra,
+                    ],
+                    shared_cache=False,
+                )
+            except SystemExit as error:
+                status = error.code if isinstance(error.code, int) else 2
+        return status, output.getvalue() + errors.getvalue()
+
+    for seed, coefficient, offset, denominator in (
+        ("3/2", 3, 0, 1),
+        ("sqrt(2)", 5, -3, 2),
+        ("phi", 3, 0, 1),
+    ):
+        status, output = invoke(seed)
+        assert status == 0
+        band = json.loads(output)["info"]["spatial.digit-band"]
+        assert (band["coefficient"], band["offset"], band.get("denominator", 1)) == (
+            coefficient,
+            offset,
+            denominator,
+        )
+        assert len(band["digits"]) == 8
+    with patch(
+        "number_compiler.arithmetic.fields.certified_real.signed_affine_binary_band",
+        side_effect=AssertionError("read must not run"),
+    ):
+        assert invoke("2")[0] == 2
+        assert invoke("sqrt(2)", "--max-radix-work", "1")[0] == 2
+        assert invoke("phi", "--max-steps", "2")[0] == 2

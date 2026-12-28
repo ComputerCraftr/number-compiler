@@ -209,6 +209,50 @@ def _signed_binary_plan(
     return places, work
 
 
+def resolve_marked_binary_third(
+    source: Fraction | AffineRoot,
+    start: int,
+    count: int,
+    *,
+    max_state_bits: int,
+    max_work: int,
+    quadratic_radicand: bool = False,
+) -> tuple[int, int, int]:
+    """Authenticate a binary source, then select and preflight its third phase.
+
+    The returned coefficient, offset and binary shift represent either 3*x
+    or (5*x-3)/2.  At equality x=3/2 the high branch is selected.  Both
+    source and resulting output plans obey the same state and work limits.
+    """
+    _signed_binary_plan(
+        source, 1, 0, start, count, max_state_bits, max_work, quadratic_radicand
+    )
+    if isinstance(source, Fraction):
+        high = (
+            4 * source.numerator >= 9 * source.denominator
+            if quadratic_radicand
+            else 2 * source.numerator >= 3 * source.denominator
+        )
+    else:
+        assert isinstance(source, AffineRoot)
+        boundary = 3 * source.d - 2 * source.a
+        high = (
+            boundary <= 0 or 4 * source.b * source.b * source.c >= boundary * boundary
+        )
+    coefficient, offset, shift = (3, 0, 0) if high else (5, -3, -1)
+    _signed_binary_plan(
+        source,
+        coefficient,
+        offset,
+        start + shift,
+        count,
+        max_state_bits,
+        max_work,
+        quadratic_radicand,
+    )
+    return coefficient, offset, shift
+
+
 def validate_signed_affine_binary(
     source: Fraction | AffineRoot,
     coefficient: int,

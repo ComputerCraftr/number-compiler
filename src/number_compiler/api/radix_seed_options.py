@@ -10,7 +10,10 @@ BACKWARD_SOURCE_OPTION = (
         (),
         value_kind=OptionValueKind.CHOICE,
         choices=tuple(mode.value for mode in BackwardSource),
-        help="periodic inverse residue or explicit binary approximation phase (1 < seed < 2, ticks 0..2)",
+        help=(
+            "periodic inverse residue or binary approximation (1 < seed < 2): "
+            "complement_reflected ticks 0..2; zero_padded ticks 0..3"
+        ),
     ),
 )
 
