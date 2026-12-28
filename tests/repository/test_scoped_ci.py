@@ -4,9 +4,9 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from verified_tooling.ci_plan.plan import Identity, Step, execute
 
 from devtools.maintenance import scoped_ci
+from verified_tooling.ci_plan.plan import Identity, Step, execute
 
 
 def _git(root: Path, *args: str) -> str:

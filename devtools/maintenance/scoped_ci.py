@@ -16,11 +16,10 @@ import tempfile
 from pathlib import Path
 from typing import Protocol
 
-from verified_tooling.ci_plan.plan import Identity, Step, execute
-
 from devtools.checks.host_platform import host_platform
 from devtools.checks.process_guard import run_guarded
 from devtools.checks.validation_policy import PYTHON_COMMAND, PYTHON_MEMORY_BYTES
+from verified_tooling.ci_plan.plan import Identity, Step, execute
 
 
 def _git(root: Path, *args: str) -> bytes:
