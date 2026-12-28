@@ -24,6 +24,7 @@ from devtools.checks.fermat_source_exports import (
     fermat_four_native_export,
     fermat_tripling_native_export,
 )
+from devtools.checks.guard_output import python_argv
 from devtools.checks.installed_environment import installed_environment
 from devtools.checks.package_contracts import DEVELOPER_ROOTS
 from devtools.checks.test_run_evidence import file_sha256
@@ -328,9 +329,8 @@ def verify_wheel(
     ):
         work = Path(directory)
         venv = work / "environment"
-        # Fresh interpreters may share compiled imports during this smoke only.
-        # The installed runtime stays immutable for subsequent shard verification.
-        isolated = ("-I", "-B", "-X", f"pycache_prefix={cache}")
+        # Read the private cache without implicit writes to the installation.
+        isolated = tuple(python_argv("isolated", "-X", f"pycache_prefix={cache}")[1:])
         environment["PYTHONPYCACHEPREFIX"] = cache
         _report_stage("venv-create:start")
         subprocess.run(

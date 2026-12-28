@@ -22,6 +22,7 @@ from devtools.benchmarks.causal_tile_growth_probe import (
     power_of_two_at_least,
     series_report,
 )
+from devtools.checks.guard_output import python_argv
 from devtools.checks.process_guard import run_guarded
 from devtools.checks.validation_policy import (
     PYTHON_COMMAND_SECONDS,
@@ -450,8 +451,8 @@ def parse_causal_growth_row(value: object) -> CausalGrowthRow | None:
 def _command(
     scenario: str, temporal_steps: int, spatial_width: int, coordinate: int
 ) -> list[str]:
-    return [
-        sys.executable,
+    return python_argv(
+        "source",
         "-m",
         "devtools.benchmarks.causal_tile_growth_runner",
         "--worker",
@@ -463,7 +464,7 @@ def _command(
         str(spatial_width),
         "--coordinate",
         str(coordinate),
-    ]
+    )
 
 
 def run_causal_growth_trial(

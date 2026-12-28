@@ -201,11 +201,16 @@ def test_package_release_selects_and_verifies_exact_extensions(
     build_environments: list[dict[str, str] | None] = []
     admitted_extensions: list[tuple[str, ...]] = []
 
-    def build(
-        command: tuple[str, ...], *, check: bool, env: dict[str, str] | None
-    ) -> None:
-        assert command[:6] == (sys.executable, "-B", "-m", "pip", "wheel", "--no-deps")
-        assert command[6:8] == ("--wheel-dir", str(output))
+    def build(command: list[str], *, check: bool, env: dict[str, str] | None) -> None:
+        assert tuple(command[:6]) == (
+            sys.executable,
+            "-B",
+            "-m",
+            "pip",
+            "wheel",
+            "--no-deps",
+        )
+        assert tuple(command[6:8]) == ("--wheel-dir", str(output))
         assert check
         build_environments.append(env)
         (output / "package.whl").write_bytes(b"wheel")

@@ -269,6 +269,7 @@ def test_failed_guest_never_promotes(
     monkeypatch.setattr(smoke, "lock_identity", lock)
     monkeypatch.setattr(tempfile, "mkdtemp", make_scratch)
     monkeypatch.setattr(smoke, "copy_wheelhouse", wheelhouse)
+    monkeypatch.setattr(smoke, "populate_offline_tools", ignore_command)
     monkeypatch.setattr(subprocess, "run", ignore_command)
 
     class Fence:

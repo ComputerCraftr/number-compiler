@@ -10,6 +10,7 @@ from typing import Literal
 
 import pytest
 
+from devtools.checks.guard_output import python_argv
 from devtools.checks.installed_environment import installed_environment
 
 
@@ -39,12 +40,14 @@ def console_command(interpreter: str, *args: str) -> list[str]:
 
 def module_command(interpreter: str, *args: str) -> list[str]:
     """Run the package's module entry point in isolated interpreter mode."""
-    return [interpreter, "-B", "-I", "-m", "number_compiler", *args]
+    return python_argv(
+        "isolated", "-m", "number_compiler", *args, executable=interpreter
+    )
 
 
 def fixture_command(interpreter: str, fixture: Path, *args: str) -> list[str]:
     """Run a fixture in isolated interpreter mode against the selected wheel."""
-    return [interpreter, "-B", "-I", str(fixture), *args]
+    return python_argv("isolated", str(fixture), *args, executable=interpreter)
 
 
 def run_installed_wheel_fixture(

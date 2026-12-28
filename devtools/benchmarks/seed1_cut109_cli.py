@@ -15,6 +15,7 @@ import tempfile
 import time
 from pathlib import Path
 
+from devtools.checks.guard_output import python_argv
 from devtools.runs import run_reported
 
 
@@ -45,10 +46,8 @@ def main() -> None:
     with tempfile.TemporaryDirectory(prefix="cut109-probe-") as directory:
         for sample in range(args.samples):
             for index in (sample % 2, 1 - sample % 2):
-                command = [
-                    str(args.interpreters[index]),
-                    "-I",
-                    "-B",
+                command = python_argv(
+                    "isolated",
                     "-m",
                     "number_compiler",
                     "2rev10",
@@ -67,7 +66,8 @@ def main() -> None:
                     str(args.count),
                     "--format",
                     "json",
-                ]
+                    executable=str(args.interpreters[index]),
+                )
                 start = time.perf_counter_ns()
                 result = subprocess.run(
                     command,

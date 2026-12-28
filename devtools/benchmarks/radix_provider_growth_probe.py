@@ -12,6 +12,7 @@ from pathlib import Path
 from time import perf_counter
 from typing import Any
 
+from devtools.checks.guard_output import python_argv
 from devtools.checks.validation_policy import (
     PYTHON_COMMAND_SECONDS,
     PYTHON_MEMORY_BYTES,
@@ -76,13 +77,13 @@ def run_probe() -> dict[str, Any]:
     rows: list[dict[str, object]] = []
     for coordinate in (0, 5, 10, 15):
         process = subprocess.run(
-            [
-                sys.executable,
+            python_argv(
+                "source",
                 "-m",
                 "devtools.benchmarks.radix_provider_growth_probe",
                 "--worker",
                 str(coordinate),
-            ],
+            ),
             check=True,
             capture_output=True,
             text=True,

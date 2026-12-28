@@ -18,6 +18,7 @@ from time import perf_counter
 from typing import TYPE_CHECKING, TypedDict, cast
 from unittest.mock import patch
 
+from devtools.checks.guard_output import python_argv
 from devtools.checks.validation_policy import PYTHON_COMMAND_SECONDS
 from devtools.git_source import git_source, same_git_revision
 from devtools.paths import repository_root
@@ -349,15 +350,15 @@ def run_probe() -> FieldProbeReport:
     rows: list[dict[str, object]] = []
     for family in ("reverse", "collatz"):
         for horizon in HORIZONS:
-            command = [
-                sys.executable,
+            command = python_argv(
+                "source",
                 "-m",
                 "devtools.benchmarks.field_query_release_probe",
                 "--worker",
                 family,
                 "--horizon",
                 str(horizon),
-            ]
+            )
             try:
                 run = subprocess.run(
                     command,

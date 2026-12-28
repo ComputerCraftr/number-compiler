@@ -11,14 +11,13 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import IO, BinaryIO, Protocol, cast
 
+from verified_tooling.python_process import PythonMode as PythonMode
+from verified_tooling.python_process import python_argv as python_argv
+from verified_tooling.python_process import python_env as python_env
+
 EMPTY_LOG_SHA256 = hashlib.sha256(b"").hexdigest()
-
-
-def python_child_environment(source: Mapping[str, str]) -> dict[str, str]:
-    """Suppress bytecode before any maintained child interpreter starts."""
-    environment = {**source, "PYTHONDONTWRITEBYTECODE": "1"}
-    environment.pop("PIP_NO_COMPILE", None)
-    return environment
+PYTHON_ISOLATED_FLAGS = tuple(python_argv("isolated")[1:])
+python_child_environment = python_env
 
 
 class OutputObserver(Protocol):

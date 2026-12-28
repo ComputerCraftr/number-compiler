@@ -121,15 +121,26 @@ class _PolicySnapshot:
 
 def _policy_snapshot(root: Path) -> _PolicySnapshot:
     """Read and parse one authored-source snapshot for aggregate policy checks."""
+    from verified_tooling.source_ast.python_source import parse_source
+
     files = source_discovery.authored_files(root)
     counts: dict[Path, int] = {}
     parsed: dict[Path, ast.Module] = {}
     for path in files:
         if path.suffix not in SOURCE_SUFFIXES and path.name not in SOURCE_FILENAMES:
             continue
-        text = path.read_text(encoding="utf-8")
+        if path.relative_to(root).as_posix() in {
+            "devtools/checks/guard_output.py",
+            "devtools/checks/installed_distribution.py",
+            "devtools/checks/package_release.py",
+        }:
+            raw = path.read_bytes()
+            parsed[path], _ = parse_source(path.relative_to(root).as_posix(), raw)
+            text = raw.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
+        else:
+            text = path.read_text(encoding="utf-8")
         counts[path] = text.count("\n") + int(bool(text) and not text.endswith("\n"))
-        if path.suffix == ".py":
+        if path.suffix == ".py" and path not in parsed:
             parsed[path] = ast.parse(text, filename=str(path))
     return _PolicySnapshot(files, counts, parsed)
 
@@ -207,7 +218,18 @@ def validation_entrypoint_violations(
     sources = (
         parsed_sources if parsed_sources is not None else parsed_python_sources(root)
     )
-    return inspect_entrypoints(root, sources, lambda path: _module_name(root, path))
+    from devtools.checks.python_launch_policy import isolated_python_launches
+
+    return tuple(
+        sorted(
+            (
+                *inspect_entrypoints(
+                    root, sources, lambda path: _module_name(root, path)
+                ),
+                *isolated_python_launches(root, sources),
+            )
+        )
+    )
 
 
 def _function_catalog(

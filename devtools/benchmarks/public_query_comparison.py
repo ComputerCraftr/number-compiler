@@ -7,11 +7,11 @@ import contextlib
 import io
 import json
 import subprocess
-import sys
 from collections.abc import Callable, Sequence
 from time import perf_counter
 from typing import Literal, TypedDict, TypeVar
 
+from devtools.checks.guard_output import python_argv
 from devtools.paths import report_output
 from number_compiler.api.cli import main as cli_main
 from number_compiler.api.cli_render import radix_string
@@ -57,7 +57,7 @@ def cli_invocation(
                 "cache-bypassed CLI measurement requires embedded execution"
             )
         process = subprocess.run(
-            [sys.executable, "-m", "number_compiler", *arguments],
+            python_argv("source", "-m", "number_compiler", *arguments),
             capture_output=True,
             text=True,
             check=False,

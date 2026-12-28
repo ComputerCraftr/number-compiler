@@ -10,6 +10,7 @@ from devtools.git_source import (
     AcceptanceCheckoutError,
     acceptance_checkout,
     git_source,
+    populate_offline_tools,
 )
 from tests.support.git_repositories import commit_fixture, git
 
@@ -106,3 +107,69 @@ def test_dirty_acceptance_worktree_is_preserved_for_inspection(
     assert checkout is not None and checkout.exists()
     assert git_source(checkout).dirty
     assert git(root, "worktree", "list", "--porcelain")
+
+
+def _with_tools(tmp_path: Path) -> tuple[Path, Path]:
+    tools = _repository(tmp_path / "tool-origin")
+    root = _repository(tmp_path / "project")
+    git(
+        root,
+        "-c",
+        "protocol.file.allow=always",
+        "submodule",
+        "add",
+        str(tools),
+        "verified_tooling",
+    )
+    commit_fixture(root, "pin test tooling")
+    return root, root / "verified_tooling"
+
+
+def test_detached_tooling_uses_only_the_local_pin(tmp_path: Path) -> None:
+    root, tools = _with_tools(tmp_path)
+    (tmp_path / "tool-origin").rename(tmp_path / "unavailable")
+    before = git(tools, "worktree", "list", "--porcelain")
+    with acceptance_checkout(root, tmp_path / "build") as checkout:
+        nested = checkout / "verified_tooling"
+        assert git_source(nested) == git_source(tools)
+        assert (nested / "src/module.py").read_bytes() == (
+            tools / "src/module.py"
+        ).read_bytes()
+        assert not git(nested, "symbolic-ref", "-q", "HEAD", check=False)
+    assert git(tools, "worktree", "list", "--porcelain") == before
+    assert not list((tmp_path / "build").iterdir())
+
+
+def test_uninitialized_tools_cannot_pass_as_clean(tmp_path: Path) -> None:
+    root, _ = _with_tools(tmp_path)
+    git(root, "submodule", "deinit", "--", "verified_tooling")
+    assert not git_source(root).dirty
+    with (
+        pytest.raises(AcceptanceCheckoutError, match="initialize"),
+        acceptance_checkout(root),
+    ):
+        pytest.fail("missing gitlink content was accepted")
+
+
+def test_preserve_modified_tool_source(tmp_path: Path) -> None:
+    root, _ = _with_tools(tmp_path)
+    with (
+        pytest.raises(AcceptanceCheckoutError, match="preserved"),
+        acceptance_checkout(root, tmp_path / "build") as checkout,
+    ):
+        target = checkout / "verified_tooling/src/module.py"
+        target.write_text("changed")
+    assert target.read_text() == "changed"
+
+
+def test_guest_clone_is_self_contained(tmp_path: Path) -> None:
+    root, tools = _with_tools(tmp_path)
+    clone = tmp_path / "guest"
+    git(tmp_path, "clone", "--no-local", str(root), str(clone))
+    populate_offline_tools(root, clone)
+    nested = clone / "verified_tooling"
+    assert git_source(nested) == git_source(tools)
+    root.rename(tmp_path / "offline")
+    assert git(nested, "remote") == ""
+    assert not git_source(clone).dirty
+    assert (nested / "src/module.py").read_text() == "value = 1\n"

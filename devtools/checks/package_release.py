@@ -12,7 +12,7 @@ import tempfile
 from collections.abc import Mapping
 from pathlib import Path
 
-from devtools.checks.guard_output import python_child_environment
+from devtools.checks.guard_output import python_argv, python_child_environment
 from devtools.checks.installed_distribution import (
     requested_extensions,
     verify_wheel,
@@ -92,9 +92,8 @@ def main() -> int:
         _report_stage("staging:complete")
         _report_stage("wheel-build:start")
         subprocess.run(
-            (
-                sys.executable,
-                "-B",
+            python_argv(
+                "source",
                 "-m",
                 "pip",
                 "wheel",

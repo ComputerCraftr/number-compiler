@@ -12,6 +12,7 @@ from weakref import ref
 
 import pytest
 
+from devtools.checks.guard_output import PYTHON_ISOLATED_FLAGS
 from number_compiler.hashlife.execution.source_image_inventory import (
     SourceImageCandidate,
     SourceImageView,
@@ -62,7 +63,7 @@ def test_empty_fragment_cache_does_not_import_observation_executor() -> None:
     subprocess.run(
         [
             sys.executable,
-            "-I",
+            *PYTHON_ISOLATED_FLAGS,
             str(
                 Path(__file__).resolve().parents[1]
                 / "support/subprocess_probes/projection_import.py"

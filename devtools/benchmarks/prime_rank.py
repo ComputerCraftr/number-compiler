@@ -12,6 +12,7 @@ from statistics import median
 from typing import TypedDict, cast
 
 from devtools.benchmarks.cli_startup import CASES, install_wheel
+from devtools.checks.guard_output import python_argv
 from devtools.checks.installed_environment import installed_environment
 from devtools.paths import repository_root
 
@@ -82,16 +83,15 @@ def main() -> None:
                 for label, python in interpreters.items():
                     children[label] = stack.enter_context(
                         subprocess.Popen(
-                            [
-                                str(python),
-                                "-I",
-                                "-B",
+                            python_argv(
+                                "isolated",
                                 str(probe),
                                 json.dumps(arguments),
                                 str(args.samples),
                                 "reuse",
                                 "interactive",
-                            ],
+                                executable=str(python),
+                            ),
                             cwd=work,
                             env=environment,
                             stdin=subprocess.PIPE,
@@ -119,15 +119,14 @@ def main() -> None:
                     if child.wait(timeout=5):
                         raise RuntimeError("paired prime interpreter failed")
             run = subprocess.run(
-                [
-                    str(interpreters["candidate"]),
-                    "-I",
-                    "-B",
+                python_argv(
+                    "isolated",
                     str(probe),
                     json.dumps(arguments),
                     str(args.samples),
                     "bypass",
-                ],
+                    executable=str(interpreters["candidate"]),
+                ),
                 cwd=work,
                 env=environment,
                 check=True,

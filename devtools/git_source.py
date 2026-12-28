@@ -115,6 +115,58 @@ def _worktree_is_registered(root: Path, checkout: Path) -> bool:
     return checkout.resolve() in paths
 
 
+_TOOL_PATH = "verified_tooling"
+
+
+def _tool_pin(root: Path) -> str | None:
+    entry = _git(root, "ls-tree", "HEAD", "--", _TOOL_PATH)
+    if not entry:
+        return None
+    mode, kind, commit, path = entry.split()
+    if (mode, kind, path) != ("160000", "commit", _TOOL_PATH):
+        raise AcceptanceCheckoutError("expected verified tooling gitlink")
+    return commit
+
+
+def _require_tools(root: Path, pin: str) -> Path:
+    path = root / _TOOL_PATH
+    if path.resolve() != path or not (path / ".git").exists():
+        raise AcceptanceCheckoutError(
+            "initialize the pinned verified tooling submodule"
+        )
+    source = git_source(path)
+    if source.commit != pin or source.dirty:
+        raise AcceptanceCheckoutError(
+            "verified tooling changed or at the wrong revision"
+        )
+    return path
+
+
+def populate_offline_tools(root: Path, clone: Path) -> None:
+    """Materialize the exact gitlink inside a standalone offline guest clone."""
+    pin = _tool_pin(root)
+    if pin != _tool_pin(clone):
+        raise AcceptanceCheckoutError("guest tooling gitlink mismatch")
+    if pin is None:
+        return
+    origin = _require_tools(root, pin)
+    target = clone / _TOOL_PATH
+    if target.resolve() != target or not target.is_dir() or any(target.iterdir()):
+        raise AcceptanceCheckoutError("expected empty tooling mount")
+    _git(
+        clone,
+        "clone",
+        "--quiet",
+        "--no-local",
+        "--no-checkout",
+        str(origin),
+        str(target),
+    )
+    _git(target, "checkout", "--quiet", "--detach", pin)
+    _git(target, "remote", "remove", "origin")
+    _require_tools(clone, pin)
+
+
 @contextlib.contextmanager
 def acceptance_checkout(
     root: Path, worktree_parent: Path | None = None, *, stable_name: bool = False
@@ -129,8 +181,12 @@ def acceptance_checkout(
     baseline = git_source(root)
     if baseline.dirty:
         raise AcceptanceCheckoutError("acceptance requires a clean committed tree")
+    pin = _tool_pin(root)
+    tools = _require_tools(root, pin) if pin else None
     if worktree_parent is None:
-        parent = Path(tempfile.mkdtemp(prefix="number-compiler-acceptance-"))
+        parent = Path(tempfile.mkdtemp(prefix="number-compiler-acceptance-")).resolve(
+            strict=True
+        )
         owns_parent = True
     else:
         parent = worktree_parent.resolve()
@@ -148,10 +204,16 @@ def acceptance_checkout(
             parent.rmdir()
         raise AcceptanceCheckoutError(f"acceptance path already exists: {checkout}")
     added = False
+    tools_added = False
     preserve = False
     try:
         _git(root, "worktree", "add", "--detach", str(checkout), baseline.commit)
         added = True
+        if tools is not None and pin is not None:
+            # Attach the existing object store offline, without a fetch or URL override.
+            _git(tools, "worktree", "add", "--detach", str(checkout / _TOOL_PATH), pin)
+            tools_added = True
+            _require_tools(checkout, pin)
         source = git_source(checkout)
         detached = not _git(checkout, "symbolic-ref", "-q", "HEAD", check=False)
         if source.dirty or source.commit != baseline.commit or not detached:
@@ -176,6 +238,17 @@ def acceptance_checkout(
                     and _worktree_is_registered(root, checkout)
                 )
                 if safe_to_remove:
+                    if tools_added and tools is not None and pin is not None:
+                        linked = _require_tools(checkout, pin)
+                        if not _worktree_is_registered(tools, linked) or _git(
+                            linked, "symbolic-ref", "-q", "HEAD", check=False
+                        ):
+                            raise AcceptanceCheckoutError(
+                                "unexpected tooling checkout owner"
+                            )
+                        _git(tools, "worktree", "remove", str(linked))
+                        # Restore Git's empty gitlink directory before ordinary removal.
+                        linked.mkdir()
                     _git(root, "worktree", "remove", str(checkout))
                     if owns_parent:
                         parent.rmdir()

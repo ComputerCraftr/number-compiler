@@ -1,5 +1,22 @@
 # Development environment and native execution
 
+## Shared developer tooling
+
+Initialize the [BSD tooling](https://github.com/ComputerCraftr/verified-tooling)
+with `git submodule update --init --recursive` after cloning or updating.
+CI uses `git clone --recurse-submodules` and checks
+`git submodule status --recursive` for missing or mismatched revisions.
+The gitlink at `verified_tooling` pins the exact revision. Run
+`python -B -m unittest discover -s tests` from that directory for its
+portable tests. Keep its license and origin notices with the source.
+
+For offline use, initialize the submodule before disconnecting and keep its
+Git objects available. Detached acceptance uses the local pinned revision.
+The Linux guest receives a self-contained clone. Neither path fetches from
+the network. Number Compiler owns the child watchdog, session registry and
+proof gates. The shared process helpers supply Python flags and environment
+defaults. The Pure lexer alone cannot certify imported theory syntax.
+
 ## Environment and native execution
 
 Create and activate a virtual environment in `.venv`, then install the development tools

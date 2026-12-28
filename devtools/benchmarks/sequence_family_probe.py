@@ -7,6 +7,7 @@ from typing import NotRequired, TypedDict, cast
 
 from devtools.benchmarks.json_support import jsonable
 from devtools.benchmarks.report_schema import record, records
+from devtools.checks.guard_output import python_argv
 from devtools.paths import report_directory, report_output, repository_root
 from devtools.verification import exact_oracle
 from devtools.verification.sequence_diagnostics import with_carry_diagnostics
@@ -166,16 +167,15 @@ def _prime_worker() -> WorkerReport:
 def _run_worker(name: str) -> WorkerReport:
     import os
     import subprocess
-    import sys
 
     output = subprocess.check_output(
-        [
-            sys.executable,
+        python_argv(
+            "source",
             "-m",
             "devtools.benchmarks.sequence_family_probe",
             "--worker",
             name,
-        ],
+        ),
         env=os.environ.copy(),
         text=True,
     )

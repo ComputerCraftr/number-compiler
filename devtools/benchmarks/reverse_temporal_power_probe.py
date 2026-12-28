@@ -12,7 +12,6 @@ import itertools
 import json
 import os
 import subprocess
-import sys
 from collections.abc import Mapping, Sequence
 from hashlib import sha256
 from statistics import median
@@ -26,6 +25,7 @@ from devtools.benchmarks.tile_projection_accounting import (
     explicit_resource_audit,
 )
 from devtools.checks.dependency_graph import source_syntax
+from devtools.checks.guard_output import python_argv
 from devtools.checks.test_run_evidence import PROVENANCE_MODE_ENV
 from devtools.git_source import git_source, same_git_revision
 from devtools.paths import report_output, repository_root
@@ -368,8 +368,8 @@ def compare_reversal_endpoints(*, wide_h: bool = False) -> dict[str, object]:
             for route in order:
                 started = perf_counter()
                 result = subprocess.run(
-                    (
-                        sys.executable,
+                    python_argv(
+                        "source",
                         "-m",
                         "tests.validation.reversal.reverse_endpoint_cli_fixture",
                         route,

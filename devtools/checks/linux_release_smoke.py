@@ -38,7 +38,7 @@ from devtools.checks.installed_distribution import validate_wheel_contents
 from devtools.checks.process_guard import GuardLockBusy
 from devtools.checks.proof_turn import TurnTimedOut
 from devtools.checks.validation_policy import evidence_limits
-from devtools.git_source import git_source
+from devtools.git_source import git_source, populate_offline_tools
 from number_compiler.arithmetic.contracts.input_validation import (
     is_object_list,
     string_keyed_mapping,
@@ -495,6 +495,7 @@ def run(
             ("git", "-C", str(clone), "checkout", "--quiet", "--detach", revision),
             check=True,
         )
+        populate_offline_tools(repo, clone)
         if (
             check_source(clone, revision) != source
             or checker_inventory(clone) != checkers

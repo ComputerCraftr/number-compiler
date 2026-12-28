@@ -25,6 +25,7 @@ from pathlib import Path
 from time import perf_counter, process_time
 from typing import Any
 
+from devtools.checks.guard_output import python_argv
 from devtools.git_source import git_source, same_git_revision
 from devtools.paths import report_output, repository_root
 from number_compiler.projection.lazy_radix import collatz_radix_digit
@@ -205,12 +206,9 @@ def run_trials() -> dict[str, Any]:
     environment.pop("MYPYPATH", None)
     for index in range(TRIALS):
         completed = subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "devtools.benchmarks.radix_regression_probe",
-                "--worker",
-            ],
+            python_argv(
+                "source", "-m", "devtools.benchmarks.radix_regression_probe", "--worker"
+            ),
             cwd=ROOT,
             env=environment,
             capture_output=True,

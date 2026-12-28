@@ -12,7 +12,6 @@ import math
 import os
 import statistics
 import subprocess
-import sys
 from collections.abc import Mapping, Sequence
 from contextlib import ExitStack
 from pathlib import Path
@@ -21,6 +20,7 @@ from typing import cast
 from unittest.mock import patch
 
 from devtools.benchmarks.causal_tile_growth_probe import WORK_FIELDS, runtime
+from devtools.checks.guard_output import python_argv
 from devtools.git_source import git_source
 from devtools.paths import repository_root
 
@@ -183,8 +183,8 @@ def fresh_series(output: Path, width: int) -> None:
     for enabled in (True, False):
         for steps in HORIZONS:
             for trial in range(5):
-                command = [
-                    sys.executable,
+                command = python_argv(
+                    "source",
                     "-m",
                     "devtools.benchmarks.behavior_reuse_probe",
                     "--worker",
@@ -192,7 +192,7 @@ def fresh_series(output: Path, width: int) -> None:
                     str(steps),
                     "--width",
                     str(width),
-                ]
+                )
                 if not enabled:
                     command.append("--disabled")
                 try:

@@ -8,11 +8,11 @@ import json
 import os
 import statistics
 import subprocess
-import sys
 import tempfile
 from pathlib import Path
 from time import perf_counter
 
+from devtools.checks.guard_output import python_argv
 from devtools.checks.installed_environment import installed_environment
 
 CASES = {
@@ -57,16 +57,15 @@ CASES = {
 
 def install_wheel(wheel: Path, directory: Path, environment: dict[str, str]) -> Path:
     subprocess.run(
-        [sys.executable, "-B", "-m", "venv", "--without-pip", str(directory)],
+        python_argv("source", "-m", "venv", "--without-pip", str(directory)),
         check=True,
         env=environment,
         capture_output=True,
     )
     python = directory / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     subprocess.run(
-        [
-            sys.executable,
-            "-B",
+        python_argv(
+            "source",
             "-m",
             "pip",
             "--python",
@@ -76,7 +75,7 @@ def install_wheel(wheel: Path, directory: Path, environment: dict[str, str]) -> 
             "--no-deps",
             "--no-index",
             str(wheel),
-        ],
+        ),
         check=True,
         env=environment,
         capture_output=True,
@@ -133,7 +132,13 @@ def compare(
                     python = interpreters[label]
                     started = perf_counter()
                     completed = subprocess.run(
-                        [str(python), "-I", "-B", "-m", "number_compiler", *arguments],
+                        python_argv(
+                            "isolated",
+                            "-m",
+                            "number_compiler",
+                            *arguments,
+                            executable=str(python),
+                        ),
                         cwd=work,
                         env=environment,
                         capture_output=True,
