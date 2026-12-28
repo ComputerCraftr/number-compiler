@@ -186,8 +186,17 @@ def test_same_source_advances_a_checked_two_ended_checkpoint(
         with pytest.raises(ValueError, match="source/action binding changed"):
             term.source_transfer(17)
         term.seed -= 1
-        assert term.digit(3) == int(original_digits[-4])
-        assert term.resource_ledger.counters["five_reverse_endpoint_publications"] == 1
+        with monkeypatch.context() as issued:
+            issued.setattr(FiveReverseTerm, "_endpoint_value", forbidden_endpoint)
+            assert term.digit(3) == int(original_digits[-4])
+        assert counters["five_reverse_issued_h_band_hits"] == 1
+        assert counters["five_reverse_issued_h_band_work"] > 0
+        assert counters.get("five_reverse_endpoint_publications", 0) == 0
+        with monkeypatch.context() as fallback:
+            fallback.delenv("NUMBER_COMPILER_ENABLE_REV10_TWO_ENDS")
+            assert term.digit(3) == int(original_digits[-4])
+        assert counters["five_reverse_endpoint_publications"] == 1
+        assert counters["five_reverse_issued_h_band_hits"] == 1
 
 
 def test_two_ended_revalidates_source_and_falls_back_on_missing_kernel(
