@@ -238,3 +238,12 @@ def test_nonpropagating_growth_preserves_order_and_rejects_false_inlets(
             8,
             1,
         )
+
+
+def test_scalar_growth_is_independent_of_mask_width() -> None:
+    assert nonpropagating_growth_digits(0, 512, 257, low_inlet=0, high_inlet=1) == (
+        255,
+        1,
+    )
+    with pytest.raises(TypeError, match="exact integers"):
+        nonpropagating_growth_digits(0, 18, 10, low_inlet=False, high_inlet=1)

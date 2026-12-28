@@ -101,12 +101,8 @@ def nonpropagating_growth_digits(
     The signed corrections cancel only after the ordered digits are added.
     Source identity, birth and acquisition work belong to the caller.
     """
-    if type(radix) is not int or not 2 <= radix <= 256:
-        raise ValueError("invalid finite pair radix")
-    if any(type(x) is not int for x in (previous, current, low_inlet, high_inlet)):
-        raise TypeError("finite pair values must be exact integers")
-    if not (0 <= previous <= 2 * radix - 2 and 0 <= current <= 2 * radix - 2):
-        raise ValueError("finite pair symbol lies outside its radix")
+    if type(low_inlet) is not int or type(high_inlet) is not int:
+        raise TypeError("growth inlets must be exact integers")
     previous_action = value_carry_fn(previous, radix)
     current_action = value_carry_fn(current, radix)
     previous_carry = apply_carry_fn(previous_action, 0)
