@@ -197,14 +197,14 @@ def test_source_transfer_keeps_relation_when_pair_sum_declines(
     unfunded: bool,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    from number_compiler.arithmetic.carry.finite_pair_transfer import (
+        UnresolvedPairWindow,
+    )
     from number_compiler.arithmetic.contracts.block_effect import (
         BlockContextBudgetExceeded,
     )
     from number_compiler.sequences.reverse_add.carry_boundary import (
         guarded_nonperiodic_window as firewall,
-    )
-    from number_compiler.sequences.reverse_add.carry_boundary.guarded_nonperiodic_window import (
-        UnresolvedPairWindow,
     )
 
     term = ReverseAddPoweredTerm(196, 40)

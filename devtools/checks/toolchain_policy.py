@@ -6,6 +6,7 @@ import importlib.metadata
 import platform
 import re
 import subprocess
+import sys
 import tomllib
 from collections.abc import Callable, Generator
 from contextlib import ExitStack, contextmanager
@@ -299,14 +300,19 @@ def shared_ruff_commands(
     )
 
 
+def mypy_settings(config: Path) -> tuple[str, ...]:
+    """Use the validation interpreter for mypy, including its versioned ast API."""
+    version = f"{sys.version_info.major}.{sys.version_info.minor}"
+    return ("--config-file", str(config), "--python-version", version)
+
+
 def shared_mypy_command(executable: str, config: Path) -> tuple[str, ...]:
     """Check the established authored Python roots with the pinned strict preset."""
     return (
         executable,
         "-m",
         "mypy",
-        "--config-file",
-        str(config),
+        *mypy_settings(config),
         "--python-executable",
         executable,
         "src",

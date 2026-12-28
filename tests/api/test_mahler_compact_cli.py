@@ -36,7 +36,7 @@ def test_graph_action_accepts_a_wide_fraction_and_refuses_uncovered_source(
 def test_wide_fraction_keeps_finite_view_precision_bound() -> None:
     from fractions import Fraction
 
-    from number_compiler.api.cli_requests import cli_rational
+    from number_compiler.api.cli_radix_seed import cli_rational
     from number_compiler.api.cli_types import AntihydraObservationOptions
     from number_compiler.api.observation_views import ObservationView
 

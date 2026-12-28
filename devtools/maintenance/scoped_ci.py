@@ -252,8 +252,10 @@ def plan(
         )
     ]
     if files:
+        from devtools.checks.toolchain_policy import mypy_settings
+
         ruff_config = ("--config", str(configs[0])) if configs else ()
-        mypy_config = ("--config-file", str(configs[1])) if configs else ()
+        mypy_config = mypy_settings(configs[1]) if configs else ()
         commands.extend(
             [
                 (
