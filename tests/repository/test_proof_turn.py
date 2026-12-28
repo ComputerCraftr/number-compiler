@@ -3,6 +3,7 @@
 import tempfile
 from dataclasses import replace
 from pathlib import Path
+from typing import cast
 
 import pytest
 
@@ -195,11 +196,14 @@ def test_profile_memory_tracks_guard_and_supervisor(
     from devtools.checks.process_guard import MEMORY_BUDGET_ENV
     from devtools.checks.validation_policy import ISABELLE_MEMORY_BYTES
     from devtools.maintenance.scheduled_proof import (
-        _check_supervisor_settings,
+        check_supervisor_settings,
         proof_request,
     )
 
-    monkeypatch.setattr(Job, "check", lambda _job: None)
+    def check_revision(job: Job) -> None:
+        assert job.revision == "sha"
+
+    monkeypatch.setattr(Job, "check", check_revision)
     exe = tmp_path / "isabelle"
     exe.write_bytes(b"executable")
     job = Job(Path.cwd(), "sha", exe, tmp_path, ("Example",))
@@ -229,16 +233,17 @@ def test_profile_memory_tracks_guard_and_supervisor(
     assert limited["toolchain"] != default["toolchain"]
     command = limited["command"]
     assert isinstance(command, list)
-    assert command[command.index("--memory-bytes") + 1] == str(lower)
+    argv = cast(list[str], command)
+    assert argv[argv.index("--memory-bytes") + 1] == str(lower)
     digest = limited["toolchain"]
     assert isinstance(digest, str)
-    _check_supervisor_settings(job, digest, lower)
+    check_supervisor_settings(job, digest, lower)
     monkeypatch.setenv(MEMORY_BUDGET_ENV, str(lower - 1))
     with pytest.raises(ValueError, match="memory budget changed"):
-        _check_supervisor_settings(job, digest, lower)
+        check_supervisor_settings(job, digest, lower)
     monkeypatch.setenv(MEMORY_BUDGET_ENV, str(lower))
     with pytest.raises(ValueError, match="settings changed"):
-        _check_supervisor_settings(job, str(default["toolchain"]), lower)
+        check_supervisor_settings(job, str(default["toolchain"]), lower)
     for invalid in ("", "bad", "0", "-1"):
         monkeypatch.setenv(MEMORY_BUDGET_ENV, invalid)
         with pytest.raises(ValueError, match="memory budget"):

@@ -36,7 +36,7 @@ def _bound_settings(job: Job, memory: int) -> str:
     return hashlib.sha256(value).hexdigest()
 
 
-def _check_supervisor_settings(
+def check_supervisor_settings(
     job: Job, settings: str | None, memory: int | None
 ) -> None:
     if memory is None or memory != _effective_memory():
@@ -143,7 +143,7 @@ def main() -> int:
         if options.supervisor != os.getppid() or os.getsid(0) != os.getpid():
             parser.error("expected a new session under the submitting scheduler")
         job.check()
-        _check_supervisor_settings(job, options.settings, options.memory_bytes)
+        check_supervisor_settings(job, options.settings, options.memory_bytes)
         # The host scheduler owns admission. Keep cache quarantine local and
         # distinct from the release runner's inner cache lock.
         turn = run_turn(
