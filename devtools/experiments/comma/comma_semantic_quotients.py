@@ -311,6 +311,7 @@ class CommaFutureLiveAudit:
     one_symbols: int
     cyclic_runs: int
     all_five_bit_words: bool
+    cycle_indices: tuple[int, ...]
 
 
 def ordered_live_states(
@@ -401,6 +402,7 @@ def future_live_refinement_audit(
         one_symbols=logical_symbols.count(1),
         cyclic_runs=cyclic_runs,
         all_five_bit_words=len(windows) == 32,
+        cycle_indices=tuple(visited),
     )
 
 

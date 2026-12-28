@@ -26,6 +26,9 @@ from number_compiler.sequences.comma.arithmetic import (
 )
 from number_compiler.sequences.comma.boundary_chart import PERIOD, chart_moves
 from number_compiler.sequences.comma.boundary_quotient import BoundaryState
+from number_compiler.sequences.comma.source_cycle_store import (
+    load_registered_source_cycle,
+)
 
 
 @pytest.fixture(scope="module")
@@ -175,6 +178,16 @@ def test_moore_fibers_preserve_liveness_and_zero_inclusive_survivor_cycle(
     assert audit.one_symbols == 143
     assert audit.cyclic_runs == 140
     assert audit.all_five_bit_words
+
+    # The release artifact is consulted only after the chart determines the walk.
+    rows = load_registered_source_cycle(charge_work=lambda _: None).cycle.rows
+    cycle = audit.cycle_indices
+    for index, successor, row in zip(cycle, cycle[1:] + cycle[:1], rows, strict=True):
+        source = future_graph.states[index]
+        child = future_graph.states[successor]
+        assert row.key == (source.kind, source.a, source.exponent_residue)
+        assert row.crossings == future_graph.exponent_deltas[index]
+        assert (row.fork, row.selected) == (child.a, child.kind)
 
 
 @pytest.mark.validation
