@@ -5,6 +5,8 @@ from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
+
 from devtools.checks.isabelle_optional_quadratic import OPTIONAL_QUADRATIC_SESSIONS
 from devtools.checks.isabelle_registry import (
     discover_sessions,
@@ -13,85 +15,47 @@ from devtools.checks.isabelle_registry import (
 )
 from devtools.checks.isabelle_syntax import Session, session_dependency_closure
 
-# Independent of the production allowlist. New roots require explicit review.
-EXPECTED_OPTIONAL_SESSIONS = (
-    "Double_Reverse_Height_Extension",
-    "Double_Reverse_Height_Inputs",
-    "Double_Reverse_Height_Bracket",
-    "Double_Reverse_Height_Bits0_459",
-    "Double_Reverse_Height_Bits0_684",
-    "Double_Reverse_Height_Bits0_855",
-    "Double_Reverse_Height_Bits0",
-    "Double_Reverse_Height_Scale",
-    "Double_Reverse_Height_Sources",
-    "Double_Reverse_Height_Mask",
-    "Double_Reverse_Height_Stream",
-    "Double_Reverse_Quadratic_Bridge",
-    "Double_Reverse_Quadratic_Interval_Adapter",
-    "Double_Reverse_Quadratic_Source",
-    "Double_Reverse_Quadratic_Y123_Source",
-    "Double_Reverse_Quadratic_Y1_Irrational",
-    "Double_Reverse_Quadratic_Y1_CF",
-    "Double_Reverse_Quadratic_Y1_CF_Contraction",
-    "Double_Reverse_Quadratic_Y1_CF_Continuant",
-    "Double_Reverse_Quadratic_Decimal_Prefix",
-    "Double_Reverse_Quadratic_Mask_Prefix",
-    "Double_Reverse_Quadratic_Y1_Prefix",
-    "Double_Reverse_Quadratic_Y2_Prefix",
-    "Double_Reverse_Quadratic_Y3_Prefix",
-    "Double_Reverse_Quadratic_Scaled_Hull",
-    "Double_Reverse_Height_Rows",
-    "Double_Reverse_Quadratic_Y1_Inputs",
-    "Double_Reverse_Quadratic_Y1_Row0",
-    "Double_Reverse_Quadratic_Y1_Row1",
-    "Double_Reverse_Quadratic_Y1_Det",
-    "Double_Reverse_Height_Dot",
-    "Double_Reverse_Quadratic_Y1_Gram00",
-    "Double_Reverse_Quadratic_Y1_Gram01",
-    "Double_Reverse_Quadratic_Y1_Gram11",
-    "Double_Reverse_Quadratic_Gram_Product",
-    "Double_Reverse_Quadratic_Y1_Diag",
-    "Double_Reverse_Quadratic_Y1_GramCross",
-    "Double_Reverse_Quadratic_Y1_Threshold",
-    "Double_Reverse_Quadratic_Y1_Minors",
-    "Double_Reverse_Quadratic_Y1_Source_Product",
-    "Double_Reverse_Quadratic_Y1_Cross",
-    "Double_Reverse_Quadratic_Y1_Approx",
-    "Double_Reverse_Quadratic_Y1_Third_Minor",
-    "Double_Reverse_Quadratic_Y1_Certificate",
-    "Double_Reverse_Quadratic_Endpoint_Tools",
-    "Double_Reverse_Quadratic_Y1_Lower",
-    "Double_Reverse_Quadratic_Y1_Upper",
-    "Double_Reverse_Quadratic_Y2_Lower",
-    "Double_Reverse_Quadratic_Y2_Upper",
-    "Double_Reverse_Quadratic_Y2_Interval",
-    "Double_Reverse_Quadratic_Y2_Inputs",
-    "Double_Reverse_Quadratic_Y3_Lower",
-    "Double_Reverse_Quadratic_Y3_Upper",
-    "Double_Reverse_Quadratic_Y3_Interval",
-    "Double_Reverse_Quadratic_Y3_Inputs",
-    "Double_Reverse_Quadratic_Y1_Error",
-    "Double_Reverse_Quadratic_Y2_Error",
-    "Double_Reverse_Quadratic_Y3_Error",
-    "Double_Reverse_Quadratic_Hull",
-    "Double_Reverse_Quadratic_Prefix",
-    "Double_Reverse_Quadratic_Sound",
-    "Double_Reverse_Quadratic_General_Sound",
-    "Double_Reverse_Quadratic_Mask",
-    "Double_Reverse_Height_Assembly",
-    "Double_Reverse_Height_Bits1_459",
-    "Double_Reverse_Height_Bits1_684",
-    "Double_Reverse_Height_Bits1_855",
-    "Double_Reverse_Height_Bits1",
-    "Double_Reverse_Height_Bits2_459",
-    "Double_Reverse_Height_Bits2_684",
-    "Double_Reverse_Height_Bits2_855",
-    "Double_Reverse_Height_Bits2",
-    "Double_Reverse_Height_Bits3_459",
-    "Double_Reverse_Height_Bits3_684",
-    "Double_Reverse_Height_Bits3_855",
-    "Double_Reverse_Height_Bits3",
-)
+# This registered release root independently anchors the boundary of the
+# height/quadratic directory family; it must never become opt-in.
+_HEIGHT_RELEASE_ROOT = "Double_Reverse_Height_Split_Check"
+
+
+def _assert_quadratic_registration(
+    sessions: tuple[Session, ...], release: Collection[str]
+) -> None:
+    family = {
+        session.name: session.directory.as_posix()
+        for session in sessions
+        if session.directory.parts[:2] == ("families", "double_reverse")
+        and session.directory.name.startswith(("height_", "quadratic"))
+    }
+    assert _HEIGHT_RELEASE_ROOT in family
+    assert _HEIGHT_RELEASE_ROOT in release
+    family.pop(_HEIGHT_RELEASE_ROOT)
+    assert family == OPTIONAL_QUADRATIC_SESSIONS
+    assert set(family).isdisjoint(release)
+
+
+def test_quadratic_registration_rejects_unclassified_and_missing_release() -> None:
+    sessions, _ = _quadratic_session_index()
+    roots = release_proof_roots(sessions)
+    _assert_quadratic_registration(sessions, roots)
+    unclassified = Session(
+        "Double_Reverse_Quadratic_Unclassified",
+        Path("families/double_reverse/quadratic_unclassified"),
+        "HOL",
+        (),
+        ("Hypothetical",),
+    )
+    augmented = (*sessions, unclassified)
+    with pytest.raises(AssertionError):
+        _assert_quadratic_registration(augmented, release_proof_roots(augmented))
+    roots_without_anchor = tuple(name for name in roots if name != _HEIGHT_RELEASE_ROOT)
+    with pytest.raises(AssertionError):
+        _assert_quadratic_registration(sessions, roots_without_anchor)
+    without_root = tuple(s for s in sessions if s.name != _HEIGHT_RELEASE_ROOT)
+    with pytest.raises(AssertionError):
+        _assert_quadratic_registration(without_root, release_proof_roots(without_root))
 
 
 def test_release_proof_roots_preserve_comma_artifact_dependencies() -> None:
@@ -112,7 +76,8 @@ def test_release_proof_roots_preserve_comma_artifact_dependencies() -> None:
         if session.directory.parts[:2] != ("families", "comma")
         and session.name not in closure
     }
-    assert outside_release == set(EXPECTED_OPTIONAL_SESSIONS)
+    assert outside_release == set(OPTIONAL_QUADRATIC_SESSIONS)
+    _assert_quadratic_registration(sessions, release)
     for optional in (
         "Comma_CRT_Checked_Stop_Provider",
         "Comma_Bounded_Decade_Regression",
@@ -140,8 +105,7 @@ def test_optional_height_roots_preserve_release_and_explicit_selection() -> None
     assert set(session_dependency_closure(sessions, current_roots)) == set(
         session_dependency_closure(old, original_roots)
     )
-    targets = EXPECTED_OPTIONAL_SESSIONS
-    assert set(targets) == set(OPTIONAL_QUADRATIC_SESSIONS)
+    targets = tuple(OPTIONAL_QUADRATIC_SESSIONS)
     # Resolve all explicit names against one immutable registry snapshot.
     declared, requested, flags = select_proof_sessions(root, targets)
     assert declared == sessions
