@@ -1,12 +1,24 @@
 #!/usr/bin/env python3
 """Number Compiler landing adapter for the pinned shared hooks."""
 
+import os
 import subprocess
 import sys
 from pathlib import Path
 
-if __name__ == "__main__":
-    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+if __name__ == "__main__" and not __package__:
+    if Path.cwd() != Path(__file__).resolve().parents[2]:
+        sys.exit("invoke the commit policy from the repository root")
+    os.execv(
+        sys.executable,
+        [
+            sys.executable,
+            "-B",
+            "-m",
+            "devtools.maintenance.commit_policy",
+            *sys.argv[1:],
+        ],
+    )
 
 from verified_tooling.git_support import commit_policy as policy
 

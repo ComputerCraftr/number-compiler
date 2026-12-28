@@ -58,7 +58,7 @@ def proof_request(
         "command": python_argv(
             "source",
             "-m",
-            "devtools.checks.scheduled_proof",
+            "devtools.maintenance.scheduled_proof",
             "--supervisor",
             str(os.getpid()),
             "--revision",

@@ -128,8 +128,8 @@ def test_timeout_resumes_behind_short_turn_and_preserves_first_batch() -> None:
 def test_profile_job_binds_source_before_admission(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from devtools.checks.scheduled_proof import proof_request
     from devtools.checks.validation_policy import ISABELLE_MEMORY_BYTES
+    from devtools.maintenance.scheduled_proof import proof_request
 
     cache = tmp_path / "cache"
     cache.mkdir()
