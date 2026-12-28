@@ -175,8 +175,6 @@ lemma cycle_index_succ:
   by (simp only: cycle_index_def sum.lessThan_Suc of_nat_Suc power_add;
       simp only: algebra_simps of_nat_1)
 
-
-
 theorem comma_entry_affine_cut:
   fixes p offset j M L P h steps :: nat and beta :: int
   defines "L \<equiv> comma_cycle_length 1"
@@ -218,7 +216,6 @@ proof -
 
 qed
 
-
 lemma wrap_requests:
   "comma_point_round_requests 1 (Comma_Entry 8 0 0) 9 =
     [(1,Comma_Entry 8 0 0),(2,Comma_Entry 1 0 20),
@@ -232,7 +229,6 @@ lemma cycle_closure_shape:
   "length comma_source_live_cycle_candidate = 314"
   "sum_list (map (\<lambda>(_,crossings,_). crossings) comma_source_live_cycle_candidate) = 924"
   using comma_source_live_cycle_candidate_shape by auto
-
 
 lemma wrap_entry_phase:
   "(929 + 924*k) mod 924 = 5"
