@@ -337,7 +337,7 @@ session Comma_CRT_Source20_Weighted_Fork in "comma_crt_source20_weighted_fork" =
 
 session Comma_Z8_Source_Weighted_Fork in "comma_z8_source_weighted_fork" = Comma_Entry_Crossing_Prefix +
   options [document = false, quick_and_dirty = false]
-  sessions Comma_Source_Point_Trace_From_Summary Comma_Semantic_Literal_Bridge
+  sessions Comma_Source_Point_Trace_From_Summary Comma_Semantic_Literal_Bridge Comma_Unique_Path_No_Interior_Fork
   theories Comma_Z8_Source_Weighted_Fork
 
 session Comma_CRT_Indexed_Fork_Regression in "comma_crt_indexed_fork_regression" = Comma_CRT_Indexed_Future_Payloads +
