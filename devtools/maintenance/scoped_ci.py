@@ -165,7 +165,7 @@ def _executable_identity(path: Path) -> str:
 
 def observe(root: Path, tip: str, features: tuple[str, ...]) -> Identity:
     tree, link = checkout_identity(root, tip)
-    from devtools.checks.pyright_policy import pyright_entrypoint
+    from devtools.checks.pyright_policy import node_digest, pyright_entrypoint
     from verified_tooling.quality.pyright_runtime import PYRIGHT, resolve
 
     runtime = resolve()
@@ -203,7 +203,7 @@ def observe(root: Path, tip: str, features: tuple[str, ...]) -> Identity:
         tools=(
             ("python", f"{sys.version}:{_executable_identity(Path(sys.executable))}"),
             *versions,
-            ("node", f"{node_version}:{_executable_identity(Path(node))}"),
+            ("node", f"{node_version}:{node}:{node_digest(runtime.node)}"),
             ("pyright-bundle", f"{pyright_version}:{pyright_digest}"),
         ),
         profile="nc-scoped-source",
