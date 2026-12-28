@@ -139,8 +139,20 @@ def _policy_snapshot(root: Path) -> _PolicySnapshot:
             raw.decode("utf-8")
             continue
         name = path.relative_to(root).as_posix()
-        tree, receipt = parse_source(name, raw)
+        # Full occurrence spans are needed for guarded launches and findings.
+        # A clean snapshot parses every module once, including stubs.
+        receipt = None
+        if name in {
+            "devtools/checks/guard_output.py",
+            "devtools/checks/installed_distribution.py",
+            "devtools/checks/package_release.py",
+        }:
+            tree, receipt = parse_source(name, raw)
+        else:
+            tree = ast.parse(raw.decode("utf-8-sig"), filename=name)
         if any(isinstance(n, ast.alias) and n.name == "*" for n in ast.walk(tree)):
+            if receipt is None:
+                tree, receipt = parse_source(name, raw)
             for finding in inspect_parsed(raw, tree, receipt).findings:
                 if finding.metric == "wildcard":
                     wildcards.append(f"{name}: wildcard import from {finding.label}")
