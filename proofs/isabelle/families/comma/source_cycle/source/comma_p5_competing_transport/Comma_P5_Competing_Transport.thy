@@ -86,11 +86,14 @@ lemma comma_p5_competing_cycle_exit:
       (Comma_Marker_Boundary (\<not> north) digit ((snd (snd q)+crossings) mod 924)) target"
   shows "\<not> comma_marker_live_rep (target,p)"
 proof -
-  obtain S where finite: "finite S" and subset: "S \<subseteq> comma_marker_carrier"
+  obtain S where subset: "S \<subseteq> comma_marker_carrier"
     and north: "Comma_Marker_Boundary True 2 10 \<in> S"
     and previous: "\<And>x. x \<in> S \<Longrightarrow> \<exists>y\<in>S. comma_marker_edge y x"
-    and successor: "\<And>x. x \<in> S \<Longrightarrow> \<exists>y\<in>S. comma_marker_edge x y"
-    by (rule comma_source20_actual_marker_cycle) blast
+    and rejected: "\<And>q selected alternative n target p. q \<in> S \<Longrightarrow> selected \<in> S \<Longrightarrow>
+      comma_marker_edge q selected \<Longrightarrow> comma_marker_edge q alternative \<Longrightarrow>
+      selected \<noteq> alternative \<Longrightarrow> comma_marker_walk n alternative target \<Longrightarrow>
+      \<not> comma_marker_live_rep (target,p)"
+    by (rule comma_source20_competing_walks) blast
   have rewind: "source \<in> S" if "comma_marker_walk count source target"
       "source \<in> comma_marker_carrier" "target \<in> S" for count source target
   proof (rule comma_marker_walk_rewind_into_closed[where n=count and target=target])
@@ -127,47 +130,7 @@ proof -
     using selected_step by simp
   have parent: "parent \<in> S"
     by (rule rewind[OF selected_path parent_carrier selected])
-  have incoming: "a=b" if "a \<in> S" "b \<in> S" "x \<in> S"
-      "comma_marker_edge a x" "comma_marker_edge b x" for a b x
-  proof -
-    have a: "a \<in> comma_marker_carrier" by (rule subsetD[OF subset that(1)])
-    have b: "b \<in> comma_marker_carrier" by (rule subsetD[OF subset that(2)])
-    show ?thesis by (rule comma_marker_incoming_unique[OF a b that(4,5)])
-  qed
-  have internal_unique: "left=right" if "q' \<in> S" "left \<in> S" "right \<in> S"
-      "comma_marker_edge q' left" "comma_marker_edge q' right" for q' left right
-  proof (rule comma_finite_marker_unique_internal_successor[where S=S and a=q'])
-    show "finite S" by (rule finite)
-    show "\<exists>u\<in>S. comma_marker_edge u x" if "x \<in> S" for x by (rule previous[OF that])
-    show "\<exists>u\<in>S. comma_marker_edge x u" if "x \<in> S" for x by (rule successor[OF that])
-    show "a=b" if "a \<in> S" "b \<in> S" "z \<in> S"
-        "comma_marker_edge a z" "comma_marker_edge b z" for a b z
-      by (rule incoming[OF that])
-    show "q' \<in> S" "left \<in> S" "right \<in> S" "comma_marker_edge q' left" "comma_marker_edge q' right"
-      by (rule that)+
-  qed
-  have outside: "Comma_Marker_Boundary (\<not> north) digit ((snd (snd q)+crossings) mod 924) \<notin> S"
-  proof
-    assume alternative: "Comma_Marker_Boundary (\<not> north) digit ((snd (snd q)+crossings) mod 924) \<in> S"
-    have "Comma_Marker_Boundary north digit ((snd (snd q)+crossings) mod 924) =
-      Comma_Marker_Boundary (\<not> north) digit ((snd (snd q)+crossings) mod 924)"
-      by (rule internal_unique[OF parent selected alternative selected_edge exit_edge])
-    then show False by simp
-  qed
-  show ?thesis
-  proof (rule comma_marker_exit_reachable_rejected[where live_cycle=S and source=parent
-      and rejected="Comma_Marker_Boundary (\<not> north) digit ((snd (snd q)+crossings) mod 924)" and n=m])
-    show "parent \<in> comma_marker_carrier" by (rule parent_carrier)
-    show "parent \<in> S" by (rule parent)
-    show "\<exists>y\<in>S. comma_marker_admitted_edge y x" if "x \<in> S" for x
-      using previous[OF that] subset by blast
-    show "comma_marker_edge parent (Comma_Marker_Boundary (\<not> north) digit ((snd (snd q)+crossings) mod 924))"
-      by (rule exit_edge)
-    show "Comma_Marker_Boundary (\<not> north) digit ((snd (snd q)+crossings) mod 924) \<notin> S"
-      by (rule outside)
-    show "comma_marker_walk m (Comma_Marker_Boundary (\<not> north) digit ((snd (snd q)+crossings) mod 924)) target"
-      by (rule target_walk)
-  qed
+  show ?thesis by (rule rejected[OF parent selected selected_edge exit_edge _ target_walk]) simp
 qed
 
 text \<open>At an indexed checked source edge, the successor walk required by

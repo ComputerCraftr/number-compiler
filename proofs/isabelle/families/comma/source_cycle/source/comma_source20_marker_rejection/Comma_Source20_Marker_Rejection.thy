@@ -62,12 +62,14 @@ proof -
     by (simp add: comma_marker_live_rep_def comma_chart_value_def)
 qed
 
-theorem comma_source20_reachable_competing_markers:
+theorem comma_source20_competing_walks:
   obtains S where "S \<subseteq> comma_marker_carrier" "Comma_Marker_Boundary True 2 10 \<in> S"
+    "\<And>q. q \<in> S \<Longrightarrow> \<exists>u\<in>S. comma_marker_edge u q"
     "\<And>q. q \<in> S \<Longrightarrow> \<exists>!selected. selected \<in> S \<and> comma_marker_edge q selected"
-    "\<And>q selected alternative p. q \<in> S \<Longrightarrow> selected \<in> S \<Longrightarrow>
+    "\<And>q selected alternative n target p. q \<in> S \<Longrightarrow> selected \<in> S \<Longrightarrow>
       comma_marker_edge q selected \<Longrightarrow> comma_marker_edge q alternative \<Longrightarrow>
-      selected \<noteq> alternative \<Longrightarrow> \<not> comma_marker_live_rep (alternative,p)"
+      selected \<noteq> alternative \<Longrightarrow> comma_marker_walk n alternative target \<Longrightarrow>
+      \<not> comma_marker_live_rep (target,p)"
 proof -
   obtain S where finite: "finite S" and subset: "S \<subseteq> comma_marker_carrier"
     and north: "Comma_Marker_Boundary True 2 10 \<in> S"
@@ -93,11 +95,12 @@ proof -
   qed
   have unique: "\<exists>!selected. selected \<in> S \<and> comma_marker_edge q selected" if "q \<in> S" for q
     using successor[OF that] internal_unique[OF that] by blast
-  have rejected: "\<not> comma_marker_live_rep (alternative,p)"
+  have rejected: "\<not> comma_marker_live_rep (target,p)"
     if admitted: "q \<in> S" "selected \<in> S"
       and edges: "comma_marker_edge q selected" "comma_marker_edge q alternative"
       and different: "selected \<noteq> alternative"
-    for q selected alternative p
+      and walk: "comma_marker_walk n alternative target"
+    for q selected alternative n target p
   proof -
     have carrier: "q \<in> comma_marker_carrier" using admitted subset by blast
     have outside: "alternative \<notin> S"
@@ -109,14 +112,33 @@ proof -
     have closed: "\<exists>u\<in>S. comma_marker_admitted_edge u x" if "x \<in> S" for x
       using previous[OF that] subset by blast
     show ?thesis
-      by (rule comma_marker_exit_reachable_rejected[OF carrier admitted(1) closed edges(2) outside comma_marker_walk.zero])
+      by (rule comma_marker_exit_reachable_rejected[OF carrier admitted(1) closed edges(2) outside walk])
   qed
-  show thesis by (rule that[OF subset north unique rejected])
+  show thesis by (rule that[OF subset north previous unique rejected])
+qed
+
+corollary comma_source20_reachable_competing_markers:
+  obtains S where "S \<subseteq> comma_marker_carrier" "Comma_Marker_Boundary True 2 10 \<in> S"
+    "\<And>q. q \<in> S \<Longrightarrow> \<exists>!selected. selected \<in> S \<and> comma_marker_edge q selected"
+    "\<And>q selected alternative p. q \<in> S \<Longrightarrow> selected \<in> S \<Longrightarrow>
+      comma_marker_edge q selected \<Longrightarrow> comma_marker_edge q alternative \<Longrightarrow>
+      selected \<noteq> alternative \<Longrightarrow> \<not> comma_marker_live_rep (alternative,p)"
+proof -
+  obtain S where subset: "S \<subseteq> comma_marker_carrier"
+    and north: "Comma_Marker_Boundary True 2 10 \<in> S"
+    and unique: "\<And>q. q \<in> S \<Longrightarrow> \<exists>!selected. selected \<in> S \<and> comma_marker_edge q selected"
+    and rejected: "\<And>q selected alternative n target p. q \<in> S \<Longrightarrow> selected \<in> S \<Longrightarrow>
+      comma_marker_edge q selected \<Longrightarrow> comma_marker_edge q alternative \<Longrightarrow>
+      selected \<noteq> alternative \<Longrightarrow> comma_marker_walk n alternative target \<Longrightarrow>
+      \<not> comma_marker_live_rep (target,p)"
+    by (rule comma_source20_competing_walks) blast
+  show thesis
+    by (rule that[OF subset north unique]) (rule rejected[OF _ _ _ _ _ comma_marker_walk.zero], assumption+)
 qed
 
 ML \<open>
   val checked = @{thms comma_source20_actual_marker_cycle comma_source20_zero2_marker_rejected
-    comma_source20_reachable_competing_markers};
+    comma_source20_competing_walks comma_source20_reachable_competing_markers};
   val _ = Comma_Proof_Dependency_Audit.require_native_clean @{context} "Actual source20 marker rejection" checked;
   val _ = Comma_Proof_Dependency_Audit.require_paths @{context} "Actual source20 marker rejection"
     (Comma_Proof_Dependency_Audit.native_paths @ Comma_Proof_Dependency_Audit.symbolic_release_paths) checked;
