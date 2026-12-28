@@ -204,7 +204,7 @@ def observe(root: Path, tip: str, features: tuple[str, ...]) -> Identity:
             ("python", f"{sys.version}:{_executable_identity(Path(sys.executable))}"),
             *versions,
             ("node", f"{node_version}:{_executable_identity(Path(node))}"),
-            ("pyright", f"{pyright_version}:{pyright_digest}"),
+            ("pyright-bundle", f"{pyright_version}:{pyright_digest}"),
         ),
         profile="nc-scoped-source",
         features=features,
