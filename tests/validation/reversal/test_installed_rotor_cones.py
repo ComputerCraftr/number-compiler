@@ -112,3 +112,52 @@ def test_installed_source_route_enables_cones_only_on_request(
     else:
         assert "periodic_rotor_splice" not in packet["calls"]
         assert counters.get("reflected_h_rotor_cone_splices", 0) == 0
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize("mode", ("native", "pure"))
+def test_installed_zero_fringe_source_uses_native_cone(
+    mode: Literal["native", "pure"], tmp_path: Path
+) -> None:
+    from tests.support.periodic_rotor_source import five_zero_fringe_seed
+
+    seed, _cells = five_zero_fringe_seed()
+    fixture = Path(__file__).with_name("installed_rotor_probe.py")
+    env = installed_environment()
+    env["NUMBER_COMPILER_EXPERIMENTAL_H_EDGE_CONES"] = "1"
+    result = subprocess.run(
+        fixture_command(
+            installed_interpreter(mode),
+            fixture,
+            "--multiplier",
+            "5",
+            "--mode",
+            mode,
+            "--case",
+            "source-zero-fringe",
+            "--cache",
+            "fresh",
+            "--seed",
+            str(seed),
+        ),
+        cwd=tmp_path,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=60,
+    )
+    packet = json.loads(result.stdout)
+    counters = packet["counters"]
+    if mode == "native":
+        assert packet["calls"] == ["periodic_rotor_splice"]
+        assert counters["reflected_h_periodic_plan_preparations"] == 1
+        assert counters["reflected_h_periodic_plan_reuses"] == 1
+        assert counters["reflected_h_rotor_inlet_cells"] == 132
+        assert counters["reflected_h_rotor_source_cells"] == 259
+        assert counters["reflected_h_rotor_cone_splices"] == 1
+        assert counters["reflected_h_rotor_cone_halo_comparisons"] == 256
+        assert counters["reflected_h_rotor_edge_cells"] == 14656
+    else:
+        assert "periodic_rotor_splice" not in packet["calls"]
+        assert counters.get("reflected_h_rotor_cone_splices", 0) == 0

@@ -274,10 +274,18 @@ def main() -> None:
     parser.add_argument("--mode", choices=("native", "pure"), required=True)
     parser.add_argument(
         "--case",
-        choices=("rotor", "short", "miss", "slp-fringes", "cones"),
+        choices=(
+            "rotor",
+            "short",
+            "miss",
+            "slp-fringes",
+            "cones",
+            "source-zero-fringe",
+        ),
         required=True,
     )
     parser.add_argument("--cache", choices=("fresh", "polluted"), required=True)
+    parser.add_argument("--seed", type=int)
     args = parser.parse_args()
     if (
         not Path(number_compiler.__file__)
@@ -326,8 +334,15 @@ def main() -> None:
     motif = (
         ("4158" if args.multiplier == 2 else "5148") if args.case != "miss" else "1234"
     )
-    seed = int(motif * 300)
-    ticks = 15 if args.case == "short" else 257
+    if args.case == "source-zero-fringe":
+        if args.multiplier != 5 or args.seed is None or args.seed <= 0:
+            raise ValueError("issued zero fringe requires the provided five source")
+        seed, ticks = args.seed, 258
+    else:
+        if args.seed is not None:
+            raise ValueError("seed is only valid for the issued zero fringe")
+        seed = int(motif * 300)
+        ticks = 15 if args.case == "short" else 257
     expected = seed
     for _ in range(ticks):
         expected = args.multiplier * int(str(expected)[::-1])

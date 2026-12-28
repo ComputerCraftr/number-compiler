@@ -147,21 +147,14 @@ def test_zero_fringe_cone_consumes_issued_five_source(
     from number_compiler.arithmetic.carry.reflected_h_slp_summary import (
         exact_periodic_cell_source,
     )
+    from tests.support.periodic_rotor_source import five_zero_fringe_seed
     from tests.support.private_attributes import private_test_attribute
 
     issue = cast(
         Callable[[tuple[int, ...], int, int], tuple[tuple[int, ...], int]],
         private_test_attribute(reflected_h_power, "_padded_h_inlet"),
     )
-    expected_source = (0,) + (15, 84) * 65 + (50,)
-    inlet = tuple(
-        digit for cell in expected_source for digit in (cell % 10, cell // 10)
-    )
-    source_digits = tuple(
-        2 * (inlet[index] % 5) + inlet[index + 1] // 5
-        for index in range(len(inlet) - 1)
-    )
-    seed = int("".join(map(str, reversed(source_digits))))
+    seed, expected_source = five_zero_fringe_seed()
     source, horizon = issue(tuple(map(int, reversed(str(seed)))), 258, 5)
     assert source == expected_source and horizon == 128
     assert periodic_cell_parts(source) == (1, 1, 2)
