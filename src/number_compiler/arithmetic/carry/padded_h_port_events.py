@@ -142,7 +142,7 @@ class PaddedHFirstPortDemand:
         scratch_owner: int,
     ) -> None:
         """Receive only the current authenticated finite inlet from its owner."""
-        from number_compiler.arithmetic.carry.reflected_h_power import (
+        from number_compiler.arithmetic.carry.reflected_h_slp_summary import (
             adjacent_cell_summary,
         )
 

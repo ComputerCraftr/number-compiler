@@ -9,14 +9,13 @@ import sys
 from pathlib import Path
 from typing import Any, cast
 
-from devtools.checks.python_launch_policy import isolated_python_launches
-
 from devtools.checks.guard_output import (
     PYTHON_ISOLATED_FLAGS,
     python_argv,
     python_child_environment,
     python_env,
 )
+from devtools.checks.python_launch_policy import isolated_python_launches
 
 
 def test_python_launch_ast_distinguishes_compiler_and_historical_records(

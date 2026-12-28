@@ -84,8 +84,10 @@ def _refine_demanded_ordered_pair(
     endpoints: tuple[tuple[int, int], ...],
 ) -> tuple[tuple[int, int], ...]:
     """Narrow an existing relation with an issued ordered singleton pair."""
-    from number_compiler.sequences.reverse_add.carry_boundary.guarded_nonperiodic_window import (
+    from number_compiler.arithmetic.carry.finite_pair_transfer import (
         UnresolvedPairWindow,
+    )
+    from number_compiler.sequences.reverse_add.carry_boundary.guarded_nonperiodic_window import (
         certified_nonperiodic_ordered_window,
     )
 
