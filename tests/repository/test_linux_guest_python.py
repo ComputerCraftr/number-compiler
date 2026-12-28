@@ -114,3 +114,72 @@ def test_child_output_is_bounded_and_failures_propagate(
             cwd=tmp_path,
             environment=dict(os.environ),
         )
+
+
+def test_venv_bytecode_audit(tmp_path: Path) -> None:
+    linux_release_guest._check_no_bytecode(tmp_path)
+    (tmp_path / "generated.pyc").write_bytes(b"invalid bytecode")
+    with pytest.raises(ValueError, match="bytecode"):
+        linux_release_guest._check_no_bytecode(tmp_path)
+
+
+def test_targeted_install_does_not_compile(tmp_path: Path) -> None:
+    import os
+    import subprocess
+    import sys
+    import zipfile
+
+    venv = tmp_path / "venv"
+    env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "PIP_CONFIG_FILE": os.devnull}
+    subprocess.run(
+        [sys.executable, "-B", "-m", "venv", "--without-pip", str(venv)],
+        env=env,
+        check=True,
+    )
+    linux_release_guest._check_no_bytecode(venv)
+    wheel = tmp_path / "sample_guest_test-1.0-py3-none-any.whl"
+    with zipfile.ZipFile(wheel, "w") as archive:
+        archive.writestr("sample_guest_test.py", "value = 7\n")
+        archive.writestr(
+            "sample_guest_test-1.0.dist-info/METADATA",
+            "Metadata-Version: 2.1\nName: sample-guest-test\nVersion: 1.0\n",
+        )
+        archive.writestr(
+            "sample_guest_test-1.0.dist-info/WHEEL",
+            "Wheel-Version: 1.0\nGenerator: test\nRoot-Is-Purelib: true\nTag: py3-none-any\n",
+        )
+        archive.writestr(
+            "sample_guest_test-1.0.dist-info/RECORD",
+            "sample_guest_test.py,,\nsample_guest_test-1.0.dist-info/METADATA,,\nsample_guest_test-1.0.dist-info/WHEEL,,\nsample_guest_test-1.0.dist-info/RECORD,,\n",
+        )
+    target = str(venv / "bin/python")
+    subprocess.run(
+        [
+            sys.executable,
+            "-B",
+            "-m",
+            "pip",
+            "--python",
+            target,
+            "install",
+            "--no-index",
+            "--no-deps",
+            "--no-compile",
+            str(wheel),
+        ],
+        env=env,
+        check=True,
+        stdout=subprocess.DEVNULL,
+    )
+    linux_release_guest._check_no_bytecode(venv)
+    subprocess.run(
+        [
+            target,
+            "-B",
+            "-c",
+            "import sample_guest_test; assert sample_guest_test.value == 7",
+        ],
+        env=env,
+        check=True,
+    )
+    linux_release_guest._check_no_bytecode(venv)
