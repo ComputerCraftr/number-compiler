@@ -85,6 +85,20 @@ def test_native_seam_interface_matches_literal(
                 arena.word(suffix),
             )
         )
+        source_reads: list[int] = []
+        if walk_mode == "off":
+            from number_compiler.arithmetic.automata import temporal_cone_periodic
+
+            original_symbol_at = temporal_cone_periodic.symbol_at
+
+            def observed_symbol_at(
+                source_arena: LedgerSLPArena, node: int, index: int
+            ) -> int:
+                if source_arena is arena and node == root:
+                    source_reads.append(index)
+                return original_symbol_at(source_arena, node, index)
+
+            monkeypatch.setattr(temporal_cone_periodic, "symbol_at", observed_symbol_at)
         with TemporalSquareScratchReservation(
             LedgerReservation(ledger, owner)
         ) as scratch:
@@ -117,13 +131,16 @@ def test_native_seam_interface_matches_literal(
                 elif walk_mode in ("blocked", "limit", "capped"):
                     assert counters["reflected_h_source_walk_fallbacks"] == 1
                     assert (
-                        counters["reflected_h_source_point_digits"] == expected_digits
+                        counters["reflected_h_source_point_digits"]
+                        == expected_digits - overlap
                     )
                     assert not counters.get("reflected_h_source_walk_digits")
                     if walk_mode == "limit":
                         assert counters["reflected_h_source_walk_tasks"] > 0
                 else:
                     assert not counters.get("reflected_h_source_walk_tasks")
+                    assert len(source_reads) == expected_digits - len(motif) - overlap
+                    assert len(source_reads) == len(set(source_reads))
             finally:
                 bank.release_temporary_storage()
         assert ledger.account_usage(owner) == (0, 0)
@@ -176,3 +193,54 @@ def test_lsd_cell_fold_preserves_zero_blocks_and_reclaims_children() -> None:
     finally:
         arena.dispose()
         ledger.mark_disposed(owner)
+
+
+@pytest.mark.parametrize(
+    ("multiplier", "motif", "alternate", "expected"),
+    ((2, (14, 85), 51, (85, 83)), (5, (15, 84), 21, (84, 33))),
+)
+@pytest.mark.parametrize(("repeats", "divergence"), ((64, 129), (65, 131)))
+def test_issued_rotor_phase_does_not_determine_later_fringe(
+    multiplier: int,
+    motif: tuple[int, int],
+    alternate: int,
+    expected: tuple[int, int],
+    repeats: int,
+    divergence: int,
+) -> None:
+    from collections.abc import Callable
+    from typing import cast
+
+    from number_compiler.arithmetic.carry import reflected_h_power
+    from number_compiler.arithmetic.carry.reflected_h_periodic import (
+        periodic_cell_parts,
+    )
+    from tests.support.private_attributes import private_test_attribute
+
+    issue = cast(
+        Callable[[tuple[int, ...], int, int], tuple[tuple[int, ...], int]],
+        private_test_attribute(reflected_h_power, "_padded_h_inlet"),
+    )
+    rows: list[tuple[int, ...]] = []
+    for first in (1, alternate):
+        cells = (first,) + motif * repeats + (23,)
+        decimal = "".join(str(cell % 10) + str(cell // 10) for cell in cells)
+        seed = int(decimal)
+        digits = tuple(int(digit) for digit in reversed(str(seed)))
+        row, horizon = issue(digits, 2 * divergence + 1, multiplier)
+        assert row == cells and horizon == divergence
+        assert periodic_cell_parts(row) == (1, 1, 2)
+        rows.append(row)
+    for tick in range(1, divergence + 1):
+        rows = [
+            tuple(
+                padded_h_cell(row[i - 1] if i else 0, value, multiplier)
+                for i, value in enumerate(row)
+            )
+            for row in rows
+        ]
+        edge = (rows[0][-1], rows[1][-1])
+        if tick == divergence:
+            assert edge == expected
+        else:
+            assert edge[0] == edge[1]

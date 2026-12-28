@@ -97,8 +97,12 @@ def check_cones(multiplier: int, kernel: Callable[..., Any]) -> None:
     left_first = bytes((0, 0)) + motif * (span // len(motif))
     left_second = bytes((0, 5 if multiplier == 2 else 2)) + motif * (span // len(motif))
     right = motif * (span // len(motif)) + bytes((62, 37))
-    check_case(kernel, left_first, right, motif, multiplier, span, 0)
-    check_case(kernel, left_second, right, motif, multiplier, span, 0)
+    zero_rows: list[dict[str, int]] = []
+    for left in (left_first, left_second):
+        visits, cone, comparisons = check_case(
+            kernel, left, right, motif, multiplier, span, 0
+        )
+        zero_rows.append({"visits": visits, "cone": cone, "comparisons": comparisons})
     first_packet = kernel(left_first, right, motif, multiplier, span, 0)
     second_packet = kernel(left_second, right, motif, multiplier, span, 0)
     if (
@@ -123,7 +127,16 @@ def check_cones(multiplier: int, kernel: Callable[..., Any]) -> None:
             kernel, left, right, motif, multiplier, 8, supplied
         )
         phase_rows.append({"visits": visits, "cone": cone, "comparisons": comparisons})
-    print(json.dumps({"native": True, "rows": rows, "phase_rows": phase_rows}))
+    print(
+        json.dumps(
+            {
+                "native": True,
+                "rows": rows,
+                "phase_rows": phase_rows,
+                "zero_rows": zero_rows,
+            }
+        )
+    )
 
 
 def distinct_fringe_probe(multiplier: int, module: object) -> None:

@@ -64,6 +64,12 @@ inline ConeResult sweep_guarded_cones(
         }
     }
     result.used = true;
+    // These cells belong to the authenticated, non-overwritten fringe.
+    // Zero remains zero under the physical zero exterior.
+    std::size_t initial_zeroes = 0;
+    while (initial_zeroes < left_prefix && left[initial_zeroes] == 0U) {
+        ++initial_zeroes;
+    }
     for (std::size_t step = 0; step < width; ++step) {
         const auto frontier = left_prefix + step;
         const auto temporal_shift = rotation * step;
@@ -71,7 +77,7 @@ inline ConeResult sweep_guarded_cones(
         // At time step, floor(step/4) predecessor cells have received
         // a zero inlet for four steps and remain zero. Keep the moving
         // frontier, and supply that exact zero at the retained seam.
-        const auto retired = step / 4U;
+        const auto retired = initial_zeroes + step / 4U;
         const auto active_left = frontier + 1U - retired;
         periodic_edge_sweep::sweep_with_inlet(left, retired, active_left, 0U,
                                               factor);

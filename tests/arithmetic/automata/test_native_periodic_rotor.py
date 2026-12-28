@@ -131,3 +131,98 @@ def test_rotor_rejects_inexact_accounting(compositions: int, comparisons: int) -
     finally:
         arena.dispose()
         ledger.mark_disposed(owner)
+
+
+@pytest.mark.parametrize("counter_delta", (0, 1))
+def test_zero_fringe_cone_consumes_issued_five_source(
+    monkeypatch: pytest.MonkeyPatch, counter_delta: int
+) -> None:
+    from collections.abc import Callable
+    from typing import cast
+
+    from number_compiler.arithmetic.carry import reflected_h_power
+    from number_compiler.arithmetic.carry.reflected_h_periodic import (
+        periodic_cell_parts,
+    )
+    from number_compiler.arithmetic.carry.reflected_h_slp_summary import (
+        exact_periodic_cell_source,
+    )
+    from tests.support.private_attributes import private_test_attribute
+
+    issue = cast(
+        Callable[[tuple[int, ...], int, int], tuple[tuple[int, ...], int]],
+        private_test_attribute(reflected_h_power, "_padded_h_inlet"),
+    )
+    expected_source = (0,) + (15, 84) * 65 + (50,)
+    inlet = tuple(
+        digit for cell in expected_source for digit in (cell % 10, cell // 10)
+    )
+    source_digits = tuple(
+        2 * (inlet[index] % 5) + inlet[index + 1] // 5
+        for index in range(len(inlet) - 1)
+    )
+    seed = int("".join(map(str, reversed(source_digits))))
+    source, horizon = issue(tuple(map(int, reversed(str(seed)))), 258, 5)
+    assert source == expected_source and horizon == 128
+    assert periodic_cell_parts(source) == (1, 1, 2)
+    monkeypatch.setenv("NUMBER_COMPILER_EXPERIMENTAL_H_EDGE_CONES", "1")
+    ledger = ResourceLedger()
+    owner = ledger.register("issued-zero-fringe", "scratch")
+    arena = LedgerSLPArena(ledger, "issued-zero-fringe", "grammar")
+
+    def unexpected(*_args: object) -> NoReturn:
+        pytest.fail("unexpected separate periodic native call")
+
+    def splice(
+        left: bytes, right: bytes, word: bytes, steps: int, phase: int
+    ) -> object:
+        assert steps == 128 and phase == 0 and left[0] == 0
+        left_out = _sweep(tuple(left), steps, 5)
+        right_out = _sweep(tuple(right) + (0,) * steps, steps, 5)[steps:]
+        # The initial zero costs one fewer cell per chronological step.
+        visits = 128 * 129 - 1984 + 256 - 128
+        return (
+            bytes(left_out),
+            bytes(right_out),
+            word,
+            1,
+            127,
+            8,
+            128,
+            visits + counter_delta,
+            4,
+            1,
+            256,
+        )
+
+    try:
+        root = exact_periodic_cell_source(arena, source, (1, 1, 2))
+        with TemporalSquareScratchReservation(
+            LedgerReservation(ledger, owner)
+        ) as scratch:
+            bank = CarrySpacetimePower(
+                scratch,
+                None,
+                None,
+                cell_action=lambda a, b: padded_h_cell(a, b, 5),
+                ring_batch=unexpected,
+                ring_edges=unexpected,
+                ring_rotor=splice,
+            )
+            try:
+                if counter_delta:
+                    with pytest.raises(ValueError, match="accounting or seam"):
+                        bank.advance_blocks_slp(arena, root, 128)
+                else:
+                    result = bank.advance_blocks_slp(arena, root, 128)
+                    assert arena.materialize(result) == _sweep(
+                        source + (0,) * 128, 128, 5
+                    )
+                    assert bank.stats.cyclic_rotor_edge_cells == 14656
+                    assert bank.stats.cyclic_rotor_splices == 1
+            finally:
+                bank.release_temporary_storage()
+        assert ledger.account_usage(owner) == (0, 0)
+    finally:
+        arena.dispose()
+        ledger.mark_disposed(owner)

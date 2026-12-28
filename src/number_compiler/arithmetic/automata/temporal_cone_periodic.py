@@ -220,8 +220,12 @@ def advance_periodic_blocks_slp(
                         left_cells = bytes(
                             symbol_at(arena, root, i) for i in range(left_len)
                         )
-                        right_cells = bytes(
-                            symbol_at(arena, root, i) for i in range(right_start, cells)
+                        # Both intervals use the same issued root. The suffix
+                        # already read in the left halo needs no second walk.
+                        overlap = max(0, left_len - right_start)
+                        right_cells = left_cells[right_start:] + bytes(
+                            symbol_at(arena, root, i)
+                            for i in range(max(left_len, right_start), cells)
                         )
                         word = tuple(
                             symbol_at(arena, motif, i) for i in range(motif_length)
@@ -234,7 +238,7 @@ def advance_periodic_blocks_slp(
                         ):
                             arena.ledger.bump(
                                 carry_keys.REFLECTED_H_SOURCE_POINT_DIGITS,
-                                left_len + right_len + motif_length,
+                                left_len + right_len + motif_length - overlap,
                             )
                     else:
                         left_cells, right_cells, word = intervals
@@ -287,10 +291,18 @@ def advance_periodic_blocks_slp(
                                 zero_retired = (
                                     2 * groups * (groups - 1) + groups * remainder
                                 )
+                                initial_zeroes = 0
+                                left_prefix = left_len - span
+                                while (
+                                    initial_zeroes < left_prefix
+                                    and left_cells[initial_zeroes] == 0
+                                ):
+                                    initial_zeroes += 1
                                 visits = (
                                     span * (left_len + right_len - 2 * span)
                                     + span * (span + 1)
                                     - zero_retired
+                                    - span * initial_zeroes
                                 )
                             else:
                                 visits = (

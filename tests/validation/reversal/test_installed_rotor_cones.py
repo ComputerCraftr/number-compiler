@@ -44,6 +44,10 @@ def test_installed_rotor_cones(
         return
     assert packet["native"] is True
     assert len(packet["rows"]) == 10
+    assert packet["zero_rows"] == [
+        {"visits": 14784, "cone": 1, "comparisons": 256},
+        {"visits": 14912, "cone": 1, "comparisons": 256},
+    ]
     phase_good, phase_wrong = packet["phase_rows"]
     assert phase_good == {"visits": 100, "cone": 1, "comparisons": 16}
     assert phase_wrong["cone"] == 0
