@@ -672,9 +672,11 @@ class DoubleReverseSourceAdapter:
         exact_action = cast(DoubleReverseAction, action)
         result: int | None = None
         powered_action: DoubleReversePortAction | None = None
+        from number_compiler.arithmetic.carry.reflected_h_periodic import (
+            padded_h_workload,
+        )
         from number_compiler.arithmetic.carry.reflected_h_power import (
             native_periodic_source_plan,
-            padded_h_workload,
         )
 
         initial = prior.action.steps == 0 and prior.root == self.source.root

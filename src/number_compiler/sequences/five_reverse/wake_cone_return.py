@@ -803,6 +803,30 @@ def select_mover_wake_width(
                         "mover wake cannot fund source reacquisition"
                     )
                 meter = HWorkMeter(allowance)
+                visited = 0
+                matches = True
+
+                def compare_digit(digit: int) -> bool:
+                    nonlocal matches, visited
+                    meter.charge()
+                    if type(digit) is not int or not 0 <= digit < 10:
+                        raise ValueError("mover wake reissue returned invalid digit")
+                    index = visited
+                    if index >= count or not matches:
+                        raise ValueError("mover wake reissue returned wrong extent")
+                    visited += 1
+                    expected = (
+                        FIVE_PADDED_MOVER[index % len(FIVE_PADDED_MOVER)]
+                        if index < supplied_cells
+                        else 3
+                        if index < supplied_cells + 2
+                        else FIVE_PADDED_MOVER[
+                            (index - supplied_cells - 2) % len(FIVE_PADDED_MOVER)
+                        ]
+                    )
+                    matches = digit == expected
+                    return matches
+
                 try:
                     emitted = issued_five_direct_band(
                         source.seed,
@@ -814,30 +838,19 @@ def select_mover_wake_width(
                         max_state_bits=owner.max_state_bits,
                         max_projection_work=allowance,
                         work_meter=meter,
+                        on_digit=compare_digit,
                     )
                     validate_handoff()
                     if (
                         type(emitted.digits) is not tuple
-                        or len(emitted.digits) != count
+                        or emitted.digits
+                        or emitted.streamed is not True
+                        or type(emitted.visited) is not int
+                        or emitted.visited != visited
+                        or visited < 1
+                        or (matches and visited != count)
                     ):
                         raise ValueError("mover wake reissue returned wrong extent")
-                    matches = True
-                    for index, digit in enumerate(emitted.digits):
-                        meter.charge()
-                        if type(digit) is not int or not 0 <= digit < 10:
-                            raise ValueError(
-                                "mover wake reissue returned invalid digit"
-                            )
-                        expected = (
-                            FIVE_PADDED_MOVER[index % len(FIVE_PADDED_MOVER)]
-                            if index < supplied_cells
-                            else 3
-                            if index < supplied_cells + 2
-                            else FIVE_PADDED_MOVER[
-                                (index - supplied_cells - 2) % len(FIVE_PADDED_MOVER)
-                            ]
-                        )
-                        matches &= digit == expected
                     if not matches:
                         return None
                 finally:

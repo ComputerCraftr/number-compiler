@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from itertools import count as serials
 
@@ -31,6 +32,8 @@ class IssuedFiveBand:
     work: int
     fallback: bool = False
     fallback_work: int = 0
+    streamed: bool = False
+    visited: int = 0
 
 
 def _validate_band_request(
@@ -69,6 +72,7 @@ def _project_five_root(
     scratch_owner: int,
     limit: int | None,
     work_meter: HWorkMeter | None = None,
+    on_digit: Callable[[int], bool] | None = None,
 ) -> tuple[tuple[int, ...], int]:
     """Charge and read a bounded physical band from this exact H root."""
     if limit is None:
@@ -82,6 +86,7 @@ def _project_five_root(
         scratch_owner=scratch_owner,
         max_work=limit,
         on_work=work_meter.charge if work_meter is not None else None,
+        on_digit=on_digit,
     )
 
 
@@ -242,14 +247,26 @@ def issued_five_direct_band(
     max_state_bits: int,
     max_projection_work: int | None,
     work_meter: HWorkMeter | None = None,
+    on_digit: Callable[[int], bool] | None = None,
 ) -> IssuedFiveBand:
     """Read physical digits from the producer's own normalized H root.
 
     No predecessor or ordered-port response is acquired. The physical
     ×5 output and both carry seams are checked by the shared indexed owner.
+    A visitor may stop after a checked digit; streamed results contain no echo.
     """
     _validate_band_request(start, count, max_state_bits, max_projection_work, False)
+    if on_digit is not None and not callable(on_digit):
+        raise TypeError("ordered H band visitor must be callable")
     issued: IssuedFiveBand | None = None
+    visited = 0
+
+    def visit(digit: int) -> bool:
+        nonlocal visited
+        if on_digit is None:
+            raise ValueError("ordered H stream visitor is unavailable")
+        visited += 1
+        return on_digit(digit)
 
     def emit(cells: LedgerSLPArena, root: int, even: bool) -> int:
         nonlocal issued
@@ -264,8 +281,11 @@ def issued_five_direct_band(
             scratch_owner,
             max_projection_work,
             work_meter,
+            visit if on_digit is not None else None,
         )
-        issued = IssuedFiveBand(result, work)
+        issued = IssuedFiveBand(
+            result, work, streamed=on_digit is not None, visited=visited
+        )
         return 0
 
     padded_h_execute_slp(

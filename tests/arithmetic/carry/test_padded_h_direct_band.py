@@ -1,5 +1,7 @@
 """Direct physical bands from an issued normalized five-H root."""
 
+from collections.abc import Callable
+from typing import cast
 from unittest.mock import patch
 
 import pytest
@@ -108,6 +110,20 @@ def test_direct_five_band_preflights_work_and_state_before_h() -> None:
                     max_state_bits=512,
                     max_projection_work=1000,
                 )
+            with pytest.raises(BlockContextBudgetExceeded, match="state-bit budget"):
+                issued_five_direct_band(
+                    57,
+                    13,
+                    0,
+                    513,
+                    ledger=ledger,
+                    scratch_owner=owner,
+                    max_state_bits=512,
+                    max_projection_work=1000,
+                    on_digit=lambda _digit: (_ for _ in ()).throw(
+                        AssertionError("unfunded digit visitor executed")
+                    ),
+                )
         assert ledger.account_usage(owner) == (0, 0)
     finally:
         ledger.mark_disposed(owner)
@@ -190,5 +206,90 @@ def test_indexed_h_source_refuses_noncanonical_high_cell() -> None:
         assert ledger.account_usage(owner) == (0, 0)
     finally:
         arena.dispose()
+        ledger.mark_disposed(owner)
+    assert ledger.nodes == ledger.entries == 0
+
+
+def test_direct_five_band_visits_only_the_requested_prefix() -> None:
+    seed = 123456789
+    ledger = ResourceLedger()
+    owner = ledger.register("progressive-five-band", "workspace")
+    try:
+        full = issued_five_direct_band(
+            seed,
+            12,
+            4,
+            16,
+            ledger=ledger,
+            scratch_owner=owner,
+            max_state_bits=512,
+            max_projection_work=100000,
+        )
+        seen: list[int] = []
+
+        def visit(digit: int) -> bool:
+            seen.append(digit)
+            return len(seen) < 3
+
+        partial = issued_five_direct_band(
+            seed,
+            12,
+            4,
+            16,
+            ledger=ledger,
+            scratch_owner=owner,
+            max_state_bits=512,
+            max_projection_work=100000,
+            on_digit=visit,
+        )
+        assert partial.digits == () and partial.streamed and partial.visited == 3
+        assert tuple(seen) == full.digits[:3]
+        assert partial.work < full.work
+        assert ledger.account_usage(owner) == (0, 0)
+        seen.clear()
+        exact = issued_five_direct_band(
+            seed,
+            12,
+            4,
+            16,
+            ledger=ledger,
+            scratch_owner=owner,
+            max_state_bits=512,
+            max_projection_work=partial.work,
+            on_digit=visit,
+        )
+        assert exact == partial
+        seen.clear()
+        with pytest.raises(BlockContextBudgetExceeded, match="work budget"):
+            issued_five_direct_band(
+                seed,
+                12,
+                4,
+                16,
+                ledger=ledger,
+                scratch_owner=owner,
+                max_state_bits=512,
+                max_projection_work=partial.work - 1,
+                on_digit=visit,
+            )
+        assert ledger.account_usage(owner) == (0, 0)
+
+        def invalid_visit(_digit: int) -> int:
+            return 1
+
+        with pytest.raises(ValueError, match="non-boolean"):
+            issued_five_direct_band(
+                seed,
+                12,
+                4,
+                16,
+                ledger=ledger,
+                scratch_owner=owner,
+                max_state_bits=512,
+                max_projection_work=100000,
+                on_digit=cast(Callable[[int], bool], invalid_visit),
+            )
+        assert ledger.account_usage(owner) == (0, 0)
+    finally:
         ledger.mark_disposed(owner)
     assert ledger.nodes == ledger.entries == 0

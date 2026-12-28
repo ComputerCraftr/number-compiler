@@ -20,18 +20,22 @@ def issued_five_decimal_band(
     scratch_owner: int,
     max_work: int,
     on_work: Callable[[], None] | None = None,
+    on_digit: Callable[[int], bool] | None = None,
 ) -> tuple[tuple[int, ...], int]:
     """Read units-first physical digits using only demanded base-100 cells.
 
     The caller must pass the complete normalized H root from the active
     source execution. The outer high carry and the top output cell determine
     the physical width; zero extension applies only outside that width.
-    Every source-node visit and emitted digit is charged before use.
+    Every source-node visit and emitted digit is charged before use. A visitor
+    receives checked digits without an echo tuple; False stops the projection.
     """
     if type(cells) is not LedgerSLPArena or cells.ledger is not ledger:
         raise ValueError("indexed five-H cells belong to another ledger")
     if any(type(value) is not int for value in (root, start, count, max_work)):
         raise TypeError("indexed five-H coordinates and work must be integers")
+    if on_digit is not None and not callable(on_digit):
+        raise TypeError("indexed five-H digit visitor must be callable")
     if start < 0 or count < 1 or max_work < 0:
         raise ValueError("invalid indexed five-H demand")
     if max_work < count:
@@ -57,7 +61,8 @@ def issued_five_decimal_band(
             raise ValueError("indexed five-H source cell is not base-100")
         return value
 
-    with ledger.reservation(scratch_owner, entries=count, nodes=count):
+    storage = count if on_digit is None else 0
+    with ledger.reservation(scratch_owner, entries=storage, nodes=storage):
         size = cells.nodes[root].length
         high = source(size - 1)
         if high == 0 and size > 1:
@@ -70,17 +75,24 @@ def issued_five_decimal_band(
         for position in range(start, start + count):
             charge()
             if position >= width:
-                digits.append(0)
-                continue
-            if position == 2 * size:
-                digits.append(high_carry)
-                continue
-            index, parity = divmod(position, 2)
-            current = source(index)
-            before = source(index - 1) if index else 0
-            first = 5 * (current % 10) + before // 20
-            second = 5 * (current // 10) + first // 10
-            if second // 10 != current // 20:
-                raise ArithmeticError("indexed five-H carry seam changed")
-            digits.append(first % 10 if parity == 0 else second % 10)
+                digit = 0
+            elif position == 2 * size:
+                digit = high_carry
+            else:
+                index, parity = divmod(position, 2)
+                current = source(index)
+                before = source(index - 1) if index else 0
+                first = 5 * (current % 10) + before // 20
+                second = 5 * (current // 10) + first // 10
+                if second // 10 != current // 20:
+                    raise ArithmeticError("indexed five-H carry seam changed")
+                digit = first % 10 if parity == 0 else second % 10
+            if on_digit is None:
+                digits.append(digit)
+            else:
+                keep = on_digit(digit)
+                if type(keep) is not bool:
+                    raise ValueError("indexed five-H visitor returned a non-boolean")
+                if not keep:
+                    break
         return tuple(digits), work
