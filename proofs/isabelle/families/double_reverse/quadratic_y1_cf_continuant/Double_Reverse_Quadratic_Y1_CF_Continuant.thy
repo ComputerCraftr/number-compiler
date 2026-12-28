@@ -86,15 +86,11 @@ next
   show ?case using transform by (simp add: matrix algebra_simps)
 qed
 
-theorem y1_cf_repeated_quotient_quadratic:
-  assumes start: "1 \<le> n" and positive: "0 < p"
+lemma y1_cf_fixed_matrix_relation:
+  assumes matrix: "y1_cf_continuant n p = Ordered_Matrix2 A B C D"
     and repeated: "y1_cf_complete (n+p) = y1_cf_complete n"
-  shows "\<exists>A B C :: int. A \<noteq> 0 \<and>
-    of_int A * (y1_cf_complete n)^2 + of_int B * y1_cf_complete n + of_int C = 0"
+  shows "of_int C * (y1_cf_complete n)^2 + of_int (D-A) * y1_cf_complete n + of_int (-B) = 0"
 proof -
-  obtain A B C D where matrix: "y1_cf_continuant n p = Ordered_Matrix2 A B C D"
-    by (cases "y1_cf_continuant n p") auto
-  have lower: "1 \<le> C" by (rule y1_cf_continuant_lower_left[OF start positive matrix])
   let ?x = "y1_cf_complete n"
   have fixed: "of_int A * ?x + of_int B = ?x * (of_int C * ?x + of_int D)"
     using y1_cf_continuant_transport[of n p] by (simp add: matrix repeated)
@@ -105,6 +101,19 @@ proof -
       by (simp add: power2_eq_square algebra_simps)
     show ?thesis using fixed eq by simp
   qed
+  show ?thesis by (rule poly)
+qed
+
+theorem y1_cf_repeated_quotient_quadratic:
+  assumes start: "1 \<le> n" and positive: "0 < p"
+    and repeated: "y1_cf_complete (n+p) = y1_cf_complete n"
+  shows "\<exists>A B C :: int. A \<noteq> 0 \<and>
+    of_int A * (y1_cf_complete n)^2 + of_int B * y1_cf_complete n + of_int C = 0"
+proof -
+  obtain A B C D where matrix: "y1_cf_continuant n p = Ordered_Matrix2 A B C D"
+    by (cases "y1_cf_continuant n p") auto
+  have lower: "1 \<le> C" by (rule y1_cf_continuant_lower_left[OF start positive matrix])
+  note poly = y1_cf_fixed_matrix_relation[OF matrix repeated]
   have nonzero: "C \<noteq> 0" using lower by linarith
   show ?thesis by (rule exI[of _ C], rule exI[of _ "D-A"], rule exI[of _ "-B"],
     rule conjI[OF nonzero poly])
@@ -359,8 +368,76 @@ next
   then show ?case using first_sum second_sum lower_left lower_right by simp
 qed
 
+lemma y1_cf_back_to_output_height:
+  fixes A B C H M :: int
+  assumes size: "1 \<le> M" "0 \<le> H"
+    and digits: "\<And>j. j < n \<Longrightarrow> \<bar>y1_cf_coefficient j\<bar> \<le> M"
+    and input: "\<bar>A\<bar> \<le> H" "\<bar>B\<bar> \<le> H" "\<bar>C\<bar> \<le> H"
+    and nz: "A \<noteq> 0 \<or> B \<noteq> 0 \<or> C \<noteq> 0"
+    and rel: "of_int A * (y1_cf_complete n)^2 + of_int B * y1_cf_complete n + of_int C = 0"
+  shows "\<exists>U V W :: int. (U \<noteq> 0 \<or> V \<noteq> 0 \<or> W \<noteq> 0) \<and>
+    of_int U * (quadratic_seed_output 1 0 2)^2 +
+      of_int V * quadratic_seed_output 1 0 2 + of_int W = 0 \<and>
+    \<bar>U\<bar> \<le> ((M+1)^2)^n*H \<and> \<bar>V\<bar> \<le> ((M+1)^2)^n*H \<and> \<bar>W\<bar> \<le> ((M+1)^2)^n*H"
+  using size(2) digits input nz rel
+proof (induction n arbitrary: A B C H)
+  case 0
+  then show ?case by (intro exI[of _ A] exI[of _ B] exI[of _ C]) simp
+next
+  case (Suc n)
+  let ?a = "y1_cf_coefficient n"
+  let ?K = "(M+1)^2"
+  have pos: "0 \<le> ?K*H" by (rule mult_nonneg_nonneg[OF zero_le_power2 Suc.prems(1)])
+  have prefix: "\<bar>y1_cf_coefficient j\<bar> \<le> M" if "j < n" for j
+    by (rule Suc.prems(2)) (use that in simp)
+  have last: "\<bar>?a\<bar> \<le> M" by (rule Suc.prems(2)) simp
+  note bounds = y1_cf_backstep_height[OF size(1) Suc.prems(1) last Suc.prems(3-5)]
+  note nonzero = y1_cf_backward_coefficients_nonzero[OF Suc.prems(6), of "?a"]
+  note step = y1_cf_quadratic_backstep[OF Suc.prems(7)]
+  show ?case using Suc.IH[OF pos prefix bounds nonzero step]
+    by (simp only: power_Suc2 mult.assoc)
+qed
+
+theorem y1_cf_periodic_height:
+  fixes M :: int
+  assumes size: "1 \<le> M" and start: "1 \<le> n" and positive: "0 < p"
+    and digits: "\<And>j. j < n+p \<Longrightarrow> \<bar>y1_cf_coefficient j\<bar> \<le> M"
+    and periodic: "\<And>j. n \<le> j \<Longrightarrow> y1_cf_coefficient (j+p) = y1_cf_coefficient j"
+  defines "bound \<equiv> ((M+1)^2)^n * (2*(M+1)^p)"
+  shows "\<exists>U V W :: int. U \<noteq> 0 \<and>
+    of_int U * (quadratic_seed_output 1 0 2)^2 +
+      of_int V * quadratic_seed_output 1 0 2 + of_int W = 0 \<and>
+    \<bar>U\<bar> \<le> bound \<and> \<bar>V\<bar> \<le> bound \<and> \<bar>W\<bar> \<le> bound"
+proof -
+  obtain A B C D where matrix: "y1_cf_continuant n p = Ordered_Matrix2 A B C D"
+    by (cases "y1_cf_continuant n p") auto
+  have lower: "1 \<le> C" by (rule y1_cf_continuant_lower_left[OF start positive matrix])
+  have repeated: "y1_cf_complete (n+p) = y1_cf_complete n"
+    by (rule y1_cf_periodic_coefficients_repeat_quotient[OF periodic])
+  note poly = y1_cf_fixed_matrix_relation[OF matrix repeated]
+  let ?K = "(M+1)^p"
+  have pd: "\<bar>y1_cf_coefficient j\<bar> \<le> M" if "n \<le> j" "j < n+p" for j
+    by (rule digits[OF that(2)])
+  have prefix: "\<bar>y1_cf_coefficient j\<bar> \<le> M" if "j < n" for j
+    by (rule digits) (use that in arith)
+  have bounds: "\<bar>A\<bar> \<le> ?K" "\<bar>B\<bar> \<le> ?K" "\<bar>C\<bar> \<le> ?K" "\<bar>D\<bar> \<le> ?K"
+    using y1_cf_continuant_height[OF size pd matrix] by auto
+  have pos: "0 \<le> 2*?K" using bounds(1) by linarith
+  have initial: "\<bar>C\<bar> \<le> 2*?K" "\<bar>D-A\<bar> \<le> 2*?K" "\<bar>-B\<bar> \<le> 2*?K"
+    using bounds abs_triangle_ineq4[of D A] by linarith+
+  have nz: "C \<noteq> 0 \<or> D-A \<noteq> 0 \<or> -B \<noteq> 0" using lower by auto
+  obtain U V W :: int where joint: "U \<noteq> 0 \<or> V \<noteq> 0 \<or> W \<noteq> 0"
+    and rel: "of_int U * (quadratic_seed_output 1 0 2)^2 +
+      of_int V * quadratic_seed_output 1 0 2 + of_int W = 0"
+    and small: "\<bar>U\<bar> \<le> bound" "\<bar>V\<bar> \<le> bound" "\<bar>W\<bar> \<le> bound"
+    unfolding bound_def using y1_cf_back_to_output_height[OF size pos prefix initial nz poly] by blast
+  note leading = y1_quadratic_relation_discriminant(1)[OF joint rel]
+  show ?thesis by (intro exI[of _ U] exI[of _ V] exI[of _ W] conjI) (use leading rel small in auto)
+qed
+
 ML \<open>
-  val checked = @{thms y1_cf_backstep_height y1_cf_continuant_height y1_cf_continuant_nonnegative y1_cf_continuant_lower_left
+  val checked = @{thms y1_cf_fixed_matrix_relation y1_cf_back_to_output_height y1_cf_periodic_height
+    y1_cf_backstep_height y1_cf_continuant_height y1_cf_continuant_nonnegative y1_cf_continuant_lower_left
     y1_cf_step_homogeneous y1_cf_continuant_transport y1_cf_repeated_quotient_quadratic
     y1_cf_backward_coefficients_nonzero y1_cf_quadratic_backstep y1_cf_quadratic_back_to_output
     y1_cf_periodic_coefficients_imply_quadratic y1_integer_linear_nonzero
