@@ -15,7 +15,7 @@ from typing import cast
 _REVISION = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?\Z")
 
 
-def _checked_source(source: Path, revision: str) -> None:
+def check_guest_source(source: Path, revision: str) -> None:
     if not _REVISION.fullmatch(revision) or source.is_symlink() or not source.is_dir():
         raise ValueError("guest source and full Git revision are required")
     env = {**os.environ, "GIT_NO_REPLACE_OBJECTS": "1"}
@@ -47,7 +47,7 @@ def _checked_source(source: Path, revision: str) -> None:
         raise ValueError("guest source is not clean")
 
 
-def _check_no_bytecode(root: Path) -> None:
+def check_no_bytecode(root: Path) -> None:
     if any(
         path.name == "__pycache__" or path.suffix in {".pyc", ".pyo"}
         for path in root.rglob("*")
@@ -59,7 +59,7 @@ def run_guest(
     revision: str, *, source: Path, work: Path, deps: Path, evidence: Path
 ) -> None:
     """Build native and pure wheels from clean copies; the host owns teardown."""
-    _checked_source(source, revision)
+    check_guest_source(source, revision)
     if not deps.is_dir() or not evidence.is_dir() or not work.is_dir():
         raise ValueError("guest work, dependency and evidence directories are required")
     # The Git-pinned mount is authenticated before importing its shared tools.
@@ -97,7 +97,7 @@ def run_guest(
     )
     source_copy = work / "native"
     shutil.copytree(source, source_copy, symlinks=True)
-    _checked_source(source_copy, revision)
+    check_guest_source(source_copy, revision)
     source_env = {**environment, "PYTHONPATH": str(source_copy / "src")}
     for module in (
         "devtools.checks.proof_source_policy",
@@ -113,7 +113,7 @@ def run_guest(
         clone = work / mode
         if mode == "pure":
             shutil.copytree(source, clone, symlinks=True)
-            _checked_source(clone, revision)
+            check_guest_source(clone, revision)
         flag = "1" if mode == "native" else "0"
         mode_env = {**environment, **dict.fromkeys(native_flags, flag)}
         destination = evidence / mode
@@ -146,7 +146,7 @@ def run_guest(
             env=mode_env,
             check=True,
         )
-        _check_no_bytecode(venv)
+        check_no_bytecode(venv)
         interpreter = str(venv / "bin/python")
         process.run(
             process.pip_install_argv(
@@ -156,7 +156,7 @@ def run_guest(
             env=mode_env,
             check=True,
         )
-        _check_no_bytecode(venv)
+        check_no_bytecode(venv)
         run_installed_checks(venv / "bin", source / "tests/validation", mode, evidence)
         inventory_env = {
             **mode_env,
@@ -176,7 +176,7 @@ def run_guest(
         if not result.strip():
             raise ValueError("guest native inventory is empty")
         (evidence / f"{mode}-inventory.json").write_text(result, encoding="utf-8")
-        _check_no_bytecode(venv)
+        check_no_bytecode(venv)
 
 
 def main() -> None:

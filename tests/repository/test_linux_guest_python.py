@@ -65,7 +65,12 @@ def test_installed_checks_run_all_required_modes(
     for mode in ("native", "pure"):
         guest.run_installed_checks(bin_dir, fixtures, mode, tmp_path)
         payloads = [json.loads(item[2]) for item in calls if item[2] is not None]
-        assert [item["scope"] for item in payloads[-4:]] == list(guest._SCOPES)
+        assert [item["scope"] for item in payloads[-4:]] == [
+            "compressed",
+            "clock",
+            "value",
+            "seed20",
+        ]
         assert all(
             item["first_wrap_index"] == "42" and item["mode"] == mode
             for item in payloads[-4:]
@@ -87,7 +92,7 @@ def test_installed_checks_run_all_required_modes(
 
 def test_checked_source_rejects_bad_revision_before_git(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="full Git revision"):
-        linux_release_guest._checked_source(tmp_path, "not-a-revision")
+        linux_release_guest.check_guest_source(tmp_path, "not-a-revision")
 
 
 def test_missing_fixture_fails_before_execution(
@@ -137,7 +142,7 @@ def test_child_output_is_bounded_and_failures_propagate(
 
 
 def test_venv_bytecode_audit(tmp_path: Path) -> None:
-    linux_release_guest._check_no_bytecode(tmp_path)
+    linux_release_guest.check_no_bytecode(tmp_path)
     (tmp_path / "generated.pyc").write_bytes(b"invalid bytecode")
     with pytest.raises(ValueError, match="bytecode"):
-        linux_release_guest._check_no_bytecode(tmp_path)
+        linux_release_guest.check_no_bytecode(tmp_path)
