@@ -140,7 +140,7 @@ def test_backward_guard_precedes_readout(
             side_effect=AssertionError("execution"),
         ),
         patch(
-            "number_compiler.arithmetic.fields.certified_real.signed_affine_binary_band",
+            "number_compiler.arithmetic.fields.certified_real._read_binary_band",
             side_effect=AssertionError("readout"),
         ),
     ):

@@ -73,60 +73,23 @@ class MarkedReverseAction:
     ) -> tuple[AffineCocycle[int], int, Callable[[], tuple[int, ...]]]:
         """Bind one preflighted source, phase, output band and work budget."""
         from number_compiler.arithmetic.fields.certified_real import (
-            resolve_marked_binary_third,
-            signed_affine_binary_band,
-            validate_signed_affine_binary,
+            bind_signed_affine_binary,
         )
 
         if self.tick > require_integer(max_steps, "maximum steps", 0):
             raise BudgetExhausted("marked source tick exceeds --max-steps")
         source, radical = self.source()
-        if self.tick == 3:
-            coefficient, offset, shift = resolve_marked_binary_third(
-                source,
-                start,
-                count,
-                max_state_bits=max_state_bits,
-                max_work=max_work,
-                quadratic_radicand=radical,
-            )
-            action = AffineCocycle(coefficient, offset)
-        else:
-            action, shift = self.action, 0
-            validate_signed_affine_binary(
-                source,
-                1,
-                0,
-                start,
-                count,
-                max_state_bits=max_state_bits,
-                max_work=max_work,
-                quadratic_radicand=radical,
-            )
-            validate_signed_affine_binary(
-                source,
-                action.multiplier,
-                action.addend,
-                start + shift,
-                count,
-                max_state_bits=max_state_bits,
-                max_work=max_work,
-                quadratic_radicand=radical,
-            )
-
-        def read() -> tuple[int, ...]:
-            return signed_affine_binary_band(
-                source,
-                action.multiplier,
-                action.addend,
-                start + shift,
-                count,
-                max_state_bits=max_state_bits,
-                max_work=max_work,
-                quadratic_radicand=radical,
-            )
-
-        return action, shift, read
+        fixed = None if self.tick == 3 else self.action
+        coefficient, offset, shift, read = bind_signed_affine_binary(
+            source,
+            None if fixed is None else (fixed.multiplier, fixed.addend),
+            start,
+            count,
+            max_state_bits=max_state_bits,
+            max_work=max_work,
+            quadratic_radicand=radical,
+        )
+        return AffineCocycle(coefficient, offset), shift, read
 
     def resolved_action(
         self,

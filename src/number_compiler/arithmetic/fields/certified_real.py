@@ -224,9 +224,21 @@ def resolve_marked_binary_third(
     or (5*x-3)/2.  At equality x=3/2 the high branch is selected.  Both
     source and resulting output plans obey the same state and work limits.
     """
-    _signed_binary_plan(
-        source, 1, 0, start, count, max_state_bits, max_work, quadratic_radicand
+    coefficient, offset, shift, _ = bind_signed_affine_binary(
+        source,
+        None,
+        start,
+        count,
+        max_state_bits=max_state_bits,
+        max_work=max_work,
+        quadratic_radicand=quadratic_radicand,
     )
+    return coefficient, offset, shift
+
+
+def _third_phase(
+    source: Fraction | AffineRoot, quadratic_radicand: bool
+) -> tuple[int, int, int]:
     if isinstance(source, Fraction):
         high = (
             4 * source.numerator >= 9 * source.denominator
@@ -239,18 +251,58 @@ def resolve_marked_binary_third(
         high = (
             boundary <= 0 or 4 * source.b * source.b * source.c >= boundary * boundary
         )
-    coefficient, offset, shift = (3, 0, 0) if high else (5, -3, -1)
-    _signed_binary_plan(
+    return (3, 0, 0) if high else (5, -3, -1)
+
+
+def bind_signed_affine_binary(
+    source: Fraction | AffineRoot,
+    action: tuple[int, int] | None,
+    start: int,
+    count: int,
+    *,
+    max_state_bits: int,
+    max_work: int,
+    quadratic_radicand: bool = False,
+) -> tuple[int, int, int, Callable[[], tuple[int, ...]]]:
+    """Bind a checked fixed action, or select the third phase after admission.
+
+    The state and work bounds cover every supported coefficient. The low
+    third phase shifts left by one coordinate, so the scale can only shrink.
+    The lower coordinate can grow in magnitude and needs its own check.
+    """
+    coefficient, offset = (1, 0) if action is None else action
+    places, _ = _signed_binary_plan(
         source,
         coefficient,
         offset,
-        start + shift,
+        start,
         count,
         max_state_bits,
         max_work,
         quadratic_radicand,
     )
-    return coefficient, offset, shift
+    shift = 0
+    if action is None:
+        coefficient, offset, shift = _third_phase(source, quadratic_radicand)
+        if shift:
+            start += shift
+            if abs(start).bit_length() > max_state_bits:
+                raise BudgetExhausted("binary band coordinate exceeds --max-state-bits")
+            places = max(0, places + shift)
+
+    def read() -> tuple[int, ...]:
+        return _read_binary_band(
+            source,
+            coefficient,
+            offset,
+            start,
+            count,
+            places,
+            max_state_bits,
+            quadratic_radicand,
+        )
+
+    return coefficient, offset, shift, read
 
 
 def validate_signed_affine_binary(
@@ -294,16 +346,28 @@ def signed_affine_binary_band(
     negative positions address higher integer bits. A quadratic RootSeed is
     passed as its rational radicand with ``quadratic_radicand=True``.
     """
-    places, _ = _signed_binary_plan(
+    _, _, _, read = bind_signed_affine_binary(
         source,
-        coefficient,
-        offset,
+        (coefficient, offset),
         start,
         count,
-        max_state_bits,
-        max_work,
-        quadratic_radicand,
+        max_state_bits=max_state_bits,
+        max_work=max_work,
+        quadratic_radicand=quadratic_radicand,
     )
+    return read()
+
+
+def _read_binary_band(
+    source: Fraction | AffineRoot,
+    coefficient: int,
+    offset: int,
+    start: int,
+    count: int,
+    places: int,
+    max_state_bits: int,
+    quadratic_radicand: bool,
+) -> tuple[int, ...]:
     if environ.get("NUMBER_COMPILER_EXPERIMENTAL_SIGNED_BINARY_NATIVE") == "1":
         from number_compiler.arithmetic.fields.signed_affine_binary_native import (
             try_signed_affine_binary,

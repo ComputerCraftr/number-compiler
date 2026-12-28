@@ -348,14 +348,7 @@ def test_marked_third_checked_source_phase_and_preflight() -> None:
                 )
                 == expected
             )
-            assert plan.call_count == 2
-            assert plan.call_args_list[0].args[1:5] == (1, 0, 0, 8)
-            assert plan.call_args_list[1].args[1:5] == (
-                expected[0],
-                expected[1],
-                expected[2],
-                8,
-            )
+            plan.assert_called_once_with(source, 1, 0, 0, 8, 512, 100_000, radical)
     with (
         patch.object(
             certified_real,
@@ -449,9 +442,72 @@ def test_marked_third_cli_uses_checked_source_phase_and_refuses_before_read() ->
         )
         assert len(band["digits"]) == 8
     with patch(
-        "number_compiler.arithmetic.fields.certified_real.signed_affine_binary_band",
+        "number_compiler.arithmetic.fields.certified_real._read_binary_band",
         side_effect=AssertionError("read must not run"),
     ):
         assert invoke("2")[0] == 2
         assert invoke("sqrt(2)", "--max-radix-work", "1")[0] == 2
         assert invoke("phi", "--max-steps", "2")[0] == 2
+
+
+def test_marked_limits_are_checked_once_before_deferred_readout() -> None:
+    from unittest.mock import patch
+
+    import pytest
+
+    from number_compiler.api.marked_reverse import MarkedReverseAction
+    from number_compiler.arithmetic.contracts.backward_source import BackwardSource
+    from number_compiler.arithmetic.fields import certified_real
+    from number_compiler.resources.budget_exhausted import BudgetExhausted
+
+    low = BackwardSource.ZERO_PADDED
+    reflected = BackwardSource.COMPLEMENT_REFLECTED
+    for mode, tick, expected in (
+        (low, 0, Fraction(5, 4)),
+        (low, 1, Fraction(5, 4)),
+        (low, 2, Fraction(3, 2)),
+        (low, 3, Fraction(13, 8)),
+        (reflected, 1, Fraction(11, 4)),
+        (reflected, 2, Fraction(15, 4)),
+    ):
+        state = MarkedReverseAction(Fraction(5, 4), 2, mode, tick)
+        with (
+            patch.object(
+                certified_real,
+                "_signed_binary_plan",
+                wraps=vars(certified_real)["_signed_binary_plan"],
+            ) as plan,
+            patch.object(
+                certified_real,
+                "_read_binary_band",
+                wraps=vars(certified_real)["_read_binary_band"],
+            ) as reader,
+        ):
+            _, _, read = state.resolve_band(
+                -2, 9, max_steps=3, max_state_bits=33, max_work=596
+            )
+            reader.assert_not_called()
+            assert read() == tuple(
+                (expected * Fraction(2) ** i).__floor__() % 2 for i in range(-2, 7)
+            )
+            reader.assert_called_once()
+            plan.assert_called_once()
+            with pytest.raises(BudgetExhausted, match="work limit"):
+                state.band(-2, 9, max_steps=3, max_state_bits=33, max_work=595)
+            reader.assert_called_once()
+
+
+def test_low_third_phase_checks_shifted_coordinate_even_for_zero_band() -> None:
+    import pytest
+
+    from number_compiler.api.marked_reverse import MarkedReverseAction
+    from number_compiler.arithmetic.contracts.backward_source import BackwardSource
+    from number_compiler.resources.budget_exhausted import BudgetExhausted
+
+    state = MarkedReverseAction(Fraction(5, 4), 2, BackwardSource.ZERO_PADDED, 3)
+    start = 1 - (1 << 32)
+    with pytest.raises(BudgetExhausted, match="coordinate"):
+        state.resolve_band(start, 1, max_steps=3, max_state_bits=32, max_work=1000)
+    assert state.band(start + 1, 1, max_steps=3, max_state_bits=32, max_work=1000) == (
+        0,
+    )
