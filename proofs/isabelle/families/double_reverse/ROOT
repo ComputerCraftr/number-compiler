@@ -908,3 +908,29 @@ session Double_Reverse_Seed37_Compact_816 in seed37_compact_816 = Double_Reverse
 session Double_Reverse_Seed37_Compact_840 in seed37_compact_840 = Double_Reverse_Seed37_Compact_816 +
   options [document = false, quick_and_dirty = false]
   theories Double_Reverse_Seed37_Compact_840
+
+session Double_Reverse_Seed97_Chunk_Source in seed97_chunk_source = Double_Reverse_Seed97_Width +
+  options [document = false, quick_and_dirty = false]
+  sessions Double_Reverse_Rail_Strip
+  theories Double_Reverse_Seed97_Chunk_Source
+
+session Double_Reverse_Seed97_Chunk_576 in seed97_chunk_576 = Double_Reverse_Seed97_Chunk_Source +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Seed97_Chunk_576
+
+session Double_Reverse_Seed97_Chunk_1152 in seed97_chunk_1152 = Double_Reverse_Seed97_Chunk_576 +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Seed97_Chunk_1152
+
+session Double_Reverse_Seed97_Chunk_1725 in seed97_chunk_1725 = Double_Reverse_Seed97_Chunk_1152 +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Seed97_Chunk_1725
+
+session Double_Reverse_Seed97_Entry_Rows in seed97_entry_rows = Double_Reverse_Seed97_Chunk_1725 +
+  options [document = false, quick_and_dirty = false]
+  sessions Double_Reverse_Rail_Entry_General Rail_RUP_97_157_Source
+  theories Double_Reverse_Seed97_Entry_Rows
+
+session Double_Reverse_Seed97_RUP_Entry in seed97_rup_entry = Double_Reverse_Seed97_Entry_Rows +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Seed97_RUP_Entry
