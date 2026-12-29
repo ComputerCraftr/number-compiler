@@ -322,15 +322,22 @@ def test_public_owner_keeps_first_physical_budget_refusal(multiplier: int) -> No
         compiler.clear_powered_cache()
 
 
+@pytest.mark.parametrize(
+    ("multiplier", "inlet", "outlet"),
+    ((2, (4, 22), (3, 3)), (5, (87, 84), (64, 94))),
+)
 def test_real_source_fringe_binding_keeps_both_seams_and_crop(
     monkeypatch: pytest.MonkeyPatch,
+    multiplier: int,
+    inlet: tuple[int, int],
+    outlet: tuple[int, int],
 ) -> None:
     """A common rotor interior does not determine its physical fringes."""
     seeds = (
         int("41" + "5148" * 200 + "70"),
         int("48" + "5148" * 200 + "71"),
     )
-    generation, multiplier, cap = 257, 5, 4096
+    generation, cap = 257, 4096
     ledger = ResourceLedger()
     owner = ledger.register("physical-fringe", "scratch")
     source_identity = object()
@@ -371,7 +378,7 @@ def test_real_source_fringe_binding_keeps_both_seams_and_crop(
                 reflected_h_power.padded_h_cell(
                     right.cells[0], right.cells[1], multiplier
                 ),
-            ) == (87, 84)
+            ) == inlet
             assert (
                 reflected_h_power.padded_h_cell(
                     left.cells[-2], left.cells[-1], multiplier
@@ -379,7 +386,7 @@ def test_real_source_fringe_binding_keeps_both_seams_and_crop(
                 reflected_h_power.padded_h_cell(
                     right.cells[-2], right.cells[-1], multiplier
                 ),
-            ) == (64, 94)
+            ) == outlet
             for index, (plan, seed) in enumerate(
                 zip((left, right), seeds, strict=True)
             ):
