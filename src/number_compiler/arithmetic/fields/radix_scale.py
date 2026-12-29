@@ -1,6 +1,6 @@
 """Bounded product and integral power for exact radix-marked sources."""
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 from number_compiler.arithmetic.fields.radix import (
@@ -85,11 +85,45 @@ def _marked_step(
     ), width
 
 
-def marked_pair(
-    prefix: int, radix: int, multiplier: int, cut: int, bits: int
-) -> tuple[int, int, int, int]:
-    """Execute two precharged reversals at a fixed fractional width."""
+def marked_action(
+    prefix: int,
+    radix: int,
+    multiplier: int,
+    cut: int,
+    bits: int,
+    ticks: int,
+    charge: Callable[[int], None],
+) -> tuple[int, int, int, int, int]:
+    """Advance the complete marked integer, skipping only certified returns.
+
+    The issuer precharges the first two steps. Later reversals pay before
+    digit extraction. For fixed geometry and fractional scale, equality of
+    numerators implies equality of integer widths and all future actions.
+    Brent's doubling checkpoints retain only one previous numerator.
+    """
+    require_integer(ticks, "physical ticks", 1)
+    if ticks > 2:
+        charge(ticks.bit_length() ** 2)
     scale = radix_scale(radix, cut, bits)
-    first, source_width = _marked_step(prefix, radix, multiplier, cut, scale, bits)
-    numerator, first_width = _marked_step(first, radix, multiplier, cut, scale, bits)
-    return numerator, scale, source_width, first_width
+    value, source_width = _marked_step(prefix, radix, multiplier, cut, scale, bits)
+    whole = value // scale
+    first_width = radix_width(whole, radix) if whole else 0
+    anchor, span, distance = value, 1, 0
+    remaining = ticks - 1
+    skipped = 0
+    while remaining:
+        if remaining < ticks - 1:
+            size = max(value.bit_length(), scale.bit_length()) + radix.bit_length() + 1
+            charge(8 * (size + 1) ** 3 + ticks.bit_length() ** 2)
+            if size > bits:
+                raise BudgetExhausted("marked reversal exceeds state budget")
+        value, _ = _marked_step(value, radix, multiplier, cut, scale, bits)
+        remaining -= 1
+        distance += 1
+        if value == anchor:
+            jump = remaining - remaining % distance
+            remaining -= jump
+            skipped += jump
+        elif distance == span:
+            anchor, span, distance = value, 2 * span, 0
+    return value, scale, source_width, first_width, skipped

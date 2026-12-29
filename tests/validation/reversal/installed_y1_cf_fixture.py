@@ -48,6 +48,8 @@ def run_physical(
     expected_error: str | None = None,
     cut_mode: str | None = None,
     state_bits: int | None = None,
+    ticks: int = 2,
+    max_steps: int | None = None,
 ) -> tuple[int, dict[str, Any]]:
     output = StringIO()
     error = StringIO()
@@ -63,7 +65,8 @@ def run_physical(
                 "--seed",
                 seed,
                 "--nth",
-                "2",
+                str(ticks),
+                *([] if max_steps is None else ["--max-steps", str(max_steps)]),
                 "--format",
                 "json",
                 "--no-value",
@@ -317,6 +320,95 @@ def check_marked_real_matrix() -> None:
     assert status == 2 and packet["status"] == "budget_exhausted"
 
 
+def check_tick_matrix() -> None:
+    cases: list[list[Any]] = json.load(sys.stdin)
+    assert len(cases) == 64 * 2 * 3
+    assert len({(r[0], r[1], r[2], r[3]) for r in cases}) == len(cases)
+    for (
+        radix,
+        multiplier,
+        mode,
+        ticks,
+        seed,
+        source_width,
+        first_width,
+        expected,
+    ) in cases:
+        status, packet = run_physical(
+            seed,
+            5,
+            10**15,
+            "coprime-reverse-cut",
+            (radix, multiplier),
+            len(expected),
+            cut_mode=mode,
+            state_bits=16384,
+            ticks=ticks,
+            max_steps=ticks,
+        )
+        info = packet["info"]["arithmetic.continued-fraction"]
+        assert status == 0 and info["complete"]
+        assert packet["index"] == ticks and info["ticks"] == ticks
+        assert info["coefficients"] == expected and info["endpoint_side"] == "exact"
+        assert (info["source_width"], info["first_width"]) == (
+            source_width,
+            first_width,
+        )
+        assert info["topology"] == (
+            "finite_rational_radix_cut" if mode == "finite" else "finite_real_radix_cut"
+        )
+    for mode, seed in (("finite", "1/6"), ("marked", "sqrt(2)")):
+        status, packet = run_physical(
+            seed,
+            5,
+            1,
+            "coprime-reverse-cut",
+            (10, 3),
+            cut_mode=mode,
+            ticks=3,
+            max_steps=3,
+        )
+        assert status == 2 and packet["status"] == "budget_exhausted"
+        status, packet = run_physical(
+            seed,
+            5,
+            10**15,
+            "coprime-reverse-cut",
+            (10, 3),
+            cut_mode=mode,
+            ticks=3,
+            max_steps=2,
+        )
+        assert status == 2 and packet["status"] == "budget_exhausted"
+    run_physical(
+        "1/7",
+        6,
+        10**15,
+        "coprime-reverse-cut",
+        (10, 3),
+        ticks=3,
+        max_steps=3,
+        expected_error="two physical ticks",
+    )
+    # Base-three fixed marked word 2101: reversal 1012, doubled = 2101.
+    status, packet = run_physical(
+        "64/3",
+        1,
+        10**7,
+        "coprime-reverse-cut",
+        (3, 2),
+        cut_mode="finite",
+        ticks=1_000_000,
+        max_steps=1_000_000,
+    )
+    info = packet["info"]["arithmetic.continued-fraction"]
+    assert status == 0 and packet["index"] == 1_000_000
+    assert info["ticks"] == 1_000_000 and info["coefficients"] == [21]
+    assert info["source_width"] == info["first_width"] == 3
+    assert info["skipped_ticks"] == 999_998
+    assert 0 < info["work_used"] <= 10**7
+
+
 def main_fixture() -> None:
     status8, p8 = run(8, 9)
     status9, p9 = run(9, 9)
@@ -454,6 +546,8 @@ if __name__ == "__main__":
         check_finite_rational_matrix()
     elif sys.argv[2:] == ["phase-matrix"]:
         check_rational_phase_matrix()
+    elif sys.argv[2:] == ["tick-matrix"]:
+        check_tick_matrix()
     elif sys.argv[2:] == ["marked-real-matrix"]:
         check_marked_real_matrix()
     elif not sys.argv[2:]:

@@ -13,7 +13,7 @@ from number_compiler.arithmetic.fields.certified_real import (
     source_bits,
 )
 from number_compiler.arithmetic.fields.radix_scale import (
-    marked_pair,
+    marked_action,
     radix_scale,
     scale_product,
 )
@@ -22,12 +22,13 @@ from number_compiler.resources.budget_exhausted import BudgetExhausted
 
 @dataclass(frozen=True, slots=True)
 class QuadraticPhysicalCut:
-    """One exact finite two-step value with its original and first markers."""
+    """One exact finite fixed-scale value with its original and first markers."""
 
     value: Fraction
     source_width: int
     first_width: int
     work_used: int
+    skipped_ticks: int
 
 
 @dataclass(slots=True)
@@ -40,6 +41,7 @@ class QuadraticCutCFSource:
     cut: int
     max_state_bits: int
     max_work: int
+    ticks: int = 2
     issued: QuadraticPhysicalCut | None = None
 
     def __post_init__(self) -> None:
@@ -56,6 +58,7 @@ class QuadraticCutCFSource:
             raise ValueError("quadratic multiplier must be smaller than radix")
         require_integer(self.cut, "quadratic physical cut", 1, 4096)
         require_integer(self.max_state_bits, "maximum state bits", 1)
+        require_integer(self.ticks, "physical ticks", 1)
         require_integer(self.max_work, "maximum work", 0)
 
     def bracket(self, source_digits: int) -> tuple[Fraction, Fraction]:
@@ -96,13 +99,19 @@ class QuadraticCutCFSource:
             floor = certified_scaled_floor(
                 source, self.cut, self.max_state_bits, meter.charge, radix=self.radix
             )
-        numerator, scale, source_width, first_width = marked_pair(
-            floor, self.radix, self.multiplier, self.cut, self.max_state_bits
+        numerator, scale, source_width, first_width, skipped = marked_action(
+            floor,
+            self.radix,
+            self.multiplier,
+            self.cut,
+            self.max_state_bits,
+            self.ticks,
+            meter.charge,
         )
         if isinstance(seed, int) and not first_width:
             raise ValueError("quadratic first cut has no integer marker")
         result = Fraction(numerator, scale)
         self.issued = QuadraticPhysicalCut(
-            result, source_width, first_width, meter.used
+            result, source_width, first_width, meter.used, skipped
         )
         return result, result

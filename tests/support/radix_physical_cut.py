@@ -22,12 +22,15 @@ def literal_physical_cut(
     return Fraction(multiplier * reversed_value, radix**cut)
 
 
-def literal_rational_two_tick_cut(
-    source: Fraction, radix: int, multiplier: int, cut: int
+def literal_rational_cut(
+    source: Fraction, radix: int, multiplier: int, cut: int, *, ticks: int = 2
 ) -> tuple[int, int, list[int]]:
     """Return both markers and the full Euclidean expansion of the cut."""
+    assert ticks >= 1
     first = literal_physical_cut(source, radix, multiplier, cut)
-    second = literal_physical_cut(first, radix, multiplier, cut)
+    result = first
+    for _ in range(ticks - 1):
+        result = literal_physical_cut(result, radix, multiplier, cut)
 
     def marker_width(value: Fraction) -> int:
         whole = value.numerator // value.denominator
@@ -37,7 +40,7 @@ def literal_rational_two_tick_cut(
             width += 1
         return width
 
-    numerator, denominator = second.numerator, second.denominator
+    numerator, denominator = result.numerator, result.denominator
     digits: list[int] = []
     while denominator:
         coefficient, remainder = divmod(numerator, denominator)
@@ -139,4 +142,4 @@ def enclosed_real_cut(
         floor = 2 * scale
     else:
         raise AssertionError(kind)
-    return literal_rational_two_tick_cut(Fraction(floor, scale), radix, multiplier, cut)
+    return literal_rational_cut(Fraction(floor, scale), radix, multiplier, cut)

@@ -206,14 +206,23 @@ number-compiler coprime-reverse-cut --seed 1/7 --radix 10 --multiplier 3 --nth 2
 
 This entry admits `2 <= multiplier < radix <= 16` with coprime multiplier
 and radix. The same pure-period, width, source and work guards apply; the output
-records the radix, multiplier and authenticated endpoint side. It supplies only
-this finite two-tick physical observation, not arbitrary terms or an infinite
-reversal orbit. Unsupported or unresolved sources are refused.
+records the radix, multiplier and authenticated endpoint side. The default observation requires two ticks. Unsupported or unresolved
+sources are refused.
+
+Explicit `finite` and `marked` cuts accept any positive `--nth` within
+`--max-steps` and the work and state limits. For example, to observe four
+steps on the rational above, add `--continued-fraction-cut-mode finite`
+and replace `--nth 2` with `--nth 4`. Each step reverses the current whole
+digits and the same number of fractional positions. The whole width is
+measured again after every product. The JSON field `skipped_ticks` counts
+steps skipped after an exact return of the entire scaled integer. Without
+such a return the work grows with the steps taken. This operation makes
+no claim about an infinite reversal orbit.
 
 Use `--continued-fraction-cut-mode finite` with an explicit physical cut to
 read any nonnegative rational within budget, including zero, integers and
 terminating decimals. For example, in the first command above use `--seed 1/8`
-and set both digit counts to 3. The two steps give 1.042 and 4.802 in base 10.
+and set both digit counts to 3. At two ticks the steps give 1.042 and 4.802 in base 10.
 For radix b and cut K the initial integer is floor(seed × b^K). At each step
 reverse exactly K fractional digits plus the current whole digits, then multiply.
 Below one the whole part occupies zero positions. Keep leading fractional zeros
@@ -241,7 +250,7 @@ that point return the finite expansion with `complete: false` and exit 3.
 Use `--continued-fraction-cut-mode marked` for `pi`, `e`, their nonnegative
 integer offsets (such as `120+pi`), `phi` or a positive rational square root
 such as `sqrt(1/2)`. The reader certifies the initial floor at the requested
-cut and applies the same two fixed-width steps as for finite rationals.
+cut and applies the same fixed-scale steps as for finite rationals.
 The `finite_real_radix_cut` packet allows zero whole positions at either
 step. Changing the cut can change the scale of the result.
 

@@ -6,13 +6,13 @@ from fractions import Fraction
 from number_compiler.arithmetic.carry.h_work_meter import HWorkMeter
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 from number_compiler.arithmetic.fields.radix_factors import radix_prefix_tail
-from number_compiler.arithmetic.fields.radix_scale import marked_pair
+from number_compiler.arithmetic.fields.radix_scale import marked_action
 from number_compiler.resources.budget_exhausted import BudgetExhausted
 
 
 @dataclass(frozen=True, slots=True)
 class RationalPhysicalCut:
-    """Exact two-step finite value and its independently fixed markers."""
+    """Exact fixed-scale finite value and its independently fixed markers."""
 
     value: Fraction
     source_width: int
@@ -20,6 +20,7 @@ class RationalPhysicalCut:
     preperiod: int
     tail_denominator: int
     work_used: int
+    skipped_ticks: int
 
 
 def _scaled_prefix(source: Fraction, radix: int, cut: int) -> tuple[int, int, int]:
@@ -43,13 +44,15 @@ def rational_physical_cut(
     meter: HWorkMeter,
     *,
     max_state_bits: int,
+    ticks: int = 2,
 ) -> RationalPhysicalCut:
-    """Issue a fixed-width two-step cut of canonical forward rational digits.
+    """Issue a fixed-scale cut of canonical forward rational digits.
 
-    Both markers are fixed by their respective integer parts before the next
+    Markers are fixed by their respective integer parts before the next
     reversal. Zero-width markers retain all ``cut`` fractional positions.
     This finite operation does not assert a periodic or infinite orbit.
     """
+    require_integer(ticks, "physical ticks", 1)
     if type(source) is not Fraction:
         raise TypeError("rational physical source must be an exact fraction")
     if source < 0:
@@ -74,8 +77,8 @@ def rational_physical_cut(
     )
 
     prefix, preperiod, tail_denominator = _scaled_prefix(source, radix, cut)
-    numerator, scale, source_width, first_width = marked_pair(
-        prefix, radix, multiplier, cut, max_state_bits
+    numerator, scale, source_width, first_width, skipped = marked_action(
+        prefix, radix, multiplier, cut, max_state_bits, ticks, meter.charge
     )
     return RationalPhysicalCut(
         Fraction(numerator, scale),
@@ -84,6 +87,7 @@ def rational_physical_cut(
         preperiod,
         tail_denominator,
         meter.used,
+        skipped,
     )
 
 
@@ -97,6 +101,7 @@ class RationalPhysicalCFSource:
     cut: int
     max_state_bits: int
     max_work: int
+    ticks: int = 2
     issued: RationalPhysicalCut | None = None
 
     def bracket(self, source_digits: int) -> tuple[Fraction, Fraction]:
@@ -110,5 +115,6 @@ class RationalPhysicalCFSource:
             self.cut,
             meter,
             max_state_bits=self.max_state_bits,
+            ticks=self.ticks,
         )
         return self.issued.value, self.issued.value

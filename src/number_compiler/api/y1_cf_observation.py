@@ -84,10 +84,14 @@ class RationalCutCFRequest:
     radix: int | None = None
     multiplier: int | None = None
     mode: Literal["finite", "marked", "phase"] | None = None
+    ticks: int = 2
 
     def __post_init__(self) -> None:
         from number_compiler.sequences.double_reverse.radix_window import RootSeed
 
+        require_integer(self.ticks, "physical ticks", 1)
+        if self.mode not in ("finite", "marked") and self.ticks != 2:
+            raise ValueError("phase observation requires two physical ticks")
         if self.mode not in (None, "phase", "finite", "marked"):
             raise ValueError("unknown physical cut mode")
         if self.mode == "marked" and isinstance(self.source, Fraction):
@@ -256,6 +260,7 @@ _CF_BASE_OPTIONS = frozenset(
 
 @dataclass(frozen=True, slots=True)
 class _CFArguments:
+    ticks: int
     source_digits: int
     coefficients: int
     max_source_digits: int
@@ -277,18 +282,19 @@ def _cf_arguments(
     *,
     tick_error: str,
     work_error: str,
+    exact_cut: bool = False,
 ) -> _CFArguments:
-    if (
-        args.nth is None
-        or bounded_index(
-            args.nth, require_integer(args.max_index_bits, "max_index_bits", 1)
-        )
-        != 2
-    ):
+    if args.nth is None:
         raise ValueError(tick_error)
-    if require_integer(args.max_steps, "max_steps", 0) < 2:
+    ticks = bounded_index(
+        args.nth, require_integer(args.max_index_bits, "max_index_bits", 1)
+    )
+    if ticks < 1 or (not exact_cut and ticks != 2):
+        raise ValueError(tick_error)
+    if require_integer(args.max_steps, "max_steps", 0) < ticks:
         raise BudgetExhausted(work_error)
     return _CFArguments(
+        ticks,
         args.continued_fraction_source_digits,
         args.continued_fraction_coefficients,
         args.continued_fraction_max_source_digits,
@@ -315,15 +321,19 @@ def _rational_cut_cf_request(
     if family is FamilyId.COPRIME_REVERSE_CUT:
         extra.update({"radix", "multiplier"})
     _check_cf_flags(args, frozenset(extra))
+    mode = getattr(args, "continued_fraction_cut_mode", None)
+    exact_cut = mode in ("finite", "marked")
     common = _cf_arguments(
         args,
         bounded_index,
-        tick_error="physical CF cut requires exactly two physical ticks",
+        exact_cut=exact_cut,
+        tick_error="physical CF cut requires a positive tick"
+        if exact_cut
+        else "physical CF cut requires exactly two physical ticks",
         work_error="physical CF cut exceeds --max-steps",
     )
     if args.continued_fraction_max_work is None:
         raise ValueError("physical CF cut requires --continued-fraction-max-work")
-    mode = getattr(args, "continued_fraction_cut_mode", None)
     return RationalCutCFRequest(
         Fraction(args.seed)
         if mode in ("phase", "finite") and type(args.seed) is int
@@ -340,6 +350,7 @@ def _rational_cut_cf_request(
         args.radix if family is FamilyId.COPRIME_REVERSE_CUT else None,
         args.multiplier if family is FamilyId.COPRIME_REVERSE_CUT else None,
         mode=mode,
+        ticks=common.ticks,
     )
 
 
@@ -433,7 +444,14 @@ def _execute_exact_cut_cf(
     )
     from number_compiler.sequences.double_reverse.radix_window import RootSeed
 
-    args = (radix, multiplier, request.cut, request.max_state_bits, request.max_work)
+    args = (
+        radix,
+        multiplier,
+        request.cut,
+        request.max_state_bits,
+        request.max_work,
+        request.ticks,
+    )
     identity: dict[str, JsonValue]
     source: RationalPhysicalCFSource | QuadraticCutCFSource
     if isinstance(request.source, Fraction):
@@ -480,12 +498,14 @@ def _execute_exact_cut_cf(
             "radix": radix,
             "multiplier": multiplier,
             "cut": request.cut,
+            "skipped_ticks": 0 if issued is None else issued.skipped_ticks,
             "source_width": None if issued is None else issued.source_width,
             "first_width": None if issued is None else issued.first_width,
             "endpoint_side": None if issued is None else "exact",
             "work_used": 0 if issued is None else issued.work_used,
         },
         family=request.family,
+        ticks=request.ticks,
         source_output_bits=bits,
     )
 
@@ -548,6 +568,7 @@ def _emit_cf_observation(
     source_info: dict[str, JsonValue],
     *,
     family: FamilyId = FamilyId.DOUBLE_REVERSE,
+    ticks: int = 2,
     source_output_bits: int = 0,
 ) -> int:
     if (
@@ -562,13 +583,13 @@ def _emit_cf_observation(
             "complete": result.complete,
             "source_digits": budget.source_digits,
             "requested_coefficients": budget.coefficients,
-            "ticks": 2,
+            "ticks": ticks,
             **source_info,
         }
     }
     packet = query_result(
         family=family.value,
-        index=2,
+        index=ticks,
         index_unit=IndexUnit.ITERATIONS.value,
         output_base=10,
         value=None,
