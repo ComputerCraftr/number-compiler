@@ -36,12 +36,14 @@ def run(n: int, count: int, *extra: str) -> tuple[int, dict[str, Any]]:
     return status, json.loads(output.getvalue())
 
 
-def run_physical(seed: str, cut: int, work: int) -> tuple[int, dict[str, Any]]:
+def run_physical(
+    seed: str, cut: int, work: int, family: str = "2rev10"
+) -> tuple[int, dict[str, Any]]:
     output = StringIO()
     with redirect_stdout(output), redirect_stderr(StringIO()):
         status = main(
             [
-                "2rev10",
+                family,
                 "--seed",
                 seed,
                 "--nth",
@@ -116,6 +118,24 @@ def main_fixture() -> None:
         assert info["cut"] == info["source_digits"] == cut
         assert info["coefficients"] == [coefficient] and info["first_side"] == side
         assert info["endpoint_side"] == "unresolved" and info["work_used"] > 0
+    for family, seed, coefficient in (
+        ("2rev10", "1/7", 5),
+        ("5rev10", "1/7", 25),
+        ("2rev6", "3/5", 0),
+        ("3rev6", "2/5", 0),
+        ("2rev14", "1/3", 16),
+    ):
+        status, packet = run_physical(seed, 12, 1_000_000_000, family)
+        info = packet["info"]["arithmetic.continued-fraction"]
+        assert status == 0 and packet["family"] == family
+        assert info["coefficients"] == [coefficient] and info["complete"]
+        assert info["cut"] == 12 and info["work_used"] > 0
+        with patch(
+            "number_compiler.arithmetic.fields.backward_radix.paired_rational_radix_source"
+        ) as source:
+            status, packet = run_physical(seed, 12, 1, family)
+            assert status == 2 and packet["status"] == "budget_exhausted"
+            source.assert_not_called()
     partial_status, partial_packet = run_physical("4/3", 1, 1_000_000_000)
     partial = partial_packet["info"]["arithmetic.continued-fraction"]
     assert (

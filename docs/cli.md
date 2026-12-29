@@ -258,8 +258,10 @@ number-compiler 2rev10 --seed 1/7 --nth 2 --no-value --info arithmetic.continued
 
 This query reports a two-step physical cut and its phase limit, identified by
 the `topology` value `finite_radix_cut_phase`; it is not the canonical unmarked rational
-term. The source must be a nonnegative, nonintegral rational with denominator
-coprime to ten and a period that returns within the cut. The source digit
+term. The same physical-cut options are available for `5rev10`, `2rev6`, `3rev6`,
+and `2rev14`, using each family's radix and multiplier. The source must be a
+nonnegative, nonintegral rational with denominator coprime to that radix and
+a period that returns within the cut. The source digit
 count must equal the cut so the full acquisition is charged. The cut and work
 limit must both be explicit. The source-digit, coefficient and state limits
 also apply. `first_side` records whether the first physical cut approaches
@@ -1069,11 +1071,11 @@ The ordinary `temporal.open-ring` demand retains its 32-F-step limit.
 | Family | Index unit | Parameters | Term information | Event information |
 | --- | --- | --- | --- | --- |
 | `reverse-add` | `iterations` | `--seed`, `--base` | `temporal`, `metrics`, `temporal.scc`, `spatial.mirror`, `spatial.carry-gram`, `temporal.macro`, `temporal.matrix`, `arithmetic.hasse`, `arithmetic.modular`, `temporal.accumulator`, `temporal.mirrored-diagonal`, `temporal.open-ring`, `temporal.closed-form`, `temporal.stencil`, `spatial.bank-morphism`, `temporal.matrix.trace` | — |
-| `2rev6` | `iterations` | `--seed` | `metrics` | — |
-| `3rev6` | `iterations` | `--seed` | `metrics` | — |
-| `2rev14` | `iterations` | `--seed` | `metrics` | — |
+| `2rev6` | `iterations` | `--seed` | `metrics`, `arithmetic.continued-fraction` | — |
+| `3rev6` | `iterations` | `--seed` | `metrics`, `arithmetic.continued-fraction` | — |
+| `2rev14` | `iterations` | `--seed` | `metrics`, `arithmetic.continued-fraction` | — |
 | `2rev10` | `iterations` | `--seed` | `temporal`, `metrics`, `temporal.matrix`, `temporal.closed-form`, `arithmetic.hasse`, `arithmetic.modular`, `temporal.accumulator`, `temporal.clock`, `temporal.carry-safety`, `temporal.scc`, `spatial.stencil`, `spatial.digit-band`, `spatial.hermite`, `temporal.bank`, `temporal.open-ring`, `temporal.birth-layers`, `spatial.pair-bank`, `spatial.bank-morphism`, `spatial.bank-window`, `temporal.grammar`, `temporal.radix-walsh`, `arithmetic.radix25-shift`, `arithmetic.continued-fraction`, `temporal.matrix.trace` | — |
-| `5rev10` | `iterations` | `--seed` | `temporal`, `metrics`, `temporal.bank`, `temporal.scc`, `arithmetic.modular`, `arithmetic.hasse`, `temporal.closed-form`, `temporal.matrix`, `spatial.digit-band`, `spatial.hermite`, `temporal.matrix.trace` | — |
+| `5rev10` | `iterations` | `--seed` | `temporal`, `arithmetic.continued-fraction`, `metrics`, `temporal.bank`, `temporal.scc`, `arithmetic.modular`, `arithmetic.hasse`, `temporal.closed-form`, `temporal.matrix`, `spatial.digit-band`, `spatial.hermite`, `temporal.matrix.trace` | — |
 | `xor2rev8` | `iterations` | `--seed` | `spatial.digit-band`, `spatial.hermite`, `metrics` | — |
 | `xor3rev8` | `iterations` | `--seed` | `spatial.digit-band`, `spatial.hermite`, `metrics` | — |
 | `collatz` | `physical_iterations` | `--seed`, `--radix` | `temporal`, `metrics`, `temporal.scc`, `temporal.matrix`, `temporal.clock`, `temporal.accumulator`, `temporal.diagonal-carry`, `temporal.carry-bellman`, `temporal.carry-hermite`, `temporal.macro`, `temporal.innovation-borrow`, `arithmetic.normalized-residue`, `temporal.matrix.trace` | `temporal`, `temporal.clock`, `arithmetic.modular`, `arithmetic.twisted`, `arithmetic.hasse`, `arithmetic.hensel`, `arithmetic.tropical`, `arithmetic.factor`, `safety.execution` |
