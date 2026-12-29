@@ -230,7 +230,7 @@ def test_cli_physical_cut_preflights_and_keeps_legacy_action(
         ]
         assert info["source_digits"] == 0 and info["first_side"] is None
         source.assert_not_called()
-    for seed in ("1/2", "2", "sqrt(2)"):
+    for seed in ("1/2", "2", "sqrt(1/2)"):
         assert main(_physical_args(seed, 6), shared_cache=False) == 2
         assert capsys.readouterr().err
     assert main(_physical_args("4/3", 1), shared_cache=False) == 3
@@ -380,7 +380,7 @@ def test_other_multiply_cf_refuses_wrong_source_and_unfunded_tick_before_acquisi
     with patch(
         "number_compiler.arithmetic.fields.backward_radix.paired_rational_radix_source"
     ) as acquire:
-        for seed in ("1/2", "2", "sqrt(2)"):
+        for seed in ("1/2", "2", "sqrt(1/2)"):
             args = _physical_args(seed, 12)
             args[0] = "5rev10"
             assert main(args, shared_cache=False) == 2

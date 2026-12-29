@@ -173,6 +173,13 @@ def main_fixture() -> None:
     assert (
         status == 3 and info["endpoint_side"] == "upper" and info["coefficients"] == []
     )
+    status, packet = run_physical(
+        "sqrt(2)", 8, 1_000_000_000, "coprime-reverse-cut", (5, 2)
+    )
+    info = packet["info"]["arithmetic.continued-fraction"]
+    assert status == 0 and info["coefficients"] == [5]
+    assert info["topology"] == "finite_quadratic_radix_cut"
+    assert info["endpoint_side"] == "exact" and info["work_used"] > 0
     partial_status, partial_packet = run_physical("4/3", 1, 1_000_000_000)
     partial = partial_packet["info"]["arithmetic.continued-fraction"]
     assert (

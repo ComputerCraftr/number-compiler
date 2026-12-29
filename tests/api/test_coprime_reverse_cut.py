@@ -82,7 +82,7 @@ def test_coprime_cut_rejects_unfunded_or_unsupported_before_source(
             (17, 3, "1/7"),
             (10, 3, "1/2"),
             (10, 3, "2"),
-            (10, 3, "sqrt(2)"),
+            (10, 3, "sqrt(1/2)"),
         ):
             assert main(_args(seed, radix, multiplier), shared_cache=False) == 2
             assert capsys.readouterr().err

@@ -280,6 +280,12 @@ records the radix, multiplier and authenticated endpoint side. It supplies only
 this finite two-tick physical observation, not arbitrary terms or an infinite
 reversal orbit. Unsupported or unresolved sources are refused.
 
+A nonsquare positive integer root, such as `--seed 'sqrt(2)'`, is also
+accepted for an explicit finite cut. Its radix digits are certified before
+reversal, and the source and first-result markers are fixed for that cut. The
+`finite_quadratic_radix_cut` packet identifies this exact finite operation;
+it does not infer an infinite backward stream or an irrational reversal limit.
+
 ## Exact nth-root `2rev10` seeds
 
 Use `root(degree,radicand)` with an exact nonnegative integer or fraction.
