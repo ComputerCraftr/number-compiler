@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+from collections.abc import Callable
 from contextlib import redirect_stdout
 from importlib.metadata import distribution
 from io import StringIO
@@ -15,6 +16,7 @@ from number_compiler.arithmetic.fields.ordered_matrix import (
     append_decimal_digits,
     ordered_decimal_continuant,
 )
+from number_compiler.sequences.antihydra import mahler_cf_low_period as low
 from number_compiler.sequences.antihydra import mahler_cf_packed_segment as packed
 from number_compiler.sequences.antihydra import mahler_cf_reciprocal_tile as tiles
 from number_compiler.sequences.antihydra import mahler_pow5_ordered_blocks as blocks
@@ -121,17 +123,67 @@ def main() -> None:
                     return original(tile, start, length)
         return original(tile, start, length)
 
+    original_checked_segment = blocks.Pow5OrderedBlockSource.checked_segment
+
+    def settled_checked_segment(
+        owner: blocks.Pow5OrderedBlockSource,
+        block: blocks.Pow5OrderedBlock,
+        epoch: int,
+        start: int,
+        length: int,
+    ) -> Matrix2:
+        tile = owner._tile
+        if (
+            horizon != 256
+            or tile is None
+            or not tile.sealed
+            or tile.first_exponent != 9
+            or (start, length) != (0, 3)
+        ):
+            return original_checked_segment(owner, block, epoch, start, length)
+        assert tile.settled_interior_geometry(start, length) == (9, 4)
+        reserve_calls: list[int] = []
+        original_forward = low.low_interval_response
+
+        def forward_response(
+            exponent: int,
+            width: int,
+            trailing: int,
+            *,
+            reserve_bits: Callable[[int], None],
+        ) -> Matrix2:
+            def reserve(bits: int) -> None:
+                reserve_calls.append(bits)
+                reserve_bits(bits)
+
+            return original_forward(exponent, width, trailing, reserve_bits=reserve)
+
+        with (
+            patch.object(tiles, "reciprocal_row_interval", wraps=raw_interval) as read,
+            patch.object(
+                low, "low_interval_response", side_effect=forward_response
+            ) as forward,
+        ):
+            matrix = original_checked_segment(owner, block, epoch, start, length)
+        assert read.call_count == 0
+        assert [call.args for call in forward.call_args_list] == [(9, 3, 4)]
+        assert reserve_calls == [32 * (3 + 4 + (9).bit_length() + 128)]
+        assert matrix == ordered_decimal_continuant(map(int, str(5**9)[:3]))
+        settled_clips.add((start, length))
+        return matrix
+
     def settled_segment(tile: tiles.ReciprocalTile, start: int, length: int) -> Matrix2:
-        if not tile.sealed or tile.first_exponent != 9:
+        if not tile.sealed or tile.first_exponent != 9 or (start, length) != (3, 2):
             return original(tile, start, length)
-        clip = (start, length)
-        if clip not in ((0, 3), (3, 2)):
-            return original(tile, start, length)
-        with patch.object(tiles, "reciprocal_row_interval", wraps=raw_interval) as read:
+        with (
+            patch.object(tiles, "reciprocal_row_interval", wraps=raw_interval) as read,
+            patch.object(tiles, "settled_interval", wraps=settled_interval) as settled,
+        ):
             matrix = original(tile, start, length)
-        expected = [(5**9, 0, 7, 0, 1)] if start == 0 else []
-        assert [call.args for call in read.call_args_list] == expected
-        settled_clips.add(clip)
+        assert read.call_count == 0
+        assert [call.args for call in settled.call_args_list] == [(9, 2, 2)]
+        assert matrix == ordered_decimal_continuant(map(int, str(5**9)[3:5]))
+        settled_clips.add((start, length))
         return matrix
 
     for horizon, count, check in (
@@ -148,6 +200,11 @@ def main() -> None:
         with (
             patch.dict(os.environ, {"NUMBER_COMPILER_ENABLE_CF_CONTINUANT": "1"}),
             patch.object(tiles.ReciprocalTile, "segment", check),
+            patch.object(
+                blocks.Pow5OrderedBlockSource,
+                "checked_segment",
+                settled_checked_segment,
+            ),
             redirect_stdout(StringIO()) as native,
         ):
             assert run(args, shared_cache=False) == 0
