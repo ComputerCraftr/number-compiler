@@ -14,7 +14,11 @@ struct
       fun fact (d,e) =
         Timeout.apply_physical (Time.fromSeconds 2) evaluate
           (Thm.cterm_of ctxt (cell $ numeral d $ numeral e))
-      val equations = maps (fn d => map (fn e => fact (d,e)) (0 upto 9)) (0 upto 9)
+      val digits = 0 upto 9
+      val equations = maps (fn d => map (fn e => fact (d,e)) digits) digits
+      val _ = if length equations = 100 andalso
+          forall (fn th => can HOLogic.dest_number (Thm.term_of (Thm.rhs_of th))) equations
+        then () else error "Incomplete decimal rail cell normalization"
       val _ = if null (Thm_Deps.all_oracles equations) andalso not (Thm_Deps.has_skip_proof equations)
         then () else error "Untrusted rail cell equations"
     in snd (Local_Theory.note ((Binding.name "rail_tick_cell_equations", []), equations) lthy) end
