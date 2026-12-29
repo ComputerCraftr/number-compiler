@@ -412,7 +412,9 @@ def test_installed_wheel_rejects_extra_and_forged_bytecode(
     valid = cache.read_bytes()
     other = tmp_path / "other.py"
     other.write_text("VALUE = 2\n")
-    forged = Path(cast(str, py_compile.compile(str(other), doraise=True))).read_bytes()
+    forged = Path(
+        cast(str, py_compile.compile(str(other), dfile=str(source), doraise=True))
+    ).read_bytes()
     cache.write_bytes(valid[:16] + forged[16:])
     with pytest.raises(ValueError, match="bytecode"):
         check(wheel, environment)

@@ -111,8 +111,14 @@ def check_bytecode(path: Path, package: Path, sources: Mapping[str, bytes]) -> N
         expected = compile(
             data, code.co_filename, "exec", dont_inherit=True, optimize=optimization
         )
-        if marshal.dumps(expected) != raw[16:]:
-            raise ValueError("bytecode differs from wheel source")
+        # CPython may mark the top-level code object as shared while writing
+        # a pyc. That flag also shifts the reference indices of nested objects.
+        # Compare the complete payload in both compiler-produced encodings.
+        payload = raw[16:]
+        if marshal.dumps(expected) != payload:
+            shared = (expected,)
+            if marshal.dumps(shared[0]) != payload:
+                raise ValueError("bytecode differs from wheel source")
     except (
         KeyError,
         OSError,

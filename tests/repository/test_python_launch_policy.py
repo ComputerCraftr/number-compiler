@@ -101,7 +101,12 @@ def test_typed_launch_contract_and_environment_copy() -> None:
     with pytest.raises(ValueError, match="mode"):
         python_argv(cast(Any, "unknown"))
     source = {"PYTHONDONTWRITEBYTECODE": "0", "PIP_NO_COMPILE": "1", "KEEP": "x"}
-    assert python_env(source) == {"PYTHONDONTWRITEBYTECODE": "1", "KEEP": "x"}
+    expected = {
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "PIP_CONFIG_FILE": os.devnull,
+        "KEEP": "x",
+    }
+    assert python_env(source) == expected
     assert python_env(source, mode="pip-regression") == {
         **source,
         "PYTHONDONTWRITEBYTECODE": "1",
@@ -109,8 +114,5 @@ def test_typed_launch_contract_and_environment_copy() -> None:
     with pytest.raises(ValueError, match="environment mode"):
         python_env(source, mode=cast(Any, "unknown"))
     assert source["PYTHONDONTWRITEBYTECODE"] == "0"
-    assert python_child_environment(source) == {
-        "PYTHONDONTWRITEBYTECODE": "1",
-        "KEEP": "x",
-    }
+    assert python_child_environment(source) == expected
     assert python_env()["PYTHONDONTWRITEBYTECODE"] == "1"
