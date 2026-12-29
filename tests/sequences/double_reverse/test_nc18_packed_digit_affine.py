@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from itertools import product
 
 import pytest
@@ -228,10 +227,8 @@ def test_certified_periodic_evolution_matches_literal_ring_steps() -> None:
                 )
 
 
-def test_periodic_lineage_reuses_only_matching_source_phase(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    from number_compiler.sequences.double_reverse import temporal_packed_ring as ring
+def test_periodic_lineage_reuses_only_matching_source_phase() -> None:
+    from number_compiler.resources.metric_keys import double_reverse as keys
 
     with DoubleReverseTerm(196, 32, max_state_bits=16384) as term:
         engine = term.temporal_engine
@@ -242,36 +239,16 @@ def test_periodic_lineage_reuses_only_matching_source_phase(
             item = periodic_evolve(engine, motif, 64, (position,))
             assert item is not None
             expected[position] = item[1][position]
-        calls: list[int] = []
-        original = ring._periodic_lineage_action
-
-        def capture(
-            states: list[tuple[int, ...]],
-            cycle_start: int,
-            cycle_length: int,
-            steps: int,
-            position: int,
-            *,
-            on_carry_ports: Callable[[int], None],
-            on_motif_cell: Callable[[], None],
-        ) -> DigitCarryAffine:
-            calls.append(position)
-            return original(
-                states,
-                cycle_start,
-                cycle_length,
-                steps,
-                position,
-                on_carry_ports=on_carry_ports,
-                on_motif_cell=on_motif_cell,
-            )
-
-        monkeypatch.setattr(ring, "_periodic_lineage_action", capture)
+        metric = keys.DOUBLE_REVERSE_POINTED_RING_AFFINE_PORTS
+        ports = engine.ledger.counters[metric]
+        assert periodic_evolve(engine, motif, 64, (0, 1)) is not None
+        unique_work = engine.ledger.counters[metric] - ports
+        ports += unique_work
         before = engine.ledger.inventory_owner(engine.scratch_owner)
         combined = periodic_evolve(engine, motif, 64, positions)
         after = engine.ledger.inventory_owner(engine.scratch_owner)
         assert combined is not None and combined[1] == expected
-        assert calls == [0, 1]
+        assert engine.ledger.counters[metric] - ports == unique_work > 0
         assert (before.entries, before.nodes) == (after.entries, after.nodes)
 
 
