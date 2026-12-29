@@ -334,7 +334,8 @@ struct
           comma_weighted_germ_then_source comma_germ_then_target comma_germ_then_controls
           comma_round_germ_control_def comma_round_inspection_units.simps
           add_0_left add_0_right numeral_plus_numeral add_numeral_special
-          diff_nat_numeral nat_numeral_diff_1 diff_zero}
+          diff_nat_numeral nat_numeral_diff_1 diff_zero arith_simps
+          nat_0 nat_1 nat_numeral nat_neg_numeral}
       fun normalize_payload rules facts term =
         (normalization_calls := !normalization_calls + 1;
          certify (measured normalization_elapsed
