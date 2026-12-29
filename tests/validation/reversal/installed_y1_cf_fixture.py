@@ -298,6 +298,21 @@ def check_rational_phase_matrix() -> None:
         assert status == expected_status and info["coefficients"] == [24]
         assert info["complete"] == (depth == 1)
 
+    status, packet = run_physical(
+        "1/7",
+        2,
+        1_000_000_000,
+        "coprime-reverse-cut",
+        (10, 3),
+        cut_mode="phase",
+        state_bits=4096,
+        source_digits=512,
+    )
+    info = packet["info"]["arithmetic.continued-fraction"]
+    assert status == 0 and info["source_digits"] == 512 and info["cut"] == 2
+    assert (info["period_length"], info["phase"]) == (6, 2)
+    assert info["coefficients"] == [9] and info["endpoint_side"] == "unresolved"
+
     # The exact all-max branch must retain its side: a boundary is not a
     # licence to return the terminating representative's coefficient.
     status, packet = run_physical(

@@ -238,7 +238,10 @@ Reserve enough digits to cover both the cut and the prefix plus one full
 period. A zero remainder certifies termination without another digit.
 For example, `1/101` in decimal repeats `0099`. A three-digit cut with
 four source digits reverses only `009` and charges all four digits to
-authenticate the period. The source cap still applies before acquisition.
+authenticate the period. The source cap applies to the full reservation
+before acquisition. For a reduced denominator q, long division has at most
+q distinct remainders. The period search therefore needs at most q digits
+even with a larger reservation. This bound does not shorten the physical cut.
 The packet reports `preperiod`, `period_length` and the phase counted from
 the end of that prefix. A terminating expansion continues with repeating
 zero. The first result may have zero whole digits if its width has settled.

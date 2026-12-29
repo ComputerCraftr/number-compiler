@@ -261,3 +261,31 @@ def test_finite_cut_admits_exact_fitting_state_at_cap(
     args[args.index("--nth") + 1] = "42"
     assert main(args, shared_cache=False) == 2
     assert json.loads(capsys.readouterr().out)["status"] == "budget_exhausted"
+
+
+def test_phase_reservation_preserves_remainder_bound_and_source_cap(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    args = _args("2/14", 10, 3, 2)
+    args += ["--continued-fraction-cut-mode", "phase", "--max-state-bits", "4096"]
+    digits = args.index("--continued-fraction-source-digits") + 1
+    args[digits] = "5"
+    assert main(args, shared_cache=False) == 2
+    assert json.loads(capsys.readouterr().out)["status"] == "budget_exhausted"
+    args[digits] = "7"
+    assert main(args, shared_cache=False) == 0
+    expected = json.loads(capsys.readouterr().out)["info"][
+        "arithmetic.continued-fraction"
+    ]
+    assert expected["period_length"] == 6 and expected["coefficients"] == [9]
+    args[digits] = "512"
+    with patch(
+        "number_compiler.arithmetic.fields.backward_radix.paired_rational_radix_source"
+    ) as acquire:
+        capped = [*args, "--continued-fraction-max-source-digits", "511"]
+        assert main(capped, shared_cache=False) == 2
+        assert json.loads(capsys.readouterr().out)["status"] == "budget_exhausted"
+        acquire.assert_not_called()
+    assert main(args, shared_cache=False) == 0
+    info = json.loads(capsys.readouterr().out)["info"]["arithmetic.continued-fraction"]
+    assert info == {**expected, "source_digits": 512}
