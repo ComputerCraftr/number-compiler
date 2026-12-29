@@ -182,6 +182,16 @@ def test_profile_job_binds_source_before_admission(
         resume_token="a" * 64,
     )
     assert resumed["resume_token"] == "a" * 64
+    with pytest.raises(ValueError, match="resume token"):
+        proof_request(
+            job,
+            profile=tmp_path / "host.json",
+            logs=tmp_path / "first",
+            wait_seconds=30,
+            slot=480,
+            disk_bytes=2**30,
+            resume_token="invalid",
+        )
     assert resumed["toolchain"] == one["toolchain"]
     assert resumed["request"] == one["request"]
     executable.write_bytes(b"release two")
@@ -248,3 +258,50 @@ def test_profile_memory_tracks_guard_and_supervisor(
         monkeypatch.setenv(MEMORY_BUDGET_ENV, invalid)
         with pytest.raises(ValueError, match="memory budget"):
             request()
+
+
+def test_dispatch_process_receipt_and_supervisor(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import os
+
+    from devtools.maintenance.scheduled_proof import dispatch_turn
+
+    fake = tmp_path / "scheduler"
+    fake.write_text(
+        "#!/usr/bin/python3\n"
+        "import json, os, signal, sys\n"
+        "assert sys.argv[1:] == ['-I', '-B', '-m', 'dispatch_core.host_lease.scheduler']\n"
+        "request = json.load(sys.stdin)\n"
+        "command = request['command']\n"
+        "assert command[command.index('--supervisor') + 1] == str(os.getpid())\n"
+        "status = os.environ['FAKE_STATUS']\n"
+        "if status == 'oversize': print('x'*65537); sys.exit(1)\n"
+        "if status == 'interrupted':\n"
+        " signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM})\n"
+        " os.kill(os.getppid(), signal.SIGTERM)\n"
+        " assert signal.sigwait({signal.SIGTERM}) == signal.SIGTERM\n"
+        "code = 0 if status == 'passed' else 143 if status == 'interrupted' else None\n"
+        "record = {'schema':'dispatch-scheduler-receipt-v1', 'status':status,"
+        "'exit_code':code, 'job_id':'a'*32, 'generation':'c'*32, 'scratch':'' if status in ('requeue','duplicate') else '/tmp/run'}\n"
+        "if status == 'requeue': record.update(resume_token='b'*64, expires_monotonic=10)\n"
+        "print(json.dumps(record))\n"
+        "sys.exit(0 if status == 'passed' else 143 if status == 'interrupted' else 1)\n"
+    )
+    fake.chmod(0o700)
+    monkeypatch.setenv("DISPATCH_CORE_PYTHON", str(fake))
+    for status, expected in (
+        ("passed", 0),
+        ("requeue", 75),
+        ("duplicate", 75),
+        ("interrupted", 1),
+    ):
+        monkeypatch.setenv("FAKE_STATUS", status)
+        result, actual = dispatch_turn({"command": ["python", "--supervisor", "0"]})
+        assert result["status"] == status and actual == expected
+    monkeypatch.setenv("FAKE_STATUS", "oversize")
+    with pytest.raises(ValueError, match="receipt too large"):
+        dispatch_turn({"command": ["python", "--supervisor", "0"]})
+    monkeypatch.setenv("DISPATCH_CORE_PYTHON", "relative/python")
+    with pytest.raises(ValueError, match="absolute"):
+        dispatch_turn({"command": ["python", "--supervisor", str(os.getpid())]})

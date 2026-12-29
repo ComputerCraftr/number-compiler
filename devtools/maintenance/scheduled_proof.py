@@ -6,6 +6,8 @@ import argparse
 import hashlib
 import json
 import os
+import signal
+import subprocess
 import sys
 from pathlib import Path
 
@@ -13,7 +15,6 @@ from devtools.checks.guard_output import python_argv
 from devtools.checks.process_guard import MEMORY_BUDGET_ENV
 from devtools.checks.proof_turn import Job, run_turn, settings_digest
 from devtools.checks.validation_policy import ISABELLE_MEMORY_BYTES, ISABELLE_THREADS
-from verified_tooling.host_lease.scheduler import run_request
 
 
 def _effective_memory() -> int:
@@ -70,7 +71,7 @@ def proof_request(
     memory = _effective_memory()
     digest = _bound_settings(canonical, memory)
     request: dict[str, object] = {
-        "schema": "verified-tooling-profile-job-v1",
+        "schema": "dispatch-profile-job-v1",
         "profile": str(profile),
         "source": job.revision,
         "scope": "number-compiler:isabelle:proof-turn",
@@ -112,8 +113,109 @@ def proof_request(
         ),
     }
     if resume_token is not None:
+        if len(resume_token) != 64 or any(
+            c not in "0123456789abcdef" for c in resume_token
+        ):
+            raise ValueError("invalid scheduler resume token")
         request["resume_token"] = resume_token
     return request
+
+
+def dispatch_turn(request: dict[str, object]) -> tuple[dict[str, object], int]:
+    """Run the configured standalone scheduler and validate its bounded receipt."""
+    executable = os.environ.get("DISPATCH_CORE_PYTHON", "")
+    if not executable or not Path(executable).is_absolute():
+        raise ValueError("DISPATCH_CORE_PYTHON must be an absolute executable path")
+    argv = python_argv(
+        "isolated", "-m", "dispatch_core.host_lease.scheduler", executable=executable
+    )
+    with subprocess.Popen(
+        argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, start_new_session=True
+    ) as child:
+        previous = {}
+
+        def forward(number: int, _frame: object) -> None:
+            try:
+                os.kill(child.pid, number)
+            except ProcessLookupError:
+                pass
+
+        try:
+            for number in (signal.SIGINT, signal.SIGTERM):
+                previous[number] = signal.signal(number, forward)
+            command = request["command"]
+            if not isinstance(command, list):
+                raise TypeError("invalid proof command")
+            command[command.index("--supervisor") + 1] = str(child.pid)
+            payload = json.dumps(request, separators=(",", ":")).encode()
+            if len(payload) > 1024 * 1024:
+                raise ValueError("scheduler request too large")
+            assert child.stdin is not None and child.stdout is not None
+            child.stdin.write(payload)
+            child.stdin.close()
+            data = child.stdout.read(65537)
+            if len(data) > 65536:
+                child.terminate()
+                raise ValueError("scheduler receipt too large")
+            code = child.wait()
+        finally:
+            if child.poll() is None:
+                child.terminate()
+                child.wait()
+            for number, handler in previous.items():
+                signal.signal(number, handler)
+    result = json.loads(data)
+    if (
+        not isinstance(result, dict)
+        or result.get("schema") != "dispatch-scheduler-receipt-v1"
+    ):
+        raise ValueError("invalid scheduler receipt")
+    status = result.get("status")
+    exit_code = result.get("exit_code")
+    if status != "error" or "job_id" in result:
+        job_id = result.get("job_id")
+        generation = result.get("generation")
+        scratch = result.get("scratch")
+        if (
+            not isinstance(job_id, str)
+            or len(job_id) != 32
+            or any(c not in "0123456789abcdef" for c in job_id)
+            or not isinstance(generation, str)
+            or len(generation) != 32
+            or any(c not in "0123456789abcdef" for c in generation)
+            or not isinstance(scratch, str)
+            or (scratch != "" and not Path(scratch).is_absolute())
+        ):
+            raise ValueError("invalid scheduler receipt identity")
+    if status == "requeue":
+        token = result.get("resume_token")
+        expiry = result.get("expires_monotonic")
+        if (
+            not isinstance(token, str)
+            or len(token) != 64
+            or any(c not in "0123456789abcdef" for c in token)
+            or type(expiry) not in (int, float)
+            or not 0 < expiry < float("inf")
+        ):
+            raise ValueError("invalid scheduler requeue receipt")
+    if status == "passed" and code == 0 and type(exit_code) is int and exit_code == 0:
+        return result, 0
+    if status in {"requeue", "duplicate"} and code == 1 and exit_code is None:
+        return result, 75
+    if (
+        status in {"failed", "interrupted"}
+        and type(exit_code) is int
+        and 0 < exit_code < 256
+        and code == exit_code
+    ):
+        return result, 1
+    if (
+        status in {"error", "timeout", "unverified", "abandoned"}
+        and code == 1
+        and exit_code is None
+    ):
+        return result, 1
+    raise ValueError("scheduler receipt and exit status disagree")
 
 
 def main() -> int:
@@ -162,11 +264,9 @@ def main() -> int:
         wait_seconds=options.wait_seconds,
         resume_token=sys.stdin.readline(66).strip() if options.resume_stdin else None,
     )
-    result = run_request(request, stdout=sys.stderr.fileno())
+    result, status = dispatch_turn(request)
     print(json.dumps(result))
-    if result["status"] in {"requeue", "duplicate"}:
-        return 75
-    return 0 if result["status"] == "passed" else 1
+    return status
 
 
 if __name__ == "__main__":
