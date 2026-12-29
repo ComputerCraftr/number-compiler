@@ -347,13 +347,18 @@ struct
          certify (measured selector_elapsed (Simplifier.rewrite proof_ctxt)
            (Thm.cterm_of ctxt (selector $ record))))
       type checked_germ = {value: term, refinement: thm, frontier: thm option,
-        source_equation: thm, target_equation: thm}
-      fun checked_leaf value refinement frontier : checked_germ =
-        {value=value, refinement=refinement, frontier=frontier,
+        source_equation: thm, target_equation: thm, constructions: thm list}
+      fun checked_leaf request equation refinement frontier : checked_germ =
+        let
+          val _ = if Thm.term_of (Thm.lhs_of equation) aconv request then ()
+            else error "Weighted germ construction belongs to another request"
+          val value = rhs equation
+        in {value=value, refinement=refinement, frontier=frontier,
          source_equation=leaf_selector
            @{term "germ_source :: comma_weighted_germ => comma_finite_position"} value,
          target_equation=leaf_selector
-           @{term "germ_target :: comma_weighted_germ => comma_finite_position"} value}
+           @{term "germ_target :: comma_weighted_germ => comma_finite_position"} value,
+         constructions=[equation]} end
       fun weighted_sector r source : checked_germ =
         let
           val _ = require_generation ()
@@ -387,7 +392,7 @@ struct
           val equation = normalize_payload [] (germ :: extra) request
           fun consequence rule = normalize_proof [equation]
             (instantiate rule [("r", r), ("source", source)])
-        in checked_leaf (rhs equation)
+        in checked_leaf request equation
           (consequence @{thm comma_sector_occurrence_certificate})
           (SOME (consequence @{thm comma_sector_weighted_germ_frontier})) end
       fun terminal_move r terminal =
@@ -485,7 +490,8 @@ struct
             @{term "germ_target :: comma_weighted_germ => comma_finite_position"}
             @{thm comma_germ_then_target} (#target_equation right)
         in {value=action, refinement=refinement, frontier=frontier,
-          source_equation=source_equation, target_equation=target_equation} end
+          source_equation=source_equation, target_equation=target_equation,
+          constructions= #constructions left @ #constructions right} end
       fun round_once r source =
         let
           fun loop current count accumulated =
@@ -512,7 +518,7 @@ struct
               val event_certificate = normalize_proof [event_equation]
                 (instantiate @{thm comma_terminal_occurrence_certificate}
                   [("r", r), ("source", terminal)])
-              val event = checked_leaf (rhs event_equation) event_certificate NONE
+              val event = checked_leaf event_request event_equation event_certificate NONE
               fun stop rule more =
                 let
                   val terminal_stop = compose rule (object_eq move :: more)
@@ -540,7 +546,8 @@ struct
                         val continuing : checked_germ = {value = #value event,
                           refinement = #refinement event, frontier = SOME frontier,
                           source_equation = #source_equation event,
-                          target_equation = #target_equation event}
+                          target_equation = #target_equation event,
+                          constructions = #constructions event}
                       in loop target (count + 1) (SOME (join r prefix continuing)) end
                   else if name = @{const_name Comma_Landmine} then
                     stop @{thm comma_terminal_landmine_stop} []
@@ -564,6 +571,9 @@ struct
             else error "Weighted round lost its exact occurrence binding"
           val _ = if rhs (#source_equation complete) aconv source then ()
             else error "Weighted payload lost the requested source occurrence"
+          val _ = if null (#constructions complete) then
+              error "Weighted payload lost its certified constructions"
+            else ()
           val expected = HOLogic.mk_Trueprop
             (@{term comma_occurrence_certificate} $ r $ #value complete)
           val _ = if Thm.prop_of (#refinement complete) aconv expected then ()
