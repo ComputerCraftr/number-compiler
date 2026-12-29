@@ -257,9 +257,12 @@ An exact integer remainder supplies the last CF coefficient. Requests beyond
 that point return the finite expansion with `complete: false` and exit 3.
 
 Use `--continued-fraction-cut-mode marked` for `pi`, `e`, their nonnegative
-integer offsets (such as `120+pi`), `phi` or the square root of a nonnegative rational
-such as `sqrt(0)` or `sqrt(1/2)`. The reader certifies the initial floor at the requested
-cut and applies the same fixed-scale steps as for finite rationals.
+integer offsets (such as `120+pi`), `phi`, or `root(k,P/Q)` for a nonnegative
+rational and degree 1 through 64. The spelling `sqrt(1/2)` means `root(2,1/2)`.
+The reader certifies the initial floor at the requested cut and applies the
+same fixed-scale steps as for finite rationals. For example, in radix 10
+with multiplier 3 and a two-digit cut, `root(3,2)` starts at 1.25. The first
+two results are 15.63 and 109.53, giving initial coefficients 109 and 1.
 The `finite_real_radix_cut` packet allows zero whole positions at either
 step. Changing the cut can change the scale of the result.
 

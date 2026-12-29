@@ -164,9 +164,14 @@ def test_installed_finite_marked_tick_matrix(mode: Literal["native", "pure"]) ->
         scale = radix**cut
         root = isqrt(2 * scale * scale)
         assert root * root < 2 * scale * scale < (root + 1) ** 2
+        # An independent decimal estimate is accepted only after bounding
+        # the true root strictly between adjacent radix grid points.
+        cube = 125_992_105 * scale // 100_000_000
+        assert cube**3 < 2 * scale**3 < (cube + 1) ** 3
         for cut_mode, seed, source in (
             ("finite", f"1/{radix * (radix + 1)}", Fraction(1, radix * (radix + 1))),
             ("marked", "sqrt(2)", Fraction(root, scale)),
+            ("marked", "root(3,2)", Fraction(cube, scale)),
         ):
             for tick in (1, 3, 4):
                 source_width, first_width, digits = literal_rational_cut(
@@ -184,7 +189,7 @@ def test_installed_finite_marked_tick_matrix(mode: Literal["native", "pure"]) ->
                         digits,
                     ]
                 )
-    assert len(cases) == 384
+    assert len(cases) == 64 * 3 * 3
     fixture = Path(__file__).with_name("installed_y1_cf_fixture.py")
     run_installed_wheel_fixture(
         fixture, mode, "tick-matrix", input_text=json.dumps(cases)

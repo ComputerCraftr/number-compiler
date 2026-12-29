@@ -368,8 +368,8 @@ def check_marked_real_matrix() -> None:
 
 def check_tick_matrix() -> None:
     cases: list[list[Any]] = json.load(sys.stdin)
-    assert len(cases) == 64 * 2 * 3
-    assert len({(r[0], r[1], r[2], r[3]) for r in cases}) == len(cases)
+    assert len(cases) == 64 * 3 * 3
+    assert len({(r[0], r[1], r[2], r[3], r[4]) for r in cases}) == len(cases)
     for (
         radix,
         multiplier,
@@ -395,6 +395,8 @@ def check_tick_matrix() -> None:
         info = packet["info"]["arithmetic.continued-fraction"]
         assert status == 0 and info["complete"]
         assert packet["index"] == ticks and info["ticks"] == ticks
+        if seed == "root(3,2)":
+            assert info["source"] == {"degree": 3, "numerator": 2, "denominator": 1}
         assert info["coefficients"] == expected and info["endpoint_side"] == "exact"
         assert (info["source_width"], info["first_width"]) == (
             source_width,
