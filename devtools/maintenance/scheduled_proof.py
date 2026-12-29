@@ -12,6 +12,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from typing import TypeGuard, cast
 
 from devtools.checks.guard_output import python_argv, python_env
 from devtools.checks.process_guard import MEMORY_BUDGET_ENV
@@ -126,6 +127,18 @@ def proof_request(
     return request
 
 
+def _record(value: object) -> TypeGuard[dict[str, object]]:
+    return isinstance(value, dict) and all(
+        isinstance(key, str) for key in cast(dict[object, object], value)
+    )
+
+
+def _arguments(value: object) -> TypeGuard[list[str]]:
+    return isinstance(value, list) and all(
+        isinstance(arg, str) for arg in cast(list[object], value)
+    )
+
+
 def dispatch_turn(request: dict[str, object]) -> tuple[dict[str, object], int]:
     """Run the configured standalone scheduler and validate its bounded receipt."""
     executable = os.environ.get("DISPATCH_CORE_PYTHON", "")
@@ -136,9 +149,9 @@ def dispatch_turn(request: dict[str, object]) -> tuple[dict[str, object], int]:
     )
     command = request.get("command")
     claim = request.get("request")
-    if not isinstance(command, list) or command.count("--supervisor") != 1:
+    if not _arguments(command) or command.count("--supervisor") != 1:
         raise ValueError("invalid proof command")
-    if not isinstance(claim, dict):
+    if not _record(claim):
         raise TypeError("invalid scheduler claim")
     wait = claim.get("wait_seconds")
     timeout = claim.get("timeout_seconds")
@@ -158,6 +171,7 @@ def dispatch_turn(request: dict[str, object]) -> tuple[dict[str, object], int]:
     # Check the size before starting a process; PID replacement adds at most 20 bytes.
     if len(json.dumps(body).encode()) + 20 > 1024 * 1024:
         raise ValueError("scheduler request too large")
+    previous = {n: signal.getsignal(n) for n in (signal.SIGINT, signal.SIGTERM)}
     child = subprocess.Popen(
         argv,
         stdin=subprocess.PIPE,
@@ -165,7 +179,6 @@ def dispatch_turn(request: dict[str, object]) -> tuple[dict[str, object], int]:
         start_new_session=True,
         env=python_env(),
     )
-    previous = {}
     cancellation: float | None = None
     failure: str | None = None
 
@@ -194,8 +207,8 @@ def dispatch_turn(request: dict[str, object]) -> tuple[dict[str, object], int]:
 
     data = bytearray()
     try:
-        for number in (signal.SIGINT, signal.SIGTERM):
-            previous[number] = signal.signal(number, forward)
+        for number in previous:
+            signal.signal(number, forward)
         command[supervisor_index] = str(child.pid)
         payload = json.dumps(body, separators=(",", ":")).encode()
         assert child.stdin is not None and child.stdout is not None
@@ -231,8 +244,8 @@ def dispatch_turn(request: dict[str, object]) -> tuple[dict[str, object], int]:
                 check_deadline()
                 time.sleep(0.05)
         code = child.wait()
-        if failure == "scheduler receipt too large":
-            raise ValueError(failure)
+        if len(data) > 65536:
+            raise ValueError("scheduler receipt too large")
     finally:
         if child.poll() is None and cancellation is None:
             cancel(signal.SIGTERM, "scheduler exchange failed")
@@ -254,13 +267,12 @@ def dispatch_turn(request: dict[str, object]) -> tuple[dict[str, object], int]:
         return result
 
     result = json.loads(data, object_pairs_hook=unique)
-    if (
-        not isinstance(result, dict)
-        or result.get("schema") != "dispatch-scheduler-receipt-v1"
-    ):
+    if not _record(result) or result.get("schema") != "dispatch-scheduler-receipt-v1":
         raise ValueError("invalid scheduler receipt")
     status = result.get("status")
     exit_code = result.get("exit_code")
+    if not isinstance(status, str):
+        raise ValueError("invalid scheduler status")
     if failure is not None and status == "passed":
         raise ValueError("scheduler passed after cancellation")
     if status != "error" or "job_id" in result:
