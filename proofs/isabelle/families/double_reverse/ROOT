@@ -256,7 +256,7 @@ session Double_Reverse_Seed37_Anchor in seed37_anchor = Double_Reverse_Cut_Guard
   options [document = false, quick_and_dirty = false]
   theories Double_Reverse_Seed37_Anchor
 
-session Double_Reverse_Seed37_Entry_720 in seed37_entry_720 = Double_Reverse_Cut_Guards +
+session Double_Reverse_Seed37_Entry_720 in seed37_entry_720 = Double_Reverse_Rail_Compact_Lap +
   options [document = false, quick_and_dirty = false]
   theories Double_Reverse_Seed37_Entry_720
 
@@ -831,10 +831,31 @@ session Double_Reverse_Rail_Source_Return in rail_source_return = Double_Reverse
   options [document = false, quick_and_dirty = false]
   theories Double_Reverse_Rail_Source_Return
 
-session Double_Reverse_Seed37_Rail_Schedule in seed37_rail_schedule = Double_Reverse_Rail_Width_Transfer +
+session Double_Reverse_Seed37_Rail_Schedule in seed37_rail_schedule = Double_Reverse_Seed37_RUP_Entry +
   options [document = false, quick_and_dirty = false]
+  sessions Double_Reverse_Rail_Width_Transfer
   theories Double_Reverse_Seed37_Rail_Schedule
 
 session Double_Reverse_Rail_Compact_Lap in rail_compact_lap = Double_Reverse_Rail_Source_Return +
   options [document = false, quick_and_dirty = false]
   theories Double_Reverse_Rail_Compact_Lap
+
+session Double_Reverse_Seed37_Compact_Base in seed37_compact_base = Double_Reverse_Seed37_Rail_Schedule +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Seed37_Compact_Base
+
+session Double_Reverse_Seed37_Compact_192 in seed37_compact_192 = Double_Reverse_Seed37_Compact_Base +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Seed37_Compact_192
+
+session Double_Reverse_Seed37_Compact_384 in seed37_compact_384 = Double_Reverse_Seed37_Compact_192 +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Seed37_Compact_384
+
+session Double_Reverse_Seed37_Compact_432 in seed37_compact_432 = Double_Reverse_Seed37_Compact_384 +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Seed37_Compact_432
+
+session Double_Reverse_Seed37_Compact_480 in seed37_compact_480 = Double_Reverse_Seed37_Compact_432 +
+  options [document = false, quick_and_dirty = false]
+  theories Double_Reverse_Seed37_Compact_480
