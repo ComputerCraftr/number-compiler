@@ -56,6 +56,22 @@ The all-carry border check also closed on 3rev8, 5rev16 and 5rev12 at
 depths 4, 4 and 1. Their border periods were 6, 4 and 8. This finite Python
 check does not prove interior periodicity or add a public family.
 
+## Rational cuts and ring reuse — 2026-12-29
+
+The phase reader can now reserve a whole period while reversing a shorter
+physical cut (`072d5ee47`). In decimal, three digits of 1/101 supply
+`009` for reversal, while the fourth authenticates the period `0099`.
+The cut must still cover the transient. A zero remainder at its last
+digit certifies termination (`6edd551b0`). The phase change passed 199
+focused, 117 scoped and 14 installed checks across the two wheel variants.
+The 64 coprime geometries exercise finite cuts. Arbitrary-horizon powering
+requires a separate return proof.
+
+The packed ring reuses a carry action within a certified phase
+(`30faa60bd`). The cropped H window tests at `98f94d07a` check both
+fringes, since matching the interior motif alone cannot fix a boundary
+digit.
+
 ## Established results
 
 These routes retain source, budget and ordered-seam checks; unsupported demands

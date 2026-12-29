@@ -42,6 +42,15 @@ quantified successor premises were discharged (`1950c256a` through
 does not retire the still-tracked `round_witness.ML` or establish a broader
 Comma production closure.
 
+## Four-digit rail coverage — 2026-12-29
+
+The nine rail checks at `8a018288b` compared both laps with the pinned
+five-digit relations. Joining adjacent four-digit windows recovered every
+row for five of the six seed and cut combinations. Seed37 split at step
+1,546 on the second lap. Its proof still needs the fifth digit to preserve
+that correlation. These executable checks leave the full Isabelle lap and
+AFP review open.
+
 ## Established results
 
 These theorems hold under their stated source, phase, crop and budget premises.

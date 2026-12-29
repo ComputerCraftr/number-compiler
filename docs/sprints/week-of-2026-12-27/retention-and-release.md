@@ -52,6 +52,14 @@ then the qualified range tip. This records the Python configuration cutover,
 not native preset parity: the C/C++ preset migration still needs its own
 coverage and qualification.
 
+## Shared native quality checks — 2026-12-29
+
+The shared LLVM 80-column profile replaced the three local Clang
+configuration files at `b693e9350`. The scoped receipt through
+`f0b2cb5d7` binds Verified Tooling `49705fb46` to 49 translation units
+and 82 headers across 271 jobs. It records 78 source, 95 scoped and 188
+installed checks. Full release acceptance remains separate.
+
 ## Established results
 
 A historical retirement result is non-acceptance evidence. Preserve designated
