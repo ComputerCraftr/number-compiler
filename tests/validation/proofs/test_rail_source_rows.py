@@ -217,6 +217,7 @@ def test_witness_reader_rejects_changed_order_length_ids_and_prefix() -> None:
     entry = [row[0] for row in rows[:half]]
     image = [row[0] for row in rows[half:-1]]
     prefix = rows[-1][0]
+    prefix_target = rows[-1][1]
 
     def mutate(part: str, old: object, new: object) -> str:
         import json
@@ -243,9 +244,14 @@ def test_witness_reader_rejects_changed_order_length_ids_and_prefix() -> None:
     reordered = deepcopy(anchor)
     reordered[0], reordered[1] = reordered[1], reordered[0]
     changed_prefix = [0] if prefix != [0] else [1]
+    changed_target = [0] if prefix_target != [0] else [1]
+    changed_image = deepcopy(image)
+    changed_image[0] = [0] if image[0] != [0] else [1]
     for changed in (
         mutate("anchor", anchor, reordered),
         mutate("prefix_source", prefix, changed_prefix),
+        mutate("prefix_target", prefix_target, changed_target),
+        mutate("image", image, changed_image),
     ):
         with pytest.raises(ValueError, match="source witness mismatch"):
             _require_witness(changed, 196, 151, words, rows)
@@ -253,3 +259,9 @@ def test_witness_reader_rejects_changed_order_length_ids_and_prefix() -> None:
     invalid[0] = [len(words)]
     with pytest.raises(ValueError, match="invalid witness IDs"):
         _read_witness(mutate("entry", entry, invalid), 196, 151)
+
+    for bad_ids in ([1, 0], [0, 0], [True], [-1]):
+        invalid = deepcopy(entry)
+        invalid[0] = list(bad_ids)
+        with pytest.raises(ValueError, match="invalid witness"):
+            _read_witness(mutate("entry", entry, invalid), 196, 151)
