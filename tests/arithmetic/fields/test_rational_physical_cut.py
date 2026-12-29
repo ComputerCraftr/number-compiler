@@ -6,6 +6,7 @@ import pytest
 
 from number_compiler.arithmetic.carry.h_work_meter import HWorkMeter
 from number_compiler.arithmetic.contracts.block_effect import BlockContextBudgetExceeded
+from number_compiler.arithmetic.fields import radix_factors
 from number_compiler.arithmetic.fields import rational_physical_cut as physical
 from number_compiler.arithmetic.fields.certified_cf_interval import (
     CFReadoutBudget,
@@ -77,13 +78,24 @@ def test_zero_coefficient_demand_uses_no_issuer_or_source_digits() -> None:
 def test_budget_refusal_precedes_denominator_split(
     monkeypatch: pytest.MonkeyPatch, state: bool
 ) -> None:
-    def unexpected_split(denominator: int, radix: int) -> tuple[int, int]:
-        pytest.fail(f"factored {denominator} in base {radix} before admission")
+    calls: list[tuple[int, int]] = []
+    split = radix_factors.radix_factors
 
-    monkeypatch.setattr(physical, "radix_factors", unexpected_split)
+    def observed_split(denominator: int, radix: int) -> tuple[int, int]:
+        calls.append((denominator, radix))
+        return split(denominator, radix)
+
+    monkeypatch.setattr(radix_factors, "radix_factors", observed_split)
     meter = HWorkMeter(10**9 if state else 0)
     with pytest.raises(BudgetExhausted if state else BlockContextBudgetExceeded):
         physical.rational_physical_cut(
             Fraction(1, 6), 10, 2, 3, meter, max_state_bits=1 if state else 4096
         )
-    assert meter.used == 0
+    assert meter.used == 0 and calls == []
+
+    # Prove that the probe observes the real issuer on a funded request.
+    result = physical.rational_physical_cut(
+        Fraction(1, 6), 10, 2, 3, HWorkMeter(10**9), max_state_bits=4096
+    )
+    assert calls == [(6, 10)]
+    assert (result.preperiod, result.tail_denominator) == (1, 3)
