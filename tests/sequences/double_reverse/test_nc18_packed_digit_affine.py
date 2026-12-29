@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from itertools import product
 
 import pytest
@@ -225,3 +226,71 @@ def test_certified_periodic_evolution_matches_literal_ring_steps() -> None:
                 assert action.action.apply(action.initial_digit % 5) == (
                     action.result_digit % 5
                 )
+
+
+def test_periodic_lineage_reuses_only_matching_source_phase(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.sequences.double_reverse import temporal_packed_ring as ring
+
+    with DoubleReverseTerm(196, 32, max_state_bits=16384) as term:
+        engine = term.temporal_engine
+        motif = (1, 2, 3)
+        positions = (0, 3, 1, 4)
+        expected = {}
+        for position in positions:
+            item = periodic_evolve(engine, motif, 64, (position,))
+            assert item is not None
+            expected[position] = item[1][position]
+        calls: list[int] = []
+        original = ring._periodic_lineage_action
+
+        def capture(
+            states: list[tuple[int, ...]],
+            cycle_start: int,
+            cycle_length: int,
+            steps: int,
+            position: int,
+            *,
+            on_carry_ports: Callable[[int], None],
+            on_motif_cell: Callable[[], None],
+        ) -> DigitCarryAffine:
+            calls.append(position)
+            return original(
+                states,
+                cycle_start,
+                cycle_length,
+                steps,
+                position,
+                on_carry_ports=on_carry_ports,
+                on_motif_cell=on_motif_cell,
+            )
+
+        monkeypatch.setattr(ring, "_periodic_lineage_action", capture)
+        before = engine.ledger.inventory_owner(engine.scratch_owner)
+        combined = periodic_evolve(engine, motif, 64, positions)
+        after = engine.ledger.inventory_owner(engine.scratch_owner)
+        assert combined is not None and combined[1] == expected
+        assert calls == [0, 1]
+        assert (before.entries, before.nodes) == (after.entries, after.nodes)
+
+
+def test_periodic_lineage_releases_phase_ledger_on_budget_refusal(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from number_compiler.arithmetic.contracts.block_effect import (
+        BlockContextBudgetExceeded,
+    )
+    from number_compiler.sequences.double_reverse import temporal_packed_ring as ring
+
+    with DoubleReverseTerm(196, 32, max_state_bits=16384) as term:
+        engine = term.temporal_engine
+        before = engine.ledger.inventory_owner(engine.scratch_owner)
+
+        def refuse(*_args: object, **_kwargs: object) -> DigitCarryAffine:
+            raise BlockContextBudgetExceeded("unfunded lineage")
+
+        monkeypatch.setattr(ring, "_periodic_lineage_action", refuse)
+        assert periodic_evolve(engine, (1, 2, 3), 64, (0, 3)) is None
+        after = engine.ledger.inventory_owner(engine.scratch_owner)
+        assert (before.entries, before.nodes) == (after.entries, after.nodes)

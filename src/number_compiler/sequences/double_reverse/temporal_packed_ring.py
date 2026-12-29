@@ -252,17 +252,28 @@ def periodic_evolve(
     def actions_for(
         final_state: tuple[int, ...], cycle_start: int, cycle_length: int
     ) -> dict[int, RingDigitAction]:
+        nonlocal charged
         actions: dict[int, RingDigitAction] = {}
+        by_phase: dict[int, DigitCarryAffine] = {}
         for position in positions:
-            action = _periodic_lineage_action(
-                states,
-                cycle_start,
-                cycle_length,
-                steps,
-                position,
-                on_carry_ports=record_carry_ports,
-                on_motif_cell=record_motif_cell,
-            )
+            phase = position % len(motif)
+            action = by_phase.get(phase)
+            if action is None:
+                # This reuse is local to this certified source and time span.
+                # Both the temporal row and every directed port depend only
+                # on the position modulo the authenticated spatial period.
+                engine.ledger.reserve(engine.scratch_owner, entries=1, nodes=1)
+                charged += 1
+                action = _periodic_lineage_action(
+                    states,
+                    cycle_start,
+                    cycle_length,
+                    steps,
+                    position,
+                    on_carry_ports=record_carry_ports,
+                    on_motif_cell=record_motif_cell,
+                )
+                by_phase[phase] = action
             initial_digit = motif[(position + steps) % len(motif)]
             result_digit = final_state[position % len(motif)]
             if action.apply(initial_digit % 5) != result_digit % 5:
