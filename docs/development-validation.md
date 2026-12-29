@@ -513,6 +513,13 @@ before claiming a bijection. For a marked real, bind the backward source,
 width convention and proved horizon before reading digits. Continued fraction
 readout may emit a coefficient only when the entire source bracket agrees.
 
+Set `NUMBER_COMPILER_EXPERIMENTAL_MARKED_NATIVE=1` to cross-check eligible
+finite and marked cuts with the installed fixed-width kernel. Each eligible
+step reserves extra work before loading or calling the kernel, including
+when the pure wheel has no extension. A mismatch fails the request. The
+normal route needs no native module. Test both wheels with
+`tests/validation/reversal/test_installed_marked_native.py`.
+
 Tests follow the mathematical or runtime owner. Migration records must map moved
 assertions and proof claims to their retained owner. Directory relocation cannot
 turn an existing failed constructor gate into a pass or make an audit theorem a

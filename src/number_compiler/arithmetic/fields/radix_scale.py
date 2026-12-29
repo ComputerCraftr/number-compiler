@@ -1,6 +1,8 @@
 """Bounded product and integral power for exact radix-marked sources."""
 
+import os
 from collections.abc import Callable, Iterable
+from functools import cache
 
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 from number_compiler.arithmetic.fields.radix import (
@@ -72,17 +74,40 @@ def reverse_fixed(value: int, radix: int, width: int) -> int:
 
 
 def _marked_step(
-    value: int, radix: int, multiplier: int, cut: int, scale: int, bits: int
+    value: int,
+    radix: int,
+    multiplier: int,
+    cut: int,
+    scale: int,
+    bits: int,
+    charge: Callable[[int], None],
+    proposal: Callable[[], object] | None,
 ) -> tuple[int, int]:
     """Measure the integer part before reversing the entire marked word."""
     whole = value // scale
     width = radix_width(whole, radix) if whole else 0
-    return scale_product(
+    expected = scale_product(
         multiplier,
         reverse_fixed(value, radix, width + cut),
         bits,
         label="marked reversal",
-    ), width
+    )
+    places = width + cut
+    if (
+        proposal is not None
+        and value.bit_length() <= 63
+        and places * radix.bit_length() + multiplier.bit_length() <= 63
+    ):
+        # Bind the bounded proposal to this exact source and reserve its work
+        # before loading an optional native module.
+        charge(8 * (places + 1) * 64**2)
+        action = proposal()
+        if callable(action):
+            result: object = action(value, radix, multiplier, places)
+            if type(result) is not int or result != expected:
+                raise ValueError("native marked action differs from checked source")
+            return result, width
+    return expected, width
 
 
 def marked_action(
@@ -105,7 +130,20 @@ def marked_action(
     if ticks > 2:
         charge(ticks.bit_length() ** 2)
     scale = radix_scale(radix, cut, bits)
-    value, source_width = _marked_step(prefix, radix, multiplier, cut, scale, bits)
+    proposal = None
+    if os.environ.get("NUMBER_COMPILER_EXPERIMENTAL_MARKED_NATIVE") == "1":
+
+        @cache
+        def load_step() -> object:
+            from number_compiler.kernels import reflected_multiply_module
+
+            return getattr(reflected_multiply_module(), "marked_fixed_step", None)
+
+        proposal = load_step
+
+    value, source_width = _marked_step(
+        prefix, radix, multiplier, cut, scale, bits, charge, proposal
+    )
     whole = value // scale
     first_width = radix_width(whole, radix) if whole else 0
     anchor, span, distance = value, 1, 0
@@ -117,7 +155,9 @@ def marked_action(
             charge(8 * (size + 1) ** 3 + ticks.bit_length() ** 2)
             if size > bits:
                 raise BudgetExhausted("marked reversal exceeds state budget")
-        value, _ = _marked_step(value, radix, multiplier, cut, scale, bits)
+        value, _ = _marked_step(
+            value, radix, multiplier, cut, scale, bits, charge, proposal
+        )
         remaining -= 1
         distance += 1
         if value == anchor:

@@ -8,12 +8,66 @@
 #include <Python.h>
 #include <bit>
 #include <cstddef>
+#include <limits>
 #include <new>
 #include <span>
 #include <string>
 #include <utility>
 
 namespace checked_radix_window_binding {
+// One explicitly fixed-width reversal. The caller authenticates the source,
+// marker, work and state limits; this entry checks its own machine bounds.
+inline PyObject *marked_fixed_step(PyObject * /*unused*/, PyObject *args) {
+    PyObject *value_object = nullptr;
+    PyObject *base_object = nullptr;
+    PyObject *factor_object = nullptr;
+    PyObject *width_object = nullptr;
+    if (PyArg_ParseTuple(args, "OOOO:marked_fixed_step", &value_object,
+                         &base_object, &factor_object, &width_object) == 0) {
+        return nullptr;
+    }
+    if (!PyLong_CheckExact(value_object) || !PyLong_CheckExact(base_object) ||
+        !PyLong_CheckExact(factor_object) || !PyLong_CheckExact(width_object)) {
+        PyErr_SetString(PyExc_TypeError,
+                        "marked inputs must be exact integers");
+        return nullptr;
+    }
+    const auto value = PyLong_AsUnsignedLongLong(value_object);
+    if (PyErr_Occurred() != nullptr) {
+        return nullptr;
+    }
+    const auto radix = PyLong_AsLong(base_object);
+    const auto multiplier = PyLong_AsLong(factor_object);
+    const auto width = PyLong_AsLong(width_object);
+    if (PyErr_Occurred() != nullptr) {
+        return nullptr;
+    }
+    if (radix < 2 || radix > 16 || multiplier < 2 || multiplier >= radix ||
+        width < 1 || width > 63) {
+        PyErr_SetString(PyExc_ValueError, "invalid marked fixed geometry");
+        return nullptr;
+    }
+    constexpr auto limit = std::numeric_limits<unsigned long long>::max();
+    auto remaining = value;
+    unsigned long long reversed = 0;
+    const auto base = static_cast<unsigned long long>(radix);
+    for (long position = 0; position < width; ++position) {
+        const auto digit = remaining % base;
+        remaining /= base;
+        if (reversed > (limit - digit) / base) {
+            PyErr_SetString(PyExc_OverflowError, "marked reversal overflow");
+            return nullptr;
+        }
+        reversed = (reversed * base) + digit;
+    }
+    const auto factor = static_cast<unsigned long long>(multiplier);
+    if (remaining != 0 || reversed > limit / factor) {
+        PyErr_SetString(PyExc_OverflowError, "marked source exceeds its width");
+        return nullptr;
+    }
+    return PyLong_FromUnsignedLongLong(reversed * factor);
+}
+
 inline PyObject *
 emit(number_compiler::native::certified_pi::Word word, long radix,
      long multiplier, long width, unsigned source_cost = 0,
