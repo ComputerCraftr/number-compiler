@@ -182,6 +182,16 @@ def dispatch_turn(request: dict[str, object]) -> tuple[dict[str, object], int]:
     def forward(number: int, _frame: object) -> None:
         cancel(number, "scheduler interrupted without a confirmed receipt")
 
+    def check_deadline() -> None:
+        now = time.monotonic()
+        if cancellation is None and now >= deadline:
+            cancel(
+                signal.SIGTERM,
+                "scheduler deadline expired without a confirmed receipt",
+            )
+        if cancellation is not None and now >= cancellation:
+            raise TimeoutError(f"{failure}; scheduler ownership remains unresolved")
+
     data = bytearray()
     try:
         for number in (signal.SIGINT, signal.SIGTERM):
@@ -197,16 +207,7 @@ def dispatch_turn(request: dict[str, object]) -> tuple[dict[str, object], int]:
             selector.register(child.stdin, selectors.EVENT_WRITE)
             selector.register(child.stdout, selectors.EVENT_READ)
             while selector.get_map():
-                now = time.monotonic()
-                if cancellation is None and now >= deadline:
-                    cancel(
-                        signal.SIGTERM,
-                        "scheduler deadline expired without a confirmed receipt",
-                    )
-                if cancellation is not None and now >= cancellation:
-                    raise TimeoutError(
-                        f"{failure}; scheduler ownership remains unresolved"
-                    )
+                check_deadline()
                 for key, _ in selector.select(0.1):
                     if key.fileobj is child.stdin:
                         try:
@@ -227,16 +228,7 @@ def dispatch_turn(request: dict[str, object]) -> tuple[dict[str, object], int]:
                                 selector.unregister(child.stdout)
             # EOF does not prove the scheduler itself has exited.
             while child.poll() is None:
-                now = time.monotonic()
-                if cancellation is None and now >= deadline:
-                    cancel(
-                        signal.SIGTERM,
-                        "scheduler deadline expired without a confirmed receipt",
-                    )
-                if cancellation is not None and now >= cancellation:
-                    raise TimeoutError(
-                        f"{failure}; scheduler ownership remains unresolved"
-                    )
+                check_deadline()
                 time.sleep(0.05)
         code = child.wait()
         if failure == "scheduler receipt too large":
