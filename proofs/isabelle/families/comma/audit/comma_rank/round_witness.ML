@@ -327,15 +327,17 @@ struct
       (* Proof normalization keeps the semantic predicates opaque. It can only
          rewrite certified payload equations and concrete record selectors.
          The canonical control projection additionally needs tuple elimination
-         and natural subtraction for the crossing inspection unit. *)
+         and a separate scalar conversion for the crossing inspection unit. *)
       val proof_ctxt = put_simpset HOL_basic_ss ctxt |> Simplifier.add_simps
         @{thms simp_thms prod.case comma_weighted_germ.select_convs
           comma_weight_expression.select_convs comma_terminal_payload.select_convs
           comma_weighted_germ_then_source comma_germ_then_target comma_germ_then_controls
           comma_round_germ_control_def comma_round_inspection_units.simps
-          add_0_left add_0_right numeral_plus_numeral add_numeral_special
-          diff_nat_numeral nat_numeral_diff_1 diff_zero arith_simps
-          nat_0 nat_1 nat_numeral nat_neg_numeral}
+          add_0_left add_0_right numeral_plus_numeral add_numeral_special}
+      (* Only the first component of the result is a closed count. Keep
+         position and event syntax unchanged for exact occurrence checks. *)
+      val count_conversion = Conv.fun_conv (Conv.arg_conv
+        (Simplifier.rewrite (Comma_Entry_Arithmetic.natural_context ctxt)))
       fun normalize_payload rules facts term =
         (normalization_calls := !normalization_calls + 1;
          certify (measured normalization_elapsed
@@ -565,8 +567,9 @@ struct
           val projection = Drule.infer_instantiate ctxt
             [(("r", 0), Thm.cterm_of ctxt r)] @{thm comma_round_germ_control_refines}
           val control = compose projection [admission]
-          val equation = certify (normalize_numeral_fact
-            (normalize_proof [canonical] control) RS @{thm sym})
+          val projected = normalize_proof [canonical] control RS @{thm sym}
+          val equation = certify (Conv.fconv_rule
+            (Conv.arg_conv (Conv.arg_conv count_conversion)) projected)
           val _ = if Thm.term_of (Thm.lhs_of (equation RS @{thm eq_reflection})) aconv
               (@{term comma_round_close} $ r $ source) then ()
             else error "Weighted round lost its exact occurrence binding"
