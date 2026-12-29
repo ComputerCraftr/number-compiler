@@ -748,9 +748,6 @@ struct
           val _ = require_generation ()
           val _ = observation_exports := !observation_exports + 1
         in result end
-      fun observe_source phase source = measured observation_elapsed
-        (observe_source_inner phase) source
-
       (* Only legacy control-equation consumers request this conversion.
          Rank consumers keep the weighted constructor's observation theorem. *)
       fun observe_control_source phase source = measured observation_elapsed (fn () =>
@@ -835,8 +832,8 @@ struct
          short_key_reductions = !short_keys, power_invocations = power_invocations (),
          short_key_milliseconds = Time.toMilliseconds (!key_elapsed),
          composition_milliseconds = Time.toMilliseconds (!composition_elapsed)})
-    in {source=close_source, observe=observe_source,
-      control=observe_control_source, decade=observe_decade, stats=stats} end
+    in {source=close_source, control=observe_control_source,
+      decade=observe_decade, stats=stats} end
 
   fun make_source_owned ctxt authority =
     let val engine = make_engine_owned ctxt authority
@@ -845,15 +842,6 @@ struct
   fun make_observer_source_owned ctxt authority =
     let val engine = make_engine_owned ctxt authority
     in (#control engine, #stats engine) end
-
-  fun make_round_observation_owned ctxt authority =
-    let val engine = make_engine_owned ctxt authority
-    in (fn phase => fn offset => #observation
-      (#observe engine phase (entry 1 0 offset)), #stats engine) end
-
-  fun make_observer_owned ctxt authority =
-    let val (observe, stats) = make_observer_source_owned ctxt authority
-    in (fn phase => fn offset => #equation (observe phase (entry 1 0 offset)), stats) end
 
   fun make_decade_observation_owned ctxt authority =
     let val engine = make_engine_owned ctxt authority
