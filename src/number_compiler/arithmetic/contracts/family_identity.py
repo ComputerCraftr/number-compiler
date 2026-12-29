@@ -9,6 +9,7 @@ class FamilyId(StrEnum):
     """Stable family identity; serialized values are CLI and packet spellings."""
 
     REVERSE_ADD = "reverse-add"
+    COPRIME_REVERSE_CUT = "coprime-reverse-cut"
     DOUBLE_REVERSE = "2rev10"
     FIVE_REVERSE = "5rev10"
     TWO_REVERSE_SIX = "2rev6"

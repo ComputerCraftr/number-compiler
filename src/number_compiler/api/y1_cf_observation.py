@@ -79,6 +79,8 @@ class RationalCutCFRequest:
     max_work: int
     presentation: PresentationOptions
     family: FamilyId = FamilyId.DOUBLE_REVERSE
+    radix: int | None = None
+    multiplier: int | None = None
 
     def __post_init__(self) -> None:
         if type(self.source) is not Fraction or self.source < 0:
@@ -115,7 +117,7 @@ class RationalCutCFRequest:
             raise BudgetExhausted(
                 "physical CF source and coefficient demand exceed --max-output-bits"
             )
-        radix, _ = _multiply_family(self.family)
+        radix, _ = _multiply_family(self.family, self.radix, self.multiplier)
         if (
             self.source.numerator % self.source.denominator == 0
             or gcd(self.source.denominator, radix) != 1
@@ -133,7 +135,9 @@ class RationalCutCFRequest:
             )
 
 
-def _multiply_family(family: FamilyId) -> tuple[int, int]:
+def _multiply_family(
+    family: FamilyId, radix: int | None = None, multiplier: int | None = None
+) -> tuple[int, int]:
     """Resolve geometry from the registered multiply query, not a CLI argument."""
     from number_compiler.api.family_registry import family_spec
 
@@ -141,8 +145,18 @@ def _multiply_family(family: FamilyId) -> tuple[int, int]:
         raise ValueError("physical CF requires a registered multiply family")
     spec = family_spec(family)
     query = spec.query_type
-    radix = getattr(query, "radix", None)
-    multiplier = getattr(query, "multiplier", None)
+    if family is FamilyId.COPRIME_REVERSE_CUT:
+        from number_compiler.arithmetic.contracts.coprime_radix import CoprimeRadix
+
+        geometry = CoprimeRadix(
+            require_integer(radix, "radix"), require_integer(multiplier, "multiplier")
+        )
+        radix, multiplier = geometry.radix, geometry.multiplier
+    else:
+        if radix is not None or multiplier is not None:
+            raise ValueError("fixed multiply family cannot override its geometry")
+        radix = getattr(query, "radix", None)
+        multiplier = getattr(query, "multiplier", None)
     if (
         ObservationId.ARITHMETIC_CONTINUED_FRACTION not in spec.nth_info
         or type(radix) is not int
@@ -237,10 +251,10 @@ def _cf_arguments(
 def _rational_cut_cf_request(
     args: argparse.Namespace, bounded_index: Callable[[str, int], int], family: FamilyId
 ) -> RationalCutCFRequest:
-    _check_cf_flags(
-        args,
-        frozenset({"continued_fraction_physical_cut", "continued_fraction_max_work"}),
-    )
+    extra = {"continued_fraction_physical_cut", "continued_fraction_max_work"}
+    if family is FamilyId.COPRIME_REVERSE_CUT:
+        extra.update({"radix", "multiplier"})
+    _check_cf_flags(args, frozenset(extra))
     common = _cf_arguments(
         args,
         bounded_index,
@@ -260,6 +274,8 @@ def _rational_cut_cf_request(
         args.continued_fraction_max_work,
         common.presentation,
         family,
+        args.radix if family is FamilyId.COPRIME_REVERSE_CUT else None,
+        args.multiplier if family is FamilyId.COPRIME_REVERSE_CUT else None,
     )
 
 
@@ -271,7 +287,9 @@ def execute_rational_cut_cf(request: RationalCutCFRequest) -> int:
     )
 
     budget = CFReadoutBudget(request.max_source_digits, request.max_coefficients)
-    radix, multiplier = _multiply_family(request.family)
+    radix, multiplier = _multiply_family(
+        request.family, request.radix, request.multiplier
+    )
     source = _RecordedRationalCut(
         PairedRationalCFSource(
             request.source,
@@ -298,6 +316,11 @@ def execute_rational_cut_cf(request: RationalCutCFRequest) -> int:
                 "denominator": request.source.denominator,
             },
             "topology": "finite_radix_cut_phase",
+            **(
+                {"radix": radix, "multiplier": multiplier}
+                if request.family is FamilyId.COPRIME_REVERSE_CUT
+                else {}
+            ),
             "cut": request.cut,
             "phase": None if issued is None else issued.first.phase,
             "first_width": None if issued is None else issued.first.first_width,

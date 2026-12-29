@@ -314,8 +314,32 @@ class TwoReverseFourteenTermQuery(_EvenReverseTermQuery):
     multiplier: ClassVar[int] = 2
 
 
+@dataclass(frozen=True, slots=True)
+class CoprimeReverseCutQuery:
+    """Capability descriptor; scalar terms are not admitted by this owner."""
+
+    index: int
+    seed: int = field(kw_only=True)
+    radix: int = field(kw_only=True)
+    multiplier: int = field(kw_only=True)
+    max_steps: int = 4096
+    max_state_bits: int = 4096
+    family: ClassVar[FamilyId] = FamilyId.COPRIME_REVERSE_CUT
+    selector: ClassVar[SelectorId] = SelectorId.NTH
+
+    def __post_init__(self) -> None:
+        from number_compiler.arithmetic.contracts.coprime_radix import CoprimeRadix
+
+        require_query_integer(self.index, "index", 0)
+        require_query_integer(self.seed, "seed", 0)
+        CoprimeRadix(self.radix, self.multiplier)
+        require_query_integer(self.max_steps, "max_steps", 0)
+        require_query_integer(self.max_state_bits, "max_state_bits", 1)
+
+
 TermQuery: TypeAlias = (
-    ReverseAddTermQuery
+    CoprimeReverseCutQuery
+    | ReverseAddTermQuery
     | DoubleReverseTermQuery
     | FiveReverseTermQuery
     | TwoReverseSixTermQuery
@@ -412,6 +436,7 @@ ExecutionQuery: TypeAlias = (
 )
 
 _TERM_QUERY_TYPES = (
+    CoprimeReverseCutQuery,
     ReverseAddTermQuery,
     DoubleReverseTermQuery,
     FiveReverseTermQuery,
@@ -442,6 +467,7 @@ __all__ = [
     "CollatzEventQuery",
     "CollatzTermQuery",
     "CommaTermQuery",
+    "CoprimeReverseCutQuery",
     "DoubleReverseTermQuery",
     "ExecutionQuery",
     "FermatTermQuery",

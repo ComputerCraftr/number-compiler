@@ -37,13 +37,22 @@ def run(n: int, count: int, *extra: str) -> tuple[int, dict[str, Any]]:
 
 
 def run_physical(
-    seed: str, cut: int, work: int, family: str = "2rev10"
+    seed: str,
+    cut: int,
+    work: int,
+    family: str = "2rev10",
+    geometry: tuple[int, int] | None = None,
 ) -> tuple[int, dict[str, Any]]:
     output = StringIO()
     with redirect_stdout(output), redirect_stderr(StringIO()):
         status = main(
             [
                 family,
+                *(
+                    []
+                    if geometry is None
+                    else ["--radix", str(geometry[0]), "--multiplier", str(geometry[1])]
+                ),
                 "--seed",
                 seed,
                 "--nth",
@@ -136,6 +145,34 @@ def main_fixture() -> None:
             status, packet = run_physical(seed, 12, 1, family)
             assert status == 2 and packet["status"] == "budget_exhausted"
             source.assert_not_called()
+    for radix, multiplier, seed, coefficient in (
+        (10, 3, "1/7", 9),
+        (8, 3, "1/5", 10),
+        (16, 3, "2/5", 6),
+        (12, 5, "1/5", 53),
+        (5, 2, "1/3", 4),
+    ):
+        status, packet = run_physical(
+            seed, 12, 1_000_000_000, "coprime-reverse-cut", (radix, multiplier)
+        )
+        info = packet["info"]["arithmetic.continued-fraction"]
+        assert status == 0 and info["coefficients"] == [coefficient]
+        assert (info["radix"], info["multiplier"]) == (radix, multiplier)
+        with patch(
+            "number_compiler.arithmetic.fields.backward_radix.paired_rational_radix_source"
+        ) as source:
+            status, packet = run_physical(
+                seed, 12, 1, "coprime-reverse-cut", (radix, multiplier)
+            )
+            assert status == 2 and packet["status"] == "budget_exhausted"
+            source.assert_not_called()
+    status, packet = run_physical(
+        "4/3", 6, 1_000_000_000, "coprime-reverse-cut", (10, 3)
+    )
+    info = packet["info"]["arithmetic.continued-fraction"]
+    assert (
+        status == 3 and info["endpoint_side"] == "upper" and info["coefficients"] == []
+    )
     partial_status, partial_packet = run_physical("4/3", 1, 1_000_000_000)
     partial = partial_packet["info"]["arithmetic.continued-fraction"]
     assert (

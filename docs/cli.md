@@ -268,6 +268,18 @@ also apply. `first_side` records whether the first physical cut approaches
 its phase limit from below, above, or exactly. An unresolved marker, width or
 CF boundary stops the query rather than selecting a different topology.
 
+For a finite cut in another coprime geometry, use the single shared entry:
+
+```sh
+number-compiler coprime-reverse-cut --seed 1/7 --radix 10 --multiplier 3 --nth 2 --no-value --info arithmetic.continued-fraction --continued-fraction-physical-cut 12 --continued-fraction-source-digits 12 --continued-fraction-coefficients 1 --continued-fraction-max-work 1000000000 --format json
+```
+
+This entry admits `2 <= multiplier < radix <= 16` with coprime multiplier
+and radix. The same pure-period, width, source and work guards apply; the output
+records the radix, multiplier and authenticated endpoint side. It supplies only
+this finite two-tick physical observation, not arbitrary terms or an infinite
+reversal orbit. Unsupported or unresolved sources are refused.
+
 ## Exact nth-root `2rev10` seeds
 
 Use `root(degree,radicand)` with an exact nonnegative integer or fraction.
@@ -1071,6 +1083,7 @@ The ordinary `temporal.open-ring` demand retains its 32-F-step limit.
 | Family | Index unit | Parameters | Term information | Event information |
 | --- | --- | --- | --- | --- |
 | `reverse-add` | `iterations` | `--seed`, `--base` | `temporal`, `metrics`, `temporal.scc`, `spatial.mirror`, `spatial.carry-gram`, `temporal.macro`, `temporal.matrix`, `arithmetic.hasse`, `arithmetic.modular`, `temporal.accumulator`, `temporal.mirrored-diagonal`, `temporal.open-ring`, `temporal.closed-form`, `temporal.stencil`, `spatial.bank-morphism`, `temporal.matrix.trace` | — |
+| `coprime-reverse-cut` | `iterations` | `--seed`, `--radix`, `--multiplier` | `arithmetic.continued-fraction` | — |
 | `2rev6` | `iterations` | `--seed` | `metrics`, `arithmetic.continued-fraction` | — |
 | `3rev6` | `iterations` | `--seed` | `metrics`, `arithmetic.continued-fraction` | — |
 | `2rev14` | `iterations` | `--seed` | `metrics`, `arithmetic.continued-fraction` | — |

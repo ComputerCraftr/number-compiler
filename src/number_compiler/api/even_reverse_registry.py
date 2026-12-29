@@ -16,6 +16,7 @@ from number_compiler.api.observation_types import (
     ObservationId,
 )
 from number_compiler.api.query_types import (
+    CoprimeReverseCutQuery,
     ThreeReverseSixTermQuery,
     TwoReverseFourteenTermQuery,
     TwoReverseSixTermQuery,
@@ -62,4 +63,26 @@ def specs() -> tuple[FamilySpec, FamilySpec, FamilySpec]:
         make(TwoReverseSixTermQuery),
         make(ThreeReverseSixTermQuery),
         make(TwoReverseFourteenTermQuery),
+    )
+
+
+def coprime_cut_spec() -> FamilySpec:
+    """Register one finite source-cut capability, not arbitrary scalar terms."""
+    return FamilySpec(
+        FamilyCapability(
+            IndexUnit.ITERATIONS,
+            ("seed", "radix", "multiplier"),
+            (ObservationId.ARITHMETIC_CONTINUED_FRACTION,),
+        ),
+        CoprimeReverseCutQuery,
+        AdapterBinding("number_compiler.api.projections.coprime_cut", "project"),
+        ObservationAdapterBinding(
+            "number_compiler.api.observation_adapters",
+            "prepare_noop",
+            "admit_noop",
+            "observe_noop",
+        ),
+        description="Finite two-tick physical rational cut only; arbitrary terms are not admitted.",
+        term_observation=ObservationValueBinding(InformationOptions),
+        observer_options=(*PHYSICAL_CF_OPTIONS, MULTIPLY_SEED),
     )

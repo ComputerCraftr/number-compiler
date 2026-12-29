@@ -511,6 +511,8 @@ def parse_request(
             )
         ):
             return y1_cf_request(args, bounded_index, demanded_family)
+        if demanded_family is FamilyId.COPRIME_REVERSE_CUT:
+            raise ValueError("coprime-reverse-cut requires an explicit physical CF cut")
         args._admitted_nth = admit_marked_tick(args, demanded_family, bounded_index)
         if demanded_family is FamilyId.XOR2REV8 or demanded_family is FamilyId.XOR3REV8:
             normalize_xor_ordinary_seed(args)
