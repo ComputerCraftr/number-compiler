@@ -23,8 +23,8 @@ PHYSICAL_CF_OPTIONS = (
             None,
             (ObservationId.ARITHMETIC_CONTINUED_FRACTION,),
             value_kind=OptionValueKind.CHOICE,
-            choices=("finite",),
-            help="use fixed fractional width for both steps of a finite rational cut",
+            choices=("finite", "marked"),
+            help="fix both fractional widths for rational (finite) or certified real (marked) cuts",
         ),
     ),
     *(

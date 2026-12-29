@@ -1,16 +1,22 @@
-"""Exact finite marked cuts of quadratic forward sources, not backward streams."""
+"""Exact finite marked cuts of certified forward sources, not backward streams."""
 
 from dataclasses import dataclass
 from fractions import Fraction
+from math import isqrt
 
 from number_compiler.arithmetic.carry.h_work_meter import HWorkMeter
 from number_compiler.arithmetic.contracts.input_validation import require_integer
 from number_compiler.arithmetic.fields.certified_real import (
     AffineRoot,
+    CertifiedReal,
     certified_scaled_floor,
+    source_bits,
 )
-from number_compiler.arithmetic.fields.radix import radix_width, reverse_radix_integer
-from number_compiler.arithmetic.fields.radix_scale import radix_scale, scale_product
+from number_compiler.arithmetic.fields.radix_scale import (
+    marked_pair,
+    radix_scale,
+    scale_product,
+)
 from number_compiler.resources.budget_exhausted import BudgetExhausted
 
 
@@ -28,7 +34,7 @@ class QuadraticPhysicalCut:
 class QuadraticCutCFSource:
     """Issue a singleton bracket for one explicit finite forward-digit cut."""
 
-    radicand: int
+    radicand: int | Fraction | CertifiedReal
     radix: int
     multiplier: int
     cut: int
@@ -37,7 +43,13 @@ class QuadraticCutCFSource:
     issued: QuadraticPhysicalCut | None = None
 
     def __post_init__(self) -> None:
-        require_integer(self.radicand, "quadratic radicand", 1)
+        if isinstance(self.radicand, int):
+            require_integer(self.radicand, "quadratic radicand", 1)
+        elif isinstance(self.radicand, Fraction):
+            if self.radicand <= 0:
+                raise ValueError("marked radicand must be positive")
+        else:
+            source_bits(self.radicand)
         require_integer(self.radix, "radix", 2, 16)
         require_integer(self.multiplier, "multiplier", 2)
         if self.multiplier >= self.radix:
@@ -49,8 +61,15 @@ class QuadraticCutCFSource:
     def bracket(self, source_digits: int) -> tuple[Fraction, Fraction]:
         if source_digits != self.cut:
             raise ValueError("quadratic physical cut differs from source demand")
+        seed = self.radicand
+        if isinstance(seed, int):
+            size = seed.bit_length()
+        elif isinstance(seed, Fraction):
+            size = max(seed.numerator.bit_length(), seed.denominator.bit_length())
+        else:
+            size = 4 * source_bits(seed)
         bits = (
-            self.radicand.bit_length()
+            size
             + 2 * self.cut * self.radix.bit_length()
             + self.multiplier.bit_length()
             + 3
@@ -60,36 +79,28 @@ class QuadraticCutCFSource:
         meter = HWorkMeter(self.max_work)
         # Charge source construction, fixed-width reversal and products up front.
         meter.charge(8 * (self.cut + bits + 1) * (bits + 1) ** 2)
-        source = AffineRoot(0, 1, self.radicand, 1)
-        floor = certified_scaled_floor(
-            source, self.cut, self.max_state_bits, meter.charge, radix=self.radix
-        )
-        scale = radix_scale(
-            self.radix, self.cut, self.max_state_bits, label="quadratic physical cut"
-        )
-        whole = floor // scale
-        if whole == 0:
-            raise ValueError(
-                "quadratic physical cut requires an integer-bearing source"
+        if isinstance(seed, Fraction):
+            # floor(sqrt(n/d)*scale) = isqrt(floor(n*scale^2/d)).
+            scale = radix_scale(self.radix, self.cut, self.max_state_bits)
+            square = scale_product(
+                scale, scale, self.max_state_bits, label="marked root"
             )
-        source_width = radix_width(whole, self.radix, charge_bits=meter.charge)
-        first = scale_product(
-            reverse_radix_integer(floor, self.radix),
-            self.multiplier,
-            self.max_state_bits,
-            label="quadratic first cut",
+            floor = isqrt(
+                scale_product(
+                    seed.numerator, square, self.max_state_bits, label="marked root"
+                )
+                // seed.denominator
+            )
+        else:
+            source = AffineRoot(0, 1, seed, 1) if isinstance(seed, int) else seed
+            floor = certified_scaled_floor(
+                source, self.cut, self.max_state_bits, meter.charge, radix=self.radix
+            )
+        numerator, scale, source_width, first_width = marked_pair(
+            floor, self.radix, self.multiplier, self.cut, self.max_state_bits
         )
-        if first < scale:
+        if isinstance(seed, int) and not first_width:
             raise ValueError("quadratic first cut has no integer marker")
-        first_width = (
-            radix_width(first, self.radix, charge_bits=meter.charge) - self.cut
-        )
-        numerator = scale_product(
-            self.multiplier,
-            reverse_radix_integer(first, self.radix),
-            self.max_state_bits,
-            label="quadratic second cut",
-        )
         result = Fraction(numerator, scale)
         self.issued = QuadraticPhysicalCut(
             result, source_width, first_width, meter.used

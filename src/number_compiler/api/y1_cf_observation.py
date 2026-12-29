@@ -28,6 +28,7 @@ if TYPE_CHECKING:
         CFReadoutBudget,
         GuardedCFInterval,
     )
+    from number_compiler.arithmetic.fields.certified_real import CertifiedReal
     from number_compiler.sequences.double_reverse.radix_window import RootSeed
 
 
@@ -68,9 +69,9 @@ class Y1CFRequest:
 
 @dataclass(frozen=True, slots=True)
 class RationalCutCFRequest:
-    """An explicitly marked rational physical cut, not the canonical term."""
+    """An explicitly marked finite source cut, distinct from the canonical term."""
 
-    source: Fraction | RootSeed
+    source: Fraction | RootSeed | CertifiedReal
     cut: int
     source_digits: int
     coefficients: int
@@ -83,32 +84,49 @@ class RationalCutCFRequest:
     radix: int | None = None
     multiplier: int | None = None
     finite: bool = False
+    marked: bool = False
 
     def __post_init__(self) -> None:
         from number_compiler.sequences.double_reverse.radix_window import RootSeed
 
+        if type(self.marked) is not bool or (
+            self.marked and isinstance(self.source, Fraction)
+        ):
+            raise ValueError("marked cut mode requires a certified real source")
         if type(self.finite) is not bool:
             raise TypeError("finite cut selection must be boolean")
         if self.finite and type(self.source) is not Fraction:
             raise ValueError("finite cut mode requires a rational source")
-        if type(self.source) is Fraction:
-            if self.source < 0:
+        widths: tuple[int, ...]
+        if isinstance(self.source, Fraction):
+            if type(self.source) is not Fraction or self.source < 0:
                 raise ValueError(
                     "physical CF cut requires a nonnegative rational source"
                 )
-            source = self.source
-        elif type(self.source) is RootSeed:
+            widths = (
+                self.source.numerator.bit_length(),
+                self.source.denominator.bit_length(),
+            )
+        elif isinstance(self.source, RootSeed):
             if (
-                type(self.source.degree) is not int
+                type(self.source) is not RootSeed
+                or type(self.source.degree) is not int
                 or self.source.degree != 2
                 or type(self.source.radicand) is not Fraction
-                or self.source.radicand.denominator != 1
+                or (not self.marked and self.source.radicand.denominator != 1)
                 or self.source.radicand <= 0
             ):
                 raise ValueError(
-                    "physical CF cut requires a positive integer square root"
+                    "marked cut requires the square root of a positive rational"
+                    if self.marked
+                    else "physical CF cut requires a positive integer square root"
                 )
-            source = self.source.radicand
+            widths = (
+                self.source.radicand.numerator.bit_length(),
+                self.source.radicand.denominator.bit_length(),
+            )
+        elif self.marked:
+            _, widths = _constant_identity(self.source)
         else:
             raise ValueError("physical CF cut requires a rational or quadratic source")
         require_integer(self.cut, "physical cut", 1)
@@ -129,14 +147,9 @@ class RationalCutCFRequest:
             raise BudgetExhausted("physical CF cut exceeds its budget")
         if self.source_digits != self.cut:
             raise ValueError("physical CF source digits must equal the explicit cut")
-        if (
-            max(source.numerator.bit_length(), source.denominator.bit_length())
-            > self.max_state_bits
-        ):
+        if max(widths) > self.max_state_bits:
             raise BudgetExhausted("physical CF source exceeds --max-state-bits")
-        source_output_bits = (
-            source.numerator.bit_length() + source.denominator.bit_length()
-        )
+        source_output_bits = sum(widths)
         if source_output_bits + self.coefficients > self.presentation.max_output_bits:
             raise BudgetExhausted(
                 "physical CF source and coefficient demand exceed --max-output-bits"
@@ -146,8 +159,8 @@ class RationalCutCFRequest:
             not self.finite
             and type(self.source) is Fraction
             and (
-                source.numerator % source.denominator == 0
-                or gcd(source.denominator, radix) != 1
+                self.source.numerator % self.source.denominator == 0
+                or gcd(self.source.denominator, radix) != 1
             )
         ):
             raise ValueError(
@@ -161,6 +174,24 @@ class RationalCutCFRequest:
             raise ValueError(
                 "physical CF cut requires --no-value and value or JSON output"
             )
+
+
+def _constant_identity(
+    source: CertifiedReal,
+) -> tuple[dict[str, JsonValue], tuple[int, ...]]:
+    from number_compiler.arithmetic.fields.certified_pi import PiOffset
+    from number_compiler.arithmetic.fields.certified_real import AffineRoot, EOffset
+
+    if type(source) is PiOffset or type(source) is EOffset:
+        return {
+            "constant": "pi" if type(source) is PiOffset else "e",
+            "offset": source.offset,
+        }, (source.offset.bit_length(),)
+    if type(source) is AffineRoot:
+        return {"a": source.a, "b": source.b, "c": source.c, "d": source.d}, tuple(
+            v.bit_length() for v in (source.a, source.b, source.c, source.d)
+        )
+    raise ValueError("unsupported certified physical source")
 
 
 def _multiply_family(
@@ -310,6 +341,7 @@ def _rational_cut_cf_request(
         args.radix if family is FamilyId.COPRIME_REVERSE_CUT else None,
         args.multiplier if family is FamilyId.COPRIME_REVERSE_CUT else None,
         finite=finite,
+        marked=getattr(args, "continued_fraction_cut_mode", None) == "marked",
     )
 
 
@@ -326,7 +358,7 @@ def execute_rational_cut_cf(request: RationalCutCFRequest) -> int:
     )
     from number_compiler.sequences.double_reverse.radix_window import RootSeed
 
-    if request.finite or type(request.source) is RootSeed:
+    if request.finite or request.marked or type(request.source) is RootSeed:
         return _execute_exact_cut_cf(request, radix, multiplier, budget)
     source_value = request.source
     if not isinstance(source_value, Fraction):
@@ -399,7 +431,22 @@ def _execute_exact_cut_cf(
         bits = value.numerator.bit_length() + value.denominator.bit_length()
         topology = "finite_rational_radix_cut"
         source = RationalPhysicalCFSource(value, *args)
-    elif type(request.source) is RootSeed:
+    elif request.marked:
+        topology = "finite_real_radix_cut"
+        if isinstance(request.source, RootSeed):
+            root = request.source.radicand
+            identity = {
+                "degree": 2,
+                "numerator": root.numerator,
+                "denominator": root.denominator,
+            }
+            bits = root.numerator.bit_length() + root.denominator.bit_length()
+            source = QuadraticCutCFSource(root, *args)
+        else:
+            identity, widths = _constant_identity(request.source)
+            bits = sum(widths)
+            source = QuadraticCutCFSource(request.source, *args)
+    elif isinstance(request.source, RootSeed):
         radicand = request.source.radicand.numerator
         identity = {"radicand": radicand, "degree": 2}
         bits = radicand.bit_length()

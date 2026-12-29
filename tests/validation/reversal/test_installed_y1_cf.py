@@ -2,6 +2,7 @@
 
 import json
 from fractions import Fraction
+from math import isqrt
 from pathlib import Path
 from typing import Literal
 
@@ -10,6 +11,7 @@ import pytest
 from tests.support.installed_wheel_fixture import run_installed_wheel_fixture
 from tests.support.radix_physical_cut import (
     coprime_geometries,
+    enclosed_real_cut,
     literal_period_four_cut,
     literal_rational_two_tick_cut,
     literal_sqrt2_cut,
@@ -75,4 +77,57 @@ def test_installed_finite_rational_cuts(mode: Literal["native", "pure"]) -> None
     fixture = Path(__file__).with_name("installed_y1_cf_fixture.py")
     run_installed_wheel_fixture(
         fixture, mode, "finite-matrix", input_text=json.dumps(cases)
+    )
+
+
+@pytest.mark.validation
+@pytest.mark.parametrize("mode", ("native", "pure"))
+def test_installed_marked_real_cuts(mode: Literal["native", "pure"]) -> None:
+    """Compare exact marked cuts with an independent fixed-width oracle."""
+    cases: list[list[int | str | list[int]]] = []
+    for cut in (180, 186, 193):
+        scale = 10**cut
+        floor = isqrt(2 * scale * scale)
+        assert floor * floor < 2 * scale * scale < (floor + 1) ** 2
+        source_width, first_width, coefficients = literal_rational_two_tick_cut(
+            Fraction(floor, scale), 10, 2, cut
+        )
+        cases.append(
+            [
+                "2rev10",
+                "sqrt(2)",
+                10,
+                2,
+                cut,
+                source_width,
+                first_width,
+                coefficients[:2],
+            ]
+        )
+    for seed, radix, multiplier in (
+        ("pi", 10, 3),
+        ("e", 10, 3),
+        ("phi", 7, 3),
+        ("sqrt(1/2)", 5, 2),
+    ):
+        cut = 5
+        source_width, first_width, coefficients = enclosed_real_cut(
+            "half-root" if seed == "sqrt(1/2)" else seed, radix, multiplier, cut
+        )
+        cases.append(
+            [
+                "coprime-reverse-cut",
+                seed,
+                radix,
+                multiplier,
+                cut,
+                source_width,
+                first_width,
+                coefficients[:2],
+            ]
+        )
+    assert len(cases) == 7
+    fixture = Path(__file__).with_name("installed_y1_cf_fixture.py")
+    run_installed_wheel_fixture(
+        fixture, mode, "marked-real-matrix", input_text=json.dumps(cases)
     )

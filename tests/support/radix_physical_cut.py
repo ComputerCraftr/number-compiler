@@ -1,7 +1,7 @@
 """Literal fixed-width rational reversal for bounded differential tests."""
 
 from fractions import Fraction
-from math import gcd
+from math import gcd, isqrt
 
 
 def literal_physical_cut(
@@ -112,3 +112,31 @@ def _literal_second_cut(
         assert remainder
         value = 1 / remainder
     return second, first_width, expected
+
+
+def enclosed_real_cut(
+    kind: str, radix: int, multiplier: int, cut: int, offset: int = 0
+) -> tuple[int, int, list[int]]:
+    """Enclose each test constant independently before literal reversal."""
+    scale = radix**cut
+    if kind in ("pi", "e"):
+        # Classical strict decimal enclosures, whose two endpoints are checked
+        # to lie in the same selected radix cell before they are used.
+        lower_numerator = 3141592653589793 if kind == "pi" else 2718281828459045
+        lower = Fraction(lower_numerator, 10**15) + offset
+        upper = Fraction(lower_numerator + 1, 10**15) + offset
+        floor = (lower * scale).__floor__()
+        assert floor == (upper * scale).__floor__()
+    elif kind == "phi":
+        root = isqrt(5 * scale * scale)
+        floor = (scale + root) // 2
+        assert (2 * floor - scale) ** 2 < 5 * scale * scale
+        assert (2 * (floor + 1) - scale) ** 2 > 5 * scale * scale
+    elif kind == "half-root":
+        floor = isqrt(scale * scale // 2)
+        assert 2 * floor * floor < scale * scale < 2 * (floor + 1) ** 2
+    elif kind == "integer-root":
+        floor = 2 * scale
+    else:
+        raise AssertionError(kind)
+    return literal_rational_two_tick_cut(Fraction(floor, scale), radix, multiplier, cut)

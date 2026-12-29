@@ -5,12 +5,8 @@ from fractions import Fraction
 
 from number_compiler.arithmetic.carry.h_work_meter import HWorkMeter
 from number_compiler.arithmetic.contracts.input_validation import require_integer
-from number_compiler.arithmetic.fields.radix import (
-    digits_lsd,
-    radix_width,
-    value_from_lsd_digits,
-)
 from number_compiler.arithmetic.fields.radix_factors import radix_factors
+from number_compiler.arithmetic.fields.radix_scale import marked_pair
 from number_compiler.resources.budget_exhausted import BudgetExhausted
 
 
@@ -24,16 +20,6 @@ class RationalPhysicalCut:
     preperiod: int
     tail_denominator: int
     work_used: int
-
-
-def _marked_step(
-    value: int, radix: int, multiplier: int, cut: int, scale: int
-) -> tuple[int, int]:
-    """Measure the integer part before reversing the entire marked word."""
-    whole = value // scale
-    width = radix_width(whole, radix) if whole else 0
-    digits = digits_lsd(value, radix, width + cut)
-    return multiplier * value_from_lsd_digits(reversed(digits), radix), width
 
 
 def _scaled_prefix(source: Fraction, radix: int, cut: int) -> tuple[int, int, int]:
@@ -95,9 +81,9 @@ def rational_physical_cut(
     )
 
     prefix, preperiod, tail_denominator = _scaled_prefix(source, radix, cut)
-    scale = radix**cut
-    first, source_width = _marked_step(prefix, radix, multiplier, cut, scale)
-    numerator, first_width = _marked_step(first, radix, multiplier, cut, scale)
+    numerator, scale, source_width, first_width = marked_pair(
+        prefix, radix, multiplier, cut, max_state_bits
+    )
     return RationalPhysicalCut(
         Fraction(numerator, scale),
         source_width,

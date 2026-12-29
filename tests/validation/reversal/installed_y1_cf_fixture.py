@@ -47,6 +47,7 @@ def run_physical(
     *,
     expected_error: str | None = None,
     cut_mode: str | None = None,
+    state_bits: int | None = None,
 ) -> tuple[int, dict[str, Any]]:
     output = StringIO()
     error = StringIO()
@@ -81,6 +82,16 @@ def run_physical(
                 ),
                 "--continued-fraction-max-work",
                 str(work),
+                *(
+                    []
+                    if state_bits is None
+                    else [
+                        "--max-state-bits",
+                        str(state_bits),
+                        "--continued-fraction-max-source-digits",
+                        "4096",
+                    ]
+                ),
             ],
             shared_cache=False,
         )
@@ -186,6 +197,57 @@ def check_finite_rational_matrix() -> None:
         cut_mode="finite",
         expected_error="finite cut mode requires a rational source",
     )
+
+
+def check_marked_real_matrix() -> None:
+    cases: list[list[Any]] = json.load(sys.stdin)
+    assert len(cases) == 7
+    assert {(row[1], row[4]) for row in cases} == {
+        ("sqrt(2)", 180),
+        ("sqrt(2)", 186),
+        ("sqrt(2)", 193),
+        ("pi", 5),
+        ("e", 5),
+        ("phi", 5),
+        ("sqrt(1/2)", 5),
+    }
+    for (
+        family,
+        seed,
+        radix,
+        multiplier,
+        cut,
+        source_width,
+        first_width,
+        expected,
+    ) in cases:
+        geometry = None if family == "2rev10" else (radix, multiplier)
+        status, packet = run_physical(
+            seed,
+            cut,
+            10**15,
+            family,
+            geometry,
+            len(expected),
+            cut_mode="marked",
+            state_bits=16384,
+        )
+        info = packet["info"]["arithmetic.continued-fraction"]
+        assert status == 0 and packet["family"] == family
+        assert info["topology"] == "finite_real_radix_cut"
+        assert (info["radix"], info["multiplier"]) == (radix, multiplier)
+        assert info["cut"] == cut and info["source_digits"] == cut
+        assert (info["source_width"], info["first_width"]) == (
+            source_width,
+            first_width,
+        )
+        assert info["endpoint_side"] == "exact"
+        assert info["complete"] and info["coefficients"] == expected
+        assert info["work_used"] > 0
+    status, packet = run_physical(
+        "sqrt(2)", 180, 1, cut_mode="marked", state_bits=16384
+    )
+    assert status == 2 and packet["status"] == "budget_exhausted"
 
 
 def main_fixture() -> None:
@@ -323,6 +385,8 @@ if __name__ == "__main__":
         check_physical_matrix()
     elif sys.argv[2:] == ["finite-matrix"]:
         check_finite_rational_matrix()
+    elif sys.argv[2:] == ["marked-real-matrix"]:
+        check_marked_real_matrix()
     elif not sys.argv[2:]:
         main_fixture()
     else:

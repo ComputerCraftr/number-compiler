@@ -73,12 +73,19 @@ def test_root_cut_preflights_and_refuses_ambiguous_markers(
                 args.extend(["--max-state-bits", "20"])
             assert main(args, shared_cache=False) == 2
             assert_json_budget_refusal(capsys)
-        args = _args(2, 5, 2)
-        args[args.index("--continued-fraction-coefficients") + 1] = "0"
-        status = main(args, shared_cache=False)
-        packet = json.loads(capsys.readouterr().out)
-        info = packet["info"]["arithmetic.continued-fraction"]
-        assert (status, info["work_used"], info["first_width"]) == (0, 0, None)
+        marked = _args(2, 10, 3)
+        marked[marked.index("--seed") + 1] = "pi"
+        marked[marked.index("--continued-fraction-max-work") + 1] = "0"
+        marked.extend(["--continued-fraction-cut-mode", "marked"])
+        assert main(marked, shared_cache=False) == 2
+        assert_json_budget_refusal(capsys)
+        for query in (_args(2, 5, 2), marked):
+            query[query.index("--continued-fraction-coefficients") + 1] = "0"
+            status = main(query, shared_cache=False)
+            packet = json.loads(capsys.readouterr().out)
+            info = packet["info"]["arithmetic.continued-fraction"]
+            assert (status, info["work_used"], info["source_digits"]) == (0, 0, 0)
+            assert info["first_width"] is None and info["source_width"] is None
         floor.assert_not_called()
     assert main(_args(2, 5, 2, 9), shared_cache=False) == 2
     assert "no integer marker" in capsys.readouterr().err
@@ -102,3 +109,43 @@ def test_registered_decimal_family_uses_the_same_explicit_cut(
     info = packet["info"]["arithmetic.continued-fraction"]
     assert info["radix"] == 10 and info["multiplier"] == 2
     assert info["topology"] == "finite_quadratic_radix_cut"
+
+
+@pytest.mark.parametrize(
+    ("seed", "radix", "multiplier", "kind", "offset"),
+    [
+        ("pi", 10, 3, "pi", 0),
+        ("e", 10, 3, "e", 0),
+        ("120+pi", 10, 3, "pi", 120),
+        ("120+e", 10, 3, "e", 120),
+        ("phi", 7, 3, "phi", 0),
+        ("sqrt(1/2)", 5, 2, "half-root", 0),
+        ("sqrt(4)", 5, 2, "integer-root", 0),
+    ],
+)
+def test_marked_finite_real_cut_matches_enclosed_literal(
+    seed: str,
+    radix: int,
+    multiplier: int,
+    kind: str,
+    offset: int,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    from tests.support.radix_physical_cut import enclosed_real_cut
+
+    cut = 5
+    source_width, first_width, coefficients = enclosed_real_cut(
+        kind, radix, multiplier, cut, offset
+    )
+    assert len(coefficients) >= 2
+    args = _args(2, radix, multiplier, cut)
+    args[args.index("--seed") + 1] = seed
+    args += ["--continued-fraction-cut-mode", "marked"]
+    assert main(args, shared_cache=False) == 0
+    info = json.loads(capsys.readouterr().out)["info"]["arithmetic.continued-fraction"]
+    assert info["topology"] == "finite_real_radix_cut"
+    assert info["coefficients"] == coefficients[:2]
+    assert (info["source_width"], info["first_width"]) == (source_width, first_width)
+    assert info["endpoint_side"] == "exact"
+    if kind == "integer-root":
+        assert first_width == 0

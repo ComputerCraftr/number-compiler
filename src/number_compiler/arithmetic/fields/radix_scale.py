@@ -3,6 +3,11 @@
 from collections.abc import Iterable
 
 from number_compiler.arithmetic.contracts.input_validation import require_integer
+from number_compiler.arithmetic.fields.radix import (
+    digits_lsd,
+    radix_width,
+    value_from_lsd_digits,
+)
 from number_compiler.resources.budget_exhausted import BudgetExhausted
 
 
@@ -58,3 +63,28 @@ def bounded_radix_value(digits: Iterable[int], radix: int, bits: int) -> int:
         if remaining:
             weight *= radix
     return value
+
+
+def _marked_step(
+    value: int, radix: int, multiplier: int, cut: int, scale: int, bits: int
+) -> tuple[int, int]:
+    """Measure the integer part before reversing the entire marked word."""
+    whole = value // scale
+    width = radix_width(whole, radix) if whole else 0
+    digits = digits_lsd(value, radix, width + cut)
+    return scale_product(
+        multiplier,
+        value_from_lsd_digits(reversed(digits), radix),
+        bits,
+        label="marked reversal",
+    ), width
+
+
+def marked_pair(
+    prefix: int, radix: int, multiplier: int, cut: int, bits: int
+) -> tuple[int, int, int, int]:
+    """Execute two precharged reversals at a fixed fractional width."""
+    scale = radix_scale(radix, cut, bits)
+    first, source_width = _marked_step(prefix, radix, multiplier, cut, scale, bits)
+    numerator, first_width = _marked_step(first, radix, multiplier, cut, scale, bits)
+    return numerator, scale, source_width, first_width

@@ -229,6 +229,13 @@ it does not infer an infinite backward stream or an irrational reversal limit.
 An exact integer remainder supplies the last CF coefficient. Requests beyond
 that point return the finite expansion with `complete: false` and exit 3.
 
+Use `--continued-fraction-cut-mode marked` for `pi`, `e`, their nonnegative
+integer offsets (such as `120+pi`), `phi` or a positive rational square root
+such as `sqrt(1/2)`. The reader certifies the initial floor at the requested
+cut and applies the same two fixed-width steps as for finite rationals.
+The `finite_real_radix_cut` packet allows zero whole positions at either
+step. Changing the cut can change the scale of the result.
+
 ## Exact nth-root `2rev10` seeds
 
 Use `root(degree,radicand)` with an exact nonnegative integer or fraction.
