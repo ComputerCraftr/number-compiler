@@ -184,7 +184,7 @@ static std::string seam_word(std::mt19937 &rng, int trial, std::size_t &ticks) {
     }
     constexpr std::size_t minimum_ticks = 1024;
     constexpr unsigned tick_choices = 128;
-    ticks = minimum_ticks + (4 * (rng() % tick_choices));
+    ticks = minimum_ticks + (std::size_t{4} * (rng() % tick_choices));
     std::string seed = "1";
     while (seed.size() < (2 * ticks) + seam_margin) {
         seed += first_word;
