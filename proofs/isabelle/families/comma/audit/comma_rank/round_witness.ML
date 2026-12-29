@@ -559,7 +559,11 @@ struct
           val (complete, canonical) = measured round_elapsed (round_once r) source
           (* The same certified germ supplies the exact legacy control triple;
              no separate frontier proof needs to be accumulated at each join. *)
-          val control = compose @{thm comma_round_germ_control_refines} [admission]
+          (* Admission fixes the source only. Bind the phase before rewriting
+             with the canonical equation for this exact occurrence. *)
+          val projection = Drule.infer_instantiate ctxt
+            [(("r", 0), Thm.cterm_of ctxt r)] @{thm comma_round_germ_control_refines}
+          val control = compose projection [admission]
           val equation = certify (normalize_numeral_fact
             (normalize_proof [canonical] control) RS @{thm sym})
           val _ = if Thm.term_of (Thm.lhs_of (equation RS @{thm eq_reflection})) aconv
