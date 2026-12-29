@@ -12,6 +12,7 @@ from number_compiler.arithmetic.fields.certified_real import (
     certified_scaled_floor,
     source_bits,
 )
+from number_compiler.arithmetic.fields.integer_root import integer_root
 from number_compiler.arithmetic.fields.radix_scale import (
     marked_action,
     radix_scale,
@@ -43,8 +44,12 @@ class QuadraticCutCFSource:
     max_work: int
     ticks: int = 2
     issued: QuadraticPhysicalCut | None = None
+    degree: int = 2
 
     def __post_init__(self) -> None:
+        require_integer(self.degree, "marked root degree", 1, 64)
+        if not isinstance(self.radicand, Fraction) and self.degree != 2:
+            raise ValueError("root degree requires an exact rational radicand")
         if isinstance(self.radicand, int):
             require_integer(self.radicand, "quadratic radicand", 1)
         elif isinstance(self.radicand, Fraction):
@@ -73,7 +78,7 @@ class QuadraticCutCFSource:
             size = 4 * source_bits(seed)
         bits = (
             size
-            + 2 * self.cut * self.radix.bit_length()
+            + self.degree * self.cut * self.radix.bit_length()
             + self.multiplier.bit_length()
             + 3
         )
@@ -83,16 +88,34 @@ class QuadraticCutCFSource:
         # Charge source construction, fixed-width reversal and products up front.
         meter.charge(8 * (self.cut + bits + 1) * (bits + 1) ** 2)
         if isinstance(seed, Fraction):
-            # floor(sqrt(n/d)*scale) = isqrt(floor(n*scale^2/d)).
-            scale = radix_scale(self.radix, self.cut, self.max_state_bits)
-            square = scale_product(
-                scale, scale, self.max_state_bits, label="marked root"
-            )
-            floor = isqrt(
-                scale_product(
-                    seed.numerator, square, self.max_state_bits, label="marked root"
+            # The exact scaled floor is the integer root of the quotient.
+            if self.degree > 2:
+                # Each root comparison uses only products no larger than its
+                # input. Reserve all binary-search comparisons before scaling.
+                root_bits = seed.numerator.bit_length() + (
+                    self.degree * self.cut * self.radix.bit_length()
                 )
-                // seed.denominator
+                iterations = (root_bits + self.degree - 1) // self.degree + 1
+                meter.charge(
+                    8
+                    * (iterations + 1)
+                    * (self.degree.bit_length() + 1)
+                    * (root_bits + 1) ** 2
+                )
+            power = radix_scale(
+                self.radix,
+                self.degree * self.cut,
+                self.max_state_bits,
+                label="marked root",
+            )
+            target = scale_product(
+                seed.numerator, power, self.max_state_bits, label="marked root"
+            )
+            floor = integer_root(
+                target // seed.denominator,
+                self.degree,
+                sqrt_floor=isqrt,
+                max_bits=self.max_state_bits,
             )
         else:
             source = AffineRoot(0, 1, seed, 1) if isinstance(seed, int) else seed

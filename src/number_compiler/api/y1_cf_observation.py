@@ -112,14 +112,15 @@ class RationalCutCFRequest:
             if (
                 type(self.source) is not RootSeed
                 or type(self.source.degree) is not int
-                or self.source.degree != 2
+                or not 1 <= self.source.degree <= 64
+                or (self.mode != "marked" and self.source.degree != 2)
                 or type(self.source.radicand) is not Fraction
                 or (self.mode != "marked" and self.source.radicand.denominator != 1)
                 or self.source.radicand < 0
                 or (self.mode != "marked" and self.source.radicand == 0)
             ):
                 raise ValueError(
-                    "marked cut requires the square root of a nonnegative rational"
+                    "marked cut requires a root of a nonnegative rational"
                     if self.mode == "marked"
                     else "physical CF cut requires a positive integer square root"
                 )
@@ -472,12 +473,12 @@ def _execute_exact_cut_cf(
         if isinstance(request.source, RootSeed):
             root = request.source.radicand
             identity = {
-                "degree": 2,
+                "degree": request.source.degree,
                 "numerator": root.numerator,
                 "denominator": root.denominator,
             }
             bits = root.numerator.bit_length() + root.denominator.bit_length()
-            source = QuadraticCutCFSource(root, *args)
+            source = QuadraticCutCFSource(root, *args, degree=request.source.degree)
         else:
             identity, widths = _constant_identity(request.source)
             bits = sum(widths)

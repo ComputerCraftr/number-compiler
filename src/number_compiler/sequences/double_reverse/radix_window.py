@@ -21,6 +21,7 @@ from number_compiler.arithmetic.fields.certified_real import (
     certified_scaled_floor,
     source_bits,
 )
+from number_compiler.arithmetic.fields.integer_root import integer_root as _integer_root
 from number_compiler.resources.budget_exhausted import BudgetExhausted
 from number_compiler.sequences.double_reverse.parent_relative_rails import (
     relative_cell_with_carry,
@@ -81,20 +82,8 @@ def native_window_work(
 
 
 def integer_root(value: int, degree: int) -> int:
-    require_integer(value, "integer root radicand", 0)
-    require_integer(degree, "root degree", 1, 64)
-    if value < 2 or degree == 1:
-        return value
-    if degree == 2:
-        return isqrt(value)
-    low, high = 0, (1 << ((value.bit_length() + degree - 1) // degree)) + 1
-    while low + 1 < high:
-        mid = (low + high) // 2
-        if mid**degree <= value:
-            low = mid
-        else:
-            high = mid
-    return low
+    """Preserve the source owner's overridable square-root authority."""
+    return _integer_root(value, degree, sqrt_floor=isqrt)
 
 
 _ROOT_CHECK: ContextVar[list[tuple[object, ...]] | None] = ContextVar(
