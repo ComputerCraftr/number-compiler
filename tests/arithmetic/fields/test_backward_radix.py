@@ -1,7 +1,6 @@
 """Backward digits remain bound to the reduced source and ordered seams."""
 
 from fractions import Fraction
-from math import gcd
 from types import SimpleNamespace
 from typing import Any, TypedDict, cast
 
@@ -13,6 +12,7 @@ from number_compiler.arithmetic.fields.backward_radix import (
     checked_backward_band,
 )
 from tests.support.backward_radix import proposal
+from tests.support.radix_physical_cut import coprime_geometries
 
 
 class _Limits(TypedDict):
@@ -733,12 +733,22 @@ def test_early_phase_preserves_fixed_cut_before_period_return() -> None:
         assert result.lower <= result.value < result.upper < 1
 
 
+class _PhaseOptions(TypedDict):
+    max_state_bits: int
+    max_work: int
+    eventual: bool
+
+
 def test_period_envelope_uses_denominator_without_changing_phase() -> None:
     from number_compiler.arithmetic.fields.backward_radix import (
         paired_rational_second_cut,
     )
 
-    options = {"max_state_bits": 4096, "max_work": 10**12, "eventual": True}
+    options: _PhaseOptions = {
+        "max_state_bits": 4096,
+        "max_work": 10**12,
+        "eventual": True,
+    }
     bounded = paired_rational_second_cut(
         Fraction(1, 7), 10, 3, 2, 2, max_period=7, **options
     )
@@ -763,7 +773,11 @@ def test_period_envelope_preserves_maximal_sheet_and_budget_guards(
 ) -> None:
     from number_compiler.arithmetic.fields import backward_radix
 
-    options = {"max_state_bits": 4096, "max_work": 10**12, "eventual": True}
+    options: _PhaseOptions = {
+        "max_state_bits": 4096,
+        "max_work": 10**12,
+        "eventual": True,
+    }
     upper = backward_radix.paired_rational_second_cut(
         Fraction(4, 3), 10, 3, 6, 6, max_period=512, **options
     )
@@ -828,15 +842,7 @@ def test_period_envelope_keeps_terminating_and_transient_sources() -> None:
         assert small == large and large.value == expected
 
 
-@pytest.mark.parametrize(
-    ("radix", "multiplier"),
-    [
-        (radix, multiplier)
-        for radix in range(3, 17)
-        for multiplier in range(2, radix)
-        if gcd(radix, multiplier) == 1
-    ],
-)
+@pytest.mark.parametrize(("radix", "multiplier"), coprime_geometries())
 def test_period_envelope_all_coprime_geometries(radix: int, multiplier: int) -> None:
     from number_compiler.arithmetic.fields.backward_radix import (
         paired_rational_second_cut,
@@ -844,7 +850,11 @@ def test_period_envelope_all_coprime_geometries(radix: int, multiplier: int) -> 
     from tests.support.radix_physical_cut import literal_physical_cut
 
     source = Fraction(1, radix**2 + 1)
-    kwargs = {"max_state_bits": 32768, "max_work": 10**15, "eventual": True}
+    kwargs: _PhaseOptions = {
+        "max_state_bits": 32768,
+        "max_work": 10**15,
+        "eventual": True,
+    }
     bounded = paired_rational_second_cut(
         source, radix, multiplier, 8, 8, max_period=source.denominator, **kwargs
     )
