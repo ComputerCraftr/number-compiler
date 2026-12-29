@@ -406,3 +406,8 @@ session Comma_Projected_Marker_Choice in "comma_projected_marker_choice" = Comma
 session Comma_Source_Cycle_Closure in "comma_source_cycle_closure" = Comma_Source_Cycle_Marker_Selection +
   options [document = false, quick_and_dirty = false]
   theories Comma_Source_Cycle_Closure
+
+session Comma_Symbolic_Weighted_Sector in "comma_symbolic_weighted_sector" = Comma_Weighted_Run_Germ +
+  options [document = false, quick_and_dirty = false]
+  sessions Comma_Symbolic_First_Sector_Writer
+  theories Comma_Symbolic_Weighted_Sector
